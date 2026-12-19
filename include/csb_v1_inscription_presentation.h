@@ -68,6 +68,16 @@ typedef struct CSB_V1_F31JPrintableSubstringReceipt {
     int stopped_at_explicit_break;
 } CSB_V1_F31JPrintableSubstringReceipt;
 
+/* ENTRANCE.C F0441: select a 14x13 C011 row using native C696/CDATA zones. */
+int csb_v1_media720_entrance_button_blit(const uint8_t *layout, size_t size,
+    int big_endian, const uint8_t *buttons, int width, int height, int resume,
+    uint8_t *screen, size_t screen_stride, size_t screen_size);
+
+/* ENTRANCE.C F0441: C011's 14x13 row at C435/C436. */
+int csb_v1_fmtowns_entrance_button_blit(const uint8_t *layout, size_t size,
+    const uint8_t *buttons, int width, int height, int resume,
+    uint8_t *screen, size_t screen_size);
+
 /* ReDMCSB COORD.C F0635/F0788, native C427/C430/C431 entrance zones. */
 int csb_v1_media720_f0635_amiga_entrance_origin(
     const uint8_t *layout, size_t size, int zone_index,

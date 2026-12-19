@@ -5136,3 +5136,54 @@ and 140 by the existing entrance test.
 F31E now uses the native C068–C073 movement boxes, including the rightmost
 pixels of both turn buttons. Original CDATA/CJDATA geometry was checked
 locally. F31J retains its separate layout.
+
+## CSB Amiga SWSH audio completion (2026-12-20)
+
+F0910 waits for both Paula channels before stopping them. The host now starts
+its fallback duration after PCM preparation and waits for the SDL queue to
+drain, with a bounded wait if the device stalls. Event pumping remains active.
+The integrated engine compiled on trv2 and a mocked transport check covered
+late drain, stalled device and quit. Physical audio output remains unverified.
+
+## CSB Amiga movement pointer bounds (2026-12-20)
+
+ReDMCSB COORD.C F0638 and COMMAND.C G0448 resolve Amiga C696 to the
+same six screen-space movement boxes as ST. The Amiga input path now uses
+those full-width boxes, retaining the inventory guard. Original Amiga 3.3
+geometry and an isolated production-ingress boundary test passed on trv2.
+
+## CSB FM Towns CDDA clock ownership (2026-12-20)
+
+F2257 polls the CD device while the entrance or other UI is active.
+The host now advances the selected track by elapsed milliseconds rather
+than gameplay ticks, preserving explicit and focus pauses. The original
+CUE places track 02 at sector 4500 and track 03 at 8100, a 48-second span.
+Focused clock tests cover startup, pause and completion. Host elapsed time
+approximates physical CD status and does not measure device playback latency.
+
+## CSB native viewport and entrance refinements (2026-12-20)
+
+Amiga wall faces now reach their C696 geometry callback before the floor-pit
+filter, including the F0797 entrance viewport. Original A33 graphics and
+layout were checked for all 15 wall zones and both raster parities.
+
+FM Towns F0441 now draws the selected C011 button row at C435 during the
+new-dungeon transition. The existing source presentation test covers both
+C435 and C436; the original-media handoff test also checks the visible row.
+
+Loose A31/A33 graphics are retained in bounded, authenticated memory for
+sound access, matching the source's resident sound ownership without
+reopening GRAPHICS.DAT for each event. Archive-backed graphics reuse their
+existing allocation. Session cleanup releases the retained buffer.
+
+The focused presentation test and integrated compilation passed on trv2.
+The full FM Towns media handoff was skipped on that host without original
+media. Physical visual and audio parity remains unverified.
+
+## CSB Amiga entrance button (2026-12-20)
+
+F0441 now draws the selected C011 row at the native C435 location during
+new-dungeon opening. The Amiga source has a 14x26 bitmap and big-endian C696
+layout, while FM Towns retains its 14x39 bitmap and little-endian layout.
+The focused test covers both rows and padded framebuffer stride. Original
+A33 graphics were checked in an isolated source comparison.

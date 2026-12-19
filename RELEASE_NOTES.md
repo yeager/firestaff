@@ -3,6 +3,20 @@
 - Add an optional physical PCE mouse for native Theron sessions with `--theron-native-mouse`. The standard pointer remains the default.
 
 - Preserve verified archive receipts when canonical DM2 members are missing or mismatched.
+- Draw the native CSB Amiga new-dungeon entrance button.
+
+- Restore native CSB Amiga wall geometry in gameplay and entrance views.
+
+- Draw the CSB FM Towns new-dungeon button during the entrance transition.
+
+- Retain authenticated CSB Amiga graphics for sound access on loose media.
+
+- Advance CSB FM Towns CDDA time during startup and menus.
+
+- Restore full-width CSB Amiga movement pointer bounds.
+
+- Wait for CSB Amiga SWSH audio transport to finish before closing it.
+
 - Honor the current FM Towns Story frame deadline before accepting a skip key.
 
 - Match FM Towns portrait-editor drag boundaries to the original source.

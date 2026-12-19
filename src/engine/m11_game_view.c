@@ -14607,7 +14607,6 @@ static int m11_csb_amiga_floor_pit_geometry(
             layout_item.decompressedByteCount, zone_index,
             bitmap_width, bitmap_height, 0, 0, out_x, out_y);
     }
-    if (!valid_pair) return 0;
     /* F0104/F0105 use the same C696 layout for the native side
      * wall faces. C715 is not a wall zone in the MEDIA720 route. */
     {
@@ -14634,6 +14633,7 @@ static int m11_csb_amiga_floor_pit_geometry(
             layout_item.decompressedByteCount, zone_index,
             bitmap_width, bitmap_height, 0, 0, out_x, out_y);
     }
+    if (!valid_pair) return 0;
     /* F0635 returns local viewport coordinates. F0104 then blits the
      * original C049 bitmap at native size with C10 transparency. */
     if (!csb_v1_media720_f0635_amiga_floorpit_origin(
@@ -16715,6 +16715,8 @@ static void m11_csb_draw_amiga_entrance_micro_viewport(
     cfg.real_graphics_session = 1;
     cfg.graphic_provider_callback = m11_csb_amiga_entrance_graphic_provider;
     cfg.graphic_provider_user_data = state;
+    cfg.floor_pit_geometry_callback = m11_csb_amiga_floor_pit_geometry;
+    cfg.floor_pit_geometry_user_data = state;
     /* DUNVIEW.C F0128:8357-8375,8418-8439 flips the ceiling at
      * even parity. F0797 uses a temporary map without a live runtime. */
     cfg.amiga_background_parity = 1;
@@ -16789,6 +16791,19 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
      * C430/C431 strips. The opening doorway must reveal the micro-dungeon. */
     m11_csb_draw_amiga_entrance_micro_viewport(state, framebuffer,
                                               framebuffer_width);
+    /* F0441 paints C011 outside C427 before the switch delay and F0438.
+     * Each subsequent door composite replaces only C427. */
+    if (state->csbState.startup_entrance_opening_active) {
+        const M11_AssetSlot *buttons =
+            M11_AssetLoader_Load(&state->assetLoader, 11u);
+        if (!buttons || !buttons->loaded ||
+            !csb_v1_media720_entrance_button_blit(layout,
+                layout_item.decompressedByteCount, 1, buttons->pixels,
+                buttons->width, buttons->height, 0, framebuffer,
+                (size_t)framebuffer_width, (size_t)framebuffer_width *
+                    (size_t)framebuffer_height))
+            return 0;
+    }
     if (!state->csbState.startup_entrance_opening_active ||
         state->csbState.startup_entrance_opening_step == 0) {
         M11_AssetLoader_BlitRegion(left, 0, 0, left->width, left->height, framebuffer,
@@ -20721,6 +20736,7 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
         (void)M11_Audio_StopCdda(&state->audioState);
         state->csbFmtownsCddaPlaying = 0;
         state->csbFmtownsCddaPaused = 0;
+        state->csbFmtownsCddaSourceMsRemaining = 0u;
     }
     pcm_loaded_from_range = m11_csb_read_zip_fmtowns_cdda_track(
         profile, source_track, &pcm, &pcm_size);
@@ -20736,15 +20752,14 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
     if (M11_Audio_PlayCdda(&state->audioState, pcm, pcm_size, 0)) {
         state->csbFmtownsCddaPlaying = 1;
         state->csbFmtownsCddaPaused = 0;
-        /* F2257 polls the physical device. M11 retains a source-tick
-         * duration from the original 44.1 kHz stereo CD-DA span so a later
-         * F0743 update can observe completion instead of latching one host
-         * stream forever. CSB_V1_TICK_MS_NOMINAL is the F31 game tick. */
-        state->csbFmtownsCddaSourceTicksRemaining = (uint32_t)
-            ((pcm_size + (176400u * CSB_V1_TICK_MS_NOMINAL / 1000u) - 1u) /
-             (176400u * CSB_V1_TICK_MS_NOMINAL / 1000u));
-        if (state->csbFmtownsCddaSourceTicksRemaining == 0u)
-            state->csbFmtownsCddaSourceTicksRemaining = 1u;
+        /* F2257 polls the physical CD device. The track runs across
+         * startup screens and gameplay, independently of game ticks. */
+        const uint64_t duration_ms =
+            ((uint64_t)pcm_size * 1000u + 176399u) / 176400u;
+        state->csbFmtownsCddaSourceMsRemaining =
+            duration_ms > UINT32_MAX ? UINT32_MAX : (uint32_t)duration_ms;
+        if (!state->csbFmtownsCddaSourceMsRemaining)
+            state->csbFmtownsCddaSourceMsRemaining = 1u;
     }
     free(pcm);
 }
@@ -20776,6 +20791,27 @@ static void m11_csb_dispatch_fmtowns_anm_pcm(
         frame->pcm_source_fnv1a);
 }
 
+/* F2257 queries the CD device, whose clock continues through entrance
+ * and other UI pages. Advance once from the host elapsed-time owner, never
+ * from the source gameplay tick. Explicit pause preserves the position. */
+static void m11_csb_advance_fmtowns_cdda_clock_ms(M11_GameViewState *state,
+                                                 uint32_t elapsed_ms)
+{
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        !state->csbFmtownsCddaPlaying || state->csbFmtownsCddaPaused ||
+        elapsed_ms == 0u) return;
+    if (elapsed_ms < state->csbFmtownsCddaSourceMsRemaining) {
+        state->csbFmtownsCddaSourceMsRemaining -= elapsed_ms;
+        return;
+    }
+    state->csbFmtownsCddaSourceMsRemaining = 0u;
+    (void)M11_Audio_StopCdda(&state->audioState);
+    state->csbFmtownsCddaPlaying = 0;
+    state->csbFmtownsCddaPaused = 0;
+}
+
 static void m11_csb_update_fmtowns_game_music(M11_GameViewState *state)
 {
     uint8_t selected_track;
@@ -20790,21 +20826,6 @@ static void m11_csb_update_fmtowns_game_music(M11_GameViewState *state)
             M11_Audio_PauseCdda(&state->audioState))
             state->csbFmtownsCddaPaused = 1;
         return;
-    }
-    if (state->csbFmtownsCddaPlaying && !state->csbFmtownsCddaPaused &&
-        state->csbFmtownsCddaSourceTicksRemaining > 0u) {
-        --state->csbFmtownsCddaSourceTicksRemaining;
-        if (state->csbFmtownsCddaSourceTicksRemaining == 0u) {
-            /* The source countdown models the physical CD device reaching
-             * its CUE end boundary.  Clearing only M11's bookkeeping left
-             * SDL's queued stream alive, so the last FM Towns CSB track
-             * could continue beneath dungeon audio after F2257 observed
-             * completion.  Clear that same stream at the source boundary;
-             * a later F0719 request is then the sole way to start it again. */
-            (void)M11_Audio_StopCdda(&state->audioState);
-            state->csbFmtownsCddaPlaying = 0;
-            state->csbFmtownsCddaPaused = 0;
-        }
     }
     /* F0743 only indexes G4099 for C13. Prison uses F0719(6)
      * once while G4098 is negative, even if a CD track is playing. */
@@ -20885,7 +20906,7 @@ static void m11_csb_release_fmtowns_title(M11_GameViewState *state)
         state->csbFmtownsCddaPlaying = 0;
         state->csbFmtownsCddaPaused = 0;
     }
-    state->csbFmtownsCddaSourceTicksRemaining = 0u;
+    state->csbFmtownsCddaSourceMsRemaining = 0u;
     m11_csb_release_fmtowns_title_visual(state);
 }
 
@@ -23195,6 +23216,17 @@ static int m11_csb_compose_fmtowns_entrance(
     for (int row = 0; row < 136; ++row)
         memcpy(pixels + (size_t)(vy + row) * 320u + (size_t)vx,
                viewport + (size_t)row * 224u, 224u);
+    /* F0441 draws C011's selected row outside C427 before F0438.
+     * Each F0807 composite only replaces C427, leaving the button visible
+     * during the delay and the door animation. */
+    if (state->csbState.startup_entrance_opening_active) {
+        const M11_AssetSlot *buttons =
+            M11_AssetLoader_Load(&state->assetLoader, 11u);
+        if (!buttons || !buttons->loaded ||
+            !csb_v1_fmtowns_entrance_button_blit(layout, size, buttons->pixels,
+                buttons->width, buttons->height, 0, pixels, 320u * 200u))
+            return 0;
+    }
     if (final_frame) return 1;
     lw = (int)left->width - 4 * step;
     rw = (int)right->width - 4 * step;
@@ -45399,6 +45431,7 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
         }
     }
     m11_csb_advance_fmtowns_cdda_fade_ms(state, elapsedMs);
+    m11_csb_advance_fmtowns_cdda_clock_ms(state, elapsedMs);
     if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityJapaneseActive &&
         state->csbFmtownsUtilityCsbDialogStage == 4 &&
         csb_v1_fmtowns_switch_advance_vblanks(
@@ -56909,11 +56942,12 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 CSB_V1_AtariMovementFromPointer(x, y, buttonMask, &csb_pointer))
                 return M11_GameView_HandleInput(state, csb_pointer.input);
         } else if (pointer_profile &&
-                   pointer_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
-            /* F31E CDATA C696 gives C068/C069 28x21 boxes, unlike
-             * the 19-pixel-wide PC34 turn rectangles. COMMAND.C G0448
-             * binds these source zones to the same six movement commands
-             * as the ST native geometry. */
+                   (pointer_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                    m11_csb_is_amiga_profile(pointer_profile))) {
+            /* ReDMCSB COMMAND.C:397-402 and COORD.C F0638 resolve
+             * Amiga MEDIA720 C696 and F31E CDATA to the same six
+             * screen-space boxes as ST, including the 28-pixel turns.
+             * The PC34 turn boxes are only 19 pixels wide. */
             if (!state->inventoryPanelActive &&
                 CSB_V1_NativeMovementFromPointer(x, y, buttonMask, &csb_pointer))
                 return M11_GameView_HandleInput(state, csb_pointer.input);
