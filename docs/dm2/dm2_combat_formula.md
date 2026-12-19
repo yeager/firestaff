@@ -40,15 +40,17 @@ shifts right two, and adds `RANDDIR() + 1`. If the selected skill level exceeds
 resistance follow; skill experience is calculated from the post-poison result.
 Even the skipped damage path still reaches the creature attack call with zero
 damage and consumes the miss stamina adjustment. The success path consumes a
-different stamina adjustment after experience is awarded.
+different stamina adjustment after experience is awarded. Firestaff now
+applies both stamina costs after its source skill adjustment and before the
+CAII creature event; stamina depletion wound parity remains dependent on the
+shared wound owner.
 
 `src/dm2/dm2_v1_runtime.c` supplies the source strength roll and both
 pre-damage rolls in order. The source-owned combat bridge then performs the
 low-damage fallback, final randomization and skill bonus using the session RNG.
 Its bounded `RAND16` helper truncates the LCG output to the source's 16-bit
-value before applying the modulus. Stamina adjustments and the final
-creature-flag damage shift remain incomplete; helper tests do not establish
-full WIELD parity.
+value before applying the modulus. The final creature-flag damage shift
+remains incomplete; helper tests do not establish full WIELD parity.
 The available DOS SKSave1 runtime fixture continues to verify a genuine miss
 only. A successful original-media hit, creature HP change and XP mutation
 remain unverified.

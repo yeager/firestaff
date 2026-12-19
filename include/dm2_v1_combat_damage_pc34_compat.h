@@ -107,7 +107,12 @@ typedef struct {
     int16_t poison_adjustment;
     int16_t poison_applied;
     int16_t skill_exp_awarded;
+    int attack_damage_branch_entered;
 } DM2_V1_CalcAttackDamageReceipt;
+
+typedef int (*DM2_V1_AttackDamageEpilogueFn)(
+    void *context, const DM2_V1_CalcAttackDamageRequest *request,
+    const DM2_V1_CalcAttackDamageReceipt *receipt, DM2_V1_DropRng *rng);
 
 /* WOUND_PLAYER request */
 typedef struct {
@@ -181,7 +186,9 @@ int dm2_v1_combat_attack_creature_source(
     int x, int y,
     int target_x, int target_y,
     DM2_V1_CalcAttackDamageReceipt *out_damage,
-    DM2_V1_CaiiAttackReceipt *receipt);
+    DM2_V1_CaiiAttackReceipt *receipt,
+    DM2_V1_AttackDamageEpilogueFn epilogue,
+    void *epilogue_context);
 
 int dm2_v1_wound_player_receipt(
     const DM2_V1_WoundPlayerRequest *request,

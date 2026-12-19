@@ -29675,6 +29675,58 @@ static const DM2_V1_AdjustSkillsCallbacks dm2_runtime_adjust_skills_callbacks = 
     dm2_runtime_adjust_skills_get_current_stamina
 };
 
+/* SKULLWIN/c_hero.cpp:405-427 awards skill XP before the source stamina
+ * adjustment and before DM2_ATTACK_CREATURE. Keep the corresponding session
+ * RNG and party mutation between finalized damage and the creature event. */
+static int dm2_runtime_wield_attack_epilogue(
+    void *context, const DM2_V1_CalcAttackDamageRequest *request,
+    const DM2_V1_CalcAttackDamageReceipt *calculation,
+    DM2_V1_DropRng *rng)
+{
+    DM2_V1_RuntimeState *rt = context;
+    DM2_V1_Hero *hero;
+    DM2_RuntimeStaminaContext stamina;
+    DM2_V1_StaminaCallbacks callbacks;
+    int stamina_delta;
+
+    if (!rt || !request || !calculation || !rng ||
+        request->hero_index < 0 ||
+        request->hero_index >= rt->source_party.heros_in_party)
+        return 0;
+    hero = &rt->source_party.hero[request->hero_index];
+
+    if (calculation->hit && calculation->skill_exp_awarded > 0) {
+        int32_t level = dm2_v1_adjust_skills(
+            request->hero_index, request->skill_type,
+            calculation->skill_exp_awarded,
+            &dm2_runtime_adjust_skills_callbacks, rt);
+        g_dm2_last_wield_attack.skill_exp_applied = level >= 0;
+        if (level < 0) return 0;
+    }
+
+    /* c_hero.cpp:409 uses RANDDIR()+4 after the successful damage path;
+     * the L_fin miss path at 423 uses RANDBIT()+2. */
+    stamina_delta = calculation->attack_damage_branch_entered
+        ? (int)dm2_v1_drops_randdir(rng) + 4
+        : (int)dm2_v1_drops_randbit(rng) + 2;
+    memset(&stamina, 0, sizeof(stamina));
+    stamina.runtime = rt;
+    stamina.hero_index = request->hero_index;
+    stamina.hero_state.cur_stamina = hero->curStamina;
+    stamina.hero_state.max_stamina = hero->maxStamina;
+    stamina.hero_state.hero_flag = (uint16_t)hero->heroflag;
+    callbacks.get_hero = dm2_runtime_stamina_get_hero;
+    callbacks.wound_player = dm2_runtime_stamina_wound_player;
+    if (dm2_v1_adjust_stamina(request->hero_index,
+            (int16_t)stamina_delta, &callbacks, &stamina) < 0)
+        return 0;
+    hero->curStamina = stamina.hero_state.cur_stamina;
+    hero->heroflag = (int16_t)stamina.hero_state.hero_flag;
+    dm2_runtime_copy_source_hero_to_snapshot(
+        &rt->session_snapshot, request->hero_index, hero);
+    return 1;
+}
+
 static int dm2_runtime_attack_creature_at(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
     int map, int x, int y, int target_x, int target_y,
@@ -30088,7 +30140,8 @@ static int dm2_runtime_attack_creature_at(
     if (!dm2_v1_combat_attack_creature_source(
         &request, &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
         &rt->session_rng, map, (unsigned long)rt->tick_count, x, y,
-        target_x, target_y, &calculation, &attack) && !attack.hp_applied)
+        target_x, target_y, &calculation, &attack,
+        dm2_runtime_wield_attack_epilogue, rt) && !attack.hp_applied)
         return 0;
     g_dm2_last_wield_attack.calculation_valid = calculation.valid;
     g_dm2_last_wield_attack.calculation_hit = calculation.hit;
@@ -30100,23 +30153,15 @@ static int dm2_runtime_attack_creature_at(
     g_dm2_last_wield_attack.final_damage = calculation.final_damage;
     g_dm2_last_wield_attack.skill_exp_awarded =
         calculation.skill_exp_awarded;
-    /* A valid source miss does not enter ATTACK_CREATURE and therefore does
-     * not apply HP.  It must remain a blocked collision: callers use this
-     * result to prevent the party from treating a failed WIELD as a hit. */
+    /* A valid source miss reaches ATTACK_CREATURE with zero damage. Keep it
+     * a blocked collision after that CAII event and the stamina adjustment. */
     if (!attack.hp_applied)
         return 0;
-    g_dm2_last_wield_attack.hp_applied = 1;
-
-    /* SKW_ATTACK_CREATURE calls SKW_ADJUST_SKILLS after a successful hit.
-     * The adjustment helper shares the session LCG with the damage path and
-     * owns both XP awards, level-up rolls, hero stats and redraw state. */
-    if (calculation.skill_exp_awarded > 0) {
-        int32_t level = dm2_v1_adjust_skills(
-            request.hero_index, request.skill_type,
-            calculation.skill_exp_awarded,
-            &dm2_runtime_adjust_skills_callbacks, rt);
-        g_dm2_last_wield_attack.skill_exp_applied = level >= 0;
+    if (!calculation.hit) {
+        g_dm2_last_wield_attack.hp_applied = 0;
+        return 0;
     }
+    g_dm2_last_wield_attack.hp_applied = 1;
 
     /* Keep an accumulator receipt even when the due creature timer has not
      * run yet.  This distinguishes a real source hit from a WIELD command

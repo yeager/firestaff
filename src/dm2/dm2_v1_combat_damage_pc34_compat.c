@@ -107,7 +107,9 @@ int dm2_v1_combat_attack_creature_source(
     int x, int y,
     int target_x, int target_y,
     DM2_V1_CalcAttackDamageReceipt *out_damage,
-    DM2_V1_CaiiAttackReceipt *receipt)
+    DM2_V1_CaiiAttackReceipt *receipt,
+    DM2_V1_AttackDamageEpilogueFn epilogue,
+    void *epilogue_context)
 {
     DM2_V1_CalcAttackDamageReceipt damage;
     DM2_V1_CalcAttackDamageRequest resolved;
@@ -126,9 +128,9 @@ int dm2_v1_combat_attack_creature_source(
             dm2_v1_combat_attack_damage_after_raw(
                 damage.raw_damage, resolved.hero_skill_level, rng,
                 &damage_path_entered);
-        (void)damage_path_entered;
         memset(&damage, 0, sizeof(damage));
         (void)dm2_v1_calc_player_attack_damage_receipt(&resolved, &damage);
+        damage.attack_damage_branch_entered = damage_path_entered;
     }
     /* The source consumes these draws only after a positive hit, and the
      * resistance draw only when the damage roll passes and the creature is
@@ -146,15 +148,17 @@ int dm2_v1_combat_attack_creature_source(
         memset(&damage, 0, sizeof(damage));
         (void)dm2_v1_calc_player_attack_damage_receipt(&resolved, &damage);
     }
-    if (out_damage) *out_damage = damage;
-    if (!damage.valid || damage.fail_closed || !damage.hit)
-    {
+    if (!damage.valid || damage.fail_closed) {
+        if (out_damage) *out_damage = damage;
         return damage.valid && !damage.fail_closed;
     }
+    if (epilogue && !epilogue(epilogue_context, &resolved, &damage, rng))
+        return 0;
+    if (out_damage) *out_damage = damage;
     return dm2_v1_caii_attack_creature(
         pool_set, dungeon, caii, queue, rng, map_id, game_tick,
         request->creature_record, x, y, target_x, target_y, 0x200du,
-        request->power_base, damage.final_damage, receipt);
+        request->power_base, damage.hit ? damage.final_damage : 0, receipt);
 }
 
 int dm2_v1_calc_player_attack_damage_receipt(

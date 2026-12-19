@@ -70,10 +70,11 @@ rolls: Firestaff now draws `RAND16(strength / 2 + 1)`, subtracts AI
 fixture pass with this order. The source-owned combat bridge now applies the
 raw-damage fallback, final randomization and skill check in source order. The
 bounded random helper now applies `RAND16` to the truncated 16-bit source
-value before its modulus. Focused helper, drops and real-media miss tests pass;
-the fixture does not exercise a successful-hit branch. Source stamina changes,
-the creature-flag damage shift, and verified creature HP/XP changes remain
-open.
+value before its modulus. The runtime now adjusts skill XP, then applies the
+source success/miss stamina cost before the CAII event. Focused helper, drops
+and real-media miss tests pass; the fixture does not exercise a successful-hit
+branch. The final creature-flag damage shift and verified creature HP/XP
+changes remain open.
 
 Undestroyable targets (`Defense == 0xff`) and nonmaterial targets without
 WIELD field 15 set are rejected before the hit and dexterity RNG draws. The
