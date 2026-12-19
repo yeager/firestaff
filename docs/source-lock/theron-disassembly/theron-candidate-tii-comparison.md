@@ -120,3 +120,10 @@ $2040/$2041 at frame 4400 instead of retaining `02,03`. The subsequent
 $C490/$C4A0 pose copy and frame-4450 raster differed. Native movement
 parity for this input sequence remains unverified. The private trace and
 image receipts remain outside the repository.
+
+The native foreground continuation now checks the saved stream pointer
+and regional return chain before entering the System Card input poll at
+$E063. The JP and US source-backed tests cover the call, the first poll
+step, and rejection of a crossed outer frame. Separate tests cover the
+display toggle, graphics return, and scale handoff. These checks do not
+yet establish a playable dungeon or movement parity.
