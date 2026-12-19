@@ -113,12 +113,16 @@ static void run(const char *path,const char *md5,bool jp)
     uint8_t v;
     assert(theron_v1_scene_cold_bus_read(&b,0x4f8e,&v) && v==0x34);
     assert(theron_v1_scene_cold_bus_read(&b,0x4f8d,&v) && v==0x12);
-    /* The restored descriptor now feeds the selected display row and
-     * leaves the three saved bytes for the drawing call. */
+    /* The restored descriptor feeds the selected display row. */
     unsigned prefix_steps=0;
     uint16_t draw=jp ? 0x5197 : 0x5161;
     while (c.pc!=draw && prefix_steps++<100u) (void)step(&b,&c);
     assert(c.pc==draw && c.sp==(uint8_t)(initial.sp-1u));
+    assert(step(&b,&c)==7 && c.pc==(jp ? 0x565a : 0x55e0));
+    unsigned draw_steps=0;
+    while (c.pc!=(jp ? 0x519a : 0x5164) && draw_steps++<1024u)
+        (void)step(&b,&c);
+    assert(c.pc==(jp ? 0x519a : 0x5164));
     assert(theron_v1_scene_cold_bus_read(&b,0x2006,&v));
     assert(theron_v1_scene_cold_bus_read(&b,0x2007,&v));
     /* The direct retry-work caller has a single return word below
