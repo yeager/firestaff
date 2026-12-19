@@ -1269,6 +1269,30 @@ the viewport renderer and the complete actuator animation cases remain open.
 
 # Firestaff TODO — DM2
 
+2026-12-19 SKProject v5 push/pull source re-audit (repository HEAD
+`834f117e2c10ba9b000cbf937da9ce1670889442`):
+`skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION` tests the candidate party step and
+`DM2_IS_CREATURE_MOVABLE_THERE`, then highlights a valid arrow. It does not
+test whether the party can lift the creature. On the following viewport
+click, `skevents.cpp::DM2_CLICK_VWPT` calls
+`DM2_PUSH_PULL_RIGID_BODY`; that function resolves the selected direction,
+checks the creature destination, runs `DM2_move_12b4_099e` (including its
+stamina effects), publishes the displacement context, then enters
+`DM2_PERFORM_MOVE`. The six pointer zones map to push direction offsets
+`[0,+1,+2,+2,+2,-1]`, movement parameters `[3,3,4,5,6,3]`, and squad turn modes
+`[0,2,1,0,2,1]`, all relative to the party's facing. Firestaff currently has
+the source-shaped preview checks, but the production C080 click path only
+cancels the armed preview; `dm2_v1_push_pull_rigid_body` is not wired to the
+live transaction. Keep push/pull gameplay open until the party movement,
+creature record relocation, lift/stamina result, and turn are committed in
+source order. Preserve source RNG/stamina and the command-specific creature
+relocation on ordinary gameplay rejection; use rollback only for a technical
+partial-write failure that would corrupt party state or DB4 ownership. Do not
+gate preview arrows on party strength. References: SKWINSPX v5
+`skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`,
+`skevents.cpp::DM2_CLICK_VWPT` and `DM2_PUSH_PULL_RIGID_BODY`,
+`skmove.cpp::DM2_PERFORM_MOVE`.
+
 2026-12-17 DM2 push/pull HUD materials: the source-native HUD plan can now
 rebuild all six arrows from INTERFACE_GENERAL/3 fields 14, 16, 18, 20, 22,
 and 24, and use the following field for the selected arrow. Renderer
@@ -1285,11 +1309,12 @@ playable yet. References: SKProject `skguidrw.cpp` (`DRAW_ARROW_PANEL`,
 `skevents.cpp` (`DM2_CLICK_VWPT`, `DM2_PUSH_PULL_RIGID_BODY`). Source arming
 starts from an opaque center hit on the front creature when AI flag bit 0 is
 set and weight is not `0xff`; pointer preview checks the proposed creature
-destination before highlighting an arrow. The source also runs
-`DM2_move_12b4_099e` to determine whether the party can lift the creature;
-that check is not yet bound to the preview. The remaining gameplay gap is
-dispatching the selected arrow through the authenticated record transaction
-and source `PERFORM_MOVE` consequences.
+destination before highlighting an arrow. On click, the source runs
+`DM2_move_12b4_099e` to determine whether the party can lift the creature and
+applies stamina effects before entering `PERFORM_MOVE`. That lift check is a
+click-time gate, not a preview gate. The remaining gameplay gap is dispatching
+the selected arrow through the authenticated record transaction and source
+`PERFORM_MOVE` consequences.
 
 2026-12-17 DM2 push/pull pointer zones: added a source-shaped geometry helper
 for `CHANCE_TABLE_OPERATION`, including the 20-pixel horizontal and 15-pixel
