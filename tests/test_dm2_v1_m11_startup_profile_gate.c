@@ -2547,7 +2547,7 @@ static void check_incomplete_required_files_block_m11(const char* label,
     char path[512];
     DM2_V1_BootProfile preflight;
     M11_GameLaunchSpec spec;
-    M11_GameViewState view;
+    static M11_GameViewState view;
 
     expect_true(make_temp_dm2_root(root, dm2_dir),
                 "created isolated DM2 incomplete-data root");
@@ -2871,7 +2871,7 @@ int main(void) {
     const char* data_dir = dm2_data_dir();
     DM2_V1_BootProfile preflight;
     M11_GameLaunchSpec spec;
-    M11_GameViewState view;
+    static M11_GameViewState view;
     M11_BootProbeReceipt boot_receipt;
     DM2_V1_BootStartupHostViewReceipt host_view_receipt;
     DM2_V1_BootStartupPackagedFullStartReceipt full_start_package;
@@ -9591,7 +9591,7 @@ int main(void) {
                     fixture->party.hero[poison_actor].damagesuffered = 0;
                     memset(&tick_generator_timer, 0, sizeof(tick_generator_timer));
                     {
-                        const uint16_t generator_word = (uint16_t)(3u << 10);
+                        const uint16_t generator_word = (uint16_t)((3u << 10) | 2u);
                         uint8_t *generator = dm2_v1_record_pool_address_mut(
                             &fixture->record_pools, (int16_t)generator_word);
                         if (generator) {
@@ -10194,7 +10194,10 @@ int main(void) {
                                     &commit_tick_receipt) == 1 &&
                                     commit_tick_receipt.type_tally[
                                         DM2_V1_TIMER_RESURRECTION] > 0 &&
-                                    commit_tick_receipt.handler_rejected_count == 0 &&
+                                    commit_tick_receipt.type_dispatched_tally[
+                                        DM2_V1_TIMER_RESURRECTION] > 0 &&
+                                    commit_tick_receipt.type_rejected_tally[
+                                        DM2_V1_TIMER_RESURRECTION] == 0 &&
                                     dm2_v1_dungeon_get_first_thing(
                                         (const DM2_V1_DungeonData *)commit_profile->dungeon_data,
                                         commit_map, altar_fixture_x,
@@ -10265,7 +10268,10 @@ int main(void) {
                                 &commit_tick_receipt) == 1 &&
                                 commit_tick_receipt.type_tally[
                                     DM2_V1_TIMER_TICK_GENERATOR] > 0 &&
-                                commit_tick_receipt.handler_rejected_count == 0,
+                                commit_tick_receipt.type_dispatched_tally[
+                                    DM2_V1_TIMER_TICK_GENERATOR] > 0 &&
+                                commit_tick_receipt.type_rejected_tally[
+                                    DM2_V1_TIMER_TICK_GENERATOR] == 0,
                             "DM2 continues the source tick generator atomically in runtime order");
             }
             memset(&ench_power_timer, 0, sizeof(ench_power_timer));
@@ -10285,7 +10291,10 @@ int main(void) {
                             &commit_tick_receipt) == 1 &&
                             commit_tick_receipt.type_tally[
                                 DM2_V1_TIMER_ENCH_POWER] > 0 &&
-                            commit_tick_receipt.handler_rejected_count == 0 &&
+                            commit_tick_receipt.type_dispatched_tally[
+                                DM2_V1_TIMER_ENCH_POWER] > 0 &&
+                            commit_tick_receipt.type_rejected_tally[
+                                DM2_V1_TIMER_ENCH_POWER] == 0 &&
                             dm2_v1_runtime_get_source_hero_state(
                                 0u, &ench_power_after) == 1 &&
                             ench_power_after.ench_power ==
@@ -10353,7 +10362,10 @@ int main(void) {
                             &commit_tick_receipt) == 1 &&
                             commit_tick_receipt.type_tally[
                                 DM2_V1_TIMER_LIGHT] > 0 &&
-                            commit_tick_receipt.handler_rejected_count == 0,
+                            commit_tick_receipt.type_dispatched_tally[
+                                DM2_V1_TIMER_LIGHT] > 0 &&
+                            commit_tick_receipt.type_rejected_tally[
+                                DM2_V1_TIMER_LIGHT] == 0,
                         "DM2 advances source 0x46 LIGHT and owns its requeue");
             memset(commit_framebuffer, 0, sizeof(commit_framebuffer));
             memset(&commit_render_receipt, 0, sizeof(commit_render_receipt));

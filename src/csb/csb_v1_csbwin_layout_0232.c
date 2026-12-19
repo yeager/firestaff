@@ -151,15 +151,18 @@ int csb_v1_csbwin_layout_0232_select_light_palette(
         experience_multiplier < 0) return 0;
     if (experience_multiplier == 0) return 1;
     memcpy(sorted, torch_charges, sizeof(sorted));
-    /* F0337 partially sorts all eight hand slots and consumes the five
-     * strongest values with weights 64, 32, 16, 8 and 4. */
-    for (i = 0; i < 5; ++i) {
+    /* F0337 sorts four entries, then consumes the first five entries.
+     * The fifth is the first remaining entry, not necessarily the strongest
+     * of the remaining four. */
+    for (i = 0; i < 4; ++i) {
         int j;
         for (j = i + 1; j < 8; ++j) {
             if (sorted[j] > sorted[i]) {
                 uint8_t temp = sorted[i]; sorted[i] = sorted[j]; sorted[j] = temp;
             }
         }
+    }
+    for (i = 0; i < 5; ++i) {
         if (sorted[i] != 0u) {
             const unsigned shift = (unsigned)(6 - i);
             total_light += (int)(((uint16_t)(layout->torch_light_power[sorted[i] & 15u] << shift)) >> 6);

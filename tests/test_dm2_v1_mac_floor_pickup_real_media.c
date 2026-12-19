@@ -49,14 +49,26 @@ int main(void)
 
     profile = (DM2_V1_BootProfile *)state.dm2BootProfile;
     dungeon = profile ? (DM2_V1_DungeonData *)profile->dungeon_data : NULL;
-    /* Retail Mac DB10 0x2831 is the first record on map 9 (1,6).  The
-     * authenticated floor square (1,7) faces it north; no fixture item is
-     * added to either record graph. */
+    /* Retail Mac DB10 0x2831 is the first record on map 9 (1,6). No
+     * fixture item is added to either record graph. */
     if (!dungeon || !dungeon->record_graph_complete ||
         dm2_v1_dungeon_get_square_type(dungeon, 9, 1, 7) != 1 ||
         dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) != 0x2831 ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto fail;
     dm2_v1_runtime_set_position(9, 1, 7, 0);
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(&state, frame, 320, 200);
+    /* SKProject c_gui_vp.cpp:3961-4002 draws the direction-0 front item
+     * without a click zone. */
+    for (int y = 40; y < 176; ++y)
+        for (int x = 0; x < 224; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1 &&
+                hit.object_id == 0x2831) goto fail;
+    dm2_v1_runtime_set_position(9, 1, 6, 0);
+    state.dm2State.party_x = 1;
+    state.dm2State.party_y = 6;
+    state.dm2State.party_dir = 0;
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(&state, frame, 320, 200);
     memset(&hit, 0, sizeof(hit));
@@ -105,6 +117,10 @@ int main(void)
     M11_GameView_Draw(&state, frame, 320, 200);
     if (dm2_v1_runtime_route_viewport_click(click_x, click_y, &hit) &&
         hit.accepted && hit.object_id == 0x2831) goto fail;
+    dm2_v1_runtime_set_position(9, 1, 7, 0);
+    state.dm2State.party_y = 7;
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(&state, frame, 320, 200);
     if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 7u, &rect7) ||
         !rect7.valid || rect7.rect.x != 0 || rect7.rect.y != 40)
         goto fail;

@@ -1,0 +1,15 @@
+#ifndef THERON_V1_STARTUP_CF3A_H
+#define THERON_V1_STARTUP_CF3A_H
+#include "theron_v1_scene_cold_host.h"
+/* Bank $6D, following the first object far return. Executes one source
+ * instruction up to $CF57 (next far JSR) or the $4622/$4628 return. */
+bool theron_v1_startup_cf3a_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* Nested $5D50/$5D52 target frame, after the far wrapper. */
+bool theron_v1_startup_5d50_frame(TheronV1SceneColdMappedBus *,uint8_t sp,
+    unsigned offset,bool jp);
+bool theron_v1_startup_5d50_target_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
+bool theron_v1_startup_5d50_resume(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
+#endif

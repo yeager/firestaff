@@ -479,6 +479,11 @@ int dm2_v1_runtime_game_load_candidate_view(
 int dm2_v1_runtime_game_load_candidate_query_nearest_creature(
     int16_t *io_x, int16_t *io_y, uint16_t direction,
     uint32_t *out_handle, DM2_V1_GameLoadSpatialQueryReceipt *out_receipt);
+/* Source DRAW_STATIC_OBJECT floor-item gate over the committed live world.
+ * Returns 0 when a required world/AI owner is unavailable; a completed
+ * empty search returns 1 with out_blocked set to zero. */
+int dm2_v1_runtime_floor_item_creature_blocks_click(
+    int map, int x, int y, uint16_t direction, int *out_blocked);
 int dm2_v1_runtime_game_load_candidate_classify_move(
     uint8_t move_command, int16_t source_x, int16_t source_y,
     int16_t target_x, int16_t target_y,
@@ -1849,6 +1854,13 @@ int dm2_v1_runtime_get_active_hand(void);
  * moneybox. Outputs are cleared on a missing or non-moneybox hand. */
 int dm2_v1_runtime_get_active_moneybox(uint16_t *out_object_id,
                                       uint8_t *out_container_cls2);
+/* Read the eye-held chest's first eight linked objects without mutation. */
+int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
+                                      uint16_t out_items[8]);
+/* Read the chest equipped in the selected action hand, independently of
+ * the cursor-hand preview. No record links are detached. */
+int dm2_v1_runtime_get_active_hand_chest(uint16_t *out_object_id,
+                                         uint16_t out_items[8]);
 /* Resolve SKProject LOAD_MISCITEM, GET_ITEM_ORDER_IN_CONTAINER, and
  * COUNT_BY_COIN_TYPES for that active moneybox. Arrays contain ten source
  * denomination rows; coin_order uses -1 for source slots with no currency. */
@@ -1898,6 +1910,8 @@ typedef struct {
 int dm2_v1_runtime_get_inventory_icon_source(
     uint8_t champion, uint8_t slot,
     DM2_V1_RuntimeInventoryIconSource *out_source);
+int dm2_v1_runtime_get_eye_held_chest_icon_source(
+    uint8_t slot, DM2_V1_RuntimeInventoryIconSource *out_source);
 /* SKW_DRAW_ITEM_SURVEY source identity for a live leader-hand record. Names
  * and graphics are resolved through the admitted DB record pool and GDAT.
  * image_field is 0xff when source animation state is not safely available. */

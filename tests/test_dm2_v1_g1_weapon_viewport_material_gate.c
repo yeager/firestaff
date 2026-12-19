@@ -163,10 +163,10 @@ int main(void)
               dm2_v1_viewport_static_object_cell_for_map(
                   10, 9, 0, 10, 10, &cell, &pass) == 1 &&
                   cell == 3 && pass == 17);
-        CHECK("D0 center has no generic static-object pass",
+        CHECK("D0 center uses the late player-tile static-object pass",
               dm2_v1_viewport_static_object_cell_for_map(
-                  10, 10, 0, 10, 10, &cell, &pass) == 0 &&
-                  cell == -1 && pass == -1);
+                  10, 10, 0, 10, 10, &cell, &pass) == 1 &&
+                  cell == 0 && pass == 20);
         CHECK("DRAW_ITEM DB5 D1 north derives F0 rect, scale and slot zero",
               dm2_v1_viewport_static_object_source_plan(
                   3, 17, 0x10, 0, 0, 0, 0, 1u, 1u << 6, &static_plan) == 1 &&

@@ -13,9 +13,9 @@ save and reload before declaring parity.
 Continue the source-owned selector and callback paths from the latest
 strict JP and US replay boundaries. Verify dungeon scanout, movement,
 keyboard and mouse controls, and save and restore through the native
-frontend on original media. Inventory pointer targets currently cover only
-small boxes around observed sprite origins. General world targeting and
-full SDL inventory interaction remain open.
+frontend on original media. Inventory pointer targets cover the source
+selection marker's 16x16 rectangle. General world targeting and full SDL
+inventory interaction remain open.
 
 ## 2026-12-18 — continue the regional service and idle return
 
@@ -3804,3 +3804,187 @@ The live second-call stack has its own checked frame.
 
 Continue the scene calls through dungeon entry. Verify keyboard and
 mouse movement and game-driven save/reload.
+
+## 2026-12-19 — cold-start continuation
+
+The focused original-track suite passes 57 tests. The strict JP and US
+cold replays reach bank $6A:$D663/$D676 before any world movement. Continue
+that target and the remaining scene startup, then verify keyboard and mouse
+movement and game-driven save/reload.
+
+## 2026-12-19 — continue the object startup
+
+The strict JP and US cold replays now reach $D3FF in bank $6C after
+the $CF57 call. The bridge still needs to route the rest of the object
+geometry instructions. Continue to dungeon entry and verify live keyboard
+and mouse movement and game-driven save/reload.
+
+## 2026-12-19 — continue the scene reference branch
+
+Strict original JP/US replays reach $CC95/$CCA8 with MPR6=$6A and
+the saved $69 caller frame. Continue the $5179/$517E call and its
+following scene path. Dungeon entry, live keyboard and mouse movement,
+and game-driven save/reload remain unverified.
+
+## 2026-12-19 — continue the equal-type reference path
+
+Strict JP/US original replays reach $CC55/$CC68. Continue the
+equal-type branch and subsequent scene startup. Verify dungeon entry,
+live keyboard and mouse movement, and game-driven save/reload.
+
+## 2026-12-19 — continue the selected scene entry
+
+Strict JP/US original replays reach $CCB7/$CCCA with bank $6B mapped
+in slot 3. Continue the selected entry and verify native dungeon entry,
+live keyboard and mouse movement, and game-driven save/reload.
+
+## 2026-12-19 — continue the selected gateway
+
+Strict original replays reach $453A/$4540 after slot selection and
+occupancy recheck. Continue the inline-bank gateway and verify dungeon
+entry, live keyboard and mouse movement, and game-driven save/reload.
+
+## 2026-12-19 — continue the selected object scene
+
+Strict original replays reach $D81B/$D82E after the inline-bank
+gateway and the selected slot stores. Continue the $D663/$D676 call
+and verify dungeon entry, live keyboard and mouse movement, and
+game-driven save/reload.
+
+## 2026-12-19 — continue the selected object arithmetic
+
+Strict original JP/US replays reach $5D9D/$5D9F from the selected
+$D663/$D676 routine. Continue the nested far call and subsequent scene
+initialization. Verify native dungeon entry, live keyboard and mouse
+movement, and game-driven save/reload.
+
+## 2026-12-19 — continue the selected direction reader
+
+Strict original JP/US replays reach $51C5/$51CA from the selected
+$54AB/$54AD direction routine. Continue the reader and remaining scene
+initialization. Verify native dungeon entry, live keyboard and mouse
+movement, and game-driven save/reload.
+
+## 2026-12-19 — resume the selected far return
+
+Strict original JP/US replays reach $5DA2/$5DA4 after the selected
+direction lookup and MPR4 mapping. Continue the far return and scene
+initialization. Verify native dungeon entry, live keyboard and mouse
+movement, and game-driven save/reload.
+
+## 2026-12-19 — continue the selected reference call
+
+Strict original JP/US replays reach $5148/$514D after the selected scene
+far call. Continue the reference builder and its return, then verify native dungeon entry,
+live keyboard and mouse movement, and game-driven save and reload.
+
+## 2026-12-19 — validate the JP file-manager write layout
+
+The bounded System Card write accepts the source-observed JP $0193-byte
+payload for an existing DMS-SG.001 $01A9 record. Verify the $01A3 record
+creation and reload consumers, and bind the actual file-manager overlay
+and caller before claiming game-driven save and reload.
+
+Strict original JP/US replays now reach the recursive $5142/$5147 builder
+after the alternate lookup. Continue the recursive builder with its
+original caller frame.
+
+## 2026-12-19 — continue the gateway return
+
+Strict original JP/US replays reach $CC9A/$CCAD after the selected scene
+tail. Continue the gateway return and subsequent scene initialization.
+Verify native dungeon entry, live keyboard and mouse movement, and
+game-driven save and reload. The original recruitment capture does not
+establish a progressed backup save.
+
+Strict JP/US replays now reach $CD3F/$CD52 through the selected gateway.
+Continue the callee and its selected return frame. The System Card tests
+cover JP-sized creation and prefix readback with authentic payloads.
+Bind the live game file-manager caller and verify a progressed save and
+reload.
+
+## 2026-12-19 — continue after the selected index return
+
+Strict original replays reach $CDA1/$CDB4 after the neighbor index
+returns. Continue the caller and scene initialization. The natural motion
+receipt establishes same-frame input compatibility for one position copy;
+the exact guest branch, native dungeon play and game-driven save and
+reload still require verification.
+
+## 2026-12-19 — continue the selected slot call
+
+Strict original JP/US replays reach $5D8B/$5D8D after the reference
+index and slot loop. Continue the selected child gateway and its return,
+then verify native dungeon entry, live movement and a game-driven save
+and reload.
+
+## 2026-12-19 — continue the selected slot target
+
+Strict original JP/US replays reach $6E:$CA9A through the selected
+$5D8B/$5D8D wrapper. Adapt the target body to its selected caller frame.
+Native dungeon play and a progressed save and reload remain open.
+
+Strict original JP/US replays reach $CAA2 in the selected slot target.
+Continue its branches and callees with the selected caller frame.
+
+
+## 2026-12-19 — continue after the selected tile builder
+
+Strict original JP and US replays reach $CACA. Continue the selected
+slot after the builder returns, then verify native dungeon entry,
+keyboard and mouse movement, and a game-driven save and reload.
+
+
+## 2026-12-19 — continue the ground lookup caller
+
+Strict original JP and US replays reach $4FC2/$4FC7 from $CACA. Bind
+the existing ground lookup owner to this caller and verify the return.
+Native dungeon play and game-driven save and reload remain open.
+
+
+## 2026-12-19 — continue the selected mapper
+
+Strict original JP and US replays reach $CAE1 after the selected square
+call. Continue the mapper and slot loop, then verify native dungeon
+entry, live controls and a game-driven save and reload.
+
+
+## 2026-12-19 — continue selected comparisons
+
+Strict original JP and US replays reach $CAE6 after the mapper.
+Continue the selected comparisons and subsequent square call. Native
+dungeon play and a game-driven save and reload remain unverified.
+
+
+## 2026-12-19 — continue the selected comparison loop
+
+Strict original JP and US replays reach $CBAA. Continue the mismatch
+loop and matching square call, then verify native dungeon play and
+game-driven save and reload.
+
+## 2026-12-19 — continue the selected slot tail
+
+Strict original JP and US replays reach $CBE1 after the second tile
+lookup and the comparison loop. Continue the matching and mismatching
+slot paths and their projector handoffs. Native dungeon entry, live
+keyboard and mouse movement, and game-driven save and reload remain open.
+
+## 2026-12-19 — continue the regional slot return
+
+Strict original JP and US replays reach $CBCB and $CBDE respectively in
+bank $6A. Continue the selected scene tail and its next source-bound call.
+Interactive dungeon entry, live controls and a game-driven save and reload
+remain unverified.
+
+## 2026-12-19 — continue file-manager slot selection
+
+The source-bound empty-slot wait and full directory write have focused
+original-media coverage. Continue the cursor movement and selection
+handoffs. Verify a game-driven save, reload and native dungeon controls.
+
+## 2026-12-19 — continue the selected far call
+
+Strict original JP and US replays reach $CE02/$CE15 after the selected
+slot type and pointer paths. Continue the $45DD/$45E3 far-call wrapper
+and its inline descriptor. Verify native dungeon entry, live keyboard
+and mouse movement, and a game-driven save and reload.

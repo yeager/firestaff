@@ -73,8 +73,16 @@ static TheronV1BmWriteResult run(uint16_t vector,
                 return THERON_V1_BM_WRITE_UNSUPPORTED;
             record=end; create=true;
         } else if (offset>word(ram+record)-16u ||
-            length!=word(ram+record)-16u-offset)
-            return THERON_V1_BM_WRITE_UNSUPPORTED;
+            length!=word(ram+record)-16u-offset) {
+            /* The JP file manager writes $0193 bytes. If an existing
+             * DMS-SG.001 record has the US $0199-byte transport layout,
+             * System Card 3 retains its size and six trailing bytes.
+             * Admit only that exact named, zero-offset short write. */
+            static const uint8_t theron_name[12]={0,0x0b,'D','M','S','-','S','G','.','0','0','1'};
+            if (offset || length!=0x193u || word(ram+record)!=0x1a9u ||
+                memcmp(name,theron_name,sizeof theron_name))
+                return THERON_V1_BM_WRITE_UNSUPPORTED;
+        }
     }
     if (preflight) return THERON_V1_BM_WRITE_WAIT;
     uint8_t saved[8]; memcpy(saved,b->mpr,8);

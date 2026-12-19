@@ -1,6 +1,6 @@
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v1_f0169_native.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
-#include "redmcsb_f0952_japanese_print_pc34_compat.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -140,22 +140,15 @@ int csb_v1_f31j_unpack_f0168_text(
 int csb_v1_f31j_scroll_lines(const uint8_t *text, size_t size, int anchor_y,
     CSB_V1_F31JScrollLine *lines, size_t capacity, size_t *out_count)
 {
-    size_t length = 0u, start = 0u, count = 0u, visual = 1u, i;
+    size_t length = 0u, start = 0u, count = 0u, visual;
     int baseline;
     if (out_count) *out_count = 0u;
     if (!text || !size || !lines || !capacity || !out_count ||
         anchor_y < -1024 || anchor_y > 1024) return 0;
     while (length < size && text[length]) ++length;
     if (!length || length == size || length > 511u) return 0;
-    /* F0341 counts from the first separator, excluding a final blank line. */
-    for (i = 0u; i < length && text[i] != '\n'; ++i) {}
-    if (i < length) {
-        size_t j;
-        for (j = i + 1u; j < length; ++j) if (text[j] == '\n') ++visual;
-        if (text[length - 1u] != '\n') ++visual;
-        else if (length >= 2u && text[length - 2u] == '\n' && visual > 1u)
-            --visual;
-    }
+    visual = (size_t)csb_v1_f0341_scroll_center_lines((const char *)text);
+    if (!visual) return 0;
     /* F0341 F31J: -(((17 * lines) - G2341 - 1) >> 1) + 16;
      * G2341 is zero. Keep the odd-line rounding from the source. */
     baseline = anchor_y - (int)((17u * visual - 1u) >> 1) + 16;
@@ -390,13 +383,8 @@ int csb_v1_f31j_inscription_raster(
                     if (i >= r.output_size || !f31j_sjis_trail(row[i])) return 0;
                     trail = row[i++]; g->w = 16;
                 } else g->w = 8;
-                /* F0952 P31J_GAME uses G2216 for JIS 7423 (Shift-JIS EA A1),
-                 * before consulting the system font. */
-                if (lead == 0xeau && trail == 0xa1u) {
-                    memcpy(g->bits, redmcsb_f0952_p31j_game_7423_pattern_pc34_compat(),
-                           sizeof(g->bits));
-                } else if (!glyph_provider ||
-                           !glyph_provider(context, lead, trail, g->bits)) {
+                if (!glyph_provider ||
+                    !glyph_provider(context, lead, trail, g->bits)) {
                     return 0;
                 }
                 g->h = 16; g->y = anchor_y[line] - 15;
@@ -485,7 +473,7 @@ int csb_v1_fmtowns_entrance_primary_command_at_point(
     const uint8_t *layout, size_t size, int x, int y)
 {
     static const struct { uint16_t point, box; int command; } zones[] = {
-        {407, 406, 200}, {434, 433, 216}, {411, 410, 203}
+        {407, 406, 200}, {409, 408, 202}, {434, 433, 216}, {411, 410, 203}
     };
     CSB_V1_LayoutRecordView root, screen, box, point;
     size_t i;
@@ -497,7 +485,7 @@ int csb_v1_fmtowns_entrance_primary_command_at_point(
         x < 0 || y < 0 || x >= root.data1 || y >= root.data2)
         return 0;
     /* ReDMCSB COMMAND.C:346-350 (G0445) maps C407 to C200 and
-     * C434 to C216 and C411 to M567. COORD.C:2115-2180,2451-2485
+     * C409 to M566, C434 to C216 and C411 to M567. COORD.C:2115-2180,2451-2485
      * (F0635/F0637)
      * clips each point-anchored box to its parent.
      * F31E and F31J have different vertical positions and heights. */
@@ -1263,17 +1251,21 @@ int csb_v1_f31e_scroll_glyph_pc34(unsigned char glyph)
     return glyph;
 }
 
-int csb_v1_f31e_scroll_center_lines_pc34(const char *text)
+int csb_v1_f0341_scroll_center_lines(const char *text)
 {
     size_t length;
     int count = 1;
     if (!text || !(length = strlen(text)) || length > 511u) return 0;
-    for (size_t i = 0; i + 1u < length; ++i)
-        if (text[i] == '\n') ++count;
-    /* PANEL.C F0341:984-1004 decrements its count when the
-     * final two characters are line feeds. */
-    if (length >= 2u && text[length - 1u] == '\n' &&
-        text[length - 2u] == '\n') --count;
+    /* F0341 clears its first separator before examining the last two bytes. */
+    const char *first = strchr(text, '\n');
+    if (first) {
+        const char *tail = first + 1;
+        size_t remaining = strlen(tail);
+        for (size_t i = 0; i < remaining; ++i)
+            if (tail[i] == '\n') ++count;
+        if (!remaining || tail[remaining - 1u] != '\n') ++count;
+        else if (remaining >= 2u && tail[remaining - 2u] == '\n') --count;
+    }
     return count;
 }
 
@@ -2401,6 +2393,35 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
                      DM1_V1_SQUARE_ASPECT_FRONT_WALL_ORNAMENT_PC34]; break;
         default: selected_ordinal = aspects[
                      DM1_V1_SQUARE_ASPECT_LEFT_WALL_ORNAMENT_PC34]; break;
+        }
+        /* ReDMCSB DUNGEON.C F0171 (lines 2437-2462) calls F0170
+         * separately for each face. Aztec and Megamax
+         * evaluate F0169 with 16-bit unsigned int intermediates. The
+         * shared PC helper above uses 32-bit intermediates for F31. */
+        if (runtime->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+            runtime->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            runtime->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+            runtime->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+            runtime->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            runtime->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            const int count = dungeon->map_random_wall_ornament_count[
+                runtime->current_level];
+            const int allowed = raw_square & wall_flag_by_direction[wall_cell];
+            const int source_y = (map_y + 1) * (wall_cell + 1);
+            const unsigned index = csb_v1_f0169_native_index(
+                (uint16_t)(2000 + map_x * 32 + source_y),
+                (uint16_t)(3000 + runtime->current_level * 64 +
+                    dungeon->level_widths[runtime->current_level] +
+                    dungeon->level_heights[runtime->current_level]),
+                dungeon->ornament_random_seed, 1);
+            selected_ordinal = allowed && index < (unsigned)count
+                ? (int)index + 1 : 0;
+            if ((map_x < 0 || map_y < 0 ||
+                 map_x >= dungeon->level_widths[runtime->current_level] ||
+                 map_y >= dungeon->level_heights[runtime->current_level]) &&
+                dm1_v1_dungeon_is_wall_ornament_an_alcove_pc34(
+                    selected_ordinal - 1, alcove_local_indices, alcove_count))
+                selected_ordinal = 0;
         }
         if (selected_ordinal <= 0 || selected_ordinal >
             dungeon->map_wall_ornament_count[runtime->current_level]) {

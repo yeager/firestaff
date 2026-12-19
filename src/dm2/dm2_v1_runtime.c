@@ -6987,6 +6987,158 @@ int dm2_v1_runtime_game_load_candidate_query_nearest_creature(
         out_handle, out_receipt);
 }
 
+typedef struct {
+    DM2_V1_RuntimeState *runtime;
+    const DM2_V1_CaiiSourceOwner *ai_source;
+    const DM2_V1_AssetLoader *assets;
+    DM2_V1_SkprojectCreatureAISpec spec;
+    int failed;
+} DM2_RuntimeFloorCreatureQuery;
+
+static int32_t dm2_runtime_floor_creature_at(int16_t x, int16_t y, void *user)
+{
+    DM2_RuntimeFloorCreatureQuery *query = user;
+    DM2_V1_RuntimeState *rt = query ? query->runtime : NULL;
+    const DM2_V1_DungeonData *dungeon = rt && rt->boot
+        ? (const DM2_V1_DungeonData *)rt->boot->dungeon_data : NULL;
+    if (!rt || !dungeon || x < 0 || y < 0 ||
+        rt->dungeon_level < 0 || rt->dungeon_level >= dungeon->level_count ||
+        x >= dungeon->level_widths[rt->dungeon_level] ||
+        y >= dungeon->level_heights[rt->dungeon_level]) return -1;
+    return dm2_v1_get_creature_at(&rt->record_pools, dungeon,
+                                   rt->dungeon_level, x, y);
+}
+
+static const uint8_t *dm2_runtime_floor_creature_record(
+    uint16_t handle, uint16_t *out_size, void *user)
+{
+    DM2_RuntimeFloorCreatureQuery *query = user;
+    const DM2_V1_RecordPool *pool;
+    if (out_size) *out_size = 0u;
+    if (!query || !query->runtime ||
+        dm2_v1_record_handle_pool((int16_t)handle) != 4) return NULL;
+    pool = &query->runtime->record_pools.pools[4];
+    if (!pool->bytes || pool->record_size < 16) return NULL;
+    if (out_size) *out_size = (uint16_t)pool->record_size;
+    return dm2_v1_record_pool_address(&query->runtime->record_pools,
+                                       (int16_t)handle);
+}
+
+static const DM2_V1_SkprojectCreatureAISpec *
+dm2_runtime_floor_creature_ai(uint8_t type, void *user)
+{
+    DM2_RuntimeFloorCreatureQuery *query = user;
+    const DM2_AIDefinition *ai = NULL;
+    if (!query || !dm2_v1_caii_source_owner_ai_spec_def(
+            query->ai_source, type, &ai) || !ai) {
+        if (query) query->failed = 1;
+        return NULL;
+    }
+    query->spec.word30 = ai->w30;
+    query->spec.word32 = ai->w32;
+    query->spec.word34 = (uint16_t)ai->b34 | ((uint16_t)ai->b35 << 8);
+    return &query->spec;
+}
+
+static uint16_t dm2_runtime_floor_creature_pos(
+    const uint8_t *record, uint16_t record_size, uint8_t rotation,
+    void *user)
+{
+    DM2_RuntimeFloorCreatureQuery *query = user;
+    const DM2_V1_RecordPool *pool;
+    uintptr_t base, address;
+    size_t offset, span, index;
+    uint8_t pos = 0x0cu;
+    if (!query || !query->runtime || !record || record_size < 16u) return pos;
+    pool = &query->runtime->record_pools.pools[4];
+    if (!pool->bytes || pool->record_size < 16 || pool->record_count <= 0) {
+        query->failed = 1;
+        return pos;
+    }
+    base = (uintptr_t)pool->bytes;
+    address = (uintptr_t)record;
+    span = (size_t)pool->record_count * (size_t)pool->record_size;
+    if (address < base || address - base >= span) {
+        query->failed = 1;
+        return pos;
+    }
+    offset = (size_t)(address - base);
+    index = offset / (size_t)pool->record_size;
+    if (offset % (size_t)pool->record_size != 0 ||
+        index > DM2_V1_RECORD_INDEX_MASK ||
+        !dm2_v1_game_load_query_creature_5x5_pos(
+            &query->runtime->record_pools, &query->runtime->caii,
+            query->ai_source, query->assets,
+            (int16_t)((4u << 10) | (unsigned)index),
+            rotation, (uint32_t)query->runtime->tick_count, &pos))
+        query->failed = 1;
+    return pos;
+}
+
+static int dm2_runtime_floor_creature_q098d(
+    int16_t x, int16_t y, int16_t value, int16_t *out_x,
+    int16_t *out_y, void *user)
+{
+    (void)user;
+    return dm2_v1_skproject_098d_000f(x, y, value, out_x, out_y, NULL);
+}
+
+int dm2_v1_runtime_floor_item_creature_blocks_click(
+    int map, int x, int y, uint16_t direction, int *out_blocked)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_RuntimeFloorCreatureQuery query = {0};
+    const DM2_V1_GameLoadWorldOwner *world;
+    const DM2_V1_SksaveGameLoadOwner *save;
+    const DM2_V1_DungeonData *dungeon;
+    const uint8_t *record;
+    const DM2_AIDefinition *ai = NULL;
+    DM2_V1_SkprojectQuery1c9a03cfReceipt receipt;
+    int16_t qx = (int16_t)x, qy = (int16_t)y;
+    uint32_t handle = 0xffffu;
+    int floating = 0;
+
+    if (out_blocked) *out_blocked = 0;
+    if (!out_blocked || !rt->boot || !rt->record_pools_valid ||
+        !rt->caii_ready || direction >= 4u || map != rt->dungeon_level ||
+        !(dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
+        x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map])
+        return 0;
+    world = (const DM2_V1_GameLoadWorldOwner *)rt->boot->game_load_world_owner;
+    save = (const DM2_V1_SksaveGameLoadOwner *)rt->boot->sksave_game_load_source;
+    query.ai_source = world && world->caii_source.valid
+        ? &world->caii_source
+        : save && save->caii_source.valid ? &save->caii_source : NULL;
+    query.assets = dm2_v1_boot_asset_loader(rt->boot);
+    if (!query.ai_source || !query.assets || !query.assets->loaded) return 0;
+    query.runtime = rt;
+    (void)dm2_v1_skproject_query_1c9a_03cf(
+        &qx, &qy, direction, dm2_runtime_floor_creature_at,
+        dm2_runtime_floor_creature_record, dm2_runtime_floor_creature_ai,
+        dm2_runtime_floor_creature_pos, dm2_runtime_floor_creature_q098d,
+        &query, dm2_v1_table_1d2752, 4u, dm2_v1_table_1d62b0, 8u,
+        dm2_v1_table_1d62d0, 4u, dm2_v1_table_1d62e0, 4u,
+        dm2_v1_table_1d62e8, 4u, &handle, &receipt);
+    if (query.failed || !receipt.valid) return 0;
+    if (handle == 0xffffu) return 1;
+    record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)handle);
+    if (!record || !dm2_v1_caii_source_owner_ai_spec_def(
+            query.ai_source, record[4], &ai) || !ai) return 0;
+    floating = (ai->w10 & 0x0004u) != 0u;
+    if (!floating && record[5] != 0xffu) {
+        const uint8_t *slot;
+        if (!rt->caii.slots || record[5] >= rt->caii.capacity) return 0;
+        slot = rt->caii.slots + (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
+        floating = slot[0x1a] == 5u &&
+            (slot[0x1f] == 1u || slot[0x1f] == 2u);
+    }
+    /* SKULLWIN/c_gui_vp.cpp:3961-4002 admits the static floor zone for
+     * no creature, a floating creature, or AI W30 high-byte bit 0x20. */
+    *out_blocked = !floating && (ai->w30 & 0x2000u) == 0u;
+    return 1;
+}
+
 int dm2_v1_runtime_game_load_candidate_classify_move(
     uint8_t move_command, int16_t source_x, int16_t source_y,
     int16_t target_x, int16_t target_y,
@@ -8102,6 +8254,25 @@ static void dm2_runtime_admit_static_object_draw_item_material(
     }
 }
 
+static int dm2_runtime_project_static_item(
+    int map_x, int map_y, int party_dir, int party_x, int party_y,
+    DM2_V1_ViewportSpritePlacement *out)
+{
+    if (!out) return 0;
+    if (map_x == party_x && map_y == party_y) {
+        /* SKProject c_gui_vp.cpp:5416 calls DRAW_STATIC_OBJECT for cell 0
+         * after the distant cells. The source plan below owns final DRAW_ITEM
+         * placement; this seed only admits the sprite into that path. */
+        memset(out, 0, sizeof(*out));
+        out->visible = 1;
+        out->screen_x = 112;
+        out->screen_y = 98;
+        return 1;
+    }
+    return dm2_v1_viewport_project_map_to_sprite(
+        map_x, map_y, party_dir, party_x, party_y, out);
+}
+
 static void dm2_runtime_populate_g1_weapon_map_chip_items(
     const DM2_V1_RuntimeState *rt,
     DM2_V1_ViewportState *viewport,
@@ -8127,7 +8298,7 @@ static void dm2_runtime_populate_g1_weapon_map_chip_items(
         int source_cell;
         int source_pass;
 
-        if (!dm2_v1_viewport_project_map_to_sprite(
+        if (!dm2_runtime_project_static_item(
                 material->x, material->y, party_dir, party_x, party_y,
                 &placement)) {
             continue;
@@ -8401,7 +8572,7 @@ static void dm2_runtime_populate_g1_container_map_chip_items(
         int source_cell;
         int source_pass;
 
-        if (!dm2_v1_viewport_project_map_to_sprite(
+        if (!dm2_runtime_project_static_item(
                 material->x, material->y, party_dir, party_x, party_y,
                 &placement)) {
             continue;
@@ -8450,7 +8621,7 @@ static void dm2_runtime_populate_g1_misc_static_items(
         DM2_ItemSprite *dst;
         if (material->selector.category < 0x10u ||
             material->selector.category > 0x15u ||
-            !dm2_v1_viewport_project_map_to_sprite(
+            !dm2_runtime_project_static_item(
                 material->selector.x, material->selector.y,
                 party_dir, party_x, party_y, &placement)) continue;
         dst = &viewport->items[viewport->item_count++];
@@ -12283,6 +12454,7 @@ static int dm2_runtime_actuate_floor_mecha_timer(
     DM2_RuntimeFloorCreatureGeneratorContext generator_ctx;
     DM2_V1_CreatureGeneratorCallbacks generator_cb;
     DM2_V1_Party party_backup;
+    DM2_V1_MoveRecordToReceipt party_move_receipt;
     uint32_t inventory_backup[4][30];
     DM2_V1_DropRng rng_backup;
     DM2_V1_GameState *game;
@@ -12393,6 +12565,82 @@ static int dm2_runtime_actuate_floor_mecha_timer(
     if (!event.valid || event.fail_closed != 0 || generator_ctx.failed ||
         creature_killer_ctx.failed) {
         goto floor_mecha_reject;
+    }
+    if (event.floor_party_move_invoked) {
+        DM2_V1_DungeonData *dungeon =
+            (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+        int target_x = event.floor_party_move_x;
+        int target_y = event.floor_party_move_y;
+        int source_map, old_dir, target_dir, turns;
+
+        /* R_3BF83 tests bounds on the active timer map. On a map change it
+         * removes the party sentinel from its former map, loads the target
+         * map, then places the sentinel and rotates the squad. */
+        if (event.floor_party_move_invoked != 1 ||
+            event.actuators_dispatched != 1 || !game ||
+            !rt->source_party_valid ||
+            rt->dungeon_level != game->current_level ||
+            map < 0 || map >= dungeon->level_count ||
+            game->current_level < 0 ||
+            game->current_level >= dungeon->level_count ||
+            game->party_x < 0 || game->party_y < 0 ||
+            game->party_x >= dungeon->level_widths[game->current_level] ||
+            game->party_y >= dungeon->level_heights[game->current_level] ||
+            target_x < 0 || target_y < 0 ||
+            target_x >= dungeon->level_widths[map] ||
+            target_y >= dungeon->level_heights[map] ||
+            rt->source_party.heros_in_party < 0 ||
+            rt->source_party.heros_in_party > DM2_MAX_HEROES)
+            goto floor_mecha_reject;
+        old_dir = game->party_dir & 3;
+        source_map = game->current_level;
+        target_dir = (event.floor_party_move_direction +
+            (event.floor_party_move_relative ? old_dir : 0)) & 3;
+        memset(&party_move_receipt, 0, sizeof(party_move_receipt));
+        if (source_map != map &&
+            (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
+                &rt->timer_queue, (int16_t)0xffff,
+                (int16_t)game->party_x, (int16_t)game->party_y,
+                (int16_t)-1, (int16_t)-1, 0, source_map,
+                rt->tick_count, &party_move_receipt) ||
+             !party_move_receipt.valid || !party_move_receipt.is_party_move ||
+             party_move_receipt.fail_closed))
+            goto floor_mecha_reject;
+        memset(&party_move_receipt, 0, sizeof(party_move_receipt));
+        if (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
+                &rt->timer_queue, (int16_t)0xffff,
+                (int16_t)(source_map == map ? game->party_x : 0),
+                (int16_t)(source_map == map ? game->party_y : -1),
+                (int16_t)target_x, (int16_t)target_y,
+                (int16_t)target_dir, map, rt->tick_count,
+                &party_move_receipt) || !party_move_receipt.valid ||
+            !party_move_receipt.is_party_move ||
+            party_move_receipt.fail_closed)
+            goto floor_mecha_reject;
+        turns = (target_dir - old_dir) & 3;
+        for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+            rt->source_party.hero[i].partypos = (int8_t)(
+                (rt->source_party.hero[i].partypos + turns) & 3);
+            rt->source_party.hero[i].absdir = (int8_t)(
+                (rt->source_party.hero[i].absdir + turns) & 3);
+        }
+        rt->source_party.absdir = (int16_t)target_dir;
+        if (source_map != map) {
+            dm2_runtime_cancel_pending_on_party_map_change(rt, map);
+            game->current_level = map;
+            rt->dungeon_level = map;
+            rt->outdoor = dm2_v1_dungeon_is_outdoor(dungeon, map);
+            game->outdoor = rt->outdoor;
+        }
+        game->party_x = target_x;
+        game->party_y = target_y;
+        game->party_dir = target_dir;
+        rt->view_dir = target_dir;
+        if (source_map != map)
+            dm2_runtime_refresh_g1_map0_teleporter_transition(
+                rt, map, target_x, target_y);
+        dm2_runtime_refresh_map_transition_context(rt);
+        dm2_runtime_refresh_source_weather_zone(rt);
     }
     if (event.ornate_light_check_requested && game &&
         map == game->current_level) {
@@ -25778,6 +26026,21 @@ int dm2_v1_runtime_set_leader_hand_object(uint32_t object) {
     return 0;
 }
 
+/* SKW_REMOVE_OBJECT_FROM_HAND and SKW_TAKE_OBJECT change the cursor hand,
+ * not the active champion's equipped action hand. Keep that distinction
+ * inside CLICK_ITEM_SLOT while the public setter retains its load/fixture
+ * synchronization contract. */
+static int dm2_runtime_set_cursor_hand_object(DM2_V1_RuntimeState *rt,
+                                               uint32_t object)
+{
+    if (!rt || !rt->session_snapshot_valid || object > 0xffffu ||
+        (object != 0u && object != 0xffffu &&
+         !dm2_v1_record_pool_address(&rt->record_pools, (int16_t)object)))
+        return -1;
+    rt->leader_hand_object = object;
+    return 0;
+}
+
 typedef struct {
     DM2_V1_RuntimeState *runtime;
     int failed;
@@ -25904,7 +26167,7 @@ static int dm2_runtime_click_slot_remove_hand(void *context)
     if (!ctx || !ctx->runtime) return 0;
     item = (uint16_t)dm2_runtime_click_slot_held_item(context);
     actor = dm2_runtime_click_slot_event_hero(context);
-    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+    if (dm2_runtime_set_cursor_hand_object(ctx->runtime, 0xffffu) != 0) {
         ctx->failed = 1;
         return 0;
     }
@@ -25949,7 +26212,7 @@ static void dm2_runtime_click_slot_take_object(
         return;
     }
     actor = dm2_runtime_click_slot_event_hero(context);
-    if (dm2_v1_runtime_set_leader_hand_object((uint16_t)item) != 0 ||
+    if (dm2_runtime_set_cursor_hand_object(ctx->runtime, (uint16_t)item) != 0 ||
         !dm2_runtime_click_item_slot_apply_bonus(
             ctx, actor, (uint16_t)item, -1, 1)) {
         ctx->failed = 1;
@@ -25961,21 +26224,13 @@ static void dm2_runtime_click_slot_equip_item(
 {
     DM2_RuntimeClickItemSlotContext *ctx = context;
     DM2_V1_RuntimeState *rt;
-    int active, hand;
     if (!ctx || !(rt = ctx->runtime) || hero < 0 || hero >=
         rt->source_party.heros_in_party || slot < 0 || slot >= 30 || item < 0) {
         if (ctx) ctx->failed = 1;
         return;
     }
-    active = rt->source_party.curacthero - 1;
-    hand = rt->source_party.curactmode;
-    if (hero == active && slot == hand) {
-        if (dm2_v1_runtime_set_leader_hand_object((uint16_t)item) != 0) {
-            ctx->failed = 1;
-            return;
-        }
-    } else if (dm2_v1_runtime_set_champion_inventory_object(
-                   (uint8_t)hero, (uint8_t)slot, (uint16_t)item) != 0) {
+    if (dm2_v1_runtime_set_champion_inventory_object(
+            (uint8_t)hero, (uint8_t)slot, (uint16_t)item) != 0) {
         ctx->failed = 1;
         return;
     }
@@ -29900,6 +30155,110 @@ static bool dm2_runtime_inventory_icon_item_fits(void *context,
             loader, cls1, cls2, slot, 0, 0, &fit) || !fit.accepted)
         return false;
     return fit.result != 0u;
+}
+
+static int dm2_runtime_read_chest(uint16_t object_id,
+                                  uint16_t *out_object_id,
+                                  uint16_t out_items[8])
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    const DM2_V1_AssetLoader *loader;
+    const uint8_t *record;
+    uint16_t item, data_index = 0xffffu;
+    uint8_t cls2 = 0xffu;
+    if (out_object_id) *out_object_id = 0xffffu;
+    if (!out_items) return 0;
+    for (int i = 0; i < 8; ++i) out_items[i] = 0xffffu;
+    if (!rt->boot || !rt->record_pools_valid || !rt->record_pools.valid ||
+        object_id == 0u || object_id == 0xffffu ||
+        dm2_v1_record_handle_pool((int16_t)object_id) != 9 ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !(record = dm2_v1_record_pool_address(
+            &rt->record_pools, (int16_t)object_id)) ||
+        (record[4] & 6u) != 0u ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            object_id, &rt->record_pools, &cls2,
+            &cls2_receipt) || !cls2_receipt.valid ||
+        (dm2_v1_query_gdat_entry_data_index(
+            loader, 0x14, cls2, 5, 0x40, &data_index) &&
+            data_index != 0xffffu)) return 0;
+    item = dm2_runtime_record_rd16(rt, record + 2u);
+    for (int i = 0; i < 8 && item != 0xfffeu; ++i) {
+        if (item == 0xffffu ||
+            !(record = dm2_v1_record_pool_address(&rt->record_pools,
+                                                  (int16_t)item))) return 0;
+        for (int j = 0; j < i; ++j)
+            if (out_items[j] == item) return 0;
+        out_items[i] = item;
+        item = dm2_runtime_record_rd16(rt, record);
+    }
+    if (item != 0xfffeu) return 0;
+    if (out_object_id) *out_object_id = object_id;
+    return 1;
+}
+
+int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
+                                      uint16_t out_items[8])
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (rt->leader_hand_object > 0xffffu) return 0;
+    return dm2_runtime_read_chest((uint16_t)rt->leader_hand_object,
+                                  out_object_id, out_items);
+}
+
+int dm2_v1_runtime_get_active_hand_chest(uint16_t *out_object_id,
+                                         uint16_t out_items[8])
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int hero, hand;
+    if (out_object_id) *out_object_id = 0xffffu;
+    if (out_items)
+        for (int i = 0; i < 8; ++i) out_items[i] = 0xffffu;
+    hero = rt->source_party.curacthero - 1;
+    hand = rt->source_party.curactmode;
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        !dm2_v1_runtime_active_hand_panel_visible() ||
+        hero < 0 || hero >= rt->source_party.heros_in_party ||
+        hand < 0 || hand > 1 || !out_items) return 0;
+    return dm2_runtime_read_chest(
+        (uint16_t)rt->source_party.hero[hero].item[hand],
+        out_object_id, out_items);
+}
+
+int dm2_v1_runtime_get_eye_held_chest_icon_source(
+    uint8_t slot, DM2_V1_RuntimeInventoryIconSource *out_source)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_GuiDrawCallbacks callbacks;
+    uint16_t items[8];
+    int8_t icon;
+    if (out_source) memset(out_source, 0, sizeof(*out_source));
+    if (!out_source || slot >= 8u ||
+        !dm2_v1_runtime_get_eye_held_chest(NULL, items) ||
+        items[slot] == 0xffffu ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            items[slot], &rt->record_pools, &out_source->category,
+            &cls1_receipt) || !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            items[slot], &rt->record_pools, &out_source->item_type,
+            &cls2_receipt) || !cls2_receipt.valid) return 0;
+    out_source->source_record = items[slot];
+    memset(&callbacks, 0, sizeof(callbacks));
+    callbacks.query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
+    callbacks.get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
+    callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
+    callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
+    callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
+    /* DRAW_ITEM_ICON uses table slots 0x2f..0x36; its animation helper
+     * receives the slot after the shared table offset of eight. */
+    icon = dm2_v1_guidraw_2405_014a(items[slot], 39 + slot, 1,
+                                    &callbacks, rt);
+    if (icon < 0) return 0;
+    out_source->image_field = (uint8_t)icon;
+    return 1;
 }
 
 int dm2_v1_runtime_get_inventory_icon_source(

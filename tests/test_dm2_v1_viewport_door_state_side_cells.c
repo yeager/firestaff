@@ -95,9 +95,10 @@ static void test_static_object_side_deep_cell_ordering(void)
           dm2_v1_viewport_static_object_cell_for_map(10, 7, 0, 10, 10,
                                                      &cell, &pass) == 1 &&
               cell == 11 && pass == 9);
-    CHECK("D0C remains without a generic table pass",
+    CHECK("D0C maps to the late player-tile pass",
           dm2_v1_viewport_static_object_cell_for_map(10, 10, 0, 10, 10,
-                                                     &cell, &pass) == 0);
+                                                     &cell, &pass) == 1 &&
+              cell == 0 && pass == 20);
     CHECK("D2 far-right cell maps to table1d7029 cell 10",
           dm2_v1_viewport_static_object_cell_for_map(12, 8, 0, 10, 10,
                                                      &cell, &pass) == 1 &&

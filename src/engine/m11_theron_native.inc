@@ -3,6 +3,7 @@
 #include "m11_theron_native.h"
 #include "m11_theron_native_clock.h"
 #include "theron_v1_cd_toc.h"
+#include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_native_zip.h"
 #include "theron_v1_native_jp_zip.h"
 #include "theron_v1_cd_transfer.h"
@@ -64,6 +65,27 @@ static uint8_t *m11_theron_native_load(const char *path,size_t *size)
     fclose(f); *size=(size_t)n; return p;
 }
 #include "m11_theron_native_save.inc"
+/* Project MODE1 user sectors directly from the authenticated original IMG. */
+static uint8_t *m11_theron_native_project_clonecd(const char *img,uint32_t first,
+    size_t sectors,size_t *size)
+{
+    FILE *f=fopen(img,"rb");
+    if (!f || sectors>SIZE_MAX/2048u || first>LONG_MAX/2352u ||
+        fseek(f,(long)first*2352L,SEEK_SET)) {
+        if (f) fclose(f);
+        return NULL;
+    }
+    uint8_t *data=malloc(sectors*2048u),sector[2352];
+    bool ok=data!=NULL;
+    for (size_t i=0;ok && i<sectors;i++) {
+        ok=fread(sector,1,sizeof sector,f)==sizeof sector;
+        if (ok) memcpy(data+i*2048u,sector+16,2048u);
+    }
+    fclose(f);
+    if (!ok) { free(data); return NULL; }
+    *size=sectors*2048u;
+    return data;
+}
 static void m11_theron_native_close(M11_TheronNativeOwner *o)
 {
     if (!o) return;
@@ -83,6 +105,19 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     const char *save_path)
 {
     if (!path || !md5 || strlen(md5)!=32 || !data_dir) return NULL;
+    /* An explicit CUE owns its companions, even when a sibling ZIP exists. */
+    const char *selected_ext=strrchr(data_dir,'.');
+    bool selected_cue=selected_ext &&
+        (selected_ext[1]=='c' || selected_ext[1]=='C') &&
+        (selected_ext[2]=='u' || selected_ext[2]=='U') &&
+        (selected_ext[3]=='e' || selected_ext[3]=='E') && !selected_ext[4];
+    bool selected_ccd=selected_ext &&
+        (selected_ext[1]=='c' || selected_ext[1]=='C') &&
+        (selected_ext[2]=='c' || selected_ext[2]=='C') &&
+        (selected_ext[3]=='d' || selected_ext[3]=='D') && !selected_ext[4];
+    char selected_sub[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY]={0};
+    if (selected_cue) cue=data_dir;
+    if (selected_ccd) cue=NULL;
     bool jp=!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
         !strcmp(md5,THERON_TRACK02_MD5_JP_ISO);
     const char *names_jp[]={"Dungeon Master - Theron's Quest (Japan) (Rev 1) (Track 19).bin","TQJP19.iso"};
@@ -103,7 +138,7 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     bool packed_jp=jp && !strcmp(md5,THERON_TRACK02_MD5_JP_BIN) &&
         theron_v1_native_zip_path(path,archive,sizeof archive);
     bool zip_opened=false;
-    if (!packed_us && !packed_jp && !strstr(path,"::")) {
+    if (!packed_us && !packed_jp && !selected_cue && !selected_ccd && !strstr(path,"::")) {
         /* A loose Track 02 may have been selected from a directory that also
          * contains the complete original archive. Bind the verified package
          * before falling back to loose CUE/CloneCD companions. */
@@ -123,7 +158,28 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     bool packed=packed_us || packed_jp;
     const char *id19=NULL;
     TheronV1CdToc toc={0};
-    if (packed_jp) {
+    if (selected_ccd) {
+        char track[sizeof selected_sub],hash[33];
+        if (jp || strcmp(md5,THERON_TRACK02_MD5_US_CLONECD_BIN) ||
+            strlen(data_dir)>=sizeof o->ccd ||
+            !theron_v1_native_clonecd_paths_us(data_dir,o->img,sizeof o->img,
+                selected_sub,sizeof selected_sub,track,sizeof track,&toc) ||
+            strcmp(track,path) ||
+            !m12_file_md5_hex(o->img,hash) || strcmp(hash,"45d0593e3574ac92bd5a2d0170eb5383") ||
+            !m12_file_md5_hex(selected_sub,hash) || strcmp(hash,"0198f939a8b82dd03b75a93435f6d138"))
+            goto fail;
+        strcpy(o->ccd,data_dir);
+        o->track02=m11_theron_native_project_clonecd(o->img,toc.tracks[1].start_lba,
+            3221u,&o->size02);
+        o->track19=m11_theron_native_project_clonecd(o->img,toc.tracks[18].start_lba,
+            2922u,&o->size19);
+        if (!o->track02 || !o->track19 ||
+            !theron_v1_track02_raw_bytes_match_md5(o->track02,o->size02,THERON_TRACK02_MD5_US_ISO) ||
+            !theron_v1_track02_raw_bytes_match_md5(o->track19,o->size19,"51b40a17b92a30339957ba564aa0015c"))
+            goto fail;
+        md5=THERON_TRACK02_MD5_US_ISO;
+        id19="51b40a17b92a30339957ba564aa0015c";
+    } else if (packed_jp) {
         if (!zip_opened && !theron_v1_native_jp_zip_open(archive,&o->jpzip)) goto fail;
         o->track02=o->jpzip.track02; o->size02=o->jpzip.size02;
         o->track19=o->jpzip.track19; o->size19=o->jpzip.size19;
@@ -217,10 +273,14 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     if (!jp && !packed) {
         /* CloneCD stores subchannels beside the original descriptor. */
         char subpath[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
-        strcpy(subpath,o->ccd);
-        char *extension=strrchr(subpath,'.');
-        if (!extension || strcmp(extension,".ccd")) goto fail;
-        strcpy(extension,".sub");
+        if (selected_ccd) {
+            strcpy(subpath,selected_sub);
+        } else {
+            strcpy(subpath,o->ccd);
+            char *extension=strrchr(subpath,'.');
+            if (!extension) goto fail;
+            strcpy(extension,".sub");
+        }
         FILE *subfile=fopen(subpath,"rb");
         if (subfile) {
             fclose(subfile);

@@ -725,7 +725,6 @@ static int dos_new_game_pickup_and_eat(
             &dungeon, &pools, &loader) || !dungeon || !pools || !loader ||
         dm2_v1_dungeon_get_tile_raw(dungeon, 16, 4, 3) != 48 ||
         !dm2_v1_dungeon_c_map_is_tile_passage(dungeon, 16, 4, 3) ||
-        !dm2_v1_dungeon_c_map_is_tile_passage(dungeon, 16, 4, 4) ||
         !dm2_v1_skproject_query_cls1_from_record_ex(
             item, pools, &cls1, &cls1_receipt) || !cls1_receipt.valid ||
         !dm2_v1_skproject_query_cls2_from_record(
@@ -745,7 +744,10 @@ static int dos_new_game_pickup_and_eat(
     saved_x = dm2_v1_runtime_get_party_x();
     saved_y = dm2_v1_runtime_get_party_y();
     saved_dir = dm2_v1_runtime_get_party_dir();
-    dm2_v1_runtime_set_position(16, 4, 4, 0);
+    /* The previous passable adjacent pose at (4,4) sees direction-0 DB10
+     * 0x2878 from the source-cell-3 side that cannot be clicked. Use its
+     * passable tile for the authenticated same-square floor-pickup route. */
+    dm2_v1_runtime_set_position(16, 4, 3, 0);
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     for (int sy = 40; sy < 176 && click_x < 0; ++sy)
         for (int sx = 0; sx < 224; ++sx) {

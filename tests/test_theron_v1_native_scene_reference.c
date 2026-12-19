@@ -33,7 +33,15 @@ static void run(const char *path,const char *md5,bool jp)
         bool complete=!i && !j;
         memset(ram,0,8192); bus.mpr[3]=0x69; bus.mpr[4]=0x6a; ram[0]=0x68;
         ram[0x34]=0; ram[0x35]=0x60; ram[0x2a]=0; ram[0x2b]=0x60; ram[0x2c]=8; ram[0x2d]=45; ram[0x2e]=46; ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
-        TheronV1ColdCpu cpu={.pc=s.entry_pc,.x=vals[i],.y=vals[j],.sp=0xee};
+        /* One complete path uses the startup caller's real return frame. */
+        bus.mpr[6]=complete?0x6a:0x69;
+        if (complete) {
+            const uint8_t frame[] = {jp?0x31:0x44,0xcc,jp?0x77:0x7d,0x45,
+                jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+            memcpy(ram+0x1f5,frame,sizeof frame);
+        }
+        TheronV1ColdCpu cpu={.pc=s.entry_pc,.x=vals[i],.y=vals[j],
+            .sp=complete?0xf4:0xee};
         TheronV1NativeSceneReferenceResult r=THERON_NATIVE_REFERENCE_STEP;
         unsigned n=0,steps=0,lookups=0,mappers=0; bool in_lookup=false;
         while (r==THERON_NATIVE_REFERENCE_STEP && steps++<20000) {
@@ -66,7 +74,8 @@ static void run(const char *path,const char *md5,bool jp)
             }
         }
         if (complete) {
-            assert(r==THERON_NATIVE_REFERENCE_RETURN && cpu.pc==0x9000 && cpu.sp==0xf0);
+            assert(r==THERON_NATIVE_REFERENCE_RETURN && cpu.pc==(jp?0xcc32:0xcc45) &&
+                cpu.sp==0xf6);
             assert(lookups && (!jp || mappers));
         } else if (vals[i]>=45 || vals[j]>=46) {
             assert(r==THERON_NATIVE_REFERENCE_RETURN && cpu.pc==0x9000 &&

@@ -1,0 +1,89 @@
+/* Private frontend callback integration test. The bridge seam is replaced by
+ * a mapped authentic table, so no boot replay or synthetic game bytes are
+ * needed. All frontend event/latch and physical nibble logic is real. */
+#define theron_v1_native_boot_bridge_inventory test_bridge_inventory
+#define theron_v1_native_boot_bridge_world_mode test_bridge_world
+#define theron_v1_native_boot_bridge_cursor test_bridge_cursor
+#define theron_v1_native_boot_bridge_pad test_bridge_pad
+#include "../src/theron/theron_v1_native_frontend.c"
+#include <assert.h>
+
+typedef struct {
+    TheronV1SceneColdMappedBus bus;
+    TheronV1ScenePhysicalPad port;
+    bool jp;
+} TestBridge;
+TheronV1ScenePhysicalPad *test_bridge_pad(TheronV1NativeBootBridge *b)
+{ return &((TestBridge *)b)->port; }
+bool test_bridge_inventory(TheronV1NativeBootBridge *b,TheronV1HostInventoryView *v)
+{ TestBridge *t=(TestBridge *)b; return theron_v1_host_inventory_read(&t->bus,t->jp,v); }
+bool test_bridge_world(const TheronV1NativeBootBridge *b) { (void)b; return false; }
+TheronV1HostPointerCursor test_bridge_cursor(const TheronV1NativeBootBridge *b)
+{ (void)b; return (TheronV1HostPointerCursor){0}; }
+
+static uint8_t read_pad(TestBridge *t,TheronV1NativeFrontend *s,bool buttons,uint8_t held)
+{
+    t->port.select=buttons?0:1;
+    t->port.held=held;
+    t->port.sample_held=sample_pointer_pad;
+    t->port.sample_context=s;
+    uint8_t value=0;
+    assert(theron_v1_scene_physical_pad_read(&t->port,0x1ff000u,&value));
+    assert((value&0xf0u)==0x30u);
+    return (uint8_t)(((~value)&15u) << (buttons?0u:4u));
+}
+
+int main(int argc,char **argv)
+{
+    if (argc!=2 || (strcmp(argv[1],"jp") && strcmp(argv[1],"us"))) return 2;
+    bool jp=!strcmp(argv[1],"jp");
+    uint8_t tables[2][128];
+    if (fread(tables,1,sizeof tables,stdin)!=sizeof tables || fgetc(stdin)!=EOF) return 2;
+    static uint8_t ram[8192], cd[THERON_COLD_BUS_CD_BYTES], backup[2048];
+    TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=sizeof ram,
+        .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup};
+    const uint8_t mpr[8]={0xff,0xf8,0x80,0x6b,0,0,0,0};
+    TestBridge t={.jp=jp};
+    assert(theron_v1_scene_cold_bus_bind(&t.bus,&storage,mpr,false));
+    unsigned base=3u*8192u, lut=(jp?0x77ceu:0x77dcu)&8191u;
+    unsigned ptr=jp?0x7918u:0x7926u;
+    cd[base+lut+30u]=(uint8_t)ptr;
+    cd[base+lut+31u]=(uint8_t)(ptr>>8);
+    memcpy(cd+base+(ptr&8191u),tables[0],20);
+    ram[0x90d]=0x0f; ram[0x90e]=2; ram[0xdb]=1;
+    unsigned d=jp?0u:1u, y=jp?0x59u:0x51u;
+    ram[0xe3a+d]=0x48; ram[0xe7a+d]=(uint8_t)y;
+    Theron_V1_Viewport v={0};
+    v.fb.w=320; v.fb.h=200; v.native_vdc_frame_ready=1; v.native_vdc_frame_current=1;
+    TheronV1NativeFrontend s={0};
+    s.bridge=(TheronV1NativeBootBridge *)&t; s.viewport=&v;
+    /* A complete click on the second marker edge survives directional
+     * polls while the source cursor is moving. */
+    assert(theron_v1_native_frontend_pointer_button(&s,0x5a+15,y+15,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&s,0x5a+15,y+15,false,false,true));
+    assert(read_pad(&t,&s,false,0)==THERON_PAD_RIGHT);
+    assert(s.pointer_pending==THERON_PAD_I);
+    ram[0x90e]=3; ram[0xe3a+d]=0x5a;
+    assert(read_pad(&t,&s,false,0)==0 && s.pointer_pending==THERON_PAD_I);
+    assert(read_pad(&t,&s,true,0)==THERON_PAD_I && !s.pointer_pending);
+    assert(read_pad(&t,&s,true,0)==0);
+    /* Physical input wins and cancels a pending click. */
+    assert(theron_v1_native_frontend_pointer_button(&s,0x5a+8,y+8,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&s,0x5a+8,y+8,false,false,true));
+    assert(read_pad(&t,&s,false,THERON_PAD_LEFT)==THERON_PAD_LEFT && !s.pointer_pending);
+    t.port.held=0;
+    /* A frame becoming stale cannot deliver or revive a pending make. */
+    assert(theron_v1_native_frontend_pointer_button(&s,0x5a+8,y+8,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&s,0x5a+8,y+8,false,false,true));
+    v.native_vdc_frame_current=0;
+    assert(read_pad(&t,&s,true,0)==0 && !s.pointer_pending);
+    v.native_vdc_frame_current=1;
+    assert(read_pad(&t,&s,true,0)==0);
+    /* Hide the source marker while a click is pending. */
+    assert(theron_v1_native_frontend_pointer_button(&s,0x5a+8,y+8,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&s,0x5a+8,y+8,false,false,true));
+    ram[0x922]=1;
+    assert(read_pad(&t,&s,true,0)==0 && !s.pointer_pending);
+    puts("PASS: native inventory frontend pointer latch");
+    return 0;
+}

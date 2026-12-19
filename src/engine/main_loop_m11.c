@@ -320,6 +320,17 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
             m11_csb_fmtowns_game_clock_reset(&clock, speedMultiplier);
             return m11_csb_fmtowns_game_clock_peek(&clock);
         }
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+            /* GAMELOOP.C sets the wait maximum to 12. The Amiga
+             * VBLANK.C:103-108 handler signals only after the count
+             * exceeds 12, giving thirteen PAL blanks without input. */
+            const uint32_t sourceInterval = 13u * 20u;
+            return (sourceInterval * 100u + (uint32_t)speedMultiplier / 2u) /
+                (uint32_t)speedMultiplier;
+        }
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
             profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
             /* GAMELOOP.C sets the wait maximum to 10. BASE.C stops
@@ -13356,6 +13367,10 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
                 held|=bit;
                 continue;
             }
+            if (theron_native_keyboard_button_i(sc,mode==THERON_HOST_PAD_DUNGEON,&bit)) {
+                held|=bit;
+                continue;
+            }
             bit=M11_TheronNativeControlBitFromScancode(sc);
             if (bit) {
                 held|=bit;
@@ -13525,6 +13540,8 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,boo
         THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
     uint8_t bits=0;
     if (theron_native_keyboard_motion(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
+        if (!bits) return true;
+    } else if (theron_native_keyboard_button_i(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
         if (!bits) return true;
     } else bits=M11_TheronNativeControlBitFromScancode(scancode);
     if (!bits) {

@@ -56,6 +56,24 @@ static bool run(const char *path,const char *md5,bool jp)
  cd[index]^=1;
  CHECK(theron_v1_startup_5d97_step(&bus,&cpu,&cycles,jp)==THERON_D55F_RETURN);
  CHECK(cpu.pc==0xd56a && cpu.sp==0xf1 && cycles==7);
+ /* Return from the selected slot's inline gateway. */
+ memset(ram,0,8192);
+ bus.mpr[6]=0x6a; bus.mpr[3]=0x75;
+ word(ram,0xef,0,jp?0xcdbc:0xcdcf);
+ word(ram,0xef,3,jp?0x4577:0x457d);
+ word(ram,0xef,5,jp?0xcca9:0xccbc);
+ word(ram,0xef,7,jp?0x4577:0x457d);
+ word(ram,0xef,9,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ word(ram,0xef,12,jp?0x4204:0x4207); word(ram,0xef,14,0x403f);
+ cpu=(TheronV1ColdCpu){jp?0x5d90:0x5d92,0,0,0,0,0xef};
+ for(unsigned i=1;i<=15;i++) {
+  if(i==3u) continue; /* saved Y */
+  unsigned a=0x100u|(uint8_t)(cpu.sp+i); ram[a]^=1;
+  CHECK(theron_v1_startup_5d97_step(&bus,&cpu,&cycles,jp)==THERON_D55F_INVALID);
+  ram[a]^=1;
+ }
+ CHECK(theron_v1_startup_5d97_step(&bus,&cpu,&cycles,jp)==THERON_D55F_RETURN &&
+       cpu.pc==(jp?0xcdbd:0xcdd0) && cpu.sp==0xf1 && cycles==7);
  ok=true;
 done:
  if (f) fclose(f);

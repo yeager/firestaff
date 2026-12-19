@@ -1,0 +1,201 @@
+#include "m11_game_view.h"
+#include "dm2_v1_boot.h"
+#include "dm2_v1_dungeon_loader.h"
+#include "dm2_v1_runtime.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+static int square_contains(const DM2_V1_DungeonData *dungeon,
+                           int map, int x, int y, uint16_t target)
+{
+    int link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    for (int count = 0; link >= 0 && link != 0xfffe && count < 256; ++count) {
+        if ((uint16_t)link == target) return 1;
+        link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link);
+    }
+    return 0;
+}
+
+static int frame_draws_item(uint16_t target)
+{
+    int count = dm2_v1_runtime_last_item_material_trace_count();
+    for (int i = 0; i < count; ++i) {
+        DM2_V1_ViewportItemMaterialTrace trace;
+        if (dm2_v1_runtime_last_item_material_trace(i, &trace) &&
+            trace.object_id == target && trace.destination.w > 0 &&
+            trace.destination.h > 0) return 1;
+    }
+    return 0;
+}
+
+int main(void)
+{
+    const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    M11_GameViewState view;
+    M11_GameLaunchSpec spec = {0};
+    DM2_V1_StartupMenuPointerLayout menu;
+    DM2_V1_BootProfile *profile;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_RuntimeViewportClickReceipt hit;
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership;
+    uint8_t frame[320 * 200];
+    int click_x = -1, click_y = -1, started = 0;
+
+    if (!archive || !*archive) return 77;
+    spec.gameId = "dm2";
+    spec.sourceId = "dm2";
+    spec.title = "DUNGEON MASTER II";
+    spec.dataDir = archive;
+    spec.launcherOptionsBound = 1;
+    spec.presentationWidth = 320;
+    spec.presentationHeight = 200;
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, &spec)) goto fail;
+    started = 1;
+    M11_GameView_SetBootProbeMode(&view, 1);
+    for (int i = 0; i < 220 && !view.dm2DosMveIntroComplete; ++i)
+        M11_GameView_Draw(&view, frame, 320, 200);
+    M11_GameView_Draw(&view, frame, 320, 200);
+    profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+    if (!profile || !dm2_v1_boot_startup_menu_pointer_layout(profile, &menu) ||
+        M11_GameView_HandlePointerButton(&view,
+            menu.new_game.x + menu.new_game.w / 2,
+            menu.new_game.y + menu.new_game.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+        goto fail;
+    dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    if (!dungeon || dm2_v1_dungeon_get_square_type(dungeon, 9, 1, 6) != 1 ||
+        dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) != 0x2831 ||
+        dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0)
+        goto fail;
+    view.dm2State.startup_menu_active = 0;
+    view.dm2State.level_loaded = 1;
+    dm2_v1_runtime_set_position(9, 1, 6, 0);
+    view.dm2State.party_x = 1;
+    view.dm2State.party_y = 6;
+    view.dm2State.party_dir = 0;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (!dm2_v1_runtime_last_frame_ownership(&ownership)) goto fail;
+    if (ownership.item_gdat_blits < 1) goto fail;
+    for (int y = 40; y < 176 && click_x < 0; ++y)
+        for (int x = 0; x < 224; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1u &&
+                hit.map_x == 1 && hit.map_y == 6 &&
+                (uint16_t)hit.object_id == 0x2831u) {
+                click_x = x;
+                click_y = y;
+                break;
+            }
+    if (click_x < 0 ||
+        M11_GameView_HandlePointerButton(&view, click_x, click_y,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x2831u ||
+        dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) == 0x2831 ||
+        dm2_v1_runtime_route_viewport_click(click_x, click_y, &hit))
+        goto fail;
+    dm2_v1_runtime_set_position(7, 14, 11, 0);
+    view.dm2State.party_x = 14;
+    view.dm2State.party_y = 11;
+    view.dm2State.party_dir = 0;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    {
+        int hits = 0;
+        int blocked = 0;
+        if (!square_contains(dungeon, 7, 14, 11, 0x2402u) ||
+            !dm2_v1_runtime_last_frame_ownership(&ownership) ||
+            ownership.item_gdat_blits < 1 || !frame_draws_item(0x2402u) ||
+            !dm2_v1_runtime_floor_item_creature_blocks_click(
+                7, 14, 11, 0u, &blocked) || !blocked) goto fail;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    hit.map_x == 14 && hit.map_y == 11) {
+                    ++hits;
+                }
+        if (hits != 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
+            goto fail;
+    }
+    dm2_v1_runtime_set_position(26, 3, 7, 0);
+    view.dm2State.party_x = 3;
+    view.dm2State.party_y = 7;
+    view.dm2State.party_dir = 0;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    {
+        int hits = 0;
+        int blocked = 1;
+        if (!square_contains(dungeon, 26, 3, 7, 0x1495u) ||
+            !frame_draws_item(0x1495u) ||
+            !dm2_v1_runtime_floor_item_creature_blocks_click(
+                26, 3, 7, 0u, &blocked) || blocked) goto fail;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    hit.map_x == 3 && hit.map_y == 7) {
+                    ++hits;
+                }
+        if (hits == 0) goto fail;
+    }
+    /* The source-cell-3 direction gate admits both of these orientations;
+     * only the grounded/floating creature condition differs. */
+    dm2_v1_runtime_set_position(7, 14, 10, 2);
+    view.dm2State.party_x = 14;
+    view.dm2State.party_y = 10;
+    view.dm2State.party_dir = 2;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (dm2_v1_dungeon_get_square_type(dungeon, 7, 14, 10) != 1 ||
+        !frame_draws_item(0x2402u)) goto fail;
+    for (int y = 40; y < 176; ++y)
+        for (int x = 0; x < 224; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1u &&
+                hit.map_x == 14 && hit.map_y == 11) goto fail;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (!frame_draws_item(0x2402u)) goto fail;
+    for (int y = 40; y < 176; ++y)
+        for (int x = 0; x < 224; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1u &&
+                hit.map_x == 14 && hit.map_y == 11) goto fail;
+    dm2_v1_runtime_set_position(26, 2, 7, 1);
+    view.dm2State.party_x = 2;
+    view.dm2State.party_y = 7;
+    view.dm2State.party_dir = 1;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (dm2_v1_dungeon_get_square_type(dungeon, 26, 2, 7) != 1 ||
+        !frame_draws_item(0x1495u)) goto fail;
+    {
+        int hits = 0;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    hit.map_x == 3 && hit.map_y == 7 &&
+                    (uint16_t)hit.object_id == 0x1495u) ++hits;
+        if (hits == 0) goto fail;
+    }
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (!frame_draws_item(0x1495u)) goto fail;
+    {
+        int hits = 0;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    hit.map_x == 3 && hit.map_y == 7 &&
+                    (uint16_t)hit.object_id == 0x1495u) ++hits;
+        if (hits == 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
+            goto fail;
+    }
+    M11_GameView_Shutdown(&view);
+    puts("PASS: original DOS same-square pickup and creature floor-item gate");
+    return 0;
+fail:
+    fprintf(stderr, "FAIL: DOS same-square DB10 pickup at %d,%d\n",
+            click_x, click_y);
+    if (started) M11_GameView_Shutdown(&view);
+    return 1;
+}

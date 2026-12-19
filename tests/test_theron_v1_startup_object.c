@@ -103,6 +103,36 @@ static bool run(const char *path,const char *md5,bool jp)
   C(r!=THERON_START_OBJECT_INVALID && ++steps<12);
  } while(r==THERON_START_OBJECT_STEP);
  C(r==THERON_START_OBJECT_BOUNDARY && cpu.pc==0xd358 && ram[9]==0xc1);
+ /* Both far calls start at the same stack depth. Only the raw
+  * $CF57 return and its inner JSR differ from the $CF31 path. */
+ memset(ram,0,8192); setup(ram,jp,true);
+ w(ram,0xe3,6,jp?0xd665:0xd678);
+ w(ram,0xe3,11,0xcf5b);
+ cpu=(TheronV1ColdCpu){.pc=0xd3fd,.sp=0xe3,.x=0x12};
+ ram[0x36]=ram[0x37]=0xff;
+ ram[0x1ee]^=1;
+ C(theron_v1_startup_object_step(&bus,&cpu,&n,jp)==THERON_START_OBJECT_INVALID);
+ ram[0x1ee]^=1; steps=0;
+ do { r=theron_v1_startup_object_step(&bus,&cpu,&n,jp);
+  C(r!=THERON_START_OBJECT_INVALID && ++steps<20);
+ } while(r==THERON_START_OBJECT_STEP);
+ C(r==THERON_START_OBJECT_RETURN && cpu.pc==(jp?0x4622:0x4628) && cpu.sp==0xe5);
+ memset(ram,0,8192); setup(ram,jp,false);
+ w(ram,0xe4,10,0xcf5b);
+ cpu=(TheronV1ColdCpu){.pc=0xd2ed,.sp=0xe4,.x=0x12};
+ ram[0x1ee]^=1;
+ C(theron_v1_startup_object_step(&bus,&cpu,&n,jp)==THERON_START_OBJECT_INVALID);
+ ram[0x1ee]^=1;
+ C(theron_v1_startup_object_step(&bus,&cpu,&n,jp)==THERON_START_OBJECT_CALL &&
+   cpu.pc==(jp?0x453a:0x4540) && cpu.sp==0xe2 && n==7);
+ steps=0;
+ while(cpu.pc==(jp?0x453a:0x4540) || theron_v1_native_game_command_helper_owns(&bus,cpu.pc,jp))
+  C(theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&n) && ++steps<80);
+ C(cpu.pc==0xd2f1 && cpu.sp==0xe2);
+ C(theron_v1_startup_object_step(&bus,&cpu,&n,jp)==THERON_START_OBJECT_STEP &&
+   cpu.pc==0xd2f8 && cpu.sp==0xe2 && n==29);
+ C(theron_v1_startup_object_step(&bus,&cpu,&n,jp)==THERON_START_OBJECT_STEP &&
+   cpu.pc==0xd2f9 && cpu.sp==0xe1 && n==3);
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

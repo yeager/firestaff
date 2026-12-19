@@ -22,6 +22,29 @@ TheronV1StartupD55fResult theron_v1_startup_5d97_step(
     uint16_t start=jp?0x5d97u:0x5d99u, trampoline=jp?0x45ddu:0x45e3u;
     uint8_t region,saved,lo,hi;
     if (!b || !b->bound || !cpu || !cycles) return THERON_D55F_INVALID;
+    uint16_t slot=jp?0x5d8bu:0x5d8du;
+    if (cpu->pc==slot+5u) {
+        uint8_t sp=cpu->sp,region,lo,hi;
+        if ((cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+            b->mpr[2]!=0x68 || b->mpr[3]<0x68 || b->mpr[3]>0x87 ||
+            b->mpr[6]!=0x6a || b->mpr[7]!=0 || sp!=0xefu ||
+            !rd(b,0x4036,&region) || region!=(jp?0x4a:0x50) ||
+            !byte(b,slot,0x20) || !byte(b,slot+1u,(uint8_t)trampoline) ||
+            !byte(b,slot+2u,(uint8_t)(trampoline>>8)) ||
+            !byte(b,slot+3u,0x9a) || !byte(b,slot+4u,0xca) ||
+            !byte(b,slot+5u,0x60) ||
+            !frame(b,sp,0,jp?0xcdbc:0xcdcf) ||
+            !frame(b,sp,3,jp?0x4577:0x457d) ||
+            !frame(b,sp,5,jp?0xcca9:0xccbc) ||
+            !frame(b,sp,7,jp?0x4577:0x457d) ||
+            !frame(b,sp,9,jp?0x4621:0x4627) ||
+            !byte(b,0x21fbu,0x69) ||
+            !frame(b,sp,12,jp?0x4204:0x4207) || !frame(b,sp,14,0x403f) ||
+            !rd(b,0x21f0u,&lo) || !rd(b,0x21f1u,&hi)) return THERON_D55F_INVALID;
+        cpu->sp+=2; cpu->pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
+        *cycles=7; return THERON_D55F_RETURN;
+    }
+
     uint8_t base=frame(b,0xef,0,jp?0x4577:0x457d)?0xefu:0xf1u;
     unsigned shift=(unsigned)(0xf1u-base);
     if ((cpu->p&0x28u) ||

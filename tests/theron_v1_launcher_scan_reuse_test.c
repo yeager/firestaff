@@ -96,10 +96,14 @@ int main(void) {
     check(m12_file_md5_hex(required_path, actual_md5) &&
               strcmp(actual_md5, required_hash) == 0,
           "required Track 02 marker hash matches authentic installed bytes");
-    check(initial_metrics.rootCount > 0U,
-          "initial launcher scan constructs its normal data search roots");
-    check(initial_metrics.versionHashLookups > 0U,
-          "initial launcher scan hashes candidates against the edition catalogue");
+    /* Original ZIPs have a direct authenticated package path, so they
+     * need no global root or catalogue hash search. */
+    int original_zip = strstr(verified_path, ".zip::") != NULL;
+    check(original_zip ? initial_metrics.rootCount == 0U : initial_metrics.rootCount > 0U,
+          "initial launcher scan uses the expected root search path");
+    check(original_zip ? initial_metrics.versionHashLookups == 0U :
+                         initial_metrics.versionHashLookups > 0U,
+          "initial launcher scan uses the expected catalogue hash searches");
 
     for (refresh = 0; refresh < 3; ++refresh) {
         M12_AssetStatusScanMetrics refresh_metrics;
@@ -119,8 +123,10 @@ int main(void) {
                   strcmp(required->matchedPath, required_path) == 0 &&
                   strcmp(required->matchedHash, required_hash) == 0,
               "launcher refresh preserves the authenticated Track 02 marker");
-        check(refresh_metrics.reusableTheronRefreshes == 1U,
-              "launcher refresh uses the verified Theron reuse gate");
+        /* The original ZIP fast path reauthenticates its package directly.
+         * Loose media uses the verified Theron reuse gate. */
+        check(refresh_metrics.reusableTheronRefreshes == (original_zip ? 0U : 1U),
+              "launcher refresh uses the appropriate Theron verification path");
         check(refresh_metrics.rootCount == 0U &&
                   refresh_metrics.versionHashLookups == 0U &&
                   refresh_metrics.requiredHashLookups == 0U,

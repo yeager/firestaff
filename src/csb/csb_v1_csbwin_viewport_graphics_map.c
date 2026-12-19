@@ -1164,7 +1164,7 @@ int csb_v1_csbwin_atari_door_button_blit(
     uint8_t *frame, int frame_width, int frame_height)
 {
     static const uint8_t palette_d3[16] =
-        {0,0,12,3,4,3,0,6,3,9,10,11,0,1,0,0};
+        {0,0,12,3,4,3,0,6,3,9,10,11,0,1,0,2};
     static const uint8_t palette_d2[16] =
         {0,12,1,3,4,3,6,7,5,9,10,11,0,2,14,13};
     int width, height;

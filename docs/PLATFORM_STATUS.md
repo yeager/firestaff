@@ -1,5 +1,11 @@
 # Game and platform status
 
+**Theron native startup (2026-12-19):** Original JP and US strict replays
+reach the next selected far call at $CE02/$CE15 in bank $6A. Explicit US
+CloneCD selection binds its own authenticated IMG and SUB. Interactive
+dungeon play and a game-driven save and reload remain unverified. See the
+[native launch notes](theron-native-launch.md).
+
 **Theron JP state-only CDDA probe (run 17, 2026-12-04):** seven scripted
 controls from an authentic-media first-person state were consumed at
 non-System-Card polls. The CDDA-command observer saw zero commands. The
@@ -667,6 +673,15 @@ queue acceptance, not audible hardware or retail sound parity.
 | Saturn demo or fan translations | **Preservation** | Classified separately from the canonical Japanese retail route. | Independent media and runtime proof. |
 
 ## Theron's Quest
+
+**Native source verification (2026-12-19):** original JP and US strict
+replays reach the selected slot comparison loop at $CBAA. Focused source,
+input, backup lifecycle and native debug checks pass. Explicit JP CUE
+selection rejects a mismatched region and invalid descriptors without
+falling back to a sibling archive. Interactive dungeon play and a
+game-driven save and reload remain unverified. See the
+[native launch status](theron-native-launch.md) and [Theron work](../TODO-theron.md).
+
 
 **Native cold-scene verification (2026-12-16):** JP source-backed tests
 match the ordered scene VWR stream and complete captured VRAM. Separate

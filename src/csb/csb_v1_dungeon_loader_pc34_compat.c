@@ -843,6 +843,7 @@ int csb_v1_dungeon_get_raw_square(const CSB_V1_DungeonData *d, int level, int x,
 
 enum {
     CSB_F0151_ELEMENT_CORRIDOR = 1,
+    CSB_F0151_ELEMENT_PIT = 2,
     CSB_F0151_ELEMENT_WALL = 0,
     CSB_F0151_WALL_WEST_RANDOM_ORNAMENT_ALLOWED = 0x01,
     CSB_F0151_WALL_SOUTH_RANDOM_ORNAMENT_ALLOWED = 0x02,
@@ -873,6 +874,14 @@ static int csb_v1_f0151_real_byte_map_valid(
 static int csb_v1_f0151_square_type(uint8_t square)
 {
     return (int)(square >> 5);
+}
+
+/* F0151 returns the directional wall ornament bit beside a corridor
+ * or pit at the immediately adjacent map boundary. */
+static int csb_v1_f0151_boundary_open(int square)
+{
+    int type = csb_v1_f0151_square_type((uint8_t)square);
+    return type == CSB_F0151_ELEMENT_CORRIDOR || type == CSB_F0151_ELEMENT_PIT;
 }
 
 static int csb_v1_f0151_raw_square(
@@ -906,29 +915,28 @@ int csb_v1_dungeon_f0151_get_square_pc34(
     adjacent_square = csb_v1_f0151_raw_square(d, level, x, y);
     if (adjacent_square >= 0) return adjacent_square;
 
-    /* ReDMCSB DUNGEON.C F0151 lines 1423-1478.  Its decompiled pit tests
-     * use an uninitialized temporary; the source notes they have no visible
-     * consequence.  Preserve only the defined adjacent-corridor edge cases. */
+    /* F0151's pit comparison uses the assigned neighbor type when the
+     * coordinate is exactly one square beyond the map boundary. */
     if (y >= 0 && y < height) {
         if (x == -1 &&
-            csb_v1_f0151_square_type((uint8_t)csb_v1_f0151_raw_square(
-                d, level, 0, y)) == CSB_F0151_ELEMENT_CORRIDOR) {
+            csb_v1_f0151_boundary_open(csb_v1_f0151_raw_square(
+                d, level, 0, y))) {
             return CSB_F0151_WALL_EAST_RANDOM_ORNAMENT_ALLOWED;
         }
         if (x == width &&
-            csb_v1_f0151_square_type((uint8_t)csb_v1_f0151_raw_square(
-                d, level, width - 1, y)) == CSB_F0151_ELEMENT_CORRIDOR) {
+            csb_v1_f0151_boundary_open(csb_v1_f0151_raw_square(
+                d, level, width - 1, y))) {
             return CSB_F0151_WALL_WEST_RANDOM_ORNAMENT_ALLOWED;
         }
     } else if (x >= 0 && x < width) {
         if (y == -1 &&
-            csb_v1_f0151_square_type((uint8_t)csb_v1_f0151_raw_square(
-                d, level, x, 0)) == CSB_F0151_ELEMENT_CORRIDOR) {
+            csb_v1_f0151_boundary_open(csb_v1_f0151_raw_square(
+                d, level, x, 0))) {
             return CSB_F0151_WALL_SOUTH_RANDOM_ORNAMENT_ALLOWED;
         }
         if (y == height &&
-            csb_v1_f0151_square_type((uint8_t)csb_v1_f0151_raw_square(
-                d, level, x, height - 1)) == CSB_F0151_ELEMENT_CORRIDOR) {
+            csb_v1_f0151_boundary_open(csb_v1_f0151_raw_square(
+                d, level, x, height - 1))) {
             return CSB_F0151_WALL_NORTH_RANDOM_ORNAMENT_ALLOWED;
         }
     }

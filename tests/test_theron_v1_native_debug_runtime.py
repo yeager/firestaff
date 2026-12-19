@@ -16,7 +16,9 @@ def main():
                                ("us", "FIRESTAFF_THERON_US_CCD")):
         path = os.environ.get(f"FIRESTAFF_THERON_{region.upper()}_ZIP") or os.environ.get(descriptor)
         if path and Path(path).is_file():
-            roots.append((region, Path(path).absolute().parent))
+            root = Path(path).absolute()
+            roots.append((region, root if region == "us" and root.suffix.lower() == ".ccd"
+                          else root.parent))
     if not roots:
         print("SKIP: authenticated native media descriptor or ZIP required")
         return 77
@@ -24,6 +26,118 @@ def main():
                                   str(Path(sys.argv[1]).resolve().parent)))
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="theron-native-cli-", dir=scratch) as tmp:
+        cue = os.environ.get("FIRESTAFF_THERON_JP_CUE")
+        if cue and Path(cue).is_file():
+            home = Path(tmp) / "jp-explicit-cue"
+            home.mkdir()
+            env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / "data"),
+                       XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"),
+                       SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+            base = [sys.argv[1], "--debug", "--game", "theron", "--save",
+                    str(home / "probe.bram"), "--data-dir", str(Path(cue).absolute()),
+                    "--duration", "2"]
+            for region, accepted in (("jp", True), ("us", False)):
+                try:
+                    run = subprocess.run(base + ["--theron-native", region], env=env,
+                                         text=True, stdout=subprocess.PIPE,
+                                         stderr=subprocess.STDOUT, timeout=30, check=False)
+                except subprocess.TimeoutExpired:
+                    print("FAIL: explicit CUE timed out", file=sys.stderr)
+                    return 1
+                active = "firestaff: theron-native-session active=1" in run.stdout
+                if ((accepted and (run.returncode or not active or
+                                   "native session stopped" in run.stdout)) or
+                    (not accepted and (run.returncode != 2 or active or
+                                       "hash-verified Track 02" not in run.stdout))):
+                    print(run.stdout[-8000:], file=sys.stderr)
+                    print(f"FAIL: explicit JP CUE as {region}, exit={run.returncode}", file=sys.stderr)
+                    return 1
+            print("PASS: explicit JP CUE native launch and regional mismatch rejection")
+            archive = os.environ.get("FIRESTAFF_THERON_JP_ZIP")
+            if archive and Path(archive).is_file():
+                mixed = home / "mixed"
+                mixed.mkdir()
+                (mixed / "Dungeon-Master-Therons-Quest_TurboGrafx-CD_JA_Rev-1.zip").symlink_to(
+                    Path(archive).absolute())
+                bad = mixed / "invalid.cue"
+                bad.write_bytes(b"")
+                selected = [str(bad) if arg == str(Path(cue).absolute()) else arg for arg in base]
+                run = subprocess.run(selected + ["--theron-native", "jp"], env=env,
+                                     text=True, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, timeout=30, check=False)
+                if (run.returncode != 2 or "theron-native-session active=1" in run.stdout or
+                        "hash-verified Track 02" not in run.stdout):
+                    print(run.stdout[-8000:], file=sys.stderr)
+                    print("FAIL: invalid explicit CUE fell back to sibling ZIP", file=sys.stderr)
+                    return 1
+                print("PASS: invalid explicit CUE cannot fall back to sibling ZIP")
+        ccd = os.environ.get("FIRESTAFF_THERON_US_CCD")
+        if ccd and Path(ccd).is_file():
+            home = Path(tmp) / "us-explicit-ccd"
+            home.mkdir()
+            env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / "data"),
+                       XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"),
+                       SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+            base = [sys.argv[1], "--debug", "--game", "theron", "--save",
+                    str(home / "probe.bram"), "--data-dir", str(Path(ccd).absolute()),
+                    "--duration", "2"]
+            for region, accepted in (("us", True), ("jp", False)):
+                try:
+                    run = subprocess.run(base + ["--theron-native", region], env=env,
+                                         text=True, stdout=subprocess.PIPE,
+                                         stderr=subprocess.STDOUT, timeout=60, check=False)
+                except subprocess.TimeoutExpired:
+                    print("FAIL: explicit CCD timed out", file=sys.stderr)
+                    return 1
+                active = "firestaff: theron-native-session active=1" in run.stdout
+                if ((accepted and (run.returncode or not active or
+                                   "native session stopped" in run.stdout)) or
+                    (not accepted and (run.returncode != 2 or active or
+                                       "hash-verified Track 02" not in run.stdout))):
+                    print(run.stdout[-8000:], file=sys.stderr)
+                    print(f"FAIL: explicit US CCD as {region}, exit={run.returncode}", file=sys.stderr)
+                    return 1
+            print("PASS: explicit US CCD native launch and regional mismatch rejection")
+            # Exercise case-sensitive sidecar names without copying original media.
+            if os.name != "nt":
+                upper = home / "upper"
+                upper.mkdir()
+                descriptor = Path(ccd).absolute()
+                for suffix in ("ccd", "img", "sub"):
+                    (upper / ("TQUS." + suffix.upper())).symlink_to(
+                        descriptor.with_suffix("." + suffix))
+                upper_cmd = [str(upper / "TQUS.CCD") if arg == str(descriptor) else arg
+                             for arg in base]
+                run = subprocess.run(upper_cmd + ["--theron-native", "us"], env=env,
+                                     text=True, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, timeout=60, check=False)
+                if (run.returncode or "theron-native-session active=1" not in run.stdout or
+                        "native session stopped" in run.stdout):
+                    print(run.stdout[-8000:], file=sys.stderr)
+                    print("FAIL: uppercase CloneCD sidecars", file=sys.stderr)
+                    return 1
+                print("PASS: uppercase CloneCD sidecars")
+            mixed = home / "mixed"
+            mixed.mkdir()
+            descriptor = Path(ccd).absolute()
+            (mixed / "TQUS.ccd").symlink_to(descriptor)
+            (mixed / "TQUS.img").symlink_to(descriptor.with_suffix(".img"))
+            (mixed / "TQUS.sub").write_bytes(b"")
+            archive = os.environ.get("FIRESTAFF_THERON_US_ZIP")
+            if archive and Path(archive).is_file():
+                (mixed / "Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip").symlink_to(
+                    Path(archive).absolute())
+            invalid = [str(mixed / "TQUS.ccd") if arg == str(descriptor) else arg
+                       for arg in base]
+            run = subprocess.run(invalid + ["--theron-native", "us"], env=env,
+                                 text=True, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, timeout=60, check=False)
+            if (run.returncode != 2 or "theron-native-session active=1" in run.stdout or
+                    "hash-verified Track 02" not in run.stdout):
+                print(run.stdout[-8000:], file=sys.stderr)
+                print("FAIL: invalid explicit CCD subchannel accepted or replaced", file=sys.stderr)
+                return 1
+            print("PASS: invalid explicit CCD subchannel rejected")
         for region, root in roots:
             for debug in (False, True):
                 home = Path(tmp) / (region + ("-debug" if debug else "-plain"))

@@ -1,6 +1,7 @@
 #include "csb_v1_amiga_english_programs.h"
 #include "csb_v1_amiga_spell_table.h"
 #include "csb_v1_boot.h"
+#include "csb_v1_f0169_native.h"
 #include "firestaff_x68k_media_receipt.h"
 #include "csb_v1_startup_session_contract_pc34_compat.h"
 
@@ -1868,15 +1869,19 @@ static int csb_v1_boot_scan_required_paths(const char *root,
                                            size_t dungeon_path_size,
                                            int *dungeon_match)
 {
-    const char *hashes[8];
-    char paths[8][ASSET_PATH_MAX];
-    int matched[8];
+    enum {
+        HASH_CAPACITY = sizeof(g_csb_boot_graphics_hashes) /
+                            sizeof(g_csb_boot_graphics_hashes[0]) +
+                        sizeof(g_csb_boot_dungeon_hashes) /
+                            sizeof(g_csb_boot_dungeon_hashes[0]) - 1
+    };
+    const char *hashes[HASH_CAPACITY];
+    char paths[HASH_CAPACITY][ASSET_PATH_MAX];
+    int matched[HASH_CAPACITY];
     int graphics_hash_count = 0;
     int hash_count = 0;
     int i;
     int scan_depth;
-    int graphics_verified;
-    int dungeon_verified;
     if (!root || !graphics_path || !graphics_match ||
         !dungeon_path || !dungeon_match) {
         return 0;
@@ -1919,7 +1924,13 @@ static int csb_v1_boot_scan_required_paths(const char *root,
                 break;
             }
         }
-        if (*graphics_match >= 0 && *dungeon_match >= 0) return 1;
+        if (*graphics_match >= 0 && *dungeon_match >= 0) {
+            const CSB_V1_VariantInfo *variant = csb_v1_runtime_get_variant_info(
+                g_csb_boot_graphics_variants[*graphics_match]);
+            if (variant && strcmp(variant->md5_dungeon,
+                                  g_csb_boot_dungeon_hashes[*dungeon_match]) == 0)
+                return 1;
+        }
         graphics_path[0] = '\0';
         dungeon_path[0] = '\0';
         *graphics_match = -1;
@@ -1988,41 +1999,38 @@ static int csb_v1_boot_scan_required_paths(const char *root,
         hashes[hash_count++] = g_csb_boot_dungeon_hashes[i];
     }
     hashes[hash_count] = NULL;
-    memset(paths, 0, sizeof(paths));
-    memset(matched, 0, sizeof(matched));
-    (void)asset_find_all_files_by_md5_list(root, hashes, paths, matched,
-                                           hash_count, scan_depth);
-    for (i = 0; i < graphics_hash_count; ++i) {
-        if (matched[i]) {
-            csb_v1_boot_copy(graphics_path, graphics_path_size, paths[i]);
-            *graphics_match = i;
-            break;
+    /* Search loose files first, then containers in one traversal. Select
+     * the first complete edition, never an independently matched pair.
+     * See ReDMCSB COMPILE.H EXEID60/61 and LOADSAVE.C F0435. */
+    for (int pass = 0; pass < 2; ++pass) {
+        memset(paths, 0, sizeof(paths));
+        memset(matched, 0, sizeof(matched));
+        if (pass == 0) {
+            (void)asset_find_all_files_by_md5_list(root, hashes, paths,
+                                                   matched, hash_count, scan_depth);
+        } else {
+            (void)asset_find_all_by_md5_list(root, hashes, paths,
+                                             matched, hash_count, scan_depth);
+        }
+        for (i = 0; i < graphics_hash_count; ++i) {
+            const CSB_V1_VariantInfo *variant;
+            int j;
+            if (!matched[i]) continue;
+            variant = csb_v1_runtime_get_variant_info(g_csb_boot_graphics_variants[i]);
+            for (j = graphics_hash_count; variant && j < hash_count; ++j) {
+                if (matched[j] && strcmp(hashes[j], variant->md5_dungeon) == 0) {
+                    csb_v1_boot_copy(graphics_path, graphics_path_size, paths[i]);
+                    csb_v1_boot_copy(dungeon_path, dungeon_path_size, paths[j]);
+                    *graphics_match = i;
+                    *dungeon_match = j - graphics_hash_count;
+                    return 1;
+                }
+            }
         }
     }
-    for (i = graphics_hash_count; i < hash_count; ++i) {
-        if (matched[i]) {
-            csb_v1_boot_copy(dungeon_path, dungeon_path_size, paths[i]);
-            *dungeon_match = i - graphics_hash_count;
-            break;
-        }
-    }
-    if (*graphics_match >= 0 && *dungeon_match >= 0) {
-        return 1;
-    }
-
-    graphics_path[0] = '\0';
-    dungeon_path[0] = '\0';
-    *graphics_match = -1;
-    *dungeon_match = -1;
-    graphics_verified =
-        asset_find_by_md5_list(root, g_csb_boot_graphics_hashes,
-                               graphics_path, (int)graphics_path_size,
-                               graphics_match, scan_depth);
-    dungeon_verified =
-        asset_find_by_md5_list(root, g_csb_boot_dungeon_hashes,
-                               dungeon_path, (int)dungeon_path_size,
-                               dungeon_match, scan_depth);
-    return graphics_verified && dungeon_verified;
+    graphics_path[0] = 0;
+    dungeon_path[0] = 0;
+    return 0;
 }
 
 static int csb_v1_boot_scan_required_paths_fast(const char *root,
@@ -10842,8 +10850,9 @@ int csb_v1_boot_floor_ornament_ordinal_pc34(
     if (raw_square < 0 || raw_square > 0xff) return 0;
     element = (raw_square >> 5) & 0x07;
 
-    /* ReDMCSB DUNGEON.C F0172: open fake walls enter the corridor arm.
-     * Only corridors use F0170. Pits and teleporters reach the sensor scan;
+    /* F0172 open fake walls fall through the corridor case, including
+     * F0170 and the floor sensor scan. Closed fake walls bypass both.
+     * Pits and teleporters reach the sensor scan;
      * stairs take T0172046 and explicitly bypass floor ornaments. */
     if (element == 6 && (raw_square & 0x04) != 0) element = 1;
     if (element != DUNGEON_ELEMENT_CORRIDOR &&
@@ -10851,12 +10860,30 @@ int csb_v1_boot_floor_ornament_ordinal_pc34(
         element != DUNGEON_ELEMENT_TELEPORTER) return 0;
     if (element == 1 && (raw_square & 0x08) != 0 &&
         dungeon->map_random_floor_ornament_count[runtime->current_level] > 0) {
-        ordinal = csb_v1_viewport_f0170_random_floor_ornament_ordinal_pc34(
-            1, runtime->current_level, map_x, map_y,
-            dungeon->level_widths[runtime->current_level],
-            dungeon->level_heights[runtime->current_level],
-            dungeon->ornament_random_seed,
-            dungeon->map_random_floor_ornament_count[runtime->current_level]);
+        const int count =
+            dungeon->map_random_floor_ornament_count[runtime->current_level];
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            /* F0169 uses 16-bit unsigned int with Aztec C and Megamax C.
+             * The F31 compatibility helper retains 32-bit intermediates. */
+            unsigned index = csb_v1_f0169_native_index(
+                (uint16_t)(2000 + map_x * 32 + map_y),
+                (uint16_t)(3000 + (runtime->current_level << 6) +
+                    dungeon->level_widths[runtime->current_level] +
+                    dungeon->level_heights[runtime->current_level]),
+                dungeon->ornament_random_seed, 1);
+            ordinal = index < (unsigned)count ? (int)index + 1 : 0;
+        } else {
+            ordinal = csb_v1_viewport_f0170_random_floor_ornament_ordinal_pc34(
+                1, runtime->current_level, map_x, map_y,
+                dungeon->level_widths[runtime->current_level],
+                dungeon->level_heights[runtime->current_level],
+                dungeon->ornament_random_seed, count);
+        }
     }
 
     /* F0172 walks only the compact SFT prefix through SENSOR, replacing the
@@ -10929,9 +10956,9 @@ int csb_v1_boot_floor_footprints_visible_pc34(
                                  (raw_square & 0x01) != 0;
             break;
         case DUNGEON_ELEMENT_FAKEWALL:
-            /* Open fake walls fall through the corridor path. Closed fake
-             * walls take the wall path and never reach T0172049_Footprints. */
-            footprints_allowed = (raw_square & 0x04) != 0;
+            /* F0172 reaches T0172049 only for an open fake wall,
+             * and enables footprints when bit 3 is set. */
+            footprints_allowed = (raw_square & 0x0c) == 0x0c;
             break;
         default:
             footprints_allowed = 0;

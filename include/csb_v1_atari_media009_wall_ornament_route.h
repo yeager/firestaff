@@ -8,6 +8,22 @@ typedef struct {
     unsigned char presentation; /* 0 shrink, 1 native bitmap, 2 front patch and text */
 } CSB_V1_AtariWallOrnamentRoute;
 
+/* DUNGEON.C F0172 treats closed fake walls as walls for explicit
+ * ornaments, but skips F0171 random ornament selection for fake walls. */
+static inline int csb_v1_atari_media009_wall_ornament_square(int square)
+{
+    if (square < 0 || square > 255) return 0;
+    return (square >> 5) == 0 ||
+        ((square >> 5) == 6 && !(square & 4));
+}
+
+/* F0107 updates C05 and the facing flags only for D1 wall views.
+ * D1C inscriptions take an earlier return path. */
+static inline int csb_v1_atari_media009_wall_updates_click_zone(unsigned view)
+{
+    return view >= 10u && view <= 12u;
+}
+
 /* DUNVIEW.C F0107 MEDIA009 non-inscription branch. D1R_LEFT is
  * routed to the front bitmap even though its destination is a side view. */
 static inline CSB_V1_AtariWallOrnamentRoute

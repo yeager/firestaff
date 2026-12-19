@@ -38,16 +38,15 @@ int main(void)
     set_square(map, 3, 2, 1, 0x20); /* corridor */
     set_square(map, 3, 1, 0, 0x20); /* corridor */
     set_square(map, 3, 1, 2, 0x20); /* corridor */
-    set_square(map, 3, 2, 2, 0x60); /* pit */
+    set_square(map, 3, 2, 2, 0x40); /* pit */
 
-    CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 2, 2) == 0x60);
+    CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 2, 2) == 0x40);
     CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, -1, 0) == 0x04);
     CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 3, 1) == 0x01);
     CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 1, -1) == 0x02);
     CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 1, 3) == 0x08);
     CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, -2, 1) == 0x00);
-    CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 2, 3) == 0x00);
-
+    CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 2, 3) == 0x08);
     CHECK(csb_v1_dungeon_f0152_get_relative_square_pc34(
         &dungeon, 0, 1, 2, 1, 0, 0) == 0x20);
     CHECK(csb_v1_dungeon_f0153_get_relative_square_type_pc34(
@@ -61,6 +60,24 @@ int main(void)
         &dungeon, 0, 0, 1, 0, 1, 0) == 0x02);
     CHECK(csb_v1_dungeon_f0152_get_relative_square_pc34(
         &dungeon, 0, 4, 1, 0, 1, 1) == -1);
+    /* F0151 tests the adjacent element type at each exact map edge.
+     * Other elements and coordinates farther outside keep a plain wall. */
+    for (int type = 0; type < 8; ++type) {
+        for (int flags = 0; flags <= 31; flags += 31) {
+            uint8_t square = (uint8_t)((type << 5) | flags);
+            int open = type == 1 || type == 2;
+            set_square(map, 3, 0, 0, square);
+            set_square(map, 3, 2, 1, square);
+            set_square(map, 3, 1, 0, square);
+            set_square(map, 3, 1, 2, square);
+            CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, -1, 0) == (open ? 0x04 : 0));
+            CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 3, 1) == (open ? 0x01 : 0));
+            CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 1, -1) == (open ? 0x02 : 0));
+            CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 1, 3) == (open ? 0x08 : 0));
+            CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, -2, 0) == 0);
+            CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 3, 3) == 0);
+        }
+    }
     dungeon.square_bytes = 2;
     CHECK(csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 0, 0) == -1);
 

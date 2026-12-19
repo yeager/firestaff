@@ -266,7 +266,7 @@ static void test_csb_stairs_projectile_movement_gate(void)
               M11_GAME_INPUT_REDRAW,
           "CSB backward on stairs reaches the live input gate");
     check(boot.runtime.current_level == 0 &&
-              view.world.projectileDisabledMovementTicks == 2 &&
+              view.world.projectileDisabledMovementTicks == 3 &&
               boot.runtime.party_state.Champions[0].CurrentStamina == 100,
           "G0311 blocks stairs before F0366 without spending stamina");
 
@@ -298,9 +298,9 @@ static void test_csb_stairs_projectile_movement_gate(void)
               M11_GAME_INPUT_REDRAW,
           "CSB entering stairs reaches the live input gate");
     check(boot.runtime.current_level == 1 &&
-              view.world.projectileDisabledMovementTicks == 2 &&
+              view.world.projectileDisabledMovementTicks == 3 &&
               view.world.disabledMovementTicks == 0,
-          "F0366 stair entry retains aged G0311 and leaves G0310 unchanged");
+          "F0366 stair entry retains G0311 until the next source tick");
 }
 
 static void test_csb_leader_selection_persists(void)
@@ -770,6 +770,60 @@ extern int m11_csb_draw_amiga_object_description(M11_GameViewState *,
     const CSB_V1_BootProfile *, unsigned char *, int, int) __attribute__((weak));
 extern int m11_csb_draw_amiga_leader_hand_name(const M11_GameViewState *,
     const CSB_V1_BootProfile *, unsigned char *, int, int) __attribute__((weak));
+extern int m11_csb_atari_st_object_name(const M11_GameViewState *,
+    const CSB_V1_BootProfile *, uint16_t, int, uint8_t *);
+
+/* DEFS.H ARMOUR.Broken is bit 13; bits 14 and 15 are unreferenced. */
+static void check_atari_armour_description_flags(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData dungeon;
+    unsigned char raw[128], frame[320 * 200];
+    unsigned char font[M11_FONT_BITMAP_BYTES] = {0};
+    uint16_t armour = THING_TYPE_ARMOUR << 10;
+    if (!view || !profile) {
+        check(0, "allocate Atari armour description fixture");
+        free(view); free(profile); return;
+    }
+    init_csb_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_type_counts[THING_TYPE_ARMOUR] = 1;
+    dungeon.thing_data_bases[THING_TYPE_ARMOUR] = 32;
+    profile->runtime.dungeon_handle = &dungeon;
+    profile->runtime.object_name_table_valid = 1;
+    {
+        int icon = csb_v1_runtime_object_icon_index(&profile->runtime, armour);
+        if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT) {
+            check(0, "resolve Atari armour description icon");
+            free(view); free(profile); return;
+        }
+        strcpy(profile->runtime.object_names[icon], "CAPE");
+    }
+    view->originalFontAvailable = 1;
+    font['('] = 0x10; font['B'] = 0x08; font['C'] = 0x04; font['W'] = 0x04;
+    check(M11_Font_LoadFromRawBitmap(&view->originalFont,
+              M11_FONT_GRAPHIC_INDEX_LEGACY, font, sizeof(font)),
+          "install Atari armour description font");
+    for (int variant = 0; variant < 2; ++variant) {
+        profile->variant_id = profile->runtime.variant_id = variant ?
+            CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_ST20_EN;
+        for (unsigned flags = 0; flags < 8; ++flags) {
+            int icon = csb_v1_runtime_object_icon_index(&profile->runtime, armour);
+            write_u16(raw + 34, ((flags & 1u) ? 0x2000u : 0u) |
+                                ((flags & 2u) ? 0x0100u : 0u) |
+                                ((flags & 4u) ? 0x4000u : 0u));
+            memset(frame, 0xee, sizeof(frame));
+            int ok = m11_csb_atari_st_object_name(view, profile, armour, icon, frame);
+            check(ok && (flags & 3u ? frame[116 * 320 + 108] == 13 :
+                                       frame[116 * 320 + 108] != 13) &&
+                  (flags & 1u ? frame[116 * 320 + 115] == 13 :
+                                frame[116 * 320 + 115] != 13) &&
+                  frame[((flags & 3u) ? 123 : 116) * 320 + 110] == 13,
+                  "Atari F0342 armour uses broken bit 13 and ignores bit 14");
+        }
+    }
+    free(view); free(profile);
+}
 static void check_amiga_object_description(void)
 {
     M11_GameViewState *view = calloc(1, sizeof(*view));
@@ -1496,6 +1550,7 @@ int main(void)
     check_amiga_spell_caster_tabs();
     check_amiga_active_action_menu();
     check_amiga_object_description();
+    check_atari_armour_description_flags();
     check_amiga_scroll_panel();
     check_amiga_chest_panel_pixels();
     check_amiga_food_water_pixels();

@@ -101,6 +101,26 @@ int csb_v1_atari_hud_draw_bar_graphs(
     return 1;
 }
 
+int csb_v1_atari_hud_copy_spell_strip_rows(
+    uint8_t *framebuffer, size_t framebuffer_size,
+    const uint8_t *strip, size_t strip_size, int width, int height)
+{
+    /* ReDMCSB CASTER.C F0394: 8112 and 10032 are the starts of
+     * screen rows 50 and 62 at x=224 in the 160-byte planar screen.
+     * Each loop increments both pointers before copying 11 lines. */
+    if (!framebuffer || framebuffer_size < SCREEN_WIDTH * SCREEN_HEIGHT ||
+        !strip || width != 96 || height != 36 || strip_size < 96u * 36u)
+        return 0;
+    for (unsigned row = 1u; row <= 2u; ++row) {
+        for (unsigned line = 1u; line < 12u; ++line) {
+            unsigned y = 38u + row * 12u + line;
+            memcpy(framebuffer + y * SCREEN_WIDTH + 224u,
+                   strip + (row * 12u + line) * 96u, 96u);
+        }
+    }
+    return 1;
+}
+
 int csb_v1_atari_hud_highlight_spell_tabs(
     uint8_t *framebuffer, size_t framebuffer_size, int caster,
     unsigned living_champion_mask)
@@ -117,5 +137,19 @@ int csb_v1_atari_hud_highlight_spell_tabs(
             for (int x = left; x <= right; ++x)
                 framebuffer[y * SCREEN_WIDTH + x] ^= 4u;
     }
+    return 1;
+}
+
+/* F0344 adds 1024, limits the full bar to 3071, then shifts by 5.
+ * F0343 includes both endpoints, so its rectangle is width + 1 pixels. */
+int csb_v1_atari_food_water_bar(int amount, uint8_t normal_color,
+                                CSB_V1_AtariFoodWaterBar *out)
+{
+    int scaled;
+    if (!out || amount < -1024 || amount > 2048) return 0;
+    scaled = amount + 1024;
+    if (scaled == 3072) scaled = 3071;
+    out->width = (scaled >> 5) + 1;
+    out->color = amount < -512 ? 8u : amount < 0 ? 11u : normal_color;
     return 1;
 }

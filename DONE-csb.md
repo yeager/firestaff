@@ -1,3 +1,145 @@
+## CSB inventory-owner leader selection (2026-12-19)
+
+F0367 selects the open inventory owner before resolving hand boxes. The
+real pointer-dispatch fixture passed on trv2 after failing on the previous
+path. It uses a synthetic two-champion party.
+
+## CSB Atari inventory panel selection (2026-12-19)
+
+F0355/F0347 now selects the food/water page and opens an action-hand
+container for Atari editions as well as Amiga and FM Towns. The Atari
+original-media test now enters through the inventory command. Syntax and
+16 synthetic guard cases passed on trv2. The updated original-media test
+has not yet been run.
+
+## CSB F0341 scroll centering (2026-12-19)
+
+Atari, Amiga and both F31 languages share the source line count after
+F0341 clears its first separator. Platform-specific baselines remain separate.
+The shared function passed 8,190 synthetic source comparisons on trv2,
+alongside the inscription presentation test. Original scroll raster parity
+remains unverified.
+
+## CSB mirror possession staging (2026-12-19)
+
+F0280 stages source-cell scrolls, potions, containers and junk in the
+candidate inventory. F0282 unlinks them on confirmation and leaves the
+source chain intact on cancellation. Other object families remain outside
+this implementation. Focused transfer, cancellation and invalid-chain tests
+passed on trv2. Original Amiga and FM Towns prison media and two local game saves
+contained no supported objects on the inspected mirror-facing cells.
+Non-empty transfers remain synthetic-test coverage only.
+
+## CSB F31 dungeon music selection (2026-12-19)
+
+F0743 reads the loaded DungeonID rather than treating every F31 dungeon as
+CSB Game. Prison starts physical track 6 once while the source selector is
+negative. The original MINI header is checked as C13, and native user saves
+admit C12 or C13. The focused selector test and selective M11 object link
+passed on trv2. An original C12 save was not used for this runtime check.
+
+## CSB stair collision ordering (2026-12-19)
+
+F0366 handles a destination stair before the group collision check.
+The queue-binding regression covers stairs with and without a group and
+an occupied corridor. The full focused test passed 273 checks on trv2.
+
+## CSB Atari original title sound timing (2026-12-19)
+
+The original ANIMATE.SCR trace places its first two sound cues at VBlanks
+1701 and 1722. F0436 waits eight VBlanks per fade. The corrected original
+expectations passed with local media, and the synthetic sound test passed
+on trv2. Both cues still overlap in the source timeline.
+
+## CSB empty portrait disks and Atari spell rows (2026-12-19)
+
+F31's file picker now permits an empty portrait disk so New Disk and Cancel
+remain available. The picker and the M11 pointer handoff passed focused
+synthetic checks on trv2. Atari F0394 now copies the C011 text-bearing rows
+over C009 before drawing the live spell symbols. A full-screen synthetic
+pixel test passed on trv2, and the original Atari graphics were checked
+locally. Full interactive capture comparison remains open.
+
+## CSB F31 source box geometry (2026-12-19)
+
+F7030 paints strips outside its line box. Both F31 renderers now preserve
+the line, and the Japanese source chooser uses G2260's bounds and F7034's
+baseline. Synthetic full-raster tests passed on trv2. Local UTILE/UTILJ,
+portrait and font probes passed for the picker and Japanese source chooser.
+Full-screen original runtime comparisons remain open.
+
+## CSB startup edition pairing (2026-12-19)
+
+The scanner now selects the first complete graphics/dungeon edition pair.
+It rejects mixed F31/Amiga files and continues to later complete editions.
+The boot smoke and simulated loose/container cases passed on trv2. A local
+probe also passed mixed, matching and later-match cases with original media.
+The native F0268 priority regression passed for all ten CSB variants.
+
+## CSB F31 file-picker frame and arrow bounds (2026-12-19)
+
+F7072 applies a negative width to G2256 before F7030 draws the picker.
+F7330 copies G2284's 19 columns from the 32-pixel IMG2 source stride.
+Local probes using the original UTILE/UTILJ resources and font verified
+the frame samples and raster output for both languages. Focused raster,
+scroll and BIOS-gating tests passed on trv2. Full-screen comparison against
+an original runtime capture remains open.
+
+## CSB Amiga dungeon probe paths (2026-12-19)
+
+The original-media probe now accepts plain paths and archive member paths.
+A local Amiga 3.3 file passed the header and dungeon checks, with two maps
+available in that file. A synthetic plain-path test passed on trv2.
+
+## CSB F31J portrait picker and Atari armour descriptions (2026-12-19)
+
+The Japanese F31J picker now renders on the native 640x400 surface and
+uses its own G2285 button bounds. The Atari F0342 armour description reads
+the source Broken bit 13. Focused picker raster, input, and Atari description
+checks passed on trv2. The integrated engine and test objects compiled and
+linked there. The original-media handoff test skipped without media.
+
+Local UTILJ disassembly confirms F7196 assigns G7070 to the file-list
+title and F7082 passes that title to F7070 at the source coordinates.
+A small local raster probe used verified UTILJ resources, a compatible
+font ROM and an original CMP portrait with a constructed handoff. It
+produced raster FNV-1a `af799af5`. Full application startup and comparison
+with an original screen capture remain unverified.
+
+## CSB Atari door-button palette (2026-12-19)
+
+F0110's D3 palette now maps source color 15 to 2, matching G0198.
+The focused projection test also checks D2 and the unmodified D1 path.
+
+## CSB light palette source order (2026-12-19)
+
+F0337 sorts four torch values before consuming the first five entries.
+The fifth may be any remaining value. The focused eight-slot regression
+fails on the previous implementation and passes on trv2.
+
+## CSB boundary walls and Atari message glyphs (2026-12-19)
+
+F0151 now allows directional wall ornaments beside edge pits as well as
+corridors. Atari F0040 message glyphs leave the sixth spacer pixel intact.
+Both focused regressions passed on trv2. An original Amiga 3.3 map probe
+checked 438 boundary positions across three language files without failures.
+Those maps contained no boundary pits, so the pit case is covered by the
+synthetic element matrix.
+
+## CSB F31J editor buttons (2026-12-19)
+
+The six Japanese editor buttons now use F7030's exterior frame geometry.
+A synthetic full-screen raster check and BIOS gating check passed on trv2.
+Original-media handoff remains unverified for this change.
+
+## CSB fake-wall footprints and F31J palette (2026-12-19)
+
+F0172 routes open fake walls through corridor ornament and sensor handling.
+Footprints require the open and allowance bits. The F31J editor uses the
+outward F7030/F7036 palette rims and restores the previous swatch border.
+Focused boot, layout and synthetic palette raster checks passed on trv2.
+The Japanese original-media handoff was not run for this change.
+
 ## CSB native side fluxcages over pits (2026-12-19)
 
 F0125/F0126 draw a floor pit before F0115 draws its field. F0224 permits
@@ -4817,3 +4959,146 @@ on trv2. The original-media assertions compiled but have not run.
 ANIM.C F1798 opcode 9 clears the wait baseline to zero. Trace and replay
 now use the absolute VBlank deadline for opcode 11. Synthetic trace, replay
 and fade checks passed on trv2. Original-media playback remains unverified.
+
+## CSB input clock and Atari fake-wall ornaments (2026-12-19)
+
+ReDMCSB GAMELOOP.C ages movement locks before the input wait loop.
+Repeated inputs no longer advance the CSB source clock. DUNGEON.C F0172
+allows explicit ornaments on closed fake walls while F0171 random
+selection remains limited to physical walls. Focused synthetic tests
+passed on trv2. Matching Atari original-media raster verification remains
+pending.
+
+## CSB Amiga gameplay cadence and map floor ornaments (2026-12-19)
+
+GAMELOOP.C and VBLANK.C require thirteen PAL blanks for the Amiga
+idle wait. The scheduler now uses 260 ms at normal speed. The focused
+cadence test passed on trv2. F0172 also routes open fake walls through
+the corridor floor-ornament selection for the magic map; the isolated
+production callback probe passed. Interactive rendering remains unverified.
+
+## CSB Atari wall interaction zones (2026-12-19)
+
+DUNVIEW.C F0107 updates C05 and the facing flags in the D1 branch only.
+The Atari route now preserves those values for D2/D3 ornaments. The
+synthetic route test and integrated M11 compilation passed on trv2.
+
+## CSB magic-map party ornament tables (2026-12-19)
+
+F0173 selects a sampled map without rebuilding the party-map ornament
+tables. F0174 and F0096 own those tables. Magic-map ornament callbacks
+now use the party level during remote views. The focused test passed with
+NDEBUG on trv2, and the integrated M11 source compiled.
+
+## CSB FM Towns Swoosh palette (2026-12-19)
+
+ANIMTOWN.C G8170 sets palette entries 11–13 to 63, 47 and 31.
+The F31 source now uses those RGB6 values. The expanded synthetic FTL
+palette and timing test passed on trv2. Original-media color capture remains open.
+
+## CSB Atari food and water panel (2026-12-19)
+
+PANEL.C F0345/F0344 owns the Atari C020/C030–C032 panel and bar
+rectangles. The Atari route now draws these native assets and source
+bar colors. The focused bar test and integrated M11 compilation passed
+on trv2. Matching original raster comparison remains open. The stair
+input regression now expects movement locks to age on source ticks.
+
+## CSB Amiga and F31 ornament arithmetic (2026-12-19)
+
+DUNGEON.C F0169 uses platform C integer arithmetic. The Amiga Aztec C
+build selects 16-bit integers by default, while the F31 HCD386P build
+promotes unsigned shorts to 32-bit integers. The magic-map and Amiga
+floor paths now model the respective widths. Independent arithmetic
+vectors and the production map callback passed on trv2. This is a
+compiler-semantics model. Original machine-code and complete viewport
+parity remain unverified.
+
+## CSB FM Towns ANM audio conversion (2026-12-19)
+
+TOWNSIO.C F0060 transforms source bytes into RF5C68 sign-magnitude
+samples. The host now decodes that representation to linear PCM. The
+source vectors and 372 ANM checks passed on trv2. Original ANM media
+was checked locally for byte distribution and was unavailable on trv2.
+Physical audio playback remains unverified.
+
+## CSB Atari ornament arithmetic (2026-12-19)
+
+MKSSGAME.BAT invokes Megamax C on DUNGEON.C. The Atari viewport and
+boot floor selection now use the 16-bit intermediate arithmetic model.
+The eight-profile boot test and integrated M11 compilation passed on
+trv2. Original Atari machine-code and raster comparison remain open.
+
+## CSB FM Towns Swoosh PCM polarity (2026-12-19)
+
+SWSH.C F2255 passes its sound bytes to TOWNSIO.C F0060. The Swoosh
+path now shares the ANM sign-magnitude conversion. The synthetic FTL
+palette, audio and VBlank test passed on trv2. Physical playback remains
+unverified.
+
+## CSB F31 animation palette bounds (2026-12-19)
+
+The animation inspection parser now rejects palette indices outside the
+16-entry table, matching the frame decoder's bounds. A regression covers
+indices 15, 16 and 255. The focused test passed on trv2, and the local
+TITLE, STORY and ENDING original-media probes passed. Interactive playback
+was not measured in this check.
+
+## CSB native F0171 wall ornament selection (2026-12-19)
+
+The viewport wall-face callback now uses the 16-bit source arithmetic for
+Amiga and Atari, retaining the 32-bit F31 path. A focused test on trv2
+passed for eight variants, four directions and three visible faces.
+Original runtime wall captures remain unverified.
+
+## CSB F31 inventory eye and swoosh cadence (2026-12-19)
+
+F31 F0355 now retains the eye embedded in C017 until the eye is pressed
+or released. Original CDATA and CJDATA confirm the one-pixel difference
+from C202. The synthetic render check passed on trv2; the media-dependent
+handoff test skipped there.
+
+F2255 starts the swoosh after 20 VBlanks. F1374's delay-plus-one waits
+place the ten palette updates at VBlanks 20, 21, 22, 24, 26, 29, 32, 35,
+38 and 40. The final wait ends at 41. The focused synthetic test passed
+on trv2. Physical presentation and audio timing remain unmeasured.
+
+## CSB F0098 viewport black band (2026-12-19)
+
+The CSB viewport now clears the 37-row black band beginning at row 29,
+matching STARTUP2.C:579 and DUNVIEW.C:2979. The focused renderer test
+checked every pixel and stride padding on trv2. Physical display comparison
+remains open.
+
+## CSB F31J Japanese glyph routing (2026-12-19)
+
+F31J F0952 uses EGB_sjisString, including for Shift-JIS EA A1. The
+embedded G2216 exception belongs to P31J GAME and P20JB. Both CSB font
+paths now request the Towns glyph. The focused raster test passed on trv2;
+the integrated original-media handoff test compiled and linked but skipped
+without media. Physical EGB glyph comparison remains open.
+
+## CSB F31 Entrance Resume (2026-12-19)
+
+The F31 C409 button now routes M566 to the existing native F0435 user-save
+loader. The Entrance remains active if loading fails. The focused synthetic
+layout test passed on trv2, and local original CDATA/CJDATA geometry was
+checked for both languages. M11 compiled and linked previously; a complete
+interactive click-to-save handoff with original media remains unverified.
+
+## CSB F31 compressed-disc CDDA ranges (2026-12-19)
+
+The CDDA path now reads only the selected track from stored or deflated ZIP
+members. Deflate uses fixed working buffers and decodes from the start to the
+requested range. A read through the member end checks its CRC; partial reads
+cannot validate the whole member. Later tracks may still incur synchronous
+decoding time, and the audio transport may retain a track-sized copy.
+
+The synthetic range test passed on trv2 for both compression methods and
+malformed inputs. Local original-disc probes matched an independent hash for
+track 2 and verified the member CRC when reading through track 31. M11 compiled
+on trv2. Physical audio playback remains unverified.
+
+The preceding GitHub run exposed two viewport test expectations that still
+assumed the native black band retained a sentinel. They now expect the
+F0098 clear value; the complete phase-three test passed on trv2.

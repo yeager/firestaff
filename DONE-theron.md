@@ -15511,3 +15511,294 @@ unsupported by the native write preflight.
 
 Read-only CD and ADPCM snapshots now expose command, phase, FIFO progress
 and device deadlines in frame-limit diagnostics.
+
+The focused original-track suite covers the $D75E far wrapper, regional
+$D2B7/$D2CA comparison and direction prefix, $59B9/$59BB product adapter,
+and the $C200 clip descriptor setup. The strict JP/US replays reach
+$D663/$D676 in bank $6A after the $CF57 far call. Dungeon entry remains
+unverified.
+
+## 2026-12-19 — object startup and sprite row continuation
+
+The native owners now preserve the live $CF57 stack through $D663/$D676,
+the $5D50/$5D52 target and its $5B97/$5B99 child. The $D73B/$D75E
+path accepts both source-backed caller frames at their observed depth.
+The sprite row owner continues through $C525 and validates the saved bank
+at $C1F4. The focused original-track startup suite passes 57 tests and
+the input and BRAM suite passes 13. Strict JP/US replays reach $D3FF
+without entering the dungeon.
+
+## 2026-12-19 — scene reference and sprite bridge
+
+The native bridge now executes the $50AF/$50B4 helper, the
+$5034/$5039 reference call, and the $CC32/$CC45 caller continuation.
+The reference frame retains the observed $69 saved bank. Public bridge
+tests exercise both sprite far calls, VDC transfer and returns using
+authenticated JP/US data, including corrupted-frame rejection.
+
+The focused suite passes 63 startup tests and 16 input, BRAM and
+bridge tests. Strict original replays reach $CC95/$CCA8. Dungeon entry
+and game-driven interaction and save/reload remain unverified.
+
+## 2026-12-19 — reference item and sprite tile paths
+
+The native bridge routes the $53EF/$53F1 item path and the
+$CC95/$CCA8 low-type call through the $5179/$517E helper. Public
+reference-route tests check the builder, return and loop frames.
+The focused original-track suite passes 64 startup tests and 17
+input, BRAM and bridge tests. Strict JP/US replays reach $CC55/$CC68.
+
+## 2026-12-19 — projection and inventory marker steering
+
+The native bridge now executes the $CC55/$CC68 projection and mapper,
+selects the regional table entry and follows the indirect jump. Tests
+cover all 256 projection inputs per region. Inventory pointer steering
+uses the source marker's 16x16 rectangle and rejects hidden or overlapping
+markers. The focused suite passes 65 startup tests and 18 other tests.
+Strict original JP/US replays reach $CCB7/$CCCA.
+
+## 2026-12-19 — scene slot selection and pointer latch
+
+The native bridge now executes the regional slot selection loop,
+occupancy wrapper and index, selected-slot recheck and gateway JSR.
+The focused suite passes 66 startup tests and 19 other tests.
+The inventory frontend latch test covers directional reads, button
+consumption, physical priority, stale frames and hidden markers.
+Strict original JP/US replays reach $453A/$4540. Direct native
+boot probes pass for both regions.
+
+## 2026-12-19 — selected scene gateway and slot stores
+
+The native bridge executes the single-byte $453A/$4540 gateway and
+reverse transfer, together with the selected scene prefix and slot
+stores. The focused suite passes 69 startup tests and 19 other tests.
+Strict original JP/US replays reach $D81B/$D82E. The source regression
+also confirms that the world hover command is prepared after pad polling.
+
+## 2026-12-19 — selected object arithmetic
+
+The native bridge executes the selected $D663/$D676 arithmetic through
+the $5D9D/$5D9F call and validates its nested caller frame. The focused
+original-media suite passes 70 startup tests and 19 other tests. Strict
+JP/US replays reach the nested far call. Dungeon entry and game-driven
+save/reload remain unverified.
+
+## 2026-12-19 — selected far calls and direction lookup
+
+The bridge executes the selected $D839/$D84C far gateway, the
+$D663/$D676 nested call and the selected direction lookup through
+$54AB/$54AD. It validates the original stack frames and supports the
+selected $5BE4/$5BE6 return path. The focused suite passes 73 startup
+tests and 19 other tests. Strict original JP/US replays reach
+$51C5/$51CA. The BRAM lifecycle test passes with the original JP
+menu-only reference and the progressed US reference. Native dungeon
+entry and game-driven save/reload remain unverified.
+
+## 2026-12-19 — selected reader and mapper
+
+The native bridge routes the selected $51C5/$51CA reader and the
+$44F1/$44F7 MPR4 mapper with source and stack checks. The selected
+$CF91 classification and fallback prefix and scene draw prefix have
+focused original-data tests. The suite passes 73 startup tests and 19
+other tests. Strict original replays reach $5DA2/$5DA4. Dungeon entry
+and game-driven save/reload remain unverified.
+
+## 2026-12-19 — selected scene type and reference frame
+
+The source-bound type branch and inline command helper have original JP/US
+tests. The reference far frame preserves the selected $6A bank separately
+from the outer $69 bank, and the reverse helper and mapper return are tested
+with both original tracks. The focused suite passes 73 startup tests and
+19 other tests. Strict replays cross $45DD/$45E3 and reach $5148/$514D.
+Native dungeon entry and
+game-driven save and reload remain unverified.
+
+## 2026-12-19 — selected reference mapper and regional backup write
+
+The selected reference builder crosses its first mapper and strict original
+JP/US replays reach $514B/$5150. The $CDE0/$CDEE far entry and return have
+original-track frame tests. A restricted JP short write into an existing
+$01A9 named record matches the System Card differential test. The focused
+suite passes 73 startup tests, 19 other tests and two BM_WRITE tests.
+Native dungeon entry and game-driven save and reload remain unverified.
+
+The product and second mapper now have selected-frame tests. Strict JP/US
+replays reach $52C5/$52CA. The focused range and $CDE0 tests also cover
+the selected scene's later branch and far return.
+
+The alternate lookup now reaches the recursive $5142/$5147 builder in
+strict original JP/US replays. The focused range and selected far-return
+tests pass. A guarded Mednafen observation patch can record file-manager
+loads from original media. Natural file-manager capture remains unverified.
+
+## 2026-12-19 — selected scene return and original recruitment evidence
+
+The recursive reference builder, fallback and selected scene tail have
+original-track tests. Strict JP/US replays cross the selected $D8D2/$D8E5
+tail and reach $CC9A/$CCAD. The focused 73 startup, 19 other, one lifecycle
+and two System Card write tests pass. A private original JP session reached
+the dungeon and recruited Pentai through normal input. It did not clear
+a stage or produce a progressed backup save.
+
+## 2026-12-19 — gateway handoff and JP backup readback
+
+The $CC9A/$CCAD branch has original-track tests and strict replays reach
+$CD3F/$CD52. System Card differential tests cover creating a $0193-byte
+record and reading a $0193-byte prefix from an existing $0199-byte record
+without changing the destination suffix. These tests use authentic payload
+data with test-only directory fixtures. The focused startup, input,
+lifecycle and write suites pass. A live progressed save and reload remain
+unverified.
+
+## 2026-12-19 — reference index and natural motion receipts
+
+The selected gateway and neighbor index have original JP/US frame tests.
+Strict replays reach $CDA1/$CDB4 after the index return. The focused
+73 startup, 19 other, two System Card, native direction and tooling tests
+pass. Private original JP traces show one changed TII destination with
+same-frame host and both port reads. The exact guest branch and a
+progressed save remain unproven. The optional observers and verifiers
+retain original source hashes and keep media and traces private.
+
+## 2026-12-19 — selected reference slot loop
+
+The selected slot loop and index return have original-track frame tests.
+After merging current main, the Debug build and focused tests pass.
+Strict original JP/US replays reach $5D8B/$5D8D. Native dungeon entry,
+live movement and progressed save/reload remain unverified.
+
+## 2026-12-19 — native motion receipt comparison
+
+An optional original-media test compares the native pad adapter and bounded
+$C1FC transfer with a private natural JP receipt. It passes with the
+original track and same-frame host/port observations. The intervening
+guest branches and native dungeon movement remain unverified.
+
+## 2026-12-19 — selected slot gateway
+
+The selected $5D8B/$5D8D wrapper and gateway return have original-track
+frame tests. Strict JP/US replays reach the authenticated $6E:$CA9A
+target. The focused Debug and natural motion receipt tests pass.
+
+## 2026-12-19 — selected slot target prefix
+
+The $6E:$CA9A target and gateway return have original-track frame tests.
+Strict JP/US replays reach $CAA2. Native dungeon entry remains unverified.
+
+
+## 2026-12-19 — continue the selected tile builder
+
+The selected slot path now executes the source-bound comparisons, pointer
+reader and tile builder with the direct or nested caller frame. Strict
+original JP and US replays reach $CACA after the builder returns. The
+subsequent slot continuation remains unverified. The bridge tests cover
+both frames and reject crossed frames.
+
+The regional map test also verifies the original column pointer lists
+for all seven dungeons in each region. The pointers confirm the stored
+dimensions are counts and the source columns use the recorded height.
+
+
+## 2026-12-19 — verify short JP backup writes through reopen
+
+The native backup lifecycle test now exercises the JP $0193-byte write
+into an authentic $0199-byte reference record. The test changes a byte
+in a private copy, verifies the six-byte suffix survives, persists the
+committed snapshot and reopens it. This covers the BIOS write boundary
+and persistence. A game-driven save and reload remain unverified.
+
+
+## 2026-12-19 — continue both selected slot returns
+
+The direct $CACA path now copies the source pointer and calls the regional
+$4FC2/$4FC7 ground lookup. Strict original JP and US replays reach those
+call targets. The separate $CC3C branch has source-bound mapper, pointer and
+nested builder handling with focused tests. Its live reachability remains
+unverified.
+
+
+## 2026-12-19 — verify blank creation and remapped Button I
+
+The System Card regression now checks the JP file manager's blank
+creation and both read lengths. The longer read leaves the six-byte tail
+untouched. See the [regional source note](docs/source-lock/theron-regional-blank-create.md).
+
+Native dungeon input now follows the shared Attack key binding for
+Button I, including held and event input. Native Z and Return aliases
+remain available. The title retains its physical Space behavior.
+
+
+## 2026-12-19 — honor explicit JP CUE ownership
+
+Native launch accepts an authenticated explicit JP CUE and keeps its
+companions bound to that descriptor. A regional mismatch or invalid
+selected CUE is rejected before sibling archive discovery. The native
+debug regression checks both rejection cases and the JP launch.
+
+The [regional blank-create verifier](scripts/verify_theron_regional_blank_create.py)
+checks the original JP and US file-manager overlays and operands.
+
+
+## 2026-12-19 — bind selected ground lookup and square calls
+
+The selected $CACA path now borrows the timed ground lookup and returns
+through the authenticated $CAD9 gateway frame. The alternate $CC3C
+path preserves its mapper and nested builder frames. The $CADA square
+call reuses the scene-reference owner and restores the selected slot
+frame. Strict original JP and US replays reach $CAE1. The next mapper
+call and later gameplay remain separate verification boundaries.
+
+
+## 2026-12-19 — continue the selected mapper and type paths
+
+The selected $CAE1 call now uses the timed mapper and restores the
+slot frame at $CAE6. The alternate full-slot type check and its two
+branches have original-byte tests for all input values. The full
+$5034/$5039 projector remains a separate handoff. Strict original
+JP and US replays reach $CAE6.
+
+
+## 2026-12-19 — continue selected slot comparisons
+
+The $CAE6 path now executes the source-bound sentinel and ground
+comparisons and the second timed mapper call. Strict original JP and US
+replays reach $CBAA. The matching square-call branch has focused
+original-byte coverage and remains a separate continuation.
+
+## 2026-12-19 — continue selected slot projection
+
+The selected $CB11 lookup and bitmap preparation use the original regional
+tile routines. The $CBAA comparison loop and full-slot projector calls
+preserve their source-bound stack frames. Focused JP and US bridge tests
+cover the call and return paths and reject damaged source frames. Strict
+original JP and US replays reach $CBE1. The next slot tail remains open.
+
+Explicit US CloneCD selection binds the selected CCD to its own
+authenticated IMG and SUB. Original ZIP members in Linux memory files
+verify launch, case variants, regional rejection and invalid SUB rejection.
+Launcher scan tests cover the original ZIP fast path and virtual source
+ownership.
+
+## 2026-12-19 — continue slot projection and scene state
+
+The full-slot projector and selected tile lookup now restore their
+authenticated caller frames. The source-bound slot tail handles the scene
+state test and block transfer. Strict original JP and US replays reach
+$CBCB and $CBDE in bank $6A respectively.
+
+## 2026-12-19 — verify the file-manager directory write
+
+The missing-name initializer now uses the original full $0199-byte
+directory write at offset zero. The empty-slot path calls the source
+wait owner and returns to the lookup. Original JP and US Track 02 tests
+check the writer, BIOS admission, wait release and corrupted caller
+rejection. A live game-driven save and reload remain unverified.
+
+## 2026-12-19 — verify selected scene and cursor handoffs
+
+The native bridge releases the timed scene owner at the selected
+$CBCB/$CBDE return and routes the type and pointer calls through their
+source-qualified owners. The alternate mapper return and the file-manager
+cursor, clamp and sound paths have focused original JP/US regressions.
+Strict replays reach $CE02/$CE15 with the next far-call descriptor pending.
+Native dungeon play and game-driven save and reload remain unverified.

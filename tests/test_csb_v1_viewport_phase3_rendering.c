@@ -4941,7 +4941,8 @@ static void test_native_empty_d0_side_teleporters(void)
     memset(screen, 0x55, sizeof(screen));
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("teleporter.d0r_open_with_left_hidden", screen[60 * 320 + 205], 4);
-    check_int("teleporter.d0l_hidden", screen[60 * 320 + 5], 0x55);
+    /* F0098 clears the native black band before the hidden field pass. */
+    check_int("teleporter.d0l_hidden", screen[60 * 320 + 5], 0);
     raw[4 * 7 + 3] = 0xa8;
     random_state = UINT32_C(12345);
     memset(screen, 0x55, sizeof(screen));
@@ -10593,7 +10594,8 @@ static void test_native_d3c_teleporter_field(void)
     random_state = UINT32_C(12345);
     memset(screen, 0x55, sizeof(screen));
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("teleporter.d3c.hidden_pixel", screen[45 * 320 + 100], 0x55);
+    /* The hidden field leaves the F0098 black band unchanged. */
+    check_int("teleporter.d3c.hidden_pixel", screen[45 * 320 + 100], 0);
     check_true("teleporter.d3c.hidden_rng", random_state == UINT32_C(12345));
 }
 

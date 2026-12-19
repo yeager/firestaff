@@ -16,9 +16,10 @@ typedef struct {
  */
 bool theron_v1_host_inventory_target(uint8_t mode, uint8_t aux,
     const uint8_t *table, size_t size, TheronV1InventoryTarget *out);
-/* A bounded proposal for steering to an observed sprite origin. The caller
- * supplies active-raster coordinates after presentation unprojection. No
- * button is returned here. Existing physical input must take precedence.
+/* Host steering within the source selection marker's 16x16 SAT rectangle.
+ * The caller supplies active-raster coordinates after presentation
+ * unprojection. Overlapping markers are unsupported. No button is returned
+ * here. Existing physical input must take precedence.
  */
 typedef enum {
     THERON_INVENTORY_UNSUPPORTED,

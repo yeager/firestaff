@@ -765,6 +765,18 @@ int csb_v1_fmtowns_utility_icon_palette_rgb6(
     const CSB_V1_FmtownsUtilityMenuReceipt *receipt,
     uint8_t out_rgb6[CSB_V1_FMTOWNS_UTILITY_ICON_PALETTE_COLOR_COUNT][3]);
 
+/* ReDMCSB DEFS.H C12/C13 identify the loaded dungeon independently of
+ * the random GameID in its header. */
+enum {
+    CSB_FMTOWNS_DUNGEON_ID_PRISON = 12,
+    CSB_FMTOWNS_DUNGEON_ID_GAME = 13
+};
+
+/* F0743's non-CSB branch starts track 6 only while G4098 is negative.
+ * The selector persists across F0435 loads within the same Game program. */
+int csb_v1_fmtowns_game_non_csb_music_track(
+    uint16_t dungeon_id, int *selected, uint8_t *out_track);
+
 /* Return the native F31 music selector (zero means no selector) for one
  * source map square. The value is the exact byte passed to F0719_PlayMusicTrack
  * by ReDMCSB MUSIC.C F0743; it is not a synthesized physical CD track number. */

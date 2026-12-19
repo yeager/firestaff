@@ -1,5 +1,67 @@
 # Unreleased development notes
 
+- Bind explicitly selected authentic US Theron CloneCD descriptors to their own IMG and SUB companions.
+
+- Preserve explicitly selected authenticated JP Theron CUE companions and reject mismatched selections.
+
+- Apply the shared Attack key binding to native Theron Button I in the dungeon. Full interactive parity remains under development.
+
+- Correct CSB FM Towns Swoosh PCM polarity.
+
+- Correct CSB Atari floor-ornament arithmetic.
+
+- Correct CSB FM Towns ANM PCM sample conversion.
+
+- Match CSB Amiga and F31 magic-map ornament arithmetic to their source compilers.
+
+- Restore the CSB Atari food and water panel and source-tick test expectations.
+
+- Correct CSB FM Towns Swoosh palette entries.
+
+- Preserve party-map ornament tables in CSB remote magic-map views.
+
+- Correct CSB Atari wall-ornament interaction zones.
+
+- Correct CSB Amiga idle cadence and magic-map ornaments on open fake walls.
+
+- Correct CSB input clock aging and Atari fake-wall ornaments.
+
+- Select the CSB inventory owner when clicking their status hand.
+
+- Restore CSB Atari inventory food/water and action-hand container opening.
+
+- Correct CSB scroll centering across Atari, Amiga and FM Towns.
+
+- Stage supported CSB mirror possessions and transfer them on confirmation.
+
+- Correct F31 music selection for CSB Prison versus CSB Game.
+
+- Correct CSB stair transitions when a creature group occupies the destination stair.
+
+- Allow CSB F31 to switch to an empty portrait disk and correct Atari spell-area background rows.
+
+- Correct CSB FM Towns utility frame strips and Japanese chooser geometry.
+
+- Match CSB startup graphics and dungeon files by edition.
+
+- Correct CSB FM Towns file-picker frame and arrow copy bounds.
+
+- Allow plain file paths in the CSB Amiga dungeon probe.
+
+- Complete CSB F31J portrait picker rendering and input geometry.
+
+- Correct CSB Atari armour broken-state descriptions.
+
+- Correct CSB Atari distant door-button palette color 15.
+
+- Match CSB F0337 torch palette selection to the source ordering.
+
+- Correct CSB map-edge pit ornament flags and Atari message glyph spacing.
+
+- Correct CSB F31J editor button frame geometry.
+
+- Correct CSB fake-wall floor presentation and F31J editor palette rims.
+
 - Render CSB native side fluxcages over floor pits in source order.
 
 - Correct CSB Atari animation waits to use the source VBlank deadline.
@@ -59,6 +121,9 @@
 - Align the DM1 D2L and DM2 cryocell compatibility contracts with their references.
 
 - Verify DM2 DOS New Game food pickup and consumption with an original visible floor item at a test-selected pose.
+- Render and pick up an original DM2 DOS floor item from the party's own square.
+- Match DM2 floor pickup directions in the square ahead while keeping blocked items visible.
+- Block DM2 floor-item clicks beneath grounded creatures while keeping floating-creature items clickable.
 - Mark DM2 DOS hero status for redraw after eating food or drinking charged water.
 - Request the source DM2 DOS consumption sound after successful food and charged-water mouth actions.
 - Pass the source DM2 push/pull failed-lift delay, priority and volume to the sound queue.
@@ -9171,3 +9236,11 @@ does not switch to a neighboring copy.
 - Match CSB movement stamina and poison damage handling after victory, and wake sleeping parties on projectile damage.
 - Restore native CSB Amiga background parity and D0C fake wall and side stair ceiling composition.
 - Preserve and wrap F31J message rows, and render source Japanese glyphs with transparent inscription backgrounds.
+
+- CSB: reject out-of-range FM Towns animation palette indices in the inspection parser.
+- CSB: select wall ornaments with the native Amiga and Atari arithmetic widths.
+- CSB: preserve the F31 inventory eye before interaction and correct swoosh palette timing.
+- CSB: clear the native viewport black band at its source position.
+- CSB: use the FM Towns Japanese glyph for F31J inscriptions and names.
+- CSB: route the FM Towns Entrance Resume button to the native save loader.
+- CSB: stream selected FM Towns CDDA tracks from deflated ZIPs without allocating the full disc image.

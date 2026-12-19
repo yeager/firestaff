@@ -28,6 +28,7 @@
 #include "nexus_v1_bpk_archive.h"
 #include "nexus_v1_iso_reader.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_native_zip.h"
 #include "theron_v1_track02_raw_media_intake.h"
 
 #include <stdint.h>
@@ -6121,6 +6122,30 @@ static int m12_try_match_direct_theron_request(
     if (!requestedDataDir || requestedDataDir[0] == '\0') {
         return 0;
     }
+    /* Publish the exact Track 02 span of a selected original CloneCD.
+     * Keep the descriptor as the configured data directory for native binding. */
+    {
+        const char *ext=strrchr(requestedDataDir,'.');
+        if (ext && strlen(ext)==4 &&
+            (ext[1]=='c' || ext[1]=='C') && (ext[2]=='c' || ext[2]=='C') &&
+            (ext[3]=='d' || ext[3]=='D')) {
+            char img[M12_ASSET_DATA_DIR_CAPACITY],sub[M12_ASSET_DATA_DIR_CAPACITY];
+            TheronV1CdToc toc;
+            if (!theron_v1_native_clonecd_paths_us(requestedDataDir,img,sizeof img,
+                    sub,sizeof sub,matchedPath,M12_ASSET_DATA_DIR_CAPACITY,&toc) ||
+                !m12_file_md5_hex(matchedPath,md5) ||
+                strcmp(md5,THERON_TRACK02_MD5_US_CLONECD_BIN))
+                return 0;
+            /* The native owner must receive the selected descriptor, not
+             * its parent directory, even when other packages are nearby. */
+            m12_copy_string(runtimeRoot,M12_ASSET_DATA_DIR_CAPACITY,requestedDataDir);
+            versionIndex=m12_theron_version_index_for_md5(md5);
+            if (versionIndex<0) return 0;
+            m12_copy_string(matchedMd5,M12_ASSET_MD5_CAPACITY,md5);
+            if (outVersionIndex) *outVersionIndex=versionIndex;
+            return 1;
+        }
+    }
     if (FSP_FileExists(requestedDataDir) ||
         m12_path_is_virtual_asset(requestedDataDir)) {
         const char* payloadPath = requestedDataDir;
@@ -9205,6 +9230,16 @@ static int m12_publish_direct_theron_match(
     if (!m12_prepare_runtime_media_owner(status, theronIndex)) {
         m12_apply_required_game_availability(status, theronIndex, 0);
         return 0;
+    }
+    /* The generic runtime-root publisher derives a directory from the
+     * virtual IMG slice. Preserve the explicitly selected CCD as owner. */
+    if (configuredDataDir && !strcmp(matchedMd5,THERON_TRACK02_MD5_US_CLONECD_BIN)) {
+        const char *ext=strrchr(configuredDataDir,'.');
+        if (ext && strlen(ext)==4 &&
+            (ext[1]=='c' || ext[1]=='C') && (ext[2]=='c' || ext[2]=='C') &&
+            (ext[3]=='d' || ext[3]=='D'))
+            m12_copy_string(status->runtimeDataDirs[theronIndex],
+                sizeof(status->runtimeDataDirs[theronIndex]),configuredDataDir);
     }
     m12_refresh_nexus_bpk_trailer_metadata(status, NULL, 0U);
     {

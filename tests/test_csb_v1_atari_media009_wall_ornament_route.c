@@ -1,6 +1,16 @@
 #include "csb_v1_atari_media009_wall_ornament_route.h"
 int main(void)
 {
+    /* F0172: all physical walls and only closed fake walls accept
+     * explicit wall ornaments. Other square types must remain excluded. */
+    for (int square = 0; square < 256; ++square) {
+        int type = square >> 5;
+        int expected_wall = type == 0 || (type == 6 && !(square & 4));
+        if (csb_v1_atari_media009_wall_ornament_square(square) != expected_wall)
+            return 3;
+    }
+    if (csb_v1_atari_media009_wall_ornament_square(-1) ||
+        csb_v1_atari_media009_wall_ornament_square(256)) return 4;
     static const unsigned char expected[13][3] = {
         {10,0,0},{11,0,1},{12,1,0},{12,1,0},{12,1,0},
         {10,0,0},{11,0,1},{12,1,0},{12,1,0},{12,1,0},
@@ -12,6 +22,10 @@ int main(void)
         if (r.source_view != expected[i][0] ||
             r.bitmap_increment != expected[i][1] ||
             r.flip_horizontal != expected[i][2]) return 1;
+    }
+    for (unsigned i=0; i<16; ++i) {
+        if (csb_v1_atari_media009_wall_updates_click_zone(i) !=
+            (i >= 10 && i <= 12)) return 4;
     }
     for (unsigned i=10; i<=12; ++i) {
         CSB_V1_AtariWallOrnamentRoute r =

@@ -94,6 +94,7 @@ static void dm2_v1_dispatch_actuate_tile(const DM2_V1_TimerDispatcher *dispatche
     if (tile_class == 3) {
         /* Source case 3: break — acknowledged no-op. */
         receipt->dispatched_count++;
+        receipt->type_dispatched_tally[DM2_V1_TIMER_ACTUATE_TILE]++;
         return;
     }
     if (dispatcher->actuator_tile[tile_class] == NULL) {
@@ -104,8 +105,10 @@ static void dm2_v1_dispatch_actuate_tile(const DM2_V1_TimerDispatcher *dispatche
     if (dispatcher->actuator_tile[tile_class](dispatcher->context, timer,
                                               source_index, receipt)) {
         receipt->dispatched_count++;
+        receipt->type_dispatched_tally[DM2_V1_TIMER_ACTUATE_TILE]++;
     } else {
         receipt->handler_rejected_count++;
+        receipt->type_rejected_tally[DM2_V1_TIMER_ACTUATE_TILE]++;
     }
 }
 
@@ -176,8 +179,13 @@ int dm2_v1_proceed_timers(DM2_V1_SourceTimerQueue *queue,
                 out_receipt->deferred_count++;
                 break;
             }
-            if (result > 0) out_receipt->dispatched_count++;
-            else out_receipt->handler_rejected_count++;
+            if (result > 0) {
+                out_receipt->dispatched_count++;
+                out_receipt->type_dispatched_tally[type]++;
+            } else {
+                out_receipt->handler_rejected_count++;
+                out_receipt->type_rejected_tally[type]++;
+            }
         }
     }
     return 1;

@@ -1697,6 +1697,31 @@ and continuation fields. The authenticated SKSAVE0 fixture checks the relay
 and tick-generator records before dispatch; original data is untouched.
 The player's natural trigger remains unverified.
 
+## DM2 DOS floor party-move actuator (2026-12-19)
+
+DOS `SKWINDOS/dm2bya.cpp:6187-6211` decodes floor DB3 type `0x2e` to
+`R_3BF83`, using the timer tile or W6 coordinates and an absolute or
+party-relative W4 facing. Firestaff now separates this floor dispatch from
+wall `0x2e` creature generation. A source-shaped in-memory change to the
+single-DB3 floor tile on original DOS map 22 `(3,3)` verifies a forced
+type-`0x04` timer moves the party within the map, sets its facing and rotates
+one source hero's formation position and absolute direction. A second timer
+with an out-of-bounds destination is rejected without changing that pose or
+formation. The unit test covers both coordinate and facing decode branches.
+The archive is unchanged. Mixed-actuator order, natural activation and other
+editions remain unverified.
+
+The same session then puts the party on original map 9 and sends the floor
+timer to map 22. An out-of-bounds destination rejects without changing map,
+pose or the observed hero formation. A valid W6 destination moves the party
+to map 22, sets facing and rotates that hero. The next frame is runtime-owned
+and has a GDAT provider. Its material-valid result matches direct selection
+of the same map-22 pose; both are currently false. This narrows the observed
+invalid frame to that pose rather than the cross-map transition, but does
+not prove visual parity or all `LOAD_NEWMAP` side effects. The cross-map
+fixture also exposed that rejected timer rollback replaces the live record
+pool; the test reacquires its DB3 pointer before the next timer.
+
 ## DM2 DB8 and DB9 class bitfields (2026-12-19)
 
 `SKULLWIN/c_record.cpp:253-259` truncates the doubled DB8 word to 16 bits
@@ -1757,8 +1782,10 @@ GRAPHICS.DAT. This does not establish full viewport parity.
 ## DM2 DOS New Game floor food to mouth (2026-12-19)
 
 The original DOS map-16 floor square `(4,3)` carries DB10 `0x2878`, whose
-retail GDAT food delta is 250. From a test-selected source-valid party pose
-at `(4,4)` facing north, M11 publishes the item as a viewport click target.
+retail GDAT food delta is 250. The former fixture at passable `(4,4)` facing
+north drew the item but could not publish a click target: its relative
+direction zero is blocked by the source-cell-3 gate. The revised fixture
+selects the item's passable square `(4,3)` and uses the same-square click.
 The original-media regression clicks that target, verifies that its square
 chain releases ownership and the leader hand receives the record, then clicks
 the retail inventory mouth event 70. The hand clears and food rises from
@@ -1859,3 +1886,138 @@ chain, retention of the other water item and invalidation of the old click
 surface. This proves that test-selected pose and item, not the campaign's
 natural navigation route or every large pile and platform. The global 256
 item bound and exact source zone admission across all view cells remain open.
+
+## DM2 DOS current-square floor pickup (2026-12-19)
+
+SKProject `SKULLWIN/c_gui_vp.cpp:5403-5416` calls `DRAW_STATIC_OBJECT` for
+source cell 0 after the twenty `table1d7029` cells; its display order admits
+the first fifteen 5x5 positions. Firestaff now carries the current square
+through the static material census, source pass 20, item draw order and
+opaque floor click route. Generic map-sprite projection remains unchanged.
+
+An original DOS NEW GAME fixture selects map 9 `(1,6)` facing north, checks
+that the tile is floor and that DB10 `0x2831` is the original first record,
+then verifies a GDAT item blit, an accepted same-square click, transfer to
+the leader hand, removal from the original chain and stale-click rejection.
+This establishes that selected pose and item. Source `skip00967` admission,
+creature occupancy, other orientations and editions remain unverified.
+
+## DM2 DOS and Macintosh front-floor click direction (2026-12-19)
+
+SKProject `SKULLWIN/c_gui_vp.cpp:4315-4333,3943-4002` draws each ordinary
+static item whose relative record direction matches the selected 5x5 slot,
+but admits a source-cell-3 click zone only for directions 2 and 3. Firestaff
+now applies that gate after rendering, leaving the opaque pixels and source
+material path intact. Creature-associated items use a separate AI mask and
+are outside this static-item gate.
+
+Original DOS and Macintosh map-9 fixtures verify that DB10 `0x2831` cannot
+be clicked from `(1,7)` facing north, then pick it up from its own square.
+They retain hand and original-chain postconditions; placement is exercised
+from the original adjacent pose. The Macintosh linked-chain fixture verifies
+that the old map-10 `(4,8)` facing-south click cannot reach tail `0xe813`,
+then picks it from passable `(3,9)` facing east and checks the middle-chain
+cut. The DOS large-pile water fixture still passes from its admitted east
+pose. These tests do not establish the creature occupancy gate, every pile
+pixel overlap, natural navigation or all editions.
+
+## DM2 DOS floor-item creature admission (2026-12-19)
+
+SKProject `SKULLWIN/c_gui_vp.cpp:3943-4002` publishes an ordinary floor
+item click zone when its five-position creature search finds no creature,
+finds a floating creature, or finds AI W30 high-byte bit 0x20. Firestaff now
+runs the existing source spatial query against live dungeon records, CAII,
+AI definitions and GDAT when admitting source-cell-0 and -3 item targets.
+The 5x5 position lookup retains its source timer-word update; missing owners
+are distinguished from a completed empty search. The source-cell-3
+direction gate still runs before this creature test.
+
+The original DOS New Game map-7 `(14,11)` fixture retains DB9 `0x2402` in
+its original chain and confirms its GDAT draw trace, then sees no floor-item
+click target while grounded DB4 `0x1023` occupies the square. A temporary
+private-candidate query with the item's absolute direction found `0x1023`
+on its first step; AI type 84 had W10 `0x0002`, W30 `0x0000`, and CAII slot
+5 bytes 0x1a/0x1f both zero. The same test draws DB5 `0x1495` on map-26
+`(3,7)` and retains an opaque floor click target under DB4 `0x10dd`, whose
+AI W10 `0x6606` includes the floating bit. Its earlier map-9 same-square
+pickup and hand/chain postconditions still pass. The DOS, French DOS and
+Macintosh floor pickup fixtures and DOS large-pile fixture also pass.
+
+Both sites also have passable adjacent floor poses that put the item in
+source cell 3 with an admitted record direction. From map 7 `(14,10)` facing
+south, the test finds a draw trace for `0x2402` but no click target on its
+square. From map 26 `(2,7)` facing east, it finds a draw trace and an opaque
+click target for `0x1495`. This extends the two creature cases across the
+front-square projection without proving arbitrary front-square overlaps.
+Drawing each adjacent pose again without advancing the tick keeps the exact
+item trace and blocked/allowed opaque click result, with the held item
+unchanged. CAII timer-word identity is not exposed by this test.
+
+This verifies two test-selected original DOS poses and the cited source
+rule. It does not establish natural traversal, every AI exception or
+platform, or complete viewport interaction parity.
+
+## DM2 startup timer verification (2026-12-19)
+
+The DOS original-media M11 startup-profile gate now runs on Linux's default
+stack: its two large view instances use static test storage. Four compound
+timer assertions previously treated `handler_rejected_count` as if it
+belonged to the timer under test, although that field counts all rejected
+handlers in the same source tick. `DM2_V1_ProceedTimersReceipt` now records
+dispatched and rejected counts by timer type. The altar chain-cut and
+ENCH_POWER hero postconditions remain in place; tick-generator and LIGHT
+must each show their own successful dispatch. The source-shaped tick
+generator fixture now uses DB3 index 2 because the ornate animator fixture
+rewrites index 0 before its tick. A mixed door-rejection/LIGHT-dispatch unit
+case verifies that the per-type counters separate outcomes.
+
+The startup-profile, proceed-timers and timer-dispatch-wiring tests pass
+locally with the original DOS archive where applicable. These corrections
+strengthen the test evidence; they do not prove every timer variant or
+natural gameplay activation.
+
+## DM2 DOS chest source fixture (2026-12-19)
+
+The original `data/sksave2.bak` contains a DB9 chest (`0x2400`) in hero 1
+inventory slot 21. It has one linked child (`0x1400`), chest-compatible flags,
+CLS2 3 and no moneybox list in original GDAT. The new
+`dm2_v1_dos_chest_census_real_media` test verifies the owner, record chain and
+classification without changing original media. This supplies a reproducible
+fixture for future eye-panel and slot-transaction work; no live chest UI or
+click parity is claimed.
+
+## DM2 DOS eye-held chest read path (2026-12-19)
+
+The live runtime now classifies a held DB9 chest with original GDAT, reads up
+to eight linked children without mutation, and selects their icons through
+the source `DRAW_ITEM_ICON` path. The DOS M11 eye-held panel blits these icons
+into RAW4 rectangles 0x219–0x220. The original-media chest test checks the
+one-child slot receipt, its GDAT image material and moneybox rejection. Local
+build and focused CTest pass. A second original-media M11 test holds the eye
+over the same saved chest and compares its first child's displayed icon pixels
+at RAW4 0x219 with original GDAT. This proves that icon's rendered pixels in
+one DOS fixture; full panel equivalence, chest click transfers, record-chain
+persistence and other editions remain unverified.
+
+## DM2 DOS cursor ownership correction (2026-12-19)
+
+SKWINDOS `CLICK_ITEM_SLOT` uses the cursor object in `savegamewpc.w0` and
+the hero inventory in `warrc3` as separate owners. The live click callbacks
+now preserve the active hero's equipped hand when moving an unrelated item
+into the cursor. The original-media test verifies an occupied inventory
+pickup while the active hand item stays unchanged. The public hand setter
+retains its fixture synchronization behavior. A source audit corrected the
+chest owner model: `v1e0b74` selects a hero, `v1e0b76` that hero's action
+hand, and the right panel detaches up to eight children from its equipped
+chest. The eye-held cursor survey is only a preview. The short-lived
+eye-selected DB9 owner approximation has been removed. No DB9 child transfer,
+chest hitbox or save/reload parity is claimed.
+
+## DM2 DOS action-hand chest owner receipt (2026-12-19)
+
+The runtime reads a DB9 chest from the selected hero's equipped action hand,
+separately from the cursor preview. An original DOS backup test moves the
+known chest to an action hand in memory, activates it and checks the owner,
+one child and moneybox rejection. The original archive is unchanged. This
+proves owner selection and a read-only chain receipt, not the right-panel
+rendering, detached slots, click transfer or persistence.

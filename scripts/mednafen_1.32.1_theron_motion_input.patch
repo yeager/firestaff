@@ -1,0 +1,42 @@
+--- a/src/pce_fast/input.cpp
++++ b/src/pce_fast/input.cpp
+@@ -44,0 +45,21 @@
++// Optional read-only receipt of the host gamepad and the last guest port reads.
++// Frame counts INPUT_Frame calls, not emulated CPU cycles.
++static unsigned motion_frame, motion_read_frame[2];
++static uint16 motion_read_host[2];
++static uint8 motion_read_nibble[2];
++static bool MotionInputEnabled(void)
++{
++ static const char *path = getenv("FIRESTAFF_THERON_MOTION_RECEIPT");
++ return path && *path;
++}
++bool TheronMotionInputSnapshot(char *out, unsigned size)
++{
++ if(!out || !size || !MotionInputEnabled()) return false;
++ snprintf(out,size," frame=%u host=%04x read0_frame=%u read0_host=%04x read0_nibble=%x"
++                   " read1_frame=%u read1_host=%04x read1_nibble=%x",
++          motion_frame,(unsigned)pce_jp_data[0],
++          motion_read_frame[0],(unsigned)motion_read_host[0],(unsigned)motion_read_nibble[0],
++          motion_read_frame[1],(unsigned)motion_read_host[1],(unsigned)motion_read_nibble[1]);
++ return true;
++}
++
+@@ -90,0 +112 @@
++ ++motion_frame;
+@@ -197,0 +220,8 @@
++ if(tmp_ri == 0 && InputTypes[0] == 1 && MotionInputEnabled())
++ {
++  unsigned n = sel & 1;
++  motion_read_frame[n] = motion_frame;
++  motion_read_host[n] = pce_jp_data[0];
++  motion_read_nibble[n] = ret & 15;
++ }
++
+--- a/src/pce_fast/huc6280.cpp
++++ b/src/pce_fast/huc6280.cpp
+@@ -27,0 +28 @@
++bool TheronMotionInputSnapshot(char *out, unsigned size);
+@@ -84,0 +86,2 @@
++ char input_snapshot[256];
++ if(TheronMotionInputSnapshot(input_snapshot,sizeof(input_snapshot))) fputs(input_snapshot,out);

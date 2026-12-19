@@ -19,4 +19,20 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *,
  * followed by the bounded $C203 continuation. */
 bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* Verify the selected-reference caller frame at fixed stack offsets.
+ * This remains live while the gateway saves and restores its context. */
+bool theron_v1_native_game_command_reference_gateway_frame(
+    TheronV1SceneColdMappedBus *,bool jp);
+/* Frame retained by the reference exit's $CD3F/$CD52 inline gateway. */
+bool theron_v1_native_game_command_reference_exit_frame(
+    TheronV1SceneColdMappedBus *,bool jp);
+/* Reverse the selected-reference $453A/$4540 saved RAM context after
+ * the target returns to $4578/$457E. The caller clocks each instruction. */
+bool theron_v1_native_game_command_reference_restore_step(
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* The selected slot's $6E:$CA9A far target retains the inline
+ * gateway and reference-exit frames. */
+bool theron_v1_native_game_command_slot_frame(TheronV1SceneColdMappedBus *,bool jp);
+bool theron_v1_native_game_command_slot_step(
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,bool jp,unsigned *cycles);
 #endif

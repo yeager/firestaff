@@ -1316,6 +1316,229 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     free(cd); free(ram);
 }
 
+/* The missing-name branch calls the full-record writer, distinct from
+ * $7DE3/$7DE5's one-byte update. Use original Track 02 for both code
+ * ranges; construct only the caller frame and an empty HUBM directory. */
+static void panel_write_frame(uint8_t *ram,unsigned sp,unsigned offset,uint16_t value)
+{
+    ram[0x100u+sp+offset+1u]=(uint8_t)value;
+    ram[0x100u+sp+offset+2u]=(uint8_t)(value>>8);
+}
+
+static void test_directory_write(const uint8_t *raw,size_t size,bool jp)
+{
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    memcpy(backup,"HUBM",4);
+    backup[5]=0x88; backup[6]=0x10; backup[7]=0x80;
+    const uint16_t addresses[]={jp ? 0x7c80 : 0x7c7e, jp ? 0x7d52 : 0x7d50};
+    const unsigned lengths[]={4,36};
+    const unsigned bank=(0x81u-0x68u)*8192u;
+    for (unsigned i=0;i<2;i++) {
+        unsigned a=addresses[i];
+        size_t user=0x1ef800u+a;
+        size_t sector=(jp ? 224u : 225u)+user/2048u;
+        size_t pos=sector*2352u+16u+user%2048u;
+        assert(pos+lengths[i]<=size && user%2048u+lengths[i]<=2048u);
+        memcpy(cd+bank+(a&8191u),raw+pos,lengths[i]);
+    }
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    StopIo io={0};
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,
+        NULL,0,read_io,write_io,&io};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    for (unsigned nested=0;nested<2;nested++) {
+        unsigned sp=0xe0,off=4;
+        panel_write_frame(ram,sp,0,jp ? 0x7d1c : 0x7d1a);
+        panel_write_frame(ram,sp,2,jp ? 0x7c87 : 0x7c85);
+        if (nested) { panel_write_frame(ram,sp,off,jp ? 0x7598 : 0x7596); off+=2; }
+        panel_write_frame(ram,sp,off,0x432a);
+        panel_write_frame(ram,sp,off+2,0x6b28); /* saved stream pointer */
+        panel_write_frame(ram,sp,off+4,0x42bc);
+        panel_write_frame(ram,sp,off+6,0x429c);
+        panel_write_frame(ram,sp,off+8,0x4d60);
+        panel_write_frame(ram,sp,off+10,0x401d);
+        TheronV1ColdCpu c={.pc=addresses[1],.sp=sp,.p=0},before=c;
+        unsigned cycles;
+        ram[0x100u+sp+3u]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); ram[0x100u+sp+3u]^=1u;
+        cd[bank+(addresses[1]&8191u)]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); cd[bank+(addresses[1]&8191u)]^=1u;
+        for (unsigned i=0;i<16;i++) {
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles==(i&1u ? 4u : 2u));
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==0xe051 && c.sp==sp-2u && cycles==7);
+        uint8_t req[8],expected[]={jp ? 0x74 : 0x72,0x7c,jp ? 0x4b : 0x49,0x7e,0x99,1,0,0};
+        for (unsigned i=0;i<8;i++) assert(theron_v1_scene_cold_bus_read(&bus,0x20f8u+i,&req[i]));
+        assert(!memcmp(req,expected,sizeof req));
+        TheronV1BmPrefix prefix={0};
+        assert(theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&c,false,THERON_CPU_CLOCK_HIGH));
+        ram[0x100u+sp+3u]^=1u; prefix=(TheronV1BmPrefix){0};
+        assert(!theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&c,false,THERON_CPU_CLOCK_HIGH));
+        ram[0x100u+sp+3u]^=1u;
+        /* Resume at the writer RTS after the BIOS has popped its JSR. */
+        c.sp=sp; c.pc=addresses[1]+35u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==(jp ? 0x7d1d : 0x7d1b) && c.sp==sp+2u && cycles==7);
+    }
+    free(cd);free(ram);
+}
+
+/* A selected empty slot calls the VBlank wait before polling again.
+ * The code and lookup tables come from the authenticated original Track 02.
+ * The fixture supplies the live caller frame and IRQ byte only. */
+static void test_empty_slot_wait(const uint8_t *raw,size_t size,bool jp)
+{
+    assert(theron_v1_track02_raw_bytes_match_md5(raw,size,
+        jp ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN));
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    const uint16_t addresses[]={0x6d8e,jp ? 0x754b : 0x7549,jp ? 0x7c80 : 0x7c7e};
+    const unsigned lengths[]={0x7d,9,4},bank=(0x81u-0x68u)*8192u;
+    for (unsigned i=0;i<3;i++) {
+        unsigned a=addresses[i];
+        size_t user=0x1ef800u+a,sector=(jp ? 224u : 225u)+user/2048u;
+        size_t pos=sector*2352u+16u+user%2048u;
+        assert(pos+lengths[i]<=size && user%2048u+lengths[i]<=2048u);
+        memcpy(cd+bank+(a&8191u),raw+pos,lengths[i]);
+    }
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    StopIo io={0};
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,
+        NULL,0,read_io,write_io,&io};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    unsigned sp=0xe0,cycles;
+    panel_write_frame(ram,sp,0,0x432a);
+    panel_write_frame(ram,sp,2,0x6b28);
+    panel_write_frame(ram,sp,4,0x42bc);
+    panel_write_frame(ram,sp,6,0x429c);
+    panel_write_frame(ram,sp,8,0x4d60);
+    panel_write_frame(ram,sp,10,0x401d);
+    TheronV1ColdCpu c={.pc=0x6df5,.sp=sp,.p=0};
+    const uint16_t next[]={0x6df8,0x6df9,0x6dfc,0x6dfd,0x6e00,0x6e02,0x6e04};
+    const unsigned clocks[]={5,2,5,2,5,2,2};
+    for (unsigned i=0;i<sizeof next/sizeof next[0];i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[i] && cycles==clocks[i] && c.sp==sp);
+    }
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==addresses[1] && c.sp==sp-2 && cycles==7);
+    assert(ram[0x100u+sp-1u]==0x06 && ram[0x100u+sp]==0x6e);
+    TheronV1ColdCpu before=c;
+    ram[0x100u+sp-1u]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x100u+sp-1u]^=1;
+    cd[bank+(0x6e04u&8191u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); cd[bank+(0x6e04u&8191u)]^=1;
+    const uint16_t wait=addresses[1];
+    const uint16_t waiting[]={wait+3u,wait+6u,wait+3u};
+    for (unsigned i=0;i<3;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==waiting[i] && c.sp==sp-2);
+    }
+    assert(theron_v1_scene_cold_bus_write(&bus,0x3b33,1));
+    const uint16_t resumed[]={wait+6u,wait+8u,0x6e07,0x6dba};
+    const unsigned resumed_cycles[]={5,2,7,4};
+    for (unsigned i=0;i<4;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==resumed[i] && cycles==resumed_cycles[i]);
+    }
+    assert(c.sp==sp);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0xe063 && c.sp==sp-2 && cycles==7);
+    /* A populated slot still takes the original RTS path. */
+    assert(theron_v1_scene_cold_bus_write(&bus,0x6d8f,1));
+    c=(TheronV1ColdCpu){.pc=0x6df5,.sp=sp,.p=0};
+    for (unsigned i=0;i<8;i++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x432b && c.sp==sp+2 && cycles==7);
+    free(cd);free(ram);
+}
+
+/* The selected slot's up/down path saves an indexed slot across two
+ * sound commands. Map both routines and the RAM trampoline from Track 02. */
+static void test_slot_cursor(const uint8_t *raw,size_t size,bool jp)
+{
+    assert(theron_v1_track02_raw_bytes_match_md5(raw,size,
+        jp ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN));
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    const uint16_t src[]={0x6d8e,0x7c80,0x2aa0,0x8dbb,0x6e80};
+    const uint16_t dst[]={0x6d8e,jp ? 0x7c80 : 0x7c7e,0x3aa0,0x4dbb,0x6e80};
+    const unsigned len[]={0xb0,4,0x6b,0x145,0x18};
+    for (unsigned i=0;i<5;i++) {
+        unsigned a=src[i];
+        if (i==1 && !jp) a=0x7c7e;
+        size_t user=0x1ef800u+a,sector=(jp ? 224u : 225u)+user/2048u;
+        size_t pos=sector*2352u+16u+user%2048u;
+        assert(pos+len[i]<=size && user%2048u+len[i]<=2048u);
+        uint8_t *target=i==2 ? ram+0x1aa0u :
+            cd+((i==3 ? 0x82u : 0x81u)-0x68u)*8192u+(dst[i]&8191u);
+        memcpy(target,raw+pos,len[i]);
+    }
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    StopIo io={0};
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,
+        NULL,0,read_io,write_io,&io};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    /* The trampoline reads the live base-bank byte from $3009. */
+    ram[0x1009]=0x81;
+    const uint16_t starts[]={0x6dd1,0x6dd1,0x6de4,0x6de4};
+    const uint8_t initial[]={0,6,1,0},expected[]={1,6,0,0};
+    for (unsigned k=0;k<4;k++) {
+        unsigned sp=0xe0,cycles,wrappers=0,sounds=0;
+        unsigned acknowledgments=0;
+        memcpy(bus.mpr,mpr,sizeof mpr);
+        panel_write_frame(ram,sp,0,0x432a);
+        panel_write_frame(ram,sp,2,0x6b28);
+        panel_write_frame(ram,sp,4,0x42bc);
+        panel_write_frame(ram,sp,6,0x429c);
+        panel_write_frame(ram,sp,8,0x4d60);
+        panel_write_frame(ram,sp,10,0x401d);
+        assert(theron_v1_scene_cold_bus_write(&bus,0x2780,initial[k]));
+        TheronV1ColdCpu c={.pc=starts[k],.sp=sp,.p=0};
+        unsigned steps=0;
+        while (c.pc!=0x6dba && steps++<5000) {
+            if (c.pc==0x6e80 || c.pc==0x6e88) {
+                ++wrappers;
+                TheronV1ColdCpu before=c;
+                ram[0x100u+(uint8_t)(c.sp+4u)]^=1u;
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+                assert(!memcmp(&c,&before,sizeof c));
+                ram[0x100u+(uint8_t)(c.sp+4u)]^=1u;
+            }
+            if (c.pc==0x3ab7) ++sounds;
+            /* $4DCA polls the sound mailbox. Model the asynchronous
+             * acknowledgment after observing one complete busy poll. */
+            if (c.pc==0x4dcc && !(c.p&2u)) {
+                assert(theron_v1_scene_cold_bus_write(&bus,(uint16_t)(0x4ddbu+c.y),0));
+                ++acknowledgments;
+            }
+
+            if (theron_v1_native_loaded_entry_step(&bus,&c,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                fprintf(stderr,"cursor %u stopped at %04x sp=%02x step=%u\n",k,c.pc,c.sp,steps);
+                assert(0);
+            }
+        }
+        uint8_t slot;
+        assert(c.pc==0x6dba && c.sp==sp && steps<5000);
+        assert(theron_v1_scene_cold_bus_read(&bus,0x2780,&slot) && slot==expected[k]);
+        assert(wrappers==(k==0 || k==2 ? 4u : 0u));
+        assert(sounds==wrappers);
+        assert(acknowledgments==(k==0 || k==2 ? 2u : 0u));
+        assert(!memcmp(bus.mpr,mpr,sizeof mpr));
+    }
+    free(cd);free(ram);
+}
+
 int main(void)
 {
     const char *paths[]={getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),
@@ -1330,6 +1553,9 @@ int main(void)
         assert(fread(raw,1,(size_t)length,f)==(size_t)length && fgetc(f)==EOF);
         fclose(f);
         test_stage_reentry(raw,(size_t)length,ids[i]);
+        test_directory_write(raw,(size_t)length,i==0);
+        test_empty_slot_wait(raw,(size_t)length,i==0);
+        test_slot_cursor(raw,(size_t)length,i==0);
         free(raw); ++tested;
     }
     if (!tested) return 77;

@@ -2152,8 +2152,48 @@ bool theron_v1_native_stage_far_owns(uint16_t pc)
     }
 }
 /* The trampoline preserves the wrapper return and its source caller. */
+/* A cursor update saves its indexed slot between the BSR and the
+ * $6E80/$6E88 call. The byte is data, not a return address. */
+bool theron_v1_native_stage_far_cursor_frame(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off,uint16_t wrapper)
+{
+    static const struct { uint16_t inner,caller; uint8_t delta; } frames[]={
+        {0x6e1d,0x6dd9,0x30},{0x6e1d,0x6dea,0x1f},
+        {0x6e21,0x6dd9,0x30},{0x6e21,0x6dea,0x1f},
+        {0x6e38,0x6de1,0x41},{0x6e38,0x6df2,0x30},
+        {0x6e3c,0x6de1,0x41},{0x6e3c,0x6df2,0x30}
+    };
+    if (!b || !b->bound || b->mpr[1]!=0xf8 || b->mpr[3]!=0x81 ||
+        (wrapper!=0x6e86u && wrapper!=0x6e8eu)) return false;
+    for (unsigned i=0;i<sizeof frames/sizeof frames[0];i++) {
+        uint16_t inner=frames[i].inner,caller=frames[i].caller;
+        unsigned saved=wrapper==0x6e86u ? 1u : 0u;
+        if ((wrapper==0x6e86u ? (inner!=0x6e1du && inner!=0x6e38u) :
+                (inner!=0x6e21u && inner!=0x6e3cu)) ||
+            !stage_zero_frame(b,sp,off,(uint8_t)inner,(uint8_t)(inner>>8)) ||
+            !stage_zero_frame(b,sp,off+2u+saved,(uint8_t)caller,(uint8_t)(caller>>8)) ||
+            !stage_zero_frame(b,sp,off+4u+saved,0x2a,0x43) ||
+            !stage_zero_frame(b,sp,off+8u+saved,0xbc,0x42) ||
+            !stage_zero_frame(b,sp,off+10u+saved,0x9c,0x42) ||
+            !theron_v1_native_stage_root_frame(b,sp,off+8u+saved)) continue;
+        uint8_t op,delta;
+        if (!rd(b,(uint16_t)(caller-1u),&op) || op!=0x44 ||
+            !rd(b,caller,&delta) || delta!=frames[i].delta) return false;
+        static const uint8_t calls[]={0x20,0x80,0x6e,0x68,0x20,0x88,0x6e};
+        uint16_t start=inner<0x6e30u ? 0x6e1bu : 0x6e36u;
+        for (unsigned j=0;j<sizeof calls;j++)
+            if (!rd(b,(uint16_t)(start+j),&op) || op!=calls[j]) return false;
+        return true;
+    }
+    return false;
+}
+
 static bool stage_far_pad_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if ((stage_zero_frame(b,sp,off,0x86,0x6e) &&
+            theron_v1_native_stage_far_cursor_frame(b,sp,off+2u,0x6e86)) ||
+        (stage_zero_frame(b,sp,off,0x8e,0x6e) &&
+            theron_v1_native_stage_far_cursor_frame(b,sp,off+2u,0x6e8e))) return true;
     static const struct { uint16_t wrapper,caller; } pairs[]={
         {0x6e86,0x6db4},{0x6e8e,0x6db9},
         {0x6e86,0x6e5d},{0x6e86,0x6e6c},{0x6e86,0x6e76},

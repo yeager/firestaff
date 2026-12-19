@@ -100,6 +100,24 @@ static void test_f31_music_fade(void) {
            "F31 muted F0719 leaves the preceding MI fade armed");
 }
 
+static void test_palette_index_bounds(void) {
+    uint8_t anm[] = {
+        'A','N',0,0,0,0,0,2,0,1,0,4,0,0,
+        'P','L',0,6,0,0,0,1,15,2,3,4
+    };
+    CSB_V1_FmtownsAnmReceipt receipt;
+    ASSERT(csb_v1_fmtowns_anm_parse(anm, sizeof(anm), &receipt) == 0 &&
+           receipt.has_palette && receipt.palette[15].r == 2 &&
+           receipt.palette[15].g == 3 && receipt.palette[15].b == 4,
+           "palette parser accepts last valid index");
+    anm[22] = 16;
+    ASSERT(csb_v1_fmtowns_anm_parse(anm, sizeof(anm), &receipt) != 0,
+           "palette parser rejects first out-of-range index");
+    anm[22] = 255;
+    ASSERT(csb_v1_fmtowns_anm_parse(anm, sizeof(anm), &receipt) != 0,
+           "palette parser rejects maximum out-of-range index");
+}
+
 static void test_f31_native_palette(void) {
     CSB_V1_FmtownsAnmColor palette[CSB_FMTOWNS_ANM_PALETTE_SIZE];
     uint8_t rgb8[256][3];
@@ -297,9 +315,21 @@ static void test_real_anm(void) {
     }
 }
 
+static void test_f31_pcm_conversion(void)
+{
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(0) == 127, "F31 PCM positive peak");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(64) == 63, "F31 PCM positive slope");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(127) == 0, "F31 PCM positive zero");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(128) == 0, "F31 PCM negative zero");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(192) == -64, "F31 PCM negative slope");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(255) == -127, "F31 PCM negative peak");
+}
+
 int main(void) {
+    test_f31_pcm_conversion();
     test_f31_music_fade();
     test_f31_native_palette();
+    test_palette_index_bounds();
     test_probe_null();
     test_timer_a_minimum();
     test_real_anm();

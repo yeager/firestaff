@@ -17,6 +17,22 @@ static int expect_pixel(const uint8_t *pixels, int x, int y,
 
 int main(void)
 {
+    CSB_V1_AtariFoodWaterBar food_bar;
+    if (!csb_v1_atari_food_water_bar(-1024, 5u, &food_bar) ||
+        food_bar.width != 1 || food_bar.color != 8u ||
+        !csb_v1_atari_food_water_bar(-513, 5u, &food_bar) ||
+        food_bar.width != 16 || food_bar.color != 8u ||
+        !csb_v1_atari_food_water_bar(-512, 5u, &food_bar) ||
+        food_bar.width != 17 || food_bar.color != 11u ||
+        !csb_v1_atari_food_water_bar(-1, 5u, &food_bar) ||
+        food_bar.width != 32 || food_bar.color != 11u ||
+        !csb_v1_atari_food_water_bar(0, 14u, &food_bar) ||
+        food_bar.width != 33 || food_bar.color != 14u ||
+        !csb_v1_atari_food_water_bar(2048, 14u, &food_bar) ||
+        food_bar.width != 96 || food_bar.color != 14u ||
+        csb_v1_atari_food_water_bar(-1025, 5u, &food_bar) ||
+        csb_v1_atari_food_water_bar(2049, 5u, &food_bar)) return 5;
+
     uint8_t pixels[WIDTH * HEIGHT];
     CSB_V1_AtariHudChampionBars champions[4];
 
@@ -107,6 +123,24 @@ int main(void)
         return 6;
     if (csb_v1_atari_hud_highlight_spell_tabs(pixels, sizeof(pixels), 4, 15u) ||
         csb_v1_atari_hud_highlight_spell_tabs(pixels, 10, 0, 1u)) return 7;
+    /* F0394 copies only the interior scanlines of C011 rows 1 and 2.
+     * Every other pixel remains owned by C009 or the surrounding HUD. */
+    {
+        uint8_t strip[96 * 36];
+        for (size_t i = 0; i < sizeof(strip); ++i) strip[i] = (uint8_t)(i % 251u);
+        memset(pixels, 0xaau, sizeof(pixels));
+        if (csb_v1_atari_hud_copy_spell_strip_rows(
+                pixels, sizeof(pixels), strip, sizeof(strip)-1u, 96, 36) ||
+            pixels[51 * WIDTH + 224] != 0xaau) return 12;
+        if (!csb_v1_atari_hud_copy_spell_strip_rows(
+                pixels, sizeof(pixels), strip, sizeof(strip), 96, 36)) return 13;
+        for (int y = 0; y < HEIGHT; ++y) for (int x = 0; x < WIDTH; ++x) {
+            int copied = x >= 224 && ((y >= 51 && y <= 61) ||
+                                      (y >= 63 && y <= 73));
+            uint8_t expected = copied ? strip[(y - 38) * 96 + x - 224] : 0xaau;
+            if (pixels[y * WIDTH + x] != expected) return 14;
+        }
+    }
     puts("PASS: Atari F0287 bar graph masks, heights, colors and admission");
     return 0;
 }

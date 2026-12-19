@@ -8346,7 +8346,10 @@ endif()
 # fixtures and the production libraries.
 add_library(firestaff_theron_world_support STATIC
     src/theron/theron_v1_track02_thing_data.c
-    src/theron/theron_v1_track02_dungeon_map.c)
+    src/theron/theron_v1_track02_dungeon_map.c
+    src/theron/theron_v1_native_zip.c
+    src/theron/theron_v1_cd_toc.c
+    src/theron/theron_v1_cd_transfer.c)
 target_include_directories(firestaff_theron_world_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(NOT MSVC)
@@ -29668,6 +29671,11 @@ endif()
         target_compile_options(test_firestaff_zip_metadata PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
     add_test(NAME firestaff_zip_metadata COMMAND test_firestaff_zip_metadata)
+    if(FIRESTAFF_HAS_ZLIB)
+        add_executable(test_firestaff_zip_range tests/test_firestaff_zip_range.c)
+        target_link_libraries(test_firestaff_zip_range PRIVATE firestaff_zip_extract)
+        add_test(NAME firestaff_zip_range COMMAND test_firestaff_zip_range)
+    endif()
     add_executable(test_firestaff_zip_extract
         tests/test_firestaff_zip_extract.c
     )
@@ -49997,6 +50005,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_object_far COMMAND test_theron_v1_startup_object_far)
     set_tests_properties(theron_v1_startup_object_far PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_cf57 tests/test_theron_v1_startup_cf57.c)
+    target_link_libraries(test_theron_v1_startup_cf57 PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_cf57 COMMAND test_theron_v1_startup_cf57)
+    set_tests_properties(theron_v1_startup_cf57 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_native_startup_d676 tests/test_theron_v1_native_startup_d676.c)
     target_link_libraries(test_theron_v1_native_startup_d676 PRIVATE firestaff_theron)
     add_test(NAME theron_v1_native_startup_d676 COMMAND test_theron_v1_native_startup_d676)
@@ -50017,6 +50030,29 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_5b60 COMMAND test_theron_v1_startup_5b60)
     set_tests_properties(theron_v1_startup_5b60 PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(test_theron_v1_startup_59b9_direction tests/test_theron_v1_startup_59b9_direction.c)
+    target_link_libraries(test_theron_v1_startup_59b9_direction PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_59b9_direction COMMAND test_theron_v1_startup_59b9_direction)
+    set_tests_properties(theron_v1_startup_59b9_direction PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_d2b7 tests/test_theron_v1_startup_d2b7.c)
+    target_link_libraries(test_theron_v1_startup_d2b7 PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_d2b7 COMMAND test_theron_v1_startup_d2b7)
+    set_tests_properties(theron_v1_startup_d2b7 PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_d75e tests/test_theron_v1_startup_d75e.c)
+    target_link_libraries(test_theron_v1_startup_d75e PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_d75e PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_d75e COMMAND test_theron_v1_startup_d75e)
+    set_tests_properties(theron_v1_startup_d75e PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_d73f tests/test_theron_v1_startup_d73f.c)
+    target_link_libraries(test_theron_v1_startup_d73f PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_d73f COMMAND test_theron_v1_startup_d73f)
+    set_tests_properties(theron_v1_startup_d73f PROPERTIES SKIP_RETURN_CODE 77)
+
     add_executable(test_theron_v1_startup_d73b tests/test_theron_v1_startup_d73b.c)
     target_link_libraries(test_theron_v1_startup_d73b PRIVATE firestaff_theron)
     add_test(NAME theron_v1_startup_d73b COMMAND test_theron_v1_startup_d73b)
@@ -50028,6 +50064,82 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_d304_far COMMAND test_theron_v1_startup_d304_far)
     set_tests_properties(theron_v1_startup_d304_far PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(test_theron_v1_startup_sprite_child tests/test_theron_v1_startup_sprite_child.c)
+    target_link_libraries(test_theron_v1_startup_sprite_child PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_sprite_child PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_sprite_child COMMAND test_theron_v1_startup_sprite_child)
+    set_tests_properties(theron_v1_startup_sprite_child PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_sprite_vdc tests/test_theron_v1_startup_sprite_vdc.c)
+    target_link_libraries(test_theron_v1_startup_sprite_vdc PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_sprite_vdc PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_sprite_vdc COMMAND test_theron_v1_startup_sprite_vdc)
+    set_tests_properties(theron_v1_startup_sprite_vdc PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_sprite_tail tests/test_theron_v1_startup_sprite_tail.c)
+    target_link_libraries(test_theron_v1_startup_sprite_tail PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_sprite_tail PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_sprite_tail COMMAND test_theron_v1_startup_sprite_tail)
+    set_tests_properties(theron_v1_startup_sprite_tail PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_reference_tail tests/test_theron_v1_startup_reference_tail.c)
+    target_link_libraries(test_theron_v1_startup_reference_tail PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_reference_tail PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_reference_tail COMMAND test_theron_v1_startup_reference_tail)
+    set_tests_properties(theron_v1_startup_reference_tail PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_reference_item tests/test_theron_v1_startup_reference_item.c)
+    target_link_libraries(test_theron_v1_startup_reference_item PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_reference_item PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_reference_item COMMAND test_theron_v1_startup_reference_item)
+    set_tests_properties(theron_v1_startup_reference_item PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_reference_project tests/test_theron_v1_startup_reference_project.c)
+    target_link_libraries(test_theron_v1_startup_reference_project PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_reference_project PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_reference_project COMMAND test_theron_v1_startup_reference_project)
+    set_tests_properties(theron_v1_startup_reference_project PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_reference_route tests/test_theron_v1_startup_reference_route.c)
+    target_link_libraries(test_theron_v1_startup_reference_route PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_reference_route PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_reference_route COMMAND test_theron_v1_startup_reference_route)
+    set_tests_properties(theron_v1_startup_reference_route PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_object_route tests/test_theron_v1_startup_object_route.c)
+    target_link_libraries(test_theron_v1_startup_object_route PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_object_route PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_object_route COMMAND test_theron_v1_startup_object_route)
+    set_tests_properties(theron_v1_startup_object_route PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_cf91 tests/test_theron_v1_startup_cf91.c)
+    target_link_libraries(test_theron_v1_startup_cf91 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_cf91 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_cf91 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_cf91 COMMAND test_theron_v1_startup_cf91)
+    set_tests_properties(theron_v1_startup_cf91 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_object_selected tests/test_theron_v1_startup_object_selected.c)
+    target_link_libraries(test_theron_v1_startup_object_selected PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_object_selected PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_object_selected PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_object_selected COMMAND test_theron_v1_startup_object_selected)
+    set_tests_properties(theron_v1_startup_object_selected PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_startup_object tests/test_theron_v1_startup_object.c)
     target_link_libraries(test_theron_v1_startup_object PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_startup_object PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
@@ -50064,6 +50176,51 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_46f9_caller COMMAND test_theron_v1_startup_46f9_caller)
     set_tests_properties(theron_v1_startup_46f9_caller PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(test_theron_v1_startup_cf3a tests/test_theron_v1_startup_cf3a.c)
+    target_link_libraries(test_theron_v1_startup_cf3a PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_cf3a PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_cf3a COMMAND test_theron_v1_startup_cf3a)
+    set_tests_properties(theron_v1_startup_cf3a PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_reference_gateway tests/test_theron_v1_reference_gateway.c)
+    target_link_libraries(test_theron_v1_reference_gateway PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_reference_gateway PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_reference_gateway PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_reference_gateway COMMAND test_theron_v1_reference_gateway)
+    set_tests_properties(theron_v1_reference_gateway PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_reference_dispatch tests/test_theron_v1_startup_reference_dispatch.c)
+    target_link_libraries(test_theron_v1_startup_reference_dispatch PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_reference_dispatch PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_reference_dispatch PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_reference_dispatch COMMAND test_theron_v1_startup_reference_dispatch)
+    set_tests_properties(theron_v1_startup_reference_dispatch PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_reference_scene_entry tests/test_theron_v1_startup_reference_scene_entry.c)
+    target_link_libraries(test_theron_v1_startup_reference_scene_entry PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_reference_scene_entry PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_reference_scene_entry PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_reference_scene_entry COMMAND test_theron_v1_startup_reference_scene_entry)
+    set_tests_properties(theron_v1_startup_reference_scene_entry PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_reference_d663 tests/test_theron_v1_startup_reference_d663.c)
+    target_link_libraries(test_theron_v1_startup_reference_d663 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_reference_d663 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_reference_d663 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_reference_d663 COMMAND test_theron_v1_startup_reference_d663)
+    set_tests_properties(theron_v1_startup_reference_d663 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_startup_cde0 tests/test_theron_v1_startup_cde0.c)
     target_link_libraries(test_theron_v1_startup_cde0 PRIVATE firestaff_theron)
     if(MSVC)
@@ -64513,6 +64670,26 @@ target_include_directories(test_csb_v1_viewport_d2c_f0095_floor_ornament_pc34_co
 target_link_libraries(test_csb_v1_viewport_d2c_f0095_floor_ornament_pc34_compat PRIVATE firestaff_m10)
 add_test(NAME csb_v1_viewport_d2c_f0095_floor_ornament_pc34_compat COMMAND test_csb_v1_viewport_d2c_f0095_floor_ornament_pc34_compat)
 
+add_executable(test_csb_v1_wall_f0171_native tests/test_csb_v1_wall_f0171_native.c)
+target_include_directories(test_csb_v1_wall_f0171_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_csb_v1_wall_f0171_native PRIVATE firestaff_m10)
+add_test(NAME csb_v1_wall_f0171_native COMMAND test_csb_v1_wall_f0171_native)
+
+add_executable(test_csb_v1_boot_f0170_native tests/test_csb_v1_boot_f0170_native.c)
+target_include_directories(test_csb_v1_boot_f0170_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_csb_v1_boot_f0170_native PRIVATE firestaff_m11)
+add_test(NAME csb_v1_boot_f0170_native COMMAND test_csb_v1_boot_f0170_native)
+
+add_executable(test_csb_v1_f0169_native_arithmetic
+    tests/test_csb_v1_f0169_native_arithmetic.c)
+target_include_directories(test_csb_v1_f0169_native_arithmetic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME csb_v1_f0169_native_arithmetic COMMAND test_csb_v1_f0169_native_arithmetic)
+
+add_executable(test_csb_v1_f0098_black_band tests/test_csb_v1_f0098_black_band.c)
+target_include_directories(test_csb_v1_f0098_black_band PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_csb_v1_f0098_black_band PRIVATE firestaff_m10)
+add_test(NAME csb_v1_f0098_black_band COMMAND test_csb_v1_f0098_black_band)
+
 add_executable(test_csb_v1_f0170_floor_ornament_map_index_pc34_compat
     tests/test_csb_v1_f0170_floor_ornament_map_index_pc34_compat.c)
 target_include_directories(test_csb_v1_f0170_floor_ornament_map_index_pc34_compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -65075,6 +65252,11 @@ add_executable(test_csb_v1_magic_map_presentation_pc34_compat tests/test_csb_v1_
 target_include_directories(test_csb_v1_magic_map_presentation_pc34_compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_csb_v1_magic_map_presentation_pc34_compat PRIVATE firestaff_m10)
 add_test(NAME csb_v1_magic_map_presentation_pc34_compat COMMAND test_csb_v1_magic_map_presentation_pc34_compat)
+
+add_executable(test_csb_magic_map_party_ornaments tests/test_csb_magic_map_party_ornaments.c)
+target_include_directories(test_csb_magic_map_party_ornaments PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_csb_magic_map_party_ornaments PRIVATE firestaff_m10)
+add_test(NAME csb_magic_map_party_ornaments COMMAND test_csb_magic_map_party_ornaments)
 
 add_executable(test_redmcsb_f0805_creature_name_scroll_pc34_compat tests/test_redmcsb_f0805_creature_name_scroll_pc34_compat.c)
 target_include_directories(test_redmcsb_f0805_creature_name_scroll_pc34_compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -66904,6 +67086,38 @@ set_tests_properties(test_dm2_v1_mac_wall_source_census_real PROPERTIES
 
 add_executable(test_dm2_v1_dos_floor_pickup_real_media
     tests/test_dm2_v1_dos_floor_pickup_real_media.c)
+add_executable(test_dm2_v1_dos_cell0_floor_pickup_real_media
+    tests/test_dm2_v1_dos_cell0_floor_pickup_real_media.c)
+target_include_directories(test_dm2_v1_dos_cell0_floor_pickup_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_cell0_floor_pickup_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_cell0_floor_pickup_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME dm2_v1_dos_cell0_floor_pickup_real_media
+    COMMAND test_dm2_v1_dos_cell0_floor_pickup_real_media)
+set_tests_properties(dm2_v1_dos_cell0_floor_pickup_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    LABELS "dm2;dos;viewport;pickup;real-media;in-memory;skip-safe")
+add_executable(test_dm2_v1_dos_floor_party_move_real_media
+    tests/test_dm2_v1_dos_floor_party_move_real_media.c)
+target_include_directories(test_dm2_v1_dos_floor_party_move_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_floor_party_move_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_floor_party_move_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME dm2_v1_dos_floor_party_move_real_media
+    COMMAND test_dm2_v1_dos_floor_party_move_real_media)
+set_tests_properties(dm2_v1_dos_floor_party_move_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    LABELS "dm2;dos;floor;real-media;in-memory;skip-safe")
 add_executable(test_dm2_v1_dos_large_pile_real_media
     tests/test_dm2_v1_dos_large_pile_real_media.c)
 target_include_directories(test_dm2_v1_dos_large_pile_real_media PRIVATE
@@ -66980,6 +67194,57 @@ set_tests_properties(dm2_v1_dos_moneybox_real_media PROPERTIES
     ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
     SKIP_RETURN_CODE 77
     LABELS "dm2;dos;moneybox;real-media;in-memory;skip-safe")
+
+add_executable(test_dm2_v1_dos_chest_census_real_media
+    tests/test_dm2_v1_dos_chest_census_real_media.c)
+target_include_directories(test_dm2_v1_dos_chest_census_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_chest_census_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_chest_census_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_chest_census_real_media
+    COMMAND test_dm2_v1_dos_chest_census_real_media)
+set_tests_properties(dm2_v1_dos_chest_census_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;chest;real-media;in-memory;skip-safe")
+
+add_executable(test_dm2_v1_dos_m11_chest_real_media
+    tests/test_dm2_v1_dos_m11_chest_real_media.c)
+target_include_directories(test_dm2_v1_dos_m11_chest_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_m11_chest_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_m11_chest_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_m11_chest_real_media
+    COMMAND test_dm2_v1_dos_m11_chest_real_media)
+set_tests_properties(dm2_v1_dos_m11_chest_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;chest;m11;real-media;skip-safe")
+
+add_executable(test_dm2_v1_dos_action_chest_real_media
+    tests/test_dm2_v1_dos_action_chest_real_media.c)
+target_include_directories(test_dm2_v1_dos_action_chest_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_action_chest_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_action_chest_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_action_chest_real_media
+    COMMAND test_dm2_v1_dos_action_chest_real_media)
+set_tests_properties(dm2_v1_dos_action_chest_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;chest;action-hand;real-media;skip-safe")
 
 # The French retail archive has no SKSAVE backup. Use the English backup
 # as a cross-edition test fixture for French GDAT and the DOS input path.
@@ -71409,6 +71674,17 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_scene_collision_flag_prefix COMMAND test_theron_v1_scene_collision_flag_prefix)
     set_tests_properties(theron_v1_scene_collision_flag_prefix PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_reference_far tests/test_theron_v1_startup_reference_far.c)
+    target_link_libraries(test_theron_v1_startup_reference_far PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_reference_far PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_reference_far PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_reference_far PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_reference_far COMMAND test_theron_v1_startup_reference_far)
+    set_tests_properties(theron_v1_startup_reference_far PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_startup_far_entry tests/test_theron_v1_startup_far_entry.c)
     target_link_libraries(test_theron_v1_startup_far_entry PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_startup_far_entry PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
@@ -72883,6 +73159,26 @@ if(BUILD_TESTING AND THERON_SOURCES)
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_IDLE_STAGE=1"
             LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
     endforeach()
+    add_executable(test_theron_v1_native_sprite_bridge tests/test_theron_v1_native_sprite_bridge.c)
+    target_link_libraries(test_theron_v1_native_sprite_bridge PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_sprite_bridge PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_sprite_bridge PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    foreach(region IN ITEMS jp us)
+        if(region STREQUAL "us")
+            set(handoff_kind handoff-us)
+        else()
+            set(handoff_kind handoff)
+        endif()
+        add_test(NAME theron_v1_native_sprite_bridge_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_sprite_bridge>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_sprite_bridge_${region} PROPERTIES
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(test_theron_v1_native_boot_bridge tests/test_theron_v1_native_boot_bridge.c)
     add_executable(test_theron_v1_native_stage_reentry tests/test_theron_v1_native_stage_reentry.c)
     target_link_libraries(test_theron_v1_native_stage_reentry PRIVATE firestaff_theron)
@@ -73368,6 +73664,28 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_host_inventory_target.py"
         "$<TARGET_FILE:test_theron_v1_host_inventory_target>")
     set_tests_properties(theron_v1_host_inventory_target PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_inventory_frontend_latch tests/test_theron_v1_inventory_frontend_latch.c)
+    target_link_libraries(test_theron_v1_inventory_frontend_latch PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_inventory_frontend_latch PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_inventory_frontend_latch PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_inventory_frontend_latch COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_host_inventory_target.py"
+        "$<TARGET_FILE:test_theron_v1_inventory_frontend_latch>")
+    set_tests_properties(theron_v1_inventory_frontend_latch PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_world_hover_source tests/test_theron_v1_world_hover_source.c)
+    target_link_libraries(test_theron_v1_world_hover_source PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_world_hover_source PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_world_hover_source PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_world_hover_source COMMAND test_theron_v1_world_hover_source)
+    set_tests_properties(theron_v1_world_hover_source PROPERTIES
         LABELS "theron;real_data" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_host_pointer_pad tests/test_theron_v1_host_pointer_pad.c)
     target_link_libraries(test_theron_v1_host_pointer_pad PRIVATE firestaff_theron)
@@ -75701,6 +76019,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_native_replay_receipt COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_replay_receipt.py")
     set_tests_properties(theron_native_replay_receipt PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_motion_receipt COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_motion_receipt.py")
+    set_tests_properties(theron_motion_receipt PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_motion_input COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_motion_input.py")
+    set_tests_properties(theron_motion_input PROPERTIES LABELS "theron;tooling")
     add_test(NAME theron_v1_scene_live_pose_trace COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_live_pose_trace.py")
     set_tests_properties(theron_v1_scene_live_pose_trace PROPERTIES
@@ -77562,4 +77886,14 @@ add_executable(test_m11_nexus_retail_start_real tests/test_m11_nexus_retail_star
 target_link_libraries(test_m11_nexus_retail_start_real PRIVATE firestaff_m12 firestaff_m11 firestaff_nexus firestaff_v2 firestaff_m10 SDL3::SDL3 m)
 add_test(NAME m11_nexus_retail_start_real COMMAND test_m11_nexus_retail_start_real)
 set_tests_properties(m11_nexus_retail_start_real PROPERTIES SKIP_RETURN_CODE 77 LABELS "nexus;real-data;startup")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
+    add_executable(test_theron_v1_native_motion_receipt tests/test_theron_v1_native_motion_receipt.c)
+    target_link_libraries(test_theron_v1_native_motion_receipt PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_motion_receipt COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_MOTION_NATIVE_PROBE=$<TARGET_FILE:test_theron_v1_native_motion_receipt>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_motion_receipt.py")
+    set_tests_properties(theron_v1_native_motion_receipt PROPERTIES
+        LABELS "theron;real_data;input;motion" SKIP_RETURN_CODE 77)
 endif()

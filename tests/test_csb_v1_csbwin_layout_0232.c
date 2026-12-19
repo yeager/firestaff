@@ -568,6 +568,12 @@ static void check_footprint_window(void)
     CHECK(csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
     map[2u * 5u + 1u] = (uint8_t)(DUNGEON_ELEMENT_STAIRS << 5);
     CHECK(!csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    map[2u * 5u + 1u] = (uint8_t)((DUNGEON_ELEMENT_FAKEWALL << 5) | 0x04u);
+    CHECK(!csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    map[2u * 5u + 1u] |= 0x08u;
+    CHECK(csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    map[2u * 5u + 1u] &= (uint8_t)~0x04u;
+    CHECK(!csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
 }
 
 static void check_real_false_wall_material(const char *dungeon_path)
@@ -1747,6 +1753,16 @@ static void check_atari_door_button_scaling(void)
         CHECK(frame[projection.y1*224 + projection.x1] ==
             (lane < 2 ? 12 : lane == 2 ? 1 : 5));
         CHECK(frame[projection.y1*224 + projection.x1 + 1] == 7);
+        /* G0198/G0199 map the final source color as well as colors 0..14. */
+        memset(source, 15, sizeof(source));
+        memset(frame, 7, sizeof(frame));
+        CHECK(csb_v1_csbwin_atari_door_button_blit(lane, source, 16, 9,
+            &projection, frame, 224, 136));
+        CHECK(frame[projection.y1*224 + projection.x1] ==
+            (lane < 2 ? 2 : lane == 2 ? 13 : 15));
+        memset(source, 10, sizeof(source));
+        source[1*16+1] = 2;
+        source[0] = 5;
     }
 }
 
@@ -2043,6 +2059,16 @@ int main(void)
         layout.torch_light_power[10] = 64;
         CHECK(csb_v1_csbwin_layout_0232_select_light_palette(
             &layout, 1, 0, charges, &palette_index) && palette_index == 0u);
+        /* F0337 sorts four times. With this order the fifth entry is
+         * zero after those swaps, although other nonzero entries remain.
+         * The four contributions total 94, below the threshold of 95. */
+        {
+            const uint8_t ordered[8] = {1, 2, 3, 4, 0, 5, 6, 7};
+            for (int i = 1; i <= 7; ++i) layout.torch_light_power[i] = i * 8;
+            layout.palette_brightness[0] = 95;
+            CHECK(csb_v1_csbwin_layout_0232_select_light_palette(
+                &layout, 1, 0, ordered, &palette_index) && palette_index == 1u);
+        }
         memset(charges, 0, sizeof(charges));
         layout.palette_brightness[0] = 100;
         layout.palette_brightness[1] = 80;

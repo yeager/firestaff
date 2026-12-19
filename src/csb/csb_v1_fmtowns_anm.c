@@ -237,9 +237,11 @@ int csb_v1_fmtowns_anm_parse(const uint8_t *data, size_t size,
                 pal_count = CSB_FMTOWNS_ANM_PALETTE_SIZE;
             if (chunk_size >= 2 + (uint16_t)pal_count * 4) {
                 for (i = 0; i < pal_count; i++) {
-                    out->palette[pal[2 + i * 4]].r = pal[2 + i * 4 + 1];
-                    out->palette[pal[2 + i * 4]].g = pal[2 + i * 4 + 2];
-                    out->palette[pal[2 + i * 4]].b = pal[2 + i * 4 + 3];
+                    uint8_t index = pal[2 + i * 4];
+                    if (index >= CSB_FMTOWNS_ANM_PALETTE_SIZE) return -1;
+                    out->palette[index].r = pal[2 + i * 4 + 1];
+                    out->palette[index].g = pal[2 + i * 4 + 2];
+                    out->palette[index].b = pal[2 + i * 4 + 3];
                 }
                 out->has_palette = 1;
             }

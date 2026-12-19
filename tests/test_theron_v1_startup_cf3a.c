@@ -1,0 +1,142 @@
+#include "theron_v1_startup_cf3a.h"
+#include "theron_v1_scene_media_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define C(x) do { if(!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); goto done; } } while(0)
+static void w(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
+{ ram[0x100u|(uint8_t)(sp+off)]=(uint8_t)v; ram[0x100u|(uint8_t)(sp+off+1u)]=(uint8_t)(v>>8); }
+static bool run(const char *path,const char *md5,bool jp)
+{
+ bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *raw=NULL,*ram=NULL,*cd=NULL;
+ uint8_t backup[2048]={0}; TheronV1SceneColdMappedBus bus;
+ C(f && !fseek(f,0,SEEK_END)); long len=ftell(f);
+ C(len>0 && !fseek(f,0,SEEK_SET)); raw=malloc((size_t)len);
+ ram=calloc(1,8192); cd=calloc(1,262144);
+ C(raw && ram && cd && fread(raw,1,(size_t)len,f)==(size_t)len);
+ fclose(f); f=NULL;
+ C(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,md5));
+ size_t base=jp?0x81800u:0x82000u;
+ for(unsigned i=0;i<6u*8192u;i++) {
+  size_t o=base+i, physical=o/2048u*2352u+16u+o%2048u;
+  C(physical<(size_t)len); cd[i]=raw[physical];
+ }
+ cd[0x36]=jp?0x4a:0x50; /* Live region marker in the mapped RAM image. */
+ uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,0x6d,0};
+ TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
+ C(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+ w(ram,0xef,1,jp?0x4577:0x457d);
+ w(ram,0xef,3,jp?0x4621:0x4627); ram[0x1f4]=0x6a;
+ w(ram,0xef,6,jp?0xcc0d:0xcc20); w(ram,0xef,8,jp?0x4577:0x457d);
+ w(ram,0xef,10,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ w(ram,0xef,13,jp?0x4204:0x4207); w(ram,0xef,15,0x403f);
+ TheronV1ColdCpu cpu={.pc=0xcf3a,.sp=0xef,.a=0x44,.x=0x18,.y=0x27,.p=0};
+ unsigned n=0,steps=0,slot=jp?0xf3u:0xf4u;
+ for(unsigned i=1;i<=16;i++) {
+  unsigned a=0x100u|(uint8_t)(cpu.sp+i); ram[a]^=1;
+  C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp)); ram[a]^=1;
+ }
+ unsigned code=5u*8192u+0xf3au;
+ for(unsigned i=0;i<34;i++) {
+  cd[code+i]^=1; C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp)); cd[code+i]^=1;
+ }
+ ram[0xbb]=0xff;
+ while(cpu.pc!=(jp?0x4578:0x457e) && steps++<12)
+  C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n>0);
+ C(steps<12 && cpu.sp==0xf1 && ram[0xd00u+slot]==0xff);
+ cpu=(TheronV1ColdCpu){.pc=0xcf3a,.sp=0xef,.a=0x44,.x=0x18,.y=0x27,.p=0};
+ ram[0xbb]=3; ram[0x3f]=0x42; ram[0xd00u+slot+1]=0x91; ram[0xd00u+slot+2]=0x62;
+ steps=0;
+ while(cpu.pc!=0xcf57 && steps++<16) {
+  uint16_t at=cpu.pc;
+  C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n>0);
+  if(at==0xcf50) C(n==29 && cpu.sp==0xef && ram[0x36]==0x91 && ram[0x37]==0x62);
+ }
+ C(steps<16 && cpu.pc==0xcf57 && ram[0xd00u+slot]==3 &&
+   ram[(jp?0x943u:0x944u)+3u]==0x42);
+ C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp));
+ /* Resume after the $CF57 far call, with the original inline-copy
+  * return still on the stack. Exercise both CMP/BEQ outcomes. */
+ cpu.pc=0xcf5c; cpu.sp=0xef; ram[0xbb]=2;
+ ram[0xd00u+slot+6u]=3; steps=0;
+ while(cpu.pc!=(jp?0x4578:0x457e) && steps++<8)
+  C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n>0);
+ C(steps<8 && cpu.sp==0xf1 && ram[0xbb]==3);
+ cpu.pc=0xcf5c; cpu.sp=0xef; ram[0xbb]=2;
+ ram[0xd00u+slot+6u]=4; steps=0;
+ while(cpu.pc!=0xcf67 && steps++<8)
+  C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n>0);
+ C(steps<8 && cpu.a==5 && cpu.sp==0xef && ram[0xbb]==3);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==7 &&
+   cpu.pc==(jp?0x5ba3:0x5ba5) && cpu.sp==0xed);
+ ram[0x96fu+(jp?0u:1u)+cpu.x]=0x20;
+ ram[0x1ee]^=1; C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp)); ram[0x1ee]^=1;
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==5 && cpu.a==0x25);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==5);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==7 &&
+   cpu.pc==0xcf6a && cpu.sp==0xef && ram[0x96fu+(jp?0u:1u)+cpu.x]==0x25);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==7 &&
+   cpu.pc==(jp?0x5d50:0x5d52) && cpu.sp==0xed);
+ cpu.pc=0xcf5c; cd[code+34u]^=1;
+ C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp)); cd[code+34u]^=1;
+ /* $5D50/$5D52 target's nested $5B97/$5B99 JSR. The
+  * preceding inline-copy return is supplied as a test-only frame. */
+ bus.mpr[6]=0x6a;
+ for(unsigned variant=0;variant<2;variant++) {
+  uint16_t target=jp?0xd9fb:0xda0e;
+  cpu=(TheronV1ColdCpu){.pc=(uint16_t)(target+16u),.sp=0xe6,.x=3,.p=0};
+  w(ram,0xe6,1,jp?0x4577:0x457d);
+  w(ram,0xe8,1,jp?0x4621:0x4627); ram[0x1eb]=0x6d;
+  w(ram,0xe8,4,jp?0x5d54:0x5d56); w(ram,0xe8,6,0xcf6c);
+  w(ram,0xe8,8,jp?0x4577:0x457d); w(ram,0xe8,10,jp?0x4621:0x4627);
+  ram[0x1f4]=0x6a; w(ram,0xe8,13,jp?0xcc0d:0xcc20);
+  w(ram,0xe8,15,jp?0x4577:0x457d); w(ram,0xe8,17,jp?0x4621:0x4627);
+  ram[0x1fb]=0x69; w(ram,0xe8,20,jp?0x4204:0x4207); w(ram,0xe8,22,0x403f);
+  ram[0xdb]=variant?5:4;
+  C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,jp) && n==7 &&
+    cpu.pc==(jp?0x5b97:0x5b99) && cpu.sp==0xe4);
+  ram[0x1e5]^=1; C(!theron_v1_startup_5d50_target_step(&bus,&cpu,&n,jp)); ram[0x1e5]^=1;
+  steps=0;
+  while(cpu.pc!=target+19u && steps++<12)
+   C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,jp) && n>0);
+  C(steps<12 && cpu.sp==0xe6 && cpu.y==4 &&
+    cpu.a==(variant?4:1) && cpu.x==(variant?0:3));
+  C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,jp) && n==4 &&
+    ram[0xba]==(variant?4:1));
+ }
+
+ /* Selected scene $D84E/$D861 calls the same bit setter with a
+  * different, fully retained gateway frame. */
+ bus.mpr[6]=0x6a; bus.mpr[3]=0x74;
+ cpu=(TheronV1ColdCpu){.pc=jp?0x5ba3:0x5ba5,.sp=0xf0,.a=0x81,.x=3,.y=0x55,.p=0x41};
+ w(ram,0xf0,1,jp?0xd850:0xd863);
+ w(ram,0xf0,3,jp?0x4577:0x457d); w(ram,0xf0,5,jp?0xcc94:0xcca7);
+ w(ram,0xf0,7,jp?0x4577:0x457d); w(ram,0xf0,9,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; w(ram,0xf0,12,jp?0x4204:0x4207); w(ram,0xf0,14,0x403f);
+ ram[(jp?0x96fu:0x970u)+3u]=0x42;
+ for(unsigned i=1;i<=15;i++) {
+  unsigned at=0x100u|(uint8_t)(cpu.sp+i); ram[at]^=1;
+  C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp)); ram[at]^=1;
+ }
+ unsigned bit=(jp?0x5ba3u:0x5ba5u)&8191u;
+ for(unsigned i=0;i<7;i++) {
+  cpu.pc=(uint16_t)((jp?0x5ba3u:0x5ba5u)+(i<3u?0u:i<6u?3u:6u));
+  cd[bit+i]^=1; C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp)); cd[bit+i]^=1;
+ }
+ cpu.pc=jp?0x5ba3:0x5ba5;
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==5 && cpu.a==0xc3 &&
+   cpu.sp==0xf0 && cpu.p==0xc1);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==5 &&
+   ram[(jp?0x96fu:0x970u)+3u]==0xc3);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==7 &&
+   cpu.pc==(jp?0xd851:0xd864) && cpu.sp==0xf2 && cpu.y==0x55);
+ ok=true;
+done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
+}
+int main(void)
+{
+ const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
+ if(!jp || !us) return 77;
+ if(!run(jp,THERON_TRACK02_MD5_JP_BIN,true)||!run(us,THERON_TRACK02_MD5_US_BIN,false)) return 1;
+ puts("PASS: authentic JP/US $CF3A branches"); return 0;
+}

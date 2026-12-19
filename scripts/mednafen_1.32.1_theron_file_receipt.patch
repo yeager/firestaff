@@ -1,0 +1,87 @@
+--- a/src/pce/huc6280.cpp
++++ b/src/pce/huc6280.cpp
+@@ -41,0 +42,2 @@
++extern uint32 PCE_InDebug;
++
+@@ -680,0 +683,81 @@
++
++         /* Optional observation only. Limit every peek to known RAM banks.
++          * PeekLogical does not update LastLogicalReadAddr. The debug guard
++          * follows PCEDBG_MemPeek's convention for ReadMap handlers.
++          */
++         static const bool file_receipt_enabled =
++          getenv("FIRESTAFF_THERON_FILE_RECEIPT") != NULL;
++         static bool file_receipt_pending = false;
++         static bool file_receipt_loaded = false;
++         static bool file_receipt_entry = false;
++         static bool file_receipt_written = false;
++         static uint32 file_receipt_hash = 0;
++         if(file_receipt_enabled &&
++            ((PC == 0xdf26 && MPR[6] == 0x6d && MPR[1] == 0xf8) ||
++             (file_receipt_pending && PC == 0xdf29) ||
++             (file_receipt_loaded && (PC == 0x4000 || PC == 0x41a2))))
++         {
++          struct DebugPeekScope {
++           DebugPeekScope() { PCE_InDebug++; }
++           ~DebugPeekScope() { PCE_InDebug--; }
++          } debug_peek_scope;
++          if(PC == 0xdf26 && MPR[6] == 0x6d && MPR[1] == 0xf8 &&
++             PeekLogical(0xdf26) == 0x20 && PeekLogical(0xdf27) == 0x09 &&
++             PeekLogical(0xdf28) == 0xe0)
++          {
++           file_receipt_pending = true;
++           file_receipt_loaded = false;
++           file_receipt_entry = false;
++           file_receipt_written = false;
++           fprintf(stderr,"THERON_FILE request old=%02x p=%02x mpr=",
++                   (unsigned)PeekLogical(0xdf0e),(unsigned)P);
++           for(unsigned i=0;i<8;i++) fprintf(stderr,"%02x",(unsigned)MPR[i]);
++           fprintf(stderr," args=");
++           for(unsigned i=0;i<8;i++) fprintf(stderr,"%02x",(unsigned)PeekLogical(0x20f8+i));
++           fprintf(stderr,"\n");
++           fflush(stderr);
++          }
++          else if(file_receipt_pending && PC == 0xdf29)
++          {
++           file_receipt_pending = false;
++           file_receipt_loaded = false;
++           /* Only CD RAM bank $80 may be inspected as the destination.
++            * Never follow an arbitrary MPR into device registers. */
++           if(MPR[2] == 0x80 && MPR[6] == 0x6d && MPR[1] == 0xf8)
++           {
++            file_receipt_hash = 2166136261U;
++            for(unsigned i=0;i<8192;i++)
++             file_receipt_hash = (file_receipt_hash ^ PeekLogical(0x4000+i))*16777619U;
++            /* Both hashes were obtained from the authenticated Track 02
++             * sector range. Record the status separately from the hash. */
++            file_receipt_loaded = A == 0 && !(P & C_FLAG) &&
++             (file_receipt_hash == 0x337de858U ||
++              file_receipt_hash == 0xc5a76147U);
++            fprintf(stderr,"THERON_FILE return p=%02x a=%02x fnv=%08x mpr=",
++                    (unsigned)P,(unsigned)A,(unsigned)file_receipt_hash);
++            for(unsigned i=0;i<8;i++) fprintf(stderr,"%02x",(unsigned)MPR[i]);
++            fprintf(stderr,"\n");
++            fflush(stderr);
++           }
++          }
++          else if(file_receipt_loaded && PC == 0x4000 && MPR[2] == 0x80 &&
++                  !file_receipt_entry)
++          {
++           file_receipt_entry = true;
++           fprintf(stderr,"THERON_FILE entry fnv=%08x sp=%02x\n",
++                   (unsigned)file_receipt_hash,(unsigned)S);
++           fflush(stderr);
++          }
++          else if(file_receipt_entry && !file_receipt_written && PC == 0x41a2 &&
++                  MPR[2] == 0x80 && MPR[1] == 0xf8)
++          {
++           file_receipt_written = true;
++           fprintf(stderr,"THERON_FILE write sp=%02x stack=",(unsigned)S);
++           for(unsigned i=1;i<=16;i++)
++            fprintf(stderr,"%02x",(unsigned)PeekLogical(0x2100|((S+i)&255)));
++           fprintf(stderr," args=");
++           for(unsigned i=0;i<8;i++) fprintf(stderr,"%02x",(unsigned)PeekLogical(0x20f8+i));
++           fprintf(stderr,"\n");
++           fflush(stderr);
++          }
++         }

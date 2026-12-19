@@ -17,10 +17,24 @@ int csb_v1_atari_hud_draw_bar_graphs(
     uint8_t *framebuffer, size_t framebuffer_size,
     const CSB_V1_AtariHudChampionBars champions[4]);
 
+/* ReDMCSB CASTER.C F0394 copies the second and third C011 rows
+ * to C013, excluding the first scanline of each 96x12 row. */
+int csb_v1_atari_hud_copy_spell_strip_rows(
+    uint8_t *framebuffer, size_t framebuffer_size,
+    const uint8_t *strip, size_t strip_size, int width, int height);
+
 /* ReDMCSB SPELDRAW.C F0393 and BASE.C F0006: the Atari highlight
  * inverts only bit 2 of each indexed pixel in the caster tab rectangles. */
 int csb_v1_atari_hud_highlight_spell_tabs(
     uint8_t *framebuffer, size_t framebuffer_size, int caster,
     unsigned living_champion_mask);
+
+/* Atari MEDIA009 PANEL.C F0343/F0344, inclusive rectangle widths. */
+typedef struct CSB_V1_AtariFoodWaterBar {
+    int width;
+    uint8_t color;
+} CSB_V1_AtariFoodWaterBar;
+int csb_v1_atari_food_water_bar(int amount, uint8_t normal_color,
+                                CSB_V1_AtariFoodWaterBar *out);
 
 #endif

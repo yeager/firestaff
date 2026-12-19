@@ -32242,6 +32242,174 @@ static int csb_v1_runtime_decode_mirror_value_pc34(
     return 1;
 }
 
+/* REVIVE.C F0280 stages possessions from the mirror-facing cell without
+ * unlinking them. F0282 unlinks the staged slots only on confirmation.
+ * This boundary covers non-weapon scrolls, potions, containers and junk.
+ * Other object families remain untouched. */
+int csb_v1_runtime_stage_mirror_nonweapon_objects(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    CSB_V1_Champion *champion;
+    CSB_V1_Champion previous_champion;
+    uint8_t *neck_record = NULL;
+    uint16_t neck_word = 0;
+    int16_t previous_light;
+    uint8_t previous_palette;
+    uint16_t items[CSB_V1_SLOT_COUNT];
+    int slots[CSB_V1_SLOT_COUNT], count = 0, backpack = 13;
+    int x, y, cell, thing, guard;
+    if (!profile || !profile->dungeon_handle || !profile->party_state_valid ||
+        champion_index < 0 || champion_index != profile->party_state.ChampionCount - 1 ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        profile->candidate_champion_ordinal != champion_index + 1) return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    x = profile->party_x + dx[profile->party_dir & 3];
+    y = profile->party_y + dy[profile->party_dir & 3];
+    cell = (profile->party_dir + 2) & 3;
+    thing = csb_v1_dungeon_get_first_thing(profile->dungeon_handle,
+                                          profile->current_level, x, y);
+    for (guard = 0; guard < 128 && thing >= 0 && thing != THING_ENDOFLIST &&
+         thing != THING_NONE; ++guard) {
+        int type, size, slot = -1;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            profile->dungeon_handle, (uint16_t)thing, &type, NULL, &size);
+        if (!record || size < 4) return 0;
+        if ((((unsigned)thing >> 14) & 3u) == (unsigned)cell &&
+            (type == THING_TYPE_SCROLL || type == THING_TYPE_POTION ||
+             type == THING_TYPE_CONTAINER || type == THING_TYPE_JUNK)) {
+            if ((type == THING_TYPE_SCROLL || type == THING_TYPE_POTION) &&
+                champion->Slots[CSB_V1_SLOT_POUCH_1] == THING_NONE) {
+                int used = 0;
+                for (int i = 0; i < count; ++i) if (slots[i] == CSB_V1_SLOT_POUCH_1) used = 1;
+                if (!used) slot = CSB_V1_SLOT_POUCH_1;
+            }
+            if (slot < 0 && (type == THING_TYPE_SCROLL || type == THING_TYPE_POTION)) {
+                int used = champion->Slots[CSB_V1_SLOT_POUCH_2] != THING_NONE;
+                for (int i = 0; i < count; ++i) if (slots[i] == CSB_V1_SLOT_POUCH_2) used = 1;
+                if (!used) slot = CSB_V1_SLOT_POUCH_2;
+            }
+            if (slot < 0) {
+                int used = champion->Slots[CSB_V1_SLOT_NECK] != THING_NONE;
+                for (int i = 0; i < count; ++i) if (slots[i] == CSB_V1_SLOT_NECK) used = 1;
+                if (!used && (csb_v1_runtime_object_allowed_slots(profile, (uint16_t)thing) & 0x0004u))
+                    slot = CSB_V1_SLOT_NECK;
+            }
+            if (slot < 0) {
+                while (backpack < CSB_V1_SLOT_COUNT && champion->Slots[backpack] != THING_NONE) ++backpack;
+                if (backpack >= CSB_V1_SLOT_COUNT) return 0;
+                slot = backpack++;
+            }
+            if (count >= CSB_V1_SLOT_COUNT) return 0;
+            for (int i = 0; i < count; ++i)
+                if ((items[i] & 0x3fffu) == ((uint16_t)thing & 0x3fffu))
+                    return 0;
+            items[count] = (uint16_t)thing; slots[count++] = slot;
+        }
+        thing = csb_v1_runtime_read_u16(record);
+    }
+    if (guard >= 128) return 0;
+    /* Plan the complete transfer before applying F0301. A full backpack or
+     * malformed chain must not leave a partially staged champion. F0301 can
+     * also change a neck object's charge, party light and viewport palette.
+     * Save those values for an unexpected internal failure during application.
+     * C162 intentionally does not undo a successful F0280/F0301 staging,
+     * matching REVIVE.C:745-780 and CHAMPION.C:587-665. */
+    memcpy(&previous_champion, champion, sizeof(previous_champion));
+    previous_light = profile->party_state.MagicalLightAmount;
+    previous_palette = profile->dungeon_view_palette_index;
+    for (int i = 0; i < count; ++i) {
+        if (champion->Slots[slots[i]] != THING_NONE) return 0;
+        if (slots[i] == CSB_V1_SLOT_NECK) {
+            int size;
+            neck_record = csb_v1_runtime_mutable_thing_record(
+                profile->dungeon_handle, items[i], NULL, &size);
+            if (!neck_record || size < 4) return 0;
+            neck_word = csb_v1_runtime_read_u16(neck_record + 2);
+        }
+    }
+    for (int i = 0; i < count; ++i) {
+        if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                profile, champion_index, slots[i], items[i])) {
+            memcpy(champion, &previous_champion, sizeof(previous_champion));
+            profile->party_state.MagicalLightAmount = previous_light;
+            profile->dungeon_view_palette_index = previous_palette;
+            if (neck_record) csb_v1_runtime_write_u16(neck_record + 2, neck_word);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Called at C160/C161, before disabling the mirror sensor. C162 never
+ * calls this function and leaves the original square chain intact. */
+int csb_v1_runtime_commit_mirror_nonweapon_objects(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    CSB_V1_Champion *champion;
+    int x, y;
+    if (!profile || !profile->dungeon_handle || !profile->party_state_valid ||
+        champion_index < 0 || champion_index != profile->party_state.ChampionCount - 1 ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        profile->candidate_champion_ordinal != champion_index + 1) return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    x = profile->party_x + dx[profile->party_dir & 3];
+    y = profile->party_y + dy[profile->party_dir & 3];
+    /* The subsequent F0282 sensor disable must be possible before any
+     * source object is unlinked. Validate the first sensor on the square. */
+    {
+        int current = csb_v1_dungeon_get_first_thing(profile->dungeon_handle,
+            profile->current_level, x, y);
+        int guard, found_sensor = 0;
+        for (guard = 0; guard < 128 && current >= 0 &&
+             current != THING_ENDOFLIST && current != THING_NONE; ++guard) {
+            int type, size;
+            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                profile->dungeon_handle, (uint16_t)current, &type, NULL, &size);
+            if (!r || size < 2) return 0;
+            if (type == THING_TYPE_SENSOR) {
+                if (size < 4) return 0;
+                found_sensor = 1;
+                break;
+            }
+            current = csb_v1_runtime_read_u16(r);
+        }
+        if (!found_sensor) return 0;
+    }
+    /* Validate the complete chain and every staged ownership before writing. */
+    for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot) {
+        uint16_t item = champion->Slots[slot];
+        int type, size, current, guard, found = 0;
+        if (item == THING_NONE || item == THING_ENDOFLIST) continue;
+        if (!csb_v1_dungeon_get_thing_record(profile->dungeon_handle, item, &type, NULL, &size) ||
+            size < 4 || !(type == THING_TYPE_SCROLL || type == THING_TYPE_POTION ||
+            type == THING_TYPE_CONTAINER || type == THING_TYPE_JUNK)) return 0;
+        current = csb_v1_dungeon_get_first_thing(profile->dungeon_handle, profile->current_level, x, y);
+        for (guard = 0; guard < 128 && current >= 0 && current != THING_ENDOFLIST && current != THING_NONE; ++guard) {
+            const uint8_t *r = csb_v1_dungeon_get_thing_record(profile->dungeon_handle,
+                (uint16_t)current, NULL, NULL, &size);
+            if (!r || size < 2) return 0;
+            if ((current & 0x3fff) == (item & 0x3fff) &&
+                (((unsigned)current >> 14) & 3u) == ((unsigned)(profile->party_dir + 2) & 3u)) {
+                found = 1; break;
+            }
+            current = csb_v1_runtime_read_u16(r);
+        }
+        if (!found) return 0;
+        for (int j = 0; j < slot; ++j)
+            if (champion->Slots[j] != THING_NONE &&
+                (champion->Slots[j] & 0x3fff) == (item & 0x3fff)) return 0;
+    }
+    for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot) {
+        uint16_t item = champion->Slots[slot];
+        if (item != THING_NONE && item != THING_ENDOFLIST &&
+            !csb_v1_runtime_unlink_thing_from_square(profile->dungeon_handle, item,
+                profile->current_level, x, y)) return 0;
+    }
+    return 1;
+}
+
 int csb_v1_runtime_append_mirror_candidate_source_compat(
     CSB_V1_RuntimeProfile *profile,
     const struct ChampionState_Compat *source_record)
@@ -43872,6 +44040,17 @@ static int csb_v1_runtime_movement_probe_f0366(
         }
         cell = (profile->party_dir + *command - DM1_V1_COMMAND_MOVE_FORWARD + 2) & 3;
         return csb_v1_runtime_apply_wall_collision_f0366(mutable_profile, x, y, cell);
+    }
+    /* CLIKMENU.C F0366:270-276 handles a destination stair before
+     * the geometry and F0175 group collision branches. A group on the
+     * stair must not prevent the stair transition. */
+    {
+        const CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+        int raw = csb_v1_dungeon_get_raw_square(
+            dungeon, profile->current_level, x, y);
+        if (raw >= 0 && ((dungeon->square_bytes == 1)
+                ? ((raw >> 5) & 7) : (raw & 31)) == 3)
+            return 0;
     }
     return csb_v1_runtime_party_destination_is_blocked(profile, x, y, NULL);
 }

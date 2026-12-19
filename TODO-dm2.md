@@ -293,7 +293,28 @@ across all view cells, multiple dense visible squares that exceed the global
 256-item bound, and other platform cases remain open. SKProject
 `SKULLWIN/c_gui_vp.cpp:3935-4066` and `c_events.cpp:~785-900` walk record
 links beyond eight items. Verify exact source click-zone activation and
-16-position wrapping across other maps and editions.
+16-position wrapping across other maps and editions. In particular,
+`DM2_DRAW_PUT_DOWN_ITEM` (`c_gui_vp.cpp:3961-4056`) draws an ordinary item
+before it conditionally emits a click zone: source cell 0 is eligible after
+the creature occupancy check, while source cell 3 additionally requires
+the selected direction above 1; creature-associated items use a separate
+AI-specification mask. Firestaff now suppresses source-cell-3 static floor
+clicks for relative record directions 0 and 1 while retaining their draw.
+SKProject `c_gui_vp.cpp:4315-4333,3943-3954` proves that a drawn ordinary
+item's 5x5 draw-slot direction equals its relative record direction. The
+original-media DOS/Mac fixtures cover source cell 3 with both blocked and
+accepted directions, plus source-cell-0 pickup. The creature occupancy gate,
+creature-associated AI mask, other source cells and editions, and exact
+zone activation across them remain open.
+For DOS DB10 `0x2831` on map 9 `(1,6)`, a local original-dungeon probe
+found source-gate-compatible adjacent poses `(1,5)` and `(0,6)` to be
+type-0 squares. The existing `(1,7)` facing-north pickup fixture therefore
+cannot simply move to another adjacent pose. A separate original-DOS fixture
+now proves source-cell-0 rendering and pickup at `(1,6)` facing north. The
+source `skip00967` tile gate, creature occupancy gate, other orientations and
+editions remain open. The older DOS/Mac front-square fixtures now explicitly
+reject their source-blocked directions and use same-square pickup or an
+admitted adjacent pose for the positive transaction.
 The original DOS SKSAVE0 passes the viewport session identity gate and its
 map-19 fixture confirms rendered items and opaque floor clicks. Its decoded
 pool and base dungeon chain differ on that nonactive map, so this test-selected
@@ -1500,8 +1521,10 @@ water gain, three charges spent, retained hand ownership,
 and exhausted-charge rejection. It does not prove natural pickup from tile
 (0,0), saved-game water availability, source noise/HUD dirty flags, or other
 edition routes. New Game reaches the same GAME_LOAD-ready state as Resume;
-its bounded map-16 floor pickup-to-mouth food route is now verified. Natural
-campaign navigation to the item remains open.
+its bounded map-16 same-square floor pickup-to-mouth food route is verified.
+The earlier adjacent `(4,4)` pose draws the direction-zero item but source
+cell 3 does not admit its click. Natural campaign navigation to the item
+remains open.
 Potions and other non-food item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
@@ -4224,6 +4247,36 @@ source backgrounds/selection layers, and no production DM2 container renderer
 binds this callback to live state. Keep all four source rows PARTIAL; full
 visual and supported-platform parity remains open.
 
+2026-12-19 authentic DOS chest fixture: `data/sksave2.bak` has DB9 `0x2400`
+in hero 1 inventory slot 21. Its CLS2 is 3, container flags permit a chest,
+its child chain is `0x1400` then end, and the original GDAT has no moneybox
+list for that class. `dm2_v1_dos_chest_census_real_media` checks these facts.
+The production DOS eye-held panel now reads this chain and draws child icons
+at the eight original RAW4 rectangles (0x219..0x220). The authenticated test
+checks the live slot accessor and selected GDAT image material. The separate
+`dm2_v1_dos_m11_chest_real_media` test compares the rendered first-child icon
+pixels in RAW4 0x219 with original GDAT. Other slots, full panel composition,
+slot hitboxes, chain mutation, save/reload behavior and non-DOS rendering
+remain unbound. Keep gameplay/visual parity PARTIAL.
+
+2026-12-19 cursor ownership correction: DOS `SKW_CLICK_ITEM_SLOT` reads
+`savegamewpc.w0` separately from hero inventory. Firestaff's ordinary
+inventory click callbacks now change the cursor without rewriting the active
+hero hand slot; the original DOS backup tests one occupied pickup. A further
+source audit established that `v1e0b74` is the selected hero index plus one,
+and `v1e0b76` is that hero's action hand. The interactive chest panel opens
+from that equipped DB9 item and detaches its children to `v1e095c[8]`;
+the eye-held cursor chest survey is only a preview. The previous eye-selected
+DB9 owner approximation is removed. Action-hand panel ownership, detach and
+reattach, slot clicks 38..45, save/reload and full composition remain open.
+
+2026-12-19 action-hand chest owner receipt: the runtime now resolves a chest
+from the selected hero's equipped action hand, independently of the cursor
+preview. `dm2_v1_dos_action_chest_real_media` moves the authenticated DB9
+chest only in an in-memory resumed session, activates that hand, verifies
+its child chain and rejects a moneybox. Detach/reattach and right-panel
+rendering/input remain open; the receipt alone is not playable chest access.
+
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,
 maximum and extra color, then draw the value rune plus low and maximum runes.
@@ -4698,9 +4751,19 @@ fixture now injects an action-zero timer into the original map-1 relay at
 the DB4/CAII creature. The chain previously failed because C integer
 promotion let W4's high bits leak into the tick generator's action and
 continuation fields; 16-bit source bit extraction fixes it. The floor
-party-move branch remains open for an authentic trigger or a source-shaped
-fixture; do not infer that the wall records exercise it. Other platform
-runtime bindings and source parity remain open.
+party-move branch now decodes DOS W4/W6 and moves and rotates the party on
+the timer map when a single floor actuator owns the tile. A source-shaped
+in-memory DB3 fixture on original DOS map 22 verifies a forced type-0x04
+timer, same-map position, facing and one hero's formation rotation; an
+out-of-bounds destination rejects without changing them. The original
+archive has no floor 0x2e record, so natural activation is unproven. A
+second source-shaped timer verifies a map-9 to map-22 move, facing and one
+hero's formation rotation, following an out-of-bounds cross-map rejection
+that leaves the party unchanged. A subsequent frame is runtime-owned with
+GDAT bound and has the same material-valid result as a direct selection of
+the same map-22 pose; both are currently false. `LOAD_NEWMAP` side effects
+and visual parity, mixed-actuator tile order, other editions, and
+remaining squad/record side effects still need source parity evidence.
 
 The original map-1 generator at (14,7), side 3, is targeted by the
 type-0x1e tick generator at (14,10), side 3. That tick generator starts with
@@ -4719,3 +4782,22 @@ establish that the relay is player-clickable.
 Find an authentic type-0x32 activation with matching audible-map ownership
 and verify positive queue admission, delayed timer consumption and playback.
 The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
+
+## Floor-item creature admission
+
+The live ordinary-item gate now follows SKProject
+`SKULLWIN/c_gui_vp.cpp:3943-4002` for source cells 0 and 3. The original DOS
+New Game test proves one grounded block and one floating admission from
+test-selected same-square and adjacent-floor poses; see DONE-dm2.md. It does
+not prove natural navigation, saved games, every AI flag/5x5 position,
+other front-square creature overlaps, creature-associated item zones, or
+non-DOS editions. The runtime query mutates the source CAII timer word
+through 5x5-position lookup. Two unchanged-tick frames retain the expected
+DOS click outcomes, but exact CAII timer-word and longer tick/render order
+postconditions remain unverified.
+
+A read-only census found six additional mixed DB4/item squares: map 20
+`(5,5)` and `(16,4)`, map 39 `(21,8)`, map 40 `(11,9)`, map 42 `(12,3)`,
+and map 43 `(7,8)`. A temporary private-candidate query found a creature
+on the first step at all six; their item visibility and click outcomes
+remain untested.

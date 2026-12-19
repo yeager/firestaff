@@ -1984,6 +1984,8 @@ typedef struct M11_GameViewState {
     /* ReDMCSB MUSIC.C F0743 owns this selector/countdown state for the
      * separate F31 Game program. It is deliberately distinct from ANIM.C's
      * TD/TR playback owner above. */
+    /* F0435's loaded save-header DungeonID, distinct from GameID. */
+    uint16_t csbFmtownsGameDungeonId;
     int csbFmtownsGameMusicSelectedTrack;
     int csbFmtownsGameMusicPlayingTrack;
     int csbFmtownsGameMusicCountdown;

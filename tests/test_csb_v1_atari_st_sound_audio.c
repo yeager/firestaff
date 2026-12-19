@@ -157,8 +157,11 @@ int main(void)
                 "authentic Atari title exposes both SND1 cues");
             first_samples = first_bytes >= 2u
                 ? ((unsigned int)first[0] << 8) | first[1] : 0u;
+            /* The verified ANIMATE.SCR executes 99 opcode-8 fades
+             * before the first cue. ReDMCSB PALETTE.C F0436 waits eight
+             * VBlanks per fade. The other waits total 909 VBlanks. */
             ok &= expect(first_period == 112u && second_period == 112u &&
-                         first_vbl == 1107u && second_vbl == 1128u &&
+                         first_vbl == 1701u && second_vbl == 1722u &&
                          first_samples == 3103u &&
                          first_samples * 50u >
                              (second_vbl - first_vbl) *

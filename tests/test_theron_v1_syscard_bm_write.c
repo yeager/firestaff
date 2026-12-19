@@ -42,9 +42,13 @@ static unsigned word(const uint8_t *p) { return p[0]|((unsigned)p[1]<<8); }
 #undef theron_v1_syscard_bm_write_body_step
 #undef theron_v1_syscard_bm_read_body_step
 
-static void append_after_record(const uint8_t original[2048],unsigned count)
+/* Use the authentic payload, limited to the source-observed JP transfer
+ * length when requested. Directory rearrangement is a test-only fixture. */
+static void append_after_record(const uint8_t original[2048],unsigned count,
+    unsigned length)
 {
-    unsigned size=word(original+16), length=size-16;
+    unsigned size=word(original+16);
+    assert(length==size-16u || length==0x193u);
     assert(size==0x1a9 && word(original+6)==0x8010u+size);
     uint8_t initial[2048],expected[2048];
     assert(count==1u || count==3u);
@@ -128,8 +132,25 @@ static void append_after_record(const uint8_t original[2048],unsigned count)
     assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
     assert(!h.return_a && !h.unwind_signature_failure && !cold.backup_enabled);
     assert(!memcmp(backup+16,initial+16,count*size));
-    assert(word(backup+6)==0x8010u+(count+1u)*size);
+    assert(word(backup+6)==0x8010u+count*size+16u+length);
     assert(!memcmp(backup+end+4,original+20,12u+length));
+    assert(!memcmp(backup,expected,sizeof backup));
+    /* Read the created record through the original System Card path.
+     * The destination is cleared so a missing transfer cannot pass. */
+    memset(main_ram,0,sizeof main_ram);
+    setup();
+    memcpy(main_ram+0x400,original+20,12);
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    memcpy(main_ram+0x2b5,cold.mpr,8);
+    assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+    assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+    read_cpu=(TheronV1ColdCpu){.pc=0xf8e6,.sp=0xff,.p=4};
+    for (unsigned i=0;read_cpu.pc!=0xfc7f && i<2000000u;i++) {
+        unsigned n=0; assert(execute(&cold,&read_cpu,&n) && n);
+    }
+    assert(read_cpu.pc==0xfc7f && read_cpu.a==0 && read_cpu.sp==0xff);
+    assert(!memcmp(main_ram+0x500,original+32,length));
     assert(!memcmp(backup,expected,sizeof backup));
 }
 static void run(const char *path)
@@ -137,8 +158,10 @@ static void run(const char *path)
     FILE *f=fopen(path,"rb"); assert(f);
     assert(fread(backup,1,sizeof backup,f)==sizeof backup && fgetc(f)==EOF); fclose(f);
     assert(!memcmp(backup,"HUBM",4)); memcpy(before,backup,sizeof backup);
-    append_after_record(before,1);
-    append_after_record(before,3);
+    append_after_record(before,1,word(before+16)-16u);
+    append_after_record(before,3,word(before+16)-16u);
+    append_after_record(before,1,0x193u);
+    append_after_record(before,3,0x193u);
     memcpy(backup,before,sizeof backup);
     setup();
     unsigned size=word(backup+16); assert(size>24 && size<=2032);
@@ -228,6 +251,132 @@ static void create_from_track(const char *path,const char *md5)
     assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
     free(track);
 }
+/* Compare the JP file-manager's $0193-byte write with the original
+ * System Card instructions when the existing authentic record is $0199.
+ * The changed byte is test-only; the supplied original is never written. */
+static void regional_short_write(const char *path)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    assert(fread(backup,1,sizeof backup,f)==sizeof backup && fgetc(f)==EOF);
+    fclose(f);
+    assert(!memcmp(backup,"HUBM",4) && word(backup+16)==0x1a9u);
+    memcpy(before,backup,sizeof backup);
+    setup();
+    memset(main_ram,0,sizeof main_ram);
+    memcpy(main_ram+0x400,before+20,12);
+    memcpy(main_ram+0x500,before+32,0x193);
+    main_ram[0x540]^=1u;
+    const uint8_t zp[]={0,0x24,0,0x25,0x93,1,0,0};
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    memcpy(main_ram+0x2b5,cold.mpr,8);
+    assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+    assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+    TheronV1ColdCpu cpu={.pc=0xf958,.sp=0xff,.p=4};
+    for (unsigned i=0;cpu.pc!=0xfc7f && i<2000000u;i++) {
+        unsigned n=0; assert(execute(&cold,&cpu,&n) && n);
+    }
+    assert(cpu.pc==0xfc7f && cpu.sp==0xff);
+    uint8_t expected[2048]; memcpy(expected,backup,sizeof expected);
+    assert(word(expected+16)==0x1a9u && word(expected+6)==word(before+6));
+    assert(expected[0x60]==(uint8_t)(before[0x60]^1u));
+    assert(!memcmp(expected+32+0x193,before+32+0x193,6));
+    /* The JP-sized read also leaves the destination suffix untouched when
+     * the stored record has the longer transport layout. */
+    memset(main_ram,0,sizeof main_ram);
+    setup();
+    memcpy(main_ram+0x400,before+20,12);
+    memset(main_ram+0x500,0xa5,0x199);
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    memcpy(main_ram+0x2b5,cold.mpr,8);
+    assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+    assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+    cpu=(TheronV1ColdCpu){.pc=0xf8e6,.sp=0xff,.p=4};
+    for (unsigned i=0;cpu.pc!=0xfc7f && i<2000000u;i++) {
+        unsigned n=0; assert(execute(&cold,&cpu,&n) && n);
+    }
+    assert(cpu.pc==0xfc7f && cpu.a==0 && cpu.sp==0xff);
+    assert(!memcmp(main_ram+0x500,expected+32,0x193));
+    for (unsigned i=0x193;i<0x199;i++) assert(main_ram[0x500+i]==0xa5);
+    assert(!memcmp(backup,expected,sizeof backup));
+    memcpy(backup,before,sizeof backup);
+    setup();
+    memset(main_ram,0,sizeof main_ram);
+    memcpy(main_ram+0x400,before+20,12);
+    memcpy(main_ram+0x500,before+32,0x193);
+    main_ram[0x540]^=1u;
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    TheronV1BmWriteHandoff h={0};
+    assert(theron_v1_syscard_bm_write_supported(0xe051,&cold));
+    assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
+    assert(!memcmp(backup,expected,sizeof expected));
+    memcpy(backup,before,sizeof backup);
+    /* Unrelated short lengths and names remain unsupported. */
+    main_ram[0xfc]=0x92;
+    assert(!theron_v1_syscard_bm_write_supported(0xe051,&cold));
+    main_ram[0xfc]=0x93;
+    main_ram[0x400]^=1; backup[20]^=1;
+    unsigned sum=0;
+    for (unsigned i=20;i<16u+0x1a9u;i++) sum+=backup[i];
+    unsigned checksum=(0u-sum)&0xffffu;
+    backup[18]=(uint8_t)checksum; backup[19]=(uint8_t)(checksum>>8);
+    assert(!theron_v1_syscard_bm_write_supported(0xe051,&cold));
+    memcpy(backup,before,sizeof backup);
+}
+
+/* The JP file manager clears $0193 bytes at $4178/$417B before
+ * creating DMS-SG.001. This is a placeholder, not a game save. Compare
+ * both regional read sizes against the actual translated System Card
+ * instructions. Only a private in-memory copy of the input is modified. */
+static void regional_blank_create(const char *path)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    assert(fread(before,1,sizeof before,f)==sizeof before && fgetc(f)==EOF);
+    fclose(f);
+    assert(!memcmp(before,"HUBM",4) && word(before+16)==0x1a9u);
+    memset(backup,0xcc,sizeof backup);
+    memcpy(backup,before,16);
+    backup[6]=0x10; backup[7]=0x80; backup[16]=backup[17]=0;
+    memset(main_ram,0,sizeof main_ram); setup();
+    memcpy(main_ram+0x400,before+20,12);
+    memset(main_ram+0x500,0,0x193);
+    const uint8_t zp[]={0,0x24,0,0x25,0x93,1,0,0};
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    memcpy(main_ram+0x2b5,cold.mpr,8);
+    assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+    assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+    TheronV1ColdCpu cpu={.pc=0xf958,.sp=0xff,.p=4};
+    for (unsigned i=0;cpu.pc!=0xfc7f && i<2000000u;i++) {
+        unsigned n=0; assert(execute(&cold,&cpu,&n) && n);
+    }
+    assert(cpu.pc==0xfc7f && cpu.a==0 && cpu.sp==0xff);
+    assert(word(backup+16)==0x1a3u && word(backup+6)==0x81b3u);
+    assert(!memcmp(backup+20,before+20,12));
+    for(unsigned i=0;i<0x193;i++) assert(backup[32+i]==0);
+    uint8_t created[2048]; memcpy(created,backup,sizeof created);
+    for(unsigned pass=0;pass<2;pass++) {
+        memset(main_ram,0,sizeof main_ram); setup();
+        memcpy(main_ram+0x400,before+20,12);
+        memset(main_ram+0x500,0xa5,0x199);
+        memcpy(main_ram+0xf8,zp,sizeof zp);
+        main_ram[0xfc]=pass ? 0x99 : 0x93;
+        memcpy(main_ram+0x2b5,cold.mpr,8);
+        assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+        assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+        assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+        cpu=(TheronV1ColdCpu){.pc=0xf8e6,.sp=0xff,.p=4};
+        for (unsigned i=0;cpu.pc!=0xfc7f && i<2000000u;i++) {
+            unsigned n=0; assert(execute(&cold,&cpu,&n) && n);
+        }
+        assert(cpu.pc==0xfc7f && cpu.sp==0xff && cpu.a==0);
+        for(unsigned i=0;i<0x199;i++)
+            assert(main_ram[0x500+i]==(i<0x193 ? 0 : 0xa5));
+        assert(!memcmp(backup,created,sizeof created));
+    }
+}
+
 int main(void)
 {
     const char *jp=getenv("FIRESTAFF_THERON_BRAM_JP"),*us=getenv("FIRESTAFF_THERON_BRAM_US");
@@ -236,7 +385,7 @@ int main(void)
     if (!jp && !us && !jtrack && !utrack) return 77;
     if (jtrack) create_from_track(jtrack,THERON_TRACK02_MD5_JP_BIN);
     if (utrack) create_from_track(utrack,THERON_TRACK02_MD5_US_BIN);
-    if(jp) run(jp);
+    if(jp) { run(jp); regional_short_write(jp); regional_blank_create(jp); }
     if(us) run(us);
     puts("System Card BM_WRITE boundary passed"); return 0;
 }
