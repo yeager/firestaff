@@ -8331,7 +8331,10 @@ endif()
 # fixtures and the production libraries.
 add_library(firestaff_theron_world_support STATIC
     src/theron/theron_v1_track02_thing_data.c
-    src/theron/theron_v1_track02_dungeon_map.c)
+    src/theron/theron_v1_track02_dungeon_map.c
+    src/theron/theron_v1_native_zip.c
+    src/theron/theron_v1_cd_toc.c
+    src/theron/theron_v1_cd_transfer.c)
 target_include_directories(firestaff_theron_world_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(NOT MSVC)
@@ -67152,6 +67155,23 @@ set_tests_properties(dm2_v1_dos_m11_chest_real_media PROPERTIES
     ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
     SKIP_RETURN_CODE 77
     LABELS "dm2;dos;chest;m11;real-media;skip-safe")
+
+add_executable(test_dm2_v1_dos_action_chest_real_media
+    tests/test_dm2_v1_dos_action_chest_real_media.c)
+target_include_directories(test_dm2_v1_dos_action_chest_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_action_chest_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_action_chest_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_action_chest_real_media
+    COMMAND test_dm2_v1_dos_action_chest_real_media)
+set_tests_properties(dm2_v1_dos_action_chest_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;chest;action-hand;real-media;skip-safe")
 
 # The French retail archive has no SKSAVE backup. Use the English backup
 # as a cross-edition test fixture for French GDAT and the DOS input path.

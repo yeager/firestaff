@@ -30207,6 +30207,25 @@ int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
                                   out_object_id, out_items);
 }
 
+int dm2_v1_runtime_get_active_hand_chest(uint16_t *out_object_id,
+                                         uint16_t out_items[8])
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int hero, hand;
+    if (out_object_id) *out_object_id = 0xffffu;
+    if (out_items)
+        for (int i = 0; i < 8; ++i) out_items[i] = 0xffffu;
+    hero = rt->source_party.curacthero - 1;
+    hand = rt->source_party.curactmode;
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        !dm2_v1_runtime_active_hand_panel_visible() ||
+        hero < 0 || hero >= rt->source_party.heros_in_party ||
+        hand < 0 || hand > 1 || !out_items) return 0;
+    return dm2_runtime_read_chest(
+        (uint16_t)rt->source_party.hero[hero].item[hand],
+        out_object_id, out_items);
+}
+
 int dm2_v1_runtime_get_eye_held_chest_icon_source(
     uint8_t slot, DM2_V1_RuntimeInventoryIconSource *out_source)
 {

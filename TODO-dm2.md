@@ -4270,6 +4270,13 @@ the eye-held cursor chest survey is only a preview. The previous eye-selected
 DB9 owner approximation is removed. Action-hand panel ownership, detach and
 reattach, slot clicks 38..45, save/reload and full composition remain open.
 
+2026-12-19 action-hand chest owner receipt: the runtime now resolves a chest
+from the selected hero's equipped action hand, independently of the cursor
+preview. `dm2_v1_dos_action_chest_real_media` moves the authenticated DB9
+chest only in an in-memory resumed session, activates that hand, verifies
+its child chain and rejects a moneybox. Detach/reattach and right-panel
+rendering/input remain open; the receipt alone is not playable chest access.
+
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,
 maximum and extra color, then draw the value rune plus low and maximum runes.

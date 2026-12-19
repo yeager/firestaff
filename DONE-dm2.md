@@ -2012,3 +2012,12 @@ hand, and the right panel detaches up to eight children from its equipped
 chest. The eye-held cursor survey is only a preview. The short-lived
 eye-selected DB9 owner approximation has been removed. No DB9 child transfer,
 chest hitbox or save/reload parity is claimed.
+
+## DM2 DOS action-hand chest owner receipt (2026-12-19)
+
+The runtime reads a DB9 chest from the selected hero's equipped action hand,
+separately from the cursor preview. An original DOS backup test moves the
+known chest to an action hand in memory, activates it and checks the owner,
+one child and moneybox rejection. The original archive is unchanged. This
+proves owner selection and a read-only chain receipt, not the right-panel
+rendering, detached slots, click transfer or persistence.

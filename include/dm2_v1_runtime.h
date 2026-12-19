@@ -1857,6 +1857,10 @@ int dm2_v1_runtime_get_active_moneybox(uint16_t *out_object_id,
 /* Read the eye-held chest's first eight linked objects without mutation. */
 int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
                                       uint16_t out_items[8]);
+/* Read the chest equipped in the selected action hand, independently of
+ * the cursor-hand preview. No record links are detached. */
+int dm2_v1_runtime_get_active_hand_chest(uint16_t *out_object_id,
+                                         uint16_t out_items[8]);
 /* Resolve SKProject LOAD_MISCITEM, GET_ITEM_ORDER_IN_CONTAINER, and
  * COUNT_BY_COIN_TYPES for that active moneybox. Arrays contain ten source
  * denomination rows; coin_order uses -1 for source slots with no currency. */
