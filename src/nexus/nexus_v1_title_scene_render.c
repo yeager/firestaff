@@ -1,6 +1,7 @@
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_cg.h"
+#include "nexus_v1_scene_depth_bucket.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,6 +14,25 @@ static int insert_hud_marker(Nexus_V1_SceneVdp1WordSurface *surface, void *conte
 {
     HudDrawContext *hud = context;
     return nexus_v1_hud_scene_draw_marker(surface, &hud->input, &hud->receipt);
+}
+
+static int include_grid_depths(const Nexus_V1_SceneDrawQueue *queue, size_t first,
+    uint32_t mode, int32_t *minimum, int *valid)
+{
+    /* SH-2 0608f29c selects the face depth before bucketing. The grid
+     * bounds consumed at 06089964 retain the minimum selected depth. */
+    if (!queue || !queue->faces || first > queue->count) return 0;
+    for (size_t i = first; i < queue->count; ++i) {
+        const Nexus_V1_SceneQueuedFace *face = &queue->faces[i];
+        int32_t selected;
+        uint16_t flags = (uint16_t)(((uint16_t)face->face.flags << 8) | face->face.raw_byte_9);
+        if (!nexus_v1_scene_depth_select(face->camera_depths, flags, mode, &selected)) return 0;
+        if (!*valid || selected < *minimum) {
+            *minimum = selected;
+            *valid = 1;
+        }
+    }
+    return 1;
 }
 
 static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
@@ -28,6 +48,8 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     uint8_t shadow_registers[0x120];
     HudDrawContext hud_draw;
     size_t i;
+    int32_t grid_near_depth = 0;
+    int grid_near_valid = 0;
     int gameplay_lines = in && (in->gameplay_line_registers ||
         in->gameplay_line_stride || in->gameplay_line_count || in->gameplay_lines_verified);
     if (gameplay_lines && (!gameplay_receipt || !in->gameplay_lines_verified ||
@@ -115,6 +137,8 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             if (count != faces || !nexus_v1_scene_draw_queue_append(ws->queue, (uint32_t)i,
                     vertices, faces, ws->projection, ws->candidates, in->backfaces_enabled,
                     in->depth_mode, in->near_depth, in->depth_shift)) return 0;
+            if (gameplay_receipt && !include_grid_depths(ws->queue, first, in->depth_mode,
+                    &grid_near_depth, &grid_near_valid)) return 0;
             for (j = first; j < ws->queue->count; ++j) ws->queue->faces[j].generated_grid = 1;
             ++result.nodes;
             continue;
@@ -129,9 +153,12 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             vertices = (size_t)mesh.vertex_count;
             faces = (size_t)mesh.face_count;
         }
+        size_t first = ws->queue->count;
         if (count != faces || !nexus_v1_scene_draw_queue_append(ws->queue, (uint32_t)i,
                 vertices, faces, ws->projection, ws->candidates, in->backfaces_enabled,
                 in->depth_mode, in->near_depth, in->depth_shift)) return 0;
+        if (!i && gameplay_receipt && !include_grid_depths(ws->queue, first, in->depth_mode,
+                &grid_near_depth, &grid_near_valid)) return 0;
         ++result.nodes;
     }
     result.queued = ws->queue->count;
@@ -230,6 +257,8 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
                                                           &gameplay.composition)) return 0;
         gameplay.nodes = result.nodes;
         gameplay.queued = result.queued;
+        gameplay.grid_near_depth = grid_near_depth;
+        gameplay.grid_near_valid = grid_near_valid;
         gameplay.draws = result.draws;
         *gameplay_receipt = gameplay;
     } else {

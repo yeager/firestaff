@@ -17569,13 +17569,17 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                     }
                 }
                 selector = up == down ? 0 : up ? -1 : 1;
-                if (selector || viewport->source_scene->tilt[0]) {
+                if (selector || viewport->source_scene->tilt[0] ||
+                    (viewport->depth_history.valid &&
+                     viewport->depth_history.current != viewport->depth_history.next)) {
                     /* Accumulate 60 Hz video frames independently of the
                      * slower dungeon tick. Bound catch-up after a stall. */
                     nexusViewClock += (loopDeltaMs > 100u ? 100u : loopDeltaMs) * 60u;
                     while (nexusViewClock >= 1000u) {
                         int step = nexus_viewport_step_gameplay_view(viewport, selector);
                         changed |= step > 0;
+                        if (step > 0 && nexusViewClock >= 2000u)
+                            nexus_viewport_render(viewport, gameView.nexusEngine);
                         nexusViewClock -= 1000u;
                     }
                 } else nexusViewClock = 0;

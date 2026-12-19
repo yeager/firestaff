@@ -261,6 +261,10 @@ int main(void)
                        nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
             nexus_v1_tick(engine);
             if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
+            if (view) {
+                nexus_viewport_render(engine->viewport, engine);
+                if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
+            }
             if (!memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before)) &&
                 !view && !fast_turn && !((command == NEXUS_CMD_BACKWARD || command == NEXUS_CMD_STRAFE_LEFT ||
                    command == NEXUS_CMD_STRAFE_RIGHT) &&
@@ -273,6 +277,16 @@ int main(void)
     }
     if (!write_frame(engine, "FIRESTAFF_NEXUS_COLD_LAUNCH_MOVED_RGB_OUT") ||
         !write_raster_row(engine)) goto done;
+    {
+        const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_DEPTH_OUT");
+        if (path && *path) {
+            const Nexus_V1_SceneDepthHistory *history = &engine->viewport->depth_history;
+            FILE *file;
+            if (!history->valid || !(file = fopen(path, "w"))) goto done;
+            fprintf(file, "%d,%d\n", history->current, history->next);
+            if (fclose(file)) goto done;
+        }
+    }
     {
         const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT");
         if (path && *path) {

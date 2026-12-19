@@ -117,6 +117,9 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
 
 typedef struct {
     size_t nodes, queued;
+    /* Minimum selected depth of submitted ground and ceiling faces. */
+    int32_t grid_near_depth;
+    int grid_near_valid;
     Nexus_V1_SceneVdp1BatchReceipt draws;
     Nexus_V1_Vdp2SceneGameplayReceipt composition;
 } Nexus_V1_GameplaySceneRenderReceipt;

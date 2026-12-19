@@ -1155,9 +1155,8 @@ stat change and its corresponding VRAM writes before enabling partial bars.
 
 ## 2026-12-19 — Camera release raster edge
 
-The paired pitch-release regression matches all six camera states. Three of
-four captured screenshots match exactly. Up at frame 40 has 16 extra native
-pixels on row 111 at x=100–103, 106–109, 210–214 and 217–219. Trace the
-corresponding VDP1 command edges and frame-buffer timing before changing the
-rasterizer. The capture and regression are described in
-`docs/nexus/nexus_input.md`.
+The paired pitch-release regression matches all six camera states and four
+screenshots exactly. The native renderer now carries the preceding grid
+depth into the next frame's bucket calculation. The selected ground and
+ceiling face depths also match the first and longer turn captures. The capture
+and regression are described in `docs/nexus/nexus_input.md`.

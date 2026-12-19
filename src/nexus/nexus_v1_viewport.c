@@ -13,12 +13,17 @@ int nexus_viewport_step_gameplay_view(Nexus_Viewport *vp, int selector)
     Nexus_V1_ViewportSceneBinding *binding;
     uint16_t pitch;
     int32_t before, after, step;
-    int result;
+    int result, depth_changed;
     if (!vp || !(binding = vp->source_scene)) return -1;
+    /* A video edge advances the bucket origin even when the camera stops.
+     * Rendering the same edge again must retain the origin already selected. */
+    depth_changed = vp->depth_history.valid &&
+        vp->depth_history.current != vp->depth_history.next;
     pitch = binding->tilt[0];
     before = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
     result = nexus_v1_saturn_view_step(&pitch, selector);
-    if (result <= 0) return result;
+    if (result >= 0 && depth_changed) vp->depth_history.current = vp->depth_history.next;
+    if (result <= 0) return result < 0 ? result : depth_changed;
     after = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
     /* The retail camera adds the signed pitch word times eight to Y.
      * The binding already owns the initial vertical step. */
@@ -77,6 +82,7 @@ int nexus_viewport_bind_gameplay_scene(Nexus_Viewport *vp,
         !binding->transforms || !binding->transform_capacity || !binding->frame ||
         !binding->hud || !binding->workspace->queue)) return 0;
     vp->source_scene = binding;
+    memset(&vp->depth_history, 0, sizeof(vp->depth_history));
     vp->source_scene_frame_valid = 0;
     vp->source_scene_status = binding ? NEXUS_VIEWPORT_SCENE_WAITING : NEXUS_VIEWPORT_SCENE_UNBOUND;
     /* A receipt from the previous route cannot describe the new binding. */
@@ -182,11 +188,12 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
         viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_QUEUE_INVALID);
         return;
     }
-    if (nexus_v1_game_scene_render_hud(b->frame, &scene, b->workspace, &engine->game,
+    if (nexus_v1_game_scene_render_hud_depth(b->frame, &scene, b->workspace, &engine->game,
             engine->game.current_level, b->radius, b->vertical_offset, b->tilt,
             &b->camera, b->height_offset, b->vertical_step, dm, dm_size,
             b->camera_parent, b->scene_parent, b->transforms, b->transform_capacity,
-            &b->camera, &b->window, &hud, &b->scene_receipt, &b->hud_receipt))
+            &b->camera, &b->window, &hud, &b->scene_receipt, &b->hud_receipt,
+            &vp->depth_history))
     {
         vp->source_scene_frame_valid = 1;
         viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_READY);

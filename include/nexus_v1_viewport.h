@@ -207,6 +207,7 @@ typedef struct {
 typedef struct Nexus_Viewport {
     Nexus_Framebuffer fb;
     Nexus_V1_ViewportSceneBinding *source_scene;
+    Nexus_V1_SceneDepthHistory depth_history;
     int source_scene_frame_valid;
     Nexus_Camera cam;
     int render_wireframe;  /* debug mode */

@@ -22,13 +22,6 @@ FRAMES = {
     "up-50": "8ede95f1fd777eda69ebcfc91d0268194e501f145306eb1fc2971ed0113a2274",
     "down-50": "8ede95f1fd777eda69ebcfc91d0268194e501f145306eb1fc2971ed0113a2274",
 }
-# The current native raster adds these pixels along two edges in up-40.
-# Permit their removal as the raster implementation improves.
-KNOWN_EDGE_PIXELS = {(x, 111) for x in
-                     (100, 101, 102, 103, 106, 107, 108, 109,
-                      210, 211, 212, 213, 214, 217, 218, 219)}
-
-
 def main():
     root = os.environ.get("FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT")
     if len(sys.argv) != 2 or not root or not all(os.environ.get(key) for key in (
@@ -40,6 +33,7 @@ def main():
         return 77
     with tempfile.TemporaryDirectory(prefix="nexus-pitch-release-") as temp:
         pose_path = Path(temp) / "pose.json"
+        depth_path = Path(temp) / "depth.csv"
         rgb_path = Path(temp) / "frame.rgb"
         for name, digest in CAPTURES.items():
             path = Path(root) / name / "wram-hi.bin"
@@ -54,12 +48,18 @@ def main():
             env.update(FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR=env["FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR"],
                        FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND=f"view-{side}-release",
                        FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS=str(int(frames) - 1),
-                       FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT=str(pose_path))
+                       FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT=str(pose_path),
+                       FIRESTAFF_NEXUS_COLD_LAUNCH_DEPTH_OUT=str(depth_path))
             result = subprocess.run([sys.argv[1]], env=env, capture_output=True)
             if result.returncode:
                 sys.stderr.buffer.write(result.stderr)
                 return 1
             pose = json.loads(pose_path.read_text())
+            expected_depths = (struct.unpack_from(">i", ram, 0x96880)[0],
+                               struct.unpack_from(">i", ram, 0x970c0)[0])
+            if tuple(map(int, depth_path.read_text().strip().split(","))) != expected_depths:
+                print(f"FAIL: {name} depth history")
+                return 1
             camera = ram[0x9707c:0x970a0]
             if (pose["origin"] != list(struct.unpack_from(">III", camera, 12)) or
                     pose["angles"] != list(struct.unpack_from(">HHH", camera, 24))):
@@ -86,13 +86,12 @@ def main():
                         print(f"FAIL: {name} screenshot dimensions")
                         return 1
                     reference = reference.resize(native.size, Image.Resampling.NEAREST)
-                    allowed = KNOWN_EDGE_PIXELS if name == "up-40" else set()
                     for y in range(224):
                         for x in range(320):
-                            if native.getpixel((x, y)) != reference.getpixel((x, y)) and (x, y) not in allowed:
+                            if native.getpixel((x, y)) != reference.getpixel((x, y)):
                                 print(f"FAIL: {name} pixel {(x, y)}")
                                 return 1
-    print("PASS: six camera states and four frames within the documented raster tolerance")
+    print("PASS: six camera states and four pixel-exact frames")
     return 0
 
 

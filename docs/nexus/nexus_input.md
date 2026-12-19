@@ -687,11 +687,10 @@ compares camera angles and origin against six hash-pinned high-WRAM snapshots.
 
 Set `FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT` to the external capture
 directory and provide the usual cold-game dump and retail directory variables.
-The test also compares four displayed frames. Down at frame 40 and both
-directions at frame 50 match exactly. Up at frame 40 differs at 16 pixels
-on row 111, at x=100–103, 106–109, 210–214 and 217–219. The test allows
-these known differences and rejects additional ones. Their raster cause
-remains open.
+The test also compares four displayed frames pixel for pixel. Up and Down
+at frames 40 and 50 match exactly. The renderer retains the previous grid
+projection's minimum camera depth as the next frame's bucket origin.
+Repeated renders of the same video edge retain the selected origin.
 
 The cold-game launcher test can export a VDP1 scanline for diagnosis. Set
 `FIRESTAFF_NEXUS_COLD_LAUNCH_RASTER_ROW` to the row and
@@ -701,10 +700,9 @@ the empty-party cold scene. Use
 `scripts/analyze_nexus_cold_raster_row.py ROW.csv Ymir-trace.csv --frame N --x X`
 to find ordered corner matches in a captured Ymir frame.
 
-For the Up frame-40 discrepancy, native owners 36 and 38 match the ordered
-corners of Ymir frame-38 commands 40 and 44 respectively. This establishes
-geometry correspondence for those commands. The displayed-frame timing and
-the cause of the 16 differing pixels remain open.
+For the former Up frame-40 discrepancy, native owners 36 and 38 match the
+ordered corners of Ymir frame-38 commands 40 and 44 respectively. Using
+the preceding grid depth resolves the ordering difference.
 
 The scanline export also records bucket, submission pass, camera depths and
 the native camera matrix. The following diagnostic compares the face order
@@ -718,9 +716,11 @@ python3 scripts/analyze_nexus_cold_raster_row.py ROW.csv Ymir-trace.csv \
 
 In the archived Up capture, 143 native faces match unique ordered Ymir
 corners. The native order has 18 inversions. Using the matching Ymir near
-depth of -453259 removes all 18 in the diagnostic. This calculation uses
-captured state as an oracle and does not establish a native source for the
-depth. The runtime still uses its installed scene depth.
+depth of -453259 removes all 18 in the diagnostic. The runtime derives
+subsequent origins from the selected depths of submitted ground and ceiling
+faces, using the same face flags as the bucket calculation. The initial
+origin comes from the installed scene. Movement regressions check both the
+current origin and the next grid depth against Ymir.
 
 The archived inputs are checked by `nexus_cold_raster_order`. Set
 `FIRESTAFF_NEXUS_RASTER_ORDER_EVIDENCE` to the raster-order evidence

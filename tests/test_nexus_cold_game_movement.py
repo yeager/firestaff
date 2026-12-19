@@ -88,8 +88,10 @@ def main():
         return 1
     with tempfile.TemporaryDirectory(prefix="nexus-cold-movement-") as directory:
         output = Path(directory) / "pose.json"
+        depth_output = Path(directory) / "depth.csv"
         env = os.environ.copy()
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT"] = str(output)
+        env["FIRESTAFF_NEXUS_COLD_LAUNCH_DEPTH_OUT"] = str(depth_output)
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS"] = "29" if long_run else "1"
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND"] = command or "forward"
         env["FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR"] = env["FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR"]
@@ -98,10 +100,17 @@ def main():
             sys.stderr.buffer.write(process.stderr)
             return 1
         pose = json.loads(output.read_text())
+        depth = tuple(map(int, depth_output.read_text().strip().split(",")))
     camera = ram[0x9707c:0x970a0]
     origin = list(struct.unpack_from(">III", camera, 12))
     angles = list(struct.unpack_from(">HHH", camera, 24))
     placement = ram[0x746e8:0x746f8].hex()
+    if depth[0] != struct.unpack_from(">i", ram, 0x96880)[0]:
+        print(f"FAIL: native bucket origin {depth[0]} differs from Ymir")
+        return 1
+    if depth[1] != struct.unpack_from(">i", ram, 0x970c0)[0]:
+        print(f"FAIL: native grid depth {depth[1]} differs from Ymir")
+        return 1
     if (pose["placement"] != placement or pose["origin"] != origin
             or pose["angles"] != angles or pose["heading"] != angles[1]):
         print(f"FAIL: native pose {pose} differs from Ymir {placement}, {origin}, {angles}")
