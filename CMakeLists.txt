@@ -76925,6 +76925,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             $<TARGET_FILE:test_nexus_cold_game_launcher>)
     set_tests_properties(nexus_cold_game_view PROPERTIES
         LABELS "nexus;camera;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_pitch_release
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_pitch_release.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher>)
+    set_tests_properties(nexus_cold_game_pitch_release PROPERTIES
+        LABELS "nexus;camera;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_test(NAME nexus_cold_game_dash
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_dash.py

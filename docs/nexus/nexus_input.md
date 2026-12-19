@@ -677,3 +677,15 @@ and saves with a queued quarter-turn request are rejected.
 The event dispatcher verifier accepts an optional `--runtime-wram` high WRAM dump and `--expected-events` sequence. A December 19 retail capture matched the dispatch table and eight-byte prefixes for all 59 targets. Its three observed table reads correspond to events 29, 12 and 13. The dump reflects memory at capture end and does not establish execution or gameplay semantics for all targets.
 
 Run `python3 scripts/verify_nexus_saturn_event_dispatch.py DM.BIN TRACE_DIRECTORY --runtime-wram TRACE_DIRECTORY/wram-hi.bin --expected-events 29,12,13` with the matching Ymir capture. The evidence is stored separately from the source tree.
+
+## Camera release
+
+A paired Ymir capture held Z and Up or Down for 20 frames and then released
+both buttons. The camera was one 0x80 step from neutral at capture frame 40
+and neutral by frame 50. The `nexus_cold_game_pitch_release` regression
+compares camera angles and origin against six hash-pinned high-WRAM snapshots.
+
+Set `FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT` to the external capture
+directory and provide the usual cold-game dump and retail directory variables.
+This test checks camera state. It does not establish framebuffer parity during
+the release interval.

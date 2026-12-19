@@ -133,6 +133,7 @@ int main(void)
         const char *input = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND");
         int command = NEXUS_CMD_FORWARD;
         int view = 0;
+        int view_release = 0;
         int dash = 0;
         int fast_turn = 0;
         int steps = count ? atoi(count) : 1;
@@ -143,6 +144,11 @@ int main(void)
         else if (input && !strcmp(input, "strafe-right")) command = NEXUS_CMD_STRAFE_RIGHT;
         else if (input && !strcmp(input, "view-up")) view = -1;
         else if (input && !strcmp(input, "view-down")) view = 1;
+        else if (input && !strcmp(input, "view-up-release")) {
+            view = -1; view_release = 1;
+        } else if (input && !strcmp(input, "view-down-release")) {
+            view = 1; view_release = 1;
+        }
         else if (input && !strcmp(input, "dash")) dash = 1;
         else if (input && !strcmp(input, "fast-left")) {
             command = NEXUS_CMD_TURN_LEFT; fast_turn = 1;
@@ -162,7 +168,8 @@ int main(void)
                         step == 0 ? 0u : 4u) != (step == 2)) goto done;
             }
             if (view) {
-                if (nexus_viewport_step_gameplay_view(engine->viewport, view) < 0) goto done;
+                if (nexus_viewport_step_gameplay_view(engine->viewport,
+                        view_release && step >= 20 ? 0 : view) < 0) goto done;
             } else if ((!fast_turn || step <= 2) &&
                        nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
             nexus_v1_tick(engine);
