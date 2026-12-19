@@ -39,10 +39,6 @@ int main(void)
         engine->viewport->source_scene->hud->party_count != 0) {
         fputs("Cold-boot scene unexpectedly contains party panels\n", stderr); goto done;
     }
-    if (nexus_v1_champion_recruit(&engine->champions, 0) < 0 ||
-        !nexus_v1_champion_activate_new_game_party(&engine->champions)) {
-        fputs("Champion activation failed\n", stderr); goto done;
-    }
     {
         const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_RGB_OUT");
         if (path && *path) {
@@ -55,6 +51,32 @@ int main(void)
             }
             if (fclose(file)) goto done;
         }
+    }
+    before = engine->viewport->source_scene->camera;
+    if (nexus_mechanics_push_command(engine->mechanics, NEXUS_CMD_FORWARD) != 0) goto done;
+    nexus_v1_tick(engine);
+    if (!nexus_viewport_source_scene_ready(engine->viewport) ||
+        !memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before))) goto done;
+    {
+        const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT");
+        if (path && *path) {
+            const Nexus_V1_SceneCamera *camera = &engine->viewport->source_scene->camera;
+            FILE *file = fopen(path, "w");
+            if (!file) goto done;
+            fprintf(file, "{\"placement\":\"");
+            for (size_t i = 0; i < 16; ++i)
+                fprintf(file, "%02x", engine->game.saturn_live_placement[i]);
+            fprintf(file, "\",\"heading\":%u,\"origin\":[%u,%u,%u],\"angles\":[%u,%u,%u]}",
+                (unsigned)engine->game.saturn_live_heading,
+                (unsigned)camera->origin_translation[0], (unsigned)camera->origin_translation[1],
+                (unsigned)camera->origin_translation[2], (unsigned)camera->angles[0],
+                (unsigned)camera->angles[1], (unsigned)camera->angles[2]);
+            if (fclose(file)) goto done;
+        }
+    }
+    if (nexus_v1_champion_recruit(&engine->champions, 0) < 0 ||
+        !nexus_v1_champion_activate_new_game_party(&engine->champions)) {
+        fputs("Champion activation failed\n", stderr); goto done;
     }
     before = engine->viewport->source_scene->camera;
     if (nexus_mechanics_push_command(engine->mechanics, NEXUS_CMD_FORWARD) != 0) goto done;
