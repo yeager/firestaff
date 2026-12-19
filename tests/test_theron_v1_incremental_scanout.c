@@ -117,6 +117,52 @@ static void failure(bool timing)
     assert(theron_v1_incremental_scanout_abort(&scanout));
     assert(vp.fb.data==old); free(vp.fb.data);
 }
+/* HSR/HDR can be programmed after frame origin and before the first
+ * active draw. PCE Fast calculates the horizontal bounds at draw time. */
+static void blanking_timing(void)
+{
+    viewport_init(&vp); init();
+    TheronV1HostScanout s=input(&vp,staging);
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    /* Narrow the active raster within the existing staging stride. */
+    vdc.ports.registers[0x0a]=0x0102u;
+    vdc.ports.registers[0x0b]=0x0300u;
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(!scanout.failed && !scanout.suppressed);
+    assert(theron_v1_incremental_scanout_finish(&scanout));
+    assert(vp.native_vdc_frame_current && vp.fb.w==8 && vp.fb.h==2);
+    free(vp.fb.data);
+}
+
+/* A wider first draw must fit both the buffer and the non-overlap
+ * contract established when the scan began. */
+static void blanking_expansion(bool alias)
+{
+    viewport_init(&vp); init();
+    uint8_t *original=vp.fb.data;
+    vdc.ports.registers[0x0b]=0;
+    TheronV1HostScanout s=input(&vp,staging);
+    s.width=8;
+    if (alias) vp.fb.data=(uint8_t *)&staging[24];
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,producer,NULL));
+    vdc.ports.registers[0x0b]=1;
+    uint64_t used=0;
+    if (alias) {
+        assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+            THERON_HOST_LINE_CLOCK_FAILED);
+        assert(scanout.failed && theron_v1_incremental_scanout_abort(&scanout));
+        vp.fb.data=original;
+    } else {
+        assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+            THERON_HOST_LINE_CLOCK_FRAME);
+        assert(theron_v1_incremental_scanout_finish(&scanout));
+        assert(vp.fb.w==16 && vp.fb.h==2);
+    }
+    free(vp.fb.data);
+}
+
 static void omitted_vram(void)
 {
     viewport_init(&vp); init();
@@ -389,7 +435,7 @@ int main(void)
     /* Mednafen 1.32.1 CalcStartEnd uses HDS for both source geometries. */
     projection(0x0503,0x0327,234,10);
     projection(0x0403,0x0827,330,2);
-    success(); failure(false); failure(true); omitted_vram(); display_disabled();
+    success(); failure(false); failure(true); blanking_timing(); blanking_expansion(false); blanking_expansion(true); omitted_vram(); display_disabled();
     blank_unknown_vram(); grayscale_rows(); partial_vram();
     puts("Incremental scanout passed"); return 0;
 }

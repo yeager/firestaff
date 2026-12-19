@@ -98,7 +98,39 @@ static bool scanout_sample(TheronV1IncrementalScanout *s,TheronV1HostScanEvent e
                 dc-first!=s->frame.next_line)
                 ok=false;
             /* Vertical timing is latched at frame origin by the scan clock.
-             * HSR/HDR remain live at the draw boundary. */
+             * Mednafen 1.32.1 pce_fast/vdc.cpp:655,1420 calls
+             * CalcStartEnd with live HSR/HDR at each draw.
+             * Writes during the preceding blanking interval are therefore
+             * valid for the first active line. Subsequent changes still
+             * require a per-line projection, which this frame cannot hold. */
+            if (ok && !s->suppressed && !s->started) {
+                unsigned width=((d->ports.registers[0x0bu]&0x7fu)+1u)*8u;
+                if (width>s->frame.stride || s->frame.capacity<width ||
+                    (size_t)(s->frame.height-1u)>
+                        (s->frame.capacity-width)/s->frame.stride) ok=false;
+                else {
+                    /* Expansion can extend the final staging row into an
+                     * object outside the span validated at begin. */
+                    size_t bytes=((size_t)(s->frame.height-1u)*s->frame.stride+
+                        width)*sizeof(uint32_t);
+                    if (width>s->frame.width &&
+                        (overlap(s->frame.pixels,bytes,s->original_fb,
+                            (size_t)s->original_stride*(size_t)s->original_h) ||
+                         overlap(s->frame.pixels,bytes,s->input.viewport,sizeof *s->input.viewport) ||
+                         overlap(s->frame.pixels,bytes,d,sizeof *d) ||
+                         overlap(s->frame.pixels,bytes,s->input.vce,sizeof *s->input.vce) ||
+                         overlap(s->frame.pixels,bytes,s,sizeof *s) ||
+                         overlap(s->frame.pixels,bytes,s->line,sizeof *s->line) ||
+                         overlap(s->frame.pixels,bytes,clock,sizeof *clock)))
+                        ok=false;
+                    if (ok) {
+                        s->frame.width=width;
+                        s->input.width=width;
+                        s->timing[0]=d->ports.registers[0x0au];
+                        s->timing[1]=d->ports.registers[0x0bu];
+                    }
+                }
+            }
             for (unsigned i=0;ok && !s->suppressed && i<2;++i)
                 if (d->ports.registers[0x0au+i]!=s->timing[i]) ok=false;
             if (ok && !s->suppressed) {
