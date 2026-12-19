@@ -1391,6 +1391,11 @@ The selected display and toggle tests also cover the alternate regional
 caller frames. Full in-game mouse behavior remains subject to live gameplay
 verification.
 
+The native presenter preserves the exact 8-bit RGB components produced by
+VCE scanout when installing the indexed palette. The
+`theron_m11_first_frame_palette` test checks the presented values against
+the original capture.
+
 The native SDL stream follows the host master volume and mute setting.
 PSG, ADPCM and CD-DA are mixed before output, so separate host music and
 effects volume controls are not yet applied to this stream.

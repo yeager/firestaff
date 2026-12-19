@@ -96727,21 +96727,23 @@ static void m11_theron_draw_startup_screen(const M11_GameViewState* state,
  */
 static int m11_theron_install_vce_palette(
     const Theron_V1_Viewport *viewport) {
-    uint8_t rgb6[256][3];
+    uint8_t rgb8[256][3];
     int i;
 
     if (!viewport || (!viewport->vram_trace_loaded && !viewport->native_vdc_frame_ready)) {
         return 0;
     }
-    memset(rgb6, 0, sizeof(rgb6));
+    memset(rgb8, 0, sizeof(rgb8));
     for (i = 0; i < viewport->host_palette_source_count; ++i) {
         const uint16_t source = viewport->host_palette_source_indices[i];
         const uint32_t rgba = viewport->palette.entries[source].rgba;
-        rgb6[i][0] = (uint8_t)((rgba >> 18) & 0x3fu);
-        rgb6[i][1] = (uint8_t)((rgba >> 10) & 0x3fu);
-        rgb6[i][2] = (uint8_t)((rgba >> 2) & 0x3fu);
+        rgb8[i][0] = (uint8_t)(rgba >> 16);
+        rgb8[i][1] = (uint8_t)(rgba >> 8);
+        rgb8[i][2] = (uint8_t)rgba;
     }
-    return M11_Render_SetIndexedPaletteRgb6(rgb6) == M11_RENDER_OK;
+    /* VCE scanout already contains exact 8-bit components. Routing
+     * through the VGA six-bit setter changes values such as 72 to 73. */
+    return M11_Render_SetIndexedPaletteRgb8(rgb8) == M11_RENDER_OK;
 }
 
 static void m11_theron_draw_mouse_controls(

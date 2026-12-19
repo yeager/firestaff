@@ -50267,6 +50267,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
             --gameplay-4300 - $<TARGET_FILE:test_m11_theron_first_frame_palette>)
     set_tests_properties(theron_m11_first_frame_palette PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;capture;real_data")
+    add_test(NAME theron_m11_startup_palette
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_frame3800_surface.py
+            - $<TARGET_FILE:test_m11_theron_first_frame_palette>)
+    set_tests_properties(theron_m11_startup_palette PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;capture;real_data")
     add_test(NAME theron_v1_teleporter_disassembly
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_teleporter_disassembly.py)

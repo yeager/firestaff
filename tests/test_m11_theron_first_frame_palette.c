@@ -24,13 +24,14 @@ static int read_capture(const char *prefix, const char *suffix,
 int main(int argc, char **argv) {
     unsigned char vram[THERON_VRAM_SIZE], vce[THERON_VCE_SIZE];
     unsigned char sat[THERON_VDC_SAT_SIZE], frame[320 * 200];
-    uint8_t before[256][3], actual[256][3];
+    uint8_t before[256][3], actual[256][3], actual8[256][3];
     M11_GameViewState view;
     Theron_V1_Viewport *vp = calloc(1, sizeof(*vp));
     Theron_V1_World *world = calloc(1, sizeof(*world));
     TrAssetBundle *assets = calloc(1, sizeof(*assets));
     int result = 1;
-    if (argc != 3 || strcmp(argv[2], "--gameplay-4300") ||
+    /* The capture verifier passes no mode for the original frame 3800. */
+    if ((argc != 2 && (argc != 3 || strcmp(argv[2], "--gameplay-4300"))) ||
         !vp || !world || !assets) goto done;
     if (!read_capture(argv[1], "vram", vram, sizeof(vram)) ||
         !read_capture(argv[1], "vce", vce, sizeof(vce)) ||
@@ -68,7 +69,8 @@ int main(int argc, char **argv) {
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(&view, frame, 320, 200);
     if (!vp->host_palette_source_count ||
-        !M11_Render_CopyIndexedPaletteRgb6(actual)) {
+        !M11_Render_CopyIndexedPaletteRgb6(actual) ||
+        !M11_Render_CopyIndexedPaletteRgb8(actual8)) {
         fprintf(stderr, "No first-frame palette mapping\n");
         goto done;
     }
@@ -77,6 +79,12 @@ int main(int argc, char **argv) {
         uint32_t rgba = vp->palette.entries[source].rgba;
         uint8_t expected[3] = { (rgba >> 18) & 63, (rgba >> 10) & 63,
                                 (rgba >> 2) & 63 };
+        uint8_t expected8[3] = { (rgba >> 16) & 255, (rgba >> 8) & 255,
+                                 rgba & 255 };
+        if (memcmp(actual8[i], expected8, 3)) {
+            fprintf(stderr, "Exact VCE RGB8 mismatch at %u (source %u)\n", i, source);
+            goto done;
+        }
         if (memcmp(actual[i], expected, 3)) {
             fprintf(stderr, "First-frame palette mismatch at %u (source %u)\n", i, source);
             goto done;
