@@ -1,6 +1,10 @@
 # Unreleased development notes
 
 - Let the DM2 DOS inventory mouth drink charged water, retaining the item until its charges run out.
+- Correct CSB Atari message output and expiry timing against ReDMCSB.
+- Restore the inventory viewport in the DM2 wake-up handler.
+- Harden the DM1 legacy text timer and expand raw palette-step tests.
+
 - Match source DB8 and DB9 item-class bitfields; original DOS DB8 records with the high flag now retain their source class.
 - Activate DM2 DOS wall creature generators through the live creature and timer state; correct tick-generator W4 bit extraction so the original relay chain can spawn its creature.
 - Activate DM2 DOS wall creature generators through the live creature and timer state.

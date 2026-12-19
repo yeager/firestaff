@@ -34,7 +34,6 @@ static void new_row(CSB_AtariMessageArea *a)
         a->expiry_valid[3] = 0;
     } else {
         ++a->row;
-        a->scroll_pending = 0;
     }
 }
 
@@ -66,6 +65,10 @@ static void fragment(CSB_AtariMessageArea *a, const uint8_t *font,
         }
     }
     a->column += (int)n;
+    /* TEXT.C F0046 sets G0355 after direct output when the scroll
+     * counter is -1. VBLANK.C then injects the staging row, even
+     * when no pixel shifts were requested. */
+    if (a->scrolling_lines == -1) a->scroll_pending = 1;
     a->expires[a->row] = time + 70u;
     a->expiry_valid[a->row] = 1;
 }
@@ -145,7 +148,8 @@ void csb_atari_message_expire(CSB_AtariMessageArea *a, uint32_t time)
     for (int i = 0; i < 4; ++i) {
         if (a->expiry_valid[i] && a->expires[i] != UINT32_MAX &&
             a->expires[i] <= time) {
-            wait_for_scroll(a);
+            /* Atari F0044 fills the screen box immediately. Unlike the
+             * Amiga branch it does not wait for the pixel scroll. */
             memset(a->screen[i * 7], 0, 7u * 320u);
             a->expiry_valid[i] = 0;
         }

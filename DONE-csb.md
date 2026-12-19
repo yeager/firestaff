@@ -4627,3 +4627,10 @@ F2280 now draws all selected buttons before the action. The original SWITCHTW re
 Corrected the campaign test's action-icon and action-row clicks to the
 source 320x200 layout scaled to its 960x600 window. The original archive
 route then passed its damage receipt and movement checks.
+
+## Atari C015 direct output and expiry, 2026-12-19
+
+ReDMCSB TEXT.C F0046 sets the scroll-pending flag after direct output
+when the line counter is -1. F0044 clears Atari rows immediately even
+during a scroll. Focused tests cover the subsequent VBlank injection and
+the distinction from Amiga's wait.

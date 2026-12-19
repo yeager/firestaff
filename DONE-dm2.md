@@ -1733,3 +1733,9 @@ fixture cells are non-passable walls. It then verifies the retail mouth
 hitbox, water gain,
 hand retention, each charge decrement, and rejection after charge exhaustion.
 It does not prove a natural floor-pickup route or other editions.
+## Wake-up viewport callback, 2026-12-19
+
+The SKW_38c8_0060 compatibility handler now requests restoration of the
+inventory viewport after drawing wake-up text, matching SKProject
+SKWINDOS/dm2bya.cpp:3873-3884. The focused callback test checks the order
+and the false argument. This verifies the isolated handler contract.
