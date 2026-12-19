@@ -2,7 +2,8 @@
 
 Entrance cues C01/C03 now use the native stereo transport with source
 volume 64/64. A focused dispatch probe and the Paula cadence test pass.
-Full SDL playback remains unverified.
+An isolated SDL dummy-driver probe also verifies stereo stream arbitration.
+Physical audio output remains unverified.
 
 ## CSB Atari description icon position (2026-12-19)
 
