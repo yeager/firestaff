@@ -1102,3 +1102,12 @@ The layer-output receipt reports complete coverage for both passes.
 The regression checks each pass independently against the pinned RGBX
 reference for both frame 89 and frame 8037. The menu is opened through the
 input reducer before each comparison.
+
+### Retail MAPD admission
+
+The complete 0x8c74-byte MAPD/TIBG block is identical in the verified
+Japanese, English and French TITLE.BIN files. Its SHA-256 is
+`d9339634fc9ca5dff98424332967194826c66d1c5c75d294161c00c558f30cfd`.
+The decoder checks the block fingerprint before publishing decoded maps,
+including the cells and palette. The retail test also rejects changes that
+leave the tile indices in range.

@@ -235,6 +235,18 @@ int main(void)
                       title.decoded_map_source_bound == 0 &&
                       title.decoded_map_pixels[0] == NULL,
                   "failed title decode clears earlier map allocations and metadata");
+            memcpy(broken_mapd, title_bin + 0x0e278U, 0x8c74U);
+            broken_mapd[0x47U] ^= 1U;
+            check(nexus_v1_title_decode_mapd(
+                      broken_mapd, 0x8c74U, title_cg, cg_size, &title) == 0 &&
+                      !title.decoded_map_source_bound,
+                  "changed but in-range title cell is rejected");
+            memcpy(broken_mapd, title_bin + 0x0e278U, 0x8c74U);
+            broken_mapd[0x8c73U] ^= 1U;
+            check(nexus_v1_title_decode_mapd(
+                      broken_mapd, 0x8c74U, title_cg, cg_size, &title) == 0 &&
+                      !title.decoded_map_source_bound,
+                  "changed title palette is rejected");
             check(nexus_v1_title_decode_mapd(
                       broken_mapd, 4U, title_cg, cg_size, &title) == 0 &&
                       title.decoded_map_count == 0 &&
