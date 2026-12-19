@@ -32,6 +32,18 @@ static int unexpected_palette_fetch(void *user, int index, uint8_t palette[16],
 
 int main(void)
 {
+    {
+        int category = -1, index = -1, field = -1;
+        if (dm2_v1_boot_hud_core_asset_address(0, &category, &index, &field) ||
+            dm2_v1_boot_hud_core_asset_address(0xff, &category, &index, &field) ||
+            category != -1 || index != -1 || field != -1 ||
+            !dm2_v1_boot_hud_core_asset_address(
+                DM2_V1_VIEWPORT_GFX_HUD_CORE_TOP_BAR, &category, &index, &field) ||
+            index != 6 || field != 0) {
+            fputs("FAIL: HUD source address admission\n", stderr);
+            return 1;
+        }
+    }
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
     char path[2048];
     uint8_t *graphics = NULL;

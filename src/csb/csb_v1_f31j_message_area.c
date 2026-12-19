@@ -24,7 +24,8 @@ void csb_f31j_message_expire(CSB_F31JMessageArea *a, uint32_t now)
 {
     if (!a) return;
     for (int r = 0; r < 2; ++r) {
-        if (a->expiry_valid[r] && a->expires[r] <= now) {
+        if (a->expiry_valid[r] && a->expires[r] != UINT32_MAX &&
+            a->expires[r] <= now) {
             for (int y = 0; y < 16; ++y)
                 memset(a->screen + (r * 17 + y) * 224, 0, 224 * sizeof(a->screen[0]));
             a->expiry_valid[r] = 0;
@@ -140,7 +141,8 @@ static int fragment(CSB_F31JMessageArea *a, const uint8_t *p, size_t n,
         x += w;
     }
     a->expires[a->row] = now + 70;
-    a->expiry_valid[a->row] = 1;
+    /* F0044 reserves -1 for an inactive expiration row. */
+    a->expiry_valid[a->row] = a->expires[a->row] != UINT32_MAX;
     return 1;
 }
 
@@ -193,6 +195,7 @@ int csb_f31j_message_render(const CSB_F31JMessageArea *a, uint8_t *pixels,
         uint8_t value = 0;
         if (token & 0x80000000u &&
             !((y % 17) < 16 && a->expiry_valid[y / 17] &&
+              a->expires[y / 17] != UINT32_MAX &&
               a->expires[y / 17] <= now)) {
             uint32_t key = (token >> 8) & 0x1ffffu;
             struct CacheEntry *entry = &cache[(key ^ (key >> 7)) & 127u];

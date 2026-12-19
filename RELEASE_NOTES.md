@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Preserve the CSB message expiration sentinel at time wraparound.
+- Reject unknown DM2 HUD source addresses and check the DOS HUD command family against original media.
+
 - Correct CSB Amiga message staging and add an optional original-font check.
 - Align the DM1 D2L and DM2 cryocell compatibility contracts with their references.
 

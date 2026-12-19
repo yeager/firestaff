@@ -4641,3 +4641,8 @@ TEXT.C F0046 also sets G0355 after direct output when the scroll counter
 is -1. The next VBlank consumes the pending staging row. The focused test
 covers consecutive fragments and can check all 95 printable glyphs against
 an original A33 Graphics.DAT with FIRESTAFF_CSB_AMIGA_GRAPHICS.
+
+## F31J message expiration sentinel, 2026-12-19
+
+The message model preserves the inactive -1 expiration sentinel at game-time
+wraparound. A focused test checks that the row remains visible.

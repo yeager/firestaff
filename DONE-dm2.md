@@ -1746,3 +1746,9 @@ SKProject SKWINDOS/dm2byb.cpp:917-932 restores the inventory viewport
 for the active lever. The compatibility receipt now records that request
 instead of a drawings-completed request. The focused test covers the
 receipt; a production consumer remains to be connected.
+
+## HUD source address validation, 2026-12-19
+
+Unknown HUD fields are rejected before resolving GDAT addresses. The focused
+check validates admission and the M11 command family against original DOS
+GRAPHICS.DAT. This does not establish full viewport parity.
