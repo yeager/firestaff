@@ -4737,3 +4737,10 @@ The picker displays uppercase names without non-trailing extensions, following
 ReDMCSB F7193/F7079. Catalog names remain unchanged for file access. Six focused
 name cases passed on trv2, and the renderer and handoff test compiled and linked.
 The full original-media picker raster has not yet been verified.
+
+## CSB FM Towns D3 field masks (2026-12-19)
+
+D3 side fields now use the native 36×49 G070 mask at x=7 and x=181,
+with the right mask mirrored. ReDMCSB G0188/G2035 and the original
+CDATA dimensions confirm the geometry. The focused viewport suite passed
+6,619 checks on trv2. Interactive raster parity remains unverified.

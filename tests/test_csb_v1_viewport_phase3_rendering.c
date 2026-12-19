@@ -8109,6 +8109,32 @@ static void test_csb_teleporter_field_route_contracts(void)
                csb_v1_viewport_get_teleporter_field_spec_for_square(999) == NULL);
 }
 
+static void test_csb_f31_d3_side_field_native_plan(void)
+{
+    for (int side = -1; side <= 1; side += 2) {
+        DM1_FieldRenderPlanPc34 plan;
+        DM1_FieldAssetBindingPc34 binding;
+        check_int("csb.f31.field.found",
+            dm1_viewport_3d_f31_field_plan_pc34(3, side, &plan), 1);
+        check_int("csb.f31.field.x", plan.dstX, side < 0 ? 7 : 181);
+        check_int("csb.f31.field.y", plan.dstY, 25);
+        check_int("csb.f31.field.width", plan.dstW, 36);
+        check_int("csb.f31.field.height", plan.dstH, 49);
+        check_int("csb.f31.field.binding",
+            dm1_v1_field_asset_binding_pc34(&plan, &binding), 1);
+        check_int("csb.f31.field.graphic", binding.fieldGraphicIndex, 76);
+        check_int("csb.f31.field.mask", binding.maskGraphicIndex, 70);
+        check_int("csb.f31.field.flip", binding.maskFlip, side > 0);
+    }
+    {
+        DM1_FieldRenderPlanPc34 plan;
+        check_int("csb.f31.field.other_depth",
+            dm1_viewport_3d_f31_field_plan_pc34(2, 1, &plan), 0);
+        check_int("csb.f31.field.center",
+            dm1_viewport_3d_f31_field_plan_pc34(3, 0, &plan), 0);
+    }
+}
+
 static void test_csb_f31_door_frame_native_origins(void)
 {
     static const struct {
@@ -11535,6 +11561,7 @@ int main(void)
     test_csb_d3l2_d3r2_thing_pass_route_binding_contracts();
     test_csb_f0115_explosion_blit_contracts();
     test_csb_teleporter_field_route_contracts();
+    test_csb_f31_d3_side_field_native_plan();
     test_csb_f31_door_frame_native_origins();
     test_csb_f31_side_door_native_zones();
     test_csb_f31_center_door_native_zones();

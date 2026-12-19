@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns D3 side teleporter-field mask geometry.
+
 - Match CSB FM Towns file-picker display names to the native uppercase, extension-free form.
 
 - Restore the CSB Amiga leader-hand name label.
