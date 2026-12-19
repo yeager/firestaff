@@ -22,6 +22,24 @@ STABG source against the loaded surface and requires all eight panel maps.
 The caller still supplies the verified marker display state and VRAM placement.
 The resource pointers remain owned by the engine.
 
+`nexus_v1_gameplay_session_install_from_work_ram` decodes the camera block,
+light, clip bounds, depth configuration, texture bases and material remap
+from caller-verified high work RAM. It checks the level header, descriptor
+count, palette address and queue size against the supplied resources before
+installing the session. The session copies the remap and the decoded state.
+When the captured light matches the retail gameplay profile, its heading
+follows the player on subsequent frames. Other captured light profiles remain
+explicit overrides.
+The caller still establishes the same-scene ownership of the work RAM,
+allocator seed and display resources. The helper does not establish that
+ownership from a memory image alone.
+
+The optional integration case uses
+`FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
+It checks installation, mismatched palette rejection and rendering after the
+input RAM is released. Its display and allocator fixtures remain independent
+of the New Game capture, so it does not establish full-frame parity.
+
 Level replacement, failed loads, and shutdown retire owned sessions. The
 viewport stays closed to rendering until another binding is installed.
 

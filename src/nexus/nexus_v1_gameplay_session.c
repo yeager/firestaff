@@ -1,8 +1,111 @@
 #include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_scene_texture_resources.h"
+#include "nexus_v1_scene_light.h"
 
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
+
+static uint16_t scene_word(const uint8_t *p)
+{
+    return (uint16_t)(((unsigned)p[0] << 8) | p[1]);
+}
+
+static uint32_t scene_long(const uint8_t *p)
+{
+    return ((uint32_t)scene_word(p) << 16) | scene_word(p + 2);
+}
+
+static int32_t scene_signed_long(const uint8_t *p)
+{
+    uint32_t value = scene_long(p);
+    return value <= INT32_MAX ? (int32_t)value : -1 - (int32_t)(UINT32_MAX - value);
+}
+
+int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
+    int verified, Nexus_V1_GameplaySceneState *output)
+{
+    Nexus_V1_GameplaySceneState state = {0};
+    int32_t bounds[4];
+    uint32_t palette;
+    size_t i;
+    if (!verified || !ram || !output || size < 0x97460u ||
+        !nexus_v1_scene_camera_decode(ram + 0x9707c, size - 0x9707c, &state.camera))
+        return 0;
+    for (i = 0; i < 3; ++i) {
+        state.light.angles[i] = scene_word(ram + 0x9705c + i * 2u);
+        state.light.vector[i] = scene_signed_long(ram + 0x97440 + i * 4u);
+    }
+    for (i = 0; i < 4; ++i) {
+        bounds[i] = scene_signed_long(ram + 0x97450 + i * 4u);
+        if (bounds[i] < INT16_MIN || bounds[i] > INT16_MAX) return 0;
+    }
+    if (bounds[0] >= bounds[1] || bounds[2] >= bounds[3]) return 0;
+    state.bounds = (Nexus_V1_SceneClipBounds){
+        (int16_t)bounds[0], (int16_t)bounds[1], (int16_t)bounds[2], (int16_t)bounds[3]};
+    state.near_depth = scene_signed_long(ram + 0x96880);
+    state.depth_shift = scene_signed_long(ram + 0x96884);
+    state.bucket_count = scene_long(ram + 0x96888);
+    palette = scene_long(ram + 0x95218);
+    if (state.depth_shift < 0 || state.depth_shift > 31 ||
+        !state.bucket_count || state.bucket_count > INT16_MAX ||
+        palette < UINT32_C(0x25c00000) ||
+        palette - UINT32_C(0x25c00000) >= 0x80000u || (palette & 7u)) return 0;
+    state.palette_base = palette - UINT32_C(0x25c00000);
+    state.palette_index_base = scene_word(ram + 0x49b06);
+    state.material_base = scene_word(ram + 0x49b0a);
+    state.descriptor_count = scene_word(ram + 0x49b0c);
+    if (!state.descriptor_count || (uint32_t)state.material_base +
+        state.descriptor_count > UINT16_MAX + 1u) return 0;
+    /* Face material selectors address 16-byte entries with an 11-bit index. */
+    state.remap = ram + 0x747a8;
+    state.remap_size = 0x8000u;
+    *output = state;
+    return 1;
+}
+
+int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
+    const Nexus_V1_ViewportSceneBinding *source,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+{
+    Nexus_V1_GameplaySceneState state;
+    Nexus_V1_ViewportSceneBinding binding;
+    Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_SceneBankCandidateState candidates;
+    Nexus_V1_SceneLight gameplay_light;
+    Nexus_V1_GridTextureFlags flags = {{0}, 0, 0, 0};
+    size_t i;
+    int gameplay_profile = 1;
+    if (!source || !source->scene || !source->scene->candidates || !seed ||
+        !seed->scene_state_verified || !seed->level_header || seed->level_header_size < 10 ||
+        !nexus_v1_gameplay_scene_state_decode(ram, size, 1, &state) ||
+        seed->palette_base != state.palette_base || seed->capacity.buckets != state.bucket_count ||
+        scene_word(seed->level_header + 4) != state.palette_index_base ||
+        scene_word(seed->level_header + 8) != state.material_base ||
+        !source->scene->dgn || source->scene->dgn_size <= 0 ||
+        !nexus_v1_scene_grid_texture_flags(source->scene->dgn,
+            (size_t)source->scene->dgn_size, &flags) ||
+        flags.descriptor_count != state.descriptor_count) return 0;
+    binding = *source;
+    scene = *source->scene;
+    candidates = *scene.candidates;
+    candidates.bounds = state.bounds;
+    candidates.remap = state.remap;
+    candidates.remap_size = state.remap_size;
+    scene.candidates = &candidates;
+    scene.near_depth = state.near_depth;
+    scene.depth_shift = state.depth_shift;
+    binding.scene = &scene;
+    binding.camera = state.camera;
+    for (i = 0; i < 3; ++i) binding.tilt[i] = state.camera.angles[i];
+    nexus_v1_scene_light_gameplay(state.camera.angles[1], &gameplay_light);
+    for (i = 0; i < 3; ++i)
+        if (state.light.angles[i] != gameplay_light.angles[i] ||
+            state.light.vector[i] != gameplay_light.vector[i]) gameplay_profile = 0;
+    /* The viewport updates the retail gameplay heading as the player turns. */
+    binding.light = gameplay_profile ? NULL : &state.light;
+    return nexus_v1_gameplay_session_install(engine, &binding, seed);
+}
 
 struct Nexus_V1_GameplaySession {
     Nexus_V1_ViewportSceneBinding binding;

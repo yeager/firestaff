@@ -25,6 +25,7 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include "asset_find_by_hash.h"
 #include <string.h>
 
 enum { CAP = 8192 };
@@ -2304,6 +2305,53 @@ int main(int argc, char **argv)
                                                             seed.scene_state_verified = 1;
                                                             if (!nexus_v1_gameplay_session_install(engine, &binding, &seed))
                                                                 return 167;
+                                                            {
+                                                                const char *root = getenv("FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR");
+                                                                if (root && *root) {
+                                                                    char path[4096];
+                                                                    int bytes, n;
+                                                                    uint8_t *work_ram;
+                                                                    Nexus_V1_GameplaySceneState state, saved;
+                                                                    Nexus_V1_ViewportSceneBinding *previous;
+                                                                    n = snprintf(path, sizeof(path), "%s/wram-hi.bin", root);
+                                                                    if (n < 0 || (size_t)n >= sizeof(path) ||
+                                                                        !(work_ram = load(path, &bytes)) || bytes != 1048576 ||
+                                                                        !asset_memory_matches_md5(work_ram, (size_t)bytes,
+                                                                            "98e7ab5d34439e0a260f6e68cda8e3ae") ||
+                                                                        !nexus_v1_gameplay_scene_state_decode(work_ram,
+                                                                            (size_t)bytes, 1, &state)) return 193;
+                                                                    if (state.bucket_count != 512 || state.depth_shift != 10 ||
+                                                                        state.palette_base != palette ||
+                                                                        state.material_base != level_bases.material_base ||
+                                                                        state.descriptor_count != level_bases.descriptor_count ||
+                                                                        state.bounds.left != -160 || state.bounds.right != 160 ||
+                                                                        state.bounds.top != -112 || state.bounds.bottom != 112 ||
+                                                                        state.remap != work_ram + 0x747a8) return 194;
+                                                                    saved = state;
+                                                                    if (nexus_v1_gameplay_scene_state_decode(work_ram,
+                                                                            (size_t)bytes, 0, &state) ||
+                                                                        nexus_v1_gameplay_scene_state_decode(work_ram,
+                                                                            0x9745f, 1, &state) ||
+                                                                        memcmp(&state, &saved, sizeof(state))) return 195;
+                                                                    previous = viewport.source_scene;
+                                                                    seed.palette_base ^= 8u;
+                                                                    if (nexus_v1_gameplay_session_install_from_work_ram(
+                                                                            engine, &binding, &seed, work_ram, (size_t)bytes) ||
+                                                                        viewport.source_scene != previous) return 196;
+                                                                    seed.palette_base ^= 8u;
+                                                                    if (!nexus_v1_gameplay_session_install_from_work_ram(
+                                                                            engine, &binding, &seed, work_ram, (size_t)bytes))
+                                                                        return 197;
+                                                                    if (!viewport.source_scene || viewport.source_scene->light)
+                                                                        return 199;
+                                                                    memset(work_ram, 0, (size_t)bytes);
+                                                                    free(work_ram);
+                                                                    nexus_viewport_render(&viewport, engine);
+                                                                    if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                        !nexus_v1_gameplay_session_install(engine, &binding, &seed))
+                                                                        return 198;
+                                                                }
+                                                            }
                                                             {
                                                                 Nexus_V1_ViewportSceneBinding *installed =
                                                                     viewport.source_scene;

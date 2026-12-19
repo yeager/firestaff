@@ -6,6 +6,23 @@
 
 typedef struct Nexus_V1_GameplaySession Nexus_V1_GameplaySession;
 
+typedef struct {
+    Nexus_V1_SceneCamera camera;
+    Nexus_V1_SceneLight light;
+    Nexus_V1_SceneClipBounds bounds;
+    int32_t near_depth, depth_shift;
+    uint32_t bucket_count, palette_base;
+    uint16_t palette_index_base, material_base, descriptor_count;
+    const uint8_t *remap;
+    size_t remap_size;
+} Nexus_V1_GameplaySceneState;
+
+/* Decode the retail renderer's state from bus-order high work RAM. The caller
+ * establishes that the bytes belong to the same active scene. The remap view
+ * borrows the supplied RAM. Failure leaves the output unchanged. */
+int nexus_v1_gameplay_scene_state_decode(const uint8_t *work_ram_high,
+    size_t size, int scene_verified, Nexus_V1_GameplaySceneState *output);
+
 /* Bind the engine's authenticated STABG panels and MENU.BPK leader marker.
  * The caller supplies the remaining display and placement state. The asset
  * pointers remain owned by the engine. Failure leaves the input unchanged. */
@@ -31,6 +48,13 @@ typedef struct {
 int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
     const Nexus_V1_GameplaySessionSeed *seed);
+/* Derive the camera, light, clipping, depth and material remap from the
+ * verified active work RAM. Other scene and display inputs remain caller-owned.
+ * The supplied seed must match the decoded palette and level header values. */
+int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
+    const Nexus_V1_ViewportSceneBinding *source,
+    const Nexus_V1_GameplaySessionSeed *seed,
+    const uint8_t *work_ram_high, size_t size);
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine);
 
 #endif
