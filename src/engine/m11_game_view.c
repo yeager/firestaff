@@ -96428,6 +96428,12 @@ static void m11_draw_dm2_panel_string(
     }
 }
 
+static int m11_draw_dm2_item_survey_image(
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    uint8_t category, uint8_t index, uint8_t field,
+    uint16_t rect_number, uint8_t transparent_index);
+
 typedef struct {
     const DM2_V1_BootProfile *profile;
     const DM2_V1_AssetLoader *loader;
@@ -96600,6 +96606,15 @@ static int m11_draw_dm2_dos_skill_panel(
             loader, 0x22d, 1, 1, &labels) ||
         !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
             loader, 0x22f, 1, 1, &values))
+        return 0;
+    /* SKW_24a5_1532 starts with DRAW_STATIC_PIC(7, 1, 0x1ee, 0, -1).
+     * DRAW_STATIC_PIC forwards its arguments to QUERY_GDAT_SUMMARY_IMAGE
+     * whose image descriptor records INTERFACE_CHARSHEET/0/1 at RAW4
+     * rect 0x1ee. */
+    if (!m11_draw_dm2_item_survey_image(
+            loader, framebuffer, width, height,
+            DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0u, 1u,
+            0x01eeu, 0xffu))
         return 0;
     y = labels.destination.y;
     for (int skill = 0; skill < 4; ++skill) {

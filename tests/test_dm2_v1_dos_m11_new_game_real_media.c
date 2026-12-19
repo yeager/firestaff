@@ -2523,6 +2523,99 @@ static int dos_inventory_eye_hold_check(
             return 0;
         }
         {
+            DM2_V1_QueryGdatSummaryImageReceipt art;
+            DM2_V1_GdatRaw4BlitPlacement art_placement;
+            DM2_ImageFormat art_format = DM2_IMG_FMT_UNKNOWN;
+            uint8_t *art_pixels = NULL;
+            int art_width = 0, art_height = 0, art_checked = 0;
+            memset(&art, 0, sizeof(art));
+            memset(&art_placement, 0, sizeof(art_placement));
+            if (!dm2_v1_query_gdat_summary_image_receipt(
+                    loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 1,
+                    &art) || !art.accepted || art.colors != 16u ||
+                !(art_pixels = dm2_v1_asset_load_image_field(
+                    loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 1,
+                    &art_width, &art_height, &art_format)) ||
+                art_width <= 0 || art_height <= 0 ||
+                !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                    loader, 0x01eeu, art_width, art_height,
+                    &art_placement) ||
+                art_placement.destination.x < 0 ||
+                art_placement.destination.y < 0 ||
+                art_placement.destination.w <= 0 ||
+                art_placement.destination.h <= 0 ||
+                art_placement.destination.x + art_placement.destination.w >
+                    M11_FB_WIDTH ||
+                art_placement.destination.y + art_placement.destination.h >
+                    M11_FB_HEIGHT) {
+                fprintf(stderr,
+                    "DM2 skill art unavailable: accepted=%u colors=%u dims=%dx%d format=%d rect=%d,%d %dx%d\n",
+                    art.accepted, art.colors, art_width, art_height,
+                    art_format, art_placement.destination.x,
+                    art_placement.destination.y, art_placement.destination.w,
+                    art_placement.destination.h);
+                dm2_v1_asset_free_pixels(art_pixels);
+                dm2_v1_asset_free_pixels(pixels);
+                return 0;
+            }
+            for (int row = 0; row < art_placement.destination.h; ++row) {
+                for (int col = 0; col < art_placement.destination.w; ++col) {
+                    const int xpix = art_placement.destination.x + col;
+                    const int ypix = art_placement.destination.y + row;
+                    const size_t offset = (size_t)ypix * M11_FB_WIDTH +
+                                          (size_t)xpix;
+                    const uint8_t index = art_pixels[
+                        (size_t)(art_placement.source_y + row) *
+                            (size_t)art_width +
+                        (size_t)(art_placement.source_x + col)];
+                    int text_pixel = 0;
+                    for (int line = 0; line < 10; ++line) {
+                        const int label_baseline =
+                            labels.destination.y + line * 7;
+                        if (xpix >= labels.destination.x &&
+                            xpix < labels.destination.x + 160 &&
+                            ypix >= label_baseline - 4 &&
+                            ypix < label_baseline + 2)
+                            text_pixel = 1;
+                        if (line >= 4) {
+                            const int value_baseline = values.destination.y +
+                                (line - 4) * 7;
+                            if (xpix >= values.destination.x &&
+                                xpix < values.destination.x + 48 &&
+                                ypix >= value_baseline - 4 &&
+                                ypix < value_baseline + 2)
+                                text_pixel = 1;
+                        }
+                    }
+                    const int eye_pixel =
+                        xpix >= placement.destination.x &&
+                        xpix < placement.destination.x + placement.destination.w &&
+                        ypix >= placement.destination.y &&
+                        ypix < placement.destination.y + placement.destination.h;
+                    overlay_mask[offset] = 1u;
+                    if (text_pixel || eye_pixel) continue;
+                    if ((art.metadata.bits_per_pixel == 4u && index >= 16u) ||
+                        framebuffer[offset] !=
+                            (art.metadata.bits_per_pixel == 8u
+                                 ? index : art.palette16[index])) {
+                        fprintf(stderr,
+                            "DM2 DOS skill-panel artwork mismatch at %d,%d\n",
+                            xpix, ypix);
+                        dm2_v1_asset_free_pixels(art_pixels);
+                        dm2_v1_asset_free_pixels(pixels);
+                        return 0;
+                    }
+                    ++art_checked;
+                }
+            }
+            dm2_v1_asset_free_pixels(art_pixels);
+            if (art_checked == 0) {
+                dm2_v1_asset_free_pixels(pixels);
+                return 0;
+            }
+            puts("PASS: DM2 DOS empty-hand skill panel draws original CHARSHEET art");
+        }
+        {
             DM2_V1_RuntimeInventorySkillPanel skill_panel;
             static const uint8_t skill_text[15] = {
                 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
