@@ -7282,10 +7282,13 @@ static TheronV1LoadedEntryResult loaded_item_row_increment(
     unsigned depth=inner ? 2u : 0u;
     bool resumed=dir_frame(b,c.sp,depth,jp ? 0x5605 : 0x558b);
     unsigned shift=resumed ? (unsigned)-4 : 0u;
+    bool foreground=b->mpr[3]==0x68 &&
+        dir_frame(b,c.sp,depth+8u+shift,jp ? 0x555b : 0x54e1) &&
+        loaded_item_11_service_frame(b,c.sp,depth+10u+shift,jp);
     if ((inner && !dir_frame(b,c.sp,0,(uint16_t)(call+1u))) ||
         (!resumed && !dir_frame(b,c.sp,depth,jp ? 0x55d1 : 0x5557)) ||
         !dir_frame(b,c.sp,depth+6u+shift,jp ? 0x559a : 0x5520) ||
-        (b->mpr[3]==0x68 && (!dir_frame(b,c.sp,depth+8u+shift,jp ? 0x555b : 0x54e1) ||
+        (b->mpr[3]==0x68 && !foreground && (!dir_frame(b,c.sp,depth+8u+shift,jp ? 0x555b : 0x54e1) ||
          !dir_frame(b,c.sp,depth+10u+shift,jp ? 0x58f1 : 0x5877) ||
          !dir_frame(b,c.sp,depth+14u+shift,jp ? 0x585d : 0x57e3) ||
          !dir_frame(b,c.sp,depth+20u+shift,jp ? 0x575a : 0x56e0) ||
@@ -7361,10 +7364,11 @@ static TheronV1LoadedEntryResult loaded_item_callback_resume(
     if (!dir_frame(b,cpu->sp,depth,jp ? 0x559a : 0x5520) ||
         !dir_frame(b,cpu->sp,depth+2u,jp ? 0x555b : 0x54e1) ||
         (b->mpr[3]!=0x68 && !dir_frame(b,cpu->sp,depth+4u,jp ? 0x5950 : 0x58d6)) ||
-        (b->mpr[3]==0x68 ? (!dir_frame(b,cpu->sp,depth+4u,jp ? 0x58f1 : 0x5877) ||
+        (b->mpr[3]==0x68 ? (!loaded_item_11_service_frame(b,cpu->sp,depth+4u,jp) &&
+         (!dir_frame(b,cpu->sp,depth+4u,jp ? 0x58f1 : 0x5877) ||
          !dir_frame(b,cpu->sp,depth+8u,jp ? 0x585d : 0x57e3) ||
          !dir_frame(b,cpu->sp,depth+14u,jp ? 0x575a : 0x56e0) ||
-         !loaded_loop_outer(b,cpu->sp,depth+18u,jp ? 0x5729 : 0x56af)) :
+         !loaded_loop_outer(b,cpu->sp,depth+18u,jp ? 0x5729 : 0x56af))) :
          !dir_frame(b,cpu->sp,depth+6u,jp ? 0x5918 : 0x589e)))
         return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
