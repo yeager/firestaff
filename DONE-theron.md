@@ -15810,3 +15810,16 @@ and returns to $CE07/$CE1A. Original JP/US regressions reject corrupted
 selected stack frames. The file-manager successful lookup test continues
 through the joy return and $40E1 dispatch to $45EB. Strict replays reach
 $CF02 with the selected child frame pending.
+
+## Selected child and native input checks
+
+Original JP and US Track 02 tests cover the deeper $CF02 caller frame,
+matching and mismatching returns, and corrupted stack bytes. The startup
+tile test covers the $422D call and $4230 return. Strict cold replays
+still stop at $CF02. Native Attack remapping now preserves former movement
+aliases for Button I. The SDL relative-mouse ownership test covers focus
+release, reacquisition and window replacement.
+
+The optional `--theron-native-mouse` launch setting now reaches the native
+frontend for JP and US. Default launches retain the standard pad and pointer.
+The CLI rejects the mouse option without a native edition.

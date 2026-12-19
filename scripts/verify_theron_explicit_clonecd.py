@@ -38,10 +38,12 @@ def main():
             env = dict(os.environ, HOME=str(root), XDG_DATA_HOME=str(root / "data"),
                        XDG_CONFIG_HOME=str(root / "config"), XDG_CACHE_HOME=str(root / "cache"),
                        SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
-            def launch(ccd, region, accepted):
+            def launch(ccd, region, accepted, mouse=False):
                 command = [str(args.executable.resolve()), "--debug", "--game", "theron",
                            "--save", str(root / "probe.bram"), "--data-dir", str(ccd),
                            "--duration", "2", "--theron-native", region]
+                if mouse:
+                    command.append("--theron-native-mouse")
                 result = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, timeout=90)
                 active = "theron-native-session active=1" in result.stdout
@@ -52,7 +54,13 @@ def main():
                 if not ok:
                     raise RuntimeError(f"{ccd.name} as {region}: exit {result.returncode}\n"
                                        + result.stdout[-8000:])
+            missing = subprocess.run(
+                [str(args.executable.resolve()), "--theron-native-mouse"], env=env,
+                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+            if missing.returncode != 2 or "--theron-native-mouse requires" not in missing.stdout:
+                raise RuntimeError("Physical mouse option accepted without a native edition")
             launch(root / "TQUS.ccd", "us", True)
+            launch(root / "TQUS.ccd", "us", True, mouse=True)
             launch(root / "TQUS.ccd", "jp", False)
             upper = root / "upper"
             upper.mkdir()
@@ -67,7 +75,7 @@ def main():
             (invalid / "Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip").symlink_to(
                 args.zip.resolve())
             launch(invalid / "TQUS.ccd", "us", False)
-            print("PASS: explicit US CloneCD, region rejection, uppercase sidecars, invalid SUB with sibling ZIP")
+            print("PASS: explicit US CloneCD, mouse option, region rejection, uppercase sidecars, invalid SUB with sibling ZIP")
         finally:
             for fd in fds:
                 os.close(fd)

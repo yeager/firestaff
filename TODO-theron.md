@@ -3994,3 +3994,10 @@ and mouse movement, and a game-driven save and reload.
 Strict original JP and US replays reach $CF02 with the selected far-call
 frame. Adapt the child and nested returns to that frame. Native dungeon
 play, live controls and a game-driven save and reload remain unverified.
+
+## Continue the live selected child
+
+Strict JP and US cold replays still stop at $CF02. Resolve the live frame
+or code admission failure, then continue the source-owned startup path.
+Verify native dungeon entry, live keyboard and mouse controls, and a
+game-driven save and reload.

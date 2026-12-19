@@ -44314,15 +44314,18 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
             media.has_cue && media.paired_track01_track02)
             cue=media.cue_path;
         M11_TheronNativeOwner *native=m11_theron_native_open(
-            verifiedPath,verifiedMd5,cue,dataDir,savePath);
+            verifiedPath,verifiedMd5,cue,dataDir,savePath,
+            state->theronNativeMouseRequested != 0);
         if (!native) {
             fprintf(stderr,"Theron: authenticated native media unavailable\n");
             return 0;
         }
         int hud=state->showDebugHUD;
+        int nativeMouse=state->theronNativeMouseRequested;
         M11_GameView_Shutdown(state);
         M11_GameView_Init(state);
         state->showDebugHUD=hud;
+        state->theronNativeMouseRequested=nativeMouse;
         state->theronNativeFrontend=native;
         state->theronViewport=native->viewport;
         state->active=1;

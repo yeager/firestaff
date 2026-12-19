@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Add an optional physical PCE mouse for native Theron sessions with `--theron-native-mouse`. The standard pointer remains the default.
+
+- Preserve verified archive receipts when canonical DM2 members are missing or mismatched.
+
 - Bind explicitly selected authentic US Theron CloneCD descriptors to their own IMG and SUB companions.
 
 - Preserve explicitly selected authenticated JP Theron CUE companions and reject mismatched selections.

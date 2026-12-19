@@ -1808,3 +1808,27 @@ its authenticated caller frame. Strict original JP and US replays reach
 $CF02. The child continuation and interactive dungeon play remain open.
 The file-manager regression covers the successful lookup through the
 joy return and $40E1 dispatch to $45EB.
+
+## Selected startup frames and host input
+
+The $CF02 regression covers both the original caller frame and the deeper
+selected-slot frame for JP and US. It checks matching and mismatching branches
+and rejects corrupted stack bytes. The startup tile regression follows the
+original $6040 stream through the $422D call and $4230 return. These focused
+checks use authenticated Track 02 bytes with controlled caller state. Strict
+cold replays still stop at $CF02, before interactive dungeon entry.
+
+Native Attack bindings can use former movement aliases after those movement
+bindings are removed. The movement resolver leaves the rebound key for Button I
+in both held and edge input paths. The SDL relative-mouse helper owns only the
+mode it enables and releases it on pause, focus loss, overlays and close.
+The default native pointer route remains available.
+
+## Optional physical mouse
+
+Use `--theron-native jp --theron-native-mouse` or
+`--theron-native us --theron-native-mouse` with the selected original media.
+The option attaches the native PCE mouse after the firmware handoff. Without
+it, the standard pad and absolute host pointer remain the default. Relative
+SDL mode is owned only while the native mouse has focus. A missing native
+edition is rejected with exit code 2.

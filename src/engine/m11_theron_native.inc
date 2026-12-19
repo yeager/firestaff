@@ -106,7 +106,7 @@ static void m11_theron_native_close(M11_TheronNativeOwner *o)
 }
 static M11_TheronNativeOwner *m11_theron_native_open(
     const char *path,const char *md5,const char *cue,const char *data_dir,
-    const char *save_path)
+    const char *save_path,bool mouse)
 {
     if (!path || !md5 || strlen(md5)!=32 || !data_dir) return NULL;
     /* An explicit CUE owns its companions, even when a sibling ZIP exists. */
@@ -338,7 +338,7 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         .md5_02=md5,.md5_19=id19,.toc=&toc,.viewport=o->viewport,.audio_rate=44100,
         .storage={o->ram,8192,o->cd,262144,o->backup,2048,NULL,0,
             m11_theron_native_read,m11_theron_native_write,o},
-        .direct_start=true,.mouse=false,
+        .direct_start=true,.mouse=mouse,
         .cue=(jp && !packed) ? o->cue : NULL,.ccd=(jp || packed) ? NULL : o->ccd,
         .img=(jp || packed) ? NULL : o->img,
         .subchannel=packed_us ? o->zip.sub : subchannel,

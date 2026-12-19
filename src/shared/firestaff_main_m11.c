@@ -79,6 +79,7 @@ static void usage(FILE* out, const char* prog, int developer) {
             "  --theron-vdc-sat <path>        Authenticated 512-byte Theron HuC6270 SAT snapshot (requires VRAM/VCE/state)\n"
             "  --theron-vdc-io <path>         Atomic 65,536-write Theron VDC trace (requires VRAM/VCE/state/SAT)\n"
             "  --theron-native <us|jp>   Select a hash-verified native Track 02 edition from the data directory\n"
+            "  --theron-native-mouse       Attach the physical PCE mouse to that native session\n"
             "  --save <path>       Resume a validated save for --game\n"
             "  --csb-hint-oracle   Open Atari R1 CSB Utility Disk Hint Oracle (requires --data-dir; optional --save MINI.DAT)\n"
             "  --csb-utility-disk  Open the verified FM Towns CSB C06 Utility Disk\n"
@@ -964,6 +965,10 @@ int main(int argc, char** argv) {
             }
             continue;
         }
+        if (strcmp(a, "--theron-native-mouse") == 0) {
+            opts.theronNativeMouse = 1;
+            continue;
+        }
         if (strcmp(a, "--theron-native") == 0 && i + 1 < argc) {
             theronNative = argv[++i];
             if (!opts.gameId) {
@@ -1409,6 +1414,11 @@ int main(int argc, char** argv) {
 #else
         setenv("FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS", "1", 1);
 #endif
+    }
+
+    if (opts.theronNativeMouse && !theronNative) {
+        fprintf(stderr, "firestaff: --theron-native-mouse requires --theron-native us|jp\n");
+        return 2;
     }
 
     if (scanData) {

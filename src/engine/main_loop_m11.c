@@ -11267,6 +11267,7 @@ void M11_PhaseA_SetDefaultOptions(M11_PhaseA_Options* opts) {
     opts->retroAchievementsUser = NULL;
     opts->retroAchievementsToken = NULL;
     opts->retroAchievementsEndpoint = NULL;
+    opts->theronNativeMouse = 0;
 }
 
 static void m11_phase_a_advance_boot_probe_frames(M11_GameViewState* gameView,
@@ -16646,6 +16647,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         }
     }
     M11_GameView_Init(&gameView);
+    gameView.theronNativeMouseRequested = o->theronNativeMouse;
     gameView.fpsOverlayEnabled = menuState.settings.showFpsOverlay ? 1 : 0;
     if (o->showFpsOverlay) {
         gameView.fpsOverlayEnabled = 1;
@@ -17815,6 +17817,7 @@ native_end_return_to_menu:
                 (void)M12_StartupMenu_SetDM1HoCPresentedCaptureReceipt(&menuState, NULL);
                 M11_GameView_Shutdown(&gameView);
                 M11_GameView_Init(&gameView);
+                gameView.theronNativeMouseRequested = o->theronNativeMouse;
                 DM1_V1_PendingMotionQueue_ClearPc34Compat(
                     &pendingDm1V1MotionQueue);
                 M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
@@ -17950,6 +17953,7 @@ native_end_return_to_menu:
                     (void)M12_StartupMenu_SetDM1HoCPresentedCaptureReceipt(&menuState, NULL);
                     M11_GameView_Shutdown(&gameView);
                     M11_GameView_Init(&gameView);
+                    gameView.theronNativeMouseRequested = o->theronNativeMouse;
                     DM1_V1_PendingMotionQueue_ClearPc34Compat(
                         &pendingDm1V1MotionQueue);
                     M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
@@ -18135,6 +18139,7 @@ native_end_return_to_menu:
                             &menuState, NULL);
                         M11_GameView_Shutdown(&gameView);
                         M11_GameView_Init(&gameView);
+                        gameView.theronNativeMouseRequested = o->theronNativeMouse;
                         DM1_V1_PendingMotionQueue_ClearPc34Compat(
                             &pendingDm1V1MotionQueue);
                         M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,

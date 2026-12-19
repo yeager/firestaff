@@ -2690,3 +2690,10 @@ only. Active work is in `TODO.md` and `TODO-<game>.md`.
   pointer events at source coordinates 160,100 and retained the real CSB
   runtime receipt. This verifies scripted pointer-event delivery only, not a
   specific wall interaction.
+
+## 2026-12-19 — archive receipts and scanner test linkage
+
+Standalone scanner tests now link the Theron CloneCD dependency. The DM2
+DOS archive publisher checks both canonical member hashes before publishing
+their paths, preserving scanned receipts for renamed or incomplete archives.
+The focused ZIP tests and an authentic DOS archive scan passed.

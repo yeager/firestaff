@@ -105,6 +105,7 @@ typedef struct {
     const char* retroAchievementsUser;
     const char* retroAchievementsToken;
     const char* retroAchievementsEndpoint;
+    int theronNativeMouse; /* Explicit physical PCE mouse opt-in. */
 } M11_PhaseA_Options;
 
 void M11_PhaseA_SetDefaultOptions(M11_PhaseA_Options* opts);
