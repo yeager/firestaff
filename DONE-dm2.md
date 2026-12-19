@@ -1796,3 +1796,11 @@ failed-lift sound with a one-tick delay, priority `0x69` and volume `0xc8`.
 The runtime now passes those values in the compatibility queue's parameter
 order. The authentic DOS push/pull regressions continue to check party,
 creature and stamina outcomes. They do not prove audible sound playback.
+
+## DM2 wall and thrown-item sound arguments (2026-12-19)
+
+SKProject `SKWINDOS/dm2byf.cpp:1621-1638` and `dm2byh.cpp:453` pass
+delay, priority and volume to GEN2. The fixed-delay runtime wall and ordinary
+thrown-item callers now translate those arguments to the compatibility wrapper's
+priority, volume and delay order. Existing wall and projectile tests cover
+nearby gameplay paths; they do not prove this sound is queued or audible.

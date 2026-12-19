@@ -50,6 +50,9 @@ The failed-lift hero-noise request now passes the source's one-tick delay,
 `0x69` priority and `0xc8` volume to the compatibility queue in its actual
 parameter order. The original-media push/pull tests cover the gameplay path,
 but do not prove sound sample playback.
+Fixed-delay wall interaction and thrown-item sound requests now use the same
+wrapper ordering. Dynamic ornament, cloud and merchant sound callers still
+need source-by-source argument and playback verification.
 
 2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now
 requires a valid source damage-calculation receipt before it classifies the

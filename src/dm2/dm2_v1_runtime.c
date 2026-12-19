@@ -11905,7 +11905,7 @@ static void dm2_runtime_queue_ornate_activation_sound(
             (void)dm2_v1_sound_queue_noise_gen2(
                 &rt->sound_queue, (int8_t)category, (int8_t)decoration,
                 (int8_t)0x88, (int8_t)0xfe, noise_x, noise_y,
-                1, (int16_t)0x8c, (int16_t)0x80, &env, &sound);
+                (int16_t)0x8c, (int16_t)0x80, 1, &env, &sound);
         }
     }
 }
@@ -14414,7 +14414,7 @@ static int dm2_runtime_ornate_noise_timer(
     (void)dm2_v1_sound_queue_noise_gen2(
         &rt->sound_queue, (int8_t)category, (int8_t)decoration,
         (int8_t)0x88, (int8_t)0xfe, (int16_t)x, (int16_t)y,
-        1, (int16_t)0x8c, (int16_t)0x80, &sound_env, &sound_receipt);
+        (int16_t)0x8c, (int16_t)0x80, 1, &sound_env, &sound_receipt);
 
     {
         DM2_V1_SourceTimer next_timer = *timer;
@@ -22105,7 +22105,7 @@ static void dm2_runtime_queue_wall_switch_sound(
             (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
                 9, (int8_t)wall_index, (int8_t)0x88, (int8_t)0xfe,
                 (int16_t)game->party_x, (int16_t)game->party_y,
-                1, 0x8c, 0x80, &env, &sound);
+                0x8c, 0x80, 1, &env, &sound);
         }
     }
 }
@@ -26706,7 +26706,7 @@ static int dm2_runtime_ccm_creature_shoot(
         (void)dm2_v1_sound_queue_noise_gen2(
             &rt->sound_queue, (int8_t)item_cls1, (int8_t)item_cls2,
             (int8_t)0x86, (int8_t)0xfe, (int16_t)goal->x,
-            (int16_t)goal->y, 1, 0x6e, 0x80,
+            (int16_t)goal->y, 0x6e, 0x80, 1,
             &sound_env, &sound_receipt);
     }
 
