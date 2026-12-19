@@ -2714,11 +2714,19 @@ static TheronV1LoadedEntryResult loaded_loop_record_ready(
     } else if (off==5u) {
         if (!theron_v1_scene_cold_bus_write(b,0x3b33,0)) return THERON_LOADED_ENTRY_INVALID;
         c.pc+=3; n=5;
-    } else if (off==8u) {
+    } else if (jp && off==19u) {
+        if (!theron_v1_scene_cold_bus_read(b,0x3b33,&v))
+            return THERON_LOADED_ENTRY_INVALID;
+        compare(&c,v); c.pc+=3; n=5;
+    } else if (jp && off==22u) {
+        bool take=(c.p&1u)!=0;
+        c.pc=(uint16_t)(c.pc+2u+(take ? (int8_t)code[off+1u] : 0));
+        n=take ? 4 : 2;
+    } else if (off==8u || off==(jp ? 24u : 21u)) {
         uint16_t ret=(uint16_t)(c.pc+2u);
         if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
             return THERON_LOADED_ENTRY_INVALID;
-        c.pc=0xe063; n=7;
+        c.pc=off==8u ? 0xe063 : jp ? 0x51e4 : 0x51ae; n=7;
     } else return THERON_LOADED_ENTRY_INVALID;
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }

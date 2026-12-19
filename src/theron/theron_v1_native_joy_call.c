@@ -124,6 +124,8 @@ bool theron_v1_native_joy_call_step(TheronV1SceneColdMappedBus *b,
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x5cb5 &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x5d18 &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x5c96 &&
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x5049 &&
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x5042 &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x7558 &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x7556))
                 return false;

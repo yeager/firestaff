@@ -1694,6 +1694,40 @@ static void check_foreground_record_chain(FILE *f,bool jp)
     }
     assert(seen_restore==1 && cpu.pc==retry && cpu.sp==0xe0 && ram[4]==1);
     cpu=(TheronV1ColdCpu){.pc=jp?0x5025:0x501e,.sp=0xe0,.p=0};
+    /* Resume after the joy call with no input. The source compares the
+     * live work state before calling the record service. */
+    ram[0x228]=0; ram[0x1b33]=2; cd[base+0xfdd]=1;
+    cpu=(TheronV1ColdCpu){.pc=jp?0x504a:0x5043,.sp=0xe0,.p=0};
+    unsigned target=jp?0x51e4:0x51ae;
+    unsigned call=jp?0x5057:0x504d;
+    for (unsigned n=0;n<12 && cpu.pc!=call;n++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles);
+    }
+    assert(cpu.pc==call);
+    cd[base+(call-0x4000u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==call && cpu.sp==0xe0);
+    cd[base+(call-0x4000u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==target && cpu.sp==0xde);
+    assert(ram[0x1df]==(uint8_t)(call+2u) && ram[0x1e0]==(uint8_t)((call+2u)>>8));
+    /* Check the alternate comparison or wait branch. */
+    cpu=(TheronV1ColdCpu){.pc=jp?0x504a:0x5043,.sp=0xe0,.p=0};
+    ram[0x1b33]=jp?2:0; cd[base+0xfdd]=3;
+    unsigned branch=jp?0x504f:0x5048;
+    for (unsigned n=0;n<12;n++) {
+        if (n>0 && cpu.pc==branch) break;
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==branch && cpu.sp==0xe0);
+    if (jp) {
+        /* A source value above the live threshold retries the poll. */
+        for (unsigned n=0;n<3;n++)
+            assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cpu.pc==0x5047 && cpu.sp==0xe0);
+    }
+    cpu=(TheronV1ColdCpu){.pc=jp?0x5025:0x501e,.sp=0xe0,.p=0};
     /* A crossed stage return must fail before changing CPU or memory. */
     cpu.pc=jp?0x5025:0x501e;
     ram[0x1e1+10]^=1;
@@ -1709,6 +1743,10 @@ static void check_foreground_record_chain(FILE *f,bool jp)
     assert(cpu.pc==0xe063 && cpu.sp==0xde);
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==0xe49a);
+    cpu.pc=0xe503;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x504a : 0x5043) && cpu.sp==0xe0);
+    cpu.sp=0xde;
     cpu.pc=0xe063; ram[0x1e1+10]^=1;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==0xe063 && cpu.sp==0xde);
