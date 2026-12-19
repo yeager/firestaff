@@ -2,6 +2,7 @@
 #include "nexus_v1_title_texture_restore.h"
 #include "nexus_v1_title_scene_state.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_scene_resources.h"
 #include <limits.h>
 
 #include <stdlib.h>
@@ -268,5 +269,29 @@ done:
     free(level);
     free(dgn_copy);
     free(dm_copy);
+    return ok;
+}
+
+int nexus_v1_title_session_install_from_engine(Nexus_TitleScreen *title,
+    Nexus_V1_Engine *engine, const uint8_t *ram, size_t ram_size, int verified,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    const uint8_t *dm;
+    uint8_t *dgn;
+    size_t dm_size;
+    int dgn_size = 0, ok;
+    if (!title || !engine || !verified || !ram || ram_size != 0x100000u ||
+        !hardware || !camera_parent || !scene_parent || !state) return 0;
+    dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+    if (!dm) return 0;
+    dgn = nexus_v1_read_file(engine, "LEV00.DGN", &dgn_size);
+    if (!dgn || dgn_size <= 0) { free(dgn); return 0; }
+    ok = nexus_v1_title_session_install_from_source(title, dgn, (size_t)dgn_size,
+        dm, dm_size, ram, ram_size, verified, hardware, camera_parent, scene_parent,
+        state, capacity);
+    free(dgn);
     return ok;
 }

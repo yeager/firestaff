@@ -3883,6 +3883,27 @@ int main(int argc, char **argv)
                                                                         return 226;
                                                                 }
                                                                 nexus_v1_title_session_clear(&owned);
+                                                                {
+                                                                    const char *retail_dir = getenv("FIRESTAFF_NEXUS_RETAIL_DIRECTORY");
+                                                                    if (retail_dir && *retail_dir) {
+                                                                        Nexus_V1_Engine *engine = calloc(1, sizeof(*engine));
+                                                                        if (!engine || strlen(retail_dir) >= sizeof(engine->data_dir))
+                                                                            return 231;
+                                                                        engine->source = NEXUS_SRC_EXTRACTED;
+                                                                        strcpy(engine->data_dir, retail_dir);
+                                                                        if (!nexus_v1_title_session_install_from_engine(&owned,
+                                                                                engine, ram, 0x100000U, 1, &hw, parent,
+                                                                                parent, &state, limits) ||
+                                                                            !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                                &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                            memcmp(actual, expected, sizeof(actual)))
+                                                                            return 232;
+                                                                        nexus_v1_title_session_clear(&owned);
+                                                                        free(engine->saturn_motion_dm);
+                                                                        free(engine);
+                                                                        puts("Engine retail source installs the title session");
+                                                                    }
+                                                                }
                                                             }
                                                             puts("Owned title session matches the captured menu");
                                                         }

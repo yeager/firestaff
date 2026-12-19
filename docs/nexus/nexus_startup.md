@@ -3841,3 +3841,8 @@ and [VDP2 register definitions](https://www.infochunk.com/saturn/segahtml_en/har
 The source scene regression also renders with the command-derived geometry.
 Its VDP1 words and composed pixels match the existing source-scene rendering
 for the same state. Command ownership indices reflect the traced prefix.
+
+`nexus_v1_title_session_install_from_engine` reads LEV00.DGN through the
+engine's active media source and uses its authenticated DM.BIN cache. It
+installs the same owned session from the verified hardware and RAM inputs.
+The real-data regression exercises the extracted-file route.
