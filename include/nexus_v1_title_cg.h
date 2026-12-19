@@ -27,6 +27,7 @@ int nexus_v1_title_cg_render_tile(const uint8_t *data, int data_size,
  * This reconstructs the upload endpoint without modeling its timing. */
 #define NEXUS_TITLE_CG_MEMBER_BYTES 167968U
 #define NEXUS_TITLE_CG_VDP2_OFFSET 0x24000U
+int nexus_v1_title_cg_is_retail(const uint8_t *source, size_t source_size);
 int nexus_v1_title_cg_upload(const uint8_t *source, size_t source_size,
                              uint8_t *vram, size_t vram_size);
 

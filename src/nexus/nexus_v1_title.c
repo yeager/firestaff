@@ -1,4 +1,5 @@
 #include "nexus_v1_title.h"
+#include "nexus_v1_title_cg.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_res_corpus_receipt.h"
 #include "nexus_v1_title_sequence.h"
@@ -396,11 +397,19 @@ int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
             (void)nexus_v1_title_decode_mapd(
                 data + 0x0e278U, (size_t)size - 0x0e278U, cg,
                 cg_size > 0 ? (size_t)cg_size : 0U, title);
+            if (cg_size > 0 && nexus_v1_title_cg_is_retail(cg, (size_t)cg_size)) {
+                title->retail_title_cg = cg;
+                title->retail_title_cg_size = (size_t)cg_size;
+                cg = NULL;
+            }
             free(cg);
         }
         if (!nexus_title_retain_verified_menu_source(
                 title, data, size > 0 ? (size_t)size : 0U)) {
             free(data);
+            free(title->retail_title_cg);
+            title->retail_title_cg = NULL;
+            title->retail_title_cg_size = 0;
         }
         nexus_title_load_menu_layout(title, engine);
         return 0;
@@ -464,6 +473,12 @@ int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
 
     nexus_title_load_menu_layout(title, engine);
     nexus_ui_manager_free(&mgr);
+    if (title->retail_menu_source_bytes &&
+        nexus_v1_title_cg_is_retail(data, (size_t)size)) {
+        title->retail_title_cg = data;
+        title->retail_title_cg_size = (size_t)size;
+        data = NULL;
+    }
     free(data);
     return 0;
 }
@@ -478,6 +493,7 @@ void nexus_title_free(Nexus_TitleScreen *title) {
         title->decoded_map_pixels[map] = NULL;
     }
     free(title->retail_menu_nbg0_bitmap);
+    free(title->retail_title_cg);
     free(title->retail_menu_source_bytes);
     title->retail_menu_source_bytes = NULL;
     title->retail_menu_source_size = 0;

@@ -3693,6 +3693,22 @@ int main(int argc, char **argv)
                                                         if (!nexus_v1_title_host_render_configuration(
                                                                 &host_title, &state, expected, sizeof(expected)))
                                                             return 207;
+                                                        {
+                                                            const uint8_t *saved_cg = menu.title_cg;
+                                                            size_t saved_size = menu.title_cg_size;
+                                                            host_title.retail_title_cg = title_cg;
+                                                            host_title.retail_title_cg_size = (size_t)title_cg_size;
+                                                            menu.title_cg = NULL;
+                                                            menu.title_cg_size = 0;
+                                                            host.camera = camera;
+                                                            if (!nexus_v1_title_host_render_configuration(
+                                                                    &host_title, &state, actual, sizeof(actual)) ||
+                                                                memcmp(actual, expected, sizeof(actual))) return 213;
+                                                            menu.title_cg = saved_cg;
+                                                            menu.title_cg_size = saved_size;
+                                                            host_title.retail_title_cg = NULL;
+                                                            host_title.retail_title_cg_size = 0;
+                                                        }
                                                         host.camera = camera;
                                                         if (!nexus_v1_retail_title_menu_render_native_rgba(
                                                                 &host_title, &state, 0, actual, sizeof(actual)) ||

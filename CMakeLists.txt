@@ -797,6 +797,11 @@ target_include_directories(test_nexus_v1_title_cg_upload PRIVATE ${CMAKE_CURRENT
 add_test(NAME nexus_v1_title_cg_upload COMMAND test_nexus_v1_title_cg_upload)
 add_test(NAME nexus_v1_title_cg_upload_retail COMMAND test_nexus_v1_title_cg_upload --retail)
 set_tests_properties(nexus_v1_title_cg_upload_retail PROPERTIES SKIP_RETURN_CODE 77)
+add_executable(test_nexus_v1_title_load_retail tests/test_nexus_v1_title_load_retail.c)
+target_link_libraries(test_nexus_v1_title_load_retail PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_load_retail COMMAND test_nexus_v1_title_load_retail)
+set_tests_properties(nexus_v1_title_load_retail PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
 add_executable(test_nexus_v1_title_nbg0_source
     tests/test_nexus_v1_title_nbg0_source.c

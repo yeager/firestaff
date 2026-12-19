@@ -116,16 +116,26 @@ int nexus_v1_title_host_render(const Nexus_TitleScreen *title,
     Nexus_V1_TitlePresentationMode mode, uint8_t *rgba, size_t capacity)
 {
     Nexus_V1_TitleHostBinding *b;
+    Nexus_V1_TitleSceneMenuInput menu;
+    const Nexus_V1_TitleSceneMenuInput *bound_menu = NULL;
     Nexus_V1_TitleSceneRenderInput live_scene;
     const Nexus_V1_TitleSceneRenderInput *scene;
     int32_t direction[3];
     if (!title || !(b = title->scene_binding) || !title_host_reset_queue(b) ||
         !(scene = title_host_scene_for_pose(b, &live_scene, direction))) return 0;
+    if (mode == NEXUS_V1_TITLE_PRESENTATION_MENU && b->menu) {
+        menu = *b->menu;
+        if (!menu.title_cg && !menu.title_cg_size) {
+            menu.title_cg = title->retail_title_cg;
+            menu.title_cg_size = title->retail_title_cg_size;
+        }
+        bound_menu = &menu;
+    }
     return nexus_v1_title_present_rgba(mode, title, scene, b->workspace,
         &b->camera, b->position, b->angles, b->height_offset, b->vertical_step,
         b->dm, b->dm_size, b->camera_parent, b->scene_parent, b->transforms,
         b->transform_capacity, &b->camera, &b->window,
-        mode == NEXUS_V1_TITLE_PRESENTATION_MENU ? b->menu : NULL, rgba, capacity);
+        bound_menu, rgba, capacity);
 }
 
 int nexus_v1_title_host_render_configuration(const Nexus_TitleScreen *title,
@@ -134,15 +144,23 @@ int nexus_v1_title_host_render_configuration(const Nexus_TitleScreen *title,
     Nexus_V1_TitleHostBinding *b;
     Nexus_V1_TitleSceneRenderInput live_scene;
     const Nexus_V1_TitleSceneRenderInput *scene;
+    const uint8_t *title_cg;
+    size_t title_cg_size;
     int32_t direction[3];
     if (!title || !(b = title->scene_binding) || !b->menu ||
         !title_host_reset_queue(b) ||
         !(scene = title_host_scene_for_pose(b, &live_scene, direction))) return 0;
+    title_cg = b->menu->title_cg;
+    title_cg_size = b->menu->title_cg_size;
+    if (!title_cg && !title_cg_size) {
+        title_cg = title->retail_title_cg;
+        title_cg_size = title->retail_title_cg_size;
+    }
     return nexus_v1_title_present_configuration_rgba(title, state, scene, b->workspace,
         &b->camera, b->position, b->angles, b->height_offset, b->vertical_step,
         b->dm, b->dm_size, b->camera_parent, b->scene_parent, b->transforms,
-        b->transform_capacity, &b->camera, &b->window, b->menu->title_cg,
-        b->menu->title_cg_size, rgba, capacity);
+        b->transform_capacity, &b->camera, &b->window, title_cg,
+        title_cg_size, rgba, capacity);
 }
 
 int nexus_v1_title_host_render_menu(const Nexus_TitleScreen *title,

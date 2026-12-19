@@ -4,6 +4,7 @@
 #include "nexus_v1_movement.h"
 #include "nexus_v1_title.h"
 #include "nexus_v1_title_nbg0_source.h"
+#include "nexus_v1_title_cg.h"
 #include "nexus_v1_title_menu_layout.h"
 #include <stdint.h>
 #include <stdlib.h>
@@ -735,7 +736,9 @@ int main(void)
                     (live_title->retail_menu_source_region ==
                          NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
                      (!live_title->retail_menu_layout_valid ||
-                      !live_title->retail_menu_nbg0_bitmap))) {
+                      !live_title->retail_menu_nbg0_bitmap ||
+                      !nexus_v1_title_cg_is_retail(live_title->retail_title_cg,
+                          live_title->retail_title_cg_size)))) {
                     fprintf(stderr, "Title load result=%d region=%d\n", title_load_result,
                             live_title ? live_title->retail_menu_source_region : -1);
                     if (live_title) nexus_title_free(live_title);
