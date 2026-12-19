@@ -762,3 +762,19 @@ indexed textures, palette address. This is a geometry and descriptor
 comparison. It does not establish the command's execution order or unique
 ownership when another source face has identical geometry. Run
 `ctest -R nexus_cold_game_grid_projection` with the same evidence variables.
+
+## Cold-boot scene queue
+
+The native scene renderer generates 138 textured packets for the cold-boot
+New Game view. All 138 match the Ymir packets in order, including texture,
+corners, shading and packet fields. The rendered VDP1 viewport and composed
+RGB frame also match the captured display. The test binds captured texture,
+lighting and display state and does not establish a live producer for them.
+
+Run `ctest -R nexus_cold_game_scene_queue` with
+`FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR`,
+`FIRESTAFF_NEXUS_DATA_DIR` and
+`FIRESTAFF_NEXUS_COLD_GAME_REFERENCE_DIR` set. The reference directory
+contains the retained `title-hud-evidence`, `title-texture-evidence`,
+`japanese-retail` and `frame300-scene` fixtures used by the shared scene
+regression. All inputs are hash checked.

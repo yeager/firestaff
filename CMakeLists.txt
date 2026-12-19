@@ -76806,6 +76806,13 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_title_scene_project_real
         tests/test_nexus_title_scene_project_real.c)
     target_link_libraries(test_nexus_title_scene_project_real PRIVATE firestaff_nexus)
+    add_test(NAME nexus_cold_game_scene_queue
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_scene_queue.py
+            $<TARGET_FILE:test_nexus_title_scene_project_real>)
+    set_tests_properties(nexus_cold_game_scene_queue PROPERTIES
+        LABELS "nexus;scene;projection;vdp1;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_test(NAME nexus_title_scene_project_real
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_title_scene_project_real.py
