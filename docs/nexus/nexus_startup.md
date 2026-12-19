@@ -3890,3 +3890,20 @@ media, `nexus_v1_m11_retail_title_menu` exercises the debug launcher through
 both keyboard and mouse New Game input. It checks source-scene readiness
 and camera movement after entering the dungeon. This validates the captured
 first-level handoff. Normal startup still requires a live scene producer.
+
+### Cold-boot New Game view cross-check
+
+A separate Japanese retail cold boot on TRV2 scheduled the BIOS date inputs,
+Start at capture frames 7000, 9000, 13000 and 15000, and A at 15505. The
+16000-frame run saved Ymir slot 7. A rendered 60-frame replay of that slot
+produced a PNG byte-identical to the retained `new-game.png` reference
+(`8ede95f1fd777eda69ebcfc91d0268194e501f145306eb1fc2971ed0113a2274`).
+The profile and trace remain on TRV2 under
+`/home/trv2/.codex-scratch/nexus-24h-20261216/ymir-cold-new-game-stat-v2-20261219`.
+The saved state SHA-256 is
+`07afb3c93c67fb503c02d494814f8f9729da2873508c793222aa01e3421a865f`.
+
+The bounded write trace reports 2,218 rows and zero drops. Its selected
+window contains clock increments, but no champion records or clock reset.
+The saved Work RAM has party count zero. This confirms the initial view and
+leaves party initialization and the normal-mode stat clock handoff unverified.
