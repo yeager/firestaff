@@ -51,7 +51,9 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplaySessionSeed *seed);
 /* Derive the camera, light, clipping, depth and material remap from the
  * verified active work RAM. Other scene and display inputs remain caller-owned.
- * The supplied seed must match the decoded palette and level header values. */
+ * The supplied seed contains the already loaded VDP1 VRAM and free-list head
+ * from the same capture. Descriptors and source uploads are verified before
+ * publication. The seed must match the decoded palette and level header. */
 int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
     const Nexus_V1_GameplaySessionSeed *seed,

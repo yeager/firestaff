@@ -2310,7 +2310,10 @@ int main(int argc, char **argv)
                                                                 if (root && *root) {
                                                                     char path[4096];
                                                                     int bytes, n;
-                                                                    uint8_t *work_ram;
+                                                                    uint8_t *work_ram, *captured_vram;
+                                                                    const uint8_t *previous_seed_vram = seed.vram;
+                                                                    uint32_t previous_seed_head = seed.allocator_head, captured_head;
+                                                                    int vram_bytes;
                                                                     uint8_t expected_registers[0x120];
                                                                     Nexus_V1_GameplaySceneState state, saved;
                                                                     Nexus_V1_ViewportSceneBinding *previous;
@@ -2340,11 +2343,41 @@ int main(int argc, char **argv)
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes) ||
                                                                         viewport.source_scene != previous) return 196;
                                                                     seed.palette_base ^= 8u;
+                                                                    n = snprintf(path, sizeof(path), "%s/vdp1-vram.bin", root);
+                                                                    if (n < 0 || (size_t)n >= sizeof(path) ||
+                                                                        !(captured_vram = load(path, &vram_bytes)) ||
+                                                                        vram_bytes != 0x80000 ||
+                                                                        !asset_memory_matches_md5(captured_vram, (size_t)vram_bytes,
+                                                                            "b42cf0a224ca5046c023a84fe42c6aaa")) return 202;
+                                                                    captured_head = longword(work_ram + 0x95248);
+                                                                    seed.vram = captured_vram;
+                                                                    seed.allocator_head = captured_head;
                                                                     memcpy(expected_registers, binding.scene->display->registers,
                                                                         sizeof(expected_registers));
                                                                     if (!nexus_v1_vdp2_scene_registers_from_shadow(work_ram,
                                                                             (size_t)bytes, 1, expected_registers,
                                                                             sizeof(expected_registers))) return 200;
+                                                                    work_ram[0x4be44 + (size_t)state.material_base * 10u] ^= 1u;
+                                                                    if (nexus_v1_gameplay_session_install_from_work_ram(
+                                                                            engine, &binding, &seed, work_ram, (size_t)bytes) ||
+                                                                        viewport.source_scene != previous) return 204;
+                                                                    work_ram[0x4be44 + (size_t)state.material_base * 10u] ^= 1u;
+                                                                    work_ram[0x9524b] ^= 1u;
+                                                                    if (nexus_v1_gameplay_session_install_from_work_ram(
+                                                                            engine, &binding, &seed, work_ram, (size_t)bytes) ||
+                                                                        viewport.source_scene != previous) return 205;
+                                                                    work_ram[0x9524b] ^= 1u;
+                                                                    {
+                                                                        size_t image = (size_t)(((unsigned)work_ram[0x4be44 +
+                                                                            (size_t)state.material_base * 10u] << 8) |
+                                                                            work_ram[0x4be45 + (size_t)state.material_base * 10u]) * 8u;
+                                                                        if (image >= (size_t)vram_bytes) return 206;
+                                                                        captured_vram[image] ^= 1u;
+                                                                        if (nexus_v1_gameplay_session_install_from_work_ram(
+                                                                                engine, &binding, &seed, work_ram, (size_t)bytes) ||
+                                                                            viewport.source_scene != previous) return 207;
+                                                                        captured_vram[image] ^= 1u;
+                                                                    }
                                                                     if (!nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes))
                                                                         return 197;
@@ -2362,6 +2395,9 @@ int main(int argc, char **argv)
                                                                         memcmp(viewport.source_scene->scene->display->registers,
                                                                             expected_registers, sizeof(expected_registers)))
                                                                         return 201;
+                                                                    free(captured_vram);
+                                                                    seed.vram = previous_seed_vram;
+                                                                    seed.allocator_head = previous_seed_head;
                                                                     memset(work_ram, 0, (size_t)bytes);
                                                                     free(work_ram);
                                                                     nexus_viewport_render(&viewport, engine);

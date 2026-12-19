@@ -33,15 +33,22 @@ follows the player on subsequent frames. Other captured light profiles remain
 explicit overrides.
 The installation also materializes the VDP2 register shadows into session-owned
 storage. The work RAM can be released after installation.
+This entry point restores an already loaded VDP1 bank from the supplied VRAM
+snapshot. It checks the free-list head against work RAM, validates the free
+list and checks every descriptor, image and palette against the retail DGN.
+The ordinary installation entry point instead loads a bank into a pre-load
+allocator seed. A released capture can expose additional free spans and does
+not necessarily reproduce the original allocation order.
 The caller still establishes the same-scene ownership of the work RAM,
 allocator seed and display resources. The helper does not establish that
 ownership from a memory image alone.
 
 The optional integration case uses
 `FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
-It checks installation, mismatched palette rejection and rendering after the
-input RAM is released. Its display and allocator fixtures remain independent
-of the New Game capture, so it does not establish full-frame parity.
+It checks installation from captured VDP1 VRAM, rejection of mismatched
+descriptors, free-list heads, texture bytes and palettes, and rendering after
+the input RAM is released. Its VDP2 display fixture remains independent of
+the New Game capture, so it does not establish full-frame parity.
 
 Level replacement, failed loads, and shutdown retire owned sessions. The
 viewport stays closed to rendering until another binding is installed.

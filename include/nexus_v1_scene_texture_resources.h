@@ -14,6 +14,12 @@ typedef struct Nexus_V1_SceneTextureResources Nexus_V1_SceneTextureResources;
 Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create(
     const uint8_t *vram, size_t size, uint32_t head, uint32_t palette_base);
 void nexus_v1_scene_texture_resources_destroy(Nexus_V1_SceneTextureResources *resources);
+/* Return the current VDP1 free-list head in Saturn bus address units. */
+/* Restore a captured, already loaded bank. Every descriptor and uploaded
+ * image and palette must match the verified source and VRAM image. */
+int nexus_v1_scene_texture_resources_restore(Nexus_V1_SceneTextureResources *resources,
+    const uint8_t *dgn, size_t dgn_size, int verified, const uint8_t *header,
+    size_t header_size, const uint8_t *descriptors, size_t descriptor_size);
 
 /* Replace the previous level's allocations with the verified DGN bank.
  * The header contains the live palette and material base words used by the

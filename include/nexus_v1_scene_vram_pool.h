@@ -11,4 +11,7 @@ int nexus_v1_scene_vram_allocate(uint8_t *vram, size_t size,
     uint32_t *head, uint16_t blocks, uint32_t *offset);
 int nexus_v1_scene_vram_release(uint8_t *vram, size_t size,
     uint32_t *head, uint32_t offset, uint16_t blocks);
+/* Check that a bounded byte range does not intersect the valid free list. */
+int nexus_v1_scene_vram_range_outside_free_list(const uint8_t *vram, size_t size,
+    uint32_t head, uint32_t offset, uint32_t bytes);
 #endif
