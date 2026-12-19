@@ -519,7 +519,10 @@ int nexus_v1_vdp1_capture_composite_mode1(
         nexus_v1_vdp1_texture_command_parse(input->command,
             input->command_size, &command) != 0 || !command.texture_command ||
         command.colour_mode != 1U || !command.texture_source_range_valid ||
-        ((command.draw_mode & UINT16_C(0x0400)) != 0U &&
+        /* A verified all-zero transparent source cannot write pixels,
+         * so its clip rectangle is immaterial to this no-op receipt. */
+        (!input->transparent_capture_noop_verified &&
+         (command.draw_mode & UINT16_C(0x0400)) != 0U &&
          !input->user_clip_state_verified) ||
         command.texture_byte_count != (uint32_t)input->texture_span_size ||
         (!input->transparent_capture_noop_verified &&
