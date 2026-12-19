@@ -8491,11 +8491,13 @@ static void expect_csb_native_eye_vblank_wait(M11_GameViewState *view)
     (void)M11_GameView_HandlePointerButtonRelease(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
     M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 20);
     expect_true(!view->dm1EyeDelayPending && !view->v1EyePressActive &&
-                !view->dm1SourcePointerHidden && !view->dm1IgnoreMouseMovements,
+                !view->dm1SourcePointerHidden && !view->dm1IgnoreMouseMovements &&
+                !view->dialogOverlayActive,
                 "CSB native F0352 processes early release after the source wait");
     (void)M11_GameView_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
     M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 160);
-    expect_true(!view->dm1EyeDelayPending && view->v1EyePressActive,
+    expect_true(!view->dm1EyeDelayPending && view->v1EyePressActive &&
+                !view->dialogOverlayActive,
                 "CSB native F0352 opens the held panel on the eighth VBlank");
     (void)M11_GameView_HandlePointerButtonRelease(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
     (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);

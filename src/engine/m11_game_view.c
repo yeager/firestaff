@@ -83993,11 +83993,12 @@ static int m11_draw_v1_eye_panel_body(M11_GameViewState* state) {
             state->v1ScrollPanelThing = THING_NONE;
         }
 
-        /* F31 C071 owns the C101 inventory surface through F0352/F0353.
+        /* CSB C071 owns the native inventory surface through F0352/F0353.
          * A host dialog would intercept the next pointer command even after
-         * the eye release restored C017. */
+         * the eye release restored C017 on ST, Amiga or F31. */
         if (!(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-              m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)))
+              (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+               m11_csb_native_eye_vblank_profile((const CSB_V1_BootProfile *)state->csbBootProfile))))
             M11_GameView_ShowDialogOverlay(state, state->inspectTitle);
         m11_set_status(state, "INSPECT", itemName);
         return 1;
