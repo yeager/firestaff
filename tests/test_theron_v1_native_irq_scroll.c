@@ -1623,6 +1623,54 @@ static void check_list_terminator(FILE *f,bool jp)
     free(cd);
 }
 
+
+/* Foreground selector's record mismatch retains the stream pointer and
+ * regional stage frame beneath the return address. Use original track bytes
+ * for the complete instruction sequence and exercise the mismatch loop. */
+static void check_foreground_record_chain(FILE *f,bool jp)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned base=(0x80-0x68)*8192;
+    for (unsigned addr=0x4000;addr<0x6000;addr++) {
+        unsigned u=jp ? 1226u*2048u+326u+addr-0x5946u : 0x260000u+addr;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(cd+base+addr-0x4000u,1,1,f)==1);
+    }
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    /* Raw return words and saved stream pointer from the foreground caller. */
+    const uint8_t stack[]={jp?0x71:0xf7,jp?0x59:0x58,jp?0x49:0xcf,jp?0x59:0x58,
+        0x79,0xec,jp?0x5a:0xe0,jp?0x57:0x56,0x79,0x3a,0x70,0x46,
+        0xbc,0x42,0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    memcpy(ram+0x1e1,stack,sizeof stack);
+    ram[0xf8]=0x44; ram[0xf9]=0x81;
+    TheronV1ColdCpu cpu={.pc=jp?0x5025:0x501e,.sp=0xe0,.p=0};
+    const uint16_t jpath[]={0x5025,0x5097,0x502d,0x5030,0x50a2,0x5033,
+        0x50cc,0x5038,0x50df,0x503d,0x503f,0x5042,0x505a};
+    const uint16_t upath[]={0x501e,0x5085,0x5026,0x5029,0x5088,0x502c,
+        0x50a6,0x5031,0x50b3,0x5036,0x5038,0x503b,0x5050};
+    const uint16_t *path=jp?jpath:upath;
+    unsigned next=1,cycles=0;
+    for (unsigned n=0;n<100 && next<sizeof jpath/sizeof jpath[0];n++) {
+        if (theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"record cross failed pc=%04x sp=%02x step=%u\n",cpu.pc,cpu.sp,n);
+            abort();
+        }
+        assert(cycles);
+        if(cpu.pc==path[next]) ++next;
+    }
+    assert(next==sizeof jpath/sizeof jpath[0] && cpu.sp==0xe0);
+    /* A crossed stage return must fail before changing CPU or memory. */
+    cpu.pc=jp?0x5025:0x501e;
+    ram[0x1e1+10]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp?0x5025:0x501e) && cpu.sp==0xe0);
+    free(cd);
+}
 static void check_track_identity(const char *path,const char *md5)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -1638,6 +1686,7 @@ static void check(const char *path,unsigned sector)
     check_track_identity(path,sector==0x4d0 ? THERON_TRACK02_MD5_JP_BIN :
         THERON_TRACK02_MD5_US_BIN);
     FILE *f=fopen(path,"rb"); assert(f);
+    check_foreground_record_chain(f,sector==0x4d0);
     check_list_terminator(f,sector==0x4d0);
     check_stage_tails(f,sector==0x4d0);
     check_stage_34e1(f,sector==0x4d0);

@@ -1287,6 +1287,10 @@ The display countdown and toggle now execute through $5D0E (JP) or
 $5C8C (US), including both countdown branches. A chained original-media
 test follows setup, copy and countdown with the same live stack. The
 foreground record-cross routine also accepts the selector's call frame.
+The foreground record chain checks the nested $3A79 and $4670 frames.
+The display toggle executes the source graphics prefix until the nested
+scale call or graphics return. The JP/US tests verify both toggle entries,
+the mapped code and the saved call frames.
 
 Pausing the native view or opening the graphics popup freezes the host
 deadline clock. Resuming preserves the remaining frame time without
@@ -1309,3 +1313,4 @@ python3 scripts/verify_theron_pcrecomp_projection.py \
 
 Node.js and a [pcrecomp checkout](https://github.com/yeager/pcrecomp) are
 required for this optional check. The native runtime has no pcrecomp dependency.
+The converter was checked at commit `6d55c2b293c657fb37ef3bd559e7e206ee1915b6`.
