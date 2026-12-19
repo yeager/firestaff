@@ -1843,3 +1843,7 @@ dungeon movement or game-driven save and reload has been verified.
 Incremental scanout reads horizontal timing at the first active draw.
 Blanking changes can resize the staging raster within its capacity and
 non-overlap contract. Active-line changes remain unsupported.
+
+The original JP and US ZIP native stage tests pass through the recorded
+input path to $48AE. The strict cold replay remains at the later far-call
+boundary described above. These checks cover separate startup paths.
