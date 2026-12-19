@@ -15321,3 +15321,8 @@ The bank-$80 source now follows the pad check, CD subchannel return,
 fade and timed delay to the stream advance. Focused JP/US source tests
 cover the caller frames and branch outcomes. Native PSG tests cover the
 shared waveform latch and reset counter timing.
+
+The native startup follows the bank-$81 indirect target into the bank-$80
+stub, including AD_STOP, CD_FADE and the CD_PAUSE caller. Original JP/US
+tests cover the mapped code, caller frames, zero-page setup and next CD_SEEK
+handoff. The native pointer fallback test covers leave and reentry while held.

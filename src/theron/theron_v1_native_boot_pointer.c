@@ -1335,6 +1335,10 @@ bool theron_v1_native_stage_call_owns(uint16_t pc)
     switch(pc) {
     case 0x4319: case 0x431b: case 0x431c: case 0x431e: case 0x431f:
     case 0x4322: case 0x4324: case 0x4325: case 0x4327: case 0x4328:
+    case 0x61c4: case 0x401e: case 0x401f:
+    case 0x4022: case 0x4023: case 0x4026:
+    case 0x4029: case 0x402c: case 0x40ae: case 0x40b0:
+    case 0x40b2: case 0x40b4: case 0x40b6:
         return true;
     default: return false;
     }
@@ -1342,6 +1346,93 @@ bool theron_v1_native_stage_call_owns(uint16_t pc)
 bool theron_v1_native_stage_call_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* After CD_PAUSE, the bank-$80 stub calls $40AE to initialize
+     * the three zero-page bytes, then calls CD_SEEK. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x4029u || cpu->pc==0x402cu ||
+         cpu->pc==0x40aeu || cpu->pc==0x40b0u || cpu->pc==0x40b2u ||
+         cpu->pc==0x40b4u || cpu->pc==0x40b6u)) {
+        static const uint8_t call[]={0x20,0xae,0x40,0x20,0x0c,0xe0};
+        static const uint8_t init[]={0xa9,0x02,0x85,0xfe,0x64,0xfd,0x64,0xfc,0x60};
+        bool inner=cpu->pc>=0x40aeu && cpu->pc<=0x40b6u;
+        uint8_t v;
+        if ((cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+            b->mpr[2]!=0x80 || b->mpr[3]!=0x81 || b->mpr[4]!=0x69 ||
+            b->mpr[5]!=0x6a || b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+            (inner && !stage_zero_frame(b,cpu->sp,0,0x2b,0x40)) ||
+            !stage_zero_frame(b,cpu->sp,inner ? 2u : 0u,0x2a,0x43) ||
+            !theron_v1_native_stage_root_frame(b,cpu->sp,inner ? 6u : 4u))
+            return false;
+        for (unsigned i=0;i<sizeof call;i++)
+            if (!rd(b,(uint16_t)(0x4029u+i),&v) || v!=call[i]) return false;
+        for (unsigned i=0;i<sizeof init;i++)
+            if (!rd(b,(uint16_t)(0x40aeu+i),&v) || v!=init[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x4029: if (!boot_call(b,&c,0x402b,0x40ae)) return false; n=7; break;
+        case 0x402c: if (!boot_call(b,&c,0x402e,0xe00c)) return false; n=7; break;
+        case 0x40ae: c.a=2; nz(&c,c.a); c.pc=0x40b0; n=2; break;
+        case 0x40b0:
+            if (!wr(b,0x20fe,c.a)) return false;
+            c.pc=0x40b2; n=4; break;
+        case 0x40b2: case 0x40b4:
+            if (!wr(b,c.pc==0x40b2 ? 0x20fd : 0x20fc,0)) return false;
+            c.pc+=2; n=4; break;
+        default: if (!boot_return(b,&c,0x402b)) return false; n=7; break;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    /* The $401F AD_STOP returns to this bank-$80 stub. CD_FADE
+     * and CD_PAUSE retain their own System Card instruction owners. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x4022u || cpu->pc==0x4023u || cpu->pc==0x4026u)) {
+        static const uint8_t stub[]={0xea,0x20,0x42,0xe0,0x62,0x20,0x2d,
+            0xe0,0x20,0x18,0xe0};
+        uint8_t v;
+        if ((cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+            b->mpr[2]!=0x80 || b->mpr[3]!=0x81 || b->mpr[4]!=0x69 ||
+            b->mpr[5]!=0x6a || b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+            !stage_zero_frame(b,cpu->sp,0,0x2a,0x43)) return false;
+        for (unsigned i=0;i<sizeof stub;i++)
+            if (!rd(b,(uint16_t)(0x401eu+i),&v) || v!=stub[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        if (c.pc==0x4022u) { c.a=0; ++c.pc; n=2; } /* CLA preserves P */
+        else if (c.pc==0x4023u) {
+            if (!boot_call(b,&c,0x4025,0xe02d)) return false;
+            n=7;
+        } else {
+            if (!boot_call(b,&c,0x4028,0xe018)) return false;
+            n=7;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    /* The stage stream can select bank $81:$61C4. Both original
+     * editions contain JMP $401E there, in bank $80's startup stub.
+     * Its $432A return word was pushed by $4319, not by a JSR here. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x61c4u || cpu->pc==0x401eu || cpu->pc==0x401fu)) {
+        static const uint8_t jump[]={0x4c,0x1e,0x40};
+        static const uint8_t stub[]={0xea,0x20,0x42,0xe0};
+        uint8_t v;
+        if ((cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+            b->mpr[2]!=0x80 || b->mpr[3]!=0x81 || b->mpr[7]!=0 ||
+            !stage_zero_frame(b,cpu->sp,0,0x2a,0x43)) return false;
+        for (unsigned i=0;i<sizeof jump;i++)
+            if (!rd(b,(uint16_t)(0x61c4u+i),&v) || v!=jump[i]) return false;
+        for (unsigned i=0;i<sizeof stub;i++)
+            if (!rd(b,(uint16_t)(0x401eu+i),&v) || v!=stub[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        if (c.pc==0x61c4u) { c.pc=0x401e; n=4; }
+        else if (c.pc==0x401eu) { c.pc=0x401f; n=2; }
+        else {
+            if (!boot_call(b,&c,0x4021,0xe042)) return false;
+            n=7;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     static const uint8_t code[]={0xa5,0x1c,0x48,0xa5,0x1d,0x48,0x20,0xb9,
         0x41,0xa9,0x43,0x48,0xa9,0x2a,0x48,0x6c,0x1c,0x20};
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||

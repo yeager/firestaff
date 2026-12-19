@@ -18771,7 +18771,11 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (theron_v1_native_stage_install_owns(cpu->pc))
         return theron_v1_native_stage_install_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
-    if (theron_v1_native_stage_call_owns(cpu->pc))
+    if (theron_v1_native_stage_call_owns(cpu->pc) &&
+        ((cpu->pc!=0x4022u && cpu->pc!=0x4023u && cpu->pc!=0x4026u &&
+          cpu->pc!=0x4029u && cpu->pc!=0x402cu &&
+          !(cpu->pc>=0x40aeu && cpu->pc<=0x40b6u)) ||
+         (b && b->mpr[2]==0x80u && b->mpr[3]==0x81u)))
         return theron_v1_native_stage_call_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (theron_v1_native_stage_one_owns(cpu->pc))

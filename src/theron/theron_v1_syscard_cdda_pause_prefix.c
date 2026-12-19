@@ -55,6 +55,17 @@ bool theron_v1_syscard_cdda_pause_caller(TheronV1SceneColdMappedBus *b,uint8_t s
         return true;
     }
     if (b->mpr[2]==0x80u) {
+        /* The bank-$81 $61C4 stub calls CD_PAUSE directly after
+         * returning from CD_FADE. Its older $432A frame remains below. */
+        if (raw==0x4028u && b->mpr[3]==0x81u && b->mpr[4]==0x69u &&
+            b->mpr[5]==0x6au && b->mpr[6]==0x6bu &&
+            frame(b,sp,off+2u,0x432au) &&
+            theron_v1_native_stage_root_frame(b,sp,off+6u)) {
+            static const uint8_t call[]={0x20,0x18,0xe0};
+            for (unsigned i=0;i<sizeof call;i++)
+                if (!rd(b,(uint16_t)(0x4026u+i),&op) || op!=call[i]) return false;
+            return true;
+        }
         static const uint8_t code[]={0xa5,0x1c,0x48,0xa5,0x1d,0x48,0x20,
             0xb9,0x41,0xa9,0x43,0x48,0xa9,0x2a,0x48,0x6c,0x1c,0x20};
         if (raw!=0x432au || b->mpr[3]!=0x81u || b->mpr[4]!=0x69u ||

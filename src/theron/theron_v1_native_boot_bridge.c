@@ -16,6 +16,7 @@
 #include "theron_v1_native_irq_vdc.h"
 #include "theron_v1_native_cdda.h"
 #include "theron_v1_syscard_cdda_fade.h"
+#include "theron_v1_syscard_ad_stop.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_syscard_cdda_play_handshake.h"
@@ -674,6 +675,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         TheronV1CpuIrqSample s; bool handled=false;
         TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
         if (handled) return q;
+        /* AD_STOP is a source-owned System Card routine. Keep IRQ sampling
+         * above this step and drain each instruction before the next one. */
+        if (b->phase==BOOT_LOADED && (h->cpu.pc==0xe042u ||
+            (h->cpu.pc>=0xf6c1u && h->cpu.pc<=0xf6dau))) {
+            unsigned cycles=0;
+            uint8_t previous=h->cpu.p;
+            TheronV1AdStopResult r=theron_v1_syscard_ad_stop_step(&h->bus,&h->cpu,&cycles);
+            if (r==THERON_AD_STOP_INVALID) return boundary(b,0);
+            b->previous=previous;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* A loaded routine may return to the game-owned main loop.
          * MPR2 distinguishes it from the startup loader at the same PC. */
         if (b->phase==BOOT_LOADED && h->cpu.pc==0x4050u &&
