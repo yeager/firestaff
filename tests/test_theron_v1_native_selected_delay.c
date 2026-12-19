@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_native_loaded_entry.h"
 
@@ -158,10 +159,41 @@ static void run(const char *path,const char *md5,bool jp)
     assert(theron_v1_scene_cold_bus_write(&b,0x4fde,1));
     assert(step(&b,&post)==5); assert(step(&b,&post)==4);
     assert(step(&b,&post)==5 && post.pc==(jp ? 0x597d : 0x5903));
+    /* Keep this caller-path exercise isolated from subsequent fixtures. */
+    uint8_t ram_snapshot[8192], *cd_snapshot=malloc(262144), vdc_snapshot[4];
+    assert(cd_snapshot);
+    memcpy(ram_snapshot,ram,8192); memcpy(cd_snapshot,cd,262144);
+    memcpy(vdc_snapshot,vdc,sizeof vdc);
     TheronV1ColdCpu call=post;
     assert(step(&b,&post)==7 && post.pc==(jp ? 0x553f : 0x54c5));
     post=call; post.pc=jp ? 0x5977 : 0x58fd;
     assert(step(&b,&post)==7 && post.pc==(jp ? 0x5141 : 0x510b));
+    for (unsigned i=0;i<64u && post.pc!=(jp ? 0x514d : 0x5117);i++)
+        (void)step(&b,&post);
+    /* The wrapper leaves the two descriptor bytes above its caller. */
+    assert(post.pc==(jp ? 0x514d : 0x5117) && post.sp==0xbc);
+    assert(step(&b,&post)==5);
+
+    /* Post-11 second pair and gate retain the outer foreground frame. */
+    TheronV1ColdCpu gate={.pc=jp ? 0x555d : 0x54e3,.sp=0xc0};
+    frame(ram,gate.sp,0,jp ? 0x5982 : 0x5908);
+    frame(ram,gate.sp,2,jp ? 0x5949 : 0x58cf);
+    frame(ram,gate.sp,6,jp ? 0x575a : 0x56e0);
+    frame(ram,gate.sp,8,0x3a79); frame(ram,gate.sp,10,0x4315);
+    frame(ram,gate.sp,12,0x42bc); frame(ram,gate.sp,14,0x429c); frame(ram,gate.sp,16,0x4d60);
+    assert(theron_v1_scene_cold_bus_write(&b,0x4f9c,1));
+    assert(step(&b,&gate)==7); assert(step(&b,&gate)==2);
+    assert(step(&b,&gate)==7 && gate.pc==(jp ? 0x553f : 0x54c5));
+    unsigned pair_steps=0;
+    while (gate.pc!=(jp ? 0x5565 : 0x54eb) && pair_steps++<20u) (void)step(&b,&gate);
+    assert(gate.pc==(jp ? 0x5565 : 0x54eb));
+    assert(step(&b,&gate)==7 && gate.pc==(jp ? 0x54b3 : 0x5439));
+    assert(step(&b,&gate)==7);
+    ram[0x1c3]^=1; unsigned bad_cycles;
+    assert(theron_v1_native_loaded_entry_step(&b,&gate,&bad_cycles)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1c3]^=1;
+    memcpy(ram,ram_snapshot,8192); memcpy(cd,cd_snapshot,262144);
+    memcpy(vdc,vdc_snapshot,sizeof vdc); free(cd_snapshot);
     /* The direct retry-work caller has a single return word below
      * the selected-advance frame, followed by the foreground parent. */
     frame(ram,initial.sp,6,jp ? 0x5087 : 0x507a);
