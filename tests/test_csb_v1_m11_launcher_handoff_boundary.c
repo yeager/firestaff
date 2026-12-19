@@ -11236,6 +11236,7 @@ int main(void) {
         run_real_atari_st_launcher_handoffs_if_available();
         run_real_amiga31_selected_package_handoff_if_available();
         run_real_amiga35_selected_package_handoff_if_available();
+        run_real_amiga31_english_direct_handoff_if_available();
         run_real_amiga35_english_direct_handoff_if_available();
     } else {
         run_real_atari_st_launcher_handoffs_if_available();
