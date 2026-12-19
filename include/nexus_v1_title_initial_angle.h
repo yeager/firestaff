@@ -34,4 +34,11 @@ Nexus_V1_TitleEntryResult nexus_v1_title_entry_state_from_loader(
     const uint8_t *dm, size_t dm_size, const uint8_t *before, size_t before_size,
     const uint8_t *after_call, size_t after_size, uint32_t *output);
 
+/* Execute the bounded state-two byte copy in a complete low work RAM image.
+ * The caller owns the snapshot at 0601F138. Copies that cross the image
+ * boundary are unavailable. Failure leaves RAM and output unchanged. */
+Nexus_V1_TitleEntryResult nexus_v1_title_entry_state_apply_loader(
+    const uint8_t *dm, size_t dm_size, uint8_t *low_ram, size_t low_size,
+    uint32_t *output);
+
 #endif
