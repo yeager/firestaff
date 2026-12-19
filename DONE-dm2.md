@@ -1642,7 +1642,7 @@ body after eight runtime ticks and reduces eligible heroes' stamina. Five
 other arrow previews are blocked in this map pose without moving the party or
 body or changing stamina. A separate pending transaction is cancelled when
 the party pose changes before reentry; the DB4 body remains in place after 16
-ticks. Seven authentic-media tests and the data-free pending-state test pass.
+ticks. Ten authentic-media tests and the data-free pending-state test pass.
 The pointer positions for bottom sectors were corrected from offscreen y=200
 to onscreen y=160. A second in-memory party pose beside the same authentic
 DB4 body verifies pull arrows 3 and 4: each moves the body into the party's
@@ -1650,6 +1650,10 @@ old tile, steps the party to the source direction, and lowers eligible hero
 stamina after eight ticks. The fixture does not establish a campaign route,
 command-4 pull success, exact source countdown, RNG parity or complete
 record-chain integrity.
+An additional authentic-save test selects pull arrow 2 in that pose. After
+16 ticks, the blocked party step has left party position, facing and both
+body cells unchanged, while eligible heroes have paid lift stamina. This
+matches SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905`.
 
 ## DM2 DOS WIELD positive-hit fixture (2026-12-19)
 

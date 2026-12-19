@@ -37,8 +37,10 @@ stamina. The controlled party pose and stats are memory-only. All six zones
 are now exercised with onscreen pointer positions for this geometry. A second
 in-memory pose beside the same authentic DB4 body admits pull arrows 3 and 4:
 both move the body into the party's old cell and step the party after eight
-ticks. Pull arrow 2 is selected but has no move in that pose. Command 4 pull
-success, deterministic failed-lift and rejected-movement cases remain
+ticks. Pull arrow 2 is selected and charges lift stamina, but its party step
+is blocked: party pose and body cells remain unchanged after 16 ticks, as
+SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905` prescribe.
+Command 4 pull success and deterministic failed-lift cases remain
 open. References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 

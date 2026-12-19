@@ -34,7 +34,8 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
                                          int requested_arrow,
                                          int expect_blocked,
                                          int stale_pose,
-                                         int pull_fixture)
+                                         int pull_fixture,
+                                         int expect_move_blocked)
 {
     DM2_V1_BootProfile *profile;
     DM2_V1_BootStartupLaunch launch;
@@ -376,7 +377,7 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
     /* A source walk delay can leave the admitted click pending. Advance
      * source ticks and require the body/party postcondition, rather than
      * accepting an unchanged body as a successful arrow-1 test. */
-    for (int tick = 0; tick < 64 && !moved; ++tick) {
+    for (int tick = 0; tick < (expect_move_blocked ? 16 : 64) && !moved; ++tick) {
         if (creature_after != creature_before ||
             creature_destination != destination_before ||
             dm2_v1_runtime_get_party_x() != party_start_x ||
@@ -395,6 +396,36 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
             return 0;
         moved = creature_after == DM2_V1_RECORD_HANDLE_NULL &&
                 creature_destination == creature_before;
+    }
+    if (expect_move_blocked) {
+        if (moved || creature_after != creature_before ||
+            creature_destination != destination_before ||
+            dm2_v1_runtime_get_party_x() != party_start_x ||
+            dm2_v1_runtime_get_party_y() != party_start_y ||
+            dm2_v1_runtime_get_party_dir() != fixture_dir) {
+            fputs("FAIL: blocked pull moved the party or body\n", stderr);
+            return 0;
+        }
+        for (int h = 0; h < party_count; ++h) {
+            DM2_V1_RuntimeSourceHeroStateReceipt after;
+            if (!dm2_v1_runtime_get_source_hero_state((uint8_t)h, &after))
+                return 0;
+            if (before[h].cur_hp > 0 &&
+                before[h].cur_stamina > max_stamina[h] / 16) {
+                if (after.cur_stamina >= before[h].cur_stamina ||
+                    after.cur_stamina < 0) {
+                    fprintf(stderr, "FAIL: blocked pull stamina hero %d: %d -> %d\n",
+                            h, before[h].cur_stamina, after.cur_stamina);
+                    return 0;
+                }
+            } else if (after.cur_stamina != before[h].cur_stamina) {
+                fprintf(stderr, "FAIL: gated blocked pull changed hero %d stamina\n", h);
+                return 0;
+            }
+        }
+        printf("PASS: authentic SKSAVE0 pull arrow %d selected and charged stamina, but blocked party step kept party and DB4 body in place\n",
+               requested_arrow);
+        return 1;
     }
     int party_dx = dm2_v1_runtime_get_party_x() - party_start_x;
     int party_dy = dm2_v1_runtime_get_party_y() - party_start_y;
@@ -3655,11 +3686,15 @@ int main(int argc, char **argv)
         (argc == 3 &&
          (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-pull-arrow") == 0 ||
+          strcmp(argv[1], "--push-pull-real-media-blocked-move-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-stale-pose") == 0))) {
         int push_pull_arrow = 1;
+        int expect_move_blocked = argc == 3 &&
+            strcmp(argv[1], "--push-pull-real-media-blocked-move-arrow") == 0;
         int pull_fixture = argc == 3 &&
-            strcmp(argv[1], "--push-pull-real-media-pull-arrow") == 0;
+            (strcmp(argv[1], "--push-pull-real-media-pull-arrow") == 0 ||
+             expect_move_blocked);
         int push_pull_expect_blocked = 0;
         int push_pull_stale_pose = argc == 3 &&
             strcmp(argv[1], "--push-pull-real-media-stale-pose") == 0;
@@ -3667,7 +3702,8 @@ int main(int argc, char **argv)
             strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0;
         if (!(argc == 3 &&
               (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
-               pull_fixture || arrow_argument || push_pull_stale_pose)) &&
+               pull_fixture || arrow_argument ||
+               push_pull_stale_pose)) &&
             !(argc == 2 &&
               strcmp(argv[1], "--push-pull-real-media-only") == 0))
             return 2;
@@ -3685,7 +3721,8 @@ int main(int argc, char **argv)
         fputs("push/pull test mode entered\n", stderr);
         int push_pull_ok = dos_push_pull_real_media_check(
             &view, archive, framebuffer, push_pull_arrow,
-            push_pull_expect_blocked, push_pull_stale_pose, pull_fixture);
+            push_pull_expect_blocked, push_pull_stale_pose, pull_fixture,
+            expect_move_blocked);
         fprintf(stderr, "push/pull test mode returned %d\n", push_pull_ok);
         M11_GameView_Shutdown(&view);
         return push_pull_ok ? 0 : 1;
