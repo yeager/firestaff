@@ -5,8 +5,10 @@ and failed with `NO_TARGET_TILE`. Saved-map selection now requires a valid
 SKSAVE map owner; NEW GAME continues reading the mounted dungeon map. Verified
 with the authentic Amiga NEW GAME transition test (including open pit, stairs,
 creature movement and DB1 route), DOS pit runtime real-media test and DOS
-SKSAVE archive Resume real-media test. These checks cover the reported owner
-selection regression; broader platform and gameplay parity remains open.
+SKSAVE archive Resume real-media test. The shared pit/stairs/door/creature
+runtime also passes against Amiga, FM Towns and Macintosh media. These checks
+cover the reported owner selection regression across the tested editions;
+broader platform and gameplay parity remains open.
 
 2026-12-19 DM2 mobile creature goal handoff: the production
 `dm2_runtime_ccm_ai_goal` previously accepted only strategies marked static,
