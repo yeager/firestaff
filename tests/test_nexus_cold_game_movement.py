@@ -8,6 +8,21 @@ import subprocess
 import sys
 import tempfile
 
+TURNS = {
+    ("left", False): (
+        "24cd7e5e192388d419150447096962cc91f1191aefd9b360ffbbc6ff6e229a49",
+        "32f8c4be49df39a871ff311775158cc8161a193ec183554b35d2b8e7de289bda"),
+    ("left", True): (
+        "f733443515d0216d4d09d8cdb27533e5c7f8aaa847e8096132bf70f0d13e83cf",
+        "8476f2af03c5d38df637834b34ea189c5caa841008d561e456f2afc77b5224ab"),
+    ("right", False): (
+        "365a599e89886513707f95047d1add3b2eb42521f6ab6cbb82f3076de3e3a4dc",
+        "f19a32192f793d2107f51ad55b3c7fcb77e6e19e6e8bbc0aac543b1ce8160e7a"),
+    ("right", True): (
+        "d8d93ccde9f98266b869d012272e56cd83662592333dd85337546290ed3d11ce",
+        "37ba7697cdc012478fe735a69b5adcf196006943e6da30fd878c2e2a192ea9da"),
+}
+
 FILES = {
     "wram-hi.bin": "e1dd86594e0e9db7358a6a38cce86aa69d1d67a5207bc976a6aab1cd85986940",
     "smpc-input-trace.csv": "80999531bd22dd928d772ed99e8f687821b91e97c2e28cd3944d30577496876b",
@@ -15,20 +30,30 @@ FILES = {
 
 
 def main():
-    long_run = len(sys.argv) == 3 and sys.argv[2] == "--long"
-    variable = ("FIRESTAFF_NEXUS_COLD_GAME_UP_LONG_DUMP_DIR" if long_run else
+    mode = sys.argv[2] if len(sys.argv) == 3 else ""
+    if len(sys.argv) not in (2, 3) or mode not in ("", "--long", "--left", "--left-long",
+                                                     "--right", "--right-long"):
+        return 2
+    long_run = mode.endswith("long")
+    turn = "left" if mode.startswith("--left") else "right" if mode.startswith("--right") else None
+    variable = (f"FIRESTAFF_NEXUS_COLD_GAME_{turn.upper()}_{'LONG_' if long_run else ''}DUMP_DIR"
+                if turn else "FIRESTAFF_NEXUS_COLD_GAME_UP_LONG_DUMP_DIR" if long_run else
                 "FIRESTAFF_NEXUS_COLD_GAME_UP_DUMP_DIR")
     directory = os.environ.get(variable)
-    if (len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and not long_run) or not directory
-            or not os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR")
+    if (not directory or not os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR")
             or not os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_RETAIL_DIR")):
         print("SKIP: authenticated cold movement inputs unavailable")
         return 77
     root = Path(directory)
-    files = ({
-        "wram-hi.bin": "d7529f2e82451f1086a0ffbf601783cc589ce7154a3e6e01b96894ef5c3adceb",
-        "smpc-input-trace.csv": "5bcb30bf01ce96916874bc01ee967e70c47f3e4983020acbd7cb6bd7a188a63c",
-    } if long_run else FILES)
+    if turn:
+        files = dict(zip(("wram-hi.bin", "smpc-input-trace.csv"), TURNS[turn, long_run]))
+    elif long_run:
+        files = {
+            "wram-hi.bin": "d7529f2e82451f1086a0ffbf601783cc589ce7154a3e6e01b96894ef5c3adceb",
+            "smpc-input-trace.csv": "5bcb30bf01ce96916874bc01ee967e70c47f3e4983020acbd7cb6bd7a188a63c",
+        }
+    else:
+        files = FILES
     for name, digest in files.items():
         path = root / name
         if not path.is_file():
@@ -45,6 +70,7 @@ def main():
         env = os.environ.copy()
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT"] = str(output)
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS"] = "29" if long_run else "1"
+        env["FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND"] = turn or "forward"
         env["FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR"] = env["FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR"]
         process = subprocess.run([sys.argv[1]], env=env, capture_output=True)
         if process.returncode:

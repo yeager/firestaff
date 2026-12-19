@@ -10,10 +10,16 @@ SCREENSHOT_SHA256 = "8ede95f1fd777eda69ebcfc91d0268194e501f145306eb1fc2971ed0113
 
 
 def main():
-    moved = len(sys.argv) == 3 and sys.argv[2] == "--moved"
-    screenshot = os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_UP_LONG_SCREENSHOT" if moved
-                                else "FIRESTAFF_NEXUS_COLD_GAME_SCREENSHOT")
-    if (len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and not moved) or not screenshot or not Path(screenshot).is_file()
+    mode = sys.argv[2] if len(sys.argv) == 3 else ""
+    if len(sys.argv) not in (2, 3) or mode not in ("", "--moved", "--left", "--right"):
+        return 2
+    moved = bool(mode)
+    direction = mode[2:] if mode in ("--left", "--right") else "forward"
+    variable = (f"FIRESTAFF_NEXUS_COLD_GAME_{direction.upper()}_LONG_SCREENSHOT"
+                if direction != "forward" else "FIRESTAFF_NEXUS_COLD_GAME_UP_LONG_SCREENSHOT"
+                if moved else "FIRESTAFF_NEXUS_COLD_GAME_SCREENSHOT")
+    screenshot = os.environ.get(variable)
+    if (not screenshot or not Path(screenshot).is_file()
             or not os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR")
             or not os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_RETAIL_DIR")):
         print("SKIP: authenticated cold-launch inputs unavailable")
@@ -23,8 +29,12 @@ def main():
     except ImportError:
         print("SKIP: Pillow unavailable")
         return 77
-    digest = ("88623ce976a090ddcd948ba870b8acd53803ad0a49bcb452cee93cc5d5a34128"
-              if moved else SCREENSHOT_SHA256)
+    digests = {
+        "forward": "88623ce976a090ddcd948ba870b8acd53803ad0a49bcb452cee93cc5d5a34128",
+        "left": "5036a065d8b2de7dcada0b9d0f5d1bd423c8df91c626b7ab0383e680a9f59873",
+        "right": "d30f54d9fef72852ca13a8ed4c3aa15b154e68fdff24f6f5f122b2e4f3b136b8",
+    }
+    digest = digests[direction] if moved else SCREENSHOT_SHA256
     if hashlib.sha256(Path(screenshot).read_bytes()).hexdigest() != digest:
         print("FAIL: Ymir screenshot hash mismatch")
         return 1
@@ -44,6 +54,7 @@ def main():
         else:
             env["FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS"] = "1"
             env["FIRESTAFF_NEXUS_COLD_LAUNCH_RGB_OUT"] = str(output)
+        env["FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND"] = direction
         env["FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR"] = env["FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR"]
         process = subprocess.run([sys.argv[1]], env=env, capture_output=True)
         if process.returncode:

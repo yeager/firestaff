@@ -57,11 +57,16 @@ int main(void)
     if (!write_frame(engine, "FIRESTAFF_NEXUS_COLD_LAUNCH_RGB_OUT")) goto done;
     {
         const char *count = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS");
+        const char *input = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND");
+        int command = NEXUS_CMD_FORWARD;
         int steps = count ? atoi(count) : 1;
+        if (input && !strcmp(input, "left")) command = NEXUS_CMD_TURN_LEFT;
+        else if (input && !strcmp(input, "right")) command = NEXUS_CMD_TURN_RIGHT;
+        else if (input && strcmp(input, "forward")) goto done;
         if (steps < 1 || steps > 29) goto done;
         for (int step = 0; step < steps; ++step) {
             before = engine->viewport->source_scene->camera;
-            if (nexus_mechanics_push_command(engine->mechanics, NEXUS_CMD_FORWARD) != 0) goto done;
+            if (nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
             nexus_v1_tick(engine);
             if (!nexus_viewport_source_scene_ready(engine->viewport) ||
                 !memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before))) goto done;
