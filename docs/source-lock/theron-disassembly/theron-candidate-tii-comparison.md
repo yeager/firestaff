@@ -99,3 +99,9 @@ ISO span at $2A291, SHA-256
 The PCE Fast CD drive reported LBA 3822 for the matching sector with
 the current CUE. This establishes the CD transfer provenance. The
 selected map identity remains unproven.
+
+The cold trace also shows $4F77 selecting index zero. The pointer loads
+at $4F86/$4F8B read $6A91/$6A92 and store `99,6A` at $2A/$2B.
+The later $50D2/$50D6 reads at $6A9B/$6A9C produced `0A,6B`,
+within the first source array. This identifies the source list and its
+index in that run. It does not establish a semantic world map or party pose.
