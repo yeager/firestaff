@@ -1688,3 +1688,8 @@ The next caller remains open. The [natural motion input receipt](source-lock/the
 records one changed position transfer with same-frame host and controller
 port observations. The exact guest branch and native gameplay remain
 unverified.
+
+The selected neighbor index and slot loop now reach the source-bound
+$5D8B/$5D8D call in strict original JP/US replays. The merged Debug build
+passes the focused source, input, backup and tooling tests. The selected
+child gateway and its return remain open.

@@ -3910,3 +3910,10 @@ returns. Continue the caller and scene initialization. The natural motion
 receipt establishes same-frame input compatibility for one position copy;
 the exact guest branch, native dungeon play and game-driven save and
 reload still require verification.
+
+## 2026-12-19 — continue the selected slot call
+
+Strict original JP/US replays reach $5D8B/$5D8D after the reference
+index and slot loop. Continue the selected child gateway and its return,
+then verify native dungeon entry, live movement and a game-driven save
+and reload.

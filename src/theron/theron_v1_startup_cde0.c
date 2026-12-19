@@ -513,6 +513,65 @@ bool theron_v1_startup_reference_exit_step(TheronV1SceneColdMappedBus *b,
      !jsr(b,&c,jp?0x453au:0x4540u)) return false;
   *cpu=c; *cycles=7; return true;
  }
+ /* After the index helper returns, read the selected slot word.
+  * The nonempty path saves Y before its next gateway call. */
+ uint16_t slot=jp?0xcda1u:0xcdb4u;
+ if(cpu->pc>=slot && cpu->pc<=slot+37u) {
+  const uint8_t code[]={0xb9,jp?0x0b:0x0c,0x2c,0x85,0x36,
+   0xb9,jp?0x83:0x84,0x2c,0x85,0x37,0xc9,0xff,0xd0,0x06,
+   0xa5,0x36,0xc9,0xff,0xf0,0x0b,0xa6,0x32,0xa4,0x33,0x5a,
+   0x20,jp?0x8b:0x8d,0x5d,0x7a,0x84,0x33,0xe6,0xb9,0xa5,0xb9,
+   0xc9,0x1e,0x90,0xd2};
+  unsigned off=(uint16_t)(cpu->pc-slot);
+  if((cpu->sp!=0xf2u && !(cpu->sp==0xf1u && (off==25u || off==28u))) ||
+     !word(b,0x21f3u,jp?0x4577u:0x457du)) return false;
+  for(unsigned i=0;i<sizeof code;i++)
+   if(!byte(b,(uint16_t)(slot+i),code[i])) return false;
+  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+  switch(off) {
+  case 0: case 5: {
+   uint16_t table=(uint16_t)((off==0?(jp?0x2c0bu:0x2c0cu):
+       (jp?0x2c83u:0x2c84u))+c.y);
+   if(!rd(b,table,&c.a)) return false;
+   nz(&c,c.a); c.pc+=3; n=5; break;
+  }
+  case 3: case 8:
+   if(!wr(b,off==3?0x2036u:0x2037u,c.a)) return false;
+   c.pc+=2; n=4; break;
+  case 10: case 16: case 35:
+   cmp(&c,off==35?0x1e:0xff); c.pc+=2; n=2; break;
+  case 12: case 18: case 37: {
+   bool take=off==12?!(c.p&2u):off==18?!!(c.p&2u):!(c.p&1u);
+   c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)code[off+1u]:0));
+   n=take?4:2; break;
+  }
+  case 14: case 20: case 22: case 33:
+   if(!rd(b,(uint16_t)(0x2000u|code[off+1u]),&v)) return false;
+   if(off==20) { c.x=v; nz(&c,c.x); }
+   else if(off==22) { c.y=v; nz(&c,c.y); }
+   else { c.a=v; nz(&c,c.a); }
+   c.pc+=2; n=4; break;
+  case 24:
+   if(!push(b,&c,c.y)) return false;
+   ++c.pc; n=3; break;
+  case 25:
+   /* The saved Y is above the outer gateway frame. */
+   if(c.sp!=0xf1u || !jsr(b,&c,jp?0x5d8bu:0x5d8du)) return false;
+   n=7; break;
+  case 28:
+   ++c.sp; if(!rd(b,stack(c.sp,0),&c.y)) return false;
+   nz(&c,c.y); ++c.pc; n=4; break;
+  case 29:
+   if(!wr(b,0x2033u,c.y)) return false;
+   c.pc+=2; n=4; break;
+  case 31:
+   if(!rd(b,0x20b9u,&v)) return false;
+   ++v; if(!wr(b,0x20b9u,v)) return false;
+   nz(&c,v); c.pc+=2; n=6; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  if(cpu->sp!=0xf2u || !word(b,0x21f3u,jp?0x4577u:0x457du)) return false;
  /* Nonzero reference exits offset the coordinates, then call the
   * shared index routine. The latter remains a separate owner. */

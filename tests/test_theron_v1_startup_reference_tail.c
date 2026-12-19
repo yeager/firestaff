@@ -155,6 +155,38 @@ static bool run(const char *path,bool jp)
   }
   C(steps==8u && ticks==25u && cpu.pc==call+3u && cpu.sp==0xf2u);
   C(cpu.a==expected && cpu.y==expected);
+  /* Source slot table in mapped work RAM. Exercise both sentinel bytes
+   * and the nonempty branch through the saved-Y JSR frame. */
+  TheronV1ColdCpu after_index=cpu;
+  for(unsigned mode=0;mode<3;mode++) {
+   cpu=after_index;
+   ram[(jp?0xc0bu:0xc0cu)+cpu.y]=mode==2?0x12:0xff;
+   ram[(jp?0xc83u:0xc84u)+cpu.y]=mode==0?0xff:0x34;
+   unsigned count=0;
+   while(cpu.pc!=(jp?0x5d8bu:0x5d8du) &&
+         cpu.pc!=(jp?0xcd9au:0xcdadu) && count++<15u)
+    C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n);
+   C(count<15u);
+   if(mode==0) C(cpu.pc==(jp?0xcd9au:0xcdadu) && cpu.sp==0xf2 && ram[0xb9]==1);
+   else {
+    C(cpu.pc==(jp?0x5d8bu:0x5d8du) && cpu.sp==0xefu);
+    C(ram[0x1f0]==(uint8_t)(jp?0xcdbcu:0xcdcfu) &&
+      ram[0x1f1]==(uint8_t)((jp?0xcdbcu:0xcdcfu)>>8) &&
+      ram[0x1f2]==ram[0x33]);
+   }
+  }
+  /* Corrupt every byte of the new source window and outer frame. */
+  uint16_t slot=jp?0xcda1u:0xcdb4u;
+  cpu=after_index;
+  for(unsigned i=0;i<39;i++) {
+   unsigned a=2u*8192u+(slot&8191u)+i; cd[a]^=1;
+   C(!theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+  }
+  for(unsigned i=3;i<=13;i++) {
+   unsigned a=0x100u|(uint8_t)(cpu.sp+i); ram[a]^=1;
+   C(!theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp)); ram[a]^=1;
+  }
+
 
 
  }

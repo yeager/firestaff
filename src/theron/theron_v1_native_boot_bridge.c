@@ -1998,7 +1998,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool in_exit=(h->cpu.sp==0xf2u && h->cpu.pc>=next && h->cpu.pc<=next+15u) ||
                 (h->cpu.sp==0xf4u && h->cpu.pc==(jp?0xcd3fu:0xcd52u)) ||
                 (h->cpu.sp==0xf2u && h->cpu.pc>=(jp?0xcd8cu:0xcd9fu) &&
-                 h->cpu.pc<=(jp?0xcd9eu:0xcdb1u));
+                 h->cpu.pc<=(jp?0xcd9eu:0xcdb1u)) ||
+                (h->cpu.sp==0xf2u && h->cpu.pc>=(jp?0xcda1u:0xcdb4u) &&
+                 h->cpu.pc<=(jp?0xcdc6u:0xcdd9u)) ||
+                (h->cpu.sp==0xf1u && (h->cpu.pc==(jp?0xcdbau:0xcdcdu) ||
+                 h->cpu.pc==(jp?0xcdbdu:0xcdd0u)));
             if (in_helper || in_exit) {
                 unsigned cycles=0;
                 uint8_t prior=h->cpu.p;

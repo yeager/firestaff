@@ -15659,3 +15659,10 @@ pass. Private original JP traces show one changed TII destination with
 same-frame host and both port reads. The exact guest branch and a
 progressed save remain unproven. The optional observers and verifiers
 retain original source hashes and keep media and traces private.
+
+## 2026-12-19 — selected reference slot loop
+
+The selected slot loop and index return have original-track frame tests.
+After merging current main, the Debug build and focused tests pass.
+Strict original JP/US replays reach $5D8B/$5D8D. Native dungeon entry,
+live movement and progressed save/reload remain unverified.
