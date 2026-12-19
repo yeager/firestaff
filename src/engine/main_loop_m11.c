@@ -13321,8 +13321,11 @@ bool M11_TheronSampleNativePad(const M11_GameViewState *view,
 
 /* Preserve SDL button edges in event order for the native standard-pad
  * pointer. SDL_GetMouseState reflects the final state after event pumping. */
+static bool m11_theron_native_pointer_available(const M11_GameViewState *view);
+
 static bool m11_theron_native_pointer_button(M11_GameViewState *view,
-    int window_x,int window_y,bool right,bool down)
+    int window_x,int window_y,bool right,bool down,
+    const M12_GamepadStatus *gamepad,const M12_GamepadMap *map)
 {
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (!native) return false;
@@ -13333,8 +13336,17 @@ static bool m11_theron_native_pointer_button(M11_GameViewState *view,
         px=nx; py=ny;
     } else { px=-1; py=-1; }
     SDL_Window *window=M11_Render_GetWindow();
+    bool focused=window && SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window;
+    /* A gamepad direction may have changed since the last host-motion
+     * sample. Capture it at mouse make, before SDL processes a release. */
+    if (down && focused && m11_theron_native_pointer_available(view)) {
+        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+            THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
+        (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,
+            M11_GameView_TheronNativePort(view));
+    }
     return theron_v1_native_frontend_pointer_button(native,px,py,right,down,
-        window && SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window);
+        focused);
 }
 
 static bool m11_theron_native_pointer_available(const M11_GameViewState *view)
@@ -14111,7 +14123,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             if (theron_v1_native_frontend_mouse_button(M11_GameView_TheronNative(gameView),
                 ev.button.button==SDL_BUTTON_RIGHT,native_button_down,focused)) continue;
             if (m11_theron_native_pointer_button(gameView,(int)ev.button.x,(int)ev.button.y,
-                ev.button.button==SDL_BUTTON_RIGHT,native_button_down)) continue;
+                ev.button.button==SDL_BUTTON_RIGHT,native_button_down,gamepadStatus,
+                gamepadMap)) continue;
         }
         Uint32 rawWindow;
         unsigned rawUsb;

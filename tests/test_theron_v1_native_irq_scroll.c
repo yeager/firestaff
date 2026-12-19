@@ -1120,7 +1120,7 @@ static void check_selector11(FILE *f)
         assert(!fseek(f,(long)(save/2048u)*2352+16+save%2048u,SEEK_SET));
         assert(fread(cd+bank80+0x297+i,1,1,f)==1);
     }
-    cd[bank69+0x31f]=0x57;
+    cd[bank69+0x31f]=0x8f; /* Mutable data in the live mapped path. */
     const uint8_t stack[]={0x79,0xec,0x5a,0x57,0x79,0x3a,0x70,0x46,
         0xbc,0x42,0x9c,0x42,0x60,0x80,0x00};
     memcpy(ram+0x1f2,stack,sizeof stack);
@@ -1183,6 +1183,66 @@ static void check_selector11(FILE *f)
         assert(cycles);
     }
     assert(cpu.pc==0x5318 && steps<30000);
+    /* A mapped selector must be uniquely identified by its source bytes,
+     * even if mutable $831F happens to resemble a regional marker. */
+    TheronV1ColdCpu probe=cpu;
+    cd[bank69+0x31f]=0x57;
+    cd[bank80+0x1946]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&probe,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    cd[bank80+0x1946]^=1;
+    uint8_t other_selector[8];
+    memcpy(other_selector,cd+bank80+0x18cc,sizeof other_selector);
+    memcpy(cd+bank80+0x18cc,cd+bank80+0x1946,sizeof other_selector);
+    probe=cpu;
+    assert(theron_v1_native_loaded_entry_step(&bus,&probe,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    memcpy(cd+bank80+0x18cc,other_selector,sizeof other_selector);
+    cd[bank69+0x31f]=0x8f;
+    /* The foreground geometry initializer returns to the saved row caller. */
+    steps=0;
+    while(cpu.pc!=0x5377 && steps++<200) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 geometry failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x5377 && steps<200);
+    steps=0;
+    while(cpu.pc!=0x537c && steps++<20000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 row fill failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x537c && steps<20000);
+    steps=0;
+    while(cpu.pc!=0x53b2 && steps++<20000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 plane failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x53b2 && steps<20000);
+    /* The foreground row returns through the source pointer advance. */
+    steps=0;
+    while(cpu.pc!=0x56ce && steps++<20000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 row return failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x56ce && steps<20000);
     /* The next pointer helper is a separate source boundary. */
     free(cd);
 }

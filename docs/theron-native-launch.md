@@ -1219,3 +1219,16 @@ later open transaction retains the previous committed image.
 
 An explicit `--save` path may also be new. The guest initializes its
 physical backup RAM and the host creates the file after a committed write.
+
+A short mouse click combined with a held gamepad direction retains both
+physical pad nibbles until the guest reads them. The native geometry helpers
+also preserve the selector-11 caller frames in both regions.
+
+Mapped item dispatch identifies the original regional selector by its
+instruction bytes. The byte at $831F can change during play and cannot
+identify the region in this mapping. An unrecognized or ambiguous selector
+stops mapped dispatch. The PSG follows the reference control-bit behavior
+for DDA and noise, including DDA with channel-enable clear.
+The selector-11 source test exercises the regional geometry and row return
+through $56CE on JP code. The native live replay remains the authority for
+later boundaries.

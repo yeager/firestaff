@@ -3166,9 +3166,32 @@ panel_continue:
                         vp.native_vdc_frame_current=1;
                         stale=pointer_probe.sample(pointer_probe.context,0);
                         assert(!(stale&(THERON_PAD_I|THERON_PAD_II)));
+                        /* A second click while the stale gesture is
+                         * blocked must not become a direction chord. */
+                        assert(theron_v1_native_frontend_pad(s,THERON_PAD_UP,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,true,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,false,true));
+                        assert(theron_v1_native_frontend_pad(s,0,true));
+                        stale=pointer_probe.sample(pointer_probe.context,0);
+                        assert(!(stale&0xf0u));
                         assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
                         stale=pointer_probe.sample(pointer_probe.context,0);
                         assert(!(stale&(THERON_PAD_I|THERON_PAD_II)));
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        /* A gamepad direction and a short mouse click can
+                         * both be released before the next physical read. */
+                        assert(theron_v1_native_frontend_pad(s,THERON_PAD_UP,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+                        assert(theron_v1_native_frontend_pad(s,0,true));
+                        port->select=1;
+                        uint8_t chord=pointer_probe.sample(pointer_probe.context,0);
+                        assert((chord&0xf0u)==THERON_PAD_UP);
+                        port->select=0;
+                        chord=pointer_probe.sample(pointer_probe.context,0);
+                        assert((chord&0x0fu)==THERON_PAD_I);
+                        chord=pointer_probe.sample(pointer_probe.context,0);
+                        assert(!(chord&0x0fu));
                         theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
                         vp.native_vdc_frame_ready=ready; vp.native_vdc_frame_current=current;
                         port->select=select;

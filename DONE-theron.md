@@ -15258,3 +15258,13 @@ The native host persists the backup RAM snapshot taken when the hardware
 latch closes, preserving the previous snapshot during an interrupted write.
 A new explicit native `--save` path may be initialized by the guest.
 Existing explicit files still require a valid Theron directory.
+
+The regional geometry helpers now accept the selector-11 caller frames.
+A mouse click made while a gamepad direction is held retains both pad
+nibbles until the guest reads them.
+Mapped item dispatch identifies the regional selector from original code.
+The mutable byte at $831F no longer controls the mapped foreground path.
+The PSG follows the reference DDA and noise control-bit behavior.
+The selector-11 original-media test now executes the geometry, row fill,
+plane composition and row return through $56CE. It also checks rejection
+of corrupted or ambiguous selector signatures.

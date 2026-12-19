@@ -360,16 +360,19 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     if (s->pointer_button_mode!=POINTER_BUTTON_BLOCKED) {
         if (left && (!s->pointer_seen || !s->pointer_left)) s->pointer_pending|=THERON_PAD_I;
         if (right && (!s->pointer_seen || !s->pointer_right)) s->pointer_pending|=THERON_PAD_II;
-        /* A button pressed after a held direction starts a chord too.
-         * Retain both parts until the corresponding pad nibbles are read. */
-        if ((left && (!s->pointer_seen || !s->pointer_left)) ||
-            (right && (!s->pointer_seen || !s->pointer_right))) {
-            uint8_t directions=0;
-            for (unsigned i=0;i<32;i++) directions|=s->direction_keys[i].bits;
-            if (directions&0xf0u)
-                s->key_pending|=theron_v1_host_native_direction_chord(
-                    directions,left,right,true);
-        }
+    }
+    /* A button pressed after a held direction starts a chord too. The
+     * physical port also contains gamepad directions, which have no key
+     * make event. Retain the chord across a short mouse click. */
+    if (s->pointer_button_mode!=POINTER_BUTTON_BLOCKED && !pointer_frame_stale(s) &&
+        ((left && (!s->pointer_seen || !s->pointer_left)) ||
+         (right && (!s->pointer_seen || !s->pointer_right)))) {
+        TheronV1ScenePhysicalPad *port=pad(s);
+        uint8_t directions=port ? (uint8_t)(port->held&0xf0u) : 0;
+        for (unsigned i=0;i<32;i++) directions|=s->direction_keys[i].bits;
+        if (directions&0xf0u)
+            s->key_pending|=theron_v1_host_native_direction_chord(
+                directions,left,right,true);
     }
     /* Each released click owns its old target independently. Moving while
      * the other button is held must not retarget that released click. */
