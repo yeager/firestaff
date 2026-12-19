@@ -257,6 +257,11 @@ typedef struct {
     int pushed;
     int16_t target_x;
     int16_t target_y;
+    /* Values DM2_PUSH_PULL_RIGID_BODY publishes to the pending
+     * DM2_PERFORM_MOVE context. Retained even while the production runtime
+     * owns the full party/record transaction. */
+    int16_t push_direction;
+    int16_t movement_command;
     /* The turn mode handed to DM2_PERFORM_TURN_SQUAD (0 = no turn). */
     int16_t turn_mode;
 } DM2_V1_PushPullRigidBodyReceipt;
