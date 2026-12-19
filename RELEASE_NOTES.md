@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve party-map ornament tables in CSB remote magic-map views.
+
 - Correct CSB Atari wall-ornament interaction zones.
 
 - Correct CSB Amiga idle cadence and magic-map ornaments on open fake walls.

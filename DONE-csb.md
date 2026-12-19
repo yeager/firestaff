@@ -4982,3 +4982,10 @@ production callback probe passed. Interactive rendering remains unverified.
 DUNVIEW.C F0107 updates C05 and the facing flags in the D1 branch only.
 The Atari route now preserves those values for D2/D3 ornaments. The
 synthetic route test and integrated M11 compilation passed on trv2.
+
+## CSB magic-map party ornament tables (2026-12-19)
+
+F0173 selects a sampled map without rebuilding the party-map ornament
+tables. F0174 and F0096 own those tables. Magic-map ornament callbacks
+now use the party level during remote views. The focused test passed with
+NDEBUG on trv2, and the integrated M11 source compiled.

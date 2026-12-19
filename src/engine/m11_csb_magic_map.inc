@@ -94,24 +94,7 @@ static const unsigned char *m11_csb_map_record(M11_CsbMagicMap *r, int16_t thing
 {
     return csb_v1_dungeon_get_thing_record(r->dungeon, (uint16_t)thing, NULL, NULL, n);
 }
-static int m11_csb_map_ornament(M11_CsbMagicMap *r, int index)
-{
-    uint8_t global;
-    return csb_v1_dungeon_get_wall_ornament_index(r->dungeon, r->map, index, &global)
-        ? global : -1;
-}
-static int m11_csb_map_alcove(void *ctx, int16_t index)
-{
-    int g = m11_csb_map_ornament(ctx, index);
-    return g >= 1 && g <= 3;
-}
-static int m11_csb_map_fountain(void *ctx, int16_t index)
-{
-    /* The source's fountain table is keyed by local wall index. */
-    M11_CsbMagicMap *r = ctx;
-    int g = m11_csb_map_ornament(r, index);
-    return g == 35;
-}
+#include "m11_csb_magic_map_ornaments.inc"
 static int16_t m11_csb_map_next(void *ctx, int16_t thing)
 {
     M11_CsbMagicMap *r = ctx;
@@ -169,12 +152,6 @@ static int16_t m11_csb_map_explosion(void *ctx, int16_t thing)
     int n = 0;
     const unsigned char *p = m11_csb_map_record(ctx, thing, &n);
     return p && n >= 4 ? (int16_t)(m11_csb_map_word(p + 2) & 127u) : 127;
-}
-static int16_t m11_csb_map_floor(void *ctx, int16_t index)
-{
-    M11_CsbMagicMap *r = ctx;
-    return index >= 0 && index < r->dungeon->map_floor_ornament_count[r->map] &&
-        index < 16 ? r->dungeon->map_floor_ornament_indices[r->map][index] : 0;
 }
 static int16_t m11_csb_map_stairs(void *ctx, int16_t x, int16_t y)
 {
