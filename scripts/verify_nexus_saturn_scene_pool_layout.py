@@ -52,7 +52,25 @@ def main():
         int.from_bytes(dm[0x1744:0x1748], "big")) != (0x060494e8, 0x060830a8):
         raise ValueError("Title pool caller literals differ")
     header = dm[0x394e8:0x394e8 + 36]
-    function = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_scene_pool_layout
+    library = ctypes.CDLL(str(args.native_library.resolve()))
+    resolve = library.nexus_v1_scene_title_pool_header
+    resolve.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_size_t)]
+    resolve.restype = ctypes.c_int
+    image = ctypes.create_string_buffer(dm)
+    pointer, length = ctypes.c_void_p(), ctypes.c_size_t()
+    if not resolve(image, len(dm), 1, ctypes.byref(pointer), ctypes.byref(length)) or (
+            length.value != 36 or pointer.value != ctypes.addressof(image) + 0x394e8 or
+            ctypes.string_at(pointer, length.value) != header):
+        raise ValueError("Native title header resolution differs")
+    if resolve(image, len(dm), 0, ctypes.byref(pointer), ctypes.byref(length)) or (
+            pointer.value != ctypes.addressof(image) + 0x394e8 or length.value != 36):
+        raise ValueError("Unverified source was accepted or outputs changed")
+    image[0x166e] = b"\x00"
+    if resolve(image, len(dm), 1, ctypes.byref(pointer), ctypes.byref(length)) or (
+            pointer.value != ctypes.addressof(image) + 0x394e8 or length.value != 36):
+        raise ValueError("Modified caller was accepted or outputs changed")
+    function = library.nexus_v1_scene_pool_layout
     function.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
                          ctypes.POINTER(Layout)]
     function.restype = ctypes.c_int

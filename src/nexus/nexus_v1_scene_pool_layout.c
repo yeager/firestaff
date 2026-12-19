@@ -6,6 +6,28 @@ static uint16_t pool_word(const uint8_t *p)
     return (uint16_t)(((unsigned)p[0] << 8) | p[1]);
 }
 
+static uint32_t pool_long(const uint8_t *p)
+{
+    return ((uint32_t)pool_word(p) << 16) | pool_word(p + 2);
+}
+
+int nexus_v1_scene_title_pool_header(const uint8_t *dm, size_t size,
+    int source_verified, const uint8_t **header, size_t *header_size)
+{
+    const uint32_t load = UINT32_C(0x06010000);
+    uint32_t address;
+    if (!dm || !source_verified || !header || !header_size || size < 0x1748u ||
+        pool_word(dm + 0x166e) != 0xd434u || pool_word(dm + 0x1670) != 0xd334u ||
+        pool_word(dm + 0x1672) != 0x430bu || pool_word(dm + 0x1674) != 0x0009u ||
+        pool_long(dm + 0x1744) != UINT32_C(0x060830a8)) return 0;
+    address = pool_long(dm + 0x1740);
+    if (address != UINT32_C(0x060494e8) || address < load ||
+        (size_t)(address - load) > size || size - (address - load) < 36u) return 0;
+    *header = dm + (address - load);
+    *header_size = 36u;
+    return 1;
+}
+
 int nexus_v1_scene_pool_layout(const uint8_t *header, size_t size,
     uint32_t base, Nexus_V1_ScenePoolLayout *out)
 {

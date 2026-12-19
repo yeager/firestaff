@@ -3494,7 +3494,9 @@ Gameplay installation still uses the verified captured allocator state.
 The pinned title work-RAM snapshot verifies all seven pool words, four
 pointers and the free head. The title caller at `0601166e..06011674` passes
 the header at `060494e8` to the initializer at `060830a8`. The verifier uses
-those original bytes. The pointer in R4 is transient. `06095204` is initialized
+those original bytes. `nexus_v1_scene_title_pool_header` resolves this source
+from an already verified `DM.BIN` and checks the caller instructions and
+literals. The pointer in R4 is transient. `06095204` is initialized
 as a buffer selector and later toggled, so it cannot identify the header.
 This title comparison does not establish a gameplay header owner.
 
