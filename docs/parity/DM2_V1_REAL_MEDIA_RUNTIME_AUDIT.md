@@ -71,6 +71,13 @@ fixture pass with this order. The source branch for raw damage at or below 1,
 the subsequent final-damage randomization and skill bonus, and successful-hit
 runtime evidence remain open.
 
+Undestroyable targets (`Defense == 0xff`) and nonmaterial targets without
+WIELD field 15 set are rejected before the hit and dexterity RNG draws. The
+runtime now queries that variant field before drawing and shares the same
+eligibility predicate with the damage receipt. The helper regression and the
+real-media miss fixture pass; that fixture does not currently exercise either
+early rejection or prove the session RNG state afterward.
+
 ### DOS PC formation pointer actions (2026-11-02)
 
 The live DOS pointer route dispatches SKProject's source formation events

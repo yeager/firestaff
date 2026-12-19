@@ -41,6 +41,15 @@
 #include <limits.h>
 #include <string.h>
 
+int dm2_v1_combat_attack_hit_roll_allowed(
+    int16_t creature_defense, uint16_t creature_ai_flags,
+    uint16_t argl1)
+{
+    return creature_defense != 0xff &&
+        ((creature_ai_flags & 0x0020u) == 0u ||
+         (argl1 & 0x8000u) != 0u);
+}
+
 int dm2_v1_combat_attack_creature_source(
     const DM2_V1_CalcAttackDamageRequest *request,
     DM2_V1_RecordPoolSet *pool_set,
@@ -115,9 +124,9 @@ int dm2_v1_calc_player_attack_damage_receipt(
 
     /* SKULLWIN/c_hero.cpp:2611-2617 rejects undestroyable creatures;
      * lines 2648-2656 require WIELD argl1 bit 15 for nonmaterial targets. */
-    if (request->creature_defense == 0xff ||
-        ((request->creature_ai_flags & 0x0020u) != 0u &&
-         ((uint16_t)request->power_random & 0x8000u) == 0u)) {
+    if (!dm2_v1_combat_attack_hit_roll_allowed(
+            request->creature_defense, request->creature_ai_flags,
+            (uint16_t)request->power_random)) {
         receipt->miss = 1;
         return 1;
     }

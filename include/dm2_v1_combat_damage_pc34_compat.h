@@ -151,6 +151,11 @@ int dm2_v1_calc_player_attack_damage_receipt(
     const DM2_V1_CalcAttackDamageRequest *request,
     DM2_V1_CalcAttackDamageReceipt *receipt);
 
+/* SKULLWIN/c_hero.cpp early rejection before hit/dexterity RNG. */
+int dm2_v1_combat_attack_hit_roll_allowed(
+    int16_t creature_defense, uint16_t creature_ai_flags,
+    uint16_t argl1);
+
 /* Source-owned bridge for the live party→creature route.  Keeping the
  * caller-authored damage receipt and the CAII mutation in this module lets
  * the runtime bind only the authenticated request, not the fixture seam. */

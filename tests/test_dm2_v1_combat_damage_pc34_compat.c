@@ -181,6 +181,9 @@ static void test_calc_damage_nonmaterial_wield_gate(void)
     DM2_V1_CalcAttackDamageReceipt receipt;
     DM2_V1_CalcAttackDamageRequest req;
     memset(&req, 0, sizeof(req));
+    assert(!dm2_v1_combat_attack_hit_roll_allowed(10, 0x0020u, 0u));
+    assert(dm2_v1_combat_attack_hit_roll_allowed(10, 0x0020u, 0x8000u));
+    assert(!dm2_v1_combat_attack_hit_roll_allowed(0xff, 0u, 0x8000u));
     req.hero_hp = 100;
     req.hero_dexterity = 50;
     req.creature_record = 0x1000;

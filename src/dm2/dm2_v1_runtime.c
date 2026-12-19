@@ -29697,7 +29697,8 @@ static int dm2_runtime_attack_creature_at(
     int skill;
     int have_wield_power;
     int have_wield_flags;
-    int have_wield_variant;
+    int16_t wield_variant_field = 0;
+    int hit_roll_allowed;
 
     memset(&g_dm2_last_wield_attack, 0, sizeof(g_dm2_last_wield_attack));
 
@@ -29739,6 +29740,17 @@ static int dm2_runtime_attack_creature_at(
     memset(&request, 0, sizeof(request));
     request.hero_index = rt->source_party.curacthero - 1;
     request.hero_hp = hero->curHP;
+    request.creature_defense = ai->Defense;
+    request.creature_armor = ai->ArmorClass;
+    request.creature_ai_flags = ai->w0AIFlags;
+    if (!dm2_runtime_query_cmd_field(
+        loader, dm2_runtime_attack_cls1(rt, item),
+        dm2_runtime_attack_cls2(rt, item), 8 + slot, 15,
+        &wield_variant_field))
+        wield_variant_field = 0;
+    hit_roll_allowed = dm2_v1_combat_attack_hit_roll_allowed(
+        request.creature_defense, request.creature_ai_flags,
+        wield_variant_field != 0 ? 0x8000u : 0u);
     /* SKWINSPX v5/skhero.cpp:1965-1998 enters
      * DM2_USE_DEXTERITY_ATTRIBUTE before the CALC_PLAYER_ATTACK_DAMAGE
      * hit comparison (lines 273-281).  The raw c_hero dexterity byte is not
@@ -29749,8 +29761,8 @@ static int dm2_runtime_attack_creature_at(
     /* SKULLWIN/c_hero.cpp draws the initial five-bit hit roll before it
      * evaluates DM2_USE_DEXTERITY_ATTRIBUTE. Keep this first session RNG
      * advance ahead of the aura and dexterity-bound draws below. */
-    request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
-    {
+    if (hit_roll_allowed) {
+        request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
         int16_t rand16_ability = 0;
         int16_t rand16_strength = 0;
         int16_t rand7_1;
@@ -29820,9 +29832,6 @@ static int dm2_runtime_attack_creature_at(
     request.hand = (int16_t)hand;
     request.item_handle = (int16_t)item;
     request.creature_record = creature_record;
-    request.creature_defense = ai->Defense;
-    request.creature_armor = ai->ArmorClass;
-    request.creature_ai_flags = ai->w0AIFlags;
     g_dm2_last_wield_attack.creature_defense = request.creature_defense;
     g_dm2_last_wield_attack.creature_armor = request.creature_armor;
     request.creature_poison_resist = ai->w24;
@@ -29873,18 +29882,13 @@ static int dm2_runtime_attack_creature_at(
         loader, dm2_runtime_attack_cls1(rt, item),
         dm2_runtime_attack_cls2(rt, item), 8 + slot, 10,
         &request.power_random);
-    have_wield_variant = dm2_runtime_query_cmd_field(
-        loader, dm2_runtime_attack_cls1(rt, item),
-        dm2_runtime_attack_cls2(rt, item), 8 + slot, 15, &field);
-    if (!have_wield_variant)
-        field = 0;
     if (!have_wield_power || !have_wield_flags) {
         return 0;
     }
     /* c_hero.cpp::DM2_WIELD_WEAPON sets argl1 bit 15 when CMDSTR field 15
      * is nonzero. The calculator uses it to admit attacks on nonmaterial
      * creatures; preserve field 10's remaining bits. */
-    if (field != 0)
+    if (wield_variant_field != 0)
         request.power_random = (int16_t)(
             (uint16_t)request.power_random | 0x8000u);
     /* CMDSTR stores the full twenty-entry skill id.  The live hero record
