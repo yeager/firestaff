@@ -58,7 +58,11 @@ def main():
                         help="built test_theron_v1_native_zip_stage")
     parser.add_argument("--output-dir", type=Path, required=True,
                         help="private directory for new logs")
-    parser.add_argument("--region", choices=("jp", "us", "all"), default="all")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--region", choices=("jp", "us", "all"), default="all")
+    selection.add_argument("--case", action="append",
+                           choices=("jp-control", "jp-move", "us-replay"),
+                           help="run a specific replay; repeat to select multiple cases")
     parser.add_argument("--timeout", type=int, default=600,
                         help="seconds per replay (default 600)")
     args = parser.parse_args()
@@ -67,19 +71,21 @@ def main():
     executable = args.executable.resolve()
     if not executable.is_file() or not os.access(executable, os.X_OK):
         parser.error(f"executable unavailable: {executable}")
-    regions = ("jp", "us") if args.region == "all" else (args.region,)
+    if args.case:
+        if len(set(args.case)) != len(args.case):
+            parser.error("--case cannot be repeated with the same value")
+        cases = [tuple(case.split("-", 1)) for case in args.case]
+    else:
+        regions = ("jp", "us") if args.region == "all" else (args.region,)
+        cases = [(region, mode) for region in regions
+                 for mode in (("control", "move") if region == "jp" else ("replay",))]
+    regions = sorted({region for region, _ in cases})
     required = ["FIRESTAFF_THERON_SYSCARD3_RAW"]
     required.extend(f"FIRESTAFF_THERON_{region.upper()}_ZIP" for region in regions)
     for name in required:
         if not os.environ.get(name) or not Path(os.environ[name]).is_file():
             parser.error(f"{name} must point to an existing original file")
 
-    cases = []
-    for region in regions:
-        if region == "jp":
-            cases.extend((region, mode) for mode in ("control", "move"))
-        else:
-            cases.append((region, "replay"))
     args.output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     logs = [args.output_dir / f"{region}-{mode}.log" for region, mode in cases]
     summary = args.output_dir / "summary.json"

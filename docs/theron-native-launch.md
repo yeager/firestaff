@@ -1347,7 +1347,9 @@ python3 scripts/verify_theron_native_replay.py \
 ```
 
 Use `--region jp` or `--region us` to run a single region. Each run
-requires a fresh log directory.
+requires a fresh log directory. Use `--case jp-control`, `--case jp-move`
+or `--case us-replay` to select individual cases. The option may be repeated
+for different cases.
 
 For a direct native launch receipt, use `--debug --game theron
 --theron-native jp --boot-probe` with the original media in the data directory.
