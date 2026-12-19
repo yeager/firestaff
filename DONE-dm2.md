@@ -1985,3 +1985,13 @@ CLS2 3 and no moneybox list in original GDAT. The new
 classification without changing original media. This supplies a reproducible
 fixture for future eye-panel and slot-transaction work; no live chest UI or
 click parity is claimed.
+
+## DM2 DOS eye-held chest read path (2026-12-19)
+
+The live runtime now classifies a held DB9 chest with original GDAT, reads up
+to eight linked children without mutation, and selects their icons through
+the source `DRAW_ITEM_ICON` path. The DOS M11 eye-held panel blits these icons
+into RAW4 rectangles 0x219–0x220. The original-media chest test checks the
+one-child slot receipt, its GDAT image material and moneybox rejection. Local
+build and focused CTest pass. Pixel equivalence, chest click transfers,
+record-chain persistence and other editions remain unverified.

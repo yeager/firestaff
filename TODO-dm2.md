@@ -4251,8 +4251,11 @@ visual and supported-platform parity remains open.
 in hero 1 inventory slot 21. Its CLS2 is 3, container flags permit a chest,
 its child chain is `0x1400` then end, and the original GDAT has no moneybox
 list for that class. `dm2_v1_dos_chest_census_real_media` checks these facts.
-The production eye-held chest panel, eight slot hitboxes and click transaction
-remain unbound; this fixture establishes source input, not playable parity.
+The production DOS eye-held panel now reads this chain and draws child icons
+at the eight original RAW4 rectangles (0x219..0x220). The authenticated test
+checks the live slot accessor and selected GDAT image material; it does not
+compare rendered pixels. Slot hitboxes, chain mutation, save/reload behavior
+and non-DOS rendering remain unbound. Keep gameplay/visual parity PARTIAL.
 
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,

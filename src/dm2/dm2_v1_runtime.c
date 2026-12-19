@@ -30150,6 +30150,82 @@ static bool dm2_runtime_inventory_icon_item_fits(void *context,
     return fit.result != 0u;
 }
 
+int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
+                                      uint16_t out_items[8])
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    const DM2_V1_AssetLoader *loader;
+    const uint8_t *record;
+    uint16_t item, data_index = 0xffffu;
+    uint8_t cls2 = 0xffu;
+    if (out_object_id) *out_object_id = 0xffffu;
+    if (!out_items) return 0;
+    for (int i = 0; i < 8; ++i) out_items[i] = 0xffffu;
+    if (!rt->boot || !rt->record_pools_valid || !rt->record_pools.valid ||
+        rt->leader_hand_object == 0u || rt->leader_hand_object > 0xffffu ||
+        rt->leader_hand_object == 0xffffu ||
+        dm2_v1_record_handle_pool((int16_t)rt->leader_hand_object) != 9 ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !(record = dm2_v1_record_pool_address(
+            &rt->record_pools, (int16_t)rt->leader_hand_object)) ||
+        (record[4] & 6u) != 0u ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            (uint16_t)rt->leader_hand_object, &rt->record_pools, &cls2,
+            &cls2_receipt) || !cls2_receipt.valid ||
+        (dm2_v1_query_gdat_entry_data_index(
+            loader, 0x14, cls2, 5, 0x40, &data_index) &&
+            data_index != 0xffffu)) return 0;
+    item = dm2_runtime_record_rd16(rt, record + 2u);
+    for (int i = 0; i < 8 && item != 0xfffeu; ++i) {
+        if (item == 0xffffu ||
+            !(record = dm2_v1_record_pool_address(&rt->record_pools,
+                                                  (int16_t)item))) return 0;
+        for (int j = 0; j < i; ++j)
+            if (out_items[j] == item) return 0;
+        out_items[i] = item;
+        item = dm2_runtime_record_rd16(rt, record);
+    }
+    if (item != 0xfffeu) return 0;
+    if (out_object_id) *out_object_id = (uint16_t)rt->leader_hand_object;
+    return 1;
+}
+
+int dm2_v1_runtime_get_eye_held_chest_icon_source(
+    uint8_t slot, DM2_V1_RuntimeInventoryIconSource *out_source)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_GuiDrawCallbacks callbacks;
+    uint16_t items[8];
+    int8_t icon;
+    if (out_source) memset(out_source, 0, sizeof(*out_source));
+    if (!out_source || slot >= 8u ||
+        !dm2_v1_runtime_get_eye_held_chest(NULL, items) ||
+        items[slot] == 0xffffu ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            items[slot], &rt->record_pools, &out_source->category,
+            &cls1_receipt) || !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            items[slot], &rt->record_pools, &out_source->item_type,
+            &cls2_receipt) || !cls2_receipt.valid) return 0;
+    out_source->source_record = items[slot];
+    memset(&callbacks, 0, sizeof(callbacks));
+    callbacks.query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
+    callbacks.get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
+    callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
+    callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
+    callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
+    /* DRAW_ITEM_ICON uses table slots 0x2f..0x36; its animation helper
+     * receives the slot after the shared table offset of eight. */
+    icon = dm2_v1_guidraw_2405_014a(items[slot], 39 + slot, 1,
+                                    &callbacks, rt);
+    if (icon < 0) return 0;
+    out_source->image_field = (uint8_t)icon;
+    return 1;
+}
+
 int dm2_v1_runtime_get_inventory_icon_source(
     uint8_t champion, uint8_t slot,
     DM2_V1_RuntimeInventoryIconSource *out_source)
