@@ -6013,6 +6013,16 @@ static int m11_csb_install_runtime_source_graphic(
  * 0x232 into Data::Palette552, then its boot path calls
  * setpalette(&d.Palette552[0]). Keep this separate from the PC3.4 VGA table:
  * TAG0088b2's low four-bit indices name Atari ST 0x0RGB registers here. */
+/* Preserve the ST source levels internally while presenting the same channel
+ * expansion as Hatari's ST/STE screen converter. Other platforms retain
+ * their own palette conversions. */
+static int m11_csb_atari_st_set_palette(const uint8_t rgb6[256][3])
+{
+    uint8_t rgb8[256][3];
+    return csb_v1_atari_st_palette_rgb6_to_rgb8(rgb6, rgb8) &&
+           M11_Render_SetIndexedPaletteRgb8(rgb8) == M11_RENDER_OK;
+}
+
 static int m11_csb_atari_st_palette_rgb6_from_layout(
     const CSB_V1_CSBWinLayout0232 *layout, uint8_t palette_index,
     uint8_t out_rgb6[256][3])
@@ -10685,7 +10695,7 @@ static int m11_csb_present_atari_st_credits(
         rgb6[color][1] = (uint8_t)(((c >> 4) & 7u) * 9u);
         rgb6[color][2] = (uint8_t)((c & 7u) * 9u);
     }
-    if (M11_Render_SetIndexedPaletteRgb6(rgb6) != M11_RENDER_OK) {
+    if (!m11_csb_atari_st_set_palette(rgb6)) {
         free(decoded);
         return 0;
     }
@@ -10794,7 +10804,7 @@ static int m11_csb_present_atari_st_entrance(
         rgb6[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
         rgb6[color][2] = (uint8_t)((source & 7u) * 9u);
     }
-    if (M11_Render_SetIndexedPaletteRgb6(rgb6) != M11_RENDER_OK) goto done;
+    if (!m11_csb_atari_st_set_palette(rgb6)) goto done;
 
     memset(framebuffer, 0,
            (size_t)framebuffer_width * (size_t)framebuffer_height);
@@ -13981,7 +13991,7 @@ static void m11_csb_atari_st_vblank_palette_start(void *context)
                        m11_csb_atari_st_initial_palette_rgb6(profile, rgb6))
                     : m11_csb_atari_st_screen_palette(
                           state, profile, NULL, 0, 0, rgb6))) {
-                (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
+                (void)m11_csb_atari_st_set_palette(rgb6);
                 (void)csb_v22_inplace_draw_set_indexed_palette_rgb6(rgb6);
             }
         }
@@ -22514,12 +22524,12 @@ static int m11_csb_present_atari_st_startup(M11_GameViewState *state,
             rgb6[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
             rgb6[color][2] = (uint8_t)((source & 7u) * 9u);
         } else {
-            rgb6[color][0] = (uint8_t)(rgb[0] >> 2);
-            rgb6[color][1] = (uint8_t)(rgb[1] >> 2);
-            rgb6[color][2] = (uint8_t)(rgb[2] >> 2);
+            for (int channel = 0; channel < 3; ++channel)
+                rgb6[color][channel] = (uint8_t)(
+                    ((rgb[channel] * 7u + 127u) / 255u) * 9u);
         }
     }
-    if (M11_Render_SetIndexedPaletteRgb6(rgb6) != M11_RENDER_OK) {
+    if (!m11_csb_atari_st_set_palette(rgb6)) {
         return 0;
     }
     m11_csb_present_startup_raster(state->csbAtariStAnimationPixels,
@@ -98929,7 +98939,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
              * brightness approximation. */
             if (m11_csb_atari_st_runtime_palette_rgb6(csb_profile, rgb6) ||
                 m11_csb_atari_st_initial_palette_rgb6(csb_profile, rgb6)) {
-                (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
+                (void)m11_csb_atari_st_set_palette(rgb6);
             } else {
                 M11_Render_ClearIndexedPaletteRgb6();
             }
@@ -101082,7 +101092,7 @@ void M11_GameView_Draw(M11_GameViewState* state,
             uint8_t rgb6[256][3];
             if (m11_csb_atari_st_screen_palette(state, profile, framebuffer,
                     framebufferWidth, framebufferHeight, rgb6))
-                (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
+                (void)m11_csb_atari_st_set_palette(rgb6);
         }
     }
 }

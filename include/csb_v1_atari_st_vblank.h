@@ -53,4 +53,9 @@ void csb_v1_atari_st_palette_encode_screen(uint8_t *pixels, int width, int heigh
                                            const uint8_t top_rgb6[256][3],
                                            uint8_t screen_rgb6[256][3]);
 
+/* Expand CSB's three-bit ST channels using Hatari's ST/STE display mapping.
+ * The input retains each hardware level as level * 9 in the RGB6 receipt. */
+int csb_v1_atari_st_palette_rgb6_to_rgb8(const uint8_t rgb6[256][3],
+                                         uint8_t rgb8[256][3]);
+
 #endif

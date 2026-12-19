@@ -2,6 +2,21 @@
 
 #include <string.h>
 
+int csb_v1_atari_st_palette_rgb6_to_rgb8(const uint8_t rgb6[256][3],
+                                         uint8_t rgb8[256][3])
+{
+    if (!rgb6 || !rgb8) return 0;
+    for (int i = 0; i < 256; ++i)
+        for (int c = 0; c < 3; ++c) {
+            unsigned int value = rgb6[i][c];
+            if (value > 63u || value % 9u != 0u) return 0;
+            /* Hatari screen.c Screen_SetupRGBTable rotates the STE nibble
+             * and replicates it. An ST channel has its low bit clear. */
+            rgb8[i][c] = (uint8_t)((value / 9u) * 34u);
+        }
+    return 1;
+}
+
 void csb_v1_atari_st_vblank_init(
     CSB_V1_AtariStVBlank *state,
     CSB_V1_AtariStVBlankCallback start_palette_switch,
