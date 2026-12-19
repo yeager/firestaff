@@ -214,6 +214,17 @@ static void run(const char *path,const char *md5,bool jp)
     assert(wait.pc==(jp ? 0x5cd5 : 0x5c53));
     assert(step(&b,&wait)==4); assert(step(&b,&wait)==4);
     assert(step(&b,&wait)==2); assert(step(&b,&wait)==4);
+    for (unsigned i=0;i<5000000 && wait.pc!=(jp ? 0x54b3 : 0x5439);i++)
+        assert(step(&b,&wait)>0);
+    assert(wait.pc==(jp ? 0x54b3 : 0x5439));
+    assert(step(&b,&wait)==7);
+    for (unsigned i=0;i<1000 && wait.pc!=(jp ? 0x54ef : 0x5475);i++)
+        assert(step(&b,&wait)>0);
+    assert(wait.pc==(jp ? 0x54ef : 0x5475));
+    assert(step(&b,&wait)>0);
+    assert(step(&b,&wait)==3);
+    assert(step(&b,&wait)==7 && wait.pc==0x4f7a);
+    assert(step(&b,&wait)==3);
     for (unsigned i=0;i<256;i++) ram[0x100u+i]=stack_copy[i];
     c=initial; ram[0x1e3]^=1; unsigned n;
     assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);
