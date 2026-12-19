@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_native_loaded_entry.h"
 
@@ -59,6 +60,17 @@ static void run(const char *path,const char *md5,bool jp)
     }
     assert(cpu.pc==(jp ? 0x5d2d : 0x5cab) && cpu.sp==(uint8_t)(initial.sp+2u));
     assert(cpu.x==initial.x && cpu.y==initial.y && cpu.a==initial.a);
+    /* Unknown stack bytes must remain unreadable through the fast path. */
+    TheronV1ColdMemoryValidity validity;
+    memset(&validity,0xff,sizeof validity);
+    bus.validity=&validity;
+    unsigned stack_byte=0x100u|(uint8_t)(initial.sp+1u);
+    validity.main_known[stack_byte>>3]&=(uint8_t)~(1u<<(stack_byte&7u));
+    cpu=initial;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
+    validity.main_known[stack_byte>>3]|=(uint8_t)(1u<<(stack_byte&7u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    bus.validity=NULL;
     cpu=initial;
     uint8_t opcode;
     assert(theron_v1_scene_cold_bus_read(&bus,0x4f7a,&opcode));

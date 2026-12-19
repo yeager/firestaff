@@ -482,6 +482,17 @@ static bool dir_stack(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 }
 static bool dir_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t ret)
 {
+    /* Stack reads in mapped main RAM have no device side effects. Preserve
+     * the bus validity checks while avoiding two external calls per frame. */
+    if (b && b->bound && b->mpr[1]>=0xf8u && b->mpr[1]<=0xfbu) {
+        unsigned lo=0x100u|(uint8_t)(sp+off+1u);
+        unsigned hi=0x100u|(uint8_t)(sp+off+2u);
+        if (b->validity &&
+            (!(b->validity->main_known[lo>>3]&(1u<<(lo&7u))) ||
+             !(b->validity->main_known[hi>>3]&(1u<<(hi&7u))))) return false;
+        return b->storage.main_ram[lo]==(uint8_t)ret &&
+            b->storage.main_ram[hi]==(uint8_t)(ret>>8);
+    }
     uint8_t lo,hi;
     return theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) &&
         theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi) &&
