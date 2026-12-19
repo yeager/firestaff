@@ -1,3 +1,24 @@
+## CSB F31 dungeon music selection (2026-12-19)
+
+F0743 reads the loaded DungeonID rather than treating every F31 dungeon as
+CSB Game. Prison starts physical track 6 once while the source selector is
+negative. The original MINI header is checked as C13, and native user saves
+admit C12 or C13. The focused selector test and selective M11 object link
+passed on trv2. An original C12 save was not used for this runtime check.
+
+## CSB stair collision ordering (2026-12-19)
+
+F0366 handles a destination stair before the group collision check.
+The queue-binding regression covers stairs with and without a group and
+an occupied corridor. The full focused test passed 273 checks on trv2.
+
+## CSB Atari original title sound timing (2026-12-19)
+
+The original ANIMATE.SCR trace places its first two sound cues at VBlanks
+1701 and 1722. F0436 waits eight VBlanks per fade. The corrected original
+expectations passed with local media, and the synthetic sound test passed
+on trv2. Both cues still overlap in the source timeline.
+
 ## CSB empty portrait disks and Atari spell rows (2026-12-19)
 
 F31's file picker now permits an empty portrait disk so New Disk and Cancel

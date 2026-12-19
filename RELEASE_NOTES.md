@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct F31 music selection for CSB Prison versus CSB Game.
+
+- Correct CSB stair transitions when a creature group occupies the destination stair.
+
 - Allow CSB F31 to switch to an empty portrait disk and correct Atari spell-area background rows.
 
 - Correct CSB FM Towns utility frame strips and Japanese chooser geometry.
