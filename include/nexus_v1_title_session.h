@@ -64,6 +64,11 @@ int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
     const uint8_t *ram, size_t ram_size, int scene_verified,
     const Nexus_V1_RetailTitleMenuState *state);
 
+/* Render the owned menu, reusing an unchanged frame when possible. The
+ * source assets borrowed by the session must remain immutable. */
+int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity);
+
 /* Detach and destroy only the session owned by this title. */
 void nexus_v1_title_session_clear(Nexus_TitleScreen *title);
 

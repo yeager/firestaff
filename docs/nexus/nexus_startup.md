@@ -3870,6 +3870,13 @@ the native menu, selection marker, configuration and prompt. The source
 camera is held at the captured pose. Automatic camera animation and native
 loader timing remain unimplemented.
 
+The owned session caches the last native menu or configuration frame while
+the camera, visible settings and marker frame remain unchanged. A successful
+work RAM update invalidates the cache. Borrowed source assets must remain
+immutable for the session's lifetime. The retail M11 integration test compares
+cached output with direct source rendering before and after a RAM update and
+checks that an inactive menu cannot reuse a cached frame.
+
 The real-data title scene test compares the installed capture source against
 the existing source-rendered reference across the complete RGBA frame.
 The M11 integration test exercises the menu, configuration, pointer selection

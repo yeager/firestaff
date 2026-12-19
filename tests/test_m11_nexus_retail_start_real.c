@@ -4,6 +4,8 @@
 #include "nexus_v1_title.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_capture_source.h"
+#include "nexus_v1_title_host_binding.h"
+#include "nexus_v1_title_session.h"
 #include "nexus_v1_viewport.h"
 
 #include <stdio.h>
@@ -64,6 +66,43 @@ int main(void)
             fprintf(stderr, "Nexus source title menu failed\n");
             M11_GameView_Shutdown(&view);
             return 9;
+        }
+        {
+            Nexus_V1_RetailTitleMenuState same_frame = view.nexusState.retail_title_menu;
+            static unsigned char reference[sizeof(pixels)];
+            memcpy(previous, pixels, sizeof(previous));
+            ++same_frame.marker_clock.timer;
+            if (!nexus_v1_retail_title_menu_render_native_rgba(title, &same_frame,
+                    0, pixels, sizeof(pixels)) ||
+                memcmp(previous, pixels, sizeof(pixels)) ||
+                !nexus_v1_title_host_render_menu(title, &same_frame,
+                    reference, sizeof(reference)) ||
+                memcmp(reference, pixels, sizeof(pixels))) {
+                fprintf(stderr, "Nexus cached title differs from source rendering\n");
+                M11_GameView_Shutdown(&view);
+                return 20;
+            }
+            if (!nexus_v1_title_session_update_from_work_ram(title,
+                    title->scene_binding->scene->work_ram_high,
+                    title->scene_binding->scene->work_ram_size, 1, &same_frame) ||
+                !nexus_v1_retail_title_menu_render_native_rgba(title, &same_frame,
+                    0, pixels, sizeof(pixels)) ||
+                !nexus_v1_title_host_render_menu(title, &same_frame,
+                    reference, sizeof(reference)) ||
+                memcmp(reference, pixels, sizeof(pixels))) {
+                fprintf(stderr, "Nexus title cache failed after RAM publication\n");
+                M11_GameView_Shutdown(&view);
+                return 21;
+            }
+            same_frame.menu_active = 0;
+            memcpy(previous, pixels, sizeof(previous));
+            if (nexus_v1_retail_title_menu_render_native_rgba(title, &same_frame,
+                    0, pixels, sizeof(pixels)) ||
+                memcmp(previous, pixels, sizeof(pixels))) {
+                fprintf(stderr, "Nexus title cache accepted an inactive menu\n");
+                M11_GameView_Shutdown(&view);
+                return 22;
+            }
         }
         memcpy(previous, pixels, sizeof(previous));
         if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) != M11_GAME_INPUT_REDRAW ||

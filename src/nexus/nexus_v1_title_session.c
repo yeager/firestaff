@@ -26,7 +26,86 @@ struct Nexus_V1_TitleSession {
     Nexus_V1_GameplayWorkspace *workspace;
     uint8_t *ram;
     int32_t camera_parent[12], scene_parent[12];
+    int menu_frame_valid, cached_region;
+    Nexus_V1_RetailTitleMenuState cached_menu;
+    Nexus_V1_SceneCamera cached_camera;
+    int32_t cached_position[3], cached_height;
+    uint16_t cached_angles[3];
+    int16_t cached_step;
+    const uint8_t *cached_title_bytes, *cached_cg, *cached_bitmap;
+    size_t cached_title_size, cached_cg_size;
+    uint8_t menu_frame[NEXUS_FB_W * NEXUS_FB_H * 4U];
 };
+
+static int title_menu_matches(const Nexus_V1_RetailTitleMenuState *a,
+                              const Nexus_V1_RetailTitleMenuState *b)
+{
+    /* The marker timer affects the next tick, not the current image. */
+    return a->menu_active == b->menu_active && a->selection == b->selection &&
+        a->configuration_active == b->configuration_active &&
+        a->configuration_row == b->configuration_row &&
+        a->music_enabled == b->music_enabled && a->stereo_enabled == b->stereo_enabled &&
+        a->easy_level_enabled == b->easy_level_enabled &&
+        a->monster_gauge_enabled == b->monster_gauge_enabled &&
+        a->marker_clock.frame == b->marker_clock.frame;
+}
+
+static int title_camera_matches(const Nexus_V1_SceneCamera *a,
+                                const Nexus_V1_SceneCamera *b)
+{
+    return a->order == b->order &&
+        !memcmp(a->first_translation, b->first_translation, sizeof(a->first_translation)) &&
+        !memcmp(a->origin_translation, b->origin_translation, sizeof(a->origin_translation)) &&
+        !memcmp(a->angles, b->angles, sizeof(a->angles));
+}
+
+int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity)
+{
+    struct Nexus_V1_TitleSession *s = title ? title->owned_scene_session : NULL;
+    size_t bytes = (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U;
+    int ok;
+    if (!title || !state || !rgba || capacity < bytes) return 0;
+    if (!s || title->scene_binding != &s->host || !s->host.native_menu) {
+        return state->configuration_active
+            ? nexus_v1_title_host_render_configuration(title, state, rgba, capacity)
+            : nexus_v1_title_host_render_menu(title, state, rgba, capacity);
+    }
+    if (s->menu_frame_valid && title_menu_matches(state, &s->cached_menu) &&
+        title_camera_matches(&s->host.camera, &s->cached_camera) &&
+        !memcmp(s->host.position, s->cached_position, sizeof(s->cached_position)) &&
+        !memcmp(s->host.angles, s->cached_angles, sizeof(s->cached_angles)) &&
+        s->host.height_offset == s->cached_height && s->host.vertical_step == s->cached_step &&
+        title->retail_menu_source_region == s->cached_region &&
+        title->retail_menu_source_bytes == s->cached_title_bytes &&
+        title->retail_menu_source_size == s->cached_title_size &&
+        title->retail_title_cg == s->cached_cg &&
+        title->retail_title_cg_size == s->cached_cg_size &&
+        title->retail_menu_nbg0_bitmap == s->cached_bitmap) {
+        memcpy(rgba, s->menu_frame, bytes);
+        return 1;
+    }
+    s->menu_frame_valid = 0;
+    ok = state->configuration_active
+        ? nexus_v1_title_host_render_configuration(title, state, rgba, capacity)
+        : nexus_v1_title_host_render_menu(title, state, rgba, capacity);
+    if (!ok) return 0;
+    memcpy(s->menu_frame, rgba, bytes);
+    s->cached_menu = *state;
+    s->cached_camera = s->host.camera;
+    memcpy(s->cached_position, s->host.position, sizeof(s->cached_position));
+    memcpy(s->cached_angles, s->host.angles, sizeof(s->cached_angles));
+    s->cached_height = s->host.height_offset;
+    s->cached_step = s->host.vertical_step;
+    s->cached_title_bytes = title->retail_menu_source_bytes;
+    s->cached_title_size = title->retail_menu_source_size;
+    s->cached_cg = title->retail_title_cg;
+    s->cached_cg_size = title->retail_title_cg_size;
+    s->cached_bitmap = title->retail_menu_nbg0_bitmap;
+    s->cached_region = title->retail_menu_source_region;
+    s->menu_frame_valid = 1;
+    return 1;
+}
 
 static void title_session_destroy(struct Nexus_V1_TitleSession *session)
 {
@@ -220,6 +299,7 @@ int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
     host.scene = nexus_v1_title_scene_binding_apply(&session->scene);
     host.verified_scene = &session->scene;
     session->host = host;
+    session->menu_frame_valid = 0;
     free(old);
     ok = 1;
 done:
