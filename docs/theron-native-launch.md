@@ -1869,3 +1869,7 @@ remain unverified.
 The game owner now resumes after a qualified resident backup service. The
 loaded owner retains its separate return route. The fixed cold replay receipt
 requires the expected input mask and exact stopping frame.
+
+The selected $CE07/$CE1A call is routed through the play owner even when
+the separate reference flag is clear. The far-call clock includes its JSR.
+A source-backed bridge regression checks the live selected frame.

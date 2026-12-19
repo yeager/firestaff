@@ -972,6 +972,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         } else if (b->startup_play_far && !b->startup_nested_far &&
             (h->cpu.pc==(b->startup_far_source.jp?0xcbb5u:0xcbc8u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xce02u:0xce15u) ||
+             h->cpu.pc==(b->startup_far_source.jp?0xce07u:0xce1au) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcbbfu:0xcbd2u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcbe6u:0xcbf9u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcbedu:0xcc00u))) {

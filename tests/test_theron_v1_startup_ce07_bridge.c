@@ -1,0 +1,49 @@
+/* Exercise the private startup dispatcher with the actual selected frame.
+ * The bridge owns this state, so include its implementation in this test. */
+#include "../src/theron/theron_v1_native_boot_bridge.c"
+#include <assert.h>
+
+static void check_region(const char *path,const char *md5,bool jp)
+{
+    FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long len=ftell(f); assert(len>0 && !fseek(f,0,SEEK_SET));
+    uint8_t *raw=malloc((size_t)len),*cd=calloc(1,262144),*ram=calloc(1,8192);
+    uint8_t backup[2048]={0};
+    assert(raw && cd && ram && fread(raw,1,(size_t)len,f)==(size_t)len); fclose(f);
+    size_t base=jp?0x81800u:0x82000u;
+    for(unsigned i=0;i<6u*8192u;i++) {
+        size_t off=base+i, physical=off/2048u*2352u+16u+off%2048u;
+        assert(physical<(size_t)len); cd[i]=raw[physical];
+    }
+    TheronV1NativeBootBridge b={0}; TheronV1SceneColdHost host={0};
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x73,0x70,0x6a,0};
+    assert(theron_v1_scene_cold_bus_bind(&host.bus,&storage,mpr,false));
+    assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
+    cd[0x36]=jp?0x4a:0x50;
+    const uint8_t frame[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
+        jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+        jp?0x04:0x07,0x42,0x3f,0x40};
+    memcpy(ram+0x1f3,frame,sizeof frame);
+    ram[0]=0x68;
+    host.cpu=(TheronV1ColdCpu){.pc=jp?0xce07:0xce1a,.a=1,.x=0,.y=2,.p=1,.sp=0xf2};
+    b.stage.stage2.host=&host; b.startup_ready=true; b.startup_play_far=true;
+    b.startup_reference_far=false; b.startup_phase=START_IDLE;
+    b.speed=THERON_CPU_CLOCK_HIGH;
+    TheronV1BootBridgeResult result=THERON_BOOT_BRIDGE_ERROR;
+    assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
+    assert(b.startup_nested_far && !b.startup_reference_far &&
+        b.startup_phase==START_FAR && host.cpu.pc==(jp?0x45dd:0x45e3) &&
+        host.cpu.sp==0xf0 && b.remaining==21u);
+    assert(ram[0x1f1]==(jp?0x09:0x1c) && ram[0x1f2]==0xce);
+    free(raw); free(cd); free(ram);
+}
+int main(void)
+{
+    const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
+    const char *us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
+    if(!jp || !us) return 77;
+    check_region(jp,THERON_TRACK02_MD5_JP_BIN,true);
+    check_region(us,THERON_TRACK02_MD5_US_BIN,false);
+    return 0;
+}
