@@ -18384,11 +18384,10 @@ static void dm2_runtime_bind_source_hand_action(
                     int required = charges.value == 16 ||
                         charges.value == 17 ? 1 : charges.value;
 
-                    if (!record || record_size < 6 || required <= 0) {
+                    if (!record || record_size < 4 || required <= 0) {
                         continue;
                     }
-                    record_w2 = (uint16_t)record[4] |
-                        ((uint16_t)record[5] << 8);
+                    record_w2 = dm2_runtime_record_rd16(rt, record + 2u);
                     memset(&charge_receipt, 0, sizeof(charge_receipt));
                     if (!dm2_v1_skproject_add_item_charge(
                             item_word, &record_w2, 0, &charge_receipt) ||
@@ -22194,13 +22193,15 @@ static int dm2_runtime_wall_item_transfer(DM2_V1_RuntimeState *rt,
         raw_item = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
             dungeon, item, NULL, NULL, NULL);
         if (!raw_item) goto rollback;
-        charge_word = dm2_runtime_record_rd16(rt, pool_item + 4);
-        memset(&charge, 0, sizeof(charge));
-        if (!alcove)
+        if (!alcove && dm2_v1_record_pool_record_size(
+                dm2_v1_record_handle_pool((int16_t)item)) >= 4) {
+            charge_word = dm2_runtime_record_rd16(rt, pool_item + 2);
+            memset(&charge, 0, sizeof(charge));
             (void)dm2_v1_skproject_add_item_charge(item, &charge_word, 15, &charge);
-        if (charge.valid) {
-            dm2_runtime_record_wr16(rt, pool_item + 4, charge_word);
-            dm2_runtime_record_wr16(rt, raw_item + 4, charge_word);
+            if (charge.valid) {
+                dm2_runtime_record_wr16(rt, pool_item + 2, charge_word);
+                dm2_runtime_record_wr16(rt, raw_item + 2, charge_word);
+            }
         }
     }
     if (pool_head != raw_head || dm2_v1_dungeon_set_first_thing(
@@ -26546,8 +26547,8 @@ static int16_t dm2_runtime_hand_item_charge(void *context, uint16_t item_ref)
     if (!query || !(record = dm2_v1_record_pool_address(
             &query->rt->record_pools, (int16_t)item_ref)) ||
         dm2_v1_record_pool_record_size(
-            dm2_v1_record_handle_pool((int16_t)item_ref)) < 6) return 0;
-    w2 = dm2_runtime_hand_query_word(&query->rt->record_pools, record, 4u);
+            dm2_v1_record_handle_pool((int16_t)item_ref)) < 4) return 0;
+    w2 = dm2_runtime_hand_query_word(&query->rt->record_pools, record, 2u);
     if (!dm2_v1_skproject_add_item_charge(item_ref, &w2, 0, &receipt) ||
         !receipt.valid) return 0;
     return (int16_t)receipt.new_charge;
@@ -28723,11 +28724,11 @@ static int dm2_runtime_consume_hand_command_charge(
         return 0;
     db_type = dm2_v1_record_handle_pool((int16_t)item);
     if (db_type < 0 || db_type > 0xff ||
-        dm2_v1_record_pool_record_size(db_type) < 6)
+        dm2_v1_record_pool_record_size(db_type) < 4)
         return 0;
 
     if (charge_type == 0x10) charge_type = 0x0f;
-    w2_before = dm2_runtime_record_rd16(rt, record + 4);
+    w2_before = dm2_runtime_record_rd16(rt, record + 2);
     w2 = w2_before;
     if (charge_type != 0x11 && charge_type != 0x12) {
         /* The source negates this field at 16-bit width. */
@@ -28738,12 +28739,12 @@ static int dm2_runtime_consume_hand_command_charge(
         (void)dm2_v1_skproject_add_item_charge(
             item, &w2, charge_delta_signed, &charge_receipt);
         if (!charge_receipt.valid) return 0;
-        dm2_runtime_record_wr16(rt, record + 4, w2);
+        dm2_runtime_record_wr16(rt, record + 2, w2);
     }
     (void)dm2_v1_skproject_add_item_charge(item, &w2, 0,
                                            &charge_receipt);
     if (!charge_receipt.valid) {
-        dm2_runtime_record_wr16(rt, record + 4, w2_before);
+        dm2_runtime_record_wr16(rt, record + 2, w2_before);
         return 0;
     }
     remaining = charge_receipt.new_charge;
@@ -28752,11 +28753,9 @@ static int dm2_runtime_consume_hand_command_charge(
 
     /* QUERY_GDAT_DBSPEC_WORD_VALUE(item, 0) controls source destruction.
      * Validate the live GDAT lookup separately because zero is a valid word. */
+    /* DOS WORD_VALUE queries return zero when the optional record is absent. */
     if (!dm2_v1_query_gdat_entry_data_index(
-            loader, cls1, cls2, 11, 0, &dbspec)) {
-        dm2_runtime_record_wr16(rt, record + 4, w2_before);
-        return 0;
-    }
+            loader, cls1, cls2, 11, 0, &dbspec)) dbspec = 0u;
     if ((dbspec & 0x0800u) == 0u) return 1;
 
     hero = &rt->source_party.hero[hero_index];
@@ -28770,7 +28769,7 @@ static int dm2_runtime_consume_hand_command_charge(
             !dm2_v1_record_pool_dealloc_record(
                 &rt->record_pools, (int16_t)item)) {
             *hero = hero_before;
-            dm2_runtime_record_wr16(rt, record + 4, w2_before);
+            dm2_runtime_record_wr16(rt, record + 2, w2_before);
             return 0;
         }
     }
@@ -28850,9 +28849,29 @@ static int32_t dm2_runtime_inventory_icon_dbspec(void *context,
                                                   int32_t record,
                                                   int32_t field)
 {
-    if (record < 0 || record > 0xffff || field < 0 || field > 0xff)
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)context;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    uint16_t value = 0u;
+    if (!rt || !rt->boot || record < 0 || record > 0xffff ||
+        field < 0 || field > 0xff ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            (uint16_t)record, &rt->record_pools, &cls1, &cls1_receipt) ||
+        !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            (uint16_t)record, &rt->record_pools, &cls2, &cls2_receipt) ||
+        !cls2_receipt.valid)
         return 0;
-    return dm2_runtime_projectile_query_word(record, field, context);
+    /* DOS QUERY_GDAT_DBSPEC_WORD_VALUE returns zero when this optional
+     * WORD_VALUE field is absent. The generic projectile path uses -1 as an
+     * invalid-query sentinel, which turns missing DBSPEC fields into 0xffff
+     * during item-frame and survey-stat selection. */
+    return dm2_v1_query_gdat_entry_data_index(
+        loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE,
+        field, &value) ? (int32_t)value : 0;
 }
 
 static int16_t dm2_runtime_inventory_icon_active_hero(void *context)
@@ -28896,12 +28915,12 @@ static int16_t dm2_runtime_inventory_icon_charge(void *context,
         !(record = dm2_v1_record_pool_address(
               &rt->record_pools, (int16_t)record_word)) ||
         dm2_v1_record_pool_record_size(
-            dm2_v1_record_handle_pool((int16_t)record_word)) < 6)
+            dm2_v1_record_handle_pool((int16_t)record_word)) < 4)
         return 0;
     /* Animation and survey redraws query charge with delta zero. Keep the
      * compatibility helper's W2 edits local so a render never mutates a
      * live item record. */
-    w2 = dm2_runtime_record_rd16(rt, record + 4u);
+    w2 = dm2_runtime_record_rd16(rt, record + 2u);
     if (!dm2_v1_skproject_add_item_charge(
             (uint16_t)record_word, &w2, (int16_t)delta, &receipt) ||
         !receipt.valid) return 0;
@@ -28998,6 +29017,7 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
     DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
     const DM2_V1_AssetLoader *loader;
+    const uint8_t *record;
     uint16_t record_word;
     int8_t image_field;
     size_t name_length;
@@ -29045,6 +29065,93 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
         name_length = strlen(name.gdat.text);
         if (name_length >= sizeof(result.name)) return 0;
         memcpy(result.name, name.gdat.text, name_length + 1u);
+    }
+
+    /* DOS SKW_DRAW_ITEM_SURVEY draws a charge bar only when
+     * SKW_2759_0155 finds a loadable CMDSTR entry with nonzero AC and NC.
+     * Charge lives in DB5/6/10 W2 (record byte offset 2), on a local copy. */
+    record = dm2_v1_record_pool_address(&rt->record_pools,
+                                         (int16_t)record_word);
+    if (record && dm2_v1_record_pool_record_size(result.db_type) >= 4) {
+        int next_bar = 0;
+        int chargeable = 0;
+        if (result.db_type == 5u || result.db_type == 6u ||
+            result.db_type == 10u) {
+            for (int cmd = 8; cmd < 12 && !chargeable; ++cmd) {
+                DM2_V1_GdatEntryQueryReceipt loadable;
+                DM2_V1_CmdstrEntryReceipt action, required;
+                memset(&loadable, 0, sizeof(loadable));
+                memset(&action, 0, sizeof(action));
+                memset(&required, 0, sizeof(required));
+                if (dm2_v1_query_gdat_entry_if_loadable(
+                        loader, result.category, result.item_type,
+                        DM2_GDAT_ENTRY_TYPE_TEXT, cmd, &loadable) &&
+                    loadable.loadable_raw &&
+                    dm2_v1_query_cmdstr_entry_receipt(
+                        loader, result.category, result.item_type,
+                        cmd, 2, &action) && action.found &&
+                    action.value != 0 &&
+                    dm2_v1_query_cmdstr_entry_receipt(
+                        loader, result.category, result.item_type,
+                        cmd, 8, &required) && required.found &&
+                    required.value != 0)
+                    chargeable = 1;
+            }
+        }
+        if (chargeable) {
+            int16_t charge = dm2_runtime_inventory_icon_charge(
+                rt, (int32_t)record_word, 0);
+            int16_t maximum = dm2_v1_get_max_charge(record_word);
+            if (charge > 0 && maximum > 0) {
+                DM2_V1_RuntimeItemSurveyBar *bar =
+                    &result.stat_bars[next_bar++];
+                bar->rect_id = 0x270u;
+                bar->value = charge;
+                bar->max_value = maximum;
+                bar->rune = 0x71u;
+                bar->color = 4u;
+                result.stat_bar_count = (uint8_t)next_bar;
+            }
+        }
+
+        /* DB5 weapon strength, DB6 armour strength and DB8 potion power
+         * match the DOS branches at SKWINDOS/dm2byf.cpp:788-810. */
+        {
+            int32_t value = 0;
+            int32_t maximum = 0;
+            uint8_t rune = 0u;
+            if (result.db_type == 5u) {
+                value = dm2_runtime_inventory_icon_dbspec(
+                    rt, record_word, 8);
+                maximum = 0x50;
+                rune = 0x72u;
+                if (value == 0) {
+                    value = dm2_runtime_inventory_icon_dbspec(
+                        rt, record_word, 9);
+                    maximum = 0x64;
+                    rune = 0x73u;
+                }
+            } else if (result.db_type == 6u) {
+                value = dm2_runtime_inventory_icon_dbspec(
+                    rt, record_word, 0x0b) & 0xff;
+                maximum = 0xc8;
+                rune = 0x72u;
+            } else if (result.db_type == 8u) {
+                value = dm2_runtime_record_rd16(rt, record + 2u) & 0xffu;
+                maximum = 0xff;
+                rune = 0x75u;
+            }
+            if (value > 0 && maximum > 0 && next_bar < 2) {
+                DM2_V1_RuntimeItemSurveyBar *bar =
+                    &result.stat_bars[next_bar++];
+                bar->rect_id = (uint16_t)(0x270u + next_bar - 1u);
+                bar->value = (int16_t)value;
+                bar->max_value = (int16_t)maximum;
+                bar->rune = rune;
+                bar->color = 5u;
+                result.stat_bar_count = (uint8_t)next_bar;
+            }
+        }
     }
 
     /* SKW_DRAW_ITEM_SURVEY calls DRAW_ITEM_ICON at table slot 0x2e. DOS
@@ -29168,11 +29275,12 @@ static int16_t dm2_runtime_light_charge(void *context, int16_t item, int mode)
     }
     record = dm2_v1_record_pool_address_mut(&query->rt->record_pools,
                                               (uint16_t)item);
-    if (!record) {
+    if (!record || dm2_v1_record_pool_record_size(
+            dm2_v1_record_handle_pool(item)) < 4) {
         query->valid = 0;
         return 0;
     }
-    word = dm2_runtime_record_rd16(query->rt, record + 4);
+    word = dm2_runtime_record_rd16(query->rt, record + 2);
     charge = dm2_v1_skproject_add_item_charge(
         (uint16_t)item, &word, 0, &receipt);
     if (!receipt.valid) {
@@ -30631,14 +30739,17 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                                      &request.cmd.defense_class) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
                                      &request.cmd.skill_exp) ||
-        !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 8,
-                                     &charge_type) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 8)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
+    /* CMDSTR field 8 (NC) is optional. DOS queries an absent field as zero,
+     * which means the action has no charge requirement or charge cost. */
+    charge_type = 0;
+    (void)dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 8,
+                                      &charge_type);
     /* DM2_QUERY_CMDSTR_ENTRY returns zero when a command field has no
      * matching text entry (c_querydb.cpp:344-361).  CMDSTR field 14 is only
      * the optional repeat count used by the source epilogue; an absent field
@@ -30769,6 +30880,10 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     }
     if (!repeated) hero->heroflag |= 0x0800;
     result = dm2_v1_runtime_engage_command(&request, receipt);
+    action_postcondition =
+        (!is_wield_action || receipt->creature_attacked ||
+         receipt->door_attacked) &&
+        (!is_attack_action || queue.queued);
     {
         int active_hero = rt->source_party.curacthero - 1;
         int hand = rt->source_party.curactmode;
@@ -30778,6 +30893,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          * successful command, and seeds w0/b4 only for a nonzero value.
          * DOS R_30DEA and SPX v5 DM2_events_30DEA then consume on w2 == 0,
          * or on RAND16(w0 + 1) == 0 when b4 is set. */
+        if (!result || action_postcondition) {
         if (variant == DM2_V1_COMMAND_SLOT_SPX_V4) {
             /* SPX v4 skgame.cpp::PROCEED_COMMAND_SLOT performs field-8
              * charge processing unconditionally and has no v1e0adc field-14
@@ -30807,6 +30923,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                     &rt->session_rng, (uint16_t)(range + 1u)) == 0u;
             }
         }
+        /* Preserve the original item and charge when a successful source
+         * dispatch cannot be accepted by the runtime route. */
         if (consume_charge) {
             if (!dm2_runtime_consume_hand_command_charge(
                     rt, active_hero, hand, item, cls1, cls2,
@@ -30818,15 +30936,12 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                        sizeof(rt->source_command_hand[active_hero][hand]));
             }
         }
+        }
         /* The source event keeps the magical-map hand bit only while a map
          * flag is active; M11 redraw owns the corresponding panel refresh. */
         if (rt->source_v1e0b62 != 0)
             rt->source_v1e0b62 &= (int16_t)~0x0400;
     }
-    action_postcondition =
-        (!is_wield_action || receipt->creature_attacked ||
-         receipt->door_attacked) &&
-        (!is_attack_action || queue.queued);
     if (!result || !action_postcondition) {
         if (!repeated) hero->heroflag &= (int16_t)~0x0800;
         /* ATTACK's source callback enqueues before reaching L_fin. If the

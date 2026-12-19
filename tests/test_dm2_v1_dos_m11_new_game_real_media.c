@@ -709,6 +709,11 @@ static int dos_inventory_item_requests_light_recalc(
            (dbspec0 & 0x0010u) != 0u;
 }
 
+static int dos_inventory_item_survey_check(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile,
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer,
+    uint32_t expected_item);
+
 static int dos_light_inventory_item_click_roundtrip(
     M11_GameViewState *view, DM2_V1_BootProfile *profile,
     uint8_t champion, uint8_t slot)
@@ -1061,6 +1066,129 @@ static int dos_item_survey_icon_pixels_check(
     return 0;
 }
 
+static int dos_item_survey_bar_text_covers(
+    const uint8_t *font, const DM2_V1_InterfaceRect *expanded,
+    const DM2_V1_RuntimeItemSurveyBar *bar, int x, int y)
+{
+    const unsigned char glyphs[3] = {bar->rune, 0x60u, 0x65u};
+    const int glyph_x[3] = {
+        expanded->x - 9,
+        expanded->x + 3,
+        expanded->x + expanded->w - 8
+    };
+    const int baseline = expanded->y + expanded->h - 3;
+    for (int glyph = 0; glyph < 3; ++glyph) {
+        unsigned ch = glyphs[glyph];
+        for (int row = 0; row < 5; ++row) {
+            uint8_t bits = font[row * 128 + ch];
+            for (int col = 0; col < 5; ++col) {
+                if (!(bits & (0x10u >> col))) continue;
+                int px = glyph_x[glyph] + col;
+                int py = baseline - 4 + row;
+                if ((x == px && y == py) ||
+                    (y == py + 1 && (x == px || x == px + 1)))
+                    return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static int dos_item_survey_stat_bar_pixels_check(
+    DM2_V1_BootProfile *profile, const uint8_t *framebuffer,
+    const DM2_V1_RuntimeItemSurveySource *source)
+{
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+    DM2_V1_InterfacePalette palette;
+    if (!profile || !framebuffer || !source || source->stat_bar_count > 2u ||
+        !dm2_v1_boot_interface_font_table(profile, &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_interface_palette(profile, &palette)) return 0;
+    for (uint8_t index = 0u; index < source->stat_bar_count; ++index) {
+        const DM2_V1_RuntimeItemSurveyBar *bar = &source->stat_bars[index];
+        DM2_V1_InterfaceRect expanded;
+        DM2_V1_InterfaceRect filled;
+        int32_t ratio;
+        int checked = 0;
+        memset(&expanded, 0, sizeof(expanded));
+        memset(&filled, 0, sizeof(filled));
+        if (bar->max_value <= 0 || bar->value <= 0) return 0;
+        ratio = (int32_t)bar->value * 10000 / bar->max_value;
+        if (ratio > 10000) ratio = 10000;
+        if (!dm2_v1_boot_query_scale_rect(
+                profile, bar->rect_id, 10000, 10000, &expanded) ||
+            !dm2_v1_boot_query_scale_rect(
+                profile, bar->rect_id, (int)ratio, 10000, &filled) ||
+            expanded.w <= 0 || expanded.h <= 0 ||
+            filled.w < 0 || filled.h <= 0 ||
+            expanded.x < 0 || expanded.y < 0 ||
+            filled.x < 0 || filled.y < 0 ||
+            expanded.x + expanded.w + 2 > M11_FB_WIDTH ||
+            expanded.y + expanded.h + 2 > M11_FB_HEIGHT ||
+            filled.x + filled.w > M11_FB_WIDTH ||
+            filled.y + filled.h > M11_FB_HEIGHT) {
+            fprintf(stderr,
+                    "item survey stat bar %u geometry failed: rect=%u value=%d/%d ratio=%d full=%d,%d %dx%d fill=%d,%d %dx%d\n",
+                    index, bar->rect_id, bar->value, bar->max_value,
+                    (int)ratio, expanded.x, expanded.y,
+                    expanded.w, expanded.h,
+                    filled.x, filled.y, filled.w, filled.h);
+            return 0;
+        }
+        for (int y = expanded.y; y < expanded.y + expanded.h + 2; ++y) {
+            for (int x = expanded.x; x < expanded.x + expanded.w + 2; ++x) {
+                int expected_set = 0;
+                uint8_t expected = 0u;
+                if (x >= expanded.x + 2 &&
+                    x < expanded.x + 2 + expanded.w &&
+                    y >= expanded.y + 2 &&
+                    y < expanded.y + 2 + expanded.h) {
+                    expected_set = 1;
+                    expected = palette.palette16[0];
+                }
+                if (x >= filled.x && x < filled.x + filled.w &&
+                    y >= filled.y && y < filled.y + filled.h) {
+                    expected_set = 1;
+                    expected = palette.palette16[bar->color & 0x0fu];
+                }
+                {
+                    int remainder_start = filled.x + filled.w;
+                    int remainder_end = expanded.x + expanded.w;
+                    if (remainder_start < remainder_end &&
+                        x >= remainder_start && x < remainder_end &&
+                        y >= expanded.y &&
+                        y < expanded.y + expanded.h) {
+                        expected_set = 1;
+                        expected = palette.palette16[1];
+                    }
+                }
+                if (!expected_set || dos_item_survey_bar_text_covers(
+                        font, &expanded, bar, x, y)) continue;
+                uint8_t actual = framebuffer[(size_t)y * M11_FB_WIDTH +
+                                             (size_t)x];
+                if (actual != expected) {
+                    fprintf(stderr,
+                            "item survey stat bar %u mismatch at %d,%d: got=%u expected=%u value=%d/%d rect=%u\n",
+                            index, x, y, actual, expected, bar->value,
+                            bar->max_value, bar->rect_id);
+                    return 0;
+                }
+                ++checked;
+            }
+        }
+        if (checked == 0) {
+            fprintf(stderr,
+                    "item survey stat bar %u had no unmasked pixels: rect=%u full=%d,%d %dx%d fill=%d,%d %dx%d\n",
+                    index, bar->rect_id, expanded.x, expanded.y,
+                    expanded.w, expanded.h, filled.x, filled.y,
+                    filled.w, filled.h);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int dos_inventory_item_survey_check(
     M11_GameViewState *view, DM2_V1_BootProfile *profile,
     const DM2_V1_AssetLoader *loader, uint8_t *framebuffer,
@@ -1180,14 +1308,20 @@ static int dos_inventory_item_survey_check(
             ++line;
         }
     }
+    if (source.stat_bar_count == 0u ||
+        !dos_item_survey_stat_bar_pixels_check(profile, framebuffer, &source)) {
+        fprintf(stderr, "DOS survey bar pixel check failed for %u bars\n",
+                source.stat_bar_count);
+        goto done;
+    }
     if (!weight_checked || weight_mismatches ||
         M11_GameView_HandlePointerButtonRelease(
             view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW || view->dm2State.inventoryEyeHeld ||
         dm2_v1_runtime_get_leader_hand_object() != expected_item) goto done;
     pressed = 0;
-    printf("PASS: authentic DM2 DOS item survey matches GDAT frame 0x%02x (selected 0x%02x), name/weight, and preserves held item\n",
-           rendered_image_field, source.image_field);
+    printf("PASS: authentic DM2 DOS item survey matches GDAT frame 0x%02x (selected 0x%02x), name/weight, %u stat bars, and preserves held item\n",
+           rendered_image_field, source.image_field, source.stat_bar_count);
     return 1;
 
 done:
