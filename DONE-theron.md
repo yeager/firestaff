@@ -15397,3 +15397,10 @@ regression covers CLI, SEI and interrupt return.
 The $4093 return now executes the status branch, register loads and
 overlapping work-RAM transfer through the $3800 jump. Original-track tests
 cover both the retry and successful return paths.
+
+Native BRAM persistence now validates the candidate and existing HUBM images
+before replacement. Focused tests preserve the previous file after an
+incomplete guest update and cover malformed full-size files.
+The native CD coordinator regression compares the complete $3800 transfer
+with the original JP/US Track 02 sector. The transferred sector is distinct
+from the overlay used to construct the reset caller fixture.

@@ -53,12 +53,30 @@ int main(int argc,char **argv)
     assert(theron_v1_native_bram_load(path,loaded,&exists) && exists);
     assert(!memcmp(bytes,loaded,sizeof bytes));
     assert(theron_v1_native_bram_store(path,bytes));
+    /* Simulate the committed snapshot after an interrupted record update.
+     * Its size is valid but its checksum is not. Preserve the prior image. */
+    uint8_t partial[THERON_NATIVE_BRAM_BYTES];
+    memcpy(partial,bytes,sizeof partial);
+    partial[6]=0x20; partial[16]=16; partial[20]=1;
+    assert(!theron_v1_native_bram_formatted(partial,&empty));
+    assert(!theron_v1_native_bram_store(path,partial));
+    assert(theron_v1_native_bram_load(path,loaded,&exists) && exists &&
+        !memcmp(bytes,loaded,sizeof bytes));
     assert(remove(path)==0);
+    assert(!theron_v1_native_bram_store(path,partial));
+    assert(theron_v1_native_bram_load(path,loaded,&exists) && !exists);
     /* A malformed existing file must remain untouched. */
     FILE *f=fopen(path,"wbx"); assert(f && fclose(f)==0);
     assert(!theron_v1_native_bram_load(path,loaded,&exists));
     assert(!theron_v1_native_bram_store(path,bytes));
     f=fopen(path,"rb"); assert(f && fgetc(f)==EOF && fclose(f)==0);
+    assert(remove(path)==0);
+    /* A full-sized but malformed existing file is also preserved. */
+    f=fopen(path,"wbx"); assert(f && fwrite(partial,1,sizeof partial,f)==sizeof partial &&
+        fclose(f)==0);
+    assert(!theron_v1_native_bram_store(path,bytes));
+    assert(theron_v1_native_bram_load(path,loaded,&exists) && exists &&
+        !memcmp(partial,loaded,sizeof partial));
     assert(remove(path)==0);
     return 0;
 }

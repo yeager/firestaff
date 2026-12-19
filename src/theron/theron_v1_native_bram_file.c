@@ -85,10 +85,14 @@ bool theron_v1_native_bram_load(const char *path,
 bool theron_v1_native_bram_store(const char *path,
     const uint8_t bytes[THERON_NATIVE_BRAM_BYTES])
 {
-    if (!path || !*path || !bytes) return false;
+    bool empty,exists;
+    /* A closed hardware latch can still contain an incomplete directory
+     * after a failed guest write. Never replace a good save with it. */
+    if (!path || !*path || !bytes ||
+        !theron_v1_native_bram_formatted(bytes,&empty)) return false;
     uint8_t previous[THERON_NATIVE_BRAM_BYTES];
-    bool exists;
-    if (!theron_v1_native_bram_load(path,previous,&exists)) return false;
+    if (!theron_v1_native_bram_load(path,previous,&exists) ||
+        (exists && !theron_v1_native_bram_formatted(previous,&empty))) return false;
     char temporary[FSP_PATH_MAX];
     FILE *f=NULL;
     for (unsigned i=0;i<32 && !f;i++) {

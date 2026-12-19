@@ -4,6 +4,7 @@
 #include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_native_cd_coordinator.h"
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_syscard_cd_exec.h"
 #include "theron_v1_boot.h"
@@ -95,6 +96,77 @@ static void loaded_entry(TheronV1ColdStage2Timed *t)
         }
     }
     assert(!"loaded entry did not reach JSR");
+}
+/* Exercise the reset's real $407E/$4090 caller with authenticated Track 02
+ * source bytes. This focused fixture enters the caller directly. */
+static void verify_reset_read(TheronV1ColdStage2Timed *t,TheronV1CdMedia *media,
+    TheronV1CdDrive *drive,uint8_t *ram,const uint8_t *raw,size_t raw_size,bool jp)
+{
+    TheronV1SceneColdHost *h=t->host;
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    memcpy(b->mpr,mpr,sizeof mpr);
+    /* Supply the original bank-$80 reset caller for this focused test.
+     * Its source extent is distinct from the sector read by the caller. */
+    unsigned first=(0x1ef800u+0x4000u)/2048u;
+    uint8_t sector[2048];
+    for (unsigned k=0;k<4;k++) {
+        assert(theron_v1_cd_media_read_sector(media,first+k,sector));
+        for (unsigned j=0;j<2048;j++)
+            assert(theron_v1_scene_cold_bus_write(b,(uint16_t)(0x4000u+k*2048u+j),sector[j]));
+    }
+    h->cpu=(TheronV1ColdCpu){.pc=0x407e,.sp=0xff,.p=4};
+    unsigned cycles;
+    for (unsigned i=0;i<32 && h->cpu.pc!=0xe009;i++) {
+        assert(theron_v1_native_stage_call_step(b,&h->cpu,&cycles));
+        uint64_t remaining=(uint64_t)cycles*3u;
+        while (remaining) {
+            uint64_t used=0;
+            TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(t->audio,remaining,8,&used);
+            assert(used<=remaining); remaining-=used;
+            if (z==THERON_V1_CLOCK_BRIDGE_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(t));
+            else assert(z==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+        }
+    }
+    assert(h->cpu.pc==0xe009 && h->cpu.sp==0xfd && ram[0x1fe]==0x92 && ram[0x1ff]==0x40);
+    t->service_wait=true;
+    TheronV1NativeCdCoordinator owner={0};
+    assert(theron_v1_native_cd_begin(&owner,t));
+    uint8_t previous=h->cpu.p;
+    for (unsigned i=0;i<10000000;i++) {
+        TheronV1CpuIrqSample sample;
+        assert(sample_irq(b,previous,&sample));
+        uint8_t p=h->cpu.p;
+        bool debt=t->pending_master!=0, irq=owner.irq_active;
+        uint16_t vec=0;
+        TheronV1NativeCdResult result=theron_v1_native_cd_step(&owner,
+            THERON_CPU_CLOCK_HIGH,sample,8,&vec);
+        if (irq && !owner.irq_active) previous=h->cpu.p;
+        else if (!debt && !irq && !owner.irq_active) previous=p;
+        if (result==THERON_NATIVE_CD_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(t));
+        else if (result==THERON_NATIVE_CD_READY) {
+            unsigned lba=((unsigned)(drive->command[1]&31u)<<16)|
+                ((unsigned)drive->command[2]<<8)|drive->command[3];
+            assert(h->cpu.pc==0x4093 && h->cpu.sp==0xff && !t->service_wait);
+            assert(drive->phase==THERON_CD_BUS_FREE && !drive->unsupported &&
+                drive->active_media==media && drive->command[4]==1);
+            /* Independently check the emitted READ(6), TOC translation and
+             * complete destination against the original raw Mode 1 sector. */
+            assert(drive->command[0]==0x08);
+            assert(drive->active_start==(jp ? 3738u : 3234u));
+            assert(lba==(jp ? 3740u : 3236u));
+            size_t raw_offset=((jp ? 224u : 225u)+2u)*2352u+16u;
+            assert(raw_offset+sizeof sector<=raw_size);
+            assert(theron_v1_cd_media_read_sector(media,2,sector));
+            assert(!memcmp(sector,raw+raw_offset,sizeof sector));
+            assert(!memcmp(ram+0x1800,raw+raw_offset,sizeof sector));
+            return;
+        } else assert(result==THERON_NATIVE_CD_STEP);
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (t->audio->audio->pending)
+            assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(!"reset CD read did not return");
 }
 /* IRQ entry pushes P with B clear. All other restored state remains strict. */
 static void test_irq_resume_status(void)
@@ -298,6 +370,7 @@ int main(int argc,char **argv)
                         }
                         assert(reads==1);
                         loaded_entry(timed);
+                        verify_reset_read(timed,m2,&drive,ram,t2,n2,jp);
                         cd_done=true; break;
                     } else if (r==THERON_NATIVE_CD_READY) {
                         assert(host->cpu.pc==0x40d0 && !timed->service_wait);
