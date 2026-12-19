@@ -4621,3 +4621,9 @@ Preserved C008 pixels outside the dead champion name. Original F31E/J media test
 ## CSB FM Towns switch selection, 2026-12-19
 
 F2280 now draws all selected buttons before the action. The original SWITCHTW resource test checks each button in both languages and preserves pixels outside its bounds. No extra delay is introduced for exit actions.
+
+## CSB Atari CLI input coordinates, 2026-12-19
+
+Corrected the campaign test's action-icon and action-row clicks to the
+source 320x200 layout scaled to its 960x600 window. The original archive
+route then passed its damage receipt and movement checks.
