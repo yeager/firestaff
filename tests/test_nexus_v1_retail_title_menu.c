@@ -245,14 +245,38 @@ int main(void)
               NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SHOW_CONFIGURATION &&
               nexus_v1_retail_title_menu_reduce(
                   &state, NEXUS_V1_RETAIL_TITLE_MENU_INPUT_LEFT, 0) ==
-                  NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT &&
-              !state.music_enabled,
-          "unverified Left input does not alter the captured setting");
+                  NEXUS_V1_RETAIL_TITLE_MENU_RESULT_CONFIGURATION_CHANGED &&
+              state.music_enabled &&
+              nexus_v1_retail_title_menu_reduce(
+                  &state, NEXUS_V1_RETAIL_TITLE_MENU_INPUT_LEFT, 0) ==
+                  NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED,
+          "Left selects Music On and repeated input leaves it selected");
     check(nexus_v1_retail_title_menu_reduce(
               &state, NEXUS_V1_RETAIL_TITLE_MENU_INPUT_BACK, 0) ==
               NEXUS_V1_RETAIL_TITLE_MENU_RESULT_CONFIGURATION_CLOSED &&
               !state.configuration_active && state.menu_active,
           "B returns from Configuration to the retail title menu");
+
+    {
+        unsigned row, side;
+        for (row = 0; row < 4U; ++row) for (side = 0; side < 2U; ++side) {
+            Nexus_V1_RetailTitleMenuState keyboard = state, pointer = state;
+            const Nexus_V1_RetailConfigurationOption *option =
+                &nexus_v1_retail_configuration_options[row * 2U + side];
+            keyboard.configuration_active = pointer.configuration_active = 1;
+            keyboard.configuration_row = pointer.configuration_row =
+                (Nexus_V1_RetailConfigurationRow)row;
+            (void)nexus_v1_retail_title_menu_reduce(&keyboard, side ?
+                NEXUS_V1_RETAIL_TITLE_MENU_INPUT_RIGHT : NEXUS_V1_RETAIL_TITLE_MENU_INPUT_LEFT, 0);
+            (void)nexus_v1_retail_title_menu_select_configuration_pointer(&pointer,
+                option->x + option->width / 2, option->y + option->height / 2);
+            check(keyboard.music_enabled == pointer.music_enabled &&
+                  keyboard.stereo_enabled == pointer.stereo_enabled &&
+                  keyboard.easy_level_enabled == pointer.easy_level_enabled &&
+                  keyboard.monster_gauge_enabled == pointer.monster_gauge_enabled,
+                  "keyboard and pointer select the same Configuration option");
+        }
+    }
 
     if (failures != 0) {
         fprintf(stderr, "test_nexus_v1_retail_title_menu: %d failure(s)\n",

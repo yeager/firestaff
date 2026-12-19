@@ -476,8 +476,8 @@ int CSB_ChampionPanel_LoadColor(int load, int maximumLoad)
     return CSB_COLOR_LIGHTEST_GRAY;
 }
 
-/* PANEL.C F0351 and CEDTDATA.C G0428/G0417 (F31E/J):
- * append one space to the padded 11-character rank, then the skill. */
+/* CEDTDATA.C provides the utility's padded 11-character rank.
+ * Append one space and the skill for the utility presentation. */
 int CSB_ChampionPanel_FormatF0351Skill(int level, int skill, char *out, size_t outSize)
 {
     static const char *const ranks[15] = {
@@ -490,10 +490,20 @@ int CSB_ChampionPanel_FormatF0351Skill(int level, int skill, char *out, size_t o
     if (!out || !outSize) return 0;
     out[0] = '\0';
     if (level < 2 || level > 16 || skill < 0 || skill >= 4) return 0;
-    /* CEDTDATA.C G0428 pads each rank to 11 characters.
-     * PANEL.C F0351 appends a further space before the skill name. */
+    /* CEDTDATA.C pads each rank to 11 characters. */
     written = snprintf(out, outSize, "%-11s %s", ranks[level - 2], skills[skill]);
     return written >= 0 && (size_t)written < outSize;
+}
+
+/* PANEL.C F0351 joins the game's rank and skill with one space. Unlike
+ * UTILE/UTILJ, CHTWE/CHTWJ store individually NUL-terminated rank names. */
+int CSB_ChampionPanel_FormatGameF0351Skill(int level, int skill, char *out, size_t outSize)
+{
+    size_t rank_length = 11u;
+    if (!CSB_ChampionPanel_FormatF0351Skill(level, skill, out, outSize)) return 0;
+    while (rank_length && out[rank_length - 1u] == ' ') --rank_length;
+    memmove(out + rank_length, out + 11u, strlen(out + 11u) + 1u);
+    return 1;
 }
 
 int CSB_ChampionPanel_FormatLoadValue(int load, int maximumLoad,

@@ -16,10 +16,12 @@ typedef struct {
     CSB_V1_AmigaEndaPlayback playback;
     uint8_t pixels[CSB_V1_AMIGA_ENDA_FRAME_BYTES];
     uint8_t palette_rgb4[16][3];
+    uint8_t pending_palette_rgb4[16][3];
     uint32_t base_frame_count;
     uint32_t delta_frame_count;
     uint32_t palette_event_count;
     uint32_t sound_event_count;
+    int palette_pending;
     int initialized;
     int breakable;
     int finished;

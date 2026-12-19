@@ -2607,7 +2607,16 @@ msgstr "OYUN DONDURULDU"
 #: src/engine/m11_game_view.c:101275 src/engine/m11_game_view.c:101290
 #: src/engine/m11_game_view.c:101288 src/engine/m11_game_view.c:101330
 #: src/engine/m11_game_view.c:101321 src/engine/m11_game_view.c:101339
-#: src/engine/m11_game_view.c:101343
+#: src/engine/m11_game_view.c:101343 src/engine/m11_game_view.c:101347
+#: src/engine/m11_game_view.c:101363 src/engine/m11_game_view.c:101365
+#: src/engine/m11_game_view.c:101375 src/engine/m11_game_view.c:101390
+#: src/engine/m11_game_view.c:101392 src/engine/m11_game_view.c:101413
+#: src/engine/m11_game_view.c:101425 src/engine/m11_game_view.c:101461
+#: src/engine/m11_game_view.c:101483 src/engine/m11_game_view.c:101492
+#: src/engine/m11_game_view.c:101540 src/engine/m11_game_view.c:101560
+#: src/engine/m11_game_view.c:101563 src/engine/m11_game_view.c:101561
+#: src/engine/m11_game_view.c:101576 src/engine/m11_game_view.c:101591
+#: src/engine/m11_game_view.c:101593
 msgid "RESTART THIS GAME"
 msgstr "BU OYUNU YENİDEN BAŞLAT"
 
@@ -2761,6 +2770,15 @@ msgstr "BU OYUNU YENİDEN BAŞLAT"
 #: src/engine/m11_game_view.c:101276 src/engine/m11_game_view.c:101291
 #: src/engine/m11_game_view.c:101289 src/engine/m11_game_view.c:101331
 #: src/engine/m11_game_view.c:101322 src/engine/m11_game_view.c:101340
-#: src/engine/m11_game_view.c:101344
+#: src/engine/m11_game_view.c:101344 src/engine/m11_game_view.c:101348
+#: src/engine/m11_game_view.c:101364 src/engine/m11_game_view.c:101366
+#: src/engine/m11_game_view.c:101376 src/engine/m11_game_view.c:101391
+#: src/engine/m11_game_view.c:101393 src/engine/m11_game_view.c:101414
+#: src/engine/m11_game_view.c:101426 src/engine/m11_game_view.c:101462
+#: src/engine/m11_game_view.c:101484 src/engine/m11_game_view.c:101493
+#: src/engine/m11_game_view.c:101541 src/engine/m11_game_view.c:101561
+#: src/engine/m11_game_view.c:101564 src/engine/m11_game_view.c:101562
+#: src/engine/m11_game_view.c:101577 src/engine/m11_game_view.c:101592
+#: src/engine/m11_game_view.c:101594
 msgid "QUIT GAME"
 msgstr "OYUNDAN ÇIK"

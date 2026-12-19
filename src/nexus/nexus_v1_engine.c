@@ -1762,6 +1762,7 @@ const Nexus_V1_DgnMaterialPlan *nexus_v1_prepare_dgn_material_plan(
     int static_mns_route_bound;
     int bpk_material_route_bound;
     int structure2_source_bound;
+    int structure1b_selector_blocked;
     int item_ibs_authorized_count;
     int i;
     Nexus_V1_DgnStructure2SourceReceipt structure2_source;
@@ -2004,29 +2005,15 @@ const Nexus_V1_DgnMaterialPlan *nexus_v1_prepare_dgn_material_plan(
     plan->receipt.structure2_vdp1_palette_binding_proven = 0;
     plan->receipt.item_ibs_vdp1_command_proven = 0;
     plan->receipt.bpk_material_route_bound = bpk_material_route_bound;
-    /* Every visible DGN command still originates in the active LEV bytes,
-     * including the static MNS material route.  Do not let a valid texture
-     * pair present geometry after the retained DGN has diverged from its
-     * canonical package receipt. */
-    if (!structure2_source_bound) {
-        plan->receipt.status =
-            NEXUS_V1_DGN_RENDERER_HANDOFF_BLOCKED_STRUCTURE2_SOURCE;
-        plan->receipt.blocks_real_dgn_mesh_render = 0;
-        plan->receipt.fallback_visuals_permitted = 0;
-        return NULL;
-    }
-    if (!static_mns_route_bound &&
-        engine->dgn_static_material_sources.canonical_pair_bound &&
-        engine->floor_mns_material_route_valid &&
-        engine->wall_mns_material_route_valid &&
-        !engine->dgn_static_material_sources.structure1b_selector_binding_proven) {
-        plan->receipt.status =
-            NEXUS_V1_DGN_RENDERER_HANDOFF_BLOCKED_STRUCTURE1B_SELECTOR;
-        plan->receipt.blocks_real_dgn_mesh_render = 0;
-        plan->receipt.fallback_visuals_permitted = 0;
-        return NULL;
-    }
-    if (!static_mns_route_bound && !bpk_material_route_bound) {
+    /* Source inspection requires the authenticated LEV bytes, but does not
+     * require an external texture placement or a material route. Those
+     * remain mandatory before the plan can submit any drawing. */
+    if (!structure2_source.canonical_hash_verified ||
+        !structure2_source.structure2_payload_envelope_valid ||
+        !structure2_source.materialization_bound ||
+        !structure2_source.loaded_bytes_bound ||
+        structure2_source.level_index != engine->game.current_level ||
+        structure2_source.fallback_visuals_permitted) {
         plan->receipt.status =
             NEXUS_V1_DGN_RENDERER_HANDOFF_BLOCKED_STRUCTURE2_SOURCE;
         plan->receipt.blocks_real_dgn_mesh_render = 0;
@@ -2039,12 +2026,33 @@ const Nexus_V1_DgnMaterialPlan *nexus_v1_prepare_dgn_material_plan(
             &plan->receipt) != 0) {
         return NULL;
     }
+    structure1b_selector_blocked =
+        !static_mns_route_bound &&
+        engine->dgn_static_material_sources.canonical_pair_bound &&
+        engine->floor_mns_material_route_valid &&
+        engine->wall_mns_material_route_valid &&
+        !engine->dgn_static_material_sources.structure1b_selector_binding_proven;
+    /* Preserve the material admission status even if source inspection
+     * cannot proceed on this level. */
+    if (!structure2_source_bound) {
+        plan->receipt.status = NEXUS_V1_DGN_RENDERER_HANDOFF_BLOCKED_STRUCTURE2_SOURCE;
+    } else if (structure1b_selector_blocked) {
+        plan->receipt.status = NEXUS_V1_DGN_RENDERER_HANDOFF_BLOCKED_STRUCTURE1B_SELECTOR;
+    } else if (!static_mns_route_bound && !bpk_material_route_bound) {
+        plan->receipt.status = NEXUS_V1_DGN_RENDERER_HANDOFF_BLOCKED_STRUCTURE2_SOURCE;
+    }
     /* Rebuild the documented face-selector table from the exact LEV buffer
      * authenticated by the launcher. A parser receipt or a file name alone
      * cannot enter this source boundary, and this receipt grants no draw. */
     if (nexus_v1_current_level_dgn_face_material_source_receipt(
             engine, &plan->structure3_face_material_source) != 0 ||
-        !plan->structure3_face_material_source.can_submit_raster_input) {
+        plan->structure3_face_material_source.status !=
+            NEXUS_V1_DGN_FACE_MATERIAL_READY ||
+        !plan->structure3_face_material_source.selector_bindings_complete ||
+        !plan->structure3_face_material_source.no_draw_only ||
+        !plan->structure3_face_material_source.blocks_real_dgn_mesh_render ||
+        plan->structure3_face_material_source.can_submit_raster_input ||
+        plan->structure3_face_material_source.permits_fallback_visuals) {
         plan->receipt.blocks_real_dgn_mesh_render = 0;
         plan->receipt.fallback_visuals_permitted = 0;
         return NULL;
@@ -2178,6 +2186,15 @@ const Nexus_V1_DgnMaterialPlan *nexus_v1_prepare_dgn_material_plan(
             payload->nonzero_block_run_count;
         plan->receipt.structure1a_structure3_payload_raw_hash =
             payload->raw_payload_hash;
+    }
+    /* Source inspection can request an emulator capture without granting
+     * material admission. Keep every material gate before the draw path. */
+    if (!structure2_source_bound || structure1b_selector_blocked ||
+        (!static_mns_route_bound && !bpk_material_route_bound)) {
+        plan->receipt.plan_ready = 0;
+        plan->receipt.blocks_real_dgn_mesh_render = 0;
+        plan->receipt.fallback_visuals_permitted = 0;
+        return NULL;
     }
     if (plan->receipt.blocks_real_dgn_mesh_render) {
         /* Source-only topology commands must not fall through to the
@@ -6164,8 +6181,8 @@ int nexus_v1_current_level_visit_structure2_payload_anchors(
             packet.next_anchor_offset = next_anchor;
             packet.candidate_byte_count = next_anchor - anchor;
             packet.descriptor = *descriptor;
-            packet.no_draw_only = 0;
-            packet.blocks_real_dgn_mesh_render = 0;
+            packet.no_draw_only = 1;
+            packet.blocks_real_dgn_mesh_render = 1;
             if (consumer && consumer(context, &packet) != 0) {
                 *out_receipt = receipt;
                 return 0;
@@ -6186,6 +6203,8 @@ int nexus_v1_current_level_visit_structure2_payload_anchors(
             receipt.anchor_count &&
         receipt.unique_anchor_count + receipt.reused_anchor_count ==
             receipt.anchor_count;
+    receipt.no_draw_only = receipt.valid ? 1 : 0;
+    receipt.blocks_real_dgn_mesh_render = receipt.valid ? 1 : 0;
     *out_receipt = receipt;
     return receipt.valid ? 1 : 0;
 }
@@ -6467,6 +6486,9 @@ int nexus_v1_engine_build_structure1a_structure3_material_capture_target(
     out_target->owner_to_entry_mapping_proven = 0;
     out_target->capture_producer_required = 1;
     out_target->original_saturn_capture_required = 1;
+    out_target->no_draw_only = 1;
+    out_target->blocks_real_dgn_mesh_render = 1;
+    out_target->fallback_visuals_permitted = 0;
     *out_receipt = owner_route;
     return 1;
 }

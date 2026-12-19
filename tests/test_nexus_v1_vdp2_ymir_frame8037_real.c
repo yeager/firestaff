@@ -16,6 +16,20 @@
 #define REGISTER_BYTES 512U
 #define RGBX_BYTES (FRAME_PIXELS * 4U)
 
+/* Ymir expands RGB555 by shifting each channel by three before blending. */
+static uint32_t expected_sprite_over_bitmap(uint16_t sprite, uint16_t bitmap,
+                                            unsigned ratio)
+{
+    uint32_t result = UINT32_C(0xff000000);
+    unsigned channel;
+    for (channel = 0; channel < 3; ++channel) {
+        unsigned top = ((sprite >> (channel * 5U)) & 31U) << 3U;
+        unsigned below = ((bitmap >> (channel * 5U)) & 31U) << 3U;
+        result |= ((top * ratio + below * (32U - ratio)) / 32U) << (16U - channel * 8U);
+    }
+    return result;
+}
+
 typedef struct { uint8_t *data; size_t size; } Blob;
 
 static Blob read_file(const char *path)
@@ -277,18 +291,87 @@ int main(int argc, char **argv)
             }
             printf("PASS: retail TITLE.BIN NBG0 bitmap and palette with captured VDP1 matches Ymir\n");
         }
-        /* An unsupported late palette/overlay combination must leave the
-         * complete output unchanged. Use an actual NBG0-covered position. */
+        /* Exercise each type-6 color calculation selector over a real bitmap
+         * pixel. The modified command is a test input, not a captured pixel. */
         for (pixel = 0; pixel < FRAME_PIXELS; ++pixel)
             if (vram.data[(pixel / FRAME_WIDTH) * 512U + pixel % FRAME_WIDTH]) break;
         if (pixel == FRAME_PIXELS) { free(words); free(scene); goto done; }
-        words->words[pixel] = 0x5001U;
-        memset(scene, 0x5a, sizeof(*scene));
-        if (nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
-            scene_receipt.valid || scene->rgba[0] != UINT32_C(0x5a5a5a5a) ||
-            scene->rgba[FRAME_PIXELS - 1U] != UINT32_C(0x5a5a5a5a)) {
-            fprintf(stderr, "unsupported palette overlap modified output\n");
-            free(words); free(scene); goto done;
+        {
+            unsigned index, priority_index;
+            uint8_t nbg = vram.data[(pixel / FRAME_WIDTH) * 512U + pixel % FRAME_WIDTH];
+            uint16_t bitmap = (uint16_t)((cram.data[nbg * 2U] << 8U) | cram.data[nbg * 2U + 1U]);
+            uint16_t sprite = (uint16_t)((cram.data[2] << 8U) | cram.data[3]);
+            for (index = 0; index < 4; ++index) {
+                size_t offset = 0x100U + 2U * (index / 2U);
+                unsigned ratio = 31U - (registers.data[offset + (index % 2U ? 0U : 1U)] & 31U);
+                words->words[pixel] = (uint16_t)(0x5001U | (index << 10U));
+                if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                    scene->rgba[pixel] != expected_sprite_over_bitmap(sprite, bitmap, ratio)) {
+                    fprintf(stderr, "sprite bitmap blend mismatch for ratio %u\n", index);
+                    free(words); free(scene); goto done;
+                }
+            }
+            for (priority_index = 0; priority_index < 8; ++priority_index) {
+                size_t offset = 0xf0U + 2U * (priority_index / 2U);
+                unsigned byte = priority_index % 2U ? 0U : 1U;
+                unsigned priority = registers.data[offset + byte] & 7U;
+                unsigned bitmap_ratio = 31U - (registers.data[0x109U] & 31U);
+                uint32_t expected;
+                words->words[pixel] = (uint16_t)((priority_index << 12U) | 1U);
+                if (priority >= 4U)
+                    expected = expected_sprite_over_bitmap(sprite, bitmap, priority == 5U ? 31U : 32U);
+                else
+                    expected = expected_sprite_over_bitmap(bitmap, priority ? sprite : 0U, bitmap_ratio);
+                if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                    scene->rgba[pixel] != expected) {
+                    fprintf(stderr, "sprite priority mismatch for index %u\n", priority_index);
+                    free(words); free(scene); goto done;
+                }
+            }
+        }
+        {
+            uint8_t regs[REGISTER_BYTES];
+            uint32_t base, expected;
+            unsigned channel;
+            memcpy(regs, registers.data, sizeof(regs));
+            scene_input.registers = regs;
+            regs[0x110] = regs[0x111] = 0;
+            regs[0xe2] = regs[0xe3] = 0;
+            words->words[pixel] = 0;
+            if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt)) {
+                free(words); free(scene); goto done;
+            }
+            base = scene->rgba[pixel];
+            regs[0xe3] = 1U;
+            words->words[pixel] = 0x53feU;
+            expected = UINT32_C(0xff000000) | ((base >> 1U) & UINT32_C(0x007f7f7f));
+            if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                scene->rgba[pixel] != expected) { free(words); free(scene); goto done; }
+            words->words[pixel] = 0x03feU;
+            if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                scene->rgba[pixel] != base) { free(words); free(scene); goto done; }
+            words->words[pixel] = 0;
+            regs[0x111] = regs[0x113] = 1U; /* Select offset B for NBG0. */
+            regs[0x11a] = 1U; regs[0x11b] = 0xffU; /* Red -1. */
+            regs[0x11c] = 0; regs[0x11d] = 127U;
+            regs[0x11e] = 1U; regs[0x11f] = 0U; /* Blue -256. */
+            expected = UINT32_C(0xff000000);
+            for (channel = 0; channel < 3U; ++channel) {
+                unsigned shift = 16U - channel * 8U;
+                int value = (int)((base >> shift) & 255U) + (channel == 0 ? -1 : channel == 1 ? 127 : -256);
+                if (value < 0) value = 0;
+                if (value > 255) value = 255;
+                expected |= (uint32_t)value << shift;
+            }
+            if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                scene->rgba[pixel] != expected) { free(words); free(scene); goto done; }
+            regs[0xe0] ^= 1U;
+            memset(scene, 0x5a, sizeof(*scene));
+            if (nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                scene_receipt.valid || scene->rgba[0] != UINT32_C(0x5a5a5a5a) ||
+                scene->rgba[FRAME_PIXELS - 1U] != UINT32_C(0x5a5a5a5a)) {
+                free(words); free(scene); goto done;
+            }
         }
         printf("PASS: source scene compositor matches %u title pixels\n", FRAME_PIXELS);
         free(words); free(scene);

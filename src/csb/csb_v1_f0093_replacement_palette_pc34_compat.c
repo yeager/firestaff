@@ -54,7 +54,8 @@ static uint8_t replacement_color_for_profile(
     int use_d3)
 {
     if (profile == CSB_V1_F0093_PALETTE_PROFILE_ATARI_ST ||
-        profile == CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695) {
+        profile == CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695 ||
+        profile == CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35) {
         return use_d3 ? s_non_pc_d3_replacement_colors[set_index]
                       : s_non_pc_d2_replacement_colors[set_index];
     }
@@ -91,9 +92,10 @@ static int assign_owner(CSB_V1_F0093PaletteOwnerPc34 *owner,
     return 1;
 }
 
-int csb_v1_f0093_build_replacement_palette_receipt_pc34(
+static int build_replacement_palette_for_profile(
     const struct DungeonMapDesc_Compat *loaded_map,
     const CSB_V1_F0093Graphics558ReceiptPc34 *loaded_graphics,
+    CSB_V1_F0093PaletteProfilePc34 profile,
     CSB_V1_F0093ReplacementPaletteReceiptPc34 *out_receipt)
 {
     uint32_t i;
@@ -117,6 +119,10 @@ int csb_v1_f0093_build_replacement_palette_receipt_pc34(
         }
         selectors = loaded_graphics->creature_aspects[creature_type]
                         .replacement_color_set_indices;
+        /* DUNVIEW.C G0219 MEDIA532 selects 0x30 for type 14 on
+         * A31/F31; MEDIA666 selects 0x00 on A33/A35. */
+        if (profile == CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35 &&
+            creature_type == 14u) selectors = 0u;
         if (!assign_owner(&out_receipt->palette_9, creature_type,
                           (uint8_t)(selectors & 0x0Fu), loaded_graphics) ||
             !assign_owner(&out_receipt->palette_10, creature_type,
@@ -126,6 +132,15 @@ int csb_v1_f0093_build_replacement_palette_receipt_pc34(
         }
     }
     return 1;
+}
+
+int csb_v1_f0093_build_replacement_palette_receipt_pc34(
+    const struct DungeonMapDesc_Compat *loaded_map,
+    const CSB_V1_F0093Graphics558ReceiptPc34 *loaded_graphics,
+    CSB_V1_F0093ReplacementPaletteReceiptPc34 *out_receipt)
+{
+    return build_replacement_palette_for_profile(loaded_map, loaded_graphics,
+        CSB_V1_F0093_PALETTE_PROFILE_PC34, out_receipt);
 }
 
 int csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
@@ -139,8 +154,8 @@ int csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
     const int use_d3 = depth_index >= 2;
 
     if (!palette || !csb_v1_f0093_pc34_graphics558_receipt(&graphics) ||
-        !csb_v1_f0093_build_replacement_palette_receipt_pc34(
-            loaded_map, &graphics, &receipt)) {
+        !build_replacement_palette_for_profile(
+            loaded_map, &graphics, profile, &receipt)) {
         return 0;
     }
 
@@ -152,7 +167,8 @@ int csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
      * for a slot (and is particularly visible on BUG7_01 maps). */
     if (profile != CSB_V1_F0093_PALETTE_PROFILE_PC34 &&
         profile != CSB_V1_F0093_PALETTE_PROFILE_ATARI_ST &&
-        profile != CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695) {
+        profile != CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695 &&
+        profile != CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35) {
         return 0;
     }
     palette[9] = replacement_color_for_profile(&graphics, profile, 8u, use_d3);

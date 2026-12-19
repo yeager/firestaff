@@ -2005,6 +2005,30 @@ contains the dump. Its DGN join reports 121 informative textured draws,
 images and CLUTs. The numeric correlation still leaves active cell selection
 and projection unproven.
 
+An independent Ymir run captured the SH-2 data read at `0608f0c2` for
+frame 8050. The complete trace has 183 master and 141 slave reads with
+zero dropped rows. All 324 read addresses agree with the captured registers,
+and their first vertex indices agree with high work RAM. Of these, 59
+point into the generated grid and 265 into retail Structure3 face rows.
+The first ten bytes of every retail row match LEV00 at a uniquely determined
+RAM-to-file offset of `0xaf564`. The final selector word is excluded from
+that comparison because it is relocated.
+
+The [read capture archive](/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-menu-face-order-20261219.tar.gz)
+has SHA-256 `05de912075a9587c8cc37b8ed4c9f691e41da72da0e5f4653ec08727162c4937`.
+Extract it and run
+
+```sh
+python3 -B scripts/analyze_nexus_menu_sh2_face_reads.py \
+  <extracted-dumps> <retail-data>/LEV00.DGN
+```
+
+Ymir writes the master and slave traces separately. The capture does not
+establish a total order across CPUs or distinguish instances sharing a mesh.
+The run used `--debug --capture-screenshot` with
+`--trace-sh2-reads-pc 0x0608f0c2 --trace-sh2-read-registers
+--trace-sh2-reads-frame-range 8050:8051` and the menu input schedule.
+
 The separate `nexus_menu_scene_packets_real` test projects the scene from
 the authenticated frame-8050 RAM and retail data. All 132 distorted sprites
 match texture source, size, corners, control, draw mode and colour. Their
@@ -3606,6 +3630,17 @@ composition against the scene and sprite stages. The prompt comparison
 verifies stage integration. It does not establish independent prompt parity.
 No live title session is created automatically from game assets alone.
 
+The bounded title VDP2 compositor resolves type-6 sprite priorities through
+the priority registers. Sprites win ties with NBG0. Priority 5 uses the sprite
+color calculation selector in bits 10–11 and blends against the unmodified
+second-screen color. Other priorities use the corresponding opaque or NBG0
+color calculation path. Normal shadows use SDCTL and sprite priority, and
+the selected signed color offsets are applied after composition. The frame-8037
+regression compares the original frame with both Ymir passes and exercises
+all eight priority indices, four color selectors, shadows and signed offsets on modified inputs derived
+from the captured bitmap. Those modified pixels have no independent emulator
+frame reference.
+
 `nexus_v1_title_scene_state_decode` reads the verified title root, camera,
 lighting, projection, clipping, depth and material fields from active work
 RAM and authentic DM.BIN. It checks the source root and bounded values.
@@ -3718,6 +3753,12 @@ command-buffer state remain runtime-owned. The real-data test compares the
 initial projection with the captured title state.
 
 ### Capturing Configuration setting writes
+
+The host Configuration controls select the visible left and right options
+with the corresponding keyboard directions. Repeated direction input is
+idempotent. The reducer tests compare these selections with pointer clicks on
+the source-bound option rectangles. The host input mapping still needs a
+paired Saturn controller trace for independent timing verification.
 
 Use the Ymir fork with bounded SH-2 memory tracing and an isolated profile
 containing the authentic IPL. Prepare and verify a save state with the

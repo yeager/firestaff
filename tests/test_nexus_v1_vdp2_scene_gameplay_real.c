@@ -127,6 +127,52 @@ static Nexus_V1_Vdp2YmirNbg0RowState scroll_row(const uint8_t *r, unsigned start
     return row;
 }
 
+/* Derive layer-disable cases from the authenticated frame's registers.
+ * The same state must render identically through static and line paths. */
+static int check_disabled_layers(const uint8_t *vram, const uint8_t *cram,
+    const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
+{
+    Nexus_V1_Vdp2SceneFrame *a = malloc(sizeof(*a)), *b = malloc(sizeof(*b));
+    Nexus_V1_Vdp2YmirNbg0RowState *rows0 = malloc(NEXUS_FB_H * sizeof(*rows0));
+    Nexus_V1_Vdp2YmirNbg0RowState *rows1 = malloc(NEXUS_FB_H * sizeof(*rows1));
+    Nexus_V1_Vdp2Nbg2LineState *rows2 = malloc(NEXUS_FB_H * sizeof(*rows2));
+    uint8_t *lines = malloc(NEXUS_FB_H * 512U), regs[512];
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    unsigned mask;
+    size_t y;
+    int ok = 0;
+    if (!a || !b || !rows0 || !rows1 || !rows2 || !lines) goto done;
+    input.display = display; input.display_state_verified = 1;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = regs; input.registers_size = sizeof(regs);
+    for (mask = 0; mask < 8U; ++mask) {
+        memcpy(regs, registers, sizeof(regs));
+        regs[0x20] = 0; regs[0x21] = (uint8_t)mask;
+        for (y = 0; y < NEXUS_FB_H; ++y) memcpy(lines + y * 512U, regs, 512U);
+        if (!nexus_v1_vdp2_scene_build_gameplay_scanlines(rows0, rows1, rows2,
+                NEXUS_FB_H, regs, sizeof(regs), lines, 512U, NEXUS_FB_H) ||
+            !nexus_v1_vdp2_scene_compose_gameplay(a, &input, &receipt) ||
+            (!(mask & 1U) && receipt.nbg0_pixels) ||
+            (!(mask & 2U) && receipt.nbg1_pixels) ||
+            (!(mask & 4U) && receipt.nbg2_pixels) ||
+            receipt.nbg0_pixels + receipt.nbg1_pixels + receipt.nbg2_pixels +
+            receipt.vdp1_rgb_pixels + receipt.vdp1_palette_pixels +
+            receipt.back_pixels != NEXUS_FB_W * NEXUS_FB_H ||
+            !nexus_v1_vdp2_scene_compose_gameplay_scanlines(b, &input, rows0,
+                NEXUS_FB_H, rows1, NEXUS_FB_H, rows2, NEXUS_FB_H, 1, &receipt) ||
+            memcmp(a, b, sizeof(*a))) {
+            fprintf(stderr, "Disabled background comparison failed for BGON=%u\n", mask);
+            goto done;
+        }
+    }
+    ok = 1;
+done:
+    free(lines); free(rows2); free(rows1); free(rows0); free(b); free(a);
+    return ok;
+}
+
 static int check_gameplay_normal_scanlines(const uint8_t *vram, const uint8_t *cram,
     const uint8_t *registers, const Nexus_V1_SceneVdp1WordSurface *display)
 {
@@ -1137,7 +1183,8 @@ int main(int argc, char **argv)
         if (changed != 13031U) goto done;
     }
     if (matches == NEXUS_FB_W * NEXUS_FB_H &&
-        (capture_only || reference_only || (check_gameplay_normal_scanlines(vram, cram, registers, display) &&
+        (capture_only || reference_only || (check_disabled_layers(vram, cram, registers, display) &&
+                          check_gameplay_normal_scanlines(vram, cram, registers, display) &&
                           check_gameplay_nbg0_rows(vram, cram, registers, display) &&
                           check_color_offsets(vram, cram, registers, display) &&
                           check_sprite_addition(vram, cram, registers, display) &&

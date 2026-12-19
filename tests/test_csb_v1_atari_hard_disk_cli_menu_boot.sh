@@ -112,8 +112,8 @@ runtime_log="$scratch/runtime.log"
     FIRESTAFF_CONFIG_PATH="$scratch/runtime.toml" \
     HOME="$scratch/home" XDG_CONFIG_HOME="$scratch/home" APPDATA="$scratch/home" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-        "$app" --debug --game csb --platform atari-st --data-dir "$data_root" \
-        --boot-probe --boot-probe-frames 180 --script 'enter,enter' \
+        "$app" --debug --width 960 --height 600 --game csb --platform atari-st --data-dir "$data_root" \
+        --boot-probe --boot-probe-frames 180 --script 'enter,click:813:156' \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0
 ) >"$runtime_log" 2>&1 || {
     cat "$runtime_log" >&2
@@ -122,7 +122,7 @@ runtime_log="$scratch/runtime.log"
 case "$(cat "$runtime_log")" in
     *sourceId=csb*assetMd5=e0ce7ac5160ca5540e90cf09ab9fad49*phase=inactive*startupActive=0*levelLoaded=1*map=0*party=9,0,2*runtimeTick=*csbViewportHash=*) ;;
     *)
-        echo 'FAIL: authentic Atari hard-disk title Enter did not reach CSB map 0' >&2
+        echo 'FAIL: authentic Atari hard-disk Prison click did not reach CSB map 0' >&2
         cat "$runtime_log" >&2
         exit 1
         ;;
@@ -142,7 +142,7 @@ menu_log="$scratch/menu.log"
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 320 --height 200 --data-dir "$data_root" \
         --script \
-        'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,wait-csb-entrance,click:250:50,wait-game-runtime' \
+        'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,wait-csb-entrance,wait:16,click:271:52,wait-game-runtime' \
         --duration 60000
 ) >"$menu_log" 2>&1 || {
     cat "$menu_log" >&2
@@ -173,7 +173,7 @@ menu_runtime_probe="$scratch/menu-runtime.json"
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 320 --height 200 --data-dir "$data_root" \
         --script \
-        'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,wait-csb-entrance,click:250:50,wait-game-runtime' \
+        'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,wait-csb-entrance,wait:16,click:271:52,wait-game-runtime' \
         --duration 60000
 ) >"$menu_runtime_log" 2>&1 || {
     cat "$menu_runtime_log" >&2

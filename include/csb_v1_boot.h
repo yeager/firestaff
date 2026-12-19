@@ -207,6 +207,8 @@ typedef struct CSB_V1_BootProfile {
     CSB_V1_MagicSpellTablePc34 atari_magic_spell_table;
     /* Original Amiga C03_GAME DATA G0485/G0486; empty for other editions. */
     CSB_V1_MagicRuneCostTablePc34 amiga_magic_rune_cost_table;
+    /* Set only after the selected KAOS program passes its native checks. */
+    int amiga_a33_program_verified;
 
     CSB_V1_RuntimeProfile runtime;
 } CSB_V1_BootProfile;

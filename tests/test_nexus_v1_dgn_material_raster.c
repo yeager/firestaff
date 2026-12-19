@@ -435,8 +435,8 @@ int main(void) {
     engine.current_level.structure3_payload.nonzero_byte_run_count = 3;
     engine.current_level.structure3_payload.nonzero_block_run_count = 2;
     engine.current_level.structure3_payload.raw_payload_hash = 0x6d358ca1U;
-    /* Without PRS3 placement the plan blocks at Structure2 source before
-     * reaching the Structure1A/Structure3 topology analysis. */
+    /* Without PRS3 placement the plan blocks drawing even if source
+     * inspection can retain topology for a capture request. */
     nexus_v1_invalidate_dgn_material_plan(&engine);
     expect(nexus_v1_prepare_dgn_material_plan(&engine, 3, 4, 0) == NULL &&
                engine.dgn_material_plan.receipt.status ==
@@ -444,7 +444,7 @@ int main(void) {
                !engine.dgn_material_plan.receipt.plan_ready &&
                !engine.dgn_material_plan.receipt.blocks_real_dgn_mesh_render &&
                !engine.dgn_material_plan.receipt.fallback_visuals_permitted,
-           "Structure1A/Structure3 topology blocked at Structure2 source gate without PRS3 placement");
+           "Structure1A/Structure3 drawing blocked without PRS3 placement");
     engine.current_level.structure1f_entry_count = 0;
     engine.current_level.geometry_info.structure1f_declared = 0;
     engine.current_level.geometry_info.structure1f_valid = 0;
@@ -475,14 +475,13 @@ int main(void) {
                !receipt.palette_synced &&
                receipt.rasterized_command_count == 0,
            "viewport blocks real DGN route when required MNS material is missing");
-    /* Without PRS3 placement the plan blocks at Structure2 source before
-     * building commands, so command_count and missing_material_count are
-     * both zero. */
-    expect(receipt.command_count == 0 &&
-               receipt.missing_material_count == 0 &&
+    /* Source inspection may retain commands, but no material inventory
+     * or raster output is submitted without PRS3 placement. */
+    expect(receipt.material_surface_count == 0 &&
+               receipt.rasterized_command_count == 0 &&
                receipt.blocked &&
                !receipt.fallback_visuals_permitted,
-           "DGN material plan blocks at Structure2 source before reaching material inventory");
+           "DGN source inspection cannot submit materials without PRS3 placement");
     expect(!viewport.material_palette_valid &&
                viewport.material_engine == NULL &&
                viewport.fb.palette[16] == viewport.base_palette[16],

@@ -203,10 +203,40 @@ int main(int argc, char **argv)
           "decodes the original English page");
     CHECK(page.pixel_fnv1a != 0u && page.pixel_fnv1a != receipt.japanese_page.pixel_fnv1a,
           "English page remains distinct from Japanese page");
-    CHECK(csb_v1_fmtowns_switch_compose_page(
-              bytes, byte_count, &receipt, CSB_FMTOWNS_SWITCH_ENGLISH,
-              pixels, sizeof(pixels)),
-          "composes the English page with its source-owned buttons");
+    {
+        uint8_t original[CSB_FMTOWNS_SWITCH_PIXELS];
+        unsigned language;
+        for (language = 0u; language < 2u; ++language) {
+            CSB_V1_FmtownsSwitchLanguage lang =
+                (CSB_V1_FmtownsSwitchLanguage)language;
+            size_t x, y, changed = 0u, outside = 0u;
+            const CSB_V1_FmtownsSwitchButton *button =
+                &receipt.language_buttons[lang];
+            CHECK(csb_v1_fmtowns_switch_decode_page(
+                      bytes, byte_count, &receipt, lang,
+                      original, sizeof(original), &page),
+                  "decodes the source switch page");
+            CHECK(csb_v1_fmtowns_switch_compose_page(
+                      bytes, byte_count, &receipt, lang, pixels, sizeof(pixels)) &&
+                  memcmp(pixels, original, sizeof(original)) == 0,
+                  "F2279 registers buttons without drawing them over the page");
+            CHECK(csb_v1_fmtowns_switch_draw_button(
+                      bytes, byte_count, &receipt, lang, 3u, pixels, sizeof(pixels)),
+                  "F2280 draws the selected language button");
+            for (y = 0u; y < CSB_FMTOWNS_SWITCH_HEIGHT; ++y) {
+                for (x = 0u; x < CSB_FMTOWNS_SWITCH_WIDTH; ++x) {
+                    size_t pos = y * CSB_FMTOWNS_SWITCH_WIDTH + x;
+                    if (pixels[pos] == original[pos]) continue;
+                    if (x >= button->x && x < (size_t)button->x + button->width &&
+                        y >= button->y && y < (size_t)button->y + button->height)
+                        ++changed;
+                    else ++outside;
+                }
+            }
+            CHECK(changed != 0u && outside == 0u,
+                  "only the selected button changes before the next page");
+        }
+    }
     CHECK(csb_v1_fmtowns_switch_route_click(&receipt, CSB_FMTOWNS_SWITCH_ENGLISH,
                                             52, 15, 1, &click) && click.valid &&
           click.button_index == 0u && click.source_exit_status == 4u &&

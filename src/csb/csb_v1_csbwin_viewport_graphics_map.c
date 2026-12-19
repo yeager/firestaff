@@ -928,6 +928,34 @@ int csb_v1_csbwin_viewport_build_door_frame_plan(
 /* ReDMCSB DUNVIEW.C F0096 / DEFS.H MEDIA020 place the original Atari
  * ST stair family at 90..107, before door sets at 108. Codea59a.cpp
  * classifies stair orientation by the party axis. */
+int csb_v1_csbwin_atari_stair_has_ceiling_pit_pass(
+    CSB_V1_CSBWinViewportWall wall, uint8_t raw_square, int party_direction)
+{
+    int side;
+    if (party_direction < 0 || party_direction > 3) return 0;
+    side = ((raw_square >> 3u) & 1u) == (unsigned)(party_direction & 1);
+    /* ReDMCSB DUNVIEW.C F0121/F0124 have no C18 branch for the
+     * centre lane. F0125/F0126 return after drawing C18, before F0112.
+     * F0119/F0120 and F0122/F0123 reach F0112 for either orientation.
+     * F0127 calls F0112 after its switch, including the C18 case. */
+    switch (wall) {
+        case CSB_V1_CSBWIN_VIEWPORT_WALL_F2:
+        case CSB_V1_CSBWIN_VIEWPORT_WALL_F1:
+        case CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1:
+            return !side;
+        case CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1:
+            return 0;
+        case CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1:
+        case CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1:
+        case CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1:
+        case CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1:
+        case CSB_V1_CSBWIN_VIEWPORT_WALL_F0:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
 int csb_v1_csbwin_atari_stair_material(
     CSB_V1_CSBWinViewportWall wall, uint8_t raw_square, int party_direction,
     uint16_t wall_set, uint16_t *out_graphic, int *out_mirrored,
@@ -965,6 +993,12 @@ int csb_v1_csbwin_atari_stair_material(
     }
     stair_facing = ((raw_square >> 3) & 1u) !=
         (unsigned int)(party_direction & 1);
+    /* DUNVIEW.C F0125/F0126 (D0L/R) draw C18 and return. Their
+     * switches have no C19 case, so a front stair in either adjacent
+     * square must not borrow a facing bitmap from another lane. */
+    if (stair_facing &&
+        (wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1 ||
+         wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1)) return 0;
     stair_up = (raw_square & 0x04u) != 0u;
     slot = stair_facing ? source[index].facing_slot : source[index].edge_slot;
     rect = stair_facing ? source[index].facing_rect : source[index].edge_rect;

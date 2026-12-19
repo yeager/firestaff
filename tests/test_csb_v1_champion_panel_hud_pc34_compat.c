@@ -448,6 +448,24 @@ static void test_f0351_skill_spacing(void)
     assert(!strcmp(line, "NOVICE      NINJA"));
     assert(CSB_ChampionPanel_FormatF0351Skill(16, 3, line, sizeof(line)));
     assert(!strcmp(line, "ARCHMASTER  WIZARD"));
+    /* CHTWE.EXP and CHTWJ.EXP contain NUL-terminated ranks, whereas
+     * UTILE.EXP and UTILJ.EXP contain the padded fields above. */
+    for (int level = 2; level <= 16; ++level) {
+        char rank[12], expected[40];
+        size_t length = 11u;
+        memcpy(rank, source_ranks[level - 2], 11u);
+        while (length && rank[length - 1u] == ' ') --length;
+        rank[length] = '\0';
+        for (int skill = 0; skill < 4; ++skill) {
+            snprintf(expected, sizeof(expected), "%s %s", rank, source_skills[skill]);
+            assert(CSB_ChampionPanel_FormatGameF0351Skill(level, skill, line, sizeof(line)));
+            assert(!strcmp(line, expected));
+        }
+    }
+    assert(CSB_ChampionPanel_FormatGameF0351Skill(2, 0, line, sizeof(line)));
+    assert(!strcmp(line, "NEOPHYTE FIGHTER"));
+    assert(CSB_ChampionPanel_FormatGameF0351Skill(16, 3, line, sizeof(line)));
+    assert(!strcmp(line, "ARCHMASTER WIZARD"));
     assert(!CSB_ChampionPanel_FormatF0351Skill(1, 0, line, sizeof(line)));
     assert(!CSB_ChampionPanel_FormatF0351Skill(2, 4, line, sizeof(line)));
     assert(!CSB_ChampionPanel_FormatF0351Skill(2, 0, line, 4));

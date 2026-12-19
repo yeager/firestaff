@@ -2370,6 +2370,19 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_startup_terminal_handof
     )
 endif()
 
+foreach(csb_startup_test IN ITEMS
+        startup_runtime_host_surface_release_pc34_compat
+        startup_session_contract_pc34_compat)
+    set(csb_startup_target test_csb_v1_${csb_startup_test})
+    add_executable(${csb_startup_target} tests/${csb_startup_target}.c)
+    target_include_directories(${csb_startup_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(${csb_startup_target} PRIVATE firestaff_m11 firestaff_m10 m)
+    if(NOT MSVC)
+        target_compile_options(${csb_startup_target} PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME csb_v1_${csb_startup_test} COMMAND ${csb_startup_target})
+endforeach()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_startup_real_sequence_pc34_compat.c")
     add_executable(test_csb_v1_startup_real_sequence_pc34_compat
         tests/test_csb_v1_startup_real_sequence_pc34_compat.c

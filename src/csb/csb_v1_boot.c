@@ -1351,7 +1351,9 @@ static int csb_v1_boot_load_amiga_spell_table(CSB_V1_BootProfile *profile)
     uint8_t *bytes = NULL;
     size_t size = 0u;
     int ok;
-    if (!profile || !profile->graphics_verified) return 0;
+    if (!profile) return 0;
+    profile->amiga_a33_program_verified = 0;
+    if (!profile->graphics_verified) return 0;
     switch (profile->variant_id) {
     case CSB_V1_VARIANT_AMIGA31_EN:
         name = "APPB.FTL"; md5 = "af50ff33c61c22e20784d74266d81d1e";
@@ -1381,6 +1383,7 @@ static int csb_v1_boot_load_amiga_spell_table(CSB_V1_BootProfile *profile)
     ok = csb_v1_amiga_spell_table_and_cost_from_program(
         bytes, size, edition, &profile->atari_magic_spell_table,
         &profile->amiga_magic_rune_cost_table);
+    if (ok) profile->amiga_a33_program_verified = edition == CSB_AMIGA_SPELL_A33M;
     free(bytes);
     return ok;
 }
@@ -2225,15 +2228,20 @@ void csb_v1_boot_viewport_origin_pc34(
     const int towns = profile &&
         (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
          profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
-    /* ReDMCSB COORD.C F0635 resolves retail F31 C696 C007 against
-     * C003's 224x136 extent: EN(0,33), JP(0,31). Other source layouts
-     * retain their existing origin; no claim of cross-edition identity. */
+    /* ReDMCSB COORD.C F0635 resolves C696 C007 against C003's
+     * 224x136 extent. A31/A33/A35 and F31E use (0,33), F31J (0,31).
+     * DRAWVIEW.C F0097 blits G0296 to C007. */
     /* Atari BASE.C:975-986 copies 224 pixels to screen + 5280
      * bytes (0,33). F31 has its own source layout. */
     const int atari = profile &&
         (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
          profile->variant_id == CSB_V1_VARIANT_ST21_EN);
-    if (x) *x = (towns || atari) ? 0 : 48;
+    const int amiga = profile &&
+        (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI);
+    if (x) *x = (towns || atari || amiga) ? 0 : 48;
     if (y) *y = towns && profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33;
 }
 

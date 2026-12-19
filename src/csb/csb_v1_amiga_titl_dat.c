@@ -1,4 +1,5 @@
 #include "csb_v1_amiga_titl_dat.h"
+#include "redmcsb_amiga_graphic_expand.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -146,88 +147,39 @@ int csb_v1_amiga_titl_dat_decode_palette(const uint8_t *data, size_t size,
  * this command stream into four planar words.  The base EN destination is
  * cleared by ANIM.C F1219, so writing the resulting colour index directly
  * produces the same indexed pixels without host-created source data. */
-int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
-                                  size_t stream_size,
-                                  uint8_t *pixels, size_t capacity,
-                                  CSB_V1_AmigaGrf1FrameReceipt *out)
+/* The native F0466 expander owns both EN and DL command semantics.
+ * EN starts cleared, while DL retains pixels skipped by transparent runs. */
+static int csb_v1_amiga_grf1_expand(
+    const uint8_t *stream, size_t stream_size, uint8_t *pixels, size_t capacity,
+    int clear, uint16_t *width, uint16_t *height, size_t *consumed)
 {
-    uint16_t width;
-    uint16_t height;
-    size_t total;
-    size_t source = 4u;
-    size_t pixel = 0u;
-
-    if (!stream || !pixels || stream_size < 5u) return 0;
-    width = csb_v1_rd16be(stream);
-    height = csb_v1_rd16be(stream + 2u);
-    if (width != CSB_V1_AMIGA_GRF1_WIDTH ||
-        height != CSB_V1_AMIGA_GRF1_HEIGHT ||
-        height > SIZE_MAX / width ||
-        (total = (size_t)width * height) > capacity) {
+    size_t header = 0u;
+    const size_t total = CSB_V1_AMIGA_GRF1_WIDTH * CSB_V1_AMIGA_GRF1_HEIGHT;
+    if (!stream || !pixels || capacity < total) return 0;
+    while (header + 2u <= stream_size &&
+           stream[header] == 0xffu && stream[header + 1u] == 0x81u)
+        header += 2u;
+    if (header + 4u > stream_size ||
+        csb_v1_rd16be(stream + header) != CSB_V1_AMIGA_GRF1_WIDTH ||
+        csb_v1_rd16be(stream + header + 2u) != CSB_V1_AMIGA_GRF1_HEIGHT)
         return 0;
-    }
-    memset(pixels, 0, total);
-    while (pixel < total) {
-        uint8_t command;
-        uint8_t color;
-        size_t count;
-        int literal_leading_pixel;
+    if (clear) memset(pixels, 0, total);
+    return redmcsb_amiga_graphic_apply(stream, stream_size, pixels, capacity,
+                                       width, height, consumed);
+}
 
-        if (source >= stream_size) return 0;
-        command = stream[source++];
-        color = (uint8_t)(command & 0x0fu);
-        if ((command & 0x80u) == 0u) {
-            count = (size_t)(command >> 4u) + 1u;
-        } else {
-            if (source >= stream_size) return 0;
-            count = (size_t)stream[source++] + 1u;
-            if ((command & 0x40u) != 0u) {
-                if (source >= stream_size) return 0;
-                count = (count - 1u) * 256u + (size_t)stream[source++] + 1u;
-            }
-        }
-        if (count == 0u) return 0;
-        literal_leading_pixel = (int)(count & 1u);
-        /* EXPAND.C returns once the destination bitmap is full, even when
-         * this encoded run describes more pixels than remain. */
-        if (count > total - pixel) count = total - pixel;
-        /* EXPAND.C only interprets bits 4 and 5 as literal/copy selectors
-         * in its multi-byte-command branch.  Short commands such as 0x17
-         * are still ordinary colour-7 fills. */
-        if ((command & 0x80u) == 0u || (command & 0x10u) == 0u) {
-            memset(pixels + pixel, color, count);
-            pixel += count;
-        } else if ((command & 0x20u) == 0u) {
-            if (literal_leading_pixel) {
-                pixels[pixel++] = color;
-                --count;
-            }
-            while (count != 0u) {
-                uint8_t packed;
-                if (source >= stream_size) return 0;
-                packed = stream[source++];
-                pixels[pixel++] = (uint8_t)(packed >> 4u);
-                --count;
-                if (count != 0u) {
-                    pixels[pixel++] = (uint8_t)(packed & 0x0fu);
-                    --count;
-                }
-            }
-        } else {
-            size_t previous = (size_t)width;
-            if (pixel < previous) return 0;
-            while (count-- != 0u) {
-                pixels[pixel] = pixels[pixel - previous];
-                ++pixel;
-            }
-        }
-    }
-    if (out) {
-        out->width = width;
-        out->height = height;
-        out->source_bytes_consumed = source;
-        out->decoded_pixel_count = pixel;
-    }
+int csb_v1_amiga_grf1_decode_base(
+    const uint8_t *stream, size_t stream_size, uint8_t *pixels,
+    size_t capacity, CSB_V1_AmigaGrf1FrameReceipt *out)
+{
+    CSB_V1_AmigaGrf1FrameReceipt result = {0};
+    if (out) memset(out, 0, sizeof(*out));
+    if (!csb_v1_amiga_grf1_expand(stream, stream_size, pixels, capacity, 1,
+            &result.width, &result.height, &result.source_bytes_consumed))
+        return 0;
+    result.decoded_pixel_count =
+        CSB_V1_AMIGA_GRF1_WIDTH * CSB_V1_AMIGA_GRF1_HEIGHT;
+    if (out) *out = result;
     return 1;
 }
 
@@ -264,139 +216,18 @@ int csb_v1_amiga_titl_dat_decode_initial_frame(
                                           indexed_pixel_capacity, out);
 }
 
-/* ReDMCSB EXPAND.C F0466's DL branch recognizes 0xA?/0xE? as a transparent
- * advance, not as a PC IMG copy operation.  F1205 has already copied the
- * prior frame to the draw buffer, so an advance deliberately preserves the
- * indexed pixel at that location. */
-static int csb_v1_amiga_grf1_apply_delta_in_place(
-    const uint8_t *stream, size_t stream_size,
-    uint8_t *pixels, size_t capacity,
-    CSB_V1_AmigaGrf1DeltaReceipt *out)
-{
-    uint16_t width;
-    uint16_t height;
-    size_t source = 0u;
-    size_t pixel = 0u;
-    size_t total;
-
-    if (!stream || !pixels || stream_size < 6u) return 0;
-    while (source + 2u <= stream_size && stream[source] == 0xffu &&
-           stream[source + 1u] == 0x81u) {
-        source += 2u;
-    }
-    if (source + 4u > stream_size) return 0;
-    width = csb_v1_rd16be(stream + source);
-    height = csb_v1_rd16be(stream + source + 2u);
-    source += 4u;
-    if (width != CSB_V1_AMIGA_GRF1_WIDTH ||
-        height != CSB_V1_AMIGA_GRF1_HEIGHT ||
-        height > SIZE_MAX / width ||
-        (total = (size_t)width * height) > capacity) {
-        return 0;
-    }
-    while (pixel < total) {
-        uint8_t command;
-        uint8_t color;
-        size_t count;
-        size_t draw_count;
-
-        if (source >= stream_size) return 0;
-        command = stream[source++];
-        color = (uint8_t)(command & 0x0fu);
-        if ((command & 0x80u) != 0u && (command & 0x10u) == 0u &&
-            (command & 0x20u) != 0u) {
-            /* EXPAND.C @Tloc_10E56: transparent skip length. */
-            uint8_t encoded = color;
-            if ((command & 0x40u) != 0u) encoded = (uint8_t)(encoded + 16u);
-            if (encoded < 29u) {
-                count = (size_t)encoded + 1u;
-            } else if (encoded == 29u) {
-                if (source >= stream_size) return 0;
-                count = (size_t)stream[source++] + 1u;
-            } else if (encoded == 30u) {
-                if (source >= stream_size) return 0;
-                count = (size_t)stream[source++] + 257u;
-            } else {
-                if (source + 2u > stream_size) return 0;
-                count = (size_t)csb_v1_rd16be(stream + source) + 1u;
-                source += 2u;
-            }
-            pixel += count > total - pixel ? total - pixel : count;
-            continue;
-        }
-        if ((command & 0x80u) == 0u) {
-            count = (size_t)(command >> 4u) + 1u;
-        } else {
-            if (source >= stream_size) return 0;
-            count = (size_t)stream[source++] + 1u;
-            if ((command & 0x40u) != 0u) {
-                if (source >= stream_size) return 0;
-                count = (count - 1u) * 256u + (size_t)stream[source++] + 1u;
-            }
-        }
-        draw_count = count > total - pixel ? total - pixel : count;
-        if ((command & 0x80u) == 0u || (command & 0x10u) == 0u) {
-            memset(pixels + pixel, color, draw_count);
-        } else if ((command & 0x20u) == 0u) {
-            size_t written = 0u;
-            /* F0466 selects the leading colour from the encoded count.
-             * Clipping at the bitmap end must preserve that selection. */
-            if ((count & 1u) != 0u) {
-                pixels[pixel + written++] = color;
-            }
-            while (written < draw_count) {
-                uint8_t packed;
-                if (source >= stream_size) return 0;
-                packed = stream[source++];
-                pixels[pixel + written++] = (uint8_t)(packed >> 4u);
-                if (written < draw_count) {
-                    pixels[pixel + written++] = (uint8_t)(packed & 0x0fu);
-                }
-            }
-            pixel += draw_count;
-            continue;
-        } else {
-            size_t previous = (size_t)width;
-            size_t index;
-            if (pixel < previous) return 0;
-            for (index = 0u; index < draw_count; ++index) {
-                pixels[pixel + index] = pixels[pixel + index - previous];
-            }
-        }
-        pixel += draw_count;
-    }
-    if (out) {
-        out->width = width;
-        out->height = height;
-        out->source_bytes_consumed = source;
-        out->decoded_pixel_count = pixel;
-    }
-    return 1;
-}
-
 int csb_v1_amiga_grf1_apply_delta(
-    const uint8_t *stream, size_t stream_size,
-    uint8_t *pixels, size_t capacity,
-    CSB_V1_AmigaGrf1DeltaReceipt *out)
+    const uint8_t *stream, size_t stream_size, uint8_t *pixels,
+    size_t capacity, CSB_V1_AmigaGrf1DeltaReceipt *out)
 {
-    const size_t frame_bytes = CSB_V1_AMIGA_GRF1_WIDTH *
-                               CSB_V1_AMIGA_GRF1_HEIGHT;
-    CSB_V1_AmigaGrf1DeltaReceipt receipt;
-    uint8_t *working_pixels;
-
+    CSB_V1_AmigaGrf1DeltaReceipt result = {0};
     if (out) memset(out, 0, sizeof(*out));
-    if (!pixels || capacity < frame_bytes) return 0;
-    working_pixels = (uint8_t *)malloc(frame_bytes);
-    if (!working_pixels) return 0;
-    memcpy(working_pixels, pixels, frame_bytes);
-    if (!csb_v1_amiga_grf1_apply_delta_in_place(
-            stream, stream_size, working_pixels, frame_bytes, &receipt)) {
-        free(working_pixels);
+    if (!csb_v1_amiga_grf1_expand(stream, stream_size, pixels, capacity, 0,
+            &result.width, &result.height, &result.source_bytes_consumed))
         return 0;
-    }
-    memcpy(pixels, working_pixels, frame_bytes);
-    free(working_pixels);
-    if (out) *out = receipt;
+    result.decoded_pixel_count =
+        CSB_V1_AMIGA_GRF1_WIDTH * CSB_V1_AMIGA_GRF1_HEIGHT;
+    if (out) *out = result;
     return 1;
 }
 
@@ -441,7 +272,7 @@ int csb_v1_amiga_titl_dat_apply_delta(
     if (!working_pixels) return 0;
     memcpy(working_pixels, indexed_pixels,
            CSB_V1_AMIGA_TITL_WIDTH * CSB_V1_AMIGA_TITL_HEIGHT);
-    decoded = csb_v1_amiga_grf1_apply_delta_in_place(
+    decoded = csb_v1_amiga_grf1_apply_delta(
             payload + 2u, size - (size_t)((payload + 2u) - data),
             working_pixels, CSB_V1_AMIGA_TITL_WIDTH *
                             CSB_V1_AMIGA_TITL_HEIGHT, out);

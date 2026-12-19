@@ -349,6 +349,44 @@ int main(void)
         }
     }
 
+    /* F1181/F1206 stage the next palette; F1227 publishes it with the
+     * next screen swap after the preceding frame's VBlank wait. ENDA's
+     * second PL (offset 36888) follows a 104-VBL delta. */
+    {
+        uint8_t visible_palette[16][3];
+        uint32_t ticks;
+        int result = 0;
+        int saw_staged = 0;
+        int saw_presented = 0;
+        if (!csb_v1_amiga_enda_runtime_init(&runtime, data, size) ||
+            csb_v1_amiga_enda_runtime_advance(&runtime, 0u, NULL, NULL) != 1) {
+            free(data);
+            return 1;
+        }
+        memcpy(visible_palette, runtime.palette_rgb4, sizeof(visible_palette));
+        for (ticks = 0u; ticks < 6000u; ++ticks) {
+            result = csb_v1_amiga_enda_runtime_advance(
+                &runtime, 1u, NULL, NULL);
+            if (result < 0 || result == 2) break;
+            if (runtime.palette_event_count == 2u && !saw_staged) {
+                if (result != 0 ||
+                    memcmp(visible_palette, runtime.palette_rgb4,
+                           sizeof(visible_palette)) != 0) break;
+                saw_staged = 1;
+            } else if (saw_staged && result == 1) {
+                saw_presented = memcmp(visible_palette, runtime.palette_rgb4,
+                                       sizeof(visible_palette)) != 0;
+                break;
+            }
+        }
+        if (!saw_staged || !saw_presented) {
+            free(data);
+            fputs("FAIL: ENDA palette must change with the next screen swap\n",
+                  stderr);
+            return 1;
+        }
+    }
+
     /* Reject a cue that asks for an SD record absent from the source table. */
     mutated = (uint8_t *)malloc(size);
     if (!mutated) {

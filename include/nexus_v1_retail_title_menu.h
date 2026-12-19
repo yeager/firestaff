@@ -94,6 +94,8 @@ void nexus_v1_retail_title_menu_init(Nexus_V1_RetailTitleMenuState *state);
  * by the caller from real save media, never inferred by this reducer.
  * Unsupported directions and unobserved movement beyond CONFIGURATION leave
  * state unchanged and return UNVERIFIED_INPUT.
+ * On Configuration, Left and Right select the corresponding visible option.
+ * Repeating the same direction leaves the setting unchanged.
  */
 Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_reduce(
     Nexus_V1_RetailTitleMenuState *state,

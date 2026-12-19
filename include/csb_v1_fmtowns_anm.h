@@ -172,6 +172,8 @@ typedef struct {
     int pcm_pending;
     int palette_seen;
     CSB_V1_FmtownsAnmColor palette[CSB_FMTOWNS_ANM_PALETTE_SIZE];
+    /* MUSIC.C F0719 only changes the device and volume when music is on. */
+    int cdda_enabled;
 } CSB_V1_FmtownsAnmPlayback;
 
 /* Probe whether a buffer looks like an FM Towns ANM file.

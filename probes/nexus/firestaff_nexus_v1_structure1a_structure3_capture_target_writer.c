@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int parse_nonnegative(const char *text, int *out_value)
 {
@@ -35,6 +36,9 @@ int main(int argc, char **argv)
         NEXUS_V1_DGN_VIEW_RENDER_MAX_COMMANDS];
     Nexus_V1_DgnStructure1AStructure3TopologyCandidateReceipt candidate_receipt;
     Nexus_V1_DgnStructure1AStructure3CaptureTargetReceipt target;
+    Nexus_V1_DgnStructure1AStructure3CaptureTargetReceipt engine_target;
+    Nexus_V1_DgnStructure1AStructure3CaptureTargetRouteReceipt engine_route;
+    Nexus_V1_DgnStructure1AStructure3MaterialCaptureTarget material_target;
     const Nexus_V1_DgnStructure1AStructure3TopologyCandidate *selected = NULL;
     int level_index;
     int party_x;
@@ -46,7 +50,9 @@ int main(int argc, char **argv)
     int candidate_index;
     int written = 0;
 
-    if (argc != 10 || !parse_nonnegative(argv[2], &level_index) ||
+    if ((argc != 10 && argc != 11) ||
+        (argc == 11 && strcmp(argv[10], "--material") != 0) ||
+        !parse_nonnegative(argv[2], &level_index) ||
         !parse_nonnegative(argv[3], &party_x) ||
         !parse_nonnegative(argv[4], &party_y) ||
         !parse_nonnegative(argv[5], &party_dir) ||
@@ -56,7 +62,7 @@ int main(int argc, char **argv)
         party_x >= NEXUS_MAX_MAP_SIZE || party_y >= NEXUS_MAX_MAP_SIZE ||
         party_dir > 3) {
         fprintf(stderr,
-                "usage: %s DATA_DIR LEVEL X Y DIR STRUCTURE1F_ENTRY STRUCTURE3_ENTRY FACE OUTPUT\n",
+                "usage: %s DATA_DIR LEVEL X Y DIR STRUCTURE1F_ENTRY STRUCTURE3_ENTRY FACE OUTPUT [--material]\n",
                 argv[0]);
         return 2;
     }
@@ -94,13 +100,47 @@ int main(int argc, char **argv)
             source_receipt.canonical_hash_verified, selected,
             (uint32_t)structure3_entry_index, (uint32_t)face_ordinal,
             &target)) {
-        written = nexus_v1_dgn_structure1a_structure3_capture_target_write(
-            argv[9], &target);
+        /* Exercise the same source-only route used by the running engine.
+         * The independently built target must agree before it is written. */
+        engine.game.party_x = party_x;
+        engine.game.party_y = party_y;
+        engine.game.party_dir = party_dir;
+        int engine_built = nexus_v1_engine_build_structure1a_structure3_capture_target(
+            &engine, candidate_index, (uint32_t)structure3_entry_index,
+            (uint32_t)face_ordinal, &engine_target, &engine_route);
+        if (!engine_built || memcmp(&target, &engine_target, sizeof(target)) != 0) {
+            fprintf(stderr, "engine target disagrees: source=%d plan=%d candidate=%d status=%d\n",
+                    engine_route.active_canonical_lev_bound,
+                    engine_route.material_plan_prepared,
+                    engine_route.topology_candidate_bound,
+                    engine.dgn_material_plan.receipt.status);
+        }
+        if (engine_built && engine_route.material_plan_prepared &&
+            engine_route.topology_candidate_bound &&
+            memcmp(&target, &engine_target, sizeof(target)) == 0) {
+            if (argc == 11) {
+                written = nexus_v1_engine_write_structure1a_structure3_material_capture_target(
+                    &engine, candidate_index, (uint32_t)structure3_entry_index,
+                    (uint32_t)face_ordinal, argv[9], &material_target,
+                    &engine_route);
+                written = written == 1 && material_target.valid &&
+                    material_target.owner_face_source_bound &&
+                    material_target.static_material_source_bound &&
+                    !material_target.owner_to_entry_mapping_proven &&
+                    material_target.no_draw_only &&
+                    material_target.blocks_real_dgn_mesh_render &&
+                    !material_target.fallback_visuals_permitted;
+            } else {
+                written = nexus_v1_dgn_structure1a_structure3_capture_target_write(
+                    argv[9], &engine_target);
+            }
+        }
     }
     printf("canonical_dgn_bound=%d\n", source_receipt.canonical_hash_verified);
     printf("visible_owner_sources=%d\n", owner_receipt.floor_command_source_count);
     printf("topology_candidates=%d\n", candidate_receipt.topology_candidate_count);
     printf("structure1f_owner_target_written=%d\n", written ? 1 : 0);
+    printf("material_target_requested=%d\n", argc == 11);
     printf("structure3_entry_mapping_proven=0\n");
     printf("original_saturn_capture_required=1\n");
     printf("no_draw_only=1\n");

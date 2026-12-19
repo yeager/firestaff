@@ -773,6 +773,43 @@ int csb_v1_fmtowns_utility_render_japanese_editor(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_render_japanese_file_dialog(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt *dialog,
+    int save, uint8_t *pixels, size_t pixel_capacity)
+{
+    const uint8_t *title;
+    size_t title_size, starts[3] = {0u, 0u, 0u}, lengths[3] = {0u, 0u, 0u};
+    size_t at = 0u;
+    unsigned int index;
+    static const C06_Box buttons[] = {
+        {160, 297, 202, 237}, {330, 475, 202, 237}, {246, 393, 252, 287}
+    };
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !dialog || !dialog->valid || !pixels ||
+        pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
+        !fmtowns_bios_host_current_pc34()) return 0;
+    for (index = 0u; index < 3u; ++index) {
+        starts[index] = at;
+        while (at < sizeof(dialog->choices) && dialog->choices[at] &&
+               dialog->choices[at] != '\n') ++at;
+        if (at == sizeof(dialog->choices) || at == starts[index]) return 0;
+        lengths[index] = at - starts[index];
+        ++at;
+    }
+    title = save ? dialog->save_title : dialog->load_title;
+    title_size = save ? sizeof(dialog->save_title) : sizeof(dialog->load_title);
+    c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
+                     C01_DARK_GRAY, C15_WHITE, pixels);
+    if (!c06_japanese_dialog_title(title, title_size, C15_WHITE, pixels))
+        return 0;
+    for (index = 0u; index < 3u; ++index)
+        if (!c06_japanese_button(buttons[index], dialog->choices + starts[index],
+                                  lengths[index], pixels)) return 0;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_render_japanese_load_status(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsUtilityLoadStatusReceipt *status, int damaged,
@@ -1014,8 +1051,11 @@ int csb_v1_fmtowns_utility_file_picker_input(
         if (row < 0) row = 0;
         if (row > 8) row = 8;
         index = (int)picker->first_index + row;
-        if (index >= (int)picker->catalog->entry_count) index = -1;
-        else picker->selected_index = (uint16_t)index;
+        /* F7084 retries input for an empty row without returning a file
+         * selection. In particular, a newly saved portrait disk may contain
+         * only one name. */
+        if (index >= (int)picker->catalog->entry_count) return 0;
+        picker->selected_index = (uint16_t)index;
     } else if (picker_box_contains(165, 237, 106, 114, source_x, source_y)) {
         command = CSB_V1_FMTOWNS_FILE_PICKER_NEW_DISK;
     } else if (picker_box_contains(165, 237, 126, 134, source_x, source_y)) {
@@ -1083,32 +1123,28 @@ int csb_v1_fmtowns_utility_render_file_picker(
          66, C15_WHITE, 12, title_first, sizeof(title_first), pixels);
     text(font, 202 - (int)((sizeof(title_second) - 1u) * 6u) / 2,
          79, C15_WHITE, 12, title_second, sizeof(title_second), pixels);
-    filled_box((C06_Box){77, 129, 63, 135}, 1, C00_BLACK, C02_LIGHT_GRAY, pixels);
+    /* F7030 expands the line one pixel outside the supplied box. */
+    filled_box((C06_Box){76, 130, 62, 136}, 1, C02_LIGHT_GRAY, C00_BLACK, pixels);
     blit(arrows, 32, 75, 134, 62, C01_DARK_GRAY, pixels);
     button((C06_Box){165, 237, 106, 114}, new_disk, sizeof(new_disk) - 1u,
            font, pixels);
     button((C06_Box){165, 237, 126, 134}, cancel, sizeof(cancel) - 1u,
            font, pixels);
+    /* F7080 clears its list bitmap and blits it without transparency over
+     * the interior of F7030's box. */
+    fill((C06_Box){77, 129, 63, 135}, C00_BLACK, pixels);
     for (row = 0u; row < 9u; ++row) {
         uint16_t index = (uint16_t)(picker->first_index + row);
         if (index >= picker->catalog->entry_count) break;
-        text(font, 80, 72 + (int)row * 8, C15_WHITE, C00_BLACK,
+        /* F7080 passes G7051 (6) to F7341 in the bitmap whose
+         * screen origin is y=63; F7338 places glyphs at baseline-4. */
+        text(font, 80, 69 + (int)row * 8, C15_WHITE, C00_BLACK,
              (const uint8_t *)picker->catalog->entries[index].filename,
              sizeof(picker->catalog->entries[index].filename), pixels);
     }
-    if (picker->selected_index >= picker->first_index &&
-        picker->selected_index < picker->first_index + 9u &&
-        picker->selected_index < picker->catalog->entry_count) {
-        int y = 62 + ((int)picker->selected_index - picker->first_index) * 8;
-        /* F7084 inverts the selected row; this indexed equivalent is
-         * deliberately limited to the authenticated list rectangle. */
-        for (row = 0u; row < 8u; ++row) {
-            int x;
-            for (x = 77; x <= 129; ++x)
-                pixels[(size_t)(y + row) *
-                       CSB_V1_FMTOWNS_UTILITY_SCREEN_WIDTH + (size_t)x] ^= 0x0fu;
-        }
-    }
+    /* F7083/F7080 draw the list without a selected row. F7084 inverts
+     * the pressed box transiently and F7085 removes that inversion on
+     * closing. The stored index is not a persistent visual selection. */
     if (out_receipt) {
         out_receipt->valid = 1;
         out_receipt->language = CSB_FMTOWNS_SWITCH_ENGLISH;

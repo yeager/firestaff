@@ -96,3 +96,25 @@ raw RGB pixels. Its SHA-256 is
 `9ead7ccdfff06432c321d0aced6d0f769f1690ca683e092953c5a7431d8f3aa9`.
 The 40 differences are in x=638–639, y=4–29 at the upper-right edge.
 Their cause remains unconfirmed. The private image is retained outside Git.
+
+## Static Entrance comparison, 2026-12-19
+
+An isolated Xvfb session paired Hatari 2.6.1 (STE, TOS 1.62, sound at
+44100 Hz with sound sync) with Firestaff using the same English CSB Atari
+ST 2.1 game and utility disks. The game STX SHA-256 was
+`aea724d663554e84393a77c45c010753c5bfb1a3a5a83d1264b5ef2af9aa5c6f`.
+The tested Firestaff executable SHA-256 was
+`c7107d466c8fe4140abccc09c3776f9fc2602054f2d09d7cf8969e14d7dd6fd9`.
+
+The static Entrance screenshots were taken after 75 seconds. Hatari's
+640x400 native screenshot consisted of exact 2x2 pixel blocks and was
+reduced to 320x200 with nearest-neighbor sampling. Against the 320x200
+Firestaff window, 63,917 of 64,000 RGB pixels matched exactly. All 83
+differences lay within the original pointer bounds (251,51)-(260,66).
+The private screenshot hashes were
+`2f978e8596efde396930c64c4816667a6daaf9ab7a1675374d2567d60c94cb49`
+and `bce3a9debcc9937842bc4c047d4380c9c717a20f86d68c33e7e352c09ade3bbc`.
+
+The subsequent click did not produce matching states in the two programs,
+so this run provides no credits or transition parity evidence. No screenshots,
+firmware, or original media are included in this receipt.
