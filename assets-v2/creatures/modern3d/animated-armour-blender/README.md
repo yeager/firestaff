@@ -34,3 +34,20 @@ and hierarchy. The GLB includes emissive details. The procedural metal
 texture, floor, lights and cameras stay in Blender.
 
 Rigging, animation, attack poses and runtime integration remain open.
+
+## Astra 6.3 pose and animation study
+
+![Guard, walk and strike poses](animated-armour-rig-poses.png)
+
+The separate `animated-armour-rig.blend` and `.glb` add a hierarchical pose
+rig and keyed guard, walk and strike poses. The articulated plates are rigidly
+weighted to shoulder, elbow, hand, hip, knee and ankle joints; the scene has
+keys at frames 1, 12, 24 and 36. Run
+`blender -b --factory-startup -t 4 --python-exit-code 1 --python build_armour.py -- --draft --rig-study`
+to rebuild the compact study. Remove `--draft` for full size renders.
+
+This establishes a poseable asset and a first timing/shape pass. Joint clipping,
+continuous foot contact, attack follow-through, game-scale retopology and
+runtime animation playback still need work. The armored parts are rigidly
+weighted rather than deforming, by design; animation should rotate plates at
+their real joints.

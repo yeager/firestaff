@@ -10,6 +10,7 @@ if not bpy.app.background:
     raise RuntimeError("Run in a fresh blender -b session")
 out = Path(__file__).resolve().parent
 draft = "--draft" in sys.argv
+rig_study = "--rig-study" in sys.argv
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 bpy.context.preferences.filepaths.save_version = 0
@@ -398,7 +399,7 @@ for s, side in ((-1, "R"), (1, "L")):
 scene.world = bpy.data.worlds.new("Blue shale")
 scene.world.color = (.032, .046, .071)
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 5 if draft else 20
+scene.cycles.samples = (12 if rig_study else 5) if draft else 20
 scene.cycles.adaptive_threshold = .026
 scene.cycles.max_bounces = 3
 scene.cycles.use_denoising = True
@@ -465,7 +466,107 @@ if not draft:
     bpy.ops.export_scene.gltf(filepath=str(out/"animated-armour.glb"), export_format='GLB',
                               use_selection=True, export_materials='EXPORT',
                               export_vertex_color='MATERIAL')
-for cam in (three_quarter, front, portrait):
+if rig_study:
+    # Keep a second, rigged export so the original still study remains intact.
+    armature_data = bpy.data.armatures.new("Animated Armour | pose rig")
+    armature = bpy.data.objects.new("Animated Armour | pose rig", armature_data)
+    figure.objects.link(armature)
+    bpy.context.view_layer.objects.active = armature
+    armature.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bones = [
+        ("Root", (0, 0, 0), (0, 0, .35), None),
+        ("Pelvis", (0, 0, 1.05), (0, 0, 1.3), "Root"),
+        ("Spine", (0, 0, 1.3), (0, 0, 1.8), "Pelvis"),
+        ("Head", (0, 0, 1.8), (0, 0, 2.26), "Spine"),
+    ]
+    for side, s in (("L", 1), ("R", -1)):
+        shoulder = (s*.398, .006, 1.831)
+        elbow = (s*.578-.022, -.022, 1.489)
+        grip = (s*.611, -.452, 1.367) if s == 1 else (s*.78, -.381, 1.61)
+        hip = (s*.159, 0, 1.16)
+        knee = (s*.234, -.064-s*.106, .658)
+        ankle = (s*.297, -.019-s*.166, .154)
+        bones += [(f"UpperArm.{side}", shoulder, elbow, "Spine"),
+                  (f"Forearm.{side}", elbow, grip, f"UpperArm.{side}"),
+                  (f"Hand.{side}", grip, (grip[0], grip[1]-.06, grip[2]-.1), f"Forearm.{side}"),
+                  (f"Thigh.{side}", hip, knee, "Pelvis"),
+                  (f"Shin.{side}", knee, ankle, f"Thigh.{side}"),
+                  (f"Foot.{side}", ankle, (ankle[0], ankle[1]-.2, .06), f"Shin.{side}")]
+    edit_bones = {}
+    for name, head, tail, parent in bones:
+        b = armature_data.edit_bones.new(name)
+        b.head, b.tail = head, tail
+        if parent:
+            b.parent = edit_bones[parent]
+            b.use_connect = False
+        edit_bones[name] = b
+    bpy.ops.object.mode_set(mode='OBJECT')
+    armature.select_set(False)
+    armature_data.display_type = 'BBONE'
+    deform_names = [b[0] for b in bones if b[0] not in ("Root", "Pelvis", "Spine", "Head")]
+    deform_names += ["Pelvis", "Spine", "Head"]
+    for obj in list(figure.objects):
+        if obj == armature or obj.type != 'MESH':
+            continue
+        groups = {name: obj.vertex_groups.new(name=name) for name in deform_names}
+        # Rigidly weight each authored plate to its nearest named joint.
+        name = obj.name
+        if name.startswith(("Cuisse.", "Greave.", "Sabatons.")):
+            prefix = next(k for k in ("Cuisse.", "Greave.", "Sabatons.") if name.startswith(k))
+            bone = {"Cuisse.": "Thigh.", "Greave.": "Shin.", "Sabatons.": "Foot."}[prefix] + name[-1]
+        elif name.startswith(("Pauldron.", "Vambrace.", "Gauntlet.", "Sword.")):
+            prefix = next(k for k in ("Pauldron.", "Vambrace.", "Gauntlet.", "Sword.") if name.startswith(k))
+            suffix = name[-1]
+            bone = {"Pauldron.": "UpperArm.", "Vambrace.": "Forearm.", "Gauntlet.": "Hand.", "Sword.": "Hand."}[prefix] + suffix
+        elif name in ("Cuirass", "Breast jewel", "Fauld", "Split skirt"):
+            bone = "Spine" if name in ("Cuirass", "Breast jewel") else "Pelvis"
+        elif name.startswith("Armet") or name.startswith("Visor fire"):
+            bone = "Head"
+        else:
+            continue
+        groups[bone].add(list(range(len(obj.data.vertices))), 1.0, 'REPLACE')
+        mod = obj.modifiers.new("Pose rig", 'ARMATURE')
+        mod.object = armature
+        world_matrix = obj.matrix_world.copy()
+        obj.parent = armature
+        obj.matrix_world = world_matrix
+    scene.frame_start, scene.frame_end = 1, 36
+    poses = {
+        1: {},
+        12: {"UpperArm.L": (0, .08, -.34), "Forearm.L": (.12, 0, -.2), "Thigh.L": (.34, 0, 0), "Shin.L": (-.46, 0, 0), "Thigh.R": (-.22, 0, 0), "UpperArm.R": (-.12, 0, .24)},
+        24: {"UpperArm.L": (-.36, .12, .68), "Forearm.L": (-.52, .08, .38), "UpperArm.R": (.18, 0, -.25), "Forearm.R": (.08, 0, -.42), "Thigh.L": (.24, 0, -.08), "Shin.L": (-.38, 0, .05), "Thigh.R": (-.16, 0, .06)},
+        36: {},
+    }
+    for frame, pose in poses.items():
+        scene.frame_set(frame)
+        for bone_name in deform_names:
+            pb = armature.pose.bones[bone_name]
+            pb.rotation_mode = 'XYZ'
+            pb.rotation_euler = pose.get(bone_name, (0, 0, 0))
+            pb.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone_name)
+    scene.frame_set(12)
+    scene.camera = three_quarter
+    scene.render.filepath = str(out / "animated-armour-rig-walk.png")
+    bpy.ops.render.render(write_still=True)
+    scene.frame_set(1)
+    scene.render.filepath = str(out / "animated-armour-rig-guard.png")
+    bpy.ops.render.render(write_still=True)
+    scene.frame_set(24)
+    scene.render.filepath = str(out / "animated-armour-rig-strike.png")
+    bpy.ops.render.render(write_still=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/"animated-armour-rig.blend"), compress=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    armature.select_set(True)
+    for obj in figure.objects:
+        if obj != armature:
+            obj.select_set(True)
+    bpy.context.view_layer.objects.active = armature
+    bpy.ops.export_scene.gltf(filepath=str(out/"animated-armour-rig.glb"), export_format='GLB',
+                              use_selection=True, export_animations=True,
+                              export_materials='EXPORT', export_vertex_color='MATERIAL')
+
+for cam in (() if rig_study else (three_quarter, front, portrait)):
     scene.camera = cam
     name = "animated-armour-" + cam.name.lower() + (".draft.png" if draft else ".png")
     scene.render.filepath = str(out / name)
