@@ -9,7 +9,7 @@ static void word(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
  ram[0x100u|(uint8_t)(sp+off+1u)]=(uint8_t)v;
  ram[0x100u|(uint8_t)(sp+off+2u)]=(uint8_t)(v>>8);
 }
-static bool run(const char *path,const char *md5,bool jp,bool mismatch)
+static bool run(const char *path,const char *md5,bool jp,bool mismatch,bool selected)
 {
  bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *track=NULL,*ram=NULL,*cd=NULL;
  uint8_t backup[2048]={0}; TheronV1ColdCpu cpu={0};
@@ -29,27 +29,46 @@ static bool run(const char *path,const char *md5,bool jp,bool mismatch)
  TheronV1SceneColdMappedBus bus;
  CHECK(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
  /* Constructed ABI frame; code is read from authenticated Track02. */
- uint8_t sp=0xf1;
- word(ram,sp,0,jp?0x4621:0x4627); ram[0x1f4]=0x6a;
- word(ram,sp,3,jp?0xcc0d:0xcc20); word(ram,sp,5,jp?0x4577:0x457d);
- word(ram,sp,7,jp?0x4621:0x4627); ram[0x1fb]=0x69;
- word(ram,sp,10,jp?0x4204:0x4207); word(ram,sp,12,0x403f);
+ uint8_t sp=selected?0xedu:0xf1u, delta=selected?4u:0u;
+ word(ram,sp,0,jp?0x4621:0x4627); ram[0x1f4u-delta]=0x6a;
+ if (selected) {
+   cd[0x36]=jp?0x4a:0x50;
+   word(ram,sp,3,jp?0xce06:0xce19);
+   word(ram,sp,5,jp?0x4577:0x457d);
+   word(ram,sp,7,jp?0xcca9:0xccbc);
+   word(ram,sp,9,jp?0x4577:0x457d);
+   word(ram,sp,11,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+   word(ram,sp,14,jp?0x4204:0x4207); word(ram,sp,16,0x403f);
+   bus.mpr[3]=0x74;
+ } else {
+   word(ram,sp,3,jp?0xcc0d:0xcc20); word(ram,sp,5,jp?0x4577:0x457d);
+   word(ram,sp,7,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+   word(ram,sp,10,jp?0x4204:0x4207); word(ram,sp,12,0x403f);
+ }
  /* Exercise ORA/STA preservation in the selected flags byte. */
  ram[jp?0x96fu:0x970u]=0x80;
  ram[jp?0xdf4u:0xdf5u]=0x5a;
  cpu=(TheronV1ColdCpu){0xcf02,0x35,mismatch?0xff:0,0x02,0,sp};
  unsigned cycles=0;
+ if (selected) {
+   for (unsigned i=1;i<=18u;i++) {
+     ram[0x100u|(uint8_t)(sp+i)]^=1;
+     CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+     CHECK(cpu.pc==0xcf02 && cpu.sp==sp);
+     ram[0x100u|(uint8_t)(sp+i)]^=1;
+   }
+ }
  cd[5u*8192u+0xf02u]^=1;
  CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
- cd[5u*8192u+0xf02u]^=1; ram[0x1f4]^=1;
+ cd[5u*8192u+0xf02u]^=1; ram[0x1f4u-delta]^=1;
  CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
- ram[0x1f4]^=1;
+ ram[0x1f4u-delta]^=1;
  CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
- CHECK(cpu.pc==(jp?0x453a:0x4540) && cpu.sp==0xef && cycles==7);
+ CHECK(cpu.pc==(jp?0x453a:0x4540) && cpu.sp==(uint8_t)(0xefu-delta) && cycles==7);
  unsigned steps=0;
  while(cpu.pc!=0xcf06 && steps++<100u)
    CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
- CHECK(cpu.pc==0xcf06 && cpu.sp==0xef);
+ CHECK(cpu.pc==0xcf06 && cpu.sp==(uint8_t)(0xefu-delta));
  steps=0;
  while(cpu.pc!=0x4578 && cpu.pc!=0x457e && cpu.pc!=0xcf2d && steps++<40u) {
    if (cpu.pc==(jp?0x5ba3u:0x5ba5u)) {
@@ -57,20 +76,26 @@ static bool run(const char *path,const char *md5,bool jp,bool mismatch)
      cd[index]^=1;
      CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
      cd[index]^=1;
-     ram[0x1ee]^=1;
+     ram[0x1eeu-delta]^=1;
      CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
-     ram[0x1ee]^=1;
+     ram[0x1eeu-delta]^=1;
    }
    CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
  }
  if (mismatch) {
-   CHECK(cpu.pc==0xcf2d && cpu.sp==0xef && cpu.a==0x81);
+   CHECK(cpu.pc==0xcf2d && cpu.sp==(uint8_t)(0xefu-delta) && cpu.a==0x81);
    CHECK(ram[0x36]==0 && ram[0x37]==0x5a);
    CHECK(ram[jp?0x96fu:0x970u]==0x81);
    CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
  } else {
-   CHECK(cpu.pc==(jp?0x4578:0x457e) && cpu.sp==0xf1);
+   CHECK(cpu.pc==(jp?0x4578:0x457e) && cpu.sp==sp);
    CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+   if (selected) {
+     steps=0;
+     while(cpu.pc!=(jp?0x4622u:0x4628u) && steps++<40u)
+       CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+     CHECK(cpu.pc==(jp?0x4622u:0x4628u) && cpu.sp==0xef && bus.mpr[6]==0x6d);
+   }
  }
  ok=true;
 done:
@@ -81,9 +106,13 @@ int main(void)
  const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
  const char *us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
  if(!jp || !us) return 77;
- if(!run(jp,THERON_TRACK02_MD5_JP_BIN,true,false) ||
-    !run(us,THERON_TRACK02_MD5_US_BIN,false,false) ||
-    !run(jp,THERON_TRACK02_MD5_JP_BIN,true,true) ||
-    !run(us,THERON_TRACK02_MD5_US_BIN,false,true)) return 1;
+ if(!run(jp,THERON_TRACK02_MD5_JP_BIN,true,false,false) ||
+    !run(us,THERON_TRACK02_MD5_US_BIN,false,false,false) ||
+    !run(jp,THERON_TRACK02_MD5_JP_BIN,true,true,false) ||
+    !run(us,THERON_TRACK02_MD5_US_BIN,false,true,false) ||
+    !run(jp,THERON_TRACK02_MD5_JP_BIN,true,false,true) ||
+    !run(us,THERON_TRACK02_MD5_US_BIN,false,false,true) ||
+    !run(jp,THERON_TRACK02_MD5_JP_BIN,true,true,true) ||
+    !run(us,THERON_TRACK02_MD5_US_BIN,false,true,true)) return 1;
  puts("PASS: authentic JP/US $6D:$CF02 startup caller"); return 0;
 }

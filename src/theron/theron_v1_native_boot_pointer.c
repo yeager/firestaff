@@ -651,6 +651,20 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
             uint8_t bank;
             bool alternate=frame(b,cpu->sp,off+4u,0x10,0x4c) &&
                 frame(b,cpu->sp,off+6u,0xb8,0x49);
+            /* $4214 calls $4F5E through $422D after its $4217 BSR.
+             * The two caller words differ from the record-reader frames. */
+            bool tile=frame(b,cpu->sp,off+2u,0x64,0x4f) &&
+                frame(b,cpu->sp,off+4u,0x2f,0x42) &&
+                frame(b,cpu->sp,off+6u,0x18,0x42);
+            if (tile) {
+                static const uint8_t call[]={0x20,0x5e,0x4f,0xb0,0x01,0x60};
+                static const uint8_t branch[]={0x44,0x03,0x4c,0xf5,0x40};
+                uint8_t v;
+                for (unsigned j=0;j<sizeof call;j++)
+                    BREQ(rd(b,(uint16_t)(0x422du+j),&v) && v==call[j]);
+                for (unsigned j=0;j<sizeof branch;j++)
+                    BREQ(rd(b,(uint16_t)(0x4217u+j),&v) && v==branch[j]);
+            }
             bool record=frame(b,cpu->sp,off+2u,0x64,0x4f) &&
                 (alternate || frame(b,cpu->sp,off+6u,0x18,0x4a));
             if (record) {
@@ -663,8 +677,8 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
             BREQ((record || ((b->mpr[3]==0x81 || b->mpr[3]==0x68) && b->mpr[4]==0x69 &&
                 b->mpr[5]==0x6a && b->mpr[6]==0x6b)) &&
                 frame(b,cpu->sp,off,0x17,0x31) && frame(b,cpu->sp,off+2u,0x64,0x4f) &&
-                frame(b,cpu->sp,off+4u,alternate ? 0x10 : 0x29,0x4c) &&
-                frame(b,cpu->sp,off+6u,alternate ? 0xb8 : 0x18,alternate ? 0x49 : 0x4a) &&
+                frame(b,cpu->sp,off+4u,tile ? 0x2f : alternate ? 0x10 : 0x29,tile ? 0x42 : 0x4c) &&
+                frame(b,cpu->sp,off+6u,alternate ? 0xb8 : 0x18,tile ? 0x42 : alternate ? 0x49 : 0x4a) &&
                 frame(b,cpu->sp,off+8u,0xbc,0x42) &&
                 frame(b,cpu->sp,off+10u,0x9c,0x42) &&
                 theron_v1_native_stage_root_frame(b,cpu->sp,off+8u));
