@@ -94,6 +94,9 @@ struct Nexus_MechanicsState {
     int fire_shield_ticks;
     /* Saturn turn speed accumulator, reset on non-turn input ticks. */
     int32_t saturn_turn_speed;
+    /* Retail double presses are measured in 60 Hz video frames. */
+    uint32_t saturn_last_press_frame;
+    int saturn_last_press_command, saturn_has_press, saturn_dash;
     /* Last continuous travel attempt. Coordinates describe the candidate
      * destination when status is EVENT_BLOCKED or MOVED. */
     Nexus_SaturnTravelStatus saturn_travel_status;
@@ -116,6 +119,12 @@ void nexus_mechanics_init(Nexus_MechanicsState *st,
 
 /* Push a movement command into the input queue */
 int nexus_mechanics_push_command(Nexus_MechanicsState *st, int command);
+
+/* Record a physical movement press, ignoring keyboard autorepeat. Returns
+ * 1 for a matching second press within 14 video frames, 0 otherwise, and
+ * -1 for an invalid command. Double forward enables dash and double backward
+ * disables it. The caller owns the video clock and input edges. */
+int nexus_mechanics_saturn_press(Nexus_MechanicsState *st, int command, uint32_t frame);
 
 /* Pop next command from queue. Returns 1 if got one, 0 if empty. */
 int nexus_mechanics_pop_command(Nexus_MechanicsState *st, int *out_cmd);

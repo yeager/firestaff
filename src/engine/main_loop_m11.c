@@ -18,6 +18,8 @@
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_mechanics.h"
+#include "nexus_v1_movement.h"
 #include "nexus_v1_frame_clock.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_hud_scene.h"
@@ -13703,6 +13705,24 @@ static int m11_nexus_shift_down(void)
 #endif
 }
 
+static void m11_nexus_record_direction_press(M11_GameViewState *view, int scancode)
+{
+    int command;
+    if (!m11_nexus_view_enabled(view) || m11_nexus_shift_down() ||
+        !view->nexusEngine->mechanics) return;
+    switch ((SDL_Scancode)scancode) {
+    case SDL_SCANCODE_UP: case SDL_SCANCODE_W: case SDL_SCANCODE_KP_8:
+        command = NEXUS_CMD_FORWARD; break;
+    case SDL_SCANCODE_DOWN: case SDL_SCANCODE_S: case SDL_SCANCODE_KP_2:
+        command = NEXUS_CMD_BACKWARD; break;
+    case SDL_SCANCODE_A: command = NEXUS_CMD_TURN_LEFT; break;
+    case SDL_SCANCODE_D: command = NEXUS_CMD_TURN_RIGHT; break;
+    default: return;
+    }
+    nexus_mechanics_saturn_press(view->nexusEngine->mechanics, command,
+        (uint32_t)((uint64_t)SDL_GetTicks() * 60u / 1000u));
+}
+
 static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* gameView) {
     int count = 0;
     int i;
@@ -15132,6 +15152,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return mappedInput;
                     }
                 } else if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                    if (!ev.key.repeat)
+                        m11_nexus_record_direction_press(gameView, (int)ev.key.scancode);
                     if (m11_nexus_view_enabled(gameView) &&
                         M11_NexusViewSelectorFromScancode((int)ev.key.scancode,
                             (ev.key.mod & SDL_KMOD_SHIFT) != 0))
@@ -15951,6 +15973,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return mappedInput;
                     }
                 } else if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                    if (!ev.key.repeat)
+                        m11_nexus_record_direction_press(gameView, (int)ev.key.keysym.scancode);
                     if (m11_nexus_view_enabled(gameView) &&
                         M11_NexusViewSelectorFromScancode((int)ev.key.keysym.scancode,
                             (ev.key.keysym.mod & KMOD_SHIFT) != 0))

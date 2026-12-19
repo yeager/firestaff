@@ -79,6 +79,8 @@ typedef struct {
     /* The verified gameplay command sequence places the leader marker after
      * the scene draws. Resolve its ordinal from the current queue size. */
     int marker_after_scene;
+    /* Optional decoded retail MENU.BPK dash icon, 16 by 14 indexed pixels. */
+    const uint8_t *dash_icon;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {

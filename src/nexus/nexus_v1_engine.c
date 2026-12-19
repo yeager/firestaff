@@ -1,3 +1,4 @@
+#include "nexus_v1_prs3_decode.h"
 
 #include "nexus_v1_engine.h"
 #include "nexus_v1_dgn_multi_level_capture_adjudicator.h"
@@ -3236,6 +3237,7 @@ static void nexus_v1_load_menu_bpk_decode_receipt(Nexus_V1_Engine *engine) {
     engine->menu_bpk_upload_receipt_valid = 0;
     engine->menu_bpk_upload_row_count = 0;
     engine->menu_bpk_package_fnv1a64 = 0U;
+    engine->hud_dash_icon_bound = 0;
     engine->hud_leader_marker_attempted = 0;
     memset(&engine->hud_leader_marker, 0, sizeof(engine->hud_leader_marker));
     engine->menu_bpk_no_draw_host_valid = 0;
@@ -3281,6 +3283,24 @@ static void nexus_v1_load_menu_bpk_decode_receipt(Nexus_V1_Engine *engine) {
     if (!engine->menu_bpk_package_fnv1a64) {
         free(data);
         return;
+    }
+
+    /* The retail SH-2 copies entry 68 to the NBG0 bitmap at (271,50)
+     * while dash is active. Decode only from the authenticated package. */
+    {
+        Nexus_V1_BpkPrs3StreamPlan plan;
+        if (nexus_v1_bpk_archive_prs3_stream_plan(data, (size_t)size, 68U,
+                &plan) == NEXUS_V1_BPK_PRS3_STREAM_OK &&
+            plan.pixel_count == sizeof(engine->hud_dash_icon) &&
+            plan.body_offset <= (uint32_t)size &&
+            plan.header_first_u32 <= (uint32_t)size - plan.body_offset) {
+            Nexus_V1_Prs3DecodeResult decoded = nexus_v1_prs3_decompress(
+                data + plan.body_offset, (int)plan.header_first_u32,
+                engine->hud_dash_icon, (int)sizeof(engine->hud_dash_icon),
+                (int)plan.pixel_count);
+            engine->hud_dash_icon_bound = decoded.success &&
+                decoded.bytes_produced == sizeof(engine->hud_dash_icon);
+        }
     }
 
     engine->menu_bpk_decode_receipt_attempted = 1;

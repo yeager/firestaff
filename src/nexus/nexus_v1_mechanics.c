@@ -76,8 +76,8 @@ static int mechanics_action_owner_available(const Nexus_V1_Engine *engine)
 #define WATER_DRAIN_TICKS  60
 #define NEXUS_MAX_LEVEL    (NEXUS_MAX_LEVELS - 1)
 
-/* The captured clear movement path advances by 0x400 and uses a 0x9000
- * collision probe scale. The host command supplies one input tick. */
+/* A host command supplies one input tick. Retail dash doubles the travel
+ * scale while retaining the collision probe scale. */
 static int mechanics_saturn_travel(Nexus_MechanicsState *st,
                                     Nexus_V1_Engine *engine, int command)
 {
@@ -121,7 +121,8 @@ static int mechanics_saturn_travel(Nexus_MechanicsState *st,
     status = nexus_v1_game_advance_saturn_pose(&next, &engine->current_level,
             engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
             engine->saturn_motion_dm, (size_t)engine->saturn_motion_dm_size,
-            angle, 0x400, 0x400, 1, 0x9000, offset, retained, 0xffffU, &response);
+            angle, st->saturn_dash ? 0x800 : 0x400, st->saturn_dash ? 0x800 : 0x400,
+            1, 0x9000, offset, retained, 0xffffU, &response);
     if (status != 1) {
         if (status == 0) st->saturn_travel_status = NEXUS_SATURN_TRAVEL_COLLISION;
         return 0;
@@ -182,6 +183,21 @@ void nexus_mechanics_init(Nexus_MechanicsState *st,
     st->spell_element = -1;
     st->spell_form = -1;
     st->spell_align = -1;
+}
+
+int nexus_mechanics_saturn_press(Nexus_MechanicsState *st, int command, uint32_t frame)
+{
+    int repeated;
+    if (!st || (command != NEXUS_CMD_FORWARD && command != NEXUS_CMD_BACKWARD &&
+        command != NEXUS_CMD_TURN_LEFT && command != NEXUS_CMD_TURN_RIGHT)) return -1;
+    repeated = st->saturn_has_press && st->saturn_last_press_command == command &&
+               (uint32_t)(frame - st->saturn_last_press_frame) <= 14u;
+    st->saturn_has_press = 1;
+    st->saturn_last_press_command = command;
+    st->saturn_last_press_frame = frame;
+    if (repeated && command == NEXUS_CMD_FORWARD) st->saturn_dash = 1;
+    if (repeated && command == NEXUS_CMD_BACKWARD) st->saturn_dash = 0;
+    return repeated;
 }
 
 int nexus_mechanics_push_command(Nexus_MechanicsState *st, int command) {

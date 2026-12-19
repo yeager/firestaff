@@ -1,5 +1,6 @@
 
 #include "nexus_v1_viewport.h"
+#include "nexus_v1_mechanics.h"
 #include "nexus_v1_scene_resources.h"
 #include "nexus_v1_saturn_position.h"
 #include <stdlib.h>
@@ -166,6 +167,8 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
         scene.direction = direction;
     }
     hud = *b->hud;
+    hud.dash_icon = engine->mechanics && engine->mechanics->saturn_dash &&
+        engine->hud_dash_icon_bound ? engine->hud_dash_icon : NULL;
     if (b->workspace->hud_workspace) hud.workspace = b->workspace->hud_workspace;
     if (!nexus_v1_hud_scene_bind_party(&hud, &engine->champions)) {
         viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_PARTY_INVALID);

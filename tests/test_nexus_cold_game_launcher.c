@@ -27,6 +27,25 @@ static int keyboard_command(SDL_Scancode key)
     return M11_NexusMovementCommandFromInput(input);
 }
 
+static int verify_double_presses(void)
+{
+    Nexus_MechanicsState state;
+    memset(&state, 0, sizeof(state));
+    if (nexus_mechanics_saturn_press(&state, NEXUS_CMD_FORWARD, 0) != 0 ||
+        nexus_mechanics_saturn_press(&state, NEXUS_CMD_FORWARD, 14) != 1 ||
+        !state.saturn_dash) return 0;
+    if (nexus_mechanics_saturn_press(&state, NEXUS_CMD_BACKWARD, 20) != 0 ||
+        nexus_mechanics_saturn_press(&state, NEXUS_CMD_BACKWARD, 35) != 0 ||
+        !state.saturn_dash ||
+        nexus_mechanics_saturn_press(&state, NEXUS_CMD_BACKWARD, 36) != 1 ||
+        state.saturn_dash) return 0;
+    if (nexus_mechanics_saturn_press(&state, NEXUS_CMD_FORWARD, 40) != 0 ||
+        nexus_mechanics_saturn_press(&state, NEXUS_CMD_TURN_LEFT, 41) != 0 ||
+        nexus_mechanics_saturn_press(&state, NEXUS_CMD_FORWARD, 42) != 0 ||
+        state.saturn_dash) return 0;
+    return 1;
+}
+
 static int verify_controls(const Nexus_V1_Engine *engine)
 {
     static const struct { int column, row, command; SDL_Scancode key; } controls[] = {
@@ -95,7 +114,10 @@ int main(void)
         !nexus_viewport_source_scene_ready(engine->viewport)) {
         fputs("Cold-boot scene installation failed\n", stderr); goto done;
     }
-    if (!verify_controls(engine)) {
+    if (getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND") && !strcmp(getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND"), "dash") && !engine->hud_dash_icon_bound) {
+        fputs("Retail dash icon unavailable\n", stderr); goto done;
+    }
+    if (!verify_double_presses() || !verify_controls(engine)) {
         fputs("Nexus keyboard or mouse movement mapping failed\n", stderr); goto done;
     }
     if (engine->champions.party_count != 0 ||
@@ -108,6 +130,7 @@ int main(void)
         const char *input = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND");
         int command = NEXUS_CMD_FORWARD;
         int view = 0;
+        int dash = 0;
         int steps = count ? atoi(count) : 1;
         if (input && !strcmp(input, "backward")) command = NEXUS_CMD_BACKWARD;
         else if (input && !strcmp(input, "left")) command = NEXUS_CMD_TURN_LEFT;
@@ -116,10 +139,15 @@ int main(void)
         else if (input && !strcmp(input, "strafe-right")) command = NEXUS_CMD_STRAFE_RIGHT;
         else if (input && !strcmp(input, "view-up")) view = -1;
         else if (input && !strcmp(input, "view-down")) view = 1;
+        else if (input && !strcmp(input, "dash")) dash = 1;
         else if (input && strcmp(input, "forward")) goto done;
         if (steps < 1 || steps > 89) goto done;
         for (int step = 0; step < steps; ++step) {
             before = engine->viewport->source_scene->camera;
+            if (dash && (step == 0 || step == 2)) {
+                if (nexus_mechanics_saturn_press(engine->mechanics, NEXUS_CMD_FORWARD,
+                        step == 0 ? 0u : 4u) != (step == 2)) goto done;
+            }
             if (view) {
                 if (nexus_viewport_step_gameplay_view(engine->viewport, view) < 0) goto done;
             } else if (nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;

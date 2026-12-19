@@ -419,6 +419,15 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
         if (drawn_marker) result.marker = *drawn_marker;
         else if (!draw_marker(&ws->display, input, ws->cram, &result.marker)) goto done;
     }
+    /* SH-2 uploads nontransparent dash pixels to the NBG0 bitmap. */
+    if (input->dash_icon) {
+        for (size_t y = 0; y < 14U; ++y) {
+            for (size_t x = 0; x < 16U; ++x) {
+                uint8_t pixel = input->dash_icon[y * 16U + x];
+                if (pixel) ws->vram[(50U + y) * 512U + 271U + x] = pixel;
+            }
+        }
+    }
     scene = *input->scene;
     scene.display = &ws->display; scene.vram = ws->vram; scene.cram = ws->cram;
     memset(ws->stat_indices, 0, sizeof(ws->stat_indices));

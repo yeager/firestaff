@@ -2618,6 +2618,8 @@ struct Nexus_V1_Engine {
     Nexus_V1_HudLeaderMarker hud_leader_marker;
     int hud_leader_marker_attempted;
     uint64_t menu_bpk_package_fnv1a64;
+    uint8_t hud_dash_icon[16 * 14];
+    int hud_dash_icon_bound;
     int menu_bpk_prs3_execution_evidence_valid;
     Nexus_V1_MenuBpkPrs3ExecutionEvidenceReceipt
         menu_bpk_prs3_execution_evidence;

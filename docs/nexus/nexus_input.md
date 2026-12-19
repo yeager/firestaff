@@ -647,3 +647,15 @@ retail Ymir captures. Set `FIRESTAFF_NEXUS_COLD_GAME_VIEW_CAPTURE_ROOT` to
 the directory containing the four `ymir-cold-pitch-*-20261219` profiles,
 alongside the cold-game dump and retail directory variables. The test skips
 when its capture inputs are unavailable.
+
+## Gameplay dash
+
+Double-press forward within 14 video frames to enable dash. Double-press
+backward within the same interval to disable it. Keyboard repeats do not
+count as presses. The retail movement scale doubles from `0x400` to
+`0x800`. The HUD icon is decoded from authenticated MENU.BPK entry 68
+and uploaded to the NBG0 bitmap at the observed Saturn location.
+
+The `nexus_cold_game_dash` test compares native poses and displayed pixels
+with pinned Ymir captures at 30 and 60 frames. It uses the same capture
+root as `nexus_cold_game_view` and skips when the evidence is absent.
