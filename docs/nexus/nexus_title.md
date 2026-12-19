@@ -1015,3 +1015,87 @@ geometry. Pointer selection uses each option's horizontal extent within its
 retained row bounds. The Music ON option ends at the sprite's exclusive right
 edge. Boundary tests cover both edges and adjacent pixels for all eight options.
 The row bounds remain the existing host input mapping.
+
+### Character upload endpoint
+
+`nexus_v1_title_cg_upload` reconstructs the complete `TITLE.CG` upload at
+VDP2 bus offset `0x24000`, including its 32-byte prefix. The retail member
+is checked before any VRAM is modified. The source-only menu scene renderer
+can accept this member alongside the title bitmap, palette and back table.
+
+The Japanese retail member matches all 167,968 bytes at the corresponding
+offset in the retained Ymir title-camera VRAM dump. The focused upload test
+and the source-menu scene test exercise this join, including rejection of
+a modified member. This endpoint does not reproduce the timing of the
+transfer or subsequent gameplay writes to overlapping VRAM.
+
+### Regional Start prompt foreground
+
+The Japanese, English and French prompts now use the retail NBG0 bitmap and the source-bound
+Start sprite. The bitmap is built from the same five verified TITLE.BIN
+transfers used by the title menu. The sprite uses the 1,008 bytes at
+0x1f26 and the palette at 0x1f06. Ymir frame 13162 binds command 171 to
+these spans at (79,164), with 963 opaque pixels. The English retail file
+contains byte-identical sprite and palette spans. The French file has the
+same DGT2/PP header and palette at the same offsets, with localized sprite
+pixels. Its placement follows the shared retail DM.BIN and the Japanese
+command. An independent French prompt capture is still needed to verify that
+placement. The sprite uses RGB555 source colours with the observed 31/32
+colour calculation over the back screen. Index zero remains transparent.
+
+The real-data regression checks every opaque sprite pixel, including 926
+French pixels, and rejects mismatched regions and modified TITLE.BIN data.
+With FIRESTAFF_NEXUS_YMIR_COMMAND171_EXPECTED_RGB set, it also compares the
+unblended source colours with the hash-pinned capture reconstruction.
+The desktop uses this foreground on the existing ready-title route.
+The 3D background, remaining VDP1 commands, prompt timing and the
+title-to-menu transition still need source-bound production composition.
+The RGBA overlay preserves a supplied scene beneath transparent NBG0 and
+sprite pixels. NBG0 uses the observed 31/32 colour calculation over the
+supplied scene. The desktop currently supplies black until the live 3D title
+scene is bound. Regional tests compare the overlay with indexed output and
+check transparency against a source-derived underlay.
+
+The menu and Configuration renderer also accept an in-place native RGBA32
+scene. Transparent pixels retain its original channels, including colours
+that cannot be represented in the indexed host palette. Regional real-data
+tests cover all three menu selections, five Configuration rows and every
+marker frame. They compare the overlay against the existing renderer over
+black and check preservation of a source-derived underlay. The desktop still
+uses the existing title underlay until the live scene is bound. Sprite colour
+calculation remains bounded to the observed title profile. Sprite pixels
+replace the VDP1 scene and blend with NBG0 when present, or with the black
+back screen otherwise. With
+FIRESTAFF_NEXUS_YMIR_TITLE_LAYERS and FIRESTAFF_NEXUS_YMIR_TITLE_RENDERED set to
+the retained frame-zero layer trace and RGBX frame, the Japanese real-data
+test compares 13,405 NBG0-over-sprite pixels and 963 Start sprite pixels
+against Ymir's composed output. The test pins both capture files.
+
+The desktop menu and Configuration now compose their retail layers directly
+in RGBA over the existing host underlay. This retains the second layer's
+colour during blending and avoids the indexed palette limit. The underlay
+still uses the host MAPD animation for Western menus and Configuration,
+and black for the Japanese main menu. The live 3D scene remains unbound.
+
+The frame-89 menu layer regression supplies the captured sprite plane as
+the underlay, respecting its per-pixel priority. All 18,513 visible NBG0
+pixels and 1,451 priority-five menu sprite pixels match the composed Ymir
+frame with marker descriptor 0x33b. The test clears priority-five pixels
+from the captured underlay before drawing the retail menu sprites.
+The test uses
+FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN, FIRESTAFF_NEXUS_JAPANESE_DM_BIN,
+FIRESTAFF_NEXUS_YMIR_MENU_LAYERS and FIRESTAFF_NEXUS_YMIR_MENU_RENDERED.
+The comparison covers NBG0 blending where it wins over the sprite plane
+and the observed menu sprite phase. The initial live marker phase, other
+sprite commands and the live scene remain unverified by this test.
+
+A second cold boot with the installed Ymir on TRV2 captured frame 8037.
+Both VDP2 passes agree. With marker descriptor 0x339, the same source
+renderer matches all 18,513 visible NBG0 pixels and 1,461 priority-five
+menu sprite pixels. The evidence is retained on the external disk under
+`firestaff-evidence/nexus/nexus_system_ymir_menu_scheduled_20261219`.
+Set FIRESTAFF_NEXUS_YMIR_SYSTEM_MENU_LAYERS and
+FIRESTAFF_NEXUS_YMIR_SYSTEM_MENU_RENDERED to the layer trace and the
+serial-9092 RGBX frame to run this comparison. The row-state receipt
+reports incomplete coverage because it expects one pass per row.
+The layer-output receipt reports complete coverage for both passes.

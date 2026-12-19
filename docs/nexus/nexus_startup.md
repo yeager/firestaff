@@ -2851,6 +2851,23 @@ player records.
 
 ### Source travel in the viewport comparison
 
+The native game pose can advance using the source travel calculation and
+five collision probes through `nexus_v1_game_advance_saturn_pose`. A clear
+step commits the normalized placement and terrain-derived height together.
+A hit returns the source response and preserves the previous pose. The
+caller supplies timing, probe scale, vertical offset and retained collision
+scratch words. The retail LEV01 test checks 64 directions and a 30-step
+forward sequence. The mechanics command path now advances one source step
+per movement command when a live pose is bound. It authenticates and caches
+DM.BIN on first use and preserves the subcell placement on cardinal turns.
+Turn commands now advance the captured Saturn angle and speed accumulator.
+Idle or movement input resets the accumulator. The desktop loop samples held
+movement at the existing V1 55 ms tick and suppresses SDL autorepeat copies.
+The host tick cadence remains a V1 scheduling choice. Collision sliding and
+special-square transitions still require their full source-owned routing.
+The command regression exercises the cache and the 30-step sequence through
+the mechanics dispatcher using the retail files.
+
 The paired Up viewport test now starts with the New Game placement
 record and applies 30 native travel steps at the observed rate 0x400.
 It checks the resulting grid and offsets against the moved capture,
@@ -3039,6 +3056,14 @@ heading, heading offset, mode and probe scale. The retry uses the original
 actor placement at offset 40. The paired output trace verifies that pointer
 and the probe scale in all 155 calls. The helper prepares the call only.
 Collision resolution and any further response remain with the caller.
+
+`nexus_v1_game_retry_saturn_pose` performs that single retry against the
+bound level pose. The actor record must contain the same placement at byte
+40. A collision or invalid input leaves the pose unchanged. The live input
+route still needs an authenticated owner for the actor record and collision
+scratch before it can enable this path. The retail-level regression checks
+the composed retry against the direct movement call using the captured actor
+header and response with a retail placement.
 
 Run `scripts/verify_nexus_ymir_collision_retry.py <response> <input>
 <output> <native-library>` against the paired trace directories. The
@@ -3351,3 +3376,90 @@ position and mouse packet consumption remain unbound. The receipts are
 kept outside Git in `nexus_mouse_movement_aligned_20261218`.
 Run `scripts/verify_nexus_ymir_mouse_movement.py <capture-directory>` to
 check the paired trace receipts and read counts.
+
+### Player placement route in the Down capture
+
+The paired Ymir Down captures show the player body initialized with mode 0
+at `06018944`. The placement trace contains 92 writes whose caller
+returns to `06018d2c` from `06019100`. This is the direct placement
+call in the branch guarded by the global at `060494e0`. Both retained
+WRAM snapshots contain 1 at that address. The write-history capture
+contains one write to the mode byte, setting it to zero during initialization.
+
+The collision retry helper remains available for source-level tests. Its
+integration into player movement requires evidence of the player entering
+the collision-enabled branch. The direct placement trace does not establish
+that behavior. The native collision model remains a separate implementation.
+
+Run `python3 -B scripts/verify_nexus_ymir_player_body_route.py <evidence>`
+against `player-profile-evidence-20261218` on Extern-disk.
+
+Native movement resume initializes mechanics from the saved party pose and
+restores the tick count. FNXW version 4 also retains the validated Saturn
+turn accumulator for movement quicksaves. Earlier versions initialize it
+to the source starting value. Cooldowns, action selections and pending
+events are cleared. The regression checks the next turn against an
+uninterrupted source calculation.
+
+The desktop quickload filename can be resolved even when the current
+movement pose is unbound. Quicksave still validates the live session
+before writing. The launcher validates the saved destination before
+installing it, allowing a valid quicksave to recover a missing live pose.
+
+## Source-bound viewport presentation
+
+The viewport accepts an explicit gameplay scene binding through
+`nexus_viewport_bind_gameplay_scene`. The binding references caller-owned
+scene resources, render workspace, camera state and HUD state. The viewport
+checks the active level bytes and their source receipt before rendering.
+The host presentation path retains the full 320 by 224 RGBA frame and the
+HUD composed by the scene renderer. A failed bound render is unavailable
+for presentation. The RGBA composition API leaves its output unchanged in
+that case, and the packed-pixel API clears its output. The desktop presents
+a black frame until the bound scene becomes available again.
+
+The binding can obtain canonical DM.BIN from the engine's shared motion
+and scene cache. An explicitly supplied DM.BIN is verified at binding time.
+The binding does not initialize the Saturn display state or texture bank.
+The caller must establish their ownership and refresh them when the scene
+changes. No automatic binding is currently installed at startup.
+
+The scene texture resource owner can copy an initialized VDP1 allocator state,
+load a verified DGN bank and replace it on a level transition. It stages the
+release and upload before publishing the new descriptors, VRAM and grid flags.
+The binding helper supplies texture-owned fields to the candidate resolver and
+rasterizer. The caller still supplies the live resource header, palette base
+and other display state. Previously obtained views expire after a successful
+load. The retail regression compares the initial and next-level allocations
+with the existing loader and checks that a failed upload preserves the old bank.
+
+Level replacement, failed-load cleanup and shutdown retire the viewport's
+scene before freeing the DGN. A retired binding stays unavailable until it is
+explicitly rebound, including when a new allocation reuses the same address.
+
+The bound viewport calculates the face-sort direction for the current camera
+pose. The two SH-2 transforms use the CPU
+trigonometry table for light rotation and the scene camera transform for the
+final direction. The retail regression compares the result with Ymir's
+0x06097070 vector in the initial and turned views. The gameplay profile uses
+the source pitch 0x2000, zero roll and the player heading. A caller can supply
+an explicit light state for other source profiles. The regression checks both
+the default profile and the override against the captured light inputs.
+
+`nexus_v1_gameplay_workspace_create` owns the projection buffers, draw queue,
+VDP1 surfaces, texture scratch, scene transforms and output frame. The caller
+chooses capacities for the source scene and can retain the workspace across
+frames. The retail viewport regression uses this workspace and compares its
+output with the independently allocated reference workspace.
+
+### Desktop frame scheduling
+
+The Japanese placement trace contains 99 consecutive player calls at VDP1
+frames 1307 through 1405. The desktop scheduler now uses a nominal 60 Hz
+Saturn frame clock for Nexus, with fractional milliseconds carried between
+ticks. Held movement uses the same cadence. The host speed setting scales
+the clock. This is a nominal NTSC host schedule. The trace establishes the
+per-frame call sequence and does not establish exact wall-clock timing.
+
+The frame clock regression checks cumulative timing at four speed settings
+and verifies the remainder across successive frames.

@@ -18,6 +18,7 @@
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_frame_clock.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_hud_hit_rects.h"
@@ -223,6 +224,15 @@ static M12_MenuInput m11_touch_layout_input_at(float normalizedX,
 
 uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
                                          int speedMultiplier) {
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+        /* Rounded interval for callers without a frame clock. The main loop
+         * carries the fractional milliseconds across Nexus frames. */
+        if (speedMultiplier <= 0) speedMultiplier = 100;
+        if (speedMultiplier < 50) speedMultiplier = 50;
+        if (speedMultiplier > 400) speedMultiplier = 400;
+        return (100000u + 30u * (uint32_t)speedMultiplier) /
+            (60u * (uint32_t)speedMultiplier);
+    }
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         gameView->dm2State.startup_menu_active) {
         const DM2_V1_BootProfile *profile =
@@ -1961,11 +1971,47 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     if (outPresentedFrame) {
         *outPresentedFrame = NULL;
     }
+    /* A source-bound scene already contains the native HUD. Render it from
+     * the engine viewport and preserve its full-color 224-line output. */
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+        gameView->nexusEngine && gameView->nexusEngine->viewport &&
+        gameView->nexusEngine->viewport->source_scene &&
+        !gameView->nexusState.title_active &&
+        !gameView->nexusState.startup_save_select_active &&
+        !gameView->nexusState.champion_select_active) {
+        static uint8_t source_rgba[NEXUS_FB_W * NEXUS_FB_H * 4U];
+        Nexus_Viewport *viewport = gameView->nexusEngine->viewport;
+        nexus_viewport_render(viewport, gameView->nexusEngine);
+        if (nexus_viewport_source_scene_ready(viewport) &&
+            nexus_v1_vdp2_scene_rgba_bytes(viewport->source_scene->frame,
+                source_rgba, sizeof(source_rgba))) {
+            M11_GameView_DrawNexusPointerOverlay(gameView, source_rgba,
+                NEXUS_FB_W, NEXUS_FB_H);
+            M11_Render_ApplyPendingRgbaOverlay(source_rgba, NEXUS_FB_W, NEXUS_FB_H);
+            M11_Render_SetV2PresentationActive(0);
+            M11_Render_SetModernPresentationActive(0);
+            result = M11_Render_PresentRGBA(source_rgba, NEXUS_FB_W, NEXUS_FB_H);
+            return result == M11_RENDER_OK;
+        }
+        /* An unavailable bound scene must not expose the indexed fallback. */
+        memset(source_rgba, 0, sizeof(source_rgba));
+        {
+            size_t alpha;
+            for (alpha = 3; alpha < sizeof(source_rgba); alpha += 4)
+                source_rgba[alpha] = 255;
+        }
+        M11_Render_SetV2PresentationActive(0);
+        M11_Render_SetModernPresentationActive(0);
+        result = M11_Render_PresentRGBA(source_rgba, NEXUS_FB_W, NEXUS_FB_H);
+        return result == M11_RENDER_OK;
+    }
     /* Present the admitted dungeon scene at Saturn's full height. The M11
      * indexed framebuffer has only 200 rows and cannot retain the native
      * 224-line scene or an independent STABG palette. */
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
-        gameView->nexusEngine && !gameView->nexusState.title_active &&
+        gameView->nexusEngine &&
+        (!gameView->nexusEngine->viewport || !gameView->nexusEngine->viewport->source_scene) &&
+        !gameView->nexusState.title_active &&
         !gameView->nexusState.startup_save_select_active &&
         !gameView->nexusState.champion_select_active &&
         gameView->nexusState.startup_host_execute_dgn_draws &&
@@ -13426,6 +13472,33 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view,
     M11_GameView_TheronObserveHostMotion(view, pad, mouse_primary, focused);
 }
 
+/* Repeat the desktop Nexus movement pad while the primary mouse button is
+ * held. Use the same pointer route as a fresh click and the same tick cadence
+ * as held keyboard movement. Startup and other HUD regions remain untouched. */
+static M11_GameInputResult m11_held_nexus_mouse_motion(M11_GameViewState *view)
+{
+    int x, y;
+    const Nexus_HitRect *pad;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    float mx = 0, my = 0;
+#else
+    int mx = 0, my = 0;
+#endif
+    if (!view || !view->active || view->sourceKind != M11_GAME_SOURCE_NEXUS_DGN ||
+        M11_GameView_IsPaused(view) || !view->nexusEngine ||
+        !view->nexusState.level_loaded || view->nexusState.title_active ||
+        view->nexusState.startup_save_select_active || view->nexusState.champion_select_active ||
+        view->nexusEngine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT ||
+        !M11_Render_GetWindow() || SDL_GetMouseFocus() != M11_Render_GetWindow() ||
+        !(SDL_GetMouseState(&mx, &my) & SDL_BUTTON_LMASK) ||
+        !m11_map_window_pointer_to_game_source(view, (int)mx, (int)my, &x, &y))
+        return M11_GAME_INPUT_IGNORED;
+    pad = &view->nexusEngine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
+    if (M11_NexusMovementPadInputAt(x, y, pad->x1, pad->y1, pad->x2, pad->y2) ==
+        M12_MENU_INPUT_NONE) return M11_GAME_INPUT_IGNORED;
+    return m11_current_mouse_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+}
+
 static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* gameView) {
     int count = 0;
     int i;
@@ -14749,6 +14822,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     repeatInput =
                         m11_motion_input_from_scancode(ev.key.scancode);
                 }
+                if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+                    repeatInput != M12_MENU_INPUT_NONE) return M12_MENU_INPUT_NONE;
                 if (DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat(
                         (int)repeatInput)) {
                     /* ReDMCSB COMMAND.C F0361 -> F0380 consumes one
@@ -15555,6 +15630,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     repeatInput =
                         m11_motion_input_from_scancode(ev.key.keysym.scancode);
                 }
+                if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+                    repeatInput != M12_MENU_INPUT_NONE) return M12_MENU_INPUT_NONE;
                 if (DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat(
                         (int)repeatInput)) {
                     /* See the SDL3 branch above: held-key polling owns
@@ -15951,6 +16028,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     int useModern = 0;
     int quitRequested = 0;
     uint32_t idleAccumulatorMs = 0;
+    Nexus_V1_FrameClock nexusFrameClock = {0};
     M12_GamepadMap gamepadMap;
     M12_GamepadStatus gamepadStatus;
     int gamepadConfiguredEnabled;
@@ -17077,6 +17155,12 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             gameTickInterval = (Uint32)M11_GameView_IdleTickIntervalMs(
                 &gameView, speedMul);
 #endif
+            if (gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                nexus_v1_frame_clock_set_speed(&nexusFrameClock, speedMul);
+                gameTickInterval = nexus_v1_frame_clock_interval(&nexusFrameClock);
+            } else {
+                memset(&nexusFrameClock, 0, sizeof(nexusFrameClock));
+            }
             if (gameTickInterval < 1) gameTickInterval = 1;
         }
         /* SDL updates window focus while pumping. Observe it before advancing
@@ -17388,6 +17472,16 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             m11_draw_launcher(&menuState, launcherFramebuffer, modernRgba, useModern);
         }
 native_end_return_to_menu:
+        if (input == M12_MENU_INPUT_NONE && pointerResult == M11_GAME_INPUT_IGNORED &&
+            idleAccumulatorMs >= (uint32_t)gameTickInterval &&
+            gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+            pointerResult = m11_held_nexus_mouse_motion(&gameView);
+            if (pointerResult == M11_GAME_INPUT_REDRAW) {
+                idleAccumulatorMs -= (uint32_t)gameTickInterval;
+                nexus_v1_frame_clock_consume(&nexusFrameClock);
+                gameTickInterval = nexus_v1_frame_clock_interval(&nexusFrameClock);
+            }
+        }
         if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED &&
            M11_GameView_UsesDm1SourceCommandQueue(&gameView))
             pointerResult=m11_current_mouse_PollDm1SourceCommands(&gameView);
@@ -17467,7 +17561,8 @@ native_end_return_to_menu:
             !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
             /* THQUEST.ASM T520/T600/T700 owns the dungeon input cadence;
              * it does not publish DM1's VBlank stopWaitingForInput flag. */
-            (m11_game_view_is_theron(&gameView)
+            ((m11_game_view_is_theron(&gameView) ||
+              gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN)
                 ? idleAccumulatorMs >= (uint32_t)gameTickInterval
                 : M11_GameView_Dm1V1SourceTickReadyForInput(&gameView))) {
             {
@@ -17593,11 +17688,23 @@ native_end_return_to_menu:
                         inputRedrawAfterViewportDirtyCount++;
                     }
                     lastInputRedrawAfterViewportDirty = redrawWasAfterViewportDirty;
-                    if (gameView.world.gameTick != tickBeforeInput ||
+                    if ((gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+                         (input == M12_MENU_INPUT_UP || input == M12_MENU_INPUT_DOWN ||
+                          input == M12_MENU_INPUT_LEFT || input == M12_MENU_INPUT_RIGHT ||
+                          input == M12_MENU_INPUT_TURN_LEFT || input == M12_MENU_INPUT_TURN_RIGHT ||
+                          input == M12_MENU_INPUT_STRAFE_LEFT || input == M12_MENU_INPUT_STRAFE_RIGHT)) ||
+                        gameView.world.gameTick != tickBeforeInput ||
                         (m11_game_view_is_theron(&gameView) &&
                          gameView.theronState.tick_count !=
                              theronTickBeforeInput)) {
-                        idleAccumulatorMs = 0;
+                        if (gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+                            idleAccumulatorMs >= (uint32_t)gameTickInterval) {
+                            idleAccumulatorMs -= (uint32_t)gameTickInterval;
+                            nexus_v1_frame_clock_consume(&nexusFrameClock);
+                            gameTickInterval = nexus_v1_frame_clock_interval(&nexusFrameClock);
+                        } else {
+                            idleAccumulatorMs = 0;
+                        }
                     }
                 }
             } else {
@@ -17769,6 +17876,10 @@ native_end_return_to_menu:
                     }
                 }
                 idleAccumulatorMs -= (uint32_t)gameTickInterval;
+                if (gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                    nexus_v1_frame_clock_consume(&nexusFrameClock);
+                    gameTickInterval = nexus_v1_frame_clock_interval(&nexusFrameClock);
+                }
                 /* Source-ticked DM2 media and CSB startup retain elapsed
                  * scheduler debt. They consume overdue source steps in order
                  * and present the latest composed frame after catch-up. */

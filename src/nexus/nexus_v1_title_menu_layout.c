@@ -266,6 +266,52 @@ int nexus_v1_title_menu_command_prefix(
     return 1;
 }
 
+int nexus_v1_title_menu_descriptors_from_work_ram(
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    uint8_t *output, size_t output_size)
+{
+    uint8_t staged[NEXUS_V1_TITLE_MENU_SPRITE_COUNT * 10U];
+    size_t i;
+    if (!layout || count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
+        !ram || ram_size != 0x100000U || !scene_verified || !output ||
+        output_size < sizeof(staged) ||
+        ram[0x951b4U] != 0x06U || ram[0x951b5U] != 0x04U ||
+        ram[0x951b6U] != 0xbeU || ram[0x951b7U] != 0x44U) return 0;
+    for (i = 0; i < count; ++i) {
+        Nexus_V1_TitleMenuSource source;
+        const uint8_t *descriptor;
+        uint8_t prefix[16];
+        size_t address, bytes;
+        if (!nexus_v1_title_menu_sprite_source(layout[i].sprite_id, &source)) return 0;
+        descriptor = ram + 0x4be44U + (size_t)layout[i].sprite_id * 10U;
+        if (!nexus_v1_title_menu_command_prefix(&layout[i], descriptor, 10U, 1, 0,
+                prefix, sizeof(prefix)) ||
+            (read_be16(descriptor + 6U) & 0xfc0fU) != 0x5000U) return 0;
+        address = (size_t)read_be16(descriptor) * 8U;
+        bytes = (size_t)source.width * source.height / 2U;
+        if (address > 0x80000U || bytes > 0x80000U - address) return 0;
+        memcpy(staged + i * 10U, descriptor, 10U);
+    }
+    memcpy(output, staged, sizeof(staged));
+    return 1;
+}
+
+int nexus_v1_title_menu_layout_from_work_ram(
+    const uint8_t *dm, size_t dm_size, const uint8_t *ram, size_t ram_size,
+    int scene_verified, Nexus_V1_TitleMenuLayoutSprite *output, size_t output_count)
+{
+    uint32_t selection;
+    unsigned marker;
+    if (!ram || ram_size != 0x100000U || !scene_verified) return 0;
+    /* 0603ffd4 reads the long at 06082d0c. The marker update at
+     * 0603fc70 reads the word at 06082d10. */
+    selection = ((uint32_t)read_be16(ram + 0x82d0cU) << 16U) |
+                 read_be16(ram + 0x82d0eU);
+    marker = read_be16(ram + 0x82d10U);
+    return nexus_v1_title_menu_layout(dm, dm_size, selection, marker, output, output_count);
+}
+
 int nexus_v1_title_menu_upload_palette(
     uint16_t sprite_id, const uint8_t *descriptor, size_t descriptor_size,
     int descriptor_join_verified, const uint8_t *title_bin, size_t title_size,

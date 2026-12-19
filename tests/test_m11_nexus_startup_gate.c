@@ -1247,6 +1247,10 @@ int main(void) {
                         "real Nexus champion selection pointer footer starts dungeon");
             expect_true(view.nexusState.champion_select_active == 0,
                         "real Nexus champion selection clears for dungeon");
+            expect_true(M11_GameView_QuickSave(&view) == 0,
+                        "Nexus does not write a DM1 quicksave");
+            expect_true(M11_GameView_QuickLoad(&view) == 0,
+                        "Nexus does not adopt a DM1 quicksave");
             memset(framebuffer, 0, sizeof(framebuffer));
             M11_GameView_Draw(&view, framebuffer, 320, 200);
             if (visual_raster_available) {
