@@ -172,6 +172,47 @@ static bool run(const char *path,const char *md5,bool jp)
  CHECK(count<40 && cpu.sp==0xec && bus.mpr[3]==0x0d);
  bus.mpr[3]=0x67;
  CHECK(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
+
+ /* A selected $0B lookup reaches the compare chain with the scene and
+  * gateway frames intact. Check each executed instruction against the
+  * authenticated track, including its branch timing and final RTS. */
+ bus.mpr[3]=0x74; bus.mpr[6]=0x6a;
+ word(ram,0xf0,1,jp?0xd820:0xd833);
+ word(ram,0xf0,3,jp?0x4577:0x457d);
+ word(ram,0xf0,5,jp?0xcc94:0xcca7);
+ word(ram,0xf0,7,jp?0x4577:0x457d);
+ word(ram,0xf0,9,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; word(ram,0xf0,12,jp?0x4204:0x4207);
+ word(ram,0xf0,14,0x403f);
+ uint16_t branch=jp?0x5c1f:0x5c21;
+ cpu=(TheronV1ColdCpu){branch,0x0b,0x31,0x42,1,0xf0};
+ ram[0x8a]=0x0b;
+ const unsigned offsets[]={0,2,14,16,20,22,26,28,40,42,46,48,
+                            52,54,58,60,64,66,70,72,81,83};
+ const unsigned timing[]={2,4,2,4,2,4,2,4,2,4,2,4,
+                          2,4,2,4,2,4,2,4,4,7};
+ for(unsigned k=0;k<sizeof offsets/sizeof offsets[0];k++) {
+  CHECK(cpu.pc==(uint16_t)(branch+offsets[k]));
+  unsigned addr=(unsigned)(cpu.pc-0x4000u);
+  cd[addr]^=1;
+  CHECK(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
+  cd[addr]^=1;
+  for(unsigned j=1;j<=15;j++) {
+   unsigned a=0x100u|(uint8_t)(cpu.sp+j); ram[a]^=1;
+   CHECK(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp)); ram[a]^=1;
+  }
+  CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp) && cycles==timing[k]);
+ }
+ CHECK(cpu.pc==(jp?0xd821:0xd834) && cpu.sp==0xf2 && cpu.a==0x0b &&
+       cpu.x==0x31 && cpu.y==0x42 && ram[0x8a]==0x0b);
+ /* A different type may call a separately owned helper. The real JSR
+  * frame is pushed before handing off. */
+ cpu=(TheronV1ColdCpu){branch,0x0e,0,0,0,0xf0};
+ CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp) && cycles==2 && (cpu.p&2u));
+ CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp) && cycles==2);
+ CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp) &&
+  cpu.pc==(jp?0x5287:0x528c) && cpu.sp==0xee && cycles==7);
+ CHECK(ram[0x1ef]==(uint8_t)(branch+6u) && ram[0x1f0]==(uint8_t)((branch+6u)>>8));
  ok=true;
 done:
  if(f) fclose(f);

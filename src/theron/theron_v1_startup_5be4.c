@@ -47,6 +47,83 @@ static bool ret(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
  if(!pop(b,c,&lo) || !pop(b,c,&hi)) return false;
  c->pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); return true;
 }
+
+/* The selected scene's type lookup continues through the comparisons after
+ * $5C1F/$5C21. Its original JSR frame and gateway stay live until the
+ * $5C70/$5C72 tail returns. Nested calls are handed to their own owners. */
+static bool selected_type_tail(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ static const uint8_t jp_code[]={
+  0xc9,0x0e,0xd0,0x0a,0x20,0x87,0x52,0xf0,0x02,0xe6,0x8a,0x4c,0x70,0x5c,
+  0xc9,0x08,0xd0,0x02,0x80,0x04,0xc9,0x0a,0xd0,0x02,0x80,0x04,
+  0xc9,0xfa,0xd0,0x0a,0x20,0xfc,0x52,0xf0,0x02,0xe6,0x8a,0x4c,0x70,0x5c,
+  0xc9,0xfa,0xd0,0x02,0x80,0x04,0xc9,0x0c,0xd0,0x02,0x80,0x04,
+  0xc9,0xfa,0xd0,0x02,0x80,0x04,0xc9,0xfa,0xd0,0x02,0x80,0x04,
+  0xc9,0xfa,0xd0,0x02,0x80,0x04,0xc9,0xfa,0xd0,0x07,0x20,0xa1,0x52,
+  0xf0,0x02,0xe6,0x8a,0xa5,0x8a,0x60
+ };
+ static const uint8_t us_code[]={
+  0xc9,0x0e,0xd0,0x0a,0x20,0x8c,0x52,0xf0,0x02,0xe6,0x8a,0x4c,0x72,0x5c,
+  0xc9,0x08,0xd0,0x02,0x80,0x04,0xc9,0x0a,0xd0,0x02,0x80,0x04,
+  0xc9,0xfa,0xd0,0x0a,0x20,0x01,0x53,0xf0,0x02,0xe6,0x8a,0x4c,0x72,0x5c,
+  0xc9,0xfa,0xd0,0x02,0x80,0x04,0xc9,0x0c,0xd0,0x02,0x80,0x04,
+  0xc9,0xfa,0xd0,0x02,0x80,0x04,0xc9,0xfa,0xd0,0x02,0x80,0x04,
+  0xc9,0xfa,0xd0,0x02,0x80,0x04,0xc9,0xfa,0xd0,0x07,0x20,0xa6,0x52,
+  0xf0,0x02,0xe6,0x8a,0xa5,0x8a,0x60
+ };
+ uint16_t base=jp?0x5c1f:0x5c21, callsite=jp?0xd81e:0xd831;
+ unsigned off=(uint16_t)(cpu->pc-base),len=0;
+ switch(off) {
+ case 0: case 2: case 7: case 9: case 14: case 16: case 18:
+ case 20: case 22: case 24: case 26: case 28: case 33: case 35:
+ case 40: case 42: case 44: case 46: case 48: case 50:
+ case 52: case 54: case 56: case 58: case 60: case 62:
+ case 64: case 66: case 68: case 70: case 72: case 77: case 79:
+ case 81: len=2; break;
+ case 4: case 11: case 30: case 37: case 74: len=3; break;
+ case 83: len=1; break;
+ default: return false;
+ }
+ if(cpu->sp!=0xf0 || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
+    !frame(b,cpu->sp,2,jp) || !eq(b,callsite,0x20) ||
+    !eq(b,callsite+1,0xe4u+(jp?0u:2u)) || !eq(b,callsite+2,0x5b))
+  return false;
+ const uint8_t *code=jp?jp_code:us_code;
+ for(unsigned i=0;i<len;i++)
+  if(!eq(b,(uint16_t)(cpu->pc+i),code[off+i])) return false;
+ TheronV1ColdCpu c=*cpu;
+ unsigned n=0;
+ uint8_t v;
+ switch(off) {
+ case 0: case 14: case 20: case 26: case 40: case 46:
+ case 52: case 58: case 64: case 70:
+  cmp(&c,code[off+1]); c.pc+=2; n=2; break;
+ case 2: case 16: case 22: case 28: case 42: case 48:
+ case 54: case 60: case 66: case 72:
+  if(!(c.p&2u)) { c.pc=(uint16_t)(c.pc+2+(int8_t)code[off+1]); n=4; }
+  else { c.pc+=2; n=2; } break;
+ case 7: case 33: case 77:
+  if(c.p&2u) { c.pc=(uint16_t)(c.pc+2+(int8_t)code[off+1]); n=4; }
+  else { c.pc+=2; n=2; } break;
+ case 18: case 24: case 44: case 50: case 56: case 62: case 68:
+  c.pc=(uint16_t)(c.pc+2+(int8_t)code[off+1]); n=4; break;
+ case 4: case 30: case 74:
+  if(!call(b,&c,(uint16_t)(code[off+1]|((uint16_t)code[off+2]<<8)))) return false;
+  n=7; break;
+ case 11: case 37:
+  c.pc=(uint16_t)(code[off+1]|((uint16_t)code[off+2]<<8)); n=4; break;
+ case 9: case 35: case 79:
+  if(!rd(b,0x208a,&v)) return false;
+  ++v; if(!wr(b,0x208a,v)) return false;
+  nz(&c,v); c.pc+=2; n=6; break;
+ case 81: if(!rd(b,0x208a,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
+ case 83: if(!ret(b,&c)) return false; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
@@ -55,6 +132,9 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
   b->mpr[7]!=0) return false;
  bool selected=b->mpr[6]==0x6a && b->mpr[3]>=0x68 && b->mpr[3]<=0x87;
  if(!selected && (b->mpr[3]!=0x6b || b->mpr[6]!=0x6b)) return false;
+ if(selected && cpu->pc>=(jp?0x5c1fu:0x5c21u) &&
+    cpu->pc<=(jp?0x5c6fu:0x5c71u))
+  return selected_type_tail(b,cpu,cycles,jp);
  uint16_t base=jp?0x5bc6:0x5bc8,
   callsite=selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
  /* The selected wrapper jumps to the shared slot return, retaining

@@ -1,4 +1,5 @@
 #include "theron_v1_startup_reference_d663.h"
+#include "theron_v1_startup_reference_scene_entry.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -53,6 +54,7 @@ bool theron_v1_startup_reference_d663_frame(TheronV1SceneColdMappedBus *b,
 }
 bool theron_v1_startup_reference_d663_pc(uint16_t pc,bool jp)
 {
+ if(pc==(jp?0x5da2u:0x5da4u)) return true;
  unsigned off=(uint16_t)(pc-(jp?0xd663u:0xd676u));
  switch(off) {
  case 0: case 3: case 4: case 7: case 10: case 11: case 14: case 17:
@@ -74,6 +76,19 @@ bool theron_v1_startup_reference_d663_step(TheronV1SceneColdMappedBus *b,
     b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
     b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[6]!=0x6a ||
     b->mpr[7]!=0 || !eq(b,0x4036,jp?0x4a:0x50)) return false;
+ if(cpu->pc==(jp?0x5da2u:0x5da4u)) {
+  /* The selected first far call returns to the RTS in $5D9D/$5D9F.
+   * Its caller is still $D663/$D676, above the selected-scene frame. */
+  uint16_t callsite=jp?0x5d9du:0x5d9fu;
+  if(cpu->sp!=0xeeu || !word(b,cpu->sp,1,jp?0xd665u:0xd678u) ||
+     !theron_v1_startup_reference_d663_frame(b,cpu->sp,2,jp) ||
+     !eq(b,callsite,0x20) || !eq(b,callsite+1u,jp?0xddu:0xe3u) ||
+     !eq(b,callsite+2u,0x45) || !eq(b,callsite+3u,0xfd) ||
+     !eq(b,callsite+4u,0x93) || !eq(b,callsite+5u,0x60)) return false;
+  TheronV1ColdCpu c=*cpu;
+  if(!ret(b,&c)) return false;
+  *cpu=c; *cycles=7; return true;
+ }
  uint16_t start=jp?0xd663u:0xd676u, test=jp?0x5b97u:0x5b99u;
  uint16_t low=jp?0x29bfu:0x29c0u, high=jp?0x29c3u:0x29c4u;
  uint8_t code[]={
@@ -87,8 +102,12 @@ bool theron_v1_startup_reference_d663_step(TheronV1SceneColdMappedBus *b,
  unsigned off=(uint16_t)(cpu->pc-start), toff=(uint16_t)(cpu->pc-test), len=0,n=0;
  bool predicate=toff<sizeof testcode;
  if(predicate) {
-  if(cpu->sp!=0xed || !word(b,cpu->sp,1,(uint16_t)(start+46u)) ||
-     !theron_v1_startup_reference_d663_frame(b,cpu->sp,3,jp)) return false;
+  bool selected_draw=cpu->sp==0xecu &&
+    word(b,cpu->sp,1,jp?0xd6b3u:0xd6c6u) &&
+    word(b,cpu->sp,3,jp?0x4577u:0x457du) &&
+    theron_v1_startup_scene_draw_frame(b,jp);
+  if(!selected_draw && (cpu->sp!=0xed || !word(b,cpu->sp,1,(uint16_t)(start+46u)) ||
+     !theron_v1_startup_reference_d663_frame(b,cpu->sp,3,jp))) return false;
   switch(toff) {
   case 0: case 1: case 2: case 9: case 10: case 11: len=1; break;
   case 3: case 5: case 7: len=2; break;

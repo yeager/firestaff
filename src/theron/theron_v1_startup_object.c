@@ -113,14 +113,14 @@ static TheronV1StartupObjectResult direction_tail(TheronV1SceneColdMappedBus *b,
     if (!hash(b,0xd2f8,99,jp?UINT32_C(0x7ed39d89):UINT32_C(0x59d71038)))
         return THERON_START_OBJECT_INVALID;
     if (child) {
-        if ((c.sp!=0xdfu && c.sp!=0xddu && c.sp!=0xe5u) || !word(b,c.sp,1,0xd312u) ||
+        if ((c.sp!=0xdfu && c.sp!=0xddu && c.sp!=0xe5u && c.sp!=0xe3u) || !word(b,c.sp,1,0xd312u) ||
             !direction_saved(b,jp,c.sp,3u) ||
             !hash(b,jp?0x43bf:0x43c2,6,UINT32_C(0x44b339a4)))
             return THERON_START_OBJECT_INVALID;
     } else {
         bool initial=c.pc==0xd2f8u;
         if ((c.sp!=(initial?0xe2u:0xe1u) && c.sp!=(initial?0xe0u:0xdfu) &&
-             c.sp!=(initial?0xe8u:0xe7u)) ||
+             c.sp!=(initial?0xe8u:0xe7u) && c.sp!=(initial?0xe6u:0xe5u)) ||
             !direction_saved(b,jp,c.sp,initial?0u:1u))
             return THERON_START_OBJECT_INVALID;
     }
@@ -286,7 +286,7 @@ TheronV1StartupObjectResult theron_v1_startup_object_step(
     } else if (direction) {
         bool before=c.pc==0xd2edu;
         if ((c.sp!=(before?0xe4u:0xe2u) && c.sp!=(before?0xe2u:0xe0u) &&
-             c.sp!=(before?0xeau:0xe8u)) ||
+             c.sp!=(before?0xeau:0xe8u) && c.sp!=(before?0xe8u:0xe6u)) ||
             (!before && !word(b,c.sp,1,jp?0x4577u:0x457du)) ||
             !frame(b,jp,c.sp,before?1u:3u,false) ||
             !hash(b,0xd2ed,11,jp?UINT32_C(0xd9c43cab):UINT32_C(0x9642e011)))

@@ -323,3 +323,149 @@ bool theron_v1_startup_cf91_fallback_step(TheronV1SceneColdMappedBus *b,
 #undef BR
     *cpu=c; *cycles=n; return true;
 }
+
+bool theron_v1_startup_cf91_range_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
+{
+    const uint8_t call[]={0x20,jp?0xfb:0xfd,0x58};
+    const uint8_t entry[]={0xa0,0xfa,0x80,0xe7};
+    const uint8_t setup[]={0x84,0x8a,0xc8,0x80,0xdb};
+    const uint8_t predicate[]={0xc8,0x84,0x8b,0xc5,0x8a,0x90,0x07,
+        0xc5,0x8b,0xb0,0x03,0xa9,0x01,0x60,0xa9,0x00,0x60};
+    uint16_t delta=jp?0u:2u, start=(uint16_t)(0x58fbu+delta);
+    if (!cpu || !cycles || (cpu->p&0x28u) ||
+        !theron_v1_startup_cf91_frame(b,jp) ||
+        !code(b,0x21ec,(const uint8_t[]){jp?0x77:0x7d,0x45},2) ||
+        !code(b,0xd047,call,sizeof call) ||
+        !code(b,start,entry,sizeof entry) ||
+        !code(b,(uint16_t)(0x58e6u+delta),setup,sizeof setup) ||
+        !code(b,(uint16_t)(0x58c6u+delta),predicate,sizeof predicate))
+        return false;
+    TheronV1ColdCpu c=*cpu; unsigned n=0;
+    if (c.pc==0xd047u) {
+        if (c.sp!=0xebu || !push(b,&c,0xd0) || !push(b,&c,0x49)) return false;
+        c.pc=start; n=7;
+    } else {
+        if (c.sp!=0xe9u || !code(b,0x21ea,(const uint8_t[]){0x49,0xd0},2))
+            return false;
+        /* Regional addresses differ by two throughout this bounded path. */
+        switch ((uint16_t)(c.pc-delta)) {
+        case 0x58fb: c.y=0xfa; nz(&c,c.y); c.pc+=2; n=2; break;
+        case 0x58fd: c.pc=(uint16_t)(0x58e6u+delta); n=4; break;
+        case 0x58e6: if (!wr(b,0x208a,c.y)) return false; c.pc+=2; n=4; break;
+        case 0x58e8: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0x58e9: c.pc=(uint16_t)(0x58c6u+delta); n=4; break;
+        case 0x58c6: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0x58c7: if (!wr(b,0x208b,c.y)) return false; c.pc+=2; n=4; break;
+        case 0x58c9: {
+            uint8_t v; if (!rd(b,0x208a,&v)) return false;
+            cmp_a(&c,v); c.pc+=2; n=4; break;
+        }
+        case 0x58cb: c.pc=(uint16_t)((c.p&1u?0x58cdu:0x58d4u)+delta);
+            n=(c.p&1u)?2:4; break;
+        case 0x58cd: {
+            uint8_t v; if (!rd(b,0x208b,&v)) return false;
+            cmp_a(&c,v); c.pc+=2; n=4; break;
+        }
+        case 0x58cf: c.pc=(uint16_t)((c.p&1u?0x58d4u:0x58d1u)+delta);
+            n=(c.p&1u)?4:2; break;
+        case 0x58d1: case 0x58d4:
+            c.a=(uint8_t)((uint16_t)(c.pc-delta)==0x58d1u); nz(&c,c.a);
+            c.pc+=2; n=2; break;
+        case 0x58d3: case 0x58d6: {
+            uint8_t lo,hi;
+            if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+            c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+        }
+        default: return false;
+        }
+    }
+    *cpu=c; *cycles=n; return true;
+}
+
+static void add_a(TheronV1ColdCpu *c,uint8_t v)
+{
+    unsigned sum=c->a+v+(c->p&1u); uint8_t r=(uint8_t)sum;
+    c->p=(uint8_t)((c->p&~0x41u)|(sum>255u?1u:0u)|
+        ((~(c->a^v)&(c->a^r)&0x80u)?0x40u:0u));
+    c->a=r; nz(c,r);
+}
+
+bool theron_v1_startup_cf91_post_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
+{
+    if (!cpu || !cycles || (cpu->p&0x28u) ||
+        !theron_v1_startup_cf91_frame(b,jp) ||
+        !code(b,0x21ec,(const uint8_t[]){jp?0x77:0x7d,0x45},2) ||
+        !digest(b,0xd060,0x57u,jp?UINT32_C(0x1d862e66):UINT32_C(0x4e882d28)))
+        return false;
+    TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
+    uint16_t low=jp?0x299fu:0x29a0u, high=jp?0x29a3u:0x29a4u;
+    uint16_t row=jp?0x29d7u:0x29d8u;
+    bool sub=c.pc>=0xd0a8u && c.pc<=0xd0b6u;
+    if (sub) {
+        if (c.sp!=0xe9u || !rd(b,0x21eau,&lo) || !rd(b,0x21ebu,&hi) ||
+            hi!=0xd0u || (lo!=0x9bu && lo!=0x9du && lo!=0x9fu)) return false;
+    } else if (c.sp!=0xebu) return false;
+#define R(a,vp) do { if (!rd(b,(a),(vp))) return false; } while (0)
+#define W(a,vv) do { if (!wr(b,(a),(vv))) return false; } while (0)
+#define BR(test,t,f) do { if (test) { c.pc=(t); n=4; } else { c.pc=(f); n=2; } } while (0)
+    switch (c.pc) {
+    case 0xd060: W(0x20b7,c.a); c.pc=0xd062; n=4; break;
+    case 0xd062: W(0x20b6,c.x); c.pc=0xd064; n=4; break;
+    case 0xd064: R(0x20b6,&c.a); nz(&c,c.a); c.pc=0xd066; n=4; break;
+    case 0xd066: BR(c.p&2u,0xd0a7,0xd068); break;
+    case 0xd068:
+        R(0x20b8,&v); c.pc=(v&0x80u)?0xd06b:0xd070;
+        n=(v&0x80u)?6:8; break;
+    case 0xd06b: c.a^=0xffu; nz(&c,c.a); c.pc=0xd06d; n=2; break;
+    case 0xd06d: ++c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xd06e: W(0x20b6,c.a); c.pc=0xd070; n=4; break;
+    case 0xd070: R(0x20b7,&c.x); nz(&c,c.x); c.pc=0xd072; n=4; break;
+    case 0xd072: cmp_x(&c,8); c.pc=0xd074; n=2; break;
+    case 0xd074: BR(!(c.p&2u),0xd090,0xd076); break;
+    case 0xd076: R(0x20bb,&c.x); nz(&c,c.x); c.pc=0xd078; n=4; break;
+    case 0xd078: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xd079: R((uint16_t)(low+c.x),&v); add_a(&c,v); c.pc=0xd07c; n=5; break;
+    case 0xd07c: W((uint16_t)(low+c.x),c.a); c.pc=0xd07f; n=5; break;
+    case 0xd07f:
+        R(0x20b6,&v); c.pc=(v&0x80u)?0xd082:0xd089;
+        n=(v&0x80u)?6:8; break;
+    case 0xd082: BR(c.p&1u,0xd0a0,0xd084); break;
+    case 0xd084: R((uint16_t)(high+c.x),&v); --v;
+        W((uint16_t)(high+c.x),v); nz(&c,v); c.pc=0xd087; n=7; break;
+    case 0xd087: c.pc=0xd0a0; n=4; break;
+    case 0xd089: BR(!(c.p&1u),0xd0a0,0xd08b); break;
+    case 0xd08b: R((uint16_t)(high+c.x),&v); ++v;
+        W((uint16_t)(high+c.x),v); nz(&c,v); c.pc=0xd08e; n=7; break;
+    case 0xd08e: c.pc=0xd0a0; n=4; break;
+    case 0xd090: cmp_x(&c,7); c.pc=0xd092; n=2; break;
+    case 0xd092: BR(c.p&1u,0xd0a0,0xd094); break;
+    case 0xd094: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xd095: R(0x20bb,&c.x); nz(&c,c.x); c.pc=0xd097; n=4; break;
+    /* $D097 and $D0A4 are external calls. */
+    case 0xd09a: case 0xd09c: case 0xd09e: {
+        uint16_t ret=(uint16_t)(c.pc+1u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
+        c.pc=0xd0a8; n=8; break;
+    }
+    case 0xd0a0: R(0x20bb,&c.x); nz(&c,c.x); c.pc=0xd0a2; n=4; break;
+    case 0xd0a2: c.a=10; nz(&c,c.a); c.pc=0xd0a4; n=2; break;
+    case 0xd0a7: case 0xd0b6:
+        if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+        c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+    case 0xd0a8: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xd0a9: R(0x20b6,&c.a); nz(&c,c.a); c.pc=0xd0ab; n=4; break;
+    case 0xd0ab: R((uint16_t)(row+c.y),&v); add_a(&c,v); c.pc=0xd0ae; n=5; break;
+    case 0xd0ae: W((uint16_t)(row+c.y),c.a); c.pc=0xd0b1; n=5; break;
+    case 0xd0b1: c.a=c.y; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xd0b2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xd0b3: add_a(&c,0x1c); c.pc=0xd0b5; n=2; break;
+    case 0xd0b5: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+    default: return false;
+    }
+#undef R
+#undef W
+#undef BR
+    *cpu=c; *cycles=n; return true;
+}

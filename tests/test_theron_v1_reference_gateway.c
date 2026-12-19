@@ -1,4 +1,6 @@
 #include "theron_v1_native_game_command.h"
+#include "theron_v1_startup_far_return.h"
+#include "theron_v1_startup_cf91.h"
 #include "theron_v1_dungeon_handoff.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,6 +9,10 @@
 #define CHECK(x) do { if(!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); goto done; } } while(0)
 static void word(uint8_t *ram,unsigned offset,uint16_t v)
 { ram[offset]=(uint8_t)v; ram[offset+1u]=(uint8_t)(v>>8); }
+static uint8_t rd(void *ctx,uint16_t a)
+{ uint8_t v=0; if(!theron_v1_scene_cold_bus_read(ctx,a,&v)) abort(); return v; }
+static void wr(void *ctx,uint16_t a,uint8_t v)
+{ if(!theron_v1_scene_cold_bus_write(ctx,a,v)) abort(); }
 static bool run(const char *path,const char *md5,bool jp)
 {
  bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *raw=NULL,*ram=NULL,*cd=NULL;
@@ -64,6 +70,44 @@ static bool run(const char *path,const char *md5,bool jp)
        ram[0xd6]==0x68 && !memcmp(ram+0xb5,saved,7) && cycles==7);
  CHECK(bus.mpr[6]==0x6a && bus.mpr[5]==0x6a);
  CHECK(cd[wrapper+0x5au]==0x6e && cd[wrapper+0x5eu]==7);
+ /* The selected $CF91 target has an additional six-byte inline
+  * context. Its RTS reaches the same reverse code with SP=$ED. */
+ bus.mpr[6]=0x6e;
+ word(ram,0x1ee,jp?0x4621:0x4627); ram[0x1f0]=0x6a;
+ word(ram,0x1f1,jp?0xd83d:0xd850);
+ word(ram,0x1f3,jp?0x4577:0x457d);
+ word(ram,0x1f5,jp?0xcc94:0xcca7);
+ word(ram,0x1f7,jp?0x4577:0x457d);
+ word(ram,0x1f9,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ word(ram,0x1fc,jp?0x4204:0x4207); word(ram,0x1fe,0x403f);
+ ram[0xd6]=0x70; ram[0x36f]=6;
+ uint8_t six[6];
+ for(unsigned i=0;i<6;i++) ram[0x36e - i]=six[i]=(uint8_t)(0x90+i);
+ cpu=(TheronV1ColdCpu){jp?0x4578:0x457e,0x23,0x45,0x67,0,0xed};
+ ram[0x1f0]^=1;
+ CHECK(!theron_v1_native_game_command_reference_restore_step(&bus,&cpu,jp,&cycles));
+ ram[0x1f0]^=1;
+ for(unsigned i=0;cpu.pc!=(jp?0x4622u:0x4628u) || cpu.sp!=0xefu;i++) {
+  CHECK(i<30);
+  CHECK(theron_v1_native_game_command_reference_restore_step(&bus,&cpu,jp,&cycles));
+ }
+ CHECK(cycles==7 && bus.mpr[6]==0x6e && cpu.pc==(jp?0x4622u:0x4628u));
+ for(unsigned i=0;i<6;i++) CHECK(ram[0xbb-i]==six[i]);
+ /* The live selected-scene far call saves MPR6=$6A, then restores it
+  * before returning to $D83E/$D851. The outer $69 remains stacked. */
+ TheronV1StartupFarSource far={0};
+ CHECK(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&far));
+ TheronV1HostCpuIrqBus io={.context=&bus,.read=rd,.peek=rd,.write=wr};
+ TheronV1SystemIrq1Cpu mapped={.core={.pc=cpu.pc,.sp=cpu.sp,.p=cpu.p},
+                               .a=cpu.a,.x=cpu.x,.y=cpu.y};
+ CHECK(theron_v1_startup_far_return_step(&far,0x69,&mapped,bus.mpr,&io)==THERON_START_FRET_INVALID);
+ TheronV1StartupFarReturn r=THERON_START_FRET_STEP;
+ for(unsigned i=0;i<5 && r==THERON_START_FRET_STEP;i++)
+  r=theron_v1_startup_far_return_step(&far,0x6a,&mapped,bus.mpr,&io);
+ CHECK(r==THERON_START_FRET_CALLER && mapped.core.pc==(jp?0xd83eu:0xd851u) &&
+       mapped.core.sp==0xf2 && bus.mpr[6]==0x6a);
+ CHECK(ram[0x1f3]==(jp?0x77:0x7d) && ram[0x1f4]==0x45 &&
+       ram[0x1fb]==0x69);
  ok=true;
 done:
  if(f) fclose(f);

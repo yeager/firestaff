@@ -89,6 +89,23 @@ static bool run(const char *path,const char *md5,bool jp)
   CHECK(theron_v1_startup_reference_d663_step(&bus,&c,&n,jp) && c.sp==0xf2 &&
       c.pc==(jp?0xd81e:0xd831) && n==7);
  }
+ /* Selected first far call returned to the wrapper RTS with the
+  * $D663/$D676 caller frame still live. */
+ frame(ram,jp); word(ram,0x1ef,jp?0xd665:0xd678);
+ c=(TheronV1ColdCpu){jp?0x5da2:0x5da4,0x21,0x34,0x56,0x45,0xee}; before=c;
+ for(unsigned i=0xef;i<=0xff;i++) {
+  ram[0x100u+i]^=1;
+  CHECK(!theron_v1_startup_reference_d663_step(&bus,&c,&n,jp));
+  CHECK(!memcmp(&c,&before,sizeof c)); ram[0x100u+i]^=1;
+ }
+ for(unsigned i=0;i<6;i++) {
+  unsigned at=((jp?0x5d9du:0x5d9fu)&8191u)+i; cd[at]^=1;
+  CHECK(!theron_v1_startup_reference_d663_step(&bus,&c,&n,jp));
+  CHECK(!memcmp(&c,&before,sizeof c)); cd[at]^=1;
+ }
+ CHECK(theron_v1_startup_reference_d663_step(&bus,&c,&n,jp) &&
+  n==7 && c.pc==(jp?0xd666u:0xd679u) && c.sp==0xf0 &&
+  c.a==before.a && c.x==before.x && c.y==before.y && c.p==before.p);
  /* The first far target uses the same $6E:D3FD body as the
   * earlier scene, with the selected-scene frame underneath. */
  bus.mpr[6]=0x6c;

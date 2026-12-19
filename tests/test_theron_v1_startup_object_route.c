@@ -43,7 +43,7 @@ static bool run(const char *path,const char *md5,bool jp)
  fclose(f); f=NULL;
  C(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,md5));
  size_t base=jp?0x81800u:0x82000u;
- for (unsigned i=0;i<5u*8192u;i++) {
+ for (unsigned i=0;i<7u*8192u;i++) {
   size_t o=base+i, physical=o/2048u*2352u+16u+o%2048u;
   C(physical<(size_t)len); cd[i]=raw[physical];
  }
@@ -100,6 +100,137 @@ static bool run(const char *path,const char *md5,bool jp)
  C(routed==THERON_BOOT_BRIDGE_STEP && b.startup_nested_far &&
    !b.startup_object_inner_far && b.startup_phase==START_FAR &&
    h->cpu.pc==(jp?0x45dd:0x45e3) && h->cpu.sp==0xec && b.remaining==21);
+ /* Selected scene JSR belongs to the far gateway, not the scene
+  * instruction owner. Exercise the public bridge before the JSR pushes
+  * its return and through the real inline descriptor and mapper. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ uint8_t reference_mpr[]={0xff,0xf8,0x68,0x75,0x69,0x6a,0x6a,0};
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,reference_mpr,false));
+ C(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
+ ram[0]=0x68;
+ w(ram,0xf2,1,jp?0x4577:0x457d);
+ w(ram,0xf2,3,jp?0xcc94:0xcca7);
+ w(ram,0xf2,5,jp?0x4577:0x457d);
+ w(ram,0xf2,7,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ w(ram,0xf2,10,jp?0x4204:0x4207); w(ram,0xf2,12,0x403f);
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_phase=START_IDLE;
+ b.startup_play_far=true; b.speed=THERON_CPU_CLOCK_HIGH;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0xd839:0xd84c,.sp=0xf2};
+ /* Wrong outer frame must be rejected before the gateway mutates it. */
+ ram[0x1f3]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ C(h->cpu.pc==(jp?0xd839:0xd84c) && h->cpu.sp==0xf2);
+ ram[0x1f3]^=1u; b.boundary=false; b.remaining=0;
+ TheronV1BootBridgeResult ref_result=theron_v1_native_boot_bridge_step(&b,32);
+ if(ref_result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"ref jp=%d result=%d pc=%04x sp=%02x phase=%u far=%d active=%d remaining=%llu\n",jp,ref_result,h->cpu.pc,h->cpu.sp,b.startup_phase,b.startup_reference_far,b.startup_far.active,(unsigned long long)b.remaining);
+ C(ref_result==THERON_BOOT_BRIDGE_STEP);
+ C(h->cpu.pc==(jp?0x45dd:0x45e3) && h->cpu.sp==0xf0 &&
+   b.startup_reference_far && b.startup_phase==START_FAR && b.remaining==21u);
+ unsigned gateway_steps=0;
+ while(h->cpu.pc!=0xcf91u && gateway_steps++<100u) {
+  b.remaining=0;
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"gateway jp=%d step=%u result=%d pc=%04x sp=%02x phase=%u mpr6=%02x\n",jp,gateway_steps,r,h->cpu.pc,h->cpu.sp,b.startup_phase,h->bus.mpr[6]);
+  C(r==THERON_BOOT_BRIDGE_STEP);
+ }
+ C(h->cpu.pc==0xcf91u && h->cpu.sp==0xedu && h->bus.mpr[6]==0x6eu);
+ C(ram[0x1ee]==(jp?0x21:0x27) && ram[0x1ef]==0x46 && ram[0x1f0]==0x6a);
+ C(ram[0x1f1]==(jp?0x3d:0x50) && ram[0x1f2]==(jp?0xd8:0xd8));
+ /* Model only the callee's RTS handoff. The real far restore must
+  * restore the saved bank and consume the original caller frame. */
+ h->cpu.pc=jp?0x4622u:0x4628u; h->cpu.sp=0xefu; b.remaining=0;
+ /* The adjusted return alone must not authorize a crossed outer frame. */
+ ram[0x1f3]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ C(h->cpu.pc==(jp?0x4622u:0x4628u) && h->cpu.sp==0xefu && h->bus.mpr[6]==0x6eu);
+ ram[0x1f3]^=1u; b.boundary=false; b.remaining=0;
+ unsigned restore_steps=0;
+ while(h->cpu.pc!=(jp?0xd83eu:0xd851u) && restore_steps++<100u) {
+  b.remaining=0;
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ }
+ C(h->cpu.pc==(jp?0xd83eu:0xd851u) && h->cpu.sp==0xf2u &&
+   h->bus.mpr[6]==0x6au && !b.startup_reference_far);
+ /* Selected mapper: replay the live type-six frame through the public
+  * bridge, including the final RTS that must release its active latch. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ uint8_t selected_d2ed_mpr[]={0xff,0xf8,0x68,0x75,0x69,0x6a,0x6c,0};
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,selected_d2ed_mpr,false));
+ C(theron_v1_native_scene_tile_helper_read(raw,(size_t)len,md5,&b.game.scene_tile_helper));
+ ram[0]=0x68; /* MPR2 shadow used by ADC $00 */
+ const uint16_t words[]={jp?0x54cc:0x54ce,0xd42a,jp?0x4621:0x4627,
+  jp?0x5da1:0x5da3,jp?0xd665:0xd678,jp?0xd81d:0xd830,
+  jp?0x4577:0x457d,jp?0xcc94:0xcca7,jp?0x4577:0x457d,
+  jp?0x4621:0x4627,jp?0x4204:0x4207,0x403f};
+ const unsigned offsets[]={1,3,6,9,11,13,15,17,19,21,24,26};
+ for (unsigned i=0;i<sizeof words/sizeof words[0];i++) w(ram,0xe4,offsets[i],words[i]);
+ ram[0x1e9]=0; ram[0x1ec]=0x6a; ram[0x1fb]=0x69;
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_far_source.jp=jp;
+ b.startup_play_far=true; b.startup_nested_far=true;
+ b.speed=THERON_CPU_CLOCK_HIGH;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0x44f1:0x44f7,.sp=0xe4,.a=0x0b,.x=0,.y=2,.p=0};
+ /* A crossed caller must not be accepted by the selected mapper. */
+ ram[0x1e7]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1e7]^=1u; b.boundary=false; b.startup_selected_map4_active=false;
+ const unsigned offsets_pc[]={0,1,2,3,5,7,8,9};
+ const unsigned clocks[]={3,3,2,4,5,4,4,7};
+ const uint8_t stack_ptrs[]={0xe4,0xe3,0xe2,0xe2,0xe2,0xe2,0xe3,0xe4};
+ uint16_t entry=jp?0x44f1:0x44f7;
+ for (unsigned i=0;i<sizeof offsets_pc/sizeof offsets_pc[0];i++) {
+  C(h->cpu.pc==entry+offsets_pc[i] && h->cpu.sp==stack_ptrs[i]);
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  C(b.remaining==clocks[i]*3u);
+  C(b.startup_selected_map4_active==(i+1u<sizeof offsets_pc/sizeof offsets_pc[0]));
+  b.remaining=0;
+ }
+ C(!b.startup_selected_map4_active && !b.startup_selected_reader_active);
+ C(h->cpu.pc==(jp?0x54cd:0x54cf) && h->cpu.sp==0xe6);
+ C(h->cpu.a==0x0b && h->cpu.x==0 && h->cpu.y==2 && h->cpu.p==0 && h->bus.mpr[4]==0x73);
+ /* Selected $D695/$D6A8 returns through bank $6C to $D2ED.
+  * The inline command is a shared helper, not a second far call. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ uint8_t selected_second_mpr[]={0xff,0xf8,0x68,0x75,0x69,0x6a,0x6c,0};
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,selected_second_mpr,false));
+ ram[0]=0x68;
+ w(ram,0xe8,1,jp?0x4621:0x4627); ram[0x1eb]=0x6a;
+ w(ram,0xe8,4,jp?0xd699:0xd6ac); ram[0x1ee]=0x12;
+ w(ram,0xe8,7,jp?0xd81d:0xd830);
+ w(ram,0xe8,9,jp?0x4577:0x457d);
+ w(ram,0xe8,11,jp?0xcc94:0xcca7);
+ w(ram,0xe8,13,jp?0x4577:0x457d);
+ w(ram,0xe8,15,jp?0x4621:0x4627); ram[0x1f9]=0x69;
+ w(ram,0xe8,18,jp?0x4204:0x4207); w(ram,0xe8,20,0x403f);
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_far_source.jp=jp; b.speed=THERON_CPU_CLOCK_HIGH;
+ b.startup_play_far=true; b.startup_object_inner_far=true;
+ h->cpu=(TheronV1ColdCpu){.pc=0xd2ed,.sp=0xe8,.a=0x0b,.x=3,.y=2};
+ ram[0x1ef]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1ef]^=1u; b.boundary=false; b.remaining=0;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ C(h->cpu.pc==(jp?0x453a:0x4540) && h->cpu.sp==0xe6 && b.remaining==21);
+ unsigned steps=0;
+ while(h->cpu.pc!=0xd2f1 && steps++<60) {
+  b.remaining=0;
+  if(theron_v1_native_boot_bridge_step(&b,32)!=THERON_BOOT_BRIDGE_STEP) {
+   fprintf(stderr,"selected helper jp=%d pc=%04x sp=%02x step=%u\n",
+       jp,h->cpu.pc,h->cpu.sp,steps); C(false);
+  }
+  C(b.remaining>0);
+ }
+ C(h->cpu.pc==0xd2f1 && h->cpu.sp==0xe6 && b.startup_object_inner_far);
+ b.remaining=0;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ C(h->cpu.pc==0xd2f8 && h->cpu.sp==0xe6 && b.remaining==29u*3u);
+ b.remaining=0;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ C(h->cpu.pc==0xd2f9 && h->cpu.sp==0xe5);
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

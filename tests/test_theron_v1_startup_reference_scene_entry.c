@@ -261,12 +261,60 @@ static bool run(const char *path,const char *md5,bool jp)
    ram[0x100u+i]^=1;
   }
   unsigned count=0;
-  while(theron_v1_startup_scene_draw_owns(&bus,c.pc,jp) && count++<100u)
+  while(c.pc!=(jp?0x5b97u:0x5b99u) && theron_v1_startup_scene_draw_owns(&bus,c.pc,jp) && count++<100u)
    if(!theron_v1_startup_scene_draw_step(&bus,&c,&n,jp)) { fprintf(stderr,"draw jp=%d mask=%u pc=%04x sp=%02x count=%u stack=%02x%02x%02x%02x\n",jp,mask,c.pc,c.sp,count,ram[0x1f1],ram[0x1f2],ram[0x1f3],ram[0x1f4]); CHECK(false); }
   CHECK(count<100u && c.pc==(mask?(jp?0x5b97u:0x5b99u):(jp?0xd8d2u:0xd8e5u)));
   CHECK(c.sp==(mask?0xecu:0xf2u));
-  if(mask) CHECK(ram[0xbb]==2 && ram[0xba]==0 && ram[0xb5]==0xff);
-  else CHECK(ram[0xbb]==old_bb && ram[0xba]==old_ba && ram[0xb5]==old_b5);
+  if(mask) {
+   CHECK(ram[0xbb]==2 && ram[0xba]==0 && ram[0xb5]==0xff);
+   ram[0xdb]=0;
+   unsigned more=0;
+   while(theron_v1_startup_scene_draw_owns(&bus,c.pc,jp) && more++<100u)
+    CHECK(theron_v1_startup_scene_draw_step(&bus,&c,&n,jp) && n);
+   CHECK(more<100u && c.pc==(jp?0xd8d2u:0xd8e5u) && c.sp==0xf2u);
+  }
+  CHECK(ram[0xbb]==old_bb && ram[0xba]==old_ba && ram[0xb5]==old_b5);
+ }
+ /* A matching predicate takes the longer draw path and calls
+  * $5B8D/$5B8F with its synthetic return frame intact. */
+ word(ram,0x1f1,jp?0xd8d1:0xd8e4);
+ word(ram,0x1ef,jp?0x4577:0x457d);
+ word(ram,0x1ed,jp?0xd6b3:0xd6c6);
+ ram[0xbb]=2; ram[0xba]=0; ram[0xdb]=1;
+ c=(TheronV1ColdCpu){jp?0x5b97:0x5b99,0,0,0,0,0xec};
+ for(unsigned i=0xed;i<=0xff;i++) {
+  ram[0x100u+i]^=1;
+  CHECK(!theron_v1_startup_scene_draw_step(&bus,&c,&n,jp));
+  ram[0x100u+i]^=1;
+ }
+ unsigned draws=0;
+ while(theron_v1_startup_scene_draw_owns(&bus,c.pc,jp) && draws++<100u)
+  CHECK(theron_v1_startup_scene_draw_step(&bus,&c,&n,jp) && n);
+ CHECK(draws<100u && c.pc==(jp?0x5b8du:0x5b8fu) && c.sp==0xec &&
+       ram[0xb7]==10 && ram[0xb8]==1 && ram[0xb9]==1);
+
+ /* Resume from the $5BA3/$5BA5 RTS with the selected scene frame.
+  * Both the inline-gateway and ordinary helper branches are distinct
+  * handoffs, so the prefix stops before either JSR. */
+ for(unsigned equal=0;equal<2;equal++) {
+  c=(TheronV1ColdCpu){(uint16_t)(base+118u),0x51,3,7,0x41,0xf2};
+  ram[jp?0xe1c:0xe1d]=0x31; ram[0xb7]=equal?0x31:0x32; ram[0xb9]=0x0b;
+  unsigned off[]={118,121,123};
+  unsigned len[]={3,2,2},ticks[]={5,4,0};
+  for(unsigned i=0;i<3;i++) {
+   CHECK(c.pc==base+off[i]);
+   for(unsigned j=0;j<len[i];j++) {
+    unsigned at=2u*8192u+((c.pc+j)&8191u); cd[at]^=1;
+    CHECK(!theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp)); cd[at]^=1;
+   }
+   CHECK(theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp));
+   CHECK(n==(i==2?(equal?2u:4u):ticks[i]));
+  }
+  CHECK(c.pc==(jp?(equal?0xd858u:0xd85du):(equal?0xd86bu:0xd870u)));
+  if(!equal) {
+   CHECK(theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp) &&
+         n==4 && c.a==0x0b && c.pc==(jp?0xd85fu:0xd872u));
+  }
  }
  ok=true;
 done:

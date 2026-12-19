@@ -1623,3 +1623,18 @@ prefix and the selected draw prefix also have focused source tests.
 The suite passes 73 startup tests and 19 other tests. Strict original
 JP/US replays reach $5DA2/$5DA4 after the far return. Dungeon entry,
 live movement and game-driven save/reload remain unverified.
+
+## Selected scene type and reference gateway
+
+The selected scene executes the regional $5C1F/$5C21 type branch and
+its source-bound comparisons and return paths. The selected $D2ED inline
+command runs through $453A/$4540 with its own caller frame. The $CF91
+reference call uses a separate far gateway frame. Its saved bank is $6A
+at $21F0, with the outer $69 at $21FB. The reverse helper returns to
+$4622/$4628 before the bank is restored and execution resumes at
+$D83E/$D851. The original JP and US track tests exercise these boundaries
+and reject altered frames.
+
+The focused suite passes 73 startup tests and 19 input, BRAM and bridge
+tests. The strict replay at the pre-call boundary reaches $45DD/$45E3.
+Native dungeon entry and game-driven save and reload remain unverified.

@@ -739,6 +739,17 @@ static void startup_nz(TheronV1SystemIrq1Cpu *c,uint8_t v)
 static uint16_t startup_stack(uint8_t sp,unsigned n)
 { return (uint16_t)(0x2100u|(uint8_t)(sp+n)); }
 
+static bool startup_selected_direction_frame(TheronV1SceneColdMappedBus *bus,bool jp)
+{
+    const uint8_t expected[]={(uint8_t)(jp?0x4621u:0x4627u),0x46,0x6a,
+        (uint8_t)(jp?0xd699u:0xd6acu),0xd6};
+    uint8_t v;
+    for (unsigned i=0;i<sizeof expected;i++)
+        if (!theron_v1_scene_cold_bus_read(bus,startup_stack(0xe8u,1u+i),&v) ||
+            v!=expected[i]) return false;
+    return theron_v1_startup_reference_d663_frame(bus,0xe8u,6u,jp);
+}
+
 /* The BAT wait is a real PHP/CLI/LDA/CMP/BEQ/PLP/RTS loop. The
  * timer is incremented by the live IRQ owner, not by a synthetic poll. */
 static bool startup_wait_instruction(TheronV1NativeBootBridge *b,
@@ -1746,6 +1757,38 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool jp=b->startup_far_source.jp;
             uint16_t pc=h->cpu.pc, helper=jp?0x453au:0x4540u, type=jp?0x510cu:0x5111u;
             uint16_t builder=jp?0x5142u:0x5147u, other=jp?0x52c3u:0x52c8u;
+            uint16_t range_delta=jp?0u:2u;
+            uint16_t restore=jp?0x4578u:0x457eu;
+            if (h->cpu.sp==0xedu && pc>=restore && pc<=restore+38u) {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                if (!theron_v1_native_game_command_reference_restore_step(
+                        &h->bus,&h->cpu,jp,&cycles) || !cycles) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (pc==0xd047u ||
+                (pc>=0x58c6u+range_delta && pc<=0x58d6u+range_delta) ||
+                (pc>=0x58e6u+range_delta && pc<=0x58ebu+range_delta) ||
+                (pc>=0x58fbu+range_delta && pc<=0x58feu+range_delta)) {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                if (!theron_v1_startup_cf91_range_step(&h->bus,&h->cpu,jp,&cycles) || !cycles)
+                    return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (pc>=0xd060u && pc<=0xd0b6u && pc!=0xd097u && pc!=0xd0a4u) {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                if (!theron_v1_startup_cf91_post_step(&h->bus,&h->cpu,jp,&cycles) || !cycles)
+                    return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (pc>=0xcfc8u && pc<=0xd05eu && pc!=0xd047u) {
                 unsigned cycles=0;
                 uint8_t prior=h->cpu.p;
@@ -1792,10 +1835,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_target_far && !b->startup_nested_far &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au &&
-            (h->cpu.sp==0xf0u || h->cpu.sp==0xefu || h->cpu.sp==0xedu) &&
+            (h->cpu.sp==0xf0u || h->cpu.sp==0xefu || h->cpu.sp==0xedu ||
+             (h->cpu.sp==0xeeu && h->cpu.pc==(b->startup_far_source.jp?0x5da2u:0x5da4u))) &&
             theron_v1_startup_reference_d663_pc(h->cpu.pc,b->startup_far_source.jp) &&
             theron_v1_startup_reference_d663_frame(&h->bus,h->cpu.sp,
-                h->cpu.sp==0xf0u?0u:h->cpu.sp==0xefu?1u:3u,b->startup_far_source.jp)) {
+                h->cpu.sp==0xf0u?0u:h->cpu.sp==0xefu?1u:h->cpu.sp==0xeeu?2u:3u,b->startup_far_source.jp)) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
             if (!theron_v1_startup_reference_d663_step(
@@ -1814,12 +1858,34 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             (h->cpu.sp==0xf0u || h->cpu.sp==0xeeu) &&
             h->cpu.pc>=(b->startup_far_source.jp?0x5bc6u:0x5bc8u) &&
             (h->cpu.pc<=(b->startup_far_source.jp?0x5c02u:0x5c04u) ||
+             (h->cpu.pc>=(b->startup_far_source.jp?0x5c1fu:0x5c21u) &&
+              h->cpu.pc<=(b->startup_far_source.jp?0x5c6fu:0x5c71u)) ||
              h->cpu.pc==(b->startup_far_source.jp?0x5c70u:0x5c72u) ||
              h->cpu.pc==(b->startup_far_source.jp?0x5c72u:0x5c74u))) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
             if (!theron_v1_startup_5be4_step(
                     &h->bus,&h->cpu,&cycles,b->startup_far_source.jp) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected scene's second $6C target calls the inline
+         * command helper at $D2ED. Its original selected frame stays
+         * anchored at $21E9 throughout the helper and its synthetic RTS. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            b->startup_object_inner_far && !b->startup_object_far &&
+            !b->startup_nested_far && !b->startup_target_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6cu &&
+            h->cpu.pc>=(b->startup_far_source.jp?0x453au:0x4540u) &&
+            h->cpu.pc<=(b->startup_far_source.jp?0x4577u:0x457du) &&
+            startup_selected_direction_frame(&h->bus,b->startup_far_source.jp)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_native_game_command_helper_step(
+                    &h->bus,&h->cpu,b->startup_far_source.jp,&cycles) || !cycles)
                 return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
@@ -1865,12 +1931,33 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* Selected scene bit setter, called after the inline gateway. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au &&
+            h->cpu.sp==0xf0u &&
+            (h->cpu.pc==(b->startup_far_source.jp?0x5ba3u:0x5ba5u) ||
+             h->cpu.pc==(b->startup_far_source.jp?0x5ba6u:0x5ba8u) ||
+             h->cpu.pc==(b->startup_far_source.jp?0x5ba9u:0x5babu))) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_cf3a_step(&h->bus,&h->cpu,&cycles,
+                    b->startup_far_source.jp) || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Resume the selected scene after the inline-bank gateway. */
         if (b->phase==BOOT_LOADED && b->startup_play_far &&
             !b->startup_target_far && !b->startup_nested_far &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au &&
-            h->cpu.sp==0xf2u && theron_v1_startup_reference_scene_entry_pc(
+            h->cpu.sp==0xf2u &&
+            /* The far owner must execute this JSR and its inline descriptor.
+             * Leave the pre-call state for step_startup_scene. */
+            h->cpu.pc!=(b->startup_far_source.jp?0xd839u:0xd84cu) &&
+            theron_v1_startup_reference_scene_entry_pc(
                 h->cpu.pc,b->startup_far_source.jp)) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;

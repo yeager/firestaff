@@ -6,8 +6,8 @@
  * Its reverse frame remains on the stack during the inline helper. */
 static inline bool theron_v1_startup_cf91_frame(TheronV1SceneColdMappedBus *b,bool jp)
 {
-    const uint8_t frame[]={jp?0x77:0x7d,0x45,0x69,
-        jp?0x21:0x27,0x46,jp?0x77:0x7d,0x45,jp?0x94:0xa7,0xcc,
+    const uint8_t frame[]={jp?0x21:0x27,0x46,0x6a,
+        jp?0x3d:0x50,jp?0xd8:0xd8,jp?0x77:0x7d,0x45,jp?0x94:0xa7,0xcc,
         jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
         jp?0x04:0x07,0x42,0x3f,0x40};
     uint8_t v;
@@ -37,5 +37,14 @@ bool theron_v1_startup_cf91_lookup_step(TheronV1SceneColdMappedBus *,
 /* Execute the $CFC8 fallback classifier until $D060/$D064 or the
  * external JSR at $D047. Resume at $D04A after that call returns. */
 bool theron_v1_startup_cf91_fallback_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* Own the $D047 JSR and its $58FB/$58FD range predicate through RTS
+ * to $D04A. The selected-scene caller frame remains live. */
+bool theron_v1_startup_cf91_range_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* Execute the selected-scene post-classifier from $D060/$D064.
+ * Stops before external JSRs $D097/$D0A4. Resume after their RTS;
+ * the final $D0A7 RTS returns to the far trampoline. */
+bool theron_v1_startup_cf91_post_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,unsigned *cycles);
 #endif

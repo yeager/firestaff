@@ -29,8 +29,8 @@ static bool run(const char *path,const char *md5,bool jp)
     /* Only the ABI frame and input registers are constructed. All executable
      * bytes come from the authenticated regional Track 02. */
     ram[0x36]=jp?0x4a:0x50;
-    word(ram,0x1ee,jp?0x4577:0x457d); ram[0x1f0]=0x69;
-    word(ram,0x1f1,jp?0x4621:0x4627); word(ram,0x1f3,jp?0x4577:0x457d);
+    word(ram,0x1ee,jp?0x4621:0x4627); ram[0x1f0]=0x6a;
+    word(ram,0x1f1,jp?0xd83d:0xd850); word(ram,0x1f3,jp?0x4577:0x457d);
     word(ram,0x1f5,jp?0xcc94:0xcca7); word(ram,0x1f7,jp?0x4577:0x457d);
     word(ram,0x1f9,jp?0x4621:0x4627); ram[0x1fb]=0x69;
     word(ram,0x1fc,jp?0x4204:0x4207); word(ram,0x1fe,0x403f);
@@ -128,9 +128,68 @@ static bool run(const char *path,const char *md5,bool jp)
     cd[6u*8192u+0x1048u]^=1;
     C(!theron_v1_startup_cf91_fallback_step(&bus,&cpu,jp,&cycles));
     cd[6u*8192u+0x1048u]^=1;
+    const uint8_t values[]={0,0xf9,0xfa,0xfb,0xfc,0xff};
+    for (unsigned i=0;i<sizeof values;i++) {
+        cpu=(TheronV1ColdCpu){0xd047,values[i],0x66,0x77,0,0xeb};
+        unsigned steps5=0,total=0;
+        while (cpu.pc!=0xd04a && steps5++<20u) {
+            C(theron_v1_startup_cf91_range_step(&bus,&cpu,jp,&cycles) && cycles);
+            total+=cycles;
+        }
+        C(cpu.pc==0xd04a && cpu.sp==0xeb && cpu.x==0x66 && cpu.y==0xfc);
+        C(cpu.a==(values[i]==0xfa || values[i]==0xfb));
+        C(ram[0x8a]==0xfa && ram[0x8b]==0xfc);
+        C(total==(values[i]<0xfa ? 46u : values[i]<0xfc ? 50u : 52u));
+    }
+    cpu=(TheronV1ColdCpu){0xd047,0xfa,0,0,0,0xeb};
+    cd[6u*8192u+0x1048u]^=1;
+    C(!theron_v1_startup_cf91_range_step(&bus,&cpu,jp,&cycles));
+    cd[6u*8192u+0x1048u]^=1;
+    cd[(jp?0x18fbu:0x18fdu)]^=1;
+    C(!theron_v1_startup_cf91_range_step(&bus,&cpu,jp,&cycles));
+    cd[(jp?0x18fbu:0x18fdu)]^=1;
+    /* Post-classifier: controlled RAM, authentic code and return frame. */
+    cpu=(TheronV1ColdCpu){0xd060,8,1,0x55,0,0xeb};
+    unsigned k=0;
+    while (cpu.pc!=0xd0a4 && k++<40u)
+        C(theron_v1_startup_cf91_post_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==0xd0a4 && cpu.a==10 && ram[0xb7]==8 && ram[0xb6]==1);
+    C(!theron_v1_startup_cf91_post_step(&bus,&cpu,jp,&cycles));
+    C(theron_v1_startup_cf91_post_step(&bus,&cpu,jp,&cycles)==false);
+    cpu=(TheronV1ColdCpu){0xd064,0,0,0,0,0xeb}; ram[0xb6]=0;
+    C(theron_v1_startup_cf91_post_step(&bus,&cpu,jp,&cycles) && cpu.pc==0xd066);
+    C(theron_v1_startup_cf91_post_step(&bus,&cpu,jp,&cycles) && cpu.pc==0xd0a7);
+    C(theron_v1_startup_cf91_post_step(&bus,&cpu,jp,&cycles) && cpu.sp==0xed);
+    C(cpu.pc==(jp?0x4578u:0x457eu));
+    word(ram,0x1ec,jp?0x4577:0x457d);
+    for (unsigned negative=0;negative<2;negative++) {
+        unsigned low=jp?0x99fu:0x9a0u, high=jp?0x9a3u:0x9a4u;
+        ram[0xbb]=2; ram[0xb8]=negative?0x80:0;
+        ram[low+2]=negative?1:0xff; ram[high+2]=0x20;
+        cpu=(TheronV1ColdCpu){0xd060,8,3,0,0,0xeb};
+        k=0;
+        while (cpu.pc!=0xd0a4 && k++<40u)
+            C(theron_v1_startup_cf91_post_step(&bus,&cpu,jp,&cycles) && cycles);
+        C(cpu.pc==0xd0a4 && ram[low+2]==(negative?0xfe:2));
+        C(ram[high+2]==(negative?0x1f:0x21));
+        C(ram[0xb6]==(negative?0xfd:3));
+    }
+    ram[0xbb]=2; ram[0xb6]=2;
+    unsigned row=jp?0x9d7u:0x9d8u;
+    ram[row]=1; ram[row+28]=3; ram[row+56]=5;
+    cpu=(TheronV1ColdCpu){0xd09a,0,2,0,0,0xeb}; k=0;
+    while (cpu.pc!=0xd0a4 && k++<60u)
+        C(theron_v1_startup_cf91_post_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==0xd0a4 && cpu.sp==0xeb && cpu.y==84);
+    C(ram[row]==3 && ram[row+28]==5 && ram[row+56]==7);
+    cpu=(TheronV1ColdCpu){0xd060,0,0,0,0,0xeb};
+    cd[6u*8192u+0x1060u]^=1;
+    C(!theron_v1_startup_cf91_post_step(&bus,&cpu,jp,&cycles));
+    cd[6u*8192u+0x1060u]^=1;
     ok=true;
 done:
-    if(f) fclose(f); free(track); free(ram); free(cd); return ok;
+    if(f) fclose(f);
+    free(track); free(ram); free(cd); return ok;
 }
 int main(void)
 {

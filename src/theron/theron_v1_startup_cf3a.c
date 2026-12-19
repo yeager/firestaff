@@ -13,9 +13,53 @@ static bool pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
 { ++c->sp; return rd(b,st(c->sp,0),v); }
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
+
+/* The selected scene calls the same bit setter with bank $6A still
+ * mapped. Its JSR frame sits above the selected scene's gateway frame. */
+static bool selected_scene_bit(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[6]!=0x6a ||
+    b->mpr[7]!=0 || cpu->sp!=0xf0 || !eq(b,0x4036,jp?0x4a:0x50))
+  return false;
+ uint16_t bit=jp?0x5ba3u:0x5ba5u, site=jp?0xd84eu:0xd861u;
+ uint16_t raw=(uint16_t)(site+2u);
+ const uint8_t frame[]={
+  (uint8_t)raw,(uint8_t)(raw>>8),
+  jp?0x77:0x7d,0x45,jp?0x94:0xa7,0xcc,
+  jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+  jp?0x04:0x07,0x42,0x3f,0x40};
+ const uint8_t code[]={0x1d,jp?0x6f:0x70,0x29,0x9d,jp?0x6f:0x70,0x29,0x60};
+ for(unsigned i=0;i<sizeof frame;i++)
+  if(!eq(b,st(cpu->sp,i+1u),frame[i])) return false;
+ if(!eq(b,site,0x20) || !eq(b,site+1u,(uint8_t)bit) ||
+    !eq(b,site+2u,0x5b)) return false;
+ unsigned off=(uint16_t)(cpu->pc-bit), len=off==6u?1u:3u;
+ if(off!=0u && off!=3u && off!=6u) return false;
+ for(unsigned i=0;i<len;i++)
+  if(!eq(b,(uint16_t)(cpu->pc+i),code[off+i])) return false;
+ TheronV1ColdCpu c=*cpu; uint8_t v,lo,hi; unsigned n;
+ uint16_t addr=(uint16_t)((jp?0x296fu:0x2970u)+c.x);
+ if(off==0) {
+  if(!rd(b,addr,&v)) return false;
+  c.a|=v; nz(&c,c.a); c.pc+=3; n=5;
+ } else if(off==3) {
+  if(!wr(b,addr,c.a)) return false;
+  c.pc+=3; n=5;
+ } else {
+  if(!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+  c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 bool theron_v1_startup_cf3a_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
+ if(b && b->bound && b->mpr[6]==0x6a && cpu)
+  return selected_scene_bit(b,cpu,cycles,jp);
  if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
     b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
     b->mpr[6]!=0x6d || b->mpr[7]!=0 ||

@@ -104,6 +104,32 @@ static bool run(const char *path,const char *md5,bool jp)
   C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,jp) && n==4 &&
     ram[0xba]==(variant?4:1));
  }
+
+ /* Selected scene $D84E/$D861 calls the same bit setter with a
+  * different, fully retained gateway frame. */
+ bus.mpr[6]=0x6a; bus.mpr[3]=0x74;
+ cpu=(TheronV1ColdCpu){.pc=jp?0x5ba3:0x5ba5,.sp=0xf0,.a=0x81,.x=3,.y=0x55,.p=0x41};
+ w(ram,0xf0,1,jp?0xd850:0xd863);
+ w(ram,0xf0,3,jp?0x4577:0x457d); w(ram,0xf0,5,jp?0xcc94:0xcca7);
+ w(ram,0xf0,7,jp?0x4577:0x457d); w(ram,0xf0,9,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; w(ram,0xf0,12,jp?0x4204:0x4207); w(ram,0xf0,14,0x403f);
+ ram[(jp?0x96fu:0x970u)+3u]=0x42;
+ for(unsigned i=1;i<=15;i++) {
+  unsigned at=0x100u|(uint8_t)(cpu.sp+i); ram[at]^=1;
+  C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp)); ram[at]^=1;
+ }
+ unsigned bit=(jp?0x5ba3u:0x5ba5u)&8191u;
+ for(unsigned i=0;i<7;i++) {
+  cpu.pc=(uint16_t)((jp?0x5ba3u:0x5ba5u)+(i<3u?0u:i<6u?3u:6u));
+  cd[bit+i]^=1; C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp)); cd[bit+i]^=1;
+ }
+ cpu.pc=jp?0x5ba3:0x5ba5;
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==5 && cpu.a==0xc3 &&
+   cpu.sp==0xf0 && cpu.p==0xc1);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==5 &&
+   ram[(jp?0x96fu:0x970u)+3u]==0xc3);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==7 &&
+   cpu.pc==(jp?0xd851:0xd864) && cpu.sp==0xf2 && cpu.y==0x55);
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

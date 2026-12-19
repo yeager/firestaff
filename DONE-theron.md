@@ -15602,3 +15602,12 @@ $CF91 classification and fallback prefix and scene draw prefix have
 focused original-data tests. The suite passes 73 startup tests and 19
 other tests. Strict original replays reach $5DA2/$5DA4. Dungeon entry
 and game-driven save/reload remain unverified.
+
+## 2026-12-19 — selected scene type and reference frame
+
+The source-bound type branch and inline command helper have original JP/US
+tests. The reference far frame preserves the selected $6A bank separately
+from the outer $69 bank, and the reverse helper and mapper return are tested
+with both original tracks. The focused suite passes 73 startup tests and
+19 other tests. Strict replays reach $45DD/$45E3. Native dungeon entry and
+game-driven save and reload remain unverified.
