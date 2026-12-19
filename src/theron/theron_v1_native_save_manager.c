@@ -29,32 +29,77 @@ static bool fingerprint(TheronV1SceneColdMappedBus *b,uint16_t a,unsigned n,uint
     }
     return hash==expected;
 }
-static bool instruction(uint16_t pc)
+/* The source-qualified PCs select translated operations directly. */
+static uint8_t operation(uint16_t pc)
 {
-    switch(pc) {
-    case 0xde21: case 0xde24: case 0xde26: case 0xde29: case 0xde2c:
-    case 0xde38: case 0xde3a: case 0xde3f: case 0xde40: case 0xde43:
-    case 0xde44: case 0xde46: case 0xde48: case 0xde4a: case 0xde4c:
-    case 0xde4e: case 0xde50: case 0xde52: case 0xde54: case 0xde56:
-    case 0xde58: case 0xde5a: case 0xde5c: case 0xde5f: case 0xde62:
-    case 0xde64: case 0xde67: case 0xde69: case 0xde6c: case 0xde6e:
-    case 0xde70: case 0xde73: case 0xde74: case 0xde77: case 0xde7a:
-    case 0xde7b: case 0xde7c: case 0xde7f: case 0xde82: case 0xde85:
-    case 0xde88: case 0xde89: case 0xde8a: case 0xde8c: case 0xde8d:
-    case 0xde8e: case 0xde8f: case 0xde91: case 0xde93: case 0xde94:
-    case 0xde95: case 0xde98: case 0xde9b: case 0xde9c: case 0xde9d:
-    case 0xde9e: case 0xde9f: case 0xdea0: case 0xdea2: case 0xdea4:
-    case 0xdea5: case 0xdea6: case 0xdea9: case 0xdeac: case 0xdeaf:
-    case 0xdeb2: case 0xdeb5: case 0xdeb8: case 0xdebb: case 0xdebe:
-    case 0xdec1: case 0xdec4: case 0xdec7: case 0xdeca: case 0xdecb:
-    case 0xdecc: case 0xdecd: case 0xdece: case 0xdecf: case 0xded1:
-    case 0xded3: case 0xded5: case 0xded7: case 0xded9: case 0xdedb:
-    case 0xdedd: case 0xdedf: case 0xdee1: case 0xdee3: case 0xdee5: case 0xdee7:
-    case 0xdee9: case 0xdeeb: case 0xdeee: case 0xdef1: case 0xdef3:
-    case 0xdef6: case 0xdef8: return pc>=0xde21;
-    default: return false;
+    switch (pc) {
+    case 0xde21:
+        return 0xadu;
+    case 0xde24:
+        return 0x29u;
+    case 0xde26: case 0xde77:
+        return 0x8du;
+    case 0xde29:
+        return 0xaeu;
+    case 0xde2c: case 0xde6e:
+        return 0xf0u;
+    case 0xde38: case 0xde6c:
+        return 0xc9u;
+    case 0xde3a: case 0xde91: case 0xdea2: case 0xded1:
+        return 0x90u;
+    case 0xde3f:
+        return 0xaau;
+    case 0xde40:
+        return 0xbdu;
+    case 0xde43:
+        return 0x48u;
+    case 0xde44: case 0xde48: case 0xde4c: case 0xde50: case 0xde54: case 0xde58:
+    case 0xded3: case 0xded7: case 0xdedb: case 0xdedf: case 0xdee3: case 0xdee7:
+        return 0xa9u;
+    case 0xde46: case 0xde4a: case 0xde4e: case 0xde52: case 0xde56: case 0xde5a:
+    case 0xde62: case 0xde67: case 0xded5: case 0xded9: case 0xdedd: case 0xdee1:
+    case 0xdee5: case 0xdee9: case 0xdef1: case 0xdef6:
+        return 0x85u;
+    case 0xde5c: case 0xdeeb:
+        return 0xacu;
+    case 0xde5f: case 0xde64: case 0xde7c: case 0xde82: case 0xde95: case 0xdea6:
+    case 0xdeac: case 0xdeb2: case 0xdeb8: case 0xdebe: case 0xdec4: case 0xdeee:
+    case 0xdef3:
+        return 0xb9u;
+    case 0xde69: case 0xdef8:
+        return 0x20u;
+    case 0xde70:
+        return 0x9cu;
+    case 0xde73:
+        return 0x68u;
+    case 0xde74:
+        return 0x0du;
+    case 0xde7a: case 0xde93: case 0xdea4:
+        return 0x82u;
+    case 0xde7b: case 0xde94: case 0xdea5:
+        return 0xc2u;
+    case 0xde7f: case 0xde85: case 0xde98: case 0xdea9: case 0xdeaf: case 0xdeb5:
+    case 0xdebb: case 0xdec1: case 0xdec7:
+        return 0x9du;
+    case 0xde88:
+        return 0x98u;
+    case 0xde89:
+        return 0x18u;
+    case 0xde8a:
+        return 0x69u;
+    case 0xde8c:
+        return 0xa8u;
+    case 0xde8d: case 0xde8e: case 0xde9f: case 0xdece:
+        return 0xe8u;
+    case 0xde8f: case 0xdea0: case 0xdecf:
+        return 0xe0u;
+    case 0xde9b: case 0xde9c: case 0xde9d: case 0xde9e: case 0xdeca: case 0xdecb:
+    case 0xdecc: case 0xdecd:
+        return 0xc8u;
+    default: return 0;
     }
 }
+
 TheronV1SaveManagerResult theron_v1_native_save_manager_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -62,7 +107,7 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]<0x68 ||
         b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
-        !instruction(cpu->pc) ||
+        !operation(cpu->pc) ||
         !fingerprint(b,0xde21,0xdau,0xda9bdf29u) ||
         !fingerprint(b,0xde0b,6,0xda135a06u) ||
         !fingerprint(b,0xddf8,8,0x5192da64u))
@@ -73,7 +118,7 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
     unsigned n=0;
 #define R(addr,dst) do { if (!rd(b,(uint16_t)(addr),&(dst))) return THERON_SAVE_MANAGER_INVALID; } while (0)
 #define W(addr,val) do { if (!wr(b,(uint16_t)(addr),(uint8_t)(val))) return THERON_SAVE_MANAGER_INVALID; } while (0)
-    R(pc,op);
+    op=operation(pc);
     switch(op) {
     case 0xad: /* LDA absolute */
     case 0xae: /* LDX absolute */
