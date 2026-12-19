@@ -927,6 +927,12 @@ bool theron_v1_native_frontend_set_debug_trace(TheronV1NativeFrontend *s,bool en
     return true;
 }
 
+size_t theron_v1_native_frontend_cd_events(const TheronV1NativeFrontend *s,
+    TheronV1NativeCdEvent *out,size_t cap)
+{
+    return s ? theron_v1_native_boot_bridge_cd_events(s->bridge,out,cap) : 0;
+}
+
 size_t theron_v1_native_frontend_debug_trace(const TheronV1NativeFrontend *s,
     TheronV1NativeTraceEntry *out,size_t capacity)
 {

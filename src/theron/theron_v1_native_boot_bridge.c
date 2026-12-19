@@ -54,6 +54,10 @@ struct TheronV1NativeBootBridge {
     TheronV1NativeTraceEntry *trace;
     unsigned trace_head,trace_count;
     bool trace_enabled;
+    TheronV1NativeCdEvent *cd_events;
+    unsigned cd_event_count,cd_event_seen;
+    bool cd_event_active;
+
     char track_md5[33];
 };
 
@@ -62,7 +66,10 @@ bool theron_v1_native_boot_bridge_set_trace(TheronV1NativeBootBridge *b,bool ena
     if (!b) return false;
     if (enabled==b->trace_enabled) return true;
     if (enabled && !b->trace) b->trace=calloc(THERON_NATIVE_LOADED_TRACE_MAX,sizeof *b->trace);
-    if (enabled && !b->trace) return false;
+    if (enabled && !b->cd_events)
+        b->cd_events=calloc(THERON_NATIVE_CD_EVENTS_MAX,sizeof *b->cd_events);
+    if (enabled && (!b->trace || !b->cd_events)) return false;
+    b->cd_event_count=b->cd_event_seen=0; b->cd_event_active=false;
     b->trace_head=0; b->trace_count=0; b->trace_enabled=enabled;
     return true;
 }
@@ -80,6 +87,52 @@ size_t theron_v1_native_boot_bridge_trace(const TheronV1NativeBootBridge *b,
     return count;
 }
 
+size_t theron_v1_native_boot_bridge_cd_events(const TheronV1NativeBootBridge *b,
+    TheronV1NativeCdEvent *out,size_t cap)
+{
+    if (!b || !b->trace_enabled || !out || !cap) return 0;
+    size_t n=b->cd_event_count<cap ? b->cd_event_count : cap;
+    if (n) memcpy(out,b->cd_events,n*sizeof *out);
+    return n;
+}
+/* Observe only at instruction/debt boundaries. Ignore per-byte REQ/ACK
+ * toggles unless the phase, IRQ or a selected instruction also changed. */
+static void trace_cd_event(TheronV1NativeBootBridge *b,const TheronV1SceneColdHost *h)
+{
+    if (!b->trace_enabled || !b->cd_events) return;
+    uint16_t pc=h->cpu.pc;
+    if (pc==0xf3c8u && !b->irq_active) {
+        b->cd_event_count=b->cd_event_seen=0; b->cd_event_active=true;
+    }
+    if (!b->cd_event_active) return;
+    const TheronV1CdDrive *cd=b->stage.runtime.cd;
+    if (!cd) return;
+    static const uint16_t pcs[]={0xf3c8,0xf3cb,0xf3cd,0xf3d0,0xf3d4,
+        0xf3d6,0xf3d9,0xf3db,0xf3dd,0xe7c8,0xe7d1,0xe7e8,0xe866};
+    bool first=false;
+    for (unsigned i=0;i<sizeof pcs/sizeof pcs[0];i++) {
+        if (pc==pcs[i] && !(b->cd_event_seen&(1u<<i))) {
+            b->cd_event_seen|=1u<<i; first=true; break;
+        }
+    }
+    TheronV1NativeCdEvent e={.now=cd->now,.cpu=h->cpu,.next_lba=cd->next_lba,
+        .phase=cd->phase,.sector_pos=cd->sector_pos,.sectors_left=cd->sectors_left,
+        .flags=cd->irq_flags,.mask=cd->port2,.dma=b->power->adpcm_dma,
+        .irq=b->irq_active || b->cd.irq_active || b->bm.irq_active || b->phase==BOOT_RAM_IRQ,
+        .nested=b->irq2_nested || b->cd.irq2_nested,.req=cd->req,.ack=cd->ack,
+        .write_pending=b->power->adpcm_bus.write_pending};
+    if (b->cd_event_count) {
+        const TheronV1NativeCdEvent *last=&b->cd_events[b->cd_event_count-1u];
+        if (!first && e.phase==last->phase && e.flags==last->flags &&
+            e.mask==last->mask && e.dma==last->dma && e.irq==last->irq &&
+            e.nested==last->nested) return;
+    }
+    if (b->cd_event_count==THERON_NATIVE_CD_EVENTS_MAX) {
+        b->cd_event_active=false; return;
+    }
+    b->cd_events[b->cd_event_count++]=e;
+    if (pc==0xf3ddu && !b->irq_active) b->cd_event_active=false;
+}
 static void trace_loaded(TheronV1NativeBootBridge *b,const TheronV1SceneColdHost *h)
 {
     if (!b->trace_enabled) return;
@@ -485,6 +538,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
     TheronV1ColdStage2Timed *t=&b->stage.stage2;
     TheronV1SceneColdHost *h=t->host;
     if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
+    trace_cd_event(b,h);
     if (b->phase==BOOT_GAME) {
         /* CD loading can replace the code at $4014 while the game owner
          * retains the caller. Transfer only after its clock debt drains. */
@@ -1091,5 +1145,6 @@ void theron_v1_native_boot_bridge_close(TheronV1NativeBootBridge *b)
     theron_v1_native_cdda_close(&b->cdda);
     if (b->power && b->power->handed_off) b->power->io_line=NULL;
     free(b->trace);
+    free(b->cd_events);
     free(b);
 }

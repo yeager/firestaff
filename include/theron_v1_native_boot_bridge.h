@@ -21,6 +21,18 @@ size_t theron_v1_native_boot_bridge_trace(const TheronV1NativeBootBridge *,
     TheronV1NativeTraceEntry *,size_t);
 bool theron_v1_native_boot_bridge_set_trace(TheronV1NativeBootBridge *,bool enabled);
 
+/* Bounded observation of the most recent AD_TRANS invocation. */
+enum { THERON_NATIVE_CD_EVENTS_MAX=256 };
+typedef struct {
+    uint64_t now;
+    TheronV1ColdCpu cpu;
+    uint32_t next_lba;
+    unsigned phase,sector_pos,sectors_left;
+    uint8_t flags,mask,dma;
+    bool irq,nested,req,ack,write_pending;
+} TheronV1NativeCdEvent;
+size_t theron_v1_native_boot_bridge_cd_events(const TheronV1NativeBootBridge *,
+    TheronV1NativeCdEvent *,size_t);
 /* Read-only architectural snapshot. Phase names describe the current owner,
  * including an IRQ borrowing that owner's CPU. Validity is explicit so a
  * failed handoff never exposes an obsolete CPU. */
