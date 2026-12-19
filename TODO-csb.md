@@ -3126,3 +3126,9 @@ See `parity-evidence/csb-atari-c015-scroll-20261219.md`.
 The indexed decoder comparison covers original raster and palette at each
 source VBL. Verify actual SDL presentation timing against the source 50 Hz
 clock on supported displays and refresh rates.
+
+## CSB fake-wall and timing capture follow-up
+
+Compare Atari closed-fake-wall ornaments and Amiga gameplay cadence with
+matching original captures. The source checks and synthetic regression tests
+cover routing and idle timing, and leave interactive presentation unverified.

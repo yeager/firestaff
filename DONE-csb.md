@@ -4959,3 +4959,26 @@ on trv2. The original-media assertions compiled but have not run.
 ANIM.C F1798 opcode 9 clears the wait baseline to zero. Trace and replay
 now use the absolute VBlank deadline for opcode 11. Synthetic trace, replay
 and fade checks passed on trv2. Original-media playback remains unverified.
+
+## CSB input clock and Atari fake-wall ornaments (2026-12-19)
+
+ReDMCSB GAMELOOP.C ages movement locks before the input wait loop.
+Repeated inputs no longer advance the CSB source clock. DUNGEON.C F0172
+allows explicit ornaments on closed fake walls while F0171 random
+selection remains limited to physical walls. Focused synthetic tests
+passed on trv2. Matching Atari original-media raster verification remains
+pending.
+
+## CSB Amiga gameplay cadence and map floor ornaments (2026-12-19)
+
+GAMELOOP.C and VBLANK.C require thirteen PAL blanks for the Amiga
+idle wait. The scheduler now uses 260 ms at normal speed. The focused
+cadence test passed on trv2. F0172 also routes open fake walls through
+the corridor floor-ornament selection for the magic map; the isolated
+production callback probe passed. Interactive rendering remains unverified.
+
+## CSB Atari wall interaction zones (2026-12-19)
+
+DUNVIEW.C F0107 updates C05 and the facing flags in the D1 branch only.
+The Atari route now preserves those values for D2/D3 ornaments. The
+synthetic route test and integrated M11 compilation passed on trv2.

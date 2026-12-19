@@ -6,6 +6,12 @@
 
 - Apply the shared Attack key binding to native Theron Button I in the dungeon. Full interactive parity remains under development.
 
+- Correct CSB Atari wall-ornament interaction zones.
+
+- Correct CSB Amiga idle cadence and magic-map ornaments on open fake walls.
+
+- Correct CSB input clock aging and Atari fake-wall ornaments.
+
 - Select the CSB inventory owner when clicking their status hand.
 
 - Restore CSB Atari inventory food/water and action-hand container opening.

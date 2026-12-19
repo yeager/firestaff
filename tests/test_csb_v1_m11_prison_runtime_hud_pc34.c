@@ -1363,6 +1363,68 @@ done:
     free(view);
 }
 
+/* GAMELOOP.C ages movement locks once before its input wait loop.
+ * Repeated commands in the same source tick must not age that clock. */
+static void check_csb_input_does_not_advance_clock(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData *dungeon = calloc(1, sizeof(*dungeon));
+    unsigned char raw[160] = {0};
+    CHECK(view && profile && dungeon, "allocate CSB input clock fixture");
+    if (!view || !profile || !dungeon) goto done;
+    csb_v1_runtime_init(&profile->runtime, NULL);
+    profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    profile->runtime.variant_id = profile->variant_id;
+    profile->runtime.dungeon_handle = dungeon;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.champion_count = 1;
+    profile->runtime.leader_index = 0;
+    profile->runtime.party_state.LeaderHandThing = 0xffff;
+    profile->runtime.party_y = 1;
+    dungeon->level_count = 1;
+    dungeon->level_widths[0] = 1;
+    dungeon->level_heights[0] = 2;
+    dungeon->level_offsets[0] = 80;
+    dungeon->square_bytes = 1;
+    dungeon->raw_data = raw;
+    dungeon->raw_size = sizeof(raw);
+    raw[80] = 0xc1;
+    raw[81] = 0x98;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(0);
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    strcpy(view->sourceId, "csb");
+    view->world.party.championCount = 1;
+    view->world.party.activeChampionIndex = -1;
+    view->world.party.champions[0].present = 1;
+    view->world.party.champions[0].hp.current = 100;
+    view->championDeathHandledMask = 1;
+    view->world.gameTick = 123;
+    view->world.disabledMovementTicks = 3;
+    view->world.projectileDisabledMovementTicks = 4;
+    CHECK(M11_GameView_HandleInput(view, M12_MENU_INPUT_TURN_RIGHT) ==
+              M11_GAME_INPUT_REDRAW, "first CSB turn accepted");
+    CHECK(M11_GameView_HandleInput(view, M12_MENU_INPUT_TURN_RIGHT) ==
+              M11_GAME_INPUT_REDRAW, "second CSB turn accepted");
+    CHECK(profile->runtime.party_dir == 2, "both CSB turns applied");
+    CHECK(view->world.gameTick == 123 &&
+              view->world.disabledMovementTicks == 3 &&
+              view->world.projectileDisabledMovementTicks == 4,
+          "input does not advance source clock or movement locks");
+    dungeon->raw_data = NULL;
+    csb_v1_dungeon_set_current(NULL);
+    profile->runtime.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile->runtime);
+done:
+    free(dungeon);
+    free(profile);
+    free(view);
+}
+
 int main(void)
 {
     check_csb_inventory_owner_status_hand_selects_leader();
@@ -1403,6 +1465,7 @@ int main(void)
      * must select from C151, C007 must toggle only from C187, and the
      * right-button C007 tile must still toggle through the native table.
      * ReDMCSB COMMAND.C:374-396 (MEDIA730/731), layout-696 C151/C187. */
+    check_csb_input_does_not_advance_clock();
     check_amiga_imaginary_wall_click();
     if (getenv("FIRESTAFF_CSB_FMTOWNS_UI_DEATH_TEST") &&
         fmtowns_data_dir && fmtowns_user_save) {
