@@ -548,6 +548,15 @@ int main(void)
         fprintf(stderr, "FAIL: authentic Continue row responds to mouse\n");
         ++failures;
     }
+    if (M11_GameView_HandleInput(&state, M12_MENU_INPUT_ACCEPT) !=
+            M11_GAME_INPUT_REDRAW ||
+        !state.nexusState.title_active ||
+        !state.nexusState.retail_title_menu.menu_active ||
+        state.nexusState.retail_title_menu.selection !=
+            NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE) {
+        fprintf(stderr, "FAIL: missing quicksave leaves Continue on the title\n");
+        ++failures;
+    }
     /* Continue must activate on every click, including when already selected.
      * With no Saturn save admitted, keyboard Accept and pointer activation
      * both leave the retail menu open. */
@@ -1032,6 +1041,51 @@ int main(void)
             }
         } else {
             puts("SKIP: authentic Nexus media unavailable for M11 New Game handoff");
+        }
+    }
+    {
+        const char *data_dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
+        const char *save_dir = getenv("FIRESTAFF_NEXUS_CONTINUE_SAVE_DIR");
+        if (data_dir && save_dir && *save_dir) {
+            for (int mouse = 0; mouse < 2; ++mouse) {
+                M11_GameViewState live;
+                Nexus_V1_Engine *engine;
+                M11_GameInputResult result;
+                if (nexus_v1_launcher_init(data_dir) != 0) {
+                    ++failures;
+                    break;
+                }
+                engine = nexus_v1_launcher_get_engine();
+                if (snprintf(engine->save_manager.save_dir,
+                        sizeof(engine->save_manager.save_dir), "%s", save_dir) >=
+                        (int)sizeof(engine->save_manager.save_dir)) {
+                    ++failures;
+                    nexus_v1_launcher_shutdown();
+                    break;
+                }
+                engine->save_manager.initialized = 1;
+                M11_GameView_Init(&live);
+                live.active = 1;
+                live.sourceKind = M11_GAME_SOURCE_NEXUS_DGN;
+                live.nexusEngine = engine;
+                live.nexusState.title_active = 1;
+                live.nexusState.title_frame = nexus_title_boot_start_ready_frames();
+                nexus_v1_retail_title_menu_init(&live.nexusState.retail_title_menu);
+                live.nexusState.retail_title_menu.menu_active = 1;
+                live.nexusState.retail_title_menu.selection =
+                    NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE;
+                result = mouse ? M11_GameView_HandlePointerButton(&live, 150, 168,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) :
+                    M11_GameView_HandleInput(&live, M12_MENU_INPUT_ACCEPT);
+                if (result != M11_GAME_INPUT_REDRAW || live.nexusState.title_active ||
+                    !live.nexusState.level_loaded || !engine->game.saturn_live_pose_bound) {
+                    fprintf(stderr, "FAIL: %s Continue did not resume the native quicksave\n",
+                        mouse ? "mouse" : "keyboard");
+                    ++failures;
+                }
+                M11_GameView_Shutdown(&live);
+                nexus_v1_launcher_shutdown();
+            }
         }
     }
     if (!check_western_native_menu("FIRESTAFF_NEXUS_ENGLISH_TITLE_DIR",

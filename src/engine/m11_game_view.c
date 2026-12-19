@@ -52300,11 +52300,21 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 }
                 if (input == M12_MENU_INPUT_ACCEPT ||
                     input == M12_MENU_INPUT_ACTION) {
+                    char continue_path[M11_GAME_VIEW_PATH_CAPACITY];
+                    int continue_available = 0;
+                    if (state->nexusState.retail_title_menu.selection ==
+                            NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE &&
+                        !nexus_v1_action_semantics_proven() &&
+                        m11_nexus_quicksave_path(state, continue_path,
+                            sizeof(continue_path))) {
+                        continue_available = !nexus_v1_save_probe(
+                            continue_path, NULL, NULL)[0];
+                    }
                     Nexus_V1_RetailTitleMenuResult menu_result =
                         nexus_v1_retail_title_menu_reduce(
                             &state->nexusState.retail_title_menu,
                             NEXUS_V1_RETAIL_TITLE_MENU_INPUT_ACCEPT,
-                            0);
+                            continue_available);
                     if (menu_result ==
                             NEXUS_V1_RETAIL_TITLE_MENU_RESULT_NO_CONTINUE_SAVE ||
                         menu_result ==
@@ -52316,6 +52326,17 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                         if (menu_result ==
                             NEXUS_V1_RETAIL_TITLE_MENU_RESULT_START_NEW_GAME) {
                             return m11_nexus_start_retail_new_game(state);
+                        }
+                        if (menu_result ==
+                            NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SHOW_LOAD_PANEL) {
+                            /* The host currently exposes one movement-only
+                             * quicksave. Resume it through the same validated
+                             * launcher route as F9. The retail card panel
+                             * remains a separate presentation boundary. */
+                            if (m11_nexus_resume_from_save_path(state, continue_path))
+                                return M11_GAME_INPUT_REDRAW;
+                            m11_set_status(state, "LOAD", "NEXUS SAVE FAILED");
+                            return M11_GAME_INPUT_REDRAW;
                         }
                         if (menu_result ==
                                 NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SHOW_CONFIGURATION) {
