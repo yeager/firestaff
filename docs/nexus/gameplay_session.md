@@ -3,15 +3,16 @@
 The native viewport can render a source-bound scene through an engine-owned
 session. The session owns its texture allocations, projection and raster
 workspace, frame, transforms, and copies of the camera matrices and scene
-settings, display descriptor, command state, HUD marker, and material remap
+settings, display surface and memory, command state, HUD marker, and material remap
 bytes. Installation checks
 the current level's source receipt and byte identity. The first frame is
 rendered before publication. A failed installation leaves the existing session
 in place.
 
 The caller supplies the scene, HUD, and VRAM allocator state for the same
-verified scene. Referenced display memory, packet state, shading, HUD assets,
-and optional scanline snapshots must remain valid for the session's lifetime.
+verified scene. The session copies the display surface, VRAM, CRAM, and register
+image at installation. Optional scanline snapshots and HUD assets must remain
+valid for the session's lifetime.
 The VRAM seed and level header are copied during installation. The viewport
 binds the current party and recalculates the camera and light direction each
 frame.

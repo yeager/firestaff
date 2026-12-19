@@ -2351,6 +2351,14 @@ int main(int argc, char **argv)
                                                                     if (!viewport.source_scene || viewport.source_scene->light)
                                                                         return 199;
                                                                     if (viewport.source_scene->scene->work_ram_high ||
+                                                                        viewport.source_scene->scene->display == binding.scene->display ||
+                                                                        viewport.source_scene->scene->display->display == binding.scene->display->display ||
+                                                                        viewport.source_scene->scene->display->vram == binding.scene->display->vram ||
+                                                                        viewport.source_scene->scene->display->cram == binding.scene->display->cram ||
+                                                                        memcmp(viewport.source_scene->scene->display->vram,
+                                                                            binding.scene->display->vram, 0x80000) ||
+                                                                        memcmp(viewport.source_scene->scene->display->cram,
+                                                                            binding.scene->display->cram, 4096) ||
                                                                         memcmp(viewport.source_scene->scene->display->registers,
                                                                             expected_registers, sizeof(expected_registers)))
                                                                         return 201;

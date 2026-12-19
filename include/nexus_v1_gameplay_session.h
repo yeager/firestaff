@@ -30,8 +30,9 @@ int nexus_v1_engine_hud_bind_resources(Nexus_V1_Engine *engine,
     Nexus_V1_HudSceneInput *hud);
 
 /* The caller binds the display, packet, HUD and allocator state to the same
- * live scene. Referenced display resources must outlive the session. The
- * allocator seed and header are copied during installation. */
+ * live scene. The display surface, VRAM, CRAM, registers, allocator seed and
+ * header are copied during installation. Optional line snapshots and HUD
+ * resources must outlive the session. */
 typedef struct {
     const uint8_t *vram, *level_header;
     size_t vram_size, level_header_size;

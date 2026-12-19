@@ -120,7 +120,8 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_HudSceneInput hud;
     Nexus_V1_HudLeaderMarker marker;
     Nexus_V1_Vdp2SceneInput display;
-    uint8_t shadow_registers[0x120];
+    Nexus_V1_SceneVdp1WordSurface display_surface;
+    uint8_t display_vram[0x80000], display_cram[4096], display_registers[0x120];
     Nexus_V1_SceneVdp1PacketState packet;
     Nexus_V1_SceneShadeState shading;
     Nexus_V1_SceneLight light;
@@ -214,16 +215,20 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     session->scene.bank = &session->bank;
     session->scene.raster = &session->raster;
     session->display = *source->scene->display;
+    memcpy(&session->display_surface, session->display.display, sizeof(session->display_surface));
+    memcpy(session->display_vram, session->display.vram, sizeof(session->display_vram));
+    memcpy(session->display_cram, session->display.cram, sizeof(session->display_cram));
+    memcpy(session->display_registers, session->display.registers, sizeof(session->display_registers));
+    session->display.display = &session->display_surface;
+    session->display.vram = session->display_vram;
+    session->display.cram = session->display_cram;
+    session->display.registers = session->display_registers;
+    session->display.registers_size = sizeof(session->display_registers);
     if (source->scene->work_ram_high || source->scene->work_ram_size ||
         source->scene->work_ram_scene_verified) {
-        if (session->display.registers_size < sizeof(session->shadow_registers)) goto fail;
-        memcpy(session->shadow_registers, session->display.registers,
-            sizeof(session->shadow_registers));
         if (!nexus_v1_vdp2_scene_registers_from_shadow(source->scene->work_ram_high,
                 source->scene->work_ram_size, source->scene->work_ram_scene_verified,
-                session->shadow_registers, sizeof(session->shadow_registers))) goto fail;
-        session->display.registers = session->shadow_registers;
-        session->display.registers_size = sizeof(session->shadow_registers);
+                session->display_registers, sizeof(session->display_registers))) goto fail;
         session->scene.work_ram_high = NULL;
         session->scene.work_ram_size = 0;
         session->scene.work_ram_scene_verified = 0;
