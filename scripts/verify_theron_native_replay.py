@@ -10,6 +10,8 @@ import re
 import subprocess
 import sys
 
+from theron_native_provenance import source_digest
+
 
 def executable_digest(path):
     digest = hashlib.sha256()
@@ -17,6 +19,17 @@ def executable_digest(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def verify_build_provenance(executable, source_root):
+    """Reject stale or unrecognized replay binaries before opening original media."""
+    expected = source_digest(source_root)
+    result = subprocess.run([str(executable), "--build-provenance"],
+                            capture_output=True, text=True, timeout=10, check=True)
+    actual = json.loads(result.stdout)
+    if actual != expected:
+        raise ValueError(f"native replay source mismatch: expected {expected}, got {actual}")
+    return expected
 
 
 def cold_plan(move):
@@ -95,6 +108,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", type=Path, required=True,
                         help="built test_theron_v1_native_zip_stage")
+    parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[1],
+                        help="source checkout to compare with the executable (default: this checkout)")
     parser.add_argument("--output-dir", type=Path, required=True,
                         help="private directory for new logs")
     selection = parser.add_mutually_exclusive_group()
@@ -110,6 +125,10 @@ def main():
     executable = args.executable.resolve()
     if not executable.is_file() or not os.access(executable, os.X_OK):
         parser.error(f"executable unavailable: {executable}")
+    try:
+        provenance = verify_build_provenance(executable, args.source_root)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        parser.error(f"native build provenance unavailable or stale: {error}")
     if args.case:
         if len(set(args.case)) != len(args.case):
             parser.error("--case cannot be repeated with the same value")
@@ -169,6 +188,7 @@ def main():
             receipt["error"] = "missing or incomplete native verification receipt"
         results.append({"region": region, "mode": mode, "exit": status,
                         "executable_sha256": executable_sha256,
+                        "native_source_provenance": provenance,
                         "log": log.name, **receipt})
         probe = receipt.get("probe", {})
         print(f"{region} {mode}: exit={status} frames={probe.get('frames', '?')} "

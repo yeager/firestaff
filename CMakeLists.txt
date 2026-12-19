@@ -72599,6 +72599,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_native_zip_stage tests/test_theron_v1_native_frontend.c)
     target_compile_definitions(test_theron_v1_native_zip_stage PRIVATE THERON_ZIP_STAGE_PROBE=1)
     target_link_libraries(test_theron_v1_native_zip_stage PRIVATE firestaff_theron firestaff_zip_extract)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/TheronNativeProvenance.cmake")
+    theron_bind_replay_provenance(test_theron_v1_native_zip_stage)
+    add_test(NAME theron_native_provenance_unit
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_provenance.py")
     if(MSVC)
         target_compile_options(test_theron_v1_native_zip_stage PRIVATE /UNDEBUG)
     else()

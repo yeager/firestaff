@@ -368,9 +368,19 @@ static void close_stage_zips(void)
     theron_v1_native_zip_close(&stage_us_zip);
 }
 #endif
+#ifdef THERON_ZIP_STAGE_PROBE
+extern const char *theron_native_build_sha256(void);
+extern unsigned theron_native_build_schema(void);
+#endif
+
 int main(int argc,char **argv)
 {
 #ifdef THERON_ZIP_STAGE_PROBE
+    if (argc==2 && !strcmp(argv[1],"--build-provenance")) {
+        printf("{\"schema\":%u,\"sha256\":\"%s\"}\n",
+            theron_native_build_schema(),theron_native_build_sha256());
+        return 0;
+    }
     /* Reuse the same source-ordered assertions with the actual archive
      * transport. All projections remain in memory until frontend close. */
     if(argc!=2 && argc!=3) return 2;
