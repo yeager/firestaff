@@ -1717,7 +1717,7 @@ int main(int argc,char **argv)
             uint8_t pose_before[4]={0};
             if (motion && frames>=4399u) {
                 memcpy(pose_before,ram+0x7eeu,4);
-                if (valid && snap.mpr[6]==0x6eu) {
+                if (valid && !snap.irq_active && snap.mpr[6]==0x6eu) {
                     size_t bank=(0x6eu-0x68u)*8192u;
                     const uint8_t copy[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
                     if (snap.cpu.pc==0xc1fcu && memcmp(cd+bank+0x1fcu,copy,sizeof copy))
@@ -1734,14 +1734,14 @@ int main(int argc,char **argv)
             result=theron_v1_native_frontend_step(s,200);
             if (motion && frames>=4399u) {
                 if (ram[0x40]!=x || ram[0x41]!=y) {
-                    if (!valid || snap.mpr[6]!=0x6eu || snap.cpu.pc!=0xc1fcu ||
+                    if (!valid || snap.irq_active || snap.mpr[6]!=0x6eu || snap.cpu.pc!=0xc1fcu ||
                         x!=2u || y!=3u || ram[0x40]!=3u || ram[0x41]!=3u ||
                         ram[0xb4]!=3u || ram[0xb5]!=3u || motion_copy)
                         motion_bad=true;
                     else motion_copy=true;
                 }
                 for (unsigned i=0;i<4;i++) {
-                    if (valid && snap.mpr[6]==0x6eu && snap.cpu.pc==motion_pc[i] &&
+                    if (valid && !snap.irq_active && snap.mpr[6]==0x6eu && snap.cpu.pc==motion_pc[i] &&
                         result==THERON_FRONTEND_STEP &&
                         theron_v1_native_frontend_pc(s)!=snap.cpu.pc) {
                         if ((motion_move && (!motion_copy || (i && !motion_store[i-1]))) ||
@@ -1750,7 +1750,7 @@ int main(int argc,char **argv)
                             motion_bad=true;
                         motion_store[i]=true;
                     } else if (pose_before[i]!=ram[0x7eeu+i] &&
-                        (!valid || snap.mpr[6]!=0x6eu || snap.cpu.pc!=motion_pc[i]))
+                        (!valid || snap.irq_active || snap.mpr[6]!=0x6eu || snap.cpu.pc!=motion_pc[i]))
                         motion_bad=true;
                 }
             }
