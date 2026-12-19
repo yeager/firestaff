@@ -9598,6 +9598,7 @@ int nexus_v1_launcher_resume_from_save_path(
     Nexus_V1_ChampionPool champions;
     Nexus_V1_World *world;
     int party_x, party_y, party_dir, pose_bound, turn_speed;
+    int dash, quarter_remaining;
     uint8_t placement[16];
     int32_t height;
     uint16_t heading;
@@ -9661,6 +9662,8 @@ int nexus_v1_launcher_resume_from_save_path(
     party_dir = world->party_dir;
     pose_bound = world->saturn_pose_bound;
     turn_speed = world->saturn_turn_speed;
+    dash = world->saturn_dash;
+    quarter_remaining = world->saturn_quarter_remaining;
     memcpy(placement, world->saturn_placement, sizeof(placement));
     height = world->saturn_height;
     heading = world->saturn_heading;
@@ -9794,6 +9797,12 @@ int nexus_v1_launcher_resume_from_save_path(
         engine->mechanics->map_index = level;
         engine->mechanics->total_ticks = header.game_time;
         if (turn_speed) engine->mechanics->saturn_turn_speed = turn_speed;
+        engine->mechanics->saturn_dash = dash;
+        if (quarter_remaining) {
+            engine->mechanics->saturn_quarter_active = 1;
+            engine->mechanics->saturn_quarter_remaining = (int16_t)quarter_remaining;
+            engine->mechanics->saturn_quarter_rate = quarter_remaining < 0 ? -0x200 : 0x200;
+        }
     }
 
     nexus_v1_launcher_refresh_session_view(engine);

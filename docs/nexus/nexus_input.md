@@ -659,3 +659,15 @@ and uploaded to the NBG0 bitmap at the observed Saturn location.
 The `nexus_cold_game_dash` test compares native poses and displayed pixels
 with pinned Ymir captures at 30 and 60 frames. It uses the same capture
 root as `nexus_cold_game_view` and skips when the evidence is absent.
+
+## Double-tap turns and movement saves
+
+Double-press the same turn direction within 14 video frames to finish
+turning to the next quadrant. The turn continues after release. The
+`nexus_cold_game_fast_turn` test checks the intermediate pose, displayed
+pixels and released endpoint against pinned Ymir captures.
+
+Native movement saves at world format version 5 preserve dash and the
+remaining quarter-turn angle. Versions 1 through 4 remain readable with
+dash and the quarter-turn inactive. Pending input is discarded on resume,
+and saves with a queued quarter-turn request are rejected.

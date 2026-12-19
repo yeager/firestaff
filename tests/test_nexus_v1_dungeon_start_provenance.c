@@ -193,6 +193,10 @@ static int verify_retail_launcher_start(const char *directory, const char *level
             !resumed.host_receipt.mode_update.champion_select_active &&
             saved_test_turn_speed > 0x0a0000 &&
             resumed.engine->mechanics->saturn_turn_speed == saved_test_turn_speed &&
+            resumed.engine->mechanics->saturn_dash == 1 &&
+            resumed.engine->mechanics->saturn_quarter_active &&
+            resumed.engine->mechanics->saturn_quarter_remaining == -0x0d35 &&
+            resumed.engine->mechanics->saturn_quarter_rate == -0x200 &&
             resumed.engine->mechanics->move_cooldown_ticks == 0 &&
             resumed.engine->mechanics->spell_power == -1 &&
             !resumed.engine->mechanics->game_over &&
@@ -387,6 +391,8 @@ static int verify_retail_start_scene(const char *level_path,
                         moved.party_y, moved.party_dir);
                     ok = nexus_v1_world_bind_game_saturn_pose(saved, &moved);
                     saved->saturn_turn_speed = 0x0a6000;
+                    saved->saturn_dash = 1;
+                    saved->saturn_quarter_remaining = -0x0d35;
                 }
                 if (ok) {
                     /* Corrupt only the offsets of the authentic placement.
@@ -428,6 +434,8 @@ static int verify_retail_start_scene(const char *level_path,
                     }
                     ok = ok && nexus_v1_world_bind_game_saturn_pose(saved, &moved);
                     saved->saturn_turn_speed = 0x0a6000;
+                    saved->saturn_dash = 1;
+                    saved->saturn_quarter_remaining = -0x0d35;
                 }
                 if (ok && !save_test_done && getenv("FIRESTAFF_NEXUS_SAVE_TEST_PATH")) {
                     const char *path = getenv("FIRESTAFF_NEXUS_SAVE_TEST_PATH");
@@ -469,6 +477,10 @@ static int verify_retail_start_scene(const char *level_path,
                                 mechanics.saturn_turn_speed = turn.speed_accumulator;
                             }
                             session->mechanics = &mechanics;
+                            mechanics.saturn_dash = 1;
+                            mechanics.saturn_quarter_active = 1;
+                            mechanics.saturn_quarter_remaining = -0x0d35;
+                            mechanics.saturn_quarter_rate = -0x200;
                             mechanics.pending_teleport = 1;
                             ok = ok && nexus_v1_save_movement_session_to_path(path, session) == NEXUS_SAVE_ERR_WRITE;
                             mechanics.pending_teleport = 0;
@@ -500,6 +512,7 @@ static int verify_retail_start_scene(const char *level_path,
                         restored->saturn_height == moved.saturn_live_height &&
                         restored->saturn_heading == moved.saturn_live_heading &&
                         restored->saturn_turn_speed == saved->saturn_turn_speed &&
+                        restored->saturn_dash == 1 && restored->saturn_quarter_remaining == -0x0d35 &&
                         !memcmp(restored->saturn_placement, moved.saturn_live_placement, 16) &&
                         nexus_v1_world_hash(saved) == nexus_v1_world_hash(restored) &&
                         nexus_v1_world_deserialize(restored, bytes, length - 1) != 0;
@@ -507,26 +520,33 @@ static int verify_retail_start_scene(const char *level_path,
                 if (ok) {
                     /* Version 2 ends before the optional pose record. */
                     bytes[4] = 2;
-                    ok = nexus_v1_world_deserialize(restored, bytes, length - 32) == 0 &&
+                    ok = nexus_v1_world_deserialize(restored, bytes, length - 36) == 0 &&
                         !restored->saturn_pose_bound;
                 }
                 if (ok) {
                     bytes[4] = 3;
-                    ok = nexus_v1_world_deserialize(restored, bytes, length - 4) == 0 &&
+                    ok = nexus_v1_world_deserialize(restored, bytes, length - 8) == 0 &&
                         restored->saturn_pose_bound && restored->saturn_turn_speed == 0;
-                    bytes[length - 32] = 2;
-                    ok = ok && nexus_v1_world_deserialize(restored, bytes, length - 4) != 0;
+                    bytes[length - 36] = 2;
+                    ok = ok && nexus_v1_world_deserialize(restored, bytes, length - 8) != 0;
                 }
                 if (ok) {
                     bytes[4] = 4;
-                    bytes[length - 32] = 1;
-                    bytes[length - 4] = 1;
+                    bytes[length - 36] = 1;
+                    bytes[length - 8] = 1;
                     ok = nexus_v1_world_deserialize(restored, bytes, length) != 0;
-                    bytes[length - 4] = 0xff;
+                    bytes[length - 8] = 0xff;
                     ok = ok && nexus_v1_world_deserialize(restored, bytes, length) != 0;
-                    bytes[length - 4] = 0;
-                    bytes[length - 32] = 0;
+                    bytes[length - 8] = 0;
+                    bytes[length - 36] = 0;
                     ok = ok && nexus_v1_world_deserialize(restored, bytes, length) != 0;
+                }
+                if (ok) {
+                    bytes[4] = 5;
+                    bytes[length - 36] = 1;
+                    bytes[length - 8] = 0;
+                    bytes[length - 4] = 2;
+                    ok = nexus_v1_world_deserialize(restored, bytes, length) != 0;
                 }
                 if (ok) {
                     nexus_v1_party_place(saved, moved.current_level, moved.party_x,
