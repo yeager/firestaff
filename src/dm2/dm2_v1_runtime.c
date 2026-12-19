@@ -29746,12 +29746,25 @@ static int dm2_runtime_attack_creature_at(
      * load, sleep state and three low-three-bit RNG draws.  Keep all inputs
      * owned by the restored original party and runtime RNG; no host-side
      * combat statistic is substituted here. */
-    request.hero_dexterity = dm2_v1_hero_use_dexterity_attribute_raw(
-        hero, hero->weight, dm2_v1_hero_get_max_load_raw(hero, 0),
-        rt->source_sleeping,
-        (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u),
-        (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u),
-        (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u));
+    {
+        int16_t rand16_ability = 0;
+        if (hero->ench_power != 0 && hero->ench_aura == 4) {
+            int16_t power = hero->ench_power > 100
+                ? 100 : hero->ench_power;
+            int32_t range =
+                ((int32_t)power *
+                 hero->ability[DM2_ABILITY_DEXTERITY][DM2_CUR] >> 7) + 1;
+            if (range > 0 && range <= UINT16_MAX)
+                rand16_ability = (int16_t)dm2_v1_drops_rand16(
+                    &rt->session_rng, (uint16_t)range);
+        }
+        request.hero_dexterity = dm2_v1_hero_use_dexterity_attribute_raw(
+            hero, hero->weight, dm2_v1_hero_get_max_load_raw(hero, 0),
+            rt->source_sleeping, rand16_ability,
+            (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u),
+            (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u),
+            (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u));
+    }
     request.hero_strength = hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR];
     g_dm2_last_wield_attack.hero_dexterity = request.hero_dexterity;
     g_dm2_last_wield_attack.hero_strength = request.hero_strength;

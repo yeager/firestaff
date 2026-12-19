@@ -292,10 +292,11 @@ void dm2_v1_hero_adjust_hand_cooldown(
  * Deterministic: caller provides RNG values (rand & 0x7 each). */
 int16_t dm2_v1_hero_use_dexterity_attribute_raw(
     DM2_V1_Hero *hero, int16_t carried_weight, int16_t max_load,
-    int sleep_flag, int16_t rand7_1, int16_t rand7_2, int16_t rand7_3)
+    int sleep_flag, int16_t rand16_ability,
+    int16_t rand7_1, int16_t rand7_2, int16_t rand7_3)
 {
     int16_t dex = dm2_v1_hero_get_adj_ability1_raw(
-        hero, DM2_ABILITY_DEXTERITY, DM2_CUR, 0);
+        hero, DM2_ABILITY_DEXTERITY, DM2_CUR, rand16_ability);
     int16_t r2 = (int16_t)(rand7_1 + dex);
     int32_t product = (int32_t)((int16_t)(r2 / 2)) * (int32_t)carried_weight;
     int32_t load = (int32_t)max_load;

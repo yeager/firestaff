@@ -198,15 +198,25 @@ int main(void) {
     hero.ability[DM2_ABILITY_DEXTERITY][DM2_CUR] = 50;
     hero.ability[DM2_ABILITY_DEXTERITY][DM2_MAX] = 60;
     int16_t dex_result = dm2_v1_hero_use_dexterity_attribute_raw(
-        &hero, 30, 500, 0, 3, 3, 3);
+        &hero, 30, 500, 0, 0, 3, 3, 3);
     assert(dex_result >= 1 && dex_result <= 100);
 
     /* use_dexterity_attribute: sleep flag halves */
     int16_t dex_awake = dm2_v1_hero_use_dexterity_attribute_raw(
-        &hero, 30, 500, 0, 0, 0, 0);
+        &hero, 30, 500, 0, 0, 0, 0, 0);
     int16_t dex_sleep = dm2_v1_hero_use_dexterity_attribute_raw(
-        &hero, 30, 500, 1, 0, 0, 0);
+        &hero, 30, 500, 1, 0, 0, 0, 0);
     assert(dex_sleep <= dex_awake);
+
+    /* A dexterity aura draws independently for the adjusted ability before
+     * the three source use-attribute draws. */
+    hero.ench_aura = 4; /* dexterity: aura type - 2 */
+    hero.ench_power = 100;
+    int16_t dex_aura_low = dm2_v1_hero_use_dexterity_attribute_raw(
+        &hero, 0, 500, 0, 0, 0, 0, 0);
+    int16_t dex_aura_high = dm2_v1_hero_use_dexterity_attribute_raw(
+        &hero, 0, 500, 0, 49, 0, 0, 0);
+    assert(dex_aura_high > dex_aura_low);
 
     /* timproc_3a15_1da8: ornate animator toggle */
     assert(dm2_v1_timproc_3a15_1da8(0, 0) == 1);
