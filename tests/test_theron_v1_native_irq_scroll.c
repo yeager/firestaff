@@ -1861,6 +1861,32 @@ static void check_foreground_record_chain(FILE *f,bool jp)
     ram[0x1eb]^=1; /* mapped parent return */
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
     ram[0x1eb]^=1;
+    /* The exhausted-count retry shares the selected-record service.
+     * Its BSR frame replaces the earlier selector's JSR frame. */
+    const uint8_t selected[]={jp?0xb0:0x90,0x50,jp?0x75:0x68,0x50,
+        jp?0x71:0xf7,jp?0x59:0x58,jp?0x49:0xcf,jp?0x59:0x58,0x79,0xec,
+        jp?0x5a:0xe0,jp?0x57:0x56,0x79,0x3a,0x70,0x46,0xbc,0x42,
+        0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    for (unsigned k=0;k<sizeof selected;k++)
+        ram[0x100u|(uint8_t)(0xdfu+k)]=selected[k];
+    cd[base+0xf97]=2;
+    cpu=(TheronV1ColdCpu){.pc=jp ? 0x5111 : 0x50df,.sp=0xde,.p=0};
+    for (unsigned k=0;k<32 && cpu.pc!=(jp ? 0x5076 : 0x5069);k++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles);
+    }
+    assert(cpu.pc==(jp ? 0x5076 : 0x5069) && cpu.sp==0xe2 && cd[base+0xf97]==1);
+    for (unsigned k=0;k<sizeof selected;k++)
+        ram[0x100u|(uint8_t)(0xdfu+k)]=selected[k];
+    cd[base+0xf97]=1;
+    cpu=(TheronV1ColdCpu){.pc=jp ? 0x5111 : 0x50df,.sp=0xde,.p=0};
+    for (unsigned k=0;k<3;k++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x512a : 0x50f5) && cpu.sp==0xdc && cycles==8);
+    ram[0x1e3]^=1;
+    cpu=(TheronV1ColdCpu){.pc=jp ? 0x5111 : 0x50df,.sp=0xde,.p=0};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    ram[0x1e3]^=1;
     /* Geometry enters from the glyph row with the saved mapper and
      * registers between the return frames. */
     const uint8_t geometry[]={jp?0x04:0x8e,jp?0x53:0x52,jp?0x7c:0x3e,0x52,0x70,0x40,
