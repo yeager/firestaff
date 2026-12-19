@@ -139,3 +139,17 @@ It uses the scene's failure status when rendering fails and keeps the title
 menu available for retry. The native pointer coordinate space uses all 224
 scanlines for a ready scene. Installing the scene still requires the verified
 source inputs described above.
+
+The launcher can register a synchronous gameplay producer with
+`nexus_v1_launcher_set_gameplay_provider` after initialization. The ordinary
+New Game action calls it after the authenticated level and player pose have
+been loaded. The producer supplies the capture profile, allocator seed and
+work RAM for immediate validation and installation. Its returned spans must
+remain valid until the start call returns. A failed producer or installation
+reports `blocked-scene` and retains the validated start for retry. An installed
+session is reused on subsequent start calls. Shutdown unregisters the producer.
+
+The retail integration test exercises rejection, retry and scene rendering
+through the ordinary start entry point using the existing capture fixture.
+No native producer is registered by default. Automatic gameplay admission
+still requires a producer that establishes the live scene's provenance.

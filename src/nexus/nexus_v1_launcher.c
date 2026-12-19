@@ -88,6 +88,38 @@ static void nexus_v1_launcher_clear_failed_level_state(
 /* ── Singleton ──────────────────────────────────────────────────────── */
 static Nexus_V1_Engine s_engine;
 static int s_initialized = 0;
+static Nexus_V1_LauncherGameplayProvider s_gameplay_provider;
+static void *s_gameplay_provider_context;
+
+int nexus_v1_launcher_set_gameplay_provider(
+    Nexus_V1_LauncherGameplayProvider provider, void *context)
+{
+    if (!s_initialized) return 0;
+    s_gameplay_provider = provider;
+    s_gameplay_provider_context = provider ? context : NULL;
+    return 1;
+}
+
+static int nexus_v1_launcher_finish_start(
+    Nexus_V1_DungeonStartReceipt *receipt, int use_provider)
+{
+    if (use_provider && s_gameplay_provider && !s_engine.gameplay_session) {
+        Nexus_V1_GameplayCaptureProfile profile = {0};
+        Nexus_V1_GameplaySessionSeed seed = {0};
+        const uint8_t *ram = NULL;
+        size_t size = 0;
+        if (!s_gameplay_provider(&s_engine, s_gameplay_provider_context,
+                &profile, &seed, &ram, &size) ||
+            !nexus_v1_gameplay_session_install_capture(
+                &s_engine, &profile, &seed, ram, size)) {
+            receipt->status = NEXUS_V1_DUNGEON_START_BLOCKED_SCENE;
+            receipt->blocks_runtime = 1;
+            return 0;
+        }
+    }
+    nexus_v1_launcher_refresh_session_view(&s_engine);
+    return 1;
+}
 
 static uint32_t nexus_v1_launcher_dgn_command_buffer_hash(
     const Nexus_V1_DgnRenderCommand *commands, int count)
@@ -233,8 +265,8 @@ int nexus_v1_launcher_load_level(int level) {
     return 0;
 }
 
-int nexus_v1_launcher_start_retail_new_game(
-    Nexus_V1_DungeonStartReceipt *out_receipt)
+static int nexus_v1_launcher_start_retail_new_game_internal(
+    Nexus_V1_DungeonStartReceipt *out_receipt, int use_provider)
 {
     Nexus_V1_LevelAuxSourceReceipt dm_source;
     Nexus_V1_RetailStartEntry start;
@@ -266,7 +298,7 @@ int nexus_v1_launcher_start_retail_new_game(
             s_engine.game.dungeon_start.saturn_initial_placement_bound &&
             !s_engine.game.dungeon_start.blocks_runtime) {
             *out_receipt = s_engine.game.dungeon_start;
-            return 1;
+            return nexus_v1_launcher_finish_start(out_receipt, use_provider);
         }
         return 0;
     }
@@ -350,9 +382,14 @@ int nexus_v1_launcher_start_retail_new_game(
     s_engine.mechanics->map_index = receipt.level;
     /* Title ticks precede the new dungeon session. */
     s_engine.game.tick_count = 0;
-    nexus_v1_launcher_refresh_session_view(&s_engine);
     *out_receipt = receipt;
-    return 1;
+    return nexus_v1_launcher_finish_start(out_receipt, use_provider);
+}
+
+int nexus_v1_launcher_start_retail_new_game(
+    Nexus_V1_DungeonStartReceipt *out_receipt)
+{
+    return nexus_v1_launcher_start_retail_new_game_internal(out_receipt, 1);
 }
 
 Nexus_V1_Engine *nexus_v1_launcher_get_engine(void) {
@@ -373,7 +410,7 @@ int nexus_v1_launcher_start_retail_new_game_from_capture(
     if (!profile || !profile->display || !profile->raster || !profile->packet ||
         !profile->hud || !profile->camera_parent || !profile->scene_parent ||
         !seed || !seed->scene_state_verified || !ram || size != 0x100000u) return 0;
-    result.start_ready = nexus_v1_launcher_start_retail_new_game(&result.start);
+    result.start_ready = nexus_v1_launcher_start_retail_new_game_internal(&result.start, 0);
     if (result.start_ready) {
         result.scene_installed = nexus_v1_gameplay_session_install_capture(
             &s_engine, profile, seed, ram, size);
@@ -9738,6 +9775,8 @@ void nexus_v1_launcher_shutdown(void) {
     }
     debug_enabled = s_engine.debug_enabled;
     nexus_v1_shutdown(&s_engine);
+    s_gameplay_provider = NULL;
+    s_gameplay_provider_context = NULL;
     s_initialized = 0;
     if (debug_enabled) printf("Nexus launcher: shut down\n");
 }

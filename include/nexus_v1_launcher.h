@@ -65,6 +65,17 @@ int nexus_v1_launcher_init_with_debug(const char *data_dir,
  * Calls nexus_v1_load_level() on the singleton.
  * Returns 0 on success, -1 if launcher not init'd or level load failed. */
 int nexus_v1_launcher_load_level(int level);
+/* Optional synchronous producer for the standard New Game route. The
+ * returned spans must remain valid until the start call returns. The caller
+ * owns the context until it unregisters the producer or shuts down.
+ * The producer must establish ownership of the supplied scene and RAM. */
+typedef int (*Nexus_V1_LauncherGameplayProvider)(
+    Nexus_V1_Engine *engine, void *context,
+    Nexus_V1_GameplayCaptureProfile *profile,
+    Nexus_V1_GameplaySessionSeed *seed, const uint8_t **work_ram_high,
+    size_t *size);
+int nexus_v1_launcher_set_gameplay_provider(
+    Nexus_V1_LauncherGameplayProvider provider, void *context);
 /* Start the first retail dungeon only from a hash-verified DM.BIN start-table
  * entry whose heading has an evidence-backed Firestaff direction. */
 int nexus_v1_launcher_start_retail_new_game(

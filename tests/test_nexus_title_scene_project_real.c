@@ -38,6 +38,30 @@
 
 enum { CAP = 8192 };
 typedef struct {
+    Nexus_V1_GameplayCaptureProfile profile;
+    Nexus_V1_GameplaySessionSeed seed;
+    const uint8_t *ram;
+    size_t size;
+    int calls, reject;
+} LauncherCaptureProvider;
+
+static int provide_launcher_capture(Nexus_V1_Engine *engine, void *context,
+    Nexus_V1_GameplayCaptureProfile *profile, Nexus_V1_GameplaySessionSeed *seed,
+    const uint8_t **ram, size_t *size)
+{
+    LauncherCaptureProvider *provider = context;
+    if (!engine || !engine->level_loaded || !engine->game.saturn_live_pose_bound ||
+        !provider) return 0;
+    provider->calls++;
+    if (provider->reject) return 0;
+    *profile = provider->profile;
+    *seed = provider->seed;
+    *ram = provider->ram;
+    *size = provider->size;
+    return 1;
+}
+
+typedef struct {
     Nexus_V1_DgnStructure3Vector vertices[CAP], normals[CAP], camera[CAP];
     Nexus_V1_DgnStructure3Face faces[CAP];
     uint16_t screen[CAP][2];
@@ -2685,6 +2709,31 @@ int main(int argc, char **argv)
                                                                                     !memcmp(&native_camera, &native_scene->camera, sizeof(native_camera)))
                                                                                     return 254;
                                                                                 nexus_v1_launcher_shutdown();
+                                                                                {
+                                                                                    LauncherCaptureProvider provider = {0};
+                                                                                    Nexus_V1_DungeonStartReceipt start;
+                                                                                    provider.profile = profile;
+                                                                                    provider.seed = seed;
+                                                                                    provider.ram = work_ram;
+                                                                                    provider.size = (size_t)bytes;
+                                                                                    provider.reject = 1;
+                                                                                    if (nexus_v1_launcher_init(directory) != 0 ||
+                                                                                        !(native = nexus_v1_launcher_get_engine()) ||
+                                                                                        nexus_v1_champion_recruit(&native->champions, 0) < 0 ||
+                                                                                        !nexus_v1_launcher_set_gameplay_provider(provide_launcher_capture, &provider) ||
+                                                                                        nexus_v1_launcher_start_retail_new_game(&start) ||
+                                                                                        start.status != NEXUS_V1_DUNGEON_START_BLOCKED_SCENE ||
+                                                                                        !start.blocks_runtime || native->gameplay_session ||
+                                                                                        provider.calls != 1) return 257;
+                                                                                    provider.reject = 0;
+                                                                                    if (!nexus_v1_launcher_start_retail_new_game(&start) ||
+                                                                                        start.status != NEXUS_V1_DUNGEON_START_READY ||
+                                                                                        !nexus_viewport_source_scene_ready(native->viewport) ||
+                                                                                        provider.calls != 2) return 258;
+                                                                                    if (!nexus_v1_launcher_start_retail_new_game(&start) ||
+                                                                                        provider.calls != 2) return 259;
+                                                                                    nexus_v1_launcher_shutdown();
+                                                                                }
                                                                                 profile.hud = binding.hud;
                                                                                 launcher_capture_tested = 1;
                                                                             }
