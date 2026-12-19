@@ -266,6 +266,7 @@ struct DM2_V1_RuntimeState {
     /* SKProject ddat.v1e0ff8 is initialized with ddat, not serialized. */
     int16_t source_stat_accumulator;
     uint32_t source_last_champion_tick;
+    uint32_t source_experience_window_tick;
     int16_t source_v1e0b7c;
     int16_t source_v1e0b62;
     /* DRAW_MAJIC_MAP publishes the view used by CLICK_MAGICAL_MAP_AT. */
@@ -6774,6 +6775,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     rt->source_party_valid = 1;
     rt->source_next_champion_number = candidate->source_next_champion_number;
     rt->source_last_champion_tick = candidate->source_last_champion_tick;
+    rt->source_experience_window_tick =
+        candidate->source_experience_window_tick;
     rt->source_hero_ench_countdown = candidate->source_savegames1_valid &&
         candidate->source_savegames1[2] != 0u
         ? candidate->source_savegames1[2]
