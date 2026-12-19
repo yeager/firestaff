@@ -29822,6 +29822,7 @@ static int dm2_runtime_attack_creature_at(
     request.creature_record = creature_record;
     request.creature_defense = ai->Defense;
     request.creature_armor = ai->ArmorClass;
+    request.creature_ai_flags = ai->w0AIFlags;
     g_dm2_last_wield_attack.creature_defense = request.creature_defense;
     g_dm2_last_wield_attack.creature_armor = request.creature_armor;
     request.creature_poison_resist = ai->w24;
@@ -29880,6 +29881,12 @@ static int dm2_runtime_attack_creature_at(
     if (!have_wield_power || !have_wield_flags) {
         return 0;
     }
+    /* c_hero.cpp::DM2_WIELD_WEAPON sets argl1 bit 15 when CMDSTR field 15
+     * is nonzero. The calculator uses it to admit attacks on nonmaterial
+     * creatures; preserve field 10's remaining bits. */
+    if (field != 0)
+        request.power_random = (int16_t)(
+            (uint16_t)request.power_random | 0x8000u);
     /* CMDSTR stores the full twenty-entry skill id.  The live hero record
      * stores the sixteen learned entries in groups 1..4; the aggregate row
      * is not the level source for attack-strength calculation. */

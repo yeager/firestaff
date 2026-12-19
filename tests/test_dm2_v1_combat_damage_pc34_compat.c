@@ -4,6 +4,7 @@
  */
 
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -103,6 +104,35 @@ static void test_calc_damage_miss_by_defense(void)
     assert(receipt.hit == 0);
 
     printf("  PASS: calc_damage_miss_by_defense\n");
+}
+
+static void test_calc_damage_nonmaterial_wield_gate(void)
+{
+    DM2_V1_CalcAttackDamageReceipt receipt;
+    DM2_V1_CalcAttackDamageRequest req;
+    memset(&req, 0, sizeof(req));
+    req.hero_hp = 100;
+    req.hero_dexterity = 50;
+    req.creature_record = 0x1000;
+    req.creature_ai_flags = 0x0020u;
+    req.power_base = 64;
+    req.hero_ability = 40;
+    req.hero_max_load = 200;
+    req.item_weight = 20;
+    req.stamina_adj = 60;
+    req.rand_hit = 0;
+
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.valid == 1 && receipt.miss == 1 && !receipt.hit);
+
+    req.power_random = INT16_MIN; /* WIELD field 15 supplies argl1 bit 15. */
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.valid == 1 && receipt.hit == 1 && !receipt.miss);
+
+    req.creature_ai_flags = 0;
+    req.creature_defense = 0xff;
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.valid == 1 && receipt.miss == 1 && !receipt.hit);
 }
 
 static void test_calc_damage_source_hit_roll_uses_five_bits(void)
@@ -398,6 +428,7 @@ int main(void)
     test_attack_party_valid();
     test_attack_party_source_minimum_wound();
     test_calc_damage_miss_by_defense();
+    test_calc_damage_nonmaterial_wield_gate();
     test_calc_damage_source_hit_roll_uses_five_bits();
     test_calc_damage_poison();
     test_calc_damage_skill_exp();

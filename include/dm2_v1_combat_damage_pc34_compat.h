@@ -54,6 +54,7 @@ typedef struct {
     int16_t creature_record;
     int16_t creature_defense;
     int16_t creature_armor;
+    uint16_t creature_ai_flags; /* AIDefinition w0; bit 0x20 is nonmaterial */
     int16_t creature_poison_resist; /* raw AI-spec word 0x18 */
     int16_t target_x;
     int16_t target_y;
