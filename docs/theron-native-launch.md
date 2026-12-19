@@ -339,8 +339,10 @@ remaining loaded hardware handoff is still an explicit boundary.
 The M11 native launch uses the standard PC Engine pad. Keyboard and gamepad
 controls take priority. In the verified mode-zero cursor region, pointer
 motion steers the source cursor through the physical pad and mouse buttons
-publish I and II after the cursor reaches the target. Other cursor modes
-release pointer control. The optional physical mouse API remains available.
+publish I and II after the cursor reaches the target. Inventory modes
+`$0F` and `$10` use the source selection marker's 16x16 rectangle for
+host steering. Hidden and overlapping markers are rejected. The optional
+physical mouse API remains available.
 End-to-end dungeon interaction and other pointer modes remain unverified.
 
 Physical backup RAM is persisted as a 2048-byte raw image under the user
