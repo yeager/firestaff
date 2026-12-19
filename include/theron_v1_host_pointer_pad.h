@@ -47,6 +47,10 @@ bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,
  * uses button edges in $474E..$477A and cannot steer with I held.
  * Only an actual button-nibble read can acknowledge a new make.
  */
+/* A second button may join a held world gesture only at its original
+ * target. A move while dragging must not create a press at the old target. */
+uint8_t theron_v1_host_pointer_world_make(uint8_t delivered,
+    uint8_t previous, uint8_t current, bool same_target);
 uint8_t theron_v1_host_pointer_world_buttons(uint8_t delivered,
     uint8_t physical_buttons,uint8_t sampled,bool button_read);
 

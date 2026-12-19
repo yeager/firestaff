@@ -31,6 +31,23 @@ TheronV1HostPointerCursor theron_v1_host_pointer_cursor(
     return cursor;
 }
 
+/* The pad adapter converts normalized coordinates back with floor().
+ * Choose the representable coordinate whose reconstructed raster position
+ * is closest to the requested pixel. Flooring twice biases the pointer
+ * toward the top left, especially at inventory target boundaries. */
+static int nearest_normalized(int pixel,int extent,int normalized_extent)
+{
+    int upper=(pixel*normalized_extent+extent-1)/extent;
+    if (upper>=normalized_extent) upper=normalized_extent-1;
+    if (upper<=0) return 0;
+    int lower=upper-1;
+    int upper_pixel=upper*extent/normalized_extent;
+    int lower_pixel=lower*extent/normalized_extent;
+    int upper_error=upper_pixel>pixel ? upper_pixel-pixel : pixel-upper_pixel;
+    int lower_error=lower_pixel>pixel ? lower_pixel-pixel : pixel-lower_pixel;
+    return lower_error<=upper_error ? lower : upper;
+}
+
 bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,
     int active_x,int active_y,int active_width,int active_height,
     int *out_x,int *out_y)
@@ -42,9 +59,17 @@ bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,
         return false;
     int ax=x*width/320-active_x, ay=y*height/200-active_y;
     if (ax<0 || ay<0 || ax>=active_width || ay>=active_height) return false;
-    *out_x=ax*320/active_width;
-    *out_y=ay*200/active_height;
+    *out_x=nearest_normalized(ax,active_width,320);
+    *out_y=nearest_normalized(ay,active_height,200);
     return true;
+}
+
+uint8_t theron_v1_host_pointer_world_make(uint8_t delivered,
+    uint8_t previous, uint8_t current, bool same_target)
+{
+    if (!delivered || !same_target) return 0;
+    return (uint8_t)(current & (uint8_t)~previous & (uint8_t)~delivered &
+        (THERON_PAD_I|THERON_PAD_II));
 }
 
 uint8_t theron_v1_host_pointer_world_buttons(uint8_t delivered,

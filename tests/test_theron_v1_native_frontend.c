@@ -563,6 +563,35 @@ int main(int argc,char **argv)
     assert(empty_trace.cpu.pc==0xffff);
 
     check_live_snapshot(s,&c.storage);
+    /* Firmware owns a standard pad until handoff, even with mouse
+     * selected. Complete title taps survive until their actual nibble
+     * read, and a held key remains held after its pending make is spent. */
+    {
+        TheronV1ScenePhysicalPad *p=theron_v1_native_frontend_port(s);
+        assert(p && !p->mouse_clock);
+        TheronV1ScenePhysicalPad saved=*p;
+        uint8_t value;
+        p->select=0; p->read_index=0;
+        assert(theron_v1_native_frontend_key_make(s,42,THERON_PAD_RUN));
+        theron_v1_native_frontend_key_release(s,42);
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x37);
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        assert(!theron_v1_native_frontend_mouse_button(s,false,true,true));
+        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+        p->select=1;
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        p->select=0;
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x37);
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        assert(theron_v1_native_frontend_pad(s,THERON_PAD_RUN,true));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x37);
+        assert(theron_v1_native_frontend_key_make(s,43,THERON_PAD_I));
+        assert(theron_v1_native_frontend_pad(s,0,false));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        assert(theron_v1_native_frontend_pad(s,0,true));
+        *p=saved;
+    }
     free(subchannel);
     if (stage_stream) {
         /* Follow the selected stage's live stream call, including the

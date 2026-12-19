@@ -36,24 +36,31 @@ static uint16_t packet_axis(int value)
 bool theron_v1_pce_mouse_port_write(TheronV1PceMousePort *port,
     uint64_t timestamp,bool sel,bool clr)
 {
-    if (!port || timestamp<port->last_write) return false;
-    if (!port->clr && clr) {
-        if (timestamp-port->last_latch>30000u) {
-            int x=motion_part(port->pending_x),y=motion_part(port->pending_y);
-            port->last_latch=timestamp;
-            port->shift=packet_axis(x)|(uint16_t)(packet_axis(y)<<8u);
-            port->pending_x+=x;
-            port->pending_y+=y;
-        } else port->shift>>=4u;
-    }
+    if (!port || timestamp<port->last_write || timestamp<port->last_read) return false;
     port->sel=sel;
     port->clr=clr;
     port->last_write=timestamp;
     return true;
 }
 
-uint8_t theron_v1_pce_mouse_port_read(const TheronV1PceMousePort *port)
+/* PCE Fast INPUT_Read / CheckLM: SEL-high reads latch at intervals
+ * strictly greater than 10000 HuC cycles and shift one nibble per read.
+ * CLR affects the multitap index, not the mouse packet. */
+uint8_t theron_v1_pce_mouse_port_read(TheronV1PceMousePort *port,
+    uint64_t timestamp)
 {
-    if (!port) return 15u;
-    return port->sel?(uint8_t)(port->shift&15u):(uint8_t)(15u^port->buttons);
+    if (!port || timestamp<port->last_write || timestamp<port->last_read ||
+        timestamp<port->last_latch) return 0xffu;
+    port->last_read=timestamp;
+    if (!port->sel) return (uint8_t)(15u^port->buttons);
+    if (timestamp-port->last_latch>10000u) {
+        int x=motion_part(port->pending_x),y=motion_part(port->pending_y);
+        port->last_latch=timestamp;
+        port->shift=packet_axis(x)|(uint16_t)(packet_axis(y)<<8u);
+        port->pending_x+=x;
+        port->pending_y+=y;
+    }
+    uint8_t nibble=(uint8_t)(port->shift&15u);
+    port->shift>>=4u;
+    return nibble;
 }

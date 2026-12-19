@@ -40,7 +40,8 @@ bool theron_v1_scene_physical_pad_rebind_master_mouse(TheronV1ScenePhysicalPad *
     if (!p || !old_master || !new_master) return false;
     if (p->mouse_clock!=master_mouse_clock) return true;
     if (p->mouse_clock_context!=old_master || *old_master!=*new_master ||
-        p->mouse.last_write>*new_master/3u || p->mouse.last_latch>*new_master/3u)
+        p->mouse.last_write>*new_master/3u || p->mouse.last_read>*new_master/3u ||
+        p->mouse.last_latch>*new_master/3u)
         return false;
     p->mouse_clock_context=(void *)new_master;
     return true;
@@ -92,13 +93,18 @@ bool theron_v1_scene_physical_pad_read(void *context,uint32_t address,uint8_t *v
             *value=p->read_index<5u ? 0x3f : 0x30; return true;
         }
         if (p->mouse_clock) {
-            TheronV1PceMousePort sample=p->mouse;
-            if (!sample.sel) {
-                sample.buttons|=(uint8_t)(p->mouse_pending|p->mouse_key_pending);
+            uint8_t buttons=p->mouse.buttons;
+            if (!p->mouse.sel)
+                p->mouse.buttons|=(uint8_t)(p->mouse_pending|p->mouse_key_pending);
+            uint8_t nibble=theron_v1_pce_mouse_port_read(&p->mouse,
+                p->mouse_clock(p->mouse_clock_context));
+            p->mouse.buttons=buttons;
+            if (nibble>15u) return false;
+            if (!p->mouse.sel) {
                 p->mouse_pending=0;
                 p->mouse_key_pending=0;
             }
-            *value=(uint8_t)(0x30u|theron_v1_pce_mouse_port_read(&sample));
+            *value=(uint8_t)(0x30u|nibble);
             return true;
         }
         uint8_t held=p->sample_held ? p->sample_held(p->sample_context,p->held) : p->held;

@@ -51,7 +51,7 @@ static unsigned sprite_visible_width(const Theron_V1_VdcDevice *d, uint8_t contr
 int theron_v1_vdc_display_line_begin_control(TheronV1VdcDisplayClock *clock,
     uint8_t vce_control)
 {
-    if (!clock || !clock->device || clock->vblank_phase)
+    if (!clock || !clock->device || clock->vblank_phase || clock->background_latch_pending)
         return THERON_V1_SCAN_INVALID;
     int event=theron_v1_vdc_scan_line_begin(&clock->scan,clock->device);
     if (event>=0) {
@@ -74,9 +74,14 @@ int theron_v1_vdc_display_line_begin_control(TheronV1VdcDisplayClock *clock,
         }
         if (!clock->dma_burst && dc>=first && dc-first<clock->scan.display_height) {
             Theron_V1_VdcDevice *d=clock->device;
-            if (dc==first) d->background_y_counter=d->ports.registers[8]&0x1ffu;
-            else ++d->background_y_counter;
-            clock->background_y_offset=(uint16_t)d->background_y_counter;
+            if (clock->defer_background_latch) {
+                clock->background_latch_pending=true;
+                clock->background_latch_first=dc==first;
+            } else {
+                if (dc==first) d->background_y_counter=d->ports.registers[8]&0x1ffu;
+                else ++d->background_y_counter;
+                clock->background_y_offset=(uint16_t)d->background_y_counter;
+            }
         }
         /* PCE Fast samples RCR/CR at the start of this line, after
          * CPU work since the preceding boundary. */
@@ -113,6 +118,22 @@ int theron_v1_vdc_display_line_begin_control(TheronV1VdcDisplayClock *clock,
         if (event & THERON_V1_SCAN_VBLANK) clock->vblank_phase=1;
     }
     return event;
+}
+
+bool theron_v1_vdc_display_latch_background(TheronV1VdcDisplayClock *clock)
+{
+    if (!clock || !clock->device) return false;
+    if (!clock->background_latch_pending) return true;
+    Theron_V1_VdcDevice *d=clock->device;
+    /* PCE Fast vdc.c: BYR writes reload BG_YOffset on either byte.
+     * At HDS the first display line reloads BYR, later lines increment
+     * the live counter, including a value written during lead-in. */
+    if (clock->background_latch_first)
+        d->background_y_counter=d->ports.registers[8]&0x1ffu;
+    else ++d->background_y_counter;
+    clock->background_y_offset=(uint16_t)d->background_y_counter;
+    clock->background_latch_pending=false;
+    return true;
 }
 
 int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)

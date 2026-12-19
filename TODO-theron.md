@@ -3749,3 +3749,11 @@ The native startup $10/$01 System Card paths now return to the bank-$80
 caller. Strict JP/US replays reach $4B2D. Continue after the source delay
 and verify the subsequent startup calls. Native dungeon entry, interactive
 movement and save/reload still require end-to-end verification.
+
+## 2026-12-19 — continue the stage-three descriptors
+
+The strict original JP and US runs reach the regional startup calls at
+$464A and $4650 after stage-three CD reads, VDC setup and VBlank waits.
+The native owner covers the timer-based seed and the return to $4038.
+Continue from the $4190 call and verify native dungeon entry, keyboard
+and mouse movement, and save/reload.

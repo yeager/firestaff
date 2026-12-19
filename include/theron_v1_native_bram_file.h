@@ -9,6 +9,8 @@ enum { THERON_NATIVE_BRAM_BYTES = 2048 };
  * Empty is set only for a valid directory with no records. */
 bool theron_v1_native_bram_formatted(const uint8_t bytes[THERON_NATIVE_BRAM_BYTES],
     bool *empty);
+/* Validate the physical directory and any named Theron record. */
+bool theron_v1_native_bram_game_valid(const uint8_t bytes[THERON_NATIVE_BRAM_BYTES]);
 /* Hold the returned stream open for the entire session. Closing releases the
  * nonblocking interprocess lock. The small lock file remains on disk. */
 FILE *theron_v1_native_bram_lock(const char *path);

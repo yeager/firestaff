@@ -1,7 +1,61 @@
 #include "theron_v1_native_bram_file.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+/* Optional original emulator save. The reference stays read-only. The
+ * mutation changes only the selected slot and repairs the record checksum
+ * to exercise the payload validation independently of HUBM integrity. */
+static void check_original_payload(const char *path)
+{
+    const char *reference=getenv("FIRESTAFF_THERON_BRAM_CLI_REFERENCE");
+    if (!reference || !*reference) return;
+    uint8_t original[THERON_NATIVE_BRAM_BYTES],bad[THERON_NATIVE_BRAM_BYTES];
+    uint8_t loaded[THERON_NATIVE_BRAM_BYTES];
+    bool exists=false,empty=false;
+    assert(theron_v1_native_bram_load(reference,original,&exists) && exists);
+    assert(theron_v1_native_bram_game_valid(original));
+    assert(!memcmp(original+0x16,"DMS-SG.001",10));
+    unsigned size=original[0x10]|((unsigned)original[0x11]<<8);
+    assert(size>=0x199u && size<=sizeof original-0x10u);
+    memcpy(bad,original,sizeof bad);
+    bad[0x20u+0x198u]=0xff;
+    unsigned checksum=0;
+    for (unsigned i=0x14;i<0x10u+size;++i) checksum+=bad[i];
+    checksum=(-checksum)&0xffffu;
+    bad[0x12]=(uint8_t)checksum; bad[0x13]=(uint8_t)(checksum>>8);
+    assert(theron_v1_native_bram_formatted(bad,&empty) && !empty);
+    assert(!theron_v1_native_bram_game_valid(bad));
+    /* The card directory may contain duplicate names. A later record
+     * becomes visible to BM_READ if the first is deleted. Validate all
+     * named records before accepting the physical image. */
+    uint8_t duplicate[THERON_NATIVE_BRAM_BYTES];
+    assert(16u+2u*size+2u<=sizeof duplicate);
+    memcpy(duplicate,original,sizeof duplicate);
+    memcpy(duplicate+16u+size,original+16u,size);
+    unsigned end=16u+2u*size;
+    duplicate[6]=(uint8_t)(0x8000u+end);
+    duplicate[7]=(uint8_t)((0x8000u+end)>>8);
+    duplicate[end]=duplicate[end+1u]=0;
+    assert(theron_v1_native_bram_game_valid(duplicate));
+    duplicate[16u+size+16u+0x198u]=0xff;
+    checksum=0;
+    for (unsigned i=16u+size+4u;i<end;++i) checksum+=duplicate[i];
+    checksum=(-checksum)&0xffffu;
+    duplicate[16u+size+2u]=(uint8_t)checksum;
+    duplicate[16u+size+3u]=(uint8_t)(checksum>>8);
+    assert(theron_v1_native_bram_formatted(duplicate,&empty) && !empty);
+    assert(!theron_v1_native_bram_game_valid(duplicate));
+    assert(theron_v1_native_bram_store(path,original));
+    assert(!theron_v1_native_bram_store(path,bad));
+    assert(!theron_v1_native_bram_store(path,duplicate));
+    assert(theron_v1_native_bram_load(path,loaded,&exists) && exists &&
+        !memcmp(loaded,original,sizeof loaded));
+    assert(remove(path)==0);
+    assert(theron_v1_native_bram_load(reference,loaded,&exists) && exists &&
+        !memcmp(loaded,original,sizeof loaded));
+}
 
 int main(int argc,char **argv)
 {
@@ -78,5 +132,6 @@ int main(int argc,char **argv)
     assert(theron_v1_native_bram_load(path,loaded,&exists) && exists &&
         !memcmp(partial,loaded,sizeof partial));
     assert(remove(path)==0);
+    check_original_payload(path);
     return 0;
 }

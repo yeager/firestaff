@@ -40,6 +40,46 @@ static inline bool theron_v1_syscard_cd_reset_context(TheronV1SceneColdMappedBus
     return theron_v1_syscard_cd_reset_call(b) &&
         theron_v1_syscard_ad_frame(b,sp,off,0x4092);
 }
+/* Each stage-3 inline descriptor follows a four-bank TAM window.
+ * The caller and its six inline bytes are verified in main RAM. */
+static inline bool theron_v1_stage3_descriptor_source(
+    TheronV1SceneColdMappedBus *b,unsigned *slot)
+{
+    if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 || b->mpr[2]<0x68 ||
+        b->mpr[2]>0x84 || ((b->mpr[2]-0x68u)&3u)) return false;
+    unsigned n=(b->mpr[2]-0x68u)/4u;
+    if (b->mpr[3]!=b->mpr[2]+1u || b->mpr[4]!=b->mpr[2]+2u ||
+        b->mpr[5]!=b->mpr[2]+3u) return false;
+    uint16_t caller=(uint16_t)(0x38adu+17u*n);
+    const uint8_t expected[]={0x20,0xe0,0x39,(uint8_t)(0x23u+0x10u*n),
+        0,1,0,0x40,0x10};
+    uint8_t v;
+    for (unsigned i=0;i<sizeof expected;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(caller+i),&v) ||
+            v!=expected[i]) return false;
+    if (n) {
+        const uint8_t prefix[]={0xa9,(uint8_t)(4u*n),0x18,0x65,0,
+            0x20,0x9c,0x39};
+        for (unsigned i=0;i<sizeof prefix;i++)
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(caller-8u+i),&v) ||
+                v!=prefix[i]) return false;
+    }
+    if (!theron_v1_scene_cold_bus_read(b,0x3a04,&v) || v!=0x20 ||
+        !theron_v1_scene_cold_bus_read(b,0x3a05,&v) || v!=0x09 ||
+        !theron_v1_scene_cold_bus_read(b,0x3a06,&v) || v!=0xe0) return false;
+    if (slot) *slot=n;
+    return true;
+}
+static inline bool theron_v1_syscard_cd_inline_source(TheronV1SceneColdMappedBus *b)
+{ return theron_v1_stage3_descriptor_source(b,NULL); }
+static inline bool theron_v1_syscard_cd_service_context(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off)
+{
+    return theron_v1_syscard_cd_reset_context(b,sp,off) ||
+        (theron_v1_syscard_cd_inline_source(b) &&
+         theron_v1_syscard_ad_frame(b,sp,off,0x3a06));
+}
 static inline bool theron_v1_syscard_ad_outer(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off)
 {

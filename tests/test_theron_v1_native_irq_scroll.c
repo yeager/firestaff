@@ -424,6 +424,36 @@ static void check_stage_record(void)
     assert(cpu.pc==0x3861 && cpu.sp==0xde && cycles==7);
     free(cd);
 }
+/* $38C4 is the $3879 helper in bank $80 when MPR3..6 hold a
+ * different contiguous window. The same logical address is a stage-three
+ * descriptor when MPR2..5 hold its window. Test the public dispatcher. */
+static void check_stage_alias(FILE *f,bool jp)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    assert(!fseek(f,(long)((jp ? 224u : 225u)+0x3e4u)*2352+137,SEEK_SET));
+    assert(fread(ram+0x1879,1,86,f)==86);
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    TheronV1SceneColdMappedBus bus;
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    /* Nested $387B call, record helper and outer stage frames. */
+    const uint8_t frames[]={0x7d,0x38,0x0d,0x4f,0xe4,0x4b,0xd7,0x49,
+        0xbc,0x42,0x9c,0x42,0,0,0x1d,0x40};
+    memcpy(ram+0x1d1,frames,sizeof frames);
+    TheronV1ColdCpu initial={.pc=0x38c4,.sp=0xd0}, expected=initial, actual=initial;
+    unsigned expected_cycles=0,cycles=0;
+    assert(theron_v1_native_stage_3879_step(&bus,&expected,&expected_cycles));
+    assert(theron_v1_native_loaded_entry_step(&bus,&actual,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(!memcmp(&actual,&expected,sizeof actual) && cycles==expected_cycles &&
+        actual.pc==0x38c5 && cycles==2);
+    /* A crossed mapping must not inherit either owner. */
+    bus.mpr[3]=0x69; actual=initial;
+    assert(theron_v1_native_loaded_entry_step(&bus,&actual,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&actual,&initial,sizeof actual));
+    free(cd);
+}
 /* Run the source owners with the original stage-two bank bytes. Stack
  * words and the stream cursor are controlled CPU inputs, not a save. */
 static void check_stage_tails(FILE *f,bool jp)
@@ -2041,6 +2071,7 @@ static void check(const char *path,unsigned sector)
     FILE *f=fopen(path,"rb"); assert(f);
     check_foreground_record_chain(f,sector==0x4d0);
     check_list_terminator(f,sector==0x4d0);
+    check_stage_alias(f,sector==0x4d0);
     check_stage_tails(f,sector==0x4d0);
     check_stage_34e1(f,sector==0x4d0);
     check_stage_3516(f,sector==0x4d0);

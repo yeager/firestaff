@@ -25,28 +25,34 @@ static void check_mouse(void)
 {
     TheronV1PceMousePort p,old;
     theron_v1_pce_mouse_port_init(&p);
-    assert(theron_v1_pce_mouse_port_read(&p)==15u);
+    assert(theron_v1_pce_mouse_port_read(&p,0)==15u);
     theron_v1_pce_mouse_port_update(&p,20,-35,0x0a);
-    assert(theron_v1_pce_mouse_port_read(&p)==5u);
-    assert(theron_v1_pce_mouse_port_write(&p,30001,true,true));
-    assert(theron_v1_pce_mouse_port_read(&p)==0xeu);
-    assert(p.shift==0x32ceu && !p.pending_x && !p.pending_y);
-    static const unsigned nibble[]={12,2,3};
-    for (unsigned i=0;i<3u;++i) {
-        assert(theron_v1_pce_mouse_port_write(&p,30002u+2u*i,true,false));
-        assert(theron_v1_pce_mouse_port_write(&p,30003u+2u*i,true,true));
-        assert(theron_v1_pce_mouse_port_read(&p)==nibble[i]);
-    }
+    assert(theron_v1_pce_mouse_port_read(&p,1)==5u);
+    /* Writes do not latch or shift. SEL-high reads do both, as in
+     * PCE Fast INPUT_Read / CheckLM. */
+    assert(theron_v1_pce_mouse_port_write(&p,10000,true,true));
+    assert(!p.shift && p.pending_x==20 && p.pending_y== -35);
+    assert(theron_v1_pce_mouse_port_read(&p,10000)==0);
+    static const unsigned nibble[]={14,12,2,3,0};
+    for (unsigned i=0;i<sizeof nibble/sizeof *nibble;i++)
+        assert(theron_v1_pce_mouse_port_read(&p,10001)==nibble[i]);
+    assert(!p.pending_x && !p.pending_y && p.last_latch==10001);
     old=p;
-    assert(!theron_v1_pce_mouse_port_write(&p,1,false,false));
+    assert(theron_v1_pce_mouse_port_read(&p,10000)==0xff);
+    assert(!memcmp(&old,&p,sizeof p));
+    assert(!theron_v1_pce_mouse_port_write(&p,10000,false,false));
     assert(!memcmp(&old,&p,sizeof p));
     theron_v1_pce_mouse_port_update(&p,200,-200,0);
-    assert(theron_v1_pce_mouse_port_write(&p,60002,true,false));
-    assert(theron_v1_pce_mouse_port_write(&p,60003,true,true));
-    assert(p.shift==0xf718u && p.pending_x==73 && p.pending_y== -73);
-    assert(theron_v1_pce_mouse_port_write(&p,90004,true,false));
-    assert(theron_v1_pce_mouse_port_write(&p,90005,true,true));
-    assert(p.shift==0x947bu && !p.pending_x && !p.pending_y);
+    assert(theron_v1_pce_mouse_port_write(&p,20001,false,false));
+    assert(theron_v1_pce_mouse_port_read(&p,20001)==15);
+    assert(theron_v1_pce_mouse_port_write(&p,20001,true,false));
+    assert(theron_v1_pce_mouse_port_read(&p,20001)==0);
+    assert(p.pending_x==200 && p.pending_y== -200);
+    assert(theron_v1_pce_mouse_port_read(&p,20002)==8);
+    assert(p.pending_x==73 && p.pending_y== -73);
+    assert(theron_v1_pce_mouse_port_read(&p,20002)==1);
+    assert(theron_v1_pce_mouse_port_read(&p,20002)==7);
+    assert(theron_v1_pce_mouse_port_read(&p,20002)==15);
     p.pending_x=INT32_MAX; p.pending_y=INT32_MIN;
     theron_v1_pce_mouse_port_update(&p,1,-1,255);
     assert(p.pending_x==INT32_MAX && p.pending_y==INT32_MIN && p.buttons==15u);

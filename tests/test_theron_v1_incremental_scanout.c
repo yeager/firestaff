@@ -274,7 +274,19 @@ static void projection(void)
         .width=320,.height=200,.project_display=true};
     assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,projection_callback,NULL));
     uint64_t used=0;
-    assert(theron_v1_host_line_clock_advance(&line,263u*1365u,263,&used)==
+    assert(theron_v1_host_line_clock_advance(&line,238u*1365u+233u,239,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(line.vblank_stage==1 && line.draw_pending && scanout.draw_pending);
+    assert(theron_v1_host_line_clock_advance(&line,1,1,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(line.vblank_stage==2 && !line.draw_pending && !scanout.draw_pending);
+    assert(theron_v1_host_line_clock_advance(&line,6,1,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(line.vblank_stage==3 && !scanout.draw_pending);
+    assert(theron_v1_host_line_clock_advance(&line,1365u-240u+1u,1,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(!line.vblank_stage && scanout.draw_pending);
+    assert(theron_v1_host_line_clock_advance(&line,24u*1365u-1u,25,&used)==
         THERON_HOST_LINE_CLOCK_FRAME);
     assert(theron_v1_incremental_scanout_finish(&scanout));
     assert(vp.fb.w==341 && vp.fb.h==232 && vp.native_projection.x==10 &&
@@ -291,9 +303,89 @@ static void projection(void)
     assert(!theron_v1_host_pointer_unproject(319,199,341,232,10,19,320,200,&x,&y));
     free(vp.fb.data);
 }
+/* Horizontal timing tuple from the authenticated US frame 2951 receipt.
+ * Exercise only the sampling boundary, with a controlled VCE write. */
+static void projection_draw_phase(unsigned dot,unsigned phase)
+{
+    static uint32_t pixels[320u*200u];
+    viewport_init(&vp); init();
+    memset(&display,0,sizeof display); memset(&line,0,sizeof line);
+    vdc.ports.registers[0x0a]=0x0503; vdc.ports.registers[0x0b]=0x0327;
+    vdc.ports.registers[0x0c]=0x2302; vdc.ports.registers[0x0d]=0x00c7;
+    vdc.ports.registers[0x0e]=0x00e2; vdc.ports.registers[5]=0x80;
+    control=(uint8_t)dot; vce.colors[0]=7; pixels[0]=0;
+    assert(theron_v1_vdc_display_frame_begin(&display,&vdc));
+    assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,
+        theron_v1_incremental_scanout_event,&scanout));
+    TheronV1HostScanout s={.viewport=&vp,.vce=&vce,.vce_control=&control,
+        .background_y=&bg_y,.staging_rgba=pixels,.stride=320,.capacity=320u*200u,
+        .width=320,.height=200,.project_display=true};
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,projection_callback,NULL));
+    uint64_t used=0;
+    /* VDS + VSW = 37, and the first line is begun at boundary 38. */
+    assert(theron_v1_host_line_clock_advance(&line,38u*1365u+phase-1u,39,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && used==38u*1365u+phase-1u);
+    assert(scanout.frame.next_line==0 && pixels[0]==0);
+    vce.colors[0]=0x38;
+    assert(theron_v1_host_line_clock_advance(&line,1,1,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && used==1);
+    assert(scanout.frame.next_line==1);
+    assert(pixels[0]==theron_v1_vce_color_rgba(0x38,control));
+    assert(theron_v1_incremental_scanout_abort(&scanout));
+    assert(!line.draw_pending && !line.draw_phase_enabled);
+    free(vp.fb.data);
+}
+
+static void projection_background_latch(void)
+{
+    static uint32_t pixels[320u*200u];
+    viewport_init(&vp); init();
+    memset(&display,0,sizeof display); memset(&line,0,sizeof line);
+    vdc.ports.registers[0x0a]=0x0503; vdc.ports.registers[0x0b]=0x0327;
+    vdc.ports.registers[0x0c]=0x2302; vdc.ports.registers[0x0d]=0x00c7;
+    vdc.ports.registers[0x0e]=0x00e2; vdc.ports.registers[5]=0x80;
+    control=5;
+    assert(theron_v1_vdc_display_frame_begin(&display,&vdc));
+    assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,
+        theron_v1_incremental_scanout_event,&scanout));
+    TheronV1HostScanout s={.viewport=&vp,.vce=&vce,.vce_control=&control,
+        .background_y=&display.background_y_offset,.staging_rgba=pixels,.stride=320,
+        .capacity=320u*200u,.width=320,.height=200,.project_display=true};
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,projection_callback,NULL));
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&line,38u*1365u+233u,39,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(display.background_latch_pending && display.background_latch_first);
+    /* Both byte writes reload BG_Y, including writes of the same value. */
+    (void)theron_v1_vdc_device_write(&vdc,0,8,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,2,0x20,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,3,1,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,0,7,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,2,0x35,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,3,2,NULL);
+    assert(theron_v1_host_line_clock_advance(&line,1,1,&used)==THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(!display.background_latch_pending && display.background_y_offset==0x120);
+    assert(vdc.ports.registers[7]==0x235);
+    assert(theron_v1_host_line_clock_advance(&line,1364,2,&used)==THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(display.background_latch_pending && !display.background_latch_first);
+    (void)theron_v1_vdc_device_write(&vdc,0,8,NULL);
+    (void)theron_v1_vdc_device_write(&vdc,3,1,NULL);
+    assert(theron_v1_host_line_clock_advance(&line,1,1,&used)==THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(display.background_y_offset==0x121);
+    assert(theron_v1_host_line_clock_advance(&line,1131,1,&used)==THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(display.background_latch_pending);
+    /* Aborting presentation still completes the hardware latch on time. */
+    assert(theron_v1_incremental_scanout_abort(&scanout));
+    assert(!line.draw_pending && !line.draw_phase_enabled);
+    assert(theron_v1_host_line_clock_advance(&line,234,1,&used)==THERON_HOST_LINE_CLOCK_ADVANCED);
+    assert(!display.background_latch_pending && display.background_y_offset==0x122);
+    free(vp.fb.data);
+}
+
 int main(void)
 {
-    projection(); success(); failure(false); failure(true); omitted_vram(); display_disabled();
+    projection_background_latch(); projection_draw_phase(0,312); projection_draw_phase(1,234);
+    projection_draw_phase(2,156); projection(); success(); failure(false); failure(true); omitted_vram(); display_disabled();
     blank_unknown_vram(); grayscale_rows(); partial_vram();
     puts("Incremental scanout passed"); return 0;
 }

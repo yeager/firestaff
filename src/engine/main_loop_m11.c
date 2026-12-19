@@ -59,6 +59,7 @@
 #include "entrance_mouse_routes_pc34_compat.h"
 #include "csb_v1_keyboard_commands_pc34_compat.h"
 #include "input_remap_m11.h"
+#include "theron_native_keyboard_binding.h"
 #include "colorblind_m11.h"
 #include "ui_scale_m11.h"
 #include "touch_layout_m12.h"
@@ -13320,7 +13321,12 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
          * dedicated physical Run and Select keys available throughout
          * startup and play, including while Return is used for Button I. */
         if (view->theronNativeFrontend) {
-            uint8_t bit=M11_TheronNativeControlBitFromScancode(sc);
+            uint8_t bit=0;
+            if (theron_native_keyboard_motion(sc,mode==THERON_HOST_PAD_DUNGEON,&bit)) {
+                held|=bit;
+                continue;
+            }
+            bit=M11_TheronNativeControlBitFromScancode(sc);
             if (bit) {
                 held|=bit;
                 continue;
@@ -13483,10 +13489,13 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,boo
     if (!m11_theron_native_pointer_available(view)) return false;
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (!native) return false;
-    uint8_t bits=M11_TheronNativeControlBitFromScancode(scancode);
+    TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+        THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
+    uint8_t bits=0;
+    if (theron_native_keyboard_motion(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
+        if (!bits) return true;
+    } else bits=M11_TheronNativeControlBitFromScancode(scancode);
     if (!bits) {
-        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
-            THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
         M12_MenuInput input=M11_TheronGameplayInputFromScancode(scancode);
         if (!theron_v1_host_native_pad_add(mode,input,0,&bits)) return false;
     }

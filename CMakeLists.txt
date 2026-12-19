@@ -59680,6 +59680,19 @@ endif()
 # Theron's native SDL gameplay mapper owns its keyboard action ingress. Keep
 # these bindings isolated from other games' shared input assertions.
 if(BUILD_TESTING AND
+   EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_keyboard_binding.c")
+    add_executable(test_theron_native_keyboard_binding
+        tests/test_theron_native_keyboard_binding.c
+        src/engine/input_remap_m11.c)
+    target_include_directories(test_theron_native_keyboard_binding PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_theron_native_keyboard_binding PRIVATE SDL3::SDL3)
+    add_test(NAME theron_native_keyboard_binding COMMAND test_theron_native_keyboard_binding)
+    set_tests_properties(theron_native_keyboard_binding PROPERTIES LABELS "theron;input;keyboard")
+endif()
+
+if(BUILD_TESTING AND
    EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_keyboard_mapping.c")
     add_executable(test_theron_native_keyboard_mapping
         tests/test_theron_native_keyboard_mapping.c
@@ -71356,6 +71369,15 @@ if(BUILD_TESTING AND THERON_SOURCES)
     else()
         target_compile_options(test_theron_v1_syscard_cdda_play_handshake PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
+    add_executable(test_theron_v1_syscard_cd_inline tests/test_theron_v1_syscard_cd_inline.c)
+    target_link_libraries(test_theron_v1_syscard_cd_inline PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_syscard_cd_inline PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_syscard_cd_inline PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_syscard_cd_inline COMMAND test_theron_v1_syscard_cd_inline)
+    set_tests_properties(theron_v1_syscard_cd_inline PROPERTIES LABELS "theron;real_data" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_syscard_cd_seek tests/test_theron_v1_syscard_cd_seek.c)
     target_link_libraries(test_theron_v1_syscard_cd_seek PRIVATE firestaff_theron)
     if(MSVC)
@@ -72753,6 +72775,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_MAPPED_STREAM=1"
             SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
     endforeach()
+    add_executable(test_theron_native_world_chord tests/test_theron_native_world_chord.c)
+    target_link_libraries(test_theron_native_world_chord PRIVATE firestaff_theron)
+    add_test(NAME theron_native_world_chord COMMAND test_theron_native_world_chord)
+    set_tests_properties(theron_native_world_chord PROPERTIES LABELS "theron;input")
     add_test(NAME theron_v1_native_pointer_fallback
         COMMAND test_theron_v1_native_jp_zip_frontend --pointer-only)
     set_tests_properties(theron_v1_native_pointer_fallback PROPERTIES LABELS "theron;input")
@@ -72912,6 +72938,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_host_physical_pad COMMAND test_theron_v1_host_physical_pad)
     set_tests_properties(theron_v1_host_physical_pad PROPERTIES
         LABELS "theron;real_data;disassembly")
+    add_executable(test_theron_v1_native_bram_lifecycle tests/test_theron_v1_native_bram_lifecycle.c)
+    target_link_libraries(test_theron_v1_native_bram_lifecycle PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_bram_lifecycle PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_bram_lifecycle PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
     add_executable(test_theron_v1_native_bram_file tests/test_theron_v1_native_bram_file.c)
     target_link_libraries(test_theron_v1_native_bram_file PRIVATE firestaff_theron)
     if(MSVC)
@@ -75146,6 +75179,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "$<TARGET_FILE:firestaff>")
     set_tests_properties(theron_v1_native_debug_runtime PROPERTIES
         LABELS "theron;real_data;debug;runtime" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_bram_lifecycle COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_bram_lifecycle.py"
+        "$<TARGET_FILE:test_theron_v1_native_bram_lifecycle>")
+    set_tests_properties(theron_v1_native_bram_lifecycle PROPERTIES
+        LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_native_bram_cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_bram_cli.py"
         "$<TARGET_FILE:firestaff>")

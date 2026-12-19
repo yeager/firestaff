@@ -110,6 +110,19 @@ int main(void)
     mouse.read_index=0;
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3c);
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    /* Repeated reads at SEL high advance the live packet, without
+     * requiring a CLR edge. Other multitap ports do not consume it. */
+    assert(theron_v1_scene_physical_pad_mouse_update(&mouse,20,-35,0));
+    time=100000;
+    assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,3));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3e);
+    mouse.read_index=1;
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    mouse.read_index=0;
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3c);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x32);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x33);
+    assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,0));
     /* Keyboard makes survive pointer focus loss and are read only from
      * the button nibble, independently of physical mouse makes. */
     assert(theron_v1_scene_physical_pad_mouse_key_make(&mouse,1));
