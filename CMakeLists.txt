@@ -74490,6 +74490,20 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_stage_4d3f.c")
+    add_executable(test_theron_v1_native_stage_4d3f tests/test_theron_v1_native_stage_4d3f.c)
+    target_link_libraries(test_theron_v1_native_stage_4d3f PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_native_stage_4d3f PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_stage_4d3f PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_stage_4d3f PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_stage_4d3f COMMAND test_theron_v1_native_stage_4d3f)
+    set_tests_properties(theron_v1_native_stage_4d3f PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_scene_main_gate.c")
     add_executable(test_theron_v1_native_scene_main_gate tests/test_theron_v1_native_scene_main_gate.c)
     target_link_libraries(test_theron_v1_native_scene_main_gate PRIVATE firestaff_theron)

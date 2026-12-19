@@ -9,6 +9,8 @@ static void check(const char *path,bool jp)
     long len=ftell(f); assert(len>0 && !fseek(f,0,SEEK_SET));
     uint8_t *media=malloc((size_t)len),*ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(media && ram && cd && fread(media,1,(size_t)len,f)==(size_t)len); fclose(f);
+    assert(theron_v1_track02_raw_bytes_match_md5(media,(size_t)len,
+        jp?THERON_TRACK02_MD5_JP_BIN:THERON_TRACK02_MD5_US_BIN));
     assert(scene_media_copy_user(media,(size_t)len,jp?THERON_TRACK02_MD5_JP_BIN:THERON_TRACK02_MD5_US_BIN,jp?0x263800u:0x264000u,cd+24u*8192u,8192));
     TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,.cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
     TheronV1SceneColdMappedBus bus;

@@ -15215,3 +15215,7 @@ The coherent native test run passed 174 tests with 13 optional fixtures
 skipped. Explicit native BRAM selection now accepts a validated original
 Theron save and rejects malformed copies. The CLI test passed with an
 authentic US BRAM reference on trv2.
+
+The original JP and US cold input sequences reach the $3AD2 dispatch with
+index $12. The $4D3F object flag path and its nested helper now execute with
+source and stack checks. The original-media branch test passed on trv2.
