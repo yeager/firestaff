@@ -19,6 +19,16 @@ TheronV1AdpcmAdvanceResult theron_v1_adpcm_schedule_advance(TheronV1AdpcmSchedul
     if (!valid(s)) return THERON_V1_ADPCM_ADVANCE_INVALID;
     const uint64_t denominator=THERON_V1_MASTER_HZ_NUM;
     const uint64_t numerator=(uint64_t)s->rate*THERON_V1_MASTER_HZ_DEN;
+    /* A short interval often ends before the next audio frame. The
+     * accepted rate and ticks < denominator bound the product below
+     * UINT64_MAX, including the existing phase. */
+    if (ticks<denominator) {
+        uint64_t tail=ticks*numerator+s->phase;
+        if (tail<denominator) {
+            s->phase=tail;
+            return THERON_V1_ADPCM_ADVANCE_OK;
+        }
+    }
     uint64_t whole=ticks/denominator;
     uint64_t remainder=ticks%denominator;
     uint32_t room=THERON_V1_ADPCM_PENDING_MAX-s->pending;
