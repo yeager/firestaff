@@ -1,3 +1,11 @@
+## CSB Atari pressed-eye indicator (2026-12-19)
+
+The native HUD now blits C203 while the eye is held, using the original
+C232 atlas. The focused original-media A/B test removed the eye mismatch
+(5,484 passes and 5 failures before, 5,485 passes and 4 failures after).
+Four existing object-description failures and four skips remain. The test
+used an older consistent build with the eye change applied.
+
 ## CSB Amiga entrance audio (2026-12-19)
 
 Entrance cues C01/C03 now use the native stereo transport with source

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Draw the native Atari CSB pressed-eye indicator.
+
 - Route CSB Amiga entrance cues through the native stereo audio path.
 
 - Restore the CSB FM Towns English utility file-picker title and frame.
