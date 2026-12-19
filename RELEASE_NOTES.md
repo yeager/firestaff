@@ -3,6 +3,8 @@
 - Preserve the CSB FM Towns eye-panel video wait and entrance CDDA fade.
 - Separate CSB FM Towns entrance video and Timer-A timing, and correct
   Japanese name raster baselines.
+- Preserve CSB utility Undo when filling with the same color and restore
+  name focus after portrait Undo or Revert.
 - Refresh localization references after integrating current main.
 
 - Present the CSB Atari viewport and inventory at their native screen origin, with matching pointer coordinates.
