@@ -10955,6 +10955,8 @@ static int m11_restart_current_launch(M11_GameViewState* gameView,
     if (!gameView || !menuState) {
         return 0;
     }
+    const int directCliLaunch = gameView->directCliLaunch;
+    int launched;
     /* ReDMCSB ENDGAME.C F0444 lines 568-590 observes
      * G0523_B_RestartGameRequested after queue processing and returns to
      * the top-level load/start path.  Firestaff mirrors that as a full
@@ -10963,11 +10965,13 @@ static int m11_restart_current_launch(M11_GameViewState* gameView,
     M11_GameView_Shutdown(gameView);
     M11_GameView_Init(gameView);
     menuState->launchRequested = 1;
-    return m11_open_requested_launch(gameView,
+    launched = m11_open_requested_launch(gameView,
                                      menuState,
                                      idleAccumulatorMs,
                                      dataDir,
                                      0, rawKeyboard);
+    if (launched) gameView->directCliLaunch = directCliLaunch;
+    return launched;
 }
 
 int M11_PrepareDirectLaunchForGame(M12_StartupMenuState* menuState,
