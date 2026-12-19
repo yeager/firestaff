@@ -3101,7 +3101,8 @@ before claiming cycle-exact timing.
 
 - Complete matched-state original captures for Amiga and Atari viewport/HUD
   composition and verify physical high-DPI presentation.
-- The Atari STX full CLI campaign still has a later runtime assertion failure.
+- The Atari CLI campaign using the original 7z archive reaches map 1 with
+  two champions, but its later PUNCH damage receipt assertion fails.
   The source-correct startup, recruitment, door and stair route reaches that point.
 - F31J file-choice dialogs support display and cancellation. File transfers and
   savegame work remain deferred.
