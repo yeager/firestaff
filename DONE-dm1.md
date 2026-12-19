@@ -1,3 +1,10 @@
+## Modern DM1 Giant Wasp study (2026-12-19)
+
+The [Giant Wasp](assets-v2/creatures/modern3d/giant-wasp-blender/README.md)
+has an editable Blender scene and a standalone GLB. Blender 5.0.1 reimported
+all 30 meshes with matching pivots, bounds and triangle counts. Animation
+and engine integration remain open.
+
 ## DM1 wall text and sensor precedence (2026-12-18)
 
 Visible wall text no longer overwrites a later sensor's ornament in the

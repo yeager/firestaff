@@ -133,7 +133,8 @@ int dm2_v1_calc_player_attack_damage_receipt(
              (int32_t)request->creature_defense +
              (int32_t)(request->rand_hit & 0x1F) +
              2 * (int32_t)request->party_power_level - 16) / 2;
-        if ((int32_t)request->hero_dexterity <= def_val) {
+        if ((int32_t)request->hero_dexterity <= def_val &&
+            !request->luck_gate_passed) {
             receipt->miss = 1;
             return 1;
         }

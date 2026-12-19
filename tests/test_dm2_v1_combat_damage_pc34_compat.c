@@ -106,6 +106,30 @@ static void test_calc_damage_miss_by_defense(void)
     printf("  PASS: calc_damage_miss_by_defense\n");
 }
 
+static void test_calc_damage_luck_gate_admits_low_dexterity(void)
+{
+    DM2_V1_CalcAttackDamageReceipt receipt;
+    DM2_V1_CalcAttackDamageRequest req;
+    memset(&req, 0, sizeof(req));
+    req.hero_hp = 100;
+    req.hero_dexterity = 5;
+    req.creature_record = 0x1000;
+    req.creature_defense = 80;
+    req.power_base = 64;
+    req.hero_ability = 40;
+    req.hero_max_load = 200;
+    req.item_weight = 20;
+    req.stamina_adj = 60;
+    req.party_power_level = 10;
+    req.luck_gate_passed = 1;
+
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.hit == 1);
+    assert(receipt.final_damage > 0);
+
+    printf("  PASS: calc_damage_luck_gate_admits_low_dexterity\n");
+}
+
 static void test_calc_damage_nonmaterial_wield_gate(void)
 {
     DM2_V1_CalcAttackDamageReceipt receipt;
@@ -428,6 +452,7 @@ int main(void)
     test_attack_party_valid();
     test_attack_party_source_minimum_wound();
     test_calc_damage_miss_by_defense();
+    test_calc_damage_luck_gate_admits_low_dexterity();
     test_calc_damage_nonmaterial_wield_gate();
     test_calc_damage_source_hit_roll_uses_five_bits();
     test_calc_damage_poison();

@@ -129,16 +129,16 @@ int16_t dm2_v1_hero_get_max_load_raw(DM2_V1_Hero *hero, int16_t rand16_value) {
  * Deterministic: caller provides RNG values. */
 int dm2_v1_hero_use_luck_raw(
     DM2_V1_Hero *hero, int16_t input,
-    int randbit, int16_t rand16_ability, int16_t rand16_luck)
+    int randbit, int16_t rand16_100,
+    int16_t rand16_luck_aura, uint32_t rand24_luck_roll)
 {
-    if (randbit) {
-        if ((rand16_ability % 100) > input)
-            return 1;
-    }
+    if (randbit && rand16_100 > input)
+        return 1;
 
     int16_t adj = dm2_v1_hero_get_adj_ability1_raw(
-        hero, DM2_ABILITY_LUCK, DM2_CUR, rand16_luck);
-    int result = ((rand16_luck % (2 * adj)) > input) ? 1 : 0;
+        hero, DM2_ABILITY_LUCK, DM2_CUR, rand16_luck_aura);
+    int result = ((int32_t)(rand24_luck_roll % (uint32_t)(2 * adj)) >
+                  (int32_t)input) ? 1 : 0;
 
     int16_t w2 = dm2_between_value(10, 220,
         dm2_v1_hero_get_adj_ability1_raw(hero, DM2_ABILITY_LUCK, DM2_MAX, 0));

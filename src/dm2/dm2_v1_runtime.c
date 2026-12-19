@@ -29997,6 +29997,53 @@ static int dm2_runtime_attack_creature_at(
         request.party_power_level =
             (int16_t)dm2_v1_compute_party_power_level(&party_skills);
     }
+    /* c_hero.cpp::CALC_PLAYER_ATTACK_DAMAGE enters the luck gate only
+     * after the dexterity comparison fails. Its RANDDIR()==0 branch admits
+     * the hit; otherwise use_luck may admit it and mutate current luck. */
+    {
+        int32_t def_val =
+            (2 * (int32_t)request.map_difficulty +
+             (int32_t)request.creature_defense +
+             (int32_t)(request.rand_hit & 0x1fu) +
+             2 * (int32_t)request.party_power_level - 16) / 2;
+        if ((int32_t)request.hero_dexterity <= def_val) {
+            if (dm2_v1_drops_randdir(&rt->session_rng) == 0u) {
+                request.luck_gate_passed = 1;
+            } else {
+                int16_t input = (int16_t)(0x4b -
+                    ((uint16_t)request.power_random & 0x7fffu));
+                int randbit = dm2_v1_drops_randbit(&rt->session_rng);
+                int16_t rand16_100 = 0;
+                int16_t rand16_luck_aura = 0;
+                uint32_t rand24_luck_roll = 0;
+                int shortcut = 0;
+                if (randbit != 0) {
+                    rand16_100 = (int16_t)dm2_v1_drops_rand16(
+                        &rt->session_rng, 100u);
+                    shortcut = rand16_100 > input;
+                }
+                if (!shortcut) {
+                    if (hero->ench_power != 0 && hero->ench_aura == 6) {
+                        int16_t power = hero->ench_power > 100
+                            ? 100 : hero->ench_power;
+                        int32_t range =
+                            ((int32_t)power *
+                             hero->ability[DM2_ABILITY_LUCK][DM2_CUR] >> 7)
+                            + 1;
+                        if (range > 0 && range <= UINT16_MAX)
+                            rand16_luck_aura = (int16_t)
+                                dm2_v1_drops_rand16(&rt->session_rng,
+                                    (uint16_t)range);
+                    }
+                    rand24_luck_roll = dm2_v1_drops_rand24(
+                        &rt->session_rng);
+                }
+                request.luck_gate_passed = dm2_v1_hero_use_luck_raw(
+                    hero, input, randbit, rand16_100,
+                    rand16_luck_aura, rand24_luck_roll);
+            }
+        }
+    }
     g_dm2_last_wield_attack.map_difficulty = request.map_difficulty;
     g_dm2_last_wield_attack.party_power_level = request.party_power_level;
     request.rand_defense = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
