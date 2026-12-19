@@ -407,6 +407,41 @@ static bool run(const char *path,const char *md5,bool jp)
    CHECK(phase==0 && n<3000 && saw_return && saw_skip && saw_row==!mode);
    CHECK(mode ? cpu.pc==(uint16_t)((jp?0x49e3u:0x49e9u)+ram[0x72b]) :
     cpu.pc==0xc518);
+   if(mode) {
+    uint16_t base=jp?0x49e8u:0x49eeu;
+    CHECK(cpu.pc==base && cpu.sp==0xe6 && ram[0x72b]==5);
+    unsigned off=base&8191u;
+    for(unsigned i=0;i<21;i++) {
+     cd[off+i]^=1;
+     CHECK(!theron_v1_startup_sprite_suffix_step(&bus,&cpu,&cycles,jp));
+     cd[off+i]^=1;
+    }
+    for(unsigned i=0x1e8;i<=0x1ff;i++) {
+     ram[i]^=1; CHECK(!theron_v1_startup_sprite_suffix_step(&bus,&cpu,&cycles,jp)); ram[i]^=1;
+    }
+    for(unsigned i=0;i<sizeof vdc.vram;i++) vdc.vram[i]=(uint8_t)(i*13u+7u);
+    unsigned steps=0; uint8_t expected[128];
+    while(cpu.pc!=base+19u && steps++<10) {
+     unsigned at=cpu.pc-base;
+     TheronV1ColdCpu before=cpu;
+     if(at==10) {
+      Theron_V1_VdcDevice ref=vdc;
+      for(unsigned i=0;i<128;i++)
+       CHECK(theron_v1_vdc_device_read_vrr(&ref,(uint8_t)(2u+(i&1u)),&expected[i]));
+     }
+     if(!theron_v1_startup_sprite_suffix_step(&bus,&cpu,&cycles,jp)) {
+      fprintf(stderr,"suffix failed jp=%d pc=%04x sp=%02x p=%02x mpr=%02x %02x %02x %02x %02x %02x %02x %02x stack=%02x %02x %02x %02x\n",
+       jp,cpu.pc,cpu.sp,cpu.p,bus.mpr[0],bus.mpr[1],bus.mpr[2],bus.mpr[3],bus.mpr[4],bus.mpr[5],bus.mpr[6],bus.mpr[7],
+       ram[0x1e7],ram[0x1e8],ram[0x1e9],ram[0x1ea]); goto done;
+     }
+     if(at==10) {
+      CHECK(cycles==785 && cpu.a==before.a && cpu.x==before.x &&
+       cpu.y==before.y && cpu.p==before.p && cpu.sp==before.sp);
+      CHECK(!memcmp(ram+(jp?0xefc:0xefd),expected,128));
+     }
+    }
+    CHECK(steps==7 && cpu.pc==(jp?0x49fbu:0x4a01u) && cpu.sp==0xe6);
+   }
    }
    memcpy(cd+8192,saved_code,sizeof saved_code); memcpy(bus.mpr,mpr,8);
   }

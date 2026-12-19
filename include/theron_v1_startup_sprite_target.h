@@ -6,4 +6,9 @@
  * remain caller-owned; resume only after their actual return. */
 bool theron_v1_startup_sprite_target_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* After the sprite far return with inline extent $05, execute the live
+ * VDC setup and TAI through the next $45DD/$45E3 caller. */
+bool theron_v1_startup_sprite_suffix_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
+
 #endif

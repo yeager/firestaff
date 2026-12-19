@@ -1,5 +1,6 @@
 #include "theron_v1_startup_sprite_target.h"
 #include "theron_v1_startup_sprite_frame.h"
+#include "theron_v1_startup_sprite_clip_frame.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -293,5 +294,58 @@ bool theron_v1_startup_sprite_target_step(TheronV1SceneColdMappedBus *b,
   }
   n=7;
  } else return false;
+ *cpu=c; *cycles=n; return true;
+}
+
+/* $49E8/$49EE is the source-selected continuation for extent $05.
+ * The VDC data ports are read on every TAI byte, including their latch
+ * side effects. The block transfer is one interrupt-atomic instruction. */
+bool theron_v1_startup_sprite_suffix_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ static const uint8_t jp_code[]={
+  0xe6,0x08,0x03,0x01,0x13,0x40,0x23,0x65,0x03,0x02,
+  0xf3,0x02,0x00,0xfc,0x2e,0x80,0x00,0xc6,0x08,0x20,0xdd,0x45
+ };
+ static const uint8_t us_code[]={
+  0xe6,0x08,0x03,0x01,0x13,0xc0,0x23,0x67,0x03,0x02,
+  0xf3,0x02,0x00,0xfd,0x2e,0x80,0x00,0xc6,0x08,0x20,0xe3,0x45
+ };
+ const uint8_t *code=jp?jp_code:us_code;
+ uint16_t base=jp?0x49e8u:0x49eeu;
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[6]!=0x69 || b->mpr[7]!=0 || cpu->sp!=0xe6) return false;
+ TheronV1ColdCpu anchor=*cpu; anchor.sp=0xe0;
+ if(!theron_v1_startup_sprite_clip_parent_from(b,&anchor,jp,7u)) return false;
+ for(unsigned i=0;i<sizeof jp_code;i++) if(!eq(b,(uint16_t)(base+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned off=(uint16_t)(c.pc-base),n=0; uint8_t v;
+ switch(off) {
+ case 0:
+  if(!rd(b,0x2008,&v)) return false;
+  ++v; nz(&c,v); if(!wr(b,0x2008,v)) return false; c.pc+=2; n=6; break;
+ case 2: case 4: case 6: case 8: {
+  unsigned port=off==2 || off==8?0u:off==4?2u:3u;
+  if(!b->storage.write_other || !b->storage.write_other(b->storage.other_context,
+      0x1fe000u+port,code[off+1u])) return false;
+  c.pc+=2; n=4; break;
+ }
+ case 10: {
+  if(!b->storage.read_other || !b->storage.write_other) return false;
+  uint16_t dest=jp?0x2efcu:0x2efdu;
+  if(!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x)) return false;
+  for(unsigned i=0;i<128;i++) {
+   uint8_t byte;
+   if(!rd(b,(uint16_t)(2u+(i&1u)),&byte) ||
+      !wr(b,(uint16_t)(dest+i),byte)) return false;
+  }
+  if(!pop(b,&c,&c.x) || !pop(b,&c,&c.a) || !pop(b,&c,&c.y)) return false;
+  c.pc+=7; n=17u+6u*128u; break;
+ }
+ case 17:
+  if(!rd(b,0x2008,&v)) return false;
+  --v; nz(&c,v); if(!wr(b,0x2008,v)) return false; c.pc+=2; n=6; break;
+ default: return false;
+ }
  *cpu=c; *cycles=n; return true;
 }

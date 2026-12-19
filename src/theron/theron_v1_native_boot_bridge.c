@@ -2162,10 +2162,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_sprite_clip_phase) {
             unsigned cycles=0;
             bool jp=b->startup_far_source.jp;
-            if (b->startup_sprite_clip_phase>=11u ?
-                !theron_v1_startup_sprite_row_frame(&h->bus,&h->cpu,jp,
+            if (b->startup_sprite_clip_phase!=17u &&
+                (b->startup_sprite_clip_phase>=11u ?
+                 !theron_v1_startup_sprite_row_frame(&h->bus,&h->cpu,jp,
                     b->startup_sprite_saved_mpr5) :
-                !theron_v1_startup_sprite_post_frame(&h->bus,&h->cpu,jp))
+                 !theron_v1_startup_sprite_post_frame(&h->bus,&h->cpu,jp)))
                 return boundary(b,0);
             if (b->startup_sprite_clip_phase==1u) {
                 TheronV1NativeDrawPrefixResult r=theron_v1_native_scene_draw_prefix_step(
@@ -2218,7 +2219,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (r==THERON_NATIVE_FAR_RETURN) {
                     if (h->cpu.pc!=b->startup_sprite_resume_target || h->cpu.sp!=0xe6u)
                         return boundary(b,0);
-                    b->startup_sprite_clip_phase=0; /* caller continuation */
+                    b->startup_sprite_clip_phase=
+                        h->cpu.pc==(jp?0x49e8u:0x49eeu)?17u:0u;
                 }
             } else if (b->startup_sprite_clip_phase==5u ||
                        b->startup_sprite_clip_phase==6u) {
@@ -2322,6 +2324,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (r==THERON_NATIVE_BITMAP_SETUP_INVALID ||
                     r==THERON_NATIVE_BITMAP_SETUP_TILE) return boundary(b,0);
                 if (h->cpu.pc==0xc540u) b->startup_sprite_clip_phase=12;
+            } else if (b->startup_sprite_clip_phase==17u) {
+                if (!theron_v1_startup_sprite_suffix_step(&h->bus,&h->cpu,&cycles,jp))
+                    return boundary(b,0);
+                if (h->cpu.pc==(jp?0x49fbu:0x4a01u))
+                    b->startup_sprite_clip_phase=0; /* next far caller */
             } else return boundary(b,0); /* unowned external row callee */
             if (!cycles) return boundary(b,0);
             b->previous=p;
@@ -2457,7 +2464,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         }
         if (b->phase==BOOT_LOADED && b->startup_object_far &&
             h->bus.mpr[6]==0x6cu &&
-            (h->cpu.pc==0xd3fdu || h->cpu.pc==0xd2edu || h->cpu.pc==0xd2f1u ||
+            ((h->cpu.pc>=0xd3fdu && h->cpu.pc<=0xd40cu) || h->cpu.pc==0xd2edu || h->cpu.pc==0xd2f1u ||
              (h->cpu.pc>=0xd2f8u && h->cpu.pc<=0xd358u) ||
              h->cpu.pc==(b->startup_far_source.jp?0x43bfu:0x43c2u) ||
              h->cpu.pc==(b->startup_far_source.jp?0x43c2u:0x43c5u) ||
