@@ -281,16 +281,16 @@ TheronV1StartupD55fResult theron_v1_startup_d55f_step(
   depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=4;
   G(pop(b,&c,&c.x)); nz(&c,c.x); c.pc=0xd5eb; break;
  case 0xd5eb: /* LDA */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
   G(rd(b,(uint16_t)(c.pc+1u),&v)); c.a=v; nz(&c,c.a); c.pc=0xd5ed; break;
  case 0xd5ed: /* STA */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=5;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=5;
   G(rd(b,(uint16_t)(c.pc+1u),&lo) && rd(b,(uint16_t)(c.pc+2u),&hi)); addr=(uint16_t)(lo|((uint16_t)hi<<8)); addr=(uint16_t)(addr+c.y); G(wr(b,addr,c.a)); c.pc=0xd5f0; break;
  case 0xd5f0: /* LDA */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=4;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=4;
   G(rd(b,(uint16_t)(c.pc+1u),&v)); addr=(uint16_t)(0x2000u|v); G(rd(b,addr,&lo)); c.a=lo; nz(&c,c.a); c.pc=0xd5f2; break;
  case 0xd5f2: /* CMP */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
   G(rd(b,(uint16_t)(c.pc+1u),&v)); cmp(&c,v); c.pc=0xd5f4; break;
  case 0xd5f4: /* BNE */
   depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
@@ -314,13 +314,13 @@ TheronV1StartupD55fResult theron_v1_startup_d55f_step(
   depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=4;
   G(pop(b,&c,&c.y)); nz(&c,c.y); c.pc=0xd602; break;
  case 0xd602: /* LDA */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=4;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=4;
   G(rd(b,(uint16_t)(c.pc+1u),&v)); addr=(uint16_t)(0x2000u|v); G(rd(b,addr,&lo)); c.a=lo; nz(&c,c.a); c.pc=0xd604; break;
  case 0xd604: /* STA */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=5;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=5;
   G(rd(b,(uint16_t)(c.pc+1u),&lo) && rd(b,(uint16_t)(c.pc+2u),&hi)); addr=(uint16_t)(lo|((uint16_t)hi<<8)); addr=(uint16_t)(addr+c.y); G(wr(b,addr,c.a)); c.pc=0xd607; break;
  case 0xd607: /* STA */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=5;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=5;
   G(rd(b,(uint16_t)(c.pc+1u),&lo) && rd(b,(uint16_t)(c.pc+2u),&hi)); addr=(uint16_t)(lo|((uint16_t)hi<<8)); addr=(uint16_t)(addr+c.y); G(wr(b,addr,c.a)); c.pc=0xd60a; break;
  case 0xd60a: /* INC */
   depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=6;
@@ -359,16 +359,16 @@ TheronV1StartupD55fResult theron_v1_startup_d55f_step(
   depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=4;
   G(pop(b,&c,&c.x)); nz(&c,c.x); c.pc=0xd620; break;
  case 0xd620: /* LDA */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=5;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=5;
   G(rd(b,(uint16_t)(c.pc+1u),&lo) && rd(b,(uint16_t)(c.pc+2u),&hi)); addr=(uint16_t)(lo|((uint16_t)hi<<8)); addr=(uint16_t)(addr+c.x); G(rd(b,addr,&lo)); c.a=lo; nz(&c,c.a); c.pc=0xd623; break;
  case 0xd623: /* INX */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
   ++c.x; nz(&c,c.x); c.pc=0xd624; break;
  case 0xd624: /* SEC */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
   c.p|=1u; c.pc=0xd625; break;
  case 0xd625: /* SBC */
-  depth=1; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
+  depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=2;
   G(rd(b,(uint16_t)(c.pc+1u),&v)); add(&c,(uint8_t)~v); c.pc=0xd627; break;
  case 0xd627: /* BEQ */
   depth=0; G(c.sp==(uint8_t)(body_sp-depth)); n=2;

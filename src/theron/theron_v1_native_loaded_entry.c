@@ -19654,6 +19654,62 @@ static TheronV1LoadedEntryResult loaded_startup_target_continue(
 static bool loaded_startup_nested_frame(TheronV1SceneColdMappedBus *b,bool jp,int kind);
 static bool loaded_startup_first_child_frame(TheronV1SceneColdMappedBus *b,bool jp);
 
+/* Bank $6E:$D73B calls the inline-copy trampoline. The inline byte
+ * $02 is consumed and execution resumes at $D73F (PHY). */
+static bool loaded_startup_d73b_frame(TheronV1SceneColdMappedBus *b,bool jp)
+{
+    uint8_t v;
+    return dir_frame(b,0xdc,0,jp?0x4621u:0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,0x21df,&v) && v==0x6cu &&
+        dir_frame(b,0xdc,3,0xd308u) &&
+        dir_frame(b,0xdc,6,jp?0x4577u:0x457du) &&
+        dir_frame(b,0xdc,8,jp?0x4621u:0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,0x21e7,&v) && v==0x6au &&
+        dir_frame(b,0xdc,11,jp?0xd699u:0xd6acu) &&
+        dir_frame(b,0xdc,14,jp?0x4621u:0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,0x21ed,&v) && v==0x6du &&
+        dir_frame(b,0xdc,17,0xcf31u) &&
+        dir_frame(b,0xdc,19,jp?0x4577u:0x457du) &&
+        dir_frame(b,0xdc,21,jp?0x4621u:0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,0x21f4,&v) && v==0x6au &&
+        dir_frame(b,0xdc,24,jp?0xcc0du:0xcc20u) &&
+        dir_frame(b,0xdc,26,jp?0x4577u:0x457du) &&
+        dir_frame(b,0xdc,28,jp?0x4621u:0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,0x21fb,&v) && v==0x69u &&
+        dir_frame(b,0xdc,31,jp?0x4204u:0x4207u) &&
+        dir_frame(b,0xdc,33,0x403fu);
+}
+static TheronV1LoadedEntryResult loaded_startup_d73b(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    uint16_t helper=jp?0x453au:0x4540u;
+    const uint8_t code[]={0x20,(uint8_t)helper,0x45,0x02,0x5a};
+    uint8_t v;
+    if (!cycles || (cpu->p&0x28u) || b->mpr[6]!=0x6eu ||
+        !loaded_startup_d73b_frame(b,jp)) return THERON_LOADED_ENTRY_INVALID;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0xd73bu+i),&v) ||
+            v!=code[i]) return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    if (c.pc==0xd73bu) {
+        if (c.sp!=0xdcu || !push(b,&c,0xd7u) || !push(b,&c,0x3du))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=helper; *cycles=7;
+    } else {
+        unsigned off=(uint16_t)(c.pc-helper);
+        uint8_t expected=off<=4u?0xdau:off<=10u?0xdbu:
+            off<=17u?0xdcu:off<=20u?0xdbu:off<=23u?0xdau:
+            off<=26u?0xd9u:0xd8u;
+        if (c.sp!=expected || !theron_v1_native_game_command_helper_owns(b,c.pc,jp) ||
+            (off<=4u && !dir_frame(b,c.sp,0,0xd73du)) ||
+            (off>=18u && (!theron_v1_scene_cold_bus_read(b,0x21dc,&v) || v!=0x45u)) ||
+            (off>=21u && !dir_frame(b,0xda,0,jp?0x4577u:0x457du)) ||
+            !theron_v1_native_game_command_helper_step(b,&c,jp,cycles))
+            return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; return THERON_LOADED_ENTRY_STEP;
+}
+
 /* The RTS from the startup target enters the reverse-copy half of the
  * $453A/$4540 trampoline. Its length and source operands are live RAM. */
 static TheronV1LoadedEntryResult loaded_startup_target_return(
@@ -21019,6 +21075,18 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (b && b->bound && cpu && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
+        b->mpr[2]==0x68u && b->mpr[6]==0x6eu && b->mpr[7]==0) {
+        uint8_t region;
+        if (theron_v1_scene_cold_bus_read(b,0x4036,&region) &&
+            (region==0x4au || region==0x50u)) {
+            bool jp=region==0x4au;
+            uint16_t helper=jp?0x453au:0x4540u;
+            if (cpu->pc==0xd73bu || (cpu->pc>=helper && cpu->pc<=helper+61u))
+                return loaded_startup_d73b(b,cpu,cycles,jp);
+        }
+    }
+
     if (b && b->bound && cpu && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
         b->mpr[2]==0x68u && b->mpr[6]==0x6du && b->mpr[7]==0) {
         uint8_t region;

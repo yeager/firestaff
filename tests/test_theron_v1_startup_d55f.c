@@ -81,6 +81,38 @@ static bool run(const char *path,const char *md5,bool jp)
  cpu.pc=0xd601; cpu.sp=0xf0;
  CHECK(theron_v1_startup_d55f_step(&bus,&cpu,&cycles,jp)==THERON_D55F_STEP);
  CHECK(cpu.pc==0xd602 && cpu.sp==0xf1 && cpu.y==2 && cycles==4);
+ uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
+ TheronV1ColdCpu saved_cpu=cpu;
+ /* Exercise each source PHX/PHY, separately owned JSR, and matching
+  * PLX/PLY in the second-scene frame. The instructions after each pop
+  * must use the restored stack depth. */
+ word(ram,0xf1,0,jp?0x4621:0x4627); ram[0x1f4]=0x6a;
+ word(ram,0xf1,3,jp?0xcbf1:0xcc04); word(ram,0xf1,5,jp?0x4577:0x457d);
+ word(ram,0xf1,7,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ word(ram,0xf1,10,jp?0x4204:0x4207); word(ram,0xf1,12,0x403f);
+ word(ram,0xef,0,jp?0x4577:0x457d);
+ const uint16_t pushes[]={0xd5e2,0xd5fb,0xd617};
+ const uint16_t calls[]={0xd5e7,0xd5fe,0xd61c};
+ const uint16_t pops[]={0xd5ea,0xd601,0xd61f};
+ const uint16_t nexts[]={0xd5f4,0xd60a,0xd627};
+ for (unsigned j=0;j<3;j++) {
+  cpu=(TheronV1ColdCpu){pushes[j],0x35,0x04,0x02,0,0xef};
+  unsigned count=0;
+  while (cpu.pc!=calls[j]) {
+   CHECK(theron_v1_startup_d55f_step(&bus,&cpu,&cycles,jp)==THERON_D55F_STEP);
+   CHECK(cycles && cpu.sp==0xee && ++count<5);
+  }
+  CHECK(theron_v1_startup_d55f_step(&bus,&cpu,&cycles,jp)==THERON_D55F_CALL);
+  CHECK(cpu.sp==0xec && cycles==7);
+  cpu.sp+=2; cpu.pc=pops[j]; /* The separately owned callee has returned. */
+  CHECK(theron_v1_startup_d55f_step(&bus,&cpu,&cycles,jp)==THERON_D55F_STEP);
+  CHECK(cpu.sp==0xef && cycles==4);
+  while (cpu.pc!=nexts[j]) {
+   CHECK(theron_v1_startup_d55f_step(&bus,&cpu,&cycles,jp)==THERON_D55F_STEP);
+   CHECK(cpu.sp==0xef && cycles && ++count<20);
+  }
+ }
+ memcpy(ram,saved_ram,sizeof saved_ram); cpu=saved_cpu;
  /* A mismatched outer return and a modified code byte must fail closed. */
  cpu=(TheronV1ColdCpu){0xd6a9,0x35,0x04,0x02,0,0xf1};
  ram[0x1fe]^=1;

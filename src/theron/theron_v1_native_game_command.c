@@ -190,7 +190,9 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
         } else if (b->mpr[6]==0x6eu) {
             bool visibility=lo==0x63u && hi==0xc7u &&
                 bytes(b,0xc761u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x16,0x86},5);
-            if (!visibility && (lo!=0x43u || hi!=0xc1u ||
+            bool direction=lo==0x3du && hi==0xd7u &&
+                bytes(b,0xd73bu,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x02,0x5a},5);
+            if (!visibility && !direction && (lo!=0x43u || hi!=0xc1u ||
                 !bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5)))
                 return false;
         } else if (lo!=0x89u || hi!=0xcdu) return false;
@@ -252,7 +254,8 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             b->mpr[6]==0x6au ?
             (lo!=(jp?0x9du:0xb0u) || hi!=0xcbu) :
             b->mpr[6]==0x6eu ?
-            !((lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u)) :
+            !((lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u) ||
+              (lo==0x3eu && hi==0xd7u)) :
             !((lo==0x05u && hi==0xcfu) || (lo==0x8au && hi==0xcdu) ||
               (lo==(jp?0x70u:0xa2u) && hi==(jp?0xdau:0xdbu)))) return false;
         if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
