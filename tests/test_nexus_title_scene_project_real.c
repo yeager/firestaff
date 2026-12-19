@@ -1353,6 +1353,20 @@ int main(int argc, char **argv)
                         probe.calls != 1 || memcmp(&raster_a, &raster_b, sizeof(raster_a)))
                         return 138;
                 }
+                {
+                    Nexus_V1_SceneVdp1RasterState invalid = rs;
+                    invalid.command_index = UINT16_MAX;
+                    raster_b = raster_a;
+                    if (nexus_v1_scene_vdp1_rasterize_queue(&raster_a, &batch_scratch,
+                            dgn, dgn_size, 1, &bank, &queue, 0, (uint16_t)bases.material_base,
+                            0, &ps, &invalid, &ws, &receipt) ||
+                        memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 184;
+                    invalid.command_index = (uint16_t)(UINT16_MAX - queue.count);
+                    if (!nexus_v1_scene_vdp1_rasterize_queue(&raster_a, &batch_scratch,
+                            dgn, dgn_size, 1, &bank, &queue, 0, (uint16_t)bases.material_base,
+                            0, &ps, &invalid, &ws, &receipt) ||
+                        receipt.commands != queue.count) return 185;
+                }
             }
             memset(&raster_a, 0, sizeof(raster_a));
             memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));

@@ -298,7 +298,9 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
         !bank || !q || !q->heads || !q->tails || !q->links || !q->faces ||
         !q->bucket_count || q->bucket_count > 32768u || q->count > q->capacity ||
         q->count > 32768u || !packet || !state || !workspace || !receipt ||
-        (descending != 0 && descending != 1) || q->count > 65536u - state->command_index ||
+        /* UINT16_MAX is reserved for pixels without a command owner. */
+        (descending != 0 && descending != 1) ||
+        q->count > (size_t)UINT16_MAX - state->command_index ||
         (insert && (before > q->count || q->count >= 65535u - state->command_index)))
         return 0;
     *scratch = *output;
