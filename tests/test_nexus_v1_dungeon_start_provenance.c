@@ -103,6 +103,9 @@ static int verify_retail_launcher_start(const char *directory, const char *level
          nexus_v1_launcher_get_engine()->game.needs_redraw &&
          nexus_v1_launcher_get_engine()->viewport &&
          (nexus_v1_launcher_get_engine()->viewport->source_scene ||
+          nexus_v1_launcher_get_engine()->viewport->source_scene_status ==
+              NEXUS_VIEWPORT_SCENE_SOURCE_REQUIRED) &&
+         (nexus_v1_launcher_get_engine()->viewport->source_scene ||
           (nexus_v1_launcher_get_engine()->viewport->last_dgn_render_receipt.attempted &&
            nexus_v1_launcher_get_engine()->viewport->last_dgn_render_receipt.party_x == first.party_x &&
            nexus_v1_launcher_get_engine()->viewport->last_dgn_render_receipt.party_y == first.party_y)) &&

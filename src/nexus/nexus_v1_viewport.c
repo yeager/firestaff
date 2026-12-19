@@ -20,6 +20,7 @@ const char *nexus_viewport_gameplay_scene_status_name(Nexus_V1_ViewportSceneStat
     case NEXUS_VIEWPORT_SCENE_QUEUE_INVALID: return "draw queue invalid";
     case NEXUS_VIEWPORT_SCENE_RENDER_REJECTED: return "scene render rejected";
     case NEXUS_VIEWPORT_SCENE_READY: return "ready";
+    case NEXUS_VIEWPORT_SCENE_SOURCE_REQUIRED: return "verified gameplay scene not bound";
     }
     return "unknown";
 }
@@ -1079,6 +1080,8 @@ void nexus_viewport_render(Nexus_Viewport *vp, Nexus_V1_Engine *engine) {
         return;
     }
     if (!engine || !engine->level_loaded) return;
+    if (engine->source != NEXUS_SRC_NONE)
+        viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_SOURCE_REQUIRED);
 
     /* Clear framebuffer */
     nexus_fb_clear(&vp->fb);
