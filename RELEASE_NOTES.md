@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct CSB native dialog graphics, version labels and text placement.
+- Preserve CSB Atari/Amiga eye-panel timing and input ownership.
+- Align CSB Amiga and FM Towns English consumable text with source baselines.
+
 - Match CSB Atari ST palette expansion to the Hatari ST/STE conversion.
 
 - Preserve the CSB FM Towns eye-panel video wait and entrance CDDA fade.

@@ -1,3 +1,21 @@
+## CSB native inspection and dialog presentation (2026-12-19)
+
+Atari ST and Amiga eye inspection now waits eight native VBlanks and keeps
+the native inventory panel as the input owner after release. Early release is
+queued through the continuation. Amiga potion descriptions use the source
+skill glyph, attribute and weight, with C506 and F0335 text baselines
+corrected. The F31E consumable name uses the same source baseline rule.
+
+CSB dialogs now load C000 and select the version string for the admitted
+media profile. A synthetic raster test checks the native six-row cells,
+position and colors. Original-dialog image comparison remains open.
+
+The focused A31M handoff passed 439 checks with no failures. Atari passed
+5,476 checks, with 11 failures and 4 skips in the wider original-media run.
+The focused F0352 and Amiga potion checks passed. F31E/J results and remaining
+original-media failures are tracked separately below. These checks do not
+establish complete interactive parity.
+
 ## CSB Atari ST palette expansion (2026-12-19)
 
 The Atari ST presentation now expands native three-bit channels using the
