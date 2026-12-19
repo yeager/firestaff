@@ -23,13 +23,20 @@ int main(void)
         !(engine = nexus_v1_launcher_get_engine())) {
         fputs("Launcher initialization failed\n", stderr); goto done;
     }
-    if (!nexus_v1_launcher_set_gameplay_provider(nexus_v1_gameplay_capture_source_provide, source) ||
-        nexus_v1_champion_recruit(&engine->champions, 0) < 0) {
-        fputs("Provider or champion setup failed\n", stderr); goto done;
+    if (!nexus_v1_launcher_set_gameplay_provider(nexus_v1_gameplay_capture_source_provide, source)) {
+        fputs("Provider setup failed\n", stderr); goto done;
     }
     if (!nexus_v1_launcher_start_retail_new_game(&start) ||
         !nexus_viewport_source_scene_ready(engine->viewport)) {
         fputs("Cold-boot scene installation failed\n", stderr); goto done;
+    }
+    if (engine->champions.party_count != 0 ||
+        engine->viewport->source_scene->hud->party_count != 0) {
+        fputs("Cold-boot scene unexpectedly contains party panels\n", stderr); goto done;
+    }
+    if (nexus_v1_champion_recruit(&engine->champions, 0) < 0 ||
+        !nexus_v1_champion_activate_new_game_party(&engine->champions)) {
+        fputs("Champion activation failed\n", stderr); goto done;
     }
     before = engine->viewport->source_scene->camera;
     if (nexus_mechanics_push_command(engine->mechanics, NEXUS_CMD_FORWARD) != 0) goto done;
