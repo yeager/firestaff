@@ -4711,3 +4711,15 @@ frames. It does not measure the actual SDL presentation cadence.
 The F0342 panel now accepts ordinary junk with the source consumable slot
 bit and prints its attribute and weight. Compass, water and champion-bones
 special cases remain separate. The focused panel test passes on trv2.
+
+## F31 center-door native geometry, 2026-12-19
+
+F31 center-door blits now use C696's native zone coordinates, source offsets
+and clipping for each opening state. Both original language editions confirm
+the 44x38, 64x61 and 96x88 panel dimensions. The phase-3 test covers the
+closed, destroyed, vertical and horizontal plans at each depth.
+
+F31 side-door horizontal halves now use the source shifts and destinations.
+The shared viewport uses native C718..C734 origins for F31 frames and draws
+both D3 side-frame halves. Focused tests cover the 15 frame origins and both
+side-door orientations. Original CDATA/CJDATA graphics dimensions match.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Use native F31 door-frame and panel geometry and opening offsets.
+
 - Restore CSB Amiga consumable junk descriptions.
 
 - Correct CSB F31 D0C frame layering and Amiga armour descriptions.

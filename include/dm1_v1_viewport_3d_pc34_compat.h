@@ -1,6 +1,9 @@
 #ifndef FIRESTAFF_DM1_V1_VIEWPORT_3D_PC34_COMPAT_H
 #define FIRESTAFF_DM1_V1_VIEWPORT_3D_PC34_COMPAT_H
 
+int dm1_viewport_3d_f31_door_frame_origin_pc34(
+    const int *frame, int *out_x, int *out_y);
+
 /*
  * DM1 V1 Viewport 3D Wall Rendering Pipeline — pc34 compat layer.
  *

@@ -213,16 +213,72 @@ static int csb_v1_viewport_f31_flip_door_panel_pc34(
     return 1;
 }
 
+/* F31 C696 C3730..39/C3760..69/C3790..99, relative to
+ * C132/C135/C138 and clipped to C126/C127/C128. F0111 draws the
+ * first horizontal half with a half-width source shift, then F0791
+ * draws the second half from source X zero. These zones differ from
+ * the PC G0180/G0183/G0186 frame tables. */
+int csb_v1_viewport_f31_center_door_blits_pc34(
+    int depth, int state, int vertical, int width, int height,
+    DM1_CenterDoorBlitPc34 out[2])
+{
+    static const int vertical_offsets[3][3] = {
+        {22, 44, 66}, {16, 31, 46}, {10, 20, 30}
+    };
+    static const struct {
+        int x, y, width, height, horizontal_step;
+    } zones[] = {
+        {64, 15, 96, 88, 12},
+        {80, 24, 64, 61, 8},
+        {90, 29, 44, 38, 6}
+    };
+    int x, y, w, h, visible, clipped_height;
+    if (!out || depth < 0 || depth > 2 || state < 1 || state > 5)
+        return 0;
+    x = zones[depth].x;
+    y = zones[depth].y;
+    w = zones[depth].width;
+    h = zones[depth].height;
+    if (width != w || height != h) return 0;
+    /* C3790 starts one pixel below its parent. C3730 does likewise;
+     * C3760 starts at the parent origin. Parent height clips D1/D2. */
+    if (state >= 4) {
+        out[0] = (DM1_CenterDoorBlitPc34){
+            248 - depth, 0, 0, x, y + (depth != 1), w,
+            depth == 0 ? 86 : depth == 1 ? 59 : 38};
+        return 1;
+    }
+    if (vertical) {
+        visible = vertical_offsets[depth][state - 1] + 1;
+        out[0] = (DM1_CenterDoorBlitPc34){
+            248 - depth, 0, h - visible, x, y, w, visible};
+        return 1;
+    }
+    visible = zones[depth].horizontal_step * state + 1;
+    clipped_height = depth == 0 ? 87 : depth == 1 ? 59 : 38;
+    out[0] = (DM1_CenterDoorBlitPc34){
+        248 - depth, w - visible, 0, x, y, visible, clipped_height};
+    {
+        int right_x = x + w - zones[depth].horizontal_step * state +
+            (depth == 2 ? 4 : 0);
+        out[1] = (DM1_CenterDoorBlitPc34){
+            248 - depth, 0, 0, right_x, y, x + w - right_x, clipped_height};
+    }
+    /* C3734..36 and C3764..66 have right anchors without the extra
+     * pixel. Their second halves are clipped at the right parent edge. */
+    return 2;
+}
+
 static int csb_v1_viewport_draw_f31_door_panel_pc34(
     CSB_V1_ViewportConfig *cfg, const uint8_t *door_record,
     int door_state, int view_index)
 {
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
-    DM1_CenterDoorHostMaterialReceiptPc34 material;
+    DM1_CenterDoorBlitPc34 blits[2];
     const uint8_t *panel_pixels = NULL;
     int panel_width = 0, panel_height = 0;
-    int plan_depth, graphic_depth, panel_graphic, written = 0, i;
+    int plan_depth, graphic_depth, panel_graphic, written = 0, i, count;
     int door_set, random4 = 0, flip_mask, consumed = 0;
     uint16_t door_word;
     uint8_t composed_panel[96 * 88];
@@ -243,16 +299,16 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         dungeon->map_door_set1[runtime->current_level],
         door_word, graphic_depth);
     if (!csb_v1_viewport_door_graphic_index_valid_pc34(
-            panel_graphic, graphic_depth) ||
-        !dm1_v1_center_door_host_material_receipt_pc34(
-            plan_depth, door_state, (door_word & 0x0020u) != 0u,
-            panel_graphic, &material) ||
-        material.frameCount < 0 || material.frameCount > material.blitCount ||
-        material.blitCount > DM1_CENTER_DOOR_HOST_MATERIAL_MAX_BLITS) return 0;
-    if (material.panelVisible &&
-        !cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
-            panel_graphic, &panel_pixels, &panel_width, &panel_height)) return 0;
-    if (material.panelVisible) {
+            panel_graphic, graphic_depth)) return 0;
+    if (door_state == 0) return 0;
+    if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+            panel_graphic, &panel_pixels, &panel_width, &panel_height) ||
+        !panel_pixels) return 0;
+    count = csb_v1_viewport_f31_center_door_blits_pc34(
+        plan_depth, door_state, (door_word & 0x0020u) != 0u,
+        panel_width, panel_height, blits);
+    if (count <= 0) return 0;
+    {
         if (!csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
                 door_state, plan_depth, panel_pixels, panel_width, panel_height,
                 composed_panel, 1)) return 0;
@@ -268,7 +324,7 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         door_set, door_state, random4, &consumed);
     if (flip_mask < 0 || consumed != (door_set == 3 && door_state != 0))
         return 0;
-    if (material.panelVisible) {
+    {
         /* F0111 flips the ordinary ornament with the panel, then
          * applies the eye and destroyed masks in their original positions. */
         if (!csb_v1_viewport_f31_flip_door_panel_pc34(
@@ -277,8 +333,8 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
                 door_state, plan_depth, composed_panel, panel_width, panel_height,
                 composed_panel, 6)) return 0;
     }
-    for (i = material.frameCount; i < material.blitCount; ++i) {
-        const DM1_CenterDoorBlitPc34 *blit = &material.blits[i];
+    for (i = 0; i < count; ++i) {
+        const DM1_CenterDoorBlitPc34 *blit = &blits[i];
         int y;
         if (!panel_pixels || blit->srcX < 0 || blit->srcY < 0 ||
             blit->width <= 0 || blit->height <= 0 ||
@@ -314,7 +370,7 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
  * destroyed doors, +state for vertical openings, and +state/+state+3
  * for horizontal halves. The latter uses F0635's half-width input and
  * F0654's additional source/destination shift. CDATA and CJDATA agree. */
-static int csb_v1_viewport_f31_side_door_blits_pc34(
+int csb_v1_viewport_f31_side_door_blits_pc34(
     int right, int state, int vertical, int width, int height,
     DM1_SideDoorBlitPc34 out[2])
 {
@@ -340,10 +396,10 @@ static int csb_v1_viewport_f31_side_door_blits_pc34(
     /* C3724..26/C3744..46, type 2, right anchors 6,12,18. */
     out[0] = (DM1_SideDoorBlitPc34){
         0, half - 1 - 6 * state + half, 0,
-        (right ? 150 : 30) + half, 29, 6 * state + 1, height};
+        right ? 150 : 30, 29, 6 * state + 1, height};
     /* C3727..29/C3747..49, type 1, left anchors 42,36,30. */
     out[1] = (DM1_SideDoorBlitPc34){
-        0, half, 0, (right ? 198 : 78) - 6 * state, 29, 6 * state - 4, height};
+        0, 0, 0, (right ? 198 : 78) - 6 * state, 29, 6 * state - 4, height};
     return 2;
 }
 
