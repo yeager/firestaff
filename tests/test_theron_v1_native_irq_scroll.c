@@ -1885,6 +1885,14 @@ static void check_foreground_record_chain(FILE *f,bool jp)
         assert(cycles);
     }
     assert(cpu.pc==(jp ? 0x5080 : 0x5073) && cpu.sp==0xe2 && (cpu.p&1));
+    /* The next JSR tests the following pointer, then advances the selected
+     * record. The nonzero count takes the branch past the nested call. */
+    cd[base+0xf97]=2;
+    for (unsigned k=0;k<64 && cpu.pc!=(jp ? 0x5118 : 0x50e6);k++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles);
+    }
+    assert(cpu.pc==(jp ? 0x5118 : 0x50e6) && cpu.sp==0xe0 && cd[base+0xf97]==1);
     cpu=(TheronV1ColdCpu){.pc=jp ? 0x507e : 0x5071,.sp=0xe2,.p=0};
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==(jp ? 0x5085 : 0x5078) && cycles==4);

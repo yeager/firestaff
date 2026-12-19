@@ -1737,7 +1737,8 @@ static TheronV1LoadedEntryResult loaded_loop_record_test_last(
     uint16_t base=jp ? 0x50df : 0x50b3, caller=jp ? 0x503a : 0x5033;
     bool returning=cpu->pc>=caller && cpu->pc<=caller+3u;
     unsigned depth=returning ? 0u : 2u;
-    if ((!returning && !dir_frame(b,cpu->sp,0,(uint16_t)(caller+2u))) ||
+    if ((!returning && !dir_frame(b,cpu->sp,0,(uint16_t)(caller+2u)) &&
+         !dir_frame(b,cpu->sp,0,jp ? 0x5082 : 0x5075)) ||
         !loaded_loop_record_parent(b,cpu->sp,depth,jp))
         return THERON_LOADED_ENTRY_INVALID;
     const uint8_t *code=jp ? jp_code : us_code;
@@ -1812,7 +1813,8 @@ static TheronV1LoadedEntryResult loaded_loop_record_increment(
         if (!loaded_loop_record_parent(b,cpu->sp,2,jp))
             return THERON_LOADED_ENTRY_INVALID;
     } else if ((!last && !dir_frame(b,cpu->sp,0,jp ? 0x50dc : 0x50b0)) ||
-        !dir_frame(b,cpu->sp,2,last ? (jp ? 0x503c : 0x5035) : (jp ? 0x5037 : 0x5030)) ||
+        !(dir_frame(b,cpu->sp,2,last ? (jp ? 0x503c : 0x5035) : (jp ? 0x5037 : 0x5030)) ||
+          dir_frame(b,cpu->sp,2,last ? (jp ? 0x5082 : 0x5075) : (jp ? 0x507d : 0x5070))) ||
         !loaded_loop_record_parent(b,cpu->sp,4,jp))
         return THERON_LOADED_ENTRY_INVALID;
     const uint8_t *code=jp ? jp_code : us_code;
@@ -2950,6 +2952,30 @@ static TheronV1LoadedEntryResult loaded_loop_record_retry_first(
         if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi)) return THERON_LOADED_ENTRY_INVALID;
         c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
     } else return THERON_LOADED_ENTRY_INVALID;
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+/* Continue the two calls and jump in the retry tail. */
+static TheronV1LoadedEntryResult loaded_loop_record_retry_work(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    static const uint8_t jc[]={0x20,0xdf,0x50,0x90,0x00,0x20,0x11,0x51,0x4c,0x23,0x50};
+    static const uint8_t uc[]={0x20,0xb3,0x50,0x90,0x00,0x20,0xdf,0x50,0x4c,0x1c,0x50};
+    uint16_t base=jp ? 0x5080 : 0x5073;
+    if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[3]!=0x68 || !loaded_loop_record_parent(b,cpu->sp,0,jp) ||
+        !loaded_cd_code_matches(b,base,jp ? jc : uc,sizeof jc))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned off=(uint16_t)(c.pc-base),n;
+    if (off==0u || off==5u) {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=off==0u ? (jp ? 0x50df : 0x50b3) : (jp ? 0x5111 : 0x50df);
+        n=7;
+    } else if (off==3u) { c.pc+=2; n=(c.p&1u) ? 2 : 4; }
+    else if (off==8u) { c.pc=jp ? 0x5023 : 0x501c; n=4; }
+    else return THERON_LOADED_ENTRY_INVALID;
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 /* Retry after the first comparison. The two BSRs retain the foreground
@@ -12424,14 +12450,17 @@ static TheronV1LoadedEntryResult loaded_record_advance_selected(
     uint16_t base=jp ? 0x5111 : 0x50df;
     if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[3]!=0x68 ||
-        !dir_frame(b,cpu->sp,0,jp ? 0x50b0 : 0x5090) ||
+        (!dir_frame(b,cpu->sp,0,jp ? 0x50b0 : 0x5090) &&
+         !dir_frame(b,cpu->sp,0,jp ? 0x5087 : 0x507a)) ||
         !loaded_cd_code_matches(b,base,jp ? jc : uc,jp ? sizeof jc : sizeof uc))
         return THERON_LOADED_ENTRY_INVALID;
     /* The exhausted-count retry and the earlier selected-record call
      * share this helper, but retain different outer return words. */
-    bool retry=dir_frame(b,cpu->sp,2,jp ? 0x5075 : 0x5068);
+    bool retry=dir_frame(b,cpu->sp,2,jp ? 0x5075 : 0x5068) ||
+        dir_frame(b,cpu->sp,0,jp ? 0x5087 : 0x507a);
     if (retry) {
-        if (!loaded_loop_record_parent(b,cpu->sp,4,jp))
+        if (!loaded_loop_record_parent(b,cpu->sp,
+            dir_frame(b,cpu->sp,0,jp ? 0x5087 : 0x507a) ? 2u : 4u,jp))
             return THERON_LOADED_ENTRY_INVALID;
     } else if (!dir_frame(b,cpu->sp,2,jp ? 0x5032 : 0x502b) ||
         !dir_frame(b,cpu->sp,4,jp ? 0x58d4 : 0x585a) ||
@@ -17565,9 +17594,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return loaded_record_selected_nested(b,cpu,cycles,cpu->pc>=0x512au);
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
         bool jp=cpu->pc>=0x5111u && cpu->pc<=0x5129u &&
-            dir_frame(b,cpu->sp,0,0x50b0);
+            (dir_frame(b,cpu->sp,0,0x50b0) || dir_frame(b,cpu->sp,0,0x5087));
         bool us=cpu->pc>=0x50dfu && cpu->pc<=0x50f4u &&
-            dir_frame(b,cpu->sp,0,0x5090);
+            (dir_frame(b,cpu->sp,0,0x5090) || dir_frame(b,cpu->sp,0,0x507a));
         if (jp || us) return loaded_record_advance_selected(b,cpu,cycles,jp);
         jp=(cpu->pc==0x50b1u || cpu->pc==0x50b3u || cpu->pc==0x50b4u) &&
             dir_frame(b,cpu->sp,0,0x5032);
@@ -18948,12 +18977,12 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (cpu && b && b->mpr[3]==0x68) {
         bool jp=(((cpu->pc==0x50cau || cpu->pc==0x50cbu ||
                    (cpu->pc>=0x50dfu && cpu->pc<=0x50f3u)) &&
-                  dir_frame(b,cpu->sp,0,0x503c)) ||
+                  (dir_frame(b,cpu->sp,0,0x503c) || (dir_frame(b,cpu->sp,0,0x5082) && loaded_loop_record_parent(b,cpu->sp,2,true)))) ||
                  (cpu->pc>=0x503au && cpu->pc<=0x503du &&
                   (dir_frame(b,cpu->sp,0,0x58d4) || dir_frame(b,cpu->sp,0,0x5971))));
         bool us=(((cpu->pc==0x50a4u || cpu->pc==0x50a5u ||
                    (cpu->pc>=0x50b3u && cpu->pc<=0x50c1u)) &&
-                  dir_frame(b,cpu->sp,0,0x5035)) ||
+                  (dir_frame(b,cpu->sp,0,0x5035) || (dir_frame(b,cpu->sp,0,0x5075) && loaded_loop_record_parent(b,cpu->sp,2,false)))) ||
                  (cpu->pc>=0x5033u && cpu->pc<=0x5036u &&
                   (dir_frame(b,cpu->sp,0,0x585a) || dir_frame(b,cpu->sp,0,0x58f7))));
         if (jp || us) return loaded_loop_record_test_last(b,cpu,cycles,jp);
@@ -18964,6 +18993,13 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         bool us=cpu->pc>=0x507eu && cpu->pc<=0x5084u &&
             (dir_frame(b,cpu->sp,0,0x50b0) || dir_frame(b,cpu->sp,0,0x50bf));
         if (jp || us) return loaded_loop_record_increment(b,cpu,cycles,jp);
+    }
+    if (cpu && b && b->mpr[3]==0x68) {
+        bool jp=cpu->pc>=0x5080u && cpu->pc<=0x5088u &&
+            loaded_loop_record_parent(b,cpu->sp,0,true);
+        bool us=cpu->pc>=0x5073u && cpu->pc<=0x507bu &&
+            loaded_loop_record_parent(b,cpu->sp,0,false);
+        if (jp || us) return loaded_loop_record_retry_work(b,cpu,cycles,jp);
     }
     if (cpu && b && b->mpr[3]==0x68) {
         bool jp=((cpu->pc>=0x5078u && cpu->pc<=0x507eu &&
