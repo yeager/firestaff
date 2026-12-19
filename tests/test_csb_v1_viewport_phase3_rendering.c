@@ -4606,6 +4606,61 @@ static void test_native_d0c_ceiling_pit(void)
     }
 }
 
+static int test_d0c_order_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t frame[32 * 123];
+    static const uint8_t pit[] = {7};
+    (void)user;
+    if (index == 86) {
+        memset(frame, 8, sizeof(frame));
+        *pixels = frame;
+        *width = 32;
+        *height = 123;
+    } else if (index == 56) {
+        *pixels = pit;
+        *width = *height = 1;
+    } else return 0;
+    return 1;
+}
+
+static int test_d0c_order_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    (void)user;
+    if (graphic != 56 || zone != 861 || width != 1 || height != 1) return 0;
+    /* Deliberately overlap the D0C frame to expose the layer order. */
+    *x = 96;
+    *y = 19;
+    return 1;
+}
+
+static void test_fmtowns_d0c_frame_after_side_pit(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime = {0};
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[3 * 7 + 3] = 0x90;
+    aspects[3 * 7 + 3] = 16; /* C16 door side */
+    grid[3 * 7 + 2] = 0x48;
+    aspects[3 * 7 + 2] = 2;  /* D0L open pit */
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d0c_order_graphic;
+    cfg.floor_pit_geometry_callback = test_d0c_order_geometry;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("fmtowns.d0c.frame_over_d0l_pit", screen[19 * 320 + 96], 8);
+}
+
 static void test_native_d0c_door_ceiling(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -11298,6 +11353,7 @@ int main(void)
     test_native_d2c_ceiling_before_explosion();
     test_native_d2c_explosion_zones();
     test_native_d2c_ceiling_before_projectile();
+    test_fmtowns_d0c_frame_after_side_pit();
     test_native_d0c_door_ceiling();
     test_native_empty_d0_side_teleporters();
     test_native_d0_wall_teleporter();

@@ -15858,7 +15858,8 @@ int m11_csb_draw_amiga_object_description(
         !profile->runtime.object_name_table_valid) return 0;
     thing = state->v1ObjectDescriptionThing;
     if (thing != DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) ||
-        (THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
+        (THING_GET_TYPE(thing) != THING_TYPE_ARMOUR &&
+         THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
          THING_GET_TYPE(thing) != THING_TYPE_POTION)) return 0;
     icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
     if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
@@ -15884,6 +15885,23 @@ int m11_csb_draw_amiga_object_description(
             : snprintf(formatted_name, sizeof(formatted_name), "%.*s %s", 8, champ->Name, name);
         if (n <= 0 || (size_t)n >= sizeof(formatted_name)) return 0;
         name = formatted_name;
+    } else if (THING_GET_TYPE(thing) == THING_TYPE_ARMOUR) {
+        /* PANEL.C F0342 and F0336 list BROKEN before CURSED. */
+        int size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            profile->runtime.dungeon_handle, thing, NULL, NULL, &size);
+        if (!record || size < 4) return 0;
+        unsigned word = (unsigned)record[2] | ((unsigned)record[3] << 8);
+        int broken = (word & 0x2000u) != 0, cursed = (word & 0x0100u) != 0;
+        if (broken || cursed) {
+            const char *b = english ? "BROKEN" : csb_v1_runtime_language_text_c700(&profile->runtime, 28u);
+            const char *c = english ? "CURSED" : csb_v1_runtime_language_text_c700(&profile->runtime, 29u);
+            const char *and = english ? " AND " : csb_v1_runtime_language_text_c700(&profile->runtime, 30u);
+            if ((broken && !b[0]) || (cursed && !c[0]) || (broken && cursed && !and[0])) return 0;
+            n = snprintf(detail_text, sizeof(detail_text), "(%s%s%s)",
+                broken ? b : "", broken && cursed ? and : "", cursed ? c : "");
+            if (n <= 0 || (size_t)n >= sizeof(detail_text)) return 0;
+        }
     } else if (THING_GET_TYPE(thing) == THING_TYPE_POTION) {
         /* PANEL.C F0342 excludes the water flask from the priest power glyph.
          * The potion's third byte retains its power even for an empty flask. */

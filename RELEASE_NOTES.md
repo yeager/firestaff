@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct CSB F31 D0C frame layering and Amiga armour descriptions.
+- Add CSB Atari source-clock tests across display refresh rates.
+
 - Correct CSB F31 ceiling order and Atari animation blit bounds.
 
 - Select the native A33/A35 CSB replacement-palette table.

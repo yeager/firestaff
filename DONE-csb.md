@@ -4688,3 +4688,20 @@ F31 ceiling pits now follow square order even when the separate thing pass
 cannot be inlined. The viewport test checks overlapping distant and near
 layers. Atari ANIM.C opcode 6 now uses the destination box and source origin
 in source order. The animation test also supports original IMG1 media.
+
+## Atari intro decoder comparison, 2026-12-19
+
+An independent local ReDMCSB-based interpreter matched the complete indexed
+320x200 raster and all 16 palette entries for VBLs 9 through 2642 of the
+original ANIMATE.SCR/DAT after the blit fix. All 17 original images also
+matched independent IMG2 expansion. Original media remains outside Git.
+This comparison does not verify SDL presentation cadence.
+
+F31 CDATA and CJDATA independently confirm C728 placement at (96,0) for
+G086 and C736's source offset for G041. The existing geometry matches both
+originals. The C736 composition was compared pixel by pixel locally.
+
+F31 D0C door-side frames now compose after the D0 side squares, as in
+F0127/F0128. A synthetic overlap regression detects the old ordering.
+The Atari source clock test exercises 50–144 Hz host timestamps and skipped
+frames. It does not measure the actual SDL presentation cadence.

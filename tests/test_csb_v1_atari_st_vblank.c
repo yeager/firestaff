@@ -27,11 +27,48 @@ static void original_handler(void *context)
     }
 }
 
+static int check_pal_cadence(unsigned display_hz)
+{
+    CSB_V1_AtariStVBlank vblank;
+    TestState state = { &vblank, 0u, 0u, 0 };
+    uint32_t previous_ms = 0u;
+    uint16_t remainder = 0u;
+    unsigned frame;
+
+    csb_v1_atari_st_vblank_init(&vblank, palette_start, original_handler, &state);
+    /* Feed simulated SDL millisecond timestamps to the source clock.
+     * Skipped host frames must leave the same number of PAL interrupts. */
+    for (frame = 1u; frame <= display_hz * 10u; ++frame) {
+        uint32_t now_ms;
+        if (frame % 23u == 0u && frame != display_hz * 10u) continue;
+        now_ms = (uint32_t)((uint64_t)frame * 1000u / display_hz);
+        csb_v1_atari_st_vblank_advance_ms(&vblank, &remainder,
+                                         now_ms - previous_ms);
+        previous_ms = now_ms;
+        if (vblank.received_count != now_ms / 20u ||
+            remainder != (now_ms % 20u) * 50u) return 0;
+    }
+    return previous_ms == 10000u && remainder == 0u &&
+        vblank.received_count == 500u && state.palette_calls == 500u &&
+        state.original_calls == 500u;
+}
+
 int main(void)
 {
     CSB_V1_AtariStVBlank vblank;
     TestState state = { &vblank, 0u, 0u, 1 };
     uint16_t remainder = 0u;
+
+    {
+        static const unsigned display_rates[] = {50u, 60u, 70u, 120u, 144u};
+        for (size_t i = 0; i < sizeof(display_rates) / sizeof(display_rates[0]); ++i) {
+            if (!check_pal_cadence(display_rates[i])) {
+                fprintf(stderr, "Atari PAL cadence failed at %u Hz display rate\n",
+                        display_rates[i]);
+                return 1;
+            }
+        }
+    }
 
     {
         /* ST channel values 0..7 become STE nibbles 0,2,..14 in

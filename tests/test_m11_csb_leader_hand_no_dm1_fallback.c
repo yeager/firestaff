@@ -931,6 +931,48 @@ static void check_amiga_object_description(void)
             }
         }
     }
+    /* F0342/F0336 draw armour attributes in BROKEN, CURSED order. */
+    {
+        unsigned short armour = THING_TYPE_ARMOUR << 10;
+        int armour_icon;
+        DM1_V1_ObjectIconSourceZonePc34 zone;
+        profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        dungeon.thing_type_counts[THING_TYPE_ARMOUR] = 1;
+        dungeon.thing_data_bases[THING_TYPE_ARMOUR] = 32;
+        write_u16(raw + 34, 0);
+        armour_icon = csb_v1_runtime_object_icon_index(&profile->runtime, armour);
+        check(armour_icon >= 0, "resolve native armour icon");
+        if (armour_icon >= 0 && dm1_v1_object_icon_source_zone_pc34(armour_icon, &zone)) {
+            int w = zone.x + zone.w, h = zone.y + zone.h;
+            unsigned char *atlas = malloc((size_t)w * (size_t)h);
+            if (atlas) {
+                memset(atlas, 6, (size_t)w * (size_t)h);
+                check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader,
+                    zone.graphic_index, atlas, w, h), "install armour atlas");
+                free(atlas);
+            }
+            strcpy(profile->runtime.object_names[armour_icon], "ARMOUR");
+            profile->runtime.party_state.LeaderHandThing = armour;
+            view->leaderHandThing = view->v1ObjectDescriptionThing = armour;
+            font['B'] = font['C'] = 0x08;
+            check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
+                  "install armour attribute glyphs");
+            for (unsigned flags = 0; flags < 4; ++flags) {
+                write_u16(raw + 34, ((flags & 1u) ? 0x2000u : 0u) |
+                                     ((flags & 2u) ? 0x0100u : 0u));
+                memset(frame, 0xee, sizeof(frame));
+                check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+                      frame[116*320+108] == 13 &&
+                      (flags == 0 ? frame[123*320+108] != 13 :
+                       frame[116*320+115] == 13 &&
+                       frame[123*320+108+(flags == 3 ? 1 : 0)] == 13) &&
+                      (flags != 3 || (frame[116*320+115] == 13 &&
+                                      frame[123*320+109] == 13 &&
+                                      frame[130*320+108] == 13)),
+                      "F0342 armour attributes and weight");
+            }
+        }
+    }
     /* F0342 adds the priest power glyph except for C163 and prints
      * F0336's consumable attribute before the F0335 weight. */
     {

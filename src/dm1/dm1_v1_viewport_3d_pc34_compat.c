@@ -2749,7 +2749,8 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         int d0c_element = state->dungeon_aspect_grid ? d0c_cell :
             dm1_viewport_3d_classify_grid_cell(d0c_cell);
 
-        if (d0c_element == DM1_VP_ELEMENT_DOOR_SIDE) {
+        if (!state->fmtowns_background_parity &&
+            d0c_element == DM1_VP_ELEMENT_DOOR_SIDE) {
             if (state->event73_count_thieves_eye > 0) {
                 (void)dm1_viewport_3d_draw_source_d0c_thieves_eye_door_frame(state);
             } else {
@@ -2816,12 +2817,24 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_resolve_relative_map_xy(
                 state->party_direction, step->rel_depth, step->rel_lateral,
                 state->party_map_x, state->party_map_y, &d0c_x, &d0c_y);
-            dm1_viewport_3d_notify_pre_square_draw(
-                state, step->square, step->rel_depth, step->rel_lateral);
             d0c_cell = dm1_viewport_3d_get_dungeon_element(
                 state, d0c_x, d0c_y);
             d0c_element = state->dungeon_aspect_grid ? d0c_cell :
                 dm1_viewport_3d_classify_grid_cell(d0c_cell);
+            /* F31 F0128 calls F0127 after both D0 side squares.
+             * F0127:8185-8240 draws the door-side frame here, before
+             * F0115, so it covers the earlier side-square layers. */
+            if (state->fmtowns_background_parity &&
+                d0c_element == DM1_VP_ELEMENT_DOOR_SIDE) {
+                if (state->event73_count_thieves_eye > 0) {
+                    (void)dm1_viewport_3d_draw_source_d0c_thieves_eye_door_frame(state);
+                } else {
+                    (void)dm1_viewport_3d_draw_source_door_frame(
+                        state, 86, dm1_v1_g0172_table_pc34(), 0);
+                }
+            }
+            dm1_viewport_3d_notify_pre_square_draw(
+                state, step->square, step->rel_depth, step->rel_lateral);
             /* F0127 DUNVIEW.C:8241-8271 draws the left native stair
              * bitmap twice, flipping the right half. C696 owns placement. */
             if (d0c_element == DM1_VP_ELEMENT_STAIRS_FRONT &&
