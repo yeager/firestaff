@@ -410,6 +410,27 @@ int main(void)
         return 1;
     }
     wl16(command + 4, 1U << 3);
+    {
+        static const unsigned modes[] = {1U, 4U, 0x0100U, 0x1000U, 0x8000U};
+        size_t mode;
+        for (mode = 0; mode < sizeof(modes) / sizeof(modes[0]); ++mode) {
+            wl16(command + 4, (1U << 3) | modes[mode]);
+            if (!nexus_v1_vdp1_capture_composite_mode1(
+                    &framebuffer, &input, &receipt) || receipt.renderer_permitted) {
+                fprintf(stderr, "FAIL: unsupported VDP1 operation permitted\n");
+                return 1;
+            }
+        }
+        wl16(command + 4, 1U << 3);
+        wl16(command, 0x1012U);
+        if (!nexus_v1_vdp1_capture_composite_mode1(
+                &framebuffer, &input, &receipt) || receipt.renderer_permitted) {
+            fprintf(stderr, "FAIL: unimplemented VDP1 flip permitted\n");
+            return 1;
+        }
+        wl16(command, 0x1002U);
+        framebuffer = before_failed_replay;
+    }
     /* The RGBA lane resolves each command through its own authenticated
      * palette before drawing the next command. Reusing palette slot zero
      * must not recolor pixels from the earlier command. */

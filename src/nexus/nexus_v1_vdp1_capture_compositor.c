@@ -650,7 +650,11 @@ int nexus_v1_vdp1_capture_composite_mode1(
         input->capture_allow_zero_pixel_command;
     /* Source-row scanning cannot model VDP1's resampling and direction when
      * an end code is encountered. Keep that result capture-only. */
-    receipt.renderer_permitted = receipt.written_pixels > 0 && !source_has_end_code;
+    receipt.renderer_permitted = receipt.written_pixels > 0 && !source_has_end_code &&
+        /* This indexed preview does not implement these hardware operations.
+         * Their captured pixels remain useful as a diagnostic only. */
+        !(command.control & UINT16_C(0x0030)) &&
+        !(command.draw_mode & UINT16_C(0x9107));
     if (receipt.valid) *framebuffer = *working;
     free(working);
     *out_receipt = receipt;
