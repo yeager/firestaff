@@ -1179,6 +1179,64 @@ static void check_amiga_message_area(void)
     free(runtime);
 }
 
+/* F0304 calls F0051 and each F0047 fragment separately. Synthetic C700
+ * strings exercise a wrap near a fragment boundary without original data. */
+static void check_amiga_level_message_fragments(void)
+{
+    static const char prefix[] = "A A A A A A A A A A A A A A A A A A A A A A A ";
+    static const char suffix[] = " LEVEL!";
+    CSB_V1_RuntimeProfile *runtime = calloc(1, sizeof(*runtime));
+    CSB_AmigaMessageArea expected;
+    uint8_t font[768];
+    unsigned waited = 0, fragment_wait = 0;
+    CSB_V1_Champion *champion;
+    int ok;
+    check(runtime != NULL, "allocate Amiga level-message runtime");
+    if (!runtime) return;
+    for (size_t i = 0; i < sizeof(font); ++i) font[i] = (uint8_t)(i * 37u + 19u);
+    csb_v1_runtime_init(runtime, NULL);
+    runtime->variant_id = CSB_V1_VARIANT_AMIGA31_MULTI;
+    runtime->party_state_valid = 1;
+    runtime->champion_count = runtime->party_state.ChampionCount = 1;
+    runtime->game_time = 200;
+    runtime->csbwin_last_monster_attack_time = 190;
+    runtime->csbwin_random_seed_valid = 1;
+    runtime->csbwin_random_seed = 0x12345678u;
+    runtime->language_text_count = 65;
+    runtime->language_text_offsets[63] = 0;
+    runtime->language_text_offsets[64] = sizeof(prefix);
+    memcpy(runtime->language_text_bytes, prefix, sizeof(prefix));
+    memcpy(runtime->language_text_bytes + sizeof(prefix), suffix, sizeof(suffix));
+    champion = &runtime->party_state.Champions[0];
+    champion->SkillExperienceValid = 1;
+    strcpy(champion->Name, "A B C D");
+    champion->SkillExperience[1] = champion->SkillExperience[10] = 490;
+    champion->MaximumHealth = champion->MaximumStamina = 100;
+    champion->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_MAX] = 50;
+    champion->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_MAX] = 50;
+    ok = csb_v1_runtime_bind_amiga_message_font(runtime, font, sizeof(font));
+    check(ok, "bind Amiga level-message font");
+    csb_amiga_message_init(&expected);
+    const char *fragments[] = { "\n", prefix, "A B C D", suffix };
+    const uint8_t colors[] = { 0, 7, 7, 7 };
+    for (size_t i = 0; i < sizeof(fragments) / sizeof(fragments[0]); ++i) {
+        fragment_wait = 0;
+        ok = csb_amiga_message_print(&expected, font, sizeof(font), fragments[i],
+                                     colors[i], 200, &fragment_wait);
+        check(ok, "render source F0304 fragment");
+        waited += fragment_wait;
+    }
+    check(csb_v1_runtime_add_skill_experience_pc34(runtime, 0, 10, 8) == 1,
+          "trigger Amiga F0304 level announcement");
+    check(runtime->csb_party_text_rows_receipt.amiga_bound &&
+          runtime->csb_party_text_rows_receipt.amiga_waited_vblanks == waited &&
+          memcmp(&runtime->csb_party_text_rows_receipt.amiga_area,
+                 &expected, sizeof(expected)) == 0,
+          "Amiga F0304 preserves separate F0051 and F0047 fragments");
+    csb_v1_runtime_cleanup(runtime);
+    free(runtime);
+}
+
 static void check_amiga_message_clock(void)
 {
     M11_GameViewState *view = calloc(1, sizeof(*view));
@@ -1260,6 +1318,7 @@ int main(void)
     check_atari_message_area();
     check_amiga_message_area();
     check_amiga_message_clock();
+    check_amiga_level_message_fragments();
     check_csb_message_cell_stride();
     check_atari_inventory_movement_arrows();
     check_amiga_inventory_movement_arrows();
