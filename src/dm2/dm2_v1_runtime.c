@@ -225,6 +225,8 @@ struct DM2_V1_RuntimeState {
     int dungeon_level;
     int view_dir;
     uint32_t leader_hand_object;
+    uint16_t selected_chest_object;
+    uint8_t selected_chest_valid;
     uint32_t champion_inventory_objects[4][30];
     int session_snapshot_valid;
     DM2_V1_SessionState session_snapshot;
@@ -5247,6 +5249,8 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
     g_dm2_runtime.time_of_day_minutes = DM2_TIME_UNKNOWN;
     g_dm2_runtime.dungeon_level = 0;
     g_dm2_runtime.view_dir = 0;  /* North */
+    g_dm2_runtime.selected_chest_valid = 0u;
+    g_dm2_runtime.selected_chest_object = 0xffffu;
     /* The boot profile has already parsed G1 and published its source
      * start pose.  M11's first frame is rendered immediately after this
      * bind, before any map transition can repair a stale default.  Derive
@@ -5266,6 +5270,7 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
         }
     }
     g_dm2_runtime.leader_hand_object = 0u;
+    dm2_v1_runtime_clear_selected_chest();
     memset(g_dm2_runtime.champion_inventory_objects, 0,
            sizeof(g_dm2_runtime.champion_inventory_objects));
     /* GAME_LOAD supplies the squad state.  DUNGEON.DAT supplies the map
@@ -26026,6 +26031,21 @@ int dm2_v1_runtime_set_leader_hand_object(uint32_t object) {
     return 0;
 }
 
+/* SKW_REMOVE_OBJECT_FROM_HAND and SKW_TAKE_OBJECT change the cursor hand,
+ * not the active champion's equipped action hand. Keep that distinction
+ * inside CLICK_ITEM_SLOT while the public setter retains its load/fixture
+ * synchronization contract. */
+static int dm2_runtime_set_cursor_hand_object(DM2_V1_RuntimeState *rt,
+                                               uint32_t object)
+{
+    if (!rt || !rt->session_snapshot_valid || object > 0xffffu ||
+        (object != 0u && object != 0xffffu &&
+         !dm2_v1_record_pool_address(&rt->record_pools, (int16_t)object)))
+        return -1;
+    rt->leader_hand_object = object;
+    return 0;
+}
+
 typedef struct {
     DM2_V1_RuntimeState *runtime;
     int failed;
@@ -26152,7 +26172,7 @@ static int dm2_runtime_click_slot_remove_hand(void *context)
     if (!ctx || !ctx->runtime) return 0;
     item = (uint16_t)dm2_runtime_click_slot_held_item(context);
     actor = dm2_runtime_click_slot_event_hero(context);
-    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+    if (dm2_runtime_set_cursor_hand_object(ctx->runtime, 0xffffu) != 0) {
         ctx->failed = 1;
         return 0;
     }
@@ -26197,7 +26217,7 @@ static void dm2_runtime_click_slot_take_object(
         return;
     }
     actor = dm2_runtime_click_slot_event_hero(context);
-    if (dm2_v1_runtime_set_leader_hand_object((uint16_t)item) != 0 ||
+    if (dm2_runtime_set_cursor_hand_object(ctx->runtime, (uint16_t)item) != 0 ||
         !dm2_runtime_click_item_slot_apply_bonus(
             ctx, actor, (uint16_t)item, -1, 1)) {
         ctx->failed = 1;
@@ -26209,21 +26229,13 @@ static void dm2_runtime_click_slot_equip_item(
 {
     DM2_RuntimeClickItemSlotContext *ctx = context;
     DM2_V1_RuntimeState *rt;
-    int active, hand;
     if (!ctx || !(rt = ctx->runtime) || hero < 0 || hero >=
         rt->source_party.heros_in_party || slot < 0 || slot >= 30 || item < 0) {
         if (ctx) ctx->failed = 1;
         return;
     }
-    active = rt->source_party.curacthero - 1;
-    hand = rt->source_party.curactmode;
-    if (hero == active && slot == hand) {
-        if (dm2_v1_runtime_set_leader_hand_object((uint16_t)item) != 0) {
-            ctx->failed = 1;
-            return;
-        }
-    } else if (dm2_v1_runtime_set_champion_inventory_object(
-                   (uint8_t)hero, (uint8_t)slot, (uint16_t)item) != 0) {
+    if (dm2_v1_runtime_set_champion_inventory_object(
+            (uint8_t)hero, (uint8_t)slot, (uint16_t)item) != 0) {
         ctx->failed = 1;
         return;
     }
@@ -30150,8 +30162,9 @@ static bool dm2_runtime_inventory_icon_item_fits(void *context,
     return fit.result != 0u;
 }
 
-int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
-                                      uint16_t out_items[8])
+static int dm2_runtime_read_chest(uint16_t object_id,
+                                  uint16_t *out_object_id,
+                                  uint16_t out_items[8])
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
@@ -30163,15 +30176,14 @@ int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
     if (!out_items) return 0;
     for (int i = 0; i < 8; ++i) out_items[i] = 0xffffu;
     if (!rt->boot || !rt->record_pools_valid || !rt->record_pools.valid ||
-        rt->leader_hand_object == 0u || rt->leader_hand_object > 0xffffu ||
-        rt->leader_hand_object == 0xffffu ||
-        dm2_v1_record_handle_pool((int16_t)rt->leader_hand_object) != 9 ||
+        object_id == 0u || object_id == 0xffffu ||
+        dm2_v1_record_handle_pool((int16_t)object_id) != 9 ||
         !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
         !(record = dm2_v1_record_pool_address(
-            &rt->record_pools, (int16_t)rt->leader_hand_object)) ||
+            &rt->record_pools, (int16_t)object_id)) ||
         (record[4] & 6u) != 0u ||
         !dm2_v1_skproject_query_cls2_from_record(
-            (uint16_t)rt->leader_hand_object, &rt->record_pools, &cls2,
+            object_id, &rt->record_pools, &cls2,
             &cls2_receipt) || !cls2_receipt.valid ||
         (dm2_v1_query_gdat_entry_data_index(
             loader, 0x14, cls2, 5, 0x40, &data_index) &&
@@ -30187,8 +30199,48 @@ int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
         item = dm2_runtime_record_rd16(rt, record);
     }
     if (item != 0xfffeu) return 0;
-    if (out_object_id) *out_object_id = (uint16_t)rt->leader_hand_object;
+    if (out_object_id) *out_object_id = object_id;
     return 1;
+}
+
+int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
+                                      uint16_t out_items[8])
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (rt->leader_hand_object > 0xffffu) return 0;
+    return dm2_runtime_read_chest((uint16_t)rt->leader_hand_object,
+                                  out_object_id, out_items);
+}
+
+int dm2_v1_runtime_select_chest(uint16_t object_id)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    uint16_t items[8];
+    if (rt->leader_hand_object != object_id ||
+        !dm2_runtime_read_chest(object_id, NULL, items)) return 0;
+    rt->selected_chest_object = object_id;
+    rt->selected_chest_valid = 1u;
+    return 1;
+}
+
+int dm2_v1_runtime_get_selected_chest(uint16_t *out_object_id,
+                                       uint16_t out_items[8])
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!rt->selected_chest_valid) {
+        if (out_object_id) *out_object_id = 0xffffu;
+        if (out_items)
+            for (int i = 0; i < 8; ++i) out_items[i] = 0xffffu;
+        return 0;
+    }
+    return dm2_runtime_read_chest(rt->selected_chest_object,
+                                  out_object_id, out_items);
+}
+
+void dm2_v1_runtime_clear_selected_chest(void)
+{
+    g_dm2_runtime.selected_chest_valid = 0u;
+    g_dm2_runtime.selected_chest_object = 0xffffu;
 }
 
 int dm2_v1_runtime_get_eye_held_chest_icon_source(
