@@ -19,8 +19,8 @@ int csb_v1_atari_f0115_click_bounds_add(
     if (!bounds || view_cell < 0 || view_cell >= 4 ||
         width <= 0 || height <= 0 || left > INT_MAX - width + 1 ||
         top > INT_MAX - height + 1) return 0;
-    right = left + width - 1;
-    bottom = top + height - 1;
+    right = left + (width - 1);
+    bottom = top + (height - 1);
     box = &bounds[view_cell];
     if (!box->valid) {
         box->valid = 1;
