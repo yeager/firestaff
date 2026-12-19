@@ -1272,6 +1272,9 @@ regional marker and advances the same source pointer. Focused tests
 exercise nonempty markers and the nested increment routine.
 The next pair of calls preserves the selector caller while updating the
 indexed pair and entering the source pointer setup routine.
+The source pointer setup and its relative subroutine return are now
+executed through $5025 (JP) or $501E (US). The mapped stage bytes are
+checked in their live bank.
 
 Pausing the native view or opening the graphics popup freezes the host
 deadline clock. Resuming preserves the remaining frame time without
