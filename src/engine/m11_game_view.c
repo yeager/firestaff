@@ -52618,7 +52618,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
     if (state && state->theronNativeFrontend && !state->graphicsPopupActive &&
-        !state->dialogOverlayActive) {
+        !state->dialogOverlayActive && input!=M12_MENU_INPUT_GRAPHICS_POPUP) {
         M11_TheronNativeOwner *owner=m11_theron_native_owner(state);
         if (owner && owner->stopped && input==M12_MENU_INPUT_BACK)
             return M11_GAME_INPUT_RETURN_TO_MENU;

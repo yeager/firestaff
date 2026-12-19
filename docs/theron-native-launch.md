@@ -1267,4 +1267,5 @@ cold start.
 
 Pausing the native view or opening the graphics popup freezes the host
 deadline clock. Resuming preserves the remaining frame time without
-running accumulated frames in a burst.
+running accumulated frames in a burst. The native audio stream pauses
+and resumes with the frame clock.

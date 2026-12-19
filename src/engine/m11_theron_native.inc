@@ -33,7 +33,7 @@ typedef struct {
     M11TheronNativeClock clock;
     uint64_t deadline_ns,native_frames;
     uint8_t open_bus;
-    bool frame_waiting,stopped,debug_game_started;
+    bool frame_waiting,stopped,debug_game_started,stream_paused;
 } M11_TheronNativeOwner;
 
 static bool m11_theron_native_read(void *ctx,uint32_t a,uint8_t *v)
@@ -392,8 +392,22 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
     M11_TheronNativeOwner *o=m11_theron_native_owner(v);
     if (!o || o->stopped) return false;
     uint64_t now=SDL_GetTicksNS();
-    if (!m11_theron_native_clock_update(&o->clock,now,
-            v->pauseReasons || v->graphicsPopupActive)) return false;
+    bool paused=v->pauseReasons || v->graphicsPopupActive;
+    if (o->stream && o->stream_paused!=paused) {
+        bool ok=paused ? SDL_PauseAudioStreamDevice(o->stream) :
+            SDL_ResumeAudioStreamDevice(o->stream);
+        if (ok) {
+            o->stream_paused=paused;
+            if (v->debugMovementTraceEnabled)
+                fprintf(stderr,"firestaff: theron-native-audio paused=%d\n",(int)paused);
+        }
+        else {
+            fprintf(stderr,"Theron: audio pause state unavailable: %s\n",SDL_GetError());
+            SDL_DestroyAudioStream(o->stream);
+            o->stream=NULL;
+        }
+    }
+    if (!m11_theron_native_clock_update(&o->clock,now,paused)) return false;
     theron_v1_native_frontend_debug_input(o->session,v->debugMovementTraceEnabled);
     if (o->frame_waiting) {
         if (now-o->clock.epoch_ns<o->deadline_ns) return false;
