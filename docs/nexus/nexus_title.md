@@ -1126,3 +1126,10 @@ The optional frame 891 test compares all 71,680 standalone N-map indices
 and colors with the native VDP2 tile decoder using the pinned Ymir memory
 and registers. This verifies the unscrolled source plane. Per-line priority
 and final scene composition remain separate.
+
+The same test applies each of the five retail MAPD transfers to a private
+copy of the captured VRAM and CRAM, then compares every visible pixel with
+the corresponding standalone title map through the NBG1 decoder. The other
+four planes use the frame 891 display registers and tile bank as a controlled
+comparison. This does not establish their original frame timing or scroll
+state. The test passes with the Japanese, English and French retail files.

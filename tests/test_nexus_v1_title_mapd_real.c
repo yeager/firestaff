@@ -275,22 +275,39 @@ int main(void)
                     registers_size == 512U &&
                     nexus_v1_dgn_bytes_match_canonical_md5(registers, 512,
                         "7b00dc049b106de6b5fc24edf8532b58")) {
+                    static const int title_frames[NEXUS_V1_TITLE_MAP_COUNT] = {
+                        0, 40, 81, 121, 161
+                    };
                     size_t x, y;
                     input.vram = reference_vram; input.vram_size = vram_size;
                     input.cram = reference_cram; input.cram_size = cram_size;
                     input.registers = registers; input.registers_size = registers_size;
                     input.display_state_verified = 1;
-                    if (nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt)) {
+                    for (map = 0; map < NEXUS_V1_TITLE_MAP_COUNT; ++map) {
+                        int plane_matches = 0;
+                        /* Keep the captured display state and tile bank. Apply
+                         * each retail transfer to a private copy of VRAM. */
+                        memcpy(vram, reference_vram, sizeof(vram));
+                        memcpy(cram, reference_cram, sizeof(cram));
+                        input.vram = vram;
+                        input.cram = cram;
+                        if (!nexus_v1_title_mapd_upload(mapd, 0x8c74U,
+                                (unsigned)map, vram, sizeof(vram),
+                                cram, sizeof(cram)) ||
+                            !nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt))
+                            continue;
                         nexus_fb_init(frame);
-                        nexus_render_title(&title, frame, 0);
-                        matches = 1;
+                        nexus_render_title(&title, frame, title_frames[map]);
+                        plane_matches = 1;
                         for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
                             size_t p = y * NEXUS_FB_W + x;
                             unsigned index = frame->color_buffer[p];
                             uint32_t expected = index ? plane->rgba_buffer[p] : UINT32_C(0xff000000);
                             if (index != plane->index_buffer[p] ||
-                                frame->palette[index] != expected) matches = 0;
+                                frame->palette[index] != expected) plane_matches = 0;
                         }
+                        check(plane_matches, "retail MAPD plane matches native NBG1 decoding");
+                        if (map == 0) matches = plane_matches;
                     }
                 }
                 check(matches, "standalone N map matches the captured unscrolled NBG1 source");
