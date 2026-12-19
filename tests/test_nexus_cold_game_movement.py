@@ -9,6 +9,18 @@ import sys
 import tempfile
 
 INPUTS = {
+    ("strafe-left", False): (
+        "82ef85c09e61a13853cd9f62abde5554f76d823a013dab25c14d675e4fd16d7d",
+        "ccdd890d07ad8a49a44679c625002d05aed403eeee869d9ee0f6fdbacf8d34be"),
+    ("strafe-left", True): (
+        "d478b48ca7359dbbdc46d50bab43adc1150a421c4f14d94f5442b7590d9d1e96",
+        "1c9992c5f52278e6d5ba66c21a794722ebeff79b3056de466021cbefff25ad12"),
+    ("strafe-right", False): (
+        "473ea84c7927dc4b382b75335087c16a9eeaf86afb7de475870ec9e70612a8bd",
+        "1750899f83df3044353a5fc8cfd163eb98acde9af5617d542fcadaa85cf0dde2"),
+    ("strafe-right", True): (
+        "943134fdff67747de3039ae4386d6d5a844163fce4982667ca5a888697656452",
+        "6dec4fd16923bb499253ee9f77159955dff1395c572dd9876a50fd1a0ce083d5"),
     ("backward", False): (
         "46f2da1d60f2aecd5edb15b104665567f9fd57302809fe28d49f25c3a0641e5c",
         "d5d954f0367c10e6f86ec1e716048f895e3f887c2ac7571854966974f7a621c3"),
@@ -39,12 +51,13 @@ def main():
     mode = sys.argv[2] if len(sys.argv) == 3 else ""
     if len(sys.argv) not in (2, 3) or mode not in ("", "--long", "--left", "--left-long",
                                                      "--right", "--right-long",
-                                                     "--backward", "--backward-long"):
+                                                     "--backward", "--backward-long", "--strafe-left", "--strafe-left-long",
+                                                     "--strafe-right", "--strafe-right-long"):
         return 2
     long_run = mode.endswith("long")
-    command = next((name for name in ("left", "right", "backward")
+    command = next((name for name in ("strafe-left", "strafe-right", "left", "right", "backward")
                  if mode.startswith("--" + name)), None)
-    variable = (f"FIRESTAFF_NEXUS_COLD_GAME_{command.upper()}_{'LONG_' if long_run else ''}DUMP_DIR"
+    variable = (f"FIRESTAFF_NEXUS_COLD_GAME_{command.upper().replace('-', '_')}_{'LONG_' if long_run else ''}DUMP_DIR"
                 if command else "FIRESTAFF_NEXUS_COLD_GAME_UP_LONG_DUMP_DIR" if long_run else
                 "FIRESTAFF_NEXUS_COLD_GAME_UP_DUMP_DIR")
     directory = os.environ.get(variable)

@@ -63,6 +63,8 @@ int main(void)
         if (input && !strcmp(input, "backward")) command = NEXUS_CMD_BACKWARD;
         else if (input && !strcmp(input, "left")) command = NEXUS_CMD_TURN_LEFT;
         else if (input && !strcmp(input, "right")) command = NEXUS_CMD_TURN_RIGHT;
+        else if (input && !strcmp(input, "strafe-left")) command = NEXUS_CMD_STRAFE_LEFT;
+        else if (input && !strcmp(input, "strafe-right")) command = NEXUS_CMD_STRAFE_RIGHT;
         else if (input && strcmp(input, "forward")) goto done;
         if (steps < 1 || steps > 29) goto done;
         for (int step = 0; step < steps; ++step) {
@@ -71,7 +73,8 @@ int main(void)
             nexus_v1_tick(engine);
             if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
             if (!memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before)) &&
-                !(command == NEXUS_CMD_BACKWARD &&
+                !((command == NEXUS_CMD_BACKWARD || command == NEXUS_CMD_STRAFE_LEFT ||
+                   command == NEXUS_CMD_STRAFE_RIGHT) &&
                   engine->mechanics->saturn_travel_status == NEXUS_SATURN_TRAVEL_COLLISION)) goto done;
         }
     }

@@ -11,11 +11,11 @@ SCREENSHOT_SHA256 = "8ede95f1fd777eda69ebcfc91d0268194e501f145306eb1fc2971ed0113
 
 def main():
     mode = sys.argv[2] if len(sys.argv) == 3 else ""
-    if len(sys.argv) not in (2, 3) or mode not in ("", "--moved", "--left", "--right", "--backward"):
+    if len(sys.argv) not in (2, 3) or mode not in ("", "--moved", "--left", "--right", "--backward", "--strafe-left", "--strafe-right"):
         return 2
     moved = bool(mode)
-    direction = mode[2:] if mode in ("--left", "--right", "--backward") else "forward"
-    variable = (f"FIRESTAFF_NEXUS_COLD_GAME_{direction.upper()}_LONG_SCREENSHOT"
+    direction = mode[2:] if mode in ("--left", "--right", "--backward", "--strafe-left", "--strafe-right") else "forward"
+    variable = (f"FIRESTAFF_NEXUS_COLD_GAME_{direction.upper().replace('-', '_')}_LONG_SCREENSHOT"
                 if direction != "forward" else "FIRESTAFF_NEXUS_COLD_GAME_UP_LONG_SCREENSHOT"
                 if moved else "FIRESTAFF_NEXUS_COLD_GAME_SCREENSHOT")
     screenshot = os.environ.get(variable)
@@ -30,6 +30,8 @@ def main():
         print("SKIP: Pillow unavailable")
         return 77
     digests = {
+        "strafe-left": "44ddf12b9c3a8c2f8508e71735a13a9c68139abe18697145ffc60c9ffa5a6347",
+        "strafe-right": "ed860e155ec425fac91c9348a8e31c0c308b86c4a59abb9e87d31add510acbc5",
         "backward": "f885a290cdf3bb144e901609ad61aa12dc15938e2ec114ce8e13f89ceee5f07b",
         "forward": "88623ce976a090ddcd948ba870b8acd53803ad0a49bcb452cee93cc5d5a34128",
         "left": "5036a065d8b2de7dcada0b9d0f5d1bd423c8df91c626b7ab0383e680a9f59873",
