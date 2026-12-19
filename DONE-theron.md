@@ -15272,3 +15272,7 @@ of corrupted or ambiguous selector signatures.
 The selector-11 source test also follows the foreground row return into
 the nested row service through $55AD. Live dungeon movement remains
 unverified.
+
+The selector-11 original-media test now executes the RAM delay callback
+through $551A, using the original JP callback bytes. The live replay still
+requires further callback and dungeon verification.

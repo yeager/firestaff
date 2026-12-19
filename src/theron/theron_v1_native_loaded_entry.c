@@ -6473,7 +6473,9 @@ static TheronV1LoadedEntryResult loaded_item_callback(TheronV1SceneColdMappedBus
     if (!dir_frame(b,cpu->sp,depth,jp ? 0x559a : 0x5520) ||
         !dir_frame(b,cpu->sp,depth+2u,jp ? 0x555b : 0x54e1))
         return THERON_LOADED_ENTRY_INVALID;
-    if (regional) {
+    if (regional && loaded_item_11_service_frame(b,cpu->sp,depth+4u,jp)) {
+        /* Foreground selector callback. */
+    } else if (regional) {
         if (!dir_frame(b,cpu->sp,depth+4u,jp ? 0x58f1 : 0x5877) ||
             !dir_frame(b,cpu->sp,depth+8u,jp ? 0x585d : 0x57e3) ||
             !dir_frame(b,cpu->sp,depth+14u,jp ? 0x575a : 0x56e0) ||
@@ -6527,7 +6529,7 @@ static TheronV1LoadedEntryResult loaded_item_callback_body(TheronV1SceneColdMapp
         return THERON_LOADED_ENTRY_INVALID;
     bool regional=b->mpr[3]==0x68;
     bool jp=false;
-    bool graphics=false, direct=false;
+    bool graphics=false, direct=false, foreground=false;
     if (regional) {
         for (unsigned d=0;d<=2;d++) {
             if (dir_frame(b,cpu->sp,d,0x54f3) &&
@@ -6573,6 +6575,17 @@ static TheronV1LoadedEntryResult loaded_item_callback_body(TheronV1SceneColdMapp
     }
     unsigned off=(uint16_t)(cpu->pc-0x4f7au);
     unsigned depth=off==0 || off==14 ? 0u : off==1 || off==13 ? 1u : 2u;
+    if (regional && !graphics && !direct && !delay) {
+        for (unsigned j=0;j<=1;j++) {
+            bool isjp=j!=0;
+            if (dir_frame(b,cpu->sp,depth,isjp ? 0x55cf : 0x5555) &&
+                dir_frame(b,cpu->sp,depth+6u,isjp ? 0x559a : 0x5520) &&
+                dir_frame(b,cpu->sp,depth+8u,isjp ? 0x555b : 0x54e1) &&
+                loaded_item_11_service_frame(b,cpu->sp,depth+10u,isjp)) {
+                foreground=true; jp=isjp; break;
+            }
+        }
+    }
     if (delay && (!dir_frame(b,cpu->sp,depth,jp ? 0x5d2c : 0x5caa) ||
         !dir_frame(b,cpu->sp,depth+3u,jp ? 0x5d15 : 0x5c93) ||
         !dir_frame(b,cpu->sp,depth+5u,jp ? 0x59e5 : 0x5963) ||
@@ -6592,6 +6605,8 @@ static TheronV1LoadedEntryResult loaded_item_callback_body(TheronV1SceneColdMapp
         /* Complete list delay caller frame checked above. */
     } else if (graphics) {
         /* Complete graphics caller frame checked above. */
+    } else if (foreground) {
+        /* Complete foreground callback frame checked above. */
     } else if (regional) {
         if (!dir_frame(b,cpu->sp,depth+10u,jp ? 0x58f1 : 0x5877) ||
             !dir_frame(b,cpu->sp,depth+14u,jp ? 0x585d : 0x57e3) ||
@@ -6646,11 +6661,15 @@ static TheronV1LoadedEntryResult loaded_item_callback_next(TheronV1SceneColdMapp
     bool nested=cpu->pc==second;
     bool resumed=nested && regional && dir_frame(b,cpu->sp,0,jp ? 0x5605 : 0x558b);
     unsigned shift=resumed ? 0u : 4u;
+    unsigned head=nested ? shift+2u : 4u;
+    bool foreground=regional && dir_frame(b,cpu->sp,head,jp ? 0x559a : 0x5520) &&
+        dir_frame(b,cpu->sp,head+2u,jp ? 0x555b : 0x54e1) &&
+        loaded_item_11_service_frame(b,cpu->sp,head+4u,jp);
     if ((!nested && cpu->pc!=first) ||
         (nested && !resumed && !dir_frame(b,cpu->sp,0,(uint16_t)(first+1u))) ||
         !dir_frame(b,cpu->sp,nested ? shift+2u : 4u,jp ? 0x559a : 0x5520) ||
         !dir_frame(b,cpu->sp,nested ? shift+4u : 6u,jp ? 0x555b : 0x54e1) ||
-        (regional && (!dir_frame(b,cpu->sp,nested ? shift+6u : 8u,jp ? 0x58f1 : 0x5877) ||
+        (regional && !foreground && (!dir_frame(b,cpu->sp,nested ? shift+6u : 8u,jp ? 0x58f1 : 0x5877) ||
         !dir_frame(b,cpu->sp,nested ? shift+10u : 12u,jp ? 0x585d : 0x57e3) ||
         !dir_frame(b,cpu->sp,nested ? shift+16u : 18u,jp ? 0x575a : 0x56e0) ||
         !loaded_loop_outer(b,cpu->sp,nested ? shift+20u : 22u,jp ? 0x5729 : 0x56af))) ||
@@ -6693,7 +6712,16 @@ static TheronV1LoadedEntryResult loaded_item_callback_dispatch(TheronV1SceneCold
     unsigned off=(uint16_t)(cpu->pc-base);
     unsigned depth=inner ? 6u : off>=12u ? 4u : off>=9u ? 3u : off>=6u ? 2u : off>=3u ? 1u : 0u;
     bool nested=inner && dir_frame(b,cpu->sp,0,jp ? 0x565b : 0x55e1);
-    if (regional) {
+    unsigned foreground_tail=inner ? 6u : depth;
+    bool foreground=regional && (!inner || dir_frame(b,cpu->sp,0,(uint16_t)(base+13u))) &&
+        dir_frame(b,cpu->sp,foreground_tail,jp ? 0x560a : 0x5590) &&
+        dir_frame(b,cpu->sp,foreground_tail+2u,jp ? 0x55d1 : 0x5557) &&
+        dir_frame(b,cpu->sp,foreground_tail+8u,jp ? 0x559a : 0x5520) &&
+        dir_frame(b,cpu->sp,foreground_tail+10u,jp ? 0x555b : 0x54e1) &&
+        loaded_item_11_service_frame(b,cpu->sp,foreground_tail+12u,jp);
+    if (foreground) {
+        /* Foreground callback dispatch and saved source arguments. */
+    } else if (regional) {
         unsigned tail=nested ? 8u : depth;
         unsigned extra=dir_tail_extra(b,cpu->sp,tail,jp);
         if ((nested && !dir_frame(b,cpu->sp,2,jp ? 0x5648 : 0x55ce)) ||

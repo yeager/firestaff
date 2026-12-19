@@ -1236,3 +1236,6 @@ later boundaries.
 The selector-11 foreground row service retains its source caller through
 the scale helper and row return. The original-media test reaches $55AD on
 the JP path. Live dungeon movement remains unverified.
+
+The original-media selector-11 test follows the RAM callback through
+$551A. Live dungeon movement remains unverified.

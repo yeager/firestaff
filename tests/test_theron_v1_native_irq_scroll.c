@@ -1111,6 +1111,12 @@ static void check_selector11(FILE *f)
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(cd+bank80+0x1200+i,1,1,f)==1);
     }
+    /* The source callback executes the original JP bytes at $4F7A. */
+    unsigned callback=1226u*2048u+326u-(0x5946u-0x4f7au);
+    for (unsigned j=0;j<15u;j++,callback++) {
+        assert(!fseek(f,(long)(callback/2048u)*2352+16+callback%2048u,SEEK_SET));
+        assert(fread(cd+bank80+0xf7a+j,1,1,f)==1);
+    }
     assert(cd[bank80+0x1946]==0x44 && cd[bank80+0x1947]==0xd9);
     const uint8_t caller[]={0x20,0x29,0x57,0x4c,0xf9,0x40};
     memcpy(cd+bank80+0x66e,caller,sizeof caller);
@@ -1265,6 +1271,17 @@ static void check_selector11(FILE *f)
         assert(cycles);
     }
     assert(cpu.pc==0x55ad && steps<2000);
+    steps=0;
+    while(cpu.pc!=0x551a && steps++<1000000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 callback failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x551a && steps<1000000);
     /* The next pointer helper is a separate source boundary. */
     free(cd);
 }
