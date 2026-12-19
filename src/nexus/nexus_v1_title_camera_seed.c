@@ -28,19 +28,31 @@ int nexus_v1_title_camera_seed(const uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneCamera *previous, Nexus_V1_SceneCamera *output)
 {
     Nexus_V1_SceneCamera result;
-    const uint8_t *pose, *height;
+    const uint8_t *pose, *height, *source;
+    uint32_t pose_address, angle_target, source_address;
     if (!verified || !ram || size != 0x100000u || !previous || !output)
         return 0;
-    pose = camera_pointer(ram, camera_long(ram + 0x6455c), 18);
+    pose_address = camera_long(ram + 0x6455c);
+    angle_target = camera_long(ram + 0x64560);
+    source_address = camera_long(ram + 0x64568);
+    pose = camera_pointer(ram, pose_address, 20);
     height = camera_pointer(ram, camera_long(ram + 0x64564), 20);
-    if (!pose || !height) return 0;
+    source = camera_pointer(ram, source_address, 18);
+    /* The two destination pointers alias in the verified title path.
+     * Overlapping source and destination need instruction-by-instruction writes. */
+    if (!pose || !height || !source || angle_target != pose_address ||
+        (source_address < pose_address + 20u && pose_address < source_address + 18u)) return 0;
     result = *previous;
     for (size_t i = 0; i < 3; ++i) {
         uint32_t position = camera_long(pose + i*4);
         if (i == 1) position += camera_long(height + 16);
         result.origin_translation[i] = camera_signed(position);
-        result.angles[i] = camera_word(pose + 12 + i*2);
     }
+    /* 06010cf8..cfa and 06010d20..d22 write the first two source
+     * angles into the aliased pose. The third word remains in the pose. */
+    result.angles[0] = camera_word(source + 6);
+    result.angles[1] = camera_word(source + 16);
+    result.angles[2] = camera_word(pose + 16);
     result.order = 0; /* R7 at 06010d36, stored at 060893b2. */
     *output = result;
     return 1;

@@ -3,6 +3,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+static size_t pointer_offset(const uint8_t *ram, size_t offset)
+{
+    uint32_t address = ((uint32_t)ram[offset] << 24) |
+        ((uint32_t)ram[offset+1] << 16) | ((uint32_t)ram[offset+2] << 8) | ram[offset+3];
+    return address >= 0x06000000u && address < 0x06100000u ? address - 0x06000000u : 0x100000u;
+}
+
 int main(int argc, char **argv)
 {
     FILE *f;
@@ -32,6 +39,27 @@ int main(int argc, char **argv)
         memcmp(actual.first_translation,previous.first_translation,sizeof(actual.first_translation)) ||
         actual.order != decoded.order) return 6;
     saved = actual;
+    {
+        size_t pose = pointer_offset(ram, 0x6455c), source = pointer_offset(ram, 0x64568);
+        if (pose > 0x100000u - 20u || source > 0x100000u - 18u) return 9;
+        /* Distinguish the pre-copy pose words from their live source. */
+        ram[pose+12] = 0xaa; ram[pose+13] = 0xaa;
+        ram[pose+14] = 0xbb; ram[pose+15] = 0xbb;
+        ram[pose+16] = 0x9a; ram[pose+17] = 0xbc;
+        ram[source+6] = 0x12; ram[source+7] = 0x34;
+        ram[source+16] = 0x56; ram[source+17] = 0x78;
+        if (!nexus_v1_title_camera_seed(ram,0x100000,1,&previous,&actual) ||
+            actual.angles[0] != 0x1234 || actual.angles[1] != 0x5678 ||
+            actual.angles[2] != 0x9abc) return 10;
+        saved = actual;
+        ram[0x64560+3] ^= 4;
+        if (nexus_v1_title_camera_seed(ram,0x100000,1,&previous,&actual) ||
+            memcmp(&saved,&actual,sizeof(actual))) return 11;
+        ram[0x64560+3] ^= 4;
+        ram[0x64568] = 0xff;
+        if (nexus_v1_title_camera_seed(ram,0x100000,1,&previous,&actual) ||
+            memcmp(&saved,&actual,sizeof(actual))) return 12;
+    }
     if (nexus_v1_title_camera_seed(ram,0x100000,0,&previous,&actual) ||
         nexus_v1_title_camera_seed(ram,0xfffff,1,&previous,&actual)) return 7;
     memset(ram + 0x6455c,0xff,4);

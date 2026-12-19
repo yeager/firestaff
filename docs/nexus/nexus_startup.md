@@ -3576,17 +3576,20 @@ frame-by-frame Configuration parity remains to be established.
 `nexus_v1_title_initial_projection_from_dm` reads the initial projection root
 word from authenticated DM.BIN. The captured title state confirms this initial
 value for the tested session. Runtime writes can supersede it.
-`nexus_v1_title_camera_seed` follows the active pose and height pointers and
-preserves the previous camera's first translation. The caller must establish
-that the supplied work RAM belongs to the active title scene.
+`nexus_v1_title_camera_seed` follows the active pose, height and angle-source
+pointers and preserves the previous camera's first translation. It requires
+the two pose destinations to alias and the source to be separate. The first
+two angles come from the source object at offsets 6 and 16. The third is
+retained from the pose. The caller must establish that the supplied work RAM
+belongs to the active title scene.
 `nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
 binding. It rejects the path when the later camera replacement is pending.
 The caller also establishes that the earlier pose path executed. The real-data
 test compares the resulting pose with the captured camera and tests rejection.
 `scripts/verify_nexus_title_camera_sh2.py <DM.BIN> <wram-hi.bin>` executes
 the bounded retail pose and camera setter instructions and checks both gate
-outcomes against a pinned capture. The descriptor angle and replacement
-argument are explicit seeds. The external call and historical execution
+outcomes against a pinned capture. The replacement argument is an explicit
+seed. The external call and historical execution
 remain outside this verification.
 The separate [Ymir write witness](../../parity-evidence/verification/nexus_title_camera_pose_ymir_20261219/README.md)
 observes the title pose caller writing the camera over eight frames.

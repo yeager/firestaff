@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Verify the bounded title pose-copy and camera gate against retail SH-2 code.
 
-The descriptor angle and the replacement/addition argument are explicit inputs.
-The test does not claim that a captured snapshot proves historical execution.
+The source object is read from the captured global. The replacement/addition
+argument is an explicit input. The test does not establish historical execution.
 """
 import argparse
 import hashlib
@@ -154,12 +154,18 @@ def main():
         m.r[4],m.r[5],m.r[1]) != (0x060645c8,m.read(0x06064564,4),0x0601f6e0):
         raise ValueError("Preceding call setup mismatch")
     pose = m.read(0x0606455c,4)
-    # The descriptor owner supplies the angle at r8+6. Its provenance is
-    # outside this bounded block, so seed the observed pose word explicitly.
-    descriptor = 0x060ff200
-    m.write(descriptor+6,2,m.read(pose+12,2))
-    m.r[8] = descriptor
-    m.run(0x06010cfc,{0x06010d30})
+    # 06010142 loads R8 from this global in the enclosing routine.
+    source = m.read(0x06064568,4)
+    if m.read(0x06064560,4) != pose:
+        raise ValueError("Pose destination pointers do not alias")
+    third_angle = m.read(pose+16,2)
+    first_angle, second_angle = m.read(source+6,2), m.read(source+16,2)
+    m.r[8] = source
+    m.r[3] = pose  # 06010cf4..cf6 loads the second destination pointer.
+    m.run(0x06010cf8,{0x06010d30})
+    if (m.read(pose+12,2),m.read(pose+14,2),m.read(pose+16,2)) != (
+            first_angle,second_angle,third_angle):
+        raise ValueError("Pose angle source mismatch")
     for i in range(3):
         value = m.read(pose+i*4,4)
         if i == 1:
@@ -192,7 +198,7 @@ def main():
         if m.run(0x060114e6,{0x060114ee,0x060114fe}) != expected:
             raise ValueError("Gate branch mismatch")
     print(f"PASS: source pose copy, camera replacement and both gate branches; captured gate={captured_gate}")
-    print("Descriptor angle and replacement argument are explicit seeds; historical execution is unproven.")
+    print("The replacement argument is an explicit seed; historical execution is checked separately.")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,8 @@ from pathlib import Path
 
 TRACE_HASH = "4e7071f0a0ea715fd5d6b8b1e160fb7d2cff00525f68166f308b347b9a22f94b"
 RAM_HASH = "a4babded82f6118458c7c6bfb66e8f8c2c9fbfe3572aba4106f557923e46c4e9"
+POSE_RAM_HASH = "8e4c342f7935741d975961142c2459592d12f062b5160d29a394c4f3bd96d9b1"
+POSE_READ_HASH = "c3701edac22a58c205068a68746e6b6f8dc3f89b1d592d32371e93b4142b64b3"
 WRITES = (
     (0x060892e2, 0x0609709c, 4), (0x06089324, 0x06097088, 4),
     (0x06089328, 0x0609708c, 4), (0x0608932e, 0x06097090, 4),
@@ -27,6 +29,7 @@ def main():
     parser.add_argument("--evidence", type=Path, default=Path(__file__).resolve().parents[1] /
                         "parity-evidence/verification/nexus_title_camera_pose_ymir_20261219")
     parser.add_argument("--work-ram", type=Path)
+    parser.add_argument("--pose-work-ram", type=Path)
     args = parser.parse_args()
     receipt = dict(line.split("=", 1) for line in
                    (args.evidence / "sh2-memory-write-trace-bundle.txt").read_text().splitlines())
@@ -61,6 +64,40 @@ def main():
                 offset = address - 0x06000000
                 require(value == int.from_bytes(ram[offset:offset+width], "big"),
                         "Camera write differs from captured RAM")
+    read_receipt = dict(line.split("=", 1) for line in
+                        (args.evidence / "sh2-pose-read-source-bundle.txt").read_text().splitlines())
+    require(read_receipt["bundle_complete"] == read_receipt["register_snapshot_file_complete"] ==
+            read_receipt["trace_file_complete"] == "1" and
+            read_receipt["master_dropped"] == read_receipt["slave_dropped"] == "0" and
+            read_receipt["instruction_pc"] == "0x6010d20" and
+            read_receipt["register_snapshot_rows"] == "1145", "Invalid read receipt")
+    excerpt = (args.evidence / "sh2-pose-read-registers-excerpt.csv").read_bytes()
+    require(hashlib.sha256(excerpt).hexdigest() == POSE_READ_HASH, "Read excerpt identity mismatch")
+    reads = list(csv.DictReader(io.StringIO(excerpt.decode("ascii"))))
+    require(len(reads) == 8, "Unexpected read excerpt size")
+    pose_ram = None
+    if args.pose_work_ram:
+        pose_ram = args.pose_work_ram.read_bytes()
+        require(len(pose_ram) == 0x100000 and hashlib.sha256(pose_ram).hexdigest() == POSE_RAM_HASH,
+                "Pose work RAM identity mismatch")
+    def ram_word(address, width):
+        offset = address - 0x06000000
+        require(0 <= offset <= len(pose_ram)-width, "Invalid RAM address")
+        return int.from_bytes(pose_ram[offset:offset+width], "big")
+    for frame, read in enumerate(reads, 8030):
+        source, pose = int(read["r8"], 0), int(read["r3"], 0)
+        require(read["sh2"] == "master" and read["origin"] == "cpu" and
+                read["registers_available"] == "1" and int(read["vdp1_frame"]) == frame and
+                int(read["pc"], 0) == 0x06010d20 and int(read["width"]) == 2 and
+                int(read["address"], 0) == source + 6, "Unexpected pose source read")
+        if pose_ram is not None:
+            require(ram_word(0x06064568, 4) == source and ram_word(0x0606455c, 4) ==
+                    ram_word(0x06064560, 4) == pose, "Pose pointers differ from capture")
+            writes = rows[(frame-8030)*8:(frame-8029)*8]
+            require(int(writes[4]["value"], 0) == ram_word(source+6, 2) and
+                    int(writes[5]["value"], 0) == ram_word(source+16, 2) and
+                    int(writes[6]["value"], 0) == ram_word(pose+16, 2),
+                    "Camera angles differ from pose sources")
     print("PASS: 64 title camera writes, eight frames, no dropped rows")
 
 
