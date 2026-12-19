@@ -39,6 +39,11 @@ def main():
     for path, expected in zip(paths, hashes):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected SHA-256: {path}")
+    low_ram = os.environ.get("FIRESTAFF_NEXUS_TITLE_LOW_RAM")
+    if low_ram and hashlib.sha256(Path(low_ram).read_bytes()).hexdigest() != (
+        "61611ac742487770b045559425895b93b01f15632821c7d3cd448ac12bf14dad"
+    ):
+        raise ValueError(f"Unexpected low RAM SHA-256: {low_ram}")
     title = os.environ.get("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN")
     if title and hashlib.sha256(Path(title).read_bytes()).hexdigest() != (
         "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3"
