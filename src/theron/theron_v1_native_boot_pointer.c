@@ -2423,6 +2423,12 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
             stage49_frame(b,cpu->sp,2,0x444e) &&
             stream_parent(b,cpu->sp,4) && (b->mpr[3]==0x81 || b->mpr[3]==0x68);
         if (stage49_frame(b,cpu->sp,0,0x4f49) &&
+            stage49_frame(b,cpu->sp,2,0x4660) &&
+            (stage_record_windows(b) || (b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+             b->mpr[5]==0x6a && b->mpr[6]==0x6b)) &&
+            stage49_frame(b,cpu->sp,5,0x42bc) && stage49_frame(b,cpu->sp,7,0x429c) &&
+            theron_v1_native_stage_root_frame(b,cpu->sp,5)) off=5;
+        else if (stage49_frame(b,cpu->sp,0,0x4f49) &&
             stage49_frame(b,cpu->sp,2,0x4c24) &&
             stage49_frame(b,cpu->sp,4,0x4a18) &&
             (stage_record_windows(b) || (b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
@@ -2476,7 +2482,12 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
             off=8;
         }
     } else if (pc>=0x4f48u && pc<=0x4f5du) {
-        if (stage49_frame(b,cpu->sp,0,0x4c24) &&
+        if (stage49_frame(b,cpu->sp,0,0x4660) &&
+            (stage_record_windows(b) || (b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+             b->mpr[5]==0x6a && b->mpr[6]==0x6b)) &&
+            stage49_frame(b,cpu->sp,3,0x42bc) && stage49_frame(b,cpu->sp,5,0x429c) &&
+            theron_v1_native_stage_root_frame(b,cpu->sp,3)) off=3;
+        else if (stage49_frame(b,cpu->sp,0,0x4c24) &&
             stage49_frame(b,cpu->sp,2,0x4a18) &&
             (stage_record_windows(b) || (b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
              b->mpr[5]==0x6a && b->mpr[6]==0x6b)) &&
@@ -2775,7 +2786,8 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
         c.pc+=3; n=5; break;
     case 0x4f54: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
     case 0x4f5d:
-        if (!boot_return(b,&c,stage49_frame(b,c.sp,0,0x4c24) ? 0x4c24 :
+        if (!boot_return(b,&c,stage49_frame(b,c.sp,0,0x4660) ? 0x4660 :
+            stage49_frame(b,c.sp,0,0x4c24) ? 0x4c24 :
             stage49_frame(b,c.sp,0,0x4c0b) ? 0x4c0b :
             stage49_frame(b,c.sp,0,0x4c15) ? 0x4c15 :
             stage49_frame(b,c.sp,0,0x42e7) ? 0x42e7 :

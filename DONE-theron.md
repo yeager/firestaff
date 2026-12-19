@@ -15219,3 +15219,9 @@ authentic US BRAM reference on trv2.
 The original JP and US cold input sequences reach the $3AD2 dispatch with
 index $12. The $4D3F object flag path and its nested helper now execute with
 source and stack checks. The original-media branch test passed on trv2.
+
+The $4653 dispatcher now preserves its stream byte across the bank selection
+and copy services, then enters the regional callback. Paired original-media
+tests cover the nested returns and reject corrupted source or stack data.
+Cold replay reaches the regional callback in both regions. Dungeon play remains
+unverified.

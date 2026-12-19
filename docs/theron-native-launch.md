@@ -8,6 +8,11 @@ branches and reject invalid source or caller state. The cold input replay
 reaches this dispatch. Dungeon scanout and interactive movement still
 require end-to-end verification.
 
+The $4653 handler preserves the stream byte through $4B00 and $4F48
+before calling the regional callback. Paired original-media tests exercise
+the nested returns and reject corrupted source or stack data. Cold JP and
+US replays reach the callback.
+
 ## Regional record work return
 
 The source advances the record pointer and restores the saved work fields
