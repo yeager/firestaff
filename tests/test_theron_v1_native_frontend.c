@@ -1424,6 +1424,36 @@ int main(int argc,char **argv)
         bool diagnostics=getenv("FIRESTAFF_THERON_WORLD_DIAGNOSTICS")!=NULL;
         unsigned stop=stimulus+30u;
         if (scripted && replay.end+30u>stop) stop=replay.end+30u;
+        /* Optional paired cold12 movement receipt. The original JP trace
+         * establishes the stationary pose and the II+UP transition. */
+        const char *motion=getenv("FIRESTAFF_THERON_WORLD_VERIFY_MOTION");
+        bool motion_move=motion && !strcmp(motion,"move");
+        if (motion) {
+            bool plan_ok=scripted && jp && stimulus==4399u &&
+                (motion_move || !strcmp(motion,"control")) &&
+                getenv("FIRESTAFF_THERON_WORLD_VERIFY_REPLAY");
+            for (unsigned f=0;plan_ok && f<=4500u;f++) {
+                uint8_t expected=0;
+                if (f>=240u && f<480u) expected=THERON_PAD_RUN;
+                if ((f>=660u && f<900u) || (f>=1020u && f<1260u))
+                    expected=THERON_PAD_I;
+                for (unsigned n=0;n<16;n++)
+                    if (f>=1500u+120u*n && f<1560u+120u*n) expected=THERON_PAD_I;
+                if (f>=4399u && f<4460u) expected|=THERON_PAD_II;
+                if (motion_move && f>=4400u && f<4460u) expected|=THERON_PAD_UP;
+                if (world_replay_held(&replay,f)!=expected) plan_ok=false;
+            }
+            if (!plan_ok || replay.end>4460u) {
+                fprintf(stderr,"WORLD motion requires the cold12 JP replay and strict pad verification\n");
+                theron_v1_native_frontend_close(s);
+                free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+                return 1;
+            }
+            stop=4500u;
+        }
+        bool motion_baseline=false,motion_copy=false,motion_bad=false;
+        bool motion_store[4]={false,false,false,false};
+        static const uint16_t motion_pc[]={0xc490,0xc495,0xc49a,0xc4a0};
         const char *choice_check=getenv("FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_OUTPUT");
         if (choice_check && (!scripted || strcmp(choice_check,"1"))) {
             fprintf(stderr,"WORLD choice output verification requires script mode and value 1\n");
@@ -1684,7 +1714,46 @@ int main(int argc,char **argv)
                     }
                 }
             }
+            uint8_t pose_before[4]={0};
+            if (motion && frames>=4399u) {
+                memcpy(pose_before,ram+0x7eeu,4);
+                if (valid && snap.mpr[6]==0x6eu) {
+                    size_t bank=(0x6eu-0x68u)*8192u;
+                    const uint8_t copy[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
+                    if (snap.cpu.pc==0xc1fcu && memcmp(cd+bank+0x1fcu,copy,sizeof copy))
+                        motion_bad=true;
+                    for (unsigned i=0;i<4;i++) {
+                        uint16_t dest=(uint16_t)(0x27eeu+i);
+                        const uint8_t sta[]={0x8d,(uint8_t)dest,(uint8_t)(dest>>8)};
+                        if (snap.cpu.pc==motion_pc[i] &&
+                            memcmp(cd+bank+(motion_pc[i]&8191u),sta,sizeof sta))
+                            motion_bad=true;
+                    }
+                }
+            }
             result=theron_v1_native_frontend_step(s,200);
+            if (motion && frames>=4399u) {
+                if (ram[0x40]!=x || ram[0x41]!=y) {
+                    if (!valid || snap.mpr[6]!=0x6eu || snap.cpu.pc!=0xc1fcu ||
+                        x!=2u || y!=3u || ram[0x40]!=3u || ram[0x41]!=3u ||
+                        ram[0xb4]!=3u || ram[0xb5]!=3u || motion_copy)
+                        motion_bad=true;
+                    else motion_copy=true;
+                }
+                for (unsigned i=0;i<4;i++) {
+                    if (valid && snap.mpr[6]==0x6eu && snap.cpu.pc==motion_pc[i] &&
+                        result==THERON_FRONTEND_STEP &&
+                        theron_v1_native_frontend_pc(s)!=snap.cpu.pc) {
+                        if ((motion_move && (!motion_copy || (i && !motion_store[i-1]))) ||
+                            ram[0x7eeu+i]!=snap.cpu.a ||
+                            snap.cpu.a!=(i==2u ? 0u : (i==0u && !motion_move) ? 2u : 3u))
+                            motion_bad=true;
+                        motion_store[i]=true;
+                    } else if (pose_before[i]!=ram[0x7eeu+i] &&
+                        (!valid || snap.mpr[6]!=0x6eu || snap.cpu.pc!=motion_pc[i]))
+                        motion_bad=true;
+                }
+            }
             if (frames>=stimulus && (ram[0x40]!=x || ram[0x41]!=y)) {
                 ++position_changes;
                 fprintf(stderr,"WORLD position-change frame=%u before=%02x,%02x "
@@ -1715,6 +1784,11 @@ int main(int argc,char **argv)
             }
             if (result==THERON_FRONTEND_FRAME) {
                 ++frames;
+                if (motion && frames==4399u) {
+                    const uint8_t pose[]={2,3,0,3};
+                    motion_baseline=ram[0x40]==2u && ram[0x41]==3u &&
+                        !memcmp(ram+0x7eeu,pose,sizeof pose);
+                }
                 /* Match the existing native startup exercise. The optional
                  * stimulus uses the absolute native frame count. */
                 uint8_t held=frames<=240u ? THERON_PAD_RUN :
@@ -1767,6 +1841,21 @@ int main(int argc,char **argv)
         bool ok=choice_check ? choice_done :
             frames>=stop && (scripted || !strcmp(world_probe,"control") ||
                 (complete && position_changes));
+        if (motion) {
+            const uint8_t pose_move[]={3,3,0,3},pose_control[]={2,3,0,3};
+            bool stores=true;
+            for (unsigned i=0;i<4;i++) stores=stores && (!motion_move || motion_store[i]);
+            bool matched=frames==4500u && motion_baseline && !motion_bad &&
+                motion_copy==motion_move && stores &&
+                ram[0x40]==(motion_move ? 3u : 2u) && ram[0x41]==3u &&
+                !memcmp(ram+0x7eeu,motion_move ? pose_move : pose_control,4);
+            fprintf(stderr,"WORLD motion=%s baseline=%u copy=%u stores=%u%u%u%u "
+                "bad=%u final=%02x,%02x pose=%02x,%02x,%02x,%02x matched=%u\n",
+                motion,motion_baseline,motion_copy,motion_store[0],motion_store[1],
+                motion_store[2],motion_store[3],motion_bad,ram[0x40],ram[0x41],
+                ram[0x7ee],ram[0x7ef],ram[0x7f0],ram[0x7f1],matched);
+            ok=ok && matched;
+        }
         if (choice_check)
             fprintf(stderr,"WORLD choice-output ordered=%u/%u\n",choice_index,choice_limit);
         if (trace.verify_replay) {

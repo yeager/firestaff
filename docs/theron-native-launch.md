@@ -1314,3 +1314,36 @@ python3 scripts/verify_theron_pcrecomp_projection.py \
 Node.js and a [pcrecomp checkout](https://github.com/yeager/pcrecomp) are
 required for this optional check. The native runtime has no pcrecomp dependency.
 The converter was checked at commit `6d55c2b293c657fb37ef3bd559e7e206ee1915b6`.
+
+## Foreground service and movement checks
+
+The original-media `theron_v1_native_record_cd` and
+`theron_v1_native_irq_scroll` tests exercise the foreground coordinate,
+VDC and CD-service return frames in both regions. When
+`FIRESTAFF_THERON_SYSCARD3_RAW` is supplied, the CD-service test also checks
+the System Card instruction bytes and rejects a corrupted vector.
+
+The optional `FIRESTAFF_THERON_WORLD_VERIFY_MOTION` check accepts `control`
+or `move` with the scripted cold JP replay and
+`FIRESTAFF_THERON_WORLD_VERIFY_REPLAY=1`. It checks the original II-only
+and II+UP observations at frame 4399 onward, including the source-owned
+coordinate and pose writes. The script must match the cold12 sequence.
+The native path must reach frame 4500 for this check to pass. Dungeon
+movement remains unverified until both runs pass.
+
+For a direct native launch receipt, use `--debug --game theron
+--theron-native jp --boot-probe` with the original media in the data directory.
+The boot receipt confirms the native session starts and does not establish
+interactive dungeon play.
+
+With the original JP ZIP and System Card paths already configured, the
+following runs the movement check. Replace `move` with `control` and remove
+the `up` event for the stationary comparison.
+
+```sh
+cold12='run@240:240,i@660:240,i@1020:240,i@1500:60,i@1620:60,i@1740:60,i@1860:60,i@1980:60,i@2100:60,i@2220:60,i@2340:60,i@2460:60,i@2580:60,i@2700:60,i@2820:60,i@2940:60,i@3060:60,i@3180:60,i@3300:60'
+FIRESTAFF_THERON_WORLD_PROBE=script FIRESTAFF_THERON_WORLD_PROBE_FRAME=4399 \
+FIRESTAFF_THERON_WORLD_PROBE_SCRIPT="$cold12,ii@4399:61,up@4400:60" \
+FIRESTAFF_THERON_WORLD_VERIFY_REPLAY=1 FIRESTAFF_THERON_WORLD_VERIFY_MOTION=move \
+ctest --test-dir build -R '^theron_v1_native_zip_stage_jp$' --output-on-failure
+```
