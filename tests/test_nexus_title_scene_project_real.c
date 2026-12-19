@@ -2166,6 +2166,13 @@ int main(int argc, char **argv)
                                                             {
                                                                 Nexus_V1_ViewportSceneBinding *installed =
                                                                     viewport.source_scene;
+                                                                Nexus_V1_ViewportSceneBinding invalid = binding;
+                                                                Nexus_V1_TitleSceneRenderInput invalid_scene = bound_scene;
+                                                                invalid_scene.packet = NULL;
+                                                                invalid.scene = &invalid_scene;
+                                                                if (nexus_v1_gameplay_session_install(engine, &invalid, &seed) ||
+                                                                    viewport.source_scene != installed)
+                                                                    return 173;
                                                                 seed.level_header_size = 0;
                                                                 if (nexus_v1_gameplay_session_install(engine, &binding, &seed) ||
                                                                     viewport.source_scene != installed)

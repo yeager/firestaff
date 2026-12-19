@@ -11,6 +11,9 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_SceneVdp1Bank bank;
     Nexus_V1_SceneVdp1RasterState raster;
     Nexus_V1_HudSceneInput hud;
+    Nexus_V1_HudLeaderMarker marker;
+    Nexus_V1_SceneVdp1PacketState packet;
+    Nexus_V1_SceneShadeState shading;
     Nexus_V1_SceneLight light;
     int32_t camera_parent[12], scene_parent[12];
     Nexus_V1_GameplayWorkspace *workspace;
@@ -46,6 +49,15 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
         !seed->scene_state_verified || !seed->vram || !seed->level_header ||
         !source->camera_parent || !source->scene_parent || !source->hud ||
         !source->scene->candidates || !source->scene->bank || !source->scene->raster ||
+        !source->scene->packet || !source->scene->display ||
+        !source->scene->display->display_state_verified ||
+        !source->scene->display->display || !source->scene->display->vram ||
+        !source->scene->display->cram || !source->scene->display->registers ||
+        source->scene->display->vram_size != 0x80000U ||
+        source->scene->display->cram_size != 4096U ||
+        source->scene->display->registers_size < 0x120U ||
+        !source->hud->ui || !source->hud->marker || !source->hud->marker->valid ||
+        !source->hud->marker_state.display_state_verified ||
         !engine->level_loaded || !engine->current_level_dgn_data ||
         engine->current_level_dgn_size <= 0 ||
         source->scene->dgn != engine->current_level_dgn_data ||
@@ -79,7 +91,15 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     session->scene.candidates = &session->candidates;
     session->scene.bank = &session->bank;
     session->scene.raster = &session->raster;
+    session->packet = *source->scene->packet;
+    session->scene.packet = &session->packet;
+    if (source->scene->shading) {
+        session->shading = *source->scene->shading;
+        session->scene.shading = &session->shading;
+    }
     session->hud = *source->hud;
+    session->marker = *source->hud->marker;
+    session->hud.marker = &session->marker;
     session->hud.workspace = NULL;
     session->binding = *source;
     memcpy(session->camera_parent, source->camera_parent, sizeof(session->camera_parent));
