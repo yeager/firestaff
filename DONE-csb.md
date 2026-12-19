@@ -5179,3 +5179,11 @@ existing allocation. Session cleanup releases the retained buffer.
 The focused presentation test and integrated compilation passed on trv2.
 The full FM Towns media handoff was skipped on that host without original
 media. Physical visual and audio parity remains unverified.
+
+## CSB Amiga entrance button (2026-12-20)
+
+F0441 now draws the selected C011 row at the native C435 location during
+new-dungeon opening. The Amiga source has a 14x26 bitmap and big-endian C696
+layout, while FM Towns retains its 14x39 bitmap and little-endian layout.
+The focused test covers both rows and padded framebuffer stride. Original
+A33 graphics were checked in an isolated source comparison.

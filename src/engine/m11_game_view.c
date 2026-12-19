@@ -16791,6 +16791,19 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
      * C430/C431 strips. The opening doorway must reveal the micro-dungeon. */
     m11_csb_draw_amiga_entrance_micro_viewport(state, framebuffer,
                                               framebuffer_width);
+    /* F0441 paints C011 outside C427 before the switch delay and F0438.
+     * Each subsequent door composite replaces only C427. */
+    if (state->csbState.startup_entrance_opening_active) {
+        const M11_AssetSlot *buttons =
+            M11_AssetLoader_Load(&state->assetLoader, 11u);
+        if (!buttons || !buttons->loaded ||
+            !csb_v1_media720_entrance_button_blit(layout,
+                layout_item.decompressedByteCount, 1, buttons->pixels,
+                buttons->width, buttons->height, 0, framebuffer,
+                (size_t)framebuffer_width, (size_t)framebuffer_width *
+                    (size_t)framebuffer_height))
+            return 0;
+    }
     if (!state->csbState.startup_entrance_opening_active ||
         state->csbState.startup_entrance_opening_step == 0) {
         M11_AssetLoader_BlitRegion(left, 0, 0, left->width, left->height, framebuffer,

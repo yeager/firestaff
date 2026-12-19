@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Draw the native CSB Amiga new-dungeon entrance button.
+
 - Restore native CSB Amiga wall geometry in gameplay and entrance views.
 
 - Draw the CSB FM Towns new-dungeon button during the entrance transition.

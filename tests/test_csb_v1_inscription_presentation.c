@@ -1659,7 +1659,7 @@ int main(void)
     {
         /* ENTRANCE.C F0441: C011 is 14x39. F0635 selects one
          * 14x13 row at C435 or C436 before the switch delay. */
-        unsigned char layout[44] = {0}, buttons[14 * 39], page[320 * 200];
+        unsigned char layout[44] = {0}, buttons[14 * 39], page[336 * 200];
         put16(layout, 0xfc0d); put16(layout + 2, 2);
         put16(layout + 4, 1); put16(layout + 6, 2);
         put16(layout + 8, 435); put16(layout + 10, 436);
@@ -1683,10 +1683,39 @@ int main(void)
                   page[(46 + 32 * i) * 320 + 242] == 0xff,
                   "F31 button stays within its native rectangle");
         }
+        {
+            unsigned char be_layout[sizeof(layout)];
+            for (size_t j = 0; j < sizeof(layout); j += 2) {
+                be_layout[j] = layout[j + 1];
+                be_layout[j + 1] = layout[j];
+            }
+            memset(page, 0xff, sizeof(page));
+            for (int i = 0; i < 2; ++i) {
+                int matches = csb_v1_media720_entrance_button_blit(
+                    be_layout, sizeof(be_layout), 1, buttons, 14, 26, i,
+                    page, 320u, sizeof(page));
+                for (int y = 0; matches && y < 13; ++y)
+                    matches = memcmp(page + (46 + 32 * i + y) * 320 + 243,
+                                     buttons + (13 * i + y) * 14, 14) == 0;
+                check(matches && page[(46 + 32 * i) * 320 + 242] == 0xff,
+                      "Amiga C435/C436 selects the big-endian C011 row");
+            }
+            memset(page, 0xff, sizeof(page));
+            check(csb_v1_media720_entrance_button_blit(
+                      be_layout, sizeof(be_layout), 1, buttons, 14, 26, 0,
+                      page, 336u, sizeof(page)) &&
+                  memcmp(page + 46 * 336 + 243, buttons, 14) == 0 &&
+                  page[47 * 336 + 242] == 0xff && page[46 * 336 + 320] == 0xff,
+                  "Amiga C011 respects a padded framebuffer stride");
+            check(!csb_v1_media720_entrance_button_blit(
+                      be_layout, sizeof(be_layout), 1, buttons, 14, 39, 0,
+                      page, 320u, sizeof(page)),
+                  "Amiga C011 rejects the F31 bitmap dimensions");
+        }
         check(!csb_v1_fmtowns_entrance_button_blit(
                   layout, sizeof(layout), buttons, 14, 39, 2, page, sizeof(page)) &&
               !csb_v1_fmtowns_entrance_button_blit(
-                  layout, sizeof(layout), buttons, 14, 39, 0, page, sizeof(page) - 1) &&
+                  layout, sizeof(layout), buttons, 14, 39, 0, page, 320u * 200u - 1u) &&
               !csb_v1_fmtowns_entrance_button_blit(
                   layout, sizeof(layout) - 9, buttons, 14, 39, 0, page, sizeof(page)),
               "F31 button rejects invalid row and truncated buffers");
