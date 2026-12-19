@@ -27,6 +27,7 @@ int main(void)
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     uint8_t *pixels = NULL;
     uint16_t items[8];
+    uint16_t selected = 0xffffu, selected_items[8];
     char save[1024];
     int width = 0, height = 0, matches = 0, checked = 0, started = 0;
     int16_t sx = 0, sy = 0;
@@ -61,7 +62,9 @@ int main(void)
             loader, 0x222u, 1, 1, &eye) ||
         M11_GameView_HandlePointerButton(&view, eye.destination.x + 1,
             eye.destination.y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
-            M11_GAME_INPUT_REDRAW || !view.dm2State.inventoryEyeHeld) goto done;
+            M11_GAME_INPUT_REDRAW || !view.dm2State.inventoryEyeHeld ||
+        !dm2_v1_runtime_get_selected_chest(&selected, selected_items) ||
+        selected != 0x2400u || selected_items[0] != 0x1400u) goto done;
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(&view, frame, W, H);
     memset(&summary, 0, sizeof(summary));
@@ -91,6 +94,12 @@ int main(void)
     /* A moneybox must not be admitted to the chest overlay. */
     if (dm2_v1_runtime_set_leader_hand_object(0x2401u) != 0 ||
         dm2_v1_runtime_get_eye_held_chest(NULL, items)) matches = 0;
+    if (M11_GameView_HandlePointerButtonRelease(&view,
+            eye.destination.x + 1, eye.destination.y + 1,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        view.dm2State.inventoryEyeHeld ||
+        dm2_v1_runtime_get_selected_chest(&selected, selected_items))
+        matches = 0;
 done:
     dm2_v1_asset_free_pixels(pixels);
     if (started) M11_GameView_Shutdown(&view);

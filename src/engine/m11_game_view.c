@@ -55332,6 +55332,7 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2State.inventoryEyeHeld) {
         state->dm2State.inventoryEyeHeld = 0;
+        dm2_v1_runtime_clear_selected_chest();
         return M11_GAME_INPUT_REDRAW;
     }
     if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal) {
@@ -57204,6 +57205,16 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
              * (SKWINDOS/dm2byb.cpp:948). It leaves the inventory
              * champion unchanged. */
             state->dm2State.inventoryEyeHeld = 1;
+            /* Keep the chest owner independent of the cursor hand so a
+             * later child pickup cannot discard the selected container. */
+            {
+                uint16_t chest = 0xffffu;
+                uint16_t children[8];
+                if (dm2_v1_runtime_get_eye_held_chest(&chest, children))
+                    (void)dm2_v1_runtime_select_chest(chest);
+                else
+                    dm2_v1_runtime_clear_selected_chest();
+            }
             return M11_GAME_INPUT_REDRAW;
         }
         if (m11_dm2_dos_inventory_slot_at_pointer(

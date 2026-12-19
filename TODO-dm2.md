@@ -4259,6 +4259,14 @@ pixels in RAW4 0x219 with original GDAT. Other slots, full panel composition,
 slot hitboxes, chain mutation, save/reload behavior and non-DOS rendering
 remain unbound. Keep gameplay/visual parity PARTIAL.
 
+2026-12-19 chest owner and cursor separation: DOS `SKW_CLICK_ITEM_SLOT`
+reads `savegamewpc.w0` separately from hero inventory. Firestaff's ordinary
+inventory click callbacks now change the cursor without rewriting the active
+hero hand slot. A selected DB9 chest owner survives cursor changes while the
+eye is held, and the eye release clears it. Original DOS backup tests cover
+these states and one occupied inventory pickup. Chest DB9 child mutation,
+slot clicks 38..45, save/reload and full visual composition remain open.
+
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,
 maximum and extra color, then draw the value rune plus low and maximum runes.

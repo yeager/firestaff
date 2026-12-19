@@ -85,6 +85,47 @@ int main(void)
         dm2_v1_runtime_get_eye_held_chest_icon_source(1, &icon)) goto done;
     if (dm2_v1_runtime_set_leader_hand_object(0x2401u) != 0 ||
         dm2_v1_runtime_get_eye_held_chest(&held, slots)) goto done;
+    if (dm2_v1_runtime_select_chest(0x2401u)) goto done;
+    if (dm2_v1_runtime_set_leader_hand_object(0x2400u) != 0 ||
+        !dm2_v1_runtime_select_chest(0x2400u) ||
+        !dm2_v1_runtime_get_selected_chest(&held, slots) ||
+        held != 0x2400u || slots[0] != 0x1400u) goto done;
+    if (dm2_v1_runtime_set_leader_hand_object(0x1400u) != 0 ||
+        !dm2_v1_runtime_get_selected_chest(&held, slots) ||
+        held != 0x2400u || slots[0] != 0x1400u) goto done;
+    dm2_v1_runtime_clear_selected_chest();
+    if (dm2_v1_runtime_get_selected_chest(&held, slots)) goto done;
+    if (!dm2_v1_runtime_click_inventory_eye()) goto done;
+    {
+        int hero = dm2_v1_runtime_get_inventory_eye_champion_index();
+        int slot = -1;
+        uint32_t item, unrelated;
+        int active_hero, active_hand;
+        DM2_V1_ClickItemSlotReceipt click;
+        if (hero < 0 || hero >= source->state.champion_count) goto done;
+        for (int i = 2; i < 30; ++i)
+            if (dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)hero, (uint8_t)i) != 0xffffu &&
+                dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)hero, (uint8_t)i) != 0u) {
+                slot = i;
+                break;
+            }
+        if (slot < 0) goto done;
+        item = dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)hero, (uint8_t)slot);
+        if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) goto done;
+        active_hero = dm2_v1_runtime_get_active_champion_index();
+        active_hand = dm2_v1_runtime_get_active_hand();
+        if (active_hero < 0 || active_hand < 0 || active_hand > 1) goto done;
+        unrelated = dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)active_hero, (uint8_t)active_hand);
+        memset(&click, 0, sizeof(click));
+        if (!dm2_v1_runtime_click_item_slot((int16_t)(8 + slot), &click) ||
+            dm2_v1_runtime_get_leader_hand_object() != item ||
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)active_hero, (uint8_t)active_hand) != unrelated) goto done;
+    }
     ok = 1;
 done:
     dm2_v1_boot_startup_launch_cleanup(&launch);

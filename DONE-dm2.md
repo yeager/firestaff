@@ -1998,3 +1998,15 @@ over the same saved chest and compares its first child's displayed icon pixels
 at RAW4 0x219 with original GDAT. This proves that icon's rendered pixels in
 one DOS fixture; full panel equivalence, chest click transfers, record-chain
 persistence and other editions remain unverified.
+
+## DM2 DOS selected chest and cursor ownership (2026-12-19)
+
+SKWINDOS `CLICK_ITEM_SLOT` uses the cursor object in `savegamewpc.w0` and
+the hero inventory in `warrc3` as separate owners. The live click callbacks
+now preserve the active hero's equipped hand when moving an unrelated item
+into the cursor. The runtime keeps a separately selected DB9 chest owner;
+the M11 eye press selects the authenticated chest and release clears it.
+Original-media tests verify that selection, eye release and an occupied
+inventory pickup while the active hand item stays unchanged. The public hand
+setter retains its existing fixture synchronization behavior. No DB9 child
+transfer, chest hitbox or save/reload parity is claimed.
