@@ -2621,6 +2621,34 @@ int main(int argc, char **argv)
                                                                     if (!nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes))
                                                                         return 197;
+                                                                    {
+                                                                        Nexus_V1_GameplayCaptureProfile profile = {0};
+                                                                        Nexus_V1_ViewportSceneBinding *installed = viewport.source_scene;
+                                                                        static Nexus_V1_Vdp2SceneFrame expected;
+                                                                        expected = *installed->frame;
+                                                                        profile.display = bound_scene.display;
+                                                                        profile.raster = bound_scene.raster;
+                                                                        profile.packet = bound_scene.packet;
+                                                                        profile.hud = binding.hud;
+                                                                        profile.camera_parent = binding.camera_parent;
+                                                                        profile.scene_parent = binding.scene_parent;
+                                                                        profile.radius = binding.radius;
+                                                                        profile.vertical_offset = binding.vertical_offset;
+                                                                        profile.height_offset = binding.height_offset;
+                                                                        profile.vertical_step = binding.vertical_step;
+                                                                        profile.backfaces_enabled = bound_scene.backfaces_enabled;
+                                                                        profile.depth_mode = bound_scene.depth_mode;
+                                                                        profile.descending_buckets = bound_scene.descending_buckets;
+                                                                        profile.packet = NULL;
+                                                                        if (nexus_v1_gameplay_session_install_capture(engine, &profile, &seed,
+                                                                                work_ram, (size_t)bytes) || viewport.source_scene != installed)
+                                                                            return 250;
+                                                                        profile.packet = bound_scene.packet;
+                                                                        if (!nexus_v1_gameplay_session_install_capture(engine, &profile, &seed,
+                                                                                work_ram, (size_t)bytes) ||
+                                                                            memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
+                                                                            return 251;
+                                                                    }
                                                                     if (!viewport.source_scene || viewport.source_scene->light)
                                                                         return 199;
                                                                     if (viewport.source_scene->dm != dm ||

@@ -43,6 +43,21 @@ typedef struct {
     Nexus_V1_GameplayWorkspaceCapacity capacity;
 } Nexus_V1_GameplaySessionSeed;
 
+/* Hardware and projection settings for the same verified level snapshot.
+ * Texture descriptors, remapping and projection globals are derived during
+ * installation. The remaining fields describe independently verified state. */
+typedef struct {
+    const Nexus_V1_Vdp2SceneInput *display;
+    const Nexus_V1_SceneVdp1RasterState *raster;
+    const Nexus_V1_SceneVdp1PacketState *packet;
+    const Nexus_V1_HudSceneInput *hud;
+    const int32_t *camera_parent, *scene_parent;
+    uint32_t radius, depth_mode;
+    int32_t vertical_offset, height_offset;
+    int16_t vertical_step;
+    int backfaces_enabled, descending_buckets;
+} Nexus_V1_GameplayCaptureProfile;
+
 /* Install a source-bound scene on the engine viewport. The scene template
  * must reference the engine's authenticated current level. Failure preserves
  * the previous session and viewport binding. The first frame is rendered before
@@ -60,6 +75,14 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
     const Nexus_V1_GameplaySessionSeed *seed,
     const uint8_t *work_ram_high, size_t size);
+
+/* Construct the scene binding from the active authenticated level and a
+ * verified capture profile. The profile's borrowed spans need only remain
+ * valid during this call, except optional HUD scanline arrays and UI assets
+ * as described by the ordinary installation API. */
+int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);
 
 /* Refresh renderer globals and material remapping from a verified snapshot of
  * the same active level. The level bank and display resources must remain

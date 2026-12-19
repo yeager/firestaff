@@ -154,6 +154,48 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     return gameplay_session_install(engine, &binding, seed, ram, size);
 }
 
+int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+{
+    Nexus_V1_TitleSceneRenderInput scene = {0};
+    Nexus_V1_ViewportSceneBinding binding = {0};
+    Nexus_V1_SceneBankCandidateState candidates = {0};
+    Nexus_V1_SceneVdp1Bank bank = {0};
+    if (!engine || !profile || !profile->display || !profile->raster || !profile->packet ||
+        !profile->hud || !profile->camera_parent || !profile->scene_parent ||
+        !engine->level_loaded || !engine->current_level_dgn_data ||
+        !engine->current_level_dgn_identity_data || engine->current_level_dgn_size <= 0 ||
+        !engine->current_level_structure2_source.canonical_hash_verified ||
+        !engine->current_level_structure2_source.materialization_bound ||
+        !engine->current_level_structure2_source.loaded_bytes_bound ||
+        memcmp(engine->current_level_dgn_data, engine->current_level_dgn_identity_data,
+            (size_t)engine->current_level_dgn_size)) return 0;
+    /* Installation replaces the temporary bank views with verified, owned
+     * texture resources before rendering the first frame. */
+    scene.level = &engine->current_level;
+    scene.dgn = engine->current_level_dgn_data;
+    scene.dgn_size = engine->current_level_dgn_size;
+    scene.source_hash_verified = 1;
+    scene.candidates = &candidates;
+    scene.bank = &bank;
+    scene.raster = profile->raster;
+    scene.packet = profile->packet;
+    scene.display = profile->display;
+    scene.backfaces_enabled = profile->backfaces_enabled;
+    scene.depth_mode = profile->depth_mode;
+    scene.descending_buckets = profile->descending_buckets;
+    binding.scene = &scene;
+    binding.hud = profile->hud;
+    binding.camera_parent = profile->camera_parent;
+    binding.scene_parent = profile->scene_parent;
+    binding.radius = profile->radius;
+    binding.vertical_offset = profile->vertical_offset;
+    binding.height_offset = profile->height_offset;
+    binding.vertical_step = profile->vertical_step;
+    return nexus_v1_gameplay_session_install_from_work_ram(engine, &binding, seed, ram, size);
+}
+
 struct Nexus_V1_GameplaySession {
     Nexus_V1_ViewportSceneBinding binding;
     Nexus_V1_TitleSceneRenderInput scene;

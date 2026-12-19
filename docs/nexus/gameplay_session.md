@@ -13,6 +13,13 @@ The caller supplies the scene, HUD, and VRAM allocator state for the same
 verified scene. The session copies the display surface, VRAM, CRAM, and register
 image at installation. Optional scanline snapshots and HUD assets must remain
 valid for the session's lifetime.
+`nexus_v1_gameplay_session_install_capture` builds the scene binding from the
+engine's authenticated active level and a supplied hardware profile. The
+profile supplies the display, raster and packet state, HUD placement, parent
+matrices and projection options. The installer derives the texture bank and
+renderer globals from the verified level and work RAM. The caller establishes
+that the profile and seed belong to the same scene. Failure preserves the
+previous session.
 The VRAM seed and level header are copied during installation. The viewport
 binds the current party and recalculates the camera and light direction each
 frame.
