@@ -6522,7 +6522,7 @@ static int m11_csb_atari_st_draw_statistics(
     return 1;
 }
 
-static int m11_csb_atari_st_object_name(
+int m11_csb_atari_st_object_name(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint16_t thing, int icon, uint8_t *pixels)
 {
@@ -6601,7 +6601,8 @@ static int m11_csb_atari_st_object_name(
         int count = 0;
         size_t used = 0;
         if (type == THING_TYPE_WEAPON && (flags & 0x0200u)) attributes[count++] = "POISONED";
-        if ((type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR) && (flags & 0x4000u)) attributes[count++] = "BROKEN";
+        if ((type == THING_TYPE_WEAPON && (flags & 0x4000u)) ||
+            (type == THING_TYPE_ARMOUR && (flags & 0x2000u))) attributes[count++] = "BROKEN";
         if ((type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR) && (flags & 0x0100u)) attributes[count++] = "CURSED";
         /* F0342:1412-1413 uses the G0237 AllowedSlots mouth bit for
          * ordinary junk. F0336 renders its CONSUMABLE attribute. */
