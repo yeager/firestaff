@@ -4724,11 +4724,13 @@ the timer map when a single floor actuator owns the tile. A source-shaped
 in-memory DB3 fixture on original DOS map 22 verifies a forced type-0x04
 timer, same-map position, facing and one hero's formation rotation; an
 out-of-bounds destination rejects without changing them. The original
-archive has no floor 0x2e record, so natural activation is unproven.
-Cross-map loading, mixed-actuator
-tile order, other editions, and remaining squad/record side effects still need
-source parity evidence; these cases remain closed rather than inferred from
-the wall-generator fixture.
+archive has no floor 0x2e record, so natural activation is unproven. A
+second source-shaped timer verifies a map-9 to map-22 move, facing and one
+hero's formation rotation, following an out-of-bounds cross-map rejection
+that leaves the party unchanged. A subsequent frame is runtime-owned with
+GDAT bound, but its full material-valid flag is false. `LOAD_NEWMAP` side
+effects and visual parity, mixed-actuator tile order, other editions, and
+remaining squad/record side effects still need source parity evidence.
 
 The original map-1 generator at (14,7), side 3, is targeted by the
 type-0x1e tick generator at (14,10), side 3. That tick generator starts with

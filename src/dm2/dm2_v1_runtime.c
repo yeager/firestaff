@@ -12571,19 +12571,21 @@ static int dm2_runtime_actuate_floor_mecha_timer(
             (DM2_V1_DungeonData *)rt->boot->dungeon_data;
         int target_x = event.floor_party_move_x;
         int target_y = event.floor_party_move_y;
-        int old_dir, target_dir, turns;
+        int source_map, old_dir, target_dir, turns;
 
-        /* R_3BF83 uses the active timer map, then moves the party marker
-         * before rotating the squad. Cross-map loading needs its separate
-         * source owner and remains a closed transaction here. */
+        /* R_3BF83 tests bounds on the active timer map. On a map change it
+         * removes the party sentinel from its former map, loads the target
+         * map, then places the sentinel and rotates the squad. */
         if (event.floor_party_move_invoked != 1 ||
             event.actuators_dispatched != 1 || !game ||
             !rt->source_party_valid ||
-            game->current_level != map || rt->dungeon_level != map ||
+            rt->dungeon_level != game->current_level ||
             map < 0 || map >= dungeon->level_count ||
+            game->current_level < 0 ||
+            game->current_level >= dungeon->level_count ||
             game->party_x < 0 || game->party_y < 0 ||
-            game->party_x >= dungeon->level_widths[map] ||
-            game->party_y >= dungeon->level_heights[map] ||
+            game->party_x >= dungeon->level_widths[game->current_level] ||
+            game->party_y >= dungeon->level_heights[game->current_level] ||
             target_x < 0 || target_y < 0 ||
             target_x >= dungeon->level_widths[map] ||
             target_y >= dungeon->level_heights[map] ||
@@ -12591,12 +12593,24 @@ static int dm2_runtime_actuate_floor_mecha_timer(
             rt->source_party.heros_in_party > DM2_MAX_HEROES)
             goto floor_mecha_reject;
         old_dir = game->party_dir & 3;
+        source_map = game->current_level;
         target_dir = (event.floor_party_move_direction +
             (event.floor_party_move_relative ? old_dir : 0)) & 3;
         memset(&party_move_receipt, 0, sizeof(party_move_receipt));
-        if (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
+        if (source_map != map &&
+            (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
                 &rt->timer_queue, (int16_t)0xffff,
                 (int16_t)game->party_x, (int16_t)game->party_y,
+                (int16_t)-1, (int16_t)-1, 0, source_map,
+                rt->tick_count, &party_move_receipt) ||
+             !party_move_receipt.valid || !party_move_receipt.is_party_move ||
+             party_move_receipt.fail_closed))
+            goto floor_mecha_reject;
+        memset(&party_move_receipt, 0, sizeof(party_move_receipt));
+        if (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
+                &rt->timer_queue, (int16_t)0xffff,
+                (int16_t)(source_map == map ? game->party_x : 0),
+                (int16_t)(source_map == map ? game->party_y : -1),
                 (int16_t)target_x, (int16_t)target_y,
                 (int16_t)target_dir, map, rt->tick_count,
                 &party_move_receipt) || !party_move_receipt.valid ||
@@ -12611,10 +12625,20 @@ static int dm2_runtime_actuate_floor_mecha_timer(
                 (rt->source_party.hero[i].absdir + turns) & 3);
         }
         rt->source_party.absdir = (int16_t)target_dir;
+        if (source_map != map) {
+            dm2_runtime_cancel_pending_on_party_map_change(rt, map);
+            game->current_level = map;
+            rt->dungeon_level = map;
+            rt->outdoor = dm2_v1_dungeon_is_outdoor(dungeon, map);
+            game->outdoor = rt->outdoor;
+        }
         game->party_x = target_x;
         game->party_y = target_y;
         game->party_dir = target_dir;
         rt->view_dir = target_dir;
+        if (source_map != map)
+            dm2_runtime_refresh_g1_map0_teleporter_transition(
+                rt, map, target_x, target_y);
         dm2_runtime_refresh_map_transition_context(rt);
         dm2_runtime_refresh_source_weather_zone(rt);
     }
