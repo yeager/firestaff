@@ -3812,3 +3812,12 @@ checks that rejected installation preserves the active binding.
 checking the active title state, canonical source identity, descriptor count,
 source uploads, free-list ownership and shading tables. The real-data test
 rejects modified descriptors, texture bytes and shading tables.
+
+`nexus_v1_title_session_install_from_source` loads and owns LEV00.DGN and
+DM.BIN, builds the scene and menu inputs, and installs the validated session.
+It requires the verified active RAM, matching VDP1 VRAM, scene and menu raster
+state, VDP2 display state, renderer controls and parent transforms. The title
+continues to own its loaded menu assets. The real-data test checks the resulting
+menu against Ymir and renders after temporarily changing the caller's source
+buffers. The launcher still needs a source-backed producer for the active
+hardware and loader state before it can call this entry point automatically.

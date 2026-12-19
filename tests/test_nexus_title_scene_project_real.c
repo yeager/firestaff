@@ -3795,6 +3795,49 @@ int main(int argc, char **argv)
                                                             nexus_v1_title_session_clear(&owned);
                                                             if (owned.owned_scene_session || owned.scene_binding)
                                                                 return 217;
+                                                            {
+                                                                Nexus_V1_TitleSceneHardware hw = {0};
+                                                                hw.vdp1_vram = scene.bank->vram_bus;
+                                                                hw.vdp1_vram_size = scene.bank->vram_size;
+                                                                hw.raster = *scene.raster;
+                                                                hw.menu_raster = *menu.raster;
+                                                                hw.packet = *scene.packet;
+                                                                hw.display = *scene.display;
+                                                                hw.context_pmod = scene.candidates->bank.context_pmod;
+                                                                hw.context_mode = scene.candidates->bank.context_mode;
+                                                                hw.node_override = scene.candidates->node_override;
+                                                                hw.flat_enabled = scene.candidates->flat_enabled;
+                                                                hw.depth_mode = scene.depth_mode;
+                                                                hw.backfaces_enabled = scene.backfaces_enabled;
+                                                                hw.descending_buckets = scene.descending_buckets;
+                                                                if (!nexus_v1_title_session_install_from_source(&owned,
+                                                                        dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+                                                                        ram, 0x100000U, 1, &hw, parent, parent,
+                                                                        &state, limits) ||
+                                                                    owned.scene_binding->scene->dgn == dgn ||
+                                                                    owned.scene_binding->dm == dm)
+                                                                    return 224;
+                                                                previous = owned.owned_scene_session;
+                                                                if (nexus_v1_title_session_install_from_source(&owned,
+                                                                        dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+                                                                        ram, 0x100000U, 0, &hw, parent, parent,
+                                                                        &state, limits) ||
+                                                                    owned.owned_scene_session != previous)
+                                                                    return 225;
+                                                                dgn[0] ^= 1u;
+                                                                dm[0] ^= 1u;
+                                                                {
+                                                                    int rendered_owned =
+                                                                        nexus_v1_retail_title_menu_render_native_rgba(
+                                                                            &owned, &state, 0, actual, sizeof(actual));
+                                                                    dgn[0] ^= 1u;
+                                                                    dm[0] ^= 1u;
+                                                                    if (!rendered_owned ||
+                                                                        memcmp(actual, expected, sizeof(actual)))
+                                                                        return 226;
+                                                                }
+                                                                nexus_v1_title_session_clear(&owned);
+                                                            }
                                                             puts("Owned title session matches the captured menu");
                                                         }
                                                         {

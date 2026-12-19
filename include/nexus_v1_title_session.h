@@ -20,6 +20,32 @@ int nexus_v1_title_session_install(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state,
     Nexus_V1_GameplayWorkspaceCapacity capacity);
 
+/* Hardware facts that are not established by the title work RAM alone.
+ * The caller must bind them to the same verified scene. Raster VRAM pointers
+ * are replaced with the supplied VDP1 bus image during installation. */
+typedef struct {
+    const uint8_t *vdp1_vram;
+    size_t vdp1_vram_size;
+    Nexus_V1_SceneVdp1RasterState raster, menu_raster;
+    Nexus_V1_SceneVdp1PacketState packet;
+    Nexus_V1_Vdp2SceneInput display;
+    uint32_t context_pmod, context_mode, node_override, depth_mode;
+    int flat_enabled, backfaces_enabled, descending_buckets;
+} Nexus_V1_TitleSceneHardware;
+
+/* Load and own the canonical LEV00 and DM.BIN source data, construct the
+ * source scene and native menu, and install it transactionally. The caller
+ * supplies the verified active RAM, matching hardware state and parent
+ * transforms. The title must already own its authenticated menu assets.
+ * Failure leaves the previous session unchanged. */
+int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity);
+
 /* Detach and destroy only the session owned by this title. */
 void nexus_v1_title_session_clear(Nexus_TitleScreen *title);
 
