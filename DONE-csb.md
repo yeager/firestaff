@@ -1,3 +1,11 @@
+## CSB F31J portrait picker and Atari armour descriptions (2026-12-19)
+
+The Japanese F31J picker now renders on the native 640x400 surface and
+uses its own G2285 button bounds. The Atari F0342 armour description reads
+the source Broken bit 13. Focused picker raster, input, and Atari description
+checks passed on trv2. The integrated engine and test objects compiled and
+linked there. The original-media handoff test skipped without media.
+
 ## CSB Atari door-button palette (2026-12-19)
 
 F0110's D3 palette now maps source color 15 to 2, matching G0198.

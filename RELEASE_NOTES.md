@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Complete CSB F31J portrait picker rendering and input geometry.
+
+- Correct CSB Atari armour broken-state descriptions.
+
 - Correct CSB Atari distant door-button palette color 15.
 
 - Match CSB F0337 torch palette selection to the source ordering.

@@ -1127,11 +1127,13 @@ int csb_v1_fmtowns_utility_file_picker_input(
     int command = 0;
     int index = -1;
     int row;
+    int japanese;
     if (out_command) *out_command = 0;
     if (out_catalog_index) *out_catalog_index = -1;
     if (!picker || !picker->valid || !picker->catalog ||
         picker->catalog_fnv1a != portrait_catalog_hash(picker->catalog)) return 0;
-    /* F31E CEDTDATA.C: G2285_as_FilePickerDialogButtons[0..4]. */
+    /* G2285 uses wider, taller New Disk and Cancel boxes in F31J. */
+    japanese = picker->catalog->language == CSB_FMTOWNS_SWITCH_JAPANESE;
     if (picker_box_contains(77, 129, 63, 135, source_x, source_y)) {
         command = CSB_V1_FMTOWNS_FILE_PICKER_FILE_LIST;
         row = ((int)source_y - 62) / 8; /* F7084's FileListTopOnScreen. */
@@ -1143,9 +1145,11 @@ int csb_v1_fmtowns_utility_file_picker_input(
          * only one name. */
         if (index >= (int)picker->catalog->entry_count) return 0;
         picker->selected_index = (uint16_t)index;
-    } else if (picker_box_contains(165, 237, 106, 114, source_x, source_y)) {
+    } else if (japanese ? picker_box_contains(157, 247, 101, 118, source_x, source_y) :
+                          picker_box_contains(165, 237, 106, 114, source_x, source_y)) {
         command = CSB_V1_FMTOWNS_FILE_PICKER_NEW_DISK;
-    } else if (picker_box_contains(165, 237, 126, 134, source_x, source_y)) {
+    } else if (japanese ? picker_box_contains(157, 247, 126, 143, source_x, source_y) :
+                          picker_box_contains(165, 237, 126, 134, source_x, source_y)) {
         command = CSB_V1_FMTOWNS_FILE_PICKER_CANCEL;
     } else if (picker_box_contains(135, 151, 63, 98, source_x, source_y)) {
         command = CSB_V1_FMTOWNS_FILE_PICKER_UP;
@@ -1163,6 +1167,103 @@ int csb_v1_fmtowns_utility_file_picker_input(
     }
     if (out_command) *out_command = command;
     if (out_catalog_index) *out_catalog_index = index;
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_render_japanese_file_picker(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_FmtownsUtilityFilePicker *picker,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
+{
+    /* CEDTDATA.C G7070/G7066/G7067, F31J Shift-JIS strings.
+     * CEDTINC4.C F7070 uses F7342's 16-pixel Japanese glyphs and
+     * 18-pixel line step. Coordinates on this surface are doubled. */
+    static const uint8_t title1[] = {0x82,0xc7,0x82,0xcc,0x8f,0xd1,0x91,0x9c,0x89,0xe6,0x82,0xcc};
+    static const uint8_t title2[] = {0x93,0xc7,0x8d,0x9e,0x82,0xc5,0x82,0xb7,0x82,0xa9,'?'};
+    static const uint8_t new_disk[] = {0x90,0x56,0x82,0xb5,0x82,0xa2,0xc3,0xde,0xa8,0xbd,0xb8};
+    static const uint8_t cancel[] = {0xb7,0xac,0xdd,0xbe,0xd9};
+    uint8_t arrows[32u * 75u];
+    CSB_V1_FmtownsItemDecodeReceipt decoded;
+    uint32_t catalog_hash;
+    unsigned int row;
+    if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !handoff->file_picker_arrows_fnv1a ||
+        !font || !font->valid || font->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !picker || !picker->valid || !picker->catalog ||
+        picker->catalog->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        picker->catalog_fnv1a != (catalog_hash = portrait_catalog_hash(picker->catalog)) ||
+        !pixels || pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
+        !fmtowns_bios_host_current_pc34()) return 0;
+    memset(&decoded, 0, sizeof(decoded));
+    if (!csb_v1_fmtowns_img2_decode_strided(
+            handoff->file_picker_arrows, CSB_V1_FMTOWNS_UTILITY_FILE_PICKER_ARROWS_BYTES,
+            31u, 75u, 32u, arrows, sizeof(arrows), &decoded) ||
+        !decoded.valid || decoded.stream_bytes_consumed !=
+            CSB_V1_FMTOWNS_UTILITY_FILE_PICKER_ARROWS_STREAM_BYTES) return 0;
+    memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){60,257,46,151}),
+                            4, C15_WHITE, 12, pixels);
+    /* F7070 centers each line at G7033=202, baseline G7034=66.
+     * F7339 places the Japanese glyph top 14 logical pixels above it. */
+    if (!c06_japanese_text(404 - 192 / 2, 104, C15_WHITE, 12,
+                           title1, sizeof(title1), pixels) ||
+        !c06_japanese_text(404 - 176 / 2, 140, C15_WHITE, 12,
+                           title2, sizeof(title2), pixels)) return 0;
+    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){77,129,63,135}),
+                            2, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    for (row = 0u; row < 75u; ++row) {
+        unsigned int col;
+        for (col = 0u; col < 32u; ++col) {
+            uint8_t color = arrows[row * 32u + col];
+            if (color != C01_DARK_GRAY) {
+                int x = (134 + (int)col) * 2, y = (62 + (int)row) * 2;
+                c06_japanese_fill((C06_Box){x,x+1,y,y+1}, color, pixels);
+            }
+        }
+    }
+    /* F7034 centers the text using F7342's measured width. */
+    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){157,247,101,118}),
+                            4, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){157,247,126,143}),
+                            4, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    if (!c06_japanese_text(404 - 160 / 2, 204, C15_WHITE, C00_BLACK,
+                           new_disk, sizeof(new_disk), pixels) ||
+        !c06_japanese_text(404 - 80 / 2, 254, C15_WHITE, C00_BLACK,
+                           cancel, sizeof(cancel), pixels)) return 0;
+    /* F7080 writes the uppercase 8.3 names with the C06 font into the
+     * logical list bitmap. Expand its pixels to the F31J surface. */
+    c06_japanese_fill(c06_japanese_scaled_box((C06_Box){77,129,63,135}),
+                      C00_BLACK, pixels);
+    for (row = 0u; row < 9u; ++row) {
+        uint16_t index = (uint16_t)(picker->first_index + row);
+        uint8_t display[sizeof(picker->catalog->entries[0].filename)];
+        size_t length = 0u;
+        if (index >= picker->catalog->entry_count) break;
+        picker_display_name(picker->catalog->entries[index].filename, sizeof(display), display);
+        while (length < sizeof(display) && display[length]) {
+            if (display[length] < 0x20u || display[length] >= 0x20u + C06_FONT_GLYPHS)
+                return 0;
+            ++length;
+        }
+        c06_japanese_c06_font_text(font, 80, 69 + (int)row * 8, C15_WHITE,
+                                   C00_BLACK, display, length, pixels);
+    }
+    if (out_receipt) {
+        out_receipt->valid = 1;
+        out_receipt->language = CSB_FMTOWNS_SWITCH_JAPANESE;
+        out_receipt->source_fnv1a = handoff->executable_fnv1a ^
+                                    font->source_fnv1a ^ catalog_hash;
+        out_receipt->pixel_fnv1a = fnv1a(pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+        out_receipt->file_picker_first_index = picker->first_index;
+        out_receipt->file_picker_selected_index = picker->selected_index;
+        out_receipt->source_evidence =
+            "ReDMCSB CEDT008.C F7080/F7082; CEDTINC4.C F7070; "
+            "CEDTDATA.C G2285/G7033/G7034/G7066/G7067/G7070";
+    }
     return 1;
 }
 

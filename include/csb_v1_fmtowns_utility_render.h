@@ -77,6 +77,12 @@ int csb_v1_fmtowns_utility_render_file_picker(
     const CSB_V1_FmtownsUtilityFilePicker *picker,
     uint8_t *indexed_pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
+int csb_v1_fmtowns_utility_render_japanese_file_picker(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_FmtownsUtilityFilePicker *picker,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
 /* Recreate C06_CEDT's first F31E editor frame directly from the selected
  * retail executable and MINI.DAT payload.  Every glyph, menu label, portrait

@@ -21047,6 +21047,14 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
     if (!state || !state->csbFmtownsUtilityBound) return 0;
     if (state->csbFmtownsUtilityJapaneseActive) {
         if (state->csbFmtownsUtilityJapaneseEditorActive) {
+            if (state->csbFmtownsUtilityFilePickerActive)
+                return state->csbFmtownsUtilityJapanesePixels &&
+                    csb_v1_fmtowns_utility_render_japanese_file_picker(
+                        &state->csbFmtownsUtilityHandoffReceipt,
+                        &state->csbFmtownsUtilityFontReceipt,
+                        &state->csbFmtownsUtilityFilePicker,
+                        state->csbFmtownsUtilityJapanesePixels,
+                        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
             int drawn = state->csbFmtownsUtilityJapanesePixels &&
                 csb_v1_fmtowns_utility_render_japanese_editor(
                     &state->csbFmtownsUtilityHandoffReceipt,
@@ -21965,6 +21973,25 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     if (state->csbFmtownsUtilityJapaneseEditorActive &&
         (state->csbFmtownsUtilitySaveDialogActive ||
          state->csbFmtownsUtilityLoadDialogActive)) {
+        /* G2261 F31J choice 2 opens F7082 for a champion portrait.
+         * The save side uses a separate write transaction. */
+        if (state->csbFmtownsUtilityLoadDialogActive &&
+            (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            x >= 165 && x <= 237 && y >= 101 && y <= 118) {
+            if (!state->csbFmtownsUtilityPortraitCatalog.valid ||
+                !csb_v1_fmtowns_utility_file_picker_open(
+                    &state->csbFmtownsUtilityPortraitCatalog, 0u,
+                    &state->csbFmtownsUtilityFilePicker))
+                return M11_GAME_INPUT_IGNORED;
+            state->csbFmtownsUtilityLoadDialogActive = 0;
+            state->csbFmtownsUtilityFilePickerActive = 1;
+            if (!m11_csb_redraw_fmtowns_utility(state)) {
+                state->csbFmtownsUtilityFilePickerActive = 0;
+                state->csbFmtownsUtilityLoadDialogActive = 1;
+                return M11_GAME_INPUT_IGNORED;
+            }
+            return M11_GAME_INPUT_REDRAW;
+        }
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
             x >= 123 && x <= 196 && y >= 126 && y <= 143) {
             /* F7001/F7004 return without a file operation on choice 3.
@@ -46911,6 +46938,9 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
             state->csbFmtownsUtilityTextCursorVblanksRemaining = 30u;
             state->csbFmtownsUtilityCsbDialogStage = 0;
             state->csbFmtownsUtilityJapaneseEditorActive = 1;
+            (void)csb_v1_fmtowns_utility_portrait_catalog_open(
+                profile, CSB_FMTOWNS_SWITCH_JAPANESE,
+                &state->csbFmtownsUtilityPortraitCatalog);
             if (!m11_csb_redraw_fmtowns_utility(state)) {
                 state->csbFmtownsUtilityJapaneseEditorActive = 0;
                 state->csbFmtownsUtilityGameSourceDialogActive = 1;

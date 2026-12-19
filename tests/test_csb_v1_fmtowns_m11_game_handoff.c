@@ -5466,6 +5466,50 @@ int main(void)
                   picker_index == -1,
               "F31 C06 F7084 preserves the source cancel command");
     }
+    {
+        /* G2285 has separate F31E and F31J button boxes. Exercise input
+         * geometry without modifying the authenticated portrait bytes. */
+        CSB_V1_FmtownsSwitchLanguage saved_language = utility_portrait_catalog.language;
+        CSB_V1_FmtownsUtilityFilePicker zones;
+        static const int boxes[2][2][4] = {
+            {{165,237,106,114}, {165,237,126,134}},
+            {{157,247,101,118}, {157,247,126,143}}
+        };
+        int variant, button, corner;
+        for (variant = 0; variant < 2; ++variant) {
+            utility_portrait_catalog.language = variant
+                ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH;
+            CHECK(csb_v1_fmtowns_utility_file_picker_open(
+                      &utility_portrait_catalog, 0u, &zones),
+                  "F31 G2285 opens the picker for each language");
+            for (button = 0; button < 2; ++button) {
+                const int *box = boxes[variant][button];
+                for (corner = 0; corner < 4; ++corner) {
+                    int command = 0, index = -1;
+                    CHECK(csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, corner & 1 ? box[1] : box[0],
+                              corner & 2 ? box[3] : box[2], &command, &index) &&
+                              command == (button ? CSB_V1_FMTOWNS_FILE_PICKER_CANCEL
+                                                 : CSB_V1_FMTOWNS_FILE_PICKER_NEW_DISK) &&
+                              index == -1,
+                          "F31 G2285 admits all four button corners");
+                }
+                {
+                    int command, index;
+                    CHECK(!csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, box[0] - 1, box[2], &command, &index) &&
+                          !csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, box[1] + 1, box[3], &command, &index) &&
+                          !csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, box[0], box[2] - 1, &command, &index) &&
+                          !csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, box[1], box[3] + 1, &command, &index),
+                          "F31 G2285 rejects points outside each button");
+                }
+            }
+        }
+        utility_portrait_catalog.language = saved_language;
+    }
     memset(&utility_portrait_selector, 0, sizeof(utility_portrait_selector));
     CHECK(csb_v1_fmtowns_utility_portrait_selector_open(
               &utility_portrait_catalog, 0u, &utility_portrait_selector) &&
