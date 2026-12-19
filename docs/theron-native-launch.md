@@ -1588,3 +1588,9 @@ table selection. Original JP/US cold replays reach $CCB7/$CCCA with
 bank $6B mapped in slot 3. The focused suite passes 65 startup tests
 and 18 input, BRAM and bridge tests. Native dungeon entry and game-driven
 save/reload remain unverified.
+
+The regional slot selection loop and occupancy recheck now run through
+the gateway JSR at $453A/$4540. The strict original replays reach
+that gateway. The focused suite passes 66 startup tests and 19 other
+tests. Direct native boot probes pass in both regions. Dungeon entry,
+live interaction and game-driven save/reload remain unverified.

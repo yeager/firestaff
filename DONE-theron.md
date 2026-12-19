@@ -15556,3 +15556,13 @@ cover all 256 projection inputs per region. Inventory pointer steering
 uses the source marker's 16x16 rectangle and rejects hidden or overlapping
 markers. The focused suite passes 65 startup tests and 18 other tests.
 Strict original JP/US replays reach $CCB7/$CCCA.
+
+## 2026-12-19 — scene slot selection and pointer latch
+
+The native bridge now executes the regional slot selection loop,
+occupancy wrapper and index, selected-slot recheck and gateway JSR.
+The focused suite passes 66 startup tests and 19 other tests.
+The inventory frontend latch test covers directional reads, button
+consumption, physical priority, stale frames and hidden markers.
+Strict original JP/US replays reach $453A/$4540. Direct native
+boot probes pass for both regions.

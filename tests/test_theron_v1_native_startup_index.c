@@ -57,6 +57,80 @@ static void run(const char *path,bool jp)
         assert(steps==8 && cpu.sp==(uint8_t)(sp+2u) &&
             cpu.y==(uint8_t)((uint8_t)(value<<2)+(uint8_t)(255u-value)));
     }
+    /* Selected scene references call the occupancy wrapper from six
+     * source JSR sites. The index has both frames live. */
+    const uint16_t refs_jp[]={0xcc88,0xccdb,0xccfc,0xcd0a,0xcd15,0xcd23};
+    const uint16_t refs_us[]={0xcc9b,0xccee,0xcd0f,0xcd1d,0xcd28,0xcd36};
+    const uint16_t *refs=jp?refs_jp:refs_us;
+    uint16_t call=jp?0xcb8a:0xcb9d, ret=jp?0xcb8c:0xcb9f;
+    project(cd,track,(size_t)length,jp,0x6a,call,3);
+    for(unsigned i=0;i<6;i++) project(cd,track,(size_t)length,jp,0x6a,refs[i]-2u,3);
+    bus.mpr[6]=0x6a;
+    for(unsigned caller=0;caller<6;caller++) for(unsigned value=0;value<256;value++) {
+        memset(ram,0,sizeof ram);
+        put(ram,0x1f3,ret); put(ram,0x1f5,refs[caller]);
+        put(ram,0x1f7,jp?0x4577:0x457d); put(ram,0x1f9,jp?0x4621:0x4627);
+        ram[0x1fb]=0x69; put(ram,0x1fc,jp?0x4204:0x4207); put(ram,0x1fe,0x403f);
+        TheronV1ColdCpu cpu={.pc=base,.sp=0xf2,.a=(uint8_t)value,.x=(uint8_t)(255u-value)};
+        TheronV1ColdCpu before=cpu; unsigned n=0;
+        if(value==0) {
+            for(unsigned k=0xf3;k<=0xff;k++) {
+                ram[0x100u+k]^=1;
+                assert(!theron_v1_native_startup_index_step(&bus,&cpu,&n,jp));
+                assert(!memcmp(&cpu,&before,sizeof cpu)); ram[0x100u+k]^=1;
+            }
+            for(unsigned k=0;k<10;k++) {
+                unsigned a=(base&8191u)+k;
+                cd[a]^=1; assert(!theron_v1_native_startup_index_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+            }
+            for(unsigned k=0;k<3;k++) {
+                unsigned a=2u*8192u+(call&8191u)+k;
+                cd[a]^=1; assert(!theron_v1_native_startup_index_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+                a=2u*8192u+((refs[caller]-2u)&8191u)+k;
+                cd[a]^=1; assert(!theron_v1_native_startup_index_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+            }
+        }
+        unsigned steps=0;
+        while(cpu.pc!=ret+1u) {
+            assert(theron_v1_native_startup_index_step(&bus,&cpu,&n,jp));
+            assert(n && ++steps<10);
+        }
+        assert(steps==8 && cpu.sp==0xf4 &&
+            cpu.y==(uint8_t)((uint8_t)(value<<2)+(uint8_t)(255u-value)));
+    }
+    project(cd,track,(size_t)length,jp,0x6a,call,16);
+    for(unsigned caller=0;caller<6;caller++) for(unsigned mode=0;mode<3;mode++) {
+        memset(ram,0,sizeof ram);
+        put(ram,0x1f5,refs[caller]);
+        put(ram,0x1f7,jp?0x4577:0x457d); put(ram,0x1f9,jp?0x4621:0x4627);
+        ram[0x1fb]=0x69; put(ram,0x1fc,jp?0x4204:0x4207); put(ram,0x1fe,0x403f);
+        ram[(jp?0xc0b:0xc0c)+0x20]=mode?0xff:0x42;
+        ram[(jp?0xc83:0xc84)+0x20]=mode==1?0xff:0x31;
+        TheronV1ColdCpu cpu={.pc=call,.sp=0xf4,.a=0,.x=0x20};
+        TheronV1ColdCpu before=cpu; unsigned n=0,total=0;
+        if(!caller && !mode) {
+            for(unsigned k=0xf5;k<=0xff;k++) {
+                ram[0x100u+k]^=1;
+                assert(!theron_v1_native_startup_reference_occupancy_step(&bus,&cpu,&n,jp));
+                assert(!memcmp(&cpu,&before,sizeof cpu)); ram[0x100u+k]^=1;
+            }
+            for(unsigned k=0;k<16;k++) {
+                unsigned a=2u*8192u+(call&8191u)+k; cd[a]^=1;
+                assert(!theron_v1_native_startup_reference_occupancy_step(&bus,&cpu,&n,jp));
+                cd[a]^=1;
+            }
+        }
+        unsigned steps=0;
+        while(cpu.pc!=refs[caller]+1u) {
+            bool ok=cpu.pc>=base && cpu.pc<base+10u ?
+                theron_v1_native_startup_index_step(&bus,&cpu,&n,jp) :
+                theron_v1_native_startup_reference_occupancy_step(&bus,&cpu,&n,jp);
+            assert(ok && n && ++steps<20); total+=n;
+        }
+        assert(cpu.sp==0xf6 && cpu.y==0x20 && total==(mode?55u:50u));
+        assert(!!(cpu.p&2u)==(mode==1));
+        assert(!!(cpu.p&1u)==(mode==1));
+    }
     free(track); free(cd);
 }
 int main(void)

@@ -3837,3 +3837,9 @@ live keyboard and mouse movement, and game-driven save/reload.
 Strict JP/US original replays reach $CCB7/$CCCA with bank $6B mapped
 in slot 3. Continue the selected entry and verify native dungeon entry,
 live keyboard and mouse movement, and game-driven save/reload.
+
+## 2026-12-19 — continue the selected gateway
+
+Strict original replays reach $453A/$4540 after slot selection and
+occupancy recheck. Continue the inline-bank gateway and verify dungeon
+entry, live keyboard and mouse movement, and game-driven save/reload.
