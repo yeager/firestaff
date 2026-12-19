@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB startup graphics and dungeon files by edition.
+
 - Correct CSB FM Towns file-picker frame and arrow copy bounds.
 
 - Allow plain file paths in the CSB Amiga dungeon probe.

@@ -1868,15 +1868,19 @@ static int csb_v1_boot_scan_required_paths(const char *root,
                                            size_t dungeon_path_size,
                                            int *dungeon_match)
 {
-    const char *hashes[8];
-    char paths[8][ASSET_PATH_MAX];
-    int matched[8];
+    enum {
+        HASH_CAPACITY = sizeof(g_csb_boot_graphics_hashes) /
+                            sizeof(g_csb_boot_graphics_hashes[0]) +
+                        sizeof(g_csb_boot_dungeon_hashes) /
+                            sizeof(g_csb_boot_dungeon_hashes[0]) - 1
+    };
+    const char *hashes[HASH_CAPACITY];
+    char paths[HASH_CAPACITY][ASSET_PATH_MAX];
+    int matched[HASH_CAPACITY];
     int graphics_hash_count = 0;
     int hash_count = 0;
     int i;
     int scan_depth;
-    int graphics_verified;
-    int dungeon_verified;
     if (!root || !graphics_path || !graphics_match ||
         !dungeon_path || !dungeon_match) {
         return 0;
@@ -1919,7 +1923,13 @@ static int csb_v1_boot_scan_required_paths(const char *root,
                 break;
             }
         }
-        if (*graphics_match >= 0 && *dungeon_match >= 0) return 1;
+        if (*graphics_match >= 0 && *dungeon_match >= 0) {
+            const CSB_V1_VariantInfo *variant = csb_v1_runtime_get_variant_info(
+                g_csb_boot_graphics_variants[*graphics_match]);
+            if (variant && strcmp(variant->md5_dungeon,
+                                  g_csb_boot_dungeon_hashes[*dungeon_match]) == 0)
+                return 1;
+        }
         graphics_path[0] = '\0';
         dungeon_path[0] = '\0';
         *graphics_match = -1;
@@ -1988,41 +1998,38 @@ static int csb_v1_boot_scan_required_paths(const char *root,
         hashes[hash_count++] = g_csb_boot_dungeon_hashes[i];
     }
     hashes[hash_count] = NULL;
-    memset(paths, 0, sizeof(paths));
-    memset(matched, 0, sizeof(matched));
-    (void)asset_find_all_files_by_md5_list(root, hashes, paths, matched,
-                                           hash_count, scan_depth);
-    for (i = 0; i < graphics_hash_count; ++i) {
-        if (matched[i]) {
-            csb_v1_boot_copy(graphics_path, graphics_path_size, paths[i]);
-            *graphics_match = i;
-            break;
+    /* Search loose files first, then containers in one traversal. Select
+     * the first complete edition, never an independently matched pair.
+     * See ReDMCSB COMPILE.H EXEID60/61 and LOADSAVE.C F0435. */
+    for (int pass = 0; pass < 2; ++pass) {
+        memset(paths, 0, sizeof(paths));
+        memset(matched, 0, sizeof(matched));
+        if (pass == 0) {
+            (void)asset_find_all_files_by_md5_list(root, hashes, paths,
+                                                   matched, hash_count, scan_depth);
+        } else {
+            (void)asset_find_all_by_md5_list(root, hashes, paths,
+                                             matched, hash_count, scan_depth);
+        }
+        for (i = 0; i < graphics_hash_count; ++i) {
+            const CSB_V1_VariantInfo *variant;
+            int j;
+            if (!matched[i]) continue;
+            variant = csb_v1_runtime_get_variant_info(g_csb_boot_graphics_variants[i]);
+            for (j = graphics_hash_count; variant && j < hash_count; ++j) {
+                if (matched[j] && strcmp(hashes[j], variant->md5_dungeon) == 0) {
+                    csb_v1_boot_copy(graphics_path, graphics_path_size, paths[i]);
+                    csb_v1_boot_copy(dungeon_path, dungeon_path_size, paths[j]);
+                    *graphics_match = i;
+                    *dungeon_match = j - graphics_hash_count;
+                    return 1;
+                }
+            }
         }
     }
-    for (i = graphics_hash_count; i < hash_count; ++i) {
-        if (matched[i]) {
-            csb_v1_boot_copy(dungeon_path, dungeon_path_size, paths[i]);
-            *dungeon_match = i - graphics_hash_count;
-            break;
-        }
-    }
-    if (*graphics_match >= 0 && *dungeon_match >= 0) {
-        return 1;
-    }
-
-    graphics_path[0] = '\0';
-    dungeon_path[0] = '\0';
-    *graphics_match = -1;
-    *dungeon_match = -1;
-    graphics_verified =
-        asset_find_by_md5_list(root, g_csb_boot_graphics_hashes,
-                               graphics_path, (int)graphics_path_size,
-                               graphics_match, scan_depth);
-    dungeon_verified =
-        asset_find_by_md5_list(root, g_csb_boot_dungeon_hashes,
-                               dungeon_path, (int)dungeon_path_size,
-                               dungeon_match, scan_depth);
-    return graphics_verified && dungeon_verified;
+    graphics_path[0] = 0;
+    dungeon_path[0] = 0;
+    return 0;
 }
 
 static int csb_v1_boot_scan_required_paths_fast(const char *root,

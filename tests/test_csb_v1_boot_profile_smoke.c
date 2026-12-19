@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
@@ -6,6 +7,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 static int passed;
 static int failed;
@@ -750,8 +755,87 @@ static void test_fmtowns_language_rebind(void)
     free(p);
 }
 
+#ifndef _WIN32
+/* Optional original-media regression. The fixture contains symlinks only. */
+static void test_mixed_edition_pair(void)
+{
+    const char *towns = getenv("FIRESTAFF_CSB_PAIR_TOWNS_DIR");
+    const char *amiga = getenv("FIRESTAFF_CSB_PAIR_AMIGA_DIR");
+    char root[128], graphics[160], dungeon[160], townsgfx[4096];
+    char townsdungeon[4096], amigadungeon[4096];
+    CSB_V1_BootProfile profile;
+    int ready;
+    if (!towns || !amiga) return;
+    if (snprintf(root, sizeof(root), "./csb-pair-%ld", (long)getpid()) >=
+            (int)sizeof(root) ||
+        snprintf(graphics, sizeof(graphics), "%s/GRAPHICS.DAT", root) >=
+            (int)sizeof(graphics) ||
+        snprintf(dungeon, sizeof(dungeon), "%s/DUNGEON.DAT", root) >=
+            (int)sizeof(dungeon) ||
+        snprintf(townsgfx, sizeof(townsgfx), "%s/GRAPHICS.DAT", towns) >=
+            (int)sizeof(townsgfx) ||
+        snprintf(townsdungeon, sizeof(townsdungeon), "%s/DUNGEON.DAT", towns) >=
+            (int)sizeof(townsdungeon) ||
+        snprintf(amigadungeon, sizeof(amigadungeon), "%s/Dungeon.DAT", amiga) >=
+            (int)sizeof(amigadungeon)) {
+        CHECK(0, "mixed-edition fixture paths fit");
+        return;
+    }
+    if (mkdir(root, 0700) != 0) {
+        CHECK(0, "mixed-edition fixture directory created");
+        return;
+    }
+    ready = symlink(townsgfx, graphics) == 0 && symlink(amigadungeon, dungeon) == 0;
+    CHECK(ready, "mixed-edition fixture links created");
+    if (ready) {
+        csb_v1_boot_profile_init(&profile);
+        CHECK(csb_v1_boot_scan_assets(&profile, root) != 0,
+              "FM Towns graphics reject an Amiga dungeon");
+        unlink(dungeon);
+        ready = symlink(townsdungeon, dungeon) == 0;
+        CHECK(ready, "matching-edition fixture link created");
+        if (ready) {
+            CHECK(csb_v1_boot_scan_assets(&profile, root) == 0 &&
+                  profile.variant_id == CSB_V1_VARIANT_FMTOWNS_EN,
+                  "matching FM Towns graphics and dungeon are accepted");
+        }
+        /* A higher-priority Amiga graphics file without its matching
+         * dungeon must not hide a complete F31 edition in a subdirectory. */
+        if (ready) {
+            char subdir[160], subgfx[192], amigagfx[4096];
+            int lengths_ok =
+                snprintf(subdir, sizeof(subdir), "%s/other", root) < (int)sizeof(subdir) &&
+                snprintf(subgfx, sizeof(subgfx), "%s/GRAPHICS.DAT", subdir) < (int)sizeof(subgfx) &&
+                snprintf(amigagfx, sizeof(amigagfx), "%s/Graphics.DAT", amiga) < (int)sizeof(amigagfx);
+            unlink(graphics);
+            ready = lengths_ok && mkdir(subdir, 0700) == 0;
+            CHECK(ready, "secondary edition fixture directory created");
+            if (ready) {
+                ready = symlink(amigagfx, graphics) == 0 &&
+                        symlink(townsgfx, subgfx) == 0;
+                CHECK(ready, "secondary edition fixture links created");
+                if (ready) {
+                    CHECK(csb_v1_boot_scan_assets(&profile, root) == 0 &&
+                          profile.variant_id == CSB_V1_VARIANT_FMTOWNS_EN,
+                          "scanner selects the complete later edition");
+                }
+                unlink(subgfx);
+                rmdir(subdir);
+            }
+        }
+        csb_v1_boot_cleanup(&profile);
+    }
+    unlink(graphics);
+    unlink(dungeon);
+    rmdir(root);
+}
+#endif
+
 int main(void)
 {
+#ifndef _WIN32
+    test_mixed_edition_pair();
+#endif
     test_fmtowns_language_rebind();
     test_sensor_order();
     printf("=== CSB V1 Boot Profile Smoke Test ===\n\n");

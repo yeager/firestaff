@@ -1,3 +1,11 @@
+## CSB startup edition pairing (2026-12-19)
+
+The scanner now selects the first complete graphics/dungeon edition pair.
+It rejects mixed F31/Amiga files and continues to later complete editions.
+The boot smoke and simulated loose/container cases passed on trv2. A local
+probe also passed mixed, matching and later-match cases with original media.
+The native F0268 priority regression passed for all ten CSB variants.
+
 ## CSB F31 file-picker frame and arrow bounds (2026-12-19)
 
 F7072 applies a negative width to G2256 before F7030 draws the picker.
