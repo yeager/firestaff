@@ -3549,6 +3549,41 @@ int main(int argc, char **argv)
                                                         sizeof(pipeline_frame.rgba)) ||
                                                     memcmp(work.surface->words, reference.words,
                                                         sizeof(reference.words))) return 195;
+                                                {
+                                                    uint8_t row = ram[0x82d0fU],
+                                                            clock = ram[0x82d11U];
+                                                    ram[0x82d0fU] = (uint8_t)((row + 1U) % 3U);
+                                                    ram[0x82d11U] = (uint8_t)((clock + 1U) % 15U);
+                                                    if (!nexus_v1_title_menu_publication_capture(
+                                                            &publication, dm, (size_t)dm_size,
+                                                            ram, 0x100000U, 1) ||
+                                                        !nexus_v1_scene_draw_queue_init(&queue,
+                                                            queue_heads, queue_tails, 512,
+                                                            queue_links, queued_faces, 8192) ||
+                                                        !nexus_v1_live_title_scene_render_menu(
+                                                            &pipeline_frame, &scene, &work, &camera,
+                                                            camera.origin_translation, camera.angles,
+                                                            0, 0, dm, (size_t)dm_size, parent, parent,
+                                                            live_nodes, 128, &live_camera, &live_window,
+                                                            &menu, &live_receipt) ||
+                                                        memcmp(pipeline_frame.rgba, reference_frame.rgba,
+                                                            sizeof(pipeline_frame.rgba)) ||
+                                                        !nexus_v1_title_menu_publication_publish(
+                                                            &publication) ||
+                                                        !nexus_v1_scene_draw_queue_init(&queue,
+                                                            queue_heads, queue_tails, 512,
+                                                            queue_links, queued_faces, 8192) ||
+                                                        !nexus_v1_live_title_scene_render_menu(
+                                                            &pipeline_frame, &scene, &work, &camera,
+                                                            camera.origin_translation, camera.angles,
+                                                            0, 0, dm, (size_t)dm_size, parent, parent,
+                                                            live_nodes, 128, &live_camera, &live_window,
+                                                            &menu, &live_receipt) ||
+                                                        !memcmp(pipeline_frame.rgba, reference_frame.rgba,
+                                                            sizeof(pipeline_frame.rgba))) return 196;
+                                                    ram[0x82d0fU] = row;
+                                                    ram[0x82d11U] = clock;
+                                                }
                                                 printf("Published source title: 71680/71680 RGBA and VDP1 words match\n");
                                                 menu = previous;
                                             }
