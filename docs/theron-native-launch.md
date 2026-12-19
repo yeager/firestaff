@@ -1315,6 +1315,9 @@ python3 scripts/verify_theron_pcrecomp_projection.py \
 
 Node.js and a [pcrecomp checkout](https://github.com/yeager/pcrecomp) are
 required for this optional check. The native runtime has no pcrecomp dependency.
+The December 19 JP and US projections passed using the upstream converter
+with Git blob `ea56a0f12da539b68dd22e5f490ce8573b05de1d`. Both projected
+Track 02 ISO hashes matched the known regional hashes.
 The converter was checked at commit `6d55c2b293c657fb37ef3bd559e7e206ee1915b6`.
 
 ## Foreground service and movement checks
