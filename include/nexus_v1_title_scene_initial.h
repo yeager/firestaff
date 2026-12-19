@@ -1,0 +1,30 @@
+#ifndef NEXUS_V1_TITLE_SCENE_INITIAL_H
+#define NEXUS_V1_TITLE_SCENE_INITIAL_H
+
+#include "nexus_v1_scene_depth_bucket.h"
+
+typedef struct {
+    Nexus_V1_SceneClipBounds bounds;
+    int32_t light_vector[3];
+    int32_t depth_bias;
+} Nexus_V1_TitleSceneInitialConstants;
+
+typedef struct {
+    int32_t depth_min, depth_max, scale_x, scale_y, dividend_x, dividend_y;
+    uint32_t mode;
+} Nexus_V1_TitleInitialProjection;
+
+/* Reproduce the title caller at 060116ba..060116cc. The root word is
+ * the runtime word at 06049b04, which the caller passes to both axes.
+ * The caller must establish its ownership. Failure leaves output unchanged. */
+int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
+    uint16_t root_word, Nexus_V1_TitleInitialProjection *output);
+
+/* Read the initial clip and light-vector data and the shading literal from
+ * authenticated Japanese DM.BIN. These are source initial values. Callers must
+ * establish that they remain active before using them for a live scene.
+ * Failure leaves output unchanged. */
+int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
+    Nexus_V1_TitleSceneInitialConstants *output);
+
+#endif

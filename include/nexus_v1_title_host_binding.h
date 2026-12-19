@@ -3,6 +3,7 @@
 
 #include "nexus_v1_title_presentation.h"
 #include "nexus_v1_title_scene_binding.h"
+#include "nexus_v1_retail_title_menu.h"
 
 /* Borrowed live state. The owner supplies and updates the verified scene,
  * pose and publication at the corresponding source boundaries. All referenced
@@ -24,6 +25,9 @@ typedef struct Nexus_V1_TitleHostBinding {
     const Nexus_V1_TitleSceneMenuInput *menu;
     /* Optional stable storage for a scene decoded from verified work RAM. */
     Nexus_V1_TitleSceneBinding *verified_scene;
+    /* Enable to drive the published menu from the native input reducer. */
+    int native_menu;
+    Nexus_V1_TitleMenuPublication native_publication;
 } Nexus_V1_TitleHostBinding;
 
 /* Attach only a structurally complete binding with canonical DM.BIN and
@@ -41,5 +45,10 @@ int nexus_v1_title_host_bind_from_work_ram(Nexus_TitleScreen *title,
  * window unchanged. The caller owns publication and scene advancement. */
 int nexus_v1_title_host_render(Nexus_TitleScreen const *title,
     Nexus_V1_TitlePresentationMode mode, uint8_t *rgba, size_t capacity);
+
+/* Stage the reducer's selection using the verified source descriptors.
+ * Publication and camera advance only after a successful frame render. */
+int nexus_v1_title_host_render_menu(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity);
 
 #endif

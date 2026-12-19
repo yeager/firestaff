@@ -23,6 +23,23 @@ int nexus_v1_title_menu_publication_capture(
     return 1;
 }
 
+int nexus_v1_title_menu_publication_capture_selection(
+    Nexus_V1_TitleMenuPublication *state, const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    unsigned int row, unsigned int frame)
+{
+    Nexus_V1_TitleMenuPublicationSnapshot staged;
+    if (!state || !verified ||
+        !nexus_v1_title_menu_layout(dm, dm_size, row, frame, staged.layout,
+            NEXUS_V1_TITLE_MENU_SPRITE_COUNT) ||
+        !nexus_v1_title_menu_descriptors_from_work_ram(staged.layout,
+            NEXUS_V1_TITLE_MENU_SPRITE_COUNT, ram, ram_size, verified,
+            staged.descriptors, sizeof(staged.descriptors))) return 0;
+    state->pending = staged;
+    state->has_pending = 1;
+    return 1;
+}
+
 int nexus_v1_title_menu_publication_publish(Nexus_V1_TitleMenuPublication *state)
 {
     if (!state || !state->has_pending) return 0;

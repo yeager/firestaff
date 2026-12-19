@@ -78,6 +78,20 @@ int main(void)
     CHECK(!nexus_v1_title_menu_publication_capture(&state, dm, sizeof(dm), ram, sizeof(ram), 1));
     CHECK(nexus_v1_title_menu_publication_publish(&state));
     CHECK(nexus_v1_title_menu_publication_display(&state, &result));
+    /* Compare host-selected layouts with the RAM-decoded route using the
+     * same authentic DM.BIN and a test-only descriptor table. */
+    for (unsigned row = 0; row < 3; ++row) for (unsigned frame = 0; frame < 15; ++frame) {
+        Nexus_V1_TitleMenuPublication from_ram = {0}, from_selection = {0};
+        CHECK(prepare(row, frame));
+        CHECK(nexus_v1_title_menu_publication_capture(&from_ram, dm, sizeof(dm),
+            ram, sizeof(ram), 1));
+        CHECK(nexus_v1_title_menu_publication_capture_selection(&from_selection,
+            dm, sizeof(dm), ram, sizeof(ram), 1, row, frame));
+        CHECK(!memcmp(&from_ram.pending, &from_selection.pending, sizeof(from_ram.pending)));
+        CHECK(!nexus_v1_title_menu_publication_capture_selection(&from_selection,
+            dm, sizeof(dm), ram, sizeof(ram), 1, 3, frame));
+        CHECK(!memcmp(&from_ram.pending, &from_selection.pending, sizeof(from_ram.pending)));
+    }
     puts("PASS: title menu publication preserves captured and displayed snapshots");
     return 0;
 }

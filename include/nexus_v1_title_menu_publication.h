@@ -26,6 +26,13 @@ int nexus_v1_title_menu_publication_capture(
     Nexus_V1_TitleMenuPublication *state, const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int scene_verified);
 
+/* Stage a host selection and marker using the authenticated retail layout
+ * and the scene's verified descriptor table. No work RAM is modified. */
+int nexus_v1_title_menu_publication_capture_selection(
+    Nexus_V1_TitleMenuPublication *state, const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    unsigned int selected_row, unsigned int marker_frame);
+
 /* Publish the pending snapshot and consume it. Failure leaves display intact. */
 int nexus_v1_title_menu_publication_publish(Nexus_V1_TitleMenuPublication *state);
 

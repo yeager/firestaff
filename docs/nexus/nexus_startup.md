@@ -3565,5 +3565,19 @@ publication, and keeps borrowed scene resources and work RAM alive. A changed
 scene requires a new preparation. The decoder does not establish that an
 arbitrary RAM image is the active title scene.
 
+With `native_menu` enabled, the host binding stages the reducer's selection
+and marker using the authenticated layout and verified descriptor table.
+It advances the retained publication and camera after a successful render.
+The host renderer does not model a hardware framebuffer swap here. The
+existing Configuration renderer remains responsible for that page.
+
 The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
 and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.
+
+`nexus_v1_title_scene_initial_constants` reads the initial clipping rectangle,
+light vector and depth-bias literal from authenticated DM.BIN.
+`nexus_v1_title_initial_projection` reproduces the title caller's projection
+setup using the runtime root word at `06049b04`. The original code supplies
+the depth limits and scale numerator. Camera, light heading, palette and
+command-buffer state remain runtime-owned. The real-data test compares the
+initial projection with the captured title state.

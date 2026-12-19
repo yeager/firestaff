@@ -38,6 +38,8 @@ int nexus_v1_title_host_bind_from_work_ram(Nexus_TitleScreen *title,
     host->scene = nexus_v1_title_scene_binding_apply(storage);
     host->verified_scene = storage;
     host->camera = storage->state.camera;
+    host->native_menu = host->menu && host->menu->source_display_only;
+    nexus_v1_title_menu_publication_init(&host->native_publication);
     title->scene_binding = host;
     return 1;
 }
@@ -71,4 +73,42 @@ int nexus_v1_title_host_render(const Nexus_TitleScreen *title,
         b->dm, b->dm_size, b->camera_parent, b->scene_parent, b->transforms,
         b->transform_capacity, &b->camera, &b->window,
         mode == NEXUS_V1_TITLE_PRESENTATION_MENU ? b->menu : NULL, rgba, capacity);
+}
+
+int nexus_v1_title_host_render_menu(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity)
+{
+    Nexus_V1_TitleHostBinding *binding, host;
+    Nexus_V1_TitleMenuPublication publication = {0};
+    Nexus_V1_TitleSceneMenuInput menu;
+    Nexus_TitleScreen staged_title;
+    if (!title || !(binding = title->scene_binding) || !binding->native_menu ||
+        !binding->verified_scene || !binding->scene || !binding->menu ||
+        !state || !state->menu_active || state->configuration_active ||
+        state->selection < NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ||
+        state->selection > NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION ||
+        !nexus_v1_title_menu_publication_capture_selection(&publication,
+            binding->dm, binding->dm_size, binding->scene->work_ram_high,
+            binding->scene->work_ram_size, binding->scene->work_ram_scene_verified,
+            (unsigned)state->selection, state->marker_clock.frame) ||
+        !nexus_v1_title_menu_publication_publish(&publication)) return 0;
+    menu = *binding->menu;
+    menu.layout = NULL;
+    menu.count = 0;
+    menu.descriptors = NULL;
+    menu.descriptor_size = 0;
+    menu.descriptors_verified = 0;
+    menu.vram_bus = NULL;
+    menu.vram_size = 0;
+    menu.publication = &publication;
+    host = *binding;
+    host.menu = &menu;
+    staged_title = *title;
+    staged_title.scene_binding = &host;
+    if (!nexus_v1_title_host_render(&staged_title, NEXUS_V1_TITLE_PRESENTATION_MENU,
+            rgba, capacity)) return 0;
+    binding->camera = host.camera;
+    binding->window = host.window;
+    binding->native_publication = publication;
+    return 1;
 }

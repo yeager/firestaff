@@ -3580,6 +3580,7 @@ int main(int argc, char **argv)
                                                     {
                                                         static Nexus_V1_TitleSceneBinding verified_scene;
                                                         host.camera = camera;
+                                                        state.marker_clock.frame = (uint16_t)(id - 0x336U);
                                                         if (!nexus_v1_title_host_bind_from_work_ram(
                                                                 &host_title, &host, &verified_scene,
                                                                 ram, 0x100000U, 1) ||
@@ -3589,8 +3590,43 @@ int main(int argc, char **argv)
                                                             memcmp(actual, expected, sizeof(actual)) ||
                                                             !nexus_v1_title_host_bind(&host_title, NULL))
                                                             return 201;
+                                                        host.camera = camera;
+                                                        host.native_menu = 1;
+                                                        for (unsigned row = 0; row < 3; ++row)
+                                                            for (unsigned frame = 0; frame < 15; ++frame) {
+                                                                Nexus_V1_TitleMenuPublication p = {0};
+                                                                if (!nexus_v1_title_menu_publication_capture_selection(
+                                                                        &p, dm, (size_t)dm_size, ram,
+                                                                        0x100000U, 1, row, frame) ||
+                                                                    !nexus_v1_title_menu_publication_publish(&p))
+                                                                    return 206;
+                                                            }
+                                                        state.selection = NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME;
+                                                        state.marker_clock.frame = (uint16_t)(id - 0x336U);
+                                                        if (!nexus_v1_title_host_bind(&host_title, &host) ||
+                                                            !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                &host_title, &state, 0, actual,
+                                                                sizeof(actual)) ||
+                                                            memcmp(actual, expected, sizeof(actual))) return 202;
+                                                        state.selection = NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE;
+                                                        if (!nexus_v1_retail_title_menu_render_native_rgba(
+                                                                &host_title, &state, 0, actual,
+                                                                sizeof(actual)) ||
+                                                            !memcmp(actual, expected, sizeof(actual)) ||
+                                                            !host.native_publication.has_display) return 203;
+                                                        memcpy(expected, actual, sizeof(actual));
+                                                        state.marker_clock.frame = 15;
+                                                        if (nexus_v1_retail_title_menu_render_native_rgba(
+                                                                &host_title, &state, 0, actual,
+                                                                sizeof(actual)) ||
+                                                            memcmp(actual, expected, sizeof(actual)) ||
+                                                            !nexus_v1_title_host_bind(&host_title, NULL)) return 204;
+                                                        host.native_menu = 0;
                                                         host.scene = &scene;
                                                         host.verified_scene = NULL;
+                                                        if (!nexus_v1_vdp2_scene_rgba_bytes(
+                                                                &reference_frame, expected,
+                                                                sizeof(expected))) return 205;
                                                     }
                                                     {
                                                         static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];

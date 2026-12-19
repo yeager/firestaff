@@ -590,9 +590,12 @@ int nexus_v1_retail_title_menu_render_native_rgba(
          title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
          title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_FRENCH) ||
         !rgba || capacity < count * 4U) return 0;
-    if (title->scene_binding && !state->configuration_active)
+    if (title->scene_binding && !state->configuration_active) {
+        if (title->scene_binding->native_menu)
+            return nexus_v1_title_host_render_menu(title, state, rgba, capacity);
         return nexus_v1_title_host_render(title, NEXUS_V1_TITLE_PRESENTATION_MENU,
             rgba, capacity);
+    }
     /* Preserve the existing host underlay until the live 3D scene is bound.
      * Compose the retail layers directly in RGBA so their colour calculation
      * retains the second layer's colour and cannot exhaust an indexed palette. */

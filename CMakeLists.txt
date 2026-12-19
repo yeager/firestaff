@@ -899,6 +899,12 @@ add_test(NAME nexus_v1_title_scene_binding_real COMMAND test_nexus_v1_title_scen
 set_tests_properties(nexus_v1_title_scene_binding_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
+add_executable(test_nexus_v1_title_scene_initial_real tests/test_nexus_v1_title_scene_initial_real.c)
+target_link_libraries(test_nexus_v1_title_scene_initial_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_scene_initial_real COMMAND test_nexus_v1_title_scene_initial_real)
+set_tests_properties(nexus_v1_title_scene_initial_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+
 add_executable(test_nexus_v1_fixed_turn
     tests/test_nexus_v1_fixed_turn.c
     src/nexus/nexus_v1_fixed_turn.c)
