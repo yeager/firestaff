@@ -10,7 +10,16 @@
 #include "csb_v1_viewport_f0115_projectile_metadata_pc34_compat.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0111_door_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_center_door_render_pc34_compat.h"
+#include "dm1_v1_side_door_render_pc34_compat.h"
 #include "memory_projectile_pc34_compat.h"
+
+int csb_v1_viewport_f31_center_door_blits_pc34(
+    int depth, int state, int vertical, int width, int height,
+    DM1_CenterDoorBlitPc34 out[2]);
+int csb_v1_viewport_f31_side_door_blits_pc34(
+    int right, int state, int vertical, int width, int height,
+    DM1_SideDoorBlitPc34 out[2]);
 
 /* F31 F0115 accumulates the grabbable-object zones in G2210 by view cell.
  * A zero-sized box is uninitialized. Coordinates are viewport-local. */

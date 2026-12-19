@@ -1737,8 +1737,11 @@ static void dm2_v1_viewport_reset_source_click_targets(
 {
     if (!s) return;
     s->source_click_target_count = 0u;
+    s->source_floor_click_target_count = 0u;
     memset(s->source_click_item_pixels, 0,
            sizeof(s->source_click_item_pixels));
+    memset(s->source_floor_click_pixels, 0,
+           sizeof(s->source_floor_click_pixels));
     for (int i = 0; i < DM2_V1_VIEWPORT_CLICK_TARGET_COUNT; ++i) {
         memset(&s->source_click_targets[i], 0,
                sizeof(s->source_click_targets[i]));
@@ -1757,8 +1760,9 @@ static void dm2_v1_viewport_append_source_floor_item_target(
     const DM2_V1_ItemAssetBlit *blit, const uint8_t *pixels)
 {
     DM2_V1_ViewportClickTarget *target;
-    int forward_x, forward_y, view_slot;
-    int ordinal;
+    DM2_V1_ViewportClickTarget *zone = NULL;
+    int forward_x, forward_y, view_slot, group;
+    uint16_t ordinal;
     static const int dx[4] = { 0, 1, 0, -1 };
     static const int dy[4] = { -1, 0, 1, 0 };
 
@@ -1769,7 +1773,7 @@ static void dm2_v1_viewport_append_source_floor_item_target(
         item->object_id == 0xffffu ||
         blit->dst_rect.w <= 0 || blit->dst_rect.h <= 0 ||
         blit->frame_w <= 0 || blit->frame_h <= 0 || blit->src_stride <= 0 ||
-        s->source_click_target_count >= DM2_V1_VIEWPORT_CLICK_TARGET_COUNT)
+        s->source_floor_click_target_count >= DM2_MAX_ITEMS_PER_SQ)
         return;
     forward_x = s->party_x + dx[s->party_dir & 3];
     forward_y = s->party_y + dy[s->party_dir & 3];
@@ -1779,9 +1783,50 @@ static void dm2_v1_viewport_append_source_floor_item_target(
         view_slot = 3;
     else
         return;
+    group = (view_slot == 3 ? 4 : 0) + (item->direction & 3);
 
-    ordinal = (int)s->source_click_target_count;
-    target = &s->source_click_targets[s->source_click_target_count++];
+    /* SKProject c_events.cpp:1404-1664 tests c_rwbb zones first, then
+     * :734-970 scans every floor record and keeps the last opaque hit.
+     * Multiple items share one source zone; they do not consume its 13
+     * c_rwbb entries. */
+    for (int i = 0; i < s->source_click_target_count; ++i) {
+        DM2_V1_ViewportClickTarget *candidate = &s->source_click_targets[i];
+        if (candidate->target_kind == 1u &&
+            candidate->click_mask_ordinal == 0u &&
+            candidate->view_slot == (uint8_t)view_slot &&
+            (((uint16_t)candidate->object_id >> 14) & 3u) ==
+                (unsigned)(item->direction & 3)) {
+            zone = candidate;
+            break;
+        }
+    }
+    if (!zone) {
+        if (s->source_click_target_count >= DM2_V1_VIEWPORT_CLICK_TARGET_COUNT)
+            return;
+        zone = &s->source_click_targets[s->source_click_target_count++];
+        memset(zone, 0, sizeof(*zone));
+        zone->x = (int16_t)blit->dst_rect.x;
+        zone->y = (int16_t)blit->dst_rect.y;
+        zone->w = (int16_t)blit->dst_rect.w;
+        zone->h = (int16_t)blit->dst_rect.h;
+        zone->object_id = (int16_t)item->object_id;
+        zone->view_slot = (uint8_t)view_slot;
+        zone->target_kind = 1u;
+    } else {
+        int x0 = zone->x < blit->dst_rect.x ? zone->x : blit->dst_rect.x;
+        int y0 = zone->y < blit->dst_rect.y ? zone->y : blit->dst_rect.y;
+        int x1 = zone->x + zone->w > blit->dst_rect.x + blit->dst_rect.w
+            ? zone->x + zone->w : blit->dst_rect.x + blit->dst_rect.w;
+        int y1 = zone->y + zone->h > blit->dst_rect.y + blit->dst_rect.h
+            ? zone->y + zone->h : blit->dst_rect.y + blit->dst_rect.h;
+        zone->x = (int16_t)x0;
+        zone->y = (int16_t)y0;
+        zone->w = (int16_t)(x1 - x0);
+        zone->h = (int16_t)(y1 - y0);
+    }
+    ordinal = (uint16_t)(s->source_floor_click_target_count + 1u);
+    target = &s->source_floor_click_targets[s->source_floor_click_target_count++];
+    memset(target, 0, sizeof(*target));
     target->x = (int16_t)blit->dst_rect.x;
     target->y = (int16_t)blit->dst_rect.y;
     target->w = (int16_t)blit->dst_rect.w;
@@ -1789,7 +1834,7 @@ static void dm2_v1_viewport_append_source_floor_item_target(
     target->object_id = (int16_t)item->object_id;
     target->view_slot = (uint8_t)view_slot;
     target->target_kind = 1u;
-    target->click_mask_ordinal = (uint8_t)(ordinal + 1);
+    target->click_mask_ordinal = 0u;
     target->map_x = (int16_t)item->map_x;
     target->map_y = (int16_t)item->map_y;
     for (int y = 0; y < blit->dst_rect.h; ++y) {
@@ -1810,8 +1855,7 @@ static void dm2_v1_viewport_append_source_floor_item_target(
             if (blit->transparent_color >= 0 &&
                 pixels[sy * blit->src_stride + sx] ==
                     (uint8_t)blit->transparent_color) continue;
-            s->source_click_item_pixels[fy * DM2_VP_WIDTH + fx] =
-                (uint8_t)(ordinal + 1);
+            s->source_floor_click_pixels[group][fy * DM2_VP_WIDTH + fx] = ordinal;
         }
     }
 }

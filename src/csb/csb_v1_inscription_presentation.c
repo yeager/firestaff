@@ -1853,9 +1853,9 @@ static int media720_f0635_floorpit_or_stairs_origin(
     int record_type;
 
     if (!out_x || !out_y || bitmap_width <= 0 || bitmap_height <= 0 ||
-        (zone_index != 800 && zone_index != 801 &&
+        ((zone_index < 800 || zone_index > 804) &&
          !(zone_index >= 805 && zone_index <= 812) &&
-         zone_index != 813 && zone_index != 814 &&
+         (zone_index < 813 || zone_index > 817) &&
          !(zone_index >= 818 && zone_index <= 825) &&
          zone_index != 850 && zone_index != 851 &&
          zone_index != 852 && zone_index != 853 && zone_index != 854 &&
@@ -1874,16 +1874,16 @@ static int media720_f0635_floorpit_or_stairs_origin(
         pit_zone.parent != 4u ||
         ((zone_index == 805 || zone_index == 808 ||
           zone_index == 818 || zone_index == 821 ||
-          zone_index == 800 || zone_index == 813 || zone_index == 811 || zone_index == 824 ||
+          zone_index == 800 || zone_index == 802 || zone_index == 813 || zone_index == 815 || zone_index == 811 || zone_index == 824 ||
           zone_index == 850 || zone_index == 852 || zone_index == 855 ||
           zone_index == 858 || zone_index == 861 || zone_index == 864 || zone_index == 867 || zone_index == 870) && pit_zone.type != 11u) ||
         ((zone_index == 807 || zone_index == 810 ||
           zone_index == 820 || zone_index == 823 ||
-          zone_index == 801 || zone_index == 814 || zone_index == 812 || zone_index == 825 ||
+          zone_index == 801 || zone_index == 804 || zone_index == 814 || zone_index == 817 || zone_index == 812 || zone_index == 825 ||
           zone_index == 851 || zone_index == 854 || zone_index == 857 ||
           zone_index == 860 || zone_index == 863 || zone_index == 866 || zone_index == 869 || zone_index == 872) && pit_zone.type != 12u) ||
         ((zone_index == 806 || zone_index == 809 ||
-          zone_index == 819 || zone_index == 822 ||
+          zone_index == 819 || zone_index == 822 || zone_index == 803 || zone_index == 816 ||
           zone_index == 853 || zone_index == 856 || zone_index == 859 ||
           zone_index == 862 || zone_index == 865 || zone_index == 868 || zone_index == 871) && pit_zone.type != 15u)) return 0;
 
@@ -1919,13 +1919,14 @@ int csb_v1_media720_f0635_floorpit_origin(
         out_x, out_y);
 }
 
-/* F0676/F0677 use C800/C801 and C813/C814 for D3L2/D3R2 stairs. */
+/* F0676/F0677 use C800/C801 and C813/C814. F0116..F0118 use
+ * C802..C804 and C815..C817 for the visible D3 front stairs. */
 int csb_v1_media720_f0635_stairs_front_d3_origin(
     const uint8_t *layout, size_t size, int big_endian, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
-    if (zone_index != 800 && zone_index != 801 &&
-        zone_index != 813 && zone_index != 814) return 0;
+    if ((zone_index < 800 || zone_index > 804) &&
+        (zone_index < 813 || zone_index > 817)) return 0;
     return media720_f0635_floorpit_or_stairs_origin(
         layout, size, big_endian, zone_index, bitmap_width, bitmap_height,
         out_x, out_y);

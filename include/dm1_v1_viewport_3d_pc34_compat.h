@@ -1,6 +1,14 @@
 #ifndef FIRESTAFF_DM1_V1_VIEWPORT_3D_PC34_COMPAT_H
 #define FIRESTAFF_DM1_V1_VIEWPORT_3D_PC34_COMPAT_H
 
+#include "dm1_v1_field_teleporter_effect_pc34_compat.h"
+
+int dm1_viewport_3d_f31_field_plan_pc34(
+    int rel_forward, int rel_side, DM1_FieldRenderPlanPc34 *out);
+
+int dm1_viewport_3d_f31_door_frame_origin_pc34(
+    const int *frame, int *out_x, int *out_y);
+
 /*
  * DM1 V1 Viewport 3D Wall Rendering Pipeline — pc34 compat layer.
  *

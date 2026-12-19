@@ -14449,15 +14449,18 @@ static int m11_csb_fmtowns_floor_pit_geometry(
             profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
             0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
     }
-    if (zone_index == 800 || zone_index == 801 ||
-        zone_index == 813 || zone_index == 814) {
+    /* F0116..F0118 use C802..C804/C815..C817 for the visible
+     * D3 front stairs, alongside F0676/F0677's C800/C801 and C813/C814. */
+    if ((zone_index >= 800 && zone_index <= 804) ||
+        (zone_index >= 813 && zone_index <= 817)) {
         const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
         int level = profile->runtime.current_level;
         int wall_set, expected;
         if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
         wall_set = dungeon->map_wall_set[level];
         if (wall_set < 0 || wall_set >= 4) return 0;
-        expected = 108 + wall_set * 40 + (zone_index < 813 ? 0 : 7);
+        expected = 108 + wall_set * 40 + (zone_index < 813 ? 0 : 7) +
+            (zone_index == 803 || zone_index == 816 ? 1 : 0);
         if (graphic_index != expected) return 0;
         return csb_v1_media720_f0635_stairs_front_d3_origin(
             profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
@@ -15839,6 +15842,53 @@ int m11_csb_draw_amiga_scroll_panel(
 }
 
 /* F0342 ordinary junk, potions, compasses, waterskins and champion bones. */
+/* OBJECT.C F0034/F0035 print and clear the screen-owned C017 field.
+ * PANEL.C F0352 clears it while the eye is held, and F0353 restores it. */
+int m11_csb_draw_amiga_leader_hand_name(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    CSB_V1_F31HandNameGeometry zone;
+    const char *name;
+    char bones_name[32];
+    uint16_t thing;
+    int icon;
+    if (!state || !profile || !fb || width < 320 || height < 200 ||
+        !m11_csb_is_amiga_profile(profile) || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != 695u ||
+        !csb_v1_media720_f31_hand_name_geometry(state->csbAmigaLayout696,
+            state->csbAmigaLayout696Size, 1, &zone)) return 0;
+    m11_fill_rect(fb, width, height, zone.x, zone.clear_y,
+                  zone.clear_width, zone.clear_height, 0u);
+    if (state->v1EyePressActive) return 1;
+    thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+    if (thing == THING_NONE || thing == THING_ENDOFLIST) return 1;
+    if (!profile->runtime.object_name_table_valid ||
+        (icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing)) < 0 ||
+        icon >= CSB_V1_OBJECT_NAME_COUNT) return 0;
+    name = profile->runtime.object_names[icon];
+    if (icon == 147) {
+        int size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            profile->runtime.dungeon_handle, thing, NULL, NULL, &size);
+        if (!record || size < 4 || !profile->runtime.party_state_valid) return 0;
+        const char *champion = profile->runtime.party_state.Champions[(record[3] >> 6) & 3].Name;
+        int n = profile->amiga_language_index == 1u
+            ? snprintf(bones_name, sizeof(bones_name), "%s%.*s", name, 8, champion)
+            : snprintf(bones_name, sizeof(bones_name), "%.*s%s", 8, champion, name);
+        if (n <= 0 || (size_t)n >= sizeof(bones_name)) return 0;
+        name = bones_name;
+    }
+    /* F0768 pads to C014 (14) characters. Keep the final cell inside C017. */
+    for (int i = 0; i < 14 && i * 6 + 6 <= zone.clear_width; ++i) {
+        unsigned char ch = *name ? (unsigned char)*name++ : ' ';
+        (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+            zone.x + 6 * i, zone.clear_y, ch, 4u, 0, 1);
+    }
+    return 1;
+}
+
 int m11_csb_draw_amiga_object_description(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint8_t *fb, int width, int height)
@@ -15862,11 +15912,7 @@ int m11_csb_draw_amiga_object_description(
          THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
          THING_GET_TYPE(thing) != THING_TYPE_POTION)) return 0;
     icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
-    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
-        (THING_GET_TYPE(thing) == THING_TYPE_JUNK && icon > 3 && icon != 8 && icon != 9 &&
-         (icon < 14 || (icon != 147 &&
-          (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)))))
-        return 0;
+    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT) return 0;
     name = profile->runtime.object_names[icon];
     english = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
               profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN;
@@ -15885,6 +15931,14 @@ int m11_csb_draw_amiga_object_description(
             : snprintf(formatted_name, sizeof(formatted_name), "%.*s %s", 8, champ->Name, name);
         if (n <= 0 || (size_t)n >= sizeof(formatted_name)) return 0;
         name = formatted_name;
+    } else if (THING_GET_TYPE(thing) == THING_TYPE_JUNK && icon > 3 && icon != 8 && icon != 9 &&
+               (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)) {
+        /* PANEL.C F0342 uses the consumable bit of AllowedSlots for ordinary junk. */
+        const char *label = english ? "CONSUMABLE" :
+            csb_v1_runtime_language_text_c700(&profile->runtime, 26u);
+        if (!label[0]) return 0;
+        n = snprintf(detail_text, sizeof(detail_text), "(%s)", label);
+        if (n <= 0 || (size_t)n >= sizeof(detail_text)) return 0;
     } else if (THING_GET_TYPE(thing) == THING_TYPE_ARMOUR) {
         /* PANEL.C F0342 and F0336 list BROKEN before CURSED. */
         int size = 0;
@@ -16092,12 +16146,10 @@ static void m11_csb_draw_amiga_inventory_values(
  * C009 plus the live font and C221..C264 zones on MEDIA720. C011's
  * three raster lines belong to MEDIA009, not the Amiga branch.
  * Coordinates below match C696 from A31/A33/A35 (screen space). */
-static void m11_csb_draw_amiga_spell_controls(
+void m11_csb_draw_amiga_spell_controls(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     unsigned char *pixels, int width, int height)
 {
-    static const int tab_left[4] = { 233, 280, 294, 308 };
-    static const int tab_width[4] = { 45, 12, 12, 12 };
     const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
     const CSB_V1_Champion *caster;
     int index = runtime->magic_caster_index;
@@ -16106,11 +16158,15 @@ static void m11_csb_draw_amiga_spell_controls(
         index >= runtime->party_state.ChampionCount ||
         index >= CSB_V1_MAX_CHAMPIONS) return;
     caster = &runtime->party_state.Champions[index];
-    /* F0731/F0698 complements the source bitplane in each living tab. */
+    /* F0393 selects one of four C224..C243 zone sets. The wide tab
+     * follows the caster; later tabs begin after its two-pixel gap.
+     * F0731/F0698 complements the source bitplane in each living tab. */
     for (i = 0; i < runtime->party_state.ChampionCount && i < 4; ++i) {
+        int left = i > index ? 280 + 14 * (i - 1) : 233 + 14 * i;
+        int tab_width = i == index ? 45 : 12;
         if (!runtime->party_state.Champions[i].CurrentHealth) continue;
-        for (row = 42; row < 49 + (i == 0 ? 1 : 0); ++row)
-            for (col = tab_left[i]; col < tab_left[i] + tab_width[i]; ++col)
+        for (row = 42; row < 49 + (i == index ? 1 : 0); ++row)
+            for (col = left; col < left + tab_width; ++col)
                 pixels[row * width + col] ^= 4u;
     }
     if (!state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
@@ -16507,6 +16563,8 @@ static int m11_csb_present_amiga_runtime_surface(
     if (state->originalFontAvailable)
         (void)m11_csb_draw_amiga_message_area(&state->originalFont,
             &profile->runtime, framebuffer, framebuffer_width, framebuffer_height);
+    (void)m11_csb_draw_amiga_leader_hand_name(
+        state, profile, framebuffer, framebuffer_width, framebuffer_height);
     /* ReDMCSB DRAWVIEW.C F0565 and EXEC.C F0508 switch the
      * middle palette at scanlines 31/170. The top and bottom retain
      * G0347 (initialized from G0021[0]); inventory uses G0347 throughout.

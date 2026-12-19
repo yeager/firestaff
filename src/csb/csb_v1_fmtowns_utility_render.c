@@ -1010,6 +1010,45 @@ static int picker_box_contains(int left, int right, int top, int bottom,
     return x >= left && x <= right && y >= top && y <= bottom;
 }
 
+/* ReDMCSB CEDT014.C F7193 removes non-trailing extensions.
+ * CEDTINCF.C F7079 uppercases the displayed name. Keep the catalog
+ * filename intact so it remains usable for file access. */
+static void picker_display_name(const char *filename, size_t capacity,
+                                uint8_t *display)
+{
+    size_t i;
+    for (i = 0u; i + 1u < capacity && filename[i]; ++i) {
+        unsigned char ch = (unsigned char)filename[i];
+        if (ch == '.' && filename[i + 1u]) break;
+        display[i] = (uint8_t)(ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch);
+    }
+    display[i] = 0u;
+}
+
+/* F7030 fills the supplied box with the line color, then paints four
+ * inclusive strips around its expanded bounds with the fill color. */
+static void picker_filled_box(C06_Box box, int width, uint8_t fill_color,
+                              uint8_t line_color, uint8_t *pixels)
+{
+    C06_Box outer = {box.left - width, box.right + width,
+                     box.top - width, box.bottom + width};
+    fill(box, line_color, pixels);
+    if (width <= 0) return;
+    fill((C06_Box){outer.left, box.left, outer.top, outer.bottom}, fill_color, pixels);
+    fill((C06_Box){box.right, outer.right, outer.top, outer.bottom}, fill_color, pixels);
+    fill((C06_Box){outer.left, outer.right, outer.top, box.top}, fill_color, pixels);
+    fill((C06_Box){outer.left, outer.right, box.bottom, outer.bottom}, fill_color, pixels);
+}
+
+static void picker_button(C06_Box box, const uint8_t *label, size_t length,
+                          const CSB_V1_FmtownsUtilityFontReceipt *font,
+                          uint8_t *pixels)
+{
+    picker_filled_box(box, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    text(font, (box.left + box.right) / 2 - (int)(length * 6u) / 2,
+         box.bottom - 2, C15_WHITE, C00_BLACK, label, length, pixels);
+}
+
 int csb_v1_fmtowns_utility_file_picker_open(
     const CSB_V1_FmtownsUtilityPortraitCatalog *catalog,
     uint16_t initial_index,
@@ -1114,33 +1153,34 @@ int csb_v1_fmtowns_utility_render_file_picker(
         return 0;
 
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_SCREEN_PIXELS);
-    /* F7072/F7030 inset the dialog by two pixels and draw a white frame
-     * around the darkest-gray interior. F7082 then draws G7070 via F7070.
+    /* F7072 expands G2256 by two before F7030 adds the white strips.
+     * F7082 then draws G7070 via F7070.
      * This English title is split at the newline, centered at G7033, with
      * F7342's 13-pixel baseline step (CEDTDATA.C, CEDTINC4.C). */
-    filled_box((C06_Box){64, 253, 50, 147}, 2, 12, C15_WHITE, pixels);
+    picker_filled_box((C06_Box){60, 257, 46, 151}, 2, C15_WHITE, 12, pixels);
     text(font, 202 - (int)((sizeof(title_first) - 1u) * 6u) / 2,
          66, C15_WHITE, 12, title_first, sizeof(title_first), pixels);
     text(font, 202 - (int)((sizeof(title_second) - 1u) * 6u) / 2,
          79, C15_WHITE, 12, title_second, sizeof(title_second), pixels);
-    /* F7030 expands the line one pixel outside the supplied box. */
-    filled_box((C06_Box){76, 130, 62, 136}, 1, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    picker_filled_box((C06_Box){77, 129, 63, 135}, 1, C02_LIGHT_GRAY, C00_BLACK, pixels);
     blit(arrows, 32, 75, 134, 62, C01_DARK_GRAY, pixels);
-    button((C06_Box){165, 237, 106, 114}, new_disk, sizeof(new_disk) - 1u,
-           font, pixels);
-    button((C06_Box){165, 237, 126, 134}, cancel, sizeof(cancel) - 1u,
-           font, pixels);
+    picker_button((C06_Box){165, 237, 106, 114}, new_disk, sizeof(new_disk) - 1u,
+                  font, pixels);
+    picker_button((C06_Box){165, 237, 126, 134}, cancel, sizeof(cancel) - 1u,
+                  font, pixels);
     /* F7080 clears its list bitmap and blits it without transparency over
      * the interior of F7030's box. */
     fill((C06_Box){77, 129, 63, 135}, C00_BLACK, pixels);
     for (row = 0u; row < 9u; ++row) {
         uint16_t index = (uint16_t)(picker->first_index + row);
+        uint8_t display[sizeof(picker->catalog->entries[0].filename)];
         if (index >= picker->catalog->entry_count) break;
         /* F7080 passes G7051 (6) to F7341 in the bitmap whose
          * screen origin is y=63; F7338 places glyphs at baseline-4. */
+        picker_display_name(picker->catalog->entries[index].filename,
+                            sizeof(display), display);
         text(font, 80, 69 + (int)row * 8, C15_WHITE, C00_BLACK,
-             (const uint8_t *)picker->catalog->entries[index].filename,
-             sizeof(picker->catalog->entries[index].filename), pixels);
+             display, sizeof(display), pixels);
     }
     /* F7083/F7080 draw the list without a selected row. F7084 inverts
      * the pressed box transiently and F7085 removes that inversion on

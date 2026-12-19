@@ -4705,3 +4705,62 @@ F31 D0C door-side frames now compose after the D0 side squares, as in
 F0127/F0128. A synthetic overlap regression detects the old ordering.
 The Atari source clock test exercises 50–144 Hz host timestamps and skipped
 frames. It does not measure the actual SDL presentation cadence.
+
+## Amiga consumable descriptions, 2026-12-19
+
+The F0342 panel now accepts ordinary junk with the source consumable slot
+bit and prints its attribute and weight. Compass, water and champion-bones
+special cases remain separate. The focused panel test passes on trv2.
+
+## F31 center-door native geometry, 2026-12-19
+
+F31 center-door blits now use C696's native zone coordinates, source offsets
+and clipping for each opening state. Both original language editions confirm
+the 44x38, 64x61 and 96x88 panel dimensions. The phase-3 test covers the
+closed, destroyed, vertical and horizontal plans at each depth.
+
+F31 side-door horizontal halves now use the source shifts and destinations.
+The shared viewport uses native C718..C734 origins for F31 frames and draws
+both D3 side-frame halves. Focused tests cover the 15 frame origins and both
+side-door orientations. Original CDATA/CJDATA graphics dimensions match.
+
+## Amiga leader-hand label, 2026-12-19
+
+The native C017 label now follows F0034/F0035, including padding, empty-hand
+clearing and the eye-held clear. Original A33 C696 confirms the 233,33 origin;
+F0645 measures five pixels high before the F0644 baseline adjustment. The
+focused hand-label test passes on trv2.
+
+## CSB FM Towns file-picker names (2026-12-19)
+
+The picker displays uppercase names without non-trailing extensions, following
+ReDMCSB F7193/F7079. Catalog names remain unchanged for file access. Six focused
+name cases passed on trv2, and the renderer and handoff test compiled and linked.
+The full original-media picker raster has not yet been verified.
+
+## CSB FM Towns D3 field masks (2026-12-19)
+
+D3 side fields now use the native 36×49 G070 mask at x=7 and x=181,
+with the right mask mirrored. ReDMCSB G0188/G2035 and the original
+CDATA dimensions confirm the geometry. The focused viewport suite passed
+6,619 checks on trv2. Interactive raster parity remains unverified.
+
+## CSB Amiga caster-tab highlighting (2026-12-19)
+
+The F0393 highlight follows the selected caster and uses the corresponding
+C224–C243 zones. The focused trv2 test passed all four selections and 15
+health combinations against the A33 zone table. Interactive presentation
+has not been compared with an original capture.
+
+## CSB FM Towns file-picker borders (2026-12-19)
+
+F7072/F7030 now use the expanded dialog and inclusive border strips.
+Four synthetic raster cases passed on trv2. The original-media handoff
+assertions have been updated and still require an interactive media run.
+
+## CSB FM Towns D3 front stairs (2026-12-19)
+
+The front-stair geometry now accepts C802–C804 and C815–C817 and selects
+the matching native graphics. Both endian layout variants passed focused
+synthetic checks on trv2. Local CDATA/CJDATA geometry agrees with the
+source. Full original-media rendering remains unverified.

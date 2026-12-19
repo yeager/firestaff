@@ -93,6 +93,14 @@ int main(void)
     scene.graphicsset = 2;
     plans.weather = NULL;
     ok &= !dm2_v1_runtime_enumerate_dm2_viewport_m11_live_plans(&session, 2, &plans, &receipt, &owner);
+    /* Original SKSAVE snapshots may have unnamed occupied champion slots.
+     * The presentation identity still requires structural bounds. */
+    session.original_champion_records_valid = 1u;
+    ((DM2_ChampionRecord *)session.champion_data[0])->first_name[0] = '\0';
+    ok &= !dm2_v1_session_validate(&session) &&
+        dm2_v1_runtime_dm2_viewport_session_identity(&session) != 0u;
+    session.party_x = 64u;
+    ok &= dm2_v1_runtime_dm2_viewport_session_identity(&session) == 0u;
     if (!ok) fputs("DM2 live M11 plan enumeration failed\n", stderr);
     return ok ? 0 : 1;
 }
