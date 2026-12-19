@@ -15228,3 +15228,9 @@ unverified.
 
 The original ZIP stage, mapped-stream, frontend and CD-DA checks passed on
 trv2. The ZIP scan also passed with each region in its own search directory.
+
+The US foreground $58CC path now executes its source field copies and
+returns through the nested callers to $590A. The original-media test
+checks the copied fields, both returns and corrupted source or stack.
+The optional physical mouse retains short button presses until the guest
+reads the button nibble, with focus-loss cleanup.

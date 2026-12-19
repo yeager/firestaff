@@ -13,6 +13,10 @@ before calling the regional callback. Paired original-media tests exercise
 the nested returns and reject corrupted source or stack data. Cold JP and
 US replays reach the callback.
 
+The US foreground $58CC path copies its source fields and returns to
+$590A. The original-media test checks the field values, nested returns
+and rejection of damaged source or caller state.
+
 ## Regional record work return
 
 The source advances the record pointer and restores the saved work fields
