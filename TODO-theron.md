@@ -4007,3 +4007,9 @@ game-driven save and reload.
 Strict original JP and US replays reach $CE07 and $CE1A respectively.
 Continue the $45DD/$45E3 far call and its inline descriptor. Verify native
 dungeon entry, live controls, and a game-driven save and reload.
+
+## Continue the selected $C7C6/$C7D4 path
+
+Verify the new far continuation in strict original replays, then continue
+the next source-owned branch. Native dungeon controls and game-driven save
+and reload remain unverified.

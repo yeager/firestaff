@@ -1847,3 +1847,8 @@ non-overlap contract. Active-line changes remain unsupported.
 The original JP and US ZIP native stage tests pass through the recorded
 input path to $48AE. The strict cold replay remains at the later far-call
 boundary described above. These checks cover separate startup paths.
+
+The selected $CE07/$CE1A far call now enters $6B:$C7C6/$C7D4 with
+its authenticated nested frame. Focused JP and US tests cover the inline
+helper, local branch and corrupted frame rejection. The next far call and
+interactive dungeon handoff still require strict replay verification.

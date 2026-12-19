@@ -5,7 +5,7 @@
 typedef struct {
     uint32_t tag;
     bool jp;
-    uint8_t slot_call[5],slot_target[8],reference_call[5],reference_target[8],call[5],bat_call[5],scene_call[5],play_call[5],finish_call[5],game_call[5],sprite_call[5],sprite_child_call[2][5],nested_call[2][5],scene_nested_call[2][5],wrapper[0x4d],deep_call[5],target_call[3][5],object_call[3][5],object_tail_call[5],object_lookup_call[5],object_cf57_call[5],object_5d50_call[5];
+    uint8_t selected_next_call[5],selected_next_target[8],slot_call[5],slot_target[8],reference_call[5],reference_target[8],call[5],bat_call[5],scene_call[5],play_call[5],finish_call[5],game_call[5],sprite_call[5],sprite_child_call[2][5],nested_call[2][5],scene_nested_call[2][5],wrapper[0x4d],deep_call[5],target_call[3][5],object_call[3][5],object_tail_call[5],object_lookup_call[5],object_cf57_call[5],object_5d50_call[5];
 } TheronV1StartupFarSource;
 
 /* Zero initialize per invocation. The bus must observe the supplied MPRs

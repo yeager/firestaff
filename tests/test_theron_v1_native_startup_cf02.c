@@ -101,6 +101,60 @@ static bool run(const char *path,const char *md5,bool jp,bool mismatch,bool sele
 done:
  if(f) fclose(f); free(track); free(ram); free(cd); return ok;
 }
+static bool run_selected_next(const char *path,const char *md5,bool jp,unsigned mode)
+{
+ bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *track=NULL,*ram=NULL,*cd=NULL;
+ uint8_t backup[2048]={0}; TheronV1ColdCpu cpu={0}; unsigned cycles=0;
+ CHECK(f && !fseek(f,0,SEEK_END)); long size=ftell(f);
+ CHECK(size>0 && !fseek(f,0,SEEK_SET)); track=malloc((size_t)size);
+ ram=calloc(1,8192); cd=calloc(1,262144);
+ CHECK(track && ram && cd && fread(track,1,(size_t)size,f)==(size_t)size);
+ fclose(f); f=NULL;
+ CHECK(theron_v1_track02_raw_bytes_match_md5(track,(size_t)size,md5));
+ size_t base=jp?0x81800u:0x82000u;
+ for(unsigned i=0;i<6u*8192u;i++) {
+   size_t off=base+i, physical=off/2048u*2352u+16u+off%2048u;
+   CHECK(physical<(size_t)size); cd[i]=track[physical];
+ }
+ uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x73,0x70,0x6b,0};
+ TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
+ TheronV1SceneColdMappedBus bus;
+ CHECK(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+ cd[0x36]=jp?0x4a:0x50;
+ uint8_t sp=0xed;
+ word(ram,sp,0,jp?0x4621:0x4627); ram[0x1f0]=0x6a;
+ word(ram,sp,3,jp?0xce0b:0xce1e); word(ram,sp,5,jp?0x4577:0x457d);
+ word(ram,sp,7,jp?0xcca9:0xccbc); word(ram,sp,9,jp?0x4577:0x457d);
+ word(ram,sp,11,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ word(ram,sp,14,jp?0x4204:0x4207); word(ram,sp,16,0x403f);
+ ram[jp?0xe39:0xe3a]=mode==0?0:mode==1?0xff:0x42;
+ ram[jp?0x977:0x978]=0x80;
+ cpu=(TheronV1ColdCpu){jp?0xc7c6:0xc7d4,0x35,0,2,0,sp};
+ uint16_t start=cpu.pc, helper=jp?0x453a:0x4540;
+ unsigned index=3u*8192u+(start&8191u);
+ cd[index]^=1;
+ CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+ cd[index]^=1;
+ for(unsigned i=1;i<=18u;i++) {
+   ram[0x100u|(uint8_t)(sp+i)]^=1;
+   CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+   ram[0x100u|(uint8_t)(sp+i)]^=1;
+ }
+ unsigned steps=0;
+ while(cpu.pc!=start+6u && steps++<100u)
+   CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+ CHECK(cpu.pc==start+6u && cpu.sp==0xebu);
+ steps=0;
+ while(cpu.pc!=0x4578u && cpu.pc!=0x457eu &&
+       cpu.pc!=start+31u && cpu.pc!=start+36u && steps++<30u)
+   CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+ CHECK(cpu.pc==(mode==0?(jp?0x4578u:0x457eu):mode==1?start+31u:start+36u));
+ if(!mode) CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+ if(mode) CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+ ok=true;
+done:
+ if(f) fclose(f); free(track); free(ram); free(cd); return ok;
+}
 int main(void)
 {
  const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
@@ -114,5 +168,8 @@ int main(void)
     !run(us,THERON_TRACK02_MD5_US_BIN,false,false,true) ||
     !run(jp,THERON_TRACK02_MD5_JP_BIN,true,true,true) ||
     !run(us,THERON_TRACK02_MD5_US_BIN,false,true,true)) return 1;
- puts("PASS: authentic JP/US $6D:$CF02 startup caller"); return 0;
+ for(unsigned mode=0;mode<3;mode++)
+   if(!run_selected_next(jp,THERON_TRACK02_MD5_JP_BIN,true,mode) ||
+      !run_selected_next(us,THERON_TRACK02_MD5_US_BIN,false,mode)) return 1;
+ puts("PASS: authentic JP/US $6D:$CF02 and $6B selected startup callers"); return 0;
 }

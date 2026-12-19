@@ -15832,3 +15832,8 @@ $CE1A. Incremental scanout accepts HSR/HDR writes before the first active
 draw and checks the expanded staging span for overlap. Changes during active
 drawing remain rejected. The scanout regression covers shrinking, expansion
 and overlap rejection.
+
+## Selected $CE07/$CE1A continuation
+
+The source-qualified far wrapper and $C7C6/$C7D4 helper have focused
+original JP and US coverage for branch paths and stack/code mutation.

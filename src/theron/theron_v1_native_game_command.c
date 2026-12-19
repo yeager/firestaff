@@ -121,6 +121,25 @@ static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
 static bool pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
 { ++c->sp; return rd(b,(uint16_t)(0x2100u|c->sp),v); }
 
+/* The selected $6B:$C7C6/$C7D4 inline helper retains the
+ * $CE07/$CE1A far frame and the selected reference-exit frame. */
+static bool word(TheronV1SceneColdMappedBus *b,uint16_t a,uint16_t v);
+static bool selected_c7_helper_frame(TheronV1SceneColdMappedBus *b,bool jp)
+{
+    uint8_t v;
+    return b->mpr[6]==0x6bu &&
+        rd(b,0x4036u,&v) && v==(jp?0x4au:0x50u) &&
+        word(b,0x21eeu,jp?0x4621u:0x4627u) &&
+        rd(b,0x21f0u,&v) && v==0x6au &&
+        word(b,0x21f1u,jp?0xce0bu:0xce1eu) &&
+        word(b,0x21f3u,jp?0x4577u:0x457du) &&
+        word(b,0x21f5u,jp?0xcca9u:0xccbcu) &&
+        word(b,0x21f7u,jp?0x4577u:0x457du) &&
+        word(b,0x21f9u,jp?0x4621u:0x4627u) &&
+        rd(b,0x21fbu,&v) && v==0x69u &&
+        word(b,0x21fcu,jp?0x4204u:0x4207u) && word(b,0x21feu,0x403fu);
+}
+
 bool theron_v1_native_game_command_helper_owns(
     const TheronV1SceneColdMappedBus *b,uint16_t pc,bool jp)
 {
@@ -820,8 +839,12 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
         } else if (b->mpr[6]==0x6bu) {
             uint16_t caller=jp?0xcc77u:0xcc85u;
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x04,0x86,0xbb};
-            if (lo!=(uint8_t)(caller+2u) || hi!=0xccu ||
-                !bytes(b,caller,call,sizeof call)) return false;
+            uint16_t selected=jp?0xc7c6u:0xc7d4u;
+            bool next=c.sp==0xebu && lo==(uint8_t)(selected+2u) &&
+                hi==(uint8_t)(selected>>8u) && selected_c7_helper_frame(b,jp) &&
+                bytes(b,selected,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb},6);
+            if (!next && (lo!=(uint8_t)(caller+2u) || hi!=0xccu ||
+                !bytes(b,caller,call,sizeof call))) return false;
         } else if (b->mpr[6]==0x6du && lo==0x04u && hi==0xcfu) {
             if (!bytes(b,0xcf02u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb},6))
                 return false;
@@ -905,7 +928,11 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             theron_v1_native_game_command_reference_exit_frame(b,jp);
         bool slot=b->mpr[6]==0x6eu && c.sp==0xe6u &&
             lo==0xa1u && hi==0xcau && theron_v1_native_game_command_slot_frame(b,jp);
-        if (!reference && !draw && !exit_return && !slot && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+        uint16_t selected_base=jp?0xc7c6u:0xc7d4u;
+        bool selected_next=b->mpr[6]==0x6bu && c.sp==0xe9u &&
+            lo==(uint8_t)(selected_base+3u) && hi==(uint8_t)(selected_base>>8u) &&
+            selected_c7_helper_frame(b,jp);
+        if (!reference && !draw && !exit_return && !slot && !selected_next && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
                                   (lo==0x62u && hi==0xd5u) ||
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :
