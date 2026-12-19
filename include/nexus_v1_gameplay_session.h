@@ -9,6 +9,7 @@ typedef struct Nexus_V1_GameplaySession Nexus_V1_GameplaySession;
 typedef struct {
     Nexus_V1_SceneCamera camera;
     Nexus_V1_SceneLight light;
+    Nexus_V1_SceneShadeState shading;
     Nexus_V1_SceneClipBounds bounds;
     int32_t depth_min, depth_max, scale_x, scale_y, dividend_x, dividend_y;
     int32_t near_depth, depth_shift;

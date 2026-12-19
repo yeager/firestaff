@@ -2334,6 +2334,7 @@ int main(int argc, char **argv)
                                                                         !nexus_v1_gameplay_scene_state_decode(work_ram,
                                                                             (size_t)bytes, 1, &state)) return 193;
                                                                     if (state.bucket_count != 512 || state.depth_shift != 10 ||
+                                                                        state.shading.depth_bias != 0x80000 || state.shading.table_base != 0x1814 ||
                                                                         state.depth_min != -0x140000 || state.depth_max != -0x1999 ||
                                                                         state.scale_x != -0x3e800 || state.scale_y != -0x3e800 ||
                                                                         state.dividend_x != 256 || state.dividend_y != 256 ||
@@ -2415,10 +2416,16 @@ int main(int argc, char **argv)
                                                                             viewport.source_scene != previous) return 207;
                                                                         captured_vram[image] ^= 1u;
                                                                     }
+                                                                    captured_vram[(size_t)state.shading.table_base * 8u] ^= 1u;
+                                                                    if (nexus_v1_gameplay_session_install_from_work_ram(
+                                                                            engine, &binding, &seed, work_ram, (size_t)bytes) ||
+                                                                        viewport.source_scene != previous) return 212;
+                                                                    captured_vram[(size_t)state.shading.table_base * 8u] ^= 1u;
                                                                     saved_template = bound_scene;
                                                                     bound_scene.depth_min = bound_scene.depth_max = 0;
                                                                     bound_scene.scale_x = bound_scene.scale_y = 0;
                                                                     bound_scene.dividend_x = bound_scene.dividend_y = 0;
+                                                                    bound_scene.shading = NULL;
                                                                     if (!nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes))
                                                                         return 197;
@@ -2431,6 +2438,10 @@ int main(int argc, char **argv)
                                                                         viewport.source_scene->scene->dividend_x != state.dividend_x ||
                                                                         viewport.source_scene->scene->dividend_y != state.dividend_y)
                                                                         return 211;
+                                                                    if (!viewport.source_scene->scene->shading ||
+                                                                        viewport.source_scene->scene->shading->table_base != state.shading.table_base ||
+                                                                        viewport.source_scene->scene->shading->depth_bias != state.shading.depth_bias)
+                                                                        return 213;
                                                                     if (viewport.source_scene->scene->work_ram_high ||
                                                                         viewport.source_scene->scene->display == binding.scene->display ||
                                                                         viewport.source_scene->scene->display->display == binding.scene->display->display ||

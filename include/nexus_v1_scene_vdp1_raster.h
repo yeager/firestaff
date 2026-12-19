@@ -10,6 +10,9 @@
  * Invalid input leaves VRAM unchanged. */
 int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t level_count,
     int source_verified, uint16_t table_base, uint8_t *vram_bus, size_t vram_size);
+/* Check the same source-generated tables in a captured VDP1 VRAM image. */
+int nexus_v1_scene_shade_tables_match(const uint8_t *levels, size_t level_count,
+    int source_verified, uint16_t table_base, const uint8_t *vram_bus, size_t vram_size);
 
 /* Storage for the VDP1 draw buffer and its last-writer indices. */
 typedef Nexus_V1_Vdp1YmirCaptureSurface Nexus_V1_SceneVdp1Surface;

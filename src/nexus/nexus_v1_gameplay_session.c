@@ -1,5 +1,6 @@
 #include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_scene_texture_resources.h"
+#include "nexus_v1_scene_resources.h"
 #include "nexus_v1_scene_light.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 
@@ -51,6 +52,14 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     state.near_depth = scene_signed_long(ram + 0x96880);
     state.depth_shift = scene_signed_long(ram + 0x96884);
     state.bucket_count = scene_long(ram + 0x96888);
+    /* The table pointer and its VDP1 address unit are retained together. */
+    {
+        uint32_t table = scene_long(ram + 0x95230);
+        state.shading.table_base = scene_word(ram + 0x95234);
+        state.shading.depth_bias = 0x80000; /* SH-2 literal at 0608f450. */
+        if (table != UINT32_C(0x25c00000) + (uint32_t)state.shading.table_base * 8u ||
+            (uint32_t)state.shading.table_base * 8u > 0x80000u - 256u) return 0;
+    }
     /* SH-2 06089a0a..06089a22 passes pointers to these projection globals. */
     state.dividend_x = scene_signed_long(ram + 0x970ec);
     state.dividend_y = scene_signed_long(ram + 0x970f0);
@@ -87,6 +96,8 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     Nexus_V1_TitleSceneRenderInput scene;
     Nexus_V1_SceneBankCandidateState candidates;
     Nexus_V1_SceneLight gameplay_light;
+    const uint8_t *dm;
+    size_t dm_size;
     Nexus_V1_GridTextureFlags flags = {{0}, 0, 0, 0};
     size_t i;
     int gameplay_profile = 1;
@@ -103,6 +114,13 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
         !nexus_v1_scene_grid_texture_flags(source->scene->dgn,
             (size_t)source->scene->dgn_size, &flags) ||
         flags.descriptor_count != state.descriptor_count) return 0;
+    dm = source->dm;
+    dm_size = source->dm_size;
+    if (!dm && !dm_size) dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+    if (!dm || dm_size < 0x3a1a0u || dm_size > INT_MAX ||
+        !nexus_v1_dgn_bytes_match_canonical_md5(dm, (int)dm_size, nexus_v1_known_file_md5("DM.BIN")) ||
+        !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1, state.shading.table_base,
+            seed->vram, seed->vram_size)) return 0;
     binding = *source;
     scene = *source->scene;
     candidates = *scene.candidates;
@@ -112,6 +130,7 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     scene.candidates = &candidates;
     scene.near_depth = state.near_depth;
     scene.depth_shift = state.depth_shift;
+    scene.shading = &state.shading;
     scene.depth_min = state.depth_min;
     scene.depth_max = state.depth_max;
     scene.scale_x = state.scale_x;

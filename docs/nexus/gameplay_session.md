@@ -32,6 +32,10 @@ installing the session. The session copies the remap and the decoded state.
 Projection globals at `0x060970ec..0x06097100` are referenced by the SH-2
 projection parameter setup at `06089a0a..06089a22`. The session uses the
 decoded values for both scene and HUD rendering.
+The VDP1 Gouraud table address is checked against the paired pointer and word
+at `0x06095230` and `0x06095234`. Its 32 tables are verified against the
+canonical DM.BIN luminance levels before the session is installed. The depth
+bias follows the SH-2 literal at `0608f450`.
 When the captured light matches the retail gameplay profile, its heading
 follows the player on subsequent frames. Other captured light profiles remain
 explicit overrides.
@@ -52,7 +56,7 @@ registers. Hardware-only register values remain independently supplied.
 The optional integration case uses
 `FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
 It checks installation from captured VDP1 VRAM, rejection of mismatched
-descriptors, free-list heads, texture bytes and palettes, and rendering after
+descriptors, free-list heads, texture bytes, Gouraud tables and palettes, and rendering after
 the input RAM is released. The test uses the matching captured VDP2 VRAM,
 CRAM and registers and rejects a mismatched register snapshot. The test still
 uses a separately constructed VDP1 clear surface and scene configuration, so

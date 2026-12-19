@@ -6,6 +6,11 @@
 #include <limits.h>
 #include <string.h>
 
+static uint16_t shade_colour(uint8_t level)
+{
+    return (uint16_t)(0x8000u | level | (level << 5) | (level << 10));
+}
+
 int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t count,
     int verified, uint16_t base, uint8_t *vram, size_t size)
 {
@@ -16,12 +21,28 @@ int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t count,
     memcpy(source, levels, sizeof(source));
     for (i = 0; i < sizeof(source); ++i) if (source[i] > 31u) return 0;
     for (i = 0; i < sizeof(source); ++i) {
-        uint16_t colour = (uint16_t)(0x8000u | source[i] | (source[i] << 5) |
-                                     (source[i] << 10));
+        uint16_t colour = shade_colour(source[i]);
         for (corner = 0; corner < 4; ++corner) {
             vram[offset++] = (uint8_t)(colour >> 8);
             vram[offset++] = (uint8_t)colour;
         }
+    }
+    return 1;
+}
+
+int nexus_v1_scene_shade_tables_match(const uint8_t *levels, size_t count,
+    int verified, uint16_t base, const uint8_t *vram, size_t size)
+{
+    size_t i, corner, offset = (size_t)base * 8u;
+    if (!levels || count != 32 || !verified || !vram || size != 0x80000u ||
+        offset > size || 256u > size - offset) return 0;
+    for (i = 0; i < count; ++i) {
+        uint16_t colour;
+        if (levels[i] > 31u) return 0;
+        colour = shade_colour(levels[i]);
+        for (corner = 0; corner < 4; ++corner, offset += 2)
+            if (vram[offset] != (uint8_t)(colour >> 8) ||
+                vram[offset + 1] != (uint8_t)colour) return 0;
     }
     return 1;
 }
