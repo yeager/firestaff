@@ -1,3 +1,11 @@
+## CSB native side fluxcages over pits (2026-12-19)
+
+F0125/F0126 draw a floor pit before F0115 draws its field. F0224 permits
+fluxcages on pits. The native side pass now admits this composition when
+the other side, foreground, projectiles, explosions and ceiling pits cannot
+change the source draw order. A focused raster test covers both sides and
+the field random-state advancement. This test uses synthetic graphics.
+
 ## CSB Amiga ENDA palette presentation (2026-12-19)
 
 ENDA palette changes now become visible with the next frame swap. Sound

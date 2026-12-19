@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Render CSB native side fluxcages over floor pits in source order.
+
 - Correct CSB Atari animation waits to use the source VBlank deadline.
 
 - Match CSB F31E dialog frames and centered title baselines to F7072/F7070.
