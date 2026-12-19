@@ -28,7 +28,8 @@ Firestaff UI declarations and diagnostic C code do not prove retail semantics.
   composer stores its cursor at champion row `+0x3d` and its four action slots
   at `+0x3e..+0x41`, using `0xDA + 6*cursor + action`. All six cursor-0
   numeric choices and costs (1–6 mana) have been captured; their rune names
-  and the Nexus menu's coordinate-to-index table are not yet identified. A
+  and the Nexus menu's underlying coordinate-to-index table remain unidentified.
+  Paired input captures establish the observed direction-to-index mapping. A
   four-action sequence fills the composer buffer, but any final validator and cast path remain
   unverified.
 
@@ -50,9 +51,9 @@ bypass is clear. The caller supplies the relevant row and global state.
 The source-derived `nexus_v1_magic_composer_undo` models command 7, including
 the fourth-slot cursor convention, refund, and row flags. Its UI position
 update remains caller-owned. Paired Ymir captures confirm the single-entry, two-entry and
-full-buffer undo results and the refund writes. The helpers have no production UI route or cast dispatch. Final sequence
-validation, target selection, effect dispatch, and save changes remain
-unverified.
+full-buffer undo results and the refund writes. The helpers have no production
+UI route or cast dispatch. Final sequence validation, target selection,
+effect dispatch, and save-file changes remain unverified.
 
 Set `FIRESTAFF_NEXUS_MAGIC_COMPOSER_EVIDENCE` to the directory containing the
 hash-pinned Ymir action archives. Set `FIRESTAFF_NEXUS_MAGIC_COMPOSER_DM` to
@@ -74,14 +75,22 @@ directory and run `nexus_magic_direction_capture`.
 
 Left clears an occupied composer without refunding mana. The separate
 `nexus_v1_magic_composer_clear` helper covers that observed case. The
-empty-composer route remains caller-owned. Set
+empty-composer route restores the supplied saved sequence and charges the
+aggregate cost. Set
 `FIRESTAFF_NEXUS_MAGIC_CLEAR_EVIDENCE` to the clear capture directory and
 run `nexus_magic_clear_capture` with the retail DM.BIN variable above.
 
 The source-bound `nexus_v1_magic_composer_select` dispatches the six
 entries, occupied-buffer clear and undo from the observed ring indices.
-Empty-buffer Left requires a separate restore route and is reported to the
-caller. The helper does not publish the menu or dispatch a spell.
+Empty-buffer Left restores the supplied sequence. The clear operation
+preserves the prior entries at row +0x12c for that route. The helper does not publish the menu or dispatch a spell.
+
+Set `FIRESTAFF_NEXUS_MAGIC_RESTORE_EVIDENCE` to the restore capture
+directory and run `nexus_magic_restore_capture`. Seven Ymir runs confirm
+the saved bytes and aggregate debit. The resource flag uses the 16-bit
+literal at 0602d304, and the callback adds its separate 0x00400000 flag.
+The insufficient-mana boundary is source-derived and remains without a
+confirmed Ymir execution of that branch.
 
 Keep the diagnostic source-study file out of gameplay. Do not substitute DM1
 tables or synthetic item/spell data for missing retail joins.

@@ -89,8 +89,8 @@ def main():
         if result != 1 or state[:2] != actual[:2] or cost != initial_state[1] - actual[1]:
             raise SystemExit(f"Resource mismatch for {name}: {state[:2]}, cost {cost}")
         # The frame-end captures have already cleared the resource flags.
-        literal = int.from_bytes(Path(dm).read_bytes()[0x1d304:0x1d308], "big")
-        if state[2] != initial_state[2] | literal:
+        literal = int.from_bytes(Path(dm).read_bytes()[0x1d304:0x1d306], "big")
+        if state[2] != initial_state[2] | literal | 0x400000:
             raise SystemExit(f"Resource literal mismatch for {name}")
     state = initial_state
     for cursor in range(4):
@@ -101,7 +101,8 @@ def main():
     if state[:2] != captures["four-action0-capture"][:2]:
         raise SystemExit(f"Full resource sequence differs from Ymir: {state[:2]}")
     result, state, cost = apply(initial_state, 0, bypass=1)
-    if result != 1 or state[1:3] != initial_state[1:3] or cost != 1:
+    if (result != 1 or state[1] != initial_state[1]
+            or state[2] != initial_state[2] | 0x400000 or cost != 1):
         raise SystemExit("Resource bypass modified mana or attributes")
     # Undo is source-derived. The captured full state supplies authentic input.
     state = full_state

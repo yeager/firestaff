@@ -29,6 +29,7 @@ typedef enum {
     NEXUS_MAGIC_COMPOSER_FULL = 2,
     NEXUS_MAGIC_COMPOSER_UNDONE = 3,
     NEXUS_MAGIC_COMPOSER_CLEARED = 4,
+    NEXUS_MAGIC_COMPOSER_RESTORED = 5,
     NEXUS_MAGIC_COMPOSER_EMPTY = 7
 } Nexus_V1_MagicComposerResult;
 
@@ -55,15 +56,24 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_undo(
     uint16_t mode_flags, uint16_t row_condition, int resource_bypass,
     int32_t *mana, uint32_t *attributes, int32_t *cost);
 
-/* Clear the occupied composer via the observed left selection. This does
- * not refund mana. The empty-state selection has a separate retail route. */
+/* Save and clear the occupied composer via the observed left selection.
+ * This does not refund mana. The empty-state selection restores saved. */
 Nexus_V1_MagicComposerResult nexus_v1_magic_composer_clear(
-    Nexus_V1_MagicComposer *composer);
+    Nexus_V1_MagicComposer *composer, uint8_t saved[5]);
 
-/* Dispatch an observed ring selection. Empty-state Left has a separate
- * restore route and is reported as EMPTY for the caller to handle. */
+/* Restore the saved sequence at row +0x12c into an empty composer.
+ * The five-byte source ends with 0x80. Mana is charged once for the
+ * complete sequence. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_restore(
+    Nexus_V1_MagicComposer *composer, const uint8_t saved[5],
+    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
+    uint16_t row_condition, int resource_bypass, int32_t *mana,
+    uint32_t *attributes, int32_t *cost);
+
+/* Dispatch an observed ring selection. Supply the saved sequence for
+ * empty-state Left, or NULL if that source is unavailable. */
 Nexus_V1_MagicComposerResult nexus_v1_magic_composer_select(
-    Nexus_V1_MagicComposer *composer, unsigned selection,
+    Nexus_V1_MagicComposer *composer, unsigned selection, uint8_t saved[5],
     const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
     uint16_t row_condition, int resource_bypass, int32_t *mana,
     uint32_t *attributes, int32_t *cost);

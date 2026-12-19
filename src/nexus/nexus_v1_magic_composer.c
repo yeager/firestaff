@@ -79,9 +79,10 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_apply(
         if (balance < 0) return NEXUS_MAGIC_COMPOSER_REJECTED;
         if (balance > INT32_MAX) return NEXUS_MAGIC_COMPOSER_INVALID;
         *mana = (int32_t)balance;
-        *attributes |= 0x0100012cu; /* retail literal at 0602d304 */
+        *attributes |= 0x0100u; /* retail literal at 0602d304 */
     }
     *cost = amount;
+    if (composer->cursor != 3) *attributes |= 0x00400000u;
     return nexus_v1_magic_composer_append(composer, action, 1);
 }
 
@@ -110,7 +111,7 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_undo(
         if (balance > INT32_MAX || balance < INT32_MIN)
             return NEXUS_MAGIC_COMPOSER_INVALID;
         *mana = (int32_t)balance;
-        *attributes |= 0x0100012cu;
+        *attributes |= 0x0100u;
     }
     composer->actions[cursor] = 0x80;
     composer->cursor = (uint8_t)cursor;
@@ -120,20 +121,65 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_undo(
 }
 
 Nexus_V1_MagicComposerResult nexus_v1_magic_composer_clear(
-    Nexus_V1_MagicComposer *composer)
+    Nexus_V1_MagicComposer *composer, uint8_t saved[5])
 {
     unsigned i;
     if (!composer || composer->cursor >= 4)
         return NEXUS_MAGIC_COMPOSER_INVALID;
     if (!composer->cursor) return NEXUS_MAGIC_COMPOSER_EMPTY;
+    if (!saved) return NEXUS_MAGIC_COMPOSER_INVALID;
+    /* 0602c438 saves the entries before clearing the live buffer. */
+    for (i = 0; i < 4; ++i) saved[i] = composer->actions[i];
+    saved[4] = 0x80;
     /* 06041fbc clears the slots, then 0602c470 resets the cursor. */
     for (i = 0; i < 4; ++i) composer->actions[i] = 0x80;
     composer->cursor = 0;
     return NEXUS_MAGIC_COMPOSER_CLEARED;
 }
 
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_restore(
+    Nexus_V1_MagicComposer *composer, const uint8_t saved[5],
+    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
+    uint16_t row_condition, int resource_bypass, int32_t *mana,
+    uint32_t *attributes, int32_t *cost)
+{
+    Nexus_V1_MagicComposer staged = {0, {0x80, 0x80, 0x80, 0x80}};
+    unsigned count;
+    int total = 0;
+    int64_t balance;
+    if (!composer || composer->cursor != 0 || !saved || !dm ||
+        dm_size < 0x36afcu || !mana || !attributes || !cost)
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    for (count = 0; count < 5 && saved[count] != 0x80; ++count) {
+        unsigned base = 0xdau + count * 6u;
+        int amount;
+        if (count >= 4 || saved[count] < base || saved[count] >= base + 6u)
+            return NEXUS_MAGIC_COMPOSER_INVALID;
+        amount = action_cost(&staged, count, saved[count] - base, dm,
+                             mode_flags, row_condition);
+        if (amount < 0) return NEXUS_MAGIC_COMPOSER_INVALID;
+        total += amount;
+        staged.actions[count] = saved[count];
+    }
+    if (count == 5) return NEXUS_MAGIC_COMPOSER_INVALID;
+    if (!resource_bypass) {
+        balance = (int64_t)*mana - total;
+        if (balance < 0) {
+            *composer = (Nexus_V1_MagicComposer){0, {0x80, 0x80, 0x80, 0x80}};
+            return NEXUS_MAGIC_COMPOSER_REJECTED;
+        }
+        *mana = (int32_t)balance;
+        *attributes |= 0x100u;
+    }
+    staged.cursor = (uint8_t)(count > 3 ? 3 : count);
+    *composer = staged;
+    *attributes |= 0x00400000u;
+    *cost = total;
+    return NEXUS_MAGIC_COMPOSER_RESTORED;
+}
+
 Nexus_V1_MagicComposerResult nexus_v1_magic_composer_select(
-    Nexus_V1_MagicComposer *composer, unsigned selection,
+    Nexus_V1_MagicComposer *composer, unsigned selection, uint8_t saved[5],
     const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
     uint16_t row_condition, int resource_bypass, int32_t *mana,
     uint32_t *attributes, int32_t *cost)
@@ -148,7 +194,10 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_select(
     if (selection == 7)
         return nexus_v1_magic_composer_undo(composer, dm, dm_size, mode_flags,
             row_condition, resource_bypass, mana, attributes, cost);
-    result = nexus_v1_magic_composer_clear(composer);
+    if (!composer->cursor && saved)
+        return nexus_v1_magic_composer_restore(composer, saved, dm, dm_size,
+            mode_flags, row_condition, resource_bypass, mana, attributes, cost);
+    result = nexus_v1_magic_composer_clear(composer, saved);
     if (result == NEXUS_MAGIC_COMPOSER_CLEARED) *cost = 0;
     return result;
 }
