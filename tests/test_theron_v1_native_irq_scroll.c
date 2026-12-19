@@ -1302,6 +1302,28 @@ static void check_selector11(FILE *f)
         assert(cycles);
     }
     assert(cpu.pc==0x5649 && steps<2000000);
+    steps=0;
+    while(cpu.pc!=0x560b && steps++<2000000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 row advance failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x560b && steps<2000000);
+    steps=0;
+    while(cpu.pc!=0x561f && steps++<2000000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 row increment failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x561f && steps<2000000);
     free(cd);
 }
 

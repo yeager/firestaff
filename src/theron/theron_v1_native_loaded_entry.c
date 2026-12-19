@@ -6713,14 +6713,15 @@ static TheronV1LoadedEntryResult loaded_item_callback_dispatch(TheronV1SceneCold
     unsigned depth=inner ? 6u : off>=12u ? 4u : off>=9u ? 3u : off>=6u ? 2u : off>=3u ? 1u : 0u;
     bool nested=inner && dir_frame(b,cpu->sp,0,jp ? 0x565b : 0x55e1);
     unsigned foreground_tail=nested ? 8u : inner ? 6u : depth;
+    unsigned foreground_extra=dir_tail_extra(b,cpu->sp,foreground_tail,jp);
     bool foreground=regional &&
         (!nested || dir_frame(b,cpu->sp,2,jp ? 0x5648 : 0x55ce)) &&
         (!inner || nested || dir_frame(b,cpu->sp,0,(uint16_t)(base+13u))) &&
         dir_tail_frame(b,cpu->sp,foreground_tail,jp) &&
         dir_callback_parent_frame(b,cpu->sp,foreground_tail,jp) &&
-        dir_frame(b,cpu->sp,foreground_tail+8u,jp ? 0x559a : 0x5520) &&
-        dir_frame(b,cpu->sp,foreground_tail+10u,jp ? 0x555b : 0x54e1) &&
-        loaded_item_11_service_frame(b,cpu->sp,foreground_tail+12u,jp);
+        dir_frame(b,cpu->sp,foreground_tail+8u+foreground_extra,jp ? 0x559a : 0x5520) &&
+        dir_frame(b,cpu->sp,foreground_tail+10u+foreground_extra,jp ? 0x555b : 0x54e1) &&
+        loaded_item_11_service_frame(b,cpu->sp,foreground_tail+12u+foreground_extra,jp);
     if (foreground) {
         /* Foreground callback dispatch and saved source arguments. */
     } else if (regional) {

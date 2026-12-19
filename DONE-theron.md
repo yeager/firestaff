@@ -15279,3 +15279,6 @@ requires further callback and dungeon verification.
 
 The selector-11 original-media test continues through the nested VDC
 tail and row advance to $5649. It also rejects a corrupted RAM callback.
+
+Repeated selector callbacks now account for the saved accumulator in the
+foreground stack. The original-media test follows the repeat through $561F.
