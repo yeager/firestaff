@@ -15785,3 +15785,11 @@ The full-slot projector and selected tile lookup now restore their
 authenticated caller frames. The source-bound slot tail handles the scene
 state test and block transfer. Strict original JP and US replays reach
 $CBCB and $CBDE in bank $6A respectively.
+
+## 2026-12-19 — verify the file-manager directory write
+
+The missing-name initializer now uses the original full $0199-byte
+directory write at offset zero. The empty-slot path calls the source
+wait owner and returns to the lookup. Original JP and US Track 02 tests
+check the writer, BIOS admission, wait release and corrupted caller
+rejection. A live game-driven save and reload remain unverified.

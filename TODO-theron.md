@@ -3975,3 +3975,9 @@ Strict original JP and US replays reach $CBCB and $CBDE respectively in
 bank $6A. Continue the selected scene tail and its next source-bound call.
 Interactive dungeon entry, live controls and a game-driven save and reload
 remain unverified.
+
+## 2026-12-19 — continue file-manager slot selection
+
+The source-bound empty-slot wait and full directory write have focused
+original-media coverage. Continue the cursor movement and selection
+handoffs. Verify a game-driven save, reload and native dungeon controls.
