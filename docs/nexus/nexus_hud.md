@@ -328,3 +328,24 @@ The capture is retained on TRV2 in
 Run the verifier with `--profile slot5` and that directory. The profile
 establishes full bars only. Its complete write trace does not establish a
 controlled decrease in any stat.
+
+### Diagnostic stat probes
+
+`scripts/make_nexus_bkr_stat_probe.py` creates a separate diagnostic
+backup image from the pinned four-champion retail save. It changes only one
+current stat in one selected slot and refuses to overwrite an existing
+output. For example
+
+```sh
+python3 scripts/make_nexus_bkr_stat_probe.py \
+  nexus-four-champion-retail-written-20260926.bkr health-probe.bkr \
+  --slot 0 --stat health --value 20
+```
+
+Install the copy as `state/bup-int.bin` in an isolated Ymir profile and
+cold boot the retail disc with `--debug`. Loading an emulator state can
+restore its own backup RAM, so it cannot establish that the modified
+backup was consumed. Compare the resulting WRAM, VRAM and screenshot
+against an otherwise identical retail-save control. The modified image is
+diagnostic input and does not establish a retail-authored save or a
+verified partial-bar raster.

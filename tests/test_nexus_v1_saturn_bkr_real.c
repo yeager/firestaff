@@ -39,6 +39,15 @@ static const CorpusFile corpus[] = {
      4U, 3U, 47, 47, 67, 67, 18, 20}
 };
 
+static void refresh_payload_checksum(uint8_t *payload)
+{
+    unsigned length = ((unsigned)payload[10] << 8) | payload[11];
+    unsigned checksum = 0, i;
+    for (i = 4; i < length; ++i) checksum += payload[i];
+    payload[2] = (uint8_t)(checksum >> 8);
+    payload[3] = (uint8_t)checksum;
+}
+
 static int read_file(const char *path, uint8_t **out, size_t *out_size)
 {
     FILE *file = fopen(path, "rb");
@@ -388,9 +397,26 @@ int main(void)
 
             /* Derive negative cases from the real payload so the regression
              * tests rejection without adding a synthetic Nexus save fixture. */
+            memcpy(changed_payload, authentic_payload, sizeof(changed_payload));
+            changed_payload[0x11cU + 0x39U] ^= 1U;
+            if (nexus_v1_saturn_bkr_nexus_payload_probe(&entries[0], changed_payload,
+                    sizeof(changed_payload), &rejected_receipt) ||
+                rejected_receipt.valid) {
+                fprintf(stderr, "FAIL: corrupt retail checksum accepted\n");
+                failed = 1;
+            }
+            refresh_payload_checksum(changed_payload);
+            if (!nexus_v1_saturn_bkr_nexus_payload_probe(&entries[0], changed_payload,
+                    sizeof(changed_payload), &rejected_receipt) ||
+                rejected_receipt.champion_health_current[0] ==
+                    payload_receipt.champion_health_current[0]) {
+                fprintf(stderr, "FAIL: checksummed stat probe rejected\n");
+                failed = 1;
+            }
             memcpy(changed_payload, authentic_payload,
                    sizeof(changed_payload));
             changed_payload[0x5BU] ^= 1U;
+            refresh_payload_checksum(changed_payload);
             memset(&rejected_receipt, 0, sizeof(rejected_receipt));
             if (!nexus_v1_saturn_bkr_nexus_payload_probe(
                     &entries[0], changed_payload,
@@ -399,6 +425,7 @@ int main(void)
                 memcpy(changed_payload, authentic_payload,
                        sizeof(changed_payload));
                 changed_payload[0x62U] = 5U;
+                refresh_payload_checksum(changed_payload);
                 memset(&rejected_receipt, 0, sizeof(rejected_receipt));
                 if (!nexus_v1_saturn_bkr_nexus_payload_probe(
                         &entries[0], changed_payload,
@@ -407,6 +434,7 @@ int main(void)
                     memcpy(changed_payload, authentic_payload,
                            sizeof(changed_payload));
                     changed_payload[0x61U] = (uint8_t)corpus[file_index].champion_count;
+                    refresh_payload_checksum(changed_payload);
                     memset(&rejected_receipt, 0, sizeof(rejected_receipt));
                     if (!nexus_v1_saturn_bkr_nexus_payload_probe(
                             &entries[0], changed_payload,
@@ -415,6 +443,7 @@ int main(void)
                         memcpy(changed_payload, authentic_payload,
                                sizeof(changed_payload));
                         changed_payload[0x61U] = 0xFFU;
+                        refresh_payload_checksum(changed_payload);
                         memset(&rejected_receipt, 0, sizeof(rejected_receipt));
                         if (!nexus_v1_saturn_bkr_nexus_payload_probe(
                                 &entries[0], changed_payload,

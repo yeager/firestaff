@@ -212,3 +212,22 @@ turn them into visible text. A save with a different roster member and a
 trace of the runtime string consumer are still needed before mapping the
 bytes to `name_ascii` or `name_jp`. No Japanese game data was added to the
 repository.
+
+## Retail payload checksum
+
+The Nexus payload probe now applies the retail checksum gate.
+`FUN_06022668` compares the low word returned by `FUN_0602268a` with
+the word at payload offset `+2`. The latter reads the big-endian length
+at `+0x0a`, sums unsigned bytes from offset 4 up to that length, and
+returns the sum. The SH-2 code is at `DM.BIN` offset `0x12668`
+with load base `0x06010000`.
+
+All four pinned retail images pass. Their length and checksum pairs are
+1076/`b54a`, 1300/`d164`, 1524/`ee7e` and 1524/`ec73` for the
+two-, three-, four- and leader-3 four-champion saves respectively.
+The real-data regression rejects an altered stat without a matching
+checksum and accepts the corrected diagnostic payload. Structural
+rejection cases refresh the checksum before testing the other guards.
+
+Run `python3 scripts/verify_nexus_bkr_checksum_sh2.py <DM.BIN> <BKR-directory>`
+to verify the instruction bytes and all four retail images independently.
