@@ -39,9 +39,16 @@ and the bounded interpretation.
 
 Firestaff production links `nexus_v1_magic_runtime_noop.c`. Spell lookup,
 mana-cost, cast, and damage APIs fail closed. The desktop route does not yet
-open or render the retail Magic window. The confirmed retail composer behavior
-is not yet implemented in Firestaff; final sequence validation, target
-selection, effect dispatch, and save changes also remain unverified.
+open or render the retail Magic window. The source-bound
+`nexus_v1_magic_composer_append` helper implements the confirmed slot writes
+after a successful caller-owned mana update. It retains cursor 3 after the
+fourth entry. It does not calculate mana costs or dispatch a cast. Final
+sequence validation, target selection, effect dispatch, and save changes
+remain unverified.
+
+Set `FIRESTAFF_NEXUS_MAGIC_COMPOSER_EVIDENCE` to the directory containing the
+hash-pinned Ymir action archives and run `nexus_magic_composer_capture` with
+CTest. The test compares all six first actions and the four-entry buffer.
 
 Keep the diagnostic source-study file out of gameplay. Do not substitute DM1
 tables or synthetic item/spell data for missing retail joins.

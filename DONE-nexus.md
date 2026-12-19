@@ -1064,3 +1064,8 @@ the preceding scene bounds using the SH-2 shift loop. The fast-right capture
 requires shift 11 and previously differed by 327 native pixels. The corrected
 renderer matches the displayed frame. Movement tests also check the captured
 shift and far bound, and video edges advance depth after blocked movement.
+
+2026-12-20: The source-bound Magic composer helper reproduces the six
+captured first-action writes and the four-entry buffer. Mana application
+remains caller-owned. The desktop Magic window and spell execution are still
+unconnected.
