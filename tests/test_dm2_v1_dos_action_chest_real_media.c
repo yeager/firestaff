@@ -113,6 +113,8 @@ static int overfull_in_memory(const char *archive, const char *save)
         dm2_v1_runtime_set_champion_inventory_object(1, 21, 0xffffu) != 0 ||
         dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0 ||
         !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        owner != 0x2400u || slots[0] != 0x1400u ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
         slots[1] != extra[0] ||
         !dm2_v1_runtime_open_active_hand_chest() ||
@@ -120,8 +122,6 @@ static int overfull_in_memory(const char *archive, const char *save)
         owner != 0x2400u || slots[0] != 0x1400u) goto done;
     for (int i = 1; i < 8; ++i)
         if (slots[i] != extra[i - 1]) goto done;
-    if (!dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
-        slots[0] != extra[7]) goto done;
     if (
         !dm2_v1_runtime_close_open_chest() ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
@@ -333,8 +333,8 @@ int main(void)
         stage = 7;
     }
     if (!dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
-        owner != 0x2400u) goto done;
-    for (int i = 0; i < 8; ++i)
+        owner != 0x2400u || slots[0] != 0x1400u) goto done;
+    for (int i = 1; i < 8; ++i)
         if (slots[i] != 0xffffu) goto done;
     if (!dm2_v1_runtime_close_open_chest() ||
         dm2_v1_runtime_close_open_chest() ||
@@ -342,6 +342,19 @@ int main(void)
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
         owner != 0x2400u || slots[0] != 0x1400u ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto done;
+    stage = 8;
+    if (!dm2_v1_runtime_open_active_hand_chest() ||
+        dm2_v1_runtime_set_champion_inventory_object(3, 0, 0x2401u) != 0 ||
+        !dm2_v1_runtime_activate_action_hand(3, 0) ||
+        dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        !dm2_v1_boot_runtime_render_frame(launch.profile, frame, 320,
+            320, 200, NULL, NULL, &render) || !render.v1_succeeded ||
+        dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        owner != 0x2400u || slots[0] != 0x1400u ||
+        !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
+        owner != 0x2400u || slots[0] != 0x1400u) goto done;
     if (dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2401u) != 0 ||
         dm2_v1_runtime_get_active_hand_chest(&owner, slots)) goto done;
     ok = 1;
