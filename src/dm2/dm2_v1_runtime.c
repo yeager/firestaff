@@ -6987,6 +6987,158 @@ int dm2_v1_runtime_game_load_candidate_query_nearest_creature(
         out_handle, out_receipt);
 }
 
+typedef struct {
+    DM2_V1_RuntimeState *runtime;
+    const DM2_V1_CaiiSourceOwner *ai_source;
+    const DM2_V1_AssetLoader *assets;
+    DM2_V1_SkprojectCreatureAISpec spec;
+    int failed;
+} DM2_RuntimeFloorCreatureQuery;
+
+static int32_t dm2_runtime_floor_creature_at(int16_t x, int16_t y, void *user)
+{
+    DM2_RuntimeFloorCreatureQuery *query = user;
+    DM2_V1_RuntimeState *rt = query ? query->runtime : NULL;
+    const DM2_V1_DungeonData *dungeon = rt && rt->boot
+        ? (const DM2_V1_DungeonData *)rt->boot->dungeon_data : NULL;
+    if (!rt || !dungeon || x < 0 || y < 0 ||
+        rt->dungeon_level < 0 || rt->dungeon_level >= dungeon->level_count ||
+        x >= dungeon->level_widths[rt->dungeon_level] ||
+        y >= dungeon->level_heights[rt->dungeon_level]) return -1;
+    return dm2_v1_get_creature_at(&rt->record_pools, dungeon,
+                                   rt->dungeon_level, x, y);
+}
+
+static const uint8_t *dm2_runtime_floor_creature_record(
+    uint16_t handle, uint16_t *out_size, void *user)
+{
+    DM2_RuntimeFloorCreatureQuery *query = user;
+    const DM2_V1_RecordPool *pool;
+    if (out_size) *out_size = 0u;
+    if (!query || !query->runtime ||
+        dm2_v1_record_handle_pool((int16_t)handle) != 4) return NULL;
+    pool = &query->runtime->record_pools.pools[4];
+    if (!pool->bytes || pool->record_size < 16) return NULL;
+    if (out_size) *out_size = (uint16_t)pool->record_size;
+    return dm2_v1_record_pool_address(&query->runtime->record_pools,
+                                       (int16_t)handle);
+}
+
+static const DM2_V1_SkprojectCreatureAISpec *
+dm2_runtime_floor_creature_ai(uint8_t type, void *user)
+{
+    DM2_RuntimeFloorCreatureQuery *query = user;
+    const DM2_AIDefinition *ai = NULL;
+    if (!query || !dm2_v1_caii_source_owner_ai_spec_def(
+            query->ai_source, type, &ai) || !ai) {
+        if (query) query->failed = 1;
+        return NULL;
+    }
+    query->spec.word30 = ai->w30;
+    query->spec.word32 = ai->w32;
+    query->spec.word34 = (uint16_t)ai->b34 | ((uint16_t)ai->b35 << 8);
+    return &query->spec;
+}
+
+static uint16_t dm2_runtime_floor_creature_pos(
+    const uint8_t *record, uint16_t record_size, uint8_t rotation,
+    void *user)
+{
+    DM2_RuntimeFloorCreatureQuery *query = user;
+    const DM2_V1_RecordPool *pool;
+    uintptr_t base, address;
+    size_t offset, span, index;
+    uint8_t pos = 0x0cu;
+    if (!query || !query->runtime || !record || record_size < 16u) return pos;
+    pool = &query->runtime->record_pools.pools[4];
+    if (!pool->bytes || pool->record_size < 16 || pool->record_count <= 0) {
+        query->failed = 1;
+        return pos;
+    }
+    base = (uintptr_t)pool->bytes;
+    address = (uintptr_t)record;
+    span = (size_t)pool->record_count * (size_t)pool->record_size;
+    if (address < base || address - base >= span) {
+        query->failed = 1;
+        return pos;
+    }
+    offset = (size_t)(address - base);
+    index = offset / (size_t)pool->record_size;
+    if (offset % (size_t)pool->record_size != 0 ||
+        index > DM2_V1_RECORD_INDEX_MASK ||
+        !dm2_v1_game_load_query_creature_5x5_pos(
+            &query->runtime->record_pools, &query->runtime->caii,
+            query->ai_source, query->assets,
+            (int16_t)((4u << 10) | (unsigned)index),
+            rotation, (uint32_t)query->runtime->tick_count, &pos))
+        query->failed = 1;
+    return pos;
+}
+
+static int dm2_runtime_floor_creature_q098d(
+    int16_t x, int16_t y, int16_t value, int16_t *out_x,
+    int16_t *out_y, void *user)
+{
+    (void)user;
+    return dm2_v1_skproject_098d_000f(x, y, value, out_x, out_y, NULL);
+}
+
+int dm2_v1_runtime_floor_item_creature_blocks_click(
+    int map, int x, int y, uint16_t direction, int *out_blocked)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_RuntimeFloorCreatureQuery query = {0};
+    const DM2_V1_GameLoadWorldOwner *world;
+    const DM2_V1_SksaveGameLoadOwner *save;
+    const DM2_V1_DungeonData *dungeon;
+    const uint8_t *record;
+    const DM2_AIDefinition *ai = NULL;
+    DM2_V1_SkprojectQuery1c9a03cfReceipt receipt;
+    int16_t qx = (int16_t)x, qy = (int16_t)y;
+    uint32_t handle = 0xffffu;
+    int floating = 0;
+
+    if (out_blocked) *out_blocked = 0;
+    if (!out_blocked || !rt->boot || !rt->record_pools_valid ||
+        !rt->caii_ready || direction >= 4u || map != rt->dungeon_level ||
+        !(dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
+        x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map])
+        return 0;
+    world = (const DM2_V1_GameLoadWorldOwner *)rt->boot->game_load_world_owner;
+    save = (const DM2_V1_SksaveGameLoadOwner *)rt->boot->sksave_game_load_source;
+    query.ai_source = world && world->caii_source.valid
+        ? &world->caii_source
+        : save && save->caii_source.valid ? &save->caii_source : NULL;
+    query.assets = dm2_v1_boot_asset_loader(rt->boot);
+    if (!query.ai_source || !query.assets || !query.assets->loaded) return 0;
+    query.runtime = rt;
+    (void)dm2_v1_skproject_query_1c9a_03cf(
+        &qx, &qy, direction, dm2_runtime_floor_creature_at,
+        dm2_runtime_floor_creature_record, dm2_runtime_floor_creature_ai,
+        dm2_runtime_floor_creature_pos, dm2_runtime_floor_creature_q098d,
+        &query, dm2_v1_table_1d2752, 4u, dm2_v1_table_1d62b0, 8u,
+        dm2_v1_table_1d62d0, 4u, dm2_v1_table_1d62e0, 4u,
+        dm2_v1_table_1d62e8, 4u, &handle, &receipt);
+    if (query.failed || !receipt.valid) return 0;
+    if (handle == 0xffffu) return 1;
+    record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)handle);
+    if (!record || !dm2_v1_caii_source_owner_ai_spec_def(
+            query.ai_source, record[4], &ai) || !ai) return 0;
+    floating = (ai->w10 & 0x0004u) != 0u;
+    if (!floating && record[5] != 0xffu) {
+        const uint8_t *slot;
+        if (!rt->caii.slots || record[5] >= rt->caii.capacity) return 0;
+        slot = rt->caii.slots + (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
+        floating = slot[0x1a] == 5u &&
+            (slot[0x1f] == 1u || slot[0x1f] == 2u);
+    }
+    /* SKULLWIN/c_gui_vp.cpp:3961-4002 admits the static floor zone for
+     * no creature, a floating creature, or AI W30 high-byte bit 0x20. */
+    *out_blocked = !floating && (ai->w30 & 0x2000u) == 0u;
+    return 1;
+}
+
 int dm2_v1_runtime_game_load_candidate_classify_move(
     uint8_t move_command, int16_t source_x, int16_t source_y,
     int16_t target_x, int16_t target_y,
