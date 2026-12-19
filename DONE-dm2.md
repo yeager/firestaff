@@ -1975,3 +1975,13 @@ The startup-profile, proceed-timers and timer-dispatch-wiring tests pass
 locally with the original DOS archive where applicable. These corrections
 strengthen the test evidence; they do not prove every timer variant or
 natural gameplay activation.
+
+## DM2 DOS chest source fixture (2026-12-19)
+
+The original `data/sksave2.bak` contains a DB9 chest (`0x2400`) in hero 1
+inventory slot 21. It has one linked child (`0x1400`), chest-compatible flags,
+CLS2 3 and no moneybox list in original GDAT. The new
+`dm2_v1_dos_chest_census_real_media` test verifies the owner, record chain and
+classification without changing original media. This supplies a reproducible
+fixture for future eye-panel and slot-transaction work; no live chest UI or
+click parity is claimed.

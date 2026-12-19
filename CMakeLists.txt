@@ -67119,6 +67119,23 @@ set_tests_properties(dm2_v1_dos_moneybox_real_media PROPERTIES
     SKIP_RETURN_CODE 77
     LABELS "dm2;dos;moneybox;real-media;in-memory;skip-safe")
 
+add_executable(test_dm2_v1_dos_chest_census_real_media
+    tests/test_dm2_v1_dos_chest_census_real_media.c)
+target_include_directories(test_dm2_v1_dos_chest_census_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_chest_census_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_chest_census_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_chest_census_real_media
+    COMMAND test_dm2_v1_dos_chest_census_real_media)
+set_tests_properties(dm2_v1_dos_chest_census_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;chest;real-media;in-memory;skip-safe")
+
 # The French retail archive has no SKSAVE backup. Use the English backup
 # as a cross-edition test fixture for French GDAT and the DOS input path.
 add_test(NAME dm2_v1_dos_fr_moneybox_fixture

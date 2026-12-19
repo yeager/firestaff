@@ -4247,6 +4247,13 @@ source backgrounds/selection layers, and no production DM2 container renderer
 binds this callback to live state. Keep all four source rows PARTIAL; full
 visual and supported-platform parity remains open.
 
+2026-12-19 authentic DOS chest fixture: `data/sksave2.bak` has DB9 `0x2400`
+in hero 1 inventory slot 21. Its CLS2 is 3, container flags permit a chest,
+its child chain is `0x1400` then end, and the original GDAT has no moneybox
+list for that class. `dm2_v1_dos_chest_census_real_media` checks these facts.
+The production eye-held chest panel, eight slot hitboxes and click transaction
+remain unbound; this fixture establishes source input, not playable parity.
+
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,
 maximum and extra color, then draw the value rune plus low and maximum runes.
