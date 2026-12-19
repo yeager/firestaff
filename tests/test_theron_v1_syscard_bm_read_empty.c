@@ -177,8 +177,11 @@ static bool run(const char *path,const char *md5,const char *bram,unsigned timed
         free(vdc); ok=true; goto done;
     }
     if (timed==4) {
-        const char *path=getenv("FIRESTAFF_THERON_BRAM_RESTART_JP");
-        if (!path || strcmp(md5,THERON_TRACK02_MD5_JP_BIN)) { ok=true; goto done; }
+        bool jp=!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
+                !strcmp(md5,THERON_TRACK02_MD5_JP_ISO);
+        const char *path=getenv(jp ? "FIRESTAFF_THERON_BRAM_RESTART_JP" :
+                                    "FIRESTAFF_THERON_BRAM_RESTART_US");
+        if (!path) { ok=true; goto done; }
         f=fopen(path,"rb"); CHECK(f);
         CHECK(fread(backup,1,sizeof backup,f)==sizeof backup && fgetc(f)==EOF);
         fclose(f); f=NULL;
@@ -226,6 +229,8 @@ static bool run(const char *path,const char *md5,const char *bram,unsigned timed
             CHECK(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(dest+i),&value));
             CHECK(value==original[32u+i]);
         }
+        printf("PASS: timed native BM_READ original %s %s\n",
+            jp ? "JP" : "US", md5);
         free(vdc); ok=true; goto done;
     }
     if (timed==3) {

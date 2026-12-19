@@ -15302,3 +15302,8 @@ The CD-DA owner accepts ranges across already verified audio tracks.
 Original JP and US tests check second-track PCM and reject data or missing
 tracks. CD directory defaults and TEST UNIT READY follow the PCE reference
 for the tested commands.
+
+World-mode pointer input now rejects direct clicks while the source cursor
+is hidden or outside its steerable region. Original JP and US direction
+tables pass the source-vector checks. The timed native BM_READ regression
+also checks the first record against private populated JP and US BRAM.

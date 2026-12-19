@@ -365,8 +365,10 @@ additional System Card service support.
 
 The bounded System Card read path accepts validated populated HUBM
 directories and copies the requested record through the timed service.
-An optional test accepts a private original Mednafen BRAM file through
-`FIRESTAFF_THERON_BRAM_RESTART_JP`. The original file is read only.
+The timed native BM_READ test accepts private original Mednafen BRAM files
+through `FIRESTAFF_THERON_BRAM_RESTART_JP` and
+`FIRESTAFF_THERON_BRAM_RESTART_US`. It checks the copied first record
+against the original bytes and leaves the reference files untouched.
 The native session reports its live CPU address when it stops and can
 return to the launcher with Escape.
 
