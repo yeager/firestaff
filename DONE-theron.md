@@ -15842,3 +15842,10 @@ original JP and US coverage for branch paths and stack/code mutation.
 
 Original JP and US tests cover the local comparison and the three next
 call boundaries, with the selected caller frame retained.
+
+## Resident backup transport and replay receipts
+
+Original US System Card page and BRAM tests cover the three slot bodies,
+caller rejection and padding preservation. Focused bridge tests cover the
+game and loaded return routes. The strict replay receipt pins its input mask
+and stopping frame to the fixed plan. Live serialization remains open.

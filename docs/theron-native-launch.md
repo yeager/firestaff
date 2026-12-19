@@ -1865,3 +1865,7 @@ The write preserves slot padding and the remaining records. Focused tests
 exercise original System Card page bytes and reject corrupted frames and
 descriptors. The live $DE21 serializer and game-driven save and reload
 remain unverified.
+
+The game owner now resumes after a qualified resident backup service. The
+loaded owner retains its separate return route. The fixed cold replay receipt
+requires the expected input mask and exact stopping frame.
