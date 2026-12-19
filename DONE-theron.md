@@ -15837,3 +15837,8 @@ and overlap rejection.
 
 The source-qualified far wrapper and $C7C6/$C7D4 helper have focused
 original JP and US coverage for branch paths and stack/code mutation.
+
+## Selected $6B:$C7C6/$C7D4 branches
+
+Original JP and US tests cover the local comparison and the three next
+call boundaries, with the selected caller frame retained.

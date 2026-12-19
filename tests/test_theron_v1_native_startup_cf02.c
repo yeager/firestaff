@@ -145,10 +145,18 @@ static bool run_selected_next(const char *path,const char *md5,bool jp,unsigned 
    CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
  CHECK(cpu.pc==start+6u && cpu.sp==0xebu);
  steps=0;
+ if(mode==3) {
+   unsigned limit=0;
+   while(cpu.pc!=start+36u && limit++<20u)
+     CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+   CHECK(cpu.pc==start+36u); ram[0xbb]=0xff;
+ }
  while(cpu.pc!=0x4578u && cpu.pc!=0x457eu &&
-       cpu.pc!=start+31u && cpu.pc!=start+36u && steps++<30u)
+       cpu.pc!=start+31u && cpu.pc!=start+72u && cpu.pc!=start+53u && steps++<40u)
    CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
- CHECK(cpu.pc==(mode==0?(jp?0x4578u:0x457eu):mode==1?start+31u:start+36u));
+ CHECK(cpu.pc==(mode==0?(jp?0x4578u:0x457eu):mode==1?start+31u:mode==3?start+53u:start+72u));
+ if(mode==2) CHECK(ram[jp?0xe39:0xe3a]==0 && cpu.x==0);
+ if(mode==3) CHECK(ram[jp?0xe39:0xe3a]==0xff && ram[7]==8 && cpu.a==8 && cpu.y==8);
  if(!mode) CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
  if(mode) CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
  ok=true;
@@ -168,7 +176,7 @@ int main(void)
     !run(us,THERON_TRACK02_MD5_US_BIN,false,false,true) ||
     !run(jp,THERON_TRACK02_MD5_JP_BIN,true,true,true) ||
     !run(us,THERON_TRACK02_MD5_US_BIN,false,true,true)) return 1;
- for(unsigned mode=0;mode<3;mode++)
+ for(unsigned mode=0;mode<4;mode++)
    if(!run_selected_next(jp,THERON_TRACK02_MD5_JP_BIN,true,mode) ||
       !run_selected_next(us,THERON_TRACK02_MD5_US_BIN,false,mode)) return 1;
  puts("PASS: authentic JP/US $6D:$CF02 and $6B selected startup callers"); return 0;

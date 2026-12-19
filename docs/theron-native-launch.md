@@ -1852,3 +1852,7 @@ The selected $CE07/$CE1A far call now enters $6B:$C7C6/$C7D4 with
 its authenticated nested frame. Focused JP and US tests cover the inline
 helper, local branch and corrupted frame rejection. The next far call and
 interactive dungeon handoff still require strict replay verification.
+
+The selected $6B:$C7C6/$C7D4 continuation now follows the local
+comparison branches to their next call boundaries. Focused original JP/US
+tests cover the direct return and all three call boundaries.
