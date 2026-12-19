@@ -401,6 +401,15 @@ int main(void)
         fprintf(stderr, "FAIL: authenticated VDP1 capture composite\n");
         return 1;
     }
+    /* A user-clipped command cannot be replayed without its live rectangle. */
+    before_failed_replay = framebuffer;
+    wl16(command + 4, (1U << 3) | 0x0400U);
+    if (nexus_v1_vdp1_capture_composite_mode1(&framebuffer, &input, &receipt) ||
+        memcmp(&before_failed_replay, &framebuffer, sizeof(framebuffer)) != 0) {
+        fprintf(stderr, "FAIL: unverified VDP1 user clip changed framebuffer\n");
+        return 1;
+    }
+    wl16(command + 4, 1U << 3);
     /* The RGBA lane resolves each command through its own authenticated
      * palette before drawing the next command. Reusing palette slot zero
      * must not recolor pixels from the earlier command. */
