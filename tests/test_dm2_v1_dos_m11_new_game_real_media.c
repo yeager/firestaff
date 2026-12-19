@@ -33,7 +33,8 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
                                          uint8_t *framebuffer,
                                          int requested_arrow,
                                          int expect_blocked,
-                                         int stale_pose)
+                                         int stale_pose,
+                                         int pull_fixture)
 {
     DM2_V1_BootProfile *profile;
     DM2_V1_BootStartupLaunch launch;
@@ -48,12 +49,17 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
     DM2_V1_DungeonData *dungeon;
     char save_path[1024];
     static const int8_t push_offset[6] = {0, 1, 2, 2, 2, -1};
+    static const int8_t command_for_arrow[6] = {3, 3, 4, 5, 6, 3};
     static const int8_t dx[4] = {0, 1, 0, -1};
     static const int8_t dy[4] = {-1, 0, 1, 0};
     static const int pointer_x[6] = {10, 210, 210, 160, 100, 100};
-    static const int pointer_y[6] = {10, 100, 160, 160, 160, 100};
+    /* RECT_7 starts at screen y=40. Bottom sectors need local y>=115 but
+     * must remain inside the 200-pixel screen; local y=160 falls offscreen. */
+    static const int pointer_y[6] = {10, 100, 120, 120, 120, 100};
     int party_count, target_x = 7, target_y = 10;
-    int fixture_dir = 2, party_start_x = 7, party_start_y = 9;
+    int fixture_dir = pull_fixture ? 1 : 2;
+    int party_start_x = pull_fixture ? 6 : 7;
+    int party_start_y = pull_fixture ? 10 : 9;
     int destination_x, destination_y, push_dir;
     int test_leader;
     int16_t creature_before = DM2_V1_RECORD_HANDLE_NULL;
@@ -392,8 +398,11 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
     }
     int party_dx = dm2_v1_runtime_get_party_x() - party_start_x;
     int party_dy = dm2_v1_runtime_get_party_y() - party_start_y;
-    if (!moved || party_dx != 0 || party_dy != 1) {
-        fprintf(stderr, "FAIL: push/pull arrow 1 did not move party and body (party=%d,%d source=%d destination=%d)\n",
+    int party_move_dir = (fixture_dir + command_for_arrow[requested_arrow] - 3) & 3;
+    if (!moved || party_dx != dx[party_move_dir] ||
+        party_dy != dy[party_move_dir]) {
+        fprintf(stderr, "FAIL: push/pull arrow %d did not move party and body (party=%d,%d source=%d destination=%d)\n",
+                requested_arrow,
                 dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
                 creature_after, creature_destination);
         return 0;
@@ -3645,9 +3654,12 @@ int main(int argc, char **argv)
     if ((argc == 2 && strcmp(argv[1], "--push-pull-real-media-only") == 0) ||
         (argc == 3 &&
          (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
+          strcmp(argv[1], "--push-pull-real-media-pull-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-stale-pose") == 0))) {
         int push_pull_arrow = 1;
+        int pull_fixture = argc == 3 &&
+            strcmp(argv[1], "--push-pull-real-media-pull-arrow") == 0;
         int push_pull_expect_blocked = 0;
         int push_pull_stale_pose = argc == 3 &&
             strcmp(argv[1], "--push-pull-real-media-stale-pose") == 0;
@@ -3655,7 +3667,7 @@ int main(int argc, char **argv)
             strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0;
         if (!(argc == 3 &&
               (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
-               arrow_argument || push_pull_stale_pose)) &&
+               pull_fixture || arrow_argument || push_pull_stale_pose)) &&
             !(argc == 2 &&
               strcmp(argv[1], "--push-pull-real-media-only") == 0))
             return 2;
@@ -3673,7 +3685,7 @@ int main(int argc, char **argv)
         fputs("push/pull test mode entered\n", stderr);
         int push_pull_ok = dos_push_pull_real_media_check(
             &view, archive, framebuffer, push_pull_arrow,
-            push_pull_expect_blocked, push_pull_stale_pose);
+            push_pull_expect_blocked, push_pull_stale_pose, pull_fixture);
         fprintf(stderr, "push/pull test mode returned %d\n", push_pull_ok);
         M11_GameView_Shutdown(&view);
         return push_pull_ok ? 0 : 1;

@@ -34,8 +34,11 @@ Arrow 1 executes the lift/move transaction and verifies DB4 relocation, party
 movement, and stamina reduction. Arrows 0, 2, 3, 4 and 5 are rejected as
 non-movable in this save pose; the tests verify unchanged party/body state and
 stamina. The controlled party pose and stats are memory-only. All six zones
-are now exercised for this geometry, but only one has a movable destination;
-deterministic failed-lift and rejected-movement cases remain
+are now exercised with onscreen pointer positions for this geometry. A second
+in-memory pose beside the same authentic DB4 body admits pull arrows 3 and 4:
+both move the body into the party's old cell and step the party after eight
+ticks. Pull arrow 2 is selected but has no move in that pose. Command 4 pull
+success, deterministic failed-lift and rejected-movement cases remain
 open. References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 
