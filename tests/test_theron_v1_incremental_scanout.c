@@ -410,6 +410,34 @@ static void projection_clipped_fetch(bool unknown_visible)
     free(vp.fb.data);
 }
 
+/* Dot-clock changes in pre-visible blanking do not alter any output row.
+ * Once the visible rectangle begins, a single-width projection cannot
+ * represent a change and must retain the previous complete frame. */
+static void projection_dot_blanking(bool late)
+{
+    viewport_init(&vp); init();
+    memset(&display,0,sizeof display); memset(&line,0,sizeof line);
+    assert(theron_v1_vdc_display_frame_begin(&display,&vdc));
+    assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,
+        theron_v1_incremental_scanout_event,&scanout));
+    TheronV1HostScanout s=input(&vp,staging);
+    s.project_display=true;
+    uint8_t *old=vp.fb.data;
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,projection_callback,NULL));
+    uint64_t used=0;
+    if (late)
+        assert(theron_v1_host_line_clock_advance(&line,20u*1365u,20,&used)==
+            THERON_HOST_LINE_CLOCK_ADVANCED);
+    control=1;
+    assert(theron_v1_host_line_clock_advance(&line,(late?242u:262u)*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(scanout.suppressed==late);
+    assert(theron_v1_incremental_scanout_finish(&scanout));
+    if (late) assert(vp.fb.data==old && !vp.native_vdc_frame_current);
+    else assert(vp.fb.data!=old && vp.fb.w==341 && vp.native_vdc_frame_current);
+    free(vp.fb.data);
+}
+
 static void projection_background_latch(void)
 {
     static uint32_t pixels[320u*200u];
@@ -459,6 +487,7 @@ static void projection_background_latch(void)
 int main(void)
 {
     projection_clipped_fetch(false); projection_clipped_fetch(true);
+    projection_dot_blanking(false); projection_dot_blanking(true);
     projection_background_latch(); projection_draw_phase(0,312); projection_draw_phase(1,234);
     projection_draw_phase(2,156);
     /* Mednafen 1.32.1 CalcStartEnd uses HDS for both source geometries. */

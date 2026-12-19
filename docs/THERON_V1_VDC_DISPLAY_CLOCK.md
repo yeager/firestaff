@@ -50,3 +50,7 @@ has a single width. Focused tests cover shrinking, expansion and overlap.
 The active raster is clipped to the dot-clock line boundary before background
 fetches. Unknown BAT entries beyond that boundary do not suppress a frame.
 The focused regression also verifies suppression for unknown visible entries.
+
+Dot-clock changes before the first visible line and before active drawing
+are accepted. Later changes retain the previous complete frame until a
+per-line projection is available.

@@ -82,7 +82,14 @@ static bool scanout_sample(TheronV1IncrementalScanout *s,TheronV1HostScanEvent e
         else ++s->lines;
         if (s->input.project_display) {
             unsigned dot=(*s->input.vce_control & 2u) ? 2u : (*s->input.vce_control & 1u);
-            if (dot!=s->projection_dot) s->suppressed=true;
+            /* PCE Fast selects the output width per line. A dot-clock
+             * change before the first visible line and before any active
+             * raster has been sampled cannot invalidate this frame.
+             * Later changes need a per-line width projection. */
+            if (dot!=s->projection_dot) {
+                if (line<18u && !s->started) s->projection_dot=dot;
+                else s->suppressed=true;
+            }
             if (line>=18u && line<250u)
                 s->border[line-18u]=theron_v1_vce_color_rgba(
                     s->input.vce->colors[0x100],*s->input.vce_control);
