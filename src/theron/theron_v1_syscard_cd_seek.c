@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cd_recovery.h"
 #include "theron_v1_syscard_cd_input.h"
 #include "theron_v1_syscard_cd_finish.h"
 #include "theron_v1_syscard_cd_handshake.h"
@@ -37,7 +38,8 @@ bool theron_v1_syscard_cd_seek_context(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off,uint16_t raw)
 {
     return b && b->bound && (raw==0xedd0u || raw==0xedd3u ||
-        raw==0xeddbu || raw==0xede2u || raw==0xedeau) &&
+        raw==0xeddbu || raw==0xede2u || raw==0xedeau ||
+        raw==0xedf1u || raw==0xedf4u) &&
         frame(b,sp,off,raw) && outer(b,sp,off+2u);
 }
 static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
@@ -137,7 +139,7 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_step(
 TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *phase,unsigned *cycles)
 {
-    if (!b || !b->bound || !c || !phase || !cycles || *phase<1 || *phase>5)
+    if (!b || !b->bound || !c || !phase || !cycles || *phase<1 || *phase>9)
         return THERON_CD_SEEK_INVALID;
     unsigned p=*phase, n=0;
     for (unsigned transitions=0;transitions<8;transitions++) {
@@ -159,6 +161,48 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
             TheronV1CdInputResult r=theron_v1_syscard_cd_input_step(b,c,&n);
             if (r==THERON_CD_INPUT_BOUNDARY) { p=5; continue; }
             if (r!=THERON_CD_INPUT_STEP) return THERON_CD_SEEK_INVALID;
+        } else if (p==6) {
+            /* $EDEB resumes after $E900. The two nested BIOS calls retain
+             * their real return words for the existing completion owner. */
+            if (!outer(b,c->sp,0)) return THERON_CD_SEEK_INVALID;
+            TheronV1ColdCpu t=*c;
+            switch (t.pc) {
+            case 0xedeb: case 0xedf5:
+                t.p=(uint8_t)((t.p&~1u)|(t.a>=(t.pc==0xedeb ? 0xc8 : 0) ? 1u : 0u));
+                nz(&t,(uint8_t)(t.a-(t.pc==0xedeb ? 0xc8 : 0)));
+                t.pc+=2; n=2; break;
+            case 0xeded: t.pc=(t.p&2u) ? 0xedef : 0xedf2; n=(t.p&2u) ? 2 : 4; break;
+            case 0xedef: case 0xedf2: case 0xedf9:
+                if (!call(b,&t,t.pc==0xedef ? 0xeb5e : t.pc==0xedf2 ? 0xe9c5 : 0xe20b))
+                    return THERON_CD_SEEK_INVALID;
+                n=7;
+                if (c->pc==0xedef) p=7;
+                else if (c->pc==0xedf2) p=8;
+                else { *c=t; *phase=0; *cycles=n; return THERON_CD_SEEK_HANDOFF; }
+                break;
+            case 0xedf7: t.pc=(t.p&2u) ? 0xedfe : 0xedf9; n=(t.p&2u) ? 4 : 2; break;
+            case 0xedfc: t.pc=(t.p&1u) ? 0xedfe : 0xedff; n=(t.p&1u) ? 2 : 4; break;
+            case 0xedfe:
+                if (!rts(b,&t)) return THERON_CD_SEEK_INVALID;
+                n=7; *c=t; *phase=0; *cycles=n; return THERON_CD_SEEK_HANDOFF;
+            case 0xedff:
+                /* Retry cleanup is not yet owned by this seek fragment. */
+                *phase=p; *cycles=0; return THERON_CD_SEEK_HANDOFF;
+            default: return THERON_CD_SEEK_INVALID;
+            }
+            *c=t;
+        } else if (p==7 || p==8) {
+            TheronV1CdFinishResult r=theron_v1_syscard_cd_finish_step(b,c,&n);
+            if (r==THERON_CD_FINISH_BOUNDARY && p==8 && c->pc==0xe9cau) {
+                p=9; continue;
+            }
+            if (r!=THERON_CD_FINISH_STEP && r!=THERON_CD_FINISH_RETURN)
+                return THERON_CD_SEEK_INVALID;
+            if ((p==7 && c->pc==0xedf2u) || (p==8 && c->pc==0xedf5u)) p=6;
+        } else if (p==9) {
+            TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,c,&n);
+            if (r!=THERON_CD_RECOVERY_STEP) return THERON_CD_SEEK_INVALID;
+            if (c->pc==0xedf5u) p=6;
         } else {
             TheronV1CdFinishResult r=theron_v1_syscard_cd_finish_step(b,c,&n);
             if (r==THERON_CD_FINISH_BOUNDARY) {
@@ -166,14 +210,11 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
             }
             if (r!=THERON_CD_FINISH_STEP && r!=THERON_CD_FINISH_RETURN)
                 return THERON_CD_SEEK_INVALID;
-            if (r==THERON_CD_FINISH_RETURN && c->pc==0xedebu) {
-                *phase=0; *cycles=n; return THERON_CD_SEEK_HANDOFF;
-            }
         }
         /* $E900 can RTS directly from the status handler as well as
          * through the data/status completion owner. */
         if (c->pc==0xedebu && outer(b,c->sp,0)) {
-            *phase=0; *cycles=n; return THERON_CD_SEEK_HANDOFF;
+            p=6;
         }
         *phase=p; *cycles=n; return THERON_CD_SEEK_STEP;
     }

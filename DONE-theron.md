@@ -15349,3 +15349,8 @@ scripted controller register responses. Live cold replay is still required.
 Keyboard taps in the optional physical mouse mode now survive until a button
 nibble is read. Focus loss clears pending keyboard makes. The pad regression
 passed, and the source-bound replay build passed its provenance tests.
+
+The native CD_SEEK tail now executes the $EDEB status branch and delegates
+nested calls to the existing System Card owners. Original-track tests cover
+normal, $C8, and failed-status paths. The original System Card bytes and
+provenance checks passed on trv2.

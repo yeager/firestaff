@@ -21,6 +21,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (theron_v1_syscard_cd_seek_context(b,sp,off,0xedf1)) return true;
     if (theron_v1_syscard_cd_seek_context(b,sp,off,0xedea)) return true;
     if (theron_v1_syscard_cdda_play_caller(b,sp,off)) return true;
     /* $ECC6 calls $E900 on the $FE path of $EC05. */
@@ -56,7 +57,7 @@ static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
 }
 static bool statusframe(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{ return theron_v1_syscard_ad_child(b,sp,off,0xf3e2) || theron_v1_syscard_cd_sense_frame(b,sp,off,0xf07d) || (frame(b,sp,off,0xe1,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u)) ||
+{ return theron_v1_syscard_cd_seek_context(b,sp,off,0xedf4) || theron_v1_syscard_ad_child(b,sp,off,0xf3e2) || theron_v1_syscard_cd_sense_frame(b,sp,off,0xf07d) || (frame(b,sp,off,0xe1,0xef) && theron_v1_syscard_cdda_pause_context(b,sp,off+2u)) ||
     (frame(b,sp,off,0xb4,0xef) && theron_v1_syscard_cdda_pause_caller(b,sp,off+2u)) ||
     ((frame(b,sp,off,0x61,0xec) || frame(b,sp,off,0x45,0xee) || frame(b,sp,off,0xf1,0xee) || frame(b,sp,off,0xe6,0xec) ||
     frame(b,sp,off,0x18,0xf0)) && outer(b,sp,off+2u)); }
@@ -112,7 +113,8 @@ TheronV1CdFinishResult theron_v1_syscard_cd_finish_step(
     } else if (pc>=0xeb16u && pc<=0xeb5du) {
         valid=frame(b,cpu->sp,0,0xe0,0xec) && outer(b,cpu->sp,2);
     } else if (pc>=0xeb5eu && pc<=0xeb8eu) {
-        valid=theron_v1_syscard_cd_sense_frame(b,cpu->sp,0,0xf07a) ||
+        valid=theron_v1_syscard_cd_seek_context(b,cpu->sp,0,0xedf1) ||
+            theron_v1_syscard_cd_sense_frame(b,cpu->sp,0,0xf07a) ||
             ((frame(b,cpu->sp,0,0x5e,0xec) || frame(b,cpu->sp,0,0xe0,0xec)) &&
              outer(b,cpu->sp,2));
     } else if (pc>=0xea2fu && pc<=0xea3au) {
