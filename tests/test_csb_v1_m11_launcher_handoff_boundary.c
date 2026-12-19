@@ -8449,6 +8449,40 @@ static void expect_atari_native_selected_inventory_slots(M11_GameViewState *view
 
 /* ReDMCSB PANEL.C F0345/F0344 and DATA.C G0032/G0035..37.
  * The selected champion, not the party's active hand owner, owns these bars. */
+static void expect_csb_native_eye_vblank_wait(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_CSBWinLayout0232 layout;
+    if (!profile || !csb_v1_csbwin_layout_0232_read_graphics_dat(
+            profile->graphics_path, &layout) || !layout.valid ||
+        !view->world.party.champions[0].present) {
+        expect_true(0, "CSB native F0352 has a native eye box and champion");
+        return;
+    }
+    int x = (layout.eye_box.x1 + layout.eye_box.x2) / 2;
+    int y = 33 + (layout.eye_box.y1 + layout.eye_box.y2) / 2;
+    (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+    (void)M11_GameView_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    expect_true(view->dm1EyeDelayPending && view->dm1EyeDelayRemaining == 8 &&
+                !view->v1EyePressActive && view->dm1SourcePointerHidden,
+                "CSB native F0352 hides the pointer before the eight VBlank wait");
+    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 140);
+    expect_true(view->dm1EyeDelayPending && view->dm1EyeDelayRemaining == 1 &&
+                !view->v1EyePressActive,
+                "CSB native F0352 does not open the panel after seven VBlanks");
+    (void)M11_GameView_HandlePointerButtonRelease(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 20);
+    expect_true(!view->dm1EyeDelayPending && !view->v1EyePressActive &&
+                !view->dm1SourcePointerHidden && !view->dm1IgnoreMouseMovements,
+                "CSB native F0352 processes early release after the source wait");
+    (void)M11_GameView_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 160);
+    expect_true(!view->dm1EyeDelayPending && view->v1EyePressActive,
+                "CSB native F0352 opens the held panel on the eighth VBlank");
+    (void)M11_GameView_HandlePointerButtonRelease(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+}
+
 static void expect_atari_native_food_panel(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -9895,6 +9929,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             expect_atari_native_inventory_load(&view);
             expect_atari_native_shield_borders(&view);
             expect_atari_f0349_empty_hand_route(&view);
+            expect_csb_native_eye_vblank_wait(&view);
         } else {
             expect_native_live_mirror_and_command_handoff(
                 &view,
@@ -10260,6 +10295,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
+    expect_csb_native_eye_vblank_wait(&view);
     {
         uint8_t ending_frame[320u * 200u];
         uint8_t ending_palette_rgb8[256][3];
@@ -10562,6 +10598,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35M C545 pointer opens the source food/water panel");
+    expect_csb_native_eye_vblank_wait(&view);
     M11_GameView_Shutdown(&view);
     {
         M12_Config config;
@@ -10725,6 +10762,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35E C545 pointer opens the source food/water panel");
+    expect_csb_native_eye_vblank_wait(&view);
     M11_GameView_Shutdown(&view);
     M12_StartupMenu_Destroy(&menu);
 }
@@ -10845,6 +10883,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31E C545 pointer opens the source food/water panel");
+    expect_csb_native_eye_vblank_wait(&view);
     {
         unsigned char timerFrame[320 * 200];
         unsigned char pausedFrame[320 * 200];

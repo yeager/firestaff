@@ -13998,10 +13998,30 @@ static void m11_csb_atari_st_vblank_palette_start(void *context)
     }
 }
 
+static int m11_draw_v1_eye_panel_body(M11_GameViewState *state);
+static int m11_finish_v1_eye_press(M11_GameViewState *state);
+
+static void m11_csb_advance_eye_vblank(M11_GameViewState *state)
+{
+    if (state->dm1EyeDelayPending && state->dm1EyeDelayRemaining &&
+        --state->dm1EyeDelayRemaining == 0) {
+        int released = state->dm1EyeLookingIcon < 0;
+        state->dm1EyeDelayPending = 0;
+        state->dm1EyeLookingIcon = 1;
+        state->v1EyePressActive = 1;
+        (void)m11_draw_v1_eye_panel_body(state);
+        if (released) (void)m11_finish_v1_eye_press(state);
+    }
+}
+
 static void m11_csb_atari_st_vblank_original_handler(void *context)
 {
     M11_GameViewState *state = (M11_GameViewState *)context;
-    if (state != NULL) ++state->csbAtariStAnimationVbl;
+    if (state == NULL) return;
+    ++state->csbAtariStAnimationVbl;
+    /* PANEL.C F0352 waits eight source VBlanks after hiding the pointer.
+     * A release received during the wait follows the continuation. */
+    m11_csb_advance_eye_vblank(state);
 }
 
 static void m11_csb_advance_atari_st_vblank(M11_GameViewState *state,
@@ -14012,7 +14032,9 @@ static void m11_csb_advance_atari_st_vblank(M11_GameViewState *state,
         &state->csbAtariStAnimationVblRemainder, elapsed_ms);
 }
 
-void M11_GameView_AdvanceCsbAtariStGameplayVBlankMs(
+static int m11_csb_is_amiga_profile(const CSB_V1_BootProfile *profile);
+
+void M11_GameView_AdvanceCsbNativeGameplayVBlankMs(
     M11_GameViewState *state, uint32_t elapsed_ms)
 {
     const CSB_V1_BootProfile *profile;
@@ -14024,6 +14046,14 @@ void M11_GameView_AdvanceCsbAtariStGameplayVBlankMs(
     if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
         profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
         m11_csb_advance_atari_st_vblank(state, elapsed_ms);
+    } else if (m11_csb_is_amiga_profile(profile)) {
+        /* Amiga's native PAL video clock continues from TITL into play. */
+        uint64_t units = (uint64_t)state->csbAmigaTitlVblRemainder +
+                         (uint64_t)elapsed_ms * 50u;
+        state->csbAmigaTitlVblRemainder = (uint16_t)(units % 1000u);
+        uint64_t edges = units / 1000u;
+        while (edges-- && state->dm1EyeDelayPending)
+            m11_csb_advance_eye_vblank(state);
     }
 }
 
@@ -14053,6 +14083,13 @@ static int m11_csb_is_amiga_profile(const CSB_V1_BootProfile *profile)
     return m11_csb_is_amiga_a31_profile(profile) ||
            m11_csb_is_amiga_a35e_profile(profile) ||
            m11_csb_is_amiga_a35m_profile(profile);
+}
+
+static int m11_csb_native_eye_vblank_profile(const CSB_V1_BootProfile *profile)
+{
+    return profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                       profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+                       m11_csb_is_amiga_profile(profile));
 }
 
 /* ReDMCSB DEFS.H MEDIA720_A31E_A31M_A33M_A35E_A35M gives this native
@@ -54685,7 +54722,8 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
         return M11_GAME_INPUT_IGNORED;
     }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+         m11_csb_native_eye_vblank_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) &&
         state->dm1EyeDelayPending) {
         /* F0352 already sampled LEFT. Queue its release behind F0022. */
         state->dm1EyeLookingIcon = -1;
@@ -83967,6 +84005,21 @@ static void m11_cancel_dm1_eye_clock_wait(M11_GameViewState *state)
 
 static int m11_process_v1_eye_click(M11_GameViewState *state)
 {
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_native_eye_vblank_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        /* F0352 on ST/Amiga uses the same eight source video edges.
+         * Their cached mouse status was checked before dispatch. */
+        int owner = m11_inventory_champion_index(state);
+        if (!state->inventoryPanelActive || owner < 0 ||
+            owner >= state->world.party.championCount ||
+            !state->world.party.champions[owner].present) return 0;
+        state->dm1IgnoreMouseMovements = 1;
+        state->dm1SourcePointerHidden = 1;
+        state->dm1EyeLookingIcon = 0;
+        state->dm1EyeDelayRemaining = 8;
+        state->dm1EyeDelayPending = 1;
+        return 1;
+    }
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
         /* PANEL.C F0352:2123-2142 samples F0706 at consumption, then

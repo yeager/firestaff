@@ -17199,9 +17199,16 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             int timerPauseBefore = gameView.sessionTimerForcedPauseDialogActive;
             if (M11_GameView_IsPaused(&gameView) || gameView.dm1IigsFrozen)
                 loopDeltaMs = 0;
-            /* Atari ST's level-4 interrupt follows elapsed PAL time even
-             * when input closes a game-loop wait early. */
-            M11_GameView_AdvanceCsbAtariStGameplayVBlankMs(&gameView, loopDeltaMs);
+            /* Native video edges continue while F0352 waits. */
+            const int csbEyeWaitBeforeVblank =
+                gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                gameView.dm1EyeDelayPending;
+            M11_GameView_AdvanceCsbNativeGameplayVBlankMs(&gameView, loopDeltaMs);
+            if (csbEyeWaitBeforeVblank && !gameView.dm1EyeDelayPending) {
+                m11_draw_game_frame_for_loop(&gameView, o->debug,
+                    &perfLoopDrawMs, &perfLoopDrawCount);
+                gameFrameNeedsPresent = 1;
+            }
             int foodCommandWasPending = gameView.v1FoodCommandPending;
             if (M11_GameView_PollDm1SourceHoldClock(&gameView) ==
                 M11_GAME_INPUT_REDRAW) {
