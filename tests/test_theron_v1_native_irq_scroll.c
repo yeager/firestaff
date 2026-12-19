@@ -1883,6 +1883,12 @@ static void check_foreground_record_chain(FILE *f,bool jp)
     for (unsigned k=0;k<3;k++)
         assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==(jp ? 0x512a : 0x50f5) && cpu.sp==0xdc && cycles==8);
+    cd[base+0xf9f]=2;
+    for (unsigned k=0;k<64 && cpu.pc!=(jp ? 0x5130 : 0x50fb);k++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles);
+    }
+    assert(cpu.pc==(jp ? 0x5130 : 0x50fb) && cpu.sp==0xdc);
     ram[0x1e3]^=1;
     cpu=(TheronV1ColdCpu){.pc=jp ? 0x5111 : 0x50df,.sp=0xde,.p=0};
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
