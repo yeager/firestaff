@@ -46,3 +46,7 @@ Mednafen 1.32.1 `pce_fast/vdc.cpp` uses live HSR/HDR in
 blanking before the first active draw and checks the new staging span.
 The current frame rejects later horizontal changes because its projection
 has a single width. Focused tests cover shrinking, expansion and overlap.
+
+The active raster is clipped to the dot-clock line boundary before background
+fetches. Unknown BAT entries beyond that boundary do not suppress a frame.
+The focused regression also verifies suppression for unknown visible entries.

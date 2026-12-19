@@ -382,6 +382,34 @@ static void projection_draw_phase(unsigned dot,unsigned phase)
     free(vp.fb.data);
 }
 
+/* CalcStartEnd clips the active raster at the dot-clock boundary.
+ * PCE Fast DrawBG never fetches the next BAT entry in this case.
+ * An unknown word inside the clipped raster must still suppress publication. */
+static void projection_clipped_fetch(bool unknown_visible)
+{
+    viewport_init(&vp); init();
+    memset(&display,0,sizeof display); memset(&line,0,sizeof line);
+    vdc.ports.registers[0x0a]=0x2900u; /* HDS=41: start 336, end 341 */
+    control=0;
+    assert(theron_v1_vdc_device_mark_unavailable(&vdc,unknown_visible?0u:1u,1));
+    TheronV1HostScanout s=input(&vp,staging);
+    s.project_display=true;
+    assert(theron_v1_vdc_display_frame_begin(&display,&vdc));
+    assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,
+        theron_v1_incremental_scanout_event,&scanout));
+    uint8_t *old=vp.fb.data;
+    assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,projection_callback,NULL));
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&line,262u*1365u,262,&used)==
+        THERON_HOST_LINE_CLOCK_FRAME);
+    assert(scanout.suppressed==unknown_visible);
+    assert(theron_v1_incremental_scanout_finish(&scanout));
+    if (unknown_visible) assert(vp.fb.data==old && !vp.native_vdc_frame_current);
+    else assert(vp.fb.data!=old && vp.native_vdc_frame_current &&
+        vp.native_projection.active_width==5);
+    free(vp.fb.data);
+}
+
 static void projection_background_latch(void)
 {
     static uint32_t pixels[320u*200u];
@@ -430,6 +458,7 @@ static void projection_background_latch(void)
 
 int main(void)
 {
+    projection_clipped_fetch(false); projection_clipped_fetch(true);
     projection_background_latch(); projection_draw_phase(0,312); projection_draw_phase(1,234);
     projection_draw_phase(2,156);
     /* Mednafen 1.32.1 CalcStartEnd uses HDS for both source geometries. */

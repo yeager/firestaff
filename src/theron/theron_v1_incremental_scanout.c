@@ -164,6 +164,16 @@ static bool scanout_sample(TheronV1IncrementalScanout *s,TheronV1HostScanEvent e
                             } else if (origin!=s->projection_y) ok=false;
                         }
                     }
+                    /* CalcStartEnd clips the VDC raster to the dot-clock
+                     * line length before DrawBG/DrawSprites (PCE Fast
+                     * vdc.cpp:655-685,1420-1427). Do not fetch tiles beyond
+                     * that end merely because HDR requests a wider row. */
+                    if (ok && s->input.project_display &&
+                        s->projection_width>0 &&
+                        (unsigned)s->projection_width<s->frame.width) {
+                        s->frame.width=(unsigned)s->projection_width;
+                        s->input.width=s->frame.width;
+                    }
                     s->started=true; s->active_control=control;
                     if (ok && (delayed ? s->draw_burst : clock->dma_burst))
                         ok=theron_v1_vce_scan_overscan_line(&s->frame,s->input.vce,
