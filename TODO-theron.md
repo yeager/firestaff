@@ -3933,3 +3933,10 @@ Continue its branches and callees with the selected caller frame.
 Strict original JP and US replays reach $CACA. Continue the selected
 slot after the builder returns, then verify native dungeon entry,
 keyboard and mouse movement, and a game-driven save and reload.
+
+
+## 2026-12-19 — continue the ground lookup caller
+
+Strict original JP and US replays reach $4FC2/$4FC7 from $CACA. Bind
+the existing ground lookup owner to this caller and verify the return.
+Native dungeon play and game-driven save and reload remain open.

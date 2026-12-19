@@ -304,6 +304,42 @@ static bool run(const char *path,bool jp)
     C(cpu.pc==(jp?0x5142u:0x5147u) && cpu.sp==0xe4u);
    }
   }
+  /* Alternate post-builder path: save A, call the pointer and mapper,
+   * write the two-byte slot, then hand off to the second builder. */
+  memcpy(ram+0x1e0,stack_copy,sizeof stack_copy);
+  ram[0]=0x68; ram[0x1e7]=0x05; ram[0x1e8]=0x12;
+  ram[0x3a]=0x40; ram[0x3b]=0x20;
+  ram[0xb3]=0xfe; ram[0xb4]=0xff; ram[0xb5]=0x12; ram[0xb6]=0x05;
+  cpu=(TheronV1ColdCpu){.pc=0xcc3c,.sp=0xe6,.a=0x05,.x=0x24,.y=0x20};
+  for(unsigned i=0;i<68;i++) {
+   unsigned a=6u*8192u+(0xcc3cu&8191u)+i; cd[a]^=1;
+   C(!theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n)); cd[a]^=1;
+  }
+  unsigned count=0; bool mapped=false, pointer_return=false;
+  while(cpu.pc!=0xcc64u && count++<60u) {
+   if(cpu.pc==(jp?0x44e7u:0x44edu)) {
+    mapped=true;
+    unsigned a=(cpu.pc&8191u); cd[a]^=1;
+    C(!theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n)); cd[a]^=1;
+   }
+   if(cpu.pc==0xcc4eu) pointer_return=true;
+   C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n);
+  }
+  C(count<60u && mapped && pointer_return && cpu.sp==0xe6u &&
+    bus.mpr[3]==0x6du && ram[0x40]==0xfe && ram[0x41]==0xff);
+  C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n==7);
+  C(cpu.pc==(jp?0x5142u:0x5147u) && cpu.sp==0xe4u &&
+    ram[0x1e5]==0x66 && ram[0x1e6]==0xcc);
+  /* Supply the second builder's RTS; the remaining source restores
+   * the selected slot pointer and returns to the gateway. */
+  cpu.pc=0xcc67; cpu.sp=0xe6; cpu.a=0x05; count=0;
+  while(cpu.pc!=0xcc80u && count++<40u)
+   C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n);
+  C(count<40u && ram[0x40]==0xfe && ram[0x41]==0xff);
+  for(unsigned i=0;i<5;i++)
+   C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n);
+  C(cpu.pc==restore && cpu.sp==0xeau && ram[0x36]==0x12 && ram[0x37]==0x05);
+  bus.mpr[3]=0x75;
   cpu=after; memcpy(ram+0x1e0,stack_copy,sizeof stack_copy);
   /* Supply the target RTS to test trampoline restoration with the saved frame. */
   ++cpu.sp; uint16_t lo=ram[0x100u|cpu.sp];

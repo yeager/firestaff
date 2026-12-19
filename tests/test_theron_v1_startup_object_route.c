@@ -304,6 +304,32 @@ static bool run(const char *path,const char *md5,bool jp)
   b.remaining=0;
  }
  C(builder_steps<1000u && h->cpu.sp==0xe6u && !b.startup_slot_builder_active);
+ /* The returned builder leaves the saved pointer and gateway frame.
+  * Follow the real STA/TII/LDX/LDY/JSR and verify each clock charge. */
+ {
+  const uint16_t pcs[]={0xcaca,0xcacc,0xcad3,0xcad5,0xcad7};
+  const unsigned clocks[]={4,29,4,4,7};
+  uint8_t a=h->cpu.a,x=h->cpu.x,y=h->cpu.y,p=h->cpu.p;
+  uint8_t lo=ram[0x3a],hi=ram[0x3b],ba=ram[0xba],bb=ram[0xbb];
+  for(unsigned i=0;i<5u;i++) {
+   C(h->cpu.pc==pcs[i] && h->cpu.sp==0xe6u);
+   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+   C(b.remaining==3u*clocks[i]); b.remaining=0;
+   if(i==0u) C(ram[0xb9]==a && h->cpu.p==p);
+   if(i==1u) C(ram[0xb7]==lo && ram[0xb8]==hi &&
+       h->cpu.a==a && h->cpu.x==x && h->cpu.y==y && h->cpu.p==p);
+  }
+  C(h->cpu.pc==(jp?0x4fc2u:0x4fc7u) && h->cpu.sp==0xe4u &&
+    h->cpu.x==ba && h->cpu.y==bb && ram[0x1e5]==0xd9u && ram[0x1e6]==0xcau);
+ }
+ /* Reject a corrupt instruction and a crossed gateway frame. */
+ h->cpu=(TheronV1ColdCpu){.pc=0xcaca,.sp=0xe6};
+ cd[6u*8192u+(0xcaccu&8191u)]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ cd[6u*8192u+(0xcaccu&8191u)]^=1u; b.boundary=false; b.remaining=0;
+ ram[0x1e9]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1e9]^=1u; b.boundary=false; b.remaining=0;
  /* The pointer's BSR reaches the same builder with one additional frame. */
  w(ram,0xe2,1,jp?0x5186:0x518b); w(ram,0xe2,3,0xcbfb);
  w(ram,0xe2,5,0x0512); w(ram,0xe2,7,jp?0x4577:0x457d);
@@ -317,6 +343,31 @@ static bool run(const char *path,const char *md5,bool jp)
   b.remaining=0;
  }
  C(builder_steps<1000u && h->cpu.sp==0xe4u && !b.startup_slot_builder_active);
+ /* The alternate return saves A, invokes the pointer with a deeper
+  * frame, maps MPR3, and invokes the builder again. */
+ h->bus.mpr[3]=0x75; ram[0]=0x68;
+ ram[0x1e7]=0x05; ram[0x1e8]=0x12;
+ ram[0x3a]=0x40; ram[0x3b]=0x20;
+ ram[0xb3]=0x12; ram[0xb4]=0x05; ram[0xb5]=0x12; ram[0xb6]=0x05;
+ h->cpu=(TheronV1ColdCpu){.pc=0xcc3c,.sp=0xe6,.a=0x05,.x=0x24,.y=0x20};
+ bool pointer_nested=false,mapper_seen=false,builder_seen=false;
+ unsigned alt_steps=0;
+ while(h->cpu.pc!=0xcc80u && alt_steps++<2000u) {
+  if(h->cpu.pc==(jp?0x5179u:0x517eu) && h->cpu.sp==0xe3u) pointer_nested=true;
+  if(h->cpu.pc==(jp?0x44e7u:0x44edu)) mapper_seen=true;
+  if(h->cpu.pc==(jp?0x5142u:0x5147u)) builder_seen=true;
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"alternate jp=%d step=%u pc=%04x sp=%02x result=%d\n",
+    jp,alt_steps,h->cpu.pc,h->cpu.sp,r);
+  C(r==THERON_BOOT_BRIDGE_STEP && b.remaining>0); b.remaining=0;
+ }
+ C(alt_steps<2000u && pointer_nested && mapper_seen && builder_seen && h->cpu.sp==0xe6u);
+ C(h->bus.mpr[3]>=0x68u && h->bus.mpr[3]<=0x87u && !b.startup_slot_builder_active);
+ for(unsigned i=0;i<5;i++) {
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP && b.remaining>0);
+  b.remaining=0;
+ }
+ C(h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xeau);
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

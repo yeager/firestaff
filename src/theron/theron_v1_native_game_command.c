@@ -201,7 +201,8 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
   * nonempty branch hands off to the existing tile builder. */
  uint16_t pointer=jp?0x5179u:0x517eu;
  if(cpu->pc>=pointer && cpu->pc<=pointer+24u) {
-  if(cpu->sp!=0xe4u || !word(b,0x21e5u,0xcbfbu) ||
+  bool nested=cpu->sp==0xe3u && word(b,0x21e4u,0xcc4du);
+  if(!(nested || (cpu->sp==0xe4u && word(b,0x21e5u,0xcbfbu))) ||
      !word(b,0x21e9u,jp?0x4577u:0x457du)) return false;
   uint32_t ph=UINT32_C(2166136261); uint8_t v;
   for(unsigned i=0;i<25u;i++) {
@@ -235,9 +236,10 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
    c.pc+=2; n=4; break;
   case 19: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
   case 24:
-   if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
-      (unsigned)(lo|((unsigned)hi<<8))!=0xcbfbu) return false;
-   c.pc=0xcbfcu; n=7; break;
+   if(!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+   unsigned raw=lo|((unsigned)hi<<8);
+   if(raw!=(nested?0xcc4du:0xcbfbu)) return false;
+   c.pc=(uint16_t)(raw+1u); n=7; break;
   default: return false;
   }
   *cpu=c; *cycles=n; return true;
@@ -249,6 +251,78 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
  }
  if(hash!=(jp?UINT32_C(0x546d9eaf):UINT32_C(0x54fd7d8c))) return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
+ uint16_t mapper=jp?0x44e7u:0x44edu;
+ if(c.pc>=mapper && c.pc<=mapper+9u) {
+  static const uint8_t code[]={0x08,0x48,0x18,0x65,0x00,0x53,0x08,0x68,0x28,0x60};
+  if(!bytes(b,mapper,code,sizeof code) ||
+     !(word(b,0x21e5u,0xcc51u) || word(b,0x21e5u,0xcc74u)) ||
+     !word(b,0x21e9u,jp?0x4577u:0x457du)) return false;
+  unsigned off=c.pc-mapper;
+  unsigned sp=off==0u || off==9u?0xe4u:off==1u || off==8u?0xe3u:0xe2u;
+  if(c.sp!=sp) return false;
+  switch(off) {
+  case 0: if(!push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
+  case 1: if(!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+  case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 3: if(!rd(b,0x2000u,&v)) return false; adc(&c,v); c.pc+=2; n=4; break;
+  case 5: if(!theron_v1_scene_cold_bus_set_mpr(b,3,c.a)) return false; c.pc+=2; n=5; break;
+  case 7: if(!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+  case 8: if(!pop(b,&c,&c.p)) return false; c.p&=(uint8_t)~0x10u; ++c.pc; n=4; break;
+  case 9:
+   if(!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+   { unsigned raw=lo|((unsigned)hi<<8);
+     if(raw!=0xcc51u && raw!=0xcc74u) return false;
+     c.pc=(uint16_t)(raw+1u); }
+   n=7; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
+ if(c.pc>=0xcc3cu && c.pc<=0xcc7eu) {
+  if(!word(b,0x21e9u,jp?0x4577u:0x457du)) return false;
+  uint32_t hash=UINT32_C(2166136261);
+  for(unsigned i=0;i<68u;i++) {
+   if(!rd(b,(uint16_t)(0xcc3cu+i),&v)) return false;
+   hash=(hash^v)*UINT32_C(16777619);
+  }
+  if(hash!=(jp?UINT32_C(0x31c526ca):UINT32_C(0x6554198a))) return false;
+  unsigned sp=(c.pc==0xcc3du || c.pc==0xcc44u || c.pc==0xcc4bu || c.pc==0xcc4eu)?0xe5u:0xe6u;
+  if(c.sp!=sp) return false;
+  switch(c.pc) {
+  case 0xcc3c: if(!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+  case 0xcc3d: case 0xcc44: case 0xcc5d: case 0xcc69: {
+   uint16_t src=c.pc==0xcc44u?0x20b3u:c.pc==0xcc5du?0x20b5u:0x203au;
+   uint16_t dst=c.pc==0xcc44u || c.pc==0xcc5du?0x2036u:0x20b7u;
+   uint8_t x,a,y;
+   if(!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x)) return false;
+   for(unsigned i=0;i<2u;i++)
+    if(!rd(b,(uint16_t)(src+i),&v) || !wr(b,(uint16_t)(dst+i),v)) return false;
+   if(!pop(b,&c,&x) || !pop(b,&c,&a) || !pop(b,&c,&y)) return false;
+   c.x=x; c.a=a; c.y=y; c.pc+=7; n=29; break;
+  }
+  case 0xcc4b: case 0xcc4f: case 0xcc64: case 0xcc72: {
+   uint16_t raw=(uint16_t)(c.pc+2u);
+   if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+   c.pc=c.pc==0xcc4bu?pointer:c.pc==0xcc64u?(jp?0x5142u:0x5147u):mapper;
+   n=7; break;
+  }
+  case 0xcc4e: if(!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+  case 0xcc52: case 0xcc75: c.y=0; nz(&c,c.y); c.pc+=2; n=2; break;
+  case 0xcc54: case 0xcc59: case 0xcc70:
+   if(!rd(b,c.pc==0xcc54u?0x2036u:c.pc==0xcc59u?0x2037u:0x20b9u,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  case 0xcc56: case 0xcc5b: case 0xcc79: case 0xcc7e:
+   if(!rd(b,0x20b7u,&lo) || !rd(b,0x20b8u,&hi) ||
+      !wr(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),c.a)) return false;
+   c.pc+=2; n=7; break;
+  case 0xcc58: case 0xcc7b: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+  case 0xcc67: if(!wr(b,0x20b9u,c.a)) return false; c.pc+=2; n=4; break;
+  case 0xcc77: case 0xcc7c:
+   c.a=c.pc==0xcc77u?0xfeu:0xffu; nz(&c,c.a); c.pc+=2; n=2; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  if(c.pc==0xcbebu || c.pc==0xcbf2u || c.pc==0xcbf9u) {
   if(c.sp!=0xe6u || !word(b,0x21e9u,jp?0x4577u:0x457du)) return false;
   uint32_t bh=UINT32_C(2166136261);
@@ -359,6 +433,33 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
   /* Original JSR to the tile builder; the callee is a separate owner. */
   if(!push(b,&c,0xcau) || !push(b,&c,0xc9u)) return false;
   c.pc=jp?0x5142u:0x5147u; n=7; break;
+ case 0xcaca: case 0xcacc: case 0xcad3: case 0xcad5: case 0xcad7: {
+  /* $5142/$5147 returns here with the saved slot pointer still on
+   * the stack. The original copies $3A/$3B before the ground lookup. */
+  const uint8_t tail[]={0x85,0xb9,0x73,0x3a,0x20,0xb7,0x20,0x02,0x00,
+      0xa6,0xba,0xa4,0xbb,0x20,jp?0xc2:0xc7,0x4f};
+  if(c.sp!=0xe6u || !bytes(b,0xcacau,tail,sizeof tail)) return false;
+  if(c.pc==0xcacau) {
+   if(!wr(b,0x20b9u,c.a)) return false;
+   c.pc=0xcaccu; n=4;
+  } else if(c.pc==0xcaccu) {
+   uint8_t x,a,y;
+   if(!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x)) return false;
+   for(unsigned i=0;i<2u;i++)
+    if(!rd(b,(uint16_t)(0x203au+i),&v) ||
+       !wr(b,(uint16_t)(0x20b7u+i),v)) return false;
+   if(!pop(b,&c,&x) || !pop(b,&c,&a) || !pop(b,&c,&y)) return false;
+   c.x=x; c.a=a; c.y=y; c.pc=0xcad3u; n=29;
+  } else if(c.pc==0xcad3u || c.pc==0xcad5u) {
+   if(!rd(b,c.pc==0xcad3u?0x20bau:0x20bbu,&v)) return false;
+   if(c.pc==0xcad3u) c.x=v; else c.y=v;
+   nz(&c,v); c.pc+=2u; n=4;
+  } else {
+   if(!push(b,&c,0xcau) || !push(b,&c,0xd9u)) return false;
+   c.pc=jp?0x4fc2u:0x4fc7u; n=7;
+  }
+  break;
+ }
  case 0xcc80: case 0xcc81: case 0xcc83: case 0xcc84: case 0xcc86: {
   const uint8_t restore[]={0x68,0x85,0x37,0x68,0x85,0x36,0x60};
   if(!bytes(b,0xcc80u,restore,sizeof restore)) return false;

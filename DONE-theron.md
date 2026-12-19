@@ -15706,3 +15706,12 @@ into an authentic $0199-byte reference record. The test changes a byte
 in a private copy, verifies the six-byte suffix survives, persists the
 committed snapshot and reopens it. This covers the BIOS write boundary
 and persistence. A game-driven save and reload remain unverified.
+
+
+## 2026-12-19 — continue both selected slot returns
+
+The direct $CACA path now copies the source pointer and calls the regional
+$4FC2/$4FC7 ground lookup. Strict original JP and US replays reach those
+call targets. The separate $CC3C branch has source-bound mapper, pointer and
+nested builder handling with focused tests. Its live reachability remains
+unverified.
