@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Wait for CSB Amiga SWSH audio transport to finish before closing it.
+
 - Honor the current FM Towns Story frame deadline before accepting a skip key.
 
 - Match FM Towns portrait-editor drag boundaries to the original source.
