@@ -1,5 +1,6 @@
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_boot_pointer.h"
+#include "theron_v1_syscard_bm_read_empty.h"
 #include "theron_v1_syscard_ad_stop.h"
 #include "theron_v1_syscard_cdda_fade.h"
 #include "theron_v1_syscard_cdda_pause_prefix.h"
@@ -544,6 +545,86 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
         ram[0xfc]==0 && ram[0xfd]==0 && ram[0xfe]==3 && ram[0xff]==0 &&
         ram[0xfa]==0 && ram[0xfb]==0 && ram[0xf8]==0x10 &&
         ram[0x1fc]==0x3b && ram[0x1fd]==0x38 && ram[0x1fe]==0 && ram[0x1ff]==0x0f);
+    /* The AD_TRANS owner returns via the raw $383B frame. Its service
+     * execution is tested separately; resume the caller at $383C. */
+    c.sp+=2; c.pc=0x383c;
+    static const uint16_t second_pc[]={0x383c,0x383e,0x3840,0x3842,0x3844,
+        0x3846,0x3848,0x384a,0x384c,0x384e,0x3850,0x3852,0x3854};
+    before=c; ram[0x184d]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x184d]^=1u;
+    for (unsigned i=0;i<sizeof second_pc/sizeof *second_pc;i++) {
+        assert(c.pc==second_pc[i]);
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==(i==12 ? 7u : (i==0 || i==5) ? 4u :
+            (i==2 || i==4 || i==7 || i==9 || i==11) ? 4u : 2u));
+    }
+    assert(c.pc==0xe033 && c.sp==0xfb && c.a==0x10 &&
+        ram[0xfc]==0 && ram[0xfd]==0 && ram[0xfe]==0x13 && ram[0xff]==0 &&
+        ram[0xfa]==0 && ram[0xfb]==0x80 && ram[0xf8]==0x10 &&
+        ram[0x1fc]==0x56 && ram[0x1fd]==0x38 && ram[0x1fe]==0 && ram[0x1ff]==0x0f);
+    /* Resume the verified $3856 frame. The AD_TRANS service itself is
+     * covered by its own tests. */
+    c.sp+=2; c.pc=0x3857;
+    static const uint16_t backup_pc[]={0x3857,0x385e,0x3860,0x3862,0x3864,
+        0x3866,0x3868,0x386a,0x386c,0x386e,0x3870,0x3872,0x3874,
+        0x3876,0x3879,0x387c,0x387e,0x3881,0x3883};
+    static const unsigned backup_cycles[]={17+6*0x86,2,4,2,4,2,4,2,4,2,4,2,4,
+        5,5,4,5,4,7};
+    before=c; ram[0x1883]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1883]^=1u;
+    for (unsigned i=0;i<sizeof backup_pc/sizeof *backup_pc;i++) {
+        assert(c.pc==backup_pc[i]);
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==backup_cycles[i]);
+        if (i==0) for (unsigned j=0;j<0x86;j++) assert(ram[0x67c+j]==ram[0x1987+(j&1u)]);
+    }
+    assert(c.pc==0xe04e && c.sp==0xfb && ram[0xf8]==0x90 && ram[0xf9]==0x39 &&
+        ram[0xfa]==0x7c && ram[0xfb]==0x26 && ram[0xfc]==0x86 && ram[0xfd]==0 &&
+        ram[0xfe]==ram[0x1989+ram[0x1989]] && ram[0xff]==ram[0x198c+ram[0x1989]] &&
+        ram[0x1fc]==0x85 && ram[0x1fd]==0x38 && ram[0x1fe]==0 && ram[0x1ff]==0x0f);
+    }
+    /* $3883 enters BM_READ with the saved A/Y underneath its JSR frame.
+     * Check admission against the live descriptor, then exercise both
+     * source branches after the service's independently tested RTS. */
+    {
+    TheronV1BmPrefix prefix={0};
+    assert(theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&c,false,THERON_CPU_CLOCK_LOW));
+    TheronV1BmPrefix rejected={0};
+    assert(!theron_v1_syscard_bm_prefix_begin(&rejected,&bus,&c,true,THERON_CPU_CLOCK_LOW));
+    const unsigned corrupt[]={0x1fc,0x1fd,0x1883,0x1884,0x1885,0xfa,0xfb,0xfc,0xfd};
+    for (unsigned i=0;i<sizeof corrupt/sizeof *corrupt;i++) {
+        ram[corrupt[i]]^=1u;
+        assert(!theron_v1_syscard_bm_prefix_begin(&rejected,&bus,&c,false,THERON_CPU_CLOCK_LOW));
+        ram[corrupt[i]]^=1u;
+    }
+    bus.mpr[6]^=1u;
+    assert(!theron_v1_syscard_bm_prefix_begin(&rejected,&bus,&c,false,THERON_CPU_CLOCK_LOW));
+    bus.mpr[6]^=1u;
+    c.sp+=2; c.pc=0x3886; c.a=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x3888 && cycles==2 && !(c.p&2u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x388a && cycles==2);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0xe000 && cycles==4 && c.sp==0xfd);
+    c.pc=0x3886; c.a=0;
+    const uint16_t pcs[]={0x3888,0x388d,0x3890,0x3892,0x3895,0x3896,0x3899,
+        0x389c,0x389e,0x38a0,0x38a1,0x38a3,0x38a5,0x38a7,0x38a8,0x38aa,0x399c};
+    const unsigned clocks[]={2,4,5,2,5,4,5,5,2,4,2,6,4,2,2,4,7};
+    before=c; ram[0x1895]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1895]^=1u;
+    uint8_t prior=ram[0x67c], saved_a=ram[0x1fe], saved_y=ram[0x1ff];
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==pcs[i] && cycles==clocks[i]);
+    }
+    uint8_t merged=(uint8_t)((prior&0x80u)|saved_a);
+    assert(ram[0x67c]==merged && ram[0x14]==0 && ram[0x15]==((merged&0x7fu)>>1));
+    assert(c.sp==0xfc && ram[0x1fd]==0xac && ram[0x1fe]==0x38 &&
+        ram[0x1ff]==saved_y);
     }
 
     free(cd); free(ram);

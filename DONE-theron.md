@@ -15421,3 +15421,20 @@ original caller frame.
 Firmware startup now retains short keyboard taps until the matching
 standard-pad nibble is read. Unconsumed firmware taps are cleared at the
 game handoff.
+
+The second stage-three descriptor now executes its original transfer setup
+and calls $E033 with a separately verified caller frame. The subsequent
+block transfer initializes the backup-read buffer and loads the indexed
+arguments before the $E04E call. Focused JP/US tests verify the original
+instructions and stack effects.
+
+The stage-three backup-read caller now checks its descriptor and return
+frame, and executes both return branches through the next stage call.
+The CD transfer regression runs the original caller with the native drive
+and ADPCM DMA and compares all 32 KiB against each region's original disc.
+This focused test masks CPU interrupts while exercising the transfer.
+
+Primary mouse clicks on the firmware title now retain a Run switch press
+until the standard pad reads it. Clicks outside the image and unfocused
+clicks are ignored. The game handoff continues to use the selected pointer
+device.

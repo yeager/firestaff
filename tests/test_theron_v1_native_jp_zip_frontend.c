@@ -292,6 +292,35 @@ static void check_power_key_taps(void)
     assert(value==0x3f);
 }
 
+/* Firmware title clicks use the same physical Run switch as the
+ * desktop title sampler. A complete click must survive until its nibble
+ * is actually read. No game state or media is fabricated here. */
+static void check_power_title_click(void)
+{
+    TheronV1NativeFrontend s={0};
+    s.power.bound=true;
+    assert(bind_power_keys(&s));
+    uint8_t value=0;
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,false,false,true));
+    s.power.pad.select=1;
+    assert(theron_v1_scene_physical_pad_read(&s.power.pad,0x1ff000,&value));
+    assert(value==0x3f && s.key_pending==THERON_PAD_RUN);
+    s.power.pad.select=0;
+    assert(theron_v1_scene_physical_pad_read(&s.power.pad,0x1ff000,&value));
+    assert(value==0x37 && !s.key_pending);
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,true,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,true,false,true));
+    assert(theron_v1_scene_physical_pad_read(&s.power.pad,0x1ff000,&value));
+    assert(value==0x3d && !s.key_pending);
+    assert(theron_v1_native_frontend_pointer_button(&s,-1,100,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,false,true,false));
+    assert(!s.key_pending);
+    assert(theron_v1_native_frontend_pointer_button(&s,150,100,false,true,true));
+    assert(theron_v1_native_frontend_pad(&s,0,false));
+    assert(!s.key_pending);
+}
+
 /* Button II + direction is the original game's turn chord. Exercise
  * ordered host edges, including complete clicks between pad reads. */
 static void check_direction_chords(void)
@@ -406,6 +435,7 @@ int main(int argc,char **argv)
     check_direction_chords();
     check_focus_loss();
     check_power_key_taps();
+    check_power_title_click();
     check_short_pointer_click();
     check_pointer_motion_leave();
     check_keyboard_turn_overlap();

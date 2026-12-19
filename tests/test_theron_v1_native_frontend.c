@@ -1808,9 +1808,9 @@ int main(int argc,char **argv)
                     uint8_t stack[32];
                     if (theron_v1_native_frontend_snapshot(s,&stopped) && stopped.cpu_valid) {
                         fprintf(stderr,"WORLD stopped frame=%u result=%d pc=%04x "
-                            "sp=%02x p=%02x mpr3=%02x mpr6=%02x stack=",
+                            "sp=%02x p=%02x mpr3=%02x mpr6=%02x vector=%04x stack=",
                             frames,result,stopped.cpu.pc,stopped.cpu.sp,stopped.cpu.p,
-                            stopped.mpr[3],stopped.mpr[6]);
+                            stopped.mpr[3],stopped.mpr[6],theron_v1_native_frontend_vector(s));
                         if (theron_v1_native_frontend_debug_stack(s,stack,sizeof stack))
                             for (unsigned i=0;i<sizeof stack;i++)
                                 fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);

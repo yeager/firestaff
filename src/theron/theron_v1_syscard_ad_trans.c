@@ -189,14 +189,14 @@ TheronV1AdTransResult theron_v1_syscard_ad_trans_step(
             if (!(c.p&2u)) return BAD; /* E20B/F318 error recovery */
             c.pc=0xf3fd; n=4; break;
         case 0xf3fd:
-            if (!rts(b,&c) || (c.pc!=0x36bf && c.pc!=0x383c)) return BAD;
+            if (!rts(b,&c) || (c.pc!=0x36bf && c.pc!=0x383c && c.pc!=0x3857)) return BAD;
             *cpu=c; *cycles=7; return THERON_AD_TRANS_RETURN;
         case 0xf3fe: case 0xf403:
             if (!rd(b,pc==0xf3fe ? 0x180c : 0x180a,&c.a)) return BAD;
             nz(&c,c.a); c.pc=pc==0xf3fe ? 0xf401 : 0xf406; n=5; break;
         case 0xf401: c.pc=(c.p&0x80u) ? 0xf3fe : 0xf403; n=(c.p&0x80u) ? 4 : 2; break;
         case 0xf406:
-            if (!rts(b,&c) || (c.pc!=0x36bf && c.pc!=0x383c)) return BAD;
+            if (!rts(b,&c) || (c.pc!=0x36bf && c.pc!=0x383c && c.pc!=0x3857)) return BAD;
             *cpu=c; *cycles=7; return THERON_AD_TRANS_RETURN;
         default: return BAD;
         }

@@ -657,7 +657,16 @@ bool theron_v1_native_frontend_pointer_motion(TheronV1NativeFrontend *s,int x,in
 bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,int y,
     bool right,bool down,bool focused)
 {
-    if (!s || !s->bridge || s->mouse) return false;
+    if (!s || s->mouse || s->failed) return false;
+    if (!s->bridge) {
+        /* The firmware title polls the standard pad for Run. The host's
+         * primary title button supplies Run, including a complete click
+         * between source reads. Do not retain a click outside the image. */
+        if (down && focused && x>=0 && x<320 && y>=0 && y<200)
+            (void)theron_v1_native_frontend_key_press(s,
+                right ? THERON_PAD_II : THERON_PAD_RUN);
+        return true;
+    }
     bool left_held=s->pointer_seen && s->pointer_left;
     bool right_held=s->pointer_seen && s->pointer_right;
     if (right) right_held=down;

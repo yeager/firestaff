@@ -82,10 +82,24 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
               deleting ? 0x7d : (jp ? 0x7d : 0x7c)) &&
         frame(b,cpu->sp,2,jp ? 0x87 : 0x85,0x7c) &&
         panel_directory_parent(b,cpu->sp,4,jp);
-    if (!stage && !game && !panel && !nonempty) return false;
+    /* $3883 in the freshly loaded stage-three bootstrap. The filename
+     * descriptor is the live $3986 table entry, with destination $267C.
+     * Both empty and populated backup directories use the same BM_READ. */
+    uint8_t call0,call1,call2,d0,d1,d2,d3;
+    bool reset=!deleting && b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+        b->mpr[5]==0x6a && b->mpr[6]==0x6b && lo==0x90 && hi==0x39 &&
+        frame(b,cpu->sp,0,0x85,0x38) &&
+        rd(b,0x3883,&call0) && call0==0x20 &&
+        rd(b,0x3884,&call1) && call1==0x4e &&
+        rd(b,0x3885,&call2) && call2==0xe0 &&
+        rd(b,0x20fa,&d0) && d0==0x7c && rd(b,0x20fb,&d1) && d1==0x26 &&
+        rd(b,0x20fc,&d2) && d2==0x86 && rd(b,0x20fd,&d3) && d3==0;
+    if (!stage && !game && !panel && !nonempty && !reset) return false;
     static const uint8_t stage_tail[]={0x99,0x01,0x00,0x00};
     static const uint8_t game_tail[]={0x88,0x00};
-    if (panel || nonempty) {
+    if (reset) {
+        /* Descriptor and live call frame were checked above. */
+    } else if (panel || nonempty) {
         static const uint8_t tail[]={0x99,0x01,0x00,0x00};
         uint8_t v;
         if (!rd(b,0x20fa,&v) || v!=(jp ? 0x4b : 0x49) ||

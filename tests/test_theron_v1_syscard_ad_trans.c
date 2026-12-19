@@ -130,7 +130,8 @@ static void reset_caller(const char *path,const char *md5,bool jp)
     TheronV1SceneColdMappedBus b; setup(&b);
     const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
     memcpy(b.mpr,mpr,sizeof mpr);
-    memcpy(ram+0x1839,raw+pos,3); free(raw);
+    memcpy(ram+0x1839,raw+pos,3);
+    memcpy(ram+0x1854,raw+pos+0x1b,3); free(raw);
     ram[0x1fc]=0x3b; ram[0x1fd]=0x38;
     ram[0xf8]=0x10; ram[0xff]=0;
     TheronV1ColdCpu c={.pc=0xe033,.sp=0xfb,.a=0x68,.x=3,.y=0x0f};
@@ -150,6 +151,24 @@ static void reset_caller(const char *path,const char *md5,bool jp)
         assert(r==THERON_AD_TRANS_STEP);
     }
     assert(c.pc==0x383c && c.sp==0xfd && c.a==4);
+    /* The second descriptor has a distinct original JSR and return frame. */
+    ram[0x1fc]=0x56; ram[0x1fd]=0x38;
+    ram[0xfe]=0x13; ram[0xfb]=0x80;
+    c=before; io[11]=0;
+    ram[0x1855]^=1;
+    assert(theron_v1_syscard_ad_trans_step(&b,&c,&n)==THERON_AD_TRANS_INVALID &&
+        !memcmp(&c,&before,sizeof c));
+    ram[0x1855]^=1;
+    for (unsigned i=0;i<1000 && c.pc!=0xe900;i++)
+        assert(theron_v1_syscard_ad_trans_step(&b,&c,&n)==THERON_AD_TRANS_STEP);
+    assert(c.pc==0xe900);
+    c=before; io[11]=1;
+    for (unsigned i=0;i<8;i++) {
+        TheronV1AdTransResult r=theron_v1_syscard_ad_trans_step(&b,&c,&n);
+        if (r==THERON_AD_TRANS_RETURN) break;
+        assert(r==THERON_AD_TRANS_STEP);
+    }
+    assert(c.pc==0x3857 && c.sp==0xfd && c.a==4);
 }
 int main(void) {
     test_outer_context(); run();

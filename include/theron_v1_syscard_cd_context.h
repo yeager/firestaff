@@ -54,6 +54,15 @@ static inline bool theron_v1_syscard_ad_outer(TheronV1SceneColdMappedBus *b,
         theron_v1_scene_cold_bus_read(b,0x383a,&lo) && lo==0x33 &&
         theron_v1_scene_cold_bus_read(b,0x383b,&hi) && hi==0xe0)
         return true;
+    /* The next descriptor invokes the same service with its own frame. */
+    if (b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x80 && b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+        b->mpr[5]==0x6a && b->mpr[6]==0x6b && b->mpr[7]==0 &&
+        theron_v1_syscard_ad_frame(b,sp,off,0x3856) &&
+        theron_v1_scene_cold_bus_read(b,0x3854,&op) && op==0x20 &&
+        theron_v1_scene_cold_bus_read(b,0x3855,&lo) && lo==0x33 &&
+        theron_v1_scene_cold_bus_read(b,0x3856,&hi) && hi==0xe0)
+        return true;
     return b && b->mpr[2]==0x80 &&
         ((b->mpr[3]==0x81 && b->mpr[4]==0x79 && b->mpr[5]==0x7a && b->mpr[6]==0x7b) ||
          (theron_v1_syscard_cd_stage_bank(b) && b->mpr[3]!=0x68) ||
