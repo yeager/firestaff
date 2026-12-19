@@ -4295,9 +4295,10 @@ confirm the icon returns pixel-identically after replacement. Chest gameplay
 stays PARTIAL. The DOS EN and French-fixture tests also switch to an alternate
 activable hand, render the next frame and verify that the old chest closes
 with its child restored. Immediate pre-render panel transition remains open.
-DOS hand activation now closes the old chest synchronously, with the original
-child restored before render. Opening a newly selected chest is still deferred
-to the next render, so full UPDATE_RIGHT_PANEL timing remains partial.
+DOS hand activation now closes the old chest and opens a newly selected chest
+synchronously, with record-pool and selection rollback if opening fails. The
+EN/FR fixtures check both directions before rendering. Wider right-panel
+timing and save/reload parity remain open.
 
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,
