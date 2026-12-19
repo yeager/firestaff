@@ -97,7 +97,8 @@ static void m11_theron_native_close(M11_TheronNativeOwner *o)
     free(o);
 }
 static M11_TheronNativeOwner *m11_theron_native_open(
-    const char *path,const char *md5,const char *cue,const char *data_dir)
+    const char *path,const char *md5,const char *cue,const char *data_dir,
+    const char *save_path)
 {
     if (!path || !md5 || strlen(md5)!=32 || !data_dir) return NULL;
     bool jp=!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
@@ -197,15 +198,30 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     o->viewport=calloc(1,sizeof *o->viewport);
     if (!o->ram || !o->cd || !o->backup || !o->viewport ||
         !theron_vp_init(o->viewport)) goto fail;
-    char user_dir[FSP_PATH_MAX],save_dir[FSP_PATH_MAX];
-    if (!FSP_GetUserDataDir(user_dir,sizeof user_dir) ||
-        !FSP_JoinPath(save_dir,sizeof save_dir,user_dir,"saves/theron") ||
-        !FSP_JoinPath(o->save_path,sizeof o->save_path,save_dir,
-            jp ? "theron-native-jp.bram" : "theron-native-us.bram") ||
-        !FSP_CreateDirectoryRecursive(save_dir)) goto fail;
+    if (save_path && *save_path) {
+        int n=snprintf(o->save_path,sizeof o->save_path,"%s",save_path);
+        if (n<0 || (size_t)n>=sizeof o->save_path) goto fail;
+    } else {
+        char user_dir[FSP_PATH_MAX],save_dir[FSP_PATH_MAX];
+        if (!FSP_GetUserDataDir(user_dir,sizeof user_dir) ||
+            !FSP_JoinPath(save_dir,sizeof save_dir,user_dir,"saves/theron") ||
+            !FSP_JoinPath(o->save_path,sizeof o->save_path,save_dir,
+                jp ? "theron-native-jp.bram" : "theron-native-us.bram") ||
+            !FSP_CreateDirectoryRecursive(save_dir)) goto fail;
+    }
     o->backup_lock=theron_v1_native_bram_lock(o->save_path);
     if (!o->backup_lock ||
         !theron_v1_native_bram_load(o->save_path,o->backup,&o->backup_exists)) goto fail;
+    if (save_path && *save_path) {
+        Theron_V1PceBramReceipt receipt;
+        if (!o->backup_exists || theron_v1_pce_bram_classify(o->backup,
+                THERON_NATIVE_BRAM_BYTES,&receipt)!=THERON_V1_PCE_BRAM_READY ||
+            !receipt.save_body_layout_proven || !receipt.save_body_campaign_valid ||
+            !receipt.save_slot_tail_unconsumed_padding) {
+            fprintf(stderr,"Theron: invalid native backup RAM supplied with --save\n");
+            goto fail;
+        }
+    }
     memcpy(o->saved_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
     memcpy(o->observed_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
     o->backup_ready=true;

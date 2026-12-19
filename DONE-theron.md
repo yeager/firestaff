@@ -15210,3 +15210,8 @@ regions. The original source, stack frames and bank mapping are checked before
 execution. The new original-media test covers all five entries and rejects
 corrupted source and stack data. The native CLI debug test passed with complete
 JP and US descriptors on trv2.
+
+The coherent native test run passed 174 tests with 13 optional fixtures
+skipped. Explicit native BRAM selection now accepts a validated original
+Theron save and rejects malformed copies. The CLI test passed with an
+authentic US BRAM reference on trv2.

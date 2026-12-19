@@ -74741,6 +74741,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "$<TARGET_FILE:firestaff>")
     set_tests_properties(theron_v1_native_debug_runtime PROPERTIES
         LABELS "theron;real_data;debug;runtime" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_bram_cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_bram_cli.py"
+        "$<TARGET_FILE:firestaff>")
+    set_tests_properties(theron_v1_native_bram_cli PROPERTIES
+        LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)

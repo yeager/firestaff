@@ -323,12 +323,18 @@ release pointer control. The optional physical mouse API remains available.
 End-to-end dungeon interaction and other pointer modes remain unverified.
 
 Physical backup RAM is persisted as a 2048-byte raw image under the user
-data directory in `saves/theron`, with separate JP and US files. Native
-resume from `--save` is currently rejected without modifying the supplied
-file. Malformed files and externally changed images are left untouched.
-An exclusive lock prevents concurrent native sessions for the same region.
+data directory in `saves/theron`, with separate JP and US files. The
+`--save` option selects an existing validated Theron BRAM image as the native
+backup RAM backing file. The game restores its selected slot through its own
+save menu. Subsequent in-game saves update the selected file. Malformed files
+and externally changed images are left untouched.
+An exclusive lock prevents concurrent native sessions using the same file.
 Stable changes are saved after one second and remaining changes are saved
 on exit.
+
+The optional `FIRESTAFF_THERON_BRAM_CLI_REFERENCE` test uses a private copy
+of an authentic save. Set `FIRESTAFF_THERON_BRAM_CLI_REGION` to `jp` or
+`us` and provide the matching media descriptor. The original is read only.
 
 The loaded-entry graphics callback now executes its nested VDC writes and
 return frames. JP and US tests verify the live callback path and published

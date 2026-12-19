@@ -43448,10 +43448,6 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
     if (!srmCampaignReplay && !srmLaunchDiscovery && !launchTraceIdentity &&
         !traceBundle && !sectorRecordCorpus &&
         (!captureManifestPath || !captureManifestPath[0])) {
-        if (savePath && savePath[0]) {
-            fprintf(stderr,"Theron: native resume from --save is not yet supported\n");
-            return 0;
-        }
         const char *cue=NULL;
         FirestaffTheronMediaStatus media;
         char root[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY]={0};
@@ -43472,7 +43468,7 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
             media.has_cue && media.paired_track01_track02)
             cue=media.cue_path;
         M11_TheronNativeOwner *native=m11_theron_native_open(
-            verifiedPath,verifiedMd5,cue,dataDir);
+            verifiedPath,verifiedMd5,cue,dataDir,savePath);
         if (!native) {
             fprintf(stderr,"Theron: authenticated native media unavailable\n");
             return 0;
