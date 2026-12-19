@@ -289,6 +289,11 @@ zone owner need a source-faithful large-pile route before natural water
 pickup can be claimed. SKProject `SKULLWIN/c_gui_vp.cpp:3935-4066` and
 `c_events.cpp:~785-900` walk record links beyond eight items; preserve the
 source click order and 16-position wrapping when fixing this.
+The original DOS SKSAVE0 now passes the viewport session identity gate and
+the map-19 fixture confirms eight rendered items and opaque floor clicks.
+An experimental 96-item draw rendered 42 items, but neither charged water
+handle became clickable under the 13-target cap; a cap increase alone is
+insufficient.
 References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
 `PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
 

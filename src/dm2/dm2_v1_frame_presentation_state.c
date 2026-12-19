@@ -48,7 +48,21 @@ uint32_t dm2_v1_runtime_dm2_viewport_session_identity(
     uint8_t *serialized;
     int size;
     uint32_t hash = 2166136261u;
-    if (!session || !dm2_v1_session_validate(session)) return 0u;
+    if (!session) return 0u;
+    /* A committed original SKSAVE can contain unnamed champion slots while
+     * retaining a valid source party. The legacy editor validator requires
+     * every occupied name and must not suppress all source item materials.
+     * Keep its structural bounds before serializing either session form. */
+    if (session->original_champion_records_valid) {
+        if (session->champion_count > 4u || session->leader_index >= 4u ||
+            session->party_x > 63u || session->party_y > 63u ||
+            session->party_dir > 3u ||
+            session->time_of_day_minutes >= 1440u ||
+            session->gold > 4000000000u ||
+            session->original_minions.count > DM2_MAX_MINIONS) return 0u;
+    } else if (!dm2_v1_session_validate(session)) {
+        return 0u;
+    }
     serialized = (uint8_t *)malloc(DM2_SESSION_MAX_SIZE);
     if (!serialized) return 0u;
     size = dm2_v1_session_serialize(session, serialized, DM2_SESSION_MAX_SIZE);

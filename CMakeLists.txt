@@ -20281,6 +20281,13 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;actuator;sound;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_unnamed_save_items_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --unnamed-save-items-real-media-only)
+    set_tests_properties(dm2_v1_dos_unnamed_save_items_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;viewport;item;resume;real-media;in-memory;skip-safe")
     foreach(pull_arrow IN ITEMS 3 4)
         add_test(NAME dm2_v1_dos_m11_pull_arrow_${pull_arrow}_real_media
             COMMAND test_dm2_v1_dos_m11_new_game_real_media

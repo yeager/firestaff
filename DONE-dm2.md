@@ -1827,3 +1827,17 @@ map-22 `(7,5)` ornament. It verifies activation and the sound request's
 category, decoration, delay, priority and volume. The saved audible-map
 owner rejects this test pose, so this test does not prove queue acceptance,
 timer execution or audible playback.
+
+## DM2 DOS unnamed save item rendering (2026-12-19)
+
+The original DOS SKSAVE0 has occupied champion slots with empty legacy name
+fields. The legacy editor validator rejected that snapshot, yielding a zero
+viewport session identity and suppressing all static-item materials. The
+presentation identity now accepts source-owned champion records when the
+other session fields meet the same structural bounds. An original DOS map-19
+fixture verifies a consumed material plan, item blits and opaque floor
+click pixels from the saved item chain; this run drew eight items. A unit
+regression verifies that
+unnamed original slots are accepted while out-of-range coordinates remain
+rejected. The charged water deeper in the 42-item pile is still unreachable
+through the current eight-item and 13-target budgets.
