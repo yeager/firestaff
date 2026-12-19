@@ -130,7 +130,7 @@ static bool run_selected_next(const char *path,const char *md5,bool jp,unsigned 
  ram[jp?0xe39:0xe3a]=mode==0?0:mode==1?0xff:0x42;
  ram[jp?0x977:0x978]=0x80;
  cpu=(TheronV1ColdCpu){jp?0xc7c6:0xc7d4,0x35,0,2,0,sp};
- uint16_t start=cpu.pc, helper=jp?0x453a:0x4540;
+ uint16_t start=cpu.pc;
  unsigned index=3u*8192u+(start&8191u);
  cd[index]^=1;
  CHECK(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
