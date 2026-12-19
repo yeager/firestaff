@@ -3,6 +3,48 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Test-only adapter for source-bound cost updates. */
+static int apply_probe(int argc, char **argv)
+{
+    Nexus_V1_MagicComposer composer;
+    unsigned char bytes[5], *dm;
+    FILE *file;
+    long size;
+    int32_t mana, cost = -1;
+    uint32_t attributes;
+    int result;
+    if (argc != 10 || strlen(argv[3]) != 10) return 2;
+    for (size_t i = 0; i < sizeof(bytes); ++i) {
+        unsigned value;
+        if (sscanf(argv[3] + i * 2, "%2x", &value) != 1) return 2;
+        bytes[i] = (unsigned char)value;
+    }
+    file = fopen(argv[2], "rb");
+    if (!file) return 2;
+    if (fseek(file, 0, SEEK_END) || (size = ftell(file)) < 0 ||
+        fseek(file, 0, SEEK_SET)) { fclose(file); return 2; }
+    dm = malloc((size_t)size);
+    if (!dm) { fclose(file); return 2; }
+    if (fread(dm, 1, (size_t)size, file) != (size_t)size) {
+        free(dm); fclose(file); return 2;
+    }
+    fclose(file);
+    composer.cursor = bytes[0];
+    memcpy(composer.actions, bytes + 1, 4);
+    mana = (int32_t)strtol(argv[8], NULL, 10);
+    attributes = (uint32_t)strtoul(argv[9], NULL, 10);
+    result = nexus_v1_magic_composer_apply(&composer,
+        (unsigned)strtoul(argv[4], NULL, 10), dm, (size_t)size,
+        (uint16_t)strtoul(argv[5], NULL, 10),
+        (uint16_t)strtoul(argv[6], NULL, 10), atoi(argv[7]), &mana,
+        &attributes, &cost);
+    free(dm);
+    printf("%d %02x", result, composer.cursor);
+    for (size_t i = 0; i < 4; ++i) printf("%02x", composer.actions[i]);
+    printf(" %ld %lu %ld\n", (long)mana, (unsigned long)attributes, (long)cost);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     Nexus_V1_MagicComposer composer;
@@ -10,6 +52,7 @@ int main(int argc, char **argv)
     char *end;
     unsigned long action, applied;
     int result;
+    if (argc > 1 && strcmp(argv[1], "--apply") == 0) return apply_probe(argc, argv);
     if (argc != 4 || strlen(argv[1]) != 10) return 2;
     for (size_t i = 0; i < sizeof(bytes); ++i) {
         unsigned value;

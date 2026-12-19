@@ -1,6 +1,7 @@
 #ifndef NEXUS_V1_MAGIC_COMPOSER_H
 #define NEXUS_V1_MAGIC_COMPOSER_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* Retail champion-row bytes +0x3d through +0x41. */
@@ -21,5 +22,15 @@ typedef enum {
  * not imply a cast. Other composer commands remain caller-owned. */
 Nexus_V1_MagicComposerResult nexus_v1_magic_composer_append(
     Nexus_V1_MagicComposer *composer, unsigned action, int mana_applied);
+
+/* SH-2 0602d144 and 0602d1ec. The caller supplies verified DM.BIN,
+ * the row's +0x114 halfword, the mode word at 060800f2, and the
+ * resource bypass at 0604be1c. Mana and attributes are row +0x10
+ * and +0x54. A rejected update leaves all outputs unchanged. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_apply(
+    Nexus_V1_MagicComposer *composer, unsigned action,
+    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
+    uint16_t row_condition, int resource_bypass, int32_t *mana,
+    uint32_t *attributes, int32_t *cost);
 
 #endif

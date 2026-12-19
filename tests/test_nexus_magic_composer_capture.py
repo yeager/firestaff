@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+import struct
 import sys
 import tarfile
 
@@ -20,8 +21,13 @@ ARCHIVES = {
 
 def main():
     root = os.environ.get("FIRESTAFF_NEXUS_MAGIC_COMPOSER_EVIDENCE")
-    if len(sys.argv) != 2 or not root:
+    dm = os.environ.get("FIRESTAFF_NEXUS_MAGIC_COMPOSER_DM")
+    if len(sys.argv) != 2 or not root or not dm or not Path(dm).is_file():
         return 77
+    if hashlib.sha256(Path(dm).read_bytes()).hexdigest() != (
+        "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124"
+    ):
+        raise SystemExit("Retail DM.BIN identity mismatch")
     captures = {}
     for name, digest in ARCHIVES.items():
         path = Path(root) / (name + ".tar.gz")
@@ -38,18 +44,35 @@ def main():
             ram = archive.extractfile(members[0]).read()
         if len(ram) != 0x100000:
             raise SystemExit("Unexpected high WRAM size")
-        captures[name] = ram[0x7fba0 + 0x3d:0x7fba0 + 0x42].hex()
+        base = 0x7fba0
+        captures[name] = (
+            ram[base + 0x3d:base + 0x42].hex(),
+            struct.unpack_from(">i", ram, base + 0x10)[0],
+            struct.unpack_from(">I", ram, base + 0x54)[0],
+            struct.unpack_from(">H", ram, base + 0x114)[0],
+            struct.unpack_from(">H", ram, 0x800f2)[0],
+        )
 
     def append(row, action, applied):
         output = subprocess.check_output(
             [sys.argv[1], row, str(action), str(applied)], text=True).split()
         return int(output[0]), output[1]
 
-    initial = captures["control-down-captures"]
+    def apply(state, action, bypass=0):
+        row, mana, attributes, condition, mode = state
+        output = subprocess.check_output(
+            [sys.argv[1], "--apply", dm, row, str(action), str(mode),
+             str(condition), str(bypass), str(mana), str(attributes)], text=True
+        ).split()
+        result, row, mana, attributes, cost = output
+        return int(result), (row, int(mana), int(attributes), condition, mode), int(cost)
+
+    initial_state = captures["control-down-captures"]
+    initial = initial_state[0]
     names = ("up-a-capture", "diag-up-right-a-capture", "right-a-capture",
              "diag-down-right-a-capture", "down-a-capture", "diag-down-left-a-capture")
     for action, name in enumerate(names):
-        if append(initial, action, 1) != (1, captures[name]):
+        if append(initial, action, 1) != (1, captures[name][0]):
             raise SystemExit(f"Composer mismatch for {name}")
     if append(initial, 0, 0) != (0, initial) or append(initial, 6, 1) != (-1, initial):
         raise SystemExit("Rejected action changed the composer")
@@ -58,9 +81,28 @@ def main():
         result, row = append(row, 0, 1)
         if result != (2 if cursor == 3 else 1):
             raise SystemExit("Unexpected composer result")
-    if row != captures["four-action0-capture"]:
+    if row != captures["four-action0-capture"][0]:
         raise SystemExit("Full composer differs from Ymir")
-    print("PASS: six actions and the four-entry composer match Ymir")
+    for action, name in enumerate(names):
+        result, state, cost = apply(initial_state, action)
+        actual = captures[name]
+        if result != 1 or state[:2] != actual[:2] or cost != initial_state[1] - actual[1]:
+            raise SystemExit(f"Resource mismatch for {name}: {state[:2]}, cost {cost}")
+        # The frame-end captures have already cleared the resource flags.
+        literal = int.from_bytes(Path(dm).read_bytes()[0x1d304:0x1d308], "big")
+        if state[2] != initial_state[2] | literal:
+            raise SystemExit(f"Resource literal mismatch for {name}")
+    state = initial_state
+    for cursor in range(4):
+        result, state, _ = apply(state, 0)
+        if result != (2 if cursor == 3 else 1):
+            raise SystemExit("Unexpected resource update result")
+    if state[:2] != captures["four-action0-capture"][:2]:
+        raise SystemExit(f"Full resource sequence differs from Ymir: {state[:2]}")
+    result, state, cost = apply(initial_state, 0, bypass=1)
+    if result != 1 or state[1:3] != initial_state[1:3] or cost != 1:
+        raise SystemExit("Resource bypass modified mana or attributes")
+    print("PASS: six actions, mana updates and the four-entry sequence match Ymir")
     return 0
 
 
