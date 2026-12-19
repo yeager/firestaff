@@ -3510,3 +3510,14 @@ The work-RAM SHA-256 is
 `f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39`.
 The relocated-code snapshot SHA-256 is
 `58fe3672bf632710c980f17615672ef265ebd67f388c89769e377e2100d87fda`.
+
+### Command-buffer flush observations
+
+`scripts/verify_nexus_command_flush_capture.py <evidence-root> <native-library>`
+checks the pinned retail instructions and two observed count increments at
+`06083f10..06083f22`. It also checks the buffer-reset stores and 146 executed
+VDP1 jump/call links from a separate capture. The 132 native texture-command
+field checks use inputs normalized from observed stores. The stack link store
+was outside the write trace, so its arithmetic is checked using the captured
+base only. The captures do not establish independent material selection or
+shared command ordering between sessions.
