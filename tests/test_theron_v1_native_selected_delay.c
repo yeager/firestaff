@@ -145,6 +145,19 @@ static void run(const char *path,const char *md5,bool jp)
     assert(c.pc==(jp ? 0x5190 : 0x515a) || c.pc==(jp ? 0x51a7 : 0x5171));
     assert(theron_v1_scene_cold_bus_read(&b,0x2006,&v));
     assert(theron_v1_scene_cold_bus_read(&b,0x2007,&v));
+    /* The post-scan continuation retains the foreground caller. */
+    TheronV1ColdCpu post={.pc=jp ? 0x5972 : 0x58f8,.sp=0xc0};
+    frame(ram,post.sp,0,jp ? 0x5949 : 0x58cf);
+    frame(ram,post.sp,4,jp ? 0x575a : 0x56e0);
+    frame(ram,post.sp,6,0x3a79); frame(ram,post.sp,8,0x4315);
+    frame(ram,post.sp,10,0x42bc); frame(ram,post.sp,12,0x429c); frame(ram,post.sp,14,0x4d60);
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fde,0));
+    assert(step(&b,&post)==5); assert(step(&b,&post)==2);
+    assert(post.pc==(jp ? 0x5977 : 0x58fd));
+    post.pc=jp ? 0x5972 : 0x58f8;
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fde,1));
+    assert(step(&b,&post)==5); assert(step(&b,&post)==4);
+    assert(step(&b,&post)==5 && post.pc==(jp ? 0x597d : 0x5903));
     /* The direct retry-work caller has a single return word below
      * the selected-advance frame, followed by the foreground parent. */
     frame(ram,initial.sp,6,jp ? 0x5087 : 0x507a);

@@ -4083,15 +4083,24 @@ static TheronV1LoadedEntryResult loaded_item_post11(
         b->mpr[3]!=0x68 || !loaded_item_post11_frame(b,cpu->sp,0,jp) ||
         !loaded_cd_code_matches(b,jp ? 0x5966 : 0x58ec,jp ? code_jp : code_us,
             sizeof code_jp)) return THERON_LOADED_ENTRY_INVALID;
-    /* The first call is owned here. Later calls remain explicit boundaries. */
     TheronV1ColdCpu c=*cpu;
     uint16_t base=jp ? 0x5966 : 0x58ec;
-    if (c.pc!=base) return THERON_LOADED_ENTRY_INVALID;
-    uint16_t ret=(uint16_t)(base+2u);
-    if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
-        return THERON_LOADED_ENTRY_INVALID;
-    c.pc=jp ? 0x5208 : 0x51d2;
-    *cpu=c; *cycles=7; return THERON_LOADED_ENTRY_STEP;
+    unsigned off=(uint16_t)(c.pc-base),n;
+    if (off==0u) {
+        uint16_t ret=(uint16_t)(base+2u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=jp ? 0x5208 : 0x51d2; n=7;
+    } else if (off==12u) {
+        if (!theron_v1_scene_cold_bus_read(b,0x4fde,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=3; n=5;
+    } else if (off==15u) {
+        c.pc+=(c.p&2u) ? 2u : 5u; n=(c.p&2u) ? 2 : 4;
+    } else if (off==20u) {
+        if (!theron_v1_scene_cold_bus_write(b,0x4fde,0)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=3; n=5;
+    } else return THERON_LOADED_ENTRY_INVALID;
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 /* Execute the first source pointer scan. The shared $507E/$508B helper
  * increments $00/$01, using the return word from this scan. */
@@ -19061,9 +19070,12 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (b && b->mpr[3]==0x68) {
         bool jp=cpu->pc==0x5966u || (cpu->pc>=0x5208u && cpu->pc<=0x5236u) ||
             (cpu->pc>=0x508bu && cpu->pc<=0x5096u);
-        if ((cpu->pc==0x5966u && loaded_item_post11_frame(b,cpu->sp,0,true)) ||
-            (cpu->pc==0x58ecu && loaded_item_post11_frame(b,cpu->sp,0,false)))
-            return loaded_item_post11(b,cpu,cycles,cpu->pc==0x5966u);
+        if (((cpu->pc==0x5966u || cpu->pc==0x5972u || cpu->pc==0x5975u || cpu->pc==0x597au) &&
+             loaded_item_post11_frame(b,cpu->sp,0,true)) ||
+            ((cpu->pc==0x58ecu || cpu->pc==0x58f8u || cpu->pc==0x58fbu || cpu->pc==0x5900u) &&
+             loaded_item_post11_frame(b,cpu->sp,0,false)))
+            return loaded_item_post11(b,cpu,cycles,cpu->pc==0x5966u ||
+                cpu->pc==0x5972u || cpu->pc==0x5975u || cpu->pc==0x597au);
         if ((cpu->pc>=0x5208u && cpu->pc<=0x5236u && dir_frame(b,cpu->sp,0,0x5968)) ||
             (cpu->pc>=0x51d2u && cpu->pc<=0x51f8u && dir_frame(b,cpu->sp,0,0x58ee)) ||
             (cpu->pc>=0x508bu && cpu->pc<=0x5096u &&
