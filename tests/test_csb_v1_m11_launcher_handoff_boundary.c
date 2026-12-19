@@ -8942,6 +8942,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     {
         static const char *const labels[] = {"(EMPTY)", "(ALMOST EMPTY)", "(ALMOST FULL)", "(FULL)"};
         CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t water = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -8956,8 +8958,10 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         }
         if (water != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
             unsigned char low = record[2], high = record[3];
-            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = water;
-            view->v1EyePressActive = 0;
+            /* F0347 shows F0345 for ordinary action-hand items. F0352
+             * reaches F0342 with G4055 while the eye is held. */
+            if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, water)) ++bad;
+            view->v1EyePressActive = 1;
             record[2] = 1u; /* JUNK.WATERSKIN */
             for (int charge = 0; charge < 4; ++charge) {
                 int icon;
@@ -8986,6 +8990,10 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             record[2] = low;
             record[3] = high;
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         profile->runtime.party_state.Champions[0] = saved;
         expect_true(samples > 0 && bad == 0,
             "Atari F0342 water states precede weight without a consumable label");
@@ -8996,6 +9004,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         };
         CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
         int old_direction = profile->runtime.party_dir;
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t compass = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -9010,8 +9020,9 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         }
         if (compass != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
             unsigned char low = record[2], high = record[3];
-            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = compass;
-            view->v1EyePressActive = 0;
+            /* F0352 calls F0342 for G4055, not the action-hand slot. */
+            if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, compass)) ++bad;
+            view->v1EyePressActive = 1;
             record[2] = 0u; /* JUNK.COMPASS */
             record[3] = 0u;
             for (int dir = 0; dir < 4; ++dir) {
@@ -9042,6 +9053,10 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             record[2] = low;
             record[3] = high;
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         profile->runtime.party_dir = old_direction;
         profile->runtime.party_state.Champions[0] = saved;
         expect_true(samples > 0 && bad == 0,
