@@ -3624,6 +3624,10 @@ Its final contents do not establish the historical title-read timing.
 loader result to the admitted host pose. The caller still owns the
 snapshot timing. The real scene projection test exercises this binding
 when the low RAM path is supplied.
+`nexus_v1_title_host_bind_initial_from_loader` stages scene preparation and
+pose initialization together. It publishes the host and scene only after
+both succeed. The integration test checks the rejected header and the
+authenticated snapshot. The caller must establish the snapshot timing.
 
 The title loader retains the authenticated `TITLE.CG` member alongside the
 regional `TITLE.BIN`. Both cached and uncached load paths own and release

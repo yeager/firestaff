@@ -41,6 +41,14 @@ int nexus_v1_title_host_bind_from_work_ram(Nexus_TitleScreen *title,
     Nexus_V1_TitleHostBinding *host, Nexus_V1_TitleSceneBinding *storage,
     const uint8_t *ram, size_t ram_size, int scene_verified);
 
+/* Bind the scene and initialize the pose at the loader boundary. Failure
+ * leaves title, host and storage unchanged. Snapshot timing belongs to the caller. */
+int nexus_v1_title_host_bind_initial_from_loader(Nexus_TitleScreen *title,
+    Nexus_V1_TitleHostBinding *host, Nexus_V1_TitleSceneBinding *storage,
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    const uint8_t *before, size_t before_size, const uint8_t *after_call,
+    size_t after_size);
+
 /* Apply the source pose path to an admitted active title scene. The caller
  * establishes that the pose path ran. A pending camera replacement rejects
  * this path. Failure leaves the host unchanged. */

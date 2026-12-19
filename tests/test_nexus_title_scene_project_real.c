@@ -3607,6 +3607,32 @@ int main(int argc, char **argv)
                                                                 FILE *file = fopen(path, "rb");
                                                                 int ok = file && fread(low, 1, sizeof(low), file) == sizeof(low);
                                                                 if (file) fclose(file);
+                                                            static Nexus_V1_TitleSceneBinding initial_scene, saved_scene;
+                                                            Nexus_V1_TitleHostBinding initial_host = host;
+                                                            Nexus_V1_TitleHostBinding saved_host = initial_host;
+                                                            Nexus_TitleScreen initial_title = host_title;
+                                                            uint8_t invalid[12];
+                                                            if (!ok) return 213;
+                                                            memset(&initial_scene, 0xa5, sizeof(initial_scene));
+                                                            memcpy(&saved_scene, &initial_scene, sizeof(saved_scene));
+                                                            memcpy(invalid, low, sizeof(invalid));
+                                                            invalid[4] ^= 1;
+                                                            if (nexus_v1_title_host_bind_initial_from_loader(
+                                                                    &initial_title, &initial_host, &initial_scene,
+                                                                    ram, 0x100000U, 1, invalid, sizeof(invalid), NULL, 0) ||
+                                                                memcmp(&initial_host, &saved_host, sizeof(saved_host)) ||
+                                                                memcmp(&initial_scene, &saved_scene, sizeof(saved_scene)) ||
+                                                                initial_title.scene_binding != host_title.scene_binding ||
+                                                                !nexus_v1_title_host_bind_initial_from_loader(
+                                                                    &initial_title, &initial_host, &initial_scene,
+                                                                    ram, 0x100000U, 1, low, sizeof(low), NULL, 0) ||
+                                                                initial_title.scene_binding != &initial_host ||
+                                                                initial_host.scene != &initial_scene.scene ||
+                                                                initial_host.verified_scene != &initial_scene ||
+                                                                memcmp(initial_host.position, camera.origin_translation,
+                                                                    sizeof(initial_host.position)) ||
+                                                                memcmp(initial_host.angles, camera.angles,
+                                                                    sizeof(initial_host.angles))) return 215;
                                                                 if (!ok ||
                                                                     !nexus_v1_title_host_initial_pose_from_loader(&host,
                                                                         low, sizeof(low), NULL, 0) ||
