@@ -167,6 +167,27 @@ static void run(const char *path,const char *md5,bool jp)
         assert(step(&b,&toggle)>0);
     assert(toggle.pc==(jp ? 0x5ca7 : 0x5c25));
     assert(step(&b,&toggle)==2 && toggle.a==0xf0);
+    /* The third display call saves A/X/Y and polls the live joy reader. */
+    TheronV1ColdCpu wait={.pc=jp ? 0x51b9 : 0x5183,.sp=0xe0,.a=0x12,.x=0x34,.y=0x56};
+    assert(step(&b,&wait)==7 && wait.pc==(jp ? 0x5d32 : 0x5cb0));
+    assert(step(&b,&wait)==3); assert(step(&b,&wait)==3); assert(step(&b,&wait)==3);
+    assert(step(&b,&wait)==7 && wait.pc==0xe063);
+    /* Resume the source caller after the joy subroutine returns. */
+    wait.pc=jp ? 0x5d38 : 0x5cb6; wait.sp=0xdb;
+    assert(theron_v1_scene_cold_bus_write(&b,0x2228,0));
+    assert(step(&b,&wait)==5); assert(step(&b,&wait)==2);
+    assert(step(&b,&wait)==4); assert(step(&b,&wait)==4); assert(step(&b,&wait)==4);
+    assert(step(&b,&wait)==7 && wait.pc==(jp ? 0x51bc : 0x5186));
+    assert(wait.a==0x12 && wait.x==0x34 && wait.y==0x56 && wait.sp==0xe0);
+    /* The fourth display call reaches the same toggle service directly. */
+    assert(step(&b,&wait)==7 && wait.pc==(jp ? 0x5ca7 : 0x5c25));
+    assert(step(&b,&wait)==2 && wait.a==0xf0);
+    assert(step(&b,&wait)==5);
+    assert(step(&b,&wait)==4 && wait.pc==(jp ? 0x5cb3 : 0x5c31));
+    assert(step(&b,&wait)==7 && wait.pc==(jp ? 0x53e8 : 0x536e));
+    /* The graphics service saves X after inserting the live descriptor. */
+    for (unsigned i=0;i<12;i++) assert(step(&b,&wait)>0);
+    assert(wait.pc==(jp ? 0x5402 : 0x5388));
     for (unsigned i=0;i<256;i++) ram[0x100u+i]=stack_copy[i];
     c=initial; ram[0x1e3]^=1; unsigned n;
     assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);

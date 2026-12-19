@@ -20,6 +20,26 @@
 #include <unistd.h>
 #endif
 
+bool theron_v1_native_bram_formatted(const uint8_t bytes[THERON_NATIVE_BRAM_BYTES],
+    bool *empty)
+{
+    if (!bytes || !empty || memcmp(bytes,"HUBM",4)) return false;
+    unsigned limit=bytes[4]|((unsigned)bytes[5]<<8);
+    if (limit<0x8012u || limit>0x8800u) return false;
+    unsigned used=(bytes[6]|((unsigned)bytes[7]<<8))-0x8000u;
+    if (used<16u || used>2046u || used+2u>limit-0x8000u) return false;
+    unsigned end=16u;
+    while (end<used) {
+        if (used-end<16u) return false;
+        unsigned size=bytes[end]|((unsigned)bytes[end+1u]<<8);
+        if (size<16u || size>used-end) return false;
+        end+=size;
+    }
+    if (bytes[used] || bytes[used+1u]) return false;
+    *empty=used==16u;
+    return true;
+}
+
 FILE *theron_v1_native_bram_lock(const char *path)
 {
     char name[FSP_PATH_MAX];

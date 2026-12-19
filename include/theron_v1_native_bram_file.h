@@ -5,6 +5,10 @@
 #include <stdio.h>
 
 enum { THERON_NATIVE_BRAM_BYTES = 2048 };
+/* Validate the physical HUBM directory without interpreting save payloads.
+ * Empty is set only for a valid directory with no records. */
+bool theron_v1_native_bram_formatted(const uint8_t bytes[THERON_NATIVE_BRAM_BYTES],
+    bool *empty);
 /* Hold the returned stream open for the entire session. Closing releases the
  * nonblocking interprocess lock. The small lock file remains on disk. */
 FILE *theron_v1_native_bram_lock(const char *path);

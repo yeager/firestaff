@@ -217,7 +217,13 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     o->backup_lock=theron_v1_native_bram_lock(o->save_path);
     if (!o->backup_lock ||
         !theron_v1_native_bram_load(o->save_path,o->backup,&o->backup_exists)) goto fail;
-    if (save_path && *save_path && o->backup_exists) {
+    bool empty_backup=false;
+    if (o->backup_exists &&
+        !theron_v1_native_bram_formatted(o->backup,&empty_backup)) {
+        fprintf(stderr,"Theron: invalid native backup RAM directory, preserving file\n");
+        goto fail;
+    }
+    if (save_path && *save_path && o->backup_exists && !empty_backup) {
         Theron_V1PceBramReceipt receipt;
         if (theron_v1_pce_bram_classify(o->backup,
                 THERON_NATIVE_BRAM_BYTES,&receipt)!=THERON_V1_PCE_BRAM_READY ||

@@ -22,6 +22,26 @@ int main(int argc,char **argv)
     /* The canonical empty HUBM header produced by the source-backed format. */
     const uint8_t header[]={'H','U','B','M',0,0x88,0x10,0x80};
     memcpy(bytes,header,sizeof header);
+    bool empty=false;
+    assert(theron_v1_native_bram_formatted(bytes,&empty) && empty);
+    /* A directory record with a bounded 16-byte header. */
+    bytes[6]=0x20; bytes[16]=16;
+    assert(theron_v1_native_bram_formatted(bytes,&empty) && !empty);
+    bytes[16]=15;
+    assert(!theron_v1_native_bram_formatted(bytes,&empty));
+    bytes[16]=17;
+    assert(!theron_v1_native_bram_formatted(bytes,&empty));
+    bytes[16]=16; bytes[32]=1;
+    assert(!theron_v1_native_bram_formatted(bytes,&empty));
+    memset(bytes,0,sizeof bytes); memcpy(bytes,header,sizeof header);
+    bytes[4]=0x11;
+    assert(!theron_v1_native_bram_formatted(bytes,&empty));
+    bytes[4]=0x88; bytes[5]=0x7f;
+    assert(!theron_v1_native_bram_formatted(bytes,&empty));
+    bytes[5]=0x88; bytes[6]=0xff; bytes[7]=0xff;
+    assert(!theron_v1_native_bram_formatted(bytes,&empty));
+    memset(bytes,0,sizeof bytes); memcpy(bytes,header,sizeof header);
+
     assert(theron_v1_native_bram_store(path,bytes));
     assert(theron_v1_native_bram_load(path,loaded,&exists) && exists);
     assert(!memcmp(bytes,loaded,sizeof bytes));
