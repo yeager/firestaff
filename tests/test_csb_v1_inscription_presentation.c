@@ -1656,6 +1656,41 @@ int main(void)
             }
         }
     }
+    {
+        /* ENTRANCE.C F0441: C011 is 14x39. F0635 selects one
+         * 14x13 row at C435 or C436 before the switch delay. */
+        unsigned char layout[44] = {0}, buttons[14 * 39], page[320 * 200];
+        put16(layout, 0xfc0d); put16(layout + 2, 2);
+        put16(layout + 4, 1); put16(layout + 6, 2);
+        put16(layout + 8, 435); put16(layout + 10, 436);
+        put16(layout + 12, 9); put16(layout + 16, 320); put16(layout + 18, 200);
+        put16(layout + 20, 1); put16(layout + 22, 1);
+        for (int i = 0; i < 2; ++i) {
+            unsigned off = 28u + 8u * (unsigned)i;
+            put16(layout + off, 1); put16(layout + off + 2, 2);
+            put16(layout + off + 4, 243); put16(layout + off + 6, 46 + 32 * i);
+        }
+        for (unsigned i = 0; i < sizeof(buttons); ++i) buttons[i] = i & 15u;
+        memset(page, 0xff, sizeof(page));
+        for (int i = 0; i < 2; ++i) {
+            int matches = csb_v1_fmtowns_entrance_button_blit(
+                layout, sizeof(layout), buttons, 14, 39, i, page, sizeof(page));
+            for (int y = 0; matches && y < 13; ++y)
+                matches = memcmp(page + (46 + 32 * i + y) * 320 + 243,
+                                 buttons + (13 * i + y) * 14, 14) == 0;
+            check(matches, "F31 C435/C436 selects the native C011 row");
+            check(page[(45 + 32 * i) * 320 + 243] == 0xff &&
+                  page[(46 + 32 * i) * 320 + 242] == 0xff,
+                  "F31 button stays within its native rectangle");
+        }
+        check(!csb_v1_fmtowns_entrance_button_blit(
+                  layout, sizeof(layout), buttons, 14, 39, 2, page, sizeof(page)) &&
+              !csb_v1_fmtowns_entrance_button_blit(
+                  layout, sizeof(layout), buttons, 14, 39, 0, page, sizeof(page) - 1) &&
+              !csb_v1_fmtowns_entrance_button_blit(
+                  layout, sizeof(layout) - 9, buttons, 14, 39, 0, page, sizeof(page)),
+              "F31 button rejects invalid row and truncated buffers");
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

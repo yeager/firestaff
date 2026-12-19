@@ -469,6 +469,30 @@ static int layout_record(const uint8_t *layout, size_t size, int be,
     return 0;
 }
 
+int csb_v1_fmtowns_entrance_button_blit(const uint8_t *layout, size_t size,
+    const uint8_t *buttons, int width, int height, int resume,
+    uint8_t *screen, size_t screen_size)
+{
+    CSB_V1_LayoutRecordView root, parent, point;
+    int x, y;
+    if (!buttons || !screen || width != 14 || height != 39 ||
+        (resume != 0 && resume != 1) || screen_size < 320u * 200u ||
+        !layout_record(layout, size, 0, 1, &root) ||
+        root.type != 9 || root.parent != 0 ||
+        root.data1 != 320 || root.data2 != 200 ||
+        !layout_record(layout, size, 0, 2, &parent) ||
+        parent.type != 1 || parent.parent != 1 ||
+        !layout_record(layout, size, 0, (uint16_t)(435 + resume), &point) ||
+        point.type != 1 || point.parent != 2) return 0;
+    x = parent.data1 + point.data1;
+    y = parent.data2 + point.data2;
+    if (x < 0 || y < 0 || x + 14 > 320 || y + 13 > 200) return 0;
+    for (int row = 0; row < 13; ++row)
+        memcpy(screen + (size_t)(y + row) * 320u + (size_t)x,
+               buttons + (size_t)(resume * 13 + row) * 14u, 14u);
+    return 1;
+}
+
 int csb_v1_fmtowns_entrance_primary_command_at_point(
     const uint8_t *layout, size_t size, int x, int y)
 {

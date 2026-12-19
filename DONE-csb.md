@@ -5160,3 +5160,22 @@ than gameplay ticks, preserving explicit and focus pauses. The original
 CUE places track 02 at sector 4500 and track 03 at 8100, a 48-second span.
 Focused clock tests cover startup, pause and completion. Host elapsed time
 approximates physical CD status and does not measure device playback latency.
+
+## CSB native viewport and entrance refinements (2026-12-20)
+
+Amiga wall faces now reach their C696 geometry callback before the floor-pit
+filter, including the F0797 entrance viewport. Original A33 graphics and
+layout were checked for all 15 wall zones and both raster parities.
+
+FM Towns F0441 now draws the selected C011 button row at C435 during the
+new-dungeon transition. The existing source presentation test covers both
+C435 and C436; the original-media handoff test also checks the visible row.
+
+Loose A31/A33 graphics are retained in bounded, authenticated memory for
+sound access, matching the source's resident sound ownership without
+reopening GRAPHICS.DAT for each event. Archive-backed graphics reuse their
+existing allocation. Session cleanup releases the retained buffer.
+
+The focused presentation test and integrated compilation passed on trv2.
+The full FM Towns media handoff was skipped on that host without original
+media. Physical visual and audio parity remains unverified.

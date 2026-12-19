@@ -14607,7 +14607,6 @@ static int m11_csb_amiga_floor_pit_geometry(
             layout_item.decompressedByteCount, zone_index,
             bitmap_width, bitmap_height, 0, 0, out_x, out_y);
     }
-    if (!valid_pair) return 0;
     /* F0104/F0105 use the same C696 layout for the native side
      * wall faces. C715 is not a wall zone in the MEDIA720 route. */
     {
@@ -14634,6 +14633,7 @@ static int m11_csb_amiga_floor_pit_geometry(
             layout_item.decompressedByteCount, zone_index,
             bitmap_width, bitmap_height, 0, 0, out_x, out_y);
     }
+    if (!valid_pair) return 0;
     /* F0635 returns local viewport coordinates. F0104 then blits the
      * original C049 bitmap at native size with C10 transparency. */
     if (!csb_v1_media720_f0635_amiga_floorpit_origin(
@@ -16715,6 +16715,8 @@ static void m11_csb_draw_amiga_entrance_micro_viewport(
     cfg.real_graphics_session = 1;
     cfg.graphic_provider_callback = m11_csb_amiga_entrance_graphic_provider;
     cfg.graphic_provider_user_data = state;
+    cfg.floor_pit_geometry_callback = m11_csb_amiga_floor_pit_geometry;
+    cfg.floor_pit_geometry_user_data = state;
     /* DUNVIEW.C F0128:8357-8375,8418-8439 flips the ceiling at
      * even parity. F0797 uses a temporary map without a live runtime. */
     cfg.amiga_background_parity = 1;
@@ -23201,6 +23203,17 @@ static int m11_csb_compose_fmtowns_entrance(
     for (int row = 0; row < 136; ++row)
         memcpy(pixels + (size_t)(vy + row) * 320u + (size_t)vx,
                viewport + (size_t)row * 224u, 224u);
+    /* F0441 draws C011's selected row outside C427 before F0438.
+     * Each F0807 composite only replaces C427, leaving the button visible
+     * during the delay and the door animation. */
+    if (state->csbState.startup_entrance_opening_active) {
+        const M11_AssetSlot *buttons =
+            M11_AssetLoader_Load(&state->assetLoader, 11u);
+        if (!buttons || !buttons->loaded ||
+            !csb_v1_fmtowns_entrance_button_blit(layout, size, buttons->pixels,
+                buttons->width, buttons->height, 0, pixels, 320u * 200u))
+            return 0;
+    }
     if (final_frame) return 1;
     lw = (int)left->width - 4 * step;
     rw = (int)right->width - 4 * step;

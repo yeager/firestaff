@@ -1975,6 +1975,42 @@ static void expect_amiga_c005_credits_source_frame(M11_GameViewState *view,
                 "Amiga C005 restores entrance input after the fade");
 }
 
+/* Resolve the original C696 wall zones independently of the production
+ * F0635 helper. F0797 draws these native bitmaps at their full dimensions. */
+static int test_amiga_entrance_wall_geometry(void *user, int graphic,
+    int zone, int width, int height, int *out_x, int *out_y)
+{
+    M11_GameViewState *view = (M11_GameViewState *)user;
+    CSB_V1_AmigaGraphicsItem item;
+    uint16_t type, parent;
+    int16_t x, y;
+    const uint8_t *graphics;
+    size_t size;
+    static const int wall_graphics[16] = {
+        104, 103, 107, 106, 105, 99, 98, 102,
+        101, 100, 97, 96, 95, 0, 94, 93
+    };
+    if (!view || !out_x || !out_y || width <= 0 || height <= 0 ||
+        zone < 702 || zone > 717 || !wall_graphics[zone - 702] ||
+        wall_graphics[zone - 702] != graphic ||
+        !(graphics = view->assetLoader.csbAmigaData) ||
+        view->assetLoader.csbAmigaDataSize <= 0) return 0;
+    size = (size_t)view->assetLoader.csbAmigaDataSize;
+    if (!csb_v1_amiga_graphics_item(graphics, size, 696u, &item) ||
+        item.compressedByteCount != item.decompressedByteCount ||
+        (size_t)item.dataOffset > size ||
+        (size_t)item.decompressedByteCount > size - (size_t)item.dataOffset ||
+        !amiga_layout_record(graphics + item.dataOffset,
+            item.decompressedByteCount, (unsigned int)zone,
+            &type, &parent, &x, &y) || parent != 4u) return 0;
+    if (type == 11u) *out_x = x;
+    else if (type == 12u) *out_x = x + 224 - width;
+    else if (type == 15u) *out_x = x + 112 - ((width + 1) >> 1);
+    else return 0;
+    *out_y = y;
+    return 1;
+}
+
 /* Independent F0797 graphics binding for the source-defined 5x5 map. */
 static int test_amiga_entrance_graphic(void *user, int index,
                                        const uint8_t **pixels, int *width,
@@ -2031,12 +2067,25 @@ static void expect_amiga_entrance_micro_map(M11_GameViewState *view,
     cfg.real_graphics_session = 1;
     cfg.graphic_provider_callback = test_amiga_entrance_graphic;
     cfg.graphic_provider_user_data = view;
+    cfg.floor_pit_geometry_callback = test_amiga_entrance_wall_geometry;
+    cfg.floor_pit_geometry_user_data = view;
     /* Select Amiga F0128 independently of the startup-only option.
      * No campaign runtime state participates in this reference view. */
     reference_runtime.variant_id = CSB_V1_VARIANT_AMIGA31_EN;
     cfg.runtime_profile = &reference_runtime;
     csb_v1_viewport_render_frame(&cfg, 2, 2, 0);
-    /* At step 63 the remaining door strip is outside this viewport. */
+    /* F0438 leaves up to two pixels of the wider left door at step 63.
+     * Its source columns start at 126, and C430 anchors it at (0,30).
+     * The right strip begins beyond the viewport's right edge. */
+    {
+        const M11_AssetSlot *left = M11_AssetLoader_Load(&view->assetLoader, 2u);
+        if (left && left->pixels && left->width > 126u && left->height == 161u) {
+            for (int y = 33; y < 169; ++y)
+                for (unsigned int x = 0; x < left->width - 126u; ++x)
+                    expected[y * 320 + x] =
+                        left->pixels[(y - 30) * left->width + 126u + x];
+        }
+    }
     for (int y = 33; y < 169; ++y)
         for (int x = 0; x < 224; ++x)
             if (actual[y * 320 + x] != expected[y * 320 + x]) ++mismatches;
