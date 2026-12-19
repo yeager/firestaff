@@ -152,7 +152,8 @@ int16_t dm2_v1_hero_get_max_load_raw(DM2_V1_Hero *hero, int16_t rand16_value);
 
 int dm2_v1_hero_use_luck_raw(
     DM2_V1_Hero *hero, int16_t input,
-    int randbit, int16_t rand16_ability, int16_t rand16_luck);
+    int randbit, int16_t rand16_100,
+    int16_t rand16_luck_aura, uint32_t rand24_luck_roll);
 
 int16_t dm2_v1_hero_2c1d_132c(int16_t a, int16_t b);
 

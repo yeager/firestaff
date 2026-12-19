@@ -50,6 +50,19 @@ continuing to read the archive in memory and leaving its hash unchanged.
 | Cross-platform | admitted real-media catalogue and G1 world-model handoff | `dm2_v1_four_platform_catalog_real_media`, `dm2_v1_world_model_g1_handoff_real_data` |
 | DOS runtime | authentic pit transition, all available archive `SKSAVE` resumes, restored `GAME_LOAD` clock/RNG/serialized weather state, source WIELD miss fail-closed behaviour, and M11 spell cast after resume | `test_dm2_v1_dos_pit_runtime_real_media`, `test_dm2_v1_dos_sksave_archive_resume_real_media`, `dm2_v1_save_load_real_data`, `test_dm2_v1_dos_sksave1_wield_drop_real_media`, `test_dm2_v1_dos_m11_spell_cast_real_media` |
 
+### DM2 WIELD dexterity and luck gate (source review)
+
+The active runtime now preserves the source order for a failed dexterity check:
+it draws `RANDDIR`, admits immediately on zero, and otherwise runs
+`c_hero::use_luck` with its conditional `RANDBIT`, `RAND16(100)`, luck-aura,
+and adjusted-luck draws. A normal luck result updates current luck by two;
+the shortcut return does not. The damage receipt accepts this source-owned
+admission flag. Focused helper and receipt tests pass, but the available real
+DOS SKSave1 WIELD fixture still exercises only a miss. A successful attack,
+luck-stat mutation, resulting creature damage, and XP award are not yet
+verified against original media, so this change does not close the WIELD
+parity row.
+
 ### DOS PC formation pointer actions (2026-11-02)
 
 The live DOS pointer route dispatches SKProject's source formation events

@@ -46,6 +46,18 @@ int main(void) {
         &hero, DM2_ABILITY_LUCK, DM2_CUR, 0);
     assert(adj == 10);
 
+    /* use_luck's RANDBIT/RAND16(100) shortcut admits without changing
+     * luck; the ordinary roll changes current luck in the source direction. */
+    dm2_v1_party_hero_init(&hero);
+    hero.ability[DM2_ABILITY_LUCK][DM2_CUR] = 50;
+    hero.ability[DM2_ABILITY_LUCK][DM2_MAX] = 60;
+    assert(dm2_v1_hero_use_luck_raw(&hero, 50, 1, 80, 0, 0) == 1);
+    assert(hero.ability[DM2_ABILITY_LUCK][DM2_CUR] == 50);
+    assert(dm2_v1_hero_use_luck_raw(&hero, 50, 0, 0, 0, 51) == 1);
+    assert(hero.ability[DM2_ABILITY_LUCK][DM2_CUR] == 48);
+    assert(dm2_v1_hero_use_luck_raw(&hero, 50, 0, 0, 0, 0) == 0);
+    assert(hero.ability[DM2_ABILITY_LUCK][DM2_CUR] == 50);
+
     /* get_stamina_adj: full stamina passes through */
     dm2_v1_party_hero_init(&hero);
     hero.curStamina = 100;
