@@ -4292,7 +4292,9 @@ fixture. Complete panel composition, save/reload and non-DOS behavior remain
 open. The original DOS and French-fixture tests compare the emptied slot-0
 pixels with an independent composite of GDAT background and overlay, then
 confirm the icon returns pixel-identically after replacement. Chest gameplay
-stays PARTIAL.
+stays PARTIAL. The DOS EN and French-fixture tests also switch to an alternate
+activable hand, render the next frame and verify that the old chest closes
+with its child restored. Immediate pre-render panel transition remains open.
 
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,

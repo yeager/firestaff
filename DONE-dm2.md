@@ -2043,3 +2043,7 @@ The cross-edition French DOS fixture passes the same GDAT pixel, slot-click,
 close-chain and overfull-tail assertions using the local English save in
 memory. Full panel equivalence, save/reload, non-DOS editions and byte-for-byte
 record-pool equivalence remain unverified.
+The DOS EN and French-fixture lifecycle test switches to an alternate
+activable hand while the chest is open; the next accepted frame closes it
+and restores the original child chain. Pre-render transition equivalence
+remains unverified.

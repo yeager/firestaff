@@ -342,6 +342,16 @@ int main(void)
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
         owner != 0x2400u || slots[0] != 0x1400u ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto done;
+    stage = 8;
+    if (!dm2_v1_runtime_open_active_hand_chest() ||
+        dm2_v1_runtime_set_champion_inventory_object(3, 0, 0x2401u) != 0 ||
+        !dm2_v1_runtime_activate_action_hand(3, 0) ||
+        !dm2_v1_boot_runtime_render_frame(launch.profile, frame, 320,
+            320, 200, NULL, NULL, &render) || !render.v1_succeeded ||
+        dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
+        owner != 0x2400u || slots[0] != 0x1400u) goto done;
     if (dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2401u) != 0 ||
         dm2_v1_runtime_get_active_hand_chest(&owner, slots)) goto done;
     ok = 1;
