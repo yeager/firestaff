@@ -274,7 +274,7 @@ int dm2_v1_viewport_static_object_cell_for_map(
     if (forward < 0 || forward > 4 || lateral < -3 || lateral > 3) {
         return 0;
     }
-    for (int candidate = 1; candidate < 23; ++candidate) {
+    for (int candidate = 0; candidate < 23; ++candidate) {
         if (s_dm2_source_forward_by_cell[candidate] == forward &&
             s_dm2_source_lateral_by_cell[candidate] == lateral) {
             cell = candidate;
@@ -282,9 +282,10 @@ int dm2_v1_viewport_static_object_cell_for_map(
         }
     }
     if (cell < 0) return 0;
-    pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
-    /* D0C (cell 0) has no table1d7029 pass.  Static-object eligibility is
-     * applied by its source plan (DRAW_STATIC_OBJECT returns for cells >15). */
+    /* SKProject c_gui_vp.cpp:5416 draws the party square after the twenty
+     * table1d7029 cells. Cell zero therefore owns source pass 20. */
+    pass = cell == 0 ? 20 :
+        dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
     if (pass < 0) return 0;
     if (out_cell) *out_cell = cell;
     if (out_pass) *out_pass = pass;
@@ -331,14 +332,11 @@ int dm2_v1_viewport_static_object_source_plan(
 
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    /* Cell 0 has no table1d7029 pass (the party square is drawn through a
-     * separate source call) and D4 cells (16..22) are rejected by
-     * DRAW_PUT_DOWN_ITEM's distance guard; side/deep cells 1..15 are admitted
-     * because glbTabYAxisDistance, _4976_418e and the display-order tables
-     * prove their placement. */
-    if (source_cell < 1 || source_cell > 15 ||
-        source_pass != dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
-            source_cell) ||
+    /* Cell 0 is SKProject c_gui_vp.cpp:5416's late player-tile pass; D4
+     * cells 16..22 remain beyond DRAW_PUT_DOWN_ITEM's distance guard. */
+    if (source_cell < 0 || source_cell > 15 ||
+        source_pass != (source_cell == 0 ? 20 :
+            dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(source_cell)) ||
         (item_category < 0x10 || item_category > 0x15) ||
         draw_slot < 0 || draw_slot >= 16) {
         return 0;
@@ -350,6 +348,11 @@ int dm2_v1_viewport_static_object_source_plan(
      * exactly _4976_4a04[(object_direction - view_dir) & 3]. */
     relative_direction = (object_direction - view_dir) & 3;
     position_5x5 = position_5x5_by_direction[relative_direction];
+    /* DRAW_STATIC_OBJECT visits only fifteen positions for source cell 0.
+     * Reject a hidden anchor before it can enter the fallback draw order. */
+    if (dm2_v1_viewport_static_object_display_index(
+            source_cell, position_5x5) < 0)
+        return 0;
     y_distance = y_distance_by_cell[source_cell];
     vertical_row = 4 - position_5x5 / 5;
     if (vertical_row < 1 || vertical_row > 3) {
@@ -5823,8 +5826,9 @@ static int dm2_v1_indoor_item_draw_key(
         item->source_static_object_record_ordinal == 0u ||
         item->source_static_object_pass < 0 ||
         item->source_static_object_pass !=
-            dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
-                item->source_static_object_cell)) {
+            (item->source_static_object_cell == 0 ? 20 :
+                dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
+                    item->source_static_object_cell))) {
         return 0;
     }
     expected_pass = item->source_static_object_pass;
@@ -8952,8 +8956,9 @@ static void dm2_v1_render_item_row(DM2_V1_ViewportState *s,
              it->source_g1_misc) &&
             (!it->source_static_object_admitted ||
              it->source_static_object_pass < 0 ||
-             dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
-                 it->source_static_object_cell) !=
+             (it->source_static_object_cell == 0 ? 20 :
+                 dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
+                     it->source_static_object_cell)) !=
                  it->source_static_object_pass ||
              /* F9 is DRAW_MAP_CHIP material. DRAW_ITEM selects F0 for DB5
               * and F0/F4 for DB9, and additionally needs the source 5x5
@@ -13279,8 +13284,10 @@ int dm2_v1_viewport_build_static_object_m11_delivery_plan(
          (selector->image_field != 0u && selector->image_field != 4u)) ||
         selector->image_field == 0xf9u || source_plan->source_cell < 0 ||
         source_plan->source_pass !=
-            dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
-                source_plan->source_cell) || source_plan->position_5x5 < 0 ||
+            (source_plan->source_cell == 0 ? 20 :
+                dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
+                    source_plan->source_cell)) ||
+        source_plan->position_5x5 < 0 ||
         source_plan->position_5x5 > 24 || source_plan->clip_rect_id == 0 ||
         (uint16_t)(source_plan->clip_rect_id & 0x7fffu) !=
             material->clip_rect_id || source_plan->image_field !=

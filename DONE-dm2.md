@@ -1859,3 +1859,18 @@ chain, retention of the other water item and invalidation of the old click
 surface. This proves that test-selected pose and item, not the campaign's
 natural navigation route or every large pile and platform. The global 256
 item bound and exact source zone admission across all view cells remain open.
+
+## DM2 DOS current-square floor pickup (2026-12-19)
+
+SKProject `SKULLWIN/c_gui_vp.cpp:5403-5416` calls `DRAW_STATIC_OBJECT` for
+source cell 0 after the twenty `table1d7029` cells; its display order admits
+the first fifteen 5x5 positions. Firestaff now carries the current square
+through the static material census, source pass 20, item draw order and
+opaque floor click route. Generic map-sprite projection remains unchanged.
+
+An original DOS NEW GAME fixture selects map 9 `(1,6)` facing north, checks
+that the tile is floor and that DB10 `0x2831` is the original first record,
+then verifies a GDAT item blit, an accepted same-square click, transfer to
+the leader hand, removal from the original chain and stale-click rejection.
+This establishes that selected pose and item. Source `skip00967` admission,
+creature occupancy, other orientations and editions remain unverified.
