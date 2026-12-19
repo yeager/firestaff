@@ -32,6 +32,25 @@ bool theron_v1_host_native_pad_add(TheronV1HostPadMode mode,M12_MenuInput input,
         input=M12_MENU_INPUT_ACTION;
     return theron_v1_host_physical_pad_add(mode,input,held,out);
 }
+bool theron_v1_host_native_system_pad(TheronV1HostSystemButton button,
+    M12_MenuInput mapped,uint8_t held,uint8_t *out)
+{
+    uint8_t bit;
+    if (!out) return false;
+    switch (button) {
+    case THERON_HOST_SYSTEM_START:
+        if (mapped!=M12_MENU_INPUT_INVENTORY_TOGGLE) return false;
+        bit=THERON_PAD_RUN;
+        break;
+    case THERON_HOST_SYSTEM_BACK:
+        if (mapped!=M12_MENU_INPUT_REST_TOGGLE) return false;
+        bit=THERON_PAD_SELECT;
+        break;
+    default: return false;
+    }
+    *out=(uint8_t)(held|bit);
+    return true;
+}
 bool theron_v1_host_mouse_button_add(TheronV1HostPadMode mode,M12_MenuInput input,
     uint8_t held,uint8_t *out)
 {

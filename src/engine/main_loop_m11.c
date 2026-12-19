@@ -13341,6 +13341,22 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
                 if (add(mode,input,held,&next)) held=next;
             }
         }
+        /* The shared defaults bind Start/Back to inventory/rest. Native
+         * Theron has no such semantic commands on the standard pad, so
+         * publish Run/Select for those defaults. Remapped actions retain
+         * their existing translation. */
+        if (view->theronNativeFrontend && !port->mouse_clock) {
+            static const SDL_GamepadButton system_buttons[]={
+                SDL_GAMEPAD_BUTTON_START,SDL_GAMEPAD_BUTTON_BACK};
+            static const TheronV1HostSystemButton system_roles[]={
+                THERON_HOST_SYSTEM_START,THERON_HOST_SYSTEM_BACK};
+            for (unsigned i=0;i<sizeof system_buttons/sizeof system_buttons[0];++i) {
+                if (!SDL_GetGamepadButton(gamepad->handle,system_buttons[i])) continue;
+                M12_MenuInput input=m11_gamepad_button_input(map,system_buttons[i],1);
+                if (theron_v1_host_native_system_pad(system_roles[i],input,held,&next))
+                    held=next;
+            }
+        }
         static const SDL_GamepadAxis axes[]={SDL_GAMEPAD_AXIS_LEFTY,
             SDL_GAMEPAD_AXIS_LEFTX,SDL_GAMEPAD_AXIS_RIGHTX};
         for (unsigned i=0;i<sizeof axes/sizeof axes[0];++i) {

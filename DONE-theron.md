@@ -15404,3 +15404,7 @@ incomplete guest update and cover malformed full-size files.
 The native CD coordinator regression compares the complete $3800 transfer
 with the original JP/US Track 02 sector. The transferred sector is distinct
 from the overlay used to construct the reset caller fixture.
+
+The native standard-pad path now maps the default gamepad Start and Back
+bindings to Run and Select. Explicit remaps and mouse-clock input retain
+their existing behavior.

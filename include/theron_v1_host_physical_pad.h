@@ -17,6 +17,15 @@ bool theron_v1_host_physical_pad_add(TheronV1HostPadMode,M12_MenuInput,
  * dungeon. Keep the legacy semantic Accept behavior in the generic adapter. */
 bool theron_v1_host_native_pad_add(TheronV1HostPadMode,M12_MenuInput,
     uint8_t held,uint8_t *out);
+/* SDL Start/Back have default M12 inventory/rest bindings. Those commands
+ * have no native pad translation. Preserve explicitly remapped actions and
+ * translate only the default bindings to the physical Run/Select switches. */
+typedef enum {
+    THERON_HOST_SYSTEM_START,
+    THERON_HOST_SYSTEM_BACK
+} TheronV1HostSystemButton;
+bool theron_v1_host_native_system_pad(TheronV1HostSystemButton,
+    M12_MenuInput mapped,uint8_t held,uint8_t *out);
 /* Mouse port buttons use the same low nibble as the source pad. Only
  * explicit button tokens are accepted; directional tokens remain motion.
  * In title mode ACCEPT supplies the physical Run bit. */

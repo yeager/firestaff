@@ -12,6 +12,25 @@ int main(void)
     assert(out==(THERON_PAD_RUN|THERON_PAD_I));
     assert(theron_v1_host_physical_pad_add(THERON_HOST_PAD_STARTUP_SELECT,M12_MENU_INPUT_ACCEPT,0,&out));
     assert(out==THERON_PAD_I);
+    /* Only the shared default Start/Back bindings become native switches.
+     * Remapping or unbinding either button must not produce an extra bit. */
+    for (unsigned h=0;h<256;++h) {
+        assert(theron_v1_host_native_system_pad(THERON_HOST_SYSTEM_START,
+            M12_MENU_INPUT_INVENTORY_TOGGLE,(uint8_t)h,&out));
+        assert(out==(uint8_t)(h|THERON_PAD_RUN));
+        assert(theron_v1_host_native_system_pad(THERON_HOST_SYSTEM_BACK,
+            M12_MENU_INPUT_REST_TOGGLE,(uint8_t)h,&out));
+        assert(out==(uint8_t)(h|THERON_PAD_SELECT));
+        out=(uint8_t)h;
+        assert(!theron_v1_host_native_system_pad(THERON_HOST_SYSTEM_START,
+            M12_MENU_INPUT_ACCEPT,(uint8_t)h,&out) && out==h);
+        assert(!theron_v1_host_native_system_pad(THERON_HOST_SYSTEM_BACK,
+            M12_MENU_INPUT_NONE,(uint8_t)h,&out) && out==h);
+        assert(!theron_v1_host_native_system_pad((TheronV1HostSystemButton)99,
+            M12_MENU_INPUT_REST_TOGGLE,(uint8_t)h,&out) && out==h);
+    }
+    assert(!theron_v1_host_native_system_pad(THERON_HOST_SYSTEM_START,
+        M12_MENU_INPUT_INVENTORY_TOGGLE,0,NULL));
     /* Native keyboard and gamepad Accept share the same standard-pad
      * translation. Preserve Run at title and merge I with held motion. */
     assert(theron_v1_host_native_pad_add(THERON_HOST_PAD_TITLE_RUN,
