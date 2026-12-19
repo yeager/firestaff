@@ -411,7 +411,13 @@ static void test_side_deep_cell_plans(void)
               plan.record_list_ordinal == 1u &&
               plan.stretch_factor64 > 0);
     }
-    CHECK("party cell and D4 cells stay fail-closed",
+    CHECK("party cell uses its late pass and first fifteen display slots",
+          dm2_v1_viewport_static_object_source_plan(
+              0, 20, 0x10, 0, 0, 0, 0, 1u, 1u << 6, &plan) == 1 &&
+          plan.position_5x5 == 6 &&
+          dm2_v1_viewport_static_object_source_plan(
+              0, 20, 0x10, 2, 0, 0, 0, 1u, 1u << 18, &plan) == 0);
+    CHECK("wrong party pass and D4 cells stay fail-closed",
           dm2_v1_viewport_static_object_source_plan(
               0, 0, 0x10, 0, 0, 0, 0, 1u, 1u << 6, &plan) == 0 &&
           dm2_v1_viewport_static_object_source_plan(

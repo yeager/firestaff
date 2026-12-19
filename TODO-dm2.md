@@ -306,8 +306,11 @@ prove Firestaff transactions, not this exact source click-zone admission.
 For DOS DB10 `0x2831` on map 9 `(1,6)`, a local original-dungeon probe
 found source-gate-compatible adjacent poses `(1,5)` and `(0,6)` to be
 type-0 squares. The existing `(1,7)` facing-north pickup fixture therefore
-cannot simply move to another adjacent pose; investigate source cell 0
-rendering and pickup from the item's own square before changing that fixture.
+cannot simply move to another adjacent pose. A separate original-DOS fixture
+now proves source-cell-0 rendering and pickup at `(1,6)` facing north. The
+source `skip00967` tile gate, creature occupancy gate, other orientations and
+editions, and replacement of the older front-square fixture's source-zone
+claim remain open.
 The original DOS SKSAVE0 passes the viewport session identity gate and its
 map-19 fixture confirms rendered items and opaque floor clicks. Its decoded
 pool and base dungeon chain differ on that nonactive map, so this test-selected

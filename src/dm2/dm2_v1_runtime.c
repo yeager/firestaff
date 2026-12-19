@@ -8102,6 +8102,25 @@ static void dm2_runtime_admit_static_object_draw_item_material(
     }
 }
 
+static int dm2_runtime_project_static_item(
+    int map_x, int map_y, int party_dir, int party_x, int party_y,
+    DM2_V1_ViewportSpritePlacement *out)
+{
+    if (!out) return 0;
+    if (map_x == party_x && map_y == party_y) {
+        /* SKProject c_gui_vp.cpp:5416 calls DRAW_STATIC_OBJECT for cell 0
+         * after the distant cells. The source plan below owns final DRAW_ITEM
+         * placement; this seed only admits the sprite into that path. */
+        memset(out, 0, sizeof(*out));
+        out->visible = 1;
+        out->screen_x = 112;
+        out->screen_y = 98;
+        return 1;
+    }
+    return dm2_v1_viewport_project_map_to_sprite(
+        map_x, map_y, party_dir, party_x, party_y, out);
+}
+
 static void dm2_runtime_populate_g1_weapon_map_chip_items(
     const DM2_V1_RuntimeState *rt,
     DM2_V1_ViewportState *viewport,
@@ -8127,7 +8146,7 @@ static void dm2_runtime_populate_g1_weapon_map_chip_items(
         int source_cell;
         int source_pass;
 
-        if (!dm2_v1_viewport_project_map_to_sprite(
+        if (!dm2_runtime_project_static_item(
                 material->x, material->y, party_dir, party_x, party_y,
                 &placement)) {
             continue;
@@ -8401,7 +8420,7 @@ static void dm2_runtime_populate_g1_container_map_chip_items(
         int source_cell;
         int source_pass;
 
-        if (!dm2_v1_viewport_project_map_to_sprite(
+        if (!dm2_runtime_project_static_item(
                 material->x, material->y, party_dir, party_x, party_y,
                 &placement)) {
             continue;
@@ -8450,7 +8469,7 @@ static void dm2_runtime_populate_g1_misc_static_items(
         DM2_ItemSprite *dst;
         if (material->selector.category < 0x10u ||
             material->selector.category > 0x15u ||
-            !dm2_v1_viewport_project_map_to_sprite(
+            !dm2_runtime_project_static_item(
                 material->selector.x, material->selector.y,
                 party_dir, party_x, party_y, &placement)) continue;
         dst = &viewport->items[viewport->item_count++];
