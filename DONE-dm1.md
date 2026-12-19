@@ -9319,3 +9319,6 @@ the change does not establish live viewport parity.
 The F20 renderer uses native bitmap sizes and C862–C870 anchors from
 ReDMCSB COORD.C and DUNVIEW.C. Original GRAPHICS.DAT dimensions and focused
 crop tests cover the changed geometry. The renderer compiles on trv2.
+
+F20 HUD bars now leave the framebuffer unchanged for the 0/0 case, as in
+CHAMDRAW.C F0287. A focused sanitizer test covers the empty values.

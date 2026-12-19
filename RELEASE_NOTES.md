@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the DM1 FM Towns HUD when both bar values are zero.
+
 - Clear the full CSB FM Towns caster-panel zone when closed.
 
 - Use native FM Towns ceiling-pit dimensions and anchors.
