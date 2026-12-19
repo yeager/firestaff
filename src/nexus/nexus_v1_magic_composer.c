@@ -1,6 +1,25 @@
 #include "nexus_v1_magic_composer.h"
 #include <limits.h>
 
+int nexus_v1_magic_direction_selection(unsigned directions, unsigned *selection)
+{
+    unsigned index;
+    if (!selection) return 0;
+    switch (directions) {
+    case NEXUS_MAGIC_DIRECTION_UP: index = 0; break;
+    case NEXUS_MAGIC_DIRECTION_UP | NEXUS_MAGIC_DIRECTION_RIGHT: index = 1; break;
+    case NEXUS_MAGIC_DIRECTION_RIGHT: index = 2; break;
+    case NEXUS_MAGIC_DIRECTION_RIGHT | NEXUS_MAGIC_DIRECTION_DOWN: index = 3; break;
+    case NEXUS_MAGIC_DIRECTION_DOWN: index = 4; break;
+    case NEXUS_MAGIC_DIRECTION_DOWN | NEXUS_MAGIC_DIRECTION_LEFT: index = 5; break;
+    case NEXUS_MAGIC_DIRECTION_LEFT: index = 6; break;
+    case NEXUS_MAGIC_DIRECTION_LEFT | NEXUS_MAGIC_DIRECTION_UP: index = 7; break;
+    default: return 0;
+    }
+    *selection = index;
+    return 1;
+}
+
 Nexus_V1_MagicComposerResult nexus_v1_magic_composer_append(
     Nexus_V1_MagicComposer *composer, unsigned action, int mana_applied)
 {
@@ -98,4 +117,17 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_undo(
     *attributes |= 0x00400000u; /* common callback tail, 0602a3fc */
     *cost = amount;
     return NEXUS_MAGIC_COMPOSER_UNDONE;
+}
+
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_clear(
+    Nexus_V1_MagicComposer *composer)
+{
+    unsigned i;
+    if (!composer || composer->cursor >= 4)
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    if (!composer->cursor) return NEXUS_MAGIC_COMPOSER_EMPTY;
+    /* 06041fbc clears the slots, then 0602c470 resets the cursor. */
+    for (i = 0; i < 4; ++i) composer->actions[i] = 0x80;
+    composer->cursor = 0;
+    return NEXUS_MAGIC_COMPOSER_CLEARED;
 }

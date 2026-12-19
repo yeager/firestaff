@@ -59,7 +59,29 @@ int main(int argc, char **argv)
     char *end;
     unsigned long action, applied;
     int result;
+    if (argc == 3 && strcmp(argv[1], "--direction") == 0) {
+        unsigned selection = 255;
+        result = nexus_v1_magic_direction_selection(
+            (unsigned)strtoul(argv[2], NULL, 10), &selection);
+        printf("%d %u\n", result, selection);
+        return 0;
+    }
     if (argc > 1 && (strcmp(argv[1], "--apply") == 0 || strcmp(argv[1], "--undo") == 0)) return apply_probe(argc, argv);
+    if (argc == 3 && strcmp(argv[1], "--clear") == 0) {
+        if (strlen(argv[2]) != 10) return 2;
+        for (size_t i = 0; i < sizeof(bytes); ++i) {
+            unsigned value;
+            if (sscanf(argv[2] + i * 2, "%2x", &value) != 1) return 2;
+            bytes[i] = (unsigned char)value;
+        }
+        composer.cursor = bytes[0];
+        memcpy(composer.actions, bytes + 1, 4);
+        result = nexus_v1_magic_composer_clear(&composer);
+        printf("%d %02x", result, composer.cursor);
+        for (size_t i = 0; i < 4; ++i) printf("%02x", composer.actions[i]);
+        putchar('\n');
+        return 0;
+    }
     if (argc != 4 || strlen(argv[1]) != 10) return 2;
     for (size_t i = 0; i < sizeof(bytes); ++i) {
         unsigned value;

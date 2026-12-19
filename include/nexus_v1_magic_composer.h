@@ -10,12 +10,25 @@ typedef struct {
     uint8_t actions[4];
 } Nexus_V1_MagicComposer;
 
+/* Logical direction edges for the retail Magic ring. */
+enum {
+    NEXUS_MAGIC_DIRECTION_UP = 1u,
+    NEXUS_MAGIC_DIRECTION_RIGHT = 2u,
+    NEXUS_MAGIC_DIRECTION_DOWN = 4u,
+    NEXUS_MAGIC_DIRECTION_LEFT = 8u
+};
+
+/* Resolve one observed direction or adjacent diagonal. Neutral, opposing
+ * directions and unknown bits leave the selection unchanged. */
+int nexus_v1_magic_direction_selection(unsigned directions, unsigned *selection);
+
 typedef enum {
     NEXUS_MAGIC_COMPOSER_INVALID = -1,
     NEXUS_MAGIC_COMPOSER_REJECTED = 0,
     NEXUS_MAGIC_COMPOSER_APPENDED = 1,
     NEXUS_MAGIC_COMPOSER_FULL = 2,
     NEXUS_MAGIC_COMPOSER_UNDONE = 3,
+    NEXUS_MAGIC_COMPOSER_CLEARED = 4,
     NEXUS_MAGIC_COMPOSER_EMPTY = 7
 } Nexus_V1_MagicComposerResult;
 
@@ -41,5 +54,10 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_undo(
     Nexus_V1_MagicComposer *composer, const uint8_t *dm, size_t dm_size,
     uint16_t mode_flags, uint16_t row_condition, int resource_bypass,
     int32_t *mana, uint32_t *attributes, int32_t *cost);
+
+/* Clear the occupied composer via the observed left selection. This does
+ * not refund mana. The empty-state selection has a separate retail route. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_clear(
+    Nexus_V1_MagicComposer *composer);
 
 #endif

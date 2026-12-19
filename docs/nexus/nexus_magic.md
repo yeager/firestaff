@@ -66,5 +66,17 @@ Set `FIRESTAFF_NEXUS_MAGIC_UNDO_EVIDENCE` to the undo capture directory
 and run `nexus_magic_undo_capture` to compare the three observed refunds
 and slot clears against Ymir.
 
+The logical direction helper maps the eight observed directions to menu
+indices 0 through 7. A 64-run Ymir matrix checks each ordered pair of
+directions. The helper does not implement repeat timing or mouse hit testing.
+Set `FIRESTAFF_NEXUS_MAGIC_DIRECTION_EVIDENCE` to the direction capture
+directory and run `nexus_magic_direction_capture`.
+
+Left clears an occupied composer without refunding mana. The separate
+`nexus_v1_magic_composer_clear` helper covers that observed case. The
+empty-composer route remains caller-owned. Set
+`FIRESTAFF_NEXUS_MAGIC_CLEAR_EVIDENCE` to the clear capture directory and
+run `nexus_magic_clear_capture` with the retail DM.BIN variable above.
+
 Keep the diagnostic source-study file out of gameplay. Do not substitute DM1
 tables or synthetic item/spell data for missing retail joins.
