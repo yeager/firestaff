@@ -161,6 +161,65 @@ static bool run(const char *path,const char *md5,bool jp)
  c=(TheronV1ColdCpu){(uint16_t)(base+26u),0x1d,0,0,0x80,0xf2};
  CHECK(theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp) &&
        n==4 && c.pc==base+47u && c.p==0x80 && c.sp==0xf2);
+ /* Selected scene resumes after $D663/$D676. Exercise the actual
+  * $5BE4/$5BE6 call and both outcomes of the slot-count comparison.
+  * The callee return is explicitly constructed, not a live traversal. */
+ memset(ram,0,8192);
+ word(ram,0x1f3,jp?0x4577:0x457d); word(ram,0x1f5,jp?0xcc94:0xcca7);
+ word(ram,0x1f7,jp?0x4577:0x457d); word(ram,0x1f9,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; word(ram,0x1fc,jp?0x4204:0x4207); word(ram,0x1fe,0x403f);
+ c=(TheronV1ColdCpu){(uint16_t)(base+64u),0x51,0x73,0x19,0x41,0xf2};
+ for(unsigned i=0;i<3;i++) {
+  unsigned at=2u*8192u+((base+64u+i)&8191u);
+  cd[at]^=1;
+  CHECK(!theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp));
+  cd[at]^=1;
+ }
+ CHECK(theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp));
+ CHECK(n==7 && c.pc==(jp?0xd663u:0xd676u) && c.sp==0xf0 &&
+       ram[0x1f1]==(uint8_t)(base+66u) && ram[0x1f2]==(uint8_t)((base+66u)>>8));
+ word(ram,0x1f3,jp?0x4577:0x457d);
+ static const unsigned tail_offsets[]={67,70,72,74,76,78,80,82,84,86,88,90,92,94};
+ static const unsigned tail_lengths[]={3,2,2,2,2,2,2,2,2,2,2,2,2,3};
+ for(unsigned i=0;i<sizeof tail_offsets/sizeof *tail_offsets;i++)
+  for(unsigned k=0;k<tail_lengths[i];k++) {
+   c=(TheronV1ColdCpu){(uint16_t)(base+tail_offsets[i]),0,0,0,0x01,0xf2};
+   before=c;
+   unsigned at=2u*8192u+((base+tail_offsets[i]+k)&8191u);
+   cd[at]^=1;
+   CHECK(!theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp));
+   CHECK(!memcmp(&c,&before,sizeof c)); cd[at]^=1;
+  }
+ for(unsigned i=0xf3;i<=0xff;i++) {
+  c=(TheronV1ColdCpu){(uint16_t)(base+67u),0x51,0x73,0x19,0x41,0xf2};
+  before=c; ram[0x100u+i]^=1;
+  CHECK(!theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp));
+  CHECK(!memcmp(&c,&before,sizeof c)); ram[0x100u+i]^=1;
+ }
+ for(unsigned equal=0;equal<2;equal++) {
+  ram[0xb7]=0x42; ram[0xdb]=equal?0x42:0x41; ram[0xbb]=0x23;
+  ram[0xba]=0x34; ram[0xb8]=0x99;
+  c=(TheronV1ColdCpu){(uint16_t)(base+67u),0x51,0x73,0x19,0x41,0xf2};
+  CHECK(theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp));
+  CHECK(n==7 && c.pc==(jp?0x5be4:0x5be6) && c.sp==0xf0 && c.p==0x41);
+  CHECK(ram[0x1f1]==(uint8_t)(base+69u) &&
+        ram[0x1f2]==(uint8_t)((base+69u)>>8));
+  /* Model only the already verified child RTS; no synthetic game bytes. */
+  c.pc=(uint16_t)(base+70u); c.sp=0xf2; c.a=0x5a;
+  const unsigned path[]={70,72,74,76,78,80,82,84,86,88,90,92,94};
+  const unsigned ticks[]={4,4,4,4,2,6,4,4,2,4,4,4,7};
+  for(unsigned i=0;i<13;i++) {
+   if(i==5 && !equal) continue;
+   CHECK(c.pc==base+path[i] && c.sp==0xf2);
+   CHECK(theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp));
+   CHECK(n==(i==4 && !equal?4u:ticks[i]));
+  }
+  CHECK(c.pc==(jp?0x45dd:0x45e3) && c.sp==0xf0);
+  CHECK(ram[0xb9]==0x5a && ram[0xb8]==equal && ram[0x8a]==0x5a &&
+        ram[0x8b]==1 && c.a==0x23 && c.x==0x34 && c.y==0x19);
+  CHECK(ram[0x1f1]==(uint8_t)(base+96u) &&
+        ram[0x1f2]==(uint8_t)((base+96u)>>8));
+ }
  ok=true;
 done:
  if(f) fclose(f);

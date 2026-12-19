@@ -15574,3 +15574,11 @@ reverse transfer, together with the selected scene prefix and slot
 stores. The focused suite passes 69 startup tests and 19 other tests.
 Strict original JP/US replays reach $D81B/$D82E. The source regression
 also confirms that the world hover command is prepared after pad polling.
+
+## 2026-12-19 — selected object arithmetic
+
+The native bridge executes the selected $D663/$D676 arithmetic through
+the $5D9D/$5D9F call and validates its nested caller frame. The focused
+original-media suite passes 70 startup tests and 19 other tests. Strict
+JP/US replays reach the nested far call. Dungeon entry and game-driven
+save/reload remain unverified.

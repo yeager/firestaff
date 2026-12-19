@@ -64,9 +64,54 @@ static bool run(const char *path,const char *md5,bool jp)
  while(cpu.pc!=(jp?0x5c70:0x5c72) && count++<30)
   CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
  CHECK(count<30 && cpu.sp==0xea && ram[0x8a]==3);
+ /* Selected-scene call uses a distinct saved frame and MPR6. The
+  * external $53EF/$5434 returns below are explicitly constructed. */
+ bus.mpr[3]=0x74; bus.mpr[6]=0x6a;
+ ram[0x36]=ram[0x37]=0xff;
+ word(ram,0xf0,1,jp?0xd820:0xd833);
+ word(ram,0xf0,3,jp?0x4577:0x457d);
+ word(ram,0xf0,5,jp?0xcc94:0xcca7);
+ word(ram,0xf0,7,jp?0x4577:0x457d);
+ word(ram,0xf0,9,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; word(ram,0xf0,12,jp?0x4204:0x4207);
+ word(ram,0xf0,14,0x403f);
+ ram[0x36]=ram[0x37]=0xff;
+ cpu=(TheronV1ColdCpu){pc,0,0,0,0,0xf0};
+ for(unsigned i=0xf1;i<=0xff;i++) {
+  ram[0x100u+i]^=1;
+  CHECK(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp) && cpu.pc==pc);
+  ram[0x100u+i]^=1;
+ }
+ count=0;
+ while(cpu.pc!=(jp?0xd821:0xd834) && count++<30) {
+  if(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp)) {
+   fprintf(stderr,"jp=%d pc=%04x sp=%02x count=%u\n",jp,cpu.pc,cpu.sp,count); CHECK(false);
+  }
+ }
+ CHECK(count<30 && cpu.a==0xff && cpu.sp==0xf2 && cycles==7);
+ cpu=(TheronV1ColdCpu){pc,0,0,0,0,0xf0};
+ ram[0x36]=1; count=0;
+ while(cpu.pc!=(jp?0x53ef:0x53f1) && count++<30)
+  CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
+ CHECK(count<30 && cpu.sp==0xec && cycles==7);
+ cpu.pc=sub+15; cpu.sp=0xee; cpu.a=1;
+ CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
+ CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
+ CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp) && cpu.pc==(jp?0x5434:0x5436));
+ cpu.pc=sub+22; cpu.sp=0xee; ram[0x14]=0; ram[0x15]=0x22;
+ ram[0x200]=0; ram[0x3f]=3; count=0;
+ while(cpu.pc!=(jp?0x5c70:0x5c72) && count++<30)
+  CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
+ CHECK(count<30 && cpu.sp==0xf0 && ram[0x8a]==3);
+ bus.mpr[3]=0x67;
+ CHECK(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
  ok=true;
 done:
- if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
+ if(f) fclose(f);
+ free(raw);
+ free(ram);
+ free(cd);
+ return ok;
 }
 int main(void)
 {

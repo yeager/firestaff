@@ -11,6 +11,15 @@ static bool sw(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t v)
 { return eq(b,st(sp,off),(uint8_t)v) && eq(b,st(sp,off+1),(uint8_t)(v>>8)); }
 static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,bool jp)
 {
+ if(b->mpr[6]==0x6a) {
+  /* $D81E/$D831 in the selected scene calls this lookup directly.
+   * The gateway's seven saved bytes remain below the scene return. */
+  return sw(b,sp,d+1,jp?0x4577:0x457d) &&
+   sw(b,sp,d+3,jp?0xcc94:0xcca7) && sw(b,sp,d+5,jp?0x4577:0x457d) &&
+   sw(b,sp,d+7,jp?0x4621:0x4627) && eq(b,st(sp,d+9),0x69) &&
+   sw(b,sp,d+10,jp?0x4204:0x4207) && sw(b,sp,d+12,0x403f) &&
+   eq(b,0x4036,jp?0x4a:0x50);
+ }
  return sw(b,sp,d+1,jp?0xccb5:0xccc3) &&
   sw(b,sp,d+3,jp?0x4577:0x457d) && sw(b,sp,d+5,jp?0x4621:0x4627) &&
   eq(b,st(sp,d+7),0x6a) && sw(b,sp,d+8,jp?0xcc1c:0xcc2f) &&
@@ -43,8 +52,11 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
 {
  if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
   b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
-  b->mpr[3]!=0x6b || b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
- uint16_t base=jp?0x5bc6:0x5bc8, callsite=jp?0x5b7c:0x5b7e;
+  b->mpr[7]!=0) return false;
+ bool selected=b->mpr[6]==0x6a && b->mpr[3]>=0x68 && b->mpr[3]<=0x87;
+ if(!selected && (b->mpr[3]!=0x6b || b->mpr[6]!=0x6b)) return false;
+ uint16_t base=jp?0x5bc6:0x5bc8,
+  callsite=selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
  static const uint8_t code_jp[]={
   0xa5,0x36,0xc9,0xff,0xd0,0x04,0xa5,0x37,0xc9,0xff,0xf0,0x0f,
   0x20,0xef,0x53,0xc9,0xff,0xf0,0x08,0x20,0x34,0x54,0xa0,0x00,
@@ -68,10 +80,11 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu c=*cpu; unsigned off=(uint16_t)(c.pc-base),n=0;
  uint8_t lo,hi,v;
  if(off>0x3cu) return false;
+ uint8_t nested_sp=selected?0xee:0xe8, wrapper_sp=selected?0xf0:0xea;
  if(off<0x1eu) {
   /* $5BC6/$5BC8 is called by $5BE4/$5BE6. */
-  if(c.sp!=0xe8 || !sw(b,c.sp,1,jp?0x5be6:0x5be8) ||
-   !sw(b,c.sp,3,jp?0x5b7e:0x5b80) || !frame(b,c.sp,5,jp)) return false;
+  if(c.sp!=nested_sp || !sw(b,c.sp,1,jp?0x5be6:0x5be8) ||
+   !sw(b,c.sp,3,(uint16_t)(callsite+2u)) || !frame(b,c.sp,selected?4u:5u,jp)) return false;
   switch(off) {
   case 0: case 6:
    if(!rd(b,off==0?0x2036:0x2037,&c.a)) return false;
@@ -94,8 +107,8 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
   }
  } else {
   /* $5BE4 wrapper after its nested lookup has returned. */
-  if(c.sp!=0xea || !sw(b,c.sp,1,jp?0x5b7e:0x5b80) ||
-   !frame(b,c.sp,3,jp)) return false;
+  if(c.sp!=wrapper_sp || !sw(b,c.sp,1,(uint16_t)(callsite+2u)) ||
+   !frame(b,c.sp,selected?2u:3u,jp)) return false;
   switch(off) {
   case 30: if(!call(b,&c,base)) return false; n=7; break;
   case 33: case 42: cmp(&c,off==33?0xff:0); c.pc+=2; n=2; break;

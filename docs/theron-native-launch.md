@@ -1600,3 +1600,9 @@ transfer, the slot index and the regional slot stores. Strict original
 JP/US replays reach $D81B/$D82E. The focused suite passes 69 startup
 tests and 19 other tests. Native dungeon entry and game-driven
 save/reload remain unverified.
+
+The selected $D663/$D676 routine now executes its arithmetic and reaches
+the nested $5D9D/$5D9F call with its source caller frame. The focused suite
+passes 70 startup tests and 19 other tests. Strict original JP/US replays
+reach the nested call. Dungeon entry and game-driven save/reload remain
+unverified.

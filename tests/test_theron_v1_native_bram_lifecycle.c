@@ -3,6 +3,7 @@
  * transaction through the same guest bus used by the native session. */
 #include "../src/theron/theron_v1_native_frontend.c"
 #include "theron_v1_native_bram_file.h"
+#include "theron_v1_syscard_bm_write.h"
 #include "theron_v1_jp_original_disc.h"
 #include "theron_v1_track19_inventory.h"
 #include "theron_v1_track02.h"
@@ -65,9 +66,37 @@ int main(int argc,char **argv) {
  assert(theron_v1_scene_cold_bus_write(bus,0x8040,target[0x40]));
  test_now=100; m11_theron_native_save(&owner,false);
  assert(theron_v1_native_bram_load(argv[5],snap,&exists) && exists && !memcmp(snap,orig,2048));
- assert(theron_v1_scene_cold_bus_write(bus,0x8012,target[18]));
- assert(theron_v1_scene_cold_bus_write(bus,0x8013,target[19]));
+ /* Roll back the deliberately interrupted test transaction before asking
+  * the real System Card BM_WRITE owner to update the authentic record. */
+ assert(theron_v1_scene_cold_bus_write(bus,0x8040,orig[0x40]));
  assert(theron_v1_scene_cold_bus_set_backup(bus,false));
+ assert(theron_v1_native_frontend_committed_bram(s,snap,2048) && !memcmp(snap,orig,2048));
+ /* Supply the BIOS request using the authenticated record's actual name
+  * and complete payload. Only the single test byte differs. */
+ unsigned payload_size=len-16u;
+ assert(payload_size==0x199u);
+ /* Direct start has not installed the BIOS MPRs yet. Establish only the
+  * System Card call's required I/O and work-RAM mappings. */
+ uint8_t original_mpr0=bus->mpr[0],original_mpr1=bus->mpr[1];
+ assert(theron_v1_scene_cold_bus_set_mpr(bus,0,0xff));
+ assert(theron_v1_scene_cold_bus_set_mpr(bus,1,0xf8));
+ for (unsigned i=0;i<12;i++)
+     assert(theron_v1_scene_cold_bus_write(bus,0x2400+i,orig[20+i]));
+ for (unsigned i=0;i<payload_size;i++)
+     assert(theron_v1_scene_cold_bus_write(bus,0x2500+i,target[32+i]));
+ const uint8_t request[8]={0,0x24,0,0x25,(uint8_t)payload_size,
+     (uint8_t)(payload_size>>8),0,0};
+ for (unsigned i=0;i<8;i++)
+     assert(theron_v1_scene_cold_bus_write(bus,0x20f8+i,request[i]));
+ uint8_t mapping[8]; memcpy(mapping,bus->mpr,8);
+ TheronV1BmWriteHandoff h={0};
+ assert(theron_v1_syscard_bm_write_supported(0xe051,bus));
+ assert(theron_v1_syscard_bm_write_begin(0xe051,bus,&h)==THERON_V1_BM_WRITE_WAIT);
+ assert(!h.return_a && h.continuation==0xfcac && !h.unwind_signature_failure);
+ assert(!bus->backup_enabled && !memcmp(mapping,bus->mpr,8));
+ assert(theron_v1_scene_cold_bus_set_mpr(bus,0,original_mpr0));
+ assert(theron_v1_scene_cold_bus_set_mpr(bus,1,original_mpr1));
+ assert(theron_v1_native_frontend_committed_bram(s,snap,2048) && !memcmp(snap,target,2048));
  assert(theron_v1_native_frontend_committed_bram(s,snap,2048) && !memcmp(snap,target,2048));
  /* The first observation starts the debounce. */
  test_now=200; m11_theron_native_save(&owner,false);

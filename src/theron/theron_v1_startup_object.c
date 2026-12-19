@@ -1,4 +1,5 @@
 #include "theron_v1_startup_object.h"
+#include "theron_v1_startup_reference_d663.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -14,8 +15,15 @@ static bool word(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned n,uint16_t v)
 static bool frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp,unsigned n,bool geometry)
 {
     uint16_t outer=jp?0x4621u:0x4627u, tramp=jp?0x4577u:0x457du;
-    if (!word(b,sp,n,outer) || !at(b,sp,n+2u,0x6a) ||
-        !word(b,sp,n+3u,geometry?(jp?0x5da1u:0x5da3u):(jp?0xd699u:0xd6acu)))
+    if (!word(b,sp,n,outer) || !at(b,sp,n+2u,0x6a)) return false;
+    /* The selected-scene arithmetic routine calls the same $5D9D
+     * trampoline. Its return is directly above the selected-scene frame. */
+    if (!geometry && word(b,sp,n+3u,jp?0xd665u:0xd678u))
+        return theron_v1_startup_reference_d663_frame(b,sp,n+4u,jp);
+    if (!geometry && word(b,sp,n+3u,jp?0xd699u:0xd6acu) &&
+        theron_v1_startup_reference_d663_frame(b,sp,n+5u,jp))
+        return true; /* Saved X below the second far return. */
+    if (!word(b,sp,n+3u,geometry?(jp?0x5da1u:0x5da3u):(jp?0xd699u:0xd6acu)))
         return false;
     n+=5u;
     if (geometry) {
@@ -186,20 +194,23 @@ TheronV1StartupObjectResult theron_v1_startup_object_step(
     bool direction=c.pc==0xd2edu || c.pc==0xd2f1u || c.pc==0xd2f8u;
     bool saved_x=c.pc>=0xd40du && c.pc<0xd4b9u;
     if (index) {
-        if ((c.sp!=0xe0u && c.sp!=0xdeu) || !word(b,c.sp,1,0xd411u) ||
-            !frame(b,jp,c.sp,4,true) ||
+        if ((c.sp!=0xe0u && c.sp!=0xdeu && c.sp!=0xe8u) || !word(b,c.sp,1,0xd411u) ||
+            !(frame(b,jp,c.sp,4,true) || (c.sp==0xe8u && frame(b,jp,c.sp,4,false))) ||
             !hash(b,jp?0x510c:0x5111,7,UINT32_C(0x702ea53c)))
             return THERON_START_OBJECT_INVALID;
     } else if (direction) {
         bool before=c.pc==0xd2edu;
-        if ((c.sp!=(before?0xe4u:0xe2u) && c.sp!=(before?0xe2u:0xe0u)) ||
+        if ((c.sp!=(before?0xe4u:0xe2u) && c.sp!=(before?0xe2u:0xe0u) &&
+             c.sp!=(before?0xeau:0xe8u)) ||
             (!before && !word(b,c.sp,1,jp?0x4577u:0x457du)) ||
             !frame(b,jp,c.sp,before?1u:3u,false) ||
             !hash(b,0xd2ed,11,jp?UINT32_C(0xd9c43cab):UINT32_C(0x9642e011)))
             return THERON_START_OBJECT_INVALID;
     } else {
-        if ((c.sp!=(saved_x?0xe2u:0xe3u) && c.sp!=(saved_x?0xe0u:0xe1u)) ||
-            !frame(b,jp,c.sp,saved_x?2u:1u,true) ||
+        if ((c.sp!=(saved_x?0xe2u:0xe3u) && c.sp!=(saved_x?0xe0u:0xe1u) &&
+             !(c.sp==(saved_x?0xeau:0xebu) && frame(b,jp,c.sp,saved_x?2u:1u,false))) ||
+            !(frame(b,jp,c.sp,saved_x?2u:1u,true) ||
+              frame(b,jp,c.sp,saved_x?2u:1u,false)) ||
             !hash(b,0xd3fd,53,jp?UINT32_C(0xd191002f):UINT32_C(0xd82ba116)) ||
             !hash(b,0xd4b6,4,UINT32_C(0x5f1b0e42)))
             return THERON_START_OBJECT_INVALID;

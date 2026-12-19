@@ -30,6 +30,7 @@
 #include "theron_v1_native_startup_index.h"
 #include "theron_v1_startup_reference_dispatch.h"
 #include "theron_v1_startup_reference_scene_entry.h"
+#include "theron_v1_startup_reference_d663.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_native_game_ram_irq.h"
 #include "theron_v1_native_irq_graphics.h"
@@ -1707,6 +1708,43 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_scene_game.previous_p=b->previous;
             b->startup_scene_sp=h->cpu.sp;
             b->startup_scene_active=true;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected scene's coordinate arithmetic retains its
+         * gateway frame through the nested predicate call. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au &&
+            (h->cpu.sp==0xf0u || h->cpu.sp==0xefu || h->cpu.sp==0xedu) &&
+            theron_v1_startup_reference_d663_pc(h->cpu.pc,b->startup_far_source.jp) &&
+            theron_v1_startup_reference_d663_frame(&h->bus,h->cpu.sp,
+                h->cpu.sp==0xf0u?0u:h->cpu.sp==0xefu?1u:3u,b->startup_far_source.jp)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_reference_d663_step(
+                    &h->bus,&h->cpu,&cycles,b->startup_far_source.jp) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected scene also calls the shared $5BE4/$5BE6 wrapper
+         * with its gateway frame still on the stack. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au &&
+            (h->cpu.sp==0xf0u || h->cpu.sp==0xeeu) &&
+            h->cpu.pc>=(b->startup_far_source.jp?0x5bc6u:0x5bc8u) &&
+            h->cpu.pc<=(b->startup_far_source.jp?0x5c02u:0x5c04u)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_5be4_step(
+                    &h->bus,&h->cpu,&cycles,b->startup_far_source.jp) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
         /* The selected scene's inline-bank gateway retains its caller
