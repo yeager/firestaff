@@ -9,6 +9,8 @@ F31J name raster placement follows the clipped C155/C222 source baselines.
 The utility snapshots Undo before a same-color fill and restores name focus
 after portrait Undo or Revert. Focused original-media checks cover these
 transitions without writing a save.
+Interactive Entrance Quit returns to the native SWITCHTW loop. Direct
+`--game` sessions exit instead, including after a restart.
 
 The focused original-media handoff runs on trv2 reported no eye-timing
 failures. The Atari handoff reported 5,472 checks passed, 11 failed and

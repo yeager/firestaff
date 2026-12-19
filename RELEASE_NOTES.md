@@ -5,6 +5,8 @@
   Japanese name raster baselines.
 - Preserve CSB utility Undo when filling with the same color and restore
   name focus after portrait Undo or Revert.
+- Return interactive CSB FM Towns Entrance Quit to SWITCHTW while ending
+  direct `--game` sessions at the game boundary.
 - Refresh localization references after integrating current main.
 
 - Present the CSB Atari viewport and inventory at their native screen origin, with matching pointer coordinates.
