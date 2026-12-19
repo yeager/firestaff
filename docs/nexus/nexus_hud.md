@@ -262,6 +262,11 @@ and its screenshot SHA-256 is
 The real-data `nexus_v1_hud_stat_bars_real` test checks the four
 rectangle fingerprints and the partial-group guard. Set
 `FIRESTAFF_NEXUS_DATA_DIR` to the retail data directory.
+The independent capture check can be rerun with
+`python3 scripts/verify_nexus_hud_stat_bars_capture.py <STABG.BIN> <capture-directory>`.
+The directory must contain the pinned Ymir VRAM and CRAM dumps named
+`vdp2-vram.bin` and `vdp2-cram.bin`. It verifies the source palette,
+all four indexed rectangles and the RGBA fingerprints used by the C test.
 Complete HUD parity remains unverified.
 
 The gameplay profile can set `marker_after_scene` to resolve the leader
