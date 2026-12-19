@@ -30,6 +30,8 @@ typedef struct {
     uint64_t backup_changed_ns, backup_attempt_ns;
     bool backup_exists, backup_ready;
     SDL_AudioStream *stream;
+    int stream_volume;
+    bool stream_volume_set;
     M11TheronNativeClock clock;
     uint64_t deadline_ns,native_frames;
     uint8_t open_bus;
@@ -409,6 +411,19 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
     M11_TheronNativeOwner *o=m11_theron_native_owner(v);
     if (!o || o->stopped) return false;
     uint64_t now=SDL_GetTicksNS();
+    /* The native stream is independently owned. Apply the same host master
+     * volume (including mute) used by M11's other playback streams. */
+    int volume=m11_theron_native_host_volume(v->audioState.masterVolume);
+    if (o->stream && (!o->stream_volume_set || o->stream_volume!=volume)) {
+        if (SDL_SetAudioStreamGain(o->stream,m11_theron_native_host_gain(volume))) {
+            o->stream_volume=volume;
+            o->stream_volume_set=true;
+        } else {
+            fprintf(stderr,"Theron: audio gain unavailable: %s\n",SDL_GetError());
+            SDL_DestroyAudioStream(o->stream);
+            o->stream=NULL;
+        }
+    }
     bool paused=v->pauseReasons || v->graphicsPopupActive;
     if (o->stream && o->stream_paused!=paused) {
         bool ok=paused ? SDL_PauseAudioStreamDevice(o->stream) :

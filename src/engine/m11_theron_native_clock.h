@@ -4,6 +4,16 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* M11 host volume uses the 0..128 scale in audio_sdl_m11.c. */
+static inline int m11_theron_native_host_volume(int volume)
+{
+    return volume < 0 ? 0 : volume > 128 ? 128 : volume;
+}
+static inline float m11_theron_native_host_gain(int volume)
+{
+    return (float)m11_theron_native_host_volume(volume)/128.0f;
+}
+
 /* The emulated master clock stops while the host is paused. */
 typedef struct {
     uint64_t epoch_ns, pause_ns;
