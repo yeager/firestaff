@@ -4,6 +4,16 @@
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_native_loaded_entry.h"
 
+static bool vdc_read(void *ctx,uint32_t address,uint8_t *value)
+{
+    if (address<0x1fe000u || address>0x1fe003u) return false;
+    *value=((uint8_t *)ctx)[address-0x1fe000u]; return true;
+}
+static bool vdc_write(void *ctx,uint32_t address,uint8_t value)
+{
+    if (address<0x1fe000u || address>0x1fe003u) return false;
+    ((uint8_t *)ctx)[address-0x1fe000u]=value; return true;
+}
 static void frame(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
 {
     ram[0x100u+(uint8_t)(sp+off+1u)]=(uint8_t)v;
@@ -32,7 +42,8 @@ static void run(const char *path,const char *md5,bool jp)
         size_t user=base+0x4000u+i,raw=user/2048u*2352u+16u+user%2048u;
         assert(raw<(size_t)len); cd[(0x80u-0x68u)*8192u+i]=track[raw];
     }
-    TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
+    uint8_t vdc[4]={0};
+    TheronV1SceneColdBusStorage storage={.read_other=vdc_read,.write_other=vdc_write,.other_context=vdc,.main_ram=ram,.main_size=8192,
         .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
     uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
     TheronV1SceneColdMappedBus b;
@@ -188,6 +199,10 @@ static void run(const char *path,const char *md5,bool jp)
     /* The graphics service saves X after inserting the live descriptor. */
     for (unsigned i=0;i<12;i++) assert(step(&b,&wait)>0);
     assert(wait.pc==(jp ? 0x5402 : 0x5388));
+    for (unsigned i=0;i<1000000 && wait.pc!=(jp ? 0x5cb6 : 0x5c34);i++)
+        assert(step(&b,&wait)>0);
+    assert(wait.pc==(jp ? 0x5cb6 : 0x5c34) && wait.sp==0xde);
+    assert(step(&b,&wait)==5);
     for (unsigned i=0;i<256;i++) ram[0x100u+i]=stack_copy[i];
     c=initial; ram[0x1e3]^=1; unsigned n;
     assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);

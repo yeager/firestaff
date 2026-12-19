@@ -1392,6 +1392,7 @@ caller frames. Full in-game mouse behavior remains subject to live gameplay
 verification.
 
 Existing native BRAM files must have a valid HUBM directory before startup.
-Canonical empty directories are accepted with an explicit save path. Invalid
-files are preserved for inspection. Directory validation does not establish
-the semantics of individual save payloads.
+Canonical empty directories are accepted with an explicit save path. Record
+checksums are checked against the System Card write preflight. Invalid files
+are preserved for inspection. These checks do not establish the semantics
+of individual save payloads.

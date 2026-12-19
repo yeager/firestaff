@@ -27,6 +27,13 @@ int main(int argc,char **argv)
     /* A directory record with a bounded 16-byte header. */
     bytes[6]=0x20; bytes[16]=16;
     assert(theron_v1_native_bram_formatted(bytes,&empty) && !empty);
+    /* A structurally intact record with a damaged body is not writable by
+     * the source-backed System Card BM_WRITE service. */
+    bytes[20]=1;
+    assert(!theron_v1_native_bram_formatted(bytes,&empty));
+    bytes[18]=0xff; bytes[19]=0xff;
+    assert(theron_v1_native_bram_formatted(bytes,&empty) && !empty);
+    bytes[18]=bytes[19]=bytes[20]=0;
     bytes[16]=15;
     assert(!theron_v1_native_bram_formatted(bytes,&empty));
     bytes[16]=17;

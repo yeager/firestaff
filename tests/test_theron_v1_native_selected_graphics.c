@@ -89,6 +89,21 @@ static void run(const char *path,const char *md5,bool jp)
     ram[0x100u+(uint8_t)(resume.sp+5u)]^=1;
     ram[0x100u+(uint8_t)(resume.sp+23u)]^=1;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
+    /* The selected toggle continues into the byte-stream loop. */
+    ram[0x100u+(uint8_t)(resume.sp+23u)]^=1;
+    cpu=resume;
+    cpu.pc=jp ? 0x5cd1 : 0x5c4f;
+    TheronV1ColdCpu stream=cpu;
+    for (unsigned i=0;i<3;i++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x5ceb : 0x5c69) && cpu.sp==(uint8_t)(stream.sp-4u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    cpu=stream;
+    ram[0x100u+(uint8_t)(stream.sp+5u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x100u+(uint8_t)(stream.sp+5u)]^=1;
+    ram[0x100u+(uint8_t)(stream.sp+23u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
     free(track);free(ram);free(cd);
 }
 int main(void)

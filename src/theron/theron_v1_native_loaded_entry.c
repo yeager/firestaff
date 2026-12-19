@@ -14321,9 +14321,10 @@ static TheronV1LoadedEntryResult loaded_loop_list_stream_call(
     bool toggle=(dir_frame(b,cpu->sp,depth,jp ? 0x5c9a : 0x5c18) ||
                  dir_frame(b,cpu->sp,depth,jp ? 0x5c9f : 0x5c1d)) &&
       dir_frame(b,cpu->sp,depth+2u,jp ? 0x5d10 : 0x5c8e) &&
-      dir_frame(b,cpu->sp,depth+4u,jp ? 0x59e5 : 0x5963) &&
-      dir_frame(b,cpu->sp,depth+6u,jp ? 0x578a : 0x5710) &&
-      loaded_loop_outer(b,cpu->sp,depth+12u,jp ? 0x5729 : 0x56af);
+      ((dir_frame(b,cpu->sp,depth+4u,jp ? 0x59e5 : 0x5963) &&
+        dir_frame(b,cpu->sp,depth+6u,jp ? 0x578a : 0x5710) &&
+        loaded_loop_outer(b,cpu->sp,depth+12u,jp ? 0x5729 : 0x56af)) ||
+       loaded_selected_display_call_parent(b,cpu->sp,depth+4u,jp));
     G(normal || toggle || loaded_stage_display_toggle_frame(b,cpu->sp,depth,jp) ||
         loaded_loop_world_choice_parent(b,cpu->sp,depth,jp) ||
         loaded_item_selected_service_frame(b,cpu->sp,depth,jp) ||
@@ -14383,7 +14384,11 @@ static TheronV1LoadedEntryResult loaded_loop_list_stream(
       loaded_loop_outer(b,cpu->sp,depth+16u,jp ? 0x5729 : 0x56af);
     G(normal || toggle ||
         (dir_frame(b,cpu->sp,depth,jp ? 0x5cd4 : 0x5c52) &&
-         loaded_stage_display_toggle_frame(b,cpu->sp,depth+4u,jp)) ||
+         (loaded_stage_display_toggle_frame(b,cpu->sp,depth+4u,jp) ||
+          ((dir_frame(b,cpu->sp,depth+4u,jp ? 0x5c9a : 0x5c18) ||
+            dir_frame(b,cpu->sp,depth+4u,jp ? 0x5c9f : 0x5c1d)) &&
+           dir_frame(b,cpu->sp,depth+6u,jp ? 0x5d10 : 0x5c8e) &&
+           loaded_selected_display_call_parent(b,cpu->sp,depth+8u,jp)))) ||
         (dir_frame(b,cpu->sp,depth,jp ? 0x5cd4 : 0x5c52) &&
          (loaded_loop_world_choice_parent(b,cpu->sp,depth+4u,jp) ||
           loaded_loop_term_frame(b,cpu->sp,depth+4u,jp))) ||
@@ -17419,7 +17424,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
         bool jp=cpu->pc>=0x5cb6u && cpu->pc<=0x5cceu;
         bool us=cpu->pc>=0x5c34u && cpu->pc<=0x5c4cu;
-        if ((jp || us) && (dir_frame(b,cpu->sp,0,jp ? 0x5c56 : 0x5bd4) ||
+        if ((jp || us) && (loaded_stage_display_toggle_frame(b,cpu->sp,0,jp) ||
+            dir_frame(b,cpu->sp,0,jp ? 0x5c56 : 0x5bd4) ||
             dir_frame(b,cpu->sp,0,jp ? 0x5c9a : 0x5c18) ||
             dir_frame(b,cpu->sp,0,jp ? 0x5c9f : 0x5c1d) ||
             dir_frame(b,cpu->sp,0,jp ? 0x5a6c : 0x59ea) ||

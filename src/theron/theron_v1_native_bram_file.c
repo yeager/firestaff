@@ -33,6 +33,11 @@ bool theron_v1_native_bram_formatted(const uint8_t bytes[THERON_NATIVE_BRAM_BYTE
         if (used-end<16u) return false;
         unsigned size=bytes[end]|((unsigned)bytes[end+1u]<<8);
         if (size<16u || size>used-end) return false;
+        /* System Card $FA03 stores the 16-bit negative sum of the
+         * record bytes starting at its name. Match BM_WRITE preflight. */
+        unsigned sum=bytes[end+2u]|((unsigned)bytes[end+3u]<<8);
+        for (unsigned i=4u;i<size;++i) sum+=bytes[end+i];
+        if (sum&0xffffu) return false;
         end+=size;
     }
     if (bytes[used] || bytes[used+1u]) return false;
