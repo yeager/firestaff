@@ -5102,3 +5102,10 @@ on trv2. Physical audio playback remains unverified.
 The preceding GitHub run exposed two viewport test expectations that still
 assumed the native black band retained a sentinel. They now expect the
 F0098 clear value; the complete phase-three test passed on trv2.
+
+## CSB FM Towns original CDDA range verification (2026-12-19)
+
+The optional CTest compares the first and final CUE-selected audio tracks
+against independently streamed ZIP hashes. It passed with the local original
+archive and skips when the archive is unavailable. It exercises the CUE and
+ZIP range APIs without testing physical audio playback.
