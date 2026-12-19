@@ -76911,6 +76911,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_test(NAME nexus_cold_game_launcher COMMAND test_nexus_cold_game_launcher)
     set_tests_properties(nexus_cold_game_launcher PROPERTIES
         LABELS "nexus;startup;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_launcher_pixels
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_launcher_pixels.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher>)
+    set_tests_properties(nexus_cold_game_launcher_pixels PROPERTIES
+        LABELS "nexus;startup;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_executable(test_nexus_cold_game_capture_source
         tests/test_nexus_cold_game_capture_source.c)
     target_link_libraries(test_nexus_cold_game_capture_source PRIVATE firestaff_nexus)

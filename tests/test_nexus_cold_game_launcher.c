@@ -38,6 +38,19 @@ int main(void)
         !nexus_v1_champion_activate_new_game_party(&engine->champions)) {
         fputs("Champion activation failed\n", stderr); goto done;
     }
+    {
+        const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_RGB_OUT");
+        if (path && *path) {
+            FILE *file = fopen(path, "wb");
+            if (!file) goto done;
+            for (size_t i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+                uint32_t color = engine->viewport->source_scene->frame->rgba[i];
+                unsigned char rgb[3] = {color >> 16, color >> 8, color};
+                if (fwrite(rgb, 1, 3, file) != 3) { fclose(file); goto done; }
+            }
+            if (fclose(file)) goto done;
+        }
+    }
     before = engine->viewport->source_scene->camera;
     if (nexus_mechanics_push_command(engine->mechanics, NEXUS_CMD_FORWARD) != 0) goto done;
     nexus_v1_tick(engine);
