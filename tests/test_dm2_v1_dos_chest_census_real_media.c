@@ -1,6 +1,7 @@
 #include "dm2_v1_asset_loader.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_v1_runtime.h"
 #include "dm2_v1_sksave_game_load_owner.h"
 #include "dm2_v1_skproject_core.h"
 
@@ -17,9 +18,16 @@ int main(void)
     const uint8_t *chest, *child;
     DM2_V1_BootStartupLaunch launch;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt child_cls2_receipt;
+    DM2_V1_SkprojectQueryCls1Receipt child_cls1_receipt;
+    DM2_V1_RuntimeInventoryIconSource icon;
+    DM2_V1_QueryGdatSummaryImageReceipt icon_summary;
+    DM2_V1_GdatGfxRawMaterialReceipt icon_material;
     char path[1024];
     uint16_t data_index = 0xffffu;
     uint8_t cls2 = 0xffu;
+    uint8_t child_cls1 = 0xffu, child_cls2 = 0xffu;
+    uint16_t held = 0xffffu, slots[8];
     int ok = 0, moneybox;
 
     if (!archive || !*archive) return 77;
@@ -46,10 +54,37 @@ int main(void)
         !dm2_v1_skproject_query_cls2_from_record(
             0x2400, &source->record_pools, &cls2, &cls2_receipt) ||
         cls2 != 3u) goto done;
+    if (!dm2_v1_skproject_query_cls1_from_record_ex(
+            0x1400, &source->record_pools, &child_cls1, &child_cls1_receipt) ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            0x1400, &source->record_pools, &child_cls2, &child_cls2_receipt))
+        goto done;
     moneybox = dm2_v1_query_gdat_entry_data_index(
         dm2_v1_boot_asset_loader(launch.profile), 0x14, cls2, 5, 0x40,
         &data_index) && data_index != 0xffffu;
     if (moneybox) goto done;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        dm2_v1_runtime_set_leader_hand_object(0x2400u) != 0 ||
+        !dm2_v1_runtime_get_eye_held_chest(&held, slots) ||
+        held != 0x2400u || slots[0] != 0x1400u) goto done;
+    for (int i = 1; i < 8; ++i)
+        if (slots[i] != 0xffffu) goto done;
+    memset(&icon_summary, 0, sizeof(icon_summary));
+    memset(&icon_material, 0, sizeof(icon_material));
+    if (!dm2_v1_runtime_get_eye_held_chest_icon_source(0, &icon) ||
+        icon.source_record != 0x1400u || icon.category != child_cls1 ||
+        icon.item_type != child_cls2 ||
+        !dm2_v1_query_gdat_summary_image_receipt(
+            dm2_v1_boot_asset_loader(launch.profile), icon.category,
+            icon.item_type, icon.image_field, &icon_summary) ||
+        !icon_summary.accepted ||
+        !dm2_v1_gdat_image_raw_material_receipt(
+            dm2_v1_boot_asset_loader(launch.profile), icon.category,
+            icon.item_type, icon.image_field, &icon_material) ||
+        !icon_material.accepted ||
+        dm2_v1_runtime_get_eye_held_chest_icon_source(1, &icon)) goto done;
+    if (dm2_v1_runtime_set_leader_hand_object(0x2401u) != 0 ||
+        dm2_v1_runtime_get_eye_held_chest(&held, slots)) goto done;
     ok = 1;
 done:
     dm2_v1_boot_startup_launch_cleanup(&launch);
@@ -57,6 +92,6 @@ done:
         fputs("FAIL: authentic DOS backup chest census\n", stderr);
         return 1;
     }
-    puts("PASS: authentic DOS backup chest owner, child and GDAT class");
+    puts("PASS: authentic DOS chest owner, child, class and live survey slots");
     return 0;
 }

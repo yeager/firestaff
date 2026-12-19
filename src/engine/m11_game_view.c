@@ -97754,6 +97754,10 @@ static void m11_draw_dm2_source_inventory_icons(
     const M11_GameViewState *state, uint8_t *framebuffer,
     int framebuffer_width, int framebuffer_height,
     const DM2_V1_AssetLoader *loader);
+static void m11_draw_dm2_eye_held_chest_icons(
+    const M11_GameViewState *state, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader);
 
 /* SKW_DRAW_PLAYER_STAT_DISP (SKWINDOS/dm2bye.cpp:1106):
  * the eye uses CHARSHEET/0 field 0x20 or 0x21 while held, at RAW4
@@ -98812,6 +98816,9 @@ static int m11_draw_dm2_source_inventory_panel(
                 (void)m11_draw_dm2_dos_item_survey(
                     state, framebuffer, framebuffer_width,
                     framebuffer_height, loader);
+                m11_draw_dm2_eye_held_chest_icons(
+                    state, framebuffer, framebuffer_width,
+                    framebuffer_height, loader);
             }
         } else {
             (void)m11_draw_dm2_source_inventory_status(
@@ -99001,6 +99008,79 @@ static void m11_draw_dm2_source_inventory_icons(
                     summary.palette16[index];
             }
         }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+}
+
+/* SKWINDOS/dm2byb.cpp DRAW_CONTAINER_SURVEY draws up to eight DB9 children
+ * into DRAW_ITEM_ICON table entries 0x2f..0x36 (RAW4 0x219..0x220).
+ * This read-only overlay follows the live hand object; chest clicks need a
+ * separate record-chain transaction before their hitboxes can be admitted. */
+static void m11_draw_dm2_eye_held_chest_icons(
+    const M11_GameViewState *state, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader)
+{
+    const DM2_V1_BootProfile *profile;
+    uint16_t items[8];
+    if (!state || !framebuffer || !loader || framebuffer_width <= 0 ||
+        framebuffer_height <= 0 ||
+        !dm2_v1_runtime_get_eye_held_chest(NULL, items)) return;
+    profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    if (!profile) return;
+    for (int slot = 0; slot < 8; ++slot) {
+        DM2_V1_RuntimeInventoryIconSource source;
+        DM2_V1_QueryGdatSummaryImageReceipt summary;
+        DM2_V1_GdatGfxRawMaterialReceipt material;
+        DM2_V1_InterfaceRect destination;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *pixels;
+        int width = 0, height = 0;
+        int16_t source_x = 0, source_y = 0;
+        if (items[slot] == 0xffffu) continue;
+        memset(&source, 0, sizeof(source));
+        memset(&summary, 0, sizeof(summary));
+        memset(&material, 0, sizeof(material));
+        memset(&destination, 0, sizeof(destination));
+        if (!dm2_v1_runtime_get_eye_held_chest_icon_source(
+                (uint8_t)slot, &source) || !source.category ||
+            !dm2_v1_query_gdat_summary_image_receipt(
+                loader, source.category, source.item_type,
+                source.image_field, &summary) ||
+            !summary.accepted || summary.colors != 16u ||
+            !dm2_v1_gdat_image_raw_material_receipt(
+                loader, source.category, source.item_type,
+                source.image_field, &material) ||
+            !material.accepted || !material.source_hash ||
+            !material.receipt_hash) continue;
+        pixels = dm2_v1_asset_load_image_field(
+            loader, source.category, source.item_type, source.image_field,
+            &width, &height, &format);
+        if (!pixels) continue;
+        if (width <= 0 || height <= 0 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            !dm2_v1_boot_query_blit_rect_details(
+                profile, (uint16_t)(0x219u + slot), width, height,
+                &destination, &source_x, &source_y) ||
+            source_x < 0 || source_y < 0 || destination.x < 0 ||
+            destination.y < 0 || destination.w <= 0 || destination.h <= 0 ||
+            source_x + destination.w > width ||
+            source_y + destination.h > height ||
+            destination.x + destination.w > framebuffer_width ||
+            destination.y + destination.h > framebuffer_height) {
+            dm2_v1_asset_free_pixels(pixels);
+            continue;
+        }
+        for (int row = 0; row < destination.h; ++row)
+            for (int column = 0; column < destination.w; ++column) {
+                uint8_t index = pixels[(size_t)(source_y + row) *
+                                       (size_t)width + (size_t)(source_x + column)];
+                if (index < 16u && index != 0x0cu)
+                    framebuffer[(size_t)(destination.y + row) *
+                                (size_t)framebuffer_width +
+                                (size_t)(destination.x + column)] =
+                        summary.palette16[index];
+            }
         dm2_v1_asset_free_pixels(pixels);
     }
 }
