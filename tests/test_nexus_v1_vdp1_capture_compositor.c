@@ -318,7 +318,7 @@ int main(void)
     uint8_t rgba_dgn_palette[3][32];
     uint8_t rgba_zero_texture[32] = {0};
     uint8_t rgba_zero_dgn_image[32] = {0};
-    uint8_t rgba_vdp1_vram[64] = {0};
+    static uint8_t rgba_vdp1_vram[0x80000] = {0};
     uint32_t rgba_trace_indices[3] = {4U, 8U, 9U};
     int rgba_origin_x[3] = {160, 160, 160};
     int rgba_origin_y[3] = {112, 112, 112};

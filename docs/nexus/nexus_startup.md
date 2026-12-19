@@ -3467,7 +3467,8 @@ and verifies the remainder across successive frames.
 ### Capture-only Gouraud interpolation
 
 The RGBA capture sequence accepts nonuniform, hash-verified VDP1 Gouraud
-tables. It interpolates corner channels over the same triangles used by the
-capture rasterizer. Ymir uses scanline stepping, so nonuniform output remains
-an approximation and does not establish pixel-exact parity. The sequence
-continues to return `renderer_permitted=0`.
+tables. After validating the source image and palette joins, nonuniform
+commands use the shared Ymir integer scanline stepper and the captured
+Gouraud table. Unsupported stepper state is rejected atomically. The sequence
+continues to return `renderer_permitted=0`. Pixel-exact parity for a complete
+scene still requires an independent framebuffer comparison.
