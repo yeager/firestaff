@@ -1896,3 +1896,9 @@ individual clocks and the live nested stack. The $B920/$B9A3 bitmap
 prefix and its inline helper likewise use instruction timing. Original JP
 and US tests cover the nested frame and bitmap handoff. The bitmap body
 after $B92A/$B9AD remains open.
+
+The resident BRAM transport accepts the original JP and US game-body call
+frames using their region-specific setup fingerprints, slot ordinals and
+name pointers. The original JP Track 02 page and US page are exercised with
+controlled RAM in the game-body tests. This coverage does not establish a
+naturally reached save call during interactive play.

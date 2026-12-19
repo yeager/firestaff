@@ -14,12 +14,9 @@ static uint32_t fnv(const uint8_t *p,size_t n) {
 static void load(const char *path,uint8_t *p,size_t n) {
     FILE *f=fopen(path,"rb"); assert(f && fread(p,1,n,f)==n && fgetc(f)==EOF); fclose(f);
 }
-int main(void) {
-    const char *page=getenv("FIRESTAFF_THERON_SAVE_MANAGER_PAGE");
-    const char *save=getenv("FIRESTAFF_THERON_BRAM_US");
-    if(!page || !save) return 77;
+static void exercise(const char *page,const char *save,bool jp) {
     load(page,cd+5u*8192u,8192);
-    assert(fnv(cd+5u*8192u,8192)==0xdaf6d922u);
+    assert(fnv(cd+5u*8192u,8192)==(jp ? 0xe90b6a21u : 0xdaf6d922u));
     load(save,before,2048);
     assert(!memcmp(before,"HUBM",4) && before[16]==0xa9 && before[17]==1);
     TheronV1SceneColdBusStorage storage={.main_ram=main_ram,.main_size=sizeof main_ram,
@@ -32,19 +29,19 @@ int main(void) {
     memcpy(main_ram+0x67c,before+32,0x86);
     for(unsigned ordinal=1;ordinal<=3;ordinal++) {
         unsigned offset=(ordinal-1)*0x88;
-        cd[0x2b8]=ordinal;
-        uint8_t args[]={0xff,0xdd,0x7c,0x26,0x86,0,offset,offset>>8};
+        cd[jp ? 0x2b5 : 0x2b8]=ordinal;
+        uint8_t args[]={jp ? 0x4d : 0xff,jp ? 0xdc : 0xdd,0x7c,0x26,0x86,0,offset,offset>>8};
         memcpy(main_ram+0xf8,args,8);
         for(unsigned write=0;write<2;write++) {
             TheronV1ColdCpu cpu={.pc=write?0xe051:0xe04e,.sp=0xfb};
-            main_ram[0x1fc]=write?0xfa:0x6b; main_ram[0x1fd]=0xde;
+            main_ram[0x1fc]=jp ? (write?0x48:0xb9) : (write?0xfa:0x6b); main_ram[0x1fd]=jp ? (write ? 0xdd : 0xdc) : 0xde;
             memcpy(bram,before,sizeof bram);
             TheronV1BmPrefix prefix={0};
             assert(theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&cpu,false,THERON_CPU_CLOCK_HIGH));
             main_ram[0x1fc]^=1; prefix=(TheronV1BmPrefix){0};
             assert(!theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&cpu,false,THERON_CPU_CLOCK_HIGH));
             main_ram[0x1fc]^=1;
-            unsigned code=5u*8192u+(write?0x1ed3u:0x1e44u);
+            unsigned code=5u*8192u+(jp ? (write?0x1d21u:0x1c92u) : (write?0x1ed3u:0x1e44u));
             cd[code]^=1;
             assert(!theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&cpu,false,THERON_CPU_CLOCK_HIGH));
             cd[code]^=1;
@@ -67,6 +64,14 @@ int main(void) {
             assert(bram[i]==before[i]);
         }
     }
+}
+int main(void) {
+    const char *page=getenv("FIRESTAFF_THERON_SAVE_MANAGER_PAGE");
+    const char *jp=getenv("FIRESTAFF_THERON_SAVE_MANAGER_JP_PAGE");
+    const char *save=getenv("FIRESTAFF_THERON_BRAM_US");
+    if(!page || !save) return 77;
+    exercise(page,save,false);
+    if(jp) exercise(jp,save,true);
     puts("DMS-SG.001 selected-body read/write source guards and padding passed");
     return 0;
 }

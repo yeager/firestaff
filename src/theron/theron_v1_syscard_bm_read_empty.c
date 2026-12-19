@@ -51,19 +51,25 @@ static bool eligible_game_body(TheronV1SceneColdMappedBus *b,
     if (!b || !b->bound || !cpu || cpu->pc!=(writing ? 0xe051u : 0xe04eu) ||
         (cpu->p&0x28u) || b->backup_enabled || b->mpr[0]!=0xff ||
         b->mpr[1]!=0xf8 || b->mpr[2]<0x68 || b->mpr[2]>0x87 ||
-        b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
-        !frame(b,cpu->sp,0,writing ? 0xfa : 0x6b,0xde) ||
-        !rd(b,0x42b8,&ordinal) || ordinal<1 || ordinal>3) return false;
-    /* FNV-1a of the authenticated setup and JSR, excluding mutable RAM. */
+        b->mpr[6]!=0x6d || b->mpr[7]!=0) return false;
+    bool jp=frame(b,cpu->sp,0,writing ? 0x48 : 0xb9,writing ? 0xdd : 0xdc);
+    bool us=frame(b,cpu->sp,0,writing ? 0xfa : 0x6b,0xde);
+    if ((!jp && !us) || !rd(b,jp ? 0x42b5 : 0x42b8,&ordinal) ||
+        ordinal<1 || ordinal>3) return false;
+    /* Each region has its own resident addresses and pointer operands.
+     * Hash the complete original setup and JSR for the selected region. */
     uint32_t hash=2166136261u;
-    uint16_t start=writing ? 0xded3u : 0xde44u;
+    uint16_t start=jp ? (writing ? 0xdd21u : 0xdc92u) :
+        (writing ? 0xded3u : 0xde44u);
     for (unsigned i=0;i<0x28u;i++) {
         if (!rd(b,(uint16_t)(start+i),&v)) return false;
         hash=(hash^v)*16777619u;
     }
-    if (hash!=(writing ? 0xc8f56469u : 0xd73e708eu)) return false;
+    uint32_t expected=jp ? (writing ? 0x5974fed1u : 0x4793a326u) :
+        (writing ? 0xc8f56469u : 0xd73e708eu);
+    if (hash!=expected) return false;
     unsigned offset=(unsigned)(ordinal-1u)*0x88u;
-    const uint8_t args[]={0xff,0xdd,0x7c,0x26,0x86,0x00,
+    const uint8_t args[]={jp ? 0x4d : 0xff,jp ? 0xdc : 0xdd,0x7c,0x26,0x86,0x00,
                           (uint8_t)offset,(uint8_t)(offset>>8)};
     for (unsigned i=0;i<sizeof args;i++)
         if (!rd(b,(uint16_t)(0x20f8u+i),&v) || v!=args[i]) return false;

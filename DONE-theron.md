@@ -15865,3 +15865,7 @@ call. Its $4927/$492D callee remains a separate owner.
 
 Original JP and US tests cover the selected $4927/$492D and $C7F5/$C803
 paths through the timed bitmap prefix and its nested frame.
+
+- Added source-qualified JP BRAM transport guards alongside US, with
+  original-page tests for all three slots and rejection of altered frames,
+  mappings, descriptors and code. Natural save invocation remains unverified.
