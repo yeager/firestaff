@@ -293,7 +293,7 @@ The source-bound gameplay HUD inserts the verified stat indices into NBG0
 before VDP1/VDP2 priority, color calculation and color offsets. It checks the
 active NBG0 profile and compares the used palette entries with the live CRAM
 snapshot. A mismatched palette leaves the captured layer unchanged. The
-indexed host fallback still uses the RGBA full-bar overlay.
+native RGBA presentation uses the same fill calculation and STABG palette.
 
 The real-data regression compares the bar interiors and gaps with the
 two-panel frame-300 capture. Its top rows differ from the separately verified

@@ -32,10 +32,11 @@ static int verify_partial_capture(const char *dir, const Nexus_UI_Manager *ui,
 {
     uint8_t *ram = malloc(0x100000), *vram = malloc(0x80000);
     uint8_t cram[4096], regs[512], *indices = calloc(320U * 224U, 1);
+    uint8_t *rgba = calloc(320U * 224U, 4);
     Nexus_V1_Vdp2SceneInput display = {0};
     Nexus_V1_ChampionPool captured = *pool;
     int ok = 0;
-    if (!ram || !vram || !indices ||
+    if (!ram || !vram || !indices || !rgba ||
         !read_capture(dir, "wram-hi.bin", ram, 0x100000, UINT64_C(0xe2bd61cccba26c1f)) ||
         !read_capture(dir, "vdp2-vram.bin", vram, 0x80000, UINT64_C(0x9237287ea692614d)) ||
         !read_capture(dir, "vdp2-cram.bin", cram, sizeof(cram), UINT64_C(0x53eda4cea7f47d1d)) ||
@@ -56,15 +57,24 @@ static int verify_partial_capture(const char *dir, const Nexus_UI_Manager *ui,
     }
     if (nexus_v1_hud_build_stat_indices(ui, bars, &captured, &display, indices, 320U * 224U) != 4)
         goto done;
+    if (nexus_v1_hud_composite_stat_bars(ui, bars, &captured, rgba, 320U * 224U * 4U) != 4)
+        goto done;
     for (unsigned slot = 0; slot < 4; ++slot)
         for (unsigned y = 0; y < 24; ++y) for (unsigned x = 0; x < 14; ++x) {
             size_t screen = (18U + y) * 320U + 17U + slot * 64U + x;
             size_t capture = (18U + y) * 512U + 17U + slot * 64U + x;
             if (indices[screen] != vram[capture]) goto done;
+            if (indices[screen]) {
+                uint16_t color = ui->surfaces[NEXUS_SURFACE_STABG].source_palette_bgr555[indices[screen]];
+                if (rgba[screen * 4] != ((color & 31U) << 3U) ||
+                    rgba[screen * 4 + 1] != (((color >> 5U) & 31U) << 3U) ||
+                    rgba[screen * 4 + 2] != (((color >> 10U) & 31U) << 3U) ||
+                    rgba[screen * 4 + 3] != 255U) goto done;
+            } else if (rgba[screen * 4 + 3]) goto done;
         }
     ok = 1;
 done:
-    free(indices); free(vram); free(ram);
+    free(rgba); free(indices); free(vram); free(ram);
     return ok;
 }
 

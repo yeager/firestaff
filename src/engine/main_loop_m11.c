@@ -1965,12 +1965,12 @@ static void m11_composite_nexus_pause(const M11_GameViewState *view,
             &view->nexusEngine->item_ibs_bank, rgba, capacity);
 }
 
-static void m11_composite_nexus_full_stat_bars(const M11_GameViewState *view,
+static void m11_composite_nexus_stat_bars(const M11_GameViewState *view,
                                                 uint8_t *rgba, size_t capacity)
 {
     const Nexus_V1_Engine *engine = view ? view->nexusEngine : NULL;
     if (engine && nexus_v1_champion_panel_geometry_ready(engine))
-        (void)nexus_v1_hud_composite_full_stat_bars(&engine->ui,
+        (void)nexus_v1_hud_composite_stat_bars(&engine->ui,
             engine->champion_panel_stat_bars, &engine->champions, rgba, capacity);
 }
 
@@ -2074,7 +2074,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                     nexus_v1_engine_hud_leader_marker(gameView->nexusEngine),
                     pool->leader_index, native_rgba, sizeof(native_rgba),
                     NEXUS_FB_W, NEXUS_FB_H);
-                m11_composite_nexus_full_stat_bars(gameView, native_rgba, sizeof(native_rgba));
+                m11_composite_nexus_stat_bars(gameView, native_rgba, sizeof(native_rgba));
                 m11_composite_nexus_pause(gameView, native_rgba, sizeof(native_rgba));
                 M11_GameView_DrawNexusPointerOverlay(gameView, native_rgba,
                     NEXUS_FB_W, NEXUS_FB_H);

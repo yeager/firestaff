@@ -13,6 +13,9 @@
 int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
     const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
     const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity);
+int nexus_v1_hud_composite_stat_bars(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity);
 /* Build screen-positioned NBG0 indices for the verified full-bar profile.
  * Zero leaves the existing NBG0 pixel unchanged. The display palette must
  * match the source palette for every emitted index. */
