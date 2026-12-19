@@ -297,6 +297,28 @@ static int resolve_theron_native_track02(
         ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN;
     expected_archive_md5 = strcmp(region, "jp") == 0
         ? THERON_TRACK02_MD5_JP_ISO : THERON_TRACK02_MD5_US_ISO;
+    /* An explicit CloneCD descriptor owns its exact IMG and SUB. Never
+     * replace a failed selection with a sibling archive or another disc. */
+    {
+        const char *ext=requestedDataDir ? strrchr(requestedDataDir,'.') : NULL;
+        if (ext && strlen(ext)==4 &&
+            (ext[1]=='c' || ext[1]=='C') && (ext[2]=='c' || ext[2]=='C') &&
+            (ext[3]=='d' || ext[3]=='D')) {
+            char img[FSP_PATH_MAX],sub[FSP_PATH_MAX],track[FSP_PATH_MAX],hash[33];
+            TheronV1CdToc toc;
+            if (strcmp(region,"us") ||
+                !theron_v1_native_clonecd_paths_us(requestedDataDir,img,sizeof img,
+                    sub,sizeof sub,track,sizeof track,&toc) ||
+                !m12_file_md5_hex(img,hash) || strcmp(hash,"45d0593e3574ac92bd5a2d0170eb5383") ||
+                !m12_file_md5_hex(sub,hash) || strcmp(hash,"0198f939a8b82dd03b75a93435f6d138") ||
+                !m12_file_md5_hex(track,hash) || strcmp(hash,THERON_TRACK02_MD5_US_CLONECD_BIN) ||
+                snprintf(outPath,FSP_PATH_MAX,"%s",requestedDataDir)>=FSP_PATH_MAX) {
+                outPath[0]='\0';
+                return 0;
+            }
+            return 1;
+        }
+    }
     /* A selected CUE owns its audio and Track 19 companions. Keep that
      * descriptor through catalogue publication, and never search siblings
      * after a failed explicit selection. Native JP CDDA already authenticates

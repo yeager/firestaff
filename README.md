@@ -600,7 +600,9 @@ Select the region whose original data is installed:
 ```
 
 An explicitly selected authentic JP CUE retains its own audio and Track 19
-companions. US native media uses an authenticated CloneCD package or ZIP.
+companions. An explicit US CloneCD descriptor binds its own IMG and SUB
+companions. US native media also accepts an authenticated ZIP. Invalid selected
+companions and regional mismatches are rejected.
 A matching original CUE can retain Track 01 CD audio and, for JP, the Track 19
 name bank. A loose Track 02 does not borrow audio from an unrelated package.
 Original-media tests cover JP direct-CUE and directory admission; audio-track

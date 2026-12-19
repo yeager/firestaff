@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Bind explicitly selected authentic US Theron CloneCD descriptors to their own IMG and SUB companions.
+
 - Preserve explicitly selected authenticated JP Theron CUE companions and reject mismatched selections.
 
 - Apply the shared Attack key binding to native Theron Button I in the dungeon. Full interactive parity remains under development.

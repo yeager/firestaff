@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <stdio.h>
 
 bool theron_v1_native_zip_path(const char *path,char *out,size_t cap)
 {
@@ -59,4 +60,41 @@ bool theron_v1_native_zip_open_us(const char *path,TheronV1NativeZip *out)
     *out=z; return true;
 fail:
     theron_v1_native_zip_close(&z); return false;
+}
+
+/* Try only case variants of the selected descriptor's own stem. This
+ * accommodates case-sensitive filesystems without searching other discs. */
+static bool clonecd_sidecar(const char *ccd,const char *lower,char *out,size_t cap)
+{
+    size_t n=strlen(ccd);
+    if (n<4 || n>=cap) return false;
+    bool upper=ccd[n-3]>='A' && ccd[n-3]<='Z';
+    memcpy(out,ccd,n-3);
+    for (unsigned attempt=0;attempt<8;attempt++) {
+        unsigned mask=upper ? (7u^attempt) : attempt;
+        for (unsigned i=0;i<3;i++)
+            out[n-3+i]=(char)((mask&(1u<<i)) ? toupper((unsigned char)lower[i]) : lower[i]);
+        out[n]=0;
+        FILE *f=fopen(out,"rb");
+        if (f) { fclose(f); return true; }
+    }
+    out[0]=0;
+    return false;
+}
+bool theron_v1_native_clonecd_paths_us(const char *ccd, char *img, size_t img_cap,
+    char *sub, size_t sub_cap, char *track02, size_t track_cap, TheronV1CdToc *toc)
+{
+    if (!ccd || !img || !sub || !track02 || !toc) return false;
+    size_t n=strlen(ccd);
+    if (n<4 || ccd[n-4]!='.' || tolower((unsigned char)ccd[n-3])!='c' ||
+        tolower((unsigned char)ccd[n-2])!='c' || tolower((unsigned char)ccd[n-1])!='d' ||
+        n>=img_cap || n>=sub_cap || !theron_v1_cd_toc_resolve_us_clonecd(ccd,toc))
+        return false;
+    if (!clonecd_sidecar(ccd,"img",img,img_cap) ||
+        !clonecd_sidecar(ccd,"sub",sub,sub_cap)) return false;
+    uint32_t first=toc->tracks[1].start_lba, end=toc->tracks[2].start_lba;
+    if (first!=3234u || end!=6605u) return false;
+    int written=snprintf(track02,track_cap,"%s::slice@%zu:%zu",img,
+        (size_t)first*2352u,(size_t)(end-first)*2352u);
+    return written>0 && (size_t)written<track_cap;
 }

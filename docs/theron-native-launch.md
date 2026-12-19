@@ -308,8 +308,13 @@ body. JP and US tests exercise the read calls with original media.
 The native session owns the power machine, live device clocks, scanout and
 physical input port. It accepts authenticated Track 02 and Track 19 data and
 the resolved disc TOC. A JP CUE or US CloneCD descriptor and IMG can bind
-original CD audio. The US CloneCD TOC includes the final 150 sectors absent
-from the older CUE test layout.
+original CD audio. An explicitly selected US CCD binds its own IMG and SUB,
+including case variants of the sidecar extensions. The launcher rejects
+invalid companions and regional mismatches before looking for sibling media.
+The US CloneCD TOC includes the final 150 sectors absent from the older CUE
+test layout. The [explicit CloneCD verifier](../scripts/verify_theron_explicit_clonecd.py)
+uses original ZIP members in Linux memory files and requires a task scratch
+directory through `--scratch`.
 
 The HuC6280 PSG consumes live register writes and mixes its six channels at
 the host sample rate. Register events retain their master-clock timestamps
