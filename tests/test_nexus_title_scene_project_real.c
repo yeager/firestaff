@@ -3585,6 +3585,10 @@ int main(int argc, char **argv)
                                                                 &host_title, &host, &verified_scene,
                                                                 ram, 0x100000U, 1) ||
                                                             !nexus_v1_title_host_pose_from_work_ram(&host) ||
+                                                            !nexus_v1_title_host_initial_pose(&host,
+                                                                ((uint32_t)ram[0x4be2c] << 24) |
+                                                                ((uint32_t)ram[0x4be2d] << 16) |
+                                                                ((uint32_t)ram[0x4be2e] << 8) | ram[0x4be2f]) ||
                                                             memcmp(host.position, camera.origin_translation,
                                                                 sizeof(host.position)) ||
                                                             memcmp(host.angles, camera.angles,
@@ -3600,6 +3604,14 @@ int main(int argc, char **argv)
                                                             int32_t position[3];
                                                             const Nexus_V1_TitleSceneRenderInput *bound = host.scene;
                                                             memcpy(position, host.position, sizeof(position));
+                                                            if (nexus_v1_title_host_initial_pose(&host, 2) ||
+                                                                memcmp(position, host.position, sizeof(position)))
+                                                                return 211;
+                                                            ram[0x64546U] ^= 1;
+                                                            if (nexus_v1_title_host_initial_pose(&host, 1) ||
+                                                                memcmp(position, host.position, sizeof(position)))
+                                                                return 212;
+                                                            ram[0x64546U] ^= 1;
                                                             host.scene = &scene;
                                                             if (nexus_v1_title_host_pose_from_work_ram(&host) ||
                                                                 memcmp(position, host.position, sizeof(position)))

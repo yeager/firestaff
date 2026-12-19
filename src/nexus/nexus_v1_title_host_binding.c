@@ -46,6 +46,24 @@ int nexus_v1_title_host_bind_from_work_ram(Nexus_TitleScreen *title,
     return 1;
 }
 
+int nexus_v1_title_host_initial_pose(Nexus_V1_TitleHostBinding *host, uint32_t entry_state)
+{
+    const Nexus_V1_TitleSceneRenderInput *scene;
+    const uint8_t *ram;
+    Nexus_V1_SceneCamera pose;
+    if (!host || !host->verified_scene || !(scene = host->scene) ||
+        scene != &host->verified_scene->scene || !scene->work_ram_scene_verified ||
+        scene->work_ram_size != 0x100000u || !(ram = scene->work_ram_high) ||
+        ram[0x6460c] || ram[0x6460d] || ram[0x6460e] || ram[0x6460f] ||
+        !nexus_v1_title_camera_initial_pose(host->dm, host->dm_size, entry_state,
+            ram, scene->work_ram_size, 1, &host->camera, &pose)) return 0;
+    memcpy(host->position, pose.origin_translation, sizeof(host->position));
+    memcpy(host->angles, pose.angles, sizeof(host->angles));
+    host->height_offset = 0;
+    host->vertical_step = 0;
+    return 1;
+}
+
 int nexus_v1_title_host_pose_from_work_ram(Nexus_V1_TitleHostBinding *host)
 {
     const Nexus_V1_TitleSceneRenderInput *scene;

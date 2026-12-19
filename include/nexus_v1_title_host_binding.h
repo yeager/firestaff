@@ -46,6 +46,10 @@ int nexus_v1_title_host_bind_from_work_ram(Nexus_TitleScreen *title,
  * this path. Failure leaves the host unchanged. */
 int nexus_v1_title_host_pose_from_work_ram(Nexus_V1_TitleHostBinding *host);
 
+/* Initialize the host pose from the verified completed zero-mode setup.
+ * entry_state must be the value read by the initial source branch. */
+int nexus_v1_title_host_initial_pose(Nexus_V1_TitleHostBinding *host, uint32_t entry_state);
+
 /* Render through the source scene adapter. Failure leaves RGBA, camera and
  * window unchanged. The caller owns publication and scene advancement. */
 int nexus_v1_title_host_render(Nexus_TitleScreen const *title,

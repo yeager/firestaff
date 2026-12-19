@@ -1,4 +1,6 @@
 #include "nexus_v1_title_camera_seed.h"
+#include "nexus_v1_title_initial_angle.h"
+#include "nexus_v1_title_scene_initial.h"
 #include <limits.h>
 
 static uint16_t camera_word(const uint8_t *p)
@@ -56,4 +58,26 @@ int nexus_v1_title_camera_seed(const uint8_t *ram, size_t size, int verified,
     result.order = 0; /* R7 at 06010d36, stored at 060893b2. */
     *output = result;
     return 1;
+}
+
+int nexus_v1_title_camera_initial_pose(const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, const uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneCamera *previous, Nexus_V1_SceneCamera *output)
+{
+    Nexus_V1_TitleInitialPosePointers pointers;
+    const uint8_t *source;
+    uint32_t mode;
+    uint16_t angle;
+    if (!verified || !ram || size != 0x100000u || !previous || !output ||
+        !nexus_v1_title_initial_mode(dm, dm_size, entry_state, &mode) ||
+        !nexus_v1_title_initial_angle(dm, dm_size, mode, &angle) ||
+        !nexus_v1_title_initial_pose_pointers(dm, dm_size, &pointers) ||
+        camera_long(ram + 0x64568) != pointers.source ||
+        camera_long(ram + 0x6455c) != pointers.pose ||
+        camera_long(ram + 0x64560) != pointers.angle_target ||
+        camera_long(ram + 0x64564) != pointers.height ||
+        camera_word(ram + 0x64546) != angle) return 0;
+    source = camera_pointer(ram, pointers.source, 18);
+    if (!source || camera_word(source + 16) != angle) return 0;
+    return nexus_v1_title_camera_seed(ram, size, verified, previous, output);
 }
