@@ -1922,6 +1922,9 @@ south, the test finds a draw trace for `0x2402` but no click target on its
 square. From map 26 `(2,7)` facing east, it finds a draw trace and an opaque
 click target for `0x1495`. This extends the two creature cases across the
 front-square projection without proving arbitrary front-square overlaps.
+Drawing each adjacent pose again without advancing the tick keeps the exact
+item trace and blocked/allowed opaque click result, with the held item
+unchanged. CAII timer-word identity is not exposed by this test.
 
 This verifies two test-selected original DOS poses and the cited source
 rule. It does not establish natural traversal, every AI exception or

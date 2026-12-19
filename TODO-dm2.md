@@ -4749,9 +4749,10 @@ New Game test proves one grounded block and one floating admission from
 test-selected same-square and adjacent-floor poses; see DONE-dm2.md. It does
 not prove natural navigation, saved games, every AI flag/5x5 position,
 other front-square creature overlaps, creature-associated item zones, or
-non-DOS editions. The runtime
-query mutates the source CAII timer word through 5x5-position lookup, so
-render order and repeated-frame postconditions also need coverage.
+non-DOS editions. The runtime query mutates the source CAII timer word
+through 5x5-position lookup. Two unchanged-tick frames retain the expected
+DOS click outcomes, but exact CAII timer-word and longer tick/render order
+postconditions remain unverified.
 
 A read-only census found six additional mixed DB4/item squares: map 20
 `(5,5)` and `(16,4)`, map 39 `(21,8)`, map 40 `(11,9)`, map 42 `(12,3)`,
