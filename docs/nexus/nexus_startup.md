@@ -3614,7 +3614,8 @@ The title loader retains the authenticated `TITLE.CG` member alongside the
 regional `TITLE.BIN`. Both cached and uncached load paths own and release
 their copy. The host menu and Configuration renderers use it when the
 caller has supplied no separate `TITLE.CG` span. The real-data loader test
-accepts `FIRESTAFF_NEXUS_DATA_DIR` pointing to the Japanese extracted files.
+accepts `FIRESTAFF_NEXUS_JAPANESE_TITLE_DATA_DIR` pointing to the Japanese
+extracted files.
 
 The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
 and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.

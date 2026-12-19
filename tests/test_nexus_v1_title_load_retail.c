@@ -7,7 +7,7 @@
 
 int main(int argc, char **argv)
 {
-    const char *root = argc == 2 ? argv[1] : getenv("FIRESTAFF_NEXUS_DATA_DIR");
+    const char *root = argc == 2 ? argv[1] : getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_DATA_DIR");
     Nexus_V1_Engine *engine;
     Nexus_TitleScreen first = {0}, cached = {0};
     int result = 1;
