@@ -1211,3 +1211,11 @@ unverified.
 An explicit `--save` may select a structurally valid empty Theron backup
 RAM directory. The game determines whether a campaign can be continued.
 Malformed directories are rejected and the supplied file is left unchanged.
+
+Native BRAM persistence uses the last closed backup-latch transaction.
+An in-progress write remains in guest memory until the latch closes, including
+across the power-on to stage-two handoff. Closing the application during a
+later open transaction retains the previous committed image.
+
+An explicit `--save` path may also be new. The guest initializes its
+physical backup RAM and the host creates the file after a committed write.

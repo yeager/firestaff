@@ -1114,8 +1114,12 @@ static void check_selector11(FILE *f)
     assert(cd[bank80+0x1946]==0x44 && cd[bank80+0x1947]==0xd9);
     const uint8_t caller[]={0x20,0x29,0x57,0x4c,0xf9,0x40};
     memcpy(cd+bank80+0x66e,caller,sizeof caller);
-    const uint8_t interrupted[]={0x6d,0xf5,0xff};
-    memcpy(cd+bank69+0x60,interrupted,sizeof interrupted);
+    /* The source saves and restores a variable stream pointer at $4297. */
+    unsigned save=1226u*2048u+326u+(0x4297u-0x5946u);
+    for (unsigned i=0;i<12u;i++,save++) {
+        assert(!fseek(f,(long)(save/2048u)*2352+16+save%2048u,SEEK_SET));
+        assert(fread(cd+bank80+0x297+i,1,1,f)==1);
+    }
     cd[bank69+0x31f]=0x57;
     const uint8_t stack[]={0x79,0xec,0x5a,0x57,0x79,0x3a,0x70,0x46,
         0xbc,0x42,0x9c,0x42,0x60,0x80,0x00};
@@ -1133,7 +1137,7 @@ static void check_selector11(FILE *f)
     TheronV1ColdCpu initial={.pc=0x5946,.sp=0xf1,.p=0,.a=0x79,.x=0x16,.y=1};
     TheronV1ColdCpu cpu=initial;
     unsigned cycles=0;
-    static const unsigned fixed[]={2,3,6,7,8,9,10,11,12};
+    static const unsigned fixed[]={2,3,6,7,8,9,10,11};
     for (unsigned j=0;j<sizeof fixed/sizeof fixed[0];j++) {
         unsigned i=fixed[j];
         ram[0x1f2+i]^=1; cpu=initial;
@@ -1144,6 +1148,13 @@ static void check_selector11(FILE *f)
     cd[bank80+0x1947]^=1; cpu=initial;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
     cd[bank80+0x1947]^=1;
+    /* The saved $1C/$1D word is data and need not equal $8060. */
+    ram[0x1feu]=0x23; ram[0x1ffu]=0x71; cpu=initial;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    ram[0x1feu]=0x60; ram[0x1ffu]=0x80;
+    cd[bank80+0x297]^=1; cpu=initial;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    cd[bank80+0x297]^=1;
     cpu=initial;
     unsigned steps=0;
     while(cpu.pc!=0x5984 && steps++<100) {

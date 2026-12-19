@@ -96,6 +96,9 @@ bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *,int16_t dx,int16_t
     uint8_t buttons,bool focused);
 /* Mix scheduled stereo into an existing interleaved S16 host buffer. */
 size_t theron_v1_native_frontend_mix(TheronV1NativeFrontend *,int16_t *,size_t frames);
+/* Last complete backup-latch transaction, never an in-progress write. */
+bool theron_v1_native_frontend_committed_bram(const TheronV1NativeFrontend *,
+    uint8_t *out,size_t size);
 /* Number of live guest PSG writes observed since power-on. */
 uint64_t theron_v1_native_frontend_psg_writes(const TheronV1NativeFrontend *);
 uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);

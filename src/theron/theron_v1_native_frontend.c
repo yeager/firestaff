@@ -24,6 +24,7 @@ struct TheronV1NativeFrontend {
     TheronV1AdpcmSchedule audio;
     TheronV1Psg psg;
     TheronV1SceneColdBusStorage storage;
+    uint8_t committed_backup[THERON_COLD_BUS_BACKUP_BYTES];
     PsgEvent *psg_events;
     unsigned psg_head,psg_count;
     uint64_t psg_clock,sample_tick,sample_fraction,psg_writes;
@@ -167,6 +168,8 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
         !theron_v1_adpcm_schedule_init(&s->audio,c->audio_rate) ||
         !theron_v1_native_power_on_bind(&s->power,&storage,&s->cd,&s->display,
             &s->vce,&s->control,&s->audio,scan_event,s) ||
+        !theron_v1_scene_cold_bus_track_backup(&s->power.bus,
+            s->committed_backup,sizeof s->committed_backup) ||
         !theron_v1_native_power_on_attach_timer(&s->power,&s->timer) ||
         !theron_v1_native_power_machine_bind(&s->machine,&s->power) ||
         (c->direct_start && !theron_v1_native_power_machine_enable_direct_start(&s->machine)))
@@ -521,6 +524,14 @@ bool theron_v1_native_frontend_next_frame(TheronV1NativeFrontend *s)
         }
         s->scan=true;
     }
+    return true;
+}
+
+bool theron_v1_native_frontend_committed_bram(const TheronV1NativeFrontend *s,
+    uint8_t *out,size_t size)
+{
+    if (!s || !out || size!=sizeof s->committed_backup) return false;
+    memcpy(out,s->committed_backup,size);
     return true;
 }
 

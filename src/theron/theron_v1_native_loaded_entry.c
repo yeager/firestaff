@@ -3356,25 +3356,13 @@ static bool loaded_item_parent_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
     if (b && b->mpr[3]==0x81 && b->mpr[4]==0x84)
         return dir_frame(b,sp,depth+4u,0x8326) &&
             dir_frame(b,sp,depth+6u,0x8023) && dir_frame(b,sp,depth+8u,0x4013);
-    if (!b || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
-        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
-        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
-        !dir_frame(b,sp,depth+4u,0x4670) || !dir_frame(b,sp,depth+6u,0x42bc) ||
-        !dir_frame(b,sp,depth+8u,0x429c) || !dir_frame(b,sp,depth+10u,0x8060))
-        return false;
-    uint8_t v,lo,hi,p;
-    return theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+depth+13u)),&p) &&
-        !(p&0x28u) &&
-        theron_v1_scene_cold_bus_read(b,0x466e,&v) && v==0x20 &&
-        theron_v1_scene_cold_bus_read(b,0x466f,&lo) &&
-        theron_v1_scene_cold_bus_read(b,0x4670,&hi) &&
-        (uint16_t)(lo|((uint16_t)hi<<8))==(jp ? 0x5729 : 0x56af) &&
-        theron_v1_scene_cold_bus_read(b,0x4671,&v) && v==0x4c &&
-        theron_v1_scene_cold_bus_read(b,0x4672,&v) && v==0xf9 &&
-        theron_v1_scene_cold_bus_read(b,0x4673,&v) && v==0x40 &&
-        theron_v1_scene_cold_bus_read(b,0x8060,&v) && v==0x6d &&
-        theron_v1_scene_cold_bus_read(b,0x8061,&v) && v==0xf5 &&
-        theron_v1_scene_cold_bus_read(b,0x8062,&v) && v==0xff;
+    /* $4297/$429A push the stream pointer beneath the $429C return.
+     * The saved word is data and may change with the active stream. */
+    static const uint8_t save_restore[]={0x48,0xa5,0x1d,0x48,0x44,0x09,
+        0x68,0x85,0x1d,0x68,0x85,0x1c};
+    return loaded_loop_mapping(b) && b->mpr[3]==0x68 &&
+        loaded_cd_code_matches(b,0x4297,save_restore,sizeof save_restore) &&
+        loaded_loop_outer(b,sp,depth+4u,jp ? 0x5729 : 0x56af);
 }
 static bool loaded_item_copy_parent(TheronV1SceneColdMappedBus *b,uint8_t sp,
     unsigned depth,bool jp)

@@ -62,12 +62,15 @@ static uint8_t *m11_theron_native_load(const char *path,size_t *size)
 static void m11_theron_native_save(M11_TheronNativeOwner *o,bool closing)
 {
     if (!o || !o->backup_ready || !o->backup) return;
+    uint8_t committed[THERON_NATIVE_BRAM_BYTES];
+    if (!theron_v1_native_frontend_committed_bram(o->session,committed,sizeof committed))
+        return;
     uint64_t now=SDL_GetTicksNS();
-    if (memcmp(o->observed_backup,o->backup,THERON_NATIVE_BRAM_BYTES)) {
-        memcpy(o->observed_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
+    if (memcmp(o->observed_backup,committed,THERON_NATIVE_BRAM_BYTES)) {
+        memcpy(o->observed_backup,committed,THERON_NATIVE_BRAM_BYTES);
         o->backup_changed_ns=now;
     }
-    if (!memcmp(o->saved_backup,o->backup,THERON_NATIVE_BRAM_BYTES) ||
+    if (!memcmp(o->saved_backup,committed,THERON_NATIVE_BRAM_BYTES) ||
         (!closing && (now-o->backup_changed_ns<UINT64_C(1000000000) ||
          (o->backup_attempt_ns && now-o->backup_attempt_ns<UINT64_C(1000000000))))) return;
     o->backup_attempt_ns=now;
@@ -75,11 +78,11 @@ static void m11_theron_native_save(M11_TheronNativeOwner *o,bool closing)
     bool exists=false;
     if (!theron_v1_native_bram_load(o->save_path,disk,&exists) ||
         exists!=o->backup_exists || (exists && memcmp(disk,o->saved_backup,sizeof disk)) ||
-        !theron_v1_native_bram_store(o->save_path,o->backup)) {
+        !theron_v1_native_bram_store(o->save_path,committed)) {
         fprintf(stderr,"Theron: could not safely save backup RAM\n");
         return;
     }
-    memcpy(o->saved_backup,o->backup,THERON_NATIVE_BRAM_BYTES);
+    memcpy(o->saved_backup,committed,THERON_NATIVE_BRAM_BYTES);
     o->backup_exists=true;
 }
 static void m11_theron_native_close(M11_TheronNativeOwner *o)
@@ -212,9 +215,9 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     o->backup_lock=theron_v1_native_bram_lock(o->save_path);
     if (!o->backup_lock ||
         !theron_v1_native_bram_load(o->save_path,o->backup,&o->backup_exists)) goto fail;
-    if (save_path && *save_path) {
+    if (save_path && *save_path && o->backup_exists) {
         Theron_V1PceBramReceipt receipt;
-        if (!o->backup_exists || theron_v1_pce_bram_classify(o->backup,
+        if (theron_v1_pce_bram_classify(o->backup,
                 THERON_NATIVE_BRAM_BYTES,&receipt)!=THERON_V1_PCE_BRAM_READY ||
             !receipt.save_record_layout_proven || !receipt.selected_slot_layout_proven ||
             !receipt.save_body_layout_proven ||

@@ -15251,3 +15251,10 @@ still required to establish the next boundary.
 Explicit native BRAM selection accepts the authenticated empty JP directory
 while retaining structural checks for populated records. The JP empty and
 US populated CLI tests passed on trv2, including malformed-file rejection.
+
+The mapped item caller now treats the saved stream pointer as data and
+checks the original pointer save/restore instructions and enclosing frames.
+The native host persists the backup RAM snapshot taken when the hardware
+latch closes, preserving the previous snapshot during an interrupted write.
+A new explicit native `--save` path may be initialized by the guest.
+Existing explicit files still require a valid Theron directory.

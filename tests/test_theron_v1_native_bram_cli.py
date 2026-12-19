@@ -38,6 +38,16 @@ def main():
         if run.returncode or "theron-native-session active=1" not in run.stdout:
             print(run.stdout[-8000:], file=sys.stderr)
             return 1
+        # A new explicit path starts with uninitialized physical backup RAM.
+        # Only the guest may create a directory and persist it.
+        fresh = home / "new.bram"
+        command[command.index("--save") + 1] = str(fresh)
+        run = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=30, check=False)
+        if (run.returncode or "theron-native-session active=1" not in run.stdout or
+                (fresh.exists() and fresh.stat().st_size != len(original))):
+            print(run.stdout[-8000:], file=sys.stderr)
+            return 1
         # The original JP empty directory is valid physical BRAM even
         # though it has no restorable campaign. The game owns Continue.
         if region == "jp":
