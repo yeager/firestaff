@@ -28,6 +28,7 @@
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_perform_move.h"
 #include "dm2_v1_pressure_plate.h"
+#include "dm2_v1_push_pull_pending.h"
 #include "dm2_v1_shop_price.h"
 #include "dm2_v1_item_ops_pc34_compat.h"
 #include "dm2_v1_record_ops_pc34_compat.h"
@@ -423,6 +424,18 @@ struct DM2_V1_RuntimeState {
     uint16_t source_push_pull_creature;
     int16_t source_push_pull_map_x;
     int16_t source_push_pull_map_y;
+    int16_t source_push_pull_party_x;
+    int16_t source_push_pull_party_y;
+    int16_t source_push_pull_party_dir;
+    int16_t source_push_pull_party_absdir;
+    int16_t source_push_pull_level;
+    int source_push_pull_execution_active;
+    uint16_t source_push_pull_execution_creature;
+    int16_t source_push_pull_execution_from_x;
+    int16_t source_push_pull_execution_from_y;
+    int16_t source_push_pull_execution_level;
+    int16_t source_push_pull_execution_command;
+    DM2_V1_PushPullPending source_push_pull_pending;
     DM2_V1_WeatherTimerReceipt last_weather_timer_receipt;
     /* DM2-003: DM2-owned source-order timer queue + dispatcher receipt.
      * Every DM2 timer routes through dm2_v1_proceed_timers
@@ -543,6 +556,19 @@ struct DM2_V1_RuntimeState {
     void (*cdda_stop_cb)(void *ctx);
     void *cdda_cb_ctx;
 };
+
+/* SKWINSPX/src/v5/startend.cpp::DM2_GAME_LOOP (853-865) and
+ * SKWINDOS/dm2byf.cpp::SKW_GAME_LOOP (6185-6191) clear v1e025c when the
+ * party loads a new map. Timer handlers also change the active record map;
+ * those temporary map changes must leave the party countdown intact. */
+static void dm2_runtime_cancel_pending_on_party_map_change(
+    DM2_V1_RuntimeState *rt, int destination_map)
+{
+    if (rt && rt->source_push_pull_pending.active &&
+        rt->source_push_pull_pending.map != destination_map)
+        memset(&rt->source_push_pull_pending, 0,
+               sizeof(rt->source_push_pull_pending));
+}
 
 typedef struct {
     DM2_V1_RuntimeState *runtime;
@@ -761,6 +787,8 @@ static int dm2_runtime_apply_entered_db1_teleporter(
     if (!dm2_v1_db1_teleporter_transition_live(
             dungeon, &live_record, level, x, y, &transition))
         return 0;
+    dm2_runtime_cancel_pending_on_party_map_change(
+        rt, transition.destination_map);
     gs->current_level = transition.destination_map;
     gs->party_x = transition.destination_x;
     gs->party_y = transition.destination_y;
@@ -4934,6 +4962,8 @@ static void dm2_runtime_apply_trigger_event(DM2_V1_RuntimeState *rt,
             }
             break;
         case DM2_TRIGGER_TARGET_TELEPORT_PARTY:
+            dm2_runtime_cancel_pending_on_party_map_change(
+                rt, event->target_level);
             gs->current_level = event->target_level;
             gs->party_x = event->target_x;
             gs->party_y = event->target_y;
@@ -5131,6 +5161,8 @@ static void dm2_runtime_refresh_g1_map0_teleporter_transition(
         } else {
             candidate.transition_applied = 1;
             candidate.sound_requested = teleporter->sound != 0;
+            dm2_runtime_cancel_pending_on_party_map_change(
+                rt, candidate.resolved_destination_map);
             state->current_level = candidate.resolved_destination_map;
             state->party_x = teleporter->destination_x;
             state->party_y = teleporter->destination_y;
@@ -6775,6 +6807,10 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     }
 
     memset(&rt->session_snapshot, 0, sizeof(rt->session_snapshot));
+    /* A new GAME_LOAD owner invalidates any pending transaction from the
+     * previous party/map, even when it reuses this runtime instance. */
+    memset(&rt->source_push_pull_pending, 0,
+           sizeof(rt->source_push_pull_pending));
     rt->source_party = candidate->party;
     memset(rt->source_command_hand, 0, sizeof(rt->source_command_hand));
     for (int hero = 0; hero < DM2_MAX_HEROES; ++hero) {
@@ -7639,6 +7675,7 @@ static void dm2_runtime_append_creature_sprite(
     int depth)
 {
     DM2_CreatureSprite *dst;
+    uint32_t source_material_hash = 0u;
 
     if (!viewport || !material) return;
     if (viewport->creature_count >= DM2_MAX_CREATURES_PER_SQ) return;
@@ -7653,6 +7690,13 @@ static void dm2_runtime_append_creature_sprite(
     dst->object_id = material->object_id;
     dst->map_x = (int16_t)material->x;
     dst->map_y = (int16_t)material->y;
+    /* A DB4 creature sprite is click-owned only when its source G1
+     * CREATURES/type/F9 receipt has a complete identity. The render plan
+     * later revalidates the same material against the decoded pixels. */
+    dst->source_material_proven =
+        (uint8_t)dm2_v1_g1_creature_map_chip_material_identity(
+            material, &source_material_hash);
+    dst->source_material_hash = source_material_hash;
     dst->frame_index = 0;
     dst->source_info_slot = material->info_slot;
     dst->source_animation_sequence = material->animation_sequence;
@@ -15355,6 +15399,7 @@ static void dm2_runtime_repeat_hand_commands(DM2_V1_RuntimeState *rt)
  *         skproject/SKULLWIN/c_render.cpp — projectile draw dispatch
  */
 static void dm2_runtime_update_mana_tick(DM2_V1_RuntimeState *rt);
+static void dm2_runtime_tick_pending_push_pull(DM2_V1_RuntimeState *rt);
 
 void dm2_v1_runtime_tick(void) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -15536,6 +15581,11 @@ void dm2_v1_runtime_tick(void) {
         rt->light_check_pending = 0;
         dm2_runtime_refresh_gdat_scene_control(rt);
     }
+
+    /* SKProject v5 startend.cpp (900-907) reenters PERFORM_MOVE after timer
+     * processing when the saved countdown reaches one. A timer may have
+     * invalidated the pending creature or party pose on this same tick. */
+    dm2_runtime_tick_pending_push_pull(rt);
 
     /* SKWINDOS/dm2byf.cpp::SKW_2759_12e6 and
      * SKWINSPX/src/v5/startend.cpp::DM2_2759_12e6 run after the event loop
@@ -21456,6 +21506,11 @@ int dm2_v1_runtime_arm_push_pull_target(int target_index)
     rt->source_push_pull_creature = (uint16_t)current;
     rt->source_push_pull_map_x = target->map_x;
     rt->source_push_pull_map_y = target->map_y;
+    rt->source_push_pull_party_x = game->party_x;
+    rt->source_push_pull_party_y = game->party_y;
+    rt->source_push_pull_party_dir = game->party_dir & 3;
+    rt->source_push_pull_party_absdir = rt->source_party.absdir & 3;
+    rt->source_push_pull_level = (int16_t)rt->dungeon_level;
     return 1;
 }
 
@@ -21485,6 +21540,19 @@ int dm2_v1_runtime_push_pull_active(void)
     return g_dm2_runtime.source_push_pull_active != 0;
 }
 
+int dm2_v1_runtime_push_pull_has_selected_arrow(void)
+{
+    return g_dm2_runtime.source_push_pull_active &&
+        g_dm2_runtime.source_push_pull_selected_arrow >= 0 &&
+        g_dm2_runtime.source_push_pull_selected_arrow < 6;
+}
+
+int dm2_v1_runtime_push_pull_selected_arrow(void)
+{
+    return g_dm2_runtime.source_push_pull_active
+        ? g_dm2_runtime.source_push_pull_selected_arrow : -1;
+}
+
 void dm2_v1_runtime_cancel_push_pull(void)
 {
     g_dm2_runtime.source_push_pull_active = 0;
@@ -21492,6 +21560,12 @@ void dm2_v1_runtime_cancel_push_pull(void)
     g_dm2_runtime.source_push_pull_creature = 0xffffu;
     g_dm2_runtime.source_push_pull_map_x = -1;
     g_dm2_runtime.source_push_pull_map_y = -1;
+    g_dm2_runtime.source_push_pull_party_x = -1;
+    g_dm2_runtime.source_push_pull_party_y = -1;
+    g_dm2_runtime.source_push_pull_party_dir = -1;
+    g_dm2_runtime.source_push_pull_party_absdir = -1;
+    g_dm2_runtime.source_push_pull_level = -1;
+    g_dm2_runtime.source_push_pull_execution_active = 0;
 }
 
 int dm2_v1_runtime_press_door_button(int target_index)
@@ -23770,13 +23844,42 @@ static int dm2_runtime_platform_uses_dos_walk_delay(
 
 /* c_move.cpp::DM2_PERFORM_MOVE obtains the walk delay before it resolves the
  * target square.  The loaded c_party/c_hero state is therefore the owner of
- * this calculation, including the one source RNG draw made by a strength
- * enchantment.  `savegamewpc.weight` is the item currently carried by the
+ * this calculation, including its source RNG draw for a strength
+ * enchantment. The later stamina pass calls get_max_load again and may draw
+ * again. `savegamewpc.weight` is the item currently carried by the
  * event hero; Firestaff's leader-hand record resolves that exact weight
  * through the mounted source record/GDAT owners. */
+/* SKProject v5 skgdtqdb.cpp::DM2_CALC_PLAYER_WALK_DELAY (2177-2191)
+ * and skmove.cpp::DM2_PERFORM_MOVE (380-393) call get_max_load separately.
+ * DOS SKWINDOS/dm2byf.cpp::SKW_PERFORM_MOVE (5959-5967, 6048) does the
+ * same, but its ability query mutates the aura byte on the first call. */
+static int dm2_runtime_source_hero_max_load(DM2_V1_RuntimeState *rt,
+                                            DM2_V1_Hero *hero,
+                                            int16_t *out_max_load)
+{
+    int16_t source_rand = 0;
+    if (!rt || !hero || !out_max_load) return 0;
+    if (hero->ench_power != 0 && hero->ench_aura >= 3 &&
+        hero->ench_aura <= 6 &&
+        hero->ench_aura - 2 == DM2_ABILITY_STRENGTH) {
+        int16_t cap = (int16_t)((((hero->ench_power > 100 ? 100 :
+                                  hero->ench_power) *
+                                 hero->ability[DM2_ABILITY_STRENGTH]
+                                              [DM2_CUR]) >> 7) + 1);
+        DM2_V1_RandomState rng;
+        if (cap <= 0) return 0;
+        rng.state = rt->session_rng.random;
+        source_rand = dm2_v1_rand16(&rng, cap);
+        rt->session_rng.random = rng.state;
+    }
+    *out_max_load = dm2_runtime_platform_uses_dos_walk_delay(rt)
+        ? dm2_v1_hero_get_max_load_dos_raw(hero, source_rand)
+        : dm2_v1_hero_get_max_load_raw(hero, source_rand);
+    return *out_max_load > 0;
+}
+
 static int dm2_runtime_source_party_walk_delay(DM2_V1_RuntimeState *rt,
                                                 int *out_delay,
-                                                int16_t out_max_load[4],
                                                 int16_t out_player_weight[4])
 {
     const DM2_V1_AssetLoader *loader;
@@ -23784,7 +23887,6 @@ static int dm2_runtime_source_party_walk_delay(DM2_V1_RuntimeState *rt,
     int hand_weight = 0;
     int party_delay = 1;
 
-    if (out_max_load) memset(out_max_load, 0, sizeof(int16_t) * 4u);
     if (out_player_weight)
         memset(out_player_weight, 0, sizeof(int16_t) * 4u);
     if (!rt || !out_delay || !rt->source_party_valid ||
@@ -23814,39 +23916,31 @@ static int dm2_runtime_source_party_walk_delay(DM2_V1_RuntimeState *rt,
 
     for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
         DM2_V1_Hero *hero = &rt->source_party.hero[i];
-        int16_t source_rand = 0;
         int16_t max_load;
 
-        /* c_hero::get_adj_ability1 calls DM2_RAND16 only for the matching
-         * active enchantment. Keep that draw on the shared session c_random
-         * stream. */
-        if (hero->ench_power != 0 && hero->ench_aura >= 3 &&
-            hero->ench_aura <= 6 &&
-            hero->ench_aura - 2 == DM2_ABILITY_STRENGTH) {
-            int16_t cap = (int16_t)((((hero->ench_power > 100 ? 100 :
-                                      hero->ench_power) *
-                                     hero->ability[DM2_ABILITY_STRENGTH]
-                                                   [DM2_CUR]) >> 7) + 1);
-            DM2_V1_RandomState rng;
-            if (cap <= 0) return 0;
-            rng.state = rt->session_rng.random;
-            source_rand = dm2_v1_rand16(&rng, cap);
-            rt->session_rng.random = rng.state;
+        if (hero->curHP == 0) continue;
+        /* Aura of Speed returns from DM2_CALC_PLAYER_WALK_DELAY before its
+         * get_max_load call; the later stamina pass still calls it. */
+        if (rt->source_aura_of_speed == 0u) {
+            int load_ok = dm2_runtime_source_hero_max_load(
+                rt, hero, &max_load);
+            if (dm2_runtime_platform_uses_dos_walk_delay(rt))
+                dm2_runtime_copy_source_hero_to_snapshot(
+                    &rt->session_snapshot, i, hero);
+            if (!load_ok) return 0;
         }
-        max_load = dm2_v1_hero_get_max_load_raw(hero, source_rand);
-        if (max_load <= 0 || hero->weight < 0 ||
+        if (hero->weight < 0 ||
             (i == event_hero && hero->weight > INT16_MAX - hand_weight)) {
             return 0;
         }
-        if (out_max_load) out_max_load[i] = max_load;
         if (out_player_weight) {
-            int weight = hero->curHP != 0 ? hero->weight : 0;
-            if (hero->curHP != 0 && i == event_hero)
+            int weight = hero->weight;
+            if (i == event_hero)
                 weight += hand_weight;
             if (weight < 0 || weight > INT16_MAX) return 0;
             out_player_weight[i] = (int16_t)weight;
         }
-        if (hero->curHP != 0) {
+        if (rt->source_aura_of_speed == 0u) {
             int32_t delay = 1;
             int calc_ok = dm2_runtime_platform_uses_dos_walk_delay(rt)
                 ? dm2_v1_skproject_calc_player_walk_delay_dos(
@@ -24187,7 +24281,10 @@ stamina_tick:
     }
 }
 
-int dm2_v1_runtime_move(int dir) {
+static int dm2_runtime_move_internal(int dir, int commit_facing,
+                                      int source_reentry,
+                                      int precomputed_walk_delay,
+                                      const int16_t *precomputed_weights) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_GameState *gs;
     DM2_V1_PerformMoveRequest move_request;
@@ -24222,8 +24319,8 @@ int dm2_v1_runtime_move(int dir) {
     int old_y = gs->party_y;
     int old_dir = gs->party_dir;
 
-    if (!dm2_v1_runtime_can_move() ||
-        !dm2_runtime_source_move_admitted(rt, dir)) {
+    if (!source_reentry && (!dm2_v1_runtime_can_move() ||
+        !dm2_runtime_source_move_admitted(rt, dir))) {
         memset(&move_request, 0, sizeof(move_request));
         move_request.runtime_ready = 1;
         move_request.can_move = 0;
@@ -24242,17 +24339,20 @@ int dm2_v1_runtime_move(int dir) {
      * same even if a later wall/door/creature branch rejects the step: a
      * matching strength enchantment has already consumed its source RNG draw
      * at this point in the original routine. */
-    if (rt->source_movement_valid &&
-        !dm2_runtime_source_party_walk_delay(
-            rt, &source_walk_delay, movement_max_load,
-            movement_player_weight)) {
-        return -1;
+    if (rt->source_movement_valid) {
+        if (precomputed_walk_delay > 0 && precomputed_weights) {
+            source_walk_delay = precomputed_walk_delay;
+            memcpy(movement_player_weight, precomputed_weights,
+                   sizeof(movement_player_weight));
+        } else if (!dm2_runtime_source_party_walk_delay(
+                       rt, &source_walk_delay, movement_player_weight)) {
+            return -1;
+        }
     }
 
-    /* c_move.cpp::DM2_PERFORM_MOVE drains stamina before classifying the
-     * target square, including attempts that will hit a wall/door/creature.
-     * Reuse the same authenticated max-load and event-hand weight inputs as
-     * the walk-delay calculation so an enchantment RNG draw is not repeated. */
+    /* SKProject v5 skmove.cpp::DM2_PERFORM_MOVE (380-393) obtains each
+     * living hero's max load again while draining stamina, before target
+     * classification. DOS may have consumed its aura on the first query. */
     if (rt->source_movement_valid && rt->source_party_valid) {
         for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
             DM2_V1_Hero *hero = &rt->source_party.hero[i];
@@ -24263,6 +24363,8 @@ int dm2_v1_runtime_move(int dir) {
             DM2_RuntimeStaminaContext stamina_context;
             DM2_V1_StaminaCallbacks stamina_callbacks;
             if (hero->curHP == 0) continue;
+            if (!dm2_runtime_source_hero_max_load(
+                    rt, hero, &movement_max_load[i])) return -1;
             if (movement_max_load[i] <= 0 ||
                 movement_player_weight[i] < 0) return -1;
             cost = (3u * (uint32_t)movement_player_weight[i]) /
@@ -24292,6 +24394,8 @@ int dm2_v1_runtime_move(int dir) {
                     ? (int32_t)flag_bits : (int32_t)flag_bits - 65536;
                 hero->heroflag = (int16_t)signed_flag;
             }
+            dm2_runtime_copy_source_hero_to_snapshot(
+                &rt->session_snapshot, i, hero);
         }
     }
 
@@ -24383,16 +24487,25 @@ int dm2_v1_runtime_move(int dir) {
                 int16_t creature = dm2_v1_get_creature_at(
                     &rt->record_pools, dd, target_map, nx, ny);
                 if (creature != DM2_V1_RECORD_HANDLE_NULL) {
+                    int pending_push_pull =
+                        rt->source_push_pull_execution_active &&
+                        (uint16_t)creature ==
+                            rt->source_push_pull_execution_creature &&
+                        target_map == rt->source_push_pull_execution_level &&
+                        nx == rt->source_push_pull_execution_from_x &&
+                        ny == rt->source_push_pull_execution_from_y &&
+                        rt->source_push_pull_execution_command != 3;
                     /* A source attack consumes the move attempt.  A miss is
                      * still a blocked step; only the creature-side owner is
                      * allowed to change DB4/CAII state.  For an overlap
                      * crossing, old_x/old_y belong to the source map; do
                      * not pass them to a target-map attack transaction. */
-                    if (!entered_boundary)
+                    if (!pending_push_pull && !entered_boundary)
                         (void)dm2_runtime_attack_creature_at(
                             rt, dd, target_map, old_x, old_y,
                             nx, ny, creature, 0);
-                    blocked = 1;
+                    if (!pending_push_pull)
+                        blocked = 1;
                 }
             }
             /* All other tile types (1=floor, 3=floor_ornate,
@@ -24451,6 +24564,7 @@ int dm2_v1_runtime_move(int dir) {
                             (entered_pit ? pit_x : nx);
             int special_y = entered_stairs ? stair_y :
                             (entered_pit ? pit_y : ny);
+            dm2_runtime_cancel_pending_on_party_map_change(rt, special_map);
             gs->current_level = special_map;
             gs->outdoor = dm2_v1_dungeon_is_outdoor(
                 (DM2_V1_DungeonData *)rt->boot->dungeon_data, special_map);
@@ -24523,21 +24637,26 @@ int dm2_v1_runtime_move(int dir) {
     /* Fire smooth turn callback when facing changes.
      * Turn triggers even on blocked moves (party still turns).
      * Source: Phase 5 runtime binding */
-    if (dir != old_dir && rt->turn_callback) {
+    if (commit_facing && dir != old_dir && rt->turn_callback) {
         rt->turn_callback(old_dir, dir);
     }
 
-    gs->party_dir = dir;
-    rt->view_dir = dir;
+    if (commit_facing) {
+        gs->party_dir = dir;
+        rt->view_dir = dir;
+    }
 
     if (rt->source_movement_valid) {
-        /* c_move.cpp L_fin1: after a successful movement transaction, clear
-         * v1e025e and add max(party_walk_delay / 2, v1e025c != 0) to the
-         * restored movement clock.  Firestaff has no delayed-pose owner yet,
-         * so the unowned v1e025c term remains false rather than fabricated.
-         * The source clock is then consumed by startend.cpp on later ticks. */
+        /* SKWINSPX/src/v5/skmove.cpp::DM2_PERFORM_MOVE (599-604) and
+         * SKWINDOS/dm2byf.cpp::SKW_PERFORM_MOVE (6170) add
+         * max(party_walk_delay / 2, v1e025c != 0) to the movement clock.
+         * startend.cpp (900-907) reenters with v1e025c still one, then
+         * decrements it. A delayed push/pull therefore retains a minimum
+         * one-tick clock even if its second delay pass falls to one. */
         if (!blocked) {
             int increment = source_walk_delay / 2;
+            if (source_reentry && !precomputed_weights && increment < 1)
+                increment = 1;
             rt->source_movement.move_clock = (int16_t)(uint16_t)(
                 (uint16_t)rt->source_movement.move_clock +
                 (uint16_t)increment);
@@ -24551,6 +24670,494 @@ int dm2_v1_runtime_move(int dir) {
     }
 
     return blocked ? -1 : 0;
+}
+
+int dm2_v1_runtime_move(int dir)
+{
+    return dm2_runtime_move_internal(dir, 1, 0, 0, NULL);
+}
+
+/* Snapshot the two live DB4 owners around MOVE_RECORD_TO. The source
+ * transaction must keep ordinary gameplay stamina/RNG effects when a party
+ * move is rejected; this rollback is only for a technical cut/append failure
+ * that could detach the creature from its tile chain. */
+static int dm2_runtime_push_pull_move_creature(
+    DM2_V1_RuntimeState *rt, int map, int from_x, int from_y,
+    int to_x, int to_y)
+{
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_RecordPoolSet pools_before;
+    DM2_V1_MoveRecordToReceipt move;
+    DM2_V1_SourceTimerQueue queue_before;
+    uint8_t *dungeon_before = NULL;
+    size_t dungeon_size;
+    int moved = 0;
+
+    memset(&pools_before, 0, sizeof(pools_before));
+    memset(&move, 0, sizeof(move));
+    if (!rt || !rt->boot || !rt->boot->dungeon_data ||
+        !rt->record_pools_valid || map < 0)
+        return 0;
+    dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    if (map >= dungeon->level_count || dungeon->raw_size <= 0 ||
+        !dungeon->raw_data ||
+        !dm2_v1_record_pool_set_clone(&pools_before, &rt->record_pools))
+        return 0;
+    dungeon_size = (size_t)dungeon->raw_size;
+    queue_before = rt->timer_queue;
+    dungeon_before = (uint8_t *)malloc(dungeon_size);
+    if (!dungeon_before) {
+        dm2_v1_record_pool_set_free(&pools_before);
+        return 0;
+    }
+    memcpy(dungeon_before, dungeon->raw_data, dungeon_size);
+
+    moved = dm2_v1_move_record_to(
+        &rt->record_pools, dungeon, &rt->timer_queue,
+        (int16_t)rt->source_push_pull_execution_creature,
+        (int16_t)from_x, (int16_t)from_y, (int16_t)to_x, (int16_t)to_y,
+        -1, map, (uint32_t)rt->tick_count, &move) &&
+        move.valid && move.is_creature_move && !move.fail_closed &&
+        move.record_cut && move.record_appended;
+    if (!moved) {
+        memcpy(dungeon->raw_data, dungeon_before, dungeon_size);
+        rt->timer_queue = queue_before;
+        dm2_v1_record_pool_set_free(&rt->record_pools);
+        rt->record_pools = pools_before;
+        memset(&pools_before, 0, sizeof(pools_before));
+    }
+    dm2_v1_record_pool_set_free(&pools_before);
+    free(dungeon_before);
+    return moved;
+}
+
+/* SKProject v5 skmove.cpp::DM2_move_12b4_099e (3677-3877): generate each
+ * RAND16 only when reached in party order, then charge all eligible living
+ * heroes after the lift result. */
+static int dm2_runtime_push_pull_lift(
+    DM2_V1_RuntimeState *rt, uint16_t creature_weight)
+{
+    DM2_V1_SkprojectLiftRequest request;
+    DM2_V1_SkprojectLiftReceipt receipt;
+    int can_lift;
+
+    memset(&request, 0, sizeof(request));
+    memset(&receipt, 0, sizeof(receipt));
+    if (!rt || !rt->source_party_valid ||
+        rt->source_party.heros_in_party < 0 ||
+        rt->source_party.heros_in_party > DM2_MAX_HEROES)
+        return 0;
+    request.creature_weight = creature_weight;
+    request.hero_count = (uint16_t)rt->source_party.heros_in_party;
+    request.event_hero_index = rt->source_event_hero_index >= 0
+        ? (uint16_t)rt->source_event_hero_index : UINT16_MAX;
+
+    /* SKProject returns before stamina checks when the creature weighs more
+     * than 0xfd. Do not consume party RNG or stamina in that case. */
+    if (creature_weight > 0x00fdu) {
+        (void)dm2_v1_skproject_move_12b4_099e(&request, &receipt);
+        return 0;
+    }
+
+    /* The source stamina pass visits the whole party after its short-circuit
+     * lift check. Populate all living heroes before that check can break. */
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        const DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        if (hero->curHP == 0) continue;
+        request.heroes[i].alive = 1u;
+        request.heroes[i].max_stamina = hero->maxStamina < 0
+            ? 0u : (uint16_t)hero->maxStamina;
+        request.heroes[i].cur_stamina = hero->curStamina < 0
+            ? 0u : (uint16_t)hero->curStamina;
+    }
+
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        int16_t aura_random = 0;
+        int16_t strength;
+        int adjusted_strength;
+        int16_t stamina_adjusted;
+        int16_t ability = hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR];
+
+        if (hero->curHP == 0) continue;
+
+        /* c_hero::get_adj_ability1 consumes a random value only when a
+         * matching active strength enchantment is present. */
+        if (hero->ench_power != 0 && hero->ench_aura == 3) {
+            int power = hero->ench_power > 100 ? 100 : hero->ench_power;
+            int limit = ((power * (int)ability) >> 7) + 1;
+            if (limit <= 0 || limit > UINT16_MAX) return 0;
+            aura_random = (int16_t)dm2_v1_drops_rand16(
+                &rt->session_rng, (uint16_t)limit);
+        }
+        strength = dm2_v1_hero_get_adj_ability1_raw(
+            hero, DM2_ABILITY_STRENGTH, DM2_CUR, aura_random);
+        request.heroes[i].strength = strength < 0
+            ? 0u : (uint16_t)strength;
+        adjusted_strength = strength;
+        if (i == rt->source_event_hero_index)
+            adjusted_strength += adjusted_strength / 8;
+        if (creature_weight <= 0x002du)
+            adjusted_strength += adjusted_strength / 4;
+        if (adjusted_strength > INT16_MAX) adjusted_strength = INT16_MAX;
+        stamina_adjusted = dm2_v1_hero_get_stamina_adj_raw(
+            hero, (int16_t)adjusted_strength);
+        request.heroes[i].stamina_adjusted_strength =
+            stamina_adjusted < 0 ? 0u : (uint16_t)stamina_adjusted;
+
+        /* A nonzero sentinel means no random admission. When strength is
+         * short, consume the source bounded draw and let zero admit the lift. */
+        request.rand16_values[i] = 1u;
+        if (stamina_adjusted < creature_weight) {
+            uint16_t range = (uint16_t)(
+                ((int)creature_weight - stamina_adjusted) / 2 + 1);
+            request.rand16_values[i] = dm2_v1_drops_rand16(
+                &rt->session_rng, range);
+        }
+        if (stamina_adjusted >= creature_weight ||
+            request.rand16_values[i] == 0u)
+            break;
+    }
+
+    can_lift = dm2_v1_skproject_move_12b4_099e(&request, &receipt);
+    if (!receipt.valid) return 0;
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        DM2_RuntimeStaminaContext stamina_context;
+        DM2_V1_StaminaCallbacks stamina_callbacks;
+        uint16_t flag_bits;
+        int32_t signed_flag;
+        if (!request.heroes[i].alive || receipt.stamina_adjustments[i] == 0u)
+            continue;
+        memset(&stamina_context, 0, sizeof(stamina_context));
+        stamina_context.runtime = rt;
+        stamina_context.hero_index = i;
+        stamina_context.hero_state.cur_stamina = hero->curStamina;
+        stamina_context.hero_state.max_stamina = hero->maxStamina;
+        stamina_context.hero_state.hero_flag = (uint16_t)hero->heroflag;
+        stamina_callbacks.get_hero = dm2_runtime_stamina_get_hero;
+        stamina_callbacks.wound_player = dm2_runtime_stamina_wound_player;
+        if (dm2_v1_adjust_stamina(i,
+                (int16_t)receipt.stamina_adjustments[i],
+                &stamina_callbacks, &stamina_context) < 0)
+            return 0;
+        hero->curStamina = stamina_context.hero_state.cur_stamina;
+        flag_bits = stamina_context.hero_state.hero_flag;
+        signed_flag = flag_bits <= INT16_MAX
+            ? (int32_t)flag_bits : (int32_t)flag_bits - 65536;
+        hero->heroflag = (int16_t)signed_flag;
+        dm2_runtime_copy_source_hero_to_snapshot(
+            &rt->session_snapshot, i, hero);
+    }
+    return can_lift;
+}
+
+/* SKProject v5 skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (3038-3317) queues one
+ * delayed champion-noise attempt for each living hero admitted by its
+ * failed-lift RANDDIR loop. Keep the queue and its type-0x15 timer atomic:
+ * this is best-effort audio after gameplay stamina/RNG effects commit. */
+static void dm2_runtime_push_pull_failed_lift_noise(
+    DM2_V1_RuntimeState *rt, int hero_index)
+{
+    DM2_V1_SoundQueueState sound_before;
+    DM2_V1_SourceTimerQueue timers_before;
+    DM2_V1_SoundQueueEnv env;
+    DM2_V1_SoundQueueReceipt sound;
+    DM2_V1_SoundSsoundEntry *entries_before = NULL;
+    size_t entries_size = 0u;
+    int map;
+    int x;
+    int y;
+
+    if (!rt || !rt->sound_queue_ready || hero_index < 0 ||
+        hero_index >= DM2_MAX_HEROES)
+        return;
+
+    map = rt->dungeon_level;
+    x = dm2_v1_runtime_get_party_x();
+    y = dm2_v1_runtime_get_party_y();
+    sound_before = rt->sound_queue;
+    timers_before = rt->timer_queue;
+    if (rt->sound_queue.ssound_entries &&
+        rt->sound_queue.ssound_entries_capacity > 0u) {
+        entries_size = (size_t)rt->sound_queue.ssound_entries_capacity *
+            sizeof(*rt->sound_queue.ssound_entries);
+        entries_before = (DM2_V1_SoundSsoundEntry *)malloc(entries_size);
+        if (!entries_before) return;
+        memcpy(entries_before, rt->sound_queue.ssound_entries, entries_size);
+    }
+
+    env = rt->sound_env;
+    env.current_map = (int16_t)map;
+    env.facing = (uint16_t)rt->view_dir;
+    env.party_x = (int16_t)x;
+    env.party_y = (int16_t)y;
+    env.gametick = (int32_t)rt->tick_count;
+    memset(&sound, 0, sizeof(sound));
+    if (!dm2_v1_sound_queue_noise_gen2(
+            &rt->sound_queue, 0x16, (int8_t)hero_index, 0x82, (int8_t)0xfe,
+            (int16_t)x, (int16_t)y, 1, 0x69, 0xc8, &env, &sound) ||
+        !sound.valid) {
+        rt->sound_queue = sound_before;
+        rt->timer_queue = timers_before;
+        if (entries_before && sound_before.ssound_entries)
+            memcpy(sound_before.ssound_entries, entries_before, entries_size);
+        free(entries_before);
+        return;
+    }
+    if (sound.timer_queue_pending) {
+        DM2_V1_SourceTimer timer;
+        memset(&timer, 0, sizeof(timer));
+        timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
+            ((uint32_t)sound.timer_mticks & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        timer.type = sound.timer_type;
+        timer.actor = sound.timer_actor;
+        timer.value_a = (uint16_t)sound.timer_a;
+        if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0u) !=
+            DM2_V1_SOURCE_TIMER_OK) {
+            rt->sound_queue = sound_before;
+            rt->timer_queue = timers_before;
+            if (entries_before && sound_before.ssound_entries)
+                memcpy(sound_before.ssound_entries, entries_before,
+                       entries_size);
+        }
+    }
+    free(entries_before);
+}
+
+/* Source skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (3246-3317): the active event
+ * hero skips RANDDIR; other living slots consume it, and zero queues noise. */
+static void dm2_runtime_push_pull_failed_lift_followup(
+    DM2_V1_RuntimeState *rt)
+{
+    if (!rt || !rt->source_party_valid ||
+        rt->source_party.heros_in_party < 0 ||
+        rt->source_party.heros_in_party > DM2_MAX_HEROES)
+        return;
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        if (rt->source_party.hero[i].curHP == 0) continue;
+        if (i != rt->source_event_hero_index &&
+            dm2_v1_drops_randdir(&rt->session_rng) != 0u)
+            continue;
+        dm2_runtime_push_pull_failed_lift_noise(rt, i);
+    }
+}
+
+/* SKProject v5 skmove.cpp::DM2_PERFORM_MOVE (308-344) checks the saved pose
+ * and creature on delayed reentry before moving command 3's body. */
+static int dm2_runtime_execute_push_pull(
+    DM2_V1_RuntimeState *rt, const DM2_V1_PushPullPending *pending,
+    int source_reentry, int precomputed_walk_delay,
+    const int16_t *precomputed_weights)
+{
+    DM2_V1_GameState *game;
+    int16_t creature;
+    int moved_party;
+    if (!rt || !pending || !rt->boot || !rt->boot->dm2_state ||
+        !rt->record_pools_valid || !rt->source_party_valid)
+        return 0;
+    game = (DM2_V1_GameState *)rt->boot->dm2_state;
+    if (rt->dungeon_level != pending->map ||
+        game->party_x != pending->party_x ||
+        game->party_y != pending->party_y ||
+        (game->party_dir & 3) != pending->party_dir ||
+        rt->source_party.absdir != pending->party_absdir ||
+        !dm2_v1_runtime_query_creature_at(
+            pending->map, pending->from_x, pending->from_y, &creature) ||
+        (uint16_t)creature != pending->creature)
+        return 0;
+
+    rt->source_push_pull_execution_active = 1;
+    rt->source_push_pull_execution_creature = pending->creature;
+    rt->source_push_pull_execution_from_x = pending->from_x;
+    rt->source_push_pull_execution_from_y = pending->from_y;
+    rt->source_push_pull_execution_level = pending->map;
+    rt->source_push_pull_execution_command = pending->command;
+    if (pending->command == 3 &&
+        !dm2_runtime_push_pull_move_creature(
+            rt, pending->map, pending->from_x, pending->from_y,
+            pending->to_x, pending->to_y)) {
+        rt->source_push_pull_execution_active = 0;
+        return 0;
+    }
+    moved_party = dm2_runtime_move_internal(
+        pending->move_dir, 0, source_reentry,
+        precomputed_walk_delay, precomputed_weights) == 0;
+    if (moved_party && pending->turn_mode != 0) {
+        int turn_delta = pending->turn_mode == 1 ? -1 : 1;
+        (void)dm2_v1_runtime_turn(turn_delta);
+    }
+    if (moved_party && pending->command != 3)
+        (void)dm2_runtime_push_pull_move_creature(
+            rt, pending->map, pending->from_x, pending->from_y,
+            pending->to_x, pending->to_y);
+    rt->source_push_pull_execution_active = 0;
+    return 1;
+}
+
+static void dm2_runtime_tick_pending_push_pull(DM2_V1_RuntimeState *rt)
+{
+    DM2_V1_PushPullPending pending;
+    DM2_V1_GameState *game;
+    int16_t creature = -1;
+    int result;
+    if (!rt || !rt->source_push_pull_pending.active) return;
+    pending = rt->source_push_pull_pending;
+    if (!rt->boot || !rt->boot->dm2_state) {
+        memset(&rt->source_push_pull_pending, 0,
+               sizeof(rt->source_push_pull_pending));
+        return;
+    }
+    game = (DM2_V1_GameState *)rt->boot->dm2_state;
+    /* SKWINSPX/src/v5/sktimprc.cpp::DM2_PROCEED_TIMERS (3995-4008)
+     * restores the active record map to v1e0266 before startend.cpp
+     * reenters PERFORM_MOVE. Some Firestaff timer handlers leave their
+     * temporary record map active; the still-pending transaction proves
+     * the party has not loaded a new map, so restore its saved map here. */
+    if (rt->dungeon_level != pending.map && rt->boot->dungeon_data) {
+        const DM2_V1_DungeonData *dungeon =
+            (const DM2_V1_DungeonData *)rt->boot->dungeon_data;
+        if (pending.map < 0 || pending.map >= dungeon->level_count) {
+            memset(&rt->source_push_pull_pending, 0,
+                   sizeof(rt->source_push_pull_pending));
+            return;
+        }
+        rt->dungeon_level = pending.map;
+        game->current_level = pending.map;
+        game->outdoor = dm2_v1_dungeon_is_outdoor(dungeon, pending.map);
+        rt->outdoor = game->outdoor;
+        dm2_runtime_refresh_map_transition_context(rt);
+        dm2_runtime_refresh_source_weather_zone(rt);
+    }
+    if (pending.ticks <= 1)
+        (void)dm2_v1_runtime_query_creature_at(
+            pending.map, pending.from_x, pending.from_y, &creature);
+    result = dm2_v1_push_pull_pending_tick(
+        &rt->source_push_pull_pending, (int16_t)rt->dungeon_level,
+        (int16_t)game->party_x, (int16_t)game->party_y,
+        (int16_t)(game->party_dir & 3), rt->source_party.absdir,
+        (uint16_t)creature);
+    if (result == 1)
+        (void)dm2_runtime_execute_push_pull(rt, &pending, 1, 0, NULL);
+}
+
+int dm2_v1_runtime_commit_push_pull(void)
+{
+    static const int8_t dx[4] = {0, 1, 0, -1};
+    static const int8_t dy[4] = {-1, 0, 1, 0};
+    static const int8_t push_offset[6] = {0, 1, 2, 2, 2, -1};
+    static const int16_t command_for_arrow[6] = {3, 3, 4, 5, 6, 3};
+    static const int16_t turn_for_arrow[6] = {0, 2, 1, 0, 2, 1};
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_GameState *game;
+    DM2_V1_DungeonData *dungeon;
+    const uint8_t *record;
+    const DM2_AIDefinition *ai;
+    DM2_V1_SkprojectIsCreatureMovableThereReceipt movable;
+    uint16_t creature_at_destination = 0xffffu;
+    int16_t current;
+    int map, arrow, party_dir, push_dir, move_dir;
+    int from_x, from_y, to_x, to_y;
+    int source_walk_delay = 0;
+    int16_t movement_player_weight[DM2_MAX_HEROES] = {0, 0, 0, 0};
+    DM2_V1_PushPullPending pending;
+
+    if (rt->source_push_pull_pending.active ||
+        !rt->source_push_pull_active ||
+        rt->source_push_pull_selected_arrow < 0 ||
+        rt->source_push_pull_selected_arrow >= 6 || !rt->source_party_valid ||
+        !rt->record_pools_valid || !rt->boot || !rt->boot->dm2_state ||
+        !rt->boot->dungeon_data)
+        return 0;
+    game = (DM2_V1_GameState *)rt->boot->dm2_state;
+    dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    map = rt->dungeon_level;
+    arrow = rt->source_push_pull_selected_arrow;
+    party_dir = game->party_dir & 3;
+    from_x = rt->source_push_pull_map_x;
+    from_y = rt->source_push_pull_map_y;
+    if (map != rt->source_push_pull_level ||
+        game->party_x != rt->source_push_pull_party_x ||
+        game->party_y != rt->source_push_pull_party_y ||
+        party_dir != rt->source_push_pull_party_dir ||
+        rt->source_party.absdir != rt->source_push_pull_party_absdir ||
+        from_x != game->party_x + dx[party_dir] ||
+        from_y != game->party_y + dy[party_dir] ||
+        !dm2_v1_runtime_query_creature_at(map, from_x, from_y, &current) ||
+        (uint16_t)current != rt->source_push_pull_creature ||
+        !(record = dm2_v1_record_pool_address(&rt->record_pools, current)) ||
+        !(ai = dm2_v1_creature_ai_spec(record[4])) ||
+        !(ai->w0AIFlags & 1u) || ai->Weight == 0xffu) {
+        dm2_v1_runtime_cancel_push_pull();
+        return 0;
+    }
+    push_dir = (party_dir + push_offset[arrow] + 4) & 3;
+    to_x = from_x + dx[push_dir];
+    to_y = from_y + dy[push_dir];
+    {
+        int16_t width = 0, height = 0;
+        const uint8_t *tiles = dm2_v1_dungeon_level_tile_data(
+            dungeon, map, &width, &height);
+        if (!tiles || width <= 0 || height <= 0 ||
+            !dm2_v1_skproject_is_creature_movable_there_variant(
+                (int16_t)from_x, (int16_t)from_y, (uint8_t)push_dir,
+                rt->source_push_pull_creature, ai->Weight, tiles,
+                width, height, &rt->record_pools, (uint8_t)map,
+                tiles, width, height, DM2_V1_MOVABLE_THERE_DOS,
+                dm2_runtime_push_pull_creature_at, NULL, rt,
+                &creature_at_destination, &movable)) {
+            dm2_v1_runtime_cancel_push_pull();
+            return 0;
+        }
+    }
+
+    /* DM2_move_12b4_099e charges stamina even when an ordinary lift fails. */
+    if (!dm2_runtime_push_pull_lift(rt, ai->Weight)) {
+        dm2_runtime_push_pull_failed_lift_followup(rt);
+        dm2_v1_runtime_cancel_push_pull();
+        return 1;
+    }
+
+    /* SKWINSPX/src/v5/skhero.cpp::c_party::rotate (175-189) sets
+     * v1e0264 to v1e0258 on the ordinary indoor path. PERFORM_MOVE
+     * (skmove.cpp:365-374) derives its step from that movement direction,
+     * while party.absdir is a separate formation field. */
+    move_dir = (party_dir + command_for_arrow[arrow] - 3) & 3;
+    memset(&pending, 0, sizeof(pending));
+    pending.active = 1;
+    pending.map = (int16_t)map;
+    pending.party_x = (int16_t)game->party_x;
+    pending.party_y = (int16_t)game->party_y;
+    pending.party_dir = (int16_t)party_dir;
+    pending.party_absdir = rt->source_party.absdir;
+    pending.from_x = (int16_t)from_x;
+    pending.from_y = (int16_t)from_y;
+    pending.to_x = (int16_t)to_x;
+    pending.to_y = (int16_t)to_y;
+    pending.move_dir = (int16_t)move_dir;
+    pending.turn_mode = turn_for_arrow[arrow];
+    pending.command = command_for_arrow[arrow];
+    pending.creature = rt->source_push_pull_creature;
+
+    /* DOS SKWINDOS/dm2byf.cpp::SKW_PERFORM_MOVE (5969-5998) takes this
+     * first delay pass before deciding whether to defer the pending body. */
+    if (rt->source_movement_valid &&
+        !dm2_runtime_source_party_walk_delay(
+            rt, &source_walk_delay, movement_player_weight)) {
+        dm2_v1_runtime_cancel_push_pull();
+        return 1;
+    }
+    if (source_walk_delay > 1) {
+        pending.ticks = (int16_t)(source_walk_delay / 2);
+        rt->source_push_pull_pending = pending;
+        dm2_v1_runtime_cancel_push_pull();
+        return 1;
+    }
+    (void)dm2_runtime_execute_push_pull(
+        rt, &pending, 1, source_walk_delay,
+        source_walk_delay > 0 ? movement_player_weight : NULL);
+    dm2_v1_runtime_cancel_push_pull();
+    return 1;
 }
 
 /*
@@ -24620,6 +25227,8 @@ int dm2_v1_runtime_turn(int delta) {
                 return -1;
 
             new_dir = destination_direction;
+            dm2_runtime_cancel_pending_on_party_map_change(rt,
+                                                            destination_map);
             gs->current_level = destination_map;
             gs->party_x = destination_x;
             gs->party_y = destination_y;
@@ -24690,6 +25299,7 @@ void dm2_v1_runtime_set_position(int level, int x, int y, int dir) {
 
     if (!rt->boot || !rt->boot->dm2_state) return;
     gs = (DM2_V1_GameState *)rt->boot->dm2_state;
+    dm2_runtime_cancel_pending_on_party_map_change(rt, level);
     gs->current_level = level;
     gs->party_x = x;
     gs->party_y = y;
@@ -27807,6 +28417,8 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
     /* A center-hit push/pull preview belongs to the old live creature and
      * must not survive the source's new-dungeon state transition. */
     dm2_v1_runtime_cancel_push_pull();
+    memset(&g_dm2_runtime.source_push_pull_pending, 0,
+           sizeof(g_dm2_runtime.source_push_pull_pending));
     g_dm2_runtime.leader_hand_object = 0u;
     memset(g_dm2_runtime.champion_inventory_objects, 0,
            sizeof(g_dm2_runtime.champion_inventory_objects));

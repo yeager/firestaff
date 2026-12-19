@@ -20231,6 +20231,29 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"
         LABELS "dm2;dos;fr;new-game;input;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-arrow 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_stale_pose_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-stale-pose 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_stale_pose_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;stale-pose;resume;real-media;in-memory;skip-safe")
+    foreach(push_pull_arrow IN ITEMS 0 2 3 4 5)
+        add_test(NAME dm2_v1_dos_m11_push_pull_blocked_arrow_${push_pull_arrow}_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                --push-pull-real-media-blocked-arrow ${push_pull_arrow})
+        set_tests_properties(dm2_v1_dos_m11_push_pull_blocked_arrow_${push_pull_arrow}_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+            LABELS "dm2;dos;push-pull;blocked-destination;arrow-${push_pull_arrow};resume;real-media;in-memory;skip-safe")
+    endforeach()
 
     add_executable(test_dm2_amiga_m12_real_media
         tests/test_dm2_amiga_m12_real_media.c
@@ -60796,6 +60819,16 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_party.c"
         NAME dm2_v1_party
         COMMAND test_dm2_v1_party
     )
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm2_v1_push_pull_pending
+        tests/test_dm2_v1_push_pull_pending.c
+        src/dm2/dm2_v1_push_pull_pending.c)
+    target_include_directories(test_dm2_v1_push_pull_pending PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME dm2_v1_push_pull_pending
+        COMMAND test_dm2_v1_push_pull_pending)
 endif()
 
 # DM2 misc tables (skproject dm2data.cpp remaining const tables)

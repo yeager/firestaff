@@ -1633,3 +1633,15 @@ postcondition leaves charge and repeat state unchanged. French DOS and other
 platforms, plus full class-by-class bar coverage, remain open. Source references:
 SKProject `SKWINDOS/dm2byf.cpp:716-812`, `dm2byb.cpp:883-898`, and
 `c_rect.cpp:640-682`.
+
+## DM2 DOS push/pull delayed transaction fixture (2026-12-19)
+
+An authentic DOS SKSAVE0 fixture with an in-memory party pose exercises the
+retail C080 creature hit and GDAT arrow click. Arrow 1 moves the party and DB4
+body after eight runtime ticks and reduces eligible heroes' stamina. Five
+other arrow previews are blocked in this map pose without moving the party or
+body or changing stamina. A separate pending transaction is cancelled when
+the party pose changes before reentry; the DB4 body remains in place after 16
+ticks. Seven authentic-media tests and the data-free pending-state test pass.
+The fixture does not establish a campaign route, command 4–6 success, exact
+source countdown, RNG parity or complete record-chain integrity.

@@ -688,6 +688,10 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.426...v3.0.427
 
 ### Changed
 
+- `DOS push/pull`: connect the retail creature and movement-arrow clicks to
+  source-ordered party and body movement. An authentic saved-game fixture
+  verifies one delayed move, five blocked arrows and stale-pose cancellation;
+  other directions, failed lifts and exact RNG parity remain under verification.
 - `Incomplete loose installations`: preserve the authenticated graphics-edition match when the corresponding dungeon data is absent. Diagnostics identify the missing requirement, while launch remains blocked.
 - `Shop display`: change the DM2 display to show merchandise and source-derived prices for mounted media; purchase and sale transactions are still incomplete.
 - `Mac and Amiga input`: change input handling to recognize source action-hand and movement-arrow rectangles during gameplay.
