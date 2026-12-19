@@ -19,6 +19,22 @@ int main(void)
         }
     }
     if (csb_v1_fmtowns_utility_palette_index_at(286, 43, NULL)) ++failures;
+    /* ReDMCSB CEDT006.C G2274 and DEFS.H C00..C15, in source order. */
+    {
+        static const uint8_t expected[16] = {
+            0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
+        };
+        for (unsigned int i = 0; i < 16; ++i) {
+            uint8_t color = 255;
+            if (!csb_v1_fmtowns_utility_palette_color((uint8_t)i, &color) ||
+                color != expected[i]) ++failures;
+        }
+        {
+            uint8_t color;
+            if (csb_v1_fmtowns_utility_palette_color(16, &color) ||
+                csb_v1_fmtowns_utility_palette_color(0, NULL)) ++failures;
+        }
+    }
 #ifdef FIRESTAFF_TEST_M11_INPUT
     {
         M11_GameViewState *view = calloc(1u, sizeof(*view));

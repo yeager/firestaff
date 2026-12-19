@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB FM Towns utility swatches and portrait painting to the native palette.
+
 - Place the CSB Atari object icon inside its native description circle.
 
 - Correct CSB native dialog graphics, version labels and text placement.

@@ -20877,8 +20877,7 @@ static int m11_csb_fmtowns_utility_draw_portrait_pixel(
     }
     {
         uint8_t color = state->csbFmtownsUtilitySelectedColor;
-        if (state->csbFmtownsUtilityJapaneseEditorActive &&
-            !csb_v1_fmtowns_utility_palette_color(color, &color)) return 0;
+        if (!csb_v1_fmtowns_utility_palette_color(color, &color)) return 0;
         chunky[(size_t)source_y * CSB_FMTOWNS_PORTRAIT_WIDTH + source_x] = color;
     }
     if (!csb_v1_fmtowns_portrait_encode_planar(
@@ -20919,8 +20918,7 @@ static int m11_csb_fmtowns_utility_flood_fill_portrait(
     }
     target = chunky[(size_t)source_y * 32u + (size_t)source_x];
     replacement = state->csbFmtownsUtilitySelectedColor;
-    if (state->csbFmtownsUtilityJapaneseEditorActive &&
-        !csb_v1_fmtowns_utility_palette_color(replacement, &replacement)) return 0;
+    if (!csb_v1_fmtowns_utility_palette_color(replacement, &replacement)) return 0;
     /* F7050 calls F7037 before F7046, even when F7046 finds that the
      * requested colour already matches. Preserve that undo boundary. */
     memcpy(state->csbFmtownsUtilityUndoPortrait,

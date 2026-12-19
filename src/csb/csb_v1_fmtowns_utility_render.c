@@ -625,14 +625,16 @@ static C06_Box c06_japanese_scaled_box(C06_Box box)
                      box.top * 2, box.bottom * 2 + 1};
 }
 
-static const uint8_t c06_japanese_palette[16] = {
+/* ReDMCSB CEDT006.C G2274 and DEFS.H C00..C15. F7036/F7044/F7046
+ * use the palette entry, which differs from its selection ordinal. */
+static const uint8_t c06_source_palette[16] = {
     0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
 };
 
 int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color)
 {
     if (!out_color || index >= 16u) return 0;
-    *out_color = c06_japanese_palette[index];
+    *out_color = c06_source_palette[index];
     return 1;
 }
 
@@ -662,10 +664,10 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
     for (index = 1u; index < 16u; ++index) {
         int y = 43 + (int)index * 8;
         c06_japanese_fill(c06_japanese_scaled_box((C06_Box){286,303,y,y+6}),
-                          c06_japanese_palette[index], pixels);
+                          c06_source_palette[index], pixels);
     }
     c06_japanese_box(c06_japanese_scaled_box((C06_Box){286,303,43,49}),
-                     2, C15_WHITE, c06_japanese_palette[0], pixels);
+                     2, C15_WHITE, c06_source_palette[0], pixels);
     return 1;
 }
 
@@ -756,8 +758,8 @@ int csb_v1_fmtowns_utility_render_japanese_editor(
     if (selected_color != 0u) {
         /* F7036 restores the old swatch and highlights the selected one. */
         c06_japanese_fill(c06_japanese_scaled_box((C06_Box){286,303,43,49}),
-                          c06_japanese_palette[0], pixels);
-        color = c06_japanese_palette[selected_color];
+                          c06_source_palette[0], pixels);
+        color = c06_source_palette[selected_color];
         c06_japanese_box(c06_japanese_scaled_box((C06_Box){286,303,
             43+(int)selected_color*8,49+(int)selected_color*8}), 2,
             C15_WHITE, color, pixels);
@@ -1211,14 +1213,16 @@ int csb_v1_fmtowns_utility_render_editor(
                             60 + (int)y * 3, 62 + (int)y * 3}, color, pixels);
         }
     }
-    for (index = 1u; index < 16u; ++index)
+    /* Draw every swatch on a full redraw, including color zero when another
+     * swatch is selected. F7036 restores the previous swatch before selecting. */
+    for (index = 0u; index < 16u; ++index)
         fill((C06_Box){286, 303, 43 + (int)index * 8,
-                       49 + (int)index * 8}, (uint8_t)index, pixels);
+                       49 + (int)index * 8}, c06_source_palette[index], pixels);
     /* CEDT006.C F7035/F7036: the selected swatch gets the source colour as
      * its line and white as its two-pass inner box. */
     filled_box((C06_Box){286, 303, 43 + (int)selected_color_index * 8,
                          49 + (int)selected_color_index * 8}, 1,
-               C15_WHITE, selected_color_index, pixels);
+               C15_WHITE, c06_source_palette[selected_color_index], pixels);
     /* CEDT006.C F7038/F7027: source text fields and the one-pixel cursor.
      * The font and underscores are native F31 bytes, not host widgets. */
     for (index = 0u; index < 2u; ++index) {
@@ -1242,7 +1246,7 @@ int csb_v1_fmtowns_utility_render_editor(
     }
     filled_box((C06_Box){286, 303, 43 + (int)selected_color_index * 8,
                          49 + (int)selected_color_index * 8}, 1,
-               C15_WHITE, selected_color_index, pixels);
+               C15_WHITE, c06_source_palette[selected_color_index], pixels);
 
     if (out_receipt) {
         out_receipt->valid = 1;

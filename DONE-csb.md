@@ -4377,3 +4377,11 @@ The source entrance accepts the unqualified Return key. Repeated key events,
 keypad Enter and Control-Return no longer start the Amiga entrance. Credits
 still accept a fresh key. The focused input tests pass. The original FM Towns
 startup/CDDA checks pass in English and Japanese on trv2.
+
+## CSB F31 utility source palette
+
+The English and Japanese F31 editors now share the G2274 swatch mapping.
+ReDMCSB CEDT006.C F7036, F7044 and F7046 use the selected palette entry
+for the swatch border, pixel painting and flood fill. Full English redraws
+also restore swatch zero when another color is selected. The focused palette
+test and original MINI.DAT raster/input fixture cover these paths.

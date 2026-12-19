@@ -5648,8 +5648,23 @@ int main(void)
                   utility_frame[186u * 320u + 2u] == 0u &&
                   utility_frame[188u * 320u + 4u] == 2u &&
                   utility_frame[43u * 320u + 286u] == 0u &&
-                  utility_frame[51u * 320u + 286u] == 1u,
+                  utility_frame[51u * 320u + 286u] == 12u,
               "F31E C06 initial editor frame uses only verified source pixels");
+        {
+            /* CEDT006.C G2274 is shared by F31E and F31J.  F7036
+             * uses the selected source color for its border. */
+            static const uint8_t colors[16] = {
+                0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
+            };
+            int matches = csb_v1_fmtowns_utility_render_editor(
+                &utility_handoff, &utility_menu, &utility_font, &mini_party,
+                &mini_portraits, 0u, 3u, -1, 0u, 0, utility_frame,
+                sizeof(utility_frame), &utility_render);
+            for (unsigned int i = 0; matches && i < 16; ++i)
+                if (utility_frame[(43u + i * 8u) * 320u + 286u] != colors[i])
+                    matches = 0;
+            CHECK(matches, "F31E C06 swatches use the native G2274 colors");
+        }
         {
             CSB_V1_PartyState multi_champion_party = mini_party;
             uint8_t selected_portrait[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
@@ -5703,6 +5718,55 @@ int main(void)
         CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsUtilityBound &&
                   !view.csbFmtownsSwitchBound && !view.csbState.startup_entrance_active,
               "F31E Utility opens its verified C06 game-source chooser");
+        /* Exercise F7044/F7046 over the admitted original MINI portrait.
+         * This isolated editor fixture does not create an A: save medium. */
+        {
+            M11_GameViewState *saved = malloc(sizeof(*saved));
+            uint8_t decoded[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+            CHECK(saved != NULL, "allocate F31E source palette input fixture");
+            if (saved) {
+                size_t sample = 0u;
+                *saved = view;
+                view.csbFmtownsUtilityGameSourceDialogActive = 0;
+                view.csbFmtownsUtilityParty = mini_party;
+                view.csbFmtownsUtilityPortraitReceipt = mini_portraits;
+                view.csbFmtownsUtilitySelectedChampion = 0u;
+                CHECK(csb_v1_fmtowns_portrait_decode_planar(
+                          mini_portraits.source_bytes[0],
+                          CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                          decoded, sizeof(decoded)), "F31E source palette portrait decodes");
+                while (sample < sizeof(decoded) && decoded[sample] == 2u) ++sample;
+                if (sample < sizeof(decoded)) {
+                    int x = 157 + (int)(sample % 32u) * 3;
+                    int y = 60 + (int)(sample / 32u) * 3;
+                    result = M11_GameView_HandlePointerButton(
+                        &view, 290, 67, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              view.csbFmtownsUtilitySelectedColor == 3u,
+                          "F31E source palette selects ordinal three");
+                    result = M11_GameView_HandlePointerButton(
+                        &view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              csb_v1_fmtowns_portrait_decode_planar(
+                                  view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                                  CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                                  decoded, sizeof(decoded)) && decoded[sample] == 2u,
+                          "F31E F7044 writes G2274 color rather than ordinal");
+                    view.csbFmtownsUtilityPortraitReceipt = mini_portraits;
+                    result = M11_GameView_HandlePointerButton(
+                        &view, x, y, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              csb_v1_fmtowns_portrait_decode_planar(
+                                  view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                                  CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                                  decoded, sizeof(decoded)) && decoded[sample] == 2u,
+                          "F31E F7046 fills with G2274 color rather than ordinal");
+                } else CHECK(0, "F31E source palette has a different original pixel");
+                view = *saved;
+                free(saved);
+            }
+        }
+
         memset(framebuffer, 0, sizeof(framebuffer));
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(memcmp(framebuffer, view.csbFmtownsSwitchPixels,
@@ -6015,7 +6079,7 @@ int main(void)
                   framebuffer[68u * 320u + 287u] == 15u,
               "F31E C06 palette selection redraws the original selected swatch");
         /* CEDT006.C F7046 is the source C06 right-button path. Choose an
-         * actual MINI.DAT pixel that is not colour 3, rather than arranging a
+         * actual MINI.DAT pixel that is not G2274[3], rather than arranging a
          * fixture pattern, then prove the active native portrait changes. */
         memcpy(utility_portrait_before,
                view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
@@ -6025,7 +6089,7 @@ int main(void)
                   portrait_pixels, sizeof(portrait_pixels)),
               "F31E C06 flood-fill source portrait decodes from actual MINI.DAT");
         for (tick = 0u; tick < sizeof(portrait_pixels); ++tick) {
-            if (portrait_pixels[tick] != 3u) {
+            if (portrait_pixels[tick] != 2u) {
                 utility_fill_x = (int)(tick % 32u);
                 utility_fill_y = (int)(tick / 32u);
                 break;
@@ -6065,7 +6129,7 @@ int main(void)
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilityPortraitModified[0] != 0u &&
-                  framebuffer[60u * 320u + 157u] == 3u,
+                  framebuffer[60u * 320u + 157u] == 2u,
               "F31E C06 draw maps the selected source colour into MINI portrait bytes");
         result = M11_GameView_HandlePointerButton(
             &view, 230, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
