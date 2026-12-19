@@ -6074,6 +6074,35 @@ int main(void)
                          view.csbFmtownsUtilityOriginalPortraits[0],
                          CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES) == 0,
               "F31E C06 Revert restores the original MINI portrait payload");
+        /* F7050 snapshots F7037 before F7046, including a same-colour
+         * right-click. The second click replaces the earlier undo. */
+        result = M11_GameView_HandlePointerButton(
+            &view, 157 + utility_fill_x * 3, 60 + utility_fill_y * 3,
+            DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        if (result == M11_GAME_INPUT_REDRAW) {
+            uint8_t filled[CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES];
+            memcpy(filled, view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                   sizeof(filled));
+            result = M11_GameView_HandlePointerButton(
+                &view, 157 + utility_fill_x * 3, 60 + utility_fill_y * 3,
+                DM1_V1_MOUSE_MASK_RIGHT_PC34);
+            CHECK(result == M11_GAME_INPUT_REDRAW &&
+                      view.csbFmtownsUtilityUndoModified &&
+                      memcmp(view.csbFmtownsUtilityUndoPortrait, filled,
+                             sizeof(filled)) == 0,
+                  "F31E C06 same-colour fill replaces the undo snapshot");
+            result = M11_GameView_HandlePointerButton(
+                &view, 230, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            CHECK(result == M11_GAME_INPUT_REDRAW &&
+                      view.csbFmtownsUtilityPortraitModified[0] &&
+                      memcmp(view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                             filled, sizeof(filled)) == 0,
+                  "F31E C06 Undo after same-colour fill retains the filled portrait");
+            (void)M11_GameView_HandlePointerButton(
+                &view, 160, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        } else {
+            CHECK(0, "F31E C06 prepares a filled portrait for same-colour undo");
+        }
         result = M11_GameView_HandlePointerButton(
             &view, 300, 8, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&

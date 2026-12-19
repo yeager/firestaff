@@ -20843,17 +20843,17 @@ static int m11_csb_fmtowns_utility_flood_fill_portrait(
     replacement = state->csbFmtownsUtilitySelectedColor;
     if (state->csbFmtownsUtilityJapaneseEditorActive &&
         !csb_v1_fmtowns_utility_palette_color(replacement, &replacement)) return 0;
-    /* F7046 performs no F7044 draw when the selected colour already matches.
-     * It nevertheless has a valid modal result and must not create a dirty
-     * portrait merely because a user right-clicked it. */
-    if (target == replacement) return m11_csb_redraw_fmtowns_utility(state);
-
+    /* F7050 calls F7037 before F7046, even when F7046 finds that the
+     * requested colour already matches. Preserve that undo boundary. */
     memcpy(state->csbFmtownsUtilityUndoPortrait,
            state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
            sizeof(state->csbFmtownsUtilityUndoPortrait));
     state->csbFmtownsUtilityUndoModified =
         state->csbFmtownsUtilityPortraitModified[champion];
     state->csbFmtownsUtilityUndoAvailable = 1;
+
+    /* F7046 does not call F7044 or mark the portrait modified in this case. */
+    if (target == replacement) return m11_csb_redraw_fmtowns_utility(state);
 
     stack_x[stack_count] = source_x;
     stack_y[stack_count++] = source_y;
