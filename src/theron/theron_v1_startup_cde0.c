@@ -322,3 +322,27 @@ bool theron_v1_startup_reference_tail_step(TheronV1SceneColdMappedBus *b,
  }
  (void)v; *cpu=c; *cycles=n; return true;
 }
+
+/* The selected reference branch calls the shared pointer routine, then
+ * branches back to the reference selector. */
+bool theron_v1_startup_reference_pointer_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[6]!=0x6a || b->mpr[7]!=0 || !byte(b,0x4036,jp?0x4a:0x50))
+  return false;
+ uint16_t at=jp?0xcc95u:0xcca8u, pointer=jp?0x5179u:0x517eu;
+ const uint8_t code[]={0x20,(uint8_t)pointer,(uint8_t)(pointer>>8),0x80,0x9c};
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!byte(b,(uint16_t)(at+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ if(c.sp!=0xf6u || !reference_tail_frame(b,c.sp,0,jp)) return false;
+ if(c.pc==at) {
+  if(!jsr(b,&c,pointer)) return false;
+  n=7;
+ } else if(c.pc==at+3u) {
+  c.pc=(uint16_t)(c.pc+2u+(int8_t)0x9c); n=4;
+ } else return false;
+ *cpu=c; *cycles=n; return true;
+}

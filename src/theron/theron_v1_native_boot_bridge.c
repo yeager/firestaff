@@ -79,6 +79,7 @@ struct TheronV1NativeBootBridge {
     uint8_t startup_sprite_saved_mpr5;
     uint8_t startup_sprite_clip_phase; /* 0 idle, 1 draw prefix, 2 clip finish, 3 caller */
     bool startup_tile_active;
+    bool startup_reference_item_active, startup_reference_pointer_active;
     bool startup_bounds_active;
     TheronV1NativeCdda cdda;
     TheronV1NativeColdStage2 stage;
@@ -1705,6 +1706,79 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_scene_sp=h->cpu.sp;
             b->startup_scene_active=true;
             return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected reference calls the shared pointer helper. Keep its
+         * nested builder instructions under the tile owner until its RTS. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au) {
+            bool jp=b->startup_far_source.jp;
+            uint16_t at=jp?0xcc95u:0xcca8u;
+            if (b->startup_reference_pointer_active) {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                    &b->game.scene_tile_helper,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_HELPER_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_HELPER_POINTER_RETURN) {
+                    if (h->cpu.pc!=at+3u || h->cpu.sp!=0xf6u) return boundary(b,0);
+                    b->startup_reference_pointer_active=false;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (h->cpu.sp==0xf6u && (h->cpu.pc==at || h->cpu.pc==at+3u)) {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                bool call=h->cpu.pc==at;
+                if (!b->game.scene_tile_helper.tag ||
+                    !theron_v1_startup_reference_pointer_step(&h->bus,&h->cpu,&cycles,jp))
+                    return boundary(b,0);
+                if (call) b->startup_reference_pointer_active=true;
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
+        /* The reference tail calls $53EF/$53F1 with the play-bank
+         * frame still live. The source tile helper owns the nested item
+         * instructions, while this bridge retains the caller context. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au) {
+            bool jp=b->startup_far_source.jp;
+            uint16_t pc=h->cpu.pc;
+            uint16_t entry=jp?0x53efu:0x53f1u;
+            if (!b->startup_reference_item_active && pc==entry && h->cpu.sp==0xf4u) {
+                const uint8_t frame[]={jp?0x54u:0x67u,0xccu,
+                    jp?0x77u:0x7du,0x45u,jp?0x21u:0x27u,0x46u,0x69u,
+                    jp?0x04u:0x07u,0x42u,0x3fu,0x40u};
+                bool ok=b->game.scene_scan_enabled && b->game.scene_reference_enabled &&
+                    b->game.scene_tile_helper.tag && !b->game.faulted;
+                uint8_t v;
+                for (unsigned i=0;ok && i<sizeof frame;i++)
+                    ok=theron_v1_scene_cold_bus_read(&h->bus,
+                        startup_stack(h->cpu.sp,i+1u),&v) && v==frame[i];
+                if (!ok) return boundary(b,0);
+                b->startup_reference_item_active=true;
+            }
+            if (b->startup_reference_item_active) {
+                uint8_t p=h->cpu.p;
+                unsigned cycles=0;
+                TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                    &b->game.scene_tile_helper,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_HELPER_INVALID || !cycles)
+                    return boundary(b,0);
+                if (h->cpu.pc==(jp?0xcc55u:0xcc68u) && h->cpu.sp==0xf6u)
+                    b->startup_reference_item_active=false;
+                b->previous=p;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
         }
         /* Resume the startup reference caller after its timed scene
          * reference returns. The short type routine has a different

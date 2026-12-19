@@ -3825,3 +3825,9 @@ Strict original JP/US replays reach $CC95/$CCA8 with MPR6=$6A and
 the saved $69 caller frame. Continue the $5179/$517E call and its
 following scene path. Dungeon entry, live keyboard and mouse movement,
 and game-driven save/reload remain unverified.
+
+## 2026-12-19 — continue the equal-type reference path
+
+Strict JP/US original replays reach $CC55/$CC68. Continue the
+equal-type branch and subsequent scene startup. Verify dungeon entry,
+live keyboard and mouse movement, and game-driven save/reload.

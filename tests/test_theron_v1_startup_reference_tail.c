@@ -1,4 +1,5 @@
 #include "theron_v1_startup_cde0.h"
+#include "theron_v1_native_scene_tile_helper.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,6 +64,48 @@ static bool run(const char *path,bool jp)
   if(mode==1) C(cpu.pc==base+0x63u && cpu.sp==0xf6);
   if(mode==2) C(cpu.pc==(jp?0x53ef:0x53f1) && cpu.sp==0xf4 && ram[0xb7]==4);
   if(mode==3) C(cpu.pc==base+0x63u && cpu.sp==0xf6 && ram[0xb7]==4);
+ }
+ /* Selected reference: real pointer entry, its inline BSR and the
+  * sentinel path. The builder owns the non-sentinel nested instructions. */
+ TheronV1NativeSceneTileHelperSource tile={0};
+ tile.tag=UINT32_C(0x54485031);
+ tile.trampoline_pc=jp?0x453a:0x4540;
+ tile.pointer_pc=jp?0x5179:0x517e;
+ tile.builder_pc=jp?0x5142:0x5147;
+ memcpy(tile.pointer,cd+(tile.pointer_pc&8191u),sizeof tile.pointer);
+ memcpy(tile.builder,cd+(tile.builder_pc&8191u),sizeof tile.builder);
+ bus.mpr[3]=0x74;
+ uint16_t at=jp?0xcc95:0xcca8;
+ for(unsigned i=0;i<5;i++) {
+  unsigned a=2u*8192u+(at&8191u)+i; cd[a]^=1;
+  cpu=(TheronV1ColdCpu){.pc=at,.sp=0xf6};
+  C(!theron_v1_startup_reference_pointer_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+ }
+ for(unsigned i=1;i<=9;i++) {
+  unsigned a=0x100u|(uint8_t)(0xf6u+i); ram[a]^=1;
+  cpu=(TheronV1ColdCpu){.pc=at,.sp=0xf6};
+  C(!theron_v1_startup_reference_pointer_step(&bus,&cpu,&n,jp)); ram[a]^=1;
+ }
+ for(unsigned sentinel=0;sentinel<2;sentinel++) {
+  cpu=(TheronV1ColdCpu){.pc=at,.sp=0xf6};
+  ram[0x36]=sentinel?0xfe:0; ram[0x37]=sentinel?0xff:0;
+  C(theron_v1_startup_reference_pointer_step(&bus,&cpu,&n,jp) && n==7 &&
+    cpu.pc==tile.pointer_pc && cpu.sp==0xf4);
+  unsigned steps=0;
+  while(cpu.pc!=tile.pointer_pc+12u && cpu.pc!=at+3u && steps++<8) {
+   C(theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n)!=
+     THERON_NATIVE_TILE_HELPER_INVALID && n);
+  }
+  C(steps<8);
+  if(!sentinel) {
+   C(cpu.pc==tile.pointer_pc+12u);
+   C(theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n)==
+     THERON_NATIVE_TILE_HELPER_POINTER_MAP && n==8 && cpu.pc==tile.builder_pc);
+  } else {
+   C(cpu.pc==at+3u && cpu.sp==0xf6);
+   C(theron_v1_startup_reference_pointer_step(&bus,&cpu,&n,jp) &&
+     n==4 && cpu.pc==base+4u);
+  }
  }
  return true;
 }

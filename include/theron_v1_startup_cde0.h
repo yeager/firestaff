@@ -19,4 +19,8 @@ bool theron_v1_startup_cde0_neighbor_step(TheronV1SceneColdMappedBus *,
  * type call and stops at the next facing call or a taken branch. */
 bool theron_v1_startup_reference_tail_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* $CC95/$CCA8 calls the pointer helper before looping back to the
+ * reference selector. Pointer instructions are owned by the tile helper. */
+bool theron_v1_startup_reference_pointer_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
 #endif

@@ -38,6 +38,7 @@ static void run(const char *path,const char *md5,bool jp)
  assert(theron_v1_native_scene_tile_helper_read(raw,(size_t)len,md5,&b.game.scene_tile_helper));
  assert(theron_v1_native_scene_tile_lookup_read(raw,(size_t)len,md5,&b.game.scene_lookup));
  b.game.scene_reference_enabled=true; b.game.scene_chain_enabled=true;
+ assert(theron_v1_native_game_timed_enable_scene_scan_prefix(&b.game));
  b.phase=BOOT_LOADED; b.startup_play_far=true; b.startup_far_source.jp=jp;
  b.speed=THERON_CPU_CLOCK_HIGH;
  const uint8_t frame[]={jp?0x31:0x44,0xcc,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
@@ -54,8 +55,47 @@ static void run(const char *path,const char *md5,bool jp)
   if(!b.startup_scene_active) {returned=true; break;}
  }
  assert(returned && h->cpu.pc==(jp?0xcc32:0xcc45) && h->cpu.sp==0xf6);
+ /* A low type takes the pointer/builder path, then loops back
+  * to the reference selector. Keep the source return frame live. */
+ ram[0x36]=0; ram[0x37]=0x07; ram[0xb8]=0;
+ uint16_t pointer=jp?0x5179u:0x517eu, loop=jp?0xcc36u:0xcc49u;
+ bool branch=false,ptr=false,build=false,ret=false;
+ unsigned pointer_steps=0;
+ for(;pointer_steps++<50000;) {
+  uint16_t pc=h->cpu.pc;
+  if(pc==(jp?0xcc95u:0xcca8u)) {
+   branch=true;
+   /* Corrupt each outer frame byte at the branch boundary. */
+   for(unsigned i=1;i<=9;i++) {
+    unsigned a=0x100u|(uint8_t)(h->cpu.sp+i);
+    uint64_t debt=b.remaining; b.remaining=0; b.boundary=false; ram[a]^=1;
+    assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+    ram[a]^=1; b.boundary=false; b.remaining=debt;
+   }
+  }
+  if(pc==pointer && !ptr) {
+   ptr=true; assert(h->cpu.sp==0xf4 && b.remaining==21u);
+  }
+  if(pc==(jp?0x5142u:0x5147u)) build=true;
+  if(pc==(jp?0xcc98u:0xccabu) && b.remaining) {
+   assert(h->cpu.sp==0xf6 && b.remaining==21u && !b.startup_reference_pointer_active);
+   /* The loop branch must still reject a damaged outer frame. */
+   unsigned a=0x100u|(uint8_t)(h->cpu.sp+5u);
+   uint64_t debt=b.remaining; b.remaining=0; b.boundary=false; ram[a]^=1;
+   assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+   ram[a]^=1; b.boundary=false; b.remaining=debt;
+  }
+  if(branch && pc==loop && h->cpu.sp==0xf6) {ret=true; break;}
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r==THERON_BOOT_BRIDGE_FRAME) {assert(theron_v1_native_boot_bridge_next_frame(&b));continue;}
+  if(r!=THERON_BOOT_BRIDGE_STEP) {
+   fprintf(stderr,"pointer jp=%d r=%d pc=%04x sp=%02x active=%d steps=%u\n",
+    jp,r,h->cpu.pc,h->cpu.sp,b.startup_reference_pointer_active,pointer_steps); abort();
+  }
+ }
+ assert(branch && ptr && build && ret && !b.startup_reference_pointer_active);
  /* Supply a source-defined facing case, leaving the real reference return intact. */
- ram[0x36]=0; ram[0x37]=0x13; ram[0xb8]=0;
+ ram[0x36]=0; ram[0x37]=0x17; ram[0xb8]=0;
  bool type=false,facing=false,after=false;
  for(unsigned k=0;k<200;k++) {
   uint16_t pc=h->cpu.pc;
@@ -66,6 +106,52 @@ static void run(const char *path,const char *md5,bool jp)
   if(r!=THERON_BOOT_BRIDGE_STEP) {fprintf(stderr,"tail r%d pc%04x step%u\n",r,h->cpu.pc,k); abort();}
  }
  assert(type && facing && after);
+ /* Equal facing selects the source item lookup after the reference. */
+ ram[0xb8]=h->cpu.a;
+ uint16_t item=jp?0x53ef:0x53f1, resume=jp?0xcc55:0xcc68;
+ unsigned item_steps=0;
+ while(h->cpu.pc!=item && item_steps++<100)
+  assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ assert(h->cpu.pc==item && h->cpu.sp==0xf4);
+ /* Admission must reject each corrupted live caller-frame byte. */
+ for(unsigned i=1;i<=11;i++) {
+  unsigned a=0x100u|(uint8_t)(h->cpu.sp+i);
+  uint64_t debt=b.remaining; b.remaining=0; b.boundary=false;
+  ram[a]^=1;
+  assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+  ram[a]^=1; b.boundary=false; b.remaining=debt;
+ }
+ bool extract=false,reader=false,builder=false;
+ unsigned clocked=0;
+ for(item_steps=0;h->cpu.pc!=resume && item_steps++<50000;) {
+  uint16_t pc=h->cpu.pc;
+  uint64_t debt=b.remaining, elapsed=line.master.elapsed_master;
+  if(pc==(jp?0x5262u:0x5267u)) extract=true;
+  if(pc==(jp?0x51c5u:0x51cau)) reader=true;
+  if(pc==(jp?0x5142u:0x5147u)) builder=true;
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r==THERON_BOOT_BRIDGE_FRAME) {
+   assert(theron_v1_native_boot_bridge_next_frame(&b));
+   continue;
+  }
+  if(debt && r==THERON_BOOT_BRIDGE_STEP) {
+   assert(h->cpu.pc==pc && !b.remaining);
+   assert(line.master.elapsed_master-elapsed==debt);
+   ++clocked;
+  }
+  if(r!=THERON_BOOT_BRIDGE_STEP) {
+   fprintf(stderr,"item jp=%d r=%d pc=%04x sp=%02x active=%d mpr3=%02x mpr6=%02x steps=%u\n",
+    jp,r,h->cpu.pc,h->cpu.sp,b.startup_reference_item_active,h->bus.mpr[3],h->bus.mpr[6],item_steps);
+   abort();
+  }
+ }
+ assert(h->cpu.pc==resume && h->cpu.sp==0xf6 && !b.startup_reference_item_active);
+ assert(extract && reader && builder && clocked>20u && h->cpu.x==5u);
+ /* The final RTS is still owed seven CPU cycles on the host clock. */
+ assert(b.remaining==21u);
+ uint64_t elapsed=line.master.elapsed_master;
+ assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ assert(!b.remaining && h->cpu.pc==resume && line.master.elapsed_master-elapsed==21u);
  /* Crossed saved-MPR frame must not be accepted by the public bridge. */
  b.remaining=0; b.boundary=false; h->cpu.pc=jp?0xcc32:0xcc45; h->cpu.sp=0xf6;
  ram[0x1fb]=0x6a;

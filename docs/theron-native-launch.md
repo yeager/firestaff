@@ -1573,3 +1573,10 @@ calls. The original JP/US strict replays reach $CC95/$CCA8. The
 focused suite passes 63 startup tests and 16 input, BRAM and bridge
 tests. Interactive dungeon entry and game-driven save/reload remain
 unverified.
+
+The reference item and sprite tile paths now execute through the native
+bridge. The $CC95/$CCA8 low-type call validates its caller frame,
+runs the $5179/$517E helper and returns through the reference loop.
+The focused original-track suite passes 64 startup tests and 17 input,
+BRAM and bridge tests. Strict JP/US replays reach $CC55/$CC68.
+Interactive dungeon entry and game-driven save/reload remain unverified.
