@@ -30137,22 +30137,26 @@ static int dm2_runtime_attack_creature_at(
     /* The source bridge owns the source-order damage calculation and CAII
      * mutation.  Runtime supplies only authenticated state and receives an
      * observability copy; it never invokes the caller-authored receipt seam. */
-    if (!dm2_v1_combat_attack_creature_source(
-        &request, &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
-        &rt->session_rng, map, (unsigned long)rt->tick_count, x, y,
-        target_x, target_y, &calculation, &attack,
-        dm2_runtime_wield_attack_epilogue, rt) && !attack.hp_applied)
-        return 0;
-    g_dm2_last_wield_attack.calculation_valid = calculation.valid;
-    g_dm2_last_wield_attack.calculation_hit = calculation.hit;
-    g_dm2_last_wield_attack.calculation_miss = calculation.miss;
-    g_dm2_last_wield_attack.calculation_fail_closed = calculation.fail_closed;
-    g_dm2_last_wield_attack.raw_damage = calculation.raw_damage;
-    g_dm2_last_wield_attack.poison_adjustment =
-        calculation.poison_adjustment;
-    g_dm2_last_wield_attack.final_damage = calculation.final_damage;
-    g_dm2_last_wield_attack.skill_exp_awarded =
-        calculation.skill_exp_awarded;
+    {
+        int source_attack_completed = dm2_v1_combat_attack_creature_source(
+            &request, &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
+            &rt->session_rng, map, (unsigned long)rt->tick_count, x, y,
+            target_x, target_y, &calculation, &attack,
+            dm2_runtime_wield_attack_epilogue, rt);
+        /* Save calculator evidence before interpreting the later CAII result.
+         * A declined CAII event does not erase a valid combat miss receipt. */
+        g_dm2_last_wield_attack.calculation_valid = calculation.valid;
+        g_dm2_last_wield_attack.calculation_hit = calculation.hit;
+        g_dm2_last_wield_attack.calculation_miss = calculation.miss;
+        g_dm2_last_wield_attack.calculation_fail_closed = calculation.fail_closed;
+        g_dm2_last_wield_attack.raw_damage = calculation.raw_damage;
+        g_dm2_last_wield_attack.poison_adjustment =
+            calculation.poison_adjustment;
+        g_dm2_last_wield_attack.final_damage = calculation.final_damage;
+        g_dm2_last_wield_attack.skill_exp_awarded =
+            calculation.skill_exp_awarded;
+        if (!source_attack_completed && !attack.hp_applied) return 0;
+    }
     /* A valid source miss reaches ATTACK_CREATURE with zero damage. Keep it
      * a blocked collision after that CAII event and the stamina adjustment. */
     if (!attack.hp_applied)
