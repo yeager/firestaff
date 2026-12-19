@@ -4764,6 +4764,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
         }
         memset(&scanOptions, 0, sizeof(scanOptions));
         scanOptions.honorRequestedDataDir = 1;
+        scanOptions.scanAllGames = 1;
         scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
         scanOptions.progressFn = progressFn;
         scanOptions.progressUserData = progressUserData;
@@ -4798,6 +4799,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
             }
             memset(&scanOptions, 0, sizeof(scanOptions));
             scanOptions.honorRequestedDataDir = 1;
+            scanOptions.scanAllGames = 1;
             scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
             scanOptions.progressFn = progressFn;
             scanOptions.progressUserData = progressUserData;
@@ -4830,6 +4832,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
                                               sizeof(allGamesRoot));
                     memset(&scanOptions, 0, sizeof(scanOptions));
                     scanOptions.honorRequestedDataDir = 1;
+                    scanOptions.scanAllGames = 1;
                     scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
                     scanOptions.progressFn = progressFn;
                     scanOptions.progressUserData = progressUserData;
@@ -4849,6 +4852,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
             M12_AssetStatusScanOptions scanOptions;
             memset(&scanOptions, 0, sizeof(scanOptions));
             scanOptions.honorRequestedDataDir = 1;
+            scanOptions.scanAllGames = scanAllGames ? 1 : 0;
             scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
             scanOptions.progressFn = progressFn;
             scanOptions.progressUserData = progressUserData;
@@ -4870,6 +4874,7 @@ static void m12_scan_startup_asset_status(M12_StartupMenuState* state,
          * generic scanner otherwise promotes a saved game leaf to its
          * parent before the fallback policy can inspect the result. */
         scanOptions.honorRequestedDataDir = 1;
+        scanOptions.scanAllGames = scanAllGames ? 1 : 0;
         scanOptions.dm1DungeonLanguage = m12_dm1_dungeon_language(state);
         scanOptions.progressFn = progressFn;
         scanOptions.progressUserData = progressUserData;

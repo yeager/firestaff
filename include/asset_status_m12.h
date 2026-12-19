@@ -88,6 +88,9 @@ typedef struct {
     void* progressUserData;
     const int* cancelFlag;
     int honorRequestedDataDir;
+    /* Scan a library root across all titles; bypass direct-launch shortcuts
+     * that publish a single detected platform as the complete inventory. */
+    int scanAllGames;
     int looseFilesOnly;
     /* Original DM1 world language: 0 English (default), 1 French, 2 German.
      * Independent of launcher/UI language indexes. */

@@ -664,8 +664,13 @@ static void draw_text_centered_fit(M12_ModernCanvas* c, int cx, int y,
                                    const ModernTextStyle* st,
                                    int maxW) {
     char fitted[256];
+    ModernTextStyle fitStyle;
     size_t sourceLen;
     size_t targetLen;
+    if (!c || !st || maxW <= 0) {
+        return;
+    }
+    fitStyle = *st;
     if (!s) {
         s = "";
     }
@@ -676,8 +681,13 @@ static void draw_text_centered_fit(M12_ModernCanvas* c, int cx, int y,
     sourceLen = utf8_prefix_boundary(s, sourceLen);
     memcpy(fitted, s, sourceLen);
     fitted[sourceLen] = '\0';
-    if (text_width_px(fitted, st) <= maxW) {
-        draw_text_centered(c, cx, y, fitted, st);
+    /* Preserve complete translated labels by reducing the bitmap face to
+     * its minimum readable scale before adding an ellipsis. */
+    while (fitStyle.scale > 1 && text_width_px(fitted, &fitStyle) > maxW) {
+        --fitStyle.scale;
+    }
+    if (text_width_px(fitted, &fitStyle) <= maxW) {
+        draw_text_centered(c, cx, y, fitted, &fitStyle);
         return;
     }
     targetLen = sourceLen;
@@ -691,13 +701,13 @@ static void draw_text_centered_fit(M12_ModernCanvas* c, int cx, int y,
                  (int)front,
                  s,
                  s + suffixStart);
-        if (text_width_px(fitted, st) <= maxW) {
-            draw_text_centered(c, cx, y, fitted, st);
+        if (text_width_px(fitted, &fitStyle) <= maxW) {
+            draw_text_centered(c, cx, y, fitted, &fitStyle);
             return;
         }
         --targetLen;
     }
-    draw_text_centered(c, cx, y, "...", st);
+    draw_text_centered(c, cx, y, "...", &fitStyle);
 }
 
 /* Use the same cached, language-aware Noto/system font as the game text when
@@ -825,7 +835,6 @@ static void draw_language_flag(M12_ModernCanvas* c, int x, int y, int w, int h,
     M12_RGB yellow = rgb(236, 196, 54);
     M12_RGB green = rgb(36, 138, 78);
     M12_RGB black = rgb(18, 18, 20);
-    M12_RGB orange = rgb(234, 128, 42);
     fill_rounded_rect(c, x, y, w, h, 4, white);
     stroke_rounded_rect(c, x, y, w, h, 4, rgb(72, 78, 96));
     if (language_code_is(code, "EN")) {
@@ -1565,23 +1574,29 @@ static void draw_card(M12_ModernCanvas* c,
     draw_text_centered_fit(c, x + w / 2, y + 12, cardTitle, &title, w - 32);
 
     if (isSettings) {
-        draw_readme_logo_image(c, x + w - 148, y + 64, 112, 112);
+        const int settingsTextX = x + 16;
+        const int settingsTextW = w - 104;
+        const int settingsTextCenter = settingsTextX + settingsTextW / 2;
+        draw_readme_logo_image(c, x + w - 80, y + 64, 64, 64);
         ModernTextStyle p = text_style_make(2, COLOR_TEXT_DIM(), 1);
-        draw_text_centered_fit(c, x + (w - 32) / 2 + 16, y + 66,
-                               fs_l10n_get(FS_STR_SETTINGS), &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 96,
+        draw_text_centered_fit(c, settingsTextCenter, y + 66,
+                               fs_l10n_get(FS_STR_SETTINGS), &p,
+                               settingsTextW);
+        draw_text_centered_fit(c, settingsTextCenter, y + 96,
                                modern_tr(state, "DISPLAY  CONTROLS  AUDIO"),
-                               &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 126,
-                               fs_l10n_get(FS_STR_LANGUAGE), &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 170,
+                               &p, settingsTextW);
+        draw_text_centered_fit(c, settingsTextCenter, y + 126,
+                               fs_l10n_get(FS_STR_LANGUAGE), &p,
+                               settingsTextW);
+        draw_text_centered_fit(c, settingsTextCenter, y + 170,
                                modern_tr(state, "THANKS TO CHRISTOPHE FONTANEL"),
-                               &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 200,
+                               &p, settingsTextW);
+        draw_text_centered_fit(c, settingsTextCenter, y + 200,
                                modern_tr(state, "AND THE PRESERVATION PROJECTS"),
-                               &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 230,
-                               modern_tr(state, "DANIEL NYLANDER"), &p, w - 32);
+                               &p, settingsTextW);
+        draw_text_centered_fit(c, settingsTextCenter, y + 230,
+                               modern_tr(state, "DANIEL NYLANDER"), &p,
+                               settingsTextW);
 
         static const char* grf[]   = {"V1", "V2.0", "V2.1", "V2.2"};
         ModernTextStyle v = text_style_make(2, COLOR_ACCENT(), 1);
@@ -1594,8 +1609,9 @@ static void draw_card(M12_ModernCanvas* c,
         draw_text(c, x + 86, y + h - 92, grf[gi], &v);
 
         ModernTextStyle hint = text_style_make(1, COLOR_TEXT_FAINT(), 0);
-        draw_text(c, x + 16, y + h - 32,
-                  modern_tr(state, "OPEN FIRESTAFF SETTINGS AND CREDITS"), &hint);
+        draw_text_centered_fit(c, x + w / 2, y + h - 32,
+                               modern_tr(state, "OPEN FIRESTAFF SETTINGS AND CREDITS"),
+                               &hint, w - 32);
         return;
     }
 
@@ -1613,8 +1629,9 @@ static void draw_card(M12_ModernCanvas* c,
         draw_text_centered_fit(c, x + w / 2, y + 222,
                                modern_tr(state, "5 SECTIONS"), &v, w - 32);
         ModernTextStyle hint = text_style_make(1, COLOR_TEXT_FAINT(), 0);
-        draw_text(c, x + 16, y + h - 32,
-                  modern_tr(state, "PRESS ENTER TO OPEN THE LORE MUSEUM"), &hint);
+        draw_text_centered_fit(c, x + w / 2, y + h - 32,
+                               modern_tr(state, "PRESS ENTER TO OPEN THE LORE MUSEUM"),
+                               &hint, w - 32);
         return;
     }
 
@@ -1631,8 +1648,9 @@ static void draw_card(M12_ModernCanvas* c,
                   modern_tr(state, isHint ? "Search hints and puzzle clues" :
                                            "Manage CSB utility disk data"),
                   &p, w - 32);
-        draw_text(c, x + 16, y + h - 32,
-                  modern_tr(state, isHint ? "CSB REFERENCE" : "CSB FM TOWNS"), &hint);
+        draw_text_centered_fit(c, x + w / 2, y + h - 32,
+                               modern_tr(state, isHint ? "CSB REFERENCE" : "CSB FM TOWNS"),
+                               &hint, w - 32);
         return;
     }
 
@@ -1736,7 +1754,8 @@ static void draw_back_button(M12_ModernCanvas* c,
     fill_rounded_rect(c, x, y, w, h, 10, fill);
     stroke_rounded_rect(c, x, y, w, h, 10, edge);
     ModernTextStyle t = text_style_make(2, COLOR_TEXT(), 1);
-    draw_text(c, x + 14, y + 14, modern_tr(state, "< BACK"), &t);
+    draw_text_centered_fit(c, x + w / 2, y + 14,
+                           modern_tr(state, "< BACK"), &t, w - 16);
 }
 
 /* Launch button is now drawn inline by draw_game_options_view() for
@@ -1877,35 +1896,28 @@ static void draw_data_scan_overlay(M12_ModernCanvas* c,
     if (gameTitle[0]) {
         const char* task = M12_StartupMenu_ScanTaskDisplayForLocale(
             languageIndex, progress->currentTask);
-        int titleWidth = 0;
         int titleSize = c->w >= 960 ? 13 : 11;
-        int taskX = contentX;
-        int titleDrawn = 0;
-        if (m11_ttf_measure_string(gameTitle, M11_UIScale_Apply(titleSize),
-                                   &titleWidth) && titleWidth > 0 &&
-            titleWidth < contentW / 2) {
-            titleDrawn = m11_ttf_render_rgba_string(
-                c->rgba, c->w, c->h, contentX, panelY + 39, gameTitle,
-                M11_UIScale_Apply(titleSize), COLOR_TEXT_DIM().r,
-                COLOR_TEXT_DIM().g, COLOR_TEXT_DIM().b);
-        }
-        if (titleDrawn) {
-            taskX = contentX + titleWidth + 14;
-        } else {
-            draw_text(c, contentX, panelY + 40, gameTitle, &detail);
-            taskX = contentX + contentW / 2;
+        int titleW = (contentW - 12) / 2;
+        int taskX = contentX + titleW + 12;
+        int taskW = contentW - titleW - 12;
+        int titleDrawn = draw_ttf_centered_fit(
+            c, contentX + titleW / 2, panelY + 40, gameTitle,
+            titleW, titleSize, COLOR_TEXT_DIM());
+        if (!titleDrawn) {
+            draw_text_centered_fit(c, contentX + titleW / 2,
+                                   panelY + 40, gameTitle, &detail,
+                                   titleW);
         }
         if (task && task[0]) {
-            int taskMaxW = panelX + panelW - 18 - taskX;
-            if (!draw_ttf_centered_fit(c, taskX + taskMaxW / 2,
-                                       panelY + 40, task, taskMaxW,
+            if (!draw_ttf_centered_fit(c, taskX + taskW / 2,
+                                       panelY + 40, task, taskW,
                                        c->w >= 960 ? 12 : 10,
                                        COLOR_TEXT_DIM())) {
                 ModernTextStyle taskStyle = text_style_make(
                     1, COLOR_TEXT_DIM(), 0);
-                draw_text_centered_fit(c, taskX + taskMaxW / 2,
+                draw_text_centered_fit(c, taskX + taskW / 2,
                                        panelY + 40, task, &taskStyle,
-                                       taskMaxW);
+                                       taskW);
             }
         }
     }
@@ -2116,11 +2128,14 @@ static void draw_settings_view(M12_ModernCanvas* c, const M12_StartupMenuState* 
     draw_back_button(c, state, 0);
     draw_modern_settings_tabs(c, state);
     ModernTextStyle h = text_style_make(4, COLOR_ACCENT(), 3);
-    draw_text(c, 160, 130, fs_l10n_get(FS_STR_SETTINGS), &h);
+    draw_text_centered_fit(c, (160 + c->w - 48) / 2, 130,
+                           fs_l10n_get(FS_STR_SETTINGS), &h, c->w - 208);
     ModernTextStyle sub = text_style_make(2, COLOR_TEXT_DIM(), 1);
-    draw_text(c, 160, 210,
-              M12_StartupMenu_Translate(state, "CHANGES ARE PERSISTED IMMEDIATELY"),
-              &sub);
+    draw_text_centered_fit(
+        c, c->w / 2, 210,
+        M12_StartupMenu_Translate(state,
+                                  "CHANGES ARE PERSISTED IMMEDIATELY"),
+        &sub, c->w - 96);
 
     int panelX = 96;
     int panelY = 260;
@@ -2270,12 +2285,24 @@ static void draw_museum_view(M12_ModernCanvas* c, const M12_StartupMenuState* st
 
     draw_back_button(c, state, 0);
     ModernTextStyle h = text_style_make(4, COLOR_ACCENT(), 3);
-    draw_text(c, 160, 130, modern_tr(state, "MUSEUM OF LORE"), &h);
+    /* Keep the title clear of the back button and inside the drawable area.
+     * The old fixed left edge made translated headings run into the button
+     * on narrow windows and appear attached to it at desktop resolutions. */
+    {
+        const int headerLeft = 160;
+        const int headerRight = c->w - 48;
+        const int headerWidth = headerRight - headerLeft;
+        const int headerCenter = headerLeft + headerWidth / 2;
+        draw_text_centered_fit(c, headerCenter, 130,
+                               modern_tr(state, "MUSEUM OF LORE"), &h,
+                               headerWidth);
+    }
     ModernTextStyle sub = text_style_make(2, COLOR_TEXT_DIM(), 1);
-    draw_text(c, 160, 210,
-              modern_tr(state,
-                        "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"),
-              &sub);
+    draw_text_centered_fit(
+        c, c->w / 2, 210,
+        modern_tr(state,
+                  "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"),
+        &sub, c->w - 96);
 
     int panelX = 96;
     int panelY = 260;
@@ -2351,10 +2378,13 @@ static void draw_mode_choice_card(M12_ModernCanvas* c,
         }
     }
     ModernTextStyle title = text_style_make(4, active ? COLOR_ACCENT_HI() : COLOR_TEXT(), 2);
-    draw_text_centered(c, x + w / 2, y + 24, modern_tr(state, label), &title);
+    draw_text_centered_fit(c, x + w / 2, y + 24,
+                           modern_tr(state, label), &title, w - 32);
     ModernTextStyle detail = text_style_make(2, active ? COLOR_TEXT() : COLOR_TEXT_DIM(), 1);
-    draw_text_centered(c, x + w / 2, y + 88, modern_tr(state, line1), &detail);
-    draw_text_centered(c, x + w / 2, y + 120, modern_tr(state, line2), &detail);
+    draw_text_centered_fit(c, x + w / 2, y + 88,
+                           modern_tr(state, line1), &detail, w - 32);
+    draw_text_centered_fit(c, x + w / 2, y + 120,
+                           modern_tr(state, line2), &detail, w - 32);
 }
 
 static void draw_info_tile(M12_ModernCanvas* c,
@@ -2679,8 +2709,8 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
         stroke_rounded_rect(c, btnX, btnY, btnW, btnH, 12, btnEdge);
         ModernTextStyle t = text_style_make(3, COLOR_ACCENT_HI(), 2);
         const char* launch = modern_tr(state, "LAUNCH >");
-        int tw = text_width_px(launch, &t);
-        draw_text(c, btnX + (btnW - tw) / 2, btnY + 12, launch, &t);
+        draw_text_centered_fit(c, btnX + btnW / 2, btnY + 12,
+                               launch, &t, btnW - 32);
     }
 }
 
