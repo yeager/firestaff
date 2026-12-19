@@ -3877,3 +3877,14 @@ movement, and game-driven save/reload.
 Strict original JP/US replays reach $5148/$514D after the selected scene
 far call. Continue the reference builder and its return, then verify native dungeon entry,
 live keyboard and mouse movement, and game-driven save and reload.
+
+## 2026-12-19 — validate the JP file-manager write layout
+
+The bounded System Card write accepts the source-observed JP $0193-byte
+payload for an existing DMS-SG.001 $01A9 record. Verify the $01A3 record
+creation and reload consumers, and bind the actual file-manager overlay
+and caller before claiming game-driven save and reload.
+
+Strict original JP/US replays now reach the recursive $5142/$5147 builder
+after the alternate lookup. Continue the recursive builder with its
+original caller frame.

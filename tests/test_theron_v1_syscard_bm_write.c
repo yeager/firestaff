@@ -228,6 +228,60 @@ static void create_from_track(const char *path,const char *md5)
     assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
     free(track);
 }
+/* Compare the JP file-manager's $0193-byte write with the original
+ * System Card instructions when the existing authentic record is $0199.
+ * The changed byte is test-only; the supplied original is never written. */
+static void regional_short_write(const char *path)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    assert(fread(backup,1,sizeof backup,f)==sizeof backup && fgetc(f)==EOF);
+    fclose(f);
+    assert(!memcmp(backup,"HUBM",4) && word(backup+16)==0x1a9u);
+    memcpy(before,backup,sizeof backup);
+    setup();
+    memset(main_ram,0,sizeof main_ram);
+    memcpy(main_ram+0x400,before+20,12);
+    memcpy(main_ram+0x500,before+32,0x193);
+    main_ram[0x540]^=1u;
+    const uint8_t zp[]={0,0x24,0,0x25,0x93,1,0,0};
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    memcpy(main_ram+0x2b5,cold.mpr,8);
+    assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+    assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+    TheronV1ColdCpu cpu={.pc=0xf958,.sp=0xff,.p=4};
+    for (unsigned i=0;cpu.pc!=0xfc7f && i<2000000u;i++) {
+        unsigned n=0; assert(execute(&cold,&cpu,&n) && n);
+    }
+    assert(cpu.pc==0xfc7f && cpu.sp==0xff);
+    uint8_t expected[2048]; memcpy(expected,backup,sizeof expected);
+    assert(word(expected+16)==0x1a9u && word(expected+6)==word(before+6));
+    assert(expected[0x60]==(uint8_t)(before[0x60]^1u));
+    assert(!memcmp(expected+32+0x193,before+32+0x193,6));
+    memcpy(backup,before,sizeof backup);
+    setup();
+    memset(main_ram,0,sizeof main_ram);
+    memcpy(main_ram+0x400,before+20,12);
+    memcpy(main_ram+0x500,before+32,0x193);
+    main_ram[0x540]^=1u;
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    TheronV1BmWriteHandoff h={0};
+    assert(theron_v1_syscard_bm_write_supported(0xe051,&cold));
+    assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
+    assert(!memcmp(backup,expected,sizeof expected));
+    memcpy(backup,before,sizeof backup);
+    /* Unrelated short lengths and names remain unsupported. */
+    main_ram[0xfc]=0x92;
+    assert(!theron_v1_syscard_bm_write_supported(0xe051,&cold));
+    main_ram[0xfc]=0x93;
+    main_ram[0x400]^=1; backup[20]^=1;
+    unsigned sum=0;
+    for (unsigned i=20;i<16u+0x1a9u;i++) sum+=backup[i];
+    unsigned checksum=(0u-sum)&0xffffu;
+    backup[18]=(uint8_t)checksum; backup[19]=(uint8_t)(checksum>>8);
+    assert(!theron_v1_syscard_bm_write_supported(0xe051,&cold));
+    memcpy(backup,before,sizeof backup);
+}
 int main(void)
 {
     const char *jp=getenv("FIRESTAFF_THERON_BRAM_JP"),*us=getenv("FIRESTAFF_THERON_BRAM_US");
@@ -236,7 +290,7 @@ int main(void)
     if (!jp && !us && !jtrack && !utrack) return 77;
     if (jtrack) create_from_track(jtrack,THERON_TRACK02_MD5_JP_BIN);
     if (utrack) create_from_track(utrack,THERON_TRACK02_MD5_US_BIN);
-    if(jp) run(jp);
+    if(jp) { run(jp); regional_short_write(jp); }
     if(us) run(us);
     puts("System Card BM_WRITE boundary passed"); return 0;
 }

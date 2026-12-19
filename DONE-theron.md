@@ -15612,3 +15612,21 @@ with both original tracks. The focused suite passes 73 startup tests and
 19 other tests. Strict replays cross $45DD/$45E3 and reach $5148/$514D.
 Native dungeon entry and
 game-driven save and reload remain unverified.
+
+## 2026-12-19 — selected reference mapper and regional backup write
+
+The selected reference builder crosses its first mapper and strict original
+JP/US replays reach $514B/$5150. The $CDE0/$CDEE far entry and return have
+original-track frame tests. A restricted JP short write into an existing
+$01A9 named record matches the System Card differential test. The focused
+suite passes 73 startup tests, 19 other tests and two BM_WRITE tests.
+Native dungeon entry and game-driven save and reload remain unverified.
+
+The product and second mapper now have selected-frame tests. Strict JP/US
+replays reach $52C5/$52CA. The focused range and $CDE0 tests also cover
+the selected scene's later branch and far return.
+
+The alternate lookup now reaches the recursive $5142/$5147 builder in
+strict original JP/US replays. The focused range and selected far-return
+tests pass. A guarded Mednafen observation patch can record file-manager
+loads from original media. Natural file-manager capture remains unverified.

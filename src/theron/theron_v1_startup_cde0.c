@@ -12,9 +12,24 @@ static uint16_t stack(uint8_t sp,unsigned off)
 { return (uint16_t)(0x2100u|(uint8_t)(sp+off)); }
 static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,bool jp)
 {
- return word(b,stack(sp,off+1u),jp?0x4621u:0x4627u) &&
+ uint8_t root_sp=(uint8_t)(sp+off);
+ bool legacy=root_sp==0xf1u && word(b,stack(sp,off+4u),jp?0xcc14u:0xcc27u);
+ bool selected=root_sp==0xedu && b->mpr[3]>=0x68u && b->mpr[3]<=0x87u &&
+    word(b,stack(sp,off+4u),jp?0xd85cu:0xd86fu);
+ if (selected) {
+  /* The selected scene itself is inside the $6A far trampoline. */
+  return word(b,stack(sp,off+1u),jp?0x4621u:0x4627u) &&
+   byte(b,stack(sp,off+3u),0x6a) &&
+   word(b,stack(sp,off+6u),jp?0x4577u:0x457du) &&
+   word(b,stack(sp,off+8u),jp?0xcc94u:0xcca7u) &&
+   word(b,stack(sp,off+10u),jp?0x4577u:0x457du) &&
+   word(b,stack(sp,off+12u),jp?0x4621u:0x4627u) &&
+   byte(b,stack(sp,off+14u),0x69) &&
+   word(b,stack(sp,off+15u),jp?0x4204u:0x4207u) &&
+   word(b,stack(sp,off+17u),0x403fu);
+ }
+ return legacy && word(b,stack(sp,off+1u),jp?0x4621u:0x4627u) &&
   byte(b,stack(sp,off+3u),0x6au) &&
-  word(b,stack(sp,off+4u),jp?0xcc14u:0xcc27u) &&
   word(b,stack(sp,off+6u),jp?0x4577u:0x457du) &&
   word(b,stack(sp,off+8u),jp?0x4621u:0x4627u) &&
   byte(b,stack(sp,off+10u),0x69u) &&
@@ -66,7 +81,7 @@ bool theron_v1_startup_cde0_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
  if (c.pc>=child && c.pc<=child+6u) {
   /* $CDF7/$CE05 JSR leaves its real return above the far frame. */
-  if (c.sp!=0xefu || !word(b,stack(c.sp,1u),(uint16_t)(base+25u)) ||
+  if ((c.sp!=0xefu && c.sp!=0xebu) || !word(b,stack(c.sp,1u),(uint16_t)(base+25u)) ||
       !frame(b,c.sp,2u,jp)) return false;
   uint16_t addr=(uint16_t)((jp?0x296fu:0x2970u)+c.x);
   switch ((unsigned)(c.pc-child)) {
@@ -78,7 +93,7 @@ bool theron_v1_startup_cde0_step(TheronV1SceneColdMappedBus *b,
   default: return false;
   }
  } else {
-  if (c.sp!=0xf1u || !frame(b,c.sp,0,jp)) return false;
+  if ((c.sp!=0xf1u && c.sp!=0xedu) || !frame(b,c.sp,0,jp)) return false;
   switch ((unsigned)(uint16_t)(c.pc-base)) {
   case 0: if (!rd(b,(uint16_t)(0x2e00u|slot),&c.a)) return false;
    nz(&c,c.a); c.pc+=3; n=5; break;

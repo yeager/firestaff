@@ -21,6 +21,11 @@ static inline bool theron_v1_startup_cf91_frame(TheronV1SceneColdMappedBus *b,bo
             v!=frame[i]) return false;
     return true;
 }
+/* Selected $6A scene after the $6B:CDE0 far return. Executes the
+ * $58E4 range predicate and returns to the caller's BEQ. Stops at the next
+ * external call or the taken branch. Each call executes one instruction. */
+bool theron_v1_startup_selected_range_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
 /* Execute the bounded $CF91 inline-copy and type-test prefix. The caller
  * routes each instruction with its returned cycle count. Stops at $CFA6. */
 bool theron_v1_startup_cf91_step(TheronV1SceneColdMappedBus *,
@@ -46,5 +51,16 @@ bool theron_v1_startup_cf91_range_step(TheronV1SceneColdMappedBus *,
  * Stops before external JSRs $D097/$D0A4. Resume after their RTS;
  * the final $D0A7 RTS returns to the far trampoline. */
 bool theron_v1_startup_cf91_post_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* Selected $5142/$5147 builder JSR through the MPR3 mapper to PLX. */
+bool theron_v1_startup_cf91_builder_map_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* Selected builder prefix and post-product continuation. The product
+ * and second mapper are separate handoffs. */
+bool theron_v1_startup_cf91_project_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* Selected second classifier call and pointer reader, stopping at its
+ * recursive builder call or the next classifier branch. */
+bool theron_v1_startup_cf91_secondary_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,unsigned *cycles);
 #endif

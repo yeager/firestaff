@@ -1,4 +1,5 @@
 #include "theron_v1_startup_cf91.h"
+#include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
 #include <stdio.h>
@@ -82,6 +83,90 @@ static bool run(const char *path,const char *md5,bool jp)
     C(cpu.pc==builder+6u && cpu.sp==0xe9 && cpu.x==0x0b && cpu.a==12);
     C(ram[0x1ea]==0xbc && ram[0x1eb]==0xcf);
     C(!theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles));
+    /* The selected builder maps MPR3 using the live bank shadow at $2000.
+     * The mapper's PHP/PHA temporaries must not consume either return. */
+    ram[0]=0x68;
+    unsigned mapper=jp?0x4e7u:0x4edu;
+    cd[mapper]^=1;
+    C(!theron_v1_startup_cf91_builder_map_step(&bus,&cpu,jp,&cycles));
+    cd[mapper]^=1; ram[0x1ea]^=1;
+    C(!theron_v1_startup_cf91_builder_map_step(&bus,&cpu,jp,&cycles));
+    ram[0x1ea]^=1;
+    const unsigned mapoff[]={0,1,2,3,5,7,8,9};
+    const unsigned mapcycles[]={3,3,2,4,5,4,4,7};
+    C(theron_v1_startup_cf91_builder_map_step(&bus,&cpu,jp,&cycles) && cycles==7);
+    C(cpu.pc==(jp?0x44e7u:0x44edu) && cpu.sp==0xe7);
+    for (unsigned j=0;j<sizeof mapoff/sizeof mapoff[0];j++) {
+        C(cpu.pc==(jp?0x44e7u:0x44edu)+mapoff[j]);
+        C(theron_v1_startup_cf91_builder_map_step(&bus,&cpu,jp,&cycles) && cycles==mapcycles[j]);
+    }
+    C(cpu.pc==builder+9u && cpu.sp==0xe9 && cpu.a==12 && cpu.x==11 && bus.mpr[3]==0x74);
+    C(ram[0x1ea]==0xbc && ram[0x1eb]==0xcf);
+    /* The selected builder saves X across the source product. The
+     * continuation reads the actual mapped table, not a copied fixture. */
+    ram[0x16]=ram[0x17]=0; ram[0x36]=0x42; ram[0x37]=3;
+    unsigned project=builder+9u;
+    cd[project&8191u]^=1;
+    C(!theron_v1_startup_cf91_project_step(&bus,&cpu,jp,&cycles));
+    cd[project&8191u]^=1;
+    ram[0x1ea]^=1;
+    C(!theron_v1_startup_cf91_project_step(&bus,&cpu,jp,&cycles));
+    ram[0x1ea]^=1;
+    unsigned steps3=0;
+    while(cpu.pc!=(jp?0x59b9u:0x59bbu) && steps3++<20u)
+        C(theron_v1_startup_cf91_project_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==(jp?0x59b9u:0x59bbu) && cpu.sp==0xe6u);
+    C(ram[0x1e9]==0x0b && ram[0x14]==0x42 && ram[0x15]==3 && ram[0x17]==0);
+    /* Execute the real multiply owner with the selected scene frame. */
+    uint32_t lhs=ram[0x16]|((uint32_t)ram[0x17]<<8);
+    uint32_t rhs=ram[0x14]|((uint32_t)ram[0x15]<<8);
+    ram[0x1f0]^=1;
+    C(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1f0]^=1;
+    unsigned product_steps=0;
+    while(cpu.pc!=project+21u && product_steps++<10000u)
+        C(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP && cycles);
+    C(cpu.pc==project+21u && cpu.sp==0xe8u);
+    uint32_t result=ram[0x1a]|((uint32_t)ram[0x1b]<<8)|
+        ((uint32_t)ram[0x1c]<<16)|((uint32_t)ram[0x1d]<<24);
+    C(result==lhs*rhs);
+    steps3=0;
+    while(cpu.pc!=project+42u && steps3++<20u)
+        C(theron_v1_startup_cf91_project_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==project+42u && cpu.sp==0xe9 && cpu.x==0x0b);
+    uint8_t low,high,bank;
+    C(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0x69f3u:0x69c7u)+11u),&low));
+    C(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0x6a03u:0x69d7u)+11u),&high));
+    C(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0x6a13u:0x69e7u)+11u),&bank));
+    unsigned sum=low+ram[0x1a];
+    C(ram[0x3a]==(uint8_t)sum && ram[0x3b]==(uint8_t)(high+ram[0x1b]+(sum>>8)) && ram[0x3c]==bank);
+    C(theron_v1_startup_cf91_project_step(&bus,&cpu,jp,&cycles) && cycles==7);
+    C(cpu.pc==(jp?0x44e7u:0x44edu) && cpu.sp==0xe7u);
+    for (unsigned j=0;j<sizeof mapoff/sizeof mapoff[0];j++)
+        C(theron_v1_startup_cf91_builder_map_step(&bus,&cpu,jp,&cycles) && cycles==mapcycles[j]);
+    C(cpu.pc==project+45u && cpu.sp==0xe9u);
+    C(theron_v1_startup_cf91_project_step(&bus,&cpu,jp,&cycles) && cycles==7);
+    C(cpu.pc==0xcfbdu && cpu.sp==0xebu);
+    C(theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles) && cycles==7);
+    C(cpu.pc==(jp?0x52c3u:0x52c8u) && cpu.sp==0xe9u);
+    cd[(jp?0x12c3u:0x12c8u)]^=1;
+    C(!theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles));
+    cd[(jp?0x12c3u:0x12c8u)]^=1;
+    steps3=0;
+    while(cpu.pc!=builder && steps3++<10u)
+        C(theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==builder && cpu.sp==0xe3u);
+    C(ram[0x1e4]==(uint8_t)((jp?0x51c5u:0x51cau)+4u) && ram[0x1e5]==0x51);
+    /* Model the recursive builder's RTS, then execute the real reader
+     * and wrapper return. Point its data read at mapped work RAM. */
+    cpu.pc=(jp?0x51cau:0x51cfu); cpu.sp=0xe5u;
+    ram[0x3a]=0x30; ram[0x3b]=0x20; ram[0x33]=1;
+    steps3=0;
+    while(cpu.pc!=0xcfc0u && steps3++<10u)
+        C(theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==0xcfc0u && cpu.sp==0xebu && cpu.a==1);
+    C(theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles) && cpu.pc==0xcfc2u);
+    bus.mpr[3]=0x69; ram[0]=0;
     cpu=(TheronV1ColdCpu){0xcfbd,0x55,0x66,0x77,0,0xeb};
     C(theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles) && cycles==7);
     C(cpu.pc==(jp?0x52c3u:0x52c8u) && cpu.sp==0xe9);

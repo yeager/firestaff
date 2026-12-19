@@ -1636,6 +1636,33 @@ $D83E/$D851. The original JP and US track tests exercise these boundaries
 and reject altered frames.
 
 The focused suite passes 73 startup tests and 19 input, BRAM and bridge
-tests. The strict replay crosses $45DD/$45E3 and reaches $5148/$514D in the
-selected reference builder.
+tests. The strict replay crosses $45DD/$45E3 and the $44E7/$44ED mapper,
+reaching $514B/$5150 in the selected reference builder.
 Native dungeon entry and game-driven save and reload remain unverified.
+
+## Regional backup writes
+
+The original JP file-manager overlay requests a $0193-byte write, while
+an existing DMS-SG.001 record can retain the $01A9-byte record layout.
+The System Card fast path accepts this exact zero-offset write into an
+existing named record and preserves its six trailing bytes. A differential
+test compares the result with the original System Card instructions using
+an authentic JP backup image in memory. Other names and short lengths
+remain rejected. Admission of newly created $01A3 records and the live
+file-manager caller remain open pending validation of their consumers.
+
+The selected $D858/$D86B far call also has a separately tested $CDE0/$CDEE
+entry and return frame. The reference builder's subsequent projection
+steps have focused original-track tests. The selected product helper and
+second mapper still require their own caller-frame adapters.
+
+The selected reference projection now executes the product and second mapper.
+Strict original JP/US replays reach $52C5/$52CA after the alternate
+lookup branch. The next helper retains the selected outer frame and
+requires a separate return adapter.
+
+The alternate lookup now executes through its reader and calls the
+reference builder recursively. Strict JP/US replays stop at $5142/$5147
+with the nested frame at SP $E3. The next builder instance needs its
+selected recursive frame adapter. The $D85D/$D870 post-far range path
+and $58E4/$58E6 helper have focused original-track tests.

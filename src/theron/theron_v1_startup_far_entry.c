@@ -169,7 +169,7 @@ static uint8_t indirect(const TheronV1HostCpuIrqBus *b,uint8_t y)
 unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp)
 {
     if (pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
-        pc==(jp?0xd839u:0xd84cu) || pc==(jp?0x5dd3u:0x5dd5u) || pc==(jp?0x49fbu:0x4a01u) ||
+        pc==(jp?0xd839u:0xd84cu) || pc==(jp?0xd858u:0xd86bu) || pc==(jp?0x5dd3u:0x5dd5u) || pc==(jp?0x49fbu:0x4a01u) ||
         pc==(jp?0x4a01u:0x4a07u) || pc==(jp?0x4200u:0x4203u) || pc==(jp?0x420au:0x420du) || pc==0x4045u ||
         pc==(jp?0xcbb5u:0xcbc8u) ||
         pc==(jp?0xcbbfu:0xcbd2u) || pc==(jp?0xcbe6u:0xcbf9u) ||
@@ -222,6 +222,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
         caller==(s->jp?0x5d97u:0x5d99u)?4:
         caller==(s->jp?0xcc09u:0xcc1cu)?5:
         caller==(s->jp?0xcc10u:0xcc23u)?6:
+        caller==(s->jp?0xd858u:0xd86bu)?6:
         caller==(s->jp?0xcc18u:0xcc2bu)?7:
         caller==0xcf2du?8:
         caller==(s->jp?0x5d9du:0x5d9fu)?9:
@@ -260,7 +261,12 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
             !startup_sprite_pair(b,0xe8u,4u,s->jp?0x5dd7u:0x5dd9u) ||
             !startup_sprite_parent(b,s->jp,0xe8u,6u)))
             return THERON_START_FAR_INVALID;
-        if (nested==9 && c->core.sp==0xeeu) {
+        if (caller==(s->jp?0xd858u:0xd86bu)) {
+            if (mpr[6]!=0x6au || mpr[3]<0x68u || mpr[3]>0x87u ||
+                c->core.sp!=0xf2u ||
+                !theron_v1_startup_reference_far_frame(b,c->core.sp,0u,s->jp))
+                return THERON_START_FAR_INVALID;
+        } else if (nested==9 && c->core.sp==0xeeu) {
             /* The selected scene's $D663/$D676 calls $5D9D/$5D9F.
              * Its saved caller is below the $D665/$D678 return. */
             if (mpr[6]!=0x6au || mpr[3]<0x68u || mpr[3]>0x87u ||
