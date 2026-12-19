@@ -30,6 +30,47 @@ static uint8_t *read_file(const char *path, size_t *out_size)
     return bytes;
 }
 
+static int test_atari_blit_bounds(const char *dat_path)
+{
+    uint8_t indexed[CSB_V1_ATARI_ST_ANIMATION_INDEXED_BYTES];
+    uint8_t indexed_palette[16][3];
+    /* ANIM.C F1798 case 6 uses a destination rectangle and a
+     * separate source origin. Exercise both using authentic IMG1s. */
+    static const uint8_t base_script[] = {
+        0,3, 0,75, 0,3, 0,0, 0,5, 0,3, 0,0, 0,0,
+        0,3, 0,7, 0,7, 0,1, 0,7, 0,7, 0,10, 0,1, 0,1
+    };
+    static const uint8_t source_script[] = {
+        0,3, 0,36, 0,3, 0,0, 0,5, 0,3, 0,0, 0,0,
+        0,3, 0,7, 0,7, 0,1, 0,7, 0,7, 0,10, 0,1, 0,1
+    };
+    static const uint8_t blit_script[] = {
+        0,3, 0,75, 0,6, 0,0, 0,5, 0,6, 0,0, 0,0,
+        0,3, 0,36, 0,3, 0,0, 0,3, 0,7, 0,7, 0,1,
+        0,7, 0,7, 0,22, 0,4, 0,2, 0,2, 0,3, 0,3,
+        0,22, 0,5, 0,10, 0,11, 0,20, 0,21,
+        0,6, 0,3, 0,0, 0,4, 0,5, 0,10, 0,1, 0,1
+    };
+    uint8_t base[CSB_V1_ATARI_ST_ANIMATION_INDEXED_BYTES];
+    uint8_t source[CSB_V1_ATARI_ST_ANIMATION_INDEXED_BYTES];
+    int matches = csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
+        dat_path, base_script, sizeof(base_script), 1u, base,
+        indexed_palette, NULL) &&
+        csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
+        dat_path, source_script, sizeof(source_script), 1u, source,
+        indexed_palette, NULL) &&
+        csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
+        dat_path, blit_script, sizeof(blit_script), 2u, indexed,
+        indexed_palette, NULL);
+    if (matches) {
+        for (int row = 0; row < 2; ++row)
+            memcpy(base + (20 + row) * 320 + 10,
+                   source + (3 + row) * 320 + 2, 2u);
+        matches = memcmp(base, indexed, sizeof(base)) == 0;
+    }
+    return matches;
+}
+
 int main(void)
 {
     const uint8_t palette_bytes[32] = {
@@ -135,6 +176,8 @@ int main(void)
                   indexed_palette[1][0] != 0u &&
                   memcmp(first_presented, indexed, sizeof(first_presented)) == 0,
               "Atari player displays the first selected page on the following VBlank");
+        CHECK(test_atari_blit_bounds(dat_path),
+              "Atari blits honor destination bounds and source origin");
         {
             uint32_t vbl;
             int composed_blit_seen = 0;
@@ -195,22 +238,23 @@ int main(void)
                       sizeof(relative_waits), &timing) && timing.valid &&
                   timing.waited_vbl_count == 22u,
               "Atari waits use the last reset VBlank baseline");
+        CHECK(test_atari_blit_bounds(data_path),
+              "original Atari IMG1 blits honor destination bounds and source origin");
         {
-            /* Keep one authentic image visible across a relative wait, then
-             * change its palette. At VBL 12 the second palette is still pending. */
+            /* Setpalette queues the new palette for the following VBlank. */
             static const uint8_t replay_waits[] = {
                 0,3, 0,36, 0,3, 0,0, 0,5, 0,3, 0,0, 0,0,
                 0,3, 0,7, 0,7, 0,1, 0,7, 0,7,
                 0,9, 0,10, 0,5, 0,9, 0,11, 0,10,
-                0,3, 0,2, 0,2, 0,1, 0,7, 0,2, 0,1
+                0,3, 0,2, 0,2, 0,1, 0,7, 0,2, 0,10, 0,1, 0,1
             };
             uint8_t pixels[CSB_V1_ATARI_ST_ANIMATION_INDEXED_BYTES];
             uint8_t early_palette[16][3], late_palette[16][3];
             CHECK(csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
                       data_path, replay_waits, sizeof(replay_waits), 12u,
-                      pixels, early_palette, &timing) && timing.waited_vbl_count == 17u &&
+                      pixels, early_palette, &timing) && timing.waited_vbl_count == 18u &&
                       csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
-                      data_path, replay_waits, sizeof(replay_waits), 17u,
+                      data_path, replay_waits, sizeof(replay_waits), 18u,
                       pixels, late_palette, &timing) &&
                       memcmp(early_palette, late_palette, sizeof(early_palette)) != 0,
                   "Atari frame replay preserves the palette until the relative deadline");

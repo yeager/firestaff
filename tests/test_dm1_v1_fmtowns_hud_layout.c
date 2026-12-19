@@ -257,12 +257,13 @@ int main(void)
                 pixels, 320, 200));
             CHECK(pixels[2 * 320 + 253] == 12u);
             CHECK(pixels[3 * 320 + 253] == champion_colors[3]);
+            memset(pixels, 0xEE, sizeof(pixels));
             CHECK(dm1_v1_fmtowns_hud_draw_bar(
                 (DM1_V1_FmtownsHudEdition)edition, 199u,
                 0, 0, champion_colors[3], 12u,
                 pixels, 320, 200));
-            CHECK(pixels[2 * 320 + 53] == 12u);
-            CHECK(pixels[26 * 320 + 56] == 12u);
+            CHECK(pixels[2 * 320 + 53] == 0xEEu);
+            CHECK(pixels[26 * 320 + 56] == 0xEEu);
             CHECK(!dm1_v1_fmtowns_hud_draw_bar(
                 (DM1_V1_FmtownsHudEdition)edition, 194u,
                 1, 2, champion_colors[0], 12u,

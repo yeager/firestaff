@@ -447,6 +447,8 @@ int dm1_v1_fmtowns_hud_draw_bar(
      * below maximum, F0635 copies it to the blank zone, removes at least one
      * row for any positive current, fills the upper remainder C12, and leaves
      * the colored rows anchored at the bottom. */
+    /* F0287 draws neither rectangle when both values are zero. */
+    if (current == 0 && maximum == 0) return 1;
     if (maximum == 0) {
         filled_height = current > 0 ? rect.height : 0;
     } else if (maximum > current) {

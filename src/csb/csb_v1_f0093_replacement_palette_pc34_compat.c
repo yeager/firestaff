@@ -143,6 +143,21 @@ int csb_v1_f0093_build_replacement_palette_receipt_pc34(
         CSB_V1_F0093_PALETTE_PROFILE_PC34, out_receipt);
 }
 
+int csb_v1_f0093_build_replacement_palette_for_profile_pc34(
+    const struct DungeonMapDesc_Compat *loaded_map,
+    const CSB_V1_F0093Graphics558ReceiptPc34 *loaded_graphics,
+    CSB_V1_F0093PaletteProfilePc34 profile,
+    CSB_V1_F0093ReplacementPaletteReceiptPc34 *out_receipt)
+{
+    if (profile < CSB_V1_F0093_PALETTE_PROFILE_PC34 ||
+        profile > CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35) {
+        if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    return build_replacement_palette_for_profile(
+        loaded_map, loaded_graphics, profile, out_receipt);
+}
+
 int csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
     const struct DungeonMapDesc_Compat *loaded_map,
     int depth_index,

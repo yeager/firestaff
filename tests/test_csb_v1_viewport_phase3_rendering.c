@@ -7,6 +7,7 @@
 #include "csb_v1_viewport_d3l2_d3r2_f0115_thing_pass_pc34_compat.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_viewport_wall_ornament_ordinal_provider_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 
 #include <stdio.h>
@@ -1610,6 +1611,73 @@ static int test_d2c_ceiling_geometry(void *user, int graphic, int zone,
     *x = 67;
     *y = 19;
     return 1;
+}
+
+static int test_layered_ceiling_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t distant[] = {7};
+    static const uint8_t near[] = {9};
+    (void)user;
+    if (index != 65 && index != 67) return 0;
+    *pixels = index == 65 ? distant : near;
+    *width = *height = 1;
+    return 1;
+}
+
+static int test_layered_ceiling_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    int *sequence = user;
+    if (width != 1 || height != 1 ||
+        !((graphic == 65 && zone == 865) || (graphic == 67 && zone == 868)))
+        return 0;
+    *sequence = *sequence * 100 + graphic;
+    *x = 67;
+    *y = 19;
+    return 1;
+}
+
+static void test_fmtowns_ceiling_square_order_without_inline_things(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[98], grid[49], screen[320 * 200];
+    int sequence = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    /* Open pits on the upper map expose the D2C and D1C ceilings. */
+    raw[49 + 3 * 7 + 1] = raw[49 + 3 * 7 + 2] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_layered_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_layered_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &sequence;
+    /* Disable the separate inline thing pass without changing geometry. */
+    cfg.runtime_overlay_source_required = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.f31.square_order", sequence, 6567);
+    check_int("ceiling.f31.near_over_distant", screen[19 * 320 + 67], 9);
 }
 
 
@@ -3339,11 +3407,11 @@ static void test_native_d2c_sensor_ornament_ceiling(void)
     check_int("ceiling.d2c.sensors_floor", floor_calls, 1);
     check_int("ceiling.d2c.sensors_ceiling", calls, 1);
     check_int("ceiling.d2c.sensors_pixel", screen[19 * 320 + 67], 7);
-    /* A cyclic list cannot be admitted to the late pass. */
+    /* A cyclic thing list must remain bounded. F0112 does not walk it. */
     write_fixture_u16(raw, 208, (uint16_t)((THING_TYPE_SENSOR << 10) | 1));
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d2c.sensors_cycle", calls, 0);
+    check_int("ceiling.d2c.sensors_cycle", calls, 1);
     /* F0172 skips text records before reading the sensor ordinal. */
     dungeon.thing_type_counts[THING_TYPE_TEXTSTRING] = 1;
     dungeon.thing_data_bases[THING_TYPE_TEXTSTRING] = 180;
@@ -3468,7 +3536,7 @@ static void test_native_d2c_hidden_teleporter_ceiling_before_object(void)
     cfg.object_sprite_user = &receipt;
     csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
     /* F0172 normalizes closed or invisible teleporters to corridors.
-     * An open visible teleporter has a separate field pass. */
+     * F0121 also routes an open visible teleporter through F0112. */
     {
         static const uint8_t squares[] = {0xb0, 0xb4, 0xb8, 0xbc};
         for (size_t i = 0; i < sizeof(squares); ++i) {
@@ -3476,7 +3544,7 @@ static void test_native_d2c_hidden_teleporter_ceiling_before_object(void)
             calls = 0;
             memset(&receipt, 0, sizeof(receipt));
             csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-            check_int("ceiling.d2c.hidden_teleporter_geometry", calls, i < 3);
+            check_int("ceiling.d2c.hidden_teleporter_geometry", calls, 1);
             if (i < 3) {
                 check_int("ceiling.d2c.hidden_teleporter_saw_ceiling", receipt.saw_ceiling, 1);
                 check_int("ceiling.d2c.hidden_teleporter_pixel", screen[19 * 320 + 67], 9);
@@ -4536,6 +4604,61 @@ static void test_native_d0c_ceiling_pit(void)
         check_true("ceiling.d0c.field_after_ceiling.rng",
                    random_state != UINT32_C(12345));
     }
+}
+
+static int test_d0c_order_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t frame[32 * 123];
+    static const uint8_t pit[] = {7};
+    (void)user;
+    if (index == 86) {
+        memset(frame, 8, sizeof(frame));
+        *pixels = frame;
+        *width = 32;
+        *height = 123;
+    } else if (index == 56) {
+        *pixels = pit;
+        *width = *height = 1;
+    } else return 0;
+    return 1;
+}
+
+static int test_d0c_order_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    (void)user;
+    if (graphic != 56 || zone != 861 || width != 1 || height != 1) return 0;
+    /* Deliberately overlap the D0C frame to expose the layer order. */
+    *x = 96;
+    *y = 19;
+    return 1;
+}
+
+static void test_fmtowns_d0c_frame_after_side_pit(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime = {0};
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    grid[3 * 7 + 3] = 0x90;
+    aspects[3 * 7 + 3] = 16; /* C16 door side */
+    grid[3 * 7 + 2] = 0x48;
+    aspects[3 * 7 + 2] = 2;  /* D0L open pit */
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d0c_order_graphic;
+    cfg.floor_pit_geometry_callback = test_d0c_order_geometry;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("fmtowns.d0c.frame_over_d0l_pit", screen[19 * 320 + 96], 8);
 }
 
 static void test_native_d0c_door_ceiling(void)
@@ -10938,6 +11061,7 @@ static void test_f31_scaled_bitmap_sampling(void)
 
 typedef struct AlcoveDispatchFixture {
     int view, calls, pixel, map_x, map_y;
+    int ordinal, geometry_set, legacy_calls;
 } AlcoveDispatchFixture;
 
 static int alcove_fixture_wall(void *user, int x, int y, int view, int *lines)
@@ -10945,7 +11069,15 @@ static int alcove_fixture_wall(void *user, int x, int y, int view, int *lines)
     AlcoveDispatchFixture *f = user;
     (void)x; (void)y;
     *lines = 0;
-    return view == f->view ? 1 : -1;
+    return view == f->view ? f->ordinal : -1;
+}
+
+static int alcove_fixture_legacy(void *user, int x, int y)
+{
+    AlcoveDispatchFixture *f = user;
+    (void)x; (void)y;
+    ++f->legacy_calls;
+    return 2;
 }
 
 static int alcove_fixture_graphic(void *user, int graphic,
@@ -10961,7 +11093,8 @@ static int alcove_fixture_geometry(void *user, int set, int view,
     int width, int height, int max_height, int *sx, int *sy,
     int *scale_x, int *scale_y, int *x, int *y)
 {
-    (void)user; (void)set; (void)view; (void)width; (void)height;
+    if (user) ((AlcoveDispatchFixture *)user)->geometry_set = set;
+    (void)view; (void)width; (void)height;
     (void)max_height;
     *sx = *sy = 0; *scale_x = *scale_y = 32; *x = 100; *y = 40;
     return 1;
@@ -10996,7 +11129,10 @@ static void test_csb_native_alcove_dispatch(void)
     cfg.dungeon_aspect_grid = aspects;
     for (unsigned i = 0; i < sizeof(views) / sizeof(views[0]); ++i) {
         AlcoveDispatchFixture f = {0};
-        f.view = views[i]; cfg.wall_aspect_user_data = &f;
+        /* Aspect ordinals are global index + 1, so 2 selects G0192[0]. */
+        f.view = views[i]; f.ordinal = 2; f.geometry_set = -1;
+        cfg.wall_aspect_user_data = &f;
+        cfg.wall_ornament_geometry_user_data = &f;
         cfg.alcove_objects_user_data = &f;
         memset(screen, 0x55, sizeof(screen));
         csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
@@ -11007,6 +11143,58 @@ static void test_csb_native_alcove_dispatch(void)
             check_int("alcove.dispatch.map_y", f.map_y, my[i]);
         }
     }
+    {
+        AlcoveDispatchFixture f = {0};
+        f.view = DM1_V1_VIEW_WALL_D1C_FRONT_PC34;
+        f.geometry_set = -1;
+        cfg.wall_aspect_user_data = &f;
+        cfg.wall_ornament_geometry_user_data = &f;
+        cfg.wall_ornament_ordinal_callback = alcove_fixture_legacy;
+        cfg.wall_ornament_ordinal_user_data = &f;
+        f.ordinal = -1; /* Readable D1C inscription owns the face. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.readable.no.legacy", f.legacy_calls, 0);
+        check_int("aspect.readable.no.geometry", f.geometry_set, -1);
+        f.ordinal = 0; /* Explicitly empty face. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.empty.no.legacy", f.legacy_calls, 0);
+        check_int("aspect.empty.no.geometry", f.geometry_set, -1);
+        f.ordinal = 1; /* Global 0 uses G0194 set 7 and is not an alcove. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.global0.set", f.geometry_set, 7);
+        check_int("aspect.global0.no.alcove", f.calls, 0);
+        f.ordinal = 2; /* Global 1 uses set 1 and is an alcove. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.global1.set", f.geometry_set, 1);
+        check_int("aspect.global1.alcove", f.calls, 1);
+        f.calls = 0;
+        f.ordinal = 8; /* Global 7 selects native G0194 coordinate set 8. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.global.native.set8", f.geometry_set, 8);
+        check_int("aspect.global.no.alcove", f.calls, 0);
+        check_int("aspect.native.no.legacy", f.legacy_calls, 0);
+    }
+}
+
+static void test_dm1_legacy_wall_ordinal_contract(void)
+{
+    unsigned short first = (unsigned short)(THING_TYPE_SENSOR << 10);
+    struct DungeonSensor_Compat sensor = {0};
+    struct DungeonThings_Compat things = {0};
+    DM1_V1_WallOrnamentOrdinalProviderPc34 provider = {0};
+    sensor.next = THING_ENDOFLIST;
+    sensor.ornamentOrdinal = 3;
+    things.squareFirstThings = &first;
+    things.squareFirstThingCount = 1;
+    things.sensors = &sensor;
+    things.sensorCount = 1;
+    provider.things = &things;
+    provider.mapWidth = provider.mapHeight = 1;
+    check_int("dm1.legacy.ordinal", dm1_v1_viewport_wall_ornament_ordinal_resolve_pc34(
+        &provider, 0, 0), 3);
+    sensor.ornamentOrdinal = 0;
+    check_int("dm1.legacy.empty", dm1_v1_viewport_wall_ornament_ordinal_resolve_pc34(
+        &provider, 0, 0), -1);
 }
 
 static void test_csb_native_alcove_click_bounds(void)
@@ -11105,6 +11293,7 @@ int main(void)
     test_native_amiga_background_parity();
     test_native_fmtowns_background_parity();
     test_native_d1_side_ceiling_pits();
+    test_fmtowns_ceiling_square_order_without_inline_things();
     test_native_d2c_ceiling_pit();
     test_native_d2c_ceiling_and_field();
     test_shared_door_floor_csb_gate();
@@ -11164,6 +11353,7 @@ int main(void)
     test_native_d2c_ceiling_before_explosion();
     test_native_d2c_explosion_zones();
     test_native_d2c_ceiling_before_projectile();
+    test_fmtowns_d0c_frame_after_side_pit();
     test_native_d0c_door_ceiling();
     test_native_empty_d0_side_teleporters();
     test_native_d0_wall_teleporter();
@@ -11208,6 +11398,7 @@ int main(void)
     test_csb_native_alcove_click_bounds();
     test_csb_native_alcove_plan();
     test_csb_native_alcove_dispatch();
+    test_dm1_legacy_wall_ordinal_contract();
     test_csb_f0115_amiga_object_palette();
     test_csb_f0115_projectile_blit_contracts();
     test_csb_creature_visibility_zone_contracts();

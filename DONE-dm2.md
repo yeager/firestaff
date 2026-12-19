@@ -1730,9 +1730,10 @@ The DOS-English original-media M11 test cuts a charged map-0 DB10 record
 from its original wall-square chain into the in-memory hand and verifies the
 square no longer owns it. The test checks that the original food and water
 fixture cells are non-passable walls. It then verifies the retail mouth
-hitbox, water gain,
-hand retention, each charge decrement, and rejection after charge exhaustion.
+hitbox, water gain, hand retention, each charge decrement, and rejection
+after charge exhaustion.
 It does not prove a natural floor-pickup route or other editions.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the
@@ -1752,3 +1753,77 @@ receipt; a production consumer remains to be connected.
 Unknown HUD fields are rejected before resolving GDAT addresses. The focused
 check validates admission and the M11 command family against original DOS
 GRAPHICS.DAT. This does not establish full viewport parity.
+
+## DM2 DOS New Game floor food to mouth (2026-12-19)
+
+The original DOS map-16 floor square `(4,3)` carries DB10 `0x2878`, whose
+retail GDAT food delta is 250. From a test-selected source-valid party pose
+at `(4,4)` facing north, M11 publishes the item as a viewport click target.
+The original-media regression clicks that target, verifies that its square
+chain releases ownership and the leader hand receives the record, then clicks
+the retail inventory mouth event 70. The hand clears and food rises from
+1592 to 1842. This proves the bounded New Game pickup-to-mouth route. Natural
+navigation from the starting map, food sound/animation and other editions
+remain open.
+
+## DM2 DOS mouth status redraw flags (2026-12-19)
+
+SKProject `SKWINDOS/dm2byf.cpp:7240` sets the source hero's status redraw
+bits after consuming an item. The DOS food and charged-water mouth routes
+now set `0x3800` in the hero flag before copying the snapshot. The existing
+original-media New Game test checks the flags after both routes. It does not
+verify audible consumption sound or complete HUD frame timing.
+
+## HUD number formatting, 2026-12-19
+
+SKProject uses space-padded current/max fields and unpadded result text.
+Focused tests cover both widths, result values and missing coin tables.
+
+## DM2 DOS mouth sound request (2026-12-19)
+
+SKProject `SKWINDOS/dm2byf.cpp:7239` requests the hero-type consumption
+sound after both food and water. The DOS mouth transactions now route the
+same class, fallback hero type, party position, priority, volume and immediate
+mode through the owned GEN2 sound queue, then invoke its immediate playback
+path when the source sample resolves. The original-media New Game test checks
+one request per successful food or charged-water event. It does not prove
+queue acceptance, audible playback or that every edition binds this sound.
+
+## DM2 push/pull failed-lift sound timing (2026-12-19)
+
+SKProject `SKWINSPX/src/v5/skevents.cpp:614` requests the living hero's
+failed-lift sound with a one-tick delay, priority `0x69` and volume `0xc8`.
+The runtime now passes those values in the compatibility queue's parameter
+order. The authentic DOS push/pull regressions continue to check party,
+creature and stamina outcomes. They do not prove audible sound playback.
+
+## DM2 wall and thrown-item sound arguments (2026-12-19)
+
+SKProject `SKWINDOS/dm2byf.cpp:1621-1638` and `dm2byh.cpp:453` pass
+delay, priority and volume to GEN2. The fixed-delay runtime wall and ordinary
+thrown-item callers now translate those arguments to the compatibility wrapper's
+priority, volume and delay order. Existing wall and projectile tests cover
+nearby gameplay paths; they do not prove this sound is queued or audible.
+
+## DM2 DOS large floor pile diagnostic (2026-12-19)
+
+An isolated read-only census of original DOS square chains found 42 DB5..DB10
+items on map 19 `(2,4)`, including charged water `0x2835` and `0xe83e`, and
+a maximum of 89 items on map 24 `(2,1)`. Both map-19 adjacent passable poses
+rendered eight other items but published neither water handle as a click
+target. The current viewport budget is eight items; this establishes a
+bounded pickup gap, not a working large-pile or natural water route. The
+diagnostic used a temporary test copy under `/dev/shm` and did not change
+original media.
+
+## DM2 DOS ornate animator sound request (2026-12-19)
+
+SKProject `SKWINDOS/dm2bya.cpp:4402` requests the type-0x32 ornament
+sound with GDAT field `0x88` plus one as delay, priority `0x8c` and volume
+`0x80`. The runtime now passes those values in the compatibility queue's
+argument order and handles its delayed timer or immediate playback request.
+An original DOS SKSAVE0 fixture injects a source type-0x04 timer into the
+map-22 `(7,5)` ornament. It verifies activation and the sound request's
+category, decoration, delay, priority and volume. The saved audible-map
+owner rejects this test pose, so this test does not prove queue acceptance,
+timer execution or audible playback.

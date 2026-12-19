@@ -1639,7 +1639,7 @@ static void test_gui_receipt_helpers(void)
     CHECK(dm2_v1_skproject_draw_player_damage(
               1u, 47u, &damage) == 1 &&
               damage.valid && damage.damage_icon.button_id == 0xb2u &&
-              strcmp(damage.damage_text, "047") == 0,
+              strcmp(damage.damage_text, "47") == 0,
           "DRAW_PLAYER_DAMAGE binds damage icon and formatted text");
 
     CHECK(dm2_v1_skproject_draw_spell_to_be_cast(
@@ -3885,7 +3885,7 @@ static void test_adjust_ui_event(void)
     CHECK(dm2_v1_skproject_draw_cur_max_hms(
               0x226u, 7, 123, &hms) == 1 &&
               hms.valid &&
-              strcmp(hms.text, "007/123") == 0 &&
+              strcmp(hms.text, "  7/123") == 0 &&
               hms.foreground_color == 13u &&
               hms.background_color == 0x4001u,
           "DRAW_CUR_MAX_HMS formats 3-digit current/max text and local-text colors");
@@ -3893,6 +3893,10 @@ static void test_adjust_ui_event(void)
               0x226u, -1, 123, &hms) == 0 &&
               hms.blocked_invalid_range,
           "DRAW_CUR_MAX_HMS fails closed outside original 0..999 range");
+    CHECK(dm2_v1_skproject_draw_cur_max_hms_mode(
+              0x226u, 7, 123, 1, &hms) == 1 &&
+              strcmp(hms.text, "   7/ 123") == 0,
+          "Extended HUD numeric fields are space padded");
 
     stat_values = (DM2_V1_SkprojectChampion3StatValues){
         40, 88, 1234, 2345, 6, 78
@@ -3901,11 +3905,11 @@ static void test_adjust_ui_event(void)
               &stat_values, &stat_text) == 1 &&
               stat_text.valid &&
               stat_text.hp.rect_no == 0x226u &&
-              strcmp(stat_text.hp.text, "040/088") == 0 &&
+              strcmp(stat_text.hp.text, " 40/ 88") == 0 &&
               stat_text.stamina.rect_no == 0x227u &&
               strcmp(stat_text.stamina.text, "123/234") == 0 &&
               stat_text.mana.rect_no == 0x228u &&
-              strcmp(stat_text.mana.text, "006/078") == 0,
+              strcmp(stat_text.mana.text, "  6/ 78") == 0,
           "DRAW_PLAYER_3STAT_TEXT routes HP, stamina/10, and mana through DRAW_CUR_MAX_HMS");
     CHECK(dm2_v1_skproject_draw_player_3stat_text(
               0, &stat_text) == 0 &&

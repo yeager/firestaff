@@ -3101,6 +3101,8 @@ before claiming cycle-exact timing.
 
 - Complete matched-state original captures for Amiga and Atari viewport/HUD
   composition and verify physical high-DPI presentation.
+- Run the F31 real-media handoff regression with original FM Towns media
+  and compare the corrected wall and caster regions against a matched capture.
 - F31J file-choice dialogs support display and cancellation. File transfers and
   savegame work remain deferred.
 
@@ -3118,3 +3120,9 @@ Compare the native message raster against matched Atari captures. During
 synchronous source waits the stored raster can advance before intermediate
 host frames are presented. Verify timing against other interrupt owners.
 See `parity-evidence/csb-atari-c015-scroll-20261219.md`.
+
+## Atari intro presentation cadence
+
+The indexed decoder comparison covers original raster and palette at each
+source VBL. Verify actual SDL presentation timing against the source 50 Hz
+clock on supported displays and refresh rates.

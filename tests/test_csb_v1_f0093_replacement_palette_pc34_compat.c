@@ -168,11 +168,31 @@ int main(void)
 
     {
         uint8_t palette[16] = {0};
+        static const CSB_V1_F0093PaletteProfilePc34 profiles[] = {
+            CSB_V1_F0093_PALETTE_PROFILE_PC34,
+            CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695,
+            CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35
+        };
         /* A33/A35 type 14 has no replacement. It must leave an earlier
          * map owner's slot intact instead of claiming colour 10. */
         map.creatureTypeCount = 2u;
         map.allowedCreatureTypes[0] = 19u;
         map.allowedCreatureTypes[1] = 14u;
+        aspects[19].replacement_color_set_indices = 0xA9u;
+        aspects[14].replacement_color_set_indices = 0x30u;
+        for (unsigned i = 0; i < sizeof(profiles)/sizeof(profiles[0]); ++i) {
+            ok &= expect(csb_v1_f0093_build_replacement_palette_for_profile_pc34(
+                             &map, &graphics, profiles[i], &receipt) &&
+                         receipt.palette_10.replacement_set_index ==
+                             (profiles[i] == CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35
+                              ? 9u : 2u),
+                         "F0093 native profile preserves the correct colour-10 owner");
+        }
+        ok &= expect(!csb_v1_f0093_build_replacement_palette_for_profile_pc34(
+                         &map, &graphics, (CSB_V1_F0093PaletteProfilePc34)99,
+                         &receipt) && !receipt.palette_9.assigned &&
+                         !receipt.palette_10.assigned,
+                     "F0093 invalid profile clears previous owners");
         ok &= expect(csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
                          &map, 2, CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35,
                          palette) && palette[9] == 5u && palette[10] == 3u,

@@ -157,6 +157,29 @@ typedef struct {
     uint8_t hand_cooldown[3];
 } DM2_V1_RuntimeSourceHeroStateReceipt;
 
+/* Read-only result of the most recent type-0x32 ornate sound request.
+ * Queue admission and audio playback are distinct from source timer entry. */
+typedef struct {
+    int valid;
+    int16_t requested_delay;
+    uint8_t category;
+    uint8_t decoration;
+    uint8_t gfx_index;
+    int gdat_delay_found;
+    uint16_t gdat_delay_value;
+    uint8_t priority;
+    uint8_t volume;
+    int queue_valid;
+    int rejected_query_miss;
+    int rejected_sample_unresolved;
+    int rejected_map_gate;
+    int queued_positional;
+    int timer_pending;
+    int timer_enqueued;
+    int play_requested;
+    int play_processed;
+} DM2_V1_RuntimeOrnateSoundReceipt;
+
 /* Read-only inputs to SKW_24a5_1532's inventory-eye skill panel. */
 typedef struct {
     int16_t current[DM2_NUM_ABILITIES];
@@ -1774,6 +1797,11 @@ int dm2_v1_runtime_set_leader_hand_object(uint32_t object);
 int dm2_v1_runtime_consume_food_from_leader_hand(void);
 /* DOS event 70: drink one charged source water item, retaining its owner. */
 int dm2_v1_runtime_drink_water_from_leader_hand(void);
+/* Number of successful mouth transactions that requested the source sound.
+ * This diagnostic does not claim that a sample reached the audio backend. */
+uint32_t dm2_v1_runtime_mouth_sound_request_count(void);
+int dm2_v1_runtime_last_ornate_sound_receipt(
+    DM2_V1_RuntimeOrnateSoundReceipt *out_receipt);
 /* Source UI event 142/143 (SLEEP/WAKE). This state is owned by the DM2
  * runtime input boundary and is consumed only by source HUD overlay logic. */
 int dm2_v1_runtime_is_sleeping(void);

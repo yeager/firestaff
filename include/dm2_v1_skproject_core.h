@@ -2553,7 +2553,7 @@ typedef struct {
     uint16_t text_button_id;
     uint16_t foreground_color;
     uint16_t background_color;
-    char damage_text[4];
+    char damage_text[6];
 } DM2_V1_SkprojectDrawPlayerDamageReceipt;
 
 typedef struct {

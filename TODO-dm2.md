@@ -46,6 +46,13 @@ source five-point cost, clamped to zero. Command 4 pull success, unmodified
 retail RNG outcomes, and complete record-chain integrity remain open.
 References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
+The failed-lift hero-noise request now passes the source's one-tick delay,
+`0x69` priority and `0xc8` volume to the compatibility queue in its actual
+parameter order. The original-media push/pull tests cover the gameplay path,
+but do not prove sound sample playback.
+Fixed-delay wall interaction and thrown-item sound requests now use the same
+wrapper ordering. Dynamic ornament, cloud and merchant sound callers still
+need source-by-source argument and playback verification.
 
 2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now
 requires a valid source damage-calculation receipt before it classifies the
@@ -262,9 +269,26 @@ map-0 edible record `e80b` sits on a wall cell (raw tile `16`, passage false).
 All four adjacent cells are passable, but none publishes `e80b` as a viewport
 item target. The older assumption that `(4,4)` was a floor square was wrong.
 Thus generic floor pickup works, while natural pickup of this wall-owned food
-record is unsupported by the observed geometry. Keep this `PARTIAL`; food
-animation/sound, potion/scroll routes, water beyond the bounded DOS path,
-FM Towns mouth-event binding, and natural food pickup remain open.
+record is unsupported by the observed geometry. A separate original-media
+New Game test now proves map-16 DB10 `2878` is visible and pickable from a
+test-selected pose at `(4,4)` facing north, leaves its square owner, and raises
+food from 1592 to 1842 through event 70. Keep this `PARTIAL`; natural campaign
+navigation to that food, food animation, potion/scroll routes, water
+beyond the bounded DOS path, and FM Towns mouth-event binding remain open.
+The DOS mouth transactions now set the source hero's `0x3800` status redraw
+bits after food or charged water. The source consumption sound request now
+attempts the owned queue, but queue acceptance, audible playback and exact
+frame timing remain unverified by the original-media test.
+An isolated original-DOS square census found two charged DB10 water objects,
+`0x2835` and `0xe83e`, on passable map 19 `(2,4)`. M11 published neither as
+an item click from passable adjacent `(3,4)` facing west or `(1,4)` facing
+east. The square has 42 DB5..DB10 records and the water objects are after
+the first eight rendered items. The DOS corpus reaches 89 items on map 24
+`(2,1)`. Firestaff's eight-item viewport budget and 13-entry source click
+zone owner need a source-faithful large-pile route before natural water
+pickup can be claimed. SKProject `SKULLWIN/c_gui_vp.cpp:3935-4066` and
+`c_events.cpp:~785-900` walk record links beyond eight items; preserve the
+source click order and 16-position wrapping when fixing this.
 References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
 `PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
 
@@ -1467,8 +1491,8 @@ water gain, three charges spent, retained hand ownership,
 and exhausted-charge rejection. It does not prove natural pickup from tile
 (0,0), saved-game water availability, source noise/HUD dirty flags, or other
 edition routes. New Game reaches the same GAME_LOAD-ready state as Resume;
-food consumption remains unproven there because no edible item has been
-verified as reachable through a natural pickup route.
+its bounded map-16 floor pickup-to-mouth food route is now verified. Natural
+campaign navigation to the item remains open.
 Potions and other non-food item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
@@ -4680,3 +4704,9 @@ that relay. Determine the player's actual trigger before claiming natural
 activation. The current viewport wall-click path handles switches, buttons,
 keyholes and alcoves but rejects other source types, so it cannot yet
 establish that the relay is player-clickable.
+
+## Ornate animator sound follow-up
+
+Find an authentic type-0x32 activation with matching audible-map ownership
+and verify positive queue admission, delayed timer consumption and playback.
+The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.

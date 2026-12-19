@@ -6869,9 +6869,15 @@ int main(void)
     CHECK(view.csbFmtownsCddaFade.active && view.csbFmtownsCddaFade.volume == 73,
           "F31 Enter arms F0814 without resetting the source CDDA volume");
     view.csbFmtownsCddaFade.volume = 100;
+    uint32_t door_steps_seen = 0u;
     for (tick = 0u; tick < 240u && view.csbState.startup_entrance_active;
          ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);
+        if (view.csbState.startup_entrance_opening_active &&
+            view.csbState.startup_entrance_opening_step >= 1 &&
+            view.csbState.startup_entrance_opening_step <= 31)
+            door_steps_seen |= UINT32_C(1) <<
+                (view.csbState.startup_entrance_opening_step - 1);
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         if (view.csbState.startup_entrance_opening_active &&
             view.csbFmtownsEntranceFinalFrame) {
@@ -6969,6 +6975,8 @@ int main(void)
             }
         }
     }
+    CHECK(door_steps_seen == UINT32_C(0x7fffffff),
+          "F31 live entrance visits every native door strip offset");
     CHECK(door_frame_seen,
           "F31 Prison transition draws a source-owned C002/C003 door frame");
     CHECK(native_door_offset_seen,
@@ -8878,11 +8886,11 @@ int main(void)
                           "F31 close clears both source caster selectors");
                     f31_draw_source_frame(&view, framebuffer, 320, 200);
                     mismatch = 0;
-                    /* F0394 clears C013, not the C221 caster controls
-                     * above it. C696 C013 is 87x25, bottom 74/82. */
-                    for (int y = 0; y < 25; ++y)
+                    /* F0394 clears C013, including the eight rows above
+                     * C009. C696 C013 is 87x33, bottom 74/82. */
+                    for (int y = 0; y < 33; ++y)
                         for (int x = 0; x < 87; ++x)
-                            if (framebuffer[(50 + offsetY + y) * 320 + 233 + x] != 0)
+                            if (framebuffer[(42 + offsetY + y) * 320 + 233 + x] != 0)
                                 ++mismatch;
                     CHECK(mismatch == 0,
                           "F31 closed source spell area clears C013 in every mode");

@@ -15037,12 +15037,19 @@ static int m11_csb_amiga_apply_runtime_palette(
     struct DungeonMapDesc_Compat map;
     CSB_V1_F0093Graphics558ReceiptPc34 graphics;
     CSB_V1_F0093ReplacementPaletteReceiptPc34 owners;
+    const CSB_V1_BootProfile *profile = state
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    const CSB_V1_F0093PaletteProfilePc34 palette_profile = profile &&
+        (profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
+        ? CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35
+        : CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695;
     uint8_t rgb4[256][3];
     int color;
     if (!m11_csb_runtime_f0093_map(state, &map) ||
         !csb_v1_f0093_pc34_graphics558_receipt(&graphics) ||
-        !csb_v1_f0093_build_replacement_palette_receipt_pc34(
-            &map, &graphics, &owners)) return 0;
+        !csb_v1_f0093_build_replacement_palette_for_profile_pc34(
+            &map, &graphics, palette_profile, &owners)) return 0;
     if (!m11_dm1_amiga_apply_runtime_palette(
             framebuffer, width, height, level, non_dungeon_view)) return 0;
     for (color = 0; color < 256; ++color) {
@@ -15851,7 +15858,8 @@ int m11_csb_draw_amiga_object_description(
         !profile->runtime.object_name_table_valid) return 0;
     thing = state->v1ObjectDescriptionThing;
     if (thing != DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) ||
-        (THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
+        (THING_GET_TYPE(thing) != THING_TYPE_ARMOUR &&
+         THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
          THING_GET_TYPE(thing) != THING_TYPE_POTION)) return 0;
     icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
     if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
@@ -15877,6 +15885,23 @@ int m11_csb_draw_amiga_object_description(
             : snprintf(formatted_name, sizeof(formatted_name), "%.*s %s", 8, champ->Name, name);
         if (n <= 0 || (size_t)n >= sizeof(formatted_name)) return 0;
         name = formatted_name;
+    } else if (THING_GET_TYPE(thing) == THING_TYPE_ARMOUR) {
+        /* PANEL.C F0342 and F0336 list BROKEN before CURSED. */
+        int size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            profile->runtime.dungeon_handle, thing, NULL, NULL, &size);
+        if (!record || size < 4) return 0;
+        unsigned word = (unsigned)record[2] | ((unsigned)record[3] << 8);
+        int broken = (word & 0x2000u) != 0, cursed = (word & 0x0100u) != 0;
+        if (broken || cursed) {
+            const char *b = english ? "BROKEN" : csb_v1_runtime_language_text_c700(&profile->runtime, 28u);
+            const char *c = english ? "CURSED" : csb_v1_runtime_language_text_c700(&profile->runtime, 29u);
+            const char *and = english ? " AND " : csb_v1_runtime_language_text_c700(&profile->runtime, 30u);
+            if ((broken && !b[0]) || (cursed && !c[0]) || (broken && cursed && !and[0])) return 0;
+            n = snprintf(detail_text, sizeof(detail_text), "(%s%s%s)",
+                broken ? b : "", broken && cursed ? and : "", cursed ? c : "");
+            if (n <= 0 || (size_t)n >= sizeof(detail_text)) return 0;
+        }
     } else if (THING_GET_TYPE(thing) == THING_TYPE_POTION) {
         /* PANEL.C F0342 excludes the water flask from the priest power glyph.
          * The potion's third byte retains its power even for an empty flask. */
@@ -66815,6 +66840,30 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
             !m11_sample_viewport_cell(state, routes[i].relForward,
                                       routes[i].relSide, &cell) ||
             !m11_dm1_f0112_has_open_pit_above(state, &cell)) continue;
+        if (m11_is_dm1_fmtowns(state)) {
+            const M11_AssetSlot *slot = M11_AssetLoader_Load(
+                (M11_AssetLoader *)&state->assetLoader, routes[i].graphic);
+            DM1_V1_FmtownsLayoutCrop crop;
+            /* F20 F0112 uses C862..C870 and F0635/F0132 with the
+             * native bitmap dimensions, rather than PC34 zone sizes. */
+            if (!slot || !slot->loaded || !slot->pixels ||
+                !dm1_v1_fmtowns_layout_resolve_crop(routes[i].zone,
+                    (int)slot->width, (int)slot->height, &crop)) return;
+            for (int y = 0; y < crop.height; ++y) {
+                int fy = M11_VIEWPORT_Y + crop.destination_y + y;
+                for (int x = 0; x < crop.width; ++x) {
+                    int fx = M11_VIEWPORT_X + crop.destination_x + x;
+                    int sx = crop.source_x + x;
+                    unsigned char pixel;
+                    if (routes[i].flip) sx = (int)slot->width - 1 - sx;
+                    if (fx < 0 || fx >= fbW || fy < 0 || fy >= fbH) continue;
+                    pixel = slot->pixels[(crop.source_y + y) * slot->width + sx];
+                    if (pixel != DM1_V1_CEILING_PIT_TRANSPARENT_PC34)
+                        framebuffer[fy * fbW + fx] = pixel;
+                }
+            }
+            return;
+        }
         rect = dm1_v1_ceiling_pit_viewport_rect_for_profile_pc34(
             DM1_V1_CEILING_PIT_PROFILE_PC34, routes[i].graphic,
             routes[i].zone, routes[i].flip);
@@ -88099,14 +88148,14 @@ static int m11_draw_v1_spell_area_overlay_with_mirror(
     if (!state->spellPanelOpen) {
         DM1_V1_SpellAreaRectPc34 sourceBox =
             dm1_v1_spell_area_source_box_rect_pc34();
-        /* CASTER.C F0394 clears C013 only. C696 places that zone at
-         * (233,50) or (233,58) on F31; C221 above it belongs to F0393.
-         * The PC34 physical clear box includes those eight control rows. */
+        /* CASTER.C F0394 clears all of C013. F31 C696 anchors its
+         * 87x33 zone at (233,42) or (233,50). The 87x25 C009
+         * bitmap occupies only the bottom of that zone. */
         if (csbTownsSpellPanel) {
             sourceBox.x = 233;
-            sourceBox.y = 50;
+            sourceBox.y = 42;
             sourceBox.w = 87;
-            sourceBox.h = 25;
+            sourceBox.h = 33;
         }
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       sourceBox.x, sourceBox.y + spellYOffset, sourceBox.w, sourceBox.h,
