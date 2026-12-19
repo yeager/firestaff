@@ -1381,10 +1381,20 @@ static int dm2_runtime_magic_map_floor_root_summary(
 static const DM2_V1_GameLoadRuntimeSessionCandidate *dm2_runtime_map_candidate(
     const DM2_V1_RuntimeState *rt)
 {
+    const DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
     if (!rt->boot->source_game_load_session_ready) return NULL;
     if (rt->boot->game_load_runtime_session_candidate)
-        return rt->boot->game_load_runtime_session_candidate;
-    return rt->game_load_candidate;
+        candidate = rt->boot->game_load_runtime_session_candidate;
+    else
+        candidate = rt->game_load_candidate;
+    /* A committed NEW GAME has a private world candidate, but it does not
+     * replace the mounted dungeon's tile owner. Only Resume installs the
+     * independent mutable SKSAVE map owner; treating any candidate pointer
+     * as saved tiles made fresh Amiga map moves fail with NO_TARGET_TILE. */
+    if (!candidate || !candidate->sksave_map_owner_valid ||
+        !candidate->sksave_map_owner.valid)
+        return NULL;
+    return candidate;
 }
 
 /* SKULLWIN/c_savegame.cpp::DM2_READ_DUNGEON_STRUCTURE loads the saved
