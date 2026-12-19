@@ -1,3 +1,4 @@
+#include "csb_v1_fmtowns_anm.h"
 #include "audio_sdl_m11.h"
 #include "dm1_v1_iigs_audio.h"
 #include "firestaff_audio_device.h"
@@ -2951,8 +2952,8 @@ int M11_Audio_PlayCsbFmtownsAnmPcm(
     unsigned int outputIndex;
 
     /* ReDMCSB ANIM.C F2275 lines 2247-2257 selects an SD record by SO;
-     * ANIMSND.C F0060 (F31) copies its signed bytes at 5500 Hz, passing
-     * SND_pcm_play volume 100.  Resampling is host transport only. */
+     * TOWNSIO.C F0060 converts the source to RF5C68 sign-magnitude
+     * before playback. The host needs linear PCM.  Resampling is host transport only. */
     if (!state || !state->initialized || !source || sourceBytes <= 0 ||
         sourceRateHz != 5500 || sourceVolume != 100 || sourceHash == 0u ||
         m11_fnv1a_bytes((const unsigned char*)source, sourceBytes) != sourceHash) {
@@ -2977,7 +2978,7 @@ int M11_Audio_PlayCsbFmtownsAnmPcm(
         if (sourceIndex >= (unsigned int)sourceBytes)
             sourceIndex = (unsigned int)sourceBytes - 1u;
         state->csbFmtownsAnmPcm.samples[outputIndex] =
-            (float)source[sourceIndex] / 128.0f;
+            (float)csb_v1_fmtowns_anm_pcm_sample((uint8_t)source[sourceIndex]) / 128.0f;
     }
     state->csbFmtownsAnmPcm.sampleCount = (int)outputCount;
     state->csbFmtownsAnmSoundAccepted = 1;

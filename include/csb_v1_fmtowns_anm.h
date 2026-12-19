@@ -4,6 +4,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* F31 TOWNSIO.C F0060 converts each ANM source byte to the RF5C68
+ * sign-magnitude representation using +0x80 and XOR 0x7f for the
+ * positive half. Decode that representation for a linear host sample. */
+static inline int csb_v1_fmtowns_anm_pcm_sample(uint8_t source)
+{
+    return source < 128u ? 127 - (int)source : 128 - (int)source;
+}
+
+
 #ifdef __cplusplus
 extern "C" {
 #endif

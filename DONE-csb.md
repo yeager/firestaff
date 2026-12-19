@@ -4982,3 +4982,42 @@ production callback probe passed. Interactive rendering remains unverified.
 DUNVIEW.C F0107 updates C05 and the facing flags in the D1 branch only.
 The Atari route now preserves those values for D2/D3 ornaments. The
 synthetic route test and integrated M11 compilation passed on trv2.
+
+## CSB magic-map party ornament tables (2026-12-19)
+
+F0173 selects a sampled map without rebuilding the party-map ornament
+tables. F0174 and F0096 own those tables. Magic-map ornament callbacks
+now use the party level during remote views. The focused test passed with
+NDEBUG on trv2, and the integrated M11 source compiled.
+
+## CSB FM Towns Swoosh palette (2026-12-19)
+
+ANIMTOWN.C G8170 sets palette entries 11–13 to 63, 47 and 31.
+The F31 source now uses those RGB6 values. The expanded synthetic FTL
+palette and timing test passed on trv2. Original-media color capture remains open.
+
+## CSB Atari food and water panel (2026-12-19)
+
+PANEL.C F0345/F0344 owns the Atari C020/C030–C032 panel and bar
+rectangles. The Atari route now draws these native assets and source
+bar colors. The focused bar test and integrated M11 compilation passed
+on trv2. Matching original raster comparison remains open. The stair
+input regression now expects movement locks to age on source ticks.
+
+## CSB Amiga and F31 ornament arithmetic (2026-12-19)
+
+DUNGEON.C F0169 uses platform C integer arithmetic. The Amiga Aztec C
+build selects 16-bit integers by default, while the F31 HCD386P build
+promotes unsigned shorts to 32-bit integers. The magic-map and Amiga
+floor paths now model the respective widths. Independent arithmetic
+vectors and the production map callback passed on trv2. This is a
+compiler-semantics model. Original machine-code and complete viewport
+parity remain unverified.
+
+## CSB FM Towns ANM audio conversion (2026-12-19)
+
+TOWNSIO.C F0060 transforms source bytes into RF5C68 sign-magnitude
+samples. The host now decodes that representation to linear PCM. The
+source vectors and 372 ANM checks passed on trv2. Original ANM media
+was checked locally for byte distribution and was unavailable on trv2.
+Physical audio playback remains unverified.

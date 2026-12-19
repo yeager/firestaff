@@ -28,6 +28,13 @@ static int test_timing_and_pcm(void)
     CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 0) == CSB_FMTOWNS_SWOOSH_START_AUDIO);
     CHECK(s.palette_step == 5 && s.palette_rgb6[5][0] == 63 && s.palette_rgb6[6][0] == 0);
     for (i = 0; i < 4; ++i) CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 0) == 0);
+    /* ANIMTOWN.C G8170_SWOOSH9: these entries persist in
+     * G8171_SWOOSH10. Check all channels of the native RGB6 palette. */
+    for (unsigned c = 0; c < 3; ++c) {
+        CHECK(s.palette_rgb6[11][c] == 63);
+        CHECK(s.palette_rgb6[12][c] == 47);
+        CHECK(s.palette_rgb6[13][c] == 31);
+    }
     CHECK(s.palette_step == 10 && s.palette_rgb6[8][0] == 0 &&
           s.palette_rgb6[15][0] == 63 && s.palette_rgb6[15][2] == 0);
     for (i = 0; i < 300; ++i) CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 0) == 0);

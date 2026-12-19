@@ -3132,3 +3132,5 @@ clock on supported displays and refresh rates.
 Compare Atari closed-fake-wall ornaments and Amiga gameplay cadence with
 matching original captures. The source checks and synthetic regression tests
 cover routing and idle timing, and leave interactive presentation unverified.
+
+Compare the Atari food/water panel against matching original raster.

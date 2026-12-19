@@ -1,4 +1,5 @@
 #include "csb_v1_viewport_pc34_compat.h"
+#include "csb_v1_f0169_native.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "redmcsb_f0804_draw_magic_map_pc34_compat.h"
@@ -12,6 +13,7 @@ typedef struct M11_CsbMagicMap {
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
     int map;
+    int amiga_int16;
 } M11_CsbMagicMap;
 
 static unsigned m11_csb_map_word(const unsigned char *p)
@@ -37,7 +39,7 @@ static void check_magic_map_fake_wall_floor_ornaments(void)
 {
     CSB_V1_DungeonData dungeon = {0};
     static CSB_V1_RuntimeProfile runtime;
-    M11_CsbMagicMap context = {&runtime, &dungeon, 0};
+    M11_CsbMagicMap context = {&runtime, &dungeon, 0, 0};
     RedmcsbF0804Square_Compat corridor = {0}, open_fake = {0};
     RedmcsbF0804Square_Compat closed_fake = {0}, plain_fake = {0};
     unsigned char raw[9] = {0};
@@ -72,8 +74,23 @@ static void check_magic_map_fake_wall_floor_ornaments(void)
                    plain_fake.floorOrnamentOrdinalWithFootprints, 0);
 }
 
+static void check_native_magic_map_arithmetic(void)
+{
+    CSB_V1_DungeonData dungeon = {0};
+    M11_CsbMagicMap context = {NULL, &dungeon, 0, 0};
+    dungeon.ornament_random_seed = 13;
+    expect_ordinal("F31 magic map F0170", m11_csb_map_random(
+        &context, &dungeon, 0, 0, 0, 30), 14);
+    context.amiga_int16 = 1;
+    expect_ordinal("Amiga magic map F0170", m11_csb_map_random(
+        &context, &dungeon, 0, 0, 0, 30), 18);
+    expect_ordinal("Amiga count gate", m11_csb_map_random(
+        &context, &dungeon, 0, 0, 0, 17), 0);
+}
+
 int main(void)
 {
+    check_native_magic_map_arithmetic();
     check_magic_map_fake_wall_floor_ornaments();
     const uint16_t seed = UINT16_C(0x1234);
     const int map_zero =

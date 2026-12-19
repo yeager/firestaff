@@ -51,7 +51,7 @@ static void apply_step(CSB_V1_FmtownsSwoosh *s, int step)
         memset(p[10], 47, 3); memset(p[15], 63, 3);
     } else if (step == 9) {
         memset(p[8], 0, 3);
-        for (i = 11; i <= 13; ++i) memset(p[i], 63 - 8 * (i - 11), 3);
+        for (i = 11; i <= 13; ++i) memset(p[i], 63 - 16 * (i - 11), 3);
     } else if (step == 10) {
         p[14][0] = p[14][1] = p[15][0] = p[15][1] = 63;
         p[14][2] = p[15][2] = 0;
