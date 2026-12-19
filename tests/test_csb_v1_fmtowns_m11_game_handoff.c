@@ -5510,6 +5510,35 @@ int main(void)
         }
         utility_portrait_catalog.language = saved_language;
     }
+    if (language == CSB_FMTOWNS_SWITCH_JAPANESE &&
+        fmtowns_bios_host_current_pc34()) {
+        CSB_V1_FmtownsUtilityFilePicker picker;
+        CSB_V1_FmtownsUtilityRenderReceipt first = {0}, scrolled = {0};
+        uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+        int command = 0, index = -1;
+        CHECK(pixels && csb_v1_fmtowns_utility_file_picker_open(
+                  &utility_portrait_catalog, 0u, &picker) &&
+              csb_v1_fmtowns_utility_render_japanese_file_picker(
+                  &utility_handoff, &utility_font, &picker, pixels,
+                  CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &first) &&
+              first.valid && first.pixel_fnv1a != 0u &&
+              pixels[96u * 640u + 124u] == 15u &&
+              pixels[299u * 640u + 511u] == 15u &&
+              pixels[96u * 640u + 123u] == 0u &&
+              pixels[299u * 640u + 512u] == 0u &&
+              pixels[102u * 640u + 130u] == 12u,
+              "F31J original portrait picker renders through the native font host");
+        CHECK(pixels && first.valid && csb_v1_fmtowns_utility_file_picker_input(
+                  &picker, 140, 120, &command, &index) &&
+              command == CSB_V1_FMTOWNS_FILE_PICKER_DOWN &&
+              csb_v1_fmtowns_utility_render_japanese_file_picker(
+                  &utility_handoff, &utility_font, &picker, pixels,
+                  CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &scrolled) &&
+              scrolled.file_picker_first_index == 1u &&
+              scrolled.pixel_fnv1a != first.pixel_fnv1a,
+              "F31J original portrait picker redraws the scrolled list");
+        free(pixels);
+    }
     memset(&utility_portrait_selector, 0, sizeof(utility_portrait_selector));
     CHECK(csb_v1_fmtowns_utility_portrait_selector_open(
               &utility_portrait_catalog, 0u, &utility_portrait_selector) &&

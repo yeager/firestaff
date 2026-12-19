@@ -1,3 +1,12 @@
+## CSB F31 file-picker frame and arrow bounds (2026-12-19)
+
+F7072 applies a negative width to G2256 before F7030 draws the picker.
+F7330 copies G2284's 19 columns from the 32-pixel IMG2 source stride.
+Local probes using the original UTILE/UTILJ resources and font verified
+the frame samples and raster output for both languages. Focused raster,
+scroll and BIOS-gating tests passed on trv2. Full-screen comparison against
+an original runtime capture remains open.
+
 ## CSB Amiga dungeon probe paths (2026-12-19)
 
 The original-media probe now accepts plain paths and archive member paths.

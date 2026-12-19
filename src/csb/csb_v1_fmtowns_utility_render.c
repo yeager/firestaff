@@ -1205,7 +1205,9 @@ int csb_v1_fmtowns_utility_render_japanese_file_picker(
         !decoded.valid || decoded.stream_bytes_consumed !=
             CSB_V1_FMTOWNS_UTILITY_FILE_PICKER_ARROWS_STREAM_BYTES) return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
-    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){60,257,46,151}),
+    /* F7072 passes G2256 to F7030 with width -2. F7029 first
+     * shrinks the line box, then F7030 expands the fill strips. */
+    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){64,253,50,147}),
                             4, C15_WHITE, 12, pixels);
     /* F7070 centers each line at G7033=202, baseline G7034=66.
      * F7339 places the Japanese glyph top 14 logical pixels above it. */
@@ -1217,7 +1219,9 @@ int csb_v1_fmtowns_utility_render_japanese_file_picker(
                             2, C02_LIGHT_GRAY, C00_BLACK, pixels);
     for (row = 0u; row < 75u; ++row) {
         unsigned int col;
-        for (col = 0u; col < 32u; ++col) {
+        /* G2284 is x=134..152. IMG2's decoded stride is 32,
+         * but F7330 copies only the 19-pixel destination box. */
+        for (col = 0u; col < 19u; ++col) {
             uint8_t color = arrows[row * 32u + col];
             if (color != C01_DARK_GRAY) {
                 int x = (134 + (int)col) * 2, y = (62 + (int)row) * 2;
@@ -1306,13 +1310,16 @@ int csb_v1_fmtowns_utility_render_file_picker(
      * F7082 then draws G7070 via F7070.
      * This English title is split at the newline, centered at G7033, with
      * F7342's 13-pixel baseline step (CEDTDATA.C, CEDTINC4.C). */
-    source_filled_box((C06_Box){60, 257, 46, 151}, 2, C15_WHITE, 12, pixels);
+    /* F7072/F7030 use G2256 with width -2. */
+    source_filled_box((C06_Box){64, 253, 50, 147}, 2, C15_WHITE, 12, pixels);
     text(font, 202 - (int)((sizeof(title_first) - 1u) * 6u) / 2,
          66, C15_WHITE, 12, title_first, sizeof(title_first), pixels);
     text(font, 202 - (int)((sizeof(title_second) - 1u) * 6u) / 2,
          79, C15_WHITE, 12, title_second, sizeof(title_second), pixels);
     source_filled_box((C06_Box){77, 129, 63, 135}, 1, C02_LIGHT_GRAY, C00_BLACK, pixels);
-    blit(arrows, 32, 75, 134, 62, C01_DARK_GRAY, pixels);
+    /* F7330 copies G2284's 19 columns from each 32-pixel source row. */
+    for (row = 0u; row < 75u; ++row)
+        blit(arrows + row * 32u, 19, 1, 134, 62 + row, C01_DARK_GRAY, pixels);
     button((C06_Box){165, 237, 106, 114}, new_disk, sizeof(new_disk) - 1u,
                   font, pixels);
     button((C06_Box){165, 237, 126, 134}, cancel, sizeof(cancel) - 1u,

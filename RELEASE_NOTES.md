@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns file-picker frame and arrow copy bounds.
+
 - Allow plain file paths in the CSB Amiga dungeon probe.
 
 - Complete CSB F31J portrait picker rendering and input geometry.
