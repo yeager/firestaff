@@ -6730,7 +6730,7 @@ static int m11_csb_atari_st_draw_object_description_material(
         return 0;
     /* F0332/F0036 blits the complete 16x16 icon without transparency. */
     for (int y = 0; y < 16; ++y)
-        memcpy(pixels + (size_t)(92 + y) * 320u + 159u,
+        memcpy(pixels + (size_t)(92 + y) * 320u + 111u,
                source + (size_t)(material.source_y + y) * (size_t)width + material.source_x,
                16u);
     return m11_csb_atari_st_object_name(state, profile, thing, icon, pixels);
