@@ -38,9 +38,9 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     assert(theron_v1_track02_raw_bytes_match_md5(raw,size,md5));
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
-    const uint16_t addresses[]={0x61c4,0x401e,0x40ae};
-    const unsigned lengths[]={3,31,9};
-    for (unsigned j=0;j<3;j++) {
+    const uint16_t addresses[]={0x61c4,0x401e,0x40ae,0x4b2d};
+    const unsigned lengths[]={3,44,9,15};
+    for (unsigned j=0;j<4;j++) {
         unsigned a=addresses[j];
         size_t user=0x1ef800u+a;
         size_t sector=(jp ? 224u : 225u)+user/2048u;
@@ -146,6 +146,56 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
         if (i==6) assert(c.a==0x10 && ram[0xff]==0x10);
     }
     assert(c.sp==0xfd && ram[0x1ff]==0x40 && ram[0x1fe]==0x3c);
+    /* Model only the external service's return, retaining the actual
+     * stack bytes from the JSR. The next call must use its own frame. */
+    c.pc=0x403d; c.sp=0xff;
+    before=c;
+    bus.mpr[3]=0x82;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    bus.mpr[3]=0x81;
+    c.sp=0xfe;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    c=before;
+    size_t suffix=(0x80u-0x68u)*8192u+(0x4041u&8191u);
+    cd[suffix]^=1u;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    assert(!memcmp(&c,&before,sizeof c));
+    cd[suffix]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x403f && c.a==1 && cycles==2 && !(c.p&0x82u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x4041 && ram[0xff]==1 && cycles==4);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0xe0d8 && c.sp==0xfd && cycles==7 &&
+        ram[0x1fe]==0x43 && ram[0x1ff]==0x40);
+    c.pc=0x4044; c.sp=0xff;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x4b2d && c.sp==0xfd && cycles==7 &&
+        ram[0x1fe]==0x46 && ram[0x1ff]==0x40);
+    /* The startup caller shares the delay body with the stage loop, but
+     * has no stage-root frame. Reject a changed caller or delay byte. */
+    before=c;
+    ram[0x1fe]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c));
+    ram[0x1fe]^=1u;
+    size_t delay=(0x80u-0x68u)*8192u+(0x4b2du&8191u);
+    cd[delay]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    cd[delay]^=1u;
+    bus.mpr[2]=0x82;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    bus.mpr[2]=0x80;
+    /* Execute the entire source delay. The original loop counts 255
+     * iterations of 255 decrements. No IRQ is delivered in this test. */
+    uint8_t saved_a=c.a,saved_x=c.x;
+    unsigned long elapsed=0,steps=0;
+    while (c.pc!=0x4047 && steps<200000u) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        elapsed+=cycles; ++steps;
+    }
+    assert(c.pc==0x4047 && c.sp==0xff && c.a==saved_a && c.x==saved_x);
+    assert(steps==130821u && elapsed==391701u);
     free(cd); free(ram);
 }
 

@@ -3744,3 +3744,8 @@ source-owned nested REQUEST SENSE path still stops at $E221 classification.
 The strict JP replay reaches the first $E0D8 call at frame 3163 after the
 bank-$80 reset prefix. Connect the System Card dispatch and continue to
 the second call before verifying native dungeon interaction.
+
+The native startup $10/$01 System Card paths now return to the bank-$80
+caller. Strict JP/US replays reach $4B2D. Continue after the source delay
+and verify the subsequent startup calls. Native dungeon entry, interactive
+movement and save/reload still require end-to-end verification.

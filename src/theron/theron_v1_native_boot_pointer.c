@@ -1341,6 +1341,7 @@ bool theron_v1_native_stage_call_owns(uint16_t pc)
     case 0x40b2: case 0x40b4: case 0x40b6:
     case 0x402f: case 0x4030: case 0x4032: case 0x4034:
     case 0x4035: case 0x4036: case 0x4038: case 0x403a:
+    case 0x403d: case 0x403f: case 0x4041: case 0x4044:
         return true;
     default: return false;
     }
@@ -1348,6 +1349,32 @@ bool theron_v1_native_stage_call_owns(uint16_t pc)
 bool theron_v1_native_stage_call_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* The first $E0D8 returns to $403D. Set the next subfunction,
+     * call it, and enter the following $4B2D helper with a real JSR frame. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x403du || cpu->pc==0x403fu ||
+         cpu->pc==0x4041u || cpu->pc==0x4044u)) {
+        static const uint8_t code[]={0xa9,0x01,0x85,0xff,0x20,0xd8,0xe0,
+                                      0x20,0x2d,0x4b};
+        if ((cpu->p&0x28u) || cpu->sp!=0xffu ||
+            b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+            b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+            b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+        uint8_t v;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!rd(b,(uint16_t)(0x403du+i),&v) || v!=code[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x403d: c.a=1; nz(&c,c.a); c.pc=0x403f; n=2; break;
+        case 0x403f:
+            if (!wr(b,0x20ff,c.a)) return false;
+            c.pc=0x4041; n=4; break;
+        case 0x4041: if (!boot_call(b,&c,0x4043,0xe0d8)) return false; n=7; break;
+        default: if (!boot_call(b,&c,0x4046,0x4b2d)) return false; n=7; break;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* CD_SEEK returns to the bank-$80 startup. TXS deliberately discards
      * the $432A frame and establishes a new top-level stack. Stop at the
      * first $E0D8 service entry with its real JSR frame intact. */

@@ -15374,3 +15374,10 @@ The bank-$80 reset prefix now executes through the first $E0D8 call,
 including the stack reset and original instruction guards. Original JP/US
 focused tests passed on trv2. The strict JP replay reaches $E0D8 at frame
 3163. Service execution remains pending.
+
+The startup System Card $10/$01 dispatch now executes through the PSG
+initialization and return paths. Native routing checks the caller frame,
+mapping and original BIOS bytes. Original BIOS verification and focused
+PSG register-effects tests pass on trv2. Strict JP/US replays reach $4B2D
+at frames 3163 and 2923. The following startup delay also passes its
+original-track instruction and cycle-count tests.

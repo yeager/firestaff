@@ -1,5 +1,6 @@
 #include <string.h>
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_syscard_psg_dispatch.h"
 #include "theron_v1_native_stage_display_setup.h"
 #include "theron_v1_native_stage_display_apply.h"
 #include "theron_v1_native_stage_display_wait.h"
@@ -17129,9 +17130,74 @@ static TheronV1LoadedEntryResult loaded_foreground_58cc_step(
 #undef G
     return THERON_LOADED_ENTRY_STEP;
 }
+/* The reset caller and the record CD wrapper share the System Card
+ * dispatcher. Keep their distinct MPR and stack ownership boundaries. */
+static bool loaded_reset_psg_dispatch_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+    if (!b || !b->bound || !c || b->mpr[3]!=0x81) return false;
+    switch (c->pc) {
+    case 0xe0d8: case 0xfe0c: case 0xfe0d: case 0xfe0e: case 0xfe10:
+    case 0xfe11: case 0xfe13: case 0xfe15: case 0xfe17: case 0xfe19:
+    case 0xfe1b: case 0xfe1c: case 0xfe1d: case 0xfe1f: case 0xfe2a:
+    case 0xfe22: case 0xfe23: case 0xfe24: case 0xfe26: case 0xfe27:
+    case 0xfe28: case 0xfe29:
+    case 0xc019: case 0xc01b: case 0xc01d: case 0xc020: case 0xc022:
+    case 0xc024: case 0xc026: case 0xc029: case 0xc221: case 0xc223:
+    case 0xc225: case 0xc227: case 0xc229: case 0xc22c: case 0xc22f:
+    case 0xc231: case 0xc233: case 0xc235: case 0xc238: case 0xc23a:
+    case 0xc23d: case 0xc240: case 0xc243: case 0xc246: case 0xc247:
+    case 0xc249: break;
+    default: return false;
+    }
+    uint8_t selector;
+    if (!theron_v1_scene_cold_bus_read(b,0x20ff,&selector) ||
+        (selector!=0x10 && selector!=1)) return false;
+    /* A shared BIOS PC alone cannot identify its caller. The reset
+     * service retains one of these return frames beneath its saved
+     * registers, including the optional nested $C221 call. */
+    bool root=false;
+    for (unsigned off=0;off<=7;off++) {
+        uint8_t lo,hi;
+        if (theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|
+                (uint8_t)(c->sp+off+1u)),&lo) &&
+            theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|
+                (uint8_t)(c->sp+off+2u)),&hi) &&
+            hi==0x40 && lo==(selector==0x10 ? 0x3c : 0x43)) {
+            root=true; break;
+        }
+    }
+    return root;
+}
+static TheronV1LoadedEntryResult loaded_reset_psg_dispatch_step(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    const uint8_t *rom=b->storage.system_rom;
+    static const uint8_t vector[]={0x4c,0x0c,0xfe};
+    static const uint8_t dispatch[]={0xda,0x5a,0x43,0x40,0x48,0xa9,0x02,0x53,
+        0x40,0xa5,0xff,0xc9,0x15,0xb0,0x07,0x0a,0xaa,0xa5,0xf8,0x20,0x2a,
+        0xfe,0xa8,0x68,0x53,0x40,0x98,0x7a,0xfa,0x60,0x7c,0x2d,0xfe};
+    static const uint8_t one[]={0xa5,0xe7,0x30,0x03,0x20,0x21,0xc2,0xa5,
+        0xe7,0x29,0x01,0xd0,0x03,0x9c,0x01,0x0c,0x60};
+    static const uint8_t ten[]={0xa5,0xe7,0x09,0x80,0x85,0xe7,0xa9,0xc0,
+        0x8d,0xde,0x22,0xac,0xdf,0x22,0xa2,0x05,0xc0,0x01,0xf0,0x05,0x9e,
+        0x7c,0x24,0x90,0x03,0x9e,0x07,0x26,0x8e,0xed,0x22,0x8e,0x00,0x08,
+        0x9c,0x04,0x08,0xca,0x10,0xe8,0x60};
+    if (rom && (memcmp(rom+0xd8,vector,sizeof vector) ||
+        memcmp(rom+0x1e0c,dispatch,sizeof dispatch) ||
+        memcmp(rom+0x4019,one,sizeof one) || memcmp(rom+0x4221,ten,sizeof ten) ||
+        rom[0x1e2f]!=0x19 || rom[0x1e30]!=0xc0 ||
+        rom[0x1e4d]!=0x21 || rom[0x1e4e]!=0xc2))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1PsgDispatchResult r=theron_v1_syscard_psg_dispatch_step(b,cpu,cycles);
+    return r==THERON_PSG_DISPATCH_INVALID ? THERON_LOADED_ENTRY_INVALID :
+        THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (loaded_reset_psg_dispatch_owns(b,cpu))
+        return loaded_reset_psg_dispatch_step(b,cpu,cycles);
     for (unsigned region=0;region<2;region++) {
         bool jp=region==0;
         if (loaded_record_cd_wrapper_owns(b,cpu,jp))
@@ -18605,15 +18671,22 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         unsigned n=0, off=0;
         bool inner=c.pc>=0x4b2d;
         if ((c.p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[7]!=0 ||
-            !loaded_cd_code_matches(b,0x487e,stage,sizeof stage) ||
             !loaded_cd_code_matches(b,0x4b2d,delay,sizeof delay))
             return THERON_LOADED_ENTRY_INVALID;
+        bool startup=false;
         if (inner) {
             off=c.pc==0x4b2e || c.pc==0x4b3a ? 1u :
                 c.pc>=0x4b2f && c.pc<=0x4b39 ? 2u : 0u;
-            if (!dir_frame(b,c.sp,off,0x4887)) return THERON_LOADED_ENTRY_INVALID;
+            startup=dir_frame(b,c.sp,off,0x4046);
+            if (startup) {
+                static const uint8_t call[]={0x20,0x2d,0x4b};
+                if (!loaded_cd_code_matches(b,0x4044,call,sizeof call))
+                    return THERON_LOADED_ENTRY_INVALID;
+            } else if (!dir_frame(b,c.sp,off,0x4887))
+                return THERON_LOADED_ENTRY_INVALID;
         }
-        if (!theron_v1_native_stage_root_frame(b,c.sp,inner ? off+2u : 0u))
+        if (!startup && (!loaded_cd_code_matches(b,0x487e,stage,sizeof stage) ||
+            !theron_v1_native_stage_root_frame(b,c.sp,inner ? off+2u : 0u)))
             return THERON_LOADED_ENTRY_INVALID;
         switch(c.pc) {
         case 0x487e: c.a=0x0c; nz(&c,c.a); c.pc=0x4880; n=2; break;
@@ -18775,7 +18848,7 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         ((cpu->pc!=0x4022u && cpu->pc!=0x4023u && cpu->pc!=0x4026u &&
           cpu->pc!=0x4029u && cpu->pc!=0x402cu &&
           !(cpu->pc>=0x40aeu && cpu->pc<=0x40b6u) &&
-          !(cpu->pc>=0x402fu && cpu->pc<=0x403au)) ||
+          !(cpu->pc>=0x402fu && cpu->pc<=0x4044u)) ||
          (b && b->mpr[2]==0x80u && b->mpr[3]==0x81u)))
         return theron_v1_native_stage_call_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
