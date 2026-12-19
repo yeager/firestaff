@@ -1143,3 +1143,12 @@ Load-panel renderer admission. The reproducible row verifier is
 authentic Japanese CUE member, the retail CD-to-WRAM copies, the loader's
 single-word clear, complete SH-2 source-read and CRAM-write passes, and the
 frame-tagged 256-word CRAM upload. See the [PALT transfer receipt](parity-evidence/verification/nexus_menu_bpk_palt_cram_transfer_20261201/README.md).
+
+2026-12-19: A bounded Ymir `--debug` replay from the authenticated HUD
+save state held Up for 90 of 120 frames. The VDP2 write trace retained 42,358
+rows with no capacity drops. No retained VRAM write intersected the four
+14x24 stat-bar rectangles at x=17+64*slot, y=18. Thirty startup rows were
+outside the requested frame range. The trace SHA-256 is
+`ecab3d26b9145d142073699d6035535fcfe23869e78192a7bb1c7a374f5f3615`.
+This input did not establish partial-fill raster behavior. Capture a verified
+stat change and its corresponding VRAM writes before enabling partial bars.
