@@ -223,8 +223,8 @@ static void quad_setup(Quad *q, Point a, Point b, Point c, Point d)
     q->dmaj &= 0xfffU; q->step=0;
     edge_setup(&q->left,a,d,q->dmaj); edge_setup(&q->right,b,c,q->dmaj);
     for(i=0;i<4;i++) { if(cs[i]==0) { q->degenerate=0; return; } signs[i]=cs[i]<0?-1:0; sum+=signs[i]; }
-    /* Equivalent convexity test: a consistent turn sign is non-degenerate. */
-    q->degenerate = !(sum==0 || sum==-4);
+    /* Match Ymir QuadStepper's signed sign-sum test. */
+    q->degenerate = (sum & ~4) == 0;
 }
 
 static void quad_step(Quad *q) { ++q->step; edge_step(&q->left); edge_step(&q->right); }
@@ -288,6 +288,38 @@ static int line_step(Line *l)
     ++l->step; l->x+=l->x_major_inc; l->y+=l->y_major_inc; l->accum-=l->num;
     if(l->accum<=l->target) { l->accum+=l->den; l->x+=l->x_minor_inc; l->y+=l->y_minor_inc; return l->anti_alias; }
     return 0;
+}
+
+static int pixel_in_clip(const Nexus_V1_Vdp1YmirCaptureInput *in, int x, int y,
+                         int userclip, int mode)
+{
+    int outside;
+    if (x < 0 || y < 0 || x > in->sys_clip_h || y > in->sys_clip_v) return 0;
+    if (!userclip) return 1;
+    outside = x < in->user_clip_x0 || x > in->user_clip_x1 ||
+              y < in->user_clip_y0 || y > in->user_clip_y1;
+    return outside == mode;
+}
+
+/* Transparent texels still count as an in-bounds line in Ymir when the
+ * clipping mode draws inside. Check the stepped line independently of texels. */
+static int line_intersects_clip(Line line, const Nexus_V1_Vdp1YmirCaptureInput *in,
+                                int userclip, int mode)
+{
+    int aa;
+    for (aa = line_step(&line); line_can_step(&line); aa = line_step(&line)) {
+        if (pixel_in_clip(in, line.x, line.y, userclip, mode) ||
+            (aa && pixel_in_clip(in, line.x + line.aa_x_inc,
+                                  line.y + line.aa_y_inc, userclip, mode))) return 1;
+    }
+    return 0;
+}
+
+static int line_system_outside(Point a, Point b, const Nexus_V1_Vdp1YmirCaptureInput *in)
+{
+    return (a.x < 0 && b.x < 0) || (a.y < 0 && b.y < 0) ||
+           (a.x > in->sys_clip_h && b.x > in->sys_clip_h) ||
+           (a.y > in->sys_clip_v && b.y > in->sys_clip_v);
 }
 
 static uint32_t color_calc(uint32_t src,uint32_t dst,int calc)
@@ -517,16 +549,24 @@ static int rasterize_distorted(
      * edge, interpolating the opposite edge with its signed integer DDA. */
     {
         TextureStepper vs; int32_t vstart=0,vend=(int32_t)cmd.texture_height-1;
+        int previous_line_plotted=0, plotted_segments=0;
+        const int segment_limit=q.degenerate?2:1;
         if(flip_v) { int32_t t=vstart;vstart=vend;vend=t; }
         texture_setup(&vs,q.dmaj+1U,vstart,vend,0,0);
         for(yline=0;yline<=q.dmaj;yline++) {
             Point left={q.left.x,q.left.y}, right={q.right.x,q.right.y};
             TextureStepper us; int32_t ustart=0,uend=(int32_t)cmd.texture_width-1;
-            uint32_t line_clip; int aa=0, stop=0; int end_count;
+            uint32_t line_clip; int aa=0, stop=0, line_plotted=0; int end_count;
             Texel tex; Line line; GouraudStepper gs;
             int use_hss;
             while(texture_should_step(&vs)) texture_step_texel(&vs);
             texture_step_pixel(&vs);
+            if (line_system_outside(left, right, in)) {
+                if (plotted_segments >= segment_limit) break;
+                previous_line_plotted=0;
+                quad_step(&q);
+                continue;
+            }
             if(flip_h) { int32_t t=ustart;ustart=uend;uend=t; }
             use_hss=hss && ((uint32_t)abs32(right.x-left.x)>=(uint32_t)abs32(right.y-left.y)?
                 (uint32_t)abs32(right.x-left.x):(uint32_t)abs32(right.y-left.y)) < (uint32_t)cmd.texture_width-1U;
@@ -534,6 +574,7 @@ static int rasterize_distorted(
             texture_setup(&us,(uint32_t)((abs32(right.x-left.x)>abs32(right.y-left.y)?abs32(right.x-left.x):abs32(right.y-left.y))+1),ustart,uend,use_hss,in->even_odd_coord_select);
             line_setup(&line,left,right,1);
             line_clip=line_system_clip(&line,in->sys_clip_h,in->sys_clip_v);
+            if (!clipmode) line_plotted=line_intersects_clip(line,in,userclip,clipmode);
             rec.system_clip_prefix_steps_skipped += (int)line_clip;
             us.accum += us.num * (int32_t)line_clip;
             if(gouraud) {
@@ -566,6 +607,9 @@ static int rasterize_distorted(
                 }
                 {
                     uint16_t word=tex.word; uint32_t rgba;
+                    if (clipmode && (pixel_in_clip(in,line.x,line.y,userclip,clipmode) ||
+                        (aa && pixel_in_clip(in,line.x+line.aa_x_inc,
+                            line.y+line.aa_y_inc,userclip,clipmode)))) line_plotted=1;
                     if(gouraud) word=gouraud_blend(word,gs.r.value,gs.g.value,gs.b.value);
                     rgba=(expected_color_mode == 4U ||
                           (expected_color_mode == 5U && calc == 0))
@@ -579,6 +623,13 @@ static int rasterize_distorted(
                                    &rec.user_clipped_pixels,word_tmp,word)) ++rec.pixels_written;
                     if(gouraud) gouraud_step(&gs);
                 }
+            }
+            if (line_plotted) {
+                if (!previous_line_plotted) ++plotted_segments;
+                previous_line_plotted=1;
+            } else {
+                if (plotted_segments >= segment_limit) break;
+                previous_line_plotted=0;
             }
             quad_step(&q);
         }

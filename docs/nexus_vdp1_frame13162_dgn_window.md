@@ -245,3 +245,14 @@ RGBA output with VDP1 framebuffer 0 at 320x224 found 69,507 exact opaque RGB555
 pixels out of 70,970 opaque output pixels and 70,007 matching opacity bits out
 of 71,680. Missing commands and their ordering affect this comparison. It is
 not a full-frame parity result.
+
+The shared distorted-sprite stepper follows the line-segment clipping rule
+in [the Ymir fork](https://github.com/yeager/Ymir/blob/472794eba11f9699d4502d0f92c41ab1c37536a5/libs/ymir-core/src/ymir/hw/vdp/renderer/vdp_renderer_sw.cpp).
+It stops after the permitted number of visible line segments and counts
+transparent in-bounds lines when drawing inside the clipping area. Quad
+classification follows the fork's
+[QuadStepper](https://github.com/yeager/Ymir/blob/472794eba11f9699d4502d0f92c41ab1c37536a5/libs/ymir-core/include/ymir/hw/vdp/renderer/common/vdp1_steppers.hpp).
+The hash-pinned frame-13162 regression still matches all 71,680 RGB and alpha
+pixels under AddressSanitizer and UndefinedBehaviorSanitizer on TRV2. Leak
+detection was disabled for that run. Other clipped quads need independent
+capture coverage.
