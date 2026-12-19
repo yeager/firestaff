@@ -338,6 +338,9 @@ the Ymir `stat-bars-20261218` capture. The high- and low-WRAM SHA-256 hashes are
 and `b163c66f0768718cdfe54e85b87525523a2c30235eab1a4194910ea4ee7c20e3`.
 The capture supplies item pairs and compatibility values. It does not record
 the hypothetical swaps or establish a champion-to-context mapping.
+Run `python3 scripts/verify_nexus_inventory_pair_capture.py <wram-hi.bin>
+<wram-lo.bin> <native-library>` to check the native model against those
+captured values. The library must export the pair transaction function.
 
 The hash-pinned Japanese retail `DM.BIN` disassembly now traces this poller in
 more detail. Relative mouse deltas update the cursor coordinates; a matched
