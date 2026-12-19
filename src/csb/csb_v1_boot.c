@@ -1,6 +1,7 @@
 #include "csb_v1_amiga_english_programs.h"
 #include "csb_v1_amiga_spell_table.h"
 #include "csb_v1_boot.h"
+#include "csb_v1_f0169_native.h"
 #include "firestaff_x68k_media_receipt.h"
 #include "csb_v1_startup_session_contract_pc34_compat.h"
 
@@ -10859,12 +10860,28 @@ int csb_v1_boot_floor_ornament_ordinal_pc34(
         element != DUNGEON_ELEMENT_TELEPORTER) return 0;
     if (element == 1 && (raw_square & 0x08) != 0 &&
         dungeon->map_random_floor_ornament_count[runtime->current_level] > 0) {
-        ordinal = csb_v1_viewport_f0170_random_floor_ornament_ordinal_pc34(
-            1, runtime->current_level, map_x, map_y,
-            dungeon->level_widths[runtime->current_level],
-            dungeon->level_heights[runtime->current_level],
-            dungeon->ornament_random_seed,
-            dungeon->map_random_floor_ornament_count[runtime->current_level]);
+        const int count =
+            dungeon->map_random_floor_ornament_count[runtime->current_level];
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+            /* F0169 uses Aztec C's 16-bit unsigned int arithmetic.
+             * The F31 compatibility helper retains 32-bit intermediates. */
+            unsigned index = csb_v1_f0169_native_index(
+                (uint16_t)(2000 + map_x * 32 + map_y),
+                (uint16_t)(3000 + (runtime->current_level << 6) +
+                    dungeon->level_widths[runtime->current_level] +
+                    dungeon->level_heights[runtime->current_level]),
+                dungeon->ornament_random_seed, 1);
+            ordinal = index < (unsigned)count ? (int)index + 1 : 0;
+        } else {
+            ordinal = csb_v1_viewport_f0170_random_floor_ornament_ordinal_pc34(
+                1, runtime->current_level, map_x, map_y,
+                dungeon->level_widths[runtime->current_level],
+                dungeon->level_heights[runtime->current_level],
+                dungeon->ornament_random_seed, count);
+        }
     }
 
     /* F0172 walks only the compact SFT prefix through SENSOR, replacing the
