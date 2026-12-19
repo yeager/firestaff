@@ -5,6 +5,18 @@
 int main(void)
 {
     {
+        /* 06035166 initializes these three source clock cells to zero. */
+        Nexus_V1_SaturnStatClock clock = {0, 0, 0};
+        for (int step = 0; step < 1152; ++step) {
+            int event;
+            int32_t argument;
+            if (!nexus_v1_saturn_stat_clock_step(&clock, 1, &event, &argument) ||
+                event != (step == 127 || step == 1023) ||
+                (step == 127 && argument != 64) ||
+                (step == 1023 && argument != 32)) return 1;
+        }
+    }
+    {
         /* Initial clock state and event frames from the Ymir control trace. */
         Nexus_V1_SaturnStatClock clock = {84, 8, 2};
         static const int frames[] = {939, 1963, 2987};

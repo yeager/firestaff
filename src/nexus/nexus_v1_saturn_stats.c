@@ -10,7 +10,7 @@ int nexus_v1_saturn_stat_clock_step(Nexus_V1_SaturnStatClock *clock,
     int32_t argument = 0;
     if (!clock || !event || !phase_argument || delta < 0 || delta > 8 ||
         clock->accumulator < 0 || clock->accumulator >= 128 ||
-        clock->countdown < 1 || clock->countdown > 8) return 0;
+        clock->countdown < 0 || clock->countdown > 8) return 0;
     next = *clock;
     next.accumulator += delta;
     if (next.accumulator >= 128) {

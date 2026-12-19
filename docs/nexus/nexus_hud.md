@@ -422,6 +422,11 @@ match the stat writes. The phase argument follows the bit permutation in
 outside this helper. Gameplay still needs a source-owned initial clock,
 elapsed-time input and per-champion cost inputs before it can use the clock.
 
+The initializer at `06035166` writes zero to the accumulator, countdown and
+phase cells. The bounded clock accepts that state. Its first wrap expires the
+zero countdown and reloads it to seven for a delta of one. The initializer's
+use on the New Game route and any later writes still require a paired trace.
+
 Run the clock verifier with `--timers <directory> --accum <directory>` to
 check the two additional complete write traces. They are retained on TRV2
 under `ymir-stat-clock-timers-20261219/dumps` and
