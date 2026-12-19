@@ -1,3 +1,13 @@
+2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now
+requires a valid source damage-calculation receipt before it classifies the
+attack as a miss. Runtime had returned early on a declined CAII event before
+copying that receipt, so the real-media test could report a miss without
+proving that the calculator ran. The receipt is now copied before the CAII
+completion result is handled. The authentic SKSave1 path passes and confirms
+a valid miss; no original-media successful-hit, creature-HP, or XP proof is
+added. These gameplay branches remain open. Local verification used the
+original SKSAVE1 and DOS-English GRAPHICS.DAT without modifying either.
+
 2026-12-18 DM2 DOS inventory eye: mouse-down holds the source
 v1e0228-equivalent state until release, and the eye uses original CHARSHEET/0
 fields 0x20/0x21 at RAW4 rectangle 0x222. The input hit test uses the same
@@ -977,8 +987,11 @@ reads the source `w22` factor in its receipt. On 2026-12-03, the live WIELD
 route was corrected to read optional weapon DBSpec word 13 and apply the
 source poison-resistance adjustment from AI-spec word 0x18, with conditional
 RAND/RANDDIR draws in the source combat bridge. `--debug` now reports the
-poison adjustment and calculated skill-XP amount. The runtime still does not
-apply the receipt through `dm2_v1_adjust_skills`.
+poison adjustment and calculated skill-XP amount. At the time of this
+2026-11-01 review, the runtime did not apply the receipt through
+`dm2_v1_adjust_skills`; the live WIELD XP adjustment was subsequently
+implemented and is documented in the 2026-12-18 combat audit. Successful
+original-media XP and level-up behavior remain unverified.
 Skproject's `ddat.v1d26a4` starts at `0xffffff38`, is restored from save field
 `l_16`, and is advanced by creature AI paths; its combat-window halving and
 doubling affect skill IDs 4-11. Firestaff has no authoritative live owner for

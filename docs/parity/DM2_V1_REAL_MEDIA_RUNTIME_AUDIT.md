@@ -76,7 +76,11 @@ and real-media miss tests pass; the fixture does not exercise a successful-hit
 branch. The final AI `w24` bit 12 damage shift is now applied after stamina
 and only when CMDSTR field 16 is not 1. Successful original-media damage,
 stamina depletion wounds and resulting creature HP/XP changes still need
-runtime verification.
+runtime verification. The SKSave1 fixture now confirms that its authentic
+miss reaches a valid damage calculation. Runtime publishes that calculation
+receipt before handling the later CAII outcome; previously an unaccepted
+CAII event hid the already completed miss calculation. This improves the
+accuracy of the diagnostic gate and does not establish a successful hit.
 
 Undestroyable targets (`Defense == 0xff`) and nonmaterial targets without
 WIELD field 15 set are rejected before the hit and dexterity RNG draws. The
