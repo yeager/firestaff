@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "dm2_v1_combat_damage_pc34_compat.h"
+#include "dm2_v1_skproject_core.h"
 
 static void test_calc_damage_null_safety(void)
 {
@@ -72,7 +73,7 @@ static void test_calc_damage_valid(void)
     req.creature_armor = 5;
     req.rand_hit = 8;
     req.rand_defense = 0;
-    req.rand_armor = 0;
+    req.rand_damage = 0;
     req.party_power_level = 3;
     req.creature_skill_exp_factor = 4;
     int r = dm2_v1_calc_player_attack_damage_receipt(&req, &receipt);
@@ -83,6 +84,51 @@ static void test_calc_damage_valid(void)
     assert(receipt.final_damage > 0);
 
     printf("  PASS: calc_damage_valid\n");
+}
+
+static void test_calc_damage_source_strength_and_variance_order(void)
+{
+    DM2_V1_CalcAttackDamageReceipt receipt;
+    DM2_V1_CalcAttackDamageRequest req;
+    DM2_V1_SkprojectComputePlayerAttackOrThrowStrengthReceipt strength_receipt;
+    int16_t strength = 0;
+    int32_t expected;
+
+    memset(&req, 0, sizeof(req));
+    req.hero_hp = 100;
+    req.hero_dexterity = 100;
+    req.hero_ability = 40;
+    req.hero_max_load = 200;
+    req.item_weight = 20;
+    req.hero_skill_level = 5;
+    req.skill_type = 0;
+    req.stamina_adj = 60;
+    req.creature_record = 0x1000;
+    req.creature_armor = 5;
+    req.map_difficulty = 2;
+    req.power_base = 128;
+    req.rand_strength = 7;
+    req.rand_defense = 3;
+    req.rand_damage = 29;
+
+    assert(dm2_v1_skproject_compute_player_attack_or_throw_strength(
+        req.hero_ability, req.hero_max_load, req.item_weight,
+        (uint8_t)req.hero_skill_level, req.skill_type,
+        req.dbspec_word5, req.dbspec_word8, req.dbspec_word9,
+        req.bodyflag, (uint8_t)req.hand, req.stamina_adj,
+        &strength, &strength_receipt) == 1);
+    expected = ((int32_t)req.power_base *
+                (strength + (req.rand_strength % (strength / 2 + 1)))) >> 5;
+    expected -= req.creature_armor + 2 * req.map_difficulty +
+                (req.rand_defense & 0x1f);
+    expected += req.rand_damage & 0x1f;
+
+    assert(dm2_v1_calc_player_attack_damage_receipt(&req, &receipt) == 1);
+    assert(receipt.hit == 1);
+    assert(receipt.raw_damage == expected);
+    assert(receipt.final_damage == expected);
+
+    printf("  PASS: calc_damage_source_strength_and_variance_order\n");
 }
 
 static void test_calc_damage_miss_by_defense(void)
@@ -441,6 +487,7 @@ int main(void)
     test_calc_damage_dead_hero();
     test_calc_damage_no_creature();
     test_calc_damage_valid();
+    test_calc_damage_source_strength_and_variance_order();
     test_wound_null_safety();
     test_wound_zero_damage();
     test_wound_lethal();

@@ -1,135 +1,62 @@
-# DM2 V1 — Combat Formula
+# DM2 V1 combat damage
 
-## Source
-- `SKULL.ASM` — combat damage calculation
-- `dm2_v1_combat.c` — Firestaff resolver implementation
-- `dm2_v1_combat.h` — weapon/struct definitions
+## Player attacks on creatures
 
----
+The source implementation is `SKULLWIN/c_hero.cpp::DM2_CALC_PLAYER_ATTACK_DAMAGE`
+in SKProject (lines 219–440). It is not a d20 roll and it has no generic range
+penalty. The active WIELD route supplies the hit roll, current map difficulty,
+party power, selected command, weapon data and creature AI row.
 
-## Hit Resolution
+### Hit admission
 
-DM2 hit resolution follows a skill-based check (from SKULL.ASM combat routines):
+After rejecting an undestroyable creature and checking nonmaterial eligibility,
+the source draws `RAND() & 0x1f` before calculating dexterity. It compares the
+adjusted dexterity result with:
 
-1. **Determine attack type** — melee vs ranged; creature vs champion
-2. **Range check** — if ranged and `distance > weapon->range`, attack misses (0 damage)
-3. **Hit roll** — compare attacker's attack rating vs target's defense rating
-
-### Champion vs Creature Attack Resolution
-
-```
-attack_roll = attacker_attack_skill + RAND(1..20)
-defense_value = target_defense_rating
-if (attack_roll >= defense_value) → HIT
-else → MISS
+```text
+(2 * map_difficulty + creature_Defense + (RAND() & 0x1f)
+ + 2 * party_power - 16) / 2
 ```
 
-This is a d20-style roll: the attacker's skill acts as a bonus, and the target's defense sets a difficulty threshold. If `attack_roll >= defense_value`, the attack lands.
+Dexterity above the threshold admits the attack. At or below it, `RANDDIR() ==
+0` admits directly; otherwise `c_hero::use_luck(0x4b - argl1)` decides. A normal
+luck check changes current luck by two, while its `RANDBIT`/`RAND16(100)` early
+return does not.
 
----
+### Damage and random order
 
-## Damage Calculation
+For an admitted attack, the source computes player attack strength, then draws
+`RAND16(strength / 2 + 1)` and adds it to strength. It multiplies that result
+by CMDSTR `argw2` (WIELD field 11) and shifts right five bits. It then draws
+two `RAND() & 0x1f` values in order: subtract `ArmorClass + 2 * map_difficulty
++ first_roll`, then add the second roll. A raw result of one or less enters a
+separate low-damage fallback branch. Otherwise the source applies a further
+random damage reduction, a skill-level check against `RAND() & 0x3f`, optional
+weapon poison and resistance, then computes skill experience from the resulting
+damage.
 
-### Champion Ranged/Weapon Damage (SKULL.ASM)
+`src/dm2/dm2_v1_runtime.c` now supplies the source strength roll and both
+damage rolls in that order. `src/dm2/dm2_v1_combat_damage_pc34_compat.c`
+calculates the matching pre-fallback result. Its low-damage fallback, final
+random reduction, random skill bonus, and source stamina branches are still
+incomplete; receipt and helper tests do not establish full WIELD parity.
+The available DOS SKSave1 runtime fixture continues to verify a genuine miss
+only. A successful original-media hit, creature HP change and XP mutation
+remain unverified.
 
-```c
-int dm2_v1_combat_resolve_attack(const DM2_V1_WeaponInfo *weapon,
-    int attacker_strength, int target_defense, int distance)
-{
-    int damage, range_penalty;
-    if (!weapon) return 0;
+## Creature attacks on the party
 
-    // Base damage + strength bonus
-    damage = weapon->base_damage + attacker_strength / 4;
+Creature attacks use separate SKProject owners (`DM2_ATTACK_PARTY` and
+`DM2_WOUND_PLAYER` in `SKULLWIN/c_hero.cpp`). The AI definition supplies
+attack strength, poison and resistance fields, but a summary of those fields
+alone is not evidence that attack timing, armor absorption, poison, or hero
+death matches the original runtime. Keep those claims tied to the relevant
+runtime path and tests.
 
-    // Range check
-    if (distance > weapon->range) return 0;
+## Evidence
 
-    // Range penalty: -10% of base per extra tile
-    range_penalty = (distance - 1) * damage / 10;
-    damage -= range_penalty;
-
-    // Defense subtraction
-    damage -= target_defense;
-
-    return damage > 0 ? damage : 0;
-}
-```
-
-### Formula Components
-
-| Component | Description | Notes |
-|---|---|---|
-| `weapon->base_damage` | Weapon base damage | Set per weapon type in struct |
-| `attacker_strength / 4` | Strength bonus | Integer division; +1 per 4 STR |
-| `distance` | Tiles to target | 1 = adjacent |
-| `(distance - 1) * damage / 10` | Range penalty | -10% per extra tile beyond first |
-| `target_defense` | Target armor/defense | Applied after range penalty |
-| `max(0, damage)` | Minimum damage | 0 if negative result |
-
-### Example Calculation
-
-```
-Weapon: Gun (base_damage=8, range=4)
-Attacker STR: 20
-Target defense: 3
-Distance: 3 tiles
-
-damage = 8 + (20/4)              = 13
-range_penalty = (3-1) * 13 / 10  = 2
-damage = 13 - 2                    = 11
-damage = 11 - 3                   = 8
-Final damage: 8
-```
-
----
-
-## Creature vs Champion Damage
-
-Creatures deal fixed damage based on their `AttackStrength` and `PoisonDamage` values in the AIDefinition struct:
-
-```c
-// From AIDefinition struct (DME.h:1505-1538)
-struct AIDefinition {
-    Bit16u w0AIFlags;    // behavior flags
-    Bit8u  ArmorClass;   // armor class (defense)
-    i8     b3;           // unknown
-    Bit16u BaseHP;       // initial HP
-    U8     AttackStrength;  // @6 — base attack damage
-    U8     PoisonDamage;    // @7 — poison damage on hit
-    U8     Defense;          // @8 — 255=undestroyable
-    ...
-    X16    AttacksSpells;   // attack/spell flags
-}
-```
-
-Creature attack damage is `AttackStrength` ± variability from creature type, plus any applicable spell damage from `AttacksSpells` flags (fireball, lightning, etc.).
-
----
-
-## Comparison: DM1 vs DM2 Damage Formulas
-
-| Aspect | DM1 | DM2 |
-|---|---|---|
-| Base damage | Fixed per weapon | Fixed per weapon |
-| Strength bonus | None | +STR/4 |
-| Range penalty | None | -10% per extra tile |
-| Defense application | Subtract after range | Subtract after range |
-| Creature attacks | Melee only | Melee + spell-based |
-| Spell damage | Direct spell effect | Routed through AI_ATTACK_FLAGS |
-
-**Key DM2 addition:** Strength no longer just affects hit chance — it directly adds to damage output in the formula (`attacker_strength / 4`).
-
-**DM1 context:** DM1 had no range penalty and no strength-to-damage conversion. Weapon base damage was used directly, and only defense was subtracted.
-
----
-
-## Critical Hit / Special Hit
-
-Not observed in DM2 V1 combat resolver stub. Future versions may extend with critical hit logic based on `QUERY_PLAYER_SKILL_LV` or weapon properties.
-
----
-
-## Status
-
-**PARTIALLY SOURCE-LOCKED** — damage formula from `dm2_v1_combat.c` is confirmed against SKULL.ASM. Hit roll resolution detailed from SKULL.ASM combat path. Creature damage from AIDefinition struct at DME.h:1505.
+- SKProject source: `SKULLWIN/c_hero.cpp::DM2_CALC_PLAYER_ATTACK_DAMAGE`,
+  `c_hero::use_luck`, `DM2_ATTACK_PARTY`, and `DM2_WOUND_PLAYER`.
+- Firestaff source: `src/dm2/dm2_v1_runtime.c` and
+  `src/dm2/dm2_v1_combat_damage_pc34_compat.c`.
+- Real-media boundary: `docs/parity/DM2_V1_REAL_MEDIA_RUNTIME_AUDIT.md`.

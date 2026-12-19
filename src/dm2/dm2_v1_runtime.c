@@ -30046,8 +30046,35 @@ static int dm2_runtime_attack_creature_at(
     }
     g_dm2_last_wield_attack.map_difficulty = request.map_difficulty;
     g_dm2_last_wield_attack.party_power_level = request.party_power_level;
-    request.rand_defense = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
-    request.rand_armor = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
+    {
+        int16_t source_strength = 0;
+        int32_t hit_threshold =
+            (2 * (int32_t)request.map_difficulty +
+             (int32_t)request.creature_defense +
+             (int32_t)(request.rand_hit & 0x1fu) +
+             2 * (int32_t)request.party_power_level - 16) / 2;
+        DM2_V1_SkprojectComputePlayerAttackOrThrowStrengthReceipt strength;
+        memset(&strength, 0, sizeof(strength));
+        if ((int32_t)request.hero_dexterity > hit_threshold ||
+            request.luck_gate_passed) {
+            (void)dm2_v1_skproject_compute_player_attack_or_throw_strength(
+                request.hero_ability, request.hero_max_load,
+                request.item_weight, (uint8_t)request.hero_skill_level,
+                request.skill_type, request.dbspec_word5,
+                request.dbspec_word8, request.dbspec_word9,
+                request.bodyflag, (uint8_t)request.hand,
+                request.stamina_adj, &source_strength, &strength);
+            if (source_strength != 0) {
+                request.rand_strength = dm2_v1_drops_rand16(
+                    &rt->session_rng,
+                    (uint16_t)(source_strength / 2 + 1));
+                request.rand_defense = (uint16_t)(
+                    dm2_v1_drops_rand24(&rt->session_rng) & 0x1fu);
+                request.rand_damage = (uint16_t)(
+                    dm2_v1_drops_rand24(&rt->session_rng) & 0x1fu);
+            }
+        }
+    }
     g_dm2_last_wield_attack.command_power = request.power_base;
     memset(&calculation, 0, sizeof(calculation));
     memset(&attack, 0, sizeof(attack));

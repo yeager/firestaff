@@ -65,8 +65,9 @@ typedef struct {
     uint16_t rand_hit;
     /* Source RANDDIR/use_luck admission when dexterity misses the threshold. */
     int luck_gate_passed;
-    uint16_t rand_defense;
-    uint16_t rand_armor;
+    uint16_t rand_strength; /* RAND16(source strength / 2 + 1) */
+    uint16_t rand_defense; /* RAND() & 0x1f, subtracted with AI ArmorClass */
+    uint16_t rand_damage; /* RAND() & 0x1f, added to attack power */
     uint16_t rand_poison; /* c_hero.cpp:413: DM2_RAND() & 0x1f */
     uint16_t rand_poison_resist_dir; /* c_creature.cpp:50: DM2_RANDDIR() */
     uint8_t hero_ability;

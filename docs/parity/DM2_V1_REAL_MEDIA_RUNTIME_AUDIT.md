@@ -63,6 +63,14 @@ luck-stat mutation, resulting creature damage, and XP award are not yet
 verified against original media, so this change does not close the WIELD
 parity row.
 
+The next source comparison also corrected the admitted-attack pre-damage
+rolls: Firestaff now draws `RAND16(strength / 2 + 1)`, subtracts AI
+`ArmorClass + 2 * map_difficulty + (RAND() & 0x1f)`, then adds the next
+`RAND() & 0x1f`. A deterministic receipt vector and the authentic DOS miss
+fixture pass with this order. The source branch for raw damage at or below 1,
+the subsequent final-damage randomization and skill bonus, and successful-hit
+runtime evidence remain open.
+
 ### DOS PC formation pointer actions (2026-11-02)
 
 The live DOS pointer route dispatches SKProject's source formation events

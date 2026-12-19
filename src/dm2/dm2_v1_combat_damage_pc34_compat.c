@@ -160,10 +160,18 @@ int dm2_v1_calc_player_attack_damage_receipt(
             &strength, &str_receipt);
 
         {
-            int32_t damage = (int32_t)strength *
-                             (int32_t)request->power_base / 32;
+            int32_t rolled_strength = (int32_t)strength +
+                (int32_t)(request->rand_strength %
+                    ((uint16_t)(strength / 2) + 1u));
+            int32_t damage = (int32_t)request->power_base *
+                             rolled_strength >> 5;
+            /* SKULLWIN/c_hero.cpp:308-320: a strength roll is followed by
+             * AI ArmorClass + twice map difficulty + RAND&31 subtraction,
+             * then a second RAND&31 is added to attack power. */
             damage -= (int32_t)request->creature_armor;
-            damage -= (int32_t)(request->rand_armor % 32);
+            damage -= 2 * (int32_t)request->map_difficulty;
+            damage -= (int32_t)(request->rand_defense & 0x1fu);
+            damage += (int32_t)(request->rand_damage & 0x1fu);
             receipt->raw_damage = (int16_t)(damage > 32767 ? 32767 : damage);
 
             if (damage <= 0) {
@@ -171,10 +179,6 @@ int dm2_v1_calc_player_attack_damage_receipt(
                 receipt->miss = 1;
                 receipt->hit = 0;
                 return 1;
-            }
-
-            if (request->hero_skill_level > 0) {
-                damage += (int32_t)request->hero_skill_level;
             }
 
             receipt->damage_before_poison = (int16_t)(damage > INT16_MAX
