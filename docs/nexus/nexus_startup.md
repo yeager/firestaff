@@ -883,6 +883,25 @@ emulator results do not establish Firestaff menu rendering or control, a stable
 interactive gameplay route, real-save loading through Continue, or HUD parity.
 Those remain separate production-parity gates.
 
+The Yeager Ymir fork at `472794e` reproduced the same menu screenshot on
+2026-12-19 using the system installation on TRV2. Repeated capture flags
+are now collected in argument order. The SMPC trace confirms the scheduled
+Right, A and Start inputs. The screenshot SHA-256 is
+`8721cce3354bc20b1cd367fd44be3d4ecc60ca65fa89c7d00654e83f5ad7db23`,
+matching the earlier reference. This run ended at VDP1 frame 8050 with
+178 commands and no dropped command-trace rows. The frame number differs
+from the earlier frame-8037 scene capture.
+
+The system binary SHA-256 is
+`a5051b202dd45a444bc3e53820a3b4f6c8352df8766bac95e30312087e13f4da`.
+The screenshot, memory dumps and input trace are retained on the external
+volume at `/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-menu-fixed-20261219.tar.gz`.
+Its SHA-256 is
+`4dc55d329f188e194248530dc72284413c407d1daf9cf88a587d7bfe7c3dcfab`.
+The isolated profile used the Japanese IPL and retained BIOS setup state.
+The capture used the command above with `--debug --capture-no-present
+--capture-no-instruction-trace` and explicit profile and disc paths.
+
 ## Cold-boot follow-up: exact retail FMV frame match (2026-10-27)
 
 A rendered 19,000-frame Ymir run used the authentic Japanese retail disc and
