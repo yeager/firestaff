@@ -3961,3 +3961,10 @@ dungeon play and a game-driven save and reload remain unverified.
 Strict original JP and US replays reach $CBAA. Continue the mismatch
 loop and matching square call, then verify native dungeon play and
 game-driven save and reload.
+
+## 2026-12-19 — continue the selected slot tail
+
+Strict original JP and US replays reach $CBE1 after the second tile
+lookup and the comparison loop. Continue the matching and mismatching
+slot paths and their projector handoffs. Native dungeon entry, live
+keyboard and mouse movement, and game-driven save and reload remain open.

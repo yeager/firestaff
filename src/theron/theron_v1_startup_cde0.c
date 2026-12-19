@@ -598,12 +598,12 @@ bool theron_v1_startup_reference_exit_step(TheronV1SceneColdMappedBus *b,
  /* A full selected-slot scan falls through the BCC into the ordinary
   * reference projector. Its JSR has the same target as the equal-type
   * path, but the live caller frame and return address are different. */
- if (cpu->pc>=full && cpu->pc<=full+39u) {
+ if (cpu->pc>=full && cpu->pc<=full+42u) {
   const uint8_t code[]={0xa6,0x32,0xa4,0x33,0x20,jp?0x34:0x39,0x50,
    0xa5,0x36,0xc9,0xfe,0xd0,0x04,0xa5,0x37,0xc9,0xff,0xf0,0x19,
    0x20,jp?0x0c:0x11,0x51,0xc9,0x03,0x90,0x0d,
    0x20,jp?0x42:0x47,0x51,0xa0,0x02,0xb1,0x3a,0x29,0x80,
-   0x91,0x3a,0x80,0x05,0x20,jp?0x79:0x7e,0x51};
+   0x91,0x3a,0x80,0x05,0x20,jp?0x79:0x7e,0x51,0x80,0xdb};
   for(unsigned i=0;i<sizeof code;i++)
    if(!byte(b,(uint16_t)(full+i),code[i])) return false;
   TheronV1ColdCpu c=*cpu; unsigned n;
@@ -648,6 +648,7 @@ bool theron_v1_startup_reference_exit_step(TheronV1SceneColdMappedBus *b,
   }
   case 33: c.a&=0x80u; nz(&c,c.a); c.pc+=2; n=2; break;
   case 37: c.pc+=7; n=4; break;
+  case 42: c.pc=full+7u; n=4; break;
   default: return false;
   }
   *cpu=c; *cycles=n; return true;

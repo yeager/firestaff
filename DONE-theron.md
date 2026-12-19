@@ -15764,3 +15764,17 @@ The $CAE6 path now executes the source-bound sentinel and ground
 comparisons and the second timed mapper call. Strict original JP and US
 replays reach $CBAA. The matching square-call branch has focused
 original-byte coverage and remains a separate continuation.
+
+## 2026-12-19 — continue selected slot projection
+
+The selected $CB11 lookup and bitmap preparation use the original regional
+tile routines. The $CBAA comparison loop and full-slot projector calls
+preserve their source-bound stack frames. Focused JP and US bridge tests
+cover the call and return paths and reject damaged source frames. Strict
+original JP and US replays reach $CBE1. The next slot tail remains open.
+
+Explicit US CloneCD selection binds the selected CCD to its own
+authenticated IMG and SUB. Original ZIP members in Linux memory files
+verify launch, case variants, regional rejection and invalid SUB rejection.
+Launcher scan tests cover the original ZIP fast path and virtual source
+ownership.
