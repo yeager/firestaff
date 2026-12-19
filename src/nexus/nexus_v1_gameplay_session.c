@@ -82,6 +82,9 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     size_t i;
     int gameplay_profile = 1;
     if (!source || !source->scene || !source->scene->candidates || !seed ||
+        !source->scene->display || !source->scene->display->display_state_verified ||
+        !nexus_v1_vdp2_scene_registers_match_shadow(ram, size, 1,
+            source->scene->display->registers, source->scene->display->registers_size) ||
         !seed->scene_state_verified || !seed->level_header || seed->level_header_size < 10 ||
         !nexus_v1_gameplay_scene_state_decode(ram, size, 1, &state) ||
         seed->palette_base != state.palette_base || seed->capacity.buckets != state.bucket_count ||

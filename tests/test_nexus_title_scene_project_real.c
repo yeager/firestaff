@@ -2311,6 +2311,14 @@ int main(int argc, char **argv)
                                                                     char path[4096];
                                                                     int bytes, n;
                                                                     uint8_t *work_ram, *captured_vram;
+                                                                    uint8_t *display_parts[3] = {NULL, NULL, NULL};
+                                                                    const char *display_names[3] = {"vdp2-vram.bin", "vdp2-cram.bin", "vdp2-registers.bin"};
+                                                                    const char *display_hashes[3] = {"2d0088d0860436ada968799ed15479a8",
+                                                                        "2ba0b9ffa46c45b92241f0bf1c92fa81", "14baeb748fd1ba9f26abd32703d097f5"};
+                                                                    const int display_sizes[3] = {0x80000, 4096, 512};
+                                                                    const Nexus_V1_Vdp2SceneInput *previous_display = bound_scene.display;
+                                                                    Nexus_V1_Vdp2SceneInput captured_display = *previous_display;
+                                                                    int part, part_size;
                                                                     const uint8_t *previous_seed_vram = seed.vram;
                                                                     uint32_t previous_seed_head = seed.allocator_head, captured_head;
                                                                     int vram_bytes;
@@ -2352,6 +2360,21 @@ int main(int argc, char **argv)
                                                                     captured_head = longword(work_ram + 0x95248);
                                                                     seed.vram = captured_vram;
                                                                     seed.allocator_head = captured_head;
+                                                                    for (part = 0; part < 3; ++part) {
+                                                                        n = snprintf(path, sizeof(path), "%s/%s", root, display_names[part]);
+                                                                        if (n < 0 || (size_t)n >= sizeof(path) ||
+                                                                            !(display_parts[part] = load(path, &part_size)) ||
+                                                                            part_size != display_sizes[part] ||
+                                                                            !asset_memory_matches_md5(display_parts[part],
+                                                                                (size_t)part_size, display_hashes[part])) return 208;
+                                                                    }
+                                                                    captured_display.vram = display_parts[0];
+                                                                    captured_display.cram = display_parts[1];
+                                                                    captured_display.registers = display_parts[2];
+                                                                    captured_display.vram_size = 0x80000;
+                                                                    captured_display.cram_size = 4096;
+                                                                    captured_display.registers_size = 512;
+                                                                    bound_scene.display = &captured_display;
                                                                     memcpy(expected_registers, binding.scene->display->registers,
                                                                         sizeof(expected_registers));
                                                                     if (!nexus_v1_vdp2_scene_registers_from_shadow(work_ram,
@@ -2363,6 +2386,11 @@ int main(int argc, char **argv)
                                                                         viewport.source_scene != previous) return 204;
                                                                     work_ram[0x4be44 + (size_t)state.material_base * 10u] ^= 1u;
                                                                     work_ram[0x9524b] ^= 1u;
+                                                                    display_parts[2][0x20] ^= 1u;
+                                                                    if (nexus_v1_gameplay_session_install_from_work_ram(
+                                                                            engine, &binding, &seed, work_ram, (size_t)bytes) ||
+                                                                        viewport.source_scene != previous) return 209;
+                                                                    display_parts[2][0x20] ^= 1u;
                                                                     if (nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes) ||
                                                                         viewport.source_scene != previous) return 205;
@@ -2396,6 +2424,8 @@ int main(int argc, char **argv)
                                                                             expected_registers, sizeof(expected_registers)))
                                                                         return 201;
                                                                     free(captured_vram);
+                                                                    bound_scene.display = previous_display;
+                                                                    for (part = 0; part < 3; ++part) free(display_parts[part]);
                                                                     seed.vram = previous_seed_vram;
                                                                     seed.allocator_head = previous_seed_head;
                                                                     memset(work_ram, 0, (size_t)bytes);

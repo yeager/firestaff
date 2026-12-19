@@ -42,13 +42,17 @@ not necessarily reproduce the original allocation order.
 The caller still establishes the same-scene ownership of the work RAM,
 allocator seed and display resources. The helper does not establish that
 ownership from a memory image alone.
+The supplied VDP2 register snapshot must match the work RAM's shadow-controlled
+registers. Hardware-only register values remain independently supplied.
 
 The optional integration case uses
 `FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
 It checks installation from captured VDP1 VRAM, rejection of mismatched
 descriptors, free-list heads, texture bytes and palettes, and rendering after
-the input RAM is released. Its VDP2 display fixture remains independent of
-the New Game capture, so it does not establish full-frame parity.
+the input RAM is released. The test uses the matching captured VDP2 VRAM,
+CRAM and registers and rejects a mismatched register snapshot. The test still
+uses a separately constructed VDP1 clear surface and scene configuration, so
+it does not establish full-frame parity.
 
 Level replacement, failed loads, and shutdown retire owned sessions. The
 viewport stays closed to rendering until another binding is installed.

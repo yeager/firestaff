@@ -37,6 +37,10 @@ typedef struct {
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size);
+/* Check the shadow-controlled register banks against a same-frame hardware
+ * snapshot. Hardware-only registers are excluded. */
+int nexus_v1_vdp2_scene_registers_match_shadow(const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, const uint8_t *registers, size_t registers_size);
 
 /* Compose the bounded 320x224 title profile with NBG0 bitmap and type-6
  * sprites. Reject unsupported registers and palette/overlay combinations.
