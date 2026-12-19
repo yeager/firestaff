@@ -363,6 +363,12 @@ metadata window. It accepts `<DM.BIN>`, `<wram-hi.bin>` and
 supported categories. The notification call is stubbed, and the window does
 not establish the valid item-table length.
 
+`nexus_v1_inventory_slot_project` combines the ordinary-slot transaction with
+the supported clear/write counter and flag updates. It leaves held-item and
+redraw effects to the caller. Slots 0/1 with item 28 and slot 6 with item 161
+require additional counter operations and are rejected when invoked. Unsupported
+metadata also leaves the entire output unchanged.
+
 `scripts/verify_nexus_inventory_pair_sh2.py` executes the bounded retail
 handler instructions against the same captured pairs and compares the
 result and helper order with the native model. It accepts `<DM.BIN>`,
