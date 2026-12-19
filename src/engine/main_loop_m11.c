@@ -16686,6 +16686,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         g_m11_dm1_direct_cli_launch = 0;
         if (menuState.shouldExit || g_m11_phase_duration_expired)
             goto cleanup;
+        gameView.directCliLaunch = 1;
         launchedEver = 1;
         /* Direct launches and bounded boot probes run before the interactive
          * loop sets this flag. Enable the same in-game event trace immediately

@@ -24651,6 +24651,9 @@ static void m11_csb_startup_apply_entrance_action_state_receipt(
 static M11_GameInputResult m11_csb_quit_fmtowns_game_entrance(
     M11_GameViewState *state)
 {
+    /* The host ends a --game session on RETURN_TO_MENU. Only an interactive
+     * launch should follow AUTOEXEC back into the native switch loop. */
+    if (state->directCliLaunch) return M11_GAME_INPUT_RETURN_TO_MENU;
     const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     CSB_V1_FmtownsSwitchLanguage language = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA
         ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH;

@@ -846,6 +846,8 @@ typedef struct M11_CSBRenderedFloorTarget {
 typedef struct M11_GameViewState {
     int active;
     int startedFromLauncher;
+    /* A --game session ends at the game boundary without reopening a launcher. */
+    int directCliLaunch;
     int dm1StartupIntroBypassed;
     int dm1StartupHandoffExecuted;
     /* The live PC34/Atari DM1 title loop records the admitted C001 source

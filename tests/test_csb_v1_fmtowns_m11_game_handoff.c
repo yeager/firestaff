@@ -6427,8 +6427,17 @@ int main(void)
                      view.csbFmtownsEntrancePaletteRgb6,
                      sizeof(view.csbFmtownsEntrancePaletteRgb6)) == 0,
           "F31 C004 raster is presented through C28_ENTRANCE_CSB, not SWITCHTW's red C26 palette");
+    /* A direct --game session ends at the game boundary. The host consumes
+     * RETURN_TO_MENU by exiting instead of opening the launcher. */
+    view.directCliLaunch = 1;
+    result = M11_GameView_HandlePointerButton(&view, 250, 110,
+                                              DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(result == M11_GAME_INPUT_RETURN_TO_MENU &&
+              view.csbState.startup_entrance_active && !view.csbFmtownsSwitchBound,
+          "F31 C216 ends a direct game without entering SWITCHTW");
+    view.directCliLaunch = 0;
     /* COMMAND.C C434/C216 ends CHTWE/CHTWJ. The retail AUTOEXEC.BAT
-     * returns to the selected SWITCHTW loop, not the host launcher. */
+     * returns an interactive session to the selected SWITCHTW loop. */
     result = M11_GameView_HandlePointerButton(&view, 250, 110,
                                               DM1_V1_MOUSE_MASK_LEFT_PC34);
     CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
