@@ -2185,11 +2185,14 @@ int main(int argc, char **argv)
                                                             {
                                                                 int marker_valid = marker.valid;
                                                                 uint16_t packet_link = ps.link;
+                                                                const Nexus_V1_SceneVdp1WordSurface *display = game_display.display;
                                                                 marker.valid = 0;
                                                                 ps.link ^= 0xffffU;
+                                                                game_display.display = NULL;
                                                                 nexus_viewport_render(&viewport, engine);
                                                                 marker.valid = marker_valid;
                                                                 ps.link = packet_link;
+                                                                game_display.display = display;
                                                                 if (!nexus_viewport_source_scene_ready(&viewport) ||
                                                                     memcmp(viewport.source_scene->frame, &pipeline_frame,
                                                                         sizeof(pipeline_frame))) return 169;

@@ -12,6 +12,7 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_SceneVdp1RasterState raster;
     Nexus_V1_HudSceneInput hud;
     Nexus_V1_HudLeaderMarker marker;
+    Nexus_V1_Vdp2SceneInput display;
     Nexus_V1_SceneVdp1PacketState packet;
     Nexus_V1_SceneShadeState shading;
     Nexus_V1_SceneLight light;
@@ -91,6 +92,8 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     session->scene.candidates = &session->candidates;
     session->scene.bank = &session->bank;
     session->scene.raster = &session->raster;
+    session->display = *source->scene->display;
+    session->scene.display = &session->display;
     session->packet = *source->scene->packet;
     session->scene.packet = &session->packet;
     if (source->scene->shading) {
@@ -98,6 +101,7 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
         session->scene.shading = &session->shading;
     }
     session->hud = *source->hud;
+    session->hud.scene = &session->display;
     session->marker = *source->hud->marker;
     session->hud.marker = &session->marker;
     session->hud.workspace = NULL;
