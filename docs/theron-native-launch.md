@@ -1715,3 +1715,12 @@ both frames and reject crossed frames.
 The regional map test also verifies the original column pointer lists
 for all seven dungeons in each region. The pointers confirm the stored
 dimensions are counts and the source columns use the recorded height.
+
+
+## 2026-12-19 — verify short JP backup writes through reopen
+
+The native backup lifecycle test now exercises the JP $0193-byte write
+into an authentic $0199-byte reference record. The test changes a byte
+in a private copy, verifies the six-byte suffix survives, persists the
+committed snapshot and reopens it. This covers the BIOS write boundary
+and persistence. A game-driven save and reload remain unverified.

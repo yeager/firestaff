@@ -139,6 +139,46 @@ int main(int argc,char **argv) {
  test_now++; m11_theron_native_save(&owner,true);
  theron_v1_native_frontend_close(s);
  assert(theron_v1_native_bram_load(argv[5],bram,&exists) && exists && !memcmp(bram,target2,2048));
+ /* The JP file manager can write $0193 bytes into an existing $0199
+  * payload. Preserve the six-byte suffix through commit and disk reopen.
+  * Only a test byte is changed in a copy of the authentic reference. */
+ if (!us) {
+  unsigned char short_expected[2048];
+  memcpy(short_expected,target2,2048);
+  short_expected[0x42]^=1u;
+  sum=0; for (unsigned i=20;i<16+len;i++) sum+=short_expected[i];
+  sum=(-sum)&65535; short_expected[18]=sum; short_expected[19]=sum>>8;
+  assert(theron_v1_native_bram_game_valid(short_expected));
+  s=theron_v1_native_frontend_open(&c); assert(s);
+  bus=&s->power.bus; owner.session=s;
+  original_mpr0=bus->mpr[0]; original_mpr1=bus->mpr[1];
+  assert(theron_v1_scene_cold_bus_set_mpr(bus,0,0xff));
+  assert(theron_v1_scene_cold_bus_set_mpr(bus,1,0xf8));
+  for (unsigned i=0;i<12;i++)
+   assert(theron_v1_scene_cold_bus_write(bus,0x2400+i,target2[20+i]));
+  for (unsigned i=0;i<0x193u;i++)
+   assert(theron_v1_scene_cold_bus_write(bus,0x2500+i,short_expected[32+i]));
+  const uint8_t short_request[8]={0,0x24,0,0x25,0x93,1,0,0};
+  for (unsigned i=0;i<8;i++)
+   assert(theron_v1_scene_cold_bus_write(bus,0x20f8+i,short_request[i]));
+  memcpy(mapping,bus->mpr,8); h=(TheronV1BmWriteHandoff){0};
+  assert(theron_v1_syscard_bm_write_begin(0xe051,bus,&h)==THERON_V1_BM_WRITE_WAIT);
+  assert(!h.return_a && !h.unwind_signature_failure && !bus->backup_enabled);
+  assert(!memcmp(mapping,bus->mpr,8));
+  assert(theron_v1_scene_cold_bus_set_mpr(bus,0,original_mpr0));
+  assert(theron_v1_scene_cold_bus_set_mpr(bus,1,original_mpr1));
+  assert(theron_v1_native_frontend_committed_bram(s,snap,2048) &&
+      !memcmp(snap,short_expected,2048));
+  assert(!memcmp(snap+32+0x193,target2+32+0x193,6));
+  test_now++; m11_theron_native_save(&owner,true);
+  theron_v1_native_frontend_close(s);
+  assert(theron_v1_native_bram_load(argv[5],bram,&exists) && exists &&
+      !memcmp(bram,short_expected,2048));
+  s=theron_v1_native_frontend_open(&c); assert(s);
+  assert(theron_v1_native_frontend_committed_bram(s,snap,2048) &&
+      !memcmp(snap,short_expected,2048));
+  theron_v1_native_frontend_close(s);
+ }
  puts("PASS native open, guest write, commit, persist, interrupted write, reopen");
  free(vp.fb.data);free(m);free(cd);free(t2);free(t19);free(cue);
 }
