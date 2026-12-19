@@ -18,6 +18,11 @@ int main(void)
                 return 1;
             stamina = result.stamina;
         }
+        {
+            int32_t mana;
+            if (!nexus_v1_saturn_mana_recover(19, 20, 1, &mana) || mana != 20)
+                return 1;
+        }
     }
     puts("PASS: captured Saturn stamina cost and recovery writes");
     return 0;

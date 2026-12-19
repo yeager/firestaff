@@ -33,3 +33,15 @@ int nexus_v1_saturn_stamina_step(int32_t stamina, int32_t maximum,
     *output = result;
     return 1;
 }
+
+int nexus_v1_saturn_mana_recover(int32_t mana, int32_t maximum,
+    int32_t recovery, int32_t *output)
+{
+    int64_t capacity, next;
+    if (!output || mana < 0 || maximum < mana || recovery < 0) return 0;
+    capacity = (int64_t)maximum - mana;
+    next = (int64_t)mana + (recovery < capacity ? recovery : capacity);
+    if (next > INT32_MAX) return 0;
+    *output = (int32_t)next;
+    return 1;
+}

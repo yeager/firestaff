@@ -30,6 +30,10 @@ def verify(dm_path, root):
     data = {name: checked(root / name, digest) for name, digest in HASHES.items()}
     # Stamina subtraction, mana write and the periodic caller's branch.
     instructions = {
+        0x6036102: "4e154f227ffc2f428b0762e3421189007203422142216e237e01",
+        0x6036124: "903900dd88318f0a64034e158b0de30033e73e3e4e212ee88928a0060009604388198b024e158b003eec",
+        0x603614e: "53d233e86e334e158d0a1d32e3001d32673364f2663365ebbd6d4521a005000953d33e378b0151d31d12",
+        0x603625c: "53e454e534383b438901a00163b3634352e4323ca0131e24",
         0x6036158: "1d32e3001d32673364f2",
         0x6036272: "1e24013c",
         0x6036964: "bc2064d3",

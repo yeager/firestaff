@@ -19,4 +19,9 @@ typedef struct {
 int nexus_v1_saturn_stamina_step(int32_t stamina, int32_t maximum,
     int32_t cost, int16_t modifier, Nexus_V1_SaturnStaminaResult *output);
 
+/* Clamp the recovery amount at the source's remaining mana capacity,
+ * as at 0603625c..06036272. Return 0 for unsupported arithmetic. */
+int nexus_v1_saturn_mana_recover(int32_t mana, int32_t maximum,
+    int32_t recovery, int32_t *output);
+
 #endif
