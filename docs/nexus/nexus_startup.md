@@ -3821,3 +3821,19 @@ continues to own its loaded menu assets. The real-data test checks the resulting
 menu against Ymir and renders after temporarily changing the caller's source
 buffers. The launcher still needs a source-backed producer for the active
 hardware and loader state before it can call this entry point automatically.
+
+### VDP1 raster geometry from command prefixes
+
+`nexus_v1_vdp1_raster_state_from_commands` reconstructs local coordinates,
+system and user clipping, and the supported display mode for a contiguous draw
+range. It follows command links in the verified prefix and rejects changes in
+geometry within the requested range. Initial clipping must come from the same
+hardware history when the prefix does not set it. Palette and VRAM ownership
+remain unset until source texture restoration verifies them.
+
+The real-data regression uses the Ymir title frame 8043 prefix and the last
+preceding system-clip command in the complete trace. It checks the resulting
+160,112 origin and 319,223 system clip, and rejects altered links and
+interlaced or incompatible display modes. The bounded decoder uses the
+[VDP1 register definitions](https://www.infochunk.com/saturn/segahtml_en/hard/vdp1/hon/p08_10.htm)
+and [VDP2 register definitions](https://www.infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p16_11.htm).

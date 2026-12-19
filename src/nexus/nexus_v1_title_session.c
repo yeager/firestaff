@@ -73,6 +73,10 @@ static int title_session_copy_scene(struct Nexus_V1_TitleSession *s,
         s->bank.first != source->bank->first || s->bank.count != source->bank->count ||
         s->bank.palette_vram_base != source->bank->palette_vram_base ||
         memcmp(flags->flags, source->grid_flags, sizeof(flags->flags))) return 0;
+    /* The restored bank and shading tables establish these independently of
+     * the command-derived clipping and display mode. */
+    s->raster.source_palette_active = 1;
+    s->raster.vram_verified = 1;
     s->packet = *source->packet;
     s->display = *source->display;
     if (s->display.display) {

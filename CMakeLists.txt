@@ -76289,6 +76289,15 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_v1_vdp2_shadow_real PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "nexus;scene;real")
 
+    add_executable(test_nexus_vdp1_raster_state tests/test_nexus_vdp1_raster_state.c)
+    target_link_libraries(test_nexus_vdp1_raster_state PRIVATE firestaff_nexus)
+    add_test(NAME nexus_vdp1_raster_state_real
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_vdp1_raster_state.py
+            $<TARGET_FILE:test_nexus_vdp1_raster_state>)
+    set_tests_properties(nexus_vdp1_raster_state_real PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;real-data;scene")
+
     add_executable(test_nexus_title_scene_project_real
         tests/test_nexus_title_scene_project_real.c)
     target_link_libraries(test_nexus_title_scene_project_real PRIVATE firestaff_nexus)

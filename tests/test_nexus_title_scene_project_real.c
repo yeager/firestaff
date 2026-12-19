@@ -3748,6 +3748,7 @@ int main(int argc, char **argv)
                                                             static uint8_t bus[0x80000];
                                                             uint16_t flags[32];
                                                             Nexus_V1_TitleSceneRenderInput template = scene;
+                                                            Nexus_V1_SceneVdp1RasterState raster_copy = *scene.raster;
                                                             Nexus_V1_SceneVdp1Bank bank_copy = *scene.bank;
                                                             Nexus_TitleScreen owned = host_title;
                                                             Nexus_V1_GameplayWorkspaceCapacity limits =
@@ -3758,6 +3759,9 @@ int main(int argc, char **argv)
                                                             bank_copy.vram_bus = bus;
                                                             template.bank = &bank_copy;
                                                             template.grid_flags = flags;
+                                                            raster_copy.source_palette_active = 0;
+                                                            raster_copy.vram_verified = 0;
+                                                            template.raster = &raster_copy;
                                                             owned.retail_menu_source_bytes = title;
                                                             owned.retail_menu_source_size = (size_t)title_size;
                                                             owned.retail_menu_nbg0_bitmap = bitmap;
