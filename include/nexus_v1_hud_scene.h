@@ -48,6 +48,9 @@ typedef struct {
     /* Captured slots to remove when a live party change requires rebuilding
      * the panels. Set by bind_party when it replaces captured panels. */
     size_t replaced_panel_count;
+    /* The verified gameplay command sequence places the leader marker after
+     * the scene draws. Resolve its ordinal from the current queue size. */
+    int marker_after_scene;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {

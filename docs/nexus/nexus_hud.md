@@ -244,3 +244,11 @@ a separately cleared reference. The gameplay regression identifies four
 captured panels with leader slot 2 and renders the native party in their place.
 Rebuilt panels use source artwork.
 Live stat-bar drawing and complete HUD parity remain unverified.
+
+The gameplay profile can set `marker_after_scene` to resolve the leader
+marker ordinal after the current scene queue. This handles changes in the
+number of scene faces as the player moves. The pinned frame-300 trace has
+68 textured scene draws before the marker and no subsequent draws in all
+301 recorded frames. Verify it with
+`python3 scripts/verify_nexus_hud_marker_order.py <vdp1-command-trace.csv>`.
+Other scene profiles may still supply an explicit marker ordinal.

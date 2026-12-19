@@ -143,16 +143,21 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     }
     if (hud) {
         size_t first = in->raster->command_index;
-        if (hud->marker_command_index == NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER ||
-            hud->marker_command_index < first ||
-            (size_t)hud->marker_command_index - first > ws->queue->count) return 0;
         hud_draw.input = *hud;
+        if (hud->marker_after_scene) {
+            if (first >= NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER ||
+                ws->queue->count >= NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER - first) return 0;
+            hud_draw.input.marker_command_index = (uint16_t)(first + ws->queue->count);
+        }
+        if (hud_draw.input.marker_command_index == NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER ||
+            hud_draw.input.marker_command_index < first ||
+            (size_t)hud_draw.input.marker_command_index - first > ws->queue->count) return 0;
         if (!hud_draw.input.workspace) hud_draw.input.workspace = ws->hud_workspace;
         hud_draw.input.scene = in->display;
         if (!nexus_v1_scene_vdp1_rasterize_queue_insert(ws->surface, ws->scratch,
                 in->dgn, in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,
                 in->ground_selector_base, in->descending_buckets, in->packet, in->shading,
-                in->raster, ws->raster, (size_t)hud->marker_command_index - first,
+                in->raster, ws->raster, (size_t)hud_draw.input.marker_command_index - first,
                 insert_hud_marker, &hud_draw, &result.draws)) return 0;
     } else if (!nexus_v1_scene_vdp1_rasterize_queue_shaded(ws->surface, ws->scratch,
             in->dgn, in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,

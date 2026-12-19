@@ -2813,6 +2813,8 @@ int main(int argc, char **argv)
                                                                                 Nexus_V1_SceneCamera native_camera;
                                                                                 native_hud.ui = NULL;
                                                                                 native_hud.marker = NULL;
+                                                                                native_hud.marker_after_scene = 1;
+                                                                                native_hud.marker_command_index = UINT16_MAX;
                                                                                 profile.hud = &native_hud;
                                                                                 if (nexus_v1_launcher_init(directory) != 0 ||
                                                                                     !(native = nexus_v1_launcher_get_engine()) ||
