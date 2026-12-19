@@ -560,7 +560,7 @@ jobs:
         run: |
           ctest --test-dir build --output-on-failure --no-tests=error \
             --parallel 2 --timeout 60 \
-            -R '^(csb_f31_entrance_clock|csb_v1_viewport_phase3_rendering|csb_v1_inscription_presentation|csb_f31_door_ornament)$'
+            -R '^(csb_f31_entrance_clock|csb_v1_viewport_phase3_rendering|csb_v1_inscription_presentation|csb_f31_door_ornament|dm1_v1_wall_ornament_pc34_compat)$'
 
       - name: Run DM1, CSB and DM2 startup contracts (Windows)
         if: runner.os == 'Windows'

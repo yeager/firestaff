@@ -98,7 +98,7 @@ int dm1_v1_wall_ornament_outer_d3_layout_anchor_pc34(
 static const unsigned char s_wallOrnamentNativeOffsetPc34[13] = {
     0, 0, 1, 1, 1,
     0, 0, 1, 1, 1,
-    0, 0, 1
+    1, 1, 1
 };
 
 static const unsigned char s_wallOrnamentPaletteD3[16] = {

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct D1 side-wall ornament bitmap selection in the shared viewport.
+
 - Restore CSB F31 D3L/R native wall positions and strengthen viewport/entrance CI coverage.
 
 - Correct wall-ornament coordinate and alcove selection for CSB faces.

@@ -4671,3 +4671,7 @@ F31 D3L/R wall panels now resolve C705/C706 through the native F0635
 layout. The focused test covers the two graphic/zone pairs and rejects
 swapped pairs. The real-media handoff test also records all 31 door offsets.
 The latter requires original FM Towns media.
+
+The shared wall-ornament renderer now selects the front bitmap for both D1
+side walls and flips the right-side view, matching ReDMCSB F0107. The
+source-table test covers all global ornament IDs and view indices.
