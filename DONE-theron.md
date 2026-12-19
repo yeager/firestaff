@@ -15566,3 +15566,11 @@ The inventory frontend latch test covers directional reads, button
 consumption, physical priority, stale frames and hidden markers.
 Strict original JP/US replays reach $453A/$4540. Direct native
 boot probes pass for both regions.
+
+## 2026-12-19 — selected scene gateway and slot stores
+
+The native bridge executes the single-byte $453A/$4540 gateway and
+reverse transfer, together with the selected scene prefix and slot
+stores. The focused suite passes 69 startup tests and 19 other tests.
+Strict original JP/US replays reach $D81B/$D82E. The source regression
+also confirms that the world hover command is prepared after pad polling.

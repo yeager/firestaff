@@ -130,6 +130,29 @@ bool theron_v1_native_game_command_helper_owns(
     }
 }
 
+static bool word(TheronV1SceneColdMappedBus *b,uint16_t a,uint16_t v)
+{
+ return bytes(b,a,(const uint8_t[]){(uint8_t)v,(uint8_t)(v>>8)},2);
+}
+
+/* $D7D7/$D7EA has one inline bank byte. The following $85,$BB
+ * is STA $BB, and the saved context is a seven-byte RAM transfer. */
+bool theron_v1_native_game_command_reference_gateway_frame(TheronV1SceneColdMappedBus *b,bool jp)
+{
+    uint8_t v;
+    uint16_t caller=jp?0xd7d7u:0xd7eau, selected=jp?0xcc92u:0xcca5u;
+    return b->mpr[0]==0xffu && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
+        b->mpr[3]>=0x68u && b->mpr[3]<=0x87u && b->mpr[6]==0x6au &&
+        b->mpr[7]==0 && rd(b,0x4036,&v) && v==(jp?0x4a:0x50) &&
+        bytes(b,caller,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x07,0x85,0xbb},6) &&
+        bytes(b,selected,(const uint8_t[]){0x20,(uint8_t)caller,(uint8_t)(caller>>8)},3) &&
+        word(b,0x21f5u,(uint16_t)(selected+2u)) &&
+        word(b,0x21f7u,jp?0x4577u:0x457du) &&
+        word(b,0x21f9u,jp?0x4621u:0x4627u) &&
+        rd(b,0x21fbu,&v) && v==0x69u &&
+        word(b,0x21fcu,jp?0x4204u:0x4207u) && word(b,0x21feu,0x403fu);
+}
+
 bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
 {
@@ -168,7 +191,9 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             bool child=lo==(uint8_t)(target+2u) && hi==(uint8_t)((target+2u)>>8) &&
                 bytes(b,target,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6) &&
                 theron_v1_startup_5d50_frame(b,c.sp,2u,jp);
-            if (!child && (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
+            bool reference=c.sp==0xf2u && lo==(jp?0xd9u:0xecu) &&
+                hi==0xd7u && theron_v1_native_game_command_reference_gateway_frame(b,jp);
+            if (!child && !reference && (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
                 !bytes(b,caller,call,sizeof call))) return false;
         } else if (b->mpr[6]==0x6cu) {
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb};
@@ -252,7 +277,10 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     case 61:
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+        bool reference=b->mpr[6]==0x6au && c.sp==0xf0u &&
+            lo==(jp?0xdau:0xedu) && hi==0xd7u &&
+            word(b,0x21f3u,jp?0x4577u:0x457du) && theron_v1_native_game_command_reference_gateway_frame(b,jp);
+        if (!reference && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
                                   (lo==0x62u && hi==0xd5u) ||
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :
@@ -266,7 +294,7 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             !((lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u) ||
               (lo==0x3eu && hi==0xd7u)) :
             !((lo==0x05u && hi==0xcfu) || (lo==0x8au && hi==0xcdu) ||
-              (lo==(jp?0x70u:0xa2u) && hi==(jp?0xdau:0xdbu)))) return false;
+              (lo==(jp?0x70u:0xa2u) && hi==(jp?0xdau:0xdbu))))) return false;
         if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
     default: return false;
@@ -410,5 +438,75 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
         if (!pop(b,&c,&x) || !pop(b,&c,&a) || !pop(b,&c,&y)) return false;
         c.x=x; c.a=a; c.y=y; c.pc+=7u; n=29;
     }
+    *cpu=c; *cycles=n; return true;
+}
+
+/* Reverse the selected gateway's saved seven-byte context. The caller
+ * arrives after the target RTS has consumed the synthetic $4577/$457D.
+ * No MPR is changed by this helper. */
+bool theron_v1_native_game_command_reference_restore_step(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        cpu->sp!=0xf4u || !theron_v1_native_game_command_reference_gateway_frame(b,jp)) return false;
+    uint16_t base=jp?0x4578u:0x457eu;
+    const uint8_t code[]={0x85,0xd8,0x84,0xd9,0xa4,0xd6,0xb9,0xff,0x22,
+        0x8d,jp?0x98:0x9e,0x45,0x98,0x38,0xe9,0x02,
+        0x8d,jp?0x94:0x9a,0x45,0xa5,0xd6,0x18,
+        0xed,jp?0x98:0x9e,0x45,0x85,0xd6,
+        0xc3,0x00,0x23,0xbb,0x20,0x00,0x00,0xa4,0xd9,0xa5,0xd8,0x60};
+    for (unsigned i=0;i<sizeof code;i++) {
+        uint8_t v;
+        if (i==0x1cu || i==0x20u) continue; /* self-modified operands */
+        if (!rd(b,(uint16_t)(base+i),&v) || v!=code[i]) return false;
+    }
+    TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
+#define R(a,v) do { if (!rd(b,(a),&(v))) return false; } while (0)
+#define W(a,v) do { if (!wr(b,(a),(v))) return false; } while (0)
+    switch ((uint16_t)(c.pc-base)) {
+    case 0: W(0x20d8,c.a); c.pc+=2; n=4; break;
+    case 2: W(0x20d9,c.y); c.pc+=2; n=4; break;
+    case 4: R(0x20d6,c.y); nz(&c,c.y); c.pc+=2; n=4; break;
+    case 6:
+        R((uint16_t)(0x22ffu+c.y),c.a);
+        if(c.a!=7u) return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 9:
+        if(c.a!=7u) return false;
+        W((uint16_t)(base+0x20u),c.a); c.pc+=3; n=5; break;
+    case 12: c.a=c.y; nz(&c,c.a); ++c.pc; n=2; break;
+    case 13: c.p|=1u; ++c.pc; n=2; break;
+    case 14: adc(&c,0xfdu); c.pc+=2; n=2; break;
+    case 16: W((uint16_t)(base+0x1cu),c.a); c.pc+=3; n=5; break;
+    case 19: R(0x20d6,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 21: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 22:
+        R((uint16_t)(base+0x20u),v); adc(&c,(uint8_t)~v);
+        c.pc+=3; n=5; break;
+    case 25: W(0x20d6,c.a); c.pc+=2; n=4; break;
+    case 27: {
+        R((uint16_t)(base+0x1cu),lo); R((uint16_t)(base+0x20u),v);
+        if(v!=7u || lo!=(uint8_t)(c.y-2u) || lo<6u) return false;
+        /* Both ranges are in main RAM and do not overlap. Preflight reads
+         * before modifying the stack or destination. */
+        uint8_t saved[7];
+        for(unsigned i=0;i<v;i++) R((uint16_t)(0x2300u+lo-i),saved[i]);
+        if(!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x)) return false;
+        for(unsigned i=0;i<v;i++) W((uint16_t)(0x20bbu-i),saved[i]);
+        if(!pop(b,&c,&c.x) || !pop(b,&c,&c.a) || !pop(b,&c,&c.y)) return false;
+        c.pc+=7; n=17u+6u*v; break;
+    }
+    case 34: R(0x20d9,c.y); nz(&c,c.y); c.pc+=2; n=4; break;
+    case 36: R(0x20d8,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 38:
+        R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
+        R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
+        if((uint16_t)(lo|((uint16_t)hi<<8))!=(jp?0xcc94u:0xcca7u) ||
+           !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return false;
+    }
+#undef R
+#undef W
     *cpu=c; *cycles=n; return true;
 }

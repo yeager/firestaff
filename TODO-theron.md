@@ -3843,3 +3843,10 @@ live keyboard and mouse movement, and game-driven save/reload.
 Strict original replays reach $453A/$4540 after slot selection and
 occupancy recheck. Continue the inline-bank gateway and verify dungeon
 entry, live keyboard and mouse movement, and game-driven save/reload.
+
+## 2026-12-19 — continue the selected object scene
+
+Strict original replays reach $D81B/$D82E after the inline-bank
+gateway and the selected slot stores. Continue the $D663/$D676 call
+and verify dungeon entry, live keyboard and mouse movement, and
+game-driven save/reload.

@@ -1594,3 +1594,9 @@ the gateway JSR at $453A/$4540. The strict original replays reach
 that gateway. The focused suite passes 66 startup tests and 19 other
 tests. Direct native boot probes pass in both regions. Dungeon entry,
 live interaction and game-driven save/reload remain unverified.
+
+The selected scene now executes the inline-bank gateway, its reverse
+transfer, the slot index and the regional slot stores. Strict original
+JP/US replays reach $D81B/$D82E. The focused suite passes 69 startup
+tests and 19 other tests. Native dungeon entry and game-driven
+save/reload remain unverified.

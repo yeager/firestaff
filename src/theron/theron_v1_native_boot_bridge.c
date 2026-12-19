@@ -29,6 +29,7 @@
 #include "theron_v1_native_startup_digits.h"
 #include "theron_v1_native_startup_index.h"
 #include "theron_v1_startup_reference_dispatch.h"
+#include "theron_v1_startup_reference_scene_entry.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_native_game_ram_irq.h"
 #include "theron_v1_native_irq_graphics.h"
@@ -1708,6 +1709,47 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_scene_active=true;
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The selected scene's inline-bank gateway retains its caller
+         * frame throughout both the forward and reverse transfers. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au &&
+            h->cpu.pc>=0x453au && h->cpu.pc<=0x45a4u &&
+            theron_v1_native_game_command_reference_gateway_frame(
+                &h->bus,b->startup_far_source.jp)) {
+            bool jp=b->startup_far_source.jp;
+            uint16_t pc=h->cpu.pc, helper=jp?0x453au:0x4540u;
+            uint16_t restore=jp?0x4578u:0x457eu;
+            if ((pc>=helper && pc<restore) || (pc>=restore && pc<=restore+38u)) {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                bool ok=pc<restore ?
+                    theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,jp,&cycles) :
+                    theron_v1_native_game_command_reference_restore_step(
+                        &h->bus,&h->cpu,jp,&cycles);
+                if (!ok || !cycles) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
+        /* Resume the selected scene after the inline-bank gateway. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au &&
+            h->cpu.sp==0xf2u && theron_v1_startup_reference_scene_entry_pc(
+                h->cpu.pc,b->startup_far_source.jp)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_reference_scene_entry_step(
+                    &h->bus,&h->cpu,&cycles,b->startup_far_source.jp) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Recheck the selected slot before entering the projection gateway. */
         if (b->phase==BOOT_LOADED && b->startup_play_far &&
             !b->startup_target_far && !b->startup_nested_far &&
@@ -1733,7 +1775,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             uint16_t occupancy=jp?0xcb8au:0xcb9du;
             bool dispatch=h->cpu.sp==0xf6u &&
                 theron_v1_startup_reference_dispatch_pc(pc,jp);
-            bool index_call=h->cpu.sp==0xf2u && pc>=index && pc<=index+9u;
+            bool index_call=(h->cpu.sp==0xf2u || h->cpu.sp==0xf0u) &&
+                pc>=index && pc<=index+9u;
             bool occupancy_call=h->cpu.sp==0xf4u && pc>=occupancy && pc<=occupancy+15u;
             if (dispatch || index_call || occupancy_call) {
                 unsigned cycles=0;

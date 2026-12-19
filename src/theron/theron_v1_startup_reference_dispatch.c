@@ -170,6 +170,26 @@ static bool fingerprint(TheronV1SceneColdMappedBus *b,uint16_t at,
  }
  return hash==expected;
 }
+/* Selected-reference instructions from authenticated Track02 bank $6A.
+ * Check the current instruction and operands before execution. The far
+ * gateway retains its separate six-byte fingerprint check. */
+static bool selected_instruction(TheronV1SceneColdMappedBus *b,uint16_t pc,bool jp)
+{
+ static const uint8_t code[2][19]={
+  {0xa5,0xb6,0xa6,0xba,0x20,0x8a,0xcb,0xf0,0x03,0x4c,0x1b,0xcd,0xa5,0xb6,0xa6,0xba,0x20,0xd7,0xd7},
+  {0xa5,0xb6,0xa6,0xba,0x20,0x9d,0xcb,0xf0,0x03,0x4c,0x2e,0xcd,0xa5,0xb6,0xa6,0xba,0x20,0xea,0xd7}
+ };
+ uint16_t base=jp?0xcc82u:0xcc95u;
+ unsigned off=(uint16_t)(pc-base),len;
+ switch(off) {
+ case 0: case 2: case 7: case 12: case 14: len=2; break;
+ case 4: case 9: case 16: len=3; break;
+ default: return false;
+ }
+ for(unsigned i=0;i<len;i++)
+  if(!byte(b,(uint16_t)(pc+i),code[jp?0:1][off+i])) return false;
+ return true;
+}
 static bool call(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t target)
 {
  uint16_t raw=(uint16_t)(c->pc+2u);
@@ -203,12 +223,12 @@ bool theron_v1_startup_reference_selected_step(TheronV1SceneColdMappedBus *b,
   if(c.sp!=0xf4u || !word(b,c.sp,1,(uint16_t)(base+18u)) ||
      !selected_frame(b,c.sp,2,jp) ||
      !fingerprint(b,trampoline,6,jp?UINT32_C(0x5fcc8ea3):UINT32_C(0x1e9b5079)) ||
-     !fingerprint(b,base,19,jp?UINT32_C(0x2caf8867):UINT32_C(0xf913cb1a)) ||
+     !selected_instruction(b,(uint16_t)(base+16u),jp) ||
      !call(b,&c,jp?0x453au:0x4540u)) return false;
   n=7;
  } else {
   if(c.sp!=0xf6u || !selected_frame(b,c.sp,0,jp) ||
-     !fingerprint(b,base,19,jp?UINT32_C(0x2caf8867):UINT32_C(0xf913cb1a)))
+     !selected_instruction(b,c.pc,jp))
    return false;
   switch((uint16_t)(c.pc-base)) {
   case 0: case 12:

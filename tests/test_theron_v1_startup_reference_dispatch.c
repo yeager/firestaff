@@ -105,6 +105,28 @@ static bool run(const char *path,const char *md5,bool jp)
  for(unsigned steps=0; selected.pc!=(jp?0xcc82u:0xcc95u) && steps<20;steps++)
   CHECK(theron_v1_startup_reference_dispatch_step(&bus,&selected,&cycles,jp));
  CHECK(selected.pc==(jp?0xcc82u:0xcc95u) && selected.sp==0xf6 && ram[0xb6]==2);
+ /* Validate every selected instruction and operand at its execution
+  * boundary. Unrelated code may change until it is reached. */
+ {
+  static const unsigned offsets[]={0,2,4,7,9,12,14,16};
+  static const unsigned lengths[]={2,2,3,2,3,2,2,3};
+  uint16_t selected_base=jp?0xcc82u:0xcc95u;
+  for(unsigned i=0;i<8;i++) for(unsigned k=0;k<lengths[i];k++) {
+   TheronV1ColdCpu c={(uint16_t)(selected_base+offsets[i]),0,0,0,0,0xf6};
+   unsigned pos=2u*8192u+((selected_base+offsets[i]+k)&8191u);
+   cd[pos]^=1;
+   CHECK(!theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
+   CHECK(c.pc==selected_base+offsets[i] && c.sp==0xf6);
+   cd[pos]^=1;
+  }
+  unsigned pos=2u*8192u+((selected_base+2u)&8191u);
+  TheronV1ColdCpu c={selected_base,0,0,0,0,0xf6};
+  cd[pos]^=1;
+  CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
+  CHECK(c.pc==selected_base+2u &&
+        !theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
+  cd[pos]^=1;
+ }
  /* Recheck the selected slot using the actual occupancy and index
   * owners. Both outcomes reach the same caller with the real JSR frame. */
  for(unsigned free_slot=0;free_slot<2;free_slot++) {

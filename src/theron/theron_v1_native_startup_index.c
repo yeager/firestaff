@@ -31,6 +31,7 @@ bool theron_v1_native_startup_index_step(TheronV1SceneColdMappedBus *b,
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+2u)),&hi)) return false;
     uint16_t ret=(uint16_t)(lo|((uint16_t)hi<<8));
     bool reference=b->mpr[6]==0x6au && ret==(jp?0xcb8cu:0xcb9fu);
+    bool selected=b->mpr[6]==0x6au && ret==(jp?0xd80eu:0xd821u);
     if (reference) {
         uint16_t call=jp?0xcb8au:0xcb9du,base=jp?0x5b8du:0x5b8fu;
         static const uint16_t jp_returns[]={0xcc88u,0xccdbu,0xccfcu,0xcd0au,0xcd15u,0xcd23u};
@@ -45,6 +46,17 @@ bool theron_v1_native_startup_index_step(TheronV1SceneColdMappedBus *b,
             if (outer==(jp?jp_returns[i]:us_returns[i])) known=true;
         if (!known || !rd(b,(uint16_t)(outer-2u),&v) || v!=0x20u ||
             !word(b,(uint16_t)(outer-1u),call) ||
+            !word(b,0x21f7u,jp?0x4577u:0x457du) ||
+            !word(b,0x21f9u,jp?0x4621u:0x4627u) ||
+            !rd(b,0x21fbu,&v) || v!=0x69u ||
+            !word(b,0x21fcu,jp?0x4204u:0x4207u) ||
+            !word(b,0x21feu,0x403fu)) return false;
+    } else if (selected) {
+        uint16_t call=(uint16_t)(ret-2u),base=jp?0x5b8du:0x5b8fu;
+        if (cpu->sp!=0xf0u || !rd(b,call,&v) || v!=0x20u ||
+            !word(b,(uint16_t)(call+1u),base) ||
+            !word(b,0x21f3u,jp?0x4577u:0x457du) ||
+            !word(b,0x21f5u,jp?0xcc94u:0xcca7u) ||
             !word(b,0x21f7u,jp?0x4577u:0x457du) ||
             !word(b,0x21f9u,jp?0x4621u:0x4627u) ||
             !rd(b,0x21fbu,&v) || v!=0x69u ||
