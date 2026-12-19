@@ -3837,3 +3837,7 @@ preceding system-clip command in the complete trace. It checks the resulting
 interlaced or incompatible display modes. The bounded decoder uses the
 [VDP1 register definitions](https://www.infochunk.com/saturn/segahtml_en/hard/vdp1/hon/p08_10.htm)
 and [VDP2 register definitions](https://www.infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p16_11.htm).
+
+The source scene regression also renders with the command-derived geometry.
+Its VDP1 words and composed pixels match the existing source-scene rendering
+for the same state. Command ownership indices reflect the traced prefix.

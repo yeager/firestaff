@@ -10,11 +10,7 @@ import sys
 import tempfile
 
 
-def main():
-    bundle = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_BUNDLE")
-    trace = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_COMMAND_TRACE")
-    if not bundle or not trace:
-        return 77
+def read_prefix(bundle, trace):
     bundle, trace = Path(bundle), Path(trace)
     expected = {
         trace: "f43664064a4f7aeea7aee9f1d1b3752e1636760f1d92a1b8f12107c995742362",
@@ -44,11 +40,23 @@ def main():
                 offsets.append(int(row["address"], 0))
     if len(records) != 168 or system is None:
         raise ValueError("Missing title prefix or previous system clip")
+    return (b"".join(records) + struct.pack("<168I", *offsets) + system +
+            (bundle / "vdp1-registers.bin").read_bytes() +
+            (bundle / "vdp2-registers.bin").read_bytes())
+
+
+def main():
+    bundle = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_BUNDLE")
+    trace = os.environ.get("FIRESTAFF_NEXUS_TITLE_CAMERA_COMMAND_TRACE")
+    if not bundle or not trace:
+        return 77
+    bundle = Path(bundle)
+    prefix = read_prefix(bundle, trace)
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:
         root = Path(directory)
-        (root / "commands").write_bytes(b"".join(records))
-        (root / "offsets").write_bytes(struct.pack("<168I", *offsets))
-        (root / "clip").write_bytes(system)
+        (root / "commands").write_bytes(prefix[:5376])
+        (root / "offsets").write_bytes(prefix[5376:6048])
+        (root / "clip").write_bytes(prefix[6048:6080])
         return subprocess.run([sys.argv[1], str(root / "commands"), str(root / "offsets"),
                                str(root / "clip"), str(bundle / "vdp1-registers.bin"),
                                str(bundle / "vdp2-registers.bin")], check=False).returncode

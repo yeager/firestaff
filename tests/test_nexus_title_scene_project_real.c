@@ -9,6 +9,7 @@
 #include "nexus_v1_title_host_binding.h"
 #include "nexus_v1_title_session.h"
 #include "nexus_v1_title_texture_restore.h"
+#include "nexus_v1_vdp1_raster_state.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_saturn_position.h"
@@ -1652,6 +1653,47 @@ int main(int argc, char **argv)
                                     rendered.nodes, count, rendered.queued, receipt.commands,
                                     !memcmp(&pipeline_frame, &frame, sizeof(frame)));
                             return 59;
+                        }
+                        {
+                            const char *prefix_path = getenv("FIRESTAFF_NEXUS_TITLE_RASTER_PREFIX");
+                            if (prefix_path && *prefix_path) {
+                                static uint16_t words[NEXUS_FB_W * NEXUS_FB_H];
+                                Nexus_V1_Vdp1CommandClipState clip = {0};
+                                Nexus_V1_SceneVdp1RasterState decoded_raster;
+                                const Nexus_V1_SceneVdp1RasterState *original = scene.raster;
+                                uint32_t offsets[168];
+                                int size;
+                                uint8_t *prefix = load(prefix_path, &size);
+                                if (!prefix || size != 6624) return 227;
+                                for (size_t j = 0; j < 168; ++j) {
+                                    const uint8_t *p = prefix + 5376 + j * 4;
+                                    offsets[j] = (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+                                        ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+                                }
+                                clip.system_verified = 1;
+                                clip.system_x = (uint16_t)(prefix[6068] | (prefix[6069] << 8));
+                                clip.system_y = (uint16_t)(prefix[6070] | (prefix[6071] << 8));
+                                if (!nexus_v1_vdp1_raster_state_from_commands(prefix, offsets, 168,
+                                        1, &clip, prefix + 6080, 32, prefix + 6112, 512,
+                                        8, 160, &decoded_raster)) return 228;
+                                memcpy(words, work.surface->words, sizeof(words));
+                                decoded_raster.source_palette_active = decoded_raster.vram_verified = 1;
+                                decoded_raster.vram_le = vram_le;
+                                decoded_raster.vram_size = sizeof(vram_le);
+                                scene.raster = &decoded_raster;
+                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                    !nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
+                                    memcmp(words, work.surface->words, sizeof(words)) ||
+                                    memcmp(&pipeline_frame, &frame, sizeof(frame))) return 229;
+                                scene.raster = original;
+                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                    !nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered))
+                                    return 230;
+                                free(prefix);
+                                puts("Command-derived raster geometry matches the source scene");
+                            }
                         }
                         {
                             const char *path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");

@@ -159,6 +159,11 @@ def main():
         env = dict(os.environ, FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV=queue)
         if turn_capture:
             env["FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR"] = turn_capture
+        if trace and bundle:
+            from test_nexus_vdp1_raster_state import read_prefix
+            prefix = Path(directory) / "title-raster-prefix.bin"
+            prefix.write_bytes(read_prefix(bundle, trace))
+            env["FIRESTAFF_NEXUS_TITLE_RASTER_PREFIX"] = str(prefix)
         game_queue = str(Path(directory) / "new-game-queue.csv")
         if new_game:
             packets = []
