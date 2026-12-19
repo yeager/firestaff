@@ -52,6 +52,9 @@ def replay_receipt(log):
                          r"mpr3=([0-9a-fA-F]+) mpr6=([0-9a-fA-F]+)"
                          r"(?: vector=([0-9a-fA-F]+))?")
     trace = re.compile(r"WORLD loaded trace \d+ pc=([0-9a-fA-F]+)")
+    cd_irq = re.compile(r"WORLD cd-irq mask=([0-9a-fA-F]+) status=([0-9a-fA-F]+) "
+                        r"latch=([0-9a-fA-F]+) service=([0-9a-fA-F]+),"
+                        r"([0-9a-fA-F]+),([0-9a-fA-F]+)")
     receipt = {}
     recent = []
     with log.open(encoding="utf-8", errors="replace") as stream:
@@ -75,6 +78,11 @@ def replay_receipt(log):
                                    "mpr6": match[7].upper()}
                 if match[8]:
                     receipt["stop"]["vector"] = match[8].upper()
+            match = cd_irq.search(line)
+            if match:
+                receipt["cd_irq"] = {"mask": match[1].upper(), "status": match[2].upper(),
+                                     "latch": match[3].upper(),
+                                     "service": [part.upper() for part in match.groups()[3:]]}
             match = trace.search(line)
             if match:
                 recent.append(match[1].upper())

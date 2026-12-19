@@ -45,6 +45,16 @@ class ReceiptTests(unittest.TestCase):
             receipt = replay.replay_receipt(log)
         self.assertEqual(receipt["stop"]["vector"], "FFF6")
 
+    def test_cd_irq_preserves_status_and_service_counter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD cd-irq mask=2b status=24 latch=22 service=00,0a,ff\n",
+                           encoding="utf-8")
+            receipt = replay.replay_receipt(log)
+        self.assertEqual(receipt["cd_irq"], {"mask": "2B", "status": "24",
+                                             "latch": "22", "service": ["00", "0A", "FF"]})
+        self.assertFalse(replay.valid_receipt(receipt, "control"))
+
     def receipt(self, mode):
         return {
             "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1},
