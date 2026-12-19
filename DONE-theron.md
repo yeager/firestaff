@@ -15360,3 +15360,8 @@ at frame 3163. Native recovery tests now cover the error classifier and
 register restoration before retry. The nested REQUEST SENSE path remains
 an explicit boundary until its continuation is connected. Debug history
 includes System Card instruction owners.
+
+The native seek recovery now handles a nested REQUEST SENSE transfer through
+$E221. Paired original-track tests verify its command and ten data reads.
+Both live regions reach $402F after the normal seek return. JP/US native
+frontend tests and the `--debug` launch smoke checks passed on trv2.

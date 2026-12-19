@@ -12,6 +12,8 @@ typedef struct {
     unsigned count, seen;
     TheronV1ColdCpu *cpu;
     uint8_t mask;
+    bool sense;
+    unsigned data_reads;
 } SeekPorts;
 static bool port_read(void *ctx,uint32_t port,uint8_t *v)
 {
@@ -24,15 +26,19 @@ static bool port_read(void *ctx,uint32_t port,uint8_t *v)
         else if (pc==0xe948) *v=0x40;
         else if (pc==0xe95e) *v=d->count>=7 ? 0xd8 : 0xd0;
         else if (pc==0xea29) *v=0;
-        else if (pc==0xe9a7) *v=0x40;
-        else if (pc==0xe9df || pc==0xeb5e) *v=0xd8;
+        else if (pc==0xe9a7) *v=d->sense ? 0xc8 : 0x40;
+        else if (pc==0xea3b) *v=d->data_reads<10 ? 0xc8 : 0xd8;
+        else if (pc==0xe9df || pc==0xeb5e || pc==0xea67) *v=0xd8;
         else if (pc==0xe9fb) *v=0xf8;
         else if (pc==0xea15 || pc==0xea1d || pc==0xe9f3) *v=0;
         else return false;
         ++d->reads; return true;
     }
     if (port==0x1ff802u) { *v=d->mask; return true; }
-    if (port==0x1ff801u || port==0x1ff804u) { *v=0; return true; }
+    if (port==0x1ff801u || port==0x1ff804u) {
+        if (port==0x1ff801u && d->cpu->pc==0xea4d) ++d->data_reads;
+        *v=0; return true;
+    }
     return false;
 }
 static bool port_write(void *ctx,uint32_t port,uint8_t v)
@@ -123,13 +129,17 @@ static void run(const char *path,const char *md5,size_t base)
         r=theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles);
     assert(r==THERON_CD_SEEK_STEP && c.pc==0xedd1 && c.sp==0xf9 &&
         phase==12 && ram[0x29b]==0);
-    /* An error requiring REQUEST SENSE stops before the nested exchange. */
+    /* The classifier's REQUEST SENSE performs a nested live command and
+     * transfers the ten returned bytes before yielding to $E221. */
+    device=(SeekPorts){.cpu=&c,.sense=true};
     c=(TheronV1ColdCpu){.pc=0xe20b,.a=2,.sp=0xf7}; phase=10;
     ram[0x1f8]=0xfb; ram[0x1f9]=0xed;
     r=THERON_CD_SEEK_STEP;
-    for (unsigned i=0;i<16 && r==THERON_CD_SEEK_STEP;i++)
+    for (unsigned i=0;i<10000 && r==THERON_CD_SEEK_STEP;i++)
         r=theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles);
-    assert(r==THERON_CD_SEEK_HANDOFF && c.pc==0xe213 && c.sp==0xf7);
+    assert(r==THERON_CD_SEEK_HANDOFF && c.pc==0xe221 && c.sp==0xf7 &&
+        phase==18 && device.count==7 && device.cdb[1]==3 &&
+        device.cdb[5]==10 && device.data_reads==10);
     free(raw); free(ram); free(cd);
 }
 int main(void)

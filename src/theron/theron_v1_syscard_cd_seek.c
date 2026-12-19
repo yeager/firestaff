@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cdda_pause_continue.h"
 #include "theron_v1_syscard_cd_recovery.h"
 #include "theron_v1_syscard_cd_input.h"
 #include "theron_v1_syscard_cd_finish.h"
@@ -139,9 +140,19 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_step(
 TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *phase,unsigned *cycles)
 {
-    if (!b || !b->bound || !c || !phase || !cycles || *phase<1 || *phase>12)
+    if (!b || !b->bound || !c || !phase || !cycles || *phase<1 || *phase>21)
         return THERON_CD_SEEK_INVALID;
     unsigned p=*phase, n=0;
+    /* REQUEST SENSE uses the same $E900 transport with its own complete
+     * $F065 caller frame. Preserve the outer classifier phase. */
+    if (p>=13u && p<=17u) {
+        unsigned nested=p-12u;
+        TheronV1CdSeekResult r=theron_v1_syscard_cd_seek_transport_step(b,c,&nested,cycles);
+        if (r==THERON_CD_SEEK_STEP)
+            *phase=c->pc==0xf066u ? 18u : nested+12u;
+        else *phase=p;
+        return r;
+    }
     for (unsigned transitions=0;transitions<8;transitions++) {
         if (p==1) {
             TheronV1CdHwPrefixResult r=theron_v1_syscard_cd_hw_prefix_step(b,c,&n);
@@ -200,17 +211,11 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
                 return THERON_CD_SEEK_INVALID;
             if ((p==7 && c->pc==0xedf2u) || (p==8 && c->pc==0xedf5u)) p=6;
         } else if (p==9 || p==10) {
-            /* $E20B can request another sense exchange. Its nested $E900
-             * remains an explicit boundary until that exchange is owned. */
-            if (p==10 && c->pc==0xe213u) {
-                if (!theron_v1_syscard_cd_seek_context(b,c->sp,0,0xedfb))
-                    return THERON_CD_SEEK_INVALID;
-                *phase=p; *cycles=0; return THERON_CD_SEEK_HANDOFF;
-            }
             TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,c,&n);
             if (r!=THERON_CD_RECOVERY_STEP) return THERON_CD_SEEK_INVALID;
             if (c->pc==0xedf5u || c->pc==0xedfcu) p=6;
             else if (c->pc==0xee02u) p=11;
+            else if (p==10 && c->pc==0xe900u) p=13;
         } else if (p==11) {
             /* Retry after restoring the registers saved at $EDFF. */
             if (!outer(b,c->sp,0)) return THERON_CD_SEEK_INVALID;
@@ -237,6 +242,33 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
             TheronV1CdSeekResult r=theron_v1_syscard_cd_seek_step(b,c,&n);
             if (r==THERON_CD_SEEK_HANDOFF) p=1;
             else if (r!=THERON_CD_SEEK_STEP) return THERON_CD_SEEK_INVALID;
+        } else if (p==18) {
+            /* The sense result returns to $E221 for classification.
+             * Leave that distinct classifier as an explicit boundary. */
+            if (c->pc==0xe221u) {
+                if (!theron_v1_syscard_cd_seek_context(b,c->sp,0,0xedfb))
+                    return THERON_CD_SEEK_INVALID;
+                *phase=p; *cycles=0; return THERON_CD_SEEK_HANDOFF;
+            }
+            TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,c,&n);
+            if (r!=THERON_CD_RECOVERY_STEP) return THERON_CD_SEEK_INVALID;
+            if (c->pc==0xea3bu) p=19;
+            else if (c->pc==0xe9c5u) p=20;
+        } else if (p==19) {
+            TheronV1CddaPauseContinueResult r=
+                theron_v1_syscard_cdda_pause_continue_step(b,c,&n);
+            if (r!=THERON_CDDA_PAUSE_CONTINUE_STEP) return THERON_CD_SEEK_INVALID;
+            if (c->pc==0xf07bu) p=18;
+        } else if (p==20) {
+            TheronV1CdFinishResult r=theron_v1_syscard_cd_finish_step(b,c,&n);
+            if (r==THERON_CD_FINISH_BOUNDARY && c->pc==0xe9cau) { p=21; continue; }
+            if (r!=THERON_CD_FINISH_STEP && r!=THERON_CD_FINISH_RETURN)
+                return THERON_CD_SEEK_INVALID;
+            if (c->pc==0xf07eu) p=18;
+        } else if (p==21) {
+            TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,c,&n);
+            if (r!=THERON_CD_RECOVERY_STEP) return THERON_CD_SEEK_INVALID;
+            if (c->pc==0xf07eu) p=18;
         } else {
             TheronV1CdFinishResult r=theron_v1_syscard_cd_finish_step(b,c,&n);
             if (r==THERON_CD_FINISH_BOUNDARY) {

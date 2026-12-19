@@ -3737,5 +3737,6 @@ respectively after CD_SEEK setup.
 Connect the transport continuation and verify cold dungeon entry and live
 keyboard and pointer movement. Earlier $4029 stops used a stale executable.
 
-Verify the live $E900 CD_SEEK transport through $EDEB on both regions.
-Continue the post-transport source owner and verify native dungeon interaction.
+Both live regions reach $402F after the CD_SEEK status tail. Continue
+the bank-$80 reset sequence and verify native dungeon interaction. The
+source-owned nested REQUEST SENSE path still stops at $E221 classification.

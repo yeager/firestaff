@@ -21,6 +21,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (theron_v1_syscard_cd_sense_frame(b,sp,off,0xf065)) return true;
     if (theron_v1_syscard_cd_seek_context(b,sp,off,0xedf1)) return true;
     if (theron_v1_syscard_cd_seek_context(b,sp,off,0xedea)) return true;
     if (theron_v1_syscard_cdda_play_caller(b,sp,off)) return true;
