@@ -55135,13 +55135,11 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         int logical_x = x < 0 ? -1 : x / scale;
         int logical_y = y < 0 ? -1 : y / scale;
         int px, py;
-        if (logical_x < 157 || logical_x > 252 ||
-            logical_y < 60 || logical_y > 146) {
+        if (!csb_v1_fmtowns_utility_stroke_pixel_at(
+                logical_x, logical_y, &px, &py)) {
             state->csbFmtownsUtilityStrokeActive = 0;
             return M11_GAME_INPUT_IGNORED;
         }
-        px = (logical_x - 157) / 3;
-        py = (logical_y - 60) / 3;
         if (px == state->csbFmtownsUtilityStrokeX &&
             py == state->csbFmtownsUtilityStrokeY) return M11_GAME_INPUT_IGNORED;
         if (!m11_csb_fmtowns_utility_draw_portrait_pixel(state, px, py, 0)) {

@@ -5117,3 +5117,10 @@ consumes a key once BR1 permits breaking. Story now retains the key through
 the current Timer-A wait and returns to SWITCHTW at the source boundary.
 Focused source and input tests cover queued keys and playback reset. Physical
 FM Towns input timing remains unverified.
+
+## CSB FM Towns portrait drag boundaries (2026-12-19)
+
+F7045 converts held-pointer coordinates before checking portrait bounds.
+The utility now retains the first pixel for the two logical coordinates
+immediately above or left of the zoom origin. Initial click hit testing
+remains unchanged. The focused boundary check uses the existing utility test.

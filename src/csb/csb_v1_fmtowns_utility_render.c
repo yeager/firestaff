@@ -709,6 +709,23 @@ int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color)
     return 1;
 }
 
+int csb_v1_fmtowns_utility_stroke_pixel_at(
+    int x, int y, int *out_pixel_x, int *out_pixel_y)
+{
+    int pixel_x, pixel_y;
+    /* CEDT006.C F7045 subtracts the zoom origin and divides by 3
+     * before checking bounds. Negative values -1 and -2 truncate to zero. */
+    if (!out_pixel_x || !out_pixel_y || x < 155 || x > 252 ||
+        y < 58 || y > 146) return 0;
+    pixel_x = (x - 157) / 3;
+    pixel_y = (y - 60) / 3;
+    if (pixel_x < 0 || pixel_x >= 32 || pixel_y < 0 || pixel_y >= 29)
+        return 0;
+    *out_pixel_x = pixel_x;
+    *out_pixel_y = pixel_y;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_palette_index_at(int x, int y, uint8_t *out_index)
 {
     /* ReDMCSB CEDTDATA.C G2272[6], G7024..G7026 and G7041. */
