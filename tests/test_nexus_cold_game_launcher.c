@@ -23,8 +23,13 @@ int main(void)
         !(engine = nexus_v1_launcher_get_engine())) {
         fputs("Launcher initialization failed\n", stderr); goto done;
     }
-    if (!nexus_v1_launcher_set_gameplay_provider(nexus_v1_gameplay_capture_source_provide, source)) {
-        fputs("Provider setup failed\n", stderr); goto done;
+    {
+        const char *configured = getenv("FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR");
+        if ((!configured || strcmp(configured, capture)) &&
+            !nexus_v1_launcher_set_gameplay_provider(
+                nexus_v1_gameplay_capture_source_provide, source)) {
+            fputs("Provider setup failed\n", stderr); goto done;
+        }
     }
     if (!nexus_v1_launcher_start_retail_new_game(&start) ||
         !nexus_viewport_source_scene_ready(engine->viewport)) {

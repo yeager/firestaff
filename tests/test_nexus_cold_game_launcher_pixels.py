@@ -33,6 +33,7 @@ def main():
         output = Path(directory) / "native.rgb"
         env = os.environ.copy()
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_RGB_OUT"] = str(output)
+        env["FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR"] = env["FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR"]
         process = subprocess.run([sys.argv[1]], env=env, capture_output=True)
         if process.returncode:
             sys.stderr.buffer.write(process.stderr)
