@@ -4413,3 +4413,17 @@ Scout-map rendering now derives the center and pixel offsets from the
 minion’s source 5x5 position. Retail comparison during movement remains open.
 Scout-map clicks now use the last rendered destination marker state for
 vertical redirects. Original-media interaction verification remains open.
+
+2026-12-18 DM2 DOS item survey follow-up: the live eye-held query now resolves
+charge bars for chargeable DB5/6/10 items and class stat bars for DB5/6/8 from
+their source DB fields. The real-media survey test requires the supplied held
+item to expose bars and compares their filled, remainder and background
+pixels against scaled RAW4 geometry, masking only overlaid rune/value text.
+Charge reads use DB W2 at byte offset 2 (four-byte records); command charge
+updates, source activation checks and keyhole retrieval use the same source
+field without touching the following record link. Missing optional DBSPEC and
+CMDSTR values follow DOS zero defaults, and failed action postconditions do
+not consume charge. The DOS-English M11 real-media test passes. French DOS,
+other platform variants, and every chargeable/stat-bearing class still need
+coverage. References: SKProject SKWINDOS/dm2byf.cpp:716-812,
+dm2byb.cpp:883-898 and c_rect.cpp:640-682.

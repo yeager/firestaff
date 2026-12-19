@@ -1866,6 +1866,13 @@ int dm2_v1_runtime_get_inventory_icon_source(
  * and graphics are resolved through the admitted DB record pool and GDAT.
  * image_field is 0xff when source animation state is not safely available. */
 typedef struct {
+    uint16_t rect_id;
+    int16_t value;
+    int16_t max_value;
+    uint8_t rune;
+    uint8_t color;
+} DM2_V1_RuntimeItemSurveyBar;
+typedef struct {
     uint8_t valid;
     uint8_t db_type;
     uint8_t category;
@@ -1873,8 +1880,10 @@ typedef struct {
     uint8_t image_field;
     uint8_t name_valid;
     uint8_t weight_valid;
+    uint8_t stat_bar_count;
     uint16_t source_record;
     int32_t weight_tenths;
+    DM2_V1_RuntimeItemSurveyBar stat_bars[2];
     char name[64];
 } DM2_V1_RuntimeItemSurveySource;
 int dm2_v1_runtime_get_leader_hand_item_survey_source(
