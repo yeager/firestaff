@@ -8453,14 +8453,32 @@ static void expect_csb_native_eye_vblank_wait(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
     CSB_V1_CSBWinLayout0232 layout;
-    if (!profile || !csb_v1_csbwin_layout_0232_read_graphics_dat(
-            profile->graphics_path, &layout) || !layout.valid ||
-        !view->world.party.champions[0].present) {
+    int x = -1, y = -1;
+    if (profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                    profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+        csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path, &layout) &&
+        layout.valid) {
+        x = (layout.eye_box.x1 + layout.eye_box.x2) / 2;
+        y = 33 + (layout.eye_box.y1 + layout.eye_box.y2) / 2;
+    } else if (view->csbAmigaLayout696) {
+        uint16_t type, parent;
+        int16_t zx, zy, w, h;
+        /* Amiga C696 C546 is a type-1 child of the 16x16 C105.
+         * Its GRAPHICS.DAT may be inside an ADF, so read the retained
+         * native layout rather than treating graphics_path as a file. */
+        if (amiga_layout_record(view->csbAmigaLayout696, view->csbAmigaLayout696Size,
+                546u, &type, &parent, &zx, &zy) && type == 1u && parent == 105u &&
+            amiga_layout_record(view->csbAmigaLayout696, view->csbAmigaLayout696Size,
+                105u, &type, &parent, &w, &h) && type == 9u && parent == 4u &&
+            w == 16 && h == 16) {
+            x = zx + w / 2;
+            y = 33 + zy + h / 2;
+        }
+    }
+    if (x < 0 || y < 0 || !view->world.party.champions[0].present) {
         expect_true(0, "CSB native F0352 has a native eye box and champion");
         return;
     }
-    int x = (layout.eye_box.x1 + layout.eye_box.x2) / 2;
-    int y = 33 + (layout.eye_box.y1 + layout.eye_box.y2) / 2;
     (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
     (void)M11_GameView_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
     expect_true(view->dm1EyeDelayPending && view->dm1EyeDelayRemaining == 8 &&
