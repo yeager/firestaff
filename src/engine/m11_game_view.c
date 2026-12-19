@@ -21624,14 +21624,14 @@ static M11_GameInputResult m11_csb_handle_fmtowns_switch_pointer(
          * COMMAND.C's unrelated PC34 command rectangles. */
         return M11_GAME_INPUT_REDRAW;
     }
+    /* F2280 draws every hit before SWITCH exits or waits for a language
+     * change. The exit buttons have no source-owned presentation delay. */
+    if (!csb_v1_fmtowns_switch_draw_button(
+            state->csbFmtownsSwitchBytes, state->csbFmtownsSwitchByteCount,
+            &state->csbFmtownsSwitchReceipt, state->csbFmtownsSwitchLanguage,
+            receipt.button_index, state->csbFmtownsSwitchPixels,
+            sizeof(state->csbFmtownsSwitchPixels))) return M11_GAME_INPUT_IGNORED;
     if (receipt.action == CSB_FMTOWNS_SWITCH_ACTION_TOGGLE_LANGUAGE) {
-        /* F2280 draws the hit bitmap on the current page before the
-         * sixty F0693 waits. F2279 only registered the other buttons. */
-        if (!csb_v1_fmtowns_switch_draw_button(
-                state->csbFmtownsSwitchBytes, state->csbFmtownsSwitchByteCount,
-                &state->csbFmtownsSwitchReceipt, state->csbFmtownsSwitchLanguage,
-                receipt.button_index, state->csbFmtownsSwitchPixels,
-                sizeof(state->csbFmtownsSwitchPixels))) return M11_GAME_INPUT_IGNORED;
         state->csbFmtownsSwitchLanguage =
             state->csbFmtownsSwitchLanguage == CSB_FMTOWNS_SWITCH_JAPANESE
                 ? CSB_FMTOWNS_SWITCH_ENGLISH : CSB_FMTOWNS_SWITCH_JAPANESE;

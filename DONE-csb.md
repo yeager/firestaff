@@ -4617,3 +4617,7 @@ Corrected direct text handling so it leaves the staged row untouched. Matched th
 ## CSB F31 dead status artwork, 2026-12-19
 
 Preserved C008 pixels outside the dead champion name. Original F31E/J media tests cover the short-name case and living status clear.
+
+## CSB FM Towns switch selection, 2026-12-19
+
+F2280 now draws all selected buttons before the action. The original SWITCHTW resource test checks each button in both languages and preserves pixels outside its bounds. No extra delay is introduced for exit actions.
