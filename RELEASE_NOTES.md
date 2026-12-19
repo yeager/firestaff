@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari distant door-button palette color 15.
+
 - Match CSB F0337 torch palette selection to the source ordering.
 
 - Correct CSB map-edge pit ornament flags and Atari message glyph spacing.

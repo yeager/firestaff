@@ -1,3 +1,8 @@
+## CSB Atari door-button palette (2026-12-19)
+
+F0110's D3 palette now maps source color 15 to 2, matching G0198.
+The focused projection test also checks D2 and the unmodified D1 path.
+
 ## CSB light palette source order (2026-12-19)
 
 F0337 sorts four torch values before consuming the first five entries.

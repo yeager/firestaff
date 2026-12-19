@@ -1753,6 +1753,16 @@ static void check_atari_door_button_scaling(void)
         CHECK(frame[projection.y1*224 + projection.x1] ==
             (lane < 2 ? 12 : lane == 2 ? 1 : 5));
         CHECK(frame[projection.y1*224 + projection.x1 + 1] == 7);
+        /* G0198/G0199 map the final source color as well as colors 0..14. */
+        memset(source, 15, sizeof(source));
+        memset(frame, 7, sizeof(frame));
+        CHECK(csb_v1_csbwin_atari_door_button_blit(lane, source, 16, 9,
+            &projection, frame, 224, 136));
+        CHECK(frame[projection.y1*224 + projection.x1] ==
+            (lane < 2 ? 2 : lane == 2 ? 13 : 15));
+        memset(source, 10, sizeof(source));
+        source[1*16+1] = 2;
+        source[0] = 5;
     }
 }
 
