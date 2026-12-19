@@ -1999,14 +1999,25 @@ at RAW4 0x219 with original GDAT. This proves that icon's rendered pixels in
 one DOS fixture; full panel equivalence, chest click transfers, record-chain
 persistence and other editions remain unverified.
 
-## DM2 DOS selected chest and cursor ownership (2026-12-19)
+## DM2 DOS cursor ownership correction (2026-12-19)
 
 SKWINDOS `CLICK_ITEM_SLOT` uses the cursor object in `savegamewpc.w0` and
 the hero inventory in `warrc3` as separate owners. The live click callbacks
 now preserve the active hero's equipped hand when moving an unrelated item
-into the cursor. The runtime keeps a separately selected DB9 chest owner;
-the M11 eye press selects the authenticated chest and release clears it.
-Original-media tests verify that selection, eye release and an occupied
-inventory pickup while the active hand item stays unchanged. The public hand
-setter retains its existing fixture synchronization behavior. No DB9 child
-transfer, chest hitbox or save/reload parity is claimed.
+into the cursor. The original-media test verifies an occupied inventory
+pickup while the active hand item stays unchanged. The public hand setter
+retains its fixture synchronization behavior. A source audit corrected the
+chest owner model: `v1e0b74` selects a hero, `v1e0b76` that hero's action
+hand, and the right panel detaches up to eight children from its equipped
+chest. The eye-held cursor survey is only a preview. The short-lived
+eye-selected DB9 owner approximation has been removed. No DB9 child transfer,
+chest hitbox or save/reload parity is claimed.
+
+## DM2 DOS action-hand chest owner receipt (2026-12-19)
+
+The runtime reads a DB9 chest from the selected hero's equipped action hand,
+separately from the cursor preview. An original DOS backup test moves the
+known chest to an action hand in memory, activates it and checks the owner,
+one child and moneybox rejection. The original archive is unchanged. This
+proves owner selection and a read-only chain receipt, not the right-panel
+rendering, detached slots, click transfer or persistence.

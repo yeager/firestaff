@@ -329,7 +329,6 @@ enum {
 #include "dm1_v1_location_after_level_change_f0154_pc34_compat.h"
 #include "dm1_v1_inscription_font_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
-#include "redmcsb_f0952_japanese_print_pc34_compat.h"
 #include "dm1_v1_wall_inscription_presentation_pc34_compat.h"
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "dm1_v1_stairs_render_pc34_compat.h"
@@ -1829,12 +1828,8 @@ static int m11_csb_f31j_inscription_glyph(
     size_t bytes = 0u;
     uint8_t width = 0u, height = 0u;
     (void)context;
-    /* JAPANESE.C F0952, C03_GAME: JIS 7423 is embedded in G2216.
-     * Shift-JIS EA A1 maps to 7423 and does not require the font ROM. */
-    if (lead == 0xeau && trail == 0xa1u) {
-        memcpy(glyph, redmcsb_f0952_p31j_game_7423_pattern_pc34_compat(), 32u);
-        return 1;
-    }
+    /* F31J F0952 always uses EGB_sjisString. The embedded G2216
+     * exception belongs to P31J GAME and P20JB, not FM Towns. */
     if (!m11_csb_bind_fmtowns_font_rom()) return 0;
     if (!trail) {
         /* The native ANK table is available only through the ROM shim. */
@@ -7469,9 +7464,9 @@ int m11_csb_draw_amiga_message_area(const M11_FontState *font,
     return 1;
 }
 
-/* dm1EyeLookingIcon also records the Atari F0353 release blit while C017
+/* dm1EyeLookingIcon also records the native F0353 release blit while C017
  * remains on the source viewport. Other owners use -1, 0 and 1. */
-enum { M11_CSB_ST_EYE_RELEASED = 2 };
+enum { M11_CSB_NATIVE_EYE_RELEASED = 2 };
 
 static int m11_csb_present_atari_st_runtime_hud(
     M11_GameViewState *state, unsigned char *framebuffer,
@@ -7572,7 +7567,7 @@ static int m11_csb_present_atari_st_runtime_hud(
          * DEFS.H notes that C202 differs from the C017 eye by one pixel.
          * Retain the release blit until the next inventory toggle. */
         if (state->v1EyePressActive ||
-            state->dm1EyeLookingIcon == M11_CSB_ST_EYE_RELEASED) {
+            state->dm1EyeLookingIcon == M11_CSB_NATIVE_EYE_RELEASED) {
             CSB_V1_CSBWinInventoryIconMaterial0232 eye;
             const uint8_t *atlas = NULL;
             int width = 0, height = 0;
@@ -13390,8 +13385,12 @@ static void m11_draw_csb_fmtowns_eye_button(
             }
         }
     }
-    (void)m11_draw_dm_object_icon_index(state, fb, width, height,
-        state->v1EyePressActive ? 203 : 202, vx + face[1].x, vy + face[1].y, 0);
+    /* F0355 expands C017 directly. C202 differs by one pixel from
+     * its embedded eye and belongs to F0353, after an actual release. */
+    if (state->v1EyePressActive ||
+        state->dm1EyeLookingIcon == M11_CSB_NATIVE_EYE_RELEASED)
+        (void)m11_draw_dm_object_icon_index(state, fb, width, height,
+            state->v1EyePressActive ? 203 : 202, vx + face[1].x, vy + face[1].y, 0);
 }
 
 /* PANEL.C F0355 draws all thirty F0291 slots after expanding C017
@@ -20515,50 +20514,9 @@ static int m11_read_loose_fmtowns_cue_media(const char *directory,
     return 1;
 }
 
-static int m11_csb_read_fmtowns_cdda_media(const CSB_V1_BootProfile *profile,
-                                           uint8_t **out_cue,
-                                           size_t *out_cue_size,
-                                           uint8_t **out_image,
-                                           size_t *out_image_size)
-{
-    char image_member[M11_GAME_VIEW_PATH_CAPACITY];
-
-    if (!profile || !profile->asset_root[0] || !out_cue || !out_cue_size ||
-        !out_image || !out_image_size) return 0;
-    *out_cue = NULL;
-    *out_cue_size = 0U;
-    *out_image = NULL;
-    *out_image_size = 0U;
-    if (FSP_FileExists(profile->asset_root) &&
-        !FSP_DirExists(profile->asset_root)) {
-        if (firestaff_zip_extract_by_suffix(profile->asset_root, ".cue",
-                                            out_cue, out_cue_size) != 0 ||
-            !fmtowns_cue_parse_image_member((const char *)*out_cue,
-                                            *out_cue_size, image_member,
-                                            sizeof(image_member)) ||
-            firestaff_zip_extract_by_name(profile->asset_root, image_member,
-                                          out_image, out_image_size) != 0) {
-            free(*out_cue);
-            free(*out_image);
-            *out_cue = NULL;
-            *out_cue_size = 0U;
-            *out_image = NULL;
-            *out_image_size = 0U;
-            return 0;
-        }
-        return 1;
-    }
-    return m11_read_loose_fmtowns_cue_media(profile->asset_root, 0,
-                                             out_cue, out_cue_size,
-                                             out_image, out_image_size);
-}
-
-/* A stored Towns ZIP keeps its original BIN range directly seekable. Read
- * only the selected CDDA track instead of allocating and copying the full
- * 507 MiB disc image for every source music request. Compressed ZIP entries
- * return the documented unsupported result and retain the existing fallback
- * below. */
-static int m11_csb_read_stored_fmtowns_cdda_track(
+/* Read only the selected CDDA span from a stored or deflated Towns ZIP.
+ * Deflate must decode the preceding bytes, but does not allocate the disc. */
+static int m11_csb_read_zip_fmtowns_cdda_track(
     const CSB_V1_BootProfile *profile, uint16_t source_track,
     uint8_t **out_pcm, size_t *out_pcm_size)
 {
@@ -20599,9 +20557,13 @@ static int m11_csb_read_stored_fmtowns_cdda_track(
     image_offset = (uint64_t)track->start_sector *
                    CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
     if (image_offset > SIZE_MAX) return 0;
-    requested_size = track->sector_count == 0U ? 0U :
-        (size_t)track->sector_count * CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
-    result = firestaff_zip_extract_stored_range_by_name(
+    {
+        uint64_t bytes = (uint64_t)track->sector_count *
+                         CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
+        if (bytes > SIZE_MAX) return 0;
+        requested_size = (size_t)bytes;
+    }
+    result = firestaff_zip_extract_range_by_name(
         profile->asset_root, image_member, image_offset, requested_size,
         out_pcm, out_pcm_size);
     if (result != 0 || !*out_pcm || *out_pcm_size == 0U ||
@@ -20731,16 +20693,9 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
                                                 uint16_t source_track)
 {
     const CSB_V1_BootProfile *profile;
-    uint8_t *cue_bytes = NULL;
-    size_t cue_size = 0U;
-    uint8_t *image_bytes = NULL;
-    size_t image_size = 0U;
     uint8_t *pcm = NULL;
     size_t pcm_size = 0u;
-    CSB_V1_FmtownsCddaLayout layout;
-    const CSB_V1_FmtownsCddaTrack *track = NULL;
     int pcm_loaded_from_range = 0;
-    int i;
 
     /* MUSIC.C F0719 only pauses/starts the CD device when the pending
      * music setting is on. ANM TR may still arrive while music is off. */
@@ -20760,45 +20715,15 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
         state->csbFmtownsCddaPlaying = 0;
         state->csbFmtownsCddaPaused = 0;
     }
-    pcm_loaded_from_range = m11_csb_read_stored_fmtowns_cdda_track(
+    pcm_loaded_from_range = m11_csb_read_zip_fmtowns_cdda_track(
         profile, source_track, &pcm, &pcm_size);
     if (!pcm_loaded_from_range && FSP_DirExists(profile->asset_root)) {
         if (!m11_csb_read_loose_fmtowns_cdda_track(profile, source_track,
                                                    &pcm, &pcm_size)) return;
         pcm_loaded_from_range = 1;
     }
-    if (!pcm_loaded_from_range) {
-        if (!m11_csb_read_fmtowns_cdda_media(profile, &cue_bytes, &cue_size,
-                                             &image_bytes, &image_size) ||
-            cue_size == 0U || cue_size > 64U * 1024U || image_size == 0U) {
-            free(cue_bytes);
-            free(image_bytes);
-            return;
-        }
-        if (csb_v1_fmtowns_cdda_parse_cue((const char *)cue_bytes, cue_size,
-                                          &layout) != 0 || !layout.valid ||
-            layout.track_count !=
-                (int)CSB_FMTOWNS_CD_CDDA_TRACK_COUNT) {
-            free(cue_bytes);
-            free(image_bytes);
-            return;
-        }
-        free(cue_bytes);
-        for (i = 0; i < layout.track_count; ++i) {
-            if (layout.tracks[i].track_number == source_track) {
-                track = &layout.tracks[i];
-                break;
-            }
-        }
-        if (!track || csb_v1_fmtowns_cdda_read_alloc(
-                          image_bytes, image_size, track, &pcm,
-                          &pcm_size) != 0) {
-            free(image_bytes);
-            free(pcm);
-            return;
-        }
-        free(image_bytes);
-    }
+    if (!pcm_loaded_from_range) return;
+
     /* F0719's CD mtplay uses the next CUE track as the end boundary. It is
      * not a host loop; replay occurs only if a later source TR asks for it. */
     if (M11_Audio_PlayCdda(&state->audioState, pcm, pcm_size, 0)) {
@@ -22822,7 +22747,7 @@ static void m11_csb_advance_fmtowns_swoosh(M11_GameViewState *state,
          * duration on the same VBlank clock instead of waiting for SDL. */
         int drained = state->csbFmtownsSwoosh.audio_started &&
             (state->bootProbeFastForward
-                ? state->csbFmtownsSwoosh.elapsed_vbl >= 19u +
+                ? state->csbFmtownsSwoosh.elapsed_vbl >= 20u +
                     (CSB_FMTOWNS_SWOOSH_PCM_BYTES * 60u +
                      CSB_FMTOWNS_SWOOSH_PCM_RATE - 1u) /
                     CSB_FMTOWNS_SWOOSH_PCM_RATE
@@ -28707,8 +28632,11 @@ static int m11_compute_floor_ornament_ordinal(
          * Ref: ReDMCSB F0170 call from F0172 */
         value2 = (unsigned int)(3000 + (mapIndex << 6) +
                                 (int)map->width + (int)map->height);
-        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-            m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        const CSB_V1_BootProfile *profile = state->csbBootProfile;
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && profile &&
+            (m11_csb_is_amiga_profile(profile) ||
+             profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             profile->variant_id == CSB_V1_VARIANT_ST21_EN)) {
             idx = (int)csb_v1_f0169_native_index(
                 (uint16_t)(2000 + mapX * 32 + mapY), (uint16_t)value2,
                 ornSeed, 1);
@@ -55332,7 +55260,6 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2State.inventoryEyeHeld) {
         state->dm2State.inventoryEyeHeld = 0;
-        dm2_v1_runtime_clear_selected_chest();
         return M11_GAME_INPUT_REDRAW;
     }
     if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal) {
@@ -56653,7 +56580,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             /* F31 C004 uses the native C696 C407/C434 boxes, whose
              * coordinates differ between English and Japanese. COMMAND.C
              * G0445 owns the primary-button command mapping. Resume and
-             * Credits remain separate until their native flows are bound. */
+             * Credits use their separate native handoffs. */
             if (!state->csbState.startup_entrance_opening_active &&
                 !state->csbState.startup_entrance_credits_active &&
                 (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
@@ -56663,6 +56590,20 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 if (command == 200)
                     return m11_csb_handle_fmtowns_game_entrance_input(
                         state, M12_MENU_INPUT_ACCEPT);
+                if (command == 202) {
+                    char path[FSP_PATH_MAX];
+                    /* COMMAND.C F0380 M566 enters LOAD_SAVED_GAME. F0435
+                     * owns the native CSBGAME.DAT transaction. */
+                    if (!m11_csb_fmtowns_native_save_path(path, sizeof(path)) ||
+                        !m11_csb_fmtowns_load_user_save_path(state, path))
+                        return M11_GAME_INPUT_IGNORED;
+                    state->csbState.startup_title_active = 0;
+                    state->csbState.startup_entrance_active = 0;
+                    state->csbState.startup_entrance_dismissed = 1;
+                    state->csbState.startup_entrance_credits_active = 0;
+                    state->csbState.startup_entrance_opening_active = 0;
+                    return M11_GAME_INPUT_REDRAW;
+                }
                 if (command == 216)
                     return m11_csb_quit_fmtowns_game_entrance(state);
                 if (command == 203 &&
@@ -57205,16 +57146,6 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
              * (SKWINDOS/dm2byb.cpp:948). It leaves the inventory
              * champion unchanged. */
             state->dm2State.inventoryEyeHeld = 1;
-            /* Keep the chest owner independent of the cursor hand so a
-             * later child pickup cannot discard the selected container. */
-            {
-                uint16_t chest = 0xffffu;
-                uint16_t children[8];
-                if (dm2_v1_runtime_get_eye_held_chest(&chest, children))
-                    (void)dm2_v1_runtime_select_chest(chest);
-                else
-                    dm2_v1_runtime_clear_selected_chest();
-            }
             return M11_GAME_INPUT_REDRAW;
         }
         if (m11_dm2_dos_inventory_slot_at_pointer(
@@ -83597,8 +83528,9 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-            profile->variant_id == CSB_V1_VARIANT_ST21_EN)
-            state->dm1EyeLookingIcon = M11_CSB_ST_EYE_RELEASED;
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+            m11_csb_is_fmtowns_profile(profile))
+            state->dm1EyeLookingIcon = M11_CSB_NATIVE_EYE_RELEASED;
     }
     /* PANEL.C F0353:2162-2193 releases the eye cursor/motion owner before
      * F0347 restores the current normal panel. C254 then releases mouth/wall. */
@@ -84761,7 +84693,7 @@ static int m11_process_v1_eye_click(M11_GameViewState *state)
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
         if (!profile || (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
                          profile->variant_id != CSB_V1_VARIANT_ST21_EN) ||
-            state->dm1EyeLookingIcon != M11_CSB_ST_EYE_RELEASED)
+            state->dm1EyeLookingIcon != M11_CSB_NATIVE_EYE_RELEASED)
             state->dm1EyeLookingIcon = 0;
         state->dm1EyeDelayRemaining = 8;
         state->dm1EyeDelayPending = 1;
@@ -84779,7 +84711,8 @@ static int m11_process_v1_eye_click(M11_GameViewState *state)
             !m11_dm1_current_left(state)) return 0;
         state->dm1IgnoreMouseMovements = 1;
         state->dm1SourcePointerHidden = 1;
-        state->dm1EyeLookingIcon = 0;
+        if (state->dm1EyeLookingIcon != M11_CSB_NATIVE_EYE_RELEASED)
+            state->dm1EyeLookingIcon = 0;
         state->dm1EyeDelayRemaining = 8;
         state->dm1EyeDelayPending = 1;
         return 1;

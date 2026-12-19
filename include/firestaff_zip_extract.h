@@ -93,6 +93,16 @@ int firestaff_zip_extract_stored_range_by_name(
     const char *zip_path, const char *filename, uint64_t offset,
     size_t requested_size, uint8_t **out_data, size_t *out_size);
 
+/* Read a bounded range of a stored or deflated ZIP32 member into a
+ * malloc-owned buffer. A zero size reads through the member end. Deflate
+ * streams from the beginning with bounded working buffers and stops once
+ * the range is available. Deflated reads through the end check the CRC.
+ * Stored and partial reads do not verify the member CRC.
+ * Returns 0 on success and -1 on invalid input, unsupported data or I/O error. */
+int firestaff_zip_extract_range_by_name(
+    const char *zip_path, const char *filename, uint64_t offset,
+    size_t requested_size, uint8_t **out_data, size_t *out_size);
+
 /* Same bounded stored/deflate ZIP extraction, but from an already resident
  * byte buffer.  This is for nested game media and never creates a file. */
 int firestaff_zip_extract_memory_by_suffix(const uint8_t *zip_data,

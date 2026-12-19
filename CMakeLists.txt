@@ -8331,7 +8331,10 @@ endif()
 # fixtures and the production libraries.
 add_library(firestaff_theron_world_support STATIC
     src/theron/theron_v1_track02_thing_data.c
-    src/theron/theron_v1_track02_dungeon_map.c)
+    src/theron/theron_v1_track02_dungeon_map.c
+    src/theron/theron_v1_native_zip.c
+    src/theron/theron_v1_cd_toc.c
+    src/theron/theron_v1_cd_transfer.c)
 target_include_directories(firestaff_theron_world_support PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(NOT MSVC)
@@ -29653,6 +29656,11 @@ endif()
         target_compile_options(test_firestaff_zip_metadata PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
     add_test(NAME firestaff_zip_metadata COMMAND test_firestaff_zip_metadata)
+    if(FIRESTAFF_HAS_ZLIB)
+        add_executable(test_firestaff_zip_range tests/test_firestaff_zip_range.c)
+        target_link_libraries(test_firestaff_zip_range PRIVATE firestaff_zip_extract)
+        add_test(NAME firestaff_zip_range COMMAND test_firestaff_zip_range)
+    endif()
     add_executable(test_firestaff_zip_extract
         tests/test_firestaff_zip_extract.c
     )
@@ -64610,6 +64618,11 @@ target_include_directories(test_csb_v1_viewport_d2c_f0095_floor_ornament_pc34_co
 target_link_libraries(test_csb_v1_viewport_d2c_f0095_floor_ornament_pc34_compat PRIVATE firestaff_m10)
 add_test(NAME csb_v1_viewport_d2c_f0095_floor_ornament_pc34_compat COMMAND test_csb_v1_viewport_d2c_f0095_floor_ornament_pc34_compat)
 
+add_executable(test_csb_v1_wall_f0171_native tests/test_csb_v1_wall_f0171_native.c)
+target_include_directories(test_csb_v1_wall_f0171_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_csb_v1_wall_f0171_native PRIVATE firestaff_m10)
+add_test(NAME csb_v1_wall_f0171_native COMMAND test_csb_v1_wall_f0171_native)
+
 add_executable(test_csb_v1_boot_f0170_native tests/test_csb_v1_boot_f0170_native.c)
 target_include_directories(test_csb_v1_boot_f0170_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_csb_v1_boot_f0170_native PRIVATE firestaff_m11)
@@ -64619,6 +64632,11 @@ add_executable(test_csb_v1_f0169_native_arithmetic
     tests/test_csb_v1_f0169_native_arithmetic.c)
 target_include_directories(test_csb_v1_f0169_native_arithmetic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME csb_v1_f0169_native_arithmetic COMMAND test_csb_v1_f0169_native_arithmetic)
+
+add_executable(test_csb_v1_f0098_black_band tests/test_csb_v1_f0098_black_band.c)
+target_include_directories(test_csb_v1_f0098_black_band PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_csb_v1_f0098_black_band PRIVATE firestaff_m10)
+add_test(NAME csb_v1_f0098_black_band COMMAND test_csb_v1_f0098_black_band)
 
 add_executable(test_csb_v1_f0170_floor_ornament_map_index_pc34_compat
     tests/test_csb_v1_f0170_floor_ornament_map_index_pc34_compat.c)
@@ -67158,6 +67176,23 @@ set_tests_properties(dm2_v1_dos_m11_chest_real_media PROPERTIES
     ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
     SKIP_RETURN_CODE 77
     LABELS "dm2;dos;chest;m11;real-media;skip-safe")
+
+add_executable(test_dm2_v1_dos_action_chest_real_media
+    tests/test_dm2_v1_dos_action_chest_real_media.c)
+target_include_directories(test_dm2_v1_dos_action_chest_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_action_chest_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_action_chest_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_action_chest_real_media
+    COMMAND test_dm2_v1_dos_action_chest_real_media)
+set_tests_properties(dm2_v1_dos_action_chest_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;chest;action-hand;real-media;skip-safe")
 
 # The French retail archive has no SKSAVE backup. Use the English backup
 # as a cross-edition test fixture for French GDAT and the DOS input path.

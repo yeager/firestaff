@@ -64,6 +64,20 @@ static void assert_real_f31_inventory_layout(const uint8_t *data, size_t size,
                csb_v1_fmtowns_entrance_primary_command_at_point(
                    raw, item.stream_byte_count, 244, enter_last_y + 1) == 0,
                "F31 C407 uses the native language-specific inclusive bounds");
+        {
+            /* C409 is the native Resume button, M566 = 202 for F31. */
+            int resume_y = japanese ? 74 : 76;
+            int resume_last_y = japanese ? 91 : 93;
+            ASSERT(csb_v1_fmtowns_entrance_primary_command_at_point(
+                       raw, item.stream_byte_count, 244, resume_y) == 202 &&
+                   csb_v1_fmtowns_entrance_primary_command_at_point(
+                       raw, item.stream_byte_count, 298, resume_last_y) == 202 &&
+                   csb_v1_fmtowns_entrance_primary_command_at_point(
+                       raw, item.stream_byte_count, 244, resume_y - 1) == 0 &&
+                   csb_v1_fmtowns_entrance_primary_command_at_point(
+                       raw, item.stream_byte_count, 299, resume_y) == 0,
+                   "F31 C409 maps to native Resume on both language layouts");
+        }
         ASSERT(csb_v1_fmtowns_entrance_primary_command_at_point(
                    raw, item.stream_byte_count, 243, quit_y) == 216 &&
                csb_v1_fmtowns_entrance_primary_command_at_point(

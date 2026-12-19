@@ -3753,6 +3753,8 @@ static void check_f31_recent_skill_highlight(M11_GameViewState *view)
         if (!pass) {
             (void)M11_GameView_HandlePointerButtonRelease(view,
                 vx + face[1].x + 1, vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            CHECK(view->dm1EyeLookingIcon == 2 && !view->v1EyePressActive,
+                  "F31 F0353 retains the released eye until inventory changes");
             CHECK(!bp->runtime.skill_recently_upgraded[0][0] &&
                   bp->runtime.skill_recently_upgraded[1][2],
                   "F0353 clears only the viewed champion's highlights");
@@ -3933,7 +3935,7 @@ static void check_f31_eye_button(M11_GameViewState *view)
     CSB_V1_F31InventorySlotRectangle face[2];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     M11_GameViewState saved;
-    unsigned char frame[320*200], atlas[256*32];
+    unsigned char frame[320*200], atlas[256*32], panel[224*136];
     int vx, vy;
     if (!bp || !csb_v1_media720_f0635_f31_face_rectangles(
             bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
@@ -3946,21 +3948,30 @@ static void check_f31_eye_button(M11_GameViewState *view)
         receipt.valid && receipt.width == 256 && receipt.height == 32,
         "F31 original C048 icon atlas");
     if (!receipt.valid || receipt.width != 256 || receipt.height != 32) return;
+    memset(&receipt, 0, sizeof(receipt));
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+        bp->fmtowns_graphics_size, 17, panel, sizeof(panel), &receipt) &&
+        receipt.valid && receipt.width == 224 && receipt.height == 136,
+        "F31 original C017 inventory");
+    if (!receipt.valid || receipt.width != 224 || receipt.height != 136) return;
     saved = *view;
     view->inventoryPanelActive = 1;
     view->dm1InventoryChampionOrdinal = 1;
     view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
     view->dialogOverlayActive = view->mapOverlayActive = 0;
     csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
-    for (int eye = 0; eye <= 1; ++eye) {
-        int icon = eye ? 203 : 202, wrong = 0;
-        view->v1EyePressActive = eye;
+    for (int eye = 0; eye < 3; ++eye) {
+        /* F0355 uses C017. F0352/F0353 blit C203/C202 respectively. */
+        int icon = eye == 1 ? 203 : 202, wrong = 0;
+        view->v1EyePressActive = eye == 1;
+        view->dm1EyeLookingIcon = eye == 2 ? 2 : 0;
         memset(frame, 0x5a, sizeof(frame));
         f31_draw_source_frame(view, frame, 320, 200);
         for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) {
             int sx = (icon & 15)*16 + x, sy = ((icon & 31)>>4)*16 + y;
-            if (frame[(vy+face[1].y+y)*320+vx+face[1].x+x] !=
-                atlas[sy*256+sx]) ++wrong;
+            unsigned char expected = eye == 0
+                ? panel[(face[1].y+y)*224+face[1].x+x] : atlas[sy*256+sx];
+            if (frame[(vy+face[1].y+y)*320+vx+face[1].x+x] != expected) ++wrong;
         }
         if (wrong) fprintf(stderr, "F31 C546 eye=%d wrong=%d\n", eye, wrong);
         CHECK(!wrong, "F31 C546 presents opaque C202/C203 source pixels");
@@ -9041,24 +9052,23 @@ int main(void)
                                       "F31J F0292 reads native high-byte and ASCII ANK name");
                             }
                         }
-                        /* F0952 GAME embeds JIS 7423 even if the ROM's
-                         * corresponding glyph is empty. */
+                        /* F31J F0952 reads EGB for JIS 7423. The P31J
+                         * embedded G2216 pattern must not override this ROM. */
+                        memset(rom + 7299u * 32u, 0, 32u);
+                        rom[7299u * 32u] = 0x80u;
                         memset(native->Name, 0, sizeof(native->Name));
                         native->Name[0] = (char)0xea;
                         native->Name[1] = (char)0xa1;
                         f31_draw_source_frame(&view, framebuffer, 320, 200);
                         {
-                            const uint8_t *pattern =
-                                redmcsb_f0952_p31j_game_7423_pattern_pc34_compat();
                             int bad = 0, x = 235 + 14 * caster;
                             for (int gy = 0; gy < 16; ++gy)
                                 for (int gx = 0; gx < 16; ++gx) {
-                                    int expected = (pattern[gy * 2 + gx / 8] &
-                                                    (0x80u >> (gx & 7))) ? 0 : 4;
+                                    int expected = gy == 0 && gx == 0 ? 0 : 4;
                                     if (framebuffer[(42 + gy) * 320 + x + gx] != expected)
                                         ++bad;
                                 }
-                            CHECK(bad == 0, "F31J F0393 uses embedded GAME JIS 7423");
+                            CHECK(bad == 0, "F31J F0393 uses the FM Towns glyph for JIS 7423");
                         }
                         memcpy(native->Name, saved_name, sizeof(saved_name));
                         fmtowns_bios_host_unbind_pc34();

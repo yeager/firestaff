@@ -5021,3 +5021,84 @@ samples. The host now decodes that representation to linear PCM. The
 source vectors and 372 ANM checks passed on trv2. Original ANM media
 was checked locally for byte distribution and was unavailable on trv2.
 Physical audio playback remains unverified.
+
+## CSB Atari ornament arithmetic (2026-12-19)
+
+MKSSGAME.BAT invokes Megamax C on DUNGEON.C. The Atari viewport and
+boot floor selection now use the 16-bit intermediate arithmetic model.
+The eight-profile boot test and integrated M11 compilation passed on
+trv2. Original Atari machine-code and raster comparison remain open.
+
+## CSB FM Towns Swoosh PCM polarity (2026-12-19)
+
+SWSH.C F2255 passes its sound bytes to TOWNSIO.C F0060. The Swoosh
+path now shares the ANM sign-magnitude conversion. The synthetic FTL
+palette, audio and VBlank test passed on trv2. Physical playback remains
+unverified.
+
+## CSB F31 animation palette bounds (2026-12-19)
+
+The animation inspection parser now rejects palette indices outside the
+16-entry table, matching the frame decoder's bounds. A regression covers
+indices 15, 16 and 255. The focused test passed on trv2, and the local
+TITLE, STORY and ENDING original-media probes passed. Interactive playback
+was not measured in this check.
+
+## CSB native F0171 wall ornament selection (2026-12-19)
+
+The viewport wall-face callback now uses the 16-bit source arithmetic for
+Amiga and Atari, retaining the 32-bit F31 path. A focused test on trv2
+passed for eight variants, four directions and three visible faces.
+Original runtime wall captures remain unverified.
+
+## CSB F31 inventory eye and swoosh cadence (2026-12-19)
+
+F31 F0355 now retains the eye embedded in C017 until the eye is pressed
+or released. Original CDATA and CJDATA confirm the one-pixel difference
+from C202. The synthetic render check passed on trv2; the media-dependent
+handoff test skipped there.
+
+F2255 starts the swoosh after 20 VBlanks. F1374's delay-plus-one waits
+place the ten palette updates at VBlanks 20, 21, 22, 24, 26, 29, 32, 35,
+38 and 40. The final wait ends at 41. The focused synthetic test passed
+on trv2. Physical presentation and audio timing remain unmeasured.
+
+## CSB F0098 viewport black band (2026-12-19)
+
+The CSB viewport now clears the 37-row black band beginning at row 29,
+matching STARTUP2.C:579 and DUNVIEW.C:2979. The focused renderer test
+checked every pixel and stride padding on trv2. Physical display comparison
+remains open.
+
+## CSB F31J Japanese glyph routing (2026-12-19)
+
+F31J F0952 uses EGB_sjisString, including for Shift-JIS EA A1. The
+embedded G2216 exception belongs to P31J GAME and P20JB. Both CSB font
+paths now request the Towns glyph. The focused raster test passed on trv2;
+the integrated original-media handoff test compiled and linked but skipped
+without media. Physical EGB glyph comparison remains open.
+
+## CSB F31 Entrance Resume (2026-12-19)
+
+The F31 C409 button now routes M566 to the existing native F0435 user-save
+loader. The Entrance remains active if loading fails. The focused synthetic
+layout test passed on trv2, and local original CDATA/CJDATA geometry was
+checked for both languages. M11 compiled and linked previously; a complete
+interactive click-to-save handoff with original media remains unverified.
+
+## CSB F31 compressed-disc CDDA ranges (2026-12-19)
+
+The CDDA path now reads only the selected track from stored or deflated ZIP
+members. Deflate uses fixed working buffers and decodes from the start to the
+requested range. A read through the member end checks its CRC; partial reads
+cannot validate the whole member. Later tracks may still incur synchronous
+decoding time, and the audio transport may retain a track-sized copy.
+
+The synthetic range test passed on trv2 for both compression methods and
+malformed inputs. Local original-disc probes matched an independent hash for
+track 2 and verified the member CRC when reading through track 31. M11 compiled
+on trv2. Physical audio playback remains unverified.
+
+The preceding GitHub run exposed two viewport test expectations that still
+assumed the native black band retained a sentinel. They now expect the
+F0098 clear value; the complete phase-three test passed on trv2.

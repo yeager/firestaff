@@ -10865,8 +10865,10 @@ int csb_v1_boot_floor_ornament_ordinal_pc34(
         if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
             profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
             profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
-            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
-            /* F0169 uses Aztec C's 16-bit unsigned int arithmetic.
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            /* F0169 uses 16-bit unsigned int with Aztec C and Megamax C.
              * The F31 compatibility helper retains 32-bit intermediates. */
             unsigned index = csb_v1_f0169_native_index(
                 (uint16_t)(2000 + map_x * 32 + map_y),

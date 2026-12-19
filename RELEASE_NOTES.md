@@ -10,6 +10,10 @@
 
 - Apply the shared Attack key binding to native Theron Button I in the dungeon. Full interactive parity remains under development.
 
+- Correct CSB FM Towns Swoosh PCM polarity.
+
+- Correct CSB Atari floor-ornament arithmetic.
+
 - Correct CSB FM Towns ANM PCM sample conversion.
 
 - Match CSB Amiga and F31 magic-map ornament arithmetic to their source compilers.
@@ -9236,3 +9240,11 @@ does not switch to a neighboring copy.
 - Match CSB movement stamina and poison damage handling after victory, and wake sleeping parties on projectile damage.
 - Restore native CSB Amiga background parity and D0C fake wall and side stair ceiling composition.
 - Preserve and wrap F31J message rows, and render source Japanese glyphs with transparent inscription backgrounds.
+
+- CSB: reject out-of-range FM Towns animation palette indices in the inspection parser.
+- CSB: select wall ornaments with the native Amiga and Atari arithmetic widths.
+- CSB: preserve the F31 inventory eye before interaction and correct swoosh palette timing.
+- CSB: clear the native viewport black band at its source position.
+- CSB: use the FM Towns Japanese glyph for F31J inscriptions and names.
+- CSB: route the FM Towns Entrance Resume button to the native save loader.
+- CSB: stream selected FM Towns CDDA tracks from deflated ZIPs without allocating the full disc image.

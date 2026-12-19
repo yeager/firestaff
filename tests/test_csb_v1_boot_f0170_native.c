@@ -15,6 +15,8 @@ int main(void)
         {CSB_V1_VARIANT_AMIGA31_MULTI, 5},
         {CSB_V1_VARIANT_AMIGA35_EN, 5},
         {CSB_V1_VARIANT_AMIGA35_MULTI, 5},
+        {CSB_V1_VARIANT_ST20_EN, 5},
+        {CSB_V1_VARIANT_ST21_EN, 5},
         {CSB_V1_VARIANT_FMTOWNS_EN, 1},
         {CSB_V1_VARIANT_FMTOWNS_JA, 1}
     };
@@ -47,6 +49,6 @@ int main(void)
     raw[0] = 0x20;
     if (csb_v1_boot_floor_ornament_ordinal_pc34(&profile, 0, 0) != 0)
         return 1;
-    puts("CSB boot F0170 native arithmetic: ok");
+    puts("CSB boot F0170 Amiga/Atari/F31 arithmetic: ok");
     return 0;
 }
