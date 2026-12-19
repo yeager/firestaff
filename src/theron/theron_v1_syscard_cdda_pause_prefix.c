@@ -44,12 +44,14 @@ bool theron_v1_syscard_cdda_pause_caller(TheronV1SceneColdMappedBus *b,uint8_t s
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) ||
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi)) return false;
     raw=(uint16_t)(lo|((uint16_t)hi<<8));
-    if (raw==0x4876u && b->mpr[2]==0x80u && b->mpr[3]==0x81u &&
+    if ((raw==0x4876u || raw==0x488du) && b->mpr[2]==0x80u && b->mpr[3]==0x81u &&
         b->mpr[4]==0x69u && b->mpr[5]==0x6au && b->mpr[6]==0x6bu &&
         theron_v1_native_stage_root_frame(b,sp,off+2u)) {
-        static const uint8_t call[]={0x20,0x1e,0xe0};
-        for (unsigned i=0;i<sizeof call;i++)
-            if (!rd(b,(uint16_t)(0x4874u+i),&op) || op!=call[i]) return false;
+        static const uint8_t subq[]={0x20,0x1e,0xe0}, pause[]={0x20,0x18,0xe0};
+        const uint8_t *call=raw==0x4876u ? subq : pause;
+        uint16_t at=raw==0x4876u ? 0x4874u : 0x488bu;
+        for (unsigned i=0;i<3;i++)
+            if (!rd(b,(uint16_t)(at+i),&op) || op!=call[i]) return false;
         return true;
     }
     if (b->mpr[2]==0x80u) {

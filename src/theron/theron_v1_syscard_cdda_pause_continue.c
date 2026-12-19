@@ -120,6 +120,9 @@ TheronV1CddaPauseContinueResult theron_v1_syscard_cdda_pause_continue_step(
     case 0xefe4: c.pc=(c.p&2u) ? 0xeff0 : 0xefe6; n=(c.p&2u) ? 4 : 2; break;
     case 0xeff0:
         if (!poppc(b,&c)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;
+        /* Direct CD_SUBQ returns to $4877; a nested CD_PAUSE
+         * still has its $EF9E continuation to execute. */
+        if (c.pc==0x4877u) r=THERON_CDDA_PAUSE_CONTINUE_DONE;
         n=7; break;
     case 0xef9e:
         if (!read8(b,0x2256,&c.a)) return THERON_CDDA_PAUSE_CONTINUE_INVALID;

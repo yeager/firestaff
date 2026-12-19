@@ -6,6 +6,7 @@
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_syscard_cdda_pause_prefix.h"
 #include "theron_v1_syscard_cdda_pause_continue.h"
+#include "theron_v1_syscard_cdda_fade.h"
 
 static bool vdc_read(void *ctx,uint32_t address,uint8_t *value)
 {
@@ -14,6 +15,7 @@ static bool vdc_read(void *ctx,uint32_t address,uint8_t *value)
 }
 static bool vdc_write(void *ctx,uint32_t address,uint8_t value)
 {
+    if (address==0x1ff80fu) { ((uint8_t *)ctx)[4]=value; return true; }
     if (address<0x1fe000u || address>0x1fe003u) return false;
     ((uint8_t *)ctx)[address-0x1fe000u]=value; return true;
 }
@@ -45,7 +47,7 @@ static void run(const char *path,const char *md5,bool jp)
         size_t user=base+0x4000u+i,raw=user/2048u*2352u+16u+user%2048u;
         assert(raw<(size_t)len); cd[(0x80u-0x68u)*8192u+i]=track[raw];
     }
-    uint8_t vdc[4]={0};
+    uint8_t vdc[5]={0};
     TheronV1SceneColdBusStorage storage={.read_other=vdc_read,.write_other=vdc_write,.other_context=vdc,.main_ram=ram,.main_size=8192,
         .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
     uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
@@ -162,7 +164,7 @@ static void run(const char *path,const char *md5,bool jp)
     assert(step(&b,&post)==5); assert(step(&b,&post)==4);
     assert(step(&b,&post)==5 && post.pc==(jp ? 0x597d : 0x5903));
     /* Keep this caller-path exercise isolated from subsequent fixtures. */
-    uint8_t ram_snapshot[8192], *cd_snapshot=malloc(262144), vdc_snapshot[4];
+    uint8_t ram_snapshot[8192], *cd_snapshot=malloc(262144), vdc_snapshot[sizeof vdc];
     assert(cd_snapshot);
     memcpy(ram_snapshot,ram,8192); memcpy(cd_snapshot,cd,262144);
     memcpy(vdc_snapshot,vdc,sizeof vdc);
@@ -450,7 +452,7 @@ static void run(const char *path,const char *md5,bool jp)
     assert(subq.pc==0xe900 &&
         theron_v1_syscard_cdda_pause_context(&b,subq.sp,2));
     /* Simulate the completed handshake, keeping the real caller frame. */
-    subq.sp=0xbe; subq.pc=0xefbe;
+    subq.sp=0xbe; subq.pc=0xeff0;
     assert(theron_v1_syscard_cdda_pause_continue_step(&b,&subq,&cycles)==
         THERON_CDDA_PAUSE_CONTINUE_DONE && cycles==7 && subq.pc==0x4877);
     assert(theron_v1_scene_cold_bus_write(&b,0x4895,0));
@@ -464,6 +466,81 @@ static void run(const char *path,const char *md5,bool jp)
     subq.pc=0x4874; ram[0x1c1]^=1;
     assert(theron_v1_native_loaded_entry_step(&b,&subq,&cycles)==THERON_LOADED_ENTRY_INVALID);
     ram[0x1c1]^=1;
+    b.mpr[3]=0x68;
+    b.mpr[3]=0x81;
+    TheronV1ColdCpu fade={.pc=0x487e,.sp=0xc0,.p=0};
+    frame(ram,fade.sp,0,0x42bc); frame(ram,fade.sp,2,0x429c);
+    frame(ram,fade.sp,4,0x4d60); frame(ram,fade.sp,6,0x401d);
+    assert(step(&b,&fade)==2 && fade.a==12);
+    assert(step(&b,&fade)==7 && fade.pc==0xe02d);
+    unsigned fc;
+    assert(theron_v1_syscard_cdda_fade_step(&b,&fade,&fc)==THERON_CDDA_FADE_STEP && fc==4);
+    assert(theron_v1_syscard_cdda_fade_step(&b,&fade,&fc)==THERON_CDDA_FADE_STEP && fc==2);
+    assert(theron_v1_syscard_cdda_fade_step(&b,&fade,&fc)==THERON_CDDA_FADE_STEP && fc==5);
+    assert(theron_v1_syscard_cdda_fade_step(&b,&fade,&fc)==THERON_CDDA_FADE_RETURN &&
+        fc==7 && fade.pc==0x4883);
+    assert(step(&b,&fade)==2 && fade.x==0x14);
+    assert(step(&b,&fade)==7 && fade.pc==0x4b2d);
+    assert(step(&b,&fade)==3); assert(step(&b,&fade)==3);
+    assert(step(&b,&fade)==2 && fade.a==0xff);
+    assert(step(&b,&fade)==2 && fade.x==0xff);
+    assert(step(&b,&fade)==2 && fade.x==0xfe);
+    assert(step(&b,&fade)==4 && fade.pc==0x4b33);
+    fade.pc=0x4b36; fade.a=1;
+    assert(step(&b,&fade)==2 && fade.a==0);
+    assert(step(&b,&fade)==2 && fade.pc==0x4b39);
+    assert(step(&b,&fade)==4); assert(step(&b,&fade)==4);
+    assert(step(&b,&fade)==7 && fade.pc==0x4888);
+    assert(step(&b,&fade)==2 && fade.x==0x13);
+    assert(step(&b,&fade)==4 && fade.pc==0x4885);
+    fade.pc=0x488b;
+    assert(step(&b,&fade)==7 && fade.pc==0xe018);
+    assert(theron_v1_syscard_cdda_pause_caller(&b,fade.sp,0));
+    fade.pc=0x488e; fade.sp=0xc0; fade.a=0xff;
+    assert(step(&b,&fade)==2 && fade.a==0);
+    assert(step(&b,&fade)==7 && fade.pc==0xe02d);
+    assert(theron_v1_syscard_cdda_fade_step(&b,&fade,&fc)==THERON_CDDA_FADE_STEP);
+    assert(theron_v1_syscard_cdda_fade_step(&b,&fade,&fc)==THERON_CDDA_FADE_STEP);
+    assert(theron_v1_syscard_cdda_fade_step(&b,&fade,&fc)==THERON_CDDA_FADE_STEP);
+    assert(theron_v1_syscard_cdda_fade_step(&b,&fade,&fc)==THERON_CDDA_FADE_RETURN &&
+        fade.pc==0x4892);
+    assert(step(&b,&fade)==4 && fade.pc==0x40f1);
+    assert(step(&b,&fade)==2 && fade.a==1 && fade.pc==0x40f3);
+    assert(step(&b,&fade)==4 && fade.pc==0x40e4);
+    for (unsigned i=0;i<8 && fade.pc!=0x40cc;i++)
+        assert(step(&b,&fade)>0);
+    assert(fade.pc==0x40cc);
+    /* The live cold-start stage can return with an empty root stack. */
+    fade.pc=0x40f1; fade.sp=0xff;
+    assert(step(&b,&fade)==2 && fade.pc==0x40f3);
+    for (unsigned i=0;i<8 && fade.pc!=0x40cc;i++)
+        assert(step(&b,&fade)>0);
+    assert(fade.pc==0x40cc);
+    fade.sp=0xc0;
+    fade.pc=0x40f1; ram[0x1c3]^=1;
+    assert(theron_v1_native_loaded_entry_step(&b,&fade,&fc)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1c3]^=1;
+    fade.pc=0x4b33; fade.sp=0xbc; ram[0x1bf]^=1;
+    assert(theron_v1_native_loaded_entry_step(&b,&fade,&fc)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1bf]^=1;
+    /* Follow the top-level sentinel through the next mapped selector.
+     * The bank-$81 stream byte comes from the authenticated track. */
+    size_t stream_user=base+0x6000u;
+    cd[(0x81u-0x68u)*8192u]=track[stream_user/2048u*2352u+16u+stream_user%2048u];
+    assert(theron_v1_scene_cold_bus_write(&b,0x201c,0xff));
+    assert(theron_v1_scene_cold_bus_write(&b,0x201d,0x5f));
+    TheronV1ColdCpu loop={.pc=0x40f1,.sp=0xff,.p=0};
+    for (unsigned i=0;i<32 && loop.pc!=0x40cc;i++) assert(step(&b,&loop)>0);
+    assert(loop.pc==0x40cc && loop.sp==0xff);
+    for (unsigned i=0;i<16 && loop.pc!=0x40cf;i++) assert(step(&b,&loop)>0);
+    assert(loop.pc==0x40cf && loop.sp==0xff && b.mpr[3]==0x81);
+    assert(step(&b,&loop)==7 && loop.pc==0xe063 && loop.sp==0xfd);
+    /* The pad service is tested separately. Resume at its actual return. */
+    loop.pc=0x40d2; loop.sp=0xff;
+    assert(theron_v1_scene_cold_bus_write(&b,0x2228,0));
+    for (unsigned i=0;i<12 && loop.pc!=0x40e1;i++) assert(step(&b,&loop)>0);
+    assert(loop.pc==0x40e1 && loop.x==0);
+    assert(step(&b,&loop)==7 && loop.pc==0x41c5 && loop.sp==0xff);
     b.mpr[3]=0x68;
     free(track);free(ram);free(cd);
 }

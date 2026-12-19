@@ -15316,3 +15316,8 @@ The native VDC display clock now evaluates enabled sprite-zero collision
 status using the visible sprite units. Original track data and focused
 hardware timing tests pass. Production video I/O also handles mirrored VCE
 reads and the VDC dot-clock status port.
+
+The bank-$80 source now follows the pad check, CD subchannel return,
+fade and timed delay to the stream advance. Focused JP/US source tests
+cover the caller frames and branch outcomes. Native PSG tests cover the
+shared waveform latch and reset counter timing.
