@@ -3731,3 +3731,7 @@ The latest strict JP cold replay passes the CD subchannel and fade sequence
 and reaches the indirect target $61C4 at frame 3160. Trace its source
 ownership and continue the live replay through dungeon entry. Verify the
 world pointer drag against the live native frontend after that handoff.
+
+The latest strict JP replay reaches $4029 at frame 3160 and stops before
+CD_SEEK. Diagnose the live dispatch and continue through the $E900 transport
+handoff. Verify cold dungeon entry and live keyboard and pointer movement.

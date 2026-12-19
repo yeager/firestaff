@@ -71262,6 +71262,15 @@ if(BUILD_TESTING AND THERON_SOURCES)
     else()
         target_compile_options(test_theron_v1_syscard_cdda_play_handshake PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
+    add_executable(test_theron_v1_syscard_cd_seek tests/test_theron_v1_syscard_cd_seek.c)
+    target_link_libraries(test_theron_v1_syscard_cd_seek PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_syscard_cd_seek PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_syscard_cd_seek PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_syscard_cd_seek COMMAND test_theron_v1_syscard_cd_seek)
+    set_tests_properties(theron_v1_syscard_cd_seek PROPERTIES LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_syscard_ad_stop tests/test_theron_v1_syscard_ad_stop.c)
     target_link_libraries(test_theron_v1_syscard_ad_stop PRIVATE firestaff_theron)
     if(MSVC)
@@ -72949,6 +72958,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_ad_read_bios.py")
     set_tests_properties(theron_v1_syscard_ad_read_bios PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_syscard_cd_seek_bios COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_cd_seek_bios.py")
+    set_tests_properties(theron_v1_syscard_cd_seek_bios PROPERTIES
+        LABELS "theron;real_data;audio" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_syscard_adpcm_dispatch_bios COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_adpcm_dispatch_bios.py")
     set_tests_properties(theron_v1_syscard_adpcm_dispatch_bios PROPERTIES

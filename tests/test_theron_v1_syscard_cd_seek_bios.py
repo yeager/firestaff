@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Check the bounded CD_SEEK projection against private System Card 3."""
+import hashlib
+import os
+from pathlib import Path
+
+def main():
+    path=os.environ.get("FIRESTAFF_THERON_SYSCARD3_RAW")
+    if not path:
+        print("SKIP: private System Card 3 firmware not staged")
+        return 77
+    data=Path(path).read_bytes()
+    if len(data)!=262656 or hashlib.md5(data).hexdigest()!="ff1a674273fe3540ccef576376407d1d":
+        raise ValueError("Unexpected System Card 3 identity")
+    for address,expected in [
+        (0xe00c,"4c cb ed"),
+        (0xedcb,"9c 73 22 20 09 f3 20 ee f0 a9 08 8d 4c 22 20 04 f1 a2 04 a0 01 20 27 f3 a9 01 8d 50 22 20 00 e9"),
+        (0xf309,"da 48 a2 07 b5 f8 9d 60 22 ca 10 f8 68 fa 60"),
+        (0xf0ee,"da a2 09 9e 4c 22 ca d0 fa fa 60"),
+        (0xf104,"ad 73 22 0a 18 6d 73 22 a8 a5 fe 18 79 76 22 85 fe a5 fd 79 75 22 85 fd a5 fc 79 74 22 85 fc 60"),
+        (0xf327,"b5 f8 99 4c 22 b5 f9 99 4d 22 b5 fa 99 4e 22 60"),
+    ]:
+        code=bytes.fromhex(expected)
+        offset=512+address-0xe000
+        if data[offset:offset+len(code)]!=code:
+            raise ValueError(f"Unexpected System Card code at {address:04x}")
+    print("PASS: authentic System Card 3 CD_SEEK prefix")
+    return 0
+
+if __name__=="__main__":
+    raise SystemExit(main())

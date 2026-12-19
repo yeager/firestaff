@@ -17,6 +17,7 @@
 #include "theron_v1_native_cdda.h"
 #include "theron_v1_syscard_cdda_fade.h"
 #include "theron_v1_syscard_ad_stop.h"
+#include "theron_v1_syscard_cd_seek.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_syscard_cdda_play_handshake.h"
@@ -47,7 +48,7 @@ struct TheronV1NativeBootBridge {
     unsigned phase,irq_return_phase,pause_phase;
     bool ram_graphics,ram_done,bm_loaded;
     TheronV1CddaPlayContinuation play_continuation;
-    bool ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
+    bool seek_active,ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
     TheronV1NativeTraceEntry *trace;
     unsigned trace_head,trace_count;
     bool trace_enabled;
@@ -675,6 +676,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         TheronV1CpuIrqSample s; bool handled=false;
         TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
         if (handled) return q;
+        if (b->phase==BOOT_LOADED && (b->seek_active || h->cpu.pc==0xe00cu)) {
+            uint8_t previous=h->cpu.p;
+            unsigned cycles=0;
+            TheronV1CdSeekResult r=theron_v1_syscard_cd_seek_step(&h->bus,&h->cpu,&cycles);
+            if (r==THERON_CD_SEEK_INVALID) return b->seek_active ? fail(b) : boundary(b,0);
+            b->seek_active=r!=THERON_CD_SEEK_HANDOFF;
+            b->previous=previous;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* AD_STOP is a source-owned System Card routine. Keep IRQ sampling
          * above this step and drain each instruction before the next one. */
         if (b->phase==BOOT_LOADED && (h->cpu.pc==0xe042u ||

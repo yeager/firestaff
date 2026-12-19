@@ -15326,3 +15326,8 @@ The native startup follows the bank-$81 indirect target into the bank-$80
 stub, including AD_STOP, CD_FADE and the CD_PAUSE caller. Original JP/US
 tests cover the mapped code, caller frames, zero-page setup and next CD_SEEK
 handoff. The native pointer fallback test covers leave and reentry while held.
+
+The source-owned CD_SEEK prefix now follows the System Card command setup
+through the $E900 transport handoff. Original JP/US Track 02 tests verify the
+caller frame, command bytes and saved state. The private System Card 3 byte
+check and focused tests passed on trv2. Transport completion remains open.

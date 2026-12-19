@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_cd_context.h"
+#include "theron_v1_syscard_cd_seek.h"
 #include "theron_v1_syscard_cd_command.h"
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -65,10 +66,12 @@ TheronV1CdCommandResult theron_v1_syscard_cd_command_step(
     bool encode=c.pc>=0xf327u && c.pc<=0xf336u;
     if (resolve) {
         if (!(theron_v1_syscard_ad_child(b,c.sp,0,0xf3bb) ||
+              theron_v1_syscard_cd_seek_context(b,c.sp,0,0xeddb) ||
               (frame(b,c.sp,0,0x15,0xec) && outer(b,c.sp,2))))
             return THERON_CD_COMMAND_INVALID;
     } else if (encode) {
         if (c.x!=4 || c.y!=1 || !(theron_v1_syscard_ad_child(b,c.sp,0,0xf3c2) ||
+            theron_v1_syscard_cd_seek_context(b,c.sp,0,0xede2) ||
             (frame(b,c.sp,0,0x1c,0xec) && outer(b,c.sp,2))))
             return THERON_CD_COMMAND_INVALID;
     } else if (!outer(b,c.sp,0)) return THERON_CD_COMMAND_INVALID;
@@ -103,7 +106,8 @@ TheronV1CdCommandResult theron_v1_syscard_cd_command_step(
             return THERON_CD_COMMAND_INVALID;
         c.pc+=2; n=4; break;
     case 0xf123:
-        c.pc=theron_v1_syscard_ad_child(b,c.sp,0,0xf3bb) ? 0xf3bc : 0xec16;
+        c.pc=theron_v1_syscard_cd_seek_context(b,c.sp,0,0xeddb) ? 0xeddc :
+            theron_v1_syscard_ad_child(b,c.sp,0,0xf3bb) ? 0xf3bc : 0xec16;
         c.sp=(uint8_t)(c.sp+2u); n=7; break;
     case 0xec16: c.x=4; nz(&c,c.x); c.pc=0xec18; n=2; break;
     case 0xec18: c.y=1; nz(&c,c.y); c.pc=0xec1a; n=2; break;
@@ -122,7 +126,8 @@ TheronV1CdCommandResult theron_v1_syscard_cd_command_step(
             return THERON_CD_COMMAND_INVALID;
         c.pc+=3; n=5; break;
     case 0xf336:
-        c.pc=theron_v1_syscard_ad_child(b,c.sp,0,0xf3c2) ? 0xf3c3 : 0xec1d;
+        c.pc=theron_v1_syscard_cd_seek_context(b,c.sp,0,0xede2) ? 0xede3 :
+            theron_v1_syscard_ad_child(b,c.sp,0,0xf3c2) ? 0xf3c3 : 0xec1d;
         c.sp=(uint8_t)(c.sp+2u); n=7; break;
     case 0xec1d:
         *cycles=0; return THERON_CD_COMMAND_READY;
