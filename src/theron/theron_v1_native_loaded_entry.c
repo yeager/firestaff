@@ -3604,9 +3604,8 @@ static TheronV1LoadedEntryResult loaded_loop_restore(TheronV1SceneColdMappedBus 
     bool jp=cpu->pc>=0x575bu && cpu->pc<=0x5760u;
     uint16_t base=jp ? 0x575b : 0x56e1;
     unsigned off=(uint16_t)(cpu->pc-base);
-    unsigned depth=off>=4u ? 1u : off>=1u ? 1u : 2u;
     /* PLA consumes one saved byte at each occurrence. */
-    depth=off==0 ? 2u : off<=3u ? 1u : 0u;
+    unsigned depth=off==0 ? 2u : off<=3u ? 1u : 0u;
     CHECK(loaded_loop_outer(b,cpu->sp,depth,jp ? 0x5729 : 0x56af));
     for (unsigned j=0;j<sizeof code;j++)
         CHECK(theron_v1_scene_cold_bus_read(b,(uint16_t)(base+j),&v) && v==code[j]);
