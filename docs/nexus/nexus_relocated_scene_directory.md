@@ -464,6 +464,9 @@ The geometry-only comparison omits the menu sprites. With the Japanese
 published source title path also checks all 71,680 VDP1 words and composed
 RGBA pixels. The five menu sprites account for 1,451 owned words. The test
 still uses the captured scene state and verifies the bound source resources.
+When the retail directory contains both title files and the capture contains
+VDP1 VRAM, the real-data test enables this check automatically. Explicit
+title and display environment paths take precedence.
 Set `FIRESTAFF_NEXUS_RETAINED_WORDS`, `FIRESTAFF_NEXUS_RETAINED_OWNERS` or
 `FIRESTAFF_NEXUS_REFERENCE_WORDS` to external scratch paths to export
 big-endian diagnostic word surfaces for the geometry-only comparison.

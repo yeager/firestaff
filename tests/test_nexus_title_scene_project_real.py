@@ -18,6 +18,17 @@ def main():
     if not all((bundle, lev00, dm, vram)) or len(sys.argv) != 2:
         print("Nexus title scene evidence not configured")
         return 77
+    # The complete retail directory and this capture also supply the title
+    # resources. Exercise the published source composition when available.
+    retail = os.environ.get("FIRESTAFF_NEXUS_RETAIL_DIRECTORY")
+    if retail:
+        title_bin = Path(retail) / "TITLE.BIN"
+        title_cg = Path(retail) / "TITLE.CG"
+        display_vram = Path(bundle) / "vdp1-vram.bin"
+        if all(path.is_file() for path in (title_bin, title_cg, display_vram)):
+            os.environ.setdefault("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN", str(title_bin))
+            os.environ.setdefault("FIRESTAFF_NEXUS_JAPANESE_TITLE_CG", str(title_cg))
+            os.environ.setdefault("FIRESTAFF_NEXUS_YMIR_TITLE_DISPLAY_VRAM", str(display_vram))
     paths = (Path(bundle) / "wram-hi.bin", Path(lev00), Path(dm), Path(vram))
     hashes = (
         "f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39",
@@ -49,6 +60,11 @@ def main():
         "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3"
     ):
         raise ValueError(f"Unexpected TITLE.BIN SHA-256: {title}")
+    title_cg = os.environ.get("FIRESTAFF_NEXUS_JAPANESE_TITLE_CG")
+    if title_cg and hashlib.sha256(Path(title_cg).read_bytes()).hexdigest() != (
+        "fda4da4ca1f344c93a4ae8455dcd7d92bcae0510784e5e4fa40e2ffc9e4fb580"
+    ):
+        raise ValueError(f"Unexpected TITLE.CG SHA-256: {title_cg}")
     display_vram = os.environ.get("FIRESTAFF_NEXUS_YMIR_TITLE_DISPLAY_VRAM")
     if display_vram and hashlib.sha256(Path(display_vram).read_bytes()).hexdigest() != (
         "ab689a754073922e123ad1ae49e128423be6cfe9d55c4278d97c07df9620c61c"
