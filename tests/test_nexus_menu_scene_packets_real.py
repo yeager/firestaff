@@ -51,6 +51,7 @@ def main():
             "--frame", "8050", "--vdp1-vram", str(capture / "vdp1-vram.bin"),
             "--require-matches", "132", "--require-ordered", "124",
             "--require-shading", "132", "--require-packet", "132",
+            "--require-bucket-order",
         ], check=False).returncode
 
 

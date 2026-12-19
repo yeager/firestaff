@@ -18,6 +18,8 @@ def main():
     parser.add_argument("--require-shading", type=int, default=0)
     parser.add_argument("--require-packet", type=int, default=0,
                         help="require matching geometry, shading and VDP1 packet fields")
+    parser.add_argument("--require-bucket-order", action="store_true",
+                        help="require unique matches and no inversions across depth buckets")
     parser.add_argument("--details", action="store_true",
                         help="report unmatched commands with source ownership")
     args = parser.parse_args()
@@ -72,6 +74,22 @@ def main():
             lengths[j] = previous[j - 1] + 1 if command == actual else max(previous[j], lengths[j - 1])
     shading = sum((source_shading & captured_shading).values())
     packets = sum((source_packets & captured_packets).values())
+    # Only unique geometry keys establish a command's position unambiguously.
+    positions = {key: i for i, key in enumerate(captured_order) if captured[key] == 1}
+    ranked = [(int(row["bucket"]), positions[key])
+              for key, row in zip(source_order, rows)
+              if source[key] == 1 and key in positions]
+    cross = within = 0
+    for i, (bucket, position) in enumerate(ranked):
+        for other_bucket, other_position in ranked[i + 1:]:
+            if position > other_position:
+                if bucket == other_bucket:
+                    within += 1
+                else:
+                    cross += 1
+    if args.require_bucket_order or args.details:
+        print(f"Unique ordered pairs: {len(ranked)}, cross-bucket inversions: {cross}, "
+              f"within-bucket inversions: {within}")
     print(f"Source: {sum(source.values())}, captured: {sum(captured.values())}, "
           f"exact texture and corner matches: {matches}, ordered matches: {lengths[-1]}, "
           f"Gouraud matches: {shading}, full packet matches: {packets}")
@@ -100,9 +118,12 @@ def main():
                     candidate, row = min(related, key=distance)
                     print(f"  Nearest source: node={row['node']} face={row['face']} "
                           f"corners={candidate[2:]} distance={distance((candidate, row))}")
+    bucket_order_ok = (len(ranked) == len(source_order) == len(captured_order) and
+                       cross == 0 and all(a[0] <= b[0] for a, b in zip(ranked, ranked[1:])))
     return 0 if (matches >= args.require_matches and lengths[-1] >= args.require_ordered
                  and shading >= args.require_shading
-                 and packets >= args.require_packet) else 1
+                 and packets >= args.require_packet
+                 and (not args.require_bucket_order or bucket_order_ok)) else 1
 
 
 if __name__ == "__main__":
