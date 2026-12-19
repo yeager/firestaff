@@ -1076,3 +1076,15 @@ in RGBA over the existing host underlay. This retains the second layer's
 colour during blending and avoids the indexed palette limit. The underlay
 still uses the host MAPD animation for Western menus and Configuration,
 and black for the Japanese main menu. The live 3D scene remains unbound.
+
+The frame-89 menu layer regression supplies the captured sprite plane as
+the underlay, respecting its per-pixel priority. All 18,513 visible NBG0
+pixels and 1,451 priority-five menu sprite pixels match the composed Ymir
+frame with marker descriptor 0x33b. The test clears priority-five pixels
+from the captured underlay before drawing the retail menu sprites.
+The test uses
+FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN, FIRESTAFF_NEXUS_JAPANESE_DM_BIN,
+FIRESTAFF_NEXUS_YMIR_MENU_LAYERS and FIRESTAFF_NEXUS_YMIR_MENU_RENDERED.
+The comparison covers NBG0 blending where it wins over the sprite plane
+and the observed menu sprite phase. The initial live marker phase, other
+sprite commands and the live scene remain unverified by this test.

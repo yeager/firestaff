@@ -839,6 +839,13 @@ target_link_libraries(test_nexus_v1_title_prompt_ymir_layers_real PRIVATE firest
 add_test(NAME nexus_v1_title_prompt_ymir_layers_real COMMAND test_nexus_v1_title_prompt_ymir_layers_real)
 set_tests_properties(nexus_v1_title_prompt_ymir_layers_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;vdp2;real-data")
+add_executable(test_nexus_v1_title_menu_ymir_layers_real
+    tests/test_nexus_v1_title_menu_ymir_layers_real.c)
+target_include_directories(test_nexus_v1_title_menu_ymir_layers_real PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_title_menu_ymir_layers_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_menu_ymir_layers_real COMMAND test_nexus_v1_title_menu_ymir_layers_real)
+set_tests_properties(nexus_v1_title_menu_ymir_layers_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;vdp2;real-data")
 set_tests_properties(nexus_v1_title_nbg0_transfers_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;vdp2;real-data")
 
