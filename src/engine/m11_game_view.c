@@ -12002,6 +12002,55 @@ static int m11_csb_consume_c040_clear_session(M11_GameViewState *state)
 /* PANEL.C F0345/F0344: C020, C030..C032 and C103/C104 are
  * presented in source order. F31J has different label dimensions and a
  * one-pixel bar shadow; the selected native CHARDESC owns the poison count. */
+/* ReDMCSB PANEL.C F0345/F0344, Atari MEDIA009. The native
+ * G0032/G0035..G0037 boxes are viewport-relative. */
+static void m11_draw_csb_atari_food_water_panel(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_Champion *champ;
+    const M11_AssetSlot *panel, *labels[3] = {NULL, NULL, NULL};
+    static const int label_y[3] = {60, 83, 105};
+    int owner, vx, vy, count;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        !state->v1FoodWaterPanelActive || state->candidateMirrorPanelActive ||
+        !(profile = state->csbBootProfile) ||
+        (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+         profile->variant_id != CSB_V1_VARIANT_ST21_EN) ||
+        !profile->runtime.party_state_valid) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CHAMPION_MAX_PARTY) return;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth || !m11_csb_install_runtime_source_graphic(state, 20u))
+        return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 20u);
+    if (!panel || !panel->loaded || !panel->pixels ||
+        panel->width != 144u || panel->height != 73u) return;
+    count = champ->PoisonEventCount ? 3 : 2;
+    for (int i = 0; i < count; ++i) {
+        unsigned int graphic = 30u + (unsigned)i;
+        if (!m11_csb_install_runtime_source_graphic(state, graphic)) return;
+        labels[i] = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, graphic);
+        if (!labels[i] || !labels[i]->loaded || !labels[i]->pixels ||
+            labels[i]->width != (i == 2 ? 96u : 48u) ||
+            labels[i]->height != (i == 2 ? 15u : 9u)) return;
+    }
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    M11_AssetLoader_Blit(panel, fb, width, height, vx + 80, vy + 52, 8);
+    for (int i = 0; i < count; ++i)
+        M11_AssetLoader_Blit(labels[i], fb, width, height,
+                            vx + 112, vy + label_y[i], 12);
+    for (int i = 0; i < 2; ++i) {
+        CSB_V1_AtariFoodWaterBar bar;
+        int y = i ? 92 : 69;
+        if (!csb_v1_atari_food_water_bar(i ? champ->Water : champ->Food,
+                                          i ? 14u : 5u, &bar)) continue;
+        m11_fill_rect(fb, width, height, vx + 115, vy + y + 2, bar.width, 7, 0u);
+        m11_fill_rect(fb, width, height, vx + 113, vy + y, bar.width, 7, bar.color);
+    }
+}
+
 static void m11_draw_csb_fmtowns_food_water_panel(
     const M11_GameViewState *state, unsigned char *framebuffer,
     int framebufferWidth, int framebufferHeight)
@@ -13652,6 +13701,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                         framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_eye_button(state, framebuffer,
                                     framebufferWidth, framebufferHeight);
+    m11_draw_csb_atari_food_water_panel(state, framebuffer,
+                                         framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_food_water_panel(state, framebuffer,
                                         framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_english_scroll(state, framebuffer,

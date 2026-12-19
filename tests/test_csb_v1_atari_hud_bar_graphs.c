@@ -17,6 +17,22 @@ static int expect_pixel(const uint8_t *pixels, int x, int y,
 
 int main(void)
 {
+    CSB_V1_AtariFoodWaterBar food_bar;
+    if (!csb_v1_atari_food_water_bar(-1024, 5u, &food_bar) ||
+        food_bar.width != 1 || food_bar.color != 8u ||
+        !csb_v1_atari_food_water_bar(-513, 5u, &food_bar) ||
+        food_bar.width != 16 || food_bar.color != 8u ||
+        !csb_v1_atari_food_water_bar(-512, 5u, &food_bar) ||
+        food_bar.width != 17 || food_bar.color != 11u ||
+        !csb_v1_atari_food_water_bar(-1, 5u, &food_bar) ||
+        food_bar.width != 32 || food_bar.color != 11u ||
+        !csb_v1_atari_food_water_bar(0, 14u, &food_bar) ||
+        food_bar.width != 33 || food_bar.color != 14u ||
+        !csb_v1_atari_food_water_bar(2048, 14u, &food_bar) ||
+        food_bar.width != 96 || food_bar.color != 14u ||
+        csb_v1_atari_food_water_bar(-1025, 5u, &food_bar) ||
+        csb_v1_atari_food_water_bar(2049, 5u, &food_bar)) return 5;
+
     uint8_t pixels[WIDTH * HEIGHT];
     CSB_V1_AtariHudChampionBars champions[4];
 

@@ -29,4 +29,12 @@ int csb_v1_atari_hud_highlight_spell_tabs(
     uint8_t *framebuffer, size_t framebuffer_size, int caster,
     unsigned living_champion_mask);
 
+/* Atari MEDIA009 PANEL.C F0343/F0344, inclusive rectangle widths. */
+typedef struct CSB_V1_AtariFoodWaterBar {
+    int width;
+    uint8_t color;
+} CSB_V1_AtariFoodWaterBar;
+int csb_v1_atari_food_water_bar(int amount, uint8_t normal_color,
+                                CSB_V1_AtariFoodWaterBar *out);
+
 #endif

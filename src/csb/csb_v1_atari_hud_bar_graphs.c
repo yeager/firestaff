@@ -139,3 +139,17 @@ int csb_v1_atari_hud_highlight_spell_tabs(
     }
     return 1;
 }
+
+/* F0344 adds 1024, limits the full bar to 3071, then shifts by 5.
+ * F0343 includes both endpoints, so its rectangle is width + 1 pixels. */
+int csb_v1_atari_food_water_bar(int amount, uint8_t normal_color,
+                                CSB_V1_AtariFoodWaterBar *out)
+{
+    int scaled;
+    if (!out || amount < -1024 || amount > 2048) return 0;
+    scaled = amount + 1024;
+    if (scaled == 3072) scaled = 3071;
+    out->width = (scaled >> 5) + 1;
+    out->color = amount < -512 ? 8u : amount < 0 ? 11u : normal_color;
+    return 1;
+}

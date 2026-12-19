@@ -4995,3 +4995,11 @@ NDEBUG on trv2, and the integrated M11 source compiled.
 ANIMTOWN.C G8170 sets palette entries 11–13 to 63, 47 and 31.
 The F31 source now uses those RGB6 values. The expanded synthetic FTL
 palette and timing test passed on trv2. Original-media color capture remains open.
+
+## CSB Atari food and water panel (2026-12-19)
+
+PANEL.C F0345/F0344 owns the Atari C020/C030–C032 panel and bar
+rectangles. The Atari route now draws these native assets and source
+bar colors. The focused bar test and integrated M11 compilation passed
+on trv2. Matching original raster comparison remains open. The stair
+input regression now expects movement locks to age on source ticks.

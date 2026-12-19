@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the CSB Atari food and water panel and source-tick test expectations.
+
 - Correct CSB FM Towns Swoosh palette entries.
 
 - Preserve party-map ornament tables in CSB remote magic-map views.

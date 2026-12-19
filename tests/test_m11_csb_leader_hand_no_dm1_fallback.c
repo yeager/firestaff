@@ -266,7 +266,7 @@ static void test_csb_stairs_projectile_movement_gate(void)
               M11_GAME_INPUT_REDRAW,
           "CSB backward on stairs reaches the live input gate");
     check(boot.runtime.current_level == 0 &&
-              view.world.projectileDisabledMovementTicks == 2 &&
+              view.world.projectileDisabledMovementTicks == 3 &&
               boot.runtime.party_state.Champions[0].CurrentStamina == 100,
           "G0311 blocks stairs before F0366 without spending stamina");
 
@@ -298,9 +298,9 @@ static void test_csb_stairs_projectile_movement_gate(void)
               M11_GAME_INPUT_REDRAW,
           "CSB entering stairs reaches the live input gate");
     check(boot.runtime.current_level == 1 &&
-              view.world.projectileDisabledMovementTicks == 2 &&
+              view.world.projectileDisabledMovementTicks == 3 &&
               view.world.disabledMovementTicks == 0,
-          "F0366 stair entry retains aged G0311 and leaves G0310 unchanged");
+          "F0366 stair entry retains G0311 until the next source tick");
 }
 
 static void test_csb_leader_selection_persists(void)
