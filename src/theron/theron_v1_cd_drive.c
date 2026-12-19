@@ -130,16 +130,29 @@ static bool dispatch(TheronV1CdDrive *d)
     uint32_t lba=((uint32_t)(d->command[1]&31u)<<16)|
         ((uint32_t)d->command[2]<<8)|d->command[3];
     unsigned count=d->command[4] ? d->command[4] : 256u;
-    uint32_t start=d->toc.tracks[1].start_lba;
-    const TheronV1CdMedia *media=d->media;
+    uint32_t start=0;
+    const TheronV1CdMedia *media=NULL;
+    const TheronV1CdTocTrack *track=NULL;
     for (unsigned i=0;i<d->toc.count;i++) {
         uint32_t end=i+1u<d->toc.count ? d->toc.tracks[i+1u].start_lba : d->toc.leadout;
         if (lba>=d->toc.tracks[i].start_lba && lba<end) {
-            start=d->toc.tracks[i].start_lba;
-            media=d->toc.tracks[i].number==2u ? d->media :
-                  d->toc.tracks[i].number==19u ? d->track19 : NULL;
+            track=&d->toc.tracks[i];
+            start=track->start_lba;
+            media=track->number==2u ? d->media :
+                  track->number==19u ? d->track19 : NULL;
             break;
         }
+    }
+    /* Pinned Beetle PCE scsicd.cpp DoREADBase returns CHECK CONDITION
+     * for an address outside the TOC or on an audio track. These are
+     * drive responses. A data track without bound bytes remains a host
+     * limitation and must still fail closed below. */
+    if (!track || !(track->control&4u)) {
+        d->sense_key=track ? 3u : 5u;
+        d->sense_asc=track ? 0x1du : 0x25u;
+        d->sense_ascq=d->sense_fru=0;
+        d->phase=THERON_CD_STATUS; d->db=1; d->req=true;
+        return true;
     }
     size_t sectors=theron_v1_cd_media_sector_count(media);
     if (!media || lba<start || (uint64_t)(lba-start)+count>sectors ||

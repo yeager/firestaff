@@ -15331,3 +15331,7 @@ The source-owned CD_SEEK prefix now follows the System Card command setup
 through the $E900 transport handoff. Original JP/US Track 02 tests verify the
 caller frame, command bytes and saved state. The private System Card 3 byte
 check and focused tests passed on trv2. Transport completion remains open.
+
+Native CD READ errors now return the reference CHECK CONDITION and sense
+for audio tracks and addresses outside the TOC. Original JP/US controller
+tests passed on trv2. Unbound data tracks remain unavailable.

@@ -145,6 +145,26 @@ int main(int argc,char **argv) {
         assert(hash==UINT32_C(0xa3abfd33));
         finish(&d);
     }
+    /* READ(6) to audio or outside the disc is a SCSI CHECK
+     * CONDITION, followed by a persistent REQUEST SENSE response.
+     * This differs from a valid data track whose bytes are unavailable
+     * to this host, which remains unsupported. */
+    for (unsigned bad=0;bad<2;bad++) {
+        uint32_t at=bad ? toc.leadout+1u : toc.tracks[0].start_lba;
+        uint8_t read_bad[6]={8,(uint8_t)(at>>16),(uint8_t)(at>>8),(uint8_t)at,1,0};
+        command(&d,read_bad,6);
+        assert(rd(&d,0)==0xd8 && rd(&d,1)==1 && !d.unsupported);
+        ack(&d); assert(rd(&d,0)==0xf8 && rd(&d,1)==0);
+        ack(&d); assert(rd(&d,0)==0);
+        uint8_t request[6]={3,0,0,0,18,0};
+        command(&d,request,6);
+        for (unsigned j=0;j<18;j++) {
+            uint8_t expected=j==0 ? 0x70 : j==2 ? (bad ? 5 : 3) :
+                j==7 ? 0x0a : j==12 ? (bad ? 0x25 : 0x1d) : 0;
+            assert(data(&d)==expected);
+        }
+        finish(&d);
+    }
     uint8_t tur[6]={0}; command(&d,tur,6); finish(&d);
     /* A stopped transport rejects PAUSE. REQUEST SENSE reports the
      * reference's ILLEGAL REQUEST / AUDIO NOT PLAYING, then clears it. */
