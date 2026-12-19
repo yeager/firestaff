@@ -76515,6 +76515,16 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_native_selected_index tests/test_theron_v1_native_selected_index.c)
+    target_link_libraries(test_theron_v1_native_selected_index PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_selected_index PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_selected_index PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_selected_index COMMAND test_theron_v1_native_selected_index)
+    set_tests_properties(theron_v1_native_selected_index PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
     add_executable(test_theron_v1_native_retry_first tests/test_theron_v1_native_retry_first.c)
     target_link_libraries(test_theron_v1_native_retry_first PRIVATE firestaff_theron)
     if(MSVC)

@@ -68,6 +68,26 @@ static uint8_t probe_pointer_sample(void *context,uint8_t held)
     }
     return value;
 }
+/* Read only directly mapped RAM for diagnostics. Never sample device ports. */
+static void world_probe_code_window(const TheronV1NativeSnapshot *snap,
+    const uint8_t *ram,const uint8_t *cd)
+{
+    fprintf(stderr,"WORLD code pc=%04x a=%02x x=%02x y=%02x mpr=",
+        snap->cpu.pc,snap->cpu.a,snap->cpu.x,snap->cpu.y);
+    for (unsigned i=0;i<8;i++) fprintf(stderr,"%s%02x",i ? "," : "",snap->mpr[i]);
+    fputs(" bytes=",stderr);
+    for (unsigned i=0;i<24;i++) {
+        uint16_t address=(uint16_t)(snap->cpu.pc+i);
+        unsigned bank=snap->mpr[address>>13],offset=address&0x1fffu;
+        if (i) fputc(',',stderr);
+        if (bank>=0x68u && bank<=0x87u)
+            fprintf(stderr,"%02x",cd[(bank-0x68u)*8192u+offset]);
+        else if (bank>=0xf8u && bank<=0xfbu)
+            fprintf(stderr,"%02x",ram[offset]);
+        else fputs("??",stderr);
+    }
+    fputc('\n',stderr);
+}
 /* Snapshot must reflect the live owner without advancing the machine. */
 static void check_live_snapshot(const TheronV1NativeFrontend *s,
     const TheronV1SceneColdBusStorage *storage)
@@ -1774,6 +1794,7 @@ int main(int argc,char **argv)
                             for (unsigned i=0;i<sizeof stack;i++)
                                 fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);
                         fputc('\n',stderr);
+                        world_probe_code_window(&stopped,ram,cd);
                     }
                 }
                 break;

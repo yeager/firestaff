@@ -12476,6 +12476,94 @@ static TheronV1LoadedEntryResult loaded_record_selected_nested(
     }
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+/* The selected-record tail calls a second, self-modifying index update.
+ * Its return words differ from the ordinary list path. */
+static TheronV1LoadedEntryResult loaded_record_selected_index_tail(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    uint16_t entry=jp ? 0x5130 : 0x50fb, wrap=jp ? 0x5141 : 0x510b;
+    uint16_t pair=jp ? 0x51c0 : 0x518a, toggle=jp ? 0x51a8 : 0x5172;
+    uint16_t field=jp ? 0x5ca2 : 0x5c20, mode=jp ? 0x5ca4 : 0x5c22;
+    static const uint8_t jp_pair[]={0xad,0x8b,0x4f,0x3a,0x8d,0xa2,0x5c,
+        0xad,0x8c,0x4f,0x8d,0xa3,0x5c,0x60};
+    static const uint8_t us_pair[]={0xad,0x8b,0x4f,0x3a,0x8d,0x20,0x5c,
+        0xad,0x8c,0x4f,0x8d,0x21,0x5c,0x60};
+    static const uint8_t jp_wrap[]={0x44,0x7d,0xad,0x8d,0x4f,0x48,0xad,0x8e,0x4f,0x48,0x44,0x5b};
+    static const uint8_t us_wrap[]={0x44,0x7d,0xad,0x8d,0x4f,0x48,0xad,0x8e,0x4f,0x48,0x44,0x5b};
+    uint8_t toggle_code[]={0xa9,1,0x8d,0,0x5c,0xa9,2,0x8d,0,0x5c,0x60};
+    toggle_code[3]=(uint8_t)mode; toggle_code[8]=(uint8_t)(mode+1u);
+    if (!jp) toggle_code[6]=1;
+    const uint8_t jp_entry[]={0x44,0x0f,0xad,0x96,0x4f,0x8d,0x97,0x4f,
+        0xad,0x94,0x4f,0x3a,0x3a,0x8d,0x8c,0x4f,0x60};
+    const uint8_t us_entry[]={0x44,0x0e,0xad,0x96,0x4f,0x8d,0x97,0x4f,
+        0xad,0x94,0x4f,0x3a,0x8d,0x8c,0x4f,0x60};
+    if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[3]!=0x68 ||
+        !loaded_cd_code_matches(b,entry,jp ? jp_entry : us_entry,jp ? sizeof jp_entry : sizeof us_entry) ||
+        !loaded_cd_code_matches(b,wrap,jp ? jp_wrap : us_wrap,sizeof jp_wrap) ||
+        !loaded_cd_code_matches(b,pair,jp ? jp_pair : us_pair,sizeof jp_pair) ||
+        !loaded_cd_code_matches(b,toggle,toggle_code,sizeof toggle_code))
+        return THERON_LOADED_ENTRY_INVALID;
+    uint16_t pc=cpu->pc;
+    unsigned depth, saved;
+    if (pc==entry) { depth=0; saved=0; }
+    else if (pc>=wrap && pc<=wrap+10u) {
+        saved=pc==wrap || pc==wrap+2u || pc==wrap+5u ? 0u :
+              pc==wrap+6u || pc==wrap+9u ? 1u : 2u;
+        depth=saved+2u;
+        if (!dir_frame(b,cpu->sp,saved,jp ? 0x5131 : 0x50fc))
+            return THERON_LOADED_ENTRY_INVALID;
+    } else if (pc>=pair && pc<=pair+13u) {
+        depth=4; saved=0;
+        if (!dir_frame(b,cpu->sp,0,(uint16_t)(wrap+1u)) ||
+            !dir_frame(b,cpu->sp,2,jp ? 0x5131 : 0x50fc))
+            return THERON_LOADED_ENTRY_INVALID;
+    } else if (pc>=toggle && pc<=toggle+10u) {
+        depth=6; saved=2;
+        if (!dir_frame(b,cpu->sp,0,(uint16_t)(wrap+11u)) ||
+            !dir_frame(b,cpu->sp,4,jp ? 0x5131 : 0x50fc))
+            return THERON_LOADED_ENTRY_INVALID;
+    } else return THERON_LOADED_ENTRY_INVALID;
+    if (!dir_frame(b,cpu->sp,depth,jp ? 0x5117 : 0x50e5) ||
+        !dir_frame(b,cpu->sp,depth+2u,jp ? 0x50b0 : 0x5090) ||
+        !dir_frame(b,cpu->sp,depth+4u,jp ? 0x5075 : 0x5068) ||
+        !loaded_loop_record_parent(b,cpu->sp,depth+6u,jp))
+        return THERON_LOADED_ENTRY_INVALID;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    uint8_t lo,hi;
+    if (pc==entry || pc==wrap || pc==wrap+10u) {
+        uint16_t target=pc==entry ? wrap : pc==wrap ? pair : toggle;
+        uint16_t ret=(uint16_t)(pc+1u);
+        G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=target; n=8;
+    } else if (pc==wrap+2u || pc==wrap+6u) {
+        G(R(pc==wrap+2u ? 0x4f8d : 0x4f8e,&c.a)); nz(&c,c.a); c.pc+=3; n=5;
+    } else if (pc==wrap+5u || pc==wrap+9u) {
+        G(push(b,&c,c.a)); ++c.pc; n=3;
+    } else if (pc==pair || pc==pair+7u) {
+        G(R(pc==pair ? 0x4f8b : 0x4f8c,&c.a)); nz(&c,c.a); c.pc+=3; n=5;
+    } else if (pc==pair+3u) {
+        --c.a; nz(&c,c.a); ++c.pc; n=2;
+    } else if (pc==pair+4u || pc==pair+10u) {
+        G(W((uint16_t)(field+(pc==pair+10u ? 1u : 0u)),c.a)); c.pc+=3; n=5;
+    } else if (pc==toggle || pc==toggle+5u) {
+        c.a=pc==toggle || !jp ? 1 : 2; nz(&c,c.a); c.pc+=2; n=2;
+    } else if (pc==toggle+2u || pc==toggle+7u) {
+        G(W((uint16_t)(mode+(pc==toggle+2u ? 0u : 1u)),c.a)); c.pc+=3; n=5;
+    } else if (pc==pair+13u || pc==toggle+10u) {
+        G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
+    } else return THERON_LOADED_ENTRY_INVALID;
+#undef W
+#undef R
+#undef G
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 /* Resume the selected-record caller after its counter update. */
 static TheronV1LoadedEntryResult loaded_record_selected_return(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
@@ -17290,6 +17378,19 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             loaded_loop_outer(b,cpu->sp,1,jp ? 0x5729 : 0x56af) ||
             loaded_loop_outer(b,cpu->sp,2,jp ? 0x5729 : 0x56af)))
             return loaded_loop_next_list(b,cpu,cycles,jp);
+    }
+    if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
+        bool jp=(cpu->pc==0x5130u || (cpu->pc>=0x5141u && cpu->pc<=0x514cu) ||
+            (cpu->pc>=0x51c0u && cpu->pc<=0x51cdu) || (cpu->pc>=0x51a8u && cpu->pc<=0x51b2u));
+        bool us=(cpu->pc==0x50fbu || (cpu->pc>=0x510bu && cpu->pc<=0x5116u) ||
+            (cpu->pc>=0x518au && cpu->pc<=0x5197u) || (cpu->pc>=0x5172u && cpu->pc<=0x517cu));
+        if ((jp || us) && (dir_frame(b,cpu->sp,0,jp ? 0x5117 : 0x50e5) ||
+            dir_frame(b,cpu->sp,0,jp ? 0x5131 : 0x50fc) ||
+            dir_frame(b,cpu->sp,0,jp ? 0x5142 : 0x510c) ||
+            dir_frame(b,cpu->sp,1,jp ? 0x5131 : 0x50fc) ||
+            dir_frame(b,cpu->sp,2,jp ? 0x5131 : 0x50fc) ||
+            dir_frame(b,cpu->sp,0,jp ? 0x514c : 0x5116)))
+            return loaded_record_selected_index_tail(b,cpu,cycles,jp);
     }
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68 &&
         ((cpu->pc>=0x512au && cpu->pc<=0x5140u && dir_frame(b,cpu->sp,0,0x5117)) ||
