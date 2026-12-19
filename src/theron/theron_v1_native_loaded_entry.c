@@ -8903,10 +8903,10 @@ static TheronV1LoadedEntryResult loaded_stage_record_3719(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
-/* TIA is one CPU instruction. Its bus cycles may cross any number of host
- * frames, but IRQ acceptance is deferred until the final register restore.
- * PCE Fast charges 17 base cycles, then six per byte plus the VDC steal.
- * The source read precedes the destination steal/write. */
+/* A block transfer is one CPU instruction. Its bus cycles may cross host
+ * frames, with IRQ acceptance deferred until the final register restore.
+ * The base cost is 17 cycles, then six per byte plus any VDC steal.
+ * VDC reads and writes occur at their respective bus phases. */
 bool theron_v1_native_loaded_tia_begin(TheronV1NativeLoadedTia *t,
     TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,unsigned master_per_cycle)
 {
@@ -8939,10 +8939,13 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
     TheronV1NativeLoadedTia *t,TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
     TheronV1HostAudioClockBridge *clock,uint64_t budget)
 {
-    if (!t || !t->active || t->phase>2u || t->mode>2u || !t->len || t->len>65536u ||
+    if (!t || !t->active || t->phase>2u || t->mode>3u || !t->len || t->len>65536u ||
         t->index>=t->len || (t->ratio!=3u && t->ratio!=12u) ||
         t->left>(uint64_t)(t->phase==0 ? 17u : t->phase==1 ? 6u : 1u)*t->ratio ||
         !b || !cpu || !clock ||
+        (t->mode==3u && (b->mpr[1]!=0xf8u || t->src<0x2000u ||
+            t->dst<0x2000u || (unsigned)t->src+t->len>0x4000u ||
+            (unsigned)t->dst+t->len>0x4000u)) ||
         memcmp(t->mpr,b->mpr,sizeof t->mpr) || cpu->pc!=t->cpu.pc ||
         cpu->a!=t->cpu.a || cpu->x!=t->cpu.x || cpu->y!=t->cpu.y ||
         cpu->p!=t->cpu.p || cpu->sp!=(uint8_t)(t->cpu.sp-(t->phase ? 3u : 0u)))
@@ -8964,7 +8967,7 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(t->src+t->index),&t->byte))
             return THERON_NATIVE_TIA_ERROR;
         /* The selected zero-size TII writes main RAM, with no VDC steal. */
-        t->phase=2; t->left=(t->mode==2u && t->dst==0x20a7u) ? 0u : t->ratio;
+        t->phase=2; t->left=((t->mode==2u && t->dst==0x20a7u) || t->mode==3u) ? 0u : t->ratio;
     } else if (t->phase==2) {
         if (t->mode==1u &&
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(t->src+(t->index&1u)),&t->byte))

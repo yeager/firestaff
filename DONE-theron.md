@@ -15907,3 +15907,15 @@ The CD handoff checks the sector against the saved source value and the
 regional selector. Original-program tests cover the direct and indexed
 paths, including the high bit of the source value and descriptor corruption.
 Interactive save and reload remain unverified.
+
+## Selected direct scene call and source validation
+
+The regional $4933/$4939 call now has a clocked RAM transfer and an
+instruction-owned inline helper. Original-media tests cover the helper
+and its stack. The scene-main outline accepts the selected startup frame.
+Source span comparisons preserve the cold bus validity checks without
+caching results.
+
+The scene-main outline's final 21-byte RAM transfer now uses the timed
+transfer owner. Focused original-media tests cover both clock speeds,
+frame crossings, deferred interrupt sampling and corrupted source code.

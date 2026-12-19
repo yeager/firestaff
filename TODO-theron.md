@@ -4023,3 +4023,17 @@ Connect its live $DE21 caller and verify a game-driven save and reload.
 
 The $DE21..$DEF8 source owner has focused capture-backed coverage. Continue
 $DEFB and establish the live gameplay call and save/reload path.
+
+## Continue the selected bitmap caller
+
+The regional pixel output, clipping loop and inline return have focused
+original-media coverage. Continue the direct $4933/$4939 call and its inline
+helper, then verify the strict JP and US replay boundaries. Reach a playable
+dungeon through the native frontend and verify keyboard and mouse movement,
+interactive saving and reloading.
+
+## Continue the selected sprite caller
+
+The selected scene outline returns to $494B/$4951. Continue the following
+mapper change and sprite call through their source-owned descriptor path,
+then establish the native dungeon input and game-driven save and reload.

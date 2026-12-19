@@ -352,6 +352,46 @@ static void presentation(const TheronV1NativeSceneMainSource *source,
 
 }
 
+/* The selected startup caller reaches the same outline through two far
+ * trampolines. Its inline list is read directly from the original track. */
+static void selected_startup_outline(const TheronV1NativeSceneMainSource *source,
+    TheronV1SceneColdMappedBus *bus,uint8_t *ram,uint8_t *cd,
+    const uint8_t startup[2048],const uint8_t caller[40],bool jp)
+{
+    memcpy(cd,startup,2048);
+    memcpy(cd+((jp?0x4933u:0x4939u)&8191u),caller,40);
+    memcpy(cd+8u*8192u+((jp?0xba4au:0xbacdu)&8191u),
+        source->outline_prefix,sizeof source->outline_prefix);
+    memcpy(cd+((jp?0x5981u:0x5983u)&8191u),source->outline_helper,sizeof source->outline_helper);
+    memcpy(cd+8u*8192u+((jp?0xba56u:0xbad9u)&8191u),
+        source->outline_reader,sizeof source->outline_reader);
+    memset(ram,0,8192);
+    bus->mpr[2]=0x68; bus->mpr[3]=0x74; bus->mpr[4]=0x75;
+    bus->mpr[5]=0x70; bus->mpr[6]=0x6b;
+    const uint8_t frame[]={
+        jp?0x35:0x3b,0x49,
+        jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+        jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+        jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+        jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+    memcpy(ram+0x1e5,frame,sizeof frame);
+    TheronV1ColdCpu initial={.pc=jp?0xba4a:0xbacd,.a=8,.sp=0xe4},c=initial;
+    unsigned n=0;
+    for (unsigned i=0;i<sizeof frame;i++) {
+        ram[0x1e5+i]^=1;
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_INVALID);
+        assert(!memcmp(&c,&initial,sizeof c));
+        ram[0x1e5+i]^=1;
+    }
+    for (unsigned i=0;i<80 && c.pc!=(jp?0xb8c3:0xb946);i++) {
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+        assert(n);
+    }
+    assert(c.pc==(jp?0xb8c3:0xb946) && c.sp==0xe1);
+    assert(ram[1]==(jp?0x35:0x3b) && ram[2]==0x49);
+    assert(ram[0xb1]==0x09 && ram[0xaf]==0x5f &&
+        ram[0xb0]==0x08 && ram[0xae]==0x1f);
+}
 /* Startup calls the same outline reader with a different inline list and
  * outer frame. Check the first real record and the authentic terminator. */
 static void startup_outline(const TheronV1NativeSceneMainSource *source,
@@ -464,6 +504,12 @@ static void test(const char *path,const char *md5,bool jp)
         startup_user/2048u*2352u+16u+startup_user%2048u;
     assert(startup_raw+sizeof startup<=(size_t)len);
     memcpy(startup,media+startup_raw,sizeof startup);
+    uint8_t selected_caller[40];
+    size_t caller_user=startup_user+((jp?0x4933u:0x4939u)&8191u);
+    size_t caller_raw=iso ? caller_user-(jp?224u:225u)*2048u :
+        caller_user/2048u*2352u+16u+caller_user%2048u;
+    assert(caller_raw+sizeof selected_caller<=(size_t)len);
+    memcpy(selected_caller,media+caller_raw,sizeof selected_caller);
     free(media);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
@@ -517,6 +563,7 @@ static void test(const char *path,const char *md5,bool jp)
     cd[0x50]^=1; bus.mpr[2]=0x68;
     presentation(&source,&bus,ram,cd,jp);
     startup_outline(&source,&bus,ram,cd,startup,jp);
+    selected_startup_outline(&source,&bus,ram,cd,startup,selected_caller,jp);
     free(ram); free(cd);
     printf("PASS %s main gate\n",jp ? "JP" : "US");
 }

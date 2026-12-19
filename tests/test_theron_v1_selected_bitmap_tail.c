@@ -1,4 +1,5 @@
 #include "theron_v1_selected_bitmap_tail.h"
+#include "theron_v1_selected_source_match.h"
 #include "theron_v1_scene_media_internal.h"
 #include <assert.h>
 #include <stdio.h>
@@ -50,6 +51,48 @@ static void run(const char *path,const char *md5,bool jp)
         ram[i]^=1; assert(!theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles));
         ram[i]^=1;
     }
+    /* Both code and stack comparisons must honor byte validity even
+     * when the backing bytes still match. No cached match may survive. */
+    TheronV1ColdMemoryValidity validity;
+    memset(&validity,0xff,sizeof validity);
+    bus.validity=&validity;
+    unsigned code_base=(jp?0xb95bu:0xb9deu)&8191u;
+    unsigned helper_base=(jp?0x59a3u:0x59a5u)&8191u;
+    for (unsigned i=0;i<54u;i++) {
+        unsigned index=8u*8192u+code_base+i;
+        validity.cd_known[index>>3]&=(uint8_t)~(1u<<(index&7u));
+        assert(!theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles));
+        validity.cd_known[index>>3]|=(uint8_t)(1u<<(index&7u));
+    }
+    for (unsigned i=0;i<21u;i++) {
+        unsigned index=helper_base+i;
+        validity.cd_known[index>>3]&=(uint8_t)~(1u<<(index&7u));
+        assert(!theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles));
+        validity.cd_known[index>>3]|=(uint8_t)(1u<<(index&7u));
+    }
+    for (unsigned i=0;i<30u;i++) {
+        unsigned index=0x1e2u+i;
+        validity.main_known[index>>3]&=(uint8_t)~(1u<<(index&7u));
+        assert(!theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles));
+        validity.main_known[index>>3]|=(uint8_t)(1u<<(index&7u));
+    }
+    /* An unrelated unknown byte does not invalidate this source. */
+    validity.cd_known[0]&=(uint8_t)~1u;
+    TheronV1ColdCpu probe=cpu;
+    assert(theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&probe,&cycles));
+    /* A source span crossing an MPR boundary uses the mapped bus. */
+    uint8_t span[16];
+    for (unsigned i=0;i<sizeof span;i++)
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0xbff8u+i),&span[i]));
+    assert(selected_source_matches(&bus,0xbff8u,span,sizeof span));
+    for (unsigned i=0;i<sizeof span;i++) {
+        unsigned index=i<8u ? 8u*8192u+8192u-8u+i : 3u*8192u+i-8u;
+        validity.cd_known[index>>3]&=(uint8_t)~(1u<<(index&7u));
+        assert(!selected_source_matches(&bus,0xbff8u,span,sizeof span));
+        validity.cd_known[index>>3]|=(uint8_t)(1u<<(index&7u));
+    }
+    assert(!selected_source_matches(&bus,0xfff8u,span,sizeof span));
+    bus.validity=NULL;
     /* Force the horizontal carry path, exercise its direct JSR helper,
      * then return to the pixel BSR boundary. */
     ram[0xad]=8; ram[0xb1]=1;

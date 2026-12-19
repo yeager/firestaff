@@ -1,3 +1,4 @@
+#include "theron_v1_selected_source_match.h"
 #include "theron_v1_selected_bitmap_prefix.h"
 #include "theron_v1_scene_media_internal.h"
 #include <string.h>
@@ -58,8 +59,7 @@ bool theron_v1_selected_bitmap_frame(TheronV1SceneColdMappedBus *b,bool jp)
       jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
       jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
       jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
-    for (unsigned i=0;i<sizeof expected;i++)
-        if (!eq(b,(uint16_t)(0x21e2u+i),expected[i])) return false;
+    if (!selected_source_matches(b,0x21e2u,expected,sizeof expected)) return false;
     return eq(b,0x4036u,jp?0x4a:0x50);
 }
 bool theron_v1_selected_bitmap_step(const TheronV1SelectedBitmapSource *s,

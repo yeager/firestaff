@@ -391,6 +391,33 @@ static bool run(const char *path,const char *md5,bool jp)
   b.remaining=0;
  }
  C(h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xeau);
+ /* The selected inline helper hands its real frame to scene-main.
+  * Exercise the public startup dispatch before the indirect JMP. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,(uint8_t[]){0xff,0xf8,0x68,0x74,0x75,0x70,0x6b,0},false));
+ memset(ram,0,8192);
+ const uint8_t c7frame[]={jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+   jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+   jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+   jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+ memcpy(ram+0x1e7,c7frame,sizeof c7frame);
+ ram[1]=jp?0x35:0x3b; ram[2]=0x49;
+ ram[3]=jp?0x56:0xd9; ram[4]=0xba;
+ ram[0x1e5]=0x34; ram[0x1e6]=0x12;
+ cd[0x36]=jp?0x4a:0x50;
+ C(theron_v1_startup_c7_prefix_read(raw,(size_t)len,md5,&b.startup_c7_source));
+ C(theron_v1_native_scene_main_read(raw,(size_t)len,md5,&b.game.scene_main_source));
+ b.game.bound=true; b.game.scene_main_enabled=true;
+ b.stage.stage2.host=h; b.phase=BOOT_LOADED; b.startup_ready=true;
+ b.startup_far_source.jp=jp; b.startup_c7_prefix_active=true;
+ b.startup_phase=START_C7_PREFIX; b.speed=THERON_CPU_CLOCK_HIGH;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0x59a0:0x59a2,.sp=0xe4};
+ routed=THERON_BOOT_BRIDGE_ERROR;
+ C(step_startup_scene(&b,&routed));
+ C(routed==THERON_BOOT_BRIDGE_STEP && b.startup_scene_active &&
+   !b.startup_c7_prefix_active && b.startup_phase==START_IDLE &&
+   b.startup_scene_sp==0xe6 && b.startup_scene_game.scene_main_active &&
+   h->cpu.pc==(jp?0xba56:0xbad9) && h->cpu.sp==0xe4 && b.remaining==21);
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

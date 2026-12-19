@@ -1,3 +1,4 @@
+#include "theron_v1_selected_source_match.h"
 #include "theron_v1_selected_pixel.h"
 #include "theron_v1_scene_media_internal.h"
 #include <string.h>
@@ -83,8 +84,7 @@ bool theron_v1_selected_pixel_step(const TheronV1SelectedPixelSource *s,
     case 0xba49: break;
     default: return false;
     }
-    for (unsigned i=0;i<len;i++)
-        if (!eq(b,(uint16_t)(cpu->pc+i),code[i])) return false;
+    if (!selected_source_matches(b,cpu->pc,code,len)) return false;
     TheronV1ColdCpu c=*cpu; uint8_t v=0;
 #define NEED(x) do { if (!(x)) return false; } while (0)
 #define ZR(a) NEED(zp(b,(uint8_t)(a),&v))

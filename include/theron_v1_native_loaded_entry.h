@@ -3,8 +3,10 @@
 #include "theron_v1_scene_cold_host.h"
 #include "theron_v1_host_audio_clock_bridge.h"
 
-/* Resumable device-clocked $372E TIA. Zero-initialize before first use.
- * A FRAME does not complete the instruction or permit IRQ sampling. */
+/* Resumable block transfer. Modes 0 and 1 alternate VDC destination and
+ * source respectively. Modes 2 and 3 increment both addresses, with mode 3
+ * restricted to main RAM. Zero-initialize before first use. A FRAME does
+ * not complete the instruction or permit IRQ sampling. */
 typedef struct {
     uint16_t src, dst;
     unsigned mode;

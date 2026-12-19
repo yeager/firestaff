@@ -478,6 +478,10 @@ static void check(const char *path,const char *md5,bool jp)
         memcpy(memory+caller+5u,prefix.caller,sizeof prefix.caller);
         memcpy(memory+child,prefix.child,sizeof prefix.child);
         memcpy(memory+map,prefix.mapper,sizeof prefix.mapper);
+        memcpy(memory+(jp?0xba4au:0xbacdu),prefix.direct,sizeof prefix.direct);
+        memcpy(memory+(jp?0x5981u:0x5983u),prefix.helper,sizeof prefix.helper);
+        assert(scene_media_copy_user(raw,(size_t)len,md5,base+((caller+15u)&8191u),
+            memory+caller+15u,4));
         const uint8_t frame[]={jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
             jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
             jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
@@ -524,12 +528,71 @@ static void check(const char *path,const char *md5,bool jp)
                 TheronV1StartupC7PrefixResult pr;
                 do {
                     pr=theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&cycles);
-                    if(pr==THERON_START_C7_FAR_BOUNDARY) break;
                     assert(pr==THERON_START_C7_STEP && cycles && ++steps<20);
-                } while(1);
-                assert(cpu.core.pc==caller+12u && cpu.core.sp==0xe6 && mpr[5]==0x70);
+                } while(cpu.core.pc!=caller+12u);
+                assert(cpu.core.sp==0xe6 && mpr[5]==0x70);
+                memory[jp?0xba4au:0xbacdu]^=1;
+                assert(theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&cycles)==THERON_START_C7_INVALID);
+                assert(cpu.core.pc==caller+12u && cpu.core.sp==0xe6);
+                memory[jp?0xba4au:0xbacdu]^=1;
+                assert(theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&cycles)==THERON_START_C7_STEP);
+                assert(cycles==7 && cpu.core.pc==(jp?0xba4au:0xbacdu) && cpu.core.sp==0xe4);
+                assert(memory[0x21e5]==(jp?0x35:0x3b) && memory[0x21e6]==0x49);
+                write_count=0;
+                /* TII is owned by the clocked transfer engine. Check its
+                 * handoff here; the mapped-bus test exercises its clocks. */
+                assert(theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&cycles)==THERON_START_C7_INVALID);
+                cpu.core.pc+=7;
+                assert(theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&cycles)==THERON_START_C7_STEP);
+                assert(cycles==4 && memory[0x20b7]==cpu.a);
+                assert(theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&cycles)==THERON_START_C7_DIRECT);
+                assert(cycles==7 && cpu.core.pc==(jp?0x5981u:0x5983u) && cpu.core.sp==0xe2);
+                assert(memory[0x21e3]==(jp?0x55:0xd8) && memory[0x21e4]==0xba);
+                memory[0x2001]=0x34; memory[0x2002]=0x12; write_count=0;
+                do {
+                    pr=theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&cycles);
+                    assert(pr!=THERON_START_C7_INVALID && cycles && ++steps<60);
+                } while(pr!=THERON_START_C7_INLINE);
+                assert(cpu.core.pc==(jp?0xba56u:0xbad9u) && cpu.core.sp==0xe4);
+                assert(memory[0x2001]==(jp?0x35:0x3b) && memory[0x2002]==0x49);
+                assert(memory[0x2003]==(jp?0x56:0xd9) && memory[0x2004]==0xba);
+                assert(memory[0x21e5]==0x34 && memory[0x21e6]==0x12);
             }
         }
+        /* The outline terminator returns to the selected caller. Its
+         * mapper changes MPR6 before the direct $C1DF call. */
+        uint16_t post=jp?0x494bu:0x4951u, post_map=jp?0x4505u:0x450bu;
+        memcpy(memory+post,prefix.post,sizeof prefix.post);
+        memcpy(memory+post_map,prefix.post_mapper,sizeof prefix.post_mapper);
+        memcpy(memory+0x21e7,frame,sizeof frame);
+        memory[0x2000]=0x68;
+        cpu=(TheronV1SystemIrq1Cpu){.core={.pc=post,.sp=0xe6,.p=2},.a=0};
+        mpr[2]=0x68; mpr[5]=0x70; mpr[6]=0x6b;
+        unsigned post_cycles=0;
+        for (unsigned j=0;j<sizeof prefix.post;j++) {
+            memory[post+j]^=1;
+            assert(theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&post_cycles)==THERON_START_C7_INVALID);
+            memory[post+j]^=1;
+        }
+        for (unsigned j=0;j<sizeof prefix.post_mapper;j++) {
+            memory[post_map+j]^=1;
+            assert(theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&post_cycles)==THERON_START_C7_INVALID);
+            memory[post_map+j]^=1;
+        }
+        for (unsigned j=0;j<sizeof frame;j++) {
+            memory[0x21e7+j]^=1;
+            assert(theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&post_cycles)==THERON_START_C7_INVALID);
+            memory[0x21e7+j]^=1;
+        }
+        const unsigned expected_cycles[]={2,7,3,3,2,4,5,4,4,7,7};
+        for (unsigned j=0;j<sizeof expected_cycles/sizeof expected_cycles[0];j++) {
+            TheronV1StartupC7PrefixResult result=theron_v1_startup_c7_prefix_step(
+                &prefix,&bus,&cpu,mpr,&post_cycles);
+            assert(result==(j==10?THERON_START_C7_SPRITE:THERON_START_C7_STEP));
+            assert(post_cycles==expected_cycles[j]);
+        }
+        assert(cpu.core.pc==0xc1df && cpu.core.sp==0xe4 && cpu.a==1 && mpr[6]==0x69);
+        assert(memory[0x21e5]==(jp?0x52:0x58) && memory[0x21e6]==0x49);
     }
     /* The selected slot's inline gateway has a saved Y and the
      * reference-exit frame below the caller. */

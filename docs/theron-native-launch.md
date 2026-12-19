@@ -1949,3 +1949,22 @@ The CD handoff checks the sector against the saved source value and the
 regional selector. Original-program tests cover the direct and indexed
 paths, including the high bit of the source value and descriptor corruption.
 Interactive save and reload remain unverified.
+
+## Native boundary diagnostics
+
+With `--debug`, a native execution boundary reports the CPU registers,
+all eight memory page registers and the next eight stack bytes when the
+main RAM mapping is available. Unknown bytes are printed as question marks.
+The diagnostic reads only main RAM and leaves device registers untouched.
+
+## Selected direct scene call
+
+The $4933/$4939 caller enters the regional $BA4A/$BACD routine. Its
+RAM-to-RAM TII drains on the shared clock, followed by the inline helper
+at $5981/$5983. The helper supplies the selected outline entry and retains
+the original far-call stack. The scene-main source adapter checks that
+stack before executing the outline.
+
+The outline's final RAM transfer runs on the shared device clock for 143 CPU
+cycles. Interrupt arbitration resumes after the transfer completes, including
+when the transfer crosses a host frame.

@@ -1,3 +1,4 @@
+#include "theron_v1_selected_source_match.h"
 #include "theron_v1_selected_bitmap_tail.h"
 #include <string.h>
 
@@ -38,8 +39,8 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
     static const uint8_t helper[]={0x18,0x65,0x01,0x85,0x03,0x90,0x02,0xe6,
         0x02,0xa5,0x02,0x85,0x04,0x68,0x85,0x01,0x68,0x85,0x02,0x6c,0x03,0x20};
     uint16_t base=s->jp?0xb95b:0xb9de, hp=s->jp?0x59a3:0x59a5;
-    for (unsigned i=0;i<sizeof code;i++) if (!eq(b,(uint16_t)(base+i),code[i])) return false;
-    for (unsigned i=0;i<sizeof helper;i++) if (!eq(b,(uint16_t)(hp+i),helper[i])) return false;
+    if (!selected_source_matches(b,base,code,sizeof code) ||
+        !selected_source_matches(b,hp,helper,sizeof helper)) return false;
     return true;
 }
 bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,

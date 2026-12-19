@@ -1,4 +1,5 @@
 #include "theron_v1_startup_far_entry.h"
+#include "theron_v1_startup_reference_far_frame.h"
 #include "theron_v1_startup_far_return.h"
 #include "theron_v1_scene_media_internal.h"
 #include <assert.h>
@@ -39,11 +40,36 @@ static void check(const char *path,const char *md5,bool jp)
  assert(scene_media_copy_user(raw,(size_t)len,md5,base+0x36u,memory+0x4036,1));
  assert(scene_media_copy_user(raw,(size_t)len,md5,base+((jp?0x5d9du:0x5d9fu)&8191u),
     memory+(jp?0x5d9du:0x5d9fu),5));
- free(raw);
+ /* Original terminator and caller instructions following the inline list. */
+ assert(scene_media_copy_user(raw,(size_t)len,md5,base+((jp?0x494au:0x4950u)&8191u),
+    memory+(jp?0x494a:0x4950),6));
  memory[0x2000]=0x68;
  word(0xf2,1,jp?0x4577:0x457d); word(0xf2,3,jp?0xcc94:0xcca7);
  word(0xf2,5,jp?0x4577:0x457d); word(0xf2,7,jp?0x4621:0x4627);
  memory[0x21fb]=0x69; word(0xf2,10,jp?0x4204:0x4207); word(0xf2,12,0x403f);
+ /* The outline return leaves the two selected far frames intact. */
+ uint8_t saved_stack[25]; memcpy(saved_stack,memory+0x21e7,sizeof saved_stack);
+ const uint8_t outline_frame[]={
+  jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+  jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+  jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+  jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+ memcpy(memory+0x21e7,outline_frame,sizeof outline_frame);
+ TheronV1HostCpuIrqBus outline_bus={.peek=peek,.read=peek,.write=write_byte};
+ assert(theron_v1_startup_selected_outline_return_frame(&outline_bus,0xe6,jp));
+ assert(!theron_v1_startup_selected_outline_return_frame(&outline_bus,0xe5,jp));
+ for (unsigned i=0xe7;i<=0xff;i++) {
+  memory[0x2100u|i]^=1;
+  assert(!theron_v1_startup_selected_outline_return_frame(&outline_bus,0xe6,jp));
+  memory[0x2100u|i]^=1;
+ }
+ for (unsigned i=0;i<6;i++) {
+  unsigned pc=(jp?0x494au:0x4950u)+i; memory[pc]^=1;
+  assert(!theron_v1_startup_selected_outline_return_frame(&outline_bus,0xe6,jp));
+  memory[pc]^=1;
+ }
+ memcpy(memory+0x21e7,saved_stack,sizeof saved_stack);
+ free(raw);
  uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x69,0x6a,0x6a,0};
  TheronV1HostCpuIrqBus bus={.peek=peek,.read=peek,.write=write_byte};
  TheronV1SystemIrq1Cpu cpu={.core={.pc=caller,.sp=0xf2,.p=0},.a=0x22,.x=0x33,.y=0x44};

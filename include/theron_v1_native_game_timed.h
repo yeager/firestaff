@@ -1,6 +1,7 @@
 #ifndef THERON_V1_NATIVE_GAME_TIMED_H
 #define THERON_V1_NATIVE_GAME_TIMED_H
 #include "theron_v1_cold_stage2_timed.h"
+#include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_reset_irq.h"
 #include "theron_v1_native_game_raster.h"
 #include "theron_v1_native_game_palette.h"
@@ -79,6 +80,8 @@ typedef struct {
     uint16_t scene_main_resume_pc;
     uint8_t scene_main_resume_sp;
     bool scene_main_enabled,scene_main_active,scene_main_waiting;
+    /* RAM-to-RAM outline TII; remains active across host frames. */
+    TheronV1NativeLoadedTia scene_tii;
     TheronV1NativeScenePreludeSource scene_prelude_source;
     uint64_t scene_prelude_remaining;
     bool scene_prelude_enabled,scene_prelude_active,scene_prelude_call;

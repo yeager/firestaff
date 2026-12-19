@@ -55,4 +55,20 @@ static inline bool theron_v1_startup_selected_c7_frame(
             return false;
     return theron_v1_startup_selected_slot_far_frame(b,sp,depth+7u,jp);
 }
+/* The outline consumes its inline JSR and restores the selected C7
+ * caller frame before jumping past the $FF terminator. */
+static inline bool theron_v1_startup_selected_outline_return_frame(
+    const TheronV1HostCpuIrqBus *b,uint8_t sp,bool jp)
+{
+    if (!b || !b->peek || sp!=0xe6u) return false;
+    const uint8_t top[]={jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7};
+    for (unsigned i=0;i<sizeof top;i++)
+        if (b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+1u+i)))!=top[i])
+            return false;
+    const uint8_t code[]={0xff,0xa9,0x01,0x20,jp?0x05:0x0b,0x45};
+    uint16_t pc=jp?0x494au:0x4950u;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (b->peek(b->context,(uint16_t)(pc+i))!=code[i]) return false;
+    return theron_v1_startup_selected_c7_frame(b,sp,5u,jp);
+}
 #endif

@@ -249,6 +249,19 @@ static TheronV1BootBridgeResult boundary(TheronV1NativeBootBridge *b,uint16_t ve
             "p=%02x mpr3=%02x mpr6=%02x irq=%u ram-graphics=%u vector=%04x\n",
             b->phase,b->startup_phase,h->cpu.pc,h->cpu.sp,h->cpu.p,h->bus.mpr[3],
             h->bus.mpr[6],b->irq_active,b->ram_graphics,vector);
+        fprintf(stderr,"WORLD bridge registers a=%02x x=%02x y=%02x mpr=",
+            h->cpu.a,h->cpu.x,h->cpu.y);
+        for (unsigned i=0;i<8;i++) fprintf(stderr,"%02x%s",h->bus.mpr[i],i==7?"":" ");
+        fputs(" stack=",stderr);
+        for (unsigned i=1;i<=8;i++) {
+            uint8_t v=0;
+            uint16_t address=(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+i));
+            if (h->bus.mpr[1]==0xf8u &&
+                theron_v1_scene_cold_bus_read(&b->stage.runtime.host.bus,address,&v))
+                fprintf(stderr,"%02x%s",v,i==8?"":" ");
+            else fprintf(stderr,"??%s",i==8?"":" ");
+        }
+        fputc('\n',stderr);
     }
     b->boundary=true; b->vector=vector; return THERON_BOOT_BRIDGE_BOUNDARY;
 }
@@ -1054,12 +1067,39 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
     uint8_t previous=h->cpu.p; unsigned cycles=0;
     switch (b->startup_phase) {
     case START_C7_PREFIX: {
+        if (h->cpu.pc==(b->startup_far_source.jp?0xba4au:0xbacdu)) {
+            if (!theron_v1_startup_c7_transfer_begin(&b->tia,&b->startup_c7_source,
+                    &h->bus,&h->cpu,b->speed==THERON_CPU_CLOCK_HIGH?3u:12u))
+                goto invalid;
+            *out=THERON_BOOT_BRIDGE_STEP; return true;
+        }
         TheronV1StartupC7PrefixResult r=theron_v1_startup_c7_prefix_step(
             &b->startup_c7_source,&io,&c,h->bus.mpr,&cycles);
-        if (r==THERON_START_C7_INVALID || r==THERON_START_C7_FAR_BOUNDARY) goto invalid;
-        if (r==THERON_START_C7_BITMAP ||
-            c.core.pc==(b->startup_far_source.jp?0x4933u:0x4939u)) {
+        if (r==THERON_START_C7_INVALID) goto invalid;
+        if (r==THERON_START_C7_BITMAP || r==THERON_START_C7_SPRITE) {
             b->startup_c7_prefix_active=false; b->startup_phase=START_IDLE;
+        } else if (r==THERON_START_C7_INLINE) {
+            TheronV1NativeGameTimed *g=&b->game;
+            bool ok=g->bound && !g->faulted && g->scene_main_enabled &&
+                !g->irq.entered && !g->scene_main_active && !g->scene_main_waiting &&
+                !g->scene_init_active && !g->scene_phase && !g->scene_prelude_active &&
+                !g->scene_prelude_call && !g->scene_prelude_remaining &&
+                !g->colors_active && !g->colors_remaining &&
+                !b->stage.stage2.service_wait && !b->stage.stage2.pending_master &&
+                c.core.sp==0xe4u && h->bus.mpr[6]==0x6bu &&
+                theron_v1_native_scene_main_owns(&g->scene_main_source,&h->bus,c.core.pc);
+            if (!ok) goto invalid;
+            b->startup_c7_prefix_active=false; b->startup_phase=START_IDLE;
+            b->startup_scene_game=*g;
+            b->startup_scene_game.service_pending=false;
+            b->startup_scene_game.display_done=false;
+            b->startup_scene_game.palette_done=false;
+            b->startup_scene_game.scene_main_active=true;
+            b->startup_scene_game.previous_p=previous;
+            /* The inline helper consumed the caller JSR, retaining the
+             * selected far frame below the saved zero-page pointer. */
+            b->startup_scene_sp=0xe6u;
+            b->startup_scene_active=true;
         }
         break;
     }
@@ -1446,6 +1486,24 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
              h->cpu.pc==(b->startup_far_source.jp?0xcdf2u:0xce05u))) {
             b->previous=sg->previous_p;
             b->startup_scene_active=false;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_STEP &&
+            h->cpu.pc==(b->startup_far_source.jp?0x494bu:0x4951u) &&
+            b->startup_scene_sp==0xe6u && h->cpu.sp==0xe6u &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6bu &&
+            !sg->scene_prelude_remaining && !sg->irq.entered &&
+            sg->scene_main_waiting && sg->scene_main_resume_pc==h->cpu.pc &&
+            sg->scene_main_resume_sp==h->cpu.sp && !t->pending_master &&
+            !t->service_wait) {
+            StartupBus ctx={&h->bus,false};
+            TheronV1HostCpuIrqBus io={.context=&ctx,.peek=startup_read};
+            if (!theron_v1_startup_selected_outline_return_frame(
+                    &io,h->cpu.sp,b->startup_far_source.jp) || ctx.failed)
+                return boundary(b,0);
+            b->previous=sg->previous_p;
+            b->startup_scene_active=false;
+            b->startup_c7_prefix_active=true;
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (r==THERON_NATIVE_GAME_TIMED_STEP &&

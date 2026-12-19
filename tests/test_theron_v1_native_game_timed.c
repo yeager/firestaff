@@ -674,6 +674,57 @@ int main(int argc,char **argv)
     TheronV1NativeSceneMainSource invalid_main={0};
     assert(!theron_v1_native_game_timed_enable_scene_main(&game,&invalid_main));
     assert(theron_v1_native_game_timed_enable_scene_main(&game,&main_gate));
+    /* Exercise the real outline-end TII through the timed game owner.
+     * The selected source is main RAM and the operation may cross frames. */
+    for (unsigned low=0;low<2;low++) {
+        TheronV1CpuClockSpeed speed_mode=low ? THERON_CPU_CLOCK_LOW : THERON_CPU_CLOCK_HIGH;
+        TheronV1NativeGameTimed saved_game=game;
+        TheronV1ColdCpu saved_cpu=host->cpu;
+        uint8_t saved_ram[8192],saved_mpr5=host->bus.mpr[5];
+        memcpy(saved_ram,ram,sizeof saved_ram);
+        uint16_t pc=jp ? 0xbab4u : 0xbb37u, src=jp ? 0x2f2cu : 0x2f09u;
+        host->bus.mpr[5]=0x70;
+        project(&host->bus,t2,n2,jp,iso,0x70,pc,11,5);
+        for (unsigned j=0;j<21;j++) {
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(src+j),(uint8_t)(0x40u+j)));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x20a7u+j),0));
+        }
+        host->cpu=(TheronV1ColdCpu){.pc=pc,.p=4,.sp=0xe0,.a=0x31,.x=0x42,.y=0x53};
+        game.scene_main_active=true;
+        unsigned samples=main_samples;
+        uint64_t start=timed->audio->line->master.elapsed_master;
+        uint16_t vector=0;
+        assert(theron_v1_native_game_timed_step(&game,speed_mode,8,&vector)==
+            THERON_NATIVE_GAME_TIMED_STEP);
+        assert(game.scene_tii.active && main_samples==samples+1 && host->cpu.pc==pc);
+        for (unsigned i=0;game.scene_tii.active && i<10000;i++) {
+            TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+                &game,speed_mode,8,&vector);
+            assert(r==THERON_NATIVE_GAME_TIMED_STEP || r==THERON_NATIVE_GAME_TIMED_FRAME);
+            if (r==THERON_NATIVE_GAME_TIMED_FRAME)
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+            while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        }
+        assert(!game.scene_tii.active && main_samples==samples+1);
+        assert(timed->audio->line->master.elapsed_master-start==143u*(low ? 12u : 3u));
+        assert(host->cpu.pc==pc+7u && host->cpu.sp==0xe0 && host->cpu.p==4 &&
+            host->cpu.a==0x31 && host->cpu.x==0x42 && host->cpu.y==0x53);
+        for (unsigned j=0;j<21;j++) {
+            uint8_t v=0;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(0x20a7u+j),&v));
+            assert(v==(uint8_t)(0x40u+j));
+        }
+        host->cpu.pc=pc;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,pc,0));
+        assert(theron_v1_native_game_timed_step(&game,speed_mode,8,&vector)==
+            THERON_NATIVE_GAME_TIMED_FAILED);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,pc,main_gate.outline_end[0]));
+        memcpy(ram,saved_ram,sizeof saved_ram);
+        host->bus.mpr[5]=saved_mpr5;
+        host->cpu=saved_cpu;
+        game=saved_game;
+    }
     uint8_t saved_main_ram[8192];
     memcpy(saved_main_ram,ram,sizeof saved_main_ram);
     TheronV1NativeMainInitSource init={0},bad_init={0};

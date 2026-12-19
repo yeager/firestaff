@@ -1,6 +1,7 @@
 #include "theron_v1_selected_bitmap_prefix.h"
 #include "theron_v1_selected_rect_address.h"
 #include "theron_v1_selected_pixel.h"
+#include "theron_v1_startup_c7_prefix.h"
 #include "theron_v1_vdc_device.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
@@ -94,6 +95,19 @@ static bool check_timed(TheronV1SelectedPixelSource *source,
         cpu.pc=(uint16_t)((read?0xb9c5u:0xb9bcu)+(jp?0u:0x83u)); cpu.sp=0xdd;
         ram[0xb4]=0x12; ram[0xb5]=0x34;
         TheronV1NativeLoadedTia t={0};
+        /* Reject altered instructions and caller state before clock or bus effects. */
+        size_t code=8u*8192u+(cpu.pc&8191u);
+        uint64_t before=line.master.elapsed_master;
+        for (unsigned j=0;j<7;j++) {
+            bus->storage.cd_ram[code+j]^=1u;
+            bool accepted=theron_v1_selected_pixel_transfer_begin(&t,source,bus,&cpu,ratio);
+            bus->storage.cd_ram[code+j]^=1u;
+            if (accepted || t.active || line.master.elapsed_master!=before) return false;
+        }
+        ram[0x1de]^=1u;
+        bool accepted=theron_v1_selected_pixel_transfer_begin(&t,source,bus,&cpu,ratio);
+        ram[0x1de]^=1u;
+        if (accepted || t.active) return false;
         if (!theron_v1_selected_pixel_transfer_begin(&t,source,bus,&cpu,ratio)) return false;
         while (t.active) {
             TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(&t,bus,&cpu,&clock,32);
@@ -111,6 +125,54 @@ static bool check_timed(TheronV1SelectedPixelSource *source,
             return false;
         if (read) { if (memcmp(ram+0x62,dev.bytes,32)) return false; }
         else if (dev.bytes[0]!=0x12 || dev.bytes[1]!=0x34) return false;
+    }
+    return frames>0;
+}
+static bool check_c7_transfer(const uint8_t *track,size_t n,const char *md5,bool jp,
+    TheronV1SceneColdMappedBus *bus,uint8_t *ram)
+{
+    TheronV1StartupC7PrefixSource source={0};
+    if (!theron_v1_startup_c7_prefix_read(track,n,md5,&source)) return false;
+    TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+    TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+    Theron_V1_VdcDevice vdc;
+    uint8_t control=0;
+    theron_v1_vdc_device_init(&vdc);
+    if (!theron_v1_vdc_display_frame_begin(&display,&vdc) ||
+        !theron_v1_adpcm_schedule_init(&audio,44100) ||
+        !theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan_timed,NULL) ||
+        !theron_v1_host_audio_clock_bind(&clock,&line,&audio)) return false;
+    uint64_t used=0, pre=262u*1365u-30u;
+    if (theron_v1_host_audio_clock_advance(&clock,pre,1000,&used)!=THERON_V1_CLOCK_BRIDGE_ADVANCED ||
+        used!=pre) return false;
+    put(ram,0x1e5,jp?0x4935:0x493b);
+    /* Outer selected frame at $21E7..$21FF was established by run(). */
+    uint8_t expected[21];
+    for (unsigned i=0;i<21;i++) expected[i]=ram[0xa7+i]=(uint8_t)(0x50u+i);
+    unsigned frames=0;
+    for (unsigned ratio=3;ratio<=12;ratio+=9) {
+        TheronV1ColdCpu cpu={jp?0xba4a:0xbacd,0x55,0x12,0x34,1,0xe4};
+        TheronV1NativeLoadedTia t={0};
+        bus->mpr[5]=0x70;
+        put(ram,0x1e5,jp?0x4935:0x493b);
+        ram[0x1e5]^=1;
+        if (theron_v1_startup_c7_transfer_begin(&t,&source,bus,&cpu,ratio)) return false;
+        ram[0x1e5]^=1;
+        if (!theron_v1_startup_c7_transfer_begin(&t,&source,bus,&cpu,ratio)) return false;
+        uint64_t start=line.master.elapsed_master;
+        while (t.active) {
+            TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(&t,bus,&cpu,&clock,32);
+            if (r==THERON_NATIVE_TIA_ERROR) return false;
+            if (r==THERON_NATIVE_TIA_FRAME) {
+                ++frames;
+                if (!theron_v1_host_audio_clock_next_frame(&clock)) return false;
+                int16_t samples[512];
+                while (audio.pending) if (!theron_v1_adpcm_schedule_mix(&audio,samples,256)) return false;
+            }
+        }
+        if (line.master.elapsed_master!=start+143u*ratio || cpu.pc!=(jp?0xba51u:0xbad4u) ||
+            cpu.sp!=0xe4 || cpu.a!=0x55 || cpu.x!=0x12 || cpu.y!=0x34 ||
+            memcmp(ram+(jp?0xf2cu:0xf09u),expected,21)) return false;
     }
     return frames>0;
 }
@@ -148,6 +210,10 @@ static bool run(const char *path,const char *md5,bool jp)
     put(ram,0x1fc,jp?0x4204:0x4207); put(ram,0x1fe,0x403f);
     ram[1]=0x34; ram[2]=0x12;
     for (unsigned i=0;i<21;i++) ram[0xa7+i]=(uint8_t)(i+0x40);
+    CHECK(check_c7_transfer(track,(size_t)n,md5,jp,&bus,ram));
+    for (unsigned i=0;i<21;i++) ram[0xa7+i]=(uint8_t)(i+0x40);
+    put(ram,0x1e2,jp?0x4621:0x4627); ram[0x1e4]=0x6b;
+    put(ram,0x1e5,jp?0x492b:0x4931);
     TheronV1ColdCpu cpu={jp?0xb920:0xb9a3,8,0x13,8,0,0xdf};
     unsigned cycles=0;
     for (unsigned i=0x1e2;i<=0x1fe;i++) {

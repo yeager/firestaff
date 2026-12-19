@@ -773,6 +773,38 @@ static int joy_step(TheronV1NativeGameTimed *g,TheronV1CpuClockSpeed speed,uint6
     return g->joy_remaining ? 0 : (int)g->joy_boundary;
 }
 
+/* The outline's final TII copies the live pixel buffer back to $20A7.
+ * Its destination is ordinary main RAM, so there is no VDC steal. */
+static bool scene_outline_tii_begin(TheronV1NativeGameTimed *g,
+    TheronV1CpuClockSpeed speed)
+{
+    TheronV1ColdStage2Timed *t=g->timed;
+    TheronV1SceneColdMappedBus *b=&t->host->bus;
+    const TheronV1ColdCpu *cpu=&t->host->cpu;
+    const TheronV1NativeSceneMainSource *s=&g->scene_main_source;
+    uint16_t pc=s->display_pc==0x4222u ? 0xbab4u : 0xbb37u;
+    uint16_t src=s->display_pc==0x4222u ? 0x2f2cu : 0x2f09u;
+    if (g->scene_tii.active || !g->scene_main_active || cpu->pc!=pc ||
+        (cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[5]!=0x70u ||
+        !theron_v1_native_scene_main_owns(s,b,pc) ||
+        s->outline_end[0]!=0x73u || s->outline_end[1]!=(uint8_t)src ||
+        s->outline_end[2]!=0x2fu || s->outline_end[3]!=0xa7u ||
+        s->outline_end[4]!=0x20u || s->outline_end[5]!=0x15u ||
+        s->outline_end[6]!=0) return false;
+    uint8_t v;
+    for (unsigned j=0;j<sizeof s->outline_end;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(pc+j),&v) ||
+            v!=s->outline_end[j]) return false;
+    for (unsigned j=0;j<21;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(src+j),&v)) return false;
+    g->scene_tii=(TheronV1NativeLoadedTia){.src=src,.dst=0x20a7u,.mode=3,
+        .len=21,.ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u,
+        .left=17u*(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u),
+        .cpu=*cpu,.active=true};
+    memcpy(g->scene_tii.mpr,b->mpr,sizeof g->scene_tii.mpr);
+    return true;
+}
+
 TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1NativeGameTimed *g,TheronV1CpuClockSpeed speed,uint64_t budget,uint16_t *vector)
 {
@@ -783,6 +815,18 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1ColdStage2Timed *t=g->timed;
     TheronV1ColdCpu *cpu=&t->host->cpu;
     if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
+    /* A block transfer is indivisible to IRQ arbitration, even when its
+     * device clocks cross a host frame. */
+    if (g->scene_tii.active) {
+        if (!g->scene_main_active || g->irq.entered ||
+            g->scene_tii.ratio!=(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u)) goto fault;
+        TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(
+            &g->scene_tii,&t->host->bus,cpu,t->audio,budget);
+        if (r==THERON_NATIVE_TIA_ERROR) goto fault;
+        if (r==THERON_NATIVE_TIA_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==THERON_NATIVE_TIA_DONE) g->previous_p=cpu->p;
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->scene_prelude_remaining) {
         uint64_t used=0;
         TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
@@ -1276,6 +1320,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         return THERON_NATIVE_GAME_TIMED_STEP;
     }
     if (g->scene_main_active) {
+        if (cpu->pc==(g->scene_main_source.display_pc==0x4222u ? 0xbab4u : 0xbb37u)) {
+            if (!scene_outline_tii_begin(g,speed)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         unsigned limit=(cpu->pc==0xba4au || cpu->pc==0xbacdu ||
             cpu->pc==0xbab4u || cpu->pc==0xbb37u) ? 143u :

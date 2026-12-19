@@ -184,6 +184,33 @@ static bool matches(TheronV1SceneColdMappedBus *b,uint16_t pc,const uint8_t *p,s
     }
     return true;
 }
+/* The startup caller retains the selected far gateway and its reverse
+ * trampoline. depth is the number of bytes above the raw $4621/$4627. */
+static bool startup_outline_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
+    unsigned depth,bool jp)
+{
+    const uint8_t frame[]={
+        jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+        jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+        jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+        jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+    uint8_t v;
+    if (b->mpr[6]!=0x6bu || !rd(b,0x4036,&v) || v!=(jp?0x4au:0x50u))
+        return false;
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+depth+1u+i)),&v) ||
+            v!=frame[i]) return false;
+    const uint8_t caller[]={0x20,jp?0x4a:0xcd,0xba};
+    return matches(b,jp?0x4933u:0x4939u,caller,sizeof caller);
+}
+static bool startup_outline_word(TheronV1SceneColdMappedBus *b,uint8_t sp,
+    unsigned depth,uint16_t word)
+{
+    uint8_t lo,hi;
+    return rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+depth+1u)),&lo) &&
+        rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+depth+2u)),&hi) &&
+        (uint16_t)(lo|((unsigned)hi<<8))==word;
+}
 static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
 {
     if (!wr(b,(uint16_t)(0x2100u|c->sp),v)) return false;
@@ -755,7 +782,9 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
         NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
              rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi));
         uint16_t ret=(uint16_t)(lo|((unsigned)hi<<8));
-        if (ret!=main_ret) {
+        if (ret==(jp?0x4935u:0x493bu)) {
+            NEED(startup_outline_frame(b,c.sp,2u,jp));
+        } else if (ret!=main_ret) {
             NEED(ret==0x4177u && b->mpr[3]==0x69 && b->mpr[4]==0x6a && b->mpr[6]==0x69);
             NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+3u)),&lo) &&
                  rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+4u)),&hi) &&
@@ -794,7 +823,10 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
             NEED((uint16_t)(a|((unsigned)d<<8))==(uint16_t)(resume-1u));
             uint16_t outer=(uint16_t)(e|((unsigned)f<<8));
             bool jp=s->display_pc==0x4222u;
-            if (outer!=(jp ? 0x4dd2u : 0x4dd1u)) {
+            if (outer==(jp?0x4935u:0x493bu)) {
+                NEED(startup_outline_word(b,c.sp,2u,outer) &&
+                     startup_outline_frame(b,c.sp,4u,jp));
+            } else if (outer!=(jp ? 0x4dd2u : 0x4dd1u)) {
                 NEED(outer==0x4177u && b->mpr[3]==0x69 && b->mpr[4]==0x6a && b->mpr[6]==0x69);
                 NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+5u)),&a) &&
                      rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+6u)),&d) &&
@@ -1142,7 +1174,12 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
         NEED(rd(b,0x2001,&lo) && rd(b,0x2002,&hi));
         uint16_t outer=(uint16_t)(lo|((unsigned)hi<<8));
         bool jp=s->display_pc==0x4222u;
-        if (outer!=(jp?0x4dd2u:0x4dd1u)) {
+        if (outer==(jp?0x4935u:0x493bu)) {
+            /* The reader saves the previous $01/$02 on the stack. PHY
+             * temporarily adds one byte immediately before the surface JSR. */
+            unsigned saved=c.pc==base+27u ? 3u : 2u;
+            NEED(startup_outline_frame(b,c.sp,saved,jp));
+        } else if (outer!=(jp?0x4dd2u:0x4dd1u)) {
             NEED(outer==0x4177u && b->mpr[3]==0x69 && b->mpr[4]==0x6a && b->mpr[6]==0x69);
             if (c.pc==base) {
                 /* The helper saved the previous $01/$02 above the caller. */
