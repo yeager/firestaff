@@ -1462,6 +1462,10 @@ int csb_v1_runtime_take_f0388_clear_acting(
  * dungeon mirror record.  The record retains the encoded source
  * vital/stat/skill fields and C026 portrait.  This is deliberately not the
  * DM1 candidate model: it writes CSB's complete 20-row skill state. */
+int csb_v1_runtime_stage_mirror_nonweapon_objects(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
+int csb_v1_runtime_commit_mirror_nonweapon_objects(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
 int csb_v1_runtime_append_mirror_candidate_source_compat(
     CSB_V1_RuntimeProfile *profile,
     const struct ChampionState_Compat *source_record);

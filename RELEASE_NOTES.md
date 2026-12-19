@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Stage supported CSB mirror possessions and transfer them on confirmation.
+
 - Correct F31 music selection for CSB Prison versus CSB Game.
 
 - Correct CSB stair transitions when a creature group occupies the destination stair.

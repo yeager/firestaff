@@ -1,3 +1,11 @@
+## CSB mirror possession staging (2026-12-19)
+
+F0280 stages source-cell scrolls, potions, containers and junk in the
+candidate inventory. F0282 unlinks them on confirmation and leaves the
+source chain intact on cancellation. Other object families remain outside
+this implementation. Focused transfer, cancellation and invalid-chain tests
+passed on trv2. Original-media interaction remains unverified.
+
 ## CSB F31 dungeon music selection (2026-12-19)
 
 F0743 reads the loaded DungeonID rather than treating every F31 dungeon as

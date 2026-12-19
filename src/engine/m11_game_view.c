@@ -48066,6 +48066,8 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
     M11_GameViewState* state, int champion_index)
 {
     CSB_V1_BootProfile* profile;
+    CSB_V1_PartyState previous_party;
+    int previous_party_valid;
 
     if (!state || !m11_source_is_csb(state) || !state->csbBootProfile ||
         champion_index < 0 || champion_index >= CHAMPION_MAX_PARTY ||
@@ -48080,6 +48082,10 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
         profile->runtime.party_state.ChampionCount != champion_index) {
         return 0;
     }
+    previous_party_valid = csb_v1_runtime_get_party_state(
+        &profile->runtime, &previous_party) >= 0;
+    if (!previous_party_valid)
+        csb_v1_character_init_default(&previous_party);
     if (csb_v1_runtime_append_mirror_candidate_source_compat(
             &profile->runtime,
             &state->world.party.champions[champion_index]) != 0) {
@@ -48088,7 +48094,14 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
     /* F0280 sets G0299 when the candidate is appended, before F0355
      * opens that champion's inventory. F0331 must exclude this ordinal. */
     if (csb_v1_runtime_set_candidate_champion_ordinal(
-            &profile->runtime, champion_index + 1) != 0) return 0;
+            &profile->runtime, champion_index + 1) != 0 ||
+        !csb_v1_runtime_stage_mirror_nonweapon_objects(
+            &profile->runtime, champion_index)) {
+        (void)csb_v1_runtime_set_candidate_champion_ordinal(&profile->runtime, 0);
+        (void)csb_v1_runtime_set_party_state(&profile->runtime, &previous_party);
+        profile->runtime.party_state_valid = previous_party_valid;
+        return 0;
+    }
     m11_sync_csb_state_from_boot_profile(state, profile);
     return state->world.party.championCount == champion_index + 1 &&
            state->world.party.champions[champion_index].present;
@@ -50699,6 +50712,8 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
          * Do the native mutation before retiring the matching presentation
          * receipt, and fail closed if its live front square is stale. */
         if (!profile ||
+            !csb_v1_runtime_commit_mirror_nonweapon_objects(
+                &profile->runtime, championIndex) ||
             !csb_v1_runtime_disable_front_mirror_sensor_source_compat(
                 &profile->runtime)) {
             m11_set_status(state, "MIRROR", "CSB SOURCE SENSOR STALE");
