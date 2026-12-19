@@ -9239,3 +9239,4 @@ does not switch to a neighboring copy.
 
 - CSB: reject out-of-range FM Towns animation palette indices in the inspection parser.
 - CSB: select wall ornaments with the native Amiga and Atari arithmetic widths.
+- CSB: preserve the F31 inventory eye before interaction and correct swoosh palette timing.

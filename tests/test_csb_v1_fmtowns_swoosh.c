@@ -23,13 +23,20 @@ static int test_timing_and_pcm(void)
     }
     { const uint8_t input[] = {128, 255}; int8_t output[2];
       CHECK(!csb_v1_fmtowns_swoosh_signed_pcm(input, 2, output, 1)); }
-    for (i = 1; i < 19; ++i) CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 1) == 0);
-    CHECK(s.palette_step == 0 && s.palette_rgb6[1][0] == 0);
-    CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 0) == CSB_FMTOWNS_SWOOSH_START_AUDIO);
-    CHECK(s.palette_step == 5 && s.palette_rgb6[5][0] == 63 && s.palette_rgb6[6][0] == 0);
-    for (i = 0; i < 4; ++i) CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 0) == 0);
-    /* ANIMTOWN.C G8170_SWOOSH9: these entries persist in
-     * G8171_SWOOSH10. Check all channels of the native RGB6 palette. */
+    /* SWSH.C F2255/F1374/F0022: 20 initial blanks, then
+     * palette steps at the cumulative delay+1 boundaries. */
+    {
+        static const unsigned at[] = {20, 21, 22, 24, 26, 29, 32, 35, 38, 40};
+        int step = 0;
+        for (i = 1; i <= 40; ++i) {
+            int event = csb_v1_fmtowns_swoosh_vbl(&s, 1);
+            if (step < 10 && i == at[step]) ++step;
+            CHECK(event == (i == 20 ? CSB_FMTOWNS_SWOOSH_START_AUDIO : 0));
+            CHECK(s.palette_step == step);
+            CHECK(!s.sound_wait_finished);
+        }
+    }
+    /* ANIMTOWN.C G8170/G8171 entries persist in the final palette. */
     for (unsigned c = 0; c < 3; ++c) {
         CHECK(s.palette_rgb6[11][c] == 63);
         CHECK(s.palette_rgb6[12][c] == 47);
@@ -37,6 +44,7 @@ static int test_timing_and_pcm(void)
     }
     CHECK(s.palette_step == 10 && s.palette_rgb6[8][0] == 0 &&
           s.palette_rgb6[15][0] == 63 && s.palette_rgb6[15][2] == 0);
+    CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 0) == 0);
     for (i = 0; i < 300; ++i) CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 0) == 0);
     CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 1) == 0);
     for (i = 0; i < 119; ++i) CHECK(csb_v1_fmtowns_swoosh_vbl(&s, 1) == 0);

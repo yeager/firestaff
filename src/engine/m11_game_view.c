@@ -7469,9 +7469,9 @@ int m11_csb_draw_amiga_message_area(const M11_FontState *font,
     return 1;
 }
 
-/* dm1EyeLookingIcon also records the Atari F0353 release blit while C017
+/* dm1EyeLookingIcon also records the native F0353 release blit while C017
  * remains on the source viewport. Other owners use -1, 0 and 1. */
-enum { M11_CSB_ST_EYE_RELEASED = 2 };
+enum { M11_CSB_NATIVE_EYE_RELEASED = 2 };
 
 static int m11_csb_present_atari_st_runtime_hud(
     M11_GameViewState *state, unsigned char *framebuffer,
@@ -7572,7 +7572,7 @@ static int m11_csb_present_atari_st_runtime_hud(
          * DEFS.H notes that C202 differs from the C017 eye by one pixel.
          * Retain the release blit until the next inventory toggle. */
         if (state->v1EyePressActive ||
-            state->dm1EyeLookingIcon == M11_CSB_ST_EYE_RELEASED) {
+            state->dm1EyeLookingIcon == M11_CSB_NATIVE_EYE_RELEASED) {
             CSB_V1_CSBWinInventoryIconMaterial0232 eye;
             const uint8_t *atlas = NULL;
             int width = 0, height = 0;
@@ -13390,8 +13390,12 @@ static void m11_draw_csb_fmtowns_eye_button(
             }
         }
     }
-    (void)m11_draw_dm_object_icon_index(state, fb, width, height,
-        state->v1EyePressActive ? 203 : 202, vx + face[1].x, vy + face[1].y, 0);
+    /* F0355 expands C017 directly. C202 differs by one pixel from
+     * its embedded eye and belongs to F0353, after an actual release. */
+    if (state->v1EyePressActive ||
+        state->dm1EyeLookingIcon == M11_CSB_NATIVE_EYE_RELEASED)
+        (void)m11_draw_dm_object_icon_index(state, fb, width, height,
+            state->v1EyePressActive ? 203 : 202, vx + face[1].x, vy + face[1].y, 0);
 }
 
 /* PANEL.C F0355 draws all thirty F0291 slots after expanding C017
@@ -22822,7 +22826,7 @@ static void m11_csb_advance_fmtowns_swoosh(M11_GameViewState *state,
          * duration on the same VBlank clock instead of waiting for SDL. */
         int drained = state->csbFmtownsSwoosh.audio_started &&
             (state->bootProbeFastForward
-                ? state->csbFmtownsSwoosh.elapsed_vbl >= 19u +
+                ? state->csbFmtownsSwoosh.elapsed_vbl >= 20u +
                     (CSB_FMTOWNS_SWOOSH_PCM_BYTES * 60u +
                      CSB_FMTOWNS_SWOOSH_PCM_RATE - 1u) /
                     CSB_FMTOWNS_SWOOSH_PCM_RATE
@@ -83586,8 +83590,9 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-            profile->variant_id == CSB_V1_VARIANT_ST21_EN)
-            state->dm1EyeLookingIcon = M11_CSB_ST_EYE_RELEASED;
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+            m11_csb_is_fmtowns_profile(profile))
+            state->dm1EyeLookingIcon = M11_CSB_NATIVE_EYE_RELEASED;
     }
     /* PANEL.C F0353:2162-2193 releases the eye cursor/motion owner before
      * F0347 restores the current normal panel. C254 then releases mouth/wall. */
@@ -84750,7 +84755,7 @@ static int m11_process_v1_eye_click(M11_GameViewState *state)
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
         if (!profile || (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
                          profile->variant_id != CSB_V1_VARIANT_ST21_EN) ||
-            state->dm1EyeLookingIcon != M11_CSB_ST_EYE_RELEASED)
+            state->dm1EyeLookingIcon != M11_CSB_NATIVE_EYE_RELEASED)
             state->dm1EyeLookingIcon = 0;
         state->dm1EyeDelayRemaining = 8;
         state->dm1EyeDelayPending = 1;
@@ -84768,7 +84773,8 @@ static int m11_process_v1_eye_click(M11_GameViewState *state)
             !m11_dm1_current_left(state)) return 0;
         state->dm1IgnoreMouseMovements = 1;
         state->dm1SourcePointerHidden = 1;
-        state->dm1EyeLookingIcon = 0;
+        if (state->dm1EyeLookingIcon != M11_CSB_NATIVE_EYE_RELEASED)
+            state->dm1EyeLookingIcon = 0;
         state->dm1EyeDelayRemaining = 8;
         state->dm1EyeDelayPending = 1;
         return 1;

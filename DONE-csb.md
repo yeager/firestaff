@@ -5050,3 +5050,15 @@ The viewport wall-face callback now uses the 16-bit source arithmetic for
 Amiga and Atari, retaining the 32-bit F31 path. A focused test on trv2
 passed for eight variants, four directions and three visible faces.
 Original runtime wall captures remain unverified.
+
+## CSB F31 inventory eye and swoosh cadence (2026-12-19)
+
+F31 F0355 now retains the eye embedded in C017 until the eye is pressed
+or released. Original CDATA and CJDATA confirm the one-pixel difference
+from C202. The synthetic render check passed on trv2; the media-dependent
+handoff test skipped there.
+
+F2255 starts the swoosh after 20 VBlanks. F1374's delay-plus-one waits
+place the ten palette updates at VBlanks 20, 21, 22, 24, 26, 29, 32, 35,
+38 and 40. The final wait ends at 41. The focused synthetic test passed
+on trv2. Physical presentation and audio timing remain unmeasured.

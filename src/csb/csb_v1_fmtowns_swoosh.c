@@ -65,26 +65,22 @@ int csb_v1_fmtowns_swoosh_vbl(CSB_V1_FmtownsSwoosh *s, int sound_complete)
     int event = 0;
     if (!s || s->finished) return 0;
     ++s->elapsed_vbl;
-    /* F0022(20) waits 19 blanks. Steps 1..4 then have no
-     * intervening wait; steps 5..8 each wait one blank. */
-    if (!s->audio_started && s->elapsed_vbl >= 19u) {
-        s->audio_started = 1;
-        event |= CSB_FMTOWNS_SWOOSH_START_AUDIO;
-        apply_step(s, 1); apply_step(s, 2);
-        apply_step(s, 3); apply_step(s, 4); apply_step(s, 5);
-    }
-    if (s->audio_started && s->elapsed_vbl >= 20u && s->palette_step < 6)
-        apply_step(s, 6);
-    if (s->audio_started && s->elapsed_vbl >= 21u && s->palette_step < 7)
-        apply_step(s, 7);
-    if (s->audio_started && s->elapsed_vbl >= 22u && s->palette_step < 8)
-        apply_step(s, 8);
-    if (s->audio_started && s->elapsed_vbl >= 23u && s->palette_step < 10) {
-        apply_step(s, 9); apply_step(s, 10);
+    /* F31 SWSH.C F0022 waits its full argument. F1374 applies a
+     * palette then calls F0022(delay + 1). F2255's ten delays are
+     * 0,0,1,1,2,2,2,2,1,0. F0710 starts after the last wait. */
+    {
+        static const unsigned step_vbl[] = {20, 21, 22, 24, 26, 29, 32, 35, 38, 40};
+        if (!s->audio_started && s->elapsed_vbl >= step_vbl[0]) {
+            s->audio_started = 1;
+            event |= CSB_FMTOWNS_SWOOSH_START_AUDIO;
+        }
+        while (s->palette_step < 10 &&
+               s->elapsed_vbl >= step_vbl[s->palette_step])
+            apply_step(s, s->palette_step + 1);
     }
     /* F0710 waits for all PCM channels before ANIMTOWN's 120 blanks.
      * Hold the final palette while waiting for the host transport. */
-    if (s->palette_step == 10 && sound_complete && !s->sound_wait_finished) {
+    if (s->elapsed_vbl >= 41u && sound_complete && !s->sound_wait_finished) {
         s->sound_wait_finished = 1;
         s->post_sound_vbl = 0u;
     } else if (s->sound_wait_finished) {
