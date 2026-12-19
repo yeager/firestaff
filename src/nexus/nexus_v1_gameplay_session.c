@@ -51,8 +51,17 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     state.near_depth = scene_signed_long(ram + 0x96880);
     state.depth_shift = scene_signed_long(ram + 0x96884);
     state.bucket_count = scene_long(ram + 0x96888);
+    /* SH-2 06089a0a..06089a22 passes pointers to these projection globals. */
+    state.dividend_x = scene_signed_long(ram + 0x970ec);
+    state.dividend_y = scene_signed_long(ram + 0x970f0);
+    state.scale_x = scene_signed_long(ram + 0x970f4);
+    state.scale_y = scene_signed_long(ram + 0x970f8);
+    state.depth_min = scene_signed_long(ram + 0x970fc);
+    state.depth_max = scene_signed_long(ram + 0x97100);
     palette = scene_long(ram + 0x95218);
     if (state.depth_shift < 0 || state.depth_shift > 31 ||
+        state.depth_min >= state.depth_max || state.depth_max >= 0 ||
+        !state.scale_x || !state.scale_y || state.dividend_x <= 0 || state.dividend_y <= 0 ||
         !state.bucket_count || state.bucket_count > INT16_MAX ||
         palette < UINT32_C(0x25c00000) ||
         palette - UINT32_C(0x25c00000) >= 0x80000u || (palette & 7u)) return 0;
@@ -103,6 +112,12 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     scene.candidates = &candidates;
     scene.near_depth = state.near_depth;
     scene.depth_shift = state.depth_shift;
+    scene.depth_min = state.depth_min;
+    scene.depth_max = state.depth_max;
+    scene.scale_x = state.scale_x;
+    scene.scale_y = state.scale_y;
+    scene.dividend_x = state.dividend_x;
+    scene.dividend_y = state.dividend_y;
     scene.work_ram_high = ram;
     scene.work_ram_size = size;
     scene.work_ram_scene_verified = 1;

@@ -24,10 +24,14 @@ The caller still supplies the verified marker display state and VRAM placement.
 The resource pointers remain owned by the engine.
 
 `nexus_v1_gameplay_session_install_from_work_ram` decodes the camera block,
-light, clip bounds, depth configuration, texture bases and material remap
+light, clip bounds, projection scales and depth limits, depth configuration,
+texture bases and material remap
 from caller-verified high work RAM. It checks the level header, descriptor
 count, palette address and queue size against the supplied resources before
 installing the session. The session copies the remap and the decoded state.
+Projection globals at `0x060970ec..0x06097100` are referenced by the SH-2
+projection parameter setup at `06089a0a..06089a22`. The session uses the
+decoded values for both scene and HUD rendering.
 When the captured light matches the retail gameplay profile, its heading
 follows the player on subsequent frames. Other captured light profiles remain
 explicit overrides.

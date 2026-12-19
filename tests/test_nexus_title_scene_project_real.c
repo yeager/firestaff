@@ -2317,6 +2317,7 @@ int main(int argc, char **argv)
                                                                         "2ba0b9ffa46c45b92241f0bf1c92fa81", "14baeb748fd1ba9f26abd32703d097f5"};
                                                                     const int display_sizes[3] = {0x80000, 4096, 512};
                                                                     const Nexus_V1_Vdp2SceneInput *previous_display = bound_scene.display;
+                                                                    Nexus_V1_TitleSceneRenderInput saved_template;
                                                                     Nexus_V1_Vdp2SceneInput captured_display = *previous_display;
                                                                     int part, part_size;
                                                                     const uint8_t *previous_seed_vram = seed.vram;
@@ -2333,6 +2334,9 @@ int main(int argc, char **argv)
                                                                         !nexus_v1_gameplay_scene_state_decode(work_ram,
                                                                             (size_t)bytes, 1, &state)) return 193;
                                                                     if (state.bucket_count != 512 || state.depth_shift != 10 ||
+                                                                        state.depth_min != -0x140000 || state.depth_max != -0x1999 ||
+                                                                        state.scale_x != -0x3e800 || state.scale_y != -0x3e800 ||
+                                                                        state.dividend_x != 256 || state.dividend_y != 256 ||
                                                                         state.palette_base != palette ||
                                                                         state.material_base != level_bases.material_base ||
                                                                         state.descriptor_count != level_bases.descriptor_count ||
@@ -2346,6 +2350,11 @@ int main(int argc, char **argv)
                                                                             0x9745f, 1, &state) ||
                                                                         memcmp(&state, &saved, sizeof(state))) return 195;
                                                                     previous = viewport.source_scene;
+                                                                    work_ram[0x970ec] ^= 0x80u;
+                                                                    if (nexus_v1_gameplay_session_install_from_work_ram(
+                                                                            engine, &binding, &seed, work_ram, (size_t)bytes) ||
+                                                                        viewport.source_scene != previous) return 210;
+                                                                    work_ram[0x970ec] ^= 0x80u;
                                                                     seed.palette_base ^= 8u;
                                                                     if (nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes) ||
@@ -2406,11 +2415,22 @@ int main(int argc, char **argv)
                                                                             viewport.source_scene != previous) return 207;
                                                                         captured_vram[image] ^= 1u;
                                                                     }
+                                                                    saved_template = bound_scene;
+                                                                    bound_scene.depth_min = bound_scene.depth_max = 0;
+                                                                    bound_scene.scale_x = bound_scene.scale_y = 0;
+                                                                    bound_scene.dividend_x = bound_scene.dividend_y = 0;
                                                                     if (!nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes))
                                                                         return 197;
                                                                     if (!viewport.source_scene || viewport.source_scene->light)
                                                                         return 199;
+                                                                    if (viewport.source_scene->scene->depth_min != state.depth_min ||
+                                                                        viewport.source_scene->scene->depth_max != state.depth_max ||
+                                                                        viewport.source_scene->scene->scale_x != state.scale_x ||
+                                                                        viewport.source_scene->scene->scale_y != state.scale_y ||
+                                                                        viewport.source_scene->scene->dividend_x != state.dividend_x ||
+                                                                        viewport.source_scene->scene->dividend_y != state.dividend_y)
+                                                                        return 211;
                                                                     if (viewport.source_scene->scene->work_ram_high ||
                                                                         viewport.source_scene->scene->display == binding.scene->display ||
                                                                         viewport.source_scene->scene->display->display == binding.scene->display->display ||
@@ -2424,6 +2444,7 @@ int main(int argc, char **argv)
                                                                             expected_registers, sizeof(expected_registers)))
                                                                         return 201;
                                                                     free(captured_vram);
+                                                                    bound_scene = saved_template;
                                                                     bound_scene.display = previous_display;
                                                                     for (part = 0; part < 3; ++part) free(display_parts[part]);
                                                                     seed.vram = previous_seed_vram;
