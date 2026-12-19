@@ -1,3 +1,9 @@
+## CSB Amiga entrance audio (2026-12-19)
+
+Entrance cues C01/C03 now use the native stereo transport with source
+volume 64/64. A focused dispatch probe and the Paula cadence test pass.
+Full SDL playback remains unverified.
+
 ## CSB Atari description icon position (2026-12-19)
 
 The native F0342 object icon now draws at screen x=111 inside C029.

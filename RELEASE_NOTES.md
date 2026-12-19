@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Route CSB Amiga entrance cues through the native stereo audio path.
+
 - Restore the CSB FM Towns English utility file-picker title and frame.
 
 - Match CSB FM Towns utility swatches and portrait painting to the native palette.
