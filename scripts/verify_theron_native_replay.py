@@ -24,6 +24,7 @@ def replay_receipt(log):
     probe = re.compile(r"WORLD probe=script frames=(\d+) result=(\d+) pc=([0-9a-fA-F]+)")
     replay = re.compile(r"WORLD replay reads=(\d+) mismatches=(\d+) "
                         r"observed=([0-9a-fA-F]+) required=([0-9a-fA-F]+)")
+    motion = re.compile(r"WORLD motion=(control|move) .*matched=(\d+)")
     receipt = {}
     with log.open(encoding="utf-8", errors="replace") as stream:
         for line in stream:
@@ -35,7 +36,20 @@ def replay_receipt(log):
             if match:
                 receipt["replay"] = {"reads": int(match[1]), "mismatches": int(match[2]),
                                      "observed": match[3], "required": match[4]}
+            match = motion.search(line)
+            if match:
+                receipt["motion"] = {"mode": match[1], "matched": bool(int(match[2]))}
     return receipt
+
+
+def valid_receipt(receipt, mode):
+    replay = receipt.get("replay", {})
+    required = int(replay.get("required", "0"), 16)
+    observed = int(replay.get("observed", "0"), 16)
+    if (not receipt.get("probe") or not replay.get("reads") or replay.get("mismatches")
+            or not required or observed & required != required):
+        return False
+    return mode == "replay" or receipt.get("motion") == {"mode": mode, "matched": True}
 
 
 def main():
@@ -97,6 +111,9 @@ def main():
                 output.write("\nReplay timed out.\n")
                 status = 124
         receipt = replay_receipt(log)
+        if status == 0 and not valid_receipt(receipt, mode):
+            status = 1
+            receipt["error"] = "missing or incomplete native verification receipt"
         results.append({"region": region, "mode": mode, "exit": status,
                         "log": log.name, **receipt})
         probe = receipt.get("probe", {})
