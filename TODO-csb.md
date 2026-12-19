@@ -3102,9 +3102,16 @@ before claiming cycle-exact timing.
 
 ## CSB Amiga message scrolling
 
-The C015 final row positions match the source, but `TEXT.C` F0045/F0046
-wait for `SCRLTASK.C` F0563 to scroll one pixel per VBlank before the
-next message. The current runtime publishes final rows directly and may
-roll back staged receipts. A source-ordered event and wait mechanism is
-needed to reproduce overlapping message requests without advancing gameplay
-too early. The final-row pixel check does not verify this animation.
+The C015 final row positions match the source. For A31/A33/A35,
+`TEXT.C` F0045/F0046 use the scroll count and pending-row flag, and
+`VBLANK.C` copies one pixel row per eligible VBlank. The older `SCRLTASK.C`
+F0563 path is gated to A20/A21/A22. The VBlank copy requires initialized
+message data and no viewport blit. The count runs from 6 through 0 before
+returning to -1, with the pending row copied separately.
+
+The runtime publishes final text rows directly and may roll back staged
+receipts. Reproducing overlapping requests requires a persistent CSB-owned
+C015 raster, ordered print operations and the same update gates. Host
+repaints must not advance the scroll. The final-row pixel check does not
+verify this animation. A source-timed test should cover blocked VBlanks,
+all seven eligible edges, pending-row writes and session reset.
