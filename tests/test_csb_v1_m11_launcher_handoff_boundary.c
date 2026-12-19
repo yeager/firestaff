@@ -8825,6 +8825,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     {
         CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
         int sleeping = profile->runtime.csbwin_party_sleeping;
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t potion = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -8847,12 +8849,12 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 ++bad;
             else {
                 CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[0];
-                champ->Slots[CSB_V1_SLOT_ACTION_HAND] = potion;
+                if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, potion)) ++bad;
                 champ->SkillExperienceValid = 1;
                 champ->SkillTemporaryExperience[2] = 0;
                 profile->runtime.csbwin_party_sleeping = 0;
                 record[2] = 120;
-                view->v1EyePressActive = 0;
+                view->v1EyePressActive = 1;
                 for (int skilled = 0; skilled <= 1; ++skilled) {
                     champ->SkillExperience[2] = skilled ? 500u : 0u;
                     if (csb_v1_runtime_get_champion_skill_level(&profile->runtime, 0, 2) != 1 + skilled) {
@@ -8879,6 +8881,10 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             record[2] = power;
             record[3] = subtype;
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         profile->runtime.party_state.Champions[0] = saved;
         profile->runtime.csbwin_party_sleeping = sleeping;
         expect_true(samples > 0 && bad == 0,
@@ -8886,6 +8892,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     }
     {
         CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t junk = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -8900,8 +8908,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         }
         if (junk != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
             unsigned char low = record[2], high = record[3];
-            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = junk;
-            view->v1EyePressActive = 0;
+            if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, junk)) ++bad;
+            view->v1EyePressActive = 1;
             for (int food = 0; food <= 1; ++food) {
                 char name_text[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u];
                 record[2] = food ? 29u : 9u; /* APPLE or IRON KEY */
@@ -8935,6 +8943,10 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             record[2] = low;
             record[3] = high;
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         profile->runtime.party_state.Champions[0] = saved;
         expect_true(samples > 0 && bad == 0,
             "Atari F0342 ordinary junk uses the source mouth mask and weight");
@@ -9065,6 +9077,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     {
         static const char *const names[4] = {"ALPHA", "BRAVO", "CHARLIE", "DELTA"};
         char saved_names[4][sizeof(profile->runtime.party_state.Champions[0].Name)];
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t bones = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -9086,8 +9100,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                        sizeof(saved_names[i]));
                 memcpy(profile->runtime.party_state.Champions[i].Name, names[i], strlen(names[i]));
             }
-            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = bones;
-            view->v1EyePressActive = 0;
+            if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, bones)) ++bad;
+            view->v1EyePressActive = 1;
             for (int i = 0; i < 4; ++i) {
                 char object_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u];
                 char expected_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 11u];
@@ -9123,6 +9137,10 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             for (int i = 0; i < 4; ++i)
                 memcpy(profile->runtime.party_state.Champions[i].Name, saved_names[i], sizeof(saved_names[i]));
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         expect_true(samples > 0 && bad == 0,
             "Atari F0342 champion bones identify the owner before the object name");
     }
