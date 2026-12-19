@@ -207,3 +207,20 @@ The caller must bind snapshots to the same frame and display memory. The retail
 scene regression compares composition with independent HUD composition using
 changed scroll snapshots and checks rejection of conflicting inputs. It does
 not establish live scanline timing.
+
+## Cold-boot New Game display comparison
+
+The cold-boot New Game replay in `nexus_startup.md` supplies a same-pass
+VDP1 framebuffer and VDP2 VRAM, CRAM and registers. With these inputs the
+native gameplay compositor reproduces all 286,720 pixels of the rendered
+Ymir screenshot exactly, including the empty-party view. The test verifies
+file hashes before composition. It uses the captured VDP1 framebuffer and
+therefore does not establish native VDP1 command generation or live display
+state ownership.
+
+Set `FIRESTAFF_NEXUS_COLD_GAME_DISPLAY_DIR` to a directory containing
+`vdp1-fbs.bin`, `vdp2-vram.bin`, `vdp2-cram.bin`, `vdp2-registers.bin` and
+`screenshot.png`, then run `ctest -R nexus_v1_cold_game_display`.
+The original dump and screenshot are retained in the TRV2 profile described
+in `nexus_startup.md`. The screenshot is from the 60-frame rendered replay
+of slot 7.
