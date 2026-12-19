@@ -2786,6 +2786,45 @@ int main(int argc, char **argv)
                                                                             return 269;
                                                                         installed = viewport.source_scene;
                                                                         {
+                                                                            static uint8_t lines[NEXUS_FB_H][0x120];
+                                                                            static Nexus_V1_Vdp2SceneFrame baseline;
+                                                                            Nexus_V1_Vdp2SceneInput display = *installed->scene->display;
+                                                                            size_t y;
+                                                                            baseline = *installed->frame;
+                                                                            for (y = 0; y < NEXUS_FB_H; ++y)
+                                                                                memcpy(lines[y], display.registers, sizeof(lines[y]));
+                                                                            if (!nexus_v1_gameplay_session_update_from_capture_scanlines(
+                                                                                    engine, work_ram, (size_t)bytes, 1, &display,
+                                                                                    &lines[0][0], sizeof(lines[0]), NEXUS_FB_H, 1) ||
+                                                                                !installed->scene->gameplay_line_registers ||
+                                                                                installed->scene->gameplay_line_registers == &lines[0][0]) return 281;
+                                                                            lines[0][0xe5] ^= 1U;
+                                                                            if (installed->scene->gameplay_line_registers[0xe5] == lines[0][0xe5] ||
+                                                                                nexus_v1_gameplay_session_update_from_capture_scanlines(
+                                                                                    engine, work_ram, (size_t)bytes, 1, &display,
+                                                                                    &lines[0][0], sizeof(lines[0]), NEXUS_FB_H, 1) ||
+                                                                                nexus_v1_gameplay_session_update_from_work_ram(engine, work_ram, (size_t)bytes, 1) ||
+                                                                                !installed->scene->gameplay_line_registers) return 282;
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                memcmp(&baseline, installed->frame, sizeof(baseline))) return 283;
+                                                                            /* Diagnostic scroll change on the first half of the frame. */
+                                                                            lines[0][0xe5] ^= 1U;
+                                                                            for (y = 0; y < NEXUS_FB_H / 2; ++y)
+                                                                                lines[y][0x71] += 17U;
+                                                                            if (!nexus_v1_gameplay_session_update_from_capture_scanlines(
+                                                                                    engine, work_ram, (size_t)bytes, 1, &display,
+                                                                                    &lines[0][0], sizeof(lines[0]), NEXUS_FB_H, 1) ||
+                                                                                !installed->scene->gameplay_line_registers ||
+                                                                                installed->scene->gameplay_line_registers[0x71] != lines[0][0x71]) return 284;
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                !nexus_v1_gameplay_session_update_from_capture_scanlines(
+                                                                                    engine, work_ram, (size_t)bytes, 1, &display,
+                                                                                    NULL, 0, 0, 0) ||
+                                                                                installed->scene->gameplay_line_registers) return 283;
+                                                                        }
+                                                                        {
                                                                             size_t descriptor = 0x4be44u + (size_t)state.material_base * 10u;
                                                                             size_t descriptor_bytes = (size_t)state.descriptor_count * 10u;
                                                                             if (!memcmp(installed->scene->bank->descriptors,

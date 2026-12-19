@@ -239,6 +239,7 @@ struct Nexus_V1_GameplaySession {
     uint16_t palette_index_base;
     uint8_t *remap;
     uint8_t *capture_descriptors;
+    uint8_t *owned_lines;
     size_t capture_descriptor_size;
     Nexus_V1_GameplayWorkspace *workspace;
     Nexus_V1_SceneTextureResources *textures;
@@ -251,6 +252,7 @@ static void session_destroy(Nexus_V1_GameplaySession *session)
     nexus_v1_scene_texture_resources_destroy(session->textures);
     free(session->remap);
     free(session->capture_descriptors);
+    free(session->owned_lines);
     free(session);
 }
 
@@ -265,7 +267,8 @@ void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)
 }
 
 static int gameplay_session_update(Nexus_V1_Engine *engine,
-    const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display)
+    const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display,
+    int replace_lines, const uint8_t *lines, size_t stride, size_t count, int lines_verified)
 {
     Nexus_V1_GameplaySession *s;
     Nexus_V1_GameplaySceneState state;
@@ -273,6 +276,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     Nexus_V1_HudSceneInput captured_hud;
     uint8_t shadow_registers[0x120];
     uint8_t *remap;
+    uint8_t *owned_lines = NULL;
     const uint8_t *dm;
     size_t dm_size, offset, bytes;
     int gameplay_light = 1;
@@ -296,17 +300,38 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         state.material_base != s->bank.first || state.descriptor_count != s->bank.count ||
         state.bucket_count != s->binding.workspace->queue->bucket_count ||
         !s->bank.descriptors) return 0;
+    if (!replace_lines && (s->scene.gameplay_line_registers || s->scene.gameplay_line_stride ||
+        s->scene.gameplay_line_count || s->scene.gameplay_lines_verified ||
+        s->hud.line_registers || s->hud.line_register_stride || s->hud.line_register_count ||
+        s->hud.line_registers_verified || s->hud.nbg0_rows || s->hud.nbg0_row_count ||
+        s->hud.nbg0_rows_verified || s->hud.nbg1_rows || s->hud.nbg1_row_count ||
+        s->hud.nbg2_lines || s->hud.nbg2_line_count)) return 0;
+    if (replace_lines) {
+        if (!display) return 0;
+        if (lines) {
+            Nexus_V1_Vdp2YmirNbg0RowState row0[NEXUS_FB_H], row1[NEXUS_FB_H];
+            Nexus_V1_Vdp2Nbg2LineState row2[NEXUS_FB_H];
+            size_t y;
+            if (lines_verified != 1 || !nexus_v1_vdp2_scene_build_gameplay_scanlines(
+                    row0, row1, row2, NEXUS_FB_H, display->registers,
+                    display->registers_size, lines, stride, count)) return 0;
+            owned_lines = malloc((size_t)NEXUS_FB_H * 0x120U);
+            if (!owned_lines) return 0;
+            for (y = 0; y < NEXUS_FB_H; ++y)
+                memcpy(owned_lines + y * 0x120U, lines + y * stride, 0x120U);
+        } else if (stride || count || lines_verified) return 0;
+    }
     if (!display) {
         memcpy(shadow_registers, s->display_registers, sizeof(shadow_registers));
         if (!nexus_v1_vdp2_scene_registers_from_shadow(ram, size, verified,
-                shadow_registers, sizeof(shadow_registers))) return 0;
+                shadow_registers, sizeof(shadow_registers))) { free(owned_lines); return 0; }
     }
     offset = 0x4be44u + (size_t)state.material_base * 10u;
     bytes = (size_t)state.descriptor_count * 10u;
     if (offset > size || bytes > size - offset ||
         (s->capture_descriptors && bytes != s->capture_descriptor_size) ||
         memcmp(s->capture_descriptors ? s->capture_descriptors : s->bank.descriptors,
-            ram + offset, bytes)) return 0;
+            ram + offset, bytes)) { free(owned_lines); return 0; }
     dm = s->binding.dm;
     dm_size = s->binding.dm_size;
     if (!dm && !dm_size) dm = nexus_v1_engine_scene_dm(engine, &dm_size);
@@ -314,13 +339,17 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         !nexus_v1_dgn_bytes_match_canonical_md5(dm, (int)dm_size,
             nexus_v1_known_file_md5("DM.BIN")) ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
-            state.shading.table_base, s->bank.vram_bus, s->bank.vram_size)) return 0;
+            state.shading.table_base, s->bank.vram_bus, s->bank.vram_size)) {
+        free(owned_lines); return 0;
+    }
     if (display) {
         captured_hud = s->hud;
-        if (!nexus_v1_hud_scene_bind_capture(&captured_hud, display)) return 0;
+        if (!nexus_v1_hud_scene_bind_capture(&captured_hud, display)) {
+            free(owned_lines); return 0;
+        }
     }
     remap = malloc(state.remap_size);
-    if (!remap) return 0;
+    if (!remap) { free(owned_lines); return 0; }
     memcpy(remap, state.remap, state.remap_size);
     nexus_v1_scene_light_gameplay(state.camera.angles[1], &default_light);
     for (size_t i = 0; i < 3; ++i)
@@ -330,6 +359,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
      * the session. Rendering will publish the next frame from the new state. */
     if (!nexus_viewport_bind_gameplay_scene(engine->viewport, &s->binding)) {
         free(remap);
+        free(owned_lines);
         return 0;
     }
     if (display) {
@@ -338,6 +368,22 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         memmove(s->display_registers, display->registers, sizeof(s->display_registers));
         s->hud = captured_hud;
     } else memcpy(s->display_registers, shadow_registers, sizeof(shadow_registers));
+    if (replace_lines) {
+        free(s->owned_lines);
+        s->owned_lines = owned_lines;
+        s->scene.gameplay_line_registers = owned_lines;
+        s->scene.gameplay_line_stride = owned_lines ? 0x120U : 0;
+        s->scene.gameplay_line_count = owned_lines ? NEXUS_FB_H : 0;
+        s->scene.gameplay_lines_verified = owned_lines != NULL;
+        s->hud.line_registers = NULL;
+        s->hud.line_register_stride = s->hud.line_register_count = 0;
+        s->hud.line_registers_verified = 0;
+        s->hud.nbg0_rows = s->hud.nbg1_rows = NULL;
+        s->hud.nbg0_row_count = s->hud.nbg1_row_count = 0;
+        s->hud.nbg0_rows_verified = 0;
+        s->hud.nbg2_lines = NULL;
+        s->hud.nbg2_line_count = 0;
+    }
     free(s->remap);
     s->remap = remap;
     s->candidates.remap = remap;
@@ -363,13 +409,22 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
 int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
     const uint8_t *ram, size_t size, int verified)
 {
-    return gameplay_session_update(engine, ram, size, verified, NULL);
+    return gameplay_session_update(engine, ram, size, verified, NULL, 0, NULL, 0, 0, 0);
 }
 
 int nexus_v1_gameplay_session_update_from_capture(Nexus_V1_Engine *engine,
     const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display)
 {
-    return display && gameplay_session_update(engine, ram, size, verified, display);
+    return display && gameplay_session_update(engine, ram, size, verified, display,
+        0, NULL, 0, 0, 0);
+}
+
+int nexus_v1_gameplay_session_update_from_capture_scanlines(Nexus_V1_Engine *engine,
+    const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display,
+    const uint8_t *lines, size_t stride, size_t count, int lines_verified)
+{
+    return gameplay_session_update(engine, ram, size, verified, display, 1,
+        lines, stride, count, lines_verified);
 }
 
 static int gameplay_session_install(Nexus_V1_Engine *engine,

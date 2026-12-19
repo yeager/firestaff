@@ -276,3 +276,14 @@ number of scene faces as the player moves. The pinned frame-300 trace has
 301 recorded frames. Verify it with
 `python3 scripts/verify_nexus_hud_marker_order.py <vdp1-command-trace.csv>`.
 Other scene profiles may still supply an explicit marker ordinal.
+
+### Updating scanline-bound gameplay sessions
+
+`nexus_v1_gameplay_session_update_from_capture_scanlines` accepts a verified
+same-frame VDP2 capture and line-start register snapshots. It validates the
+supported register profile and copies the snapshots into the session before
+publishing the update. Ordinary updates reject active scanline bindings so a
+new frame cannot silently reuse old line state. Pass a null line pointer and
+zero metadata to the explicit API to select a verified static frame instead.
+The real-data scene test checks static equivalence, snapshot ownership,
+invalid-line rejection and the transition back to static composition.

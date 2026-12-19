@@ -1017,3 +1017,7 @@ and vertical edges. Row selection outside the option sprites remains available.
 transport. Resume respects mute and preserves the paused state on callback
 failure. The runtime receipt test covers these transitions. Retail CDDA
 playback and stereo routing remain unverified.
+
+2026-12-19: Gameplay sessions can update VDP2 captures and owned scanline
+registers together. The real-data scene regression checks equivalent static
+output, rejected inconsistent lines and explicit return to static state.

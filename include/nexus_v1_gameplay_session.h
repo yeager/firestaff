@@ -108,6 +108,14 @@ int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
 int nexus_v1_gameplay_session_update_from_capture(Nexus_V1_Engine *engine,
     const uint8_t *work_ram_high, size_t size, int scene_verified,
     const Nexus_V1_Vdp2SceneInput *display);
+/* Update a captured frame with same-frame line-start VDP2 registers. The
+ * snapshots are validated and copied into the session. A NULL line pointer
+ * with zero stride, count and verification explicitly selects static display
+ * state. Ordinary updates reject sessions with active line snapshots. */
+int nexus_v1_gameplay_session_update_from_capture_scanlines(Nexus_V1_Engine *engine,
+    const uint8_t *work_ram_high, size_t size, int scene_verified,
+    const Nexus_V1_Vdp2SceneInput *display, const uint8_t *line_registers,
+    size_t stride, size_t count, int lines_verified);
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine);
 
 #endif
