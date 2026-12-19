@@ -171,3 +171,26 @@ It retains the original descriptor bytes for subsequent work-RAM checks,
 since the native allocation addresses can differ. The retail regression
 updates and renders a moved snapshot through the rebuilt session and rejects
 an altered source descriptor.
+
+### Debug New Game capture source
+
+Set `FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR` to the external directory containing
+the pinned Japanese New Game control dump, then enable Nexus debugging with
+`--debug`. The directory must contain `wram-hi.bin`, `vdp1-vram.bin`,
+`vdp2-vram.bin`, `vdp2-cram.bin` and `vdp2-registers.bin`. The loader checks
+the exact size and hash of each file. An invalid configured capture blocks
+New Game with `blocked-scene`. The files are read without modification.
+
+The debug source supplies the observed initial LEV01 renderer state. The
+launcher authenticates the loaded level and captured texture bank, rebuilds
+the bank in the validated pool, and renders using the live native party pose.
+The leader marker follows the current scene queue. The original source
+capture remains external to the repository.
+
+This source supports the pinned Japanese LEV01 start only. It retains the
+captured projection and display globals until a verified update is supplied.
+It does not establish full frame parity, live HUD statistics, other levels,
+or an automatic native implementation of the Saturn startup state.
+The retail integration test enables the source with the environment variable,
+starts through the ordinary launcher, moves the player, and checks all four
+party sizes for changes outside the HUD region.

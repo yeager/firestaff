@@ -2,6 +2,7 @@
 #include "nexus_v1_game_scene.h"
 #include "nexus_v1_gameplay_workspace.h"
 #include "nexus_v1_gameplay_session.h"
+#include "nexus_v1_gameplay_capture_source.h"
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_movement.h"
@@ -58,6 +59,25 @@ static int provide_launcher_capture(Nexus_V1_Engine *engine, void *context,
     *seed = provider->seed;
     *ram = provider->ram;
     *size = provider->size;
+    return 1;
+}
+
+static int capture_hud_preserves_other_pixels(const Nexus_Viewport *viewport)
+{
+    static Nexus_V1_Vdp2SceneFrame direct;
+    Nexus_V1_Vdp2SceneInput display;
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    const Nexus_V1_ViewportSceneBinding *binding = viewport->source_scene;
+    size_t i;
+    if (!binding || !binding->scene || !binding->workspace) return 0;
+    display = *binding->scene->display;
+    display.display = binding->workspace->surface;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(&direct, &display, &receipt)) return 0;
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        size_t x = i % NEXUS_FB_W, y = i / NEXUS_FB_W;
+        if ((y >= 48 || x < 8 || x >= 264) && direct.rgba[i] != binding->frame->rgba[i])
+            return 0;
+    }
     return 1;
 }
 
@@ -2882,6 +2902,38 @@ int main(int argc, char **argv)
                                                                                         memcmp(&expected, native->viewport->source_scene->frame,
                                                                                             sizeof(expected))) return 273;
                                                                                     nexus_v1_launcher_shutdown();
+                                                                                }
+                                                                                {
+                                                                                    const char *capture_dir = getenv("FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR");
+                                                                                    if (capture_dir && *capture_dir) {
+                                                                                        Nexus_V1_DungeonStartReceipt start;
+                                                                                        Nexus_V1_SceneCamera before;
+                                                                                        if (nexus_v1_gameplay_capture_source_open(directory)) return 280;
+                                                                                        if (nexus_v1_launcher_init_with_debug(directory, 1) != 0 ||
+                                                                                            nexus_v1_launcher_init_with_debug(directory, 0) != 0 ||
+                                                                                            nexus_v1_launcher_init_with_debug(directory, 1) != 0 ||
+                                                                                            !(native = nexus_v1_launcher_get_engine()) ||
+                                                                                            nexus_v1_champion_recruit(&native->champions, 0) < 0 ||
+                                                                                            !nexus_v1_launcher_start_retail_new_game(&start) ||
+                                                                                            !nexus_viewport_source_scene_ready(native->viewport)) return 281;
+                                                                                        before = native->viewport->source_scene->camera;
+                                                                                        if (nexus_mechanics_push_command(native->mechanics, NEXUS_CMD_FORWARD) != 0)
+                                                                                            return 282;
+                                                                                        nexus_v1_tick(native);
+                                                                                        if (!nexus_viewport_source_scene_ready(native->viewport) ||
+                                                                                            !memcmp(&before, &native->viewport->source_scene->camera, sizeof(before)))
+                                                                                            return 283;
+                                                                                        if (!capture_hud_preserves_other_pixels(native->viewport))
+                                                                                            return 284;
+                                                                                        for (int slot = 1; slot < 4; ++slot) {
+                                                                                            if (nexus_v1_champion_recruit(&native->champions, slot) < 0)
+                                                                                                return 285;
+                                                                                            nexus_viewport_render(native->viewport, native);
+                                                                                            if (!nexus_viewport_source_scene_ready(native->viewport) ||
+                                                                                                !capture_hud_preserves_other_pixels(native->viewport)) return 286;
+                                                                                        }
+                                                                                        nexus_v1_launcher_shutdown();
+                                                                                    }
                                                                                 }
                                                                                 profile.hud = binding.hud;
                                                                                 launcher_capture_tested = 1;

@@ -14,6 +14,7 @@
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_gameplay_session.h"
+#include "nexus_v1_gameplay_capture_source.h"
 #include <string.h>
 
 /* Loading a level precedes installation of the final Saturn pose. Publish
@@ -90,6 +91,30 @@ static Nexus_V1_Engine s_engine;
 static int s_initialized = 0;
 static Nexus_V1_LauncherGameplayProvider s_gameplay_provider;
 static void *s_gameplay_provider_context;
+static Nexus_V1_GameplayCaptureSource *s_capture_source;
+
+static void nexus_v1_launcher_configure_debug_capture(int enabled)
+{
+    const char *directory;
+    if (!enabled) {
+        if (s_gameplay_provider == nexus_v1_gameplay_capture_source_provide) {
+            s_gameplay_provider = NULL;
+            s_gameplay_provider_context = NULL;
+            nexus_v1_gameplay_capture_source_close(s_capture_source);
+            s_capture_source = NULL;
+        }
+        return;
+    }
+    if (s_gameplay_provider) return;
+    directory = getenv("FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR");
+    if (!directory || !*directory) return;
+    if (!s_capture_source)
+        s_capture_source = nexus_v1_gameplay_capture_source_open(directory);
+    s_gameplay_provider = nexus_v1_gameplay_capture_source_provide;
+    s_gameplay_provider_context = s_capture_source;
+    if (!s_capture_source)
+        fprintf(stderr, "Nexus launcher: gameplay capture could not be verified\n");
+}
 
 int nexus_v1_launcher_set_gameplay_provider(
     Nexus_V1_LauncherGameplayProvider provider, void *context)
@@ -194,6 +219,7 @@ int nexus_v1_launcher_init_with_debug(const char *data_dir,
             s_engine.audio.debug_enabled = s_engine.debug_enabled;
             s_engine.font.debug_enabled = s_engine.debug_enabled;
             s_engine.script_vm.debug_enabled = s_engine.debug_enabled;
+            nexus_v1_launcher_configure_debug_capture(s_engine.debug_enabled);
             if (s_engine.debug_enabled) printf("Nexus launcher: already initialized\n");
             return 0;
         }
@@ -217,6 +243,7 @@ int nexus_v1_launcher_init_with_debug(const char *data_dir,
     }
 
     s_initialized = 1;
+    nexus_v1_launcher_configure_debug_capture(debug_enabled);
     if (s_engine.debug_enabled) printf("Nexus launcher: initialized (data_dir='%s')\n", data_dir);
     return 0;
 }
@@ -9775,6 +9802,8 @@ void nexus_v1_launcher_shutdown(void) {
     }
     debug_enabled = s_engine.debug_enabled;
     nexus_v1_shutdown(&s_engine);
+    nexus_v1_gameplay_capture_source_close(s_capture_source);
+    s_capture_source = NULL;
     s_gameplay_provider = NULL;
     s_gameplay_provider_context = NULL;
     s_initialized = 0;
