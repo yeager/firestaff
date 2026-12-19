@@ -380,3 +380,28 @@ every pixel in the capture by setting
 Pass `--dm <DM.BIN>` to the Python verifier to check the pinned SH-2
 instruction sequences and color table as well. The older full-profile
 helper remains available for capture compatibility.
+
+### Observed party-stat updates
+
+A 3,000-frame Ymir `--debug` capture loaded the control save state and
+recorded all SH-2 writes in `0x0607fba0..0x0607ff6c`. The complete trace
+contains 18,066 writes with no dropped rows. Each of the four champion
+records has a stride of `0x13c`. For slot 0, stamina changed from 65 to
+66 at capture frame 939, then to 63 and 65 at frame 1963, and to 66 at
+frame 2987. Mana changed from 19 to 20 at frame 1963. The other slots
+show the same sequence starting at stamina 66.
+
+The stamina writes come from `FUN_060360fc` at `0x06036158`, called by
+`FUN_060361a8`. The mana write at `0x06036272` follows a clamp to the
+maximum. The caller at `0x06036964` is within `FUN_060366b8`.
+The 1,024-frame spacing belongs to this captured state. Establishing
+the general timing and cost inputs requires further traces before
+enabling a native stat tick.
+
+The trace, receipt and before/after Work RAM dumps are retained on TRV2
+under `/home/trv2/.codex-scratch/nexus-24h-20261216/ymir-stat-party-complete-20261219/dumps`.
+The before dump is from the control capture used to save slot 6. Copy
+`wram-hi.bin` from that control capture as `before-wram-hi.bin` alongside
+the three trace files. Run
+`python3 scripts/verify_nexus_saturn_stat_tick_trace.py <DM.BIN> <capture-directory>`
+to verify the source bytes, receipt and replay of all four stat records.
