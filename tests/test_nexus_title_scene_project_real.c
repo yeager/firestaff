@@ -2860,6 +2860,28 @@ int main(int argc, char **argv)
                                                                     native_only || captured_only || different))
                                                                 return 114;
                                                         }
+                                                        {
+                                                            static Nexus_V1_SceneVdp1WordSurface reference_surface;
+                                                            static Nexus_V1_Vdp2SceneFrame reference_game_frame;
+                                                            Nexus_V1_Vdp2SceneInput reference_display = game_display;
+                                                            Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+                                                            size_t equal = 0;
+                                                            for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                                                                size_t off = ((pixel / NEXUS_FB_W) * 512u +
+                                                                              pixel % NEXUS_FB_W) * 2u;
+                                                                reference_surface.words[pixel] =
+                                                                    (uint16_t)((fbs[off] << 8) | fbs[off + 1]);
+                                                            }
+                                                            reference_display.display = &reference_surface;
+                                                            if (!nexus_v1_vdp2_scene_compose_gameplay(
+                                                                    &reference_game_frame, &reference_display, &receipt))
+                                                                return 191;
+                                                            for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel)
+                                                                equal += pipeline_frame.rgba[pixel] == reference_game_frame.rgba[pixel];
+                                                            printf("New Game composed RGB: %zu / %u equal pixels\n", equal,
+                                                                   (unsigned)(NEXUS_FB_W * NEXUS_FB_H));
+                                                            if (equal != NEXUS_FB_W * NEXUS_FB_H) return 192;
+                                                        }
                                                         free(fbs);
                                                     }
                                                     {

@@ -576,6 +576,11 @@ framebuffer banks. The remaining packet-order differences do not affect this
 frame's VDP1 words. Full VDP2 display, HUD and dynamic gameplay parity remain
 unverified.
 
+The New Game regression also composes the source-rendered scene and the
+captured VDP1 bank using the same captured VDP2 state. All 71,680 RGB pixels
+agree. This compares two native compositor inputs and does not establish
+an independently captured RGB frame, live display ownership or HUD parity.
+
 The LEV01 start-window test also projects all 121 ground cells and 15
 retail mesh instances, totaling 496 mesh vertices and 310 mesh faces.
 The ground material selector follows SH-2 06012ea6..06012f14. Bits 1 and
