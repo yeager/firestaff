@@ -1,3 +1,4 @@
+#include "theron_v1_startup_reference_far_frame.h"
 #include "theron_v1_syscard_ad_trans.h"
 #include "theron_v1_syscard_ad_read.h"
 #include "theron_v1_syscard_cdda_play_continue.h"
@@ -1051,6 +1052,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 b->startup_phase=START_IDLE;
             else if (b->startup_object_inner_far && b->startup_play_far && c.core.pc==0xd2edu)
                 b->startup_phase=START_IDLE;
+            else if (b->startup_nested_far && c.core.pc==0xcf02u) {
+                if (!theron_v1_startup_selected_cf02_callee(&io,h->bus.mpr,
+                        c.core.sp,b->startup_far_source.jp)) goto invalid;
+                b->startup_phase=START_IDLE;
+            }
             else if (b->startup_reference_far && c.core.pc==0xcf91u)
                 b->startup_phase=START_IDLE;
             else if (b->startup_deep_far && !b->startup_nested_far && c.core.pc==0xca9au)

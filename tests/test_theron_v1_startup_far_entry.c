@@ -1,3 +1,4 @@
+#include "theron_v1_startup_reference_far_frame.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_startup_bat_return.h"
 #include "theron_v1_startup_after_bat.h"
@@ -342,6 +343,15 @@ static void check(const char *path,const char *md5,bool jp)
         } while(route==THERON_START_FAR_STEP);
         assert(route==THERON_START_FAR_CALLEE && cpu.core.pc==0xcf02 &&
             cpu.core.sp==0xed && mpr[6]==0x6d);
+        assert(theron_v1_startup_selected_cf02_callee(&bus,mpr,cpu.core.sp,jp));
+        for(unsigned i=1;i<=18u;i++) {
+            memory[0x2100u|(uint8_t)(cpu.core.sp+i)]^=1;
+            assert(!theron_v1_startup_selected_cf02_callee(&bus,mpr,cpu.core.sp,jp));
+            memory[0x2100u|(uint8_t)(cpu.core.sp+i)]^=1;
+        }
+        mpr[6]^=1;
+        assert(!theron_v1_startup_selected_cf02_callee(&bus,mpr,cpu.core.sp,jp));
+        mpr[6]^=1;
         ++cpu.core.sp; uint16_t lo=memory[0x2100u|cpu.core.sp];
         ++cpu.core.sp; uint16_t hi=memory[0x2100u|cpu.core.sp];
         cpu.core.pc=(uint16_t)((lo|(hi<<8u))+1u);

@@ -28,4 +28,18 @@ static inline bool theron_v1_startup_selected_slot_far_frame(
             return false;
     return true;
 }
+/* Admission after the selected slot's $CE02/$CE15 far wrapper.
+ * The far JSR and its saved bank precede the selected reference frame. */
+static inline bool theron_v1_startup_selected_cf02_callee(
+    const TheronV1HostCpuIrqBus *b,const uint8_t mpr[8],uint8_t sp,bool jp)
+{
+    if (!b || !b->peek || !mpr || sp!=0xedu || mpr[0]!=0xffu ||
+        mpr[1]!=0xf8u || mpr[2]!=0x68u || mpr[3]<0x68u ||
+        mpr[3]>0x87u || mpr[6]!=0x6du || mpr[7]!=0u) return false;
+    const uint8_t top[]={jp?0x21:0x27,0x46,0x6a,jp?0x06:0x19,0xce};
+    for (unsigned i=0;i<sizeof top;i++)
+        if (b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+1u+i)))!=top[i])
+            return false;
+    return theron_v1_startup_selected_slot_far_frame(b,sp,5u,jp);
+}
 #endif
