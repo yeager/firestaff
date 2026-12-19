@@ -1046,6 +1046,8 @@ int csb_v1_fmtowns_utility_render_file_picker(
     uint8_t *pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
 {
+    static const uint8_t title_first[] = "PLEASE SELECT";
+    static const uint8_t title_second[] = "A PORTRAIT";
     static const uint8_t new_disk[] = "NEW DISK";
     static const uint8_t cancel[] = "CANCEL";
     uint8_t arrows[32u * 75u];
@@ -1072,7 +1074,15 @@ int csb_v1_fmtowns_utility_render_file_picker(
         return 0;
 
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_SCREEN_PIXELS);
-    filled_box((C06_Box){62, 255, 48, 149}, 1, C00_BLACK, C02_LIGHT_GRAY, pixels);
+    /* F7072/F7030 inset the dialog by two pixels and draw a white frame
+     * around the darkest-gray interior. F7082 then draws G7070 via F7070.
+     * This English title is split at the newline, centered at G7033, with
+     * F7342's 13-pixel baseline step (CEDTDATA.C, CEDTINC4.C). */
+    filled_box((C06_Box){64, 253, 50, 147}, 2, 12, C15_WHITE, pixels);
+    text(font, 202 - (int)((sizeof(title_first) - 1u) * 6u) / 2,
+         66, C15_WHITE, 12, title_first, sizeof(title_first), pixels);
+    text(font, 202 - (int)((sizeof(title_second) - 1u) * 6u) / 2,
+         79, C15_WHITE, 12, title_second, sizeof(title_second), pixels);
     filled_box((C06_Box){77, 129, 63, 135}, 1, C00_BLACK, C02_LIGHT_GRAY, pixels);
     blit(arrows, 32, 75, 134, 62, C01_DARK_GRAY, pixels);
     button((C06_Box){165, 237, 106, 114}, new_disk, sizeof(new_disk) - 1u,

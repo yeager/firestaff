@@ -5636,6 +5636,34 @@ int main(void)
                   utility_frame[63u * 320u + 77u] == 2u &&
                   utility_frame[106u * 320u + 165u] == 0u,
               "F31E C06 file-picker raster uses the real font, arrows and list geometry");
+        {
+            /* F7070 centers each G7070 line using six pixels per character.
+             * F7338 draws five glyph columns, six rows, at baseline - 4.
+             * The arrow bitmap overlaps the first three columns of line 1. */
+            static const char *const lines[] = {"PLEASE SELECT", "A PORTRAIT"};
+            static const int left[] = {163, 172};
+            static const int top[] = {62, 75};
+            size_t line, character, row, column, checked = 0u;
+            int matches = 1;
+            for (line = 0u; line < 2u; ++line) {
+                for (character = 0u; lines[line][character]; ++character) {
+                    unsigned int glyph = (unsigned char)lines[line][character] - 0x20u;
+                    for (row = 0u; row < 6u; ++row) {
+                        uint8_t bits = utility_font.source_bytes[row * 70u + glyph];
+                        for (column = 0u; column < 5u; ++column) {
+                            size_t x = (size_t)left[line] + character * 6u + column;
+                            size_t y = (size_t)top[line] + row;
+                            uint8_t expected = (bits & (0x10u >> column)) ? 15u : 12u;
+                            if (line == 0u && x <= 165u) continue;
+                            if (utility_frame[y * 320u + x] != expected) matches = 0;
+                            ++checked;
+                        }
+                    }
+                }
+            }
+            CHECK(matches && checked > 600u,
+                  "F31E file-picker title uses native centered lines and colors");
+        }
         memset(&utility_render, 0, sizeof(utility_render));
         memset(utility_frame, 0, sizeof(utility_frame));
         CHECK(csb_v1_fmtowns_utility_render_initial(
