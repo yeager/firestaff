@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "csb_v1_boot.h"
+#include "csb_v1_amiga_graphics_dat.h"
+#include "asset_find_by_hash.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 
@@ -314,6 +316,46 @@ static void test_fmtowns_media_registry(void)
               japanese->md5_gfx, japanese->md5_dungeon,
               reason, sizeof(reason)) == 1,
           "M11 gate accepts the authenticated FM Towns Japanese pair");
+}
+
+/* Optional original loose A31/A33 media. No game files are copied. */
+static void test_amiga31_graphics_owner(void)
+{
+    const char *root = getenv("FIRESTAFF_CSB_AMIGA_BOOT_CACHE_ROOT");
+    const char *names[] = {"A31E", "A31M", "A33M"};
+    unsigned i;
+    if (!root || !root[0]) return;
+    for (i = 0u; i < 3u; ++i) {
+        CSB_V1_BootProfile p;
+        char path[2048], missing[2048];
+        int n = snprintf(path, sizeof(path), "%s/%s", root, names[i]);
+        int m = snprintf(missing, sizeof(missing), "%s/%s/__missing__",
+                         root, names[i]);
+        CHECK(n >= 0 && (size_t)n < sizeof(path) &&
+              m >= 0 && (size_t)m < sizeof(missing), "A31 cache test paths fit");
+        if (n < 0 || (size_t)n >= sizeof(path) ||
+            m < 0 || (size_t)m >= sizeof(missing)) continue;
+        csb_v1_boot_profile_init(&p);
+        if (csb_v1_boot_scan_assets(&p, path) == 0) {
+            CHECK(p.variant_id == (i == 0u ? CSB_V1_VARIANT_AMIGA31_EN :
+                      CSB_V1_VARIANT_AMIGA31_MULTI) && p.assets_verified,
+                  "A31/A33 source edition authenticated");
+            CHECK(p.media_graphics_bytes &&
+                  p.media_graphics_size >= CSB_AMIGA_GRAPHICS_MIN_SIZE &&
+                  p.media_graphics_size <= CSB_AMIGA_GRAPHICS_MAX_SIZE &&
+                  asset_memory_matches_md5(p.media_graphics_bytes,
+                      p.media_graphics_size, p.graphics_md5),
+                  "A31/A33 graphics retained and authenticated");
+            CHECK(csb_v1_boot_scan_assets(&p, missing) != 0 &&
+                  !p.media_graphics_bytes && p.media_graphics_size == 0u,
+                  "failed rescan releases previous graphics");
+        } else {
+            CHECK(0, "A31/A33 original media opens");
+        }
+        csb_v1_boot_cleanup(&p);
+        CHECK(!p.media_graphics_bytes && p.media_graphics_size == 0u,
+              "A31/A33 cleanup releases graphics");
+    }
 }
 
 static void test_amiga31_media_registry(void)
@@ -850,6 +892,7 @@ int main(void)
     test_source_evidence();
     test_fmtowns_media_registry();
     test_amiga31_media_registry();
+    test_amiga31_graphics_owner();
     test_atari_st_materialized_runtime_handoff();
     test_fmtowns_startup_surface_decode();
     test_fmtowns_authenticated_startup_session();
