@@ -5,8 +5,9 @@
 #include "nexus_v1_title_host_binding.h"
 
 /* Own the render workspace, decoded binding, pose, menu and a copy of the
- * admitted work RAM. The scene's source assets, display resources and DM.BIN
- * remain borrowed and must outlive the session. The title owns the session.
+ * admitted work RAM. Hardware bank, raster, packet, display and grid flags
+ * are copied. Source assets, level, DM.BIN and menu assets remain borrowed
+ * and must outlive the session. The title owns the session.
  * The caller establishes the source boundary and verification of the RAM.
  * Installation renders the supplied active menu state before publishing.
  * Failure leaves the previous binding and title unchanged. */

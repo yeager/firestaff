@@ -3796,8 +3796,9 @@ uses the same pose. Failed installation leaves the existing session intact.
 The title releases its session in `nexus_title_free`, or it can be detached
 with `nexus_v1_title_session_clear`.
 
-The scene's source assets and display resources, DM.BIN, and menu assets remain
-borrowed and must outlive the session. The caller must establish the authentic
+The session copies the hardware bank, raster, packet, display and grid flags.
+The scene's source assets and level, DM.BIN, and menu assets remain borrowed
+and must outlive the session. The caller must establish the authentic
 RAM boundary and supply the matching scene and menu. This interface does not
 yet acquire or advance the loader state automatically. The real-data title
 scene test checks the session against the authenticated Ymir composition and

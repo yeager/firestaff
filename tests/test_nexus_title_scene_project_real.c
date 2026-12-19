@@ -3705,10 +3705,19 @@ int main(int argc, char **argv)
                                                             return 201;
                                                         {
                                                             static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
+                                                            static uint8_t bus[0x80000];
+                                                            uint16_t flags[32];
+                                                            Nexus_V1_TitleSceneRenderInput template = scene;
+                                                            Nexus_V1_SceneVdp1Bank bank_copy = *scene.bank;
                                                             Nexus_TitleScreen owned = host_title;
                                                             Nexus_V1_GameplayWorkspaceCapacity limits =
                                                                 {8192, 8192, 8192, 512, 128};
                                                             struct Nexus_V1_TitleSession *previous;
+                                                            memcpy(bus, bank_copy.vram_bus, sizeof(bus));
+                                                            memcpy(flags, scene.grid_flags, sizeof(flags));
+                                                            bank_copy.vram_bus = bus;
+                                                            template.bank = &bank_copy;
+                                                            template.grid_flags = flags;
                                                             owned.retail_menu_source_bytes = title;
                                                             owned.retail_menu_source_size = (size_t)title_size;
                                                             owned.retail_menu_nbg0_bitmap = bitmap;
@@ -3716,13 +3725,17 @@ int main(int argc, char **argv)
                                                             owned.retail_title_cg_size = (size_t)title_cg_size;
                                                             if (!nexus_v1_title_nbg0_build_bitmap(title,
                                                                     (size_t)title_size, bitmap, sizeof(bitmap)) ||
-                                                                !nexus_v1_title_session_install(&owned, &scene,
+                                                                !nexus_v1_title_session_install(&owned, &template,
                                                                     ram, 0x100000U, 1, dm, (size_t)dm_size,
                                                                     parent, parent, &menu, &state, limits))
                                                                 return 214;
+                                                            memset(bus, 0, sizeof(bus));
+                                                            memset(flags, 0, sizeof(flags));
                                                             previous = owned.owned_scene_session;
                                                             if (!previous || !owned.scene_binding ||
                                                                 owned.scene_binding->scene->work_ram_high == ram ||
+                                                                owned.scene_binding->scene->bank->vram_bus == bus ||
+                                                                owned.scene_binding->scene->grid_flags == flags ||
                                                                 nexus_v1_title_session_install(&owned, &scene,
                                                                     ram, 0x100000U, 0, dm, (size_t)dm_size,
                                                                     parent, parent, &menu, &state, limits) ||
