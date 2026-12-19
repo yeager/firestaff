@@ -157,15 +157,51 @@ static bool run(const char *path,const char *md5,bool jp)
         C(theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles) && cycles);
     C(cpu.pc==builder && cpu.sp==0xe3u);
     C(ram[0x1e4]==(uint8_t)((jp?0x51c5u:0x51cau)+4u) && ram[0x1e5]==0x51);
-    /* Model the recursive builder's RTS, then execute the real reader
-     * and wrapper return. Point its data read at mapped work RAM. */
-    cpu.pc=(jp?0x51cau:0x51cfu); cpu.sp=0xe5u;
+    /* Execute the recursive builder with the source reader's saved A/X.
+     * Corrupt both the inner return and outer far frame independently. */
+    ram[0x1e4]^=1;
+    C(!theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles));
+    ram[0x1e4]^=1; ram[0x1f0]^=1;
+    C(!theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles));
+    ram[0x1f0]^=1;
+    steps3=0;
+    while(cpu.pc!=builder+6u && steps3++<20u)
+        C(theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==builder+6u && cpu.sp==0xe3u);
+    for (unsigned j=0;j<sizeof mapoff/sizeof mapoff[0]+1u;j++)
+        C(theron_v1_startup_cf91_builder_map_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==builder+9u && cpu.sp==0xe3u);
+    steps3=0;
+    while(cpu.pc!=(jp?0x59b9u:0x59bbu) && steps3++<20u)
+        C(theron_v1_startup_cf91_project_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.sp==0xe0u);
+    product_steps=0;
+    while(cpu.pc!=project+21u && product_steps++<10000u)
+        C(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP && cycles);
+    C(cpu.pc==project+21u && cpu.sp==0xe2u);
+    steps3=0;
+    while(cpu.pc!=project+42u && steps3++<20u)
+        C(theron_v1_startup_cf91_project_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==project+42u && cpu.sp==0xe3u);
+    for (unsigned j=0;j<sizeof mapoff/sizeof mapoff[0]+1u;j++)
+        C(theron_v1_startup_cf91_builder_map_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==project+45u && cpu.sp==0xe3u);
+    C(theron_v1_startup_cf91_project_step(&bus,&cpu,jp,&cycles) && cycles==7);
+    C(cpu.pc==(jp?0x51cau:0x51cfu) && cpu.sp==0xe5u);
+    /* Execute the reader's data fetch and wrapper return. */
     ram[0x3a]=0x30; ram[0x3b]=0x20; ram[0x33]=1;
     steps3=0;
     while(cpu.pc!=0xcfc0u && steps3++<10u)
         C(theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles) && cycles);
     C(cpu.pc==0xcfc0u && cpu.sp==0xebu && cpu.a==1);
     C(theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles) && cpu.pc==0xcfc2u);
+    C(cpu.sp==0xeb);
+    cd[6u*8192u+0xfc2u]^=1;
+    C(!theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles));
+    cd[6u*8192u+0xfc2u]^=1;
+    C(theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles) && cycles==2 && cpu.a==0 && cpu.pc==0xcfc4);
+    C(theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles) && cycles==2 && cpu.x==0xfd && cpu.pc==0xcfc6);
+    C(theron_v1_startup_cf91_secondary_step(&bus,&cpu,jp,&cycles) && cycles==4 && cpu.pc==0xcfe6 && cpu.sp==0xeb);
     bus.mpr[3]=0x69; ram[0]=0;
     cpu=(TheronV1ColdCpu){0xcfbd,0x55,0x66,0x77,0,0xeb};
     C(theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles) && cycles==7);

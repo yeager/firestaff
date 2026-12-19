@@ -1,4 +1,5 @@
 #include "theron_v1_startup_reference_scene_entry.h"
+#include "theron_v1_startup_cf3a.h"
 #include "theron_v1_native_startup_index.h"
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_track02.h"
@@ -41,6 +42,22 @@ static bool run(const char *path,const char *md5,bool jp)
  word(ram,0x1f3,jp?0x4577:0x457d); word(ram,0x1f5,jp?0xcc94:0xcca7);
  word(ram,0x1f7,jp?0x4577:0x457d); word(ram,0x1f9,jp?0x4621:0x4627);
  ram[0x1fb]=0x69; word(ram,0x1fc,jp?0x4204:0x4207); word(ram,0x1fe,0x403f);
+ /* The draw's RTS resumes at $D8D2/$D8E5 with the far frame. */
+ for(unsigned mode=0;mode<2;mode++) {
+  unsigned n=0,steps=0;
+  TheronV1ColdCpu tail={(uint16_t)(jp?0xd8d2:0xd8e5),0,0,0,0,0xf2};
+  ram[0xb8]=(uint8_t)mode; ram[0xba]=2; ram[0x926]=0xff;
+  while(tail.pc!=(jp?0x4578u:0x457eu) && steps++<20u) {
+   if(tail.pc>=(jp?0x5ba3u:0x5ba5u) && tail.pc<=(jp?0x5ba9u:0x5babu)) {
+    CHECK(theron_v1_startup_cf3a_step(&bus,&tail,&n,jp));
+   } else {
+    CHECK(theron_v1_startup_reference_scene_entry_step(&bus,&tail,&n,jp));
+   }
+   CHECK(n);
+  }
+  CHECK(tail.sp==0xf4 && steps<20 && ram[0x926]==0);
+  if(mode) CHECK(ram[(jp?0x96f:0x970)+2]==0);
+ }
  uint16_t gateway=jp?0xd7d7u:0xd7eau, base=(uint16_t)(gateway+4u);
  TheronV1ColdCpu c={base,0x1d,0xff,0x5a,0x45,0xf2},before=c;
  unsigned n=0;

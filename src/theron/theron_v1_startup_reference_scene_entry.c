@@ -17,6 +17,19 @@ static void nz(TheronV1ColdCpu *c,uint8_t v)
 static void cmp(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~1u)|(c->a>=v)); nz(c,(uint8_t)(c->a-v)); }
 
+static bool scene_call(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t dst)
+{
+ uint16_t raw=(uint16_t)(c->pc+2u);
+ if(!push(b,c,(uint8_t)(raw>>8)) || !push(b,c,(uint8_t)raw)) return false;
+ c->pc=dst; return true;
+}
+static bool scene_ret(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
+{
+ uint8_t lo,hi;
+ if(!pop(b,c,&lo) || !pop(b,c,&hi)) return false;
+ c->pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); return true;
+}
+
 bool theron_v1_startup_reference_scene_entry_pc(uint16_t pc,bool jp)
 {
  switch((uint16_t)(pc-(jp?0xd7dbu:0xd7eeu))) {
@@ -30,7 +43,8 @@ bool theron_v1_startup_reference_scene_entry_pc(uint16_t pc,bool jp)
  case 99: case 101: case 103: case 105: case 107: case 109:
  case 111: case 113: case 115: case 118: case 121: case 123: case 130:
  case 196: case 198: case 200: case 202: case 204:
- case 240: case 242: case 244:
+ case 240: case 242: case 244: case 247: case 249: case 251:
+ case 253: case 255: case 258: case 261:
   return true;
  default: return false;
  }
@@ -50,6 +64,35 @@ bool theron_v1_startup_reference_scene_entry_step(TheronV1SceneColdMappedBus *b,
     !word(b,0x21fc,jp?0x4204:0x4207) || !word(b,0x21fe,0x403f)) return false;
  uint16_t gateway=jp?0xd7d7u:0xd7eau, base=(uint16_t)(gateway+4u);
  unsigned off_branch=(uint16_t)(cpu->pc-base);
+ /* The selected draw returns here with the original far frame intact. */
+ if(off_branch>=247u) {
+  static const uint8_t tail[]={0xa5,0xb8,0xf0,0x07,0xa6,0xba,0xa9,0x00,
+      0x20,0,0x5b,0xee,0x26,0x29,0x60};
+  unsigned at=off_branch-247u;
+  unsigned len=off_branch==255u || off_branch==258u?3u:
+      off_branch==261u?1u:2u;
+  if(at+len>sizeof tail) return false;
+  for(unsigned i=0;i<len;i++) {
+   uint8_t v=tail[at+i];
+   if(at+i==9u) v=jp?0xa3:0xa5;
+   if(!byte(b,(uint16_t)(cpu->pc+i),v)) return false;
+  }
+  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v;
+  switch(off_branch) {
+  case 247: if(!rd(b,0x20b8,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  case 249: if(c.p&2u) { c.pc+=9; n=4; } else { c.pc+=2; n=2; } break;
+  case 251: if(!rd(b,0x20ba,&c.x)) return false;
+   nz(&c,c.x); c.pc+=2; n=4; break;
+  case 253: c.a=0; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 255: if(!scene_call(b,&c,jp?0x5ba3u:0x5ba5u)) return false; n=7; break;
+  case 258: if(!rd(b,0x2926,&v)) return false;
+   ++v; if(!wr(b,0x2926,v)) return false; nz(&c,v); c.pc+=3; n=6; break;
+  case 261: if(!scene_ret(b,&c)) return false; n=7; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  if(off_branch>=196u) {
   /* $D89F/$D8B2 dispatches stage $0A separately. Other stages
    * converge on $D8CB/$D8DE with the same selected-scene frame. */

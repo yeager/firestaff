@@ -24,7 +24,12 @@ static bool selected_scene_bit(TheronV1SceneColdMappedBus *b,
     b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[6]!=0x6a ||
     b->mpr[7]!=0 || cpu->sp!=0xf0 || !eq(b,0x4036,jp?0x4a:0x50))
   return false;
- uint16_t bit=jp?0x5ba3u:0x5ba5u, site=jp?0xd84eu:0xd861u;
+ uint16_t bit=jp?0x5ba3u:0x5ba5u;
+ uint16_t site=jp?0xd84eu:0xd861u;
+ /* A second source JSR uses the same setter after the draw returns. */
+ uint8_t rawlo;
+ if(!rd(b,st(cpu->sp,1),&rawlo)) return false;
+ if(rawlo==(uint8_t)(jp?0xd8dcu:0xd8efu)) site=jp?0xd8dau:0xd8edu;
  uint16_t raw=(uint16_t)(site+2u);
  const uint8_t frame[]={
   (uint8_t)raw,(uint8_t)(raw>>8),

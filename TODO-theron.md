@@ -3888,3 +3888,11 @@ and caller before claiming game-driven save and reload.
 Strict original JP/US replays now reach the recursive $5142/$5147 builder
 after the alternate lookup. Continue the recursive builder with its
 original caller frame.
+
+## 2026-12-19 — continue the gateway return
+
+Strict original JP/US replays reach $CC9A/$CCAD after the selected scene
+tail. Continue the gateway return and subsequent scene initialization.
+Verify native dungeon entry, live keyboard and mouse movement, and
+game-driven save and reload. The original recruitment capture does not
+establish a progressed backup save.

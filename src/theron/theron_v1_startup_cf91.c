@@ -166,9 +166,11 @@ bool theron_v1_startup_cf91_lookup_step(TheronV1SceneColdMappedBus *b,
         if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
         c.pc=c.pc==0xcfbau?builder:other; n=7;
     } else if (c.pc>=t && c.pc<=t+6u) {
-        if (c.sp!=0xe7u || !code(b,0x21e8,
+        bool nested=c.sp==0xe1u && theron_v1_startup_cf91_nested_frame(b,jp);
+        if ((!nested && (c.sp!=0xe7u || !code(b,0x21e8,
             (const uint8_t[]){(uint8_t)(builder+2u),(uint8_t)((builder+2u)>>8),
-                0xbc,0xcf},4)) return false;
+                0xbc,0xcf},4))) || (nested && !code(b,0x21e2,
+            (const uint8_t[]){(uint8_t)(builder+2u),(uint8_t)((builder+2u)>>8)},2))) return false;
         switch(c.pc-t) {
         case 0: if (!rd(b,0x2037,&c.a)) return false;
             nz(&c,c.a); c.pc+=2; n=4; break;
@@ -180,7 +182,9 @@ bool theron_v1_startup_cf91_lookup_step(TheronV1SceneColdMappedBus *b,
         default: return false;
         }
     } else if (c.pc>=builder && c.pc<=builder+4u) {
-        if (c.sp!=0xe9u || !code(b,0x21ea,(const uint8_t[]){0xbc,0xcf},2))
+        bool nested=c.sp==0xe3u && theron_v1_startup_cf91_nested_frame(b,jp) &&
+            code(b,0x21e4,(const uint8_t[]){jp?0xc9:0xce,0x51},2);
+        if (!nested && (c.sp!=0xe9u || !code(b,0x21ea,(const uint8_t[]){0xbc,0xcf},2)))
             return false;
         switch(c.pc-builder) {
         case 0: {
@@ -488,7 +492,9 @@ bool theron_v1_startup_cf91_builder_map_step(TheronV1SceneColdMappedBus *b,
     uint8_t lo,hi,v;
     if (c.pc==builder+6u || c.pc==builder+51u) {
         uint16_t ret=(uint16_t)(c.pc+2u);
-        if (c.sp!=0xe9u || !code(b,0x21ea,(const uint8_t[]){0xbc,0xcf},2) ||
+        bool nested=c.sp==0xe3u && theron_v1_startup_cf91_nested_frame(b,jp) &&
+            code(b,0x21e4,(const uint8_t[]){jp?0xc9:0xce,0x51},2);
+        if ((!nested && (c.sp!=0xe9u || !code(b,0x21ea,(const uint8_t[]){0xbc,0xcf},2))) ||
             (c.pc==builder+51u && !code(b,c.pc,
                 (const uint8_t[]){0x20,(uint8_t)mapper,(uint8_t)(mapper>>8),0x60},4)) ||
             !push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
@@ -498,11 +504,17 @@ bool theron_v1_startup_cf91_builder_map_step(TheronV1SceneColdMappedBus *b,
         if (off!=0 && off!=1 && off!=2 && off!=3 && off!=5 && off!=7 && off!=8 && off!=9)
             return false;
         unsigned extra=off==0 || off==9?0u:off==1 || off==8?1u:2u;
-        if (c.sp!=(uint8_t)(0xe7u-extra)) return false;
+        bool nested=c.sp==(uint8_t)(0xe1u-extra) && theron_v1_startup_cf91_nested_frame(b,jp) &&
+            code(b,0x21e4,(const uint8_t[]){jp?0xc9:0xce,0x51},2);
+        if (!nested && c.sp!=(uint8_t)(0xe7u-extra)) return false;
         uint16_t at=(uint16_t)(0x2100u|(uint8_t)(c.sp+extra+1u));
         const uint8_t first_frame[]={(uint8_t)(builder+8u),(uint8_t)((builder+8u)>>8),0xbc,0xcf};
         const uint8_t second_frame[]={(uint8_t)(builder+53u),(uint8_t)((builder+53u)>>8),0xbc,0xcf};
-        if (!code(b,at,first_frame,sizeof first_frame) &&
+        if (nested) {
+            if (!(code(b,at,first_frame,2) ||
+                (code(b,builder+51u,(const uint8_t[]){0x20,(uint8_t)mapper,(uint8_t)(mapper>>8),0x60},4) &&
+                 code(b,at,second_frame,2)))) return false;
+        } else if (!code(b,at,first_frame,sizeof first_frame) &&
             !(code(b,builder+51u,(const uint8_t[]){0x20,(uint8_t)mapper,(uint8_t)(mapper>>8),0x60},4) &&
               code(b,at,second_frame,sizeof second_frame))) return false;
         switch(off) {
@@ -544,19 +556,23 @@ bool theron_v1_startup_cf91_project_step(TheronV1SceneColdMappedBus *b,
         0xbd,(uint8_t)hi,(uint8_t)(hi>>8),0x65,0x1b,0x85,0x3b,
         0xbd,(uint8_t)bank,(uint8_t)(bank>>8),0x85,0x3c,
         0x20,(uint8_t)mapper,(uint8_t)(mapper>>8),0x60};
+    bool nested=cpu && (cpu->sp==0xe2u || cpu->sp==0xe3u) &&
+        theron_v1_startup_cf91_nested_frame(b,jp) &&
+        code(b,0x21e4,(const uint8_t[]){jp?0xc9:0xce,0x51},2);
+    uint8_t base_sp=nested?0xe3u:0xe9u;
     if (!cpu || !cycles || (cpu->p&0x28u) ||
         !theron_v1_startup_cf91_frame(b,jp) || !code(b,base,bytes,sizeof bytes) ||
-        !code(b,0x21ea,(const uint8_t[]){0xbc,0xcf},2)) return false;
+        (!nested && !code(b,0x21ea,(const uint8_t[]){0xbc,0xcf},2))) return false;
     TheronV1ColdCpu c=*cpu;
     unsigned off=(uint16_t)(c.pc-base), n=0;
     uint8_t v,l,h;
     if (off==0u) {
-        if (c.sp!=0xe9u || c.x>15u || !push(b,&c,c.x)) return false;
+        if (c.sp!=base_sp || c.x>15u || !push(b,&c,c.x)) return false;
         ++c.pc; n=3;
     } else {
         if (off<=21u) {
-            if (c.sp!=0xe8u || !rd(b,0x21e9,&v) || v>15u) return false;
-        } else if (c.sp!=0xe9u) return false;
+            if (c.sp!=(uint8_t)(base_sp-1u) || !rd(b,(uint16_t)(0x2100u|base_sp),&v) || v>15u) return false;
+        } else if (c.sp!=base_sp) return false;
         switch (off) {
         case 1: case 22: case 30: case 37: {
             uint16_t table=off==1u?first:off==22u?lo:off==30u?hi:bank;
@@ -724,6 +740,15 @@ bool theron_v1_startup_cf91_secondary_step(TheronV1SceneColdMappedBus *b,
     } else if (c.pc==0xcfc0u) {
         if (c.sp!=0xebu) return false;
         c.pc=(c.p&2u)?0xcfc8u:0xcfc2u; n=(c.p&2u)?4:2;
+    } else if (c.pc>=0xcfc2u && c.pc<=0xcfc6u) {
+        const uint8_t fallback[]={0xa9,0x00,0xa2,0xfd,0x80,0x1e};
+        if (c.sp!=0xebu || !code(b,0xcfc2,fallback,sizeof fallback)) return false;
+        switch(c.pc) {
+        case 0xcfc2: c.a=0; nz(&c,c.a); c.pc=0xcfc4; n=2; break;
+        case 0xcfc4: c.x=0xfd; nz(&c,c.x); c.pc=0xcfc6; n=2; break;
+        case 0xcfc6: c.pc=0xcfe6; n=4; break;
+        default: return false;
+        }
     } else {
         unsigned off=(uint16_t)(c.pc-reader);
         uint8_t sp=off==0u || off==7u || off==9u?0xe7u:

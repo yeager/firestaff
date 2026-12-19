@@ -1666,3 +1666,14 @@ reference builder recursively. Strict JP/US replays stop at $5142/$5147
 with the nested frame at SP $E3. The next builder instance needs its
 selected recursive frame adapter. The $D85D/$D870 post-far range path
 and $58E4/$58E6 helper have focused original-track tests.
+
+A [natural JP reference capture](source-lock/theron-natural-jp-movement-2026-12-19.md)
+reaches the dungeon and shows movement using Button II with directional
+inputs. Its backup RAM contains no progressed save. Native dungeon entry
+and a game-produced save and reload remain unverified.
+
+The selected $D8D2/$D8E5 scene tail now executes its source-bound branch,
+optional setter call and counter increment. Strict original JP/US replays
+return through the gateway and reach $CC9A/$CCAD. Native dungeon entry
+remains unverified. A separate [original recruitment capture](source-lock/theron-natural-jp-start-recruit-2026-12-19.md)
+records the normal controller inputs and the limits of the reference evidence.

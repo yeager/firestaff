@@ -21,6 +21,20 @@ static inline bool theron_v1_startup_cf91_frame(TheronV1SceneColdMappedBus *b,bo
             v!=frame[i]) return false;
     return true;
 }
+/* The selected pointer reader recursively calls the same builder. */
+static inline bool theron_v1_startup_cf91_nested_frame(TheronV1SceneColdMappedBus *b,bool jp)
+{
+    const uint8_t expected[]={jp?0xc9:0xce,0x51};
+    const uint8_t outer[]={jp?0xc7:0xcc,0x52,0xbf,0xcf};
+    uint8_t v;
+    if (!theron_v1_startup_cf91_frame(b,jp) ||
+        !theron_v1_scene_cold_bus_read(b,0x21e7,&v) || v!=3) return false;
+    for (unsigned i=0;i<sizeof expected;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21e4u+i),&v) || v!=expected[i]) return false;
+    for (unsigned i=0;i<sizeof outer;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21e8u+i),&v) || v!=outer[i]) return false;
+    return true;
+}
 /* Selected $6A scene after the $6B:CDE0 far return. Executes the
  * $58E4 range predicate and returns to the caller's BEQ. Stops at the next
  * external call or the taken branch. Each call executes one instruction. */

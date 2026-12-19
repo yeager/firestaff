@@ -15630,3 +15630,12 @@ The alternate lookup now reaches the recursive $5142/$5147 builder in
 strict original JP/US replays. The focused range and selected far-return
 tests pass. A guarded Mednafen observation patch can record file-manager
 loads from original media. Natural file-manager capture remains unverified.
+
+## 2026-12-19 — selected scene return and original recruitment evidence
+
+The recursive reference builder, fallback and selected scene tail have
+original-track tests. Strict JP/US replays cross the selected $D8D2/$D8E5
+tail and reach $CC9A/$CCAD. The focused 73 startup, 19 other, one lifecycle
+and two System Card write tests pass. A private original JP session reached
+the dungeon and recruited Pentai through normal input. It did not clear
+a stage or produce a progressed backup save.

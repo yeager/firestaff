@@ -1827,7 +1827,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 return THERON_BOOT_BRIDGE_STEP;
             }
             if ((pc>=(jp?0x52c3u:0x52c8u) && pc<=(jp?0x52cau:0x52cfu)) ||
-                (pc>=(jp?0x51c5u:0x51cau) && pc<=(jp?0x51ceu:0x51d3u)) || pc==0xcfc0u) {
+                (pc>=(jp?0x51c5u:0x51cau) && pc<=(jp?0x51ceu:0x51d3u)) || (pc>=0xcfc0u && pc<=0xcfc6u)) {
                 unsigned cycles=0;
                 uint8_t prior=h->cpu.p;
                 if (!theron_v1_startup_cf91_secondary_step(&h->bus,&h->cpu,jp,&cycles) || !cycles)
@@ -1836,7 +1836,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
-            if (h->cpu.sp==0xe6u && pc>=0x59b9u && pc<=0x5a44u) {
+            if ((h->cpu.sp==0xe6u || h->cpu.sp==0xe0u) && pc>=0x59b9u && pc<=0x5a44u) {
                 unsigned cycles=0;
                 uint8_t prior=h->cpu.p;
                 if (theron_v1_native_loaded_entry_step(&h->bus,&h->cpu,&cycles)!=
@@ -1846,7 +1846,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 return THERON_BOOT_BRIDGE_STEP;
             }
             if (pc>=builder+9u && pc<=builder+54u &&
-                h->cpu.sp>=0xe8u && h->cpu.sp<=0xe9u) {
+                ( (h->cpu.sp>=0xe8u && h->cpu.sp<=0xe9u) ||
+                  (h->cpu.sp>=0xe2u && h->cpu.sp<=0xe3u))) {
                 unsigned cycles=0;
                 uint8_t prior=h->cpu.p;
                 if (!theron_v1_startup_cf91_project_step(&h->bus,&h->cpu,jp,&cycles) || !cycles)
@@ -1867,7 +1868,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             }
             if (pc==0xcfbau || pc==0xcfbdu ||
                 (pc>=builder && pc<=builder+4u) || pc==other ||
-                (h->cpu.sp==0xe7u && pc>=type && pc<=type+6u)) {
+                ((h->cpu.sp==0xe7u || h->cpu.sp==0xe1u) && pc>=type && pc<=type+6u)) {
                 unsigned cycles=0;
                 uint8_t prior=h->cpu.p;
                 if (!theron_v1_startup_cf91_lookup_step(&h->bus,&h->cpu,jp,&cycles) || !cycles)
