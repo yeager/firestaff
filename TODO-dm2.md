@@ -279,6 +279,16 @@ The DOS mouth transactions now set the source hero's `0x3800` status redraw
 bits after food or charged water. The source consumption sound request now
 attempts the owned queue, but queue acceptance, audible playback and exact
 frame timing remain unverified by the original-media test.
+An isolated original-DOS square census found two charged DB10 water objects,
+`0x2835` and `0xe83e`, on passable map 19 `(2,4)`. M11 published neither as
+an item click from passable adjacent `(3,4)` facing west or `(1,4)` facing
+east. The square has 42 DB5..DB10 records and the water objects are after
+the first eight rendered items. The DOS corpus reaches 89 items on map 24
+`(2,1)`. Firestaff's eight-item viewport budget and 13-entry source click
+zone owner need a source-faithful large-pile route before natural water
+pickup can be claimed. SKProject `SKULLWIN/c_gui_vp.cpp:3935-4066` and
+`c_events.cpp:~785-900` walk record links beyond eight items; preserve the
+source click order and 16-position wrapping when fixing this.
 References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
 `PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
 

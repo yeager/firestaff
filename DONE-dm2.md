@@ -1804,3 +1804,14 @@ delay, priority and volume to GEN2. The fixed-delay runtime wall and ordinary
 thrown-item callers now translate those arguments to the compatibility wrapper's
 priority, volume and delay order. Existing wall and projectile tests cover
 nearby gameplay paths; they do not prove this sound is queued or audible.
+
+## DM2 DOS large floor pile diagnostic (2026-12-19)
+
+An isolated read-only census of original DOS square chains found 42 DB5..DB10
+items on map 19 `(2,4)`, including charged water `0x2835` and `0xe83e`, and
+a maximum of 89 items on map 24 `(2,1)`. Both map-19 adjacent passable poses
+rendered eight other items but published neither water handle as a click
+target. The current viewport budget is eight items; this establishes a
+bounded pickup gap, not a working large-pile or natural water route. The
+diagnostic used a temporary test copy under `/dev/shm` and did not change
+original media.
