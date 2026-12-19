@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Place the CSB Atari object icon inside its native description circle.
+
 - Correct CSB native dialog graphics, version labels and text placement.
 - Preserve CSB Atari/Amiga eye-panel timing and input ownership.
 - Align CSB Amiga and FM Towns English consumable text with source baselines.

@@ -1,3 +1,14 @@
+## CSB Atari description icon position (2026-12-19)
+
+The native F0342 object icon now draws at screen x=111 inside C029.
+The old x=159 retained the private viewport offset after the HUD moved to
+native screen coordinates. The original-media water-panel test now passes,
+including independent C020, C029 and icon-atlas pixel checks.
+
+The wider Atari handoff reported 5,484 passes, 4 failures and 4 skips.
+The remaining failures are older generic object-description test cases.
+Complete interactive and dungeon-frame parity remains unverified.
+
 ## CSB native inspection and dialog presentation (2026-12-19)
 
 Atari ST and Amiga eye inspection now waits eight native VBlanks and keeps
