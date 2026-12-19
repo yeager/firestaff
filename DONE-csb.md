@@ -5109,3 +5109,30 @@ The optional CTest compares the first and final CUE-selected audio tracks
 against independently streamed ZIP hashes. It passed with the local original
 archive and skips when the archive is unavailable. It exercises the CUE and
 ZIP range APIs without testing physical audio playback.
+
+## CSB FM Towns Story input timing (2026-12-19)
+
+F2275 checks the keyboard buffer after the current chunk finishes and only
+consumes a key once BR1 permits breaking. Story now retains the key through
+the current Timer-A wait and returns to SWITCHTW at the source boundary.
+Focused source and input tests cover queued keys and playback reset. Physical
+FM Towns input timing remains unverified.
+
+## CSB FM Towns portrait drag boundaries (2026-12-19)
+
+F7045 converts held-pointer coordinates before checking portrait bounds.
+The utility now retains the first pixel for the two logical coordinates
+immediately above or left of the zoom origin. Initial click hit testing
+remains unchanged. The focused boundary check uses the existing utility test.
+
+## CSB Amiga entrance cue timing (2026-12-19)
+
+The C03 rattle now starts with the first door composite and repeats every
+40 PAL VBlanks. The production scheduler is covered at ticks 20, 60, 100
+and 140 by the existing entrance test.
+
+## CSB FM Towns English movement hit boxes (2026-12-19)
+
+F31E now uses the native C068–C073 movement boxes, including the rightmost
+pixels of both turn buttons. Original CDATA/CJDATA geometry was checked
+locally. F31J retains its separate layout.

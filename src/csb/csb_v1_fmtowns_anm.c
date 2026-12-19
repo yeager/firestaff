@@ -582,6 +582,12 @@ int csb_v1_fmtowns_anm_playback_step(CSB_V1_FmtownsAnmPlayback *playback,
             playback->offset = next;
             break;
         }
+        /* F2275 checks F0539 after each non-image chunk. An image
+         * returns to the host first, which checks after its Timer-A wait. */
+        if (playback->key_pending && playback->break_allowed) {
+            playback->key_pending = 0;
+            return 2;
+        }
     }
     playback->finished = 1;
     return 0;

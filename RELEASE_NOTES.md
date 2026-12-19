@@ -3,6 +3,13 @@
 - Add an optional physical PCE mouse for native Theron sessions with `--theron-native-mouse`. The standard pointer remains the default.
 
 - Preserve verified archive receipts when canonical DM2 members are missing or mismatched.
+- Honor the current FM Towns Story frame deadline before accepting a skip key.
+
+- Match FM Towns portrait-editor drag boundaries to the original source.
+
+- Align CSB Amiga entrance rattle cues with the door composites.
+
+- Restore full-width CSB FM Towns English movement hit boxes.
 
 - Add an original-media regression check for CSB FM Towns CDDA ZIP ranges.
 

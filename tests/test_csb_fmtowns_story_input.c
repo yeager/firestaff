@@ -16,8 +16,15 @@ int main(void)
     view->csbFmtownsStoryActive = 1;
     if (!m11_csb_fmtowns_animation_owns_keydown(view) ||
         m11_csb_fmtowns_story_keydown_allowed(view)) ++failures;
+    view->csbFmtownsFrameTimerARemaining = 3u;
+    m11_csb_fmtowns_story_queue_key(view);
+    if (!view->csbFmtownsTitlePlayback.key_pending ||
+        m11_csb_fmtowns_story_key_due(view)) ++failures;
     view->csbFmtownsTitlePlayback.break_allowed = 1;
-    if (!m11_csb_fmtowns_story_keydown_allowed(view)) ++failures;
+    if (!m11_csb_fmtowns_story_keydown_allowed(view) ||
+        m11_csb_fmtowns_story_key_due(view)) ++failures;
+    view->csbFmtownsFrameTimerARemaining = 0u;
+    if (!m11_csb_fmtowns_story_key_due(view)) ++failures;
     view->csbFmtownsEndingActive = 1;
     if (m11_csb_fmtowns_story_keydown_allowed(view)) ++failures;
     view->csbFmtownsEndingActive = 0;

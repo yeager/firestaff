@@ -75,6 +75,7 @@ done:
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    const char *save_archive = getenv("FIRESTAFF_DM2_DOS_SAVE_ARCHIVE");
     DM2_V1_BootStartupLaunch launch;
     uint16_t owner = 0xffffu, slots[8];
     static uint8_t frame[320 * 200];
@@ -94,8 +95,10 @@ int main(void)
     char save[1024];
     int ok = 0, stage = 0;
     if (!archive || !*archive) return 77;
+    if (!save_archive || !*save_archive) save_archive = archive;
     { FILE *file = fopen(archive, "rb"); if (!file) return 77; fclose(file); }
-    if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", archive) >=
+    { FILE *file = fopen(save_archive, "rb"); if (!file) return 77; fclose(file); }
+    if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", save_archive) >=
         (int)sizeof(save)) return 1;
     memset(&launch, 0, sizeof(launch));
     if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
@@ -162,6 +165,31 @@ int main(void)
             }
         }
     if (!checked) goto done;
+    dm2_v1_asset_free_pixels(pixels);
+    pixels = NULL;
+    if (!(pixels = dm2_v1_asset_load_image_field(
+            loader, 0x14, 3, 0x12, &width, &height, &format)) ||
+        !dm2_v1_boot_query_blit_rect_details(
+            launch.profile, 0xe3, width, height, &rect, &sx, &sy) ||
+        sx < 0 || sy < 0 || rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.w > 320 || rect.y + rect.h > 200 ||
+        sx + rect.w > width || sy + rect.h > height) goto done;
+    if (!dm2_v1_asset_load_image_local_palette(
+            loader, 0x14, 3, 0x12, palette, &palette_hash)) {
+        if (format != DM2_IMG_FMT_IMG9) goto done;
+        for (int i = 0; i < 16; ++i) palette[i] = (uint8_t)i;
+    }
+    checked = 0;
+    for (int y = 0; y < rect.h && y < 16; ++y)
+        for (int x = 0; x < rect.w; ++x) {
+            uint8_t index = pixels[(size_t)(sy + y) * (size_t)width +
+                                   (size_t)(sx + x)];
+            if (index == 10u) continue;
+            ++checked;
+            if (frame[(size_t)(rect.y + y) * 320 + rect.x + x] !=
+                (index >= 16u ? index : palette[index])) goto done;
+        }
+    if (!checked) goto done;
     stage = 3;
     dm2_v1_asset_free_pixels(pixels);
     pixels = NULL;
@@ -199,6 +227,12 @@ int main(void)
         if (slots[i] != 0xffffu) goto done;
     {
         DM2_V1_ClickItemSlotReceipt click;
+        uint8_t icon_before[32 * 32];
+        int changed = 0;
+        if (rect.w > 32 || rect.h > 32) goto done;
+        for (int y = 0; y < rect.h; ++y)
+            memcpy(icon_before + y * rect.w,
+                   frame + (rect.y + y) * 320 + rect.x, (size_t)rect.w);
         if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
             dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0)
             goto done;
@@ -208,11 +242,26 @@ int main(void)
             dm2_v1_runtime_get_leader_hand_object() != 0x1400u ||
             !dm2_v1_runtime_get_open_chest(&owner, slots) ||
             slots[0] != 0xffffu) goto done;
+        if (!dm2_v1_boot_runtime_render_frame(launch.profile, frame, 320,
+                320, 200, NULL, NULL, &render) || !render.v1_succeeded)
+            goto done;
+        for (int y = 0; y < rect.h; ++y)
+            for (int x = 0; x < rect.w; ++x)
+                if (frame[(rect.y + y) * 320 + rect.x + x] !=
+                    icon_before[y * rect.w + x]) ++changed;
+        if (!changed) goto done;
         stage = 6;
         if (!dm2_v1_runtime_click_item_slot(38, &click) ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
             !dm2_v1_runtime_get_open_chest(&owner, slots) ||
             slots[0] != 0x1400u) goto done;
+        if (!dm2_v1_boot_runtime_render_frame(launch.profile, frame, 320,
+                320, 200, NULL, NULL, &render) || !render.v1_succeeded)
+            goto done;
+        for (int y = 0; y < rect.h; ++y)
+            if (memcmp(icon_before + y * rect.w,
+                       frame + (rect.y + y) * 320 + rect.x,
+                       (size_t)rect.w) != 0) goto done;
         if (dm2_v1_runtime_click_item_slot(46, &click) ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
             !dm2_v1_runtime_get_open_chest(&owner, slots) ||

@@ -13073,11 +13073,11 @@ void dm2_v1_viewport_render_screen_owned_passes(DM2_V1_ViewportState *s)
             if (dm2_v1_render_moneybox_image(s, DM2_GDAT_CATEGORY_CONTAINERS,
                     s->chest_panel_cls2, 0x10, 0x5c, &clip.rect, -1,
                     NULL, 1, &hash)) {
-                (void)dm2_v1_render_moneybox_image(
+                if (!dm2_v1_render_moneybox_image(
                     s, DM2_GDAT_CATEGORY_CONTAINERS,
                     s->chest_panel_cls2, 0x12, 0xe3, &clip.rect, 10,
-                    NULL, 1, &hash);
-                for (int i = 0; i < 8; ++i)
+                    NULL, 1, &hash)) hash = 0u;
+                for (int i = 0; hash && i < 8; ++i)
                     if (s->chest_panel_categories[i] &&
                         !dm2_v1_render_moneybox_image(
                             s, s->chest_panel_categories[i],

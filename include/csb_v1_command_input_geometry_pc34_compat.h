@@ -30,6 +30,12 @@ int CSB_V1_CommandInputGeometryFromPointerPc34Compat(
     int button_mask,
     CSB_V1_CommandInputGeometryResultPc34Compat* out_result);
 
+/* Atari ST and F31E G0448 use the same full-size movement boxes.
+ * F31J has different vertical geometry. */
+int CSB_V1_NativeMovementFromPointer(
+    int screen_x, int screen_y, int button_mask,
+    CSB_V1_CommandInputGeometryResultPc34Compat *out_result);
+
 /* Atari ST G0448 uses literal screen rectangles from COMMAND.C:109-116.
  * Resolve only its six movement commands. */
 int CSB_V1_AtariMovementFromPointer(

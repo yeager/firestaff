@@ -23,4 +23,20 @@ static inline int m11_csb_fmtowns_story_keydown_allowed(
         state->csbFmtownsTitlePlayback.break_allowed;
 }
 
+/* F0539 leaves the key buffered until BR1. An EN/DL waits for its
+ * Timer-A deadline before F2275 checks the buffer again. */
+static inline void m11_csb_fmtowns_story_queue_key(M11_GameViewState *state)
+{
+    if (m11_csb_fmtowns_animation_owns_keydown(state) &&
+        state->csbFmtownsStoryActive && !state->csbFmtownsEndingActive)
+        state->csbFmtownsTitlePlayback.key_pending = 1;
+}
+
+static inline int m11_csb_fmtowns_story_key_due(const M11_GameViewState *state)
+{
+    return m11_csb_fmtowns_story_keydown_allowed(state) &&
+        state->csbFmtownsTitlePlayback.key_pending &&
+        state->csbFmtownsFrameTimerARemaining == 0u;
+}
+
 #endif
