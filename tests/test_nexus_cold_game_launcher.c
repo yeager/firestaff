@@ -1,0 +1,45 @@
+#include "nexus_v1_gameplay_capture_source.h"
+#include "nexus_v1_launcher.h"
+#include "nexus_v1_mechanics.h"
+#include "nexus_v1_movement.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void)
+{
+    const char *capture = getenv("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR");
+    const char *retail = getenv("FIRESTAFF_NEXUS_COLD_GAME_RETAIL_DIR");
+    Nexus_V1_GameplayCaptureSource *source;
+    Nexus_V1_Engine *engine;
+    Nexus_V1_DungeonStartReceipt start;
+    Nexus_V1_SceneCamera before;
+    int result = 1;
+    if (!capture || !*capture || !retail || !*retail) return 77;
+    source = nexus_v1_gameplay_capture_source_open(capture);
+    if (!source) return 1;
+    if (nexus_v1_launcher_init_with_debug(retail, 1) != 0 ||
+        !(engine = nexus_v1_launcher_get_engine())) {
+        fputs("Launcher initialization failed\n", stderr); goto done;
+    }
+    if (!nexus_v1_launcher_set_gameplay_provider(nexus_v1_gameplay_capture_source_provide, source) ||
+        nexus_v1_champion_recruit(&engine->champions, 0) < 0) {
+        fputs("Provider or champion setup failed\n", stderr); goto done;
+    }
+    if (!nexus_v1_launcher_start_retail_new_game(&start) ||
+        !nexus_viewport_source_scene_ready(engine->viewport)) {
+        fputs("Cold-boot scene installation failed\n", stderr); goto done;
+    }
+    before = engine->viewport->source_scene->camera;
+    if (nexus_mechanics_push_command(engine->mechanics, NEXUS_CMD_FORWARD) != 0) goto done;
+    nexus_v1_tick(engine);
+    if (!nexus_viewport_source_scene_ready(engine->viewport) ||
+        !memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before))) goto done;
+    puts("PASS: cold-boot capture profile starts and moves through the native viewport");
+    result = 0;
+done:
+    nexus_v1_launcher_shutdown();
+    nexus_v1_gameplay_capture_source_close(source);
+    return result;
+}

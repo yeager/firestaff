@@ -45,15 +45,20 @@ Nexus_V1_GameplayCaptureSource *nexus_v1_gameplay_capture_source_open(const char
     Nexus_V1_GameplayCaptureSource *s;
     uint32_t palette;
     Nexus_V1_GameplaySceneState state;
+    int cold = 0;
     if (!directory || !*directory || !(s = calloc(1, sizeof(*s)))) return NULL;
     if (!read_capture(directory, "wram-hi.bin", s->ram, sizeof(s->ram),
-            "98e7ab5d34439e0a260f6e68cda8e3ae") ||
-        !read_capture(directory, "vdp1-vram.bin", s->vdp1, sizeof(s->vdp1),
-            "b42cf0a224ca5046c023a84fe42c6aaa") ||
+            "98e7ab5d34439e0a260f6e68cda8e3ae")) {
+        if (!read_capture(directory, "wram-hi.bin", s->ram, sizeof(s->ram),
+                "95852f5208e0ca21ca403a0ff5ccaac7")) goto fail;
+        cold = 1;
+    }
+    if (!read_capture(directory, "vdp1-vram.bin", s->vdp1, sizeof(s->vdp1),
+            cold ? "b52e9c2fd0f8e5501cfad55d0ac610a5" : "b42cf0a224ca5046c023a84fe42c6aaa") ||
         !read_capture(directory, "vdp2-vram.bin", s->vdp2, sizeof(s->vdp2),
             "2d0088d0860436ada968799ed15479a8") ||
         !read_capture(directory, "vdp2-cram.bin", s->cram, sizeof(s->cram),
-            "2ba0b9ffa46c45b92241f0bf1c92fa81") ||
+            cold ? "a8c177cf828916e4ee888417ad27a544" : "2ba0b9ffa46c45b92241f0bf1c92fa81") ||
         !read_capture(directory, "vdp2-registers.bin", s->registers, sizeof(s->registers),
             "14baeb748fd1ba9f26abd32703d097f5") ||
         !nexus_v1_gameplay_scene_state_decode(s->ram, sizeof(s->ram), 1, &state) ||
@@ -73,9 +78,10 @@ Nexus_V1_GameplayCaptureSource *nexus_v1_gameplay_capture_source_open(const char
     s->raster.user_clip_verified = s->raster.even_odd_verified = s->raster.vram_verified = 1;
     s->hud.scene = &s->display;
     s->hud.name_page_base = 0x60000u;
-    /* The four-panel capture places its character bank at 0x6e640. */
+    /* The populated capture places its character bank at 0x6e640.
+     * The cold view has no party panels. */
     s->hud.character_base = 0x6e640u;
-    s->hud.display_panels_present = 1;
+    s->hud.display_panels_present = !cold;
     s->hud.marker_after_scene = 1;
     s->hud.marker_state.display_state_verified = 1;
     s->hud.marker_state.sys_clip_h = 319; s->hud.marker_state.sys_clip_v = 223;
