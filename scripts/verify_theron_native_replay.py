@@ -55,6 +55,13 @@ def replay_receipt(log):
     cd_irq = re.compile(r"WORLD cd-irq mask=([0-9a-fA-F]+) status=([0-9a-fA-F]+) "
                         r"latch=([0-9a-fA-F]+) service=([0-9a-fA-F]+),"
                         r"([0-9a-fA-F]+),([0-9a-fA-F]+)")
+    cd_state = re.compile(
+        r"WORLD cd-state now=(\d+) phase=(\d+) command=([0-9a-fA-F]+) "
+        r"bus=([0-9a-fA-F]+) req=(\d+) ack=(\d+) sector=(\d+)/(\d+) "
+        r"left=(\d+) next-lba=(\d+) sector-pending=(\d+) ack-pending=(\d+) "
+        r"sector-due=(\d+) ack-due=(\d+) flags=([0-9a-fA-F]+) dma=([0-9a-fA-F]+) "
+        r"write-pending=(\d+) write-due=(\d+) data=([0-9a-fA-F]+) "
+        r"read-pending=(\d+) read-due=(\d+) dma-ack-pending=(\d+)")
     receipt = {}
     recent = []
     with log.open(encoding="utf-8", errors="replace") as stream:
@@ -83,6 +90,18 @@ def replay_receipt(log):
                 receipt["cd_irq"] = {"mask": match[1].upper(), "status": match[2].upper(),
                                      "latch": match[3].upper(),
                                      "service": [part.upper() for part in match.groups()[3:]]}
+            match = cd_state.search(line)
+            if match:
+                names = ("now", "phase", "command", "bus", "req", "ack", "sector_pos",
+                         "sector_len", "sectors_left", "next_lba", "sector_pending",
+                         "ack_pending", "sector_due", "ack_due", "flags", "dma",
+                         "write_pending", "write_due", "data", "read_pending",
+                         "read_due", "dma_ack_pending")
+                hex_fields = {"command", "bus", "flags", "dma", "data"}
+                receipt["cd_state"] = {
+                    name: value.upper() if name in hex_fields else int(value)
+                    for name, value in zip(names, match.groups())
+                }
             match = trace.search(line)
             if match:
                 recent.append(match[1].upper())

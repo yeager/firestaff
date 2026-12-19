@@ -55,6 +55,23 @@ class ReceiptTests(unittest.TestCase):
                                              "latch": "22", "service": ["00", "0A", "FF"]})
         self.assertFalse(replay.valid_receipt(receipt, "control"))
 
+    def test_cd_state_preserves_timing_and_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text(
+                "WORLD cd-state now=123 phase=3 command=08 bus=ab req=1 ack=0 "
+                "sector=12/2048 left=1 next-lba=42 sector-pending=1 ack-pending=0 "
+                "sector-due=500 ack-due=0 flags=40 dma=02 write-pending=1 "
+                "write-due=140 data=fe read-pending=0 read-due=0 dma-ack-pending=1\n",
+                encoding="utf-8")
+            state = replay.replay_receipt(log)["cd_state"]
+        self.assertEqual(state["command"], "08")
+        self.assertEqual(state["bus"], "AB")
+        self.assertEqual(state["sector_pos"], 12)
+        self.assertEqual(state["sector_len"], 2048)
+        self.assertEqual(state["write_due"], 140)
+        self.assertEqual(state["dma_ack_pending"], 1)
+
     def receipt(self, mode):
         return {
             "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1},
