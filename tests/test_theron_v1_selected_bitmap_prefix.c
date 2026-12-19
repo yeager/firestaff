@@ -1,5 +1,7 @@
 #include "theron_v1_selected_bitmap_prefix.h"
 #include "theron_v1_selected_rect_address.h"
+#include "theron_v1_selected_pixel.h"
+#include "theron_v1_vdc_device.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,6 +9,111 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); goto done; } } while (0)
 static void put(uint8_t *ram,unsigned offset,uint16_t v)
 { ram[offset]=(uint8_t)v; ram[offset+1]=(uint8_t)(v>>8); }
+static bool vread(void *ctx,uint32_t a,uint8_t *v)
+{ return a>=0x1fe000u && a<=0x1fe003u &&
+    theron_v1_vdc_device_read_vrr(ctx,(uint8_t)a,v); }
+static bool vwrite(void *ctx,uint32_t a,uint8_t v)
+{
+    if (a<0x1fe000u || a>0x1fe003u) return false;
+    (void)theron_v1_vdc_device_write(ctx,(uint8_t)a,v,NULL); return true;
+}
+typedef struct {
+    TheronV1HostLineClock *line;
+    unsigned count,ratio;
+    uint64_t start;
+    uint8_t bytes[32];
+} TimedVdc;
+static bool timed_read(void *ctx,uint32_t a,uint8_t *v)
+{
+    TimedVdc *t=ctx;
+    if (a!=0x1fe002u+(t->count&1u) || t->count>=32u ||
+        t->line->master.elapsed_master!=t->start+(24u+7u*t->count)*t->ratio)
+        return false;
+    *v=t->bytes[t->count++]; return true;
+}
+static bool timed_write(void *ctx,uint32_t a,uint8_t v)
+{
+    TimedVdc *t=ctx;
+    if (a!=0x1fe002u+(t->count&1u) || t->count>=32u ||
+        t->line->master.elapsed_master!=t->start+(24u+7u*t->count)*t->ratio)
+        return false;
+    t->bytes[t->count++]=v; return true;
+}
+static bool scan_timed(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static bool run_pixel_transfer(TheronV1SelectedPixelSource *source,
+    TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu *cpu,unsigned expected)
+{
+    TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+    TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+    Theron_V1_VdcDevice vdc;
+    uint8_t control=0;
+    theron_v1_vdc_device_init(&vdc);
+    if (!theron_v1_vdc_display_frame_begin(&display,&vdc) ||
+        !theron_v1_adpcm_schedule_init(&audio,44100) ||
+        !theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan_timed,NULL) ||
+        !theron_v1_host_audio_clock_bind(&clock,&line,&audio)) return false;
+    TheronV1NativeLoadedTia t={0};
+    if (!theron_v1_selected_pixel_transfer_begin(&t,source,bus,cpu,3)) {
+        fprintf(stderr,"pixel transfer begin failed pc=%04x sp=%02x p=%02x\n",cpu->pc,cpu->sp,cpu->p);
+        return false;
+    }
+    while (t.active) {
+        TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(&t,bus,cpu,&clock,1000);
+        if (r==THERON_NATIVE_TIA_ERROR || r==THERON_NATIVE_TIA_FRAME) {
+            fprintf(stderr,"pixel transfer step failed r=%d phase=%u index=%u\n",r,t.phase,t.index);
+            return false;
+        }
+    }
+    if (line.master.elapsed_master!=3u*expected)
+        fprintf(stderr,"pixel transfer time=%llu expected=%u\n",(unsigned long long)line.master.elapsed_master,3u*expected);
+    return line.master.elapsed_master==3u*expected;
+}
+static bool check_timed(TheronV1SelectedPixelSource *source,
+    TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu cpu,uint8_t *ram,bool jp)
+{
+    TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+    TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+    Theron_V1_VdcDevice vdc;
+    uint8_t control=0;
+    theron_v1_vdc_device_init(&vdc);
+    if (!theron_v1_vdc_display_frame_begin(&display,&vdc) ||
+        !theron_v1_adpcm_schedule_init(&audio,44100) ||
+        !theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan_timed,NULL) ||
+        !theron_v1_host_audio_clock_bind(&clock,&line,&audio)) return false;
+    uint64_t used=0, pre=262u*1365u-30u;
+    if (theron_v1_host_audio_clock_advance(&clock,pre,1000,&used)!=THERON_V1_CLOCK_BRIDGE_ADVANCED ||
+        used!=pre) return false;
+    unsigned frames=0;
+    for (unsigned ratio=3;ratio<=12;ratio+=9) for (unsigned read=0;read<2;read++) {
+        TimedVdc dev={.line=&line,.ratio=ratio,.start=line.master.elapsed_master};
+        for (unsigned i=0;i<32;i++) dev.bytes[i]=(uint8_t)(i+0x40u);
+        bus->storage.read_other=timed_read; bus->storage.write_other=timed_write;
+        bus->storage.other_context=&dev;
+        put(ram,0x1de,jp?0xb95a:0xb9dd); cpu.p=0;
+        cpu.pc=(uint16_t)((read?0xb9c5u:0xb9bcu)+(jp?0u:0x83u)); cpu.sp=0xdd;
+        ram[0xb4]=0x12; ram[0xb5]=0x34;
+        TheronV1NativeLoadedTia t={0};
+        if (!theron_v1_selected_pixel_transfer_begin(&t,source,bus,&cpu,ratio)) return false;
+        while (t.active) {
+            TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(&t,bus,&cpu,&clock,32);
+            if (r==THERON_NATIVE_TIA_ERROR) return false;
+            if (r==THERON_NATIVE_TIA_FRAME) {
+                ++frames;
+                if (!theron_v1_host_audio_clock_next_frame(&clock)) return false;
+                int16_t samples[512];
+                while (audio.pending) if (!theron_v1_adpcm_schedule_mix(&audio,samples,256)) return false;
+            }
+        }
+        unsigned len=read?32u:2u;
+        if (dev.count!=len || line.master.elapsed_master!=dev.start+(17u+7u*len)*ratio ||
+            cpu.pc!=(uint16_t)((read?0xb9ccu:0xb9c3u)+(jp?0u:0x83u)) || cpu.sp!=0xdd)
+            return false;
+        if (read) { if (memcmp(ram+0x62,dev.bytes,32)) return false; }
+        else if (dev.bytes[0]!=0x12 || dev.bytes[1]!=0x34) return false;
+    }
+    return frames>0;
+}
 static bool run(const char *path,const char *md5,bool jp)
 {
     bool ok=false;
@@ -126,6 +233,46 @@ static bool run(const char *path,const char *md5,bool jp)
         CHECK(count<30 && cpu.sp==0xdf && (cpu.p&2u));
     }
     memcpy(cd+data+3,saved,3);
+    TheronV1SelectedPixelSource pixel;
+    CHECK(theron_v1_selected_pixel_read(track,(size_t)n,md5,&pixel));
+    CHECK(check_timed(&pixel,&bus,saved_cpu,ram,jp));
+    Theron_V1_VdcDevice vdc;
+    theron_v1_vdc_device_init(&vdc);
+    bus.storage.read_other=vread; bus.storage.write_other=vwrite;
+    bus.storage.other_context=&vdc;
+    memcpy(ram,saved_ram,sizeof saved_ram);
+    cpu=saved_cpu; cpu.pc=jp?0xb9a1u:0xba24u; cpu.sp=0xddu;
+    put(ram,0x1de,jp?0xb95a:0xb9dd);
+    ram[0xb1]=0; ram[0xba]=0; ram[0xad]=8; ram[0xb8]=8; ram[0xa7]=0;
+    unsigned px=8u*8192u+((jp?0xb9a1u:0xba24u)&8191u);
+    cd[px]^=1; CHECK(!theron_v1_selected_pixel_step(&pixel,&bus,&cpu,&cycles)); cd[px]^=1;
+    count=0; bool saw_tii=false,saw_tai=false,saw_cli=false;
+    while(cpu.pc!=(jp?0xb9cdu:0xba50u) && count++<60) {
+        uint16_t pc=cpu.pc;
+        if (pc==(jp?0xb9bcu:0xba3fu) || pc==(jp?0xb9c5u:0xba48u)) {
+            CHECK(!theron_v1_selected_pixel_step(&pixel,&bus,&cpu,&cycles));
+            bool read=pc==(jp?0xb9c5u:0xba48u);
+            CHECK(run_pixel_transfer(&pixel,&bus,&cpu,read?241u:31u));
+            if (read) saw_tai=true; else saw_tii=true;
+        } else CHECK(theron_v1_selected_pixel_step(&pixel,&bus,&cpu,&cycles) && cycles);
+        if(pc==(jp?0xb9ccu:0xba4fu)) { CHECK(cycles==2 && !(cpu.p&4u)); saw_cli=true; }
+    }
+    CHECK(count<60 && saw_tii && saw_tai && saw_cli && cpu.sp==0xdd && (ram[0xa7]&1));
+    for(unsigned color=0;color<16;color++) {
+        cpu=(TheronV1ColdCpu){jp?0xba05u:0xba88u,0,0,0,0,0xdb};
+        put(ram,0x1dc,jp?0xb9ef:0xba72);
+        put(ram,0x1de,jp?0xb95a:0xb9dd);
+        ram[0xba]=0; ram[0xb8]=8; ram[0xb6]=(uint8_t)color;
+        ram[0xb7]=(uint8_t)color; ram[0xa9]=0xff; ram[0xa8]=0;
+        memset(ram+0x62,0x55,32);
+        count=0;
+        while(cpu.pc!=(jp?0xb9f0u:0xba73u) && count++<400)
+            CHECK(theron_v1_selected_pixel_step(&pixel,&bus,&cpu,&cycles) && cycles);
+        CHECK(count<400 && cpu.sp==0xdd);
+        for(unsigned row=0;row<8;row++)
+            for(unsigned bit=0;bit<4;bit++)
+                CHECK(ram[0x62+2u*row+(bit&1u)+(bit>=2u?16u:0u)]==((color&(1u<<bit))?0xff:0));
+    }
     ok=true;
 done:
     if(f) fclose(f);

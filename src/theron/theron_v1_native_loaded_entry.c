@@ -8929,7 +8929,7 @@ bool theron_v1_native_loaded_tia_begin(TheronV1NativeLoadedTia *t,
               (bank>=0xf7u && bank<=0xfbu)) || !theron_v1_scene_cold_bus_read(b,a,&v))
             return false;
     }
-    *t=(TheronV1NativeLoadedTia){.src=src,.len=len,.ratio=master_per_cycle,
+    *t=(TheronV1NativeLoadedTia){.src=src,.dst=2,.len=len,.ratio=master_per_cycle,
         .left=17u*master_per_cycle,.cpu=*cpu,.active=true};
     memcpy(t->mpr,b->mpr,sizeof t->mpr);
     return true;
@@ -8939,7 +8939,7 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
     TheronV1NativeLoadedTia *t,TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
     TheronV1HostAudioClockBridge *clock,uint64_t budget)
 {
-    if (!t || !t->active || t->phase>2u || !t->len || t->len>65536u ||
+    if (!t || !t->active || t->phase>2u || t->mode>2u || !t->len || t->len>65536u ||
         t->index>=t->len || (t->ratio!=3u && t->ratio!=12u) ||
         t->left>(uint64_t)(t->phase==0 ? 17u : t->phase==1 ? 6u : 1u)*t->ratio ||
         !b || !cpu || !clock ||
@@ -8958,16 +8958,25 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
             return THERON_NATIVE_TIA_ERROR;
         t->phase=1; t->left=6u*t->ratio;
     } else if (t->phase==1) {
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(t->src+t->index),&t->byte))
+        /* TAI's VDC read occurs after the VDC wait. TIA/TII read
+         * ordinary memory before the VDC destination wait. */
+        if (t->mode!=1u &&
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(t->src+t->index),&t->byte))
             return THERON_NATIVE_TIA_ERROR;
-        t->phase=2; t->left=t->ratio;
+        /* The selected zero-size TII writes main RAM, with no VDC steal. */
+        t->phase=2; t->left=(t->mode==2u && t->dst==0x20a7u) ? 0u : t->ratio;
     } else if (t->phase==2) {
-        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(2u+(t->index&1u)),t->byte))
+        if (t->mode==1u &&
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(t->src+(t->index&1u)),&t->byte))
+            return THERON_NATIVE_TIA_ERROR;
+        uint16_t dst=(uint16_t)((t->mode==0u ? 2u : t->dst)+
+            (t->mode==0u ? (t->index&1u) : t->index));
+        if (!theron_v1_scene_cold_bus_write(b,dst,t->byte))
             return THERON_NATIVE_TIA_ERROR;
         if (++t->index==t->len) {
             if (!dir_pop(b,cpu,&cpu->x) || !dir_pop(b,cpu,&cpu->a) ||
                 !dir_pop(b,cpu,&cpu->y)) return THERON_NATIVE_TIA_ERROR;
-            cpu->pc=0x3735; t->active=false;
+            cpu->pc=(uint16_t)(t->cpu.pc+7u); t->active=false;
             return THERON_NATIVE_TIA_DONE;
         }
         t->phase=1; t->left=6u*t->ratio;

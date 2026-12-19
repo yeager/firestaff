@@ -27,7 +27,10 @@
 #include "theron_v1_startup_49b4.h"
 #include "theron_v1_startup_sprite_target.h"
 #include "theron_v1_selected_bitmap_prefix.h"
+#include "theron_v1_selected_bitmap_mask.h"
+#include "theron_v1_selected_bitmap_tail.h"
 #include "theron_v1_selected_rect_address.h"
+#include "theron_v1_selected_pixel.h"
 #include "theron_v1_startup_sprite_clip_frame.h"
 #include "theron_v1_native_startup_ddb3.h"
 #include "theron_v1_native_startup_digits.h"
@@ -67,6 +70,7 @@ enum { BOOT_GAME, BOOT_STARTUP, BOOT_COLORS, BOOT_BM, BOOT_BM_WAIT,
 struct TheronV1NativeBootBridge {
     TheronV1NativePowerOn *power;
     TheronV1StartupFarSource startup_far_source;
+    TheronV1SelectedPixelSource startup_pixel_source;
     TheronV1SelectedBitmapSource startup_bitmap_source;
     TheronV1SelectedRectAddressSource startup_rect_source;
     bool startup_rect_active;
@@ -597,6 +601,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_joypad_source_read(track,n,md5,&joy) ||
         !theron_v1_native_game_direction_source(track,n,md5,&direction)) return false;
     TheronV1StartupFarSource startup_far={0};
+    TheronV1SelectedPixelSource startup_pixel={0};
     TheronV1SelectedBitmapSource startup_bitmap={0};
     TheronV1SelectedRectAddressSource startup_rect={0};
     TheronV1StartupC7PrefixSource startup_c7={0};
@@ -607,6 +612,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1StartupMapperSource startup_mapper={0};
     TheronV1NativeStartupBoundsSource startup_bounds={0};
     if (!theron_v1_startup_c7_prefix_read(track,n,md5,&startup_c7) ||
+        !theron_v1_selected_pixel_read(track,n,md5,&startup_pixel) ||
         !theron_v1_selected_rect_address_read(track,n,md5,&startup_rect) ||
         !theron_v1_selected_bitmap_read(track,n,md5,&startup_bitmap) ||
         !theron_v1_startup_far_source_read(track,n,md5,&startup_far) ||
@@ -648,6 +654,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     b->game=game;
     b->ram_irq_source=ram_irq_source;
     b->startup_far_source=startup_far;
+    b->startup_pixel_source=startup_pixel;
     b->startup_bitmap_source=startup_bitmap;
     b->startup_rect_source=startup_rect;
     b->startup_c7_source=startup_c7;
@@ -2662,6 +2669,52 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_scene_active=true;
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* Selected bitmap edge masks and source VDC upload. The block
+         * transfers remain in flight across frames and cannot take IRQs. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
+            h->cpu.pc>=(b->startup_far_source.jp?0xb9cdu:0xba50u) &&
+            h->cpu.pc<=(b->startup_far_source.jp?0xba04u:0xba87u)) {
+            uint16_t base=b->startup_far_source.jp?0xb9cdu:0xba50u;
+            if (h->cpu.pc==(uint16_t)(base+38u) ||
+                h->cpu.pc==(uint16_t)(base+47u)) {
+                if (!theron_v1_selected_bitmap_transfer_begin(
+                        &b->startup_bitmap_source,&b->tia,&h->bus,&h->cpu,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u))
+                    return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_selected_bitmap_mask_step(
+                    &b->startup_bitmap_source,&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* Resume the clipping loop after the selected pixel writer, or
+         * execute its zero-dimension inline return. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
+            theron_v1_selected_bitmap_tail_owns(&b->startup_bitmap_source,&h->bus,&h->cpu)) {
+            if (h->cpu.pc==(b->startup_far_source.jp?0xb985u:0xba08u)) {
+                if (!theron_v1_selected_bitmap_zero_begin(&b->startup_bitmap_source,
+                        &b->tia,&h->bus,&h->cpu,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_selected_bitmap_tail_step(&b->startup_rect_source,
+                    &b->startup_bitmap_source,&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Each selected bitmap instruction drains its own clocks before
          * the next IRQ arbitration. */
         if (b->phase==BOOT_LOADED && b->startup_play_far &&
@@ -2695,11 +2748,42 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* VDC block transfers share the loaded bus-cycle clock. Keep
+         * arbitration suspended until the transfer has completed. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
+            (h->cpu.pc==(b->startup_far_source.jp?0xb9bcu:0xba3fu) ||
+             h->cpu.pc==(b->startup_far_source.jp?0xb9c5u:0xba48u))) {
+            if (!theron_v1_selected_pixel_transfer_begin(&b->tia,
+                    &b->startup_pixel_source,&h->bus,&h->cpu,
+                    b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+            return step_loaded_tia(b,budget);
+        }
+        /* Selected pixel setup and mask writer. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
+            theron_v1_selected_bitmap_frame(&h->bus,b->startup_far_source.jp) &&
+            ((h->cpu.pc>=(b->startup_far_source.jp?0xb9a1u:0xba24u) &&
+              h->cpu.pc<=(b->startup_far_source.jp?0xb9ccu:0xba4fu)) ||
+             (h->cpu.pc>=(b->startup_far_source.jp?0xba05u:0xba88u) &&
+              h->cpu.pc<=(b->startup_far_source.jp?0xba49u:0xbaccu)))) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_selected_pixel_step(&b->startup_pixel_source,
+                    &h->bus,&h->cpu,&cycles) || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The selected rectangle helper owns its nested BSRs and block copies. */
         if (b->phase==BOOT_LOADED && b->startup_play_far &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
-            (b->startup_rect_active || h->cpu.pc==(b->startup_far_source.jp?0xb946u:0xb9c9u))) {
+            (b->startup_rect_active || h->cpu.pc==(b->startup_far_source.jp?0xb946u:0xb9c9u) ||
+             h->cpu.pc==(b->startup_far_source.jp?0xb959u:0xb9dcu) ||
+             h->cpu.pc==(b->startup_far_source.jp?0xb948u:0xb9cbu))) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
             if (!theron_v1_selected_rect_address_step(&b->startup_rect_source,

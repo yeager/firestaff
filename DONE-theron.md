@@ -15875,7 +15875,7 @@ paths through the timed bitmap prefix and its nested frame.
 The native selected bitmap path now covers the rectangle setup and address
 calculation through the pixel-writer call. Original JP and US tests exercise
 coordinate and stride branches, stack frames, source corruption and zero
-dimensions. The pixel writer and natural save invocation remain open.
+dimensions. Pixel output is covered below. Natural save invocation remains open.
 
 ## Resident save CD handoff
 
@@ -15885,3 +15885,25 @@ descriptor. Interactive save and reload remain unverified.
 
 - Added JP and US timed CD coordinator regressions for the resident serializer.
   Controlled entry verifies the original four-sector transfer and return.
+
+## Selected pixel writer and edge masks
+
+Source-qualified JP and US pixel writers and their mask helper now cover
+the selected VDC setup and clocked block transfers. Focused tests exercise
+the original code, mask branches and transfer timing. The remaining caller
+continuation and interactive dungeon play remain open.
+
+## Selected bitmap clipping and return
+
+The selected bitmap resumes its regional clipping loop after pixel output.
+The zero-dimension path uses a clocked RAM block transfer and the inline
+return helper restores its caller frame. Focused original-media tests cover
+both regions and the clipping branches. The caller continuation remains
+under development.
+
+## Resident serializer sector validation
+
+The CD handoff checks the sector against the saved source value and the
+regional selector. Original-program tests cover the direct and indexed
+paths, including the high bit of the source value and descriptor corruption.
+Interactive save and reload remain unverified.

@@ -93,8 +93,13 @@ bool theron_v1_selected_rect_address_step(const TheronV1SelectedRectAddressSourc
     if (!ar && !hp && !ca) return false;
     if (ar) {
         uint16_t ret=q<0xb8b7u?0xb8f4u:0xb908u;
-        if (cpu->sp!=0xdbu || !rawret(b,cpu->sp,1,(uint16_t)(ret+delta)) ||
-            !rawret(b,cpu->sp,3,(uint16_t)(0xb947u+delta))) return false;
+        bool direct=cpu->sp==0xddu &&
+            ((q>=0xb8a9u && q<=0xb8b6u &&
+              rawret(b,cpu->sp,1,(uint16_t)(0xb982u+delta))) ||
+             (q>=0xb8b7u && q<=0xb8c2u &&
+              rawret(b,cpu->sp,1,(uint16_t)(0xb96du+delta))));
+        if (!direct && (cpu->sp!=0xdbu || !rawret(b,cpu->sp,1,(uint16_t)(ret+delta)) ||
+            !rawret(b,cpu->sp,3,(uint16_t)(0xb947u+delta)))) return false;
     } else if (hp) {
         if (cpu->sp!=0xddu || !rawret(b,cpu->sp,1,(uint16_t)(0xb947u+delta))) return false;
     } else if (cpu->sp!=0xdfu) return false;

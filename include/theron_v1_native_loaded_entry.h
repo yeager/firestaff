@@ -6,7 +6,8 @@
 /* Resumable device-clocked $372E TIA. Zero-initialize before first use.
  * A FRAME does not complete the instruction or permit IRQ sampling. */
 typedef struct {
-    uint16_t src;
+    uint16_t src, dst;
+    unsigned mode;
     unsigned len,index,ratio,phase;
     uint64_t left;
     TheronV1ColdCpu cpu;

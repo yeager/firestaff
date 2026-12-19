@@ -1906,7 +1906,7 @@ naturally reached save call during interactive play.
 The selected startup bitmap path now executes its source-qualified rectangle
 setup, nested address calculation and block copies through the pixel-writer
 call. The zero-dimension branches have separate original-media regression
-coverage. The pixel writer remains a separate continuation.
+coverage. Pixel output is covered below.
 
 Resident save dispatch checks the original JP or US program fingerprint before
 claiming overlapping addresses used by other loaded routines. The loaded
@@ -1921,3 +1921,31 @@ Controlled serializer entry reads four sectors and verifies the complete
 also checks the loaded-to-CD handoff and return with controlled serializer
 entry. A complete game-driven save and reload still requires interactive
 verification.
+
+## Selected bitmap pixel output
+
+The selected rectangle path reaches the regional pixel writer at JP $B9A1
+or US $BA24. The source-qualified writer retains the caller stack and
+executes the edge masks, VDC setup and pixel operations against live memory.
+The TII and TAI transfers drain on the loaded device clock across frame
+boundaries. Interrupt arbitration resumes after each transfer completes.
+
+The mask routine has separate ownership and verifies its original code and
+lookup tables. Focused regional tests exercise the selected branches and
+transfer timing. The caller continuation and a naturally reached playable
+dungeon still require verification.
+
+## Selected bitmap clipping and return
+
+The selected bitmap resumes its regional clipping loop after pixel output.
+The zero-dimension path uses a clocked RAM block transfer and the inline
+return helper restores its caller frame. Focused original-media tests cover
+both regions and the clipping branches. The caller continuation remains
+under development.
+
+## Resident serializer sector validation
+
+The CD handoff checks the sector against the saved source value and the
+regional selector. Original-program tests cover the direct and indexed
+paths, including the high bit of the source value and descriptor corruption.
+Interactive save and reload remain unverified.

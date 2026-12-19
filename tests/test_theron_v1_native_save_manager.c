@@ -82,6 +82,11 @@ static void run(const char *page,const char *memory,unsigned ordinal,unsigned sl
                 ram[0xfd]==0 && ram[0xfe]==(uint8_t)offset &&
                 ram[0xff]==(uint8_t)(offset>>8));
             if (calls++==0) {
+                /* LDY $42B5; LDA $DC46,Y / $DC49,Y
+                 * (JP addresses, US +$1B2) selects the original table. */
+                unsigned table=5u*8192u+((0xddf8u-delta)-0xc000u);
+                assert(cd[jp?0x2b5u:0x2b8u]==slot);
+                assert(ram[0xfe]==cd[table+slot] && ram[0xff]==cd[table+3u+slot]);
                 assert(pc+delta==0xde69 && cpu.pc==0xe04e);
                 return_call(&cpu,(uint16_t)(0xde6bu-delta),failed ? 1 : 0);
             } else if (calls==2) {
@@ -178,6 +183,19 @@ static void special(const char *page,const char *memory,uint8_t old,uint8_t sele
             assert(pc+delta==0xdf26 && c.pc==0xe009 && c.sp==0xfc);
             assert(ram[0xf8]==4 && ram[0xfa]==0 && ram[0xfb]==0x40 &&
                 ram[0xfc]==0 && ram[0xfd]==hi && ram[0xfe]==lo && ram[0xff]==1);
+            assert(theron_v1_native_save_manager_cd_request(&bus,c.sp));
+            /* Corrupt every descriptor byte independently, and the saved
+             * source value, before accepting any BIOS side effects. */
+            for(unsigned j=0xf8;j<=0xff;j++) {
+                if(j==0xf9 || j==0xf7) continue; /* unused high command byte */
+                ram[j]^=1;
+                if(j!=0xf9 && j!=0xf7)
+                    assert(!theron_v1_native_save_manager_cd_request(&bus,c.sp));
+                ram[j]^=1;
+            }
+            ram[0x1ff]^=1;
+            if(!selector) assert(!theron_v1_native_save_manager_cd_request(&bus,c.sp));
+            ram[0x1ff]^=1;
             return_call(&c,(uint16_t)(0xdf28u-delta),0);
             assert(theron_v1_native_save_manager_step(&bus,&c,&n)==THERON_SAVE_MANAGER_STEP);
             assert(n==4 && c.pc+delta==0xdf2a && c.sp==0xff && c.a==value && ram[0x67c]==old);
@@ -199,8 +217,10 @@ int main(void)
         for(unsigned o=0;o<6;o++) for(unsigned slot=1;slot<=3;slot++)
             for(unsigned f=0;f<2;f++) run(page,m,o,slot,f!=0,region!=0);
         special(page,m,6,0,region!=0); special(page,m,0x7f,0,region!=0);
-        special(page,m,0x86,0,region!=0); special(page,m,0x86,1,region!=0);
-        special(page,m,0xff,0xff,region!=0);
+        for(unsigned v=0;v<256;v++) {
+            if ((v&0x7fu)>=6u) special(page,m,(uint8_t)v,0,region!=0);
+            special(page,m,(uint8_t)v,1,region!=0);
+        }
     }
     reject(p,m);
     puts("DMS-SG.001 original serializer paths and boundaries passed"); return 0;

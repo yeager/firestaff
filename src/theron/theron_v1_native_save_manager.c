@@ -169,19 +169,27 @@ bool theron_v1_native_save_manager_cd_context(TheronV1SceneColdMappedBus *b,uint
 }
 bool theron_v1_native_save_manager_cd_request(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
-    uint8_t lo,hi,cmd,destlo,desthi,mid,count;
+    uint8_t lo,hi,cmd,destlo,desthi,mid,lba_hi,lba_lo,count,saved,selector;
     if (!theron_v1_native_save_manager_cd_context(b,sp,0) ||
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),&lo) ||
         !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+2u)),&hi) ||
-        !theron_v1_native_save_manager_owns(b,(uint16_t)((lo|((uint16_t)hi<<8))+1u)))
-        return false;
-    /* The serializer reads one sector into $4000. The slot determines
-     * the sector address; it is retained in the live request bytes. */
+        !theron_v1_native_save_manager_owns(b,(uint16_t)((lo|((uint16_t)hi<<8))+1u)) ||
+        !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+3u)),&saved) ||
+        !rd(b,lo==0x76u && hi==0xddu ? 0x2dfcu : 0x2dfdu,&selector)) return false;
+    /* The final JSR $E009 shares $DF0F's PHA with the direct-load
+     * path. $DEFB/$DD49 computes the sector from the saved ordinal with two
+     * byte ASLs and CLC/ADC #$C7. A nonzero $2DF[C-D] instead selects
+     * X=$03,Y=$C3 before the PHA. $267C may have bit 7 set. */
+    unsigned scaled=((unsigned)(uint8_t)(saved<<2))+0xc7u;
+    uint8_t expected_hi=selector ? 3u : (uint8_t)(3u+(scaled>>8));
+    uint8_t expected_lo=selector ? 0xc3u : (uint8_t)scaled;
+    if (!selector && saved>0x7fu) return false;
     return rd(b,0x20f8,&cmd) && cmd==4 &&
         rd(b,0x20fa,&destlo) && destlo==0 &&
         rd(b,0x20fb,&desthi) && desthi==0x40 &&
         rd(b,0x20fc,&mid) && mid==0 &&
-        rd(b,0x20fd,&hi) && (hi==3 || hi==4) &&
+        rd(b,0x20fd,&lba_hi) && lba_hi==expected_hi &&
+        rd(b,0x20fe,&lba_lo) && lba_lo==expected_lo &&
         rd(b,0x20ff,&count) && count==1;
 }
 TheronV1SaveManagerResult theron_v1_native_save_manager_step(
