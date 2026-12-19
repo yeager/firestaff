@@ -68,6 +68,21 @@ static void filled_box(C06_Box box, int width, uint8_t fill_color,
     fill(inner, fill_color, pixels);
 }
 
+/* F7030 fills the supplied box with the line color, then paints four
+ * inclusive strips around its expanded bounds with the fill color. */
+static void source_filled_box(C06_Box box, int width, uint8_t fill_color,
+                              uint8_t line_color, uint8_t *pixels)
+{
+    C06_Box outer = {box.left - width, box.right + width,
+                     box.top - width, box.bottom + width};
+    fill(box, line_color, pixels);
+    if (width <= 0) return;
+    fill((C06_Box){outer.left, box.left, outer.top, outer.bottom}, fill_color, pixels);
+    fill((C06_Box){box.right, outer.right, outer.top, outer.bottom}, fill_color, pixels);
+    fill((C06_Box){outer.left, outer.right, outer.top, box.top}, fill_color, pixels);
+    fill((C06_Box){outer.left, outer.right, box.bottom, outer.bottom}, fill_color, pixels);
+}
+
 /* ReDMCSB CEDT030.C F7338: six 5-bit rows separated by 0x46 (=70) bytes. */
 static void text(const CSB_V1_FmtownsUtilityFontReceipt *font, int x, int y,
                  uint8_t foreground, uint8_t background,
@@ -113,7 +128,7 @@ static void button(C06_Box box, const uint8_t *label, size_t label_max,
 {
     size_t chars = 0u;
     while (chars < label_max && label[chars] != 0u) ++chars;
-    filled_box(box, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    source_filled_box(box, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
     text(font, (box.left + box.right) / 2 - (int)(chars * 6u) / 2,
          box.bottom - 2, C15_WHITE, C00_BLACK, label, chars, pixels);
 }
@@ -1040,30 +1055,6 @@ static void picker_display_name(const char *filename, size_t capacity,
     display[i] = 0u;
 }
 
-/* F7030 fills the supplied box with the line color, then paints four
- * inclusive strips around its expanded bounds with the fill color. */
-static void picker_filled_box(C06_Box box, int width, uint8_t fill_color,
-                              uint8_t line_color, uint8_t *pixels)
-{
-    C06_Box outer = {box.left - width, box.right + width,
-                     box.top - width, box.bottom + width};
-    fill(box, line_color, pixels);
-    if (width <= 0) return;
-    fill((C06_Box){outer.left, box.left, outer.top, outer.bottom}, fill_color, pixels);
-    fill((C06_Box){box.right, outer.right, outer.top, outer.bottom}, fill_color, pixels);
-    fill((C06_Box){outer.left, outer.right, outer.top, box.top}, fill_color, pixels);
-    fill((C06_Box){outer.left, outer.right, box.bottom, outer.bottom}, fill_color, pixels);
-}
-
-static void picker_button(C06_Box box, const uint8_t *label, size_t length,
-                          const CSB_V1_FmtownsUtilityFontReceipt *font,
-                          uint8_t *pixels)
-{
-    picker_filled_box(box, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
-    text(font, (box.left + box.right) / 2 - (int)(length * 6u) / 2,
-         box.bottom - 2, C15_WHITE, C00_BLACK, label, length, pixels);
-}
-
 int csb_v1_fmtowns_utility_file_picker_open(
     const CSB_V1_FmtownsUtilityPortraitCatalog *catalog,
     uint16_t initial_index,
@@ -1172,16 +1163,16 @@ int csb_v1_fmtowns_utility_render_file_picker(
      * F7082 then draws G7070 via F7070.
      * This English title is split at the newline, centered at G7033, with
      * F7342's 13-pixel baseline step (CEDTDATA.C, CEDTINC4.C). */
-    picker_filled_box((C06_Box){60, 257, 46, 151}, 2, C15_WHITE, 12, pixels);
+    source_filled_box((C06_Box){60, 257, 46, 151}, 2, C15_WHITE, 12, pixels);
     text(font, 202 - (int)((sizeof(title_first) - 1u) * 6u) / 2,
          66, C15_WHITE, 12, title_first, sizeof(title_first), pixels);
     text(font, 202 - (int)((sizeof(title_second) - 1u) * 6u) / 2,
          79, C15_WHITE, 12, title_second, sizeof(title_second), pixels);
-    picker_filled_box((C06_Box){77, 129, 63, 135}, 1, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    source_filled_box((C06_Box){77, 129, 63, 135}, 1, C02_LIGHT_GRAY, C00_BLACK, pixels);
     blit(arrows, 32, 75, 134, 62, C01_DARK_GRAY, pixels);
-    picker_button((C06_Box){165, 237, 106, 114}, new_disk, sizeof(new_disk) - 1u,
+    button((C06_Box){165, 237, 106, 114}, new_disk, sizeof(new_disk) - 1u,
                   font, pixels);
-    picker_button((C06_Box){165, 237, 126, 134}, cancel, sizeof(cancel) - 1u,
+    button((C06_Box){165, 237, 126, 134}, cancel, sizeof(cancel) - 1u,
                   font, pixels);
     /* F7080 clears its list bitmap and blits it without transparency over
      * the interior of F7030's box. */

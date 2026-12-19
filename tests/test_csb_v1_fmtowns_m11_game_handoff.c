@@ -5945,8 +5945,9 @@ int main(void)
                   utility_render.rendered_champion_count == 1u &&
                   utility_render.pixel_fnv1a != 0u &&
                   utility_frame[9u * 320u + 6u] == 9u &&
-                  utility_frame[186u * 320u + 2u] == 0u &&
-                  utility_frame[188u * 320u + 4u] == 2u &&
+                  utility_frame[184u * 320u + 0u] == 2u &&
+                  utility_frame[186u * 320u + 2u] == 2u &&
+                  utility_frame[188u * 320u + 4u] == 0u &&
                   utility_frame[43u * 320u + 286u] == 0u &&
                   utility_frame[51u * 320u + 286u] == 12u,
               "F31E C06 initial editor frame uses only verified source pixels");

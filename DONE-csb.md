@@ -4778,3 +4778,9 @@ F0438 draws each source box before moving its edges. The Atari entrance
 now uses the corresponding first-frame widths and subsequent positions.
 The focused geometry test and integrated engine build passed on trv2.
 Physical presentation timing remains unverified.
+
+## CSB F31E utility-button borders (2026-12-19)
+
+F7034 buttons now share the native F7030 border-strip implementation.
+Twelve synthetic button geometries passed on trv2. Original-media
+handoff assertions remain to be run with matching media.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns English utility-button borders.
+
 - Correct CSB Atari entrance-door bounds for each opening frame.
 
 - Correct CSB F31J utility-button borders.
