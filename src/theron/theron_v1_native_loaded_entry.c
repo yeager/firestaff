@@ -16479,6 +16479,10 @@ static TheronV1LoadedEntryResult loaded_stage_slot_lookup(
     case 0x6e00: compare(&c,1); c.pc+=2; n=2; break;
     case 0x6e02: c.pc=(uint16_t)((c.p&2u) ? 0x6e09 : 0x6e04);
         n=(c.p&2u) ? 4 : 2; break;
+    case 0x6e04:
+        if (!push(b,&c,0x6e) || !push(b,&c,0x06)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=region==0xad ? 0x754b : 0x7549; n=7; break;
+    case 0x6e07: c.pc=0x6dba; n=4; break;
     case 0x6e09: if (!pull_frame(b,&c,0x2a,0x43)) return THERON_LOADED_ENTRY_INVALID;
         c.pc=0x432b; n=7; break;
     default: return THERON_LOADED_ENTRY_INVALID;
@@ -16499,7 +16503,8 @@ static TheronV1LoadedEntryResult loaded_stage_slot_wait(
     uint16_t wait=v==0xad ? 0x754b : 0x7549;
     bool sub=cpu->pc>=wait && cpu->pc<=wait+8u;
     unsigned depth=sub ? 2u : 0u;
-    if ((sub && !dir_frame(b,cpu->sp,0,0x6dce)) ||
+    bool lookup_wait=sub && dir_frame(b,cpu->sp,0,0x6e06);
+    if ((sub && !lookup_wait && !dir_frame(b,cpu->sp,0,0x6dce)) ||
         !dir_frame(b,cpu->sp,depth,0x432a) ||
         !dir_frame(b,cpu->sp,depth+4u,0x42bc) || !dir_frame(b,cpu->sp,depth+6u,0x429c) ||
         !theron_v1_native_stage_root_frame(b,cpu->sp,depth+4u))
@@ -16513,6 +16518,12 @@ static TheronV1LoadedEntryResult loaded_stage_slot_wait(
         uint8_t expected=j==1u ? (uint8_t)wait : call[j];
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x6dccu+j),&v) || v!=expected)
             return THERON_LOADED_ENTRY_INVALID;
+    }
+    if (lookup_wait) {
+        const uint8_t call_lookup[]={0x20,(uint8_t)wait,0x75,0x80,0xb1,0x60};
+        for (unsigned j=0;j<sizeof call_lookup;j++)
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x6e04u+j),&v) || v!=call_lookup[j])
+                return THERON_LOADED_ENTRY_INVALID;
     }
     TheronV1ColdCpu c=*cpu;
     unsigned n;
@@ -16533,8 +16544,9 @@ static TheronV1LoadedEntryResult loaded_stage_slot_wait(
         case 6: c.pc=(uint16_t)(wait+((c.p&2u) ? 3u : 8u));
             n=(c.p&2u) ? 4 : 2; break;
         case 8:
-            if (!pull_frame(b,&c,0xce,0x6d)) return THERON_LOADED_ENTRY_INVALID;
-            c.pc=0x6dcf; n=7; break;
+            if (!pull_frame(b,&c,lookup_wait ? 0x06 : 0xce,lookup_wait ? 0x6e : 0x6d))
+                return THERON_LOADED_ENTRY_INVALID;
+            c.pc=lookup_wait ? 0x6e07 : 0x6dcf; n=7; break;
         default: return THERON_LOADED_ENTRY_INVALID;
         }
     }
@@ -21952,10 +21964,12 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return loaded_stage_slot_fade(b,cpu,cycles);
     if (cpu && b && (cpu->pc==0x6df5u || cpu->pc==0x6df8u ||
         cpu->pc==0x6df9u || cpu->pc==0x6dfcu || cpu->pc==0x6dfdu ||
-        cpu->pc==0x6e00u || cpu->pc==0x6e02u || cpu->pc==0x6e09u))
+        cpu->pc==0x6e00u || cpu->pc==0x6e02u || cpu->pc==0x6e04u ||
+        cpu->pc==0x6e07u || cpu->pc==0x6e09u))
         return loaded_stage_slot_lookup(b,cpu,cycles);
     if (cpu && b && (cpu->pc==0x6dccu || cpu->pc==0x6dcfu ||
-        (cpu->pc>=0x7549u && cpu->pc<=0x7553u && dir_frame(b,cpu->sp,0,0x6dce))))
+        (cpu->pc>=0x7549u && cpu->pc<=0x7553u &&
+         (dir_frame(b,cpu->sp,0,0x6dce) || dir_frame(b,cpu->sp,0,0x6e06)))))
         return loaded_stage_slot_wait(b,cpu,cycles);
     if (cpu && b && (cpu->pc==0x6dbdu || cpu->pc==0x6dc0u ||
         cpu->pc==0x6dc2u || cpu->pc==0x6dc4u || cpu->pc==0x6dc6u ||
