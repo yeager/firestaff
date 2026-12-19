@@ -2005,6 +2005,30 @@ contains the dump. Its DGN join reports 121 informative textured draws,
 images and CLUTs. The numeric correlation still leaves active cell selection
 and projection unproven.
 
+An independent Ymir run captured the SH-2 data read at `0608f0c2` for
+frame 8050. The complete trace has 183 master and 141 slave reads with
+zero dropped rows. All 324 read addresses agree with the captured registers,
+and their first vertex indices agree with high work RAM. Of these, 59
+point into the generated grid and 265 into retail Structure3 face rows.
+The first ten bytes of every retail row match LEV00 at a uniquely determined
+RAM-to-file offset of `0xaf564`. The final selector word is excluded from
+that comparison because it is relocated.
+
+The [read capture archive](/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-menu-face-order-20261219.tar.gz)
+has SHA-256 `05de912075a9587c8cc37b8ed4c9f691e41da72da0e5f4653ec08727162c4937`.
+Extract it and run
+
+```sh
+python3 -B scripts/analyze_nexus_menu_sh2_face_reads.py \
+  <extracted-dumps> <retail-data>/LEV00.DGN
+```
+
+Ymir writes the master and slave traces separately. The capture does not
+establish a total order across CPUs or distinguish instances sharing a mesh.
+The run used `--debug --capture-screenshot` with
+`--trace-sh2-reads-pc 0x0608f0c2 --trace-sh2-read-registers
+--trace-sh2-reads-frame-range 8050:8051` and the menu input schedule.
+
 The separate `nexus_menu_scene_packets_real` test projects the scene from
 the authenticated frame-8050 RAM and retail data. All 132 distorted sprites
 match texture source, size, corners, control, draw mode and colour. Their
