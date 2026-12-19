@@ -46,10 +46,32 @@ static void palette(const uint8_t *payload)
     assert(vce.address==0x100);
     for(unsigned i=0;i<32;++i)
         assert(vce.colors[0xe0+i]==(uint16_t)(payload[2*i]|((payload[2*i+1]&1u)<<8)));
+    /* Read the same authentic palette bytes through every VCE mirror.
+     * Each high-byte read advances the color address exactly once. */
+    for(unsigned offset=0x404;offset<0x800;offset+=8) {
+        uint8_t lo,hi;
+        assert(theron_v1_scene_cold_bus_write(&cold,0x402,0xe0));
+        assert(theron_v1_scene_cold_bus_write(&cold,0x403,0));
+        assert(theron_v1_scene_cold_bus_read(&cold,offset,&lo) && lo==payload[0]);
+        assert(vce.address==0xe0);
+        assert(theron_v1_scene_cold_bus_read(&cold,offset+1,&hi) &&
+            hi==(uint8_t)(0xfeu|(payload[1]&1u)));
+        assert(vce.address==0xe1);
+    }
 }
 static void unit(void)
 {
     init(); uint8_t v;
+    for(unsigned dot=0;dot<4;++dot) {
+        assert(theron_v1_scene_cold_bus_write(&cold,0x400,(uint8_t)dot));
+        for(unsigned offset=1;offset<0x400;offset+=4)
+            assert(theron_v1_scene_cold_bus_read(&cold,offset,&v) &&
+                v==(dot ? 0x40 : 0));
+    }
+    for(unsigned offset=0x400;offset<0x800;++offset) {
+        if ((offset&7u)==4 || (offset&7u)==5) continue;
+        assert(theron_v1_scene_cold_bus_read(&cold,offset,&v) && v==0xff);
+    }
     assert(theron_v1_scene_cold_bus_write(&cold,0x400,0x84) && control==0x84);
     assert(theron_v1_scene_cold_bus_write(&cold,0x402,0xff));
     assert(theron_v1_scene_cold_bus_write(&cold,0x403,1));

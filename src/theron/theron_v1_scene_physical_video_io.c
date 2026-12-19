@@ -21,18 +21,31 @@ bool theron_v1_scene_physical_video_io_read(void *context,uint32_t physical,
 {
     TheronV1ScenePhysicalVideoIo *s=context;
     if (!s || !s->cold || !s->cold->bound || !s->display ||
-        !s->display->device || !s->vce || !value || physical>0x1fffffu) return false;
+        !s->display->device || !s->vce || !s->vce_control || !value || physical>0x1fffffu) return false;
     uint16_t offset;
     if (io_offset(physical,&offset)) {
         /* HuC6270 registers mirror every four bytes in $0000-$03FF. */
         if (offset<0x400u) {
             uint8_t port=(uint8_t)(offset&3u);
             if (port==0) return theron_v1_vdc_display_status_read(s->display,value);
+            /* PCE Fast VDC_Read returns bit 6 on port 1 for dot clocks
+             * 1 and 2, and zero for dot clock 0. */
+            if (port==1) {
+                *value=(*s->vce_control & 3u) ? 0x40u : 0u;
+                return true;
+            }
             if (port==2 || port==3)
                 return theron_v1_vdc_device_read_vrr(s->display->device,port,value);
         }
-        if (offset==0x404u || offset==0x405u)
-            return theron_v1_vce_palette_read(s->vce,(uint8_t)(offset&7u),value);
+        /* VCE_Read masks A with 7 throughout the $0400-$07FF
+         * selection window. Unreadable ports return $FF. */
+        if (offset>=0x400u && offset<0x800u) {
+            uint8_t port=(uint8_t)(offset&7u);
+            if (port==4 || port==5)
+                return theron_v1_vce_palette_read(s->vce,port,value);
+            *value=0xffu;
+            return true;
+        }
         /* $1803 disables backup RAM on a read. Its data belongs to
          * the CD controller, so require a successful external read. */
         if (offset==0x1803u) {

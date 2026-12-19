@@ -15311,3 +15311,8 @@ also checks the first record against private populated JP and US BRAM.
 Held world pointer buttons retain the source press until physical release.
 The timed BRAM test writes and restores an original record byte and checks
 the complete backup image. Original JP and US tests cover both operations.
+
+The native VDC display clock now evaluates enabled sprite-zero collision
+status using the visible sprite units. Original track data and focused
+hardware timing tests pass. Production video I/O also handles mirrored VCE
+reads and the VDC dot-clock status port.
