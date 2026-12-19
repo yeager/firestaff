@@ -1347,3 +1347,10 @@ FIRESTAFF_THERON_WORLD_PROBE_SCRIPT="$cold12,ii@4399:61,up@4400:60" \
 FIRESTAFF_THERON_WORLD_VERIFY_REPLAY=1 FIRESTAFF_THERON_WORLD_VERIFY_MOTION=move \
 ctest --test-dir build -R '^theron_v1_native_zip_stage_jp$' --output-on-failure
 ```
+
+The foreground row regressions cover the regional record-parent frames,
+including the US $52C8 geometry entry and the nested VDC callback and return.
+The focused geometry test uses original US Track 02 bytes with a constructed
+stack matching the observed live frame. The IRQ scroll test also checks the
+original instruction cycle counts in the foreground call sequence. These
+checks do not establish end-to-end dungeon play.
