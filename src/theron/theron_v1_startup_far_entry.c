@@ -94,6 +94,18 @@ bool theron_v1_startup_far_source_read(const uint8_t *track,size_t size,
             base+4u*8192u+(0xd304u&8191u),s.object_tail_call,5) ||
         memcmp(s.object_tail_call,(const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,0x3b,0xd7},5))
         return false;
+    if (!scene_media_copy_user(track,size,md5,
+            base+6u*8192u+(0xd75eu&8191u),s.object_lookup_call,5) ||
+        memcmp(s.object_lookup_call,(const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,jp?0xb7:0xca,0x52},5))
+        return false;
+    if (!scene_media_copy_user(track,size,md5,
+            base+5u*8192u+(0xcf57u&8191u),s.object_cf57_call,5) ||
+        memcmp(s.object_cf57_call,(const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,
+            jp?0x63:0x76,0x56},5)) return false;
+    if (!scene_media_copy_user(track,size,md5,base+((jp?0x5d50u:0x5d52u)&8191u),
+            s.object_5d50_call,5) ||
+        memcmp(s.object_5d50_call,(const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,
+            jp?0xfb:0x0e,jp?0x59:0x5a},5)) return false;
     *out=s;
     return true;
 }
@@ -144,6 +156,9 @@ unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp)
         pc==(jp?0xcbb5u:0xcbc8u) ||
         pc==(jp?0xcbbfu:0xcbd2u) || pc==(jp?0xcbe6u:0xcbf9u) ||
         pc==(jp?0xcbedu:0xcc00u) || pc==(jp?0x5d97u:0x5d99u) ||
+        pc==0xcf2du || pc==0xcf57u || pc==0xd304u || pc==0xd75eu ||
+        pc==(jp?0x5d9du:0x5d9fu) || pc==(jp?0xd695u:0xd6a8u) ||
+        pc==(jp?0x5d50u:0x5d52u) ||
         pc==(jp?0xcc09u:0xcc1cu) || pc==(jp?0xcc10u:0xcc23u) || pc==(jp?0xcc18u:0xcc2bu)) return 7;
     unsigned off=(uint16_t)(pc-(jp?0x45ddu:0x45e3u));
     switch(off) {
@@ -190,8 +205,8 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
         caller==0xcf2du?8:
         caller==(s->jp?0x5d9du:0x5d9fu)?9:
         caller==(s->jp?0xd695u:0xd6a8u)?10:
-        caller==0xd304u?11:-1;
-    uint8_t nested_bank=nested==11?0x6eu:nested==8?0x6au:(nested==6 || nested==7)?0x6bu:nested==4?0x6eu:
+        caller==0xd304u?11:caller==0xd75eu?12:caller==0xcf57u?13:caller==(s->jp?0x5d50u:0x5d52u)?14:-1;
+    uint8_t nested_bank=nested==14?0x6au:nested==13?0x6au:nested==12?0x6au:nested==11?0x6eu:nested==8?0x6au:(nested==6 || nested==7)?0x6bu:nested==4?0x6eu:
         (nested==2 || nested==5)?0x6du:0x6cu;
     if (caller!=0x41a7u && caller!=0x4159u && caller!=clear_caller && !play && !finish && !game && !sprite && nested<0)
         return THERON_START_FAR_INVALID;
@@ -199,7 +214,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     bool scene=caller==0x4159u;
     const uint8_t *call=bat ? s->bat_call : scene ? s->scene_call :
         play ? s->play_call : finish ? s->finish_call : game ? s->game_call : sprite ? s->sprite_call :
-        nested==11 ? s->object_tail_call : nested>=8 ? s->object_call[nested-8] : nested>=5 ? s->target_call[nested-5] : nested==4 ? s->deep_call : nested>=2 ? s->scene_nested_call[nested-2] :
+        nested==14 ? s->object_5d50_call : nested==13 ? s->object_cf57_call : nested==12 ? s->object_lookup_call : nested==11 ? s->object_tail_call : nested>=8 ? s->object_call[nested-8] : nested>=5 ? s->target_call[nested-5] : nested==4 ? s->deep_call : nested>=2 ? s->scene_nested_call[nested-2] :
         nested>=0 ? s->nested_call[nested] : s->call;
     if (!state->active) {
         if (state->next_pc || c->core.pc!=caller ||
@@ -213,14 +228,33 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
         if (sprite && (mpr[6]!=0x6bu || c->core.sp!=0xedu ||
             !startup_sprite_parent(b,s->jp,c->core.sp,1u)))
             return THERON_START_FAR_INVALID;
-        if (nested==11) {
-            if (mpr[6]!=0x6cu || c->core.sp!=0xe1u ||
+        if (nested==14) {
+            if (mpr[6]!=0x6du || c->core.sp!=0xedu ||
+                !startup_object_pair(b,c->core.sp,1u,0xcf6cu) ||
+                !startup_object_parent(b,s->jp,c->core.sp,3u,0u))
+                return THERON_START_FAR_INVALID;
+        } else if (nested==13) {
+            if (mpr[6]!=0x6du || c->core.sp!=0xefu ||
+                !startup_object_parent(b,s->jp,c->core.sp,1u,0u))
+                return THERON_START_FAR_INVALID;
+        } else if (nested==12) {
+            if (mpr[6]!=0x6eu || c->core.sp!=0xd9u ||
+                startup_object_byte(b,c->core.sp,1u)!=c->y ||
+                !startup_object_lookup_parent(b,s->jp,c->core.sp))
+                return THERON_START_FAR_INVALID;
+        } else if (nested==11) {
+            bool second=c->core.sp==0xdfu;
+            if (mpr[6]!=0x6cu || (c->core.sp!=0xe1u && !second) ||
+                second!=startup_object_pair(b,c->core.sp,13u,0xcf5bu) ||
                 !startup_object_pair(b,c->core.sp,2u,s->jp?0x4577u:0x457du) ||
                 !startup_object_direction_parent(b,s->jp,c->core.sp,4u))
                 return THERON_START_FAR_INVALID;
         } else if (nested>=8) {
             unsigned kind=(unsigned)(nested-8);
-            uint8_t expected_sp=kind==0u?0xefu:kind==1u?0xe8u:0xe9u;
+            bool second=(kind==1u && c->core.sp==0xe6u) ||
+                        (kind==2u && c->core.sp==0xe7u);
+            uint8_t expected_sp=kind==0u?0xefu:kind==1u?(second?0xe6u:0xe8u):
+                (second?0xe7u:0xe9u);
             uint8_t expected_bank=kind==0u?0x6du:0x6au;
             if (mpr[6]!=expected_bank || c->core.sp!=expected_sp ||
                 !startup_object_parent(b,s->jp,c->core.sp,1u,kind) ||
@@ -346,7 +380,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
             sprite?(s->jp?0x49b4u:0x49bau):scene?(s->jp?0xd9b5u:0xd9f0u):
             play?(s->jp?0xcb9au:0xcbadu):finish?0xcc3au:game?
             (s->jp?0xdc60u:0xde12u):nested>=0?
-            (nested==11?0xd73bu:nested==10?0xd2edu:nested==9?0xd3fdu:nested==8?(s->jp?0xd676u:0xd689u):
+            (nested==14?(s->jp?0xd9fbu:0xda0eu):nested==13?(s->jp?0xd663u:0xd676u):nested==12?(s->jp?0xd2b7u:0xd2cau):nested==11?0xd73bu:nested==10?0xd2edu:nested==9?0xd3fdu:nested==8?(s->jp?0xd676u:0xd689u):
              nested==7?(s->jp?0xcc77u:0xcc85u):nested==6?(s->jp?0xcde0u:0xcdeeu):nested==5?0xcf02u:
              nested==4?0xddb3u:nested==0?0xd3d7u:nested==1?0xd4e4u:nested==2?
                 (s->jp?0xda6du:0xdb9fu):0xd55fu):0xd5fau;

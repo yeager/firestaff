@@ -41,11 +41,14 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     bool object_first=pair(b,c->core.sp,nested_depth,0xcf31u);
     bool object_inner=pair(b,c->core.sp,nested_depth,s->jp?0x5da1u:0x5da3u);
     bool object_last=pair(b,c->core.sp,nested_depth,s->jp?0xd699u:0xd6acu);
+    bool object_5d50=pair(b,c->core.sp,nested_depth,s->jp?0x5d54u:0x5d56u);
+    bool object_cf57=pair(b,c->core.sp,nested_depth,0xcf5bu);
+    bool object_lookup=pair(b,c->core.sp,nested_depth,0xd762u);
     bool object_tail=pair(b,c->core.sp,nested_depth,0xd308u);
-    bool object=object_first || object_inner || object_last || object_tail;
+    bool object=object_5d50 || object_cf57 || object_first || object_inner || object_last || object_tail || object_lookup;
     bool nested=object || target_first || target_second || target_third || pair(b,c->core.sp,nested_depth,nested_first) ||
         pair(b,c->core.sp,nested_depth,nested_second) || scene_first || scene_second;
-    uint8_t nested_bank=object_tail?0x6eu:object_first?0x6au:(target_second || target_third)?0x6bu:target_first?0x6du:deep?0x6eu:scene_first?0x6du:0x6cu;
+    uint8_t nested_bank=object_5d50?0x6au:object_cf57?0x6au:object_lookup?0x6au:object_tail?0x6eu:object_first?0x6au:(target_second || target_third)?0x6bu:target_first?0x6du:deep?0x6eu:scene_first?0x6du:0x6cu;
     if(mpr[6]!=(off<=3?(sprite?0x6bu:deep?nested_bank:nested?nested_bank:play?0x6au:0x6du):saved))
         return THERON_START_FRET_INVALID;
     for(unsigned i=0;i<sizeof code;++i)
@@ -57,6 +60,17 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         return THERON_START_FRET_INVALID;
     if (sprite) {
         if (saved!=0x6bu || !startup_sprite_parent(b,s->jp,sp,depth+2u))
+            return THERON_START_FRET_INVALID;
+    } else if (object_5d50) {
+        if (saved!=0x6du || !pair(b,sp,depth+2u,0xcf6cu) ||
+            !startup_object_parent(b,s->jp,sp,depth+4u,0u))
+            return THERON_START_FRET_INVALID;
+    } else if (object_cf57) {
+        if (saved!=0x6du || !startup_object_parent(b,s->jp,sp,depth+2u,0u))
+            return THERON_START_FRET_INVALID;
+    } else if (object_lookup) {
+        if (saved!=0x6eu ||
+            !startup_object_lookup_parent(b,s->jp,(uint8_t)(sp+nested_depth+1u)))
             return THERON_START_FRET_INVALID;
     } else if (object_tail) {
         if (saved!=0x6cu || !pair(b,sp,nested_depth+3u,s->jp?0x4577u:0x457du) ||

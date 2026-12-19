@@ -26,14 +26,17 @@ static inline bool startup_object_parent(const TheronV1HostCpuIrqBus *b,
         if (!startup_object_pair(b,sp,n,trampoline)) return false;
         n+=2;
     } else {
-        if (kind==1u) {
-            if (!startup_object_pair(b,sp,n,jp?0xd678u:0xd68bu)) return false;
-            n+=2;
-        } else if (kind==2u) ++n;
-        else return false;
+        unsigned root=n+(kind==1u?2u:1u);
+        if (kind!=1u && kind!=2u) return false;
+        bool cf57=startup_object_pair(b,sp,root+3u,0xcf5bu);
+        if (kind==1u && !startup_object_pair(b,sp,n,
+                cf57?(jp?0xd665u:0xd678u):(jp?0xd678u:0xd68bu)))
+            return false;
+        n=root;
+        if ((uint8_t)(sp+n)!=0xebu) return false;
         if (!startup_object_pair(b,sp,n,outer) ||
             startup_object_byte(b,sp,n+2u)!=0x6du ||
-            !startup_object_pair(b,sp,n+3u,0xcf31u) ||
+            !startup_object_pair(b,sp,n+3u,cf57?0xcf5bu:0xcf31u) ||
             !startup_object_pair(b,sp,n+5u,trampoline)) return false;
         n+=7;
     }
@@ -55,5 +58,17 @@ static inline bool startup_object_direction_parent(const TheronV1HostCpuIrqBus *
         startup_object_byte(b,sp,n+2u)==0x6au &&
         startup_object_pair(b,sp,n+3u,jp?0xd699u:0xd6acu) &&
         startup_object_parent(b,jp,sp,n+5u,2u);
+}
+/* $D75E follows the pointer transfer with Y saved above the
+ * $453A inline return and the $D304 far frame. */
+static inline bool startup_object_lookup_parent(const TheronV1HostCpuIrqBus *b,
+    bool jp,uint8_t sp)
+{
+    return startup_object_pair(b,sp,2u,jp?0x4577u:0x457du) &&
+        startup_object_pair(b,sp,4u,jp?0x4621u:0x4627u) &&
+        startup_object_byte(b,sp,6u)==0x6cu &&
+        startup_object_pair(b,sp,7u,0xd308u) &&
+        startup_object_pair(b,sp,10u,jp?0x4577u:0x457du) &&
+        startup_object_direction_parent(b,jp,sp,12u);
 }
 #endif

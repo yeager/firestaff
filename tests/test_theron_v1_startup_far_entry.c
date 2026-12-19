@@ -36,6 +36,15 @@ static void tick(TheronV1SceneClock *clock)
 }
 static void check(const char *path,const char *md5,bool jp)
 {
+    const uint16_t callers[]={0x41a7,0x4159,jp?0x41de:0x41e1,
+        jp?0x4200:0x4203,jp?0x420a:0x420d,0x4045,jp?0x5dd3:0x5dd5,
+        jp?0xcbb5:0xcbc8,jp?0xcbbf:0xcbd2,jp?0xcbe6:0xcbf9,
+        jp?0xcbed:0xcc00,jp?0x5d97:0x5d99,jp?0xcc09:0xcc1c,
+        jp?0xcc10:0xcc23,jp?0xcc18:0xcc2b,0xcf2d,0xcf57,0xd304,0xd75e,
+        jp?0x5d9d:0x5d9f,jp?0xd695:0xd6a8,jp?0x5d50:0x5d52};
+    for (unsigned i=0;i<sizeof callers/sizeof callers[0];++i)
+        assert(theron_v1_startup_far_entry_cycles(callers[i],jp)==7u);
+    assert(theron_v1_startup_far_entry_cycles(0xffffu,jp)==0u);
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
     long len=ftell(f); assert(len>0 && !fseek(f,0,SEEK_SET));
     uint8_t *raw=malloc((size_t)len); assert(raw && fread(raw,1,(size_t)len,f)==(size_t)len);

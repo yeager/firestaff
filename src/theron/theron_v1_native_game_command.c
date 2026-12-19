@@ -1,5 +1,6 @@
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_object.h"
+#include "theron_v1_startup_cf3a.h"
 #include "theron_v1_scene_media_internal.h"
 
 static const uint8_t dispatch[]={0x20,0xb0,0xd3};
@@ -163,8 +164,12 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
         if (b->mpr[6]==0x6au) {
             uint16_t caller=jp?0xcb9au:0xcbadu;
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x0d,0x85,0xbb};
-            if (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
-                !bytes(b,caller,call,sizeof call)) return false;
+            uint16_t target=jp?0xd9fbu:0xda0eu;
+            bool child=lo==(uint8_t)(target+2u) && hi==(uint8_t)((target+2u)>>8) &&
+                bytes(b,target,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6) &&
+                theron_v1_startup_5d50_frame(b,c.sp,2u,jp);
+            if (!child && (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
+                !bytes(b,caller,call,sizeof call))) return false;
         } else if (b->mpr[6]==0x6cu) {
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb};
             const uint8_t startup[]={0x20,jp?0x3a:0x40,0x45,0x06,0x86,0xbb};
@@ -252,7 +257,11 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :
             b->mpr[6]==0x6au ?
-            (lo!=(jp?0x9du:0xb0u) || hi!=0xcbu) :
+            !((lo==(jp?0x9du:0xb0u) && hi==0xcbu) ||
+              (lo==(jp?0xfeu:0x11u) && hi==(jp?0xd9u:0xdau) &&
+               bytes(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+3u)),
+                     (const uint8_t[]){jp?0x77:0x7d,0x45},2) &&
+               theron_v1_startup_5d50_frame(b,c.sp,4u,jp))) :
             b->mpr[6]==0x6eu ?
             !((lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u) ||
               (lo==0x3eu && hi==0xd7u)) :

@@ -3804,3 +3804,17 @@ The live second-call stack has its own checked frame.
 
 Continue the scene calls through dungeon entry. Verify keyboard and
 mouse movement and game-driven save/reload.
+
+## 2026-12-19 — cold-start continuation
+
+The focused original-track suite passes 57 tests. The strict JP and US
+cold replays reach bank $6A:$D663/$D676 before any world movement. Continue
+that target and the remaining scene startup, then verify keyboard and mouse
+movement and game-driven save/reload.
+
+## 2026-12-19 — continue the object startup
+
+The strict JP and US cold replays now reach $D3FF in bank $6C after
+the $CF57 call. The bridge still needs to route the rest of the object
+geometry instructions. Continue to dungeon entry and verify live keyboard
+and mouse movement and game-driven save/reload.

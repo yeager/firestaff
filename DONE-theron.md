@@ -15511,3 +15511,19 @@ unsupported by the native write preflight.
 
 Read-only CD and ADPCM snapshots now expose command, phase, FIFO progress
 and device deadlines in frame-limit diagnostics.
+
+The focused original-track suite covers the $D75E far wrapper, regional
+$D2B7/$D2CA comparison and direction prefix, $59B9/$59BB product adapter,
+and the $C200 clip descriptor setup. The strict JP/US replays reach
+$D663/$D676 in bank $6A after the $CF57 far call. Dungeon entry remains
+unverified.
+
+## 2026-12-19 — object startup and sprite row continuation
+
+The native owners now preserve the live $CF57 stack through $D663/$D676,
+the $5D50/$5D52 target and its $5B97/$5B99 child. The $D73B/$D75E
+path accepts both source-backed caller frames at their observed depth.
+The sprite row owner continues through $C525 and validates the saved bank
+at $C1F4. The focused original-track startup suite passes 57 tests and
+the input and BRAM suite passes 13. Strict JP/US replays reach $D3FF
+without entering the dungeon.

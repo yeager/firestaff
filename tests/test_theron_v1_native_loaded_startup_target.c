@@ -612,6 +612,32 @@ static void run(const char *path, bool jp)
         assert(c.pc==(jp?0x457a:0x4580) && n==4);
 
         }
+        /* After the second scene far return, the optional bounds call
+         * pushes its own return word before the $4245/$4248 owner starts. */
+        for (unsigned active=0;active<2;active++) {
+            bus.mpr[6]=0x6a;
+            ram[0x1f7]=jp?0x77:0x7d; ram[0x1f8]=0x45;
+            ram[0x1f9]=jp?0x21:0x27; ram[0x1fa]=0x46; ram[0x1fb]=0x69;
+            ram[0x1fc]=jp?0x04:0x07; ram[0x1fd]=0x42;
+            ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+            ram[jp?0xefb:0xefc]=(uint8_t)active;
+            c=(TheronV1ColdCpu){.pc=jp?0xcbf2:0xcc05,.sp=0xf6,.p=0};
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+            assert(c.pc==(jp?0xcbf5:0xcc08) && c.sp==0xf6 && n==5);
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+            if (!active) {
+                assert(c.pc==(jp?0xcbfa:0xcc0d) && c.sp==0xf6 && n==4);
+            } else {
+                assert(c.pc==(jp?0xcbf7:0xcc0a) && c.sp==0xf6 && n==2);
+                size_t op=2u*8192u+(c.pc&8191u);
+                before=c; cd[op]^=1u;
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+                assert(!memcmp(&c,&before,sizeof c)); cd[op]^=1u;
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+                assert(c.pc==(jp?0x4245:0x4248) && c.sp==0xf4 && n==7);
+                assert(ram[0x1f5]==(jp?0xf9:0x0c) && ram[0x1f6]==(jp?0xcb:0xcc));
+            }
+        }
         free(ram); free(cd);
 }
 int main(void)

@@ -49844,6 +49844,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_object_far COMMAND test_theron_v1_startup_object_far)
     set_tests_properties(theron_v1_startup_object_far PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_cf57 tests/test_theron_v1_startup_cf57.c)
+    target_link_libraries(test_theron_v1_startup_cf57 PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_cf57 COMMAND test_theron_v1_startup_cf57)
+    set_tests_properties(theron_v1_startup_cf57 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_native_startup_d676 tests/test_theron_v1_native_startup_d676.c)
     target_link_libraries(test_theron_v1_native_startup_d676 PRIVATE firestaff_theron)
     add_test(NAME theron_v1_native_startup_d676 COMMAND test_theron_v1_native_startup_d676)
@@ -49863,6 +49868,24 @@ if(BUILD_TESTING AND THERON_SOURCES)
     target_link_libraries(test_theron_v1_startup_5b60 PRIVATE firestaff_theron)
     add_test(NAME theron_v1_startup_5b60 COMMAND test_theron_v1_startup_5b60)
     set_tests_properties(theron_v1_startup_5b60 PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_59b9_direction tests/test_theron_v1_startup_59b9_direction.c)
+    target_link_libraries(test_theron_v1_startup_59b9_direction PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_59b9_direction COMMAND test_theron_v1_startup_59b9_direction)
+    set_tests_properties(theron_v1_startup_59b9_direction PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_d2b7 tests/test_theron_v1_startup_d2b7.c)
+    target_link_libraries(test_theron_v1_startup_d2b7 PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_d2b7 COMMAND test_theron_v1_startup_d2b7)
+    set_tests_properties(theron_v1_startup_d2b7 PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_d75e tests/test_theron_v1_startup_d75e.c)
+    target_link_libraries(test_theron_v1_startup_d75e PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_d75e PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_d75e COMMAND test_theron_v1_startup_d75e)
+    set_tests_properties(theron_v1_startup_d75e PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_theron_v1_startup_d73f tests/test_theron_v1_startup_d73f.c)
     target_link_libraries(test_theron_v1_startup_d73f PRIVATE firestaff_theron)
@@ -49916,6 +49939,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_46f9_caller COMMAND test_theron_v1_startup_46f9_caller)
     set_tests_properties(theron_v1_startup_46f9_caller PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(test_theron_v1_startup_cf3a tests/test_theron_v1_startup_cf3a.c)
+    target_link_libraries(test_theron_v1_startup_cf3a PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_cf3a PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_cf3a COMMAND test_theron_v1_startup_cf3a)
+    set_tests_properties(theron_v1_startup_cf3a PROPERTIES SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_startup_cde0 tests/test_theron_v1_startup_cde0.c)
     target_link_libraries(test_theron_v1_startup_cde0 PRIVATE firestaff_theron)
     if(MSVC)

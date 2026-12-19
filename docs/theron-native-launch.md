@@ -1549,3 +1549,19 @@ output paths and reach $4622/$4628 after the nested $DDB3 call. The
 second scene call has an additional return word, which its source owner
 checks separately. Dungeon entry, keyboard
 and mouse movement, and game-driven save/reload remain unverified end to end.
+
+The startup owners now cover the $D75E far wrapper, the regional $D2B7/$D2CA
+comparison and direction prefix, and the $C200 clip descriptor handoff in
+focused original-track tests. The strict JP/US cold replays reach bank $6A:$D663/$D676 after the
+$CF57 far call. The $CF3A frame includes the reverse trampoline. Focused
+tests cover the far wrapper and its bounded target prefix. Native dungeon
+entry, interactive movement and game-driven save/reload still require
+end-to-end verification.
+
+The $CF57 cold-start frame enters $D663/$D676 with SP=$EA. The nested
+$5D50/$5D52 and $5B97/$5B99 owners validate the retained return words
+and saved bank bytes. The $D73B/$D75E owners accept the $CF31 and
+$CF57 frames at the same stack depth. The sprite row path continues
+through $C525 and checks the bank restored at $C1F4. The latest strict
+JP/US replays reach $D3FF in bank $6C. Dungeon interaction and game-driven
+save/reload remain unverified.

@@ -19,11 +19,14 @@ static bool frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp,unsigned n,bo
         return false;
     n+=5u;
     if (geometry) {
-        if (!word(b,sp,n,jp?0xd678u:0xd68bu)) return false;
+        bool cf57=word(b,sp,n+5u,0xcf5bu);
+        if (!word(b,sp,n,cf57?(jp?0xd665u:0xd678u):(jp?0xd678u:0xd68bu)))
+            return false;
         n+=2u;
     } else ++n; /* PHX saved X in the parent */
+    if ((uint8_t)(sp+n)!=0xebu) return false;
     return word(b,sp,n,outer) && at(b,sp,n+2u,0x6d) &&
-        word(b,sp,n+3u,0xcf31u) && word(b,sp,n+5u,tramp) &&
+        (word(b,sp,n+3u,0xcf31u) || word(b,sp,n+3u,0xcf5bu)) && word(b,sp,n+5u,tramp) &&
         word(b,sp,n+7u,outer) && at(b,sp,n+9u,0x6a) &&
         word(b,sp,n+10u,jp?0xcc0du:0xcc20u) &&
         word(b,sp,n+12u,tramp) && word(b,sp,n+14u,outer) &&
@@ -96,13 +99,13 @@ static TheronV1StartupObjectResult direction_tail(TheronV1SceneColdMappedBus *b,
     if (!hash(b,0xd2f8,99,jp?UINT32_C(0x7ed39d89):UINT32_C(0x59d71038)))
         return THERON_START_OBJECT_INVALID;
     if (child) {
-        if (c.sp!=0xdfu || !word(b,c.sp,1,0xd312u) ||
+        if ((c.sp!=0xdfu && c.sp!=0xddu) || !word(b,c.sp,1,0xd312u) ||
             !direction_saved(b,jp,c.sp,3u) ||
             !hash(b,jp?0x43bf:0x43c2,6,UINT32_C(0x44b339a4)))
             return THERON_START_OBJECT_INVALID;
     } else {
         bool initial=c.pc==0xd2f8u;
-        if (c.sp!=(initial?0xe2u:0xe1u) ||
+        if ((c.sp!=(initial?0xe2u:0xe1u) && c.sp!=(initial?0xe0u:0xdfu)) ||
             !direction_saved(b,jp,c.sp,initial?0u:1u))
             return THERON_START_OBJECT_INVALID;
     }
@@ -183,19 +186,19 @@ TheronV1StartupObjectResult theron_v1_startup_object_step(
     bool direction=c.pc==0xd2edu || c.pc==0xd2f1u || c.pc==0xd2f8u;
     bool saved_x=c.pc>=0xd40du && c.pc<0xd4b9u;
     if (index) {
-        if (c.sp!=0xe0 || !word(b,c.sp,1,0xd411u) ||
+        if ((c.sp!=0xe0u && c.sp!=0xdeu) || !word(b,c.sp,1,0xd411u) ||
             !frame(b,jp,c.sp,4,true) ||
             !hash(b,jp?0x510c:0x5111,7,UINT32_C(0x702ea53c)))
             return THERON_START_OBJECT_INVALID;
     } else if (direction) {
         bool before=c.pc==0xd2edu;
-        if (c.sp!=(before?0xe4u:0xe2u) ||
+        if ((c.sp!=(before?0xe4u:0xe2u) && c.sp!=(before?0xe2u:0xe0u)) ||
             (!before && !word(b,c.sp,1,jp?0x4577u:0x457du)) ||
             !frame(b,jp,c.sp,before?1u:3u,false) ||
             !hash(b,0xd2ed,11,jp?UINT32_C(0xd9c43cab):UINT32_C(0x9642e011)))
             return THERON_START_OBJECT_INVALID;
     } else {
-        if (c.sp!=(saved_x?0xe2u:0xe3u) ||
+        if ((c.sp!=(saved_x?0xe2u:0xe3u) && c.sp!=(saved_x?0xe0u:0xe1u)) ||
             !frame(b,jp,c.sp,saved_x?2u:1u,true) ||
             !hash(b,0xd3fd,53,jp?UINT32_C(0xd191002f):UINT32_C(0xd82ba116)) ||
             !hash(b,0xd4b6,4,UINT32_C(0x5f1b0e42)))
