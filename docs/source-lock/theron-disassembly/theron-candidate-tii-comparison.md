@@ -66,3 +66,13 @@ The input and movement trace SHA-256 values are
 `e00f2531424f3f274ec29f47084f68ac3fbf9263bf15dafa8c22fdca1fb6bef1`.
 The raw state and traces remain private. A corresponding native state
 and transfer comparison remain unverified.
+
+The same capture shows the transfer replacing `02,03` with `03,03`.
+The immediately preceding writes to the source bytes came from a
+self-modified block transfer at $4593. An earlier $456C transfer saved
+the bytes to staging RAM. This establishes a save and restore path.
+An earlier $C16F transfer wrote `03,03` from $2045/$2046. The $C80B
+transfer wrote `00,00` before the restore and is therefore not the
+producer of the restored value. The physical source and map consumer
+have yet to be established.
+The earlier producer and active map remain unproven.

@@ -1258,3 +1258,9 @@ With `--debug`, the native standard-pad frontend logs changes to the
 button and direction nibbles actually sampled by the guest. The log includes
 the master clock, held bits and active-low port value. Physical mouse mode
 uses the serial port instead.
+
+The selector-11 continuation also executes the first indexed pointer scan
+after the foreground callback at $58EC (US) or $5966 (JP). The
+original-media test follows the scan through its pointer increments and
+return. The next callback and dungeon movement remain unverified in a live
+cold start.
