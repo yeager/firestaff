@@ -1253,6 +1253,32 @@ int main(int argc, char **argv)
     Nexus_V1_Engine engine;
     Nexus_V1_Level level;
     Nexus_V1_StartupHostReceipt failed_resume;
+    char dm_path[1024], level_path[1024];
+    char *real_args[5];
+
+    if (argc == 2 && !strcmp(argv[1], "--real-data")) {
+        const char *root = getenv("FIRESTAFF_NEXUS_DATA_DIR");
+        FILE *file;
+        int dm_length, level_length;
+        if (!root || !*root) return 77;
+        dm_length = snprintf(dm_path, sizeof(dm_path), "%s/DM.BIN", root);
+        level_length = snprintf(level_path, sizeof(level_path), "%s/LEV01.DGN", root);
+        if (dm_length < 0 || (size_t)dm_length >= sizeof(dm_path) ||
+            level_length < 0 || (size_t)level_length >= sizeof(level_path)) return 1;
+        file = fopen(dm_path, "rb");
+        if (!file) return 77;
+        fclose(file);
+        file = fopen(level_path, "rb");
+        if (!file) return 77;
+        fclose(file);
+        real_args[0] = argv[0];
+        real_args[1] = dm_path;
+        real_args[2] = level_path;
+        real_args[3] = (char *)root;
+        real_args[4] = NULL;
+        argv = real_args;
+        argc = 4;
+    }
 
     if (!nexus_v1_startup_resume_status_host_receipt(
             NEXUS_V1_STARTUP_RESUME_STATUS_FAILED, &failed_resume) ||

@@ -1513,6 +1513,12 @@ add_test(NAME nexus_v1_dungeon_start_provenance
          COMMAND test_nexus_v1_dungeon_start_provenance)
 set_tests_properties(nexus_v1_dungeon_start_provenance PROPERTIES
     LABELS "nexus;startup;provenance;tier4")
+add_test(NAME nexus_v1_dungeon_start_real_data
+         COMMAND test_nexus_v1_dungeon_start_provenance --real-data)
+set_tests_properties(nexus_v1_dungeon_start_real_data PROPERTIES
+    ENVIRONMENT "FIRESTAFF_NEXUS_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/nexus"
+    SKIP_RETURN_CODE 77
+    LABELS "nexus;startup;provenance;real-media;skip-safe;tier4")
 
 add_executable(test_nexus_v1_leader_switch
     tests/test_nexus_v1_leader_switch.c)
