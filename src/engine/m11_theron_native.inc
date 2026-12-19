@@ -83,6 +83,13 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     const char *save_path)
 {
     if (!path || !md5 || strlen(md5)!=32 || !data_dir) return NULL;
+    /* An explicit CUE owns its companions, even when a sibling ZIP exists. */
+    const char *selected_ext=strrchr(data_dir,'.');
+    bool selected_cue=selected_ext &&
+        (selected_ext[1]=='c' || selected_ext[1]=='C') &&
+        (selected_ext[2]=='u' || selected_ext[2]=='U') &&
+        (selected_ext[3]=='e' || selected_ext[3]=='E') && !selected_ext[4];
+    if (selected_cue) cue=data_dir;
     bool jp=!strcmp(md5,THERON_TRACK02_MD5_JP_BIN) ||
         !strcmp(md5,THERON_TRACK02_MD5_JP_ISO);
     const char *names_jp[]={"Dungeon Master - Theron's Quest (Japan) (Rev 1) (Track 19).bin","TQJP19.iso"};
@@ -103,7 +110,7 @@ static M11_TheronNativeOwner *m11_theron_native_open(
     bool packed_jp=jp && !strcmp(md5,THERON_TRACK02_MD5_JP_BIN) &&
         theron_v1_native_zip_path(path,archive,sizeof archive);
     bool zip_opened=false;
-    if (!packed_us && !packed_jp && !strstr(path,"::")) {
+    if (!packed_us && !packed_jp && !selected_cue && !strstr(path,"::")) {
         /* A loose Track 02 may have been selected from a directory that also
          * contains the complete original archive. Bind the verified package
          * before falling back to loose CUE/CloneCD companions. */

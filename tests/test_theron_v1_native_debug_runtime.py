@@ -24,6 +24,51 @@ def main():
                                   str(Path(sys.argv[1]).resolve().parent)))
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="theron-native-cli-", dir=scratch) as tmp:
+        cue = os.environ.get("FIRESTAFF_THERON_JP_CUE")
+        if cue and Path(cue).is_file():
+            home = Path(tmp) / "jp-explicit-cue"
+            home.mkdir()
+            env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / "data"),
+                       XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"),
+                       SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+            base = [sys.argv[1], "--debug", "--game", "theron", "--save",
+                    str(home / "probe.bram"), "--data-dir", str(Path(cue).absolute()),
+                    "--duration", "2"]
+            for region, accepted in (("jp", True), ("us", False)):
+                try:
+                    run = subprocess.run(base + ["--theron-native", region], env=env,
+                                         text=True, stdout=subprocess.PIPE,
+                                         stderr=subprocess.STDOUT, timeout=30, check=False)
+                except subprocess.TimeoutExpired:
+                    print("FAIL: explicit CUE timed out", file=sys.stderr)
+                    return 1
+                active = "firestaff: theron-native-session active=1" in run.stdout
+                if ((accepted and (run.returncode or not active or
+                                   "native session stopped" in run.stdout)) or
+                    (not accepted and (run.returncode != 2 or active or
+                                       "hash-verified Track 02" not in run.stdout))):
+                    print(run.stdout[-8000:], file=sys.stderr)
+                    print(f"FAIL: explicit JP CUE as {region}, exit={run.returncode}", file=sys.stderr)
+                    return 1
+            print("PASS: explicit JP CUE native launch and regional mismatch rejection")
+            archive = os.environ.get("FIRESTAFF_THERON_JP_ZIP")
+            if archive and Path(archive).is_file():
+                mixed = home / "mixed"
+                mixed.mkdir()
+                (mixed / "Dungeon-Master-Therons-Quest_TurboGrafx-CD_JA_Rev-1.zip").symlink_to(
+                    Path(archive).absolute())
+                bad = mixed / "invalid.cue"
+                bad.write_bytes(b"")
+                selected = [str(bad) if arg == str(Path(cue).absolute()) else arg for arg in base]
+                run = subprocess.run(selected + ["--theron-native", "jp"], env=env,
+                                     text=True, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, timeout=30, check=False)
+                if (run.returncode != 2 or "theron-native-session active=1" in run.stdout or
+                        "hash-verified Track 02" not in run.stdout):
+                    print(run.stdout[-8000:], file=sys.stderr)
+                    print("FAIL: invalid explicit CUE fell back to sibling ZIP", file=sys.stderr)
+                    return 1
+                print("PASS: invalid explicit CUE cannot fall back to sibling ZIP")
         for region, root in roots:
             for debug in (False, True):
                 home = Path(tmp) / (region + ("-debug" if debug else "-plain"))

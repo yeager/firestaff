@@ -24,3 +24,8 @@ authorize accepting arbitrary short payloads. Runtime validation is
 unchanged. The regression uses an authentic save only as the source
 of the name and header and derives the zero fill from the original
 file-manager instructions. The input file is never written.
+
+
+The original ISO identities, overlay fingerprints and instruction operands
+can be checked with `scripts/verify_theron_regional_blank_create.py`.
+Supply `--jp-iso` or `--us-iso` with the corresponding Track 02 ISO.

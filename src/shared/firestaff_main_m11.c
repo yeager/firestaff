@@ -16,6 +16,7 @@
 #include "render_sdl_m11.h"
 #include "firestaff_nexus_mednafen.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_track02_raw_media_intake.h"
 #include "firestaff_theron_media_classify.h"
 #include "theron_v1_native_zip.h"
 
@@ -296,6 +297,35 @@ static int resolve_theron_native_track02(
         ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN;
     expected_archive_md5 = strcmp(region, "jp") == 0
         ? THERON_TRACK02_MD5_JP_ISO : THERON_TRACK02_MD5_US_ISO;
+    /* A selected CUE owns its audio and Track 19 companions. Keep that
+     * descriptor through catalogue publication, and never search siblings
+     * after a failed explicit selection. Native JP CDDA already authenticates
+     * these two CUE representations. US native media uses CloneCD or ZIP. */
+    {
+        const char *ext=requestedDataDir ? strrchr(requestedDataDir,'.') : NULL;
+        if (ext && (ext[1]=='c' || ext[1]=='C') &&
+            (ext[2]=='u' || ext[2]=='U') && (ext[3]=='e' || ext[3]=='E') &&
+            ext[4]=='\0') {
+            Theron_V1Track02RawMediaIntakeReceipt intake;
+            FirestaffTheronMediaStatus media;
+            if (strcmp(region,"jp") ||
+                !m12_file_md5_hex(requestedDataDir,direct_md5) ||
+                (strcmp(direct_md5,"72aeb5deb8410c34af802ea73aa88f38") &&
+                 strcmp(direct_md5,"85706e7c2f658bc2792511d618dfc7a5")) ||
+                !theron_v1_track02_raw_media_intake_discover(requestedDataDir,&intake) ||
+                intake.status!=THERON_V1_TRACK02_MEDIA_INTAKE_READY ||
+                !intake.cue_consumed ||
+                (strcmp(intake.track02_md5,expected_md5) &&
+                 strcmp(intake.track02_md5,expected_archive_md5)) ||
+                FirestaffTheronMedia_ClassifyPath(requestedDataDir,&media)!=0 ||
+                !media.has_valid_track02_mode1 || !media.paired_track01_track02 ||
+                snprintf(outPath,FSP_PATH_MAX,"%s",requestedDataDir)>=FSP_PATH_MAX) {
+                outPath[0]='\0';
+                return 0;
+            }
+            return 1;
+        }
+    }
     /* Keep an explicitly selected original ZIP as the package owner. The
      * native US layout has a CloneCD slice identity distinct from the loose
      * BIN, while the Japanese archive contains the original per-track BIN. */

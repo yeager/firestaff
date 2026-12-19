@@ -1744,3 +1744,14 @@ untouched. See the [regional source note](source-lock/theron-regional-blank-crea
 Native dungeon input now follows the shared Attack key binding for
 Button I, including held and event input. Native Z and Return aliases
 remain available. The title retains its physical Space behavior.
+
+
+## 2026-12-19 — honor explicit JP CUE ownership
+
+Native launch accepts an authenticated explicit JP CUE and keeps its
+companions bound to that descriptor. A regional mismatch or invalid
+selected CUE is rejected before sibling archive discovery. The native
+debug regression checks both rejection cases and the JP launch.
+
+The [regional blank-create verifier](../scripts/verify_theron_regional_blank_create.py)
+checks the original JP and US file-manager overlays and operands.
