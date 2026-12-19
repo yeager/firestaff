@@ -1,0 +1,73 @@
+# DM2 push/pull: source transaction
+
+This note records the live gameplay contract to port before wiring the PC
+push/pull preview to a click. The preview and six highlighted arrows already
+exist. The live C080 click currently cancels the preview, so the interaction
+is not playable yet.
+
+## Source flow
+
+References are SKProject v5 [`skevents.cpp`](https://github.com/gbsphenx/skproject/blob/master/SKWINSPX/src/v5/skevents.cpp#L452-L563)
+and [`skmove.cpp`](https://github.com/gbsphenx/skproject/blob/master/SKWINSPX/src/v5/skmove.cpp#L197-L612).
+
+1. `DM2_CLICK_VWPT` passes the selected arrow zone (0–5) to
+   `DM2_PUSH_PULL_RIGID_BODY`.
+2. The helper resolves the proposed creature destination with
+   `DM2_IS_CREATURE_MOVABLE_THERE`. If it is invalid, the click ends without
+   moving the party or creature.
+3. It calls `DM2_move_12b4_099e` for the click-time party lift check. A failed
+   lift does not relocate the creature or party; the source may emit its
+   per-hero failed-lift noise and consume random values.
+4. On a successful lift it records the creature, source map and position,
+   destination, push direction, original party pose, turn mode, and movement
+   command in the `ddat.v1e05xx` / `v1d4000` pending context, then calls
+   `DM2_PERFORM_MOVE` with command 3, 4, 5, or 6.
+5. `DM2_PERFORM_MOVE` admits that context only if map, party position, and
+   facing still match the saved values and the same creature is still at the
+   saved front cell. Command 3 moves the creature before the recursive party
+   move. Commands 4–6 move it only after the party move succeeds. The party
+   turn mode is applied after that successful move. The pending creature
+   handle is cleared on exit.
+
+## Arrow mapping
+
+The values are relative to the party's facing. The arrow zone resolves to
+these source command parameters and turn modes:
+
+| Arrow | Push direction offset | `PERFORM_MOVE` command | Squad turn mode |
+|---:|---:|---:|---:|
+| 0 | 0 | 3 | 0 |
+| 1 | +1 | 3 | 2 |
+| 2 | +2 | 4 | 1 |
+| 3 | +2 | 5 | 0 |
+| 4 | +2 | 6 | 2 |
+| 5 | -1 | 3 | 1 |
+
+The destination check is only preview/admission geometry. Party lift strength
+is deliberately checked when clicking, not when highlighting arrows.
+
+## Firestaff implementation requirements
+
+- Revalidate the armed creature, party pose, destination tile, and record
+  identity at click time; reject stale preview state without changing the
+  dungeon.
+- Port the source lift check with its active event hero, adjusted strength,
+  stamina adjustment, and session RNG order. Do not substitute creature weight
+  for party movement or just call the existing record relocation helper.
+- Retain the source pending-context semantics across the party move, including
+  command 3's pre-move creature relocation and commands 4–6's post-move
+  relocation. Apply the source squad turn mode only after an accepted move.
+- Keep the operation atomic if Firestaff's movement owner rejects a move: do
+  not leave the party and DB4 creature chain in different states. Match the
+  source's cleanup of pending state on every exit.
+- Emit the normal redraw/noise and refresh HUD/runtime mirrors only after the
+  committed transaction.
+- Verify all six arrow zones, both successful and failed lifts, blocked
+  destinations, stale party pose, party movement rejection, stamina/RNG
+  effects, and record-chain integrity on authentic DM2 media.
+
+Relevant existing Firestaff pieces: `dm2_runtime_push_pull_arrow_movable`,
+`dm2_v1_runtime_arm_push_pull_target`,
+`dm2_v1_runtime_update_push_pull_pointer`, and
+`m11_process_dm2_v1_c080_click` in `src/dm2/dm2_v1_runtime.c` and
+`src/engine/m11_game_view.c`.
