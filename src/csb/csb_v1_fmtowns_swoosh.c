@@ -1,4 +1,5 @@
 #include "csb_v1_fmtowns_swoosh.h"
+#include "csb_v1_fmtowns_anm.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include <string.h>
 
@@ -102,8 +103,8 @@ int csb_v1_fmtowns_swoosh_signed_pcm(const uint8_t *source, size_t count,
     size_t i;
     if (!source || !destination || count > capacity) return 0;
     for (i = 0; i < count; ++i)
-        /* F0060 stores sign-magnitude in the Towns PCM buffer. Its
-         * negative zero maps to host zero, and both extrema are 127. */
-        destination[i] = (int8_t)((int)source[i] - (source[i] < 128u ? 127 : 128));
+        /* SWSH.C F2255 passes G0746 directly to the same F31
+         * TOWNSIO.C F0060 converter used by ANM sounds. */
+        destination[i] = (int8_t)csb_v1_fmtowns_anm_pcm_sample(source[i]);
     return 1;
 }

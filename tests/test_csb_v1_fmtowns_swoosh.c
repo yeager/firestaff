@@ -18,8 +18,8 @@ static int test_timing_and_pcm(void)
         const uint8_t input[] = {0, 127, 128, 255};
         int8_t output[4];
         CHECK(csb_v1_fmtowns_swoosh_signed_pcm(input, 4, output, 4));
-        CHECK(output[0] == -127 && output[1] == 0 &&
-              output[2] == 0 && output[3] == 127);
+        CHECK(output[0] == 127 && output[1] == 0 &&
+              output[2] == 0 && output[3] == -127);
     }
     { const uint8_t input[] = {128, 255}; int8_t output[2];
       CHECK(!csb_v1_fmtowns_swoosh_signed_pcm(input, 2, output, 1)); }

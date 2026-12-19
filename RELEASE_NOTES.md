@@ -6,6 +6,8 @@
 
 - Apply the shared Attack key binding to native Theron Button I in the dungeon. Full interactive parity remains under development.
 
+- Correct CSB FM Towns Swoosh PCM polarity.
+
 - Correct CSB Atari floor-ornament arithmetic.
 
 - Correct CSB FM Towns ANM PCM sample conversion.

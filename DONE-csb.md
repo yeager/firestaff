@@ -5028,3 +5028,10 @@ MKSSGAME.BAT invokes Megamax C on DUNGEON.C. The Atari viewport and
 boot floor selection now use the 16-bit intermediate arithmetic model.
 The eight-profile boot test and integrated M11 compilation passed on
 trv2. Original Atari machine-code and raster comparison remain open.
+
+## CSB FM Towns Swoosh PCM polarity (2026-12-19)
+
+SWSH.C F2255 passes its sound bytes to TOWNSIO.C F0060. The Swoosh
+path now shares the ANM sign-magnitude conversion. The synthetic FTL
+palette, audio and VBlank test passed on trv2. Physical playback remains
+unverified.
