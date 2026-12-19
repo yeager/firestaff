@@ -4,6 +4,10 @@
 
 - Match FM Towns portrait-editor drag boundaries to the original source.
 
+- Align CSB Amiga entrance rattle cues with the door composites.
+
+- Restore full-width CSB FM Towns English movement hit boxes.
+
 - Add an original-media regression check for CSB FM Towns CDDA ZIP ranges.
 
 - Bind explicitly selected authentic US Theron CloneCD descriptors to their own IMG and SUB companions.

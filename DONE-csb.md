@@ -5124,3 +5124,15 @@ F7045 converts held-pointer coordinates before checking portrait bounds.
 The utility now retains the first pixel for the two logical coordinates
 immediately above or left of the zoom origin. Initial click hit testing
 remains unchanged. The focused boundary check uses the existing utility test.
+
+## CSB Amiga entrance cue timing (2026-12-19)
+
+The C03 rattle now starts with the first door composite and repeats every
+40 PAL VBlanks. The production scheduler is covered at ticks 20, 60, 100
+and 140 by the existing entrance test.
+
+## CSB FM Towns English movement hit boxes (2026-12-19)
+
+F31E now uses the native C068–C073 movement boxes, including the rightmost
+pixels of both turn buttons. Original CDATA/CJDATA geometry was checked
+locally. F31J retains its separate layout.

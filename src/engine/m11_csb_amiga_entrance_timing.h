@@ -9,4 +9,25 @@ static inline int m11_csb_amiga_entrance_rattle_due(int step, int debt)
     return debt == 0 && step >= 1 && step < 64 && (step - 1) % 20 == 0;
 }
 
+/* Advance one PAL VBlank. Return the cue when the new composite becomes
+ * visible, including the first composite after F0441's delay. */
+static inline int m11_csb_amiga_entrance_tick(int *step, int *debt)
+{
+    int cue = 0;
+    if (*step == 0 && *debt > 0) {
+        if (--*debt == 0) {
+            *step = 1;
+            return m11_csb_amiga_entrance_rattle_due(*step, 0);
+        }
+        return 0;
+    }
+    *debt += 20;
+    while (*debt >= 40 && *step < 64) {
+        *debt -= 40;
+        ++*step;
+        if (m11_csb_amiga_entrance_rattle_due(*step, 0)) cue = 1;
+    }
+    return cue;
+}
+
 #endif

@@ -46427,29 +46427,11 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                  * C01, before F0438 opens the doors. Each Amiga PAL
                  * vertical blank is 20 ms. Keep C004 and closed doors
                  * visible throughout this source-owned delay. */
-                if (state->csbState.startup_entrance_opening_step == 0 &&
-                    state->csbState.startup_entrance_opening_delay_ticks > 0) {
-                    if (--state->csbState.startup_entrance_opening_delay_ticks == 0)
-                        state->csbState.startup_entrance_opening_step = 1;
-                    return M11_GAME_INPUT_REDRAW;
-                }
                 enum { CSB_AMIGA_ENTRANCE_RATTLE = 3 }; /* C03_SOUND_DOOR_RATTLE_ENTRANCE */
-                /* ENTRANCE.C F0438 starts C03 immediately and every 40
-                 * vertical blanks while the entrance doors open. */
-                if (m11_csb_amiga_entrance_rattle_due(
-                        state->csbState.startup_entrance_opening_step,
-                        state->csbState.startup_entrance_opening_delay_ticks)) {
-                    m11_csb_emit_amiga_entrance_sound(
-                        state, CSB_AMIGA_ENTRANCE_RATTLE);
-                }
-                int elapsed = state->csbState.startup_entrance_opening_delay_ticks +
-                    20;
-                while (elapsed >= 40 &&
-                       state->csbState.startup_entrance_opening_step < 64) {
-                    elapsed -= 40;
-                    ++state->csbState.startup_entrance_opening_step;
-                }
-                state->csbState.startup_entrance_opening_delay_ticks = elapsed;
+                if (m11_csb_amiga_entrance_tick(
+                        &state->csbState.startup_entrance_opening_step,
+                        &state->csbState.startup_entrance_opening_delay_ticks))
+                    m11_csb_emit_amiga_entrance_sound(state, CSB_AMIGA_ENTRANCE_RATTLE);
                 if (state->csbState.startup_entrance_opening_step >= 64) {
                     state->csbState.startup_entrance_opening_active = 0;
                     state->csbState.startup_entrance_active = 0;
@@ -56922,6 +56904,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
              * the narrower PC arrow zones claim or discard ST clicks. */
             if (!state->inventoryPanelActive &&
                 CSB_V1_AtariMovementFromPointer(x, y, buttonMask, &csb_pointer))
+                return M11_GameView_HandleInput(state, csb_pointer.input);
+        } else if (pointer_profile &&
+                   pointer_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+            /* F31E CDATA C696 gives C068/C069 28x21 boxes, unlike
+             * the 19-pixel-wide PC34 turn rectangles. COMMAND.C G0448
+             * binds these source zones to the same six movement commands
+             * as the ST native geometry. */
+            if (!state->inventoryPanelActive &&
+                CSB_V1_NativeMovementFromPointer(x, y, buttonMask, &csb_pointer))
                 return M11_GameView_HandleInput(state, csb_pointer.input);
         } else {
             /* CJDATA C068..C073 live at y160/180, not the PC y125/147.

@@ -44,5 +44,13 @@ int main(void)
                 return fprintf(stderr,"unexpected hit at %d,%d\n",x,y), 5;
         }
     }
+    /* F31E CDATA C696 has the same full-size native rectangles.
+     * Check every pixel including the turn areas beyond PC34's width. */
+    for (i = 0; i < sizeof(boxes)/sizeof(boxes[0]); ++i)
+        for (int y = boxes[i].top; y <= boxes[i].bottom; ++y)
+            for (int x = boxes[i].left; x <= boxes[i].right; ++x)
+                if (!CSB_V1_NativeMovementFromPointer(x,y,2,&r) ||
+                    r.command != boxes[i].command || r.input != boxes[i].input)
+                    return fprintf(stderr,"native miss at %d,%d\n",x,y), 6;
     return 0;
 }
