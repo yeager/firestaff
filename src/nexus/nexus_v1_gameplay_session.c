@@ -1,6 +1,7 @@
 #include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_scene_texture_resources.h"
 #include "nexus_v1_scene_light.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -95,6 +96,9 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     scene.candidates = &candidates;
     scene.near_depth = state.near_depth;
     scene.depth_shift = state.depth_shift;
+    scene.work_ram_high = ram;
+    scene.work_ram_size = size;
+    scene.work_ram_scene_verified = 1;
     binding.scene = &scene;
     binding.camera = state.camera;
     for (i = 0; i < 3; ++i) binding.tilt[i] = state.camera.angles[i];
@@ -116,6 +120,7 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_HudSceneInput hud;
     Nexus_V1_HudLeaderMarker marker;
     Nexus_V1_Vdp2SceneInput display;
+    uint8_t shadow_registers[0x120];
     Nexus_V1_SceneVdp1PacketState packet;
     Nexus_V1_SceneShadeState shading;
     Nexus_V1_SceneLight light;
@@ -209,6 +214,20 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     session->scene.bank = &session->bank;
     session->scene.raster = &session->raster;
     session->display = *source->scene->display;
+    if (source->scene->work_ram_high || source->scene->work_ram_size ||
+        source->scene->work_ram_scene_verified) {
+        if (session->display.registers_size < sizeof(session->shadow_registers)) goto fail;
+        memcpy(session->shadow_registers, session->display.registers,
+            sizeof(session->shadow_registers));
+        if (!nexus_v1_vdp2_scene_registers_from_shadow(source->scene->work_ram_high,
+                source->scene->work_ram_size, source->scene->work_ram_scene_verified,
+                session->shadow_registers, sizeof(session->shadow_registers))) goto fail;
+        session->display.registers = session->shadow_registers;
+        session->display.registers_size = sizeof(session->shadow_registers);
+        session->scene.work_ram_high = NULL;
+        session->scene.work_ram_size = 0;
+        session->scene.work_ram_scene_verified = 0;
+    }
     session->scene.display = &session->display;
     session->packet = *source->scene->packet;
     session->scene.packet = &session->packet;

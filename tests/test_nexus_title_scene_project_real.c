@@ -2311,6 +2311,7 @@ int main(int argc, char **argv)
                                                                     char path[4096];
                                                                     int bytes, n;
                                                                     uint8_t *work_ram;
+                                                                    uint8_t expected_registers[0x120];
                                                                     Nexus_V1_GameplaySceneState state, saved;
                                                                     Nexus_V1_ViewportSceneBinding *previous;
                                                                     n = snprintf(path, sizeof(path), "%s/wram-hi.bin", root);
@@ -2339,11 +2340,20 @@ int main(int argc, char **argv)
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes) ||
                                                                         viewport.source_scene != previous) return 196;
                                                                     seed.palette_base ^= 8u;
+                                                                    memcpy(expected_registers, binding.scene->display->registers,
+                                                                        sizeof(expected_registers));
+                                                                    if (!nexus_v1_vdp2_scene_registers_from_shadow(work_ram,
+                                                                            (size_t)bytes, 1, expected_registers,
+                                                                            sizeof(expected_registers))) return 200;
                                                                     if (!nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes))
                                                                         return 197;
                                                                     if (!viewport.source_scene || viewport.source_scene->light)
                                                                         return 199;
+                                                                    if (viewport.source_scene->scene->work_ram_high ||
+                                                                        memcmp(viewport.source_scene->scene->display->registers,
+                                                                            expected_registers, sizeof(expected_registers)))
+                                                                        return 201;
                                                                     memset(work_ram, 0, (size_t)bytes);
                                                                     free(work_ram);
                                                                     nexus_viewport_render(&viewport, engine);

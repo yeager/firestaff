@@ -30,6 +30,8 @@ installing the session. The session copies the remap and the decoded state.
 When the captured light matches the retail gameplay profile, its heading
 follows the player on subsequent frames. Other captured light profiles remain
 explicit overrides.
+The installation also materializes the VDP2 register shadows into session-owned
+storage. The work RAM can be released after installation.
 The caller still establishes the same-scene ownership of the work RAM,
 allocator seed and display resources. The helper does not establish that
 ownership from a memory image alone.
