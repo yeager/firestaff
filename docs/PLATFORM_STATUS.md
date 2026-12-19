@@ -1,7 +1,7 @@
 # Game and platform status
 
 **Theron native startup (2026-12-19):** Original JP and US strict replays
-reach the selected slot return at $CBCB/$CBDE in bank $6A. Explicit US
+reach the next selected far call at $CE02/$CE15 in bank $6A. Explicit US
 CloneCD selection binds its own authenticated IMG and SUB. Interactive
 dungeon play and a game-driven save and reload remain unverified. See the
 [native launch notes](theron-native-launch.md).

@@ -1795,3 +1795,10 @@ projector and scene-state transfer with source-qualified caller frames.
 Strict original JP and US replays reach $CBCB and $CBDE in bank $6A
 respectively. These boundaries precede verified interactive dungeon play
 and a game-driven save and reload.
+
+The selected scene return now hands ownership back to the slot dispatcher.
+The native bridge routes the type and pointer calls through their bounded
+source owners. Original JP and US strict replays reach the next far call
+at $CE02/$CE15. File-manager regressions cover cursor movement, clamping,
+nested sound dispatch and return using original Track 02 bytes. A
+game-driven save and reload remain unverified.

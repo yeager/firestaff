@@ -15793,3 +15793,12 @@ directory write at offset zero. The empty-slot path calls the source
 wait owner and returns to the lookup. Original JP and US Track 02 tests
 check the writer, BIOS admission, wait release and corrupted caller
 rejection. A live game-driven save and reload remain unverified.
+
+## 2026-12-19 — verify selected scene and cursor handoffs
+
+The native bridge releases the timed scene owner at the selected
+$CBCB/$CBDE return and routes the type and pointer calls through their
+source-qualified owners. The alternate mapper return and the file-manager
+cursor, clamp and sound paths have focused original JP/US regressions.
+Strict replays reach $CE02/$CE15 with the next far-call descriptor pending.
+Native dungeon play and game-driven save and reload remain unverified.
