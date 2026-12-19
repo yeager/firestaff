@@ -39,7 +39,7 @@ int nexus_v1_scene_face_texture_pack(
         return 0;
     texture = &source->texture;
     if (!texture->source_verified || !texture->decoded ||
-        !texture->width || texture->width > 504u || (texture->width & 7u) ||
+        !texture->width || texture->width > 504u || (texture->width & 1u) ||
         !texture->height || texture->height > 255u)
         return 0;
     count = (size_t)texture->width * texture->height;

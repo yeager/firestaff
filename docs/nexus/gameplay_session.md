@@ -81,8 +81,12 @@ a bound gameplay scene report that the verified scene is still required.
 The retail texture loader stores the raw size word as `width * 32 + height`
 at SH-2 `060833ee..060833f6`. LEV05 descriptor 92 has a six-pixel source
 width. Its allocation and upload retain the source byte count and raw size
-word. The VDP1 command width decoded from that word is zero, so the scene
-rasterizer still rejects it as a drawable texture. The real-data test cycles
+word. The VDP1 command width decoded from that word is zero. The source-bound
+rasterizer checks the original size word and uses Ymir's one-texel,
+one-row fetch behavior for this encoding. The real-data test
+`nexus_v1_scene_zero_width_real` compares the result with a controlled quad
+using the first retail texel. It requires the canonical LEV05.DGN through
+`FIRESTAFF_NEXUS_DATA_DIR`. The real-data test cycles
 the texture resources through LEV01 to LEV15 and back to LEV01 using a
 title-capture allocator seed. Set `FIRESTAFF_NEXUS_TEXTURE_CYCLE_LEVEL01`
 to the canonical LEV01.DGN path with the remaining retail levels alongside it

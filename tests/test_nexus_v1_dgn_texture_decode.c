@@ -186,7 +186,7 @@ int main(void)
                 }
                 bounds_checked = 1;
             }
-            if (r.width && r.width <= 504 && !(r.width & 7U) &&
+            if (r.width && r.width <= 504 && !(r.width & 1U) &&
                 r.height && r.height <= 255) {
                 Nexus_V1_SceneFaceTextureReceipt source;
                 Nexus_V1_SceneFaceTexturePackReceipt result;

@@ -95,8 +95,15 @@ static int rasterize(
             source_face, workspace->decoded_pixels, (int)workspace->decoded_capacity,
             palette, 16, &source) ||
         source.texture.width > 504U || source.texture.height > 255U ||
-        source.texture.width != parsed.texture_width ||
-        source.texture.height != parsed.texture_height ||
+        /* The retail loader stores width * 32 + height without rounding.
+         * LEV05 includes a six-pixel width, which decodes as zero H in
+         * CMDSIZE. Preserve the uploaded bytes and the original size word. */
+        (source.texture.width != parsed.texture_width ||
+         source.texture.height != parsed.texture_height
+            ? !(source.texture.width == 6u && parsed.texture_width == 0u &&
+                (uint32_t)source.texture.width * 32u + source.texture.height ==
+                    command->words.size)
+            : 0) ||
         (mode == 1u && !source.texture.indexed4) ||
         (mode == 5u && !source.texture.direct_color_555)) return 0;
     decoded_bytes = (size_t)source.texture.width * source.texture.height *

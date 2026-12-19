@@ -76285,3 +76285,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_wall_knock_m11.
     add_test(NAME csb_v1_fmtowns_wall_knock_m11
         COMMAND test_csb_v1_fmtowns_wall_knock_m11)
 endif()
+
+if(BUILD_TESTING AND TARGET firestaff_nexus)
+    add_executable(test_nexus_v1_scene_zero_width_real
+        tests/test_nexus_v1_scene_zero_width_real.c)
+    target_link_libraries(test_nexus_v1_scene_zero_width_real PRIVATE firestaff_nexus)
+    add_test(NAME nexus_v1_scene_zero_width_real COMMAND test_nexus_v1_scene_zero_width_real)
+    set_tests_properties(nexus_v1_scene_zero_width_real PROPERTIES SKIP_RETURN_CODE 77)
+endif()
