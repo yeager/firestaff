@@ -60,14 +60,16 @@ static const double attenuation[32]={
 static int sample_channel(const TheronV1PsgChannel *c)
 {
     if (c->noise_control&c->control&0x80u) return c->noise_out ? 15 : -16;
-    if (c->control&0x40u) return (int)c->dda_sample-16;
-    return (int)c->wave[c->phase]-16;
+    return (int)c->dda_sample-16;
 }
 void theron_v1_psg_init(TheronV1Psg *p)
 {
     if (!p) return;
     memset(p,0,sizeof *p);
     for (unsigned i=0;i<6;i++) {
+        /* PCE Fast Power() loads each waveform counter with the
+         * reset frequency cache. Register writes do not reload it. */
+        p->channel[i].timer=4095u;
         p->channel[i].lfsr=1;
         p->channel[i].noise_timer=1;
         p->channel[i].noise_out=1;
@@ -84,22 +86,33 @@ bool theron_v1_psg_write(TheronV1Psg *p,uint16_t offset,uint8_t v)
     case 3: if (c) c->period=(c->period&0x0ffu)|((v&15u)<<8); break;
     case 4:
         if (c) {
-            if ((v&0x80u) && !(c->control&0x80u)) c->write_index=0;
-            if (!(v&0x80u)) c->phase=0;
+            /* PCE Fast Write(4) shares the waveform index and output
+             * latch between playback and waveform writes. Leaving DDA
+             * resets both, even if the channel stays disabled. */
+            if ((c->control&0x40u) && !(v&0x40u)) {
+                c->phase=0;
+                c->dda_sample=c->wave[0];
+                uint32_t divider=c->period ? c->period : 4096u;
+                if (p->selected==1u && (p->lfo_control&3u))
+                    divider*=p->lfo_frequency ? p->lfo_frequency : 256u;
+                c->timer=divider-1u;
+            }
+            if (!(c->control&0x80u) && (v&0x80u) && !(v&0x40u)) {
+                c->phase=(c->phase+1u)&31u;
+                c->dda_sample=c->wave[c->phase];
+            }
+            c->write_index=c->phase;
             c->control=v;
         }
         break;
     case 5: if (c) c->balance=v; break;
     case 6:
         if (c) {
-            if (c->control&0x40u) {
-                if (c->control&0x80u) c->dda_sample=v&31u;
-            }
-            else {
-                c->wave[c->write_index]=v&31u;
-                c->write_index=(c->write_index+1u)&31u;
-                if (!(c->control&0x80u)) c->phase=0;
-            }
+            v&=31u;
+            if (!(c->control&0x40u)) c->wave[c->phase]=v;
+            if (!(c->control&0xc0u)) c->phase=(c->phase+1u)&31u;
+            if (c->control&0x80u) c->dda_sample=v;
+            c->write_index=c->phase;
         }
         break;
     case 7: if (c && p->selected>=4u) c->noise_control=v&0x9fu; break;
@@ -108,6 +121,8 @@ bool theron_v1_psg_write(TheronV1Psg *p,uint16_t offset,uint8_t v)
         if (v&0x80u) {
             TheronV1PsgChannel *b=&p->channel[1];
             b->phase=0;
+            b->write_index=0;
+            b->dda_sample=b->wave[0];
             uint32_t divider=b->period ? b->period : 4096u;
             if (p->lfo_control&3u) divider*=p->lfo_frequency ? p->lfo_frequency : 256u;
             b->timer=divider-1u;
@@ -125,6 +140,8 @@ static void advance_channel(TheronV1PsgChannel *c,uint32_t clocks,uint32_t perio
     uint32_t divider=period ? period : 4096u;
     uint32_t rest=clocks-((uint32_t)c->timer+1u);
     c->phase=(c->phase+1u+rest/divider)&31u;
+    c->write_index=c->phase;
+    c->dda_sample=c->wave[c->phase];
     c->timer=divider-1u-rest%divider;
 }
 /* PCE Fast RunChannel clocks the noise generators on channels 4 and 5

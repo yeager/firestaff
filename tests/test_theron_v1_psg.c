@@ -1,13 +1,82 @@
 #include "theron_v1_psg.h"
+#include "theron_v1_dungeon_handoff.h"
+#include "theron_v1_track02.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <assert.h>
 #include <string.h>
 
 static void write_reg(TheronV1Psg *p,unsigned reg,unsigned value)
 { assert(theron_v1_psg_write(p,(uint16_t)reg,(uint8_t)value)); }
+/* Exercise PCE Fast Write(4/6) with bytes from authenticated game
+ * executable sectors. The register sequence is a hardware test vector,
+ * not a claim that the executable bytes are a game waveform. */
+static void media_latch(const char *path, bool jp)
+{
+    if (!path) return;
+    size_t size=jp ? 8102640u : 8104992u;
+    const char *md5=jp ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN;
+    FILE *f=fopen(path,"rb");
+    assert(f);
+    uint8_t *raw=malloc(size);
+    assert(raw && fread(raw,1,size,f)==size && fgetc(f)==EOF);
+    fclose(f);
+    assert(theron_v1_track02_raw_bytes_match_md5(raw,size,md5));
+    /* Track-relative user offset $264000 contains the native code. */
+    size_t sector=(jp ? 224u : 225u)+0x264000u/2048u;
+    const uint8_t *bytes=raw+sector*2352u+16u;
+    TheronV1Psg p;
+    theron_v1_psg_init(&p);
+    write_reg(&p,0,0);
+    for (unsigned i=0;i<32;++i) write_reg(&p,6,bytes[i]);
+    assert(p.channel[0].phase==0);
+    for (unsigned i=0;i<32;++i) assert(p.channel[0].wave[i]==(bytes[i]&31u));
+    write_reg(&p,2,2);
+    write_reg(&p,4,0x40);
+    write_reg(&p,4,0);
+    write_reg(&p,4,0x9f);
+    assert(p.channel[0].phase==1 && p.channel[0].dda_sample==(bytes[1]&31u));
+    theron_v1_psg_advance(&p,2);
+    assert(p.channel[0].phase==2 && p.channel[0].dda_sample==(bytes[2]&31u));
+    write_reg(&p,6,bytes[7]);
+    assert(p.channel[0].phase==2 && p.channel[0].wave[2]==(bytes[7]&31u));
+    assert(p.channel[0].dda_sample==(bytes[7]&31u));
+    write_reg(&p,4,0);
+    assert(p.channel[0].phase==2);
+    write_reg(&p,6,bytes[8]);
+    assert(p.channel[0].phase==3 && p.channel[0].wave[2]==(bytes[8]&31u));
+    write_reg(&p,4,0xdf);
+    write_reg(&p,6,bytes[9]);
+    assert(p.channel[0].dda_sample==(bytes[9]&31u));
+    write_reg(&p,4,0);
+    assert(p.channel[0].phase==0 && p.channel[0].dda_sample==(bytes[0]&31u));
+    assert(p.channel[0].timer==1);
+    write_reg(&p,4,0x9f);
+    assert(p.channel[0].phase==1 && p.channel[0].dda_sample==(bytes[1]&31u));
+    free(raw);
+}
 int main(void)
 {
     TheronV1Psg p,q;
     int16_t l,r;
+    media_latch(getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),true);
+    media_latch(getenv("FIRESTAFF_THERON_TRACK02_RAW"),false);
+    /* Reset counter is 4096 clocks even when period registers are
+     * subsequently written. Only DDA exit reloads the counter. */
+    {
+        theron_v1_psg_init(&p);
+        write_reg(&p,2,2);
+        write_reg(&p,4,0x9f);
+        assert(p.channel[0].phase==1 && p.channel[0].timer==4095u);
+        theron_v1_psg_advance(&p,4095);
+        assert(p.channel[0].phase==1 && p.channel[0].timer==0);
+        theron_v1_psg_advance(&p,1);
+        assert(p.channel[0].phase==2 && p.channel[0].timer==1);
+        write_reg(&p,4,0xdf);
+        write_reg(&p,2,5);
+        write_reg(&p,4,0x9f);
+        assert(p.channel[0].phase==0 && p.channel[0].timer==4);
+    }
     /* PCE Fast RecalcUOFunc and Write(6): DDA remains selected with
      * channel enable clear. Noise requires enable, and writes update the
      * DDA latch only while enable is set. */
@@ -33,14 +102,15 @@ int main(void)
     write_reg(&p,1,0xff);
     write_reg(&p,0,0);
     write_reg(&p,5,0xf0);
-    write_reg(&p,6,0);
-    write_reg(&p,6,31);
+    for (unsigned i=0;i<32;++i) write_reg(&p,6,i==2 ? 31 : 0);
     write_reg(&p,2,2);
     write_reg(&p,3,0);
+    write_reg(&p,4,0x40);
+    write_reg(&p,4,0);
     write_reg(&p,4,0x9f);
     theron_v1_psg_sample(&p,&l,&r);
     assert(l<0 && r==0);
-    theron_v1_psg_advance(&p,1);
+    theron_v1_psg_advance(&p,2);
     theron_v1_psg_sample(&p,&l,&r);
     assert(l>0 && r==0);
     write_reg(&p,4,0xdf);
@@ -83,7 +153,7 @@ int main(void)
         write_reg(&p,4,0x9f);
         write_reg(&p,2,2);
         unsigned phase=p.channel[4].phase;
-        theron_v1_psg_advance(&p,8);
+        theron_v1_psg_advance(&p,4096);
         assert(p.channel[4].phase!=phase);
         write_reg(&p,7,0x1f);
         write_reg(&p,4,0);
@@ -102,18 +172,22 @@ int main(void)
         write_reg(&p,4,0x9f);
         write_reg(&p,5,0xff);
         write_reg(&p,2,10);
-        write_reg(&p,0,1);
+        write_reg(&p,4,0x40);
+        write_reg(&p,4,0);
         write_reg(&p,4,0x9f);
-        write_reg(&p,5,0xff);
+        write_reg(&p,0,1);
+        for (unsigned i=0;i<32;++i) write_reg(&p,6,i==3 ? 17 : 16);
         write_reg(&p,2,3);
-        p.channel[1].wave[0]=16;
-        p.channel[1].wave[1]=17;
         write_reg(&p,8,2);
         write_reg(&p,9,2);
+        write_reg(&p,4,0x40);
+        write_reg(&p,4,0);
+        write_reg(&p,4,0x9f);
+        write_reg(&p,5,0xff);
         theron_v1_psg_advance(&p,1);
-        assert(p.channel[0].timer==9 && p.channel[1].phase==1);
-        assert(p.channel[1].timer==5);
-        theron_v1_psg_advance(&p,6);
+        assert(p.channel[0].timer==8 && p.channel[1].phase==1);
+        assert(p.channel[1].timer==4);
+        theron_v1_psg_advance(&p,5);
         assert(p.channel[1].phase==2 && p.channel[0].timer==3);
         /* Trigger holds phase zero, even with LFO depth nonzero. */
         write_reg(&p,9,0x83);
