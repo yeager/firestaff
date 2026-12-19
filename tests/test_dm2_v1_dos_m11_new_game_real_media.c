@@ -1573,6 +1573,117 @@ done:
     return ok;
 }
 
+static int dos_inventory_bones_survey_check(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile,
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer,
+    uint32_t restore_hand)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *runtime_loader = NULL;
+    DM2_V1_SourceItemNameReceipt item_name;
+    DM2_V1_RuntimeItemSurveySource source;
+    DM2_V1_GdatRaw4BlitPlacement eye, name_anchor;
+    DM2_V1_InterfacePalette palette;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+    uint16_t selected = 0u;
+    uint16_t selected_owner = 0u;
+    int eye_width = 0, eye_height = 0, eye_x, eye_y, pressed = 0;
+    DM2_ImageFormat eye_format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t *eye_pixels = NULL;
+    int checked = 0, mismatches = 0, ok = 0;
+
+    memset(&item_name, 0, sizeof(item_name));
+    memset(&source, 0, sizeof(source));
+    memset(&eye, 0, sizeof(eye));
+    memset(&name_anchor, 0, sizeof(name_anchor));
+    if (!view || !profile || !loader || !framebuffer ||
+        !dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &runtime_loader) || !pools ||
+        runtime_loader != loader || !dm2_v1_boot_interface_font_table(
+            profile, &font, &font_hash) || !font || !font_hash ||
+        !dm2_v1_boot_interface_palette(profile, &palette)) return 0;
+
+    for (int db = 5; db <= 10 && selected == 0u; ++db) {
+        const DM2_V1_RecordPool *pool = &pools->pools[db];
+        if (pool->record_count <= 0) continue;
+        for (int index = 0; index < pool->record_count && index < 0x400;
+             ++index) {
+            uint16_t handle = (uint16_t)(((uint16_t)db << 10) |
+                                         (uint16_t)index);
+            const uint8_t *record = dm2_v1_record_pool_address(
+                pools, (int16_t)handle);
+            if (!record || !dm2_v1_query_source_item_name_receipt(
+                    handle, pools, loader, &item_name) ||
+                !item_name.accepted || item_name.cls1 != 0x15u ||
+                item_name.cls2 != 0u) continue;
+            uint16_t w2 = (uint16_t)(record[2] |
+                                     ((uint16_t)record[3] << 8));
+            uint16_t owner = (uint16_t)(w2 >> 14);
+            if (dm2_v1_runtime_set_leader_hand_object(handle) != 0 ||
+                !dm2_v1_runtime_get_leader_hand_item_survey_source(&source) ||
+                !source.valid || !source.name_valid || source.name[0] == '\0' ||
+                source.source_record != handle ||
+                source.champion_bones_owner_valid !=
+                    (owner < (uint16_t)dm2_v1_runtime_get_champion_count()) ||
+                (source.champion_bones_owner_valid &&
+                 source.champion_bones_owner != owner)) goto done;
+            selected = handle;
+            selected_owner = owner;
+            break;
+        }
+    }
+    if (selected == 0u) {
+        puts("SKIP: authenticated DM2 DOS media has no cls1=0x15/cls2=0 bones survey record");
+        ok = 1;
+        goto done;
+    }
+    eye_pixels = dm2_v1_asset_load_image_field(
+        loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x21,
+        &eye_width, &eye_height, &eye_format);
+    if (!eye_pixels || eye_width <= 0 || eye_height <= 0 ||
+        eye_format == DM2_IMG_FMT_UNKNOWN ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x222u, eye_width, eye_height, &eye) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x1fau, (int)(strlen(source.name) * 6u) - 1,
+            5, &name_anchor)) goto done;
+    dm2_v1_asset_free_pixels(eye_pixels);
+    eye_pixels = NULL;
+    eye_x = eye.destination.x + 1;
+    eye_y = eye.destination.y + 1;
+    if (M11_GameView_HandlePointerButton(
+            view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW || !view->dm2State.inventoryEyeHeld)
+        goto done;
+    pressed = 1;
+    memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dos_item_survey_string_pixels_check(
+            framebuffer, font, palette.palette16,
+            name_anchor.destination.x, name_anchor.destination.y + 4,
+            source.name, 13, &checked, &mismatches) ||
+        dm2_v1_runtime_get_leader_hand_object() != selected) goto done;
+    if (M11_GameView_HandlePointerButtonRelease(
+            view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW || view->dm2State.inventoryEyeHeld)
+        goto done;
+    pressed = 0;
+    printf("PASS: authentic DM2 DOS bones %04x keeps GDAT name and owner %u; %d source-font pixels rendered\n",
+           selected, selected_owner, checked);
+    ok = 1;
+
+done:
+    dm2_v1_asset_free_pixels(eye_pixels);
+    if (pressed)
+        (void)M11_GameView_HandlePointerButtonRelease(
+            view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    (void)dm2_v1_runtime_set_leader_hand_object(restore_hand);
+    if (!ok) fputs("FAIL: DM2 DOS bones item survey did not preserve source identity or render the GDAT name\n", stderr);
+    return ok;
+}
+
 static int dos_inventory_item_click_roundtrip(
     M11_GameViewState *view, DM2_V1_BootProfile *profile,
     uint8_t *framebuffer)
@@ -1602,6 +1713,8 @@ static int dos_inventory_item_click_roundtrip(
               stderr);
         return 0;
     }
+    if (!dos_inventory_bones_survey_check(
+            view, profile, loader, framebuffer, held_before)) return 0;
     for (int light_hero = 0;
          light_hero < dm2_v1_runtime_get_champion_count() && light_hero < 4;
          ++light_hero) {

@@ -29049,6 +29049,10 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
             &cls2_receipt) || !cls2_receipt.valid) return 0;
 
     result.source_record = record_word;
+    record = dm2_v1_record_pool_address(&rt->record_pools,
+                                         (int16_t)record_word);
+    if (!record || dm2_v1_record_pool_record_size(result.db_type) < 4)
+        return 0;
     if (dm2_v1_query_source_item_weight(
             record_word, &rt->record_pools, loader, &weight) &&
         weight.valid && !weight.blocked && weight.final_weight >= 0 &&
@@ -29058,21 +29062,23 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
     }
     result.name_valid = 1u;
     if (name.cls1 == 0x15u && name.cls2 == 0u) {
-        /* GET_ITEM_NAME replaces this generic GDAT string with the owning
-         * champion's name for a bones record. Do not display a wrong label. */
-        result.name_valid = 0u;
-    } else {
-        name_length = strlen(name.gdat.text);
-        if (name_length >= sizeof(result.name)) return 0;
-        memcpy(result.name, name.gdat.text, name_length + 1u);
+        /* DOS GET_ITEM_NAME keeps the generic GDAT label and publishes the
+         * bones owner from W2 bits 14..15 when that champion still exists. */
+        uint16_t w2 = dm2_runtime_record_rd16(rt, record + 2u);
+        uint8_t owner = (uint8_t)(w2 >> 14);
+        if (owner < (uint8_t)rt->source_party.heros_in_party) {
+            result.champion_bones_owner_valid = 1u;
+            result.champion_bones_owner = owner;
+        }
     }
+    name_length = strlen(name.gdat.text);
+    if (name_length >= sizeof(result.name)) return 0;
+    memcpy(result.name, name.gdat.text, name_length + 1u);
 
     /* DOS SKW_DRAW_ITEM_SURVEY draws a charge bar only when
      * SKW_2759_0155 finds a loadable CMDSTR entry with nonzero AC and NC.
      * Charge lives in DB5/6/10 W2 (record byte offset 2), on a local copy. */
-    record = dm2_v1_record_pool_address(&rt->record_pools,
-                                         (int16_t)record_word);
-    if (record && dm2_v1_record_pool_record_size(result.db_type) >= 4) {
+    if (record) {
         int next_bar = 0;
         int chargeable = 0;
         if (result.db_type == 5u || result.db_type == 6u ||
