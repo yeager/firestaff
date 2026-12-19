@@ -3917,3 +3917,9 @@ Strict original JP/US replays reach $5D8B/$5D8D after the reference
 index and slot loop. Continue the selected child gateway and its return,
 then verify native dungeon entry, live movement and a game-driven save
 and reload.
+
+## 2026-12-19 — continue the selected slot target
+
+Strict original JP/US replays reach $6E:$CA9A through the selected
+$5D8B/$5D8D wrapper. Adapt the target body to its selected caller frame.
+Native dungeon play and a progressed save and reload remain open.

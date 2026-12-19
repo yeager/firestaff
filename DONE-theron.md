@@ -15673,3 +15673,9 @@ An optional original-media test compares the native pad adapter and bounded
 $C1FC transfer with a private natural JP receipt. It passes with the
 original track and same-frame host/port observations. The intervening
 guest branches and native dungeon movement remain unverified.
+
+## 2026-12-19 — selected slot gateway
+
+The selected $5D8B/$5D8D wrapper and gateway return have original-track
+frame tests. Strict JP/US replays reach the authenticated $6E:$CA9A
+target. The focused Debug and natural motion receipt tests pass.

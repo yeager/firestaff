@@ -939,6 +939,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             b->startup_reference_far=true;
             b->startup_saved_mpr6=h->bus.mpr[6];
             b->startup_phase=START_FAR;
+        } else if (b->startup_play_far && !b->startup_nested_far &&
+            !b->startup_deep_far && !b->startup_target_far && h->bus.mpr[6]==0x6au &&
+            h->cpu.sp==0xefu && h->cpu.pc==(b->startup_far_source.jp?0x5d8bu:0x5d8du)) {
+            b->startup_deep_far=true;
+            b->startup_phase=START_FAR;
         } else if (b->startup_nested_far && !b->startup_deep_far &&
             h->bus.mpr[6]==0x6cu &&
             h->cpu.pc==(b->startup_far_source.jp?0x5d97u:0x5d99u)) {
@@ -1032,6 +1037,8 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 b->startup_phase=START_IDLE;
             else if (b->startup_reference_far && c.core.pc==0xcf91u)
                 b->startup_phase=START_IDLE;
+            else if (b->startup_deep_far && !b->startup_nested_far && c.core.pc==0xca9au)
+                b->startup_phase=START_IDLE;
             else if (b->startup_nested_far && b->startup_play_far && c.core.pc==0xd3fdu)
                 b->startup_phase=START_IDLE;
             else if (b->startup_nested_far &&
@@ -1073,7 +1080,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         TheronV1StartupFarReturn r=theron_v1_startup_far_return_step(
             &b->startup_far_source,b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
             b->startup_object_inner_far?0x6au:b->startup_object_far?0x6du:
-            b->startup_deep_far?0x6cu:(b->startup_target_far || b->startup_nested_far)?0x6au:b->startup_saved_mpr6,
+            b->startup_deep_far?(b->startup_nested_far?0x6cu:0x6au):(b->startup_target_far || b->startup_nested_far)?0x6au:b->startup_saved_mpr6,
             &c,h->bus.mpr,&io);
         if (r==THERON_START_FRET_INVALID) goto invalid;
         if (r==THERON_START_FRET_CALLER) {
@@ -1102,7 +1109,8 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                  c.core.pc==(b->startup_far_source.jp?0xd85du:0xd870u))) {
                 b->startup_target_far=false; b->startup_phase=START_IDLE;
             } else if (b->startup_deep_far &&
-                c.core.pc==(b->startup_far_source.jp?0x5d9cu:0x5d9eu)) {
+                (c.core.pc==(b->startup_far_source.jp?0x5d9cu:0x5d9eu) ||
+                 c.core.pc==(b->startup_far_source.jp?0x5d90u:0x5d92u))) {
                 b->startup_deep_far=false; b->startup_phase=START_IDLE;
             } else if (b->startup_game_far && c.core.pc==0x404au) {
                 b->startup_game_far=false; b->startup_phase=START_GAME_ENTRY;
@@ -3130,6 +3138,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             TheronV1StartupDdb3Result r=theron_v1_startup_ddb3_step(
                 &h->bus,&h->cpu,&cycles,b->startup_far_source.jp);
             if (r==THERON_DDB3_INVALID) return boundary(b,0);
+            b->previous=p;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_play_far && !b->startup_deep_far &&
+            h->bus.mpr[6]==0x6au && h->cpu.pc==(b->startup_far_source.jp?0x5d90u:0x5d92u)) {
+            unsigned cycles=0;
+            if (theron_v1_startup_5d97_step(&h->bus,&h->cpu,&cycles,b->startup_far_source.jp)
+                !=THERON_D55F_RETURN) return boundary(b,0);
             b->previous=p;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

@@ -1693,3 +1693,8 @@ The selected neighbor index and slot loop now reach the source-bound
 $5D8B/$5D8D call in strict original JP/US replays. The merged Debug build
 passes the focused source, input, backup and tooling tests. The selected
 child gateway and its return remain open.
+
+The selected $5D8B/$5D8D wrapper now authenticates the inline
+$6E:$CA9A descriptor and preserves its selected caller frame through
+the gateway. Strict original JP/US replays reach $CA9A. The selected
+target body remains the next live boundary.

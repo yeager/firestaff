@@ -36,6 +36,9 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     bool scene_first=pair(b,c->core.sp,nested_depth,s->jp?0xcbeau:0xcbfdu);
     bool scene_second=pair(b,c->core.sp,nested_depth,s->jp?0xcbf1u:0xcc04u);
     bool deep=pair(b,c->core.sp,nested_depth,s->jp?0x5d9bu:0x5d9du);
+    bool slot_child=saved==0x6au &&
+        pair(b,c->core.sp,nested_depth,s->jp?0x5d8fu:0x5d91u) &&
+        pair(b,c->core.sp,nested_depth+2u,s->jp?0xcdbcu:0xcdcfu);
     bool target_first=pair(b,c->core.sp,nested_depth,s->jp?0xcc0du:0xcc20u);
     bool target_second=pair(b,c->core.sp,nested_depth,s->jp?0xcc14u:0xcc27u);
     bool selected_cde=pair(b,c->core.sp,nested_depth,s->jp?0xd85cu:0xd86fu);
@@ -57,7 +60,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     bool nested=object || selected_cde || target_first || target_second || target_third || pair(b,c->core.sp,nested_depth,nested_first) ||
         pair(b,c->core.sp,nested_depth,nested_second) || scene_first || scene_second;
     uint8_t nested_bank=object_5d50?0x6au:object_cf57?0x6au:object_lookup?0x6au:object_tail?0x6eu:object_first?0x6au:(selected_cde || target_second || target_third)?0x6bu:target_first?0x6du:deep?0x6eu:scene_first?0x6du:0x6cu;
-    if(mpr[6]!=(off<=3?(reference?0x6eu:selected_direction?0x6cu:sprite?0x69u:deep?nested_bank:nested?nested_bank:play?0x6au:0x6du):saved))
+    if(mpr[6]!=(off<=3?(reference?0x6eu:selected_direction?0x6cu:sprite?0x69u:slot_child?0x6eu:deep?nested_bank:nested?nested_bank:play?0x6au:0x6du):saved))
         return THERON_START_FRET_INVALID;
     for(unsigned i=0;i<sizeof code;++i)
         if(s->wrapper[0x45u+i]!=code[i] || b->peek(b->context,(uint16_t)(base+i))!=code[i])
@@ -109,6 +112,16 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         if (saved!=expected_saved ||
             !startup_object_parent(b,s->jp,sp,depth+2u,kind))
             return THERON_START_FRET_INVALID;
+    } else if (slot_child) {
+        if (saved!=0x6au || (off<=2 && b->peek(b->context,stack(sp,1))!=saved) ||
+            !pair(b,sp,depth+2u,s->jp?0xcdbcu:0xcdcfu) ||
+            !pair(b,sp,depth+5u,s->jp?0x4577u:0x457du) ||
+            !pair(b,sp,depth+7u,s->jp?0xcca9u:0xccbcu) ||
+            !pair(b,sp,depth+9u,s->jp?0x4577u:0x457du) ||
+            !pair(b,sp,depth+11u,s->jp?0x4621u:0x4627u) ||
+            b->peek(b->context,stack(sp,depth+13u))!=0x69u ||
+            !pair(b,sp,depth+14u,s->jp?0x4204u:0x4207u) ||
+            !pair(b,sp,depth+16u,0x403fu)) return THERON_START_FRET_INVALID;
     } else if (deep) {
         uint16_t trampoline=s->jp?0x4577u:0x457du;
         uint16_t outer=s->jp?0x4621u:0x4627u;

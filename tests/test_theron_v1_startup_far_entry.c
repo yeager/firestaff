@@ -89,7 +89,7 @@ static void check(const char *path,const char *md5,bool jp)
         assert(scene_media_copy_user(raw,(size_t)len,md5,
             base+2u*8192u+(pc&8191u),memory+pc,5));
     }
-    free(raw);
+
     Theron_V1_StartupDisplay display={0};
     Theron_V1_DisplayGeometryShadows geometry={0};
     Theron_V1_ColdDisplayShadows cold={.cr_low=8};
@@ -308,6 +308,58 @@ static void check(const char *path,const char *md5,bool jp)
         } while(rr==THERON_START_FRET_STEP);
         assert(cpu.core.pc==caller+5u && cpu.core.sp==0xf6 && mpr[6]==0x6a);
     }
+    /* The selected slot's inline gateway has a saved Y and the
+     * reference-exit frame below the caller. */
+    {
+        uint16_t caller=jp?0x5d8bu:0x5d8du;
+        mpr[3]=0x75;
+        memcpy(memory+0xca9a,far.slot_target,sizeof far.slot_target);
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+(caller&8191u),memory+caller,6));
+        const uint8_t frame[]={jp?0xbc:0xcf,0xcd,0x42,
+            jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
+            jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+            jp?0x04:0x07,0x42,0x3f,0x40};
+        for(unsigned i=0;i<sizeof frame;i++) memory[0x21f0u+i]=frame[i];
+        cpu=(TheronV1SystemIrq1Cpu){.core={.pc=caller,.sp=0xef,.p=0},
+            .a=0x12,.x=0x34,.y=0x56};
+        mpr[6]=0x6a; entry=(TheronV1StartupFarEntry){0}; write_count=0;
+        for(unsigned i=0;i<sizeof frame;i++) {
+            if(i==2u) continue; /* saved Y is live data */
+            memory[0x21f0u+i]^=1;
+            assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+            assert(cpu.core.pc==caller && cpu.core.sp==0xef && !write_count);
+            memory[0x21f0u+i]^=1;
+        }
+        memory[caller+4]^=1;
+        assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+        memory[caller+4]^=1;
+        far_steps=0;
+        do {
+            route=theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus);
+            if(route==THERON_START_FAR_INVALID) fprintf(stderr,"slot far rejected pc=%04x sp=%02x mpr6=%02x step=%u\n",cpu.core.pc,cpu.core.sp,mpr[6],far_steps);
+            assert(route!=THERON_START_FAR_INVALID && ++far_steps<50);
+        } while(route==THERON_START_FAR_STEP);
+        assert(route==THERON_START_FAR_CALLEE && cpu.core.pc==0xca9a &&
+            cpu.core.sp==0xea && mpr[6]==0x6e);
+        const uint8_t pushed[]={jp?0x21:0x27,0x46,0x6a,jp?0x8f:0x91,0x5d};
+        assert(!memcmp(memory+0x21eb,pushed,sizeof pushed));
+        ++cpu.core.sp; uint16_t lo=memory[0x2100u|cpu.core.sp];
+        ++cpu.core.sp; uint16_t hi=memory[0x2100u|cpu.core.sp];
+        cpu.core.pc=(uint16_t)((lo|(hi<<8u))+1u);
+        assert(cpu.core.sp==0xec && cpu.core.pc==(jp?0x4622:0x4628));
+        for(unsigned i=1;i<=19;i++) {
+            if(i==6u) continue; /* saved Y */
+            memory[0x2100u|(uint8_t)(cpu.core.sp+i)]^=1;
+            assert(theron_v1_startup_far_return_step(&far,0x6a,&cpu,mpr,&bus)==THERON_START_FRET_INVALID);
+            memory[0x2100u|(uint8_t)(cpu.core.sp+i)]^=1;
+        }
+        do {
+            rr=theron_v1_startup_far_return_step(&far,0x6a,&cpu,mpr,&bus);
+            assert(rr!=THERON_START_FRET_INVALID);
+        } while(rr==THERON_START_FRET_STEP);
+        assert(cpu.core.pc==caller+5u && cpu.core.sp==0xef && mpr[6]==0x6a);
+    }
     /* $5D97/$5D99 is called by the $6C:D55F child. Its $6E
      * target has one additional trampoline frame below $D569. */
     {
@@ -396,6 +448,7 @@ static void check(const char *path,const char *md5,bool jp)
         } while(rr==THERON_START_FRET_STEP);
         assert(cpu.core.pc==caller+5u && cpu.core.sp==0xf6 && mpr[6]==0x6a);
     }
+    free(raw);
     free(assets);
 }
 int main(void)
