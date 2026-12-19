@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the CSB FM Towns English utility file-picker title and frame.
+
 - Match CSB FM Towns utility swatches and portrait painting to the native palette.
 
 - Place the CSB Atari object icon inside its native description circle.

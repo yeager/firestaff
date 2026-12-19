@@ -4385,3 +4385,12 @@ ReDMCSB CEDT006.C F7036, F7044 and F7046 use the selected palette entry
 for the swatch border, pixel painting and flood fill. Full English redraws
 also restore swatch zero when another color is selected. The focused palette
 test and original MINI.DAT raster/input fixture cover these paths.
+
+## CSB FM Towns English file picker (2026-12-19)
+
+The English file picker restores its native frame and centered two-line
+title. A source-font raster probe failed before the change and passed
+afterward. The original-media F31E run reached the new title assertion
+without failure. The wider F31E/F31J handoffs still report 13 and 3 failures
+respectively, including CDDA without CUE/IMG media. Full interactive parity
+remains unverified.
