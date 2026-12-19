@@ -3616,6 +3616,15 @@ reloaded from `060792AC` after the external call.
 An invalid header enters a separate unmodeled call. The preceding loader
 calls and the live snapshot timing remain unverified.
 
+The state-two call at `06041F6C` is a bytewise memmove. The caller
+passes destination `00204000`, source `0020C004` and the length at
+`0020C000`, then reloads the state at `00200008`. The bounded
+`nexus_v1_title_entry_state_apply_loader` executes this copy within a
+complete low RAM image. It rejects lengths that cross the image boundary.
+The real-data test uses the captured state-one image and a derived
+state-two control to exercise overlap and rejection. The state-two control
+does not establish that this path ran during boot.
+
 The real-data test accepts `FIRESTAFF_NEXUS_TITLE_LOW_RAM` and
 `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. The low RAM snapshot is pinned to the
 capture described in the [low RAM witness](../../parity-evidence/verification/nexus_title_lowram_init_ymir_20261219/README.md).

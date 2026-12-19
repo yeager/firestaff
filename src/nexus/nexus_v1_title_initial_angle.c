@@ -1,4 +1,5 @@
 #include "nexus_v1_title_initial_angle.h"
+#include <string.h>
 
 static uint16_t angle_word(const uint8_t *p)
 {
@@ -63,6 +64,38 @@ Nexus_V1_TitleEntryResult nexus_v1_title_entry_state_from_loader(
         state = angle_long(after_call + 8);
     }
     *output = state;
+    return NEXUS_V1_TITLE_ENTRY_READY;
+}
+
+Nexus_V1_TitleEntryResult nexus_v1_title_entry_state_apply_loader(
+    const uint8_t *dm, size_t dm_size, uint8_t *low_ram, size_t low_size,
+    uint32_t *output)
+{
+    uint32_t state, length;
+    Nexus_V1_TitleEntryResult result;
+    if (!output || !low_ram || low_size != 0x100000U)
+        return NEXUS_V1_TITLE_ENTRY_UNAVAILABLE;
+    result = nexus_v1_title_entry_state_from_loader(dm, dm_size,
+        low_ram, low_size, NULL, 0, &state);
+    if (result == NEXUS_V1_TITLE_ENTRY_READY) {
+        *output = state;
+        return result;
+    }
+    if (result != NEXUS_V1_TITLE_ENTRY_STATE_TWO_CALL) return result;
+    /* 06041F6C is a bytewise memmove. The caller passes 00204000,
+     * 0020C004 and the long at 0020C000, then reloads 00200008.
+     * Keep all accesses within the supplied low RAM image. */
+    if (angle_long(dm + 0xf2bc) != UINT32_C(0x00204000) ||
+        angle_long(dm + 0xf2c0) != UINT32_C(0x0020c000) ||
+        angle_long(dm + 0x31f6c) != UINT32_C(0x3450891c) ||
+        angle_long(dm + 0x31faa) != UINT32_C(0x000b6043))
+        return NEXUS_V1_TITLE_ENTRY_UNAVAILABLE;
+    length = angle_long(low_ram + 0xc000);
+    if ((size_t)length > low_size - 0xc004U ||
+        (size_t)length > low_size - 0x4000U)
+        return NEXUS_V1_TITLE_ENTRY_UNAVAILABLE;
+    memmove(low_ram + 0x4000, low_ram + 0xc004, length);
+    *output = angle_long(low_ram + 8);
     return NEXUS_V1_TITLE_ENTRY_READY;
 }
 
