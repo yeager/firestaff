@@ -203,6 +203,17 @@ static void run(const char *path,const char *md5,bool jp)
         assert(step(&b,&wait)>0);
     assert(wait.pc==(jp ? 0x5cb6 : 0x5c34) && wait.sp==0xde);
     assert(step(&b,&wait)==5);
+    /* The selected display's byte stream retains the toggle caller
+     * below its saved X/Y, through the nested address helper. */
+    for (unsigned i=0;i<100000 && wait.pc!=(jp ? 0x550c : 0x5492);i++)
+        assert(step(&b,&wait)>0);
+    assert(wait.pc==(jp ? 0x550c : 0x5492));
+    assert(step(&b,&wait)==2);
+    for (unsigned i=0;i<1000 && wait.pc!=(jp ? 0x5cd5 : 0x5c53);i++)
+        assert(step(&b,&wait)>0);
+    assert(wait.pc==(jp ? 0x5cd5 : 0x5c53));
+    assert(step(&b,&wait)==4); assert(step(&b,&wait)==4);
+    assert(step(&b,&wait)==2); assert(step(&b,&wait)==4);
     for (unsigned i=0;i<256;i++) ram[0x100u+i]=stack_copy[i];
     c=initial; ram[0x1e3]^=1; unsigned n;
     assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);

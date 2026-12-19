@@ -1391,6 +1391,10 @@ The selected display and toggle tests also cover the alternate regional
 caller frames. Full in-game mouse behavior remains subject to live gameplay
 verification.
 
+The native SDL stream follows the host master volume and mute setting.
+PSG, ADPCM and CD-DA are mixed before output, so separate host music and
+effects volume controls are not yet applied to this stream.
+
 Existing native BRAM files must have a valid HUBM directory before startup.
 Canonical empty directories are accepted with an explicit save path. Record
 checksums are checked against the System Card write preflight. Invalid files
