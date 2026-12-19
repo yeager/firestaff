@@ -1,3 +1,12 @@
+## CSB empty portrait disks and Atari spell rows (2026-12-19)
+
+F31's file picker now permits an empty portrait disk so New Disk and Cancel
+remain available. The picker and the M11 pointer handoff passed focused
+synthetic checks on trv2. Atari F0394 now copies the C011 text-bearing rows
+over C009 before drawing the live spell symbols. A full-screen synthetic
+pixel test passed on trv2, and the original Atari graphics were checked
+locally. Full interactive capture comparison remains open.
+
 ## CSB F31 source box geometry (2026-12-19)
 
 F7030 paints strips outside its line box. Both F31 renderers now preserve

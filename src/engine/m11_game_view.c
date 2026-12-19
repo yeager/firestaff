@@ -7052,8 +7052,8 @@ static void m11_csb_atari_st_spell_cell(
 static int m11_csb_atari_st_draw_spell_area(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile, uint8_t *pixels)
 {
-    const uint8_t *lines = NULL;
-    int width = 0, height = 0;
+    const uint8_t *lines = NULL, *strip = NULL;
+    int width = 0, height = 0, strip_width = 0, strip_height = 0;
     int caster;
     const CSB_V1_Champion *champion;
     if (!state || !profile || !pixels) return 0;
@@ -7066,14 +7066,19 @@ static int m11_csb_atari_st_draw_spell_area(
         return 1;
     }
     champion = &profile->runtime.party_state.Champions[caster];
-    /* CASTER.C F0394: Atari ST blits C009 to C013 before F0393,
-     * F0397 and F0398. C011's 96x36 three-row bitmap belongs to
-     * the older PC path and differs from the native Atari background. */
+    /* CASTER.C F0394 blits C009 to C013, then copies the two
+     * text-bearing rows from the C011 bitmap built by F0392. */
     if (champion->SymbolStep > 3u ||
         !m11_csb_csbwin_hud_source_resolver(state, 9u, &lines, &width, &height) ||
-        !lines || width != 96 || height != 33) return 0;
+        !lines || width != 96 || height != 33 ||
+        !m11_csb_csbwin_hud_source_resolver(state, 11u, &strip,
+                                           &strip_width, &strip_height) ||
+        !strip || strip_width != 96 || strip_height != 36) return 0;
     for (int y = 0; y < 33; ++y)
         memcpy(pixels + (42 + y) * 320 + 224, lines + y * 96, 96u);
+    if (!csb_v1_atari_hud_copy_spell_strip_rows(
+            pixels, 320u * 200u, strip, 96u * 36u,
+            strip_width, strip_height)) return 0;
     for (int y = 42; y <= 49; ++y)
         memset(pixels + y * 320 + 233, 0, 87u);
     /* F0006 inverts the Atari screen's third bitplane (color bit 2). */
@@ -22262,10 +22267,10 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             if (!csb_v1_fmtowns_utility_portrait_medium_catalog_open(
                     &state->csbFmtownsUtilitySaveMappingReceipt,
                     state->csbFmtownsUtilityMenuReceipt.language,
-                    &portrait_medium) || portrait_medium.entry_count == 0u ||
+                    &portrait_medium) ||
                 !csb_v1_fmtowns_utility_file_picker_open(
                     &portrait_medium, 0u, &picker)) {
-                m11_set_status(state, "CSB FM TOWNS", "PORTRAIT DISK EMPTY");
+                m11_set_status(state, "CSB FM TOWNS", "PORTRAIT DISK UNAVAILABLE");
                 return M11_GAME_INPUT_IGNORED;
             }
             state->csbFmtownsUtilityPortraitCatalog = portrait_medium;

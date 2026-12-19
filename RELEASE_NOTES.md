@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Allow CSB F31 to switch to an empty portrait disk and correct Atari spell-area background rows.
+
 - Correct CSB FM Towns utility frame strips and Japanese chooser geometry.
 
 - Match CSB startup graphics and dungeon files by edition.

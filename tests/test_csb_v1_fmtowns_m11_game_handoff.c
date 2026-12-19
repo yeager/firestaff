@@ -5549,6 +5549,27 @@ int main(void)
               "F31J original portrait picker redraws the scrolled list");
         free(pixels);
     }
+    {
+        CSB_V1_FmtownsUtilityPortraitCatalog *empty = calloc(1u, sizeof(*empty));
+        CSB_V1_FmtownsUtilityFilePicker picker;
+        int command = 0, index = -1;
+        CHECK(empty != NULL, "F31 empty portrait catalog fixture allocated");
+        if (empty) {
+            empty->valid = 1;
+            empty->language = language;
+            CHECK(csb_v1_fmtowns_utility_file_picker_open(empty, 0u, &picker) &&
+                  !csb_v1_fmtowns_utility_file_picker_input(
+                      &picker, 80, 63, &command, &index) &&
+                  csb_v1_fmtowns_utility_file_picker_input(
+                      &picker, 180, 110, &command, &index) &&
+                  command == CSB_V1_FMTOWNS_FILE_PICKER_NEW_DISK &&
+                  csb_v1_fmtowns_utility_file_picker_input(
+                      &picker, 180, 130, &command, &index) &&
+                  command == CSB_V1_FMTOWNS_FILE_PICKER_CANCEL,
+                  "F31 empty file list retains New Disk and Cancel");
+            free(empty);
+        }
+    }
     memset(&utility_portrait_selector, 0, sizeof(utility_portrait_selector));
     CHECK(csb_v1_fmtowns_utility_portrait_selector_open(
               &utility_portrait_catalog, 0u, &utility_portrait_selector) &&

@@ -1062,7 +1062,7 @@ static uint32_t portrait_catalog_hash(
 {
     uint32_t hash = 2166136261u;
     uint16_t index;
-    if (!catalog || !catalog->valid || catalog->entry_count == 0u) return 0u;
+    if (!catalog || !catalog->valid) return 0u;
     for (index = 0u; index < catalog->entry_count; ++index) {
         const CSB_V1_FmtownsUtilityPortraitCatalogEntry *entry =
             &catalog->entries[index];
@@ -1109,12 +1109,13 @@ int csb_v1_fmtowns_utility_file_picker_open(
     if (!out_picker) return 0;
     memset(out_picker, 0, sizeof(*out_picker));
     hash = portrait_catalog_hash(catalog);
-    if (!hash || initial_index >= catalog->entry_count ||
-        !catalog->entries[initial_index].portrait.valid) return 0;
+    if (!hash || (catalog->entry_count == 0u ? initial_index != 0u :
+        (initial_index >= catalog->entry_count ||
+         !catalog->entries[initial_index].portrait.valid))) return 0;
     out_picker->valid = 1;
     /* F7083 always resets FirstFileNameIndex before drawing the list. */
     out_picker->first_index = 0u;
-    out_picker->selected_index = initial_index;
+    out_picker->selected_index = catalog->entry_count ? initial_index : UINT16_MAX;
     out_picker->catalog_fnv1a = hash;
     out_picker->catalog = catalog;
     out_picker->source_evidence =
