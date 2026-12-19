@@ -15234,3 +15234,11 @@ returns through the nested callers to $590A. The original-media test
 checks the copied fields, both returns and corrupted source or stack.
 The optional physical mouse retains short button presses until the guest
 reads the button nibble, with focus-loss cleanup.
+
+The JP $5946 selector accepts the source-defined mapped caller chain and
+continues through the shared field copy to $5984. Tests cover the original
+code and reject corrupted caller frames. The full cold replay remains open.
+
+The US $590A foreground wrapper now executes the $54DB call and its
+conditional return. The original-media test covers both carry branches
+and rejects corrupted source and caller state.

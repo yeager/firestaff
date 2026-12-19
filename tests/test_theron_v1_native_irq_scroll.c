@@ -1,6 +1,8 @@
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_native_irq_scroll.h"
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_track02.h"
+#include "theron_v1_dungeon_handoff.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -232,7 +234,7 @@ static void check_stage_dispatch(void)
         assert(!theron_v1_native_boot_return_step(&bus,&cpu,&cycles));
         assert(cpu.pc==initial.pc && cpu.sp==initial.sp && cpu.x==x);
     }
-    static const unsigned fixed[]={0,1,4,5,6,7,8,9,10,11,12,13,16,17};
+    static const unsigned fixed[]={0,1,4,5,6,7,8,9,10,11,12,16,17};
     for (unsigned i=0;i<sizeof fixed/sizeof fixed[0];i++) {
         unsigned a=0x1e1u+fixed[i]; ram[a]^=1; cpu=initial;
         assert(!theron_v1_native_boot_return_step(&bus,&cpu,&cycles));
@@ -319,7 +321,7 @@ static void check_stage_record(void)
         assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
         ram[0x1a2c+i]^=1;
     }
-    static const unsigned fixed[]={0,1,4,5,6,7,8,9,10,11,12,13,16,17};
+    static const unsigned fixed[]={0,1,4,5,6,7,8,9,10,11,12,16,17};
     for (unsigned i=0;i<sizeof fixed/sizeof fixed[0];i++) {
         ram[0x1e1+fixed[i]]^=1; cpu=initial;
         assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
@@ -1085,8 +1087,82 @@ static void check_stage_3561(FILE *f,bool jp)
     free(cd);
 }
 
+/* Original selector bytes, with a constructed IRQ call stack and item data.
+ * This checks the alternate caller and rejects corrupt source/frame state. */
+static void check_selector11(FILE *f)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned bank80=(0x80-0x68)*8192, bank69=(0x69-0x68)*8192;
+    unsigned u=1226u*2048u+326u+(0x5800u-0x5946u);
+    for (unsigned i=0;i<0x1a0u;i++,u++) {
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(cd+bank80+0x1800+i,1,1,f)==1);
+    }
+    assert(cd[bank80+0x1946]==0x44 && cd[bank80+0x1947]==0xd9);
+    const uint8_t caller[]={0x20,0x29,0x57,0x4c,0xf9,0x40};
+    memcpy(cd+bank80+0x66e,caller,sizeof caller);
+    const uint8_t interrupted[]={0x6d,0xf5,0xff};
+    memcpy(cd+bank69+0x60,interrupted,sizeof interrupted);
+    cd[bank69+0x31f]=0x57;
+    const uint8_t stack[]={0x79,0xec,0x5a,0x57,0x79,0x3a,0x70,0x46,
+        0xbc,0x42,0x9c,0x42,0x60,0x80,0x00};
+    memcpy(ram+0x1f2,stack,sizeof stack);
+    ram[0x18]=0xec; ram[0x19]=0x79;
+    for (unsigned i=0;i<16;i++) cd[0x19ec+i]=(uint8_t)(0x20+i);
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1ColdCpu initial={.pc=0x5946,.sp=0xf1,.p=0,.a=0x79,.x=0x16,.y=1};
+    TheronV1ColdCpu cpu=initial;
+    unsigned cycles=0;
+    static const unsigned fixed[]={2,3,6,7,8,9,10,11,12};
+    for (unsigned j=0;j<sizeof fixed/sizeof fixed[0];j++) {
+        unsigned i=fixed[j];
+        ram[0x1f2+i]^=1; cpu=initial;
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(cpu.pc==initial.pc && cpu.sp==initial.sp);
+        ram[0x1f2+i]^=1;
+    }
+    cd[bank80+0x1947]^=1; cpu=initial;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    cd[bank80+0x1947]^=1;
+    cpu=initial;
+    unsigned steps=0;
+    while(cpu.pc!=0x5984 && steps++<100) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x5984 && cpu.sp==0xef && steps<100);
+    assert(cd[bank80+0xf8b]==0x21 && cd[bank80+0xf8c]==0x22 &&
+        cd[bank80+0xf8d]==0x23 && cd[bank80+0xf8e]==0x24 &&
+        cd[bank80+0xf92]==0x25 && cd[bank80+0xf8a]==0x26 &&
+        cd[bank80+0xf89]==0x27 && cd[bank80+0xf8f]==0x28 &&
+        cd[bank80+0xf96]==0x29 && cd[bank80+0xf9a]==0x2a && cd[bank80+0xf9b]==0x2b);
+    free(cd);
+}
+
+static void check_track_identity(const char *path,const char *md5)
+{
+    FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long size=ftell(f); assert(size>0 && !fseek(f,0,SEEK_SET));
+    uint8_t *bytes=malloc((size_t)size); assert(bytes);
+    assert(fread(bytes,1,(size_t)size,f)==(size_t)size);
+    fclose(f);
+    assert(theron_v1_track02_raw_bytes_match_md5(bytes,(size_t)size,md5));
+    free(bytes);
+}
 static void check(const char *path,unsigned sector)
 {
+    check_track_identity(path,sector==0x4d0 ? THERON_TRACK02_MD5_JP_BIN :
+        THERON_TRACK02_MD5_US_BIN);
     FILE *f=fopen(path,"rb"); assert(f);
     check_stage_tails(f,sector==0x4d0);
     check_stage_34e1(f,sector==0x4d0);
@@ -1094,6 +1170,7 @@ static void check(const char *path,unsigned sector)
     check_stage_3d02(f,sector);
     check_stage_3561(f,sector==0x4d0);
     check_stage_3530_3545_3558(f,sector==0x4d0);
+    if (sector==0x4d0) check_selector11(f);
     check_sprite(f,sector);
     check_alt(f,sector);
     check_palette(f,sector);

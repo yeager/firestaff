@@ -76299,3 +76299,17 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_wall_knock_m11.
     add_test(NAME csb_v1_fmtowns_wall_knock_m11
         COMMAND test_csb_v1_fmtowns_wall_knock_m11)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_foreground_590a.c")
+    add_executable(test_theron_v1_native_foreground_590a tests/test_theron_v1_native_foreground_590a.c)
+    target_link_libraries(test_theron_v1_native_foreground_590a PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_native_foreground_590a PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_foreground_590a PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_foreground_590a PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_foreground_590a COMMAND test_theron_v1_native_foreground_590a)
+    set_tests_properties(theron_v1_native_foreground_590a PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
