@@ -210,7 +210,8 @@ int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplayCaptureProfile *profile,
     const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
 {
-    return gameplay_session_install_capture(engine, profile, seed, ram, size, 0);
+    return gameplay_session_install_capture(engine, profile, seed, ram, size,
+        profile && profile->reallocate_texture_bank);
 }
 
 int nexus_v1_gameplay_session_install_reallocated_capture(Nexus_V1_Engine *engine,

@@ -162,3 +162,7 @@ frame with the restored-bank frame and verifies rejection of a mismatched
 palette pointer. Both frames agree in this fixture. Allocation addresses and
 history can differ from the captured game. This path still requires the
 verified display, renderer globals and HUD profile.
+Set `reallocate_texture_bank` in the capture profile to select this path
+through the ordinary launcher provider. The default value of zero restores
+the captured bank. The launcher regression exercises both modes and retries
+after a rejected pool pointer.

@@ -2825,6 +2825,19 @@ int main(int argc, char **argv)
                                                                                         provider.calls != 3) return 258;
                                                                                     if (!nexus_v1_launcher_start_retail_new_game(&start) ||
                                                                                         provider.calls != 3) return 259;
+                                                                                    expected = *native->viewport->source_scene->frame;
+                                                                                    nexus_v1_gameplay_session_clear(native);
+                                                                                    provider.profile.reallocate_texture_bank = 1;
+                                                                                    work_ram[0x95218] ^= 1u;
+                                                                                    if (nexus_v1_launcher_start_retail_new_game(&start) ||
+                                                                                        start.status != NEXUS_V1_DUNGEON_START_BLOCKED_SCENE ||
+                                                                                        native->gameplay_session || provider.calls != 4) return 272;
+                                                                                    work_ram[0x95218] ^= 1u;
+                                                                                    if (!nexus_v1_launcher_start_retail_new_game(&start) ||
+                                                                                        provider.calls != 5 ||
+                                                                                        !nexus_viewport_source_scene_ready(native->viewport) ||
+                                                                                        memcmp(&expected, native->viewport->source_scene->frame,
+                                                                                            sizeof(expected))) return 273;
                                                                                     nexus_v1_launcher_shutdown();
                                                                                 }
                                                                                 profile.hud = binding.hud;

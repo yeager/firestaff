@@ -56,6 +56,9 @@ typedef struct {
     int32_t vertical_offset, height_offset;
     int16_t vertical_step;
     int backfaces_enabled, descending_buckets;
+    /* Rebuild textures from the retail DGN using the verified pool layout.
+     * Zero restores the captured descriptor bank. */
+    int reallocate_texture_bank;
 } Nexus_V1_GameplayCaptureProfile;
 
 /* Install a source-bound scene on the engine viewport. The scene template
