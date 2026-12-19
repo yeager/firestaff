@@ -1,11 +1,11 @@
 # Game and platform status
 
 **Theron native startup (2026-12-19):** Original JP and US strict replays
-reach the selected child at $CF02 after the $CE02/$CE15 far call. Focused
-original-media tests cover the selected child frame and startup tile return. Explicit US
-CloneCD selection binds its own authenticated IMG and SUB. Interactive
-dungeon play and a game-driven save and reload remain unverified. See the
-[native launch notes](theron-native-launch.md).
+reach $CE07 and $CE1A respectively after the selected $CF02 child returns.
+Focused original-media tests cover the selected child frame and startup tile
+return. Explicit US CloneCD selection binds its own authenticated IMG and SUB.
+Interactive dungeon play and a game-driven save and reload remain unverified.
+See the [native launch notes](theron-native-launch.md).
 
 **Theron JP state-only CDDA probe (run 17, 2026-12-04):** seven scripted
 controls from an authentic-media first-person state were consumed at

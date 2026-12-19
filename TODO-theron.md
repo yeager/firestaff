@@ -4001,3 +4001,9 @@ Strict JP and US cold replays still stop at $CF02. Resolve the live frame
 or code admission failure, then continue the source-owned startup path.
 Verify native dungeon entry, live keyboard and mouse controls, and a
 game-driven save and reload.
+
+## Continue the selected far return
+
+Strict original JP and US replays reach $CE07 and $CE1A respectively.
+Continue the $45DD/$45E3 far call and its inline descriptor. Verify native
+dungeon entry, live controls, and a game-driven save and reload.

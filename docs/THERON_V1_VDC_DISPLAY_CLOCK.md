@@ -38,3 +38,11 @@ A render callback must not advance it.
 The test covers enabled and disabled VBlank, SAT completion,
 status acknowledgement, frame lifetime, invalid ordering and CR changes
 across both sample and assertion boundaries.
+
+## Horizontal timing at the draw boundary
+
+Mednafen 1.32.1 `pce_fast/vdc.cpp` uses live HSR/HDR in
+`CalcStartEnd` at active draw. Incremental scanout accepts changes during
+blanking before the first active draw and checks the new staging span.
+The current frame rejects later horizontal changes because its projection
+has a single width. Focused tests cover shrinking, expansion and overlap.

@@ -1832,3 +1832,14 @@ The option attaches the native PCE mouse after the firmware handoff. Without
 it, the standard pad and absolute host pointer remain the default. Relative
 SDL mode is owned only while the native mouse has focus. A missing native
 edition is rejected with exit code 2.
+
+## Selected child admission and scanout timing
+
+The selected $CF02 callee is admitted through the startup bridge only with
+the expected bank and complete caller frame. Strict original JP and US
+replays reach $CE07 and $CE1A. Their next far calls remain open. No live
+dungeon movement or game-driven save and reload has been verified.
+
+Incremental scanout reads horizontal timing at the first active draw.
+Blanking changes can resize the staging raster within its capacity and
+non-overlap contract. Active-line changes remain unsupported.

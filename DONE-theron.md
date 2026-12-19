@@ -15823,3 +15823,12 @@ release, reacquisition and window replacement.
 The optional `--theron-native-mouse` launch setting now reaches the native
 frontend for JP and US. Default launches retain the standard pad and pointer.
 The CLI rejects the mouse option without a native edition.
+
+## Selected child bridge and horizontal scan timing
+
+The native bridge admits the selected $CF02 callee with its complete
+source-qualified frame. Strict original JP and US replays reach $CE07 and
+$CE1A. Incremental scanout accepts HSR/HDR writes before the first active
+draw and checks the expanded staging span for overlap. Changes during active
+drawing remain rejected. The scanout regression covers shrinking, expansion
+and overlap rejection.
