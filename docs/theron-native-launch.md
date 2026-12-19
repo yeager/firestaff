@@ -1902,3 +1902,18 @@ frames using their region-specific setup fingerprints, slot ordinals and
 name pointers. The original JP Track 02 page and US page are exercised with
 controlled RAM in the game-body tests. This coverage does not establish a
 naturally reached save call during interactive play.
+
+The selected startup bitmap path now executes its source-qualified rectangle
+setup, nested address calculation and block copies through the pixel-writer
+call. The zero-dimension branches have separate original-media regression
+coverage. The pixel writer remains a separate continuation.
+
+Resident save dispatch checks the original JP or US program fingerprint before
+claiming overlapping addresses used by other loaded routines. The loaded
+startup text regression covers this overlap.
+
+The resident serializer's CD_READ handoff now checks the original JSR frame,
+mapped program and live sector descriptor. The timed CD owner can return to
+the regional serializer after the transfer. Focused tests cover admission and
+corrupted state. A complete game-driven save and reload still requires an
+interactive verification.

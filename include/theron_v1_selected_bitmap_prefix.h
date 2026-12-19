@@ -3,7 +3,7 @@
 #include "theron_v1_scene_cold_host.h"
 
 typedef struct {
-    uint8_t surface[10], helper[34];
+    uint8_t surface[10], helper[34], body[28], rectangle_surface[28];
     uint32_t tag;
     bool jp;
 } TheronV1SelectedBitmapSource;
@@ -16,5 +16,12 @@ bool theron_v1_selected_bitmap_read(const uint8_t *,size_t,const char *,
  * with the selected nested far frame, ends before $B92A/$B9AD.
  * The caller owns clock advancement and IRQ arbitration after each step. */
 bool theron_v1_selected_bitmap_step(const TheronV1SelectedBitmapSource *,
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
+/* Internal shared guard for the selected nested far frame. */
+bool theron_v1_selected_bitmap_frame(TheronV1SceneColdMappedBus *,bool jp);
+/* Execute the inline rectangle setup and its $B8C3/$B946 surface
+ * helper one instruction at a time. Stops at $B946/$B9C9 (BSR)
+ * or the zero-dimension exit. Caller owns clocks and IRQ arbitration. */
+bool theron_v1_selected_bitmap_body_step(const TheronV1SelectedBitmapSource *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
 #endif

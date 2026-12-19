@@ -5,6 +5,7 @@
 #include "theron_v1_syscard_cdda_pause_prefix.h"
 #include "theron_v1_syscard_cdda_pause_continue.h"
 #include "theron_v1_native_boot_bridge.h"
+#include "theron_v1_native_save_manager.h"
 #include "theron_v1_host_inventory_target.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_native_game_timed.h"
@@ -26,6 +27,7 @@
 #include "theron_v1_startup_49b4.h"
 #include "theron_v1_startup_sprite_target.h"
 #include "theron_v1_selected_bitmap_prefix.h"
+#include "theron_v1_selected_rect_address.h"
 #include "theron_v1_startup_sprite_clip_frame.h"
 #include "theron_v1_native_startup_ddb3.h"
 #include "theron_v1_native_startup_digits.h"
@@ -66,6 +68,8 @@ struct TheronV1NativeBootBridge {
     TheronV1NativePowerOn *power;
     TheronV1StartupFarSource startup_far_source;
     TheronV1SelectedBitmapSource startup_bitmap_source;
+    TheronV1SelectedRectAddressSource startup_rect_source;
+    bool startup_rect_active;
     TheronV1StartupC7PrefixSource startup_c7_source;
     TheronV1StartupBatCallSource startup_bat_source;
     TheronV1StartupAfterBatSource startup_after_source;
@@ -594,6 +598,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_game_direction_source(track,n,md5,&direction)) return false;
     TheronV1StartupFarSource startup_far={0};
     TheronV1SelectedBitmapSource startup_bitmap={0};
+    TheronV1SelectedRectAddressSource startup_rect={0};
     TheronV1StartupC7PrefixSource startup_c7={0};
     TheronV1StartupBatCallSource startup_bat={0};
     TheronV1StartupAfterBatSource startup_after={0};
@@ -602,6 +607,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1StartupMapperSource startup_mapper={0};
     TheronV1NativeStartupBoundsSource startup_bounds={0};
     if (!theron_v1_startup_c7_prefix_read(track,n,md5,&startup_c7) ||
+        !theron_v1_selected_rect_address_read(track,n,md5,&startup_rect) ||
         !theron_v1_selected_bitmap_read(track,n,md5,&startup_bitmap) ||
         !theron_v1_startup_far_source_read(track,n,md5,&startup_far) ||
         !theron_v1_startup_bat_call_read(track,n,md5,&startup_bat) ||
@@ -643,6 +649,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     b->ram_irq_source=ram_irq_source;
     b->startup_far_source=startup_far;
     b->startup_bitmap_source=startup_bitmap;
+    b->startup_rect_source=startup_rect;
     b->startup_c7_source=startup_c7;
     b->startup_bat_source=startup_bat;
     b->startup_after_source=startup_after;
@@ -1624,7 +1631,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (r==THERON_NATIVE_CD_STEP) return THERON_BOOT_BRIDGE_STEP;
         if (r==THERON_NATIVE_CD_READY) {
             /* The RAM helper resumes in its own timed source owner. */
-            if (h->cpu.pc==0x3843u ||
+            if (((h->cpu.pc==0xdf29u || h->cpu.pc==0xdd77u) &&
+                 theron_v1_native_save_manager_owns(&h->bus,h->cpu.pc)) ||
+                h->cpu.pc==0x3843u ||
                 (h->cpu.pc==0x3a07u && theron_v1_syscard_cd_inline_source(&h->bus)) ||
                 (h->cpu.pc==0x4093u && theron_v1_syscard_cd_reset_call(&h->bus))) {
                 b->phase=BOOT_LOADED; b->previous=h->cpu.p;
@@ -2670,6 +2679,36 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* Continue the selected bitmap rectangle and nested surface helper. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
+            ((h->cpu.pc>=(b->startup_far_source.jp?0xb92au:0xb9adu) &&
+              h->cpu.pc<=(b->startup_far_source.jp?0xb945u:0xb9c8u)) ||
+             (h->cpu.pc>=(b->startup_far_source.jp?0xb8c3u:0xb946u) &&
+              h->cpu.pc<=(b->startup_far_source.jp?0xb8deu:0xb961u)))) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_selected_bitmap_body_step(&b->startup_bitmap_source,
+                    &h->bus,&h->cpu,&cycles) || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected rectangle helper owns its nested BSRs and block copies. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
+            (b->startup_rect_active || h->cpu.pc==(b->startup_far_source.jp?0xb946u:0xb9c9u))) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_selected_rect_address_step(&b->startup_rect_source,
+                    &h->bus,&h->cpu,&cycles) || !cycles) return boundary(b,0);
+            b->startup_rect_active=h->cpu.pc!=(b->startup_far_source.jp?0xb9a1u:0xba24u);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_LOADED &&
             step_startup_scene(b,&q)) return q;
         if (b->phase==BOOT_LOADED && (b->seek_active || h->cpu.pc==0xe00cu)) {
@@ -2730,6 +2769,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && h->cpu.pc==0xe009u) {
+            if (theron_v1_native_save_manager_cd_request(&h->bus,h->cpu.sp)) {
+                if (t->service_wait) return fail(b);
+                t->service_wait=true;
+                if (!theron_v1_native_cd_begin(&b->cd,t)) {
+                    t->service_wait=false; return fail(b);
+                }
+                b->phase=BOOT_CD; b->previous=p;
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (theron_v1_syscard_cd_service_context(&h->bus,h->cpu.sp,0) &&
                 theron_v1_syscard_cd_inline_source(&h->bus) &&
                 theron_v1_syscard_ad_frame(&h->bus,h->cpu.sp,0,0x3a06)) {

@@ -15869,3 +15869,16 @@ paths through the timed bitmap prefix and its nested frame.
 - Added source-qualified JP BRAM transport guards alongside US, with
   original-page tests for all three slots and rejection of altered frames,
   mappings, descriptors and code. Natural save invocation remains unverified.
+
+## Selected rectangle address calculation
+
+The native selected bitmap path now covers the rectangle setup and address
+calculation through the pixel-writer call. Original JP and US tests exercise
+coordinate and stride branches, stack frames, source corruption and zero
+dimensions. The pixel writer and natural save invocation remain open.
+
+## Resident save CD handoff
+
+The native CD service admits the source-qualified serializer read and returns
+to the regional program. Focused original-page tests cover the call frame and
+descriptor. Interactive save and reload remain unverified.

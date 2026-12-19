@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_cd_context.h"
+#include "theron_v1_native_save_manager.h"
 #include "theron_v1_cold_stage2_timed.h"
 #include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_cold_startup_colors.h"
@@ -2079,7 +2080,10 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
             theron_v1_syscard_cd_inline_source(&t->host->bus);
         bool reset_return=!t->cd_exec_active && t->host->cpu.pc==0x4093u &&
             theron_v1_syscard_cd_reset_call(&t->host->bus);
-        if (!ram_return && !inline_return && !reset_return &&
+        bool save_return=!t->cd_exec_active &&
+            (t->host->cpu.pc==0xdf29u || t->host->cpu.pc==0xdd77u) &&
+            theron_v1_native_save_manager_owns(&t->host->bus,t->host->cpu.pc);
+        if (!ram_return && !inline_return && !reset_return && !save_return &&
             t->host->cpu.pc!=(t->cd_exec_active ? 0xebf8u : 0x40d0u)) {
             t->faulted=true; return THERON_STAGE2_TIMED_FAILED;
         }

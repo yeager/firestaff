@@ -1,4 +1,5 @@
 #include "theron_v1_native_save_manager.h"
+#include "theron_v1_syscard_cd_context.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -99,6 +100,22 @@ static void run(const char *page,const char *memory,unsigned ordinal,unsigned sl
                 assert(calls==3 && pc+delta==0xdf26 && cpu.pc==0xe009 && cpu.sp==0xfc);
                 assert(ram[0xf8]==4 && ram[0xfa]==0 && ram[0xfb]==0x40 &&
                     ram[0xfc]==0 && ram[0xfd]==3 && ram[0xfe]==(uint8_t)(0xc7+4u*ordinal) && ram[0xff]==1);
+                assert(theron_v1_native_save_manager_cd_request(&bus,cpu.sp));
+                assert(theron_v1_syscard_cd_service_context(&bus,cpu.sp,0));
+                assert(theron_v1_syscard_cd_service_context(&bus,(uint8_t)(cpu.sp-2u),2));
+                /* Neither a forged return nor a changed call can claim BIOS ownership. */
+                ram[0x1fdu]^=1;
+                assert(!theron_v1_native_save_manager_cd_request(&bus,cpu.sp));
+                ram[0x1fdu]^=1;
+                cd[5u*8192u+((0xdf26u-delta)-0xc000u)]^=1;
+                assert(!theron_v1_syscard_cd_service_context(&bus,cpu.sp,0));
+                cd[5u*8192u+((0xdf26u-delta)-0xc000u)]^=1;
+                bus.mpr[6]=0x6c;
+                assert(!theron_v1_native_save_manager_cd_request(&bus,cpu.sp));
+                bus.mpr[6]=0x6d;
+                ram[0xf8]^=1;
+                assert(!theron_v1_native_save_manager_cd_request(&bus,cpu.sp));
+                ram[0xf8]^=1;
                 return_call(&cpu,(uint16_t)(0xdf28u-delta),0);
                 assert(theron_v1_native_save_manager_step(&bus,&cpu,&n)==THERON_SAVE_MANAGER_STEP);
                 assert(n==4 && cpu.pc+delta==0xdf2a && cpu.sp==0xff && cpu.a==ordinal);

@@ -23,6 +23,18 @@ bool theron_v1_selected_bitmap_read(const uint8_t *track,size_t n,const char *md
         0x20,jp?0x81:0x83,0x59};
     if (memcmp(s.surface,expected,sizeof expected) || memcmp(s.helper,helper,sizeof helper))
         return false;
+    const uint8_t body[]={0x86,0xb7,0x84,0xbb,0xa0,0x03,0xb1,0x01,
+        0x85,0xba,0xc8,0xb1,0x01,0xf0,0x4c,0x85,0xb9,0xc8,0xb1,0x01,
+        0xf0,0x45,0x85,0xb8,0xc8,0x20,jp?0xc3:0x46,jp?0xb8:0xb9};
+    const uint8_t rect[]={0xa5,0x07,0x0a,0x0a,0x0a,0x85,0xb6,0xaa,0xbd,
+        jp?0x42:0x48,0x48,0x64,0xb3,0x0a,0x26,0xb3,0x0a,0x26,0xb3,
+        0x0a,0x26,0xb3,0x0a,0x26,0xb3,0x85,0xb2,0x60};
+    if (!scene_media_copy_user(track,n,md5,base+8u*8192u+
+            ((jp?0xb92au:0xb9adu)&8191u),s.body,sizeof s.body) ||
+        !scene_media_copy_user(track,n,md5,base+8u*8192u+
+            ((jp?0xb8c3u:0xb946u)&8191u),s.rectangle_surface,sizeof s.rectangle_surface) ||
+        memcmp(s.body,body,sizeof body) || memcmp(s.rectangle_surface,rect,sizeof rect))
+        return false;
     s.tag=TAG; *out=s; return true;
 }
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -39,7 +51,7 @@ static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
 /* The outer frames remain at fixed stack addresses through the inline
  * trampoline. $E0/$E1 are reused for the saved $01/$02 pointer. */
-static bool frame(TheronV1SceneColdMappedBus *b,bool jp)
+bool theron_v1_selected_bitmap_frame(TheronV1SceneColdMappedBus *b,bool jp)
 {
     const uint8_t expected[]={jp?0x21:0x27,0x46,0x6b,jp?0x2b:0x31,0x49,
       jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
@@ -55,7 +67,7 @@ bool theron_v1_selected_bitmap_step(const TheronV1SelectedBitmapSource *s,
 {
     if (!s || s->tag!=TAG || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
-        b->mpr[5]!=0x70 || b->mpr[6]!=0x6b || !frame(b,s->jp)) return false;
+        b->mpr[5]!=0x70 || b->mpr[6]!=0x6b || !theron_v1_selected_bitmap_frame(b,s->jp)) return false;
     uint16_t surface=s->jp?0xb920:0xb9a3, helper_pc=s->jp?0x5981:0x5983;
     for (unsigned i=0;i<sizeof s->surface;i++)
         if (!eq(b,(uint16_t)(surface+i),s->surface[i])) return false;

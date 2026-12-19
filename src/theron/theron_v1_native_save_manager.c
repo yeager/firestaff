@@ -136,26 +136,65 @@ static uint8_t operation(uint16_t pc)
     }
 }
 
+bool theron_v1_native_save_manager_owns(TheronV1SceneColdMappedBus *b,uint16_t pc)
+{
+    if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+        b->mpr[2]<0x68 || b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
+        return false;
+    bool jp=pc>=0xdc6fu && pc<=0xdd77u;
+    unsigned delta=jp ? 0x1b2u : 0u;
+    if (!operation((uint16_t)(pc+delta))) return false;
+    return fingerprint(b,(uint16_t)(0xde21u-delta),0xdau,jp ? 0xfee3c918u : 0xda9bdf29u) &&
+        fingerprint(b,(uint16_t)(0xdefbu-delta),0x13,jp ? 0x6c7602d5u : 0x30791019u) &&
+        fingerprint(b,(uint16_t)(0xdf0fu-delta),0x1e,0xeae3f836u) &&
+        fingerprint(b,(uint16_t)(0xde0bu-delta),6,0xda135a06u) &&
+        fingerprint(b,(uint16_t)(0xddf8u-delta),8,0x5192da64u);
+}
+
+bool theron_v1_native_save_manager_cd_context(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+        b->mpr[2]<0x68 || b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
+        return false;
+    uint8_t lo,hi,op,addrlo,addrhi,pla;
+    if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) ||
+        !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi)) return false;
+    uint16_t raw=(uint16_t)(lo|((uint16_t)hi<<8));
+    if (raw!=0xdf28 && raw!=0xdd76) return false;
+    uint16_t call=(uint16_t)(raw-2u);
+    return rd(b,call,&op) && op==0x20 &&
+        rd(b,(uint16_t)(call+1u),&addrlo) && addrlo==0x09 &&
+        rd(b,(uint16_t)(call+2u),&addrhi) && addrhi==0xe0 &&
+        rd(b,(uint16_t)(raw+1u),&pla) && pla==0x68;
+}
+bool theron_v1_native_save_manager_cd_request(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+    uint8_t lo,hi,cmd,destlo,desthi,mid,count;
+    if (!theron_v1_native_save_manager_cd_context(b,sp,0) ||
+        !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),&lo) ||
+        !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+2u)),&hi) ||
+        !theron_v1_native_save_manager_owns(b,(uint16_t)((lo|((uint16_t)hi<<8))+1u)))
+        return false;
+    /* The serializer reads one sector into $4000. The slot determines
+     * the sector address; it is retained in the live request bytes. */
+    return rd(b,0x20f8,&cmd) && cmd==4 &&
+        rd(b,0x20fa,&destlo) && destlo==0 &&
+        rd(b,0x20fb,&desthi) && desthi==0x40 &&
+        rd(b,0x20fc,&mid) && mid==0 &&
+        rd(b,0x20fd,&hi) && (hi==3 || hi==4) &&
+        rd(b,0x20ff,&count) && count==1;
+}
 TheronV1SaveManagerResult theron_v1_native_save_manager_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (cycles) *cycles=0;
-    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
-        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]<0x68 ||
-        b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
-        return THERON_SAVE_MANAGER_INVALID;
+    if (!cpu || !cycles || (cpu->p&0x28u) ||
+        !theron_v1_native_save_manager_owns(b,cpu->pc)) return THERON_SAVE_MANAGER_INVALID;
     /* The JP and US resident programs share control flow. Their code and
      * scratch addresses differ, so qualify each original image separately. */
     bool jp=cpu->pc>=0xdc6fu && cpu->pc<=0xdd77u;
     unsigned delta=jp ? 0x1b2u : 0u;
     uint16_t source_pc=(uint16_t)(cpu->pc+delta);
-    if (!operation(source_pc) ||
-        !fingerprint(b,(uint16_t)(0xde21u-delta),0xdau,jp ? 0xfee3c918u : 0xda9bdf29u) ||
-        !fingerprint(b,(uint16_t)(0xdefbu-delta),0x13,jp ? 0x6c7602d5u : 0x30791019u) ||
-        !fingerprint(b,(uint16_t)(0xdf0fu-delta),0x1e,0xeae3f836u) ||
-        !fingerprint(b,(uint16_t)(0xde0bu-delta),6,0xda135a06u) ||
-        !fingerprint(b,(uint16_t)(0xddf8u-delta),8,0x5192da64u))
-        return THERON_SAVE_MANAGER_INVALID;
     TheronV1ColdCpu c=*cpu;
     uint16_t pc=c.pc,a=0;
     uint8_t op=0,lo=0,hi=0,v=0;

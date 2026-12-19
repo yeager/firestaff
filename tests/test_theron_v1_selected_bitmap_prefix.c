@@ -1,4 +1,5 @@
 #include "theron_v1_selected_bitmap_prefix.h"
+#include "theron_v1_selected_rect_address.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,6 +62,70 @@ static bool run(const char *path,const char *md5,bool jp)
     CHECK(count<30 && cpu.sp==0xdf && ram[1]==(jp?0x00:0x0e) && ram[2]==0xc8 &&
         ram[0x1e0]==0x34 && ram[0x1e1]==0x12);
     CHECK(!theron_v1_selected_bitmap_step(&source,&bus,&cpu,&cycles));
+    ram[7]=8;
+    unsigned body=8u*8192u+((jp?0xb92au:0xb9adu)&8191u);
+    unsigned rect=8u*8192u+((jp?0xb8c3u:0xb946u)&8191u);
+    for (unsigned i=0;i<28;i++) {
+        cd[body+i]^=1;
+        CHECK(!theron_v1_selected_bitmap_body_step(&source,&bus,&cpu,&cycles));
+        cd[body+i]^=1;
+        cd[rect+i]^=1;
+        CHECK(!theron_v1_selected_bitmap_body_step(&source,&bus,&cpu,&cycles));
+        cd[rect+i]^=1;
+    }
+    count=0;
+    while(cpu.pc!=(jp?0xb946:0xb9c9) && count++<60)
+        CHECK(theron_v1_selected_bitmap_body_step(&source,&bus,&cpu,&cycles) && cycles>0);
+    CHECK(count<60 && cpu.sp==0xdf && ram[0xba]==0 && ram[0xb9]==0x60 &&
+        ram[0xb8]==0x28 && ram[0xb6]==0x40);
+    CHECK(!theron_v1_selected_bitmap_body_step(&source,&bus,&cpu,&cycles));
+    TheronV1SelectedRectAddressSource rect_source={0};
+    CHECK(theron_v1_selected_rect_address_read(track,(size_t)n,md5,&rect_source));
+    uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
+    TheronV1ColdCpu saved_cpu=cpu;
+    const uint8_t xs[]={0,7,8,16,63,255},ys[]={0,8,16,24,7,255};
+    for (unsigned k=0;k<sizeof xs;k++) {
+        memcpy(ram,saved_ram,sizeof saved_ram); cpu=saved_cpu;
+        ram[0xba]=xs[k]; ram[0xbb]=ys[k];
+        unsigned addr=8u*8192u+((jp?0xb946u:0xb9c9u)&8191u);
+        cd[addr]^=1; CHECK(!theron_v1_selected_rect_address_step(&rect_source,&bus,&cpu,&cycles)); cd[addr]^=1;
+        ram[0x1e2]^=1; CHECK(!theron_v1_selected_rect_address_step(&rect_source,&bus,&cpu,&cycles)); ram[0x1e2]^=1;
+        unsigned t=(jp?0x844u:0x84au)+ram[0xb6];
+        unsigned initial=cd[t]|((unsigned)cd[t+1u]<<8);
+        unsigned stride=ram[0xb2]|((unsigned)ram[0xb3]<<8);
+        unsigned expected=(initial+(xs[k]>>3)*stride+(ys[k]>>3)*16u)&65535u;
+        unsigned steps=0; bool saw_tii=false,saw_bsr=false;
+        while(cpu.pc!=(jp?0xb9a1u:0xba24u) && steps++<2000) {
+            uint16_t pc=cpu.pc;
+            CHECK(theron_v1_selected_rect_address_step(&rect_source,&bus,&cpu,&cycles) && cycles);
+            if(pc==(jp?0xb8f8u:0xb97bu)) { CHECK(cycles==29); saw_tii=true; }
+            if(pc==(jp?0xb946u:0xb9c9u)) { CHECK(cycles==8 && cpu.sp==0xdd); saw_bsr=true; }
+        }
+        CHECK(steps<2000 && saw_tii && saw_bsr && cpu.sp==0xdd);
+        CHECK((ram[0xaa]|((unsigned)ram[0xab]<<8))==expected);
+        CHECK((ram[0xb4]|((unsigned)ram[0xb5]<<8))==expected);
+        CHECK(ram[0xba]==(xs[k]&7u) && ram[0xbb]==(ys[k]&7u) &&
+            ram[0xb1]==(ys[k]&7u) && ram[0xad]==ram[0xb9]);
+        CHECK(ram[0x1de]==(jp?0x5a:0xdd) && ram[0x1df]==0xb9);
+    }
+    /* Zero width and height take distinct branches before the rectangle call. */
+    unsigned data=3u*8192u+0x800u+(jp ? 0u : 0x0eu);
+    uint8_t saved[3]; memcpy(saved,cd+data+3,3);
+    for (unsigned zero=0;zero<2;zero++) {
+        memcpy(ram,saved_ram,sizeof saved_ram);
+        cpu=saved_cpu;
+        cd[data+3]=0x40; cd[data+4]=zero ? 0x20 : 0;
+        cd[data+5]=0;
+        cpu.pc=jp?0xb92a:0xb9ad; cpu.sp=0xdf; cpu.p=0;
+        uint16_t base=cpu.pc;
+        unsigned branch=zero?20u:13u;
+        uint16_t target=(uint16_t)(base+branch+2u+(int8_t)source.body[branch+1u]);
+        count=0;
+        while(cpu.pc!=target && count++<30)
+            CHECK(theron_v1_selected_bitmap_body_step(&source,&bus,&cpu,&cycles) && cycles);
+        CHECK(count<30 && cpu.sp==0xdf && (cpu.p&2u));
+    }
+    memcpy(cd+data+3,saved,3);
     ok=true;
 done:
     if(f) fclose(f);

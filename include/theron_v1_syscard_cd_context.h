@@ -1,6 +1,7 @@
 #ifndef THERON_V1_SYSCARD_CD_CONTEXT_H
 #define THERON_V1_SYSCARD_CD_CONTEXT_H
 #include "theron_v1_scene_cold_mapped_bus.h"
+#include "theron_v1_native_save_manager.h"
 
 /* The stage selector can map a four-bank CD RAM window. The caller must
  * additionally validate the source instructions and all JSR frames. */
@@ -76,7 +77,8 @@ static inline bool theron_v1_syscard_cd_inline_source(TheronV1SceneColdMappedBus
 static inline bool theron_v1_syscard_cd_service_context(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off)
 {
-    return theron_v1_syscard_cd_reset_context(b,sp,off) ||
+    return theron_v1_native_save_manager_cd_context(b,sp,off) ||
+        theron_v1_syscard_cd_reset_context(b,sp,off) ||
         (theron_v1_syscard_cd_inline_source(b) &&
          theron_v1_syscard_ad_frame(b,sp,off,0x3a06));
 }
