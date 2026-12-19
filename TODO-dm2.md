@@ -4648,3 +4648,15 @@ postconditions, not natural activation or all generator variants. The floor
 party-move branch remains open for an authentic trigger or a source-shaped
 fixture; do not infer that the wall records exercise it. Other platform
 runtime bindings and source parity remain open.
+
+The original map-1 generator at (14,7), side 3, is targeted by the
+type-0x1e tick generator at (14,10), side 3. That tick generator starts with
+its enable bit clear. A type-0x3d relay at (12,13), side 0, and a type-0x1d
+counter on the generator tile target the tick generator. The map-1 record
+graph has no same-map link into the relay, and a survey of all original DOS
+type-0x16 cross-map actuators found none targeting that relay. The original
+DOS SKSAVE corpus also has no pending source c_tim type-0x04 message into
+that relay. Determine the player's actual trigger before claiming natural
+activation. The current viewport wall-click path handles switches, buttons,
+keyholes and alcoves but rejects other source types, so it cannot yet
+establish that the relay is player-clickable.
