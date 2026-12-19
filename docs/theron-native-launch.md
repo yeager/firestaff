@@ -1268,6 +1268,8 @@ cold start.
 The following foreground call at $5969 (JP) or $58EF (US) evaluates the
 regional marker and advances the same source pointer. Focused tests
 exercise nonempty markers and the nested increment routine.
+The next pair of calls preserves the selector caller while updating the
+indexed pair and entering the source pointer setup routine.
 
 Pausing the native view or opening the graphics popup freezes the host
 deadline clock. Resuming preserves the remaining frame time without

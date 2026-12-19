@@ -1397,6 +1397,16 @@ static void check_selector11(FILE *f)
         assert(r==THERON_LOADED_ENTRY_STEP);
     }
     assert(cpu.pc==0x596c && ram[0]==6 && ram[1]==0x70 && cd[bank80+0xfde]==0x96);
+    cd[bank80+0xf9f]=0; cd[bank80+0xfd7]=0x34; cd[bank80+0xfd8]=0x12;
+    steps=0;
+    while(cpu.pc!=0x4ffb && steps++<100) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"JP pair failed %04x\n",pc);
+        assert(r==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==0x4ffb && cd[bank80+0xf9f]==1 &&
+        cd[bank80+0xfa0]==0x34 && cd[bank80+0xfa1]==0x12);
     free(cd);
 }
 
@@ -1408,7 +1418,7 @@ static void check_post11_us(FILE *f)
     uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
     unsigned bank80=(0x80-0x68)*8192;
     static const struct { unsigned addr,len; } ranges[]={
-        {0x51d2,39},{0x507e,7},{0x4297,12},{0x466e,6},{0x590f,13},{0x58ef,3}
+        {0x51d2,39},{0x507e,7},{0x4297,12},{0x466e,6},{0x590f,13},{0x58ef,9},{0x54af,22}
     };
     for(unsigned j=0;j<sizeof ranges/sizeof ranges[0];j++) {
         unsigned u=0x260000u+ranges[j].addr;
@@ -1448,6 +1458,16 @@ static void check_post11_us(FILE *f)
         assert(r==THERON_LOADED_ENTRY_STEP);
     }
     assert(cpu.pc==0x58f2 && ram[0]==3 && ram[1]==0x70 && cd[bank80+0xfde]==5);
+    cd[bank80+0xf9f]=0; cd[bank80+0xfd7]=0x34; cd[bank80+0xfd8]=0x12;
+    steps=0;
+    while(cpu.pc!=0x4ff5 && steps++<100) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"US pair failed %04x\n",pc);
+        assert(r==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==0x4ff5 && cd[bank80+0xf9f]==1 &&
+        cd[bank80+0xfa0]==0x34 && cd[bank80+0xfa1]==0x12);
     free(cd);
 }
 
