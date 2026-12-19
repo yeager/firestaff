@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Allow plain file paths in the CSB Amiga dungeon probe.
+
 - Complete CSB F31J portrait picker rendering and input geometry.
 
 - Correct CSB Atari armour broken-state descriptions.

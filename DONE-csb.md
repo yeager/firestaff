@@ -1,3 +1,9 @@
+## CSB Amiga dungeon probe paths (2026-12-19)
+
+The original-media probe now accepts plain paths and archive member paths.
+A local Amiga 3.3 file passed the header and dungeon checks, with two maps
+available in that file. A synthetic plain-path test passed on trv2.
+
 ## CSB F31J portrait picker and Atari armour descriptions (2026-12-19)
 
 The Japanese F31J picker now renders on the native 640x400 surface and
