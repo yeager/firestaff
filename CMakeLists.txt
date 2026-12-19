@@ -76976,6 +76976,11 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         set_tests_properties(${input_test}_pixels PROPERTIES
             LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     endforeach()
+    add_executable(test_nexus_v1_viewport_depth_step
+        tests/test_nexus_v1_viewport_depth_step.c)
+    target_link_libraries(test_nexus_v1_viewport_depth_step PRIVATE firestaff_nexus)
+    add_test(NAME nexus_v1_viewport_depth_step COMMAND test_nexus_v1_viewport_depth_step)
+    set_tests_properties(nexus_v1_viewport_depth_step PROPERTIES LABELS "nexus;viewport")
     add_test(NAME nexus_cold_game_movement_long
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_movement.py

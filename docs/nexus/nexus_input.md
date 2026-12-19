@@ -722,6 +722,11 @@ faces, using the same face flags as the bucket calculation. The initial
 origin comes from the installed scene. Movement regressions check both the
 current origin and the next grid depth against Ymir.
 
+The six movement screenshot regressions also match all 286,720 displayed
+pixels each for forward, backward, both turns and both strafes. The viewport
+depth step leaves its state unchanged when a selector or vertical step is
+invalid, as checked by `nexus_v1_viewport_depth_step`.
+
 The archived inputs are checked by `nexus_cold_raster_order`. Set
 `FIRESTAFF_NEXUS_RASTER_ORDER_EVIDENCE` to the raster-order evidence
 directory and `FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT` to the

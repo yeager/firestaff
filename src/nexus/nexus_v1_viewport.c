@@ -22,13 +22,17 @@ int nexus_viewport_step_gameplay_view(Nexus_Viewport *vp, int selector)
     pitch = binding->tilt[0];
     before = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
     result = nexus_v1_saturn_view_step(&pitch, selector);
-    if (result >= 0 && depth_changed) vp->depth_history.current = vp->depth_history.next;
-    if (result <= 0) return result < 0 ? result : depth_changed;
+    if (result < 0) return result;
+    if (result == 0) {
+        if (depth_changed) vp->depth_history.current = vp->depth_history.next;
+        return depth_changed;
+    }
     after = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
     /* The retail camera adds the signed pitch word times eight to Y.
      * The binding already owns the initial vertical step. */
     step = (int32_t)binding->vertical_step + after - before;
     if (step < INT16_MIN || step > INT16_MAX) return -1;
+    if (depth_changed) vp->depth_history.current = vp->depth_history.next;
     binding->tilt[0] = pitch;
     binding->vertical_step = (int16_t)step;
     return 1;

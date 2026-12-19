@@ -1053,3 +1053,8 @@ open.
 2026-12-19: Removing a captured party slot now clears its verified NBG0
 stat group as well as its NBG2 panel. Retail HUD tests cover removal and
 reject unknown bitmap pixels. Partial stat rendering remains unverified.
+
+2026-12-19: All six cold-game movement screenshots match Ymir at every
+displayed pixel. The viewport depth step now preserves its previous state
+when the pitch selector or vertical step is invalid. The dedicated depth-step
+test covers rejection and subsequent valid advancement.
