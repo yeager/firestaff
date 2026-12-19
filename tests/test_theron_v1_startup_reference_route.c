@@ -59,6 +59,42 @@ static void run(const char *path,const char *md5,bool jp)
   assert(!b.startup_scene_active && !b.startup_scene_game.scene_phase &&
          h->cpu.pc==tail && h->cpu.sp==0xf6u);
  }
+ /* Projector tail has a distinct type/pointer caller frame. Exercise
+  * the public bridge, including child returns and rejected frames. */
+ {
+  uint16_t tail=jp?0xcbcbu:0xcbdeu, type=jp?0x510cu:0x5111u;
+  uint16_t pointer=jp?0x5179u:0x517eu;
+  const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+   jp?0x04:0x07,0x42,0x3f,0x40};
+  memcpy(ram+0x1f7,outer,sizeof outer);
+  ram[0]=0x68; ram[0x34]=0; ram[0x35]=0x60; ram[0x2a]=0; ram[0x2b]=0x60; ram[0x2c]=8; ram[0x2d]=45; ram[0x2e]=46; ram[0x36]=0; ram[0x37]=0x07; ram[0xb8]=0;
+  ram[0x3a]=0x80; ram[0x3b]=0x20; ram[0x82]=0; ram[0x83]=0;
+  h->cpu=(TheronV1ColdCpu){.pc=tail+12u,.sp=0xf6};
+  bool saw_type=false,saw_pointer=false,finished=false;
+  for(unsigned steps=0;steps<50000u;steps++) {
+   if(!b.remaining && h->cpu.sp==0xf4u && (h->cpu.pc==type || h->cpu.pc==pointer)) {
+    if(h->cpu.pc==type) saw_type=true; else saw_pointer=true;
+    for(unsigned i=h->cpu.pc==type?3u:1u;i<=11u;i++) {
+     unsigned a=0x100u|(uint8_t)(h->cpu.sp+i);
+     ram[a]^=1;
+     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(&b,32); if(rr!=THERON_BOOT_BRIDGE_BOUNDARY) {fprintf(stderr,"guard pc=%04x i=%u result=%d\n",h->cpu.pc,i,rr); abort();}
+     ram[a]^=1; b.boundary=false;
+    }
+   }
+   if(saw_pointer && !b.startup_reference_pointer_active &&
+      h->cpu.pc==tail+22u && h->cpu.sp==0xf6u) {
+    finished=true; break;
+   }
+   TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+   if(r==THERON_BOOT_BRIDGE_FRAME) { assert(theron_v1_native_boot_bridge_next_frame(&b)); continue; }
+   if(r!=THERON_BOOT_BRIDGE_STEP) {
+    fprintf(stderr,"tail child jp=%d r=%d pc=%04x sp=%02x step=%u\n",
+     jp,r,h->cpu.pc,h->cpu.sp,steps); abort();
+   }
+  }
+  assert(saw_type && saw_pointer && finished);
+  while(b.remaining) assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ }
  /* Full selected-slot JSR has a distinct raw return and outer frame.
   * Execute the public bridge through the real projector and its square. */
  {

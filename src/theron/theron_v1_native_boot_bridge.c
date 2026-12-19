@@ -2103,6 +2103,48 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The alternate selected tail invokes the shared type helper.
+         * Its caller is in bank $6A, with the selected gateway frame below
+         * the raw JSR return. The general scene helper owns the instructions. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au &&
+            h->cpu.sp==0xf4u &&
+            h->cpu.pc>=(b->startup_far_source.jp?0x510cu:0x5111u) &&
+            h->cpu.pc<=(b->startup_far_source.jp?0x5112u:0x5117u)) {
+            bool jp=b->startup_far_source.jp;
+            uint16_t tail=jp?0xcbcbu:0xcbdeu;
+            uint16_t expected[]={ (uint16_t)(tail+14u),jp?0x4577u:0x457du,
+                jp?0x4621u:0x4627u,0x4204u,0x403fu };
+            const unsigned offsets[]={1u,3u,5u,8u,10u};
+            uint8_t lo,hi;
+            for (unsigned i=0;i<sizeof expected/sizeof expected[0];i++) {
+                if (!theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,offsets[i]),&lo) ||
+                    !theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,offsets[i]+1u),&hi) ||
+                    (unsigned)(lo|((unsigned)hi<<8))!=
+                      (i==3u?(jp?0x4204u:0x4207u):expected[i])) {
+                    /* Only claim this owner for its own raw return. */
+                    if (i==0u) goto other_type_owner;
+                    return boundary(b,0);
+                }
+            }
+            if (!theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,7u),&lo) ||
+                lo!=0x69u || !b->game.scene_tile_helper.tag) return boundary(b,0);
+            {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                    &b->game.scene_tile_helper,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_HELPER_INVALID || !cycles ||
+                    (r==THERON_NATIVE_TILE_HELPER_TYPE_RETURN &&
+                     (h->cpu.pc!=tail+15u || h->cpu.sp!=0xf6u))) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
+        other_type_owner:
         /* Recheck the selected slot before entering the projection gateway. */
         if (b->phase==BOOT_LOADED && b->startup_play_far &&
             !b->startup_target_far && !b->startup_nested_far &&
@@ -2111,9 +2153,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             theron_v1_startup_reference_selected_pc(h->cpu.pc,b->startup_far_source.jp)) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
+            bool jp=b->startup_far_source.jp;
+            uint16_t pointer_call=jp?0xcbdeu:0xcbf1u;
+            bool start_pointer=h->cpu.pc==pointer_call;
+            if (start_pointer && !b->game.scene_tile_helper.tag) return boundary(b,0);
             if (!theron_v1_startup_reference_selected_step(
-                    &h->bus,&h->cpu,&cycles,b->startup_far_source.jp) || !cycles)
+                    &h->bus,&h->cpu,&cycles,jp) || !cycles)
                 return boundary(b,0);
+            if (start_pointer) b->startup_reference_pointer_active=true;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
@@ -2178,6 +2225,28 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool jp=b->startup_far_source.jp;
             uint16_t at=jp?0xcc95u:0xcca8u;
             if (b->startup_reference_pointer_active) {
+                if (h->cpu.pc==(jp?0x5179u:0x517eu)) {
+                    /* Both selected pointer callers retain the same gateway
+                     * frame. Verify the raw JSR return before entering the
+                     * shared pointer helper. */
+                    uint16_t tail=jp?0xcbcbu:0xcbdeu;
+                    uint16_t words[]={ (uint16_t)(tail+21u),
+                        jp?0x4577u:0x457du,jp?0x4621u:0x4627u,
+                        jp?0x4204u:0x4207u,0x403fu };
+                    unsigned offsets[]={1u,3u,5u,8u,10u};
+                    uint8_t lo,hi;
+                    if (h->cpu.sp!=0xf4u) return boundary(b,0);
+                    for (unsigned i=0;i<5u;i++) {
+                        if (!theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,offsets[i]),&lo) ||
+                            !theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,offsets[i]+1u),&hi))
+                            return boundary(b,0);
+                        uint16_t w=(uint16_t)(lo|((uint16_t)hi<<8));
+                        if (w!=words[i] && !(i==0u && w==(uint16_t)(at+2u)))
+                            return boundary(b,0);
+                    }
+                    if (!theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,7u),&lo) || lo!=0x69u)
+                        return boundary(b,0);
+                }
                 unsigned cycles=0;
                 uint8_t prior=h->cpu.p;
                 TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
@@ -2185,7 +2254,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (r==THERON_NATIVE_TILE_HELPER_INVALID || !cycles)
                     return boundary(b,0);
                 if (r==THERON_NATIVE_TILE_HELPER_POINTER_RETURN) {
-                    if (h->cpu.pc!=at+3u || h->cpu.sp!=0xf6u) return boundary(b,0);
+                    uint16_t tail_resume=jp?0xcbe1u:0xcbf4u;
+                    if ((h->cpu.pc!=at+3u && h->cpu.pc!=tail_resume) ||
+                        h->cpu.sp!=0xf6u) return boundary(b,0);
                     b->startup_reference_pointer_active=false;
                 }
                 b->previous=prior;
