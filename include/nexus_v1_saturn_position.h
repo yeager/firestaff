@@ -251,6 +251,12 @@ int nexus_v1_saturn_turn_input(Nexus_V1_SaturnTurnMotion *motion,
  * unchanged. Return 1 when the pitch changes, 0 when stationary, -1 on error. */
 int nexus_v1_saturn_view_step(uint16_t *pitch, int selector);
 
+/* Begin a retail quarter turn in the selected direction. Left increases the
+ * heading and right decreases it. Advance with turn_step at signed rate
+ * 0x200 per video frame until remaining reaches zero. */
+int nexus_v1_saturn_quarter_turn(Nexus_V1_SaturnTurnState *turn,
+                                 uint16_t heading, int right, int16_t *rate);
+
 /* Convert between the four source heading words and Firestaff's
  * N/E/S/W grid directions. Non-cardinal headings remain continuous
  * source angles and cannot be represented by a grid direction.

@@ -494,6 +494,22 @@ int nexus_v1_saturn_turn_step(Nexus_V1_SaturnTurnState *state,
     return 1;
 }
 
+int nexus_v1_saturn_quarter_turn(Nexus_V1_SaturnTurnState *turn,
+                                 uint16_t heading, int right, int16_t *rate)
+{
+    uint16_t target;
+    int16_t remaining;
+    if (!turn || !rate || (right != 0 && right != 1)) return 0;
+    /* SH-2 06019080..060190c0 masks the destination to a quadrant.
+     * The left branch adds 0x3ffc before masking, the right subtracts one. */
+    target = (uint16_t)((heading + (right ? -1 : 0x3ffc)) & 0xc000);
+    remaining = signed_half((uint16_t)(target - heading));
+    turn->angle = heading;
+    turn->remaining = remaining;
+    *rate = remaining < 0 ? -0x200 : remaining > 0 ? 0x200 : 0;
+    return 1;
+}
+
 int nexus_v1_saturn_view_step(uint16_t *pitch, int selector)
 {
     int32_t value, next;
