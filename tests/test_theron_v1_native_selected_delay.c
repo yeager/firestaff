@@ -123,6 +123,26 @@ static void run(const char *path,const char *md5,bool jp)
     while (c.pc!=(jp ? 0x519a : 0x5164) && draw_steps++<1024u)
         (void)step(&b,&c);
     assert(c.pc==(jp ? 0x519a : 0x5164));
+    /* The restored draw caller must retain its source-owned outer frame. */
+    unsigned corrupt_at=0x100u+(uint8_t)(c.sp+4u), rejected_cycles=0;
+    TheronV1ColdCpu rejected_draw=c;
+    ram[corrupt_at]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&b,&rejected_draw,&rejected_cycles)==
+        THERON_LOADED_ENTRY_INVALID);
+    ram[corrupt_at]^=1u;
+    uint8_t saved_low=ram[0x100u+(uint8_t)(c.sp+2u)];
+    uint8_t saved_high=ram[0x100u+(uint8_t)(c.sp+1u)];
+    assert(step(&b,&c)==4); assert(step(&b,&c)==4);
+    assert(step(&b,&c)==4); assert(step(&b,&c)==4);
+    assert(c.pc==(jp ? 0x51a0 : 0x516a) && c.sp==(uint8_t)(initial.sp+1u));
+    assert(theron_v1_scene_cold_bus_read(&b,0x200e,&v) && v==saved_low);
+    assert(theron_v1_scene_cold_bus_read(&b,0x200f,&v) && v==saved_high);
+    assert(step(&b,&c)==7 && c.pc==(jp ? 0x5251 : 0x5213));
+    unsigned row_steps=0;
+    while (c.pc!=(jp ? 0x51a3 : 0x516d) && row_steps++<20u) (void)step(&b,&c);
+    assert(c.pc==(jp ? 0x51a3 : 0x516d));
+    assert(step(&b,&c)==4); assert(step(&b,&c)==2); (void)step(&b,&c);
+    assert(c.pc==(jp ? 0x5190 : 0x515a) || c.pc==(jp ? 0x51a7 : 0x5171));
     assert(theron_v1_scene_cold_bus_read(&b,0x2006,&v));
     assert(theron_v1_scene_cold_bus_read(&b,0x2007,&v));
     /* The direct retry-work caller has a single return word below

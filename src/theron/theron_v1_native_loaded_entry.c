@@ -6231,11 +6231,14 @@ static TheronV1LoadedEntryResult loaded_record_work_return(TheronV1SceneColdMapp
 #define CHECK(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
 #define READ(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
 #define WRITE(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
-    bool inc=jp && cpu->pc>=0x5251u && cpu->pc<=0x525cu;
-    uint16_t base=inc ? 0x5251 : jp ? 0x5104 : 0x50d2;
+    bool inc=(jp && cpu->pc>=0x5251u && cpu->pc<=0x525cu) ||
+        (!jp && cpu->pc>=0x5213u && cpu->pc<=0x521eu);
+    uint16_t base=inc ? (jp ? 0x5251 : 0x5213) : jp ? 0x5104 : 0x50d2;
     unsigned off=(uint16_t)(cpu->pc-base),saved=0;
-    if (inc) {
-        CHECK(dir_frame(b,cpu->sp,0,0x52aa) && dir_frame(b,cpu->sp,2,0x528f) &&
+    if (inc && dir_frame(b,cpu->sp,0,jp ? 0x51a2 : 0x516c)) {
+        CHECK(loaded_selected_delay_parent(b,cpu->sp,3,jp));
+    } else if (inc) {
+        CHECK(jp && dir_frame(b,cpu->sp,0,0x52aa) && dir_frame(b,cpu->sp,2,0x528f) &&
             dir_frame(b,cpu->sp,4,0x5103) && dir_frame(b,cpu->sp,10,0x505c) &&
             loaded_loop_record_parent(b,cpu->sp,12,true));
     } else {
@@ -12806,9 +12809,13 @@ static TheronV1LoadedEntryResult loaded_selected_display_prefix(
         0xad,0x93,0x4f,0x8d,0x8b,0x4f,0xad,0x94,0x4f,0x8d,0x8c,0x4f,
         0x20,(uint8_t)row,(uint8_t)(row>>8),0x18,0xa5,0x06,0x69,0x04,0x85,0x06,
         0x90,0x02,0xe6,0x07,0xae,0x8d,0x4f,0xac,0x8e,0x4f,0xda,
-        0xa5,0x0e,0x48,0xa5,0x0f,0x48,0x20,(uint8_t)draw,(uint8_t)(draw>>8)};
+        0xa5,0x0e,0x48,0xa5,0x0f,0x48,0x20,(uint8_t)draw,(uint8_t)(draw>>8),
+        0x68,0x85,0x0f,0x68,0x85,0x0e,
+        0x20,jp ? 0x51 : 0x13,0x52,0xfa,0x88,0xd0,0xe9,0x60};
     if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[3]!=0x68 || !loaded_selected_delay_parent(b,cpu->sp,
+            (uint16_t)(cpu->pc-base)>=61u ? ((uint16_t)(cpu->pc-base)==61u ? 1u : 0u) :
+            (uint16_t)(cpu->pc-base)>=56u ? 1u : (uint16_t)(cpu->pc-base)>=53u ? 2u :
             (uint16_t)(cpu->pc-base)>=49u ? 3u : (uint16_t)(cpu->pc-base)>=46u ? 2u : (uint16_t)(cpu->pc-base)>=43u ? 1u : 0u,jp) ||
         !loaded_cd_code_matches(b,base,code,sizeof code))
         return THERON_LOADED_ENTRY_INVALID;
@@ -12845,6 +12852,20 @@ static TheronV1LoadedEntryResult loaded_selected_display_prefix(
         uint16_t ret=(uint16_t)(c.pc+2u);
         G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
         c.pc=draw; n=7; break;
+    }
+    case 52: case 55: G(dir_pop(b,&c,&c.a)); nz(&c,c.a); ++c.pc; n=4; break;
+    case 53: case 56: G(W(off==53 ? 0x200f : 0x200e,c.a)); c.pc+=2; n=4; break;
+    case 58: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=jp ? 0x5251 : 0x5213; n=7; break;
+    }
+    case 61: G(dir_pop(b,&c,&c.x)); nz(&c,c.x); ++c.pc; n=4; break;
+    case 62: --c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 63: c.pc+=(c.p&2u) ? 2u : (unsigned)-21; n=(c.p&2u) ? 2 : 4; break;
+    case 65: {
+        uint8_t lo,hi; G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
     }
     default: return THERON_LOADED_ENTRY_INVALID;
     }
@@ -17778,14 +17799,25 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
                 return loaded_record_selected_delay(b,cpu,cycles,jp);
         }
     }
+    if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68 &&
+        ((cpu->pc>=0x5251u && cpu->pc<=0x525cu &&
+          dir_frame(b,cpu->sp,0,0x51a2) && loaded_selected_delay_parent(b,cpu->sp,3,true)) ||
+         (cpu->pc>=0x5213u && cpu->pc<=0x521eu &&
+          dir_frame(b,cpu->sp,0,0x516c) && loaded_selected_delay_parent(b,cpu->sp,3,false))))
+        return loaded_record_work_return(b,cpu,cycles,cpu->pc>=0x5251u);
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
-        bool jp=cpu->pc>=0x5166u && cpu->pc<=0x5197u;
-        bool us=cpu->pc>=0x5130u && cpu->pc<=0x5161u;
-        if ((jp || us) && loaded_selected_delay_parent(b,cpu->sp,
-                (uint16_t)(cpu->pc-(jp ? 0x5166u : 0x5130u))>=49u ? 3u :
-                (uint16_t)(cpu->pc-(jp ? 0x5166u : 0x5130u))>=46u ? 2u :
-                (uint16_t)(cpu->pc-(jp ? 0x5166u : 0x5130u))>=43u ? 1u : 0u,jp))
-            return loaded_selected_display_prefix(b,cpu,cycles,jp);
+        /* Regional ranges overlap after the draw returns. Select the
+         * source caller frame before interpreting the instruction. */
+        for (unsigned region=0;region<2;region++) {
+            bool jp=region==0;
+            uint16_t base=jp ? 0x5166u : 0x5130u;
+            unsigned off=(uint16_t)(cpu->pc-base);
+            unsigned last=jp ? 0x51a7u-0x5166u : 0x5171u-0x5130u;
+            unsigned depth=off>=61u ? (off==61u ? 1u : 0u) : off>=56u ? 1u : off>=53u ? 2u : off>=49u ? 3u :
+                off>=46u ? 2u : off>=43u ? 1u : 0u;
+            if (off<=last && loaded_selected_delay_parent(b,cpu->sp,depth,jp))
+                return loaded_selected_display_prefix(b,cpu,cycles,jp);
+        }
     }
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
         bool jp=(cpu->pc==0x5130u || (cpu->pc>=0x5141u && cpu->pc<=0x514cu) ||
