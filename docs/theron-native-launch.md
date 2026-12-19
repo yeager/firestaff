@@ -1,5 +1,13 @@
 # Theron native launch ownership
 
+## Stage dispatch and current play status
+
+The native stage dispatcher executes the original $4D3F object flag path
+for index $12 in both regions. Original-media tests cover both flag
+branches and reject invalid source or caller state. The cold input replay
+reaches this dispatch. Dungeon scanout and interactive movement still
+require end-to-end verification.
+
 ## Regional record work return
 
 The source advances the record pointer and restores the saved work fields
