@@ -5268,7 +5268,7 @@ int main(void)
                       &utility_handoff, &utility_menu, pixels,
                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
                       pixels[354u * 640u + 0u] == 2u &&
-                      pixels[358u * 640u + 4u] == 2u &&
+                      pixels[358u * 640u + 4u] == 0u &&
                       pixels[365u * 640u + 10u] == 0u &&
                       pixels[300u * 640u + 10u] == 0xaau,
                   "F31J F7042 buttons use native geometry and preserve other pixels");
@@ -5368,9 +5368,9 @@ int main(void)
                     : csb_v1_fmtowns_utility_render_game_save_medium_dialog(
                         &utility_handoff, &utility_game_source, &utility_font,
                         utility_frame, sizeof(utility_frame), &utility_render);
-                int matches = rendered && utility_frame[44u * 320u + 58u] == 15u &&
-                    utility_frame[80u * 320u + 60u] == 15u &&
-                    utility_frame[47u * 320u + 61u] == 12u;
+                int matches = rendered && utility_frame[48u * 320u + 62u] == 15u &&
+                    utility_frame[80u * 320u + 62u] == 15u &&
+                    utility_frame[50u * 320u + 64u] == 12u;
                 int x = 159 - (int)(strlen(titles[mode]) * 6u) / 2;
                 if (rendered) {
                     unsigned ch = (unsigned char)titles[mode][0];
@@ -5526,6 +5526,16 @@ int main(void)
               pixels[299u * 640u + 511u] == 15u &&
               pixels[96u * 640u + 123u] == 0u &&
               pixels[299u * 640u + 512u] == 0u &&
+              /* F7030 fills G2256 in line color before painting the
+               * exterior strips, including all four corners. */
+              pixels[160u * 640u + 127u] == 15u &&
+              pixels[160u * 640u + 128u] == 12u &&
+              pixels[160u * 640u + 507u] == 12u &&
+              pixels[160u * 640u + 508u] == 15u &&
+              pixels[99u * 640u + 200u] == 15u &&
+              pixels[100u * 640u + 200u] == 12u &&
+              pixels[295u * 640u + 200u] == 12u &&
+              pixels[296u * 640u + 200u] == 15u &&
               pixels[102u * 640u + 130u] == 12u,
               "F31J original portrait picker renders through the native font host");
         CHECK(pixels && first.valid && csb_v1_fmtowns_utility_file_picker_input(
@@ -5998,17 +6008,25 @@ int main(void)
                   utility_render.valid && utility_render.file_picker_first_index == 1u &&
                   utility_render.file_picker_selected_index == 0u &&
                   utility_frame[63u * 320u + 77u] == 0u &&
-                  utility_frame[106u * 320u + 165u] == 2u,
+                  utility_frame[106u * 320u + 165u] == 0u,
               "F31E C06 file-picker raster uses the real font, arrows and list geometry");
-        CHECK(utility_frame[44u * 320u + 58u] == 15u &&
-                  utility_frame[44u * 320u + 259u] == 15u &&
-                  utility_frame[153u * 320u + 58u] == 15u &&
-                  utility_frame[153u * 320u + 259u] == 15u &&
-                  utility_frame[46u * 320u + 100u] == 15u &&
-                  utility_frame[151u * 320u + 100u] == 15u &&
-                  utility_frame[80u * 320u + 60u] == 15u &&
-                  utility_frame[80u * 320u + 257u] == 15u &&
-                  utility_frame[47u * 320u + 61u] == 12u &&
+        CHECK(utility_frame[48u * 320u + 62u] == 15u &&
+                  utility_frame[48u * 320u + 255u] == 15u &&
+                  utility_frame[149u * 320u + 62u] == 15u &&
+                  utility_frame[149u * 320u + 255u] == 15u &&
+                  utility_frame[50u * 320u + 100u] == 15u &&
+                  utility_frame[147u * 320u + 100u] == 15u &&
+                  utility_frame[80u * 320u + 62u] == 15u &&
+                  utility_frame[80u * 320u + 255u] == 15u &&
+                  utility_frame[80u * 320u + 63u] == 15u &&
+                  utility_frame[80u * 320u + 64u] == 12u &&
+                  utility_frame[80u * 320u + 253u] == 12u &&
+                  utility_frame[80u * 320u + 254u] == 15u &&
+                  utility_frame[49u * 320u + 100u] == 15u &&
+                  utility_frame[50u * 320u + 100u] == 12u &&
+                  utility_frame[147u * 320u + 100u] == 12u &&
+                  utility_frame[148u * 320u + 100u] == 15u &&
+                  utility_frame[50u * 320u + 64u] == 12u &&
                   utility_frame[104u * 320u + 163u] == 2u &&
                   utility_frame[116u * 320u + 239u] == 2u &&
                   utility_frame[107u * 320u + 166u] == 0u,
@@ -6016,7 +6034,7 @@ int main(void)
         {
             /* F7070 centers each G7070 line using six pixels per character.
              * F7338 draws five glyph columns, six rows, at baseline - 4.
-             * The arrow bitmap overlaps the first three columns of line 1. */
+             * The arrow bitmap is confined to G2284, left of the title. */
             static const char *const lines[] = {"PLEASE SELECT", "A PORTRAIT"};
             static const int left[] = {163, 172};
             static const int top[] = {62, 75};
@@ -6031,7 +6049,6 @@ int main(void)
                             size_t x = (size_t)left[line] + character * 6u + column;
                             size_t y = (size_t)top[line] + row;
                             uint8_t expected = (bits & (0x10u >> column)) ? 15u : 12u;
-                            if (line == 0u && x <= 165u) continue;
                             if (utility_frame[y * 320u + x] != expected) matches = 0;
                             ++checked;
                         }
@@ -6051,10 +6068,10 @@ int main(void)
                   utility_render.pixel_fnv1a != 0u &&
                   utility_frame[9u * 320u + 6u] == 9u &&
                   utility_frame[184u * 320u + 0u] == 2u &&
-                  utility_frame[186u * 320u + 2u] == 2u &&
+                  utility_frame[186u * 320u + 2u] == 0u &&
                   utility_frame[188u * 320u + 4u] == 0u &&
                   utility_frame[42u * 320u + 285u] == 15u &&
-                  utility_frame[43u * 320u + 286u] == 15u &&
+                  utility_frame[43u * 320u + 286u] == 0u &&
                   utility_frame[44u * 320u + 287u] == 0u &&
                   utility_frame[51u * 320u + 286u] == 12u,
               "F31E C06 initial editor frame uses only verified source pixels");

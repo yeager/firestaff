@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns utility frame strips and Japanese chooser geometry.
+
 - Match CSB startup graphics and dungeon files by edition.
 
 - Correct CSB FM Towns file-picker frame and arrow copy bounds.

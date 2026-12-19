@@ -1,3 +1,11 @@
+## CSB F31 source box geometry (2026-12-19)
+
+F7030 paints strips outside its line box. Both F31 renderers now preserve
+the line, and the Japanese source chooser uses G2260's bounds and F7034's
+baseline. Synthetic full-raster tests passed on trv2. Local UTILE/UTILJ,
+portrait and font probes passed for the picker and Japanese source chooser.
+Full-screen original runtime comparisons remain open.
+
 ## CSB startup edition pairing (2026-12-19)
 
 The scanner now selects the first complete graphics/dungeon edition pair.

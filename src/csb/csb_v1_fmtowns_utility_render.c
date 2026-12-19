@@ -77,10 +77,10 @@ static void source_filled_box(C06_Box box, int width, uint8_t fill_color,
                      box.top - width, box.bottom + width};
     fill(box, line_color, pixels);
     if (width <= 0) return;
-    fill((C06_Box){outer.left, box.left, outer.top, outer.bottom}, fill_color, pixels);
-    fill((C06_Box){box.right, outer.right, outer.top, outer.bottom}, fill_color, pixels);
-    fill((C06_Box){outer.left, outer.right, outer.top, box.top}, fill_color, pixels);
-    fill((C06_Box){outer.left, outer.right, box.bottom, outer.bottom}, fill_color, pixels);
+    fill((C06_Box){outer.left, box.left - 1, outer.top, outer.bottom}, fill_color, pixels);
+    fill((C06_Box){box.right + 1, outer.right, outer.top, outer.bottom}, fill_color, pixels);
+    fill((C06_Box){outer.left, outer.right, outer.top, box.top - 1}, fill_color, pixels);
+    fill((C06_Box){outer.left, outer.right, box.bottom + 1, outer.bottom}, fill_color, pixels);
 }
 
 /* ReDMCSB CEDT030.C F7338: six 5-bit rows separated by 0x46 (=70) bytes. */
@@ -137,7 +137,8 @@ static void button(C06_Box box, const uint8_t *label, size_t label_max,
  * each line at G7031 and advances by F7342's 13-pixel line height. */
 static void c06_dialog_frame(uint8_t *pixels)
 {
-    source_filled_box((C06_Box){60, 257, 46, 151}, 2, C15_WHITE, 12, pixels);
+    /* F7072 passes G2256 to F7030 with width -2. */
+    source_filled_box((C06_Box){64, 253, 50, 147}, 2, C15_WHITE, 12, pixels);
 }
 
 static void c06_dialog_title(const CSB_V1_FmtownsUtilityFontReceipt *font,
@@ -210,10 +211,10 @@ static void c06_japanese_source_box(C06_Box box, int width, uint8_t fill_color,
                      box.top - width, box.bottom + width};
     c06_japanese_fill(box, line_color, pixels);
     if (width <= 0) return;
-    c06_japanese_fill((C06_Box){outer.left, box.left + 1, outer.top, outer.bottom}, fill_color, pixels);
-    c06_japanese_fill((C06_Box){box.right - 1, outer.right, outer.top, outer.bottom}, fill_color, pixels);
-    c06_japanese_fill((C06_Box){outer.left, outer.right, outer.top, box.top + 1}, fill_color, pixels);
-    c06_japanese_fill((C06_Box){outer.left, outer.right, box.bottom - 1, outer.bottom}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){outer.left, box.left - 1, outer.top, outer.bottom}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){box.right + 1, outer.right, outer.top, outer.bottom}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){outer.left, outer.right, outer.top, box.top - 1}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){outer.left, outer.right, box.bottom + 1, outer.bottom}, fill_color, pixels);
 }
 
 /* F7342/F0952 use 8x16 ANK for single bytes and 16x16 for SJIS pairs.
@@ -276,8 +277,10 @@ static int c06_japanese_button(C06_Box box, const uint8_t *sjis,
         } else width += 16;
     }
     c06_japanese_source_box(box, 4, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    /* F7034 prints at bottom-2. F7339 places Japanese glyphs
+     * 14 logical pixels above that baseline. */
     return c06_japanese_text((box.left + box.right + 1 - width) / 2 - 2,
-                             box.top + 6, C15_WHITE, C00_BLACK,
+                             box.bottom - 33, C15_WHITE, C00_BLACK,
                              sjis, byte_count, pixels);
 }
 
@@ -321,11 +324,11 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
                      C01_DARK_GRAY, C15_WHITE, pixels);
     if (!c06_japanese_text(142, 110, C15_WHITE, C01_DARK_GRAY,
                            title, sizeof(title), pixels) ||
-        !c06_japanese_button((C06_Box){156, 479, 152, 195}, dungeon_master,
+        !c06_japanese_button((C06_Box){160, 475, 156, 191}, dungeon_master,
                               sizeof(dungeon_master), pixels) ||
-        !c06_japanese_button((C06_Box){156, 479, 200, 243}, chaos_strikes_back,
+        !c06_japanese_button((C06_Box){160, 475, 204, 239}, chaos_strikes_back,
                               sizeof(chaos_strikes_back), pixels) ||
-        !c06_japanese_button((C06_Box){156, 479, 248, 291}, cancel,
+        !c06_japanese_button((C06_Box){160, 475, 252, 287}, cancel,
                               sizeof(cancel), pixels)) return 0;
     for (part = 0u; part < sizeof(parts) / sizeof(parts[0]); ++part)
         source_hash = fnv1a(parts[part], sizes[part]) ^ (source_hash * 16777619u);
