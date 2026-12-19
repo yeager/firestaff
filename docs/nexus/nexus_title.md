@@ -1111,3 +1111,10 @@ Japanese, English and French TITLE.BIN files. Its SHA-256 is
 The decoder checks the block fingerprint before publishing decoded maps,
 including the cells and palette. The retail test also rejects changes that
 leave the tile indices in range.
+
+The bounded `nexus_v1_title_mapd_upload` helper copies one verified plane
+to VDP2 VRAM at `0x5c000` and the palette to CRAM at `0x400`. It preserves
+other bytes and rejects overlapping buffers. The optional
+`FIRESTAFF_NEXUS_YMIR_MAPD_COMPOSITION_DIR` test compares plane N and its
+palette against the pinned Ymir frame 891 memory images. The helper does not
+establish layer placement or the display timing.

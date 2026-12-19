@@ -28,6 +28,38 @@ static uint64_t nexus_title_fnv1a64(const uint8_t *bytes, size_t size)
  * The final palette word therefore ends at 0x8c74. */
 #define NEXUS_TITLE_MAPD_MIN_BYTES 0x8c74U
 
+static int nexus_title_mapd_valid(const uint8_t *mapd, size_t size)
+{
+    return mapd && size >= NEXUS_TITLE_MAPD_MIN_BYTES &&
+        !memcmp(mapd, "MAPD", 4) && !memcmp(mapd + 8U, "TIBG", 4) &&
+        nexus_title_fnv1a64(mapd, NEXUS_TITLE_MAPD_MIN_BYTES) ==
+            UINT64_C(0x480274ce59a8c684);
+}
+
+static int nexus_title_ranges_overlap(const void *a, size_t a_size,
+                                      const void *b, size_t b_size)
+{
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    return x <= y ? y - x < a_size : x - y < b_size;
+}
+
+int nexus_v1_title_mapd_upload(const uint8_t *mapd, size_t mapd_size,
+    unsigned plane, uint8_t *vram, size_t vram_size, uint8_t *cram, size_t cram_size)
+{
+    if (plane >= NEXUS_V1_TITLE_MAP_COUNT || !vram || !cram ||
+        vram_size < 0x80000U || cram_size < 0x1000U ||
+        !nexus_title_mapd_valid(mapd, mapd_size) ||
+        nexus_title_ranges_overlap(mapd, NEXUS_TITLE_MAPD_MIN_BYTES, vram, 0x80000U) ||
+        nexus_title_ranges_overlap(mapd, NEXUS_TITLE_MAPD_MIN_BYTES, cram, 0x1000U) ||
+        nexus_title_ranges_overlap(vram, 0x80000U, cram, 0x1000U)) return 0;
+    /* SH-2 0608b564..0608b568 transfers 3584 words to VDP2 VRAM.
+     * The separate palette transfer writes 16 words at CRAM 0x400. */
+    memcpy(vram + 0x5c000U, mapd + 0x44U + (size_t)plane * 0x1c04U,
+           NEXUS_V1_TITLE_MAP_CELL_BYTES);
+    memcpy(cram + 0x400U, mapd + 0x8c54U, 32U);
+    return 1;
+}
+
 static void nexus_title_clear_decoded_maps(Nexus_TitleScreen *title)
 {
     int map;
@@ -75,14 +107,10 @@ int nexus_v1_title_decode_mapd(const uint8_t *mapd,
     /* Japanese, English and French retail TITLE.BIN share this complete
      * MAPD/TIBG block. Bind its cells and palette as well as TITLE.CG
      * (MD5 80fa961fa95d7a0cb57e9a62f48786c8) before admitting the maps. */
-    if (!mapd || mapd_size < NEXUS_TITLE_MAPD_MIN_BYTES || !title_cg ||
+    if (!nexus_title_mapd_valid(mapd, mapd_size) || !title_cg ||
         title_cg_bytes != 167968U ||
         nexus_title_fnv1a64(title_cg, title_cg_bytes) !=
-            UINT64_C(0xe512247083f14d30) ||
-        memcmp(mapd, "MAPD", 4) != 0 ||
-        memcmp(mapd + 8U, "TIBG", 4) != 0 ||
-        nexus_title_fnv1a64(mapd, NEXUS_TITLE_MAPD_MIN_BYTES) !=
-            UINT64_C(0x480274ce59a8c684)) {
+            UINT64_C(0xe512247083f14d30)) {
         return 0;
     }
     for (map = 0; map < NEXUS_V1_TITLE_MAP_COUNT; ++map) {

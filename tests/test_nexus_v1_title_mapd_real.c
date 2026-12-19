@@ -222,6 +222,53 @@ int main(void)
         check(title.decoded_map_palette[map] != 0,
               "retail MAPD palette word is populated");
     {
+        static unsigned char vram[0x80000], cram[0x1000];
+        const unsigned char *mapd = title_bin + 0x0e278U;
+        memset(vram, 0x5a, sizeof(vram));
+        memset(cram, 0x5a, sizeof(cram));
+        check(!nexus_v1_title_mapd_upload(mapd, 0x8c74U, 5,
+                  vram, sizeof(vram), cram, sizeof(cram)) &&
+              !nexus_v1_title_mapd_upload(mapd, 0x8c74U, 0,
+                  vram, sizeof(vram) - 1U, cram, sizeof(cram)) &&
+              !nexus_v1_title_mapd_upload(mapd, 0x8c74U, 0,
+                  vram, sizeof(vram), vram + 0x100U, sizeof(cram)) &&
+              vram[0x5c000] == 0x5a && cram[0x400] == 0x5a,
+              "invalid MAPD transfer leaves both destinations unchanged");
+        for (map = 0; map < NEXUS_V1_TITLE_MAP_COUNT; ++map) {
+            check(nexus_v1_title_mapd_upload(mapd, 0x8c74U, (unsigned)map,
+                      vram, sizeof(vram), cram, sizeof(cram)) &&
+                  !memcmp(vram + 0x5c000U, mapd + 0x44U + (size_t)map * 0x1c04U,
+                          NEXUS_V1_TITLE_MAP_CELL_BYTES) &&
+                  !memcmp(cram + 0x400U, mapd + 0x8c54U, 32U) &&
+                  vram[0x5bfff] == 0x5a && vram[0x5dc00] == 0x5a &&
+                  cram[0x3ff] == 0x5a && cram[0x420] == 0x5a,
+                  "retail MAPD plane and palette transfer to observed VDP2 spans");
+        }
+        {
+            const char *capture = getenv("FIRESTAFF_NEXUS_YMIR_MAPD_COMPOSITION_DIR");
+            if (capture && *capture) {
+                size_t vram_size = 0, cram_size = 0;
+                unsigned char *reference_vram = read_file(capture,
+                    "mapd-frame891-current-vdp2-vram.bin", &vram_size);
+                unsigned char *reference_cram = read_file(capture, "vdp2-cram.bin", &cram_size);
+                check(reference_vram && reference_cram && vram_size == sizeof(vram) &&
+                      cram_size == sizeof(cram) &&
+                      nexus_v1_dgn_bytes_match_canonical_md5(reference_vram,
+                          (int)vram_size, "6525b2390b5f845e3a2c7d01f0fd029f") &&
+                      nexus_v1_dgn_bytes_match_canonical_md5(reference_cram,
+                          (int)cram_size, "ff3ad29d230e920a072f9ef358762d77") &&
+                      nexus_v1_title_mapd_upload(mapd, 0x8c74U, 0,
+                          vram, sizeof(vram), cram, sizeof(cram)) &&
+                      !memcmp(vram + 0x5c000U, reference_vram + 0x5c000U,
+                              NEXUS_V1_TITLE_MAP_CELL_BYTES) &&
+                      !memcmp(cram + 0x400U, reference_cram + 0x400U, 32U),
+                      "MAPD transfer matches the pinned Ymir VRAM and CRAM spans");
+                free(reference_vram);
+                free(reference_cram);
+            }
+        }
+    }
+    {
         unsigned char *broken_mapd = (unsigned char *)malloc(0x8c74U);
         check(broken_mapd != NULL, "title MAPD regression buffer allocates");
         if (broken_mapd) {
