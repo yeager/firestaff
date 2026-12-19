@@ -3630,8 +3630,8 @@ static bool loaded_foreground_service_outer(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off)
 {
     return loaded_loop_mapping(b) && b->mpr[3]==0x68 &&
-        dir_frame(b,sp,off+2u,0x56e0) && dir_frame(b,sp,off+4u,0x3a79) &&
-        loaded_loop_outer(b,sp,off+6u,0x56af);
+        dir_frame(b,sp,off,0x58cf) && dir_frame(b,sp,off+4u,0x56e0) &&
+        dir_frame(b,sp,off+6u,0x3a79) && loaded_loop_outer(b,sp,off+8u,0x56af);
 }
 static bool loaded_foreground_service_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)

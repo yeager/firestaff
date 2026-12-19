@@ -24,36 +24,36 @@ int main(void)
     uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
     /* Saved stream pointer, $56E0, $3A79, $4670 and stage root. */
-    const uint8_t stack[]={0x79,0xec,0xe0,0x56,0x79,0x3a,0x70,0x46,
+    const uint8_t stack[]={0xcf,0x58,0x79,0xec,0xe0,0x56,0x79,0x3a,0x70,0x46,
         0xbc,0x42,0x9c,0x42,0x60,0x80};
-    for (unsigned i=0;i<sizeof stack;i++) ram[0x1f2u+i]=stack[i];
-    TheronV1ColdCpu cpu={.pc=0x590a,.sp=0xf1};
+    for (unsigned i=0;i<sizeof stack;i++) ram[0x1f0u+i]=stack[i];
+    TheronV1ColdCpu cpu={.pc=0x590a,.sp=0xef};
     unsigned cycles=0;
-    ram[0x1f4]^=1;
+    ram[0x1f0]^=1;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
-    ram[0x1f4]^=1;
+    ram[0x1f0]^=1;
     unsigned code=24u*8192u+(0x54dbu&0x1fffu);
     cd[code]^=1;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
     cd[code]^=1;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
-    assert(cpu.pc==0x54db && cpu.sp==0xef && cycles==7);
-    assert(ram[0x1f0]==0x0c && ram[0x1f1]==0x59);
+    assert(cpu.pc==0x54db && cpu.sp==0xed && cycles==7);
+    assert(ram[0x1ee]==0x0c && ram[0x1ef]==0x59);
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
-    assert(cpu.pc==0x536e && cpu.sp==0xed && cycles==7);
-    assert(ram[0x1ee]==0xdd && ram[0x1ef]==0x54);
+    assert(cpu.pc==0x536e && cpu.sp==0xeb && cycles==7);
+    assert(ram[0x1ec]==0xdd && ram[0x1ed]==0x54);
     /* Model the completed nested JSR's return for the two branch paths. */
-    cpu.pc=0x54de; cpu.sp=0xef; cpu.p|=1;
+    cpu.pc=0x54de; cpu.sp=0xed; cpu.p|=1;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==0x54e2 && cycles==4);
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
-    assert(cpu.pc==0x590d && cpu.sp==0xf1 && cycles==7);
-    cpu.pc=0x54de; cpu.sp=0xef; cpu.p&=(uint8_t)~1u;
+    assert(cpu.pc==0x590d && cpu.sp==0xef && cycles==7);
+    cpu.pc=0x54de; cpu.sp=0xed; cpu.p&=(uint8_t)~1u;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==0x54e0 && cycles==2);
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
-    assert(cpu.pc==0x54ef && cpu.sp==0xed && cycles==8);
-    assert(ram[0x1ee]==0xe1 && ram[0x1ef]==0x54);
+    assert(cpu.pc==0x54ef && cpu.sp==0xeb && cycles==8);
+    assert(ram[0x1ec]==0xe1 && ram[0x1ed]==0x54);
     free(cd); free(ram); free(media);
     puts("PASS: authentic US $590A/$54DB foreground call, branch and return guards");
     return 0;

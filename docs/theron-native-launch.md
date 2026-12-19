@@ -17,6 +17,10 @@ The US foreground $58CC path copies its source fields and returns to
 $590A. The original-media test checks the field values, nested returns
 and rejection of damaged source or caller state.
 
+The $4D3F test also compares each native instruction with an independent
+HuC6280 reference step, including registers, flags, cycles and memory.
+This follows the differential-testing approach described by pcrecomp.
+
 ## Regional record work return
 
 The source advances the record pointer and restores the saved work fields
