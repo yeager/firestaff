@@ -433,12 +433,13 @@ title VDP2 composition. The caller supplies scene ownership and render state.
 The test compares the resulting frame with the independently assembled host
 path and rejects reuse of a populated queue.
 
-The baseline clears the partial projection workspace for each node. A second
-pass retains partial writes across nodes, starting with a cleared frame
-workspace. The retained pass substantially reduces excess commands. Live
-workspace initialization, remaining command differences and display parity
-still require verification. This pipeline is not yet connected to Firestaff
-presentation.
+The baseline clears the partial projection workspace for each node. The
+retained pass clears camera and screen storage once at the frame boundary
+and retains partial writes across nodes. Set `clear_projection_per_frame`
+for this behavior and leave `clear_projection_per_node` disabled. The two
+settings are mutually exclusive. The frame-8037 test starts with dirty storage
+and verifies the retained queue and the complete published title. Live
+initialization and ownership of the scene state still require integration.
 
 `nexus_v1_live_title_scene_render` selects the supported source graph and
 camera from the supplied entity pose before rendering. The real-data test

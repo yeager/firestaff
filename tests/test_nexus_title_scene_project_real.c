@@ -3158,10 +3158,10 @@ int main(int argc, char **argv)
                                 for (k = 0; k < 3; ++k) free(parts[k]);
                             }
                         }
-                        /* Retain partial projection writes across nodes, starting
-                         * with an explicitly cleared frame workspace. */
-                        memset(a.camera, 0, sizeof(a.camera));
-                        memset(a.screen, 0, sizeof(a.screen));
+                        /* Retain partial projection writes across nodes,
+                         * clearing the workspace once at the frame boundary. */
+                        memset(a.camera, 0xa5, sizeof(a.camera));
+                        memset(a.screen, 0xa5, sizeof(a.screen));
                         if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
                                 512, queue_links, queued_faces, 8192)) return 61;
                         /* The title capture binds this Gouraud table bank.
@@ -3171,12 +3171,24 @@ int main(int argc, char **argv)
                             scene.shading = &shade;
                         }
                         rs.vram_verified = 1;
+                        {
+                            static Nexus_V1_Vdp2SceneFrame previous_frame;
+                            Nexus_V1_TitleSceneRenderReceipt previous_receipt = rendered;
+                            previous_frame = pipeline_frame;
+                            work.clear_projection_per_node = 1;
+                            work.clear_projection_per_frame = 1;
+                            if (nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
+                                queue.count || memcmp(&previous_frame, &pipeline_frame, sizeof(previous_frame)) ||
+                                memcmp(&previous_receipt, &rendered, sizeof(rendered))) return 65;
+                        }
                         work.clear_projection_per_node = 0;
+                        work.clear_projection_per_frame = 1;
                         if (!nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
                             rendered.queued != 132 ||
                             !dump_queue(getenv("FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV"), &queue, scene.shading) ||
                             !dump_frame(getenv("FIRESTAFF_NEXUS_RETAINED_SCENE_DEBUG_PPM"),
                                         &pipeline_frame)) return 62;
+                        work.clear_projection_per_frame = 0;
                         /* Queue-only evidence tests compare packets independently.
                          * The display regression below is bound to frame 8037. */
                         if (getenv("FIRESTAFF_NEXUS_RETAINED_QUEUE_ONLY")) {

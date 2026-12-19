@@ -50,6 +50,9 @@ typedef struct {
     Nexus_V1_SceneVdp1WordSurface *surface, *scratch;
     Nexus_V1_SceneVdp1RasterWorkspace *raster;
     Nexus_V1_HudSceneWorkspace *hud_workspace;
+    /* Clear camera and screen once per frame, retaining partial writes
+     * between nodes. Mutually exclusive with clear_projection_per_node. */
+    int clear_projection_per_frame;
 } Nexus_V1_TitleSceneRenderWorkspace;
 
 typedef struct {

@@ -64,10 +64,18 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         !ws->projection || !ws->candidates || !ws->queue || ws->queue->count ||
         !ws->surface || !ws->scratch || ws->surface == ws->scratch || !ws->raster ||
         in->display->display == ws->surface || in->display->display == ws->scratch) return 0;
-    if (ws->clear_projection_per_node && (!ws->projection->camera || !ws->projection->screen ||
+    if ((ws->clear_projection_per_node && ws->clear_projection_per_frame) ||
+        (ws->clear_projection_per_frame != 0 && ws->clear_projection_per_frame != 1)) return 0;
+    if ((ws->clear_projection_per_node || ws->clear_projection_per_frame) &&
+        (!ws->projection->camera || !ws->projection->screen ||
         ws->projection->projected_vertex_capacity > SIZE_MAX / sizeof(*ws->projection->camera) ||
         ws->projection->projected_vertex_capacity > SIZE_MAX / sizeof(*ws->projection->screen)))
         return 0;
+    if (ws->clear_projection_per_frame) {
+        size_t n = ws->projection->projected_vertex_capacity;
+        memset(ws->projection->camera, 0, n * sizeof(*ws->projection->camera));
+        memset(ws->projection->screen, 0, n * sizeof(*ws->projection->screen));
+    }
     for (i = 0; i < in->node_count; ++i) {
         size_t vertices, faces, count;
         if (ws->clear_projection_per_node) {
