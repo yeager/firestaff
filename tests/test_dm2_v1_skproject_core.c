@@ -2559,7 +2559,8 @@ static void test_map_helpers(void)
                   lift_receipt.stamina_adjustments[1] == 10u &&
                   lift_receipt.stamina_adjustments[2] == 10u,
               "DM2_move_12b4_099e admits by stamina-adjusted strength with event/light bonuses and drains every living hero");
-        lift.heroes[1].stamina_adjusted_strength = 12u;
+        lift.heroes[1].stamina_adjusted_strength = 30u;
+        lift.heroes[1].cur_stamina = 16u;
         lift.rand16_values[1] = 1u;
         lift.rand16_values[2] = 1u;
         CHECK(dm2_v1_skproject_move_12b4_099e(
