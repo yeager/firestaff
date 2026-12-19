@@ -3598,7 +3598,13 @@ int main(int argc, char **argv)
                                                         {
                                                             uint8_t gate = ram[0x6460fU];
                                                             int32_t position[3];
+                                                            const Nexus_V1_TitleSceneRenderInput *bound = host.scene;
                                                             memcpy(position, host.position, sizeof(position));
+                                                            host.scene = &scene;
+                                                            if (nexus_v1_title_host_pose_from_work_ram(&host) ||
+                                                                memcmp(position, host.position, sizeof(position)))
+                                                                return 210;
+                                                            host.scene = bound;
                                                             ram[0x6460fU] = 1;
                                                             if (nexus_v1_title_host_pose_from_work_ram(&host) ||
                                                                 memcmp(position, host.position, sizeof(position)))

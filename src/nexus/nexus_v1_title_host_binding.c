@@ -52,6 +52,7 @@ int nexus_v1_title_host_pose_from_work_ram(Nexus_V1_TitleHostBinding *host)
     const uint8_t *ram;
     Nexus_V1_SceneCamera pose;
     if (!host || !host->verified_scene || !(scene = host->scene) ||
+        scene != &host->verified_scene->scene ||
         !scene->work_ram_scene_verified || scene->work_ram_size != 0x100000U ||
         !(ram = scene->work_ram_high) || ram[0x6460c] || ram[0x6460d] ||
         ram[0x6460e] || ram[0x6460f] ||
