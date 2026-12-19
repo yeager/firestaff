@@ -322,12 +322,13 @@ static void run(const char *path,const char *md5,bool jp)
     frame(ram,resumed.sp,0,jp ? 0x5567 : 0x54ed);
     frame(ram,resumed.sp,2,jp ? 0x5982 : 0x5908);
     frame(ram,resumed.sp,4,jp ? 0x5949 : 0x58cf);
-    frame(ram,resumed.sp,6,0x1234);
+    frame(ram,resumed.sp,6,0x004f);
     frame(ram,resumed.sp,8,jp ? 0x575a : 0x56e0);
-    frame(ram,resumed.sp,12,0x4315);
+    frame(ram,resumed.sp,10,0x3a79);
+    frame(ram,resumed.sp,12,0x4670);
     frame(ram,resumed.sp,14,0x42bc);
     frame(ram,resumed.sp,16,0x429c);
-    frame(ram,resumed.sp,18,0x4d60);
+    frame(ram,resumed.sp,18,0x4d60); frame(ram,resumed.sp,20,0x401d);
     assert(theron_v1_scene_cold_bus_write(&b,0x4fb8,2));
     assert(theron_v1_scene_cold_bus_write(&b,0x4fbb,0));
     assert(theron_v1_scene_cold_bus_write(&b,0x4fbc,0x4f));
@@ -348,6 +349,18 @@ static void run(const char *path,const char *md5,bool jp)
     }
     assert(resumed.pc==(jp ? 0x5568 : 0x54ee) && resumed.sp==(uint8_t)(good.sp+2u));
     assert(saw_callback && saw_upload && saw_stride);
+    /* Return through the selector and resume the saved stream pointer. */
+    assert(step(&b,&resumed)==7 && resumed.pc==(jp ? 0x5983 : 0x5909));
+    assert(step(&b,&resumed)==7 && resumed.pc==(jp ? 0x594a : 0x58d0));
+    assert(step(&b,&resumed)==4 && resumed.pc==(jp ? 0x5919 : 0x589f));
+    assert(step(&b,&resumed)==2 && resumed.a==12);
+    assert(step(&b,&resumed)==4);
+    assert(step(&b,&resumed)==4 && resumed.pc==(jp ? 0x582c : 0x57b2));
+    for (unsigned i=0;i<20 && resumed.pc!=(jp ? 0x5800 : 0x5786);i++)
+        assert(step(&b,&resumed)>0);
+    assert(resumed.pc==(jp ? 0x5800 : 0x5786));
+    assert(step(&b,&resumed)==7);
+
     assert(theron_v1_scene_cold_bus_write(&b,0x4fb8,2));
     /* World-choice stream: the two saved X/Y bytes precede the
      * choice caller. This is the live $550C stack layout. */
