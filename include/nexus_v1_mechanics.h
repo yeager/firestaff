@@ -84,6 +84,8 @@ struct Nexus_MechanicsState {
      * offset 310 from state pointer gates fire square traversal.
      * Set by Fire Shield spell (FUL BRO NETA); decremented each tick. */
     int fire_shield_ticks;
+    /* Saturn turn speed accumulator, reset on non-turn input ticks. */
+    int32_t saturn_turn_speed;
 };
 
 /* True only after a Saturn action-dispatch trace binds combat/spell command

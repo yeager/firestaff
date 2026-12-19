@@ -1,0 +1,33 @@
+#ifndef NEXUS_V1_SCENE_TEXTURE_RESOURCES_H
+#define NEXUS_V1_SCENE_TEXTURE_RESOURCES_H
+
+#include "nexus_v1_scene_bank_candidates.h"
+#include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_scene_texture_upload.h"
+#include "nexus_v1_loader_bases.h"
+
+typedef struct Nexus_V1_SceneTextureResources Nexus_V1_SceneTextureResources;
+
+/* Copy a caller-owned, initialized VDP1 VRAM image and its free-list head.
+ * The palette address and allocator state must belong to the same scene.
+ * No source or hardware state is inferred by this object. */
+Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create(
+    const uint8_t *vram, size_t size, uint32_t head, uint32_t palette_base);
+void nexus_v1_scene_texture_resources_destroy(Nexus_V1_SceneTextureResources *resources);
+
+/* Replace the previous level's allocations with the verified DGN bank.
+ * The header contains the live palette and material base words used by the
+ * retail loader. Failure preserves the previous bank and all published views.
+ * Successful replacement invalidates previously obtained views. */
+int nexus_v1_scene_texture_resources_load(Nexus_V1_SceneTextureResources *resources,
+    const uint8_t *dgn, size_t size, int source_verified,
+    const uint8_t *header, size_t header_size);
+
+/* Bind only the texture-owned fields. The caller retains responsibility for
+ * the other candidate and raster state, including verified clip registers.
+ * The returned flags and bases remain owned by resources. */
+int nexus_v1_scene_texture_resources_bind(const Nexus_V1_SceneTextureResources *resources,
+    Nexus_V1_SceneBankCandidateState *candidates, Nexus_V1_SceneVdp1Bank *bank,
+    Nexus_V1_SceneVdp1RasterState *raster, const Nexus_V1_GridTextureFlags **flags,
+    const Nexus_V1_LoaderBases **bases);
+#endif

@@ -246,6 +246,7 @@ int nexus_v1_game_bind_saturn_pose(Nexus_V1_GameState *state,
         state->party_x < 0 || state->party_x >= NEXUS_MAX_MAP_SIZE ||
         state->party_y < 0 || state->party_y >= NEXUS_MAX_MAP_SIZE ||
         state->party_dir < NEXUS_DIR_NORTH || state->party_dir > NEXUS_DIR_WEST ||
+        state->party_dir != (int)(((uint16_t)(0x8000U - heading + 0x2000U)) >> 14) ||
         (((unsigned)placement[0] << 8) | placement[1]) != (unsigned)state->party_x ||
         (((unsigned)placement[2] << 8) | placement[3]) != (unsigned)state->party_y ||
         nexus_v1_saturn_normalize_placement(placement, size, NEXUS_MAX_MAP_SIZE,
@@ -275,6 +276,71 @@ int nexus_v1_game_bind_saturn_pose_from_level(Nexus_V1_GameState *state,
         (int32_t)((int64_t)bits - INT64_C(4294967296));
     return nexus_v1_game_bind_saturn_pose(state, placement, placement_size,
                                          height, heading);
+}
+
+int nexus_v1_game_advance_saturn_pose(Nexus_V1_GameState *state,
+    const Nexus_V1_Level *level, const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, uint16_t travel_angle,
+    int32_t remaining, int32_t rate, int32_t ticks, int32_t probe_scale,
+    int32_t vertical_offset, const uint16_t retained_secondary[5],
+    uint16_t scratch, uint32_t *response)
+{
+    Nexus_V1_GameState next;
+    Nexus_V1_SaturnTravelStep travel;
+    Nexus_V1_SaturnLevelProbes probes;
+    uint8_t placement[16];
+    uint16_t secondary[5];
+    uint32_t result;
+    unsigned i;
+    int x, y;
+    if (!state || !level || !dgn || !dm || !retained_secondary || !response ||
+        !state->saturn_live_pose_bound ||
+        state->saturn_live_level != state->current_level ||
+        state->saturn_live_direction != state->party_dir ||
+        (((unsigned)state->saturn_live_placement[0] << 8) | state->saturn_live_placement[1]) != (unsigned)state->party_x ||
+        (((unsigned)state->saturn_live_placement[2] << 8) | state->saturn_live_placement[3]) != (unsigned)state->party_y ||
+        !nexus_v1_saturn_travel_step(remaining, rate, ticks, &travel) ||
+        travel.scale < 0 || !nexus_v1_level_saturn_collision_probes(level,
+            state->saturn_live_placement, 16, dm, dm_size, travel_angle,
+            travel.scale, probe_scale, &probes)) return -1;
+    for (i = 0; i < 5; ++i)
+        secondary[i] = probes.hits[i] == -1 ? retained_secondary[i] : probes.secondary[i];
+    if (!nexus_v1_saturn_collision_response(probes.hits, 5, secondary,
+            travel_angle, scratch, probes.initial_status, &result)) return -1;
+    if (nexus_v1_saturn_collision_probe_mask(probes.hits, 5) != 0) {
+        *response = result;
+        return 0;
+    }
+    if (nexus_v1_saturn_move_scaled_placement(state->saturn_live_placement, 16,
+            (uint8_t)level->width, (uint8_t)level->height, dm, dm_size,
+            travel_angle, travel.scale, placement, sizeof(placement)) < 0) return -1;
+    x = ((int)placement[0] << 8) | placement[1];
+    y = ((int)placement[2] << 8) | placement[3];
+    next = *state;
+    nexus_v1_game_sync_pose(&next, next.current_level, x, y, next.party_dir);
+    if (!nexus_v1_game_bind_saturn_pose_from_level(&next, dgn, dgn_size,
+            placement, sizeof(placement), vertical_offset, state->saturn_live_heading)) return -1;
+    *state = next;
+    *response = result;
+    return 1;
+}
+
+int nexus_v1_game_retry_saturn_pose(Nexus_V1_GameState *state,
+    const Nexus_V1_Level *level, const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, uint32_t collision_response,
+    const uint8_t *actor, size_t actor_size, int32_t travel_scale,
+    int32_t vertical_offset, const uint16_t retained_secondary[5],
+    uint16_t scratch, uint32_t *response)
+{
+    Nexus_V1_SaturnCollisionRetryCall call;
+    if (!state || !actor || actor_size < 56 || !response || travel_scale < 0 ||
+        !state->saturn_live_pose_bound ||
+        memcmp(actor + 40, state->saturn_live_placement, 16)) return -1;
+    if (!nexus_v1_saturn_collision_retry_call(collision_response, actor,
+            actor_size, travel_scale, &call)) return 0;
+    return nexus_v1_game_advance_saturn_pose(state, level, dgn, dgn_size, dm,
+        dm_size, call.angle, call.scale, call.scale, 1, call.probe_scale,
+        vertical_offset, retained_secondary, scratch, response);
 }
 
 const char *nexus_v1_dungeon_start_status_name(

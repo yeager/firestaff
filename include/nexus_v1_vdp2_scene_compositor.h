@@ -6,6 +6,13 @@
 #include "nexus_v1_vdp2_capture_compositor.h"
 #include "nexus_v1_vdp2_tilemap_capture_compositor.h"
 
+typedef struct Nexus_V1_Vdp2GameplayWorkspace Nexus_V1_Vdp2GameplayWorkspace;
+
+/* Sequential renders may reuse this storage. It must not be shared by
+ * concurrent compositions. */
+Nexus_V1_Vdp2GameplayWorkspace *nexus_v1_vdp2_gameplay_workspace_create(void);
+void nexus_v1_vdp2_gameplay_workspace_destroy(Nexus_V1_Vdp2GameplayWorkspace *workspace);
+
 typedef struct {
     uint32_t rgba[NEXUS_FB_W * NEXUS_FB_H];
 } Nexus_V1_Vdp2SceneFrame;
@@ -22,6 +29,14 @@ typedef struct {
     int valid;
     unsigned int direct_pixels, palette_pixels, nbg0_pixels;
 } Nexus_V1_Vdp2SceneReceipt;
+
+/* Copy the game's VDP2 register shadows into a bus-order display image.
+ * The caller binds the high work RAM to the active Japanese DM scene and
+ * initializes registers with the hardware state. Status, counters and the
+ * reserved word at 0xfe retain their supplied values. Failure is atomic. */
+int nexus_v1_vdp2_scene_registers_from_shadow(
+    const uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
+    uint8_t *registers, size_t registers_size);
 
 /* Compose the bounded 320x224 title profile with NBG0 bitmap and type-6
  * sprites. Reject unsupported registers and palette/overlay combinations.
@@ -133,6 +148,17 @@ int nexus_v1_vdp2_scene_compose_gameplay_scanlines(
     const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_count,
     const Nexus_V1_Vdp2Nbg2LineState *nbg2_lines, size_t nbg2_count,
     int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
+/* Compose using reusable scratch. Optional row arrays follow the same
+ * constraints as the corresponding gameplay, rows and scanlines APIs.
+ * Output is unchanged on failure. */
+int nexus_v1_vdp2_scene_compose_gameplay_workspace(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg0_rows, size_t nbg0_count,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_count,
+    const Nexus_V1_Vdp2Nbg2LineState *nbg2_rows, size_t nbg2_count,
+    int rows_verified, Nexus_V1_Vdp2GameplayWorkspace *workspace,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
 typedef struct {
     Nexus_V1_SceneVdp1BatchReceipt draws;

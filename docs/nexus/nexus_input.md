@@ -359,7 +359,10 @@ viewport data and ITEM.IBS source.
 The keyboard supports forward/backward movement, turning, strafing, party
 leader cycling (Tab), pointer mode, and pointer movement. The mouse supports
 the six-cell desktop movement pad and direct pointer positioning across the
-game screen. Inventory, attack, spell, and item-use
+game screen. Holding the primary mouse button over the movement pad repeats
+the same host movement command at the keyboard movement cadence. Releasing
+the button, leaving the pad, losing mouse focus or pausing stops repetition.
+Inventory, attack, spell, and item-use
 clicks remain inert until their retail callback consumers are established.
 The existing logical click-route helpers require pre-resolved targets and do
 not establish how viewport pixels map to Nexus actions. The orange retail

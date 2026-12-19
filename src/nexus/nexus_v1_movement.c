@@ -1,6 +1,8 @@
 #include "nexus_v1_movement.h"
 #include <string.h>
 #include <stdio.h>
+#include <limits.h>
+#include <stdint.h>
 
 /* ═══════════════════════════════════════════════════════════════════
  * DM1-compatible party movement system for Nexus V1.
@@ -307,10 +309,11 @@ int nexus_try_move(int dir, int forward,
 int nexus_movement_stamina_cost(int load, int max_load) {
     int max_l = max_load > 0 ? max_load : 1;
     if (load > max_l) {
-        int excess = load - max_l;
-        return (excess * 4) / max_l + 4;
+        int64_t excess = (int64_t)load - max_l;
+        int64_t cost = (excess * 4) / max_l + 4;
+        return cost > INT_MAX ? INT_MAX : (int)cost;
     }
-    if (load * 8 > max_l * 5) return 3;
+    if ((int64_t)load * 8 > (int64_t)max_l * 5) return 3;
     return 2;
 }
 

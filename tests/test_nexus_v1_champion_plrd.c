@@ -102,7 +102,71 @@ int main(void) {
     text4_entry = nexus_v1_res_find(&resources, "TEXT", 4);
     tabl0_entry = nexus_v1_res_find(&resources, "TABL", 0);
     if (!text0_entry || !text4_entry || !tabl0_entry) return 1;
+    {
+        const Nexus_V1_ResEntry *plrd = nexus_v1_res_find(&resources, "PLRD", 0);
+        Nexus_V1_ChampionPool untouched;
+        uint8_t *bad = malloc((size_t)size);
+        if (!plrd || !bad) return 1;
+        memcpy(bad, bytes, (size_t)size);
+        /* Fail in the last row after earlier rows have been decoded. */
+        bad[plrd->offset + 8U + (NEXUS_NEXUS_PLRD_CHAMPION_COUNT - 1U) * 64U] = 255U;
+        memset(&pool, 0x5a, sizeof(pool));
+        untouched = pool;
+        if (nexus_v1_champions_init_from_rlowfix(&pool, bad, (size_t)size) ||
+            memcmp(&pool, &untouched, sizeof(pool))) return 1;
+        /* A payload tag alone cannot substitute for a directory entry. */
+        memcpy(bad, bytes, (size_t)size);
+        bad[12U + (size_t)(plrd - resources.entries) * 12U] = 'X';
+        if (nexus_v1_champions_init_from_rlowfix(&pool, bad, (size_t)size) ||
+            memcmp(&pool, &untouched, sizeof(pool))) return 1;
+        free(bad);
+    }
     if (!nexus_v1_champions_init_from_rlowfix(&pool, bytes, (size_t)size)) return 1;
+    {
+        Nexus_V1_ChampionPool restored = {0};
+        size_t saved_size = nexus_v1_champion_pool_serialize_size(&pool);
+        uint8_t *saved = malloc(saved_size);
+        int row;
+        if (!saved || nexus_v1_champion_pool_serialize(&pool, saved, saved_size) != saved_size ||
+            nexus_v1_champion_pool_deserialize(&restored, saved, saved_size) != 0) {
+            free(saved);
+            return 1;
+        }
+        for (row = 0; row < pool.champion_count; ++row) {
+            const Nexus_V1_Champion *a = &pool.champions[row];
+            const Nexus_V1_Champion *b = &restored.champions[row];
+            if (memcmp(a->name_tabl_index, b->name_tabl_index, sizeof(a->name_tabl_index)) ||
+                memcmp(a->name_tabl_code, b->name_tabl_code, sizeof(a->name_tabl_code)) ||
+                a->luck != b->luck || a->portrait_type != b->portrait_type ||
+                a->roster_row_available != b->roster_row_available ||
+                a->direction != b->direction) {
+                free(saved);
+                return 1;
+            }
+        }
+        /* Remove the v2 extension from each record to exercise old CHPN
+         * compatibility with the same retail-derived champion data. */
+        {
+            const size_t base = 32 + 64 + 26 * 4 + 30 + NEXUS_SLOT_COUNT * 4;
+            const size_t extension = 6 + 6 * 2 + 4 * 4;
+            size_t read_pos = 24, write_pos = 24;
+            for (row = 0; row < pool.champion_count; ++row) {
+                memmove(saved + write_pos, saved + read_pos, base);
+                write_pos += base;
+                read_pos += base + extension;
+            }
+            memmove(saved + write_pos, saved + read_pos, NEXUS_MAX_PARTY * 4);
+            saved[7] = 1;
+            if (nexus_v1_champion_pool_deserialize(&restored, saved,
+                    write_pos + NEXUS_MAX_PARTY * 4) != 0 ||
+                restored.champions[0].roster_row_available != 0 ||
+                restored.champions[0].portrait_type != -1) {
+                free(saved);
+                return 1;
+            }
+        }
+        free(saved);
+    }
     if (pool.champions[0].alive != 0 ||
         pool.champions[0].roster_row_available != 1 ||
         pool.champions[0].portrait_index != -1) return 1;

@@ -4095,6 +4095,12 @@ static void test_structure3_entry_header_boundaries(void) {
               !active_source.blocks_real_dgn_mesh_render,
               "bound original capture exposes exact opaque-state blockers without enabling a Saturn pixel or VDP1 route");
         nexus_viewport_init(&viewport);
+        viewport.last_dgn_render_receipt.ready = 1;
+        viewport.last_dgn_render_receipt.frame_hash = 123U;
+        nexus_viewport_render(&viewport, NULL);
+        CHECK(!viewport.last_dgn_render_receipt.ready &&
+              !viewport.last_dgn_render_receipt.frame_hash,
+              "an absent engine cannot retain a previous frame receipt");
         nexus_viewport_render(&viewport, &engine);
         CHECK(viewport.last_dgn_render_receipt.active_level_source_consumed &&
               viewport.last_dgn_render_receipt.active_level_source.valid &&

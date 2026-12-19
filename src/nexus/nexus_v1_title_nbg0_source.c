@@ -82,3 +82,20 @@ int nexus_v1_title_nbg0_build_palette(const uint8_t *title_bin, size_t title_siz
     memmove(palette, title_bin + 0x2326U, NEXUS_V1_TITLE_NBG0_PALETTE_BYTES);
     return 1;
 }
+
+int nexus_v1_title_build_back_table(const uint8_t *dm, size_t dm_size,
+                                    uint8_t *vram, size_t vram_size)
+{
+    uint64_t fingerprint = UINT64_C(1469598103934665603);
+    size_t i;
+    if (!dm || dm_size != 555144U || !vram || vram_size < 0x80000U) return 0;
+    for (i = 0; i < dm_size; ++i) {
+        fingerprint ^= dm[i];
+        fingerprint *= UINT64_C(1099511628211);
+    }
+    if (fingerprint != UINT64_C(0x8d82bb551f4c5b67)) return 0;
+    /* SH-2 06038c02 clears 448 stack bytes and passes them to
+     * 06084034 for the word copy to 25e7f000. */
+    memset(vram + 0x7f000U, 0, 224U * 2U);
+    return 1;
+}
