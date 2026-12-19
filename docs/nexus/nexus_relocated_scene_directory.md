@@ -754,3 +754,11 @@ using the captured texture state. The test verifies the WRAM and LEV01 hashes
 before comparison. It does not establish which generated faces produced
 individual VDP1 commands. Run `ctest -R nexus_cold_game_grid_real` with
 `FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR` and `FIRESTAFF_NEXUS_DATA_DIR` set.
+
+The native camera and ground projection also produce 24 quads matching the
+cold-boot VDP1 command corners up to cyclic rotation or reversed winding.
+Each match has the same texture address, dimensions, encoding and, for
+indexed textures, palette address. This is a geometry and descriptor
+comparison. It does not establish the command's execution order or unique
+ownership when another source face has identical geometry. Run
+`ctest -R nexus_cold_game_grid_projection` with the same evidence variables.

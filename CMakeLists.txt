@@ -76888,6 +76888,16 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_scene_vram_init_real PROPERTIES
         LABELS "nexus;scene;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
+    add_executable(test_nexus_cold_game_grid_projection
+        tests/test_nexus_cold_game_grid_projection.c)
+    target_link_libraries(test_nexus_cold_game_grid_projection PRIVATE firestaff_nexus)
+    add_test(NAME nexus_cold_game_grid_projection
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_grid_projection.py
+            $<TARGET_FILE:test_nexus_cold_game_grid_projection>)
+    set_tests_properties(nexus_cold_game_grid_projection PROPERTIES
+        LABELS "nexus;scene;projection;vdp1;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_test(NAME nexus_cold_game_grid_real
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_grid_real.py
