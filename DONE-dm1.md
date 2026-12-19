@@ -1,3 +1,10 @@
+## Modern DM1 Animated Armour study (2026-12-19)
+
+The [Animated Armour](assets-v2/creatures/modern3d/animated-armour-blender/README.md)
+study includes both swords and the four armour pieces listed for creature
+18. Blender 5.0.1 reimported the GLB with the same 20 meshes, hierarchy
+and pivots as the editable scene. Animation and engine integration remain open.
+
 ## Modern DM1 Giant Wasp study (2026-12-19)
 
 The [Giant Wasp](assets-v2/creatures/modern3d/giant-wasp-blender/README.md)
