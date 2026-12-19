@@ -4796,3 +4796,10 @@ hole over its source frame. The focused source-lock suite passed on trv2.
 The separate F31 door-ornament test now checks the same source-clipped
 horizontal positions as the viewport phase-three suite. The previously
 failing test passed on trv2 after updating its stale expectations.
+
+## CSB F31E dialog frames and titles (2026-12-19)
+
+F7072 uses the expanded G2256 frame and F7070 centers each title line
+at G7031/G7032 with a 13-pixel step. The game-source, save-medium, save
+and load dialogs now follow that layout. Synthetic raster checks passed
+on trv2. The original-media assertions compiled but have not run.

@@ -133,6 +133,31 @@ static void button(C06_Box box, const uint8_t *label, size_t label_max,
          box.bottom - 2, C15_WHITE, C00_BLACK, label, chars, pixels);
 }
 
+/* F7072 calls F7030(G2256, -2, white, darkest gray). F7070 centers
+ * each line at G7031 and advances by F7342's 13-pixel line height. */
+static void c06_dialog_frame(uint8_t *pixels)
+{
+    source_filled_box((C06_Box){60, 257, 46, 151}, 2, C15_WHITE, 12, pixels);
+}
+
+static void c06_dialog_title(const CSB_V1_FmtownsUtilityFontReceipt *font,
+                             const uint8_t *title, size_t capacity,
+                             uint8_t *pixels)
+{
+    size_t start = 0u;
+    int baseline = 69;
+    while (start < capacity && title[start]) {
+        size_t end = start;
+        while (end < capacity && title[end] && title[end] != '\n') ++end;
+        if (end > start)
+            text(font, 159 - (int)((end - start) * 6u) / 2, baseline,
+                 C15_WHITE, 12, title + start, end - start, pixels);
+        if (end == capacity || !title[end]) break;
+        start = end + 1u;
+        baseline += 13;
+    }
+}
+
 static int c06_dialog_base(const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
                            const CSB_V1_FmtownsUtilityFontReceipt *font,
                            uint8_t *pixels, size_t pixel_capacity,
@@ -145,8 +170,7 @@ static int c06_dialog_base(const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
         handoff->language != CSB_FMTOWNS_SWITCH_ENGLISH ||
         font->language != CSB_FMTOWNS_SWITCH_ENGLISH) return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_SCREEN_PIXELS);
-    filled_box((C06_Box){62, 255, 48, 149}, 2, C01_DARK_GRAY, C00_BLACK,
-               pixels);
+    c06_dialog_frame(pixels);
     return 1;
 }
 
@@ -940,8 +964,7 @@ int csb_v1_fmtowns_utility_render_game_source_dialog(
         game_source->language != CSB_FMTOWNS_SWITCH_ENGLISH ||
         game_source->variant_id != handoff->variant_id)
         return 0;
-    text(font, 95, 70, C15_WHITE, C01_DARK_GRAY, game_source->title,
-         sizeof(game_source->title), pixels);
+    c06_dialog_title(font, game_source->title, sizeof(game_source->title), pixels);
     button((C06_Box){80, 237, 88, 96}, game_source->choices, 14u, font, pixels);
     button((C06_Box){80, 237, 108, 116}, game_source->choices + 15u, 18u,
            font, pixels);
@@ -976,12 +999,16 @@ int csb_v1_fmtowns_utility_render_game_save_medium_dialog(
         return 0;
     /* %DEVICE% is filled by C06's selected F31 drive name. This route is
      * fixed to its source A: medium, not a host path or generated label. */
-    text(font, 85, 76, C15_WHITE, C01_DARK_GRAY, game_source->save_prompt,
-         24u, pixels);
-    text(font, 106, 86, C15_WHITE, C01_DARK_GRAY,
-         game_source->save_prompt + 25u, 8u, pixels);
-    text(font, 160, 86, C15_WHITE, C01_DARK_GRAY,
-         (const uint8_t *)"A:", 2u, pixels);
+    {
+        uint8_t prompt[36u];
+        if (memcmp(game_source->save_prompt + 33u, "%DEVICE%", 8u) != 0)
+            return 0;
+        memcpy(prompt, game_source->save_prompt, 33u);
+        prompt[33] = 'A';
+        prompt[34] = ':';
+        prompt[35] = 0u;
+        c06_dialog_title(font, prompt, sizeof(prompt), pixels);
+    }
     button((C06_Box){80, 148, 128, 136}, game_source->ok,
            sizeof(game_source->ok), font, pixels);
     button((C06_Box){165, 237, 128, 136}, game_source->choices + 34u, 6u,
@@ -1382,9 +1409,7 @@ int csb_v1_fmtowns_utility_render_save_dialog(
     uint8_t *pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
 {
-    static const uint8_t line1[] = "YOU MAY SAVE EITHER";
-    static const uint8_t line2[] = "THE WHOLE GAME OR THE";
-    static const uint8_t line3[] = "SELECTED CHAMPION'S PORTRAIT";
+    static const uint8_t title[] = "YOU MAY SAVE EITHER\nTHE WHOLE GAME OR THE\nSELECTED CHAMPION'S PORTRAIT";
     static const uint8_t game[] = "GAME";
     static const uint8_t portrait[] = "PORTRAIT";
     static const uint8_t cancel[] = "CANCEL";
@@ -1397,11 +1422,8 @@ int csb_v1_fmtowns_utility_render_save_dialog(
     /* CEDT001.C F7001 calls F7072 with G2254/G2261.  The dialog's text and
      * three labels are the original F31E CEDTDATA strings, rendered with
      * the verified F31 font; its button rectangles are G2261 exactly. */
-    filled_box((C06_Box){62, 255, 48, 149}, 2, C01_DARK_GRAY, C00_BLACK,
-               pixels);
-    text(font, 76, 63, C15_WHITE, C01_DARK_GRAY, line1, sizeof(line1), pixels);
-    text(font, 70, 71, C15_WHITE, C01_DARK_GRAY, line2, sizeof(line2), pixels);
-    text(font, 64, 79, C15_WHITE, C01_DARK_GRAY, line3, sizeof(line3), pixels);
+    c06_dialog_frame(pixels);
+    c06_dialog_title(font, title, sizeof(title), pixels);
     button((C06_Box){80, 148, 108, 116}, game, sizeof(game), font, pixels);
     button((C06_Box){165, 237, 108, 116}, portrait, sizeof(portrait), font,
            pixels);
@@ -1424,9 +1446,7 @@ int csb_v1_fmtowns_utility_render_load_dialog(
     uint8_t *pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
 {
-    static const uint8_t line1[] = "YOU MAY LOAD EITHER";
-    static const uint8_t line2[] = "A SAVED GAME OR";
-    static const uint8_t line3[] = "A CHAMPION PORTRAIT";
+    static const uint8_t title[] = "YOU MAY LOAD EITHER\nA SAVED GAME OR\nA CHAMPION PORTRAIT";
     static const uint8_t game[] = "GAME";
     static const uint8_t portrait[] = "PORTRAIT";
     static const uint8_t cancel[] = "CANCEL";
@@ -1438,11 +1458,8 @@ int csb_v1_fmtowns_utility_render_load_dialog(
             selected_color_index, -1, 0u, 0, pixels, pixel_capacity, &receipt)) return 0;
     /* CEDT001.C F7004 calls F7072 with G2254/G2261.  Its only difference
      * from F7001 is G7068's three original F31E text lines. */
-    filled_box((C06_Box){62, 255, 48, 149}, 2, C01_DARK_GRAY, C00_BLACK,
-               pixels);
-    text(font, 76, 63, C15_WHITE, C01_DARK_GRAY, line1, sizeof(line1), pixels);
-    text(font, 79, 71, C15_WHITE, C01_DARK_GRAY, line2, sizeof(line2), pixels);
-    text(font, 76, 79, C15_WHITE, C01_DARK_GRAY, line3, sizeof(line3), pixels);
+    c06_dialog_frame(pixels);
+    c06_dialog_title(font, title, sizeof(title), pixels);
     button((C06_Box){80, 148, 108, 116}, game, sizeof(game), font, pixels);
     button((C06_Box){165, 237, 108, 116}, portrait, sizeof(portrait), font,
            pixels);

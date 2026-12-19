@@ -5354,6 +5354,36 @@ int main(void)
                          "PLEASE PUT THE GAME SAVE\nDISK IN %DEVICE%", 41u) == 0 &&
                   memcmp(utility_game_source.ok, "OK", 3u) == 0,
               "F31E C06 source chooser and A: prompt retain their exact UTILE P3 bytes");
+        {
+            static const char *titles[2] = {
+                "LOAD WHICH SAVED GAME?", "PLEASE PUT THE GAME SAVE"
+            };
+            for (int mode = 0; mode < 2; ++mode) {
+                int rendered = mode == 0
+                    ? csb_v1_fmtowns_utility_render_game_source_dialog(
+                        &utility_handoff, &utility_game_source, &utility_font,
+                        utility_frame, sizeof(utility_frame), &utility_render)
+                    : csb_v1_fmtowns_utility_render_game_save_medium_dialog(
+                        &utility_handoff, &utility_game_source, &utility_font,
+                        utility_frame, sizeof(utility_frame), &utility_render);
+                int matches = rendered && utility_frame[44u * 320u + 58u] == 15u &&
+                    utility_frame[80u * 320u + 60u] == 15u &&
+                    utility_frame[47u * 320u + 61u] == 12u;
+                int x = 159 - (int)(strlen(titles[mode]) * 6u) / 2;
+                if (rendered) {
+                    unsigned ch = (unsigned char)titles[mode][0];
+                    for (int row = 0; row < 6; ++row) {
+                        uint8_t bits = utility_font.source_bytes[row * 70u + ch - 32u];
+                        for (int col = 0; col < 5; ++col) {
+                            uint8_t expected = bits & (0x10u >> col) ? 15u : 12u;
+                            if (utility_frame[(65u + row) * 320u + x + col] != expected)
+                                matches = 0;
+                        }
+                    }
+                }
+                CHECK(matches, "F31E F7072 frame and centered F7070 title");
+            }
+        }
     } else {
         const int game_source_open = csb_v1_fmtowns_utility_game_source_open(
             (const CSB_V1_BootProfile *)view.csbBootProfile,

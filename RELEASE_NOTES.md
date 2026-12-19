@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB F31E dialog frames and centered title baselines to F7072/F7070.
+
 - Correct CSB FM Towns English utility-button borders.
 
 - Correct CSB Atari entrance-door bounds for each opening frame.
