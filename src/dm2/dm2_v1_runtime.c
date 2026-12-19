@@ -225,6 +225,9 @@ struct DM2_V1_RuntimeState {
     int dungeon_level;
     int view_dir;
     uint32_t leader_hand_object;
+    uint16_t open_chest_object;
+    uint16_t open_chest_slots[8];
+    uint8_t open_chest_valid;
     uint32_t champion_inventory_objects[4][30];
     int session_snapshot_valid;
     DM2_V1_SessionState session_snapshot;
@@ -28957,6 +28960,12 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
      * title boundary. */
     /* A center-hit push/pull preview belongs to the old live creature and
      * must not survive the source's new-dungeon state transition. */
+    if (g_dm2_runtime.open_chest_valid)
+        (void)dm2_v1_runtime_close_open_chest();
+    g_dm2_runtime.open_chest_valid = 0u;
+    g_dm2_runtime.open_chest_object = 0xffffu;
+    for (int i = 0; i < 8; ++i)
+        g_dm2_runtime.open_chest_slots[i] = 0xffffu;
     dm2_v1_runtime_cancel_push_pull();
     memset(&g_dm2_runtime.source_push_pull_pending, 0,
            sizeof(g_dm2_runtime.source_push_pull_pending));
@@ -30166,7 +30175,9 @@ static int dm2_runtime_read_chest(uint16_t object_id,
     const DM2_V1_AssetLoader *loader;
     const uint8_t *record;
     uint16_t item, data_index = 0xffffu;
+    uint8_t seen[8192] = {0};
     uint8_t cls2 = 0xffu;
+    int count = 0;
     if (out_object_id) *out_object_id = 0xffffu;
     if (!out_items) return 0;
     for (int i = 0; i < 8; ++i) out_items[i] = 0xffffu;
@@ -30184,16 +30195,16 @@ static int dm2_runtime_read_chest(uint16_t object_id,
             loader, 0x14, cls2, 5, 0x40, &data_index) &&
             data_index != 0xffffu)) return 0;
     item = dm2_runtime_record_rd16(rt, record + 2u);
-    for (int i = 0; i < 8 && item != 0xfffeu; ++i) {
+    while (item != 0xfffeu) {
         if (item == 0xffffu ||
             !(record = dm2_v1_record_pool_address(&rt->record_pools,
                                                   (int16_t)item))) return 0;
-        for (int j = 0; j < i; ++j)
-            if (out_items[j] == item) return 0;
-        out_items[i] = item;
+        if (seen[item >> 3] & (uint8_t)(1u << (item & 7u))) return 0;
+        seen[item >> 3] |= (uint8_t)(1u << (item & 7u));
+        if (count < 8) out_items[count] = item;
+        ++count;
         item = dm2_runtime_record_rd16(rt, record);
     }
-    if (item != 0xfffeu) return 0;
     if (out_object_id) *out_object_id = object_id;
     return 1;
 }
@@ -30224,6 +30235,82 @@ int dm2_v1_runtime_get_active_hand_chest(uint16_t *out_object_id,
     return dm2_runtime_read_chest(
         (uint16_t)rt->source_party.hero[hero].item[hand],
         out_object_id, out_items);
+}
+
+int dm2_v1_runtime_get_open_chest(uint16_t *out_object_id,
+                                  uint16_t out_items[8])
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (out_object_id) *out_object_id = 0xffffu;
+    if (out_items) for (int i = 0; i < 8; ++i) out_items[i] = 0xffffu;
+    if (!rt->open_chest_valid || !out_items) return 0;
+    if (out_object_id) *out_object_id = rt->open_chest_object;
+    memcpy(out_items, rt->open_chest_slots, sizeof(rt->open_chest_slots));
+    return 1;
+}
+
+int dm2_v1_runtime_open_active_hand_chest(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_RecordPoolSet before;
+    uint16_t owner, slots[8];
+    uint8_t *chest;
+    int16_t head;
+    if (!dm2_v1_runtime_get_active_hand_chest(&owner, slots)) return 0;
+    if (rt->open_chest_valid) {
+        if (rt->open_chest_object == owner) return 1;
+        if (!dm2_v1_runtime_close_open_chest()) return 0;
+    }
+    if (
+        !(chest = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                  (int16_t)owner))) return 0;
+    memset(&before, 0, sizeof(before));
+    if (!dm2_v1_record_pool_set_clone(&before, &rt->record_pools)) return 0;
+    head = (int16_t)dm2_runtime_record_rd16(rt, chest + 2);
+    for (int i = 0; i < 8 && slots[i] != 0xffffu; ++i) {
+        if (!dm2_v1_record_pool_cut_from_list(&rt->record_pools, &head,
+                                               (int16_t)slots[i])) goto rollback;
+        dm2_runtime_record_wr16(rt, chest + 2, (uint16_t)head);
+    }
+    rt->open_chest_object = owner;
+    memcpy(rt->open_chest_slots, slots, sizeof(slots));
+    rt->open_chest_valid = 1u;
+    dm2_v1_record_pool_set_free(&before);
+    return 1;
+rollback:
+    dm2_v1_record_pool_set_free(&rt->record_pools);
+    rt->record_pools = before;
+    return 0;
+}
+
+int dm2_v1_runtime_close_open_chest(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_RecordPoolSet before;
+    uint8_t *chest;
+    int16_t head;
+    if (!rt->open_chest_valid ||
+        !(chest = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                        (int16_t)rt->open_chest_object))) return 0;
+    memset(&before, 0, sizeof(before));
+    if (!dm2_v1_record_pool_set_clone(&before, &rt->record_pools)) return 0;
+    head = (int16_t)dm2_runtime_record_rd16(rt, chest + 2);
+    for (int i = 0; i < 8; ++i) {
+        uint16_t item = rt->open_chest_slots[i];
+        if (item == 0xffffu) continue;
+        if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &head,
+                                                (int16_t)item)) goto rollback;
+        dm2_runtime_record_wr16(rt, chest + 2, (uint16_t)head);
+    }
+    rt->open_chest_valid = 0u;
+    rt->open_chest_object = 0xffffu;
+    for (int i = 0; i < 8; ++i) rt->open_chest_slots[i] = 0xffffu;
+    dm2_v1_record_pool_set_free(&before);
+    return 1;
+rollback:
+    dm2_v1_record_pool_set_free(&rt->record_pools);
+    rt->record_pools = before;
+    return 0;
 }
 
 int dm2_v1_runtime_get_eye_held_chest_icon_source(

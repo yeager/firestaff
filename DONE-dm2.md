@@ -2019,5 +2019,10 @@ The runtime reads a DB9 chest from the selected hero's equipped action hand,
 separately from the cursor preview. An original DOS backup test moves the
 known chest to an action hand in memory, activates it and checks the owner,
 one child and moneybox rejection. The original archive is unchanged. This
-proves owner selection and a read-only chain receipt, not the right-panel
-rendering, detached slots, click transfer or persistence.
+proves owner selection and a read-only chain receipt. Explicit runtime
+open/close APIs now detach at most eight children into slots and reattach
+them after any retained DB9 tail, with record-pool rollback on failure. The
+authentic one-child chain and a nine-child in-memory extension of the DOS
+save pass focused tests; the original archive stays unchanged. Production
+panel activation, rendering, click transfer, save/reload and byte-for-byte
+record-pool equivalence remain unverified.

@@ -4274,8 +4274,12 @@ reattach, slot clicks 38..45, save/reload and full composition remain open.
 from the selected hero's equipped action hand, independently of the cursor
 preview. `dm2_v1_dos_action_chest_real_media` moves the authenticated DB9
 chest only in an in-memory resumed session, activates that hand, verifies
-its child chain and rejects a moneybox. Detach/reattach and right-panel
-rendering/input remain open; the receipt alone is not playable chest access.
+its child chain and rejects a moneybox. Explicit runtime open/close APIs now
+detach up to eight children from the resumed session pool and append them
+after any retained tail on close. The authentic one-child and a separate
+in-memory nine-child fixture pass. Production panel activation, rendering,
+slot clicks, save/reload and non-DOS behavior remain open; these explicit
+APIs alone are not playable chest access.
 
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,
