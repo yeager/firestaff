@@ -1,3 +1,10 @@
+## CSB Atari original title sound timing (2026-12-19)
+
+The original ANIMATE.SCR trace places its first two sound cues at VBlanks
+1701 and 1722. F0436 waits eight VBlanks per fade. The corrected original
+expectations passed with local media, and the synthetic sound test passed
+on trv2. Both cues still overlap in the source timeline.
+
 ## CSB empty portrait disks and Atari spell rows (2026-12-19)
 
 F31's file picker now permits an empty portrait disk so New Disk and Cancel
