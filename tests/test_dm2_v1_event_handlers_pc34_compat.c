@@ -329,6 +329,101 @@ static void test_push_pull_rigid_body_null_safety(void)
     printf("test_push_pull_rigid_body_null_safety OK\n");
 }
 
+typedef struct {
+    int move_calls;
+    int16_t record;
+    int16_t from_x, from_y, to_x, to_y;
+    int16_t turn_mode;
+    int blocked;
+} PushPullProbe;
+
+static int push_pull_is_tile_blocked(void *ctx, int16_t x, int16_t y)
+{
+    PushPullProbe *probe = (PushPullProbe *)ctx;
+    (void)x;
+    (void)y;
+    return probe->blocked;
+}
+
+static int16_t push_pull_get_tile_record(void *ctx, int16_t x, int16_t y)
+{
+    (void)ctx;
+    (void)x;
+    (void)y;
+    return 0x1200;
+}
+
+static void push_pull_move_record(void *ctx, int32_t record,
+                                  int16_t from_x, int16_t from_y,
+                                  int16_t to_x, int16_t to_y)
+{
+    PushPullProbe *probe = (PushPullProbe *)ctx;
+    ++probe->move_calls;
+    probe->record = (int16_t)record;
+    probe->from_x = from_x;
+    probe->from_y = from_y;
+    probe->to_x = to_x;
+    probe->to_y = to_y;
+}
+
+static void test_push_pull_rigid_body_source_mapping(void)
+{
+    static const int16_t dx[4] = {0, 1, 0, -1};
+    static const int16_t dy[4] = {-1, 0, 1, 0};
+    static const int16_t direction_offset[6] = {0, 1, 2, 2, 2, -1};
+    static const int16_t expected_command[6] = {3, 3, 4, 5, 6, 3};
+    static const int16_t expected_turn[6] = {0, 2, 1, 0, 2, 1};
+
+    for (int facing = 0; facing < 4; ++facing) {
+      for (int arrow = 0; arrow < 6; ++arrow) {
+        PushPullProbe probe = {0};
+        DM2_V1_PushPullRigidBodyCallbacks callbacks;
+        DM2_V1_PushPullRigidBodyReceipt receipt;
+        int push_dir = (facing + direction_offset[arrow] + 4) & 3;
+        int front_x = 10 + dx[facing];
+        int front_y = 10 + dy[facing];
+        memset(&callbacks, 0, sizeof(callbacks));
+        callbacks.party_x = 10;
+        callbacks.party_y = 10;
+        callbacks.party_dir = (int16_t)facing;
+        callbacks.dx_table = dx;
+        callbacks.dy_table = dy;
+        callbacks.is_tile_blocked = push_pull_is_tile_blocked;
+        callbacks.get_tile_record = push_pull_get_tile_record;
+        callbacks.move_record = push_pull_move_record;
+        callbacks.v1e0538 = &probe.turn_mode;
+        dm2_v1_push_pull_rigid_body((int16_t)arrow, &callbacks, &probe,
+                                    &receipt);
+        assert(receipt.handled && receipt.pushed);
+        assert(receipt.push_direction == push_dir);
+        assert(receipt.movement_command == expected_command[arrow]);
+        assert(receipt.turn_mode == expected_turn[arrow]);
+        assert(probe.turn_mode == expected_turn[arrow]);
+        assert(probe.move_calls == 1 && probe.record == 0x1200);
+        assert(probe.from_x == front_x && probe.from_y == front_y);
+        assert(probe.to_x == front_x + dx[push_dir]);
+        assert(probe.to_y == front_y + dy[push_dir]);
+      }
+    }
+
+    {
+        PushPullProbe probe = {0};
+        DM2_V1_PushPullRigidBodyCallbacks callbacks;
+        DM2_V1_PushPullRigidBodyReceipt receipt;
+        memset(&callbacks, 0, sizeof(callbacks));
+        callbacks.party_dir = 0;
+        callbacks.dx_table = dx;
+        callbacks.dy_table = dy;
+        callbacks.is_tile_blocked = push_pull_is_tile_blocked;
+        callbacks.get_tile_record = push_pull_get_tile_record;
+        callbacks.move_record = push_pull_move_record;
+        probe.blocked = 1;
+        dm2_v1_push_pull_rigid_body(0, &callbacks, &probe, &receipt);
+        assert(!receipt.handled && probe.move_calls == 0);
+    }
+    printf("test_push_pull_rigid_body_source_mapping OK\n");
+}
+
 static void test_player_testing_wall_null_safety(void)
 {
     DM2_V1_PlayerTestingWallReceipt receipt;
@@ -672,6 +767,7 @@ int main(void)
     test_click_magical_map_rune_requires_mp_accessors();
     test_click_inventory_eye();
     test_push_pull_rigid_body_null_safety();
+    test_push_pull_rigid_body_source_mapping();
     test_player_testing_wall_null_safety();
     test_proceed_command_slot_no_active_hero();
     test_events_5bfb_sound_dispatch();

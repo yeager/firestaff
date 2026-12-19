@@ -1253,6 +1253,7 @@ void dm2_v1_push_pull_rigid_body(
     DM2_V1_PushPullRigidBodyReceipt r;
     int16_t push_dir;
     int16_t mode;
+    int16_t movement_command;
     int16_t target_x, target_y;
 
     memset(&r, 0, sizeof(r));
@@ -1273,26 +1274,32 @@ void dm2_v1_push_pull_rigid_body(
     switch (direction_param) {
     case 0:
         push_dir = cb->party_dir;
+        movement_command = 3;
         mode = 0;
         break;
     case 1:
         push_dir = (cb->party_dir + 1) & 3;
+        movement_command = 3;
         mode = 2;
         break;
     case 2:
         push_dir = (cb->party_dir + 2) & 3;
+        movement_command = 4;
         mode = 1;
         break;
     case 3:
         push_dir = (cb->party_dir + 2) & 3;
+        movement_command = 5;
         mode = 0;
         break;
     case 4:
         push_dir = (cb->party_dir + 2) & 3;
+        movement_command = 6;
         mode = 2;
         break;
     case 5:
         push_dir = (cb->party_dir - 1) & 3;
+        movement_command = 3;
         mode = 1;
         break;
     default:
@@ -1338,6 +1345,8 @@ void dm2_v1_push_pull_rigid_body(
     r.pushed = 1;
     r.target_x = dest_x;
     r.target_y = dest_y;
+    r.push_direction = push_dir;
+    r.movement_command = movement_command;
     r.turn_mode = mode;
     if (receipt) *receipt = r;
 }
