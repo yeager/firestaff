@@ -1012,3 +1012,8 @@ scanline changes remain open.
 2026-12-19: Configuration option clicks now use the same two-dimensional
 sprite bounds as the retail renderer. Tests cover each option's horizontal
 and vertical edges. Row selection outside the option sprites remains available.
+
+2026-12-19: Muting Nexus music now stops an active or paused host CD
+transport. Resume respects mute and preserves the paused state on callback
+failure. The runtime receipt test covers these transitions. Retail CDDA
+playback and stereo routing remain unverified.
