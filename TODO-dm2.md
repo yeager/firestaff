@@ -1,3 +1,28 @@
+2026-12-19 DM2 new-game map ownership: Amiga NEW GAME had a world candidate
+without an SKSAVE mutable-map owner. Runtime incorrectly treated any candidate
+as saved tile data, so pit and stair movement looked up tiles in an empty map
+and failed with `NO_TARGET_TILE`. Saved-map selection now requires a valid
+SKSAVE map owner; NEW GAME continues reading the mounted dungeon map. Verified
+with the authentic Amiga NEW GAME transition test (including open pit, stairs,
+creature movement and DB1 route), DOS pit runtime real-media test and DOS
+SKSAVE archive Resume real-media test. These checks cover the reported owner
+selection regression; broader platform and gameplay parity remains open.
+
+2026-12-19 DM2 mobile creature goal handoff: the production
+`dm2_runtime_ccm_ai_goal` previously accepted only strategies marked static,
+discarding the source selector's successful mobile `CREATURE_GO_THERE`
+branch even though its callback had already queued the normal
+`MOVE_RECORD_TO` timer and written `WALK_NOW`. Runtime now preserves and
+admits that successful mobile handoff; unsuccessful mobile paths and missing
+XACT callbacks still fail closed. The focused strategy regression verifies
+that the admitted mobile branch keeps command `0x01` and bypasses XACT. The
+authentic Amiga new-game test reported 36 dynamic path admissions, 39 move
+timer queues, 39 timer consumptions and 28 successful moves. That full test
+still exits failing on its separate open-pit and stairs transition checks;
+this evidence closes only the mobile-goal handoff path, not complete Amiga
+movement parity. Source: SKProject `c_ai.cpp::DM2_14cd_09e2` and
+`c_creature.cpp::MOVE_RECORD_TO`.
+
 2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now
 requires a valid source damage-calculation receipt before it classifies the
 attack as a miss. Runtime had returned early on a declined CAII event before
@@ -118,10 +143,12 @@ does not treat mode flag `0x40` as an idle/static creature. For mode index 31,
 the merchant's selected `p1d4be8` table is neither special pointer
 `u1d439d` nor `u1d4396`; with flag `0x40`, the source jumps to `L_fin`, runs
 `DM2_14cd_0684`, then enters the `DECIDE_NEXT_XACT`/`PROCEED_XACT` loop.
-Firestaff `dm2_v1_creature_strategy_select()` currently recognizes that flag
-as `is_static` and writes command zero without entering the loop. This is a
-confirmed production parity gap, and explains why adding XACT 82 alone would
-not restore merchant trading. The remaining port must connect the selected
+Firestaff `dm2_v1_creature_strategy_select()` recognizes that flag as
+`is_static`. It previously wrote command zero without entering the loop; a
+focused correction now rejects merchant mode 31 with fail-closed reason 5
+before changing CAII byte `0x1a`. The existing XACT callback does not include
+the required preceding action-table selection, so it is intentionally not
+called. The remaining port must connect the selected
 mode's behavior table, action-table selection, path/target callbacks, and XACT
 loop against the live creature record and CAII slot; the selected XACT opcode
 still depends on that source state and has not been proved. References:

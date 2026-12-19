@@ -1381,10 +1381,20 @@ static int dm2_runtime_magic_map_floor_root_summary(
 static const DM2_V1_GameLoadRuntimeSessionCandidate *dm2_runtime_map_candidate(
     const DM2_V1_RuntimeState *rt)
 {
+    const DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
     if (!rt->boot->source_game_load_session_ready) return NULL;
     if (rt->boot->game_load_runtime_session_candidate)
-        return rt->boot->game_load_runtime_session_candidate;
-    return rt->game_load_candidate;
+        candidate = rt->boot->game_load_runtime_session_candidate;
+    else
+        candidate = rt->game_load_candidate;
+    /* A committed NEW GAME has a private world candidate, but it does not
+     * replace the mounted dungeon's tile owner. Only Resume installs the
+     * independent mutable SKSAVE map owner; treating any candidate pointer
+     * as saved tiles made fresh Amiga map moves fail with NO_TARGET_TILE. */
+    if (!candidate || !candidate->sksave_map_owner_valid ||
+        !candidate->sksave_map_owner.valid)
+        return NULL;
+    return candidate;
 }
 
 /* SKULLWIN/c_savegame.cpp::DM2_READ_DUNGEON_STRUCTURE loads the saved
@@ -9501,10 +9511,16 @@ static int dm2_runtime_ccm_ai_goal(
             goal->record_handle, creature_type, goal->x, goal->y,
             game_tick, dm2_runtime_ccm_go_there, goal, NULL, NULL,
             &strategy) ||
-        !strategy.valid || strategy.is_static != 1 ||
-        strategy.final_command < 0) {
+        !strategy.valid || strategy.final_command < 0 ||
+        (!strategy.is_static && strategy.go_there_result == 0)) {
         return 0;
     }
+    /* A successful mobile go_there callback has already queued the source
+     * MOVE_RECORD_TO timer and selected WALK_NOW in slot[0x1a]. The selector
+     * returns early on that branch; preserve the command it wrote. Static
+     * strategies still return their own command below. */
+    if (!strategy.is_static)
+        return strategy.go_there_result != 0;
     slot[0x1a] = (uint8_t)strategy.final_command;
     return 1;
 }
