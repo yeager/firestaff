@@ -30,16 +30,24 @@ For an admitted attack, the source computes player attack strength, then draws
 by CMDSTR `argw2` (WIELD field 11) and shifts right five bits. It then draws
 two `RAND() & 0x1f` values in order: subtract `ArmorClass + 2 * map_difficulty
 + first_roll`, then add the second roll. A raw result of one or less enters a
-separate low-damage fallback branch. Otherwise the source applies a further
-random damage reduction, a skill-level check against `RAND() & 0x3f`, optional
-weapon poison and resistance, then computes skill experience from the resulting
-damage.
+separate fallback: `RANDDIR() == 0` skips damage; otherwise the source starts
+from `RANDDIR() + 1`, adds `RAND() & 0xf` to the low raw result, conditionally
+checks `RANDBIT()`, and may add two more direction draws plus another four-bit
+roll. The accepted damage path then halves its accumulator, adds
+`RAND16(accumulator)` and `RANDDIR()`, adds another `RAND16(accumulator)`,
+shifts right two, and adds `RANDDIR() + 1`. If the selected skill level exceeds
+`RAND() & 0x3f`, the result becomes `2 * damage + 10`. Weapon poison and
+resistance follow; skill experience is calculated from the post-poison result.
+Even the skipped damage path still reaches the creature attack call with zero
+damage and consumes the miss stamina adjustment. The success path consumes a
+different stamina adjustment after experience is awarded.
 
 `src/dm2/dm2_v1_runtime.c` now supplies the source strength roll and both
 damage rolls in that order. `src/dm2/dm2_v1_combat_damage_pc34_compat.c`
-calculates the matching pre-fallback result. Its low-damage fallback, final
-random reduction, random skill bonus, and source stamina branches are still
-incomplete; receipt and helper tests do not establish full WIELD parity.
+calculates the matching pre-fallback result. The low-damage fallback, final
+random reduction, random skill bonus, source stamina branches, and final
+creature-flag damage shift are still incomplete; receipt and helper tests do
+not establish full WIELD parity.
 The available DOS SKSave1 runtime fixture continues to verify a genuine miss
 only. A successful original-media hit, creature HP change and XP mutation
 remain unverified.
