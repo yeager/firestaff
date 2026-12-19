@@ -5043,3 +5043,10 @@ The animation inspection parser now rejects palette indices outside the
 indices 15, 16 and 255. The focused test passed on trv2, and the local
 TITLE, STORY and ENDING original-media probes passed. Interactive playback
 was not measured in this check.
+
+## CSB native F0171 wall ornament selection (2026-12-19)
+
+The viewport wall-face callback now uses the 16-bit source arithmetic for
+Amiga and Atari, retaining the 32-bit F31 path. A focused test on trv2
+passed for eight variants, four directions and three visible faces.
+Original runtime wall captures remain unverified.

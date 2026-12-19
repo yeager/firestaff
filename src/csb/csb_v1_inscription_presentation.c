@@ -1,4 +1,5 @@
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v1_f0169_native.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "redmcsb_f0952_japanese_print_pc34_compat.h"
 
@@ -2398,6 +2399,35 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
                      DM1_V1_SQUARE_ASPECT_FRONT_WALL_ORNAMENT_PC34]; break;
         default: selected_ordinal = aspects[
                      DM1_V1_SQUARE_ASPECT_LEFT_WALL_ORNAMENT_PC34]; break;
+        }
+        /* ReDMCSB DUNGEON.C F0171 (lines 2437-2462) calls F0170
+         * separately for each face. Aztec and Megamax
+         * evaluate F0169 with 16-bit unsigned int intermediates. The
+         * shared PC helper above uses 32-bit intermediates for F31. */
+        if (runtime->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+            runtime->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            runtime->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+            runtime->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+            runtime->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            runtime->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            const int count = dungeon->map_random_wall_ornament_count[
+                runtime->current_level];
+            const int allowed = raw_square & wall_flag_by_direction[wall_cell];
+            const int source_y = (map_y + 1) * (wall_cell + 1);
+            const unsigned index = csb_v1_f0169_native_index(
+                (uint16_t)(2000 + map_x * 32 + source_y),
+                (uint16_t)(3000 + runtime->current_level * 64 +
+                    dungeon->level_widths[runtime->current_level] +
+                    dungeon->level_heights[runtime->current_level]),
+                dungeon->ornament_random_seed, 1);
+            selected_ordinal = allowed && index < (unsigned)count
+                ? (int)index + 1 : 0;
+            if ((map_x < 0 || map_y < 0 ||
+                 map_x >= dungeon->level_widths[runtime->current_level] ||
+                 map_y >= dungeon->level_heights[runtime->current_level]) &&
+                dm1_v1_dungeon_is_wall_ornament_an_alcove_pc34(
+                    selected_ordinal - 1, alcove_local_indices, alcove_count))
+                selected_ordinal = 0;
         }
         if (selected_ordinal <= 0 || selected_ordinal >
             dungeon->map_wall_ornament_count[runtime->current_level]) {

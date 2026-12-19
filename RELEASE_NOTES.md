@@ -9238,3 +9238,4 @@ does not switch to a neighboring copy.
 - Preserve and wrap F31J message rows, and render source Japanese glyphs with transparent inscription backgrounds.
 
 - CSB: reject out-of-range FM Towns animation palette indices in the inspection parser.
+- CSB: select wall ornaments with the native Amiga and Atari arithmetic widths.
