@@ -11,6 +11,12 @@ bool theron_v1_host_pointer_presented_point(int x,int y,int width,int height,
     return true;
 }
 
+bool theron_v1_host_pointer_world_mode(const uint8_t *ram,size_t size,
+    bool sprite_owner_active)
+{
+    return ram && size==8192u && sprite_owner_active && !ram[0x90d];
+}
+
 TheronV1HostPointerCursor theron_v1_host_pointer_cursor(
     const uint8_t *ram,size_t size,bool jp,bool sprite_owner_active)
 {

@@ -72734,6 +72734,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
     endif()
     add_test(NAME theron_v1_host_pointer_pad COMMAND test_theron_v1_host_pointer_pad)
     set_tests_properties(theron_v1_host_pointer_pad PROPERTIES LABELS "theron")
+    add_test(NAME theron_v1_host_world_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_host_world_source.py")
+    set_tests_properties(theron_v1_host_world_source PROPERTIES
+        LABELS "theron" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_syscard_vector_install_bios COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_vector_install_bios.py")
     set_tests_properties(theron_v1_syscard_vector_install_bios PROPERTIES

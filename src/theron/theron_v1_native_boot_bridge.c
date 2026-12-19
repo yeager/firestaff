@@ -954,6 +954,16 @@ bool theron_v1_native_boot_bridge_snapshot(const TheronV1NativeBootBridge *b,
     return out->cpu_valid || out->phase_valid;
 }
 
+bool theron_v1_native_boot_bridge_world_mode(const TheronV1NativeBootBridge *b)
+{
+    if (!b || b->failed || b->boundary || b->phase!=BOOT_GAME ||
+        !b->game.sprite_source.ready ||
+        b->game.sprite.host!=&b->stage.runtime.host ||
+        b->stage.runtime.pad.mouse_clock) return false;
+    const TheronV1SceneColdBusStorage *storage=&b->stage.runtime.host.bus.storage;
+    return theron_v1_host_pointer_world_mode(storage->main_ram,storage->main_size,true);
+}
+
 TheronV1HostPointerCursor theron_v1_native_boot_bridge_cursor(const TheronV1NativeBootBridge *b)
 {
     if (!b || b->failed || b->boundary || b->phase!=BOOT_GAME ||

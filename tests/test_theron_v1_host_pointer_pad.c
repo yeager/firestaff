@@ -24,6 +24,10 @@ static void check_cursor(void)
      * Source X is $2E3A, Y is $2E7A. */
     ram[0xe3a]=0xf2; ram[0xe7a]=0x62;
     TheronV1HostPointerCursor c=theron_v1_host_pointer_cursor(ram,sizeof ram,true,true);
+    assert(theron_v1_host_pointer_world_mode(ram,sizeof ram,true));
+    assert(!theron_v1_host_pointer_world_mode(ram,sizeof ram,false));
+    assert(!theron_v1_host_pointer_world_mode(ram,sizeof ram-1,true));
+    assert(!theron_v1_host_pointer_world_mode(NULL,sizeof ram,true));
     assert(!c.valid && c.x==242 && c.y==98); /* outside mode zero */
     ram[0xe3a]=0x78; ram[0xe7a]=0xb6;
     c=theron_v1_host_pointer_cursor(ram,sizeof ram,true,true);
@@ -34,8 +38,10 @@ static void check_cursor(void)
     assert(!theron_v1_host_pointer_cursor(ram,sizeof ram,true,false).valid);
     assert(!theron_v1_host_pointer_cursor(ram,sizeof ram-1,true,true).valid);
     ram[0x90d]=1;
+    assert(!theron_v1_host_pointer_world_mode(ram,sizeof ram,true));
     assert(!theron_v1_host_pointer_cursor(ram,sizeof ram,true,true).valid);
     ram[0x90d]=0; ram[0x922]=1;
+    assert(theron_v1_host_pointer_world_mode(ram,sizeof ram,true));
     assert(!theron_v1_host_pointer_cursor(ram,sizeof ram,true,true).valid);
     memset(ram,0,sizeof ram);
     ram[0xe3b]=0x34; ram[0xe7b]=0x44;

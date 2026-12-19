@@ -108,6 +108,7 @@ TheronV1NativeColdStage2 *theron_v1_native_boot_bridge_stage(TheronV1NativeBootB
 TheronV1ScenePhysicalPad *theron_v1_native_boot_bridge_pad(TheronV1NativeBootBridge *);
 /* Read-only cursor projection, available only after the authenticated sprite
  * owner has begun on this live game bus. */
+bool theron_v1_native_boot_bridge_world_mode(const TheronV1NativeBootBridge *);
 TheronV1HostPointerCursor theron_v1_native_boot_bridge_cursor(const TheronV1NativeBootBridge *);
 /* A recognized inventory mode returns true even if its live table cannot
  * be read. In that case valid is false and pointer clicks must be blocked.

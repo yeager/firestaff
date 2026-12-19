@@ -22,6 +22,12 @@ typedef struct {
  * The sprite callback adds the hardware's $20/$40 SAT offsets.
  * US sprite arrays are one byte higher. $290D/$2922 gate the bounded mode.
  * RAM is the 8192-byte physical BaseRAM, not a logical CPU address space. */
+/* Mode zero still owns the world cursor while the source hides it or
+ * clamps it outside the steerable region. Never reinterpret that state
+ * as a direct button press.
+ */
+bool theron_v1_host_pointer_world_mode(const uint8_t *ram,size_t size,
+    bool sprite_owner_active);
 TheronV1HostPointerCursor theron_v1_host_pointer_cursor(
     const uint8_t *ram,size_t size,bool jp,bool sprite_owner_active);
 

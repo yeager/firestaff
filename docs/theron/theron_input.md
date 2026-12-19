@@ -156,6 +156,11 @@ do not establish behavior in the current native frontend.
   precedence, and a pending click is blocked if the inventory mode changes.
   The original-media tests cover JP and US table decoding and latch guards.
   Full SDL inventory interaction and artwork-sized hotspots remain unverified.
+- World mode retains ownership when the source hides the cursor or moves
+  it outside the steerable region. Pointer clicks are blocked in that state
+  until release. The original JP and US direction tables are checked across
+  all eight directions and four movement phases. Full SDL world interaction
+  remains unverified.
 - DM1-like mouse parity remains open: Theron's native dungeon view does not
   yet draw its original cursor, and general world-space clicks remain
   unverified. The `$D515/$D588` interval candidate must be joined

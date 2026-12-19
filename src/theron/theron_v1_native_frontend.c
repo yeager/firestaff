@@ -442,6 +442,9 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
     bool buttons=port && !(port->select&1u);
     TheronV1HostInventoryView inventory;
     bool inventory_mode=theron_v1_native_boot_bridge_inventory(s->bridge,&inventory);
+    bool world_mode=theron_v1_native_boot_bridge_world_mode(s->bridge);
+    bool world_cursor_unavailable=world_mode && !cursor.valid;
+    if (world_cursor_unavailable) block_pointer_target(s);
     /* A click belongs to the source mode in which it was pressed. A mode
      * transition before the next pad read must not turn it into a direct
      * click or a selection in a different inventory table. */
@@ -449,7 +452,8 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
         inventory_mode,inventory.mode))
         block_pointer_target(s);
     uint8_t physical=(uint8_t)(held|s->key_pending);
-    uint8_t value=inventory_mode ? sample_inventory_pad(s,&inventory,physical,buttons) :
+    uint8_t value=world_cursor_unavailable ? physical :
+        inventory_mode ? sample_inventory_pad(s,&inventory,physical,buttons) :
         sample_pointer_pad_read(s,physical,cursor,buttons);
     if (s->debug_input) {
         unsigned kind=buttons ? 0u : 1u;
@@ -500,9 +504,12 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
      * move and click may precede the next physical pad read. */
     TheronV1HostInventoryView inventory;
     bool inventory_mode=theron_v1_native_boot_bridge_inventory(s->bridge,&inventory);
-    if (s->viewport && s->viewport->native_vdc_frame_ready &&
-        (inventory_mode || theron_v1_native_boot_bridge_cursor(s->bridge).valid) &&
-        !pointer_target_supported(s,x,y)) {
+    bool world_mode=theron_v1_native_boot_bridge_world_mode(s->bridge);
+    bool world_cursor_unavailable=world_mode &&
+        !theron_v1_native_boot_bridge_cursor(s->bridge).valid;
+    if (world_cursor_unavailable || (s->viewport && s->viewport->native_vdc_frame_ready &&
+        (inventory_mode || world_mode || theron_v1_native_boot_bridge_cursor(s->bridge).valid) &&
+        !pointer_target_supported(s,x,y))) {
         s->pointer_seen=true; s->pointer_x=x; s->pointer_y=y;
         s->pointer_left=left; s->pointer_right=right;
         block_pointer_target(s);
