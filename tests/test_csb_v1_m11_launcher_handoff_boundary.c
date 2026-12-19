@@ -2893,7 +2893,7 @@ static void expect_atari_f0349_empty_hand_route(M11_GameViewState *view)
     if (profile && profile->graphics_path[0] &&
         csb_v1_csbwin_layout_0232_read_graphics_dat(
             profile->graphics_path, &layout) && layout.valid) {
-        center_x = 48 + (layout.mouth_box.x1 + layout.mouth_box.x2) / 2;
+        center_x = (layout.mouth_box.x1 + layout.mouth_box.x2) / 2;
         center_y = 33 + (layout.mouth_box.y1 + layout.mouth_box.y2) / 2;
     }
     expect_true(view && view->inventoryPanelActive &&
