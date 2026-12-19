@@ -52,7 +52,6 @@ for exclusion in (
     r"nexus_v1_screen_text\\.c$",
     r"nexus_v1_rasterizer\\.c$",
     r"nexus_v1_item_ibs\\.c$",
-    r"nexus_v1_title_cg\\.c$",
     r"nexus_v1_warning_dgt2_m11_presentation\\.c$",
     r"nexus_v1_warning_dgt2_resource_corpus\\.c$",
     r"nexus_v1_mns\\.c$",
@@ -66,6 +65,21 @@ for exclusion in (
 ):
     if f'EXCLUDE REGEX "{exclusion}"' not in body:
         fail(f"missing production exclusion: {exclusion}")
+
+# The title scene uploads the hash-verified original TITLE.CG member into
+# source VRAM. Keep that uploader in the retail library, but compile its
+# standalone host RGBA tile renderer only into explicit probes.
+title_cg = (ROOT / "src/nexus/nexus_v1_title_cg.c").read_text(encoding="utf-8")
+if 'file(GLOB NEXUS_SOURCES CONFIGURE_DEPENDS "src/nexus/nexus_v1_*.c")' not in text:
+    fail("NEXUS_SOURCES no longer admits source-matched Nexus modules")
+title_cg_exclusion = r"nexus_v1_title_cg\\.c$"
+if f'EXCLUDE REGEX "{title_cg_exclusion}"' in body:
+    fail("source-hash-gated TITLE.CG upload was excluded from NEXUS_SOURCES")
+if "nexus_v1_title_cg_upload" not in title_cg or "0xe512247083f14d30" not in title_cg:
+    fail("production TITLE.CG upload lost its canonical source fingerprint")
+if "#ifndef FIRESTAFF_NEXUS_PRODUCTION" not in title_cg or \
+        "nexus_v1_title_cg_render_tile" not in title_cg:
+    fail("host RGBA TITLE.CG tile renderer is not isolated from production")
 
 # Source-hash-gated scene face materialization calls the bounded DGN decoder
 # from the production scene adapter. Keep that implementation in the retail

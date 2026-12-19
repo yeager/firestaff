@@ -25,6 +25,7 @@ int nexus_v1_title_cg_decode(const uint8_t *data, int data_size,
     return 1;
 }
 
+#ifndef FIRESTAFF_NEXUS_PRODUCTION
 int nexus_v1_title_cg_render_tile(const uint8_t *data, int data_size,
                                    int tile_index,
                                    const uint32_t palette[16],
@@ -44,6 +45,7 @@ int nexus_v1_title_cg_render_tile(const uint8_t *data, int data_size,
     }
     return 1;
 }
+#endif /* !FIRESTAFF_NEXUS_PRODUCTION */
 
 int nexus_v1_title_cg_upload(const uint8_t *source, size_t source_size,
                              uint8_t *vram, size_t vram_size)

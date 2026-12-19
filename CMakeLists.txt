@@ -8103,9 +8103,11 @@ list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_screen_text\\.c$")
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_rasterizer\\.c$")
 # The shared Ymir integer stepper serves the source-bound scene raster adapter.
 # Capture entry points remain diagnostic and do not authorize presentation.
-# ITEM.IBS and TITLE.CG decoders retain source-format bytes, but their RGBA
-# writers are host presentation helpers without authenticated Saturn VDP1/VDP2
-# ownership. Keep both sources in their explicit receipt probes only.
+# ITEM.IBS RGBA rendering is a host presentation helper without authenticated
+# Saturn VDP1/VDP2 ownership, so retain it only in its explicit receipt probe.
+# TITLE.CG is different: the source-hash-gated byte upload is part of the title
+# scene's source VRAM transaction. Its optional RGBA tile renderer is compiled
+# out of the retail library by FIRESTAFF_NEXUS_PRODUCTION.
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_item_ibs\\.c$")
 # Item-use, container, shop-object and fountain implementations are studies:
 # their caller-supplied mutations have no authenticated Saturn producer or
