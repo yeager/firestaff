@@ -497,6 +497,37 @@ done:
     return ok;
 }
 
+/* Compare only the joined command subset against the authenticated framebuffer.
+ * The other draws are absent, so these lower bounds guard the partial replay
+ * without asserting complete scene parity. */
+static int compare_partial_frame(const Nexus_V1_Vdp1RgbaCaptureFramebuffer *rgba,
+                                 const Blob *fbs)
+{
+    size_t opaque = 0, exact = 0, alpha = 0;
+    int x, y;
+    if (!rgba || !fbs || !fbs->data || fbs->size != 0x80000U) return 0;
+    for (y = 0; y < NEXUS_FB_H; ++y) {
+        for (x = 0; x < NEXUS_FB_W; ++x) {
+            uint32_t pixel = rgba->rgba_buffer[y * NEXUS_FB_W + x];
+            size_t offset = ((size_t)y * 512U + (size_t)x) * 2U;
+            uint16_t expected = (uint16_t)(((unsigned)fbs->data[offset] << 8) |
+                                           fbs->data[offset + 1U]);
+            unsigned actual = ((pixel >> 19) & 31U) |
+                (((pixel >> 11) & 31U) << 5) | (((pixel >> 3) & 31U) << 10);
+            int visible = (pixel >> 24) != 0U;
+            int captured = (expected & 0x8000U) != 0U;
+            if (visible) {
+                ++opaque;
+                if (captured && actual == (expected & 0x7fffU)) ++exact;
+            }
+            if (visible == captured) ++alpha;
+        }
+    }
+    printf("PARTIAL FRAME: opaque=%zu exact_opaque=%zu alpha_matches=%zu/%u\n",
+           opaque, exact, alpha, NEXUS_FB_W * NEXUS_FB_H);
+    return exact >= 69507U && alpha >= 70007U;
+}
+
 static int write_rgba(const char *path,
                       const Nexus_V1_Vdp1RgbaCaptureFramebuffer *framebuffer)
 {
@@ -878,6 +909,10 @@ int main(int argc, char **argv)
         rgba_receipt.user_clip_commands_verified != (int)DGN_JOIN_ROWS ||
         rgba_receipt.gouraud_commands_unrendered != 0) {
         fprintf(stderr, "capture-only sequence compositor failed closed or returned an incomplete receipt\n");
+        goto done;
+    }
+    if (!compare_partial_frame(rgba, &fbs)) {
+        fprintf(stderr, "partial replay regressed against the captured framebuffer\n");
         goto done;
     }
     if (!write_rgba(rgba_path, rgba) ||
