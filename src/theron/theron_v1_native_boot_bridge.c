@@ -37,17 +37,17 @@ struct TheronV1NativeBootBridge {
     TheronV1NativeGameTimed game;
     TheronV1NativeBmCoordinator bm;
     TheronV1NativeCdCoordinator cd;
-    TheronV1NativeResetIrqEntry irq;
+    TheronV1NativeResetIrqEntry irq,outer_irq;
     TheronV1GameRamIrqSource ram_irq_source;
     TheronV1GameRamIrq ram_irq;
     TheronV1NativeLoadedTia tia;
-    TheronV1ColdCpu interrupted;
-    uint8_t mpr[8],previous,irq2_previous_p;
+    TheronV1ColdCpu interrupted,outer_interrupted;
+    uint8_t mpr[8],outer_mpr[8],previous,irq2_previous_p;
     uint64_t remaining;
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase,pause_phase;
-    bool ram_graphics,ram_done,bm_loaded,irq2_active;
+    bool ram_graphics,ram_done,bm_loaded,irq2_active,irq2_nested;
     TheronV1CddaPlayContinuation play_continuation;
     unsigned seek_transport;
     bool seek_active,ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
@@ -146,10 +146,21 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
     if (b->irq_active) {
         bool instruction=!b->irq.remaining_master && !b->irq.completed;
         if (b->irq2_active && instruction) {
-            /* Stop before nested entry; the external owner must execute it.
-             * Sampling after debt drains preserves the delayed CLI mask. */
+            /* Sample after debt drains, using the pre-instruction P.
+             * Own one nested IRQ2; further nesting remains a boundary. */
             if (!sample_irq(b,b->irq2_previous_p,sample)) return fail(b);
             uint16_t vec=theron_v1_cpu_irq_vector(*sample);
+            if (vec==0xfff6u && !b->irq2_nested) {
+                b->outer_irq=b->irq; b->outer_interrupted=b->interrupted;
+                memcpy(b->outer_mpr,b->mpr,8);
+                b->interrupted=h->cpu; memcpy(b->mpr,h->bus.mpr,8);
+                b->irq=(TheronV1NativeResetIrqEntry){0};
+                if (!theron_v1_native_irq2_enter_live(&h->bus,&h->cpu,t->audio,
+                    b->speed,*sample,&b->irq,budget)) return fail(b);
+                b->irq2_nested=true; b->irq2_previous_p=h->cpu.p;
+                return t->audio->line->between_frames ? THERON_BOOT_BRIDGE_FRAME :
+                    THERON_BOOT_BRIDGE_STEP;
+            }
             if (vec) return boundary(b,vec);
         }
         uint8_t previous=h->cpu.p;
@@ -170,9 +181,15 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
             /* Hardware IRQ pushes B clear, so RTI may clear the synthetic B bit. */
             if (a->pc!=c->pc || a->sp!=c->sp || a->a!=c->a || a->x!=c->x ||
                 a->y!=c->y || ((a->p^c->p)&~0x10u) || memcmp(b->mpr,h->bus.mpr,8)) return fail(b);
-            b->irq_active=false; b->irq2_active=false;
-            b->irq=(TheronV1NativeResetIrqEntry){0};
-            b->previous=c->p;
+            if (b->irq2_nested) {
+                b->irq=b->outer_irq; b->interrupted=b->outer_interrupted;
+                memcpy(b->mpr,b->outer_mpr,8);
+                b->irq2_nested=false; b->irq2_previous_p=c->p;
+            } else {
+                b->irq_active=false; b->irq2_active=false;
+                b->irq=(TheronV1NativeResetIrqEntry){0};
+                b->previous=c->p;
+            }
         }
         return THERON_BOOT_BRIDGE_STEP;
     }

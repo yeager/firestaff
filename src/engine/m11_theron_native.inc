@@ -225,7 +225,10 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         fprintf(stderr,"Theron: invalid native backup RAM directory, preserving file\n");
         goto fail;
     }
-    if (save_path && *save_path && o->backup_exists && !empty_backup) {
+    /* The default backing file is subject to the same payload checks as
+     * an explicitly selected file. A valid HUBM directory alone does not
+     * establish a restorable Theron record. Empty directories remain valid. */
+    if (o->backup_exists && !empty_backup) {
         Theron_V1PceBramReceipt receipt;
         if (theron_v1_pce_bram_classify(o->backup,
                 THERON_NATIVE_BRAM_BYTES,&receipt)!=THERON_V1_PCE_BRAM_READY ||
@@ -233,7 +236,8 @@ static M11_TheronNativeOwner *m11_theron_native_open(
             !receipt.save_body_layout_proven ||
             (!receipt.save_body_campaign_valid && receipt.serialized_campaign_byte!=0u) ||
             !receipt.save_slot_tail_unconsumed_padding) {
-            fprintf(stderr,"Theron: invalid native backup RAM supplied with --save\n");
+            fprintf(stderr,"Theron: invalid native backup RAM%s\n",
+                save_path && *save_path ? " supplied with --save" : " in the default save file");
             goto fail;
         }
     }

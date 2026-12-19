@@ -235,6 +235,16 @@ static bool live_pull(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *
 { return theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|++c->sp),v); }
 static void live_nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v ? 0u : 2u)); }
+/* Binary ADC also implements SBC with the complemented operand. IRQ entry
+ * clears decimal and transfer mode before this System Card routine. */
+static void live_adc(TheronV1ColdCpu *c,uint8_t v)
+{
+    unsigned sum=c->a+v+(c->p&1u);
+    uint8_t result=(uint8_t)sum;
+    c->p=(uint8_t)((c->p&~0x41u)|(sum>255u ? 1u : 0u)|
+        ((~(c->a^v)&(c->a^result)&0x80u) ? 0x40u : 0u));
+    c->a=result; live_nz(c,result);
+}
 static bool live_trb(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t a)
 {
     uint8_t v;
@@ -280,6 +290,13 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
         0xd0,0xfa,0xad,0xa4,0x22,0xf0,0x0e,0x9c,0xa4,0x22,0x20,0x8c,
         0xf6,0x9c,0x9d,0x22,0xa9,0x04,0x0c,0x02,0x18,
     };
+    static const uint8_t transfer_math[]={
+        0x18,0xad,0xa3,0x22,0x6d,0x9d,0x22,0x8d,0xa3,0x22,
+        0xad,0xa2,0x22,0x69,0x00,0x8d,0xa2,0x22,
+        0xad,0xa1,0x22,0x69,0x00,0x8d,0xa1,0x22,0x38,
+        0xad,0x9e,0x22,0xed,0x9d,0x22,0x8d,0x9e,0x22,
+        0xad,0x9f,0x22,0xe9,0x00,0x8d,0x9f,0x22,
+        0xad,0xa0,0x22,0xe9,0x00,0x8d,0xa0,0x22,0x60};
     static const uint8_t clear[]={
         0x9c,0x9d,0x22,0x9c,0x9e,0x22,0x9c,0x9f,0x22,0x9c,0xa0,0x22,
         0x60,
@@ -293,6 +310,7 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
         !memcmp(rom+0x74f,half,sizeof half) &&
         !memcmp(rom+0x7b3,data,sizeof data) &&
         !memcmp(rom+0x7c8,transfer,sizeof transfer) &&
+        !memcmp(rom+0x168c,transfer_math,sizeof transfer_math) &&
         !memcmp(rom+0x16ce,clear,sizeof clear) &&
         !memcmp(rom+0x7e8,handshake,sizeof handshake) &&
         !memcmp(rom+0x82d,end,sizeof end) &&
@@ -450,7 +468,48 @@ int theron_v1_native_irq2_step_live(TheronV1SceneColdMappedBus *b,
     case 0xe822:
         if (!live_push(b,&c,0xe8) || !live_push(b,&c,0x24)) return -1;
         c.pc=0xf68c; n=7; break;
-    case 0xf68c: return 2; /* separate System Card transfer service */
+    /* $F68C updates the 24-bit CD byte address and remaining count.
+     * Each instruction is separately clocked so IRQ nesting can occur
+     * between instructions after the caller's CLI. */
+    case 0xf68c:
+        if ((c.p&0x28u) || !theron_v1_scene_cold_bus_read(b,
+            (uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) || lo!=0x24 ||
+            !theron_v1_scene_cold_bus_read(b,
+            (uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) || hi!=0xe8) return -1;
+        c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xf696: case 0xf69e: case 0xf6a7: case 0xf6b0: case 0xf6b8:
+        if (!R(c.pc==0xf696 ? 0x22a2 : c.pc==0xf69e ? 0x22a1 :
+               c.pc==0xf6a7 ? 0x229e : c.pc==0xf6b0 ? 0x229f : 0x22a0,&c.a))
+            return -1;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xf68d:
+        if (!R(0x22a3,&c.a)) return -1;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xf690: case 0xf6aa:
+        if (!R(0x229d,&v)) return -1;
+        live_adc(&c,c.pc==0xf690 ? v : (uint8_t)~v);
+        c.pc+=3; n=5; break;
+    case 0xf699: case 0xf6a1: case 0xf6b3: case 0xf6bb:
+        live_adc(&c,(c.pc==0xf6b3 || c.pc==0xf6bb) ? 0xffu : 0u);
+        c.pc+=2; n=2; break;
+    case 0xf693: case 0xf69b: case 0xf6a3:
+    case 0xf6ad: case 0xf6b5: case 0xf6bd:
+        if (!W(c.pc==0xf693 ? 0x22a3 : c.pc==0xf69b ? 0x22a2 :
+               c.pc==0xf6a3 ? 0x22a1 : c.pc==0xf6ad ? 0x229e :
+               c.pc==0xf6b5 ? 0x229f : 0x22a0,c.a)) return -1;
+        c.pc+=3; n=5; break;
+    case 0xf6a6: c.p|=1u; ++c.pc; n=2; break;
+    case 0xe825:
+        if (!W(0x229d,0)) return -1;
+        c.pc+=3; n=5; break;
+    case 0xe828: c.a=4; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe82a:
+        if (!live_trb(b,&c,0x1802)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xf6c0:
+        if (!live_pull(b,&c,&lo) || !live_pull(b,&c,&hi) || lo!=0x24 || hi!=0xe8)
+            return -1;
+        c.pc=0xe825; n=7; break;
     case 0xe7b6: c.a=0x40; live_nz(&c,c.a); c.pc+=2; n=2; break;
     case 0xe7b8: if (!live_trb(b,&c,0x1802)) return -1;
         c.pc+=3; n=7; break;

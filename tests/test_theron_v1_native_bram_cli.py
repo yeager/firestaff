@@ -38,6 +38,47 @@ def main():
         if run.returncode or "theron-native-session active=1" not in run.stdout:
             print(run.stdout[-8000:], file=sys.stderr)
             return 1
+        # Default and explicit backing files must use the same Theron
+        # validation. Work only on private copies of the reference.
+        if (len(original) != 2048 or original[:4] != b"HUBM" or
+                original[0x16:0x20] != b"DMS-SG.001"):
+            print("Reference is not the expected Theron record", file=sys.stderr)
+            return 1
+        if os.name == "nt":
+            env["APPDATA"] = str(home / "appdata")
+            data = home / "appdata" / "Firestaff"
+        elif sys.platform == "darwin":
+            data = home / "Library" / "Application Support" / "Firestaff"
+        else:
+            data = home / "data" / "firestaff"
+        default = data / "saves" / "theron" / f"theron-native-{region}.bram"
+        default.parent.mkdir(parents=True, exist_ok=True)
+        default.write_bytes(original)
+        default_command = command.copy()
+        save_arg = default_command.index("--save")
+        del default_command[save_arg:save_arg + 2]
+        run = subprocess.run(default_command, env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=30, check=False)
+        if run.returncode or "theron-native-session active=1" not in run.stdout:
+            print(run.stdout[-8000:], file=sys.stderr)
+            return 1
+        # Preserve HUBM structure and its checksum while damaging the
+        # Theron record name. The physical directory remains well formed.
+        wrong_record = bytearray(original)
+        size = int.from_bytes(wrong_record[0x10:0x12], "little")
+        if size < 16 or 0x10 + size > len(wrong_record):
+            return 1
+        wrong_record[0x16] ^= 1
+        checksum = -sum(wrong_record[0x14:0x10 + size]) & 0xffff
+        wrong_record[0x12:0x14] = checksum.to_bytes(2, "little")
+        default.write_bytes(wrong_record)
+        run = subprocess.run(default_command, env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=30, check=False)
+        if ("invalid native backup RAM in the default save file" not in run.stdout or
+                "theron-native-session active=1" in run.stdout or
+                default.read_bytes() != wrong_record):
+            print(run.stdout[-8000:], file=sys.stderr)
+            return 1
         # A new explicit path starts with uninitialized physical backup RAM.
         # Only the guest may create a directory and persist it.
         fresh = home / "new.bram"

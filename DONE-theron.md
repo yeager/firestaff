@@ -15480,3 +15480,13 @@ through the $F68C service call. The service call remains a boundary.
 Live and reset IRQ2 bit operations now derive Z from the resulting value
 and N/V from the original operand. Focused tests cover these flags and
 repeated handshake polls.
+
+One nested IRQ2 is now entered on the live stack and clock, with the
+interrupted outer owner restored after RTI. Further nesting and other
+unowned vectors remain boundaries. The $F68C System Card service now
+updates the 24-bit CD address and remaining count using the source
+arithmetic and returns to the transfer acknowledgement.
+
+Default nonempty native BRAM files receive the same Theron payload
+validation as explicit saves. Invalid files are preserved. The private
+JP original-save CLI regression covers both paths and a damaged record.

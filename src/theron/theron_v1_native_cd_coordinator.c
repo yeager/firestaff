@@ -69,6 +69,17 @@ TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *c,
             TheronV1CpuIrqSample nested=sample;
             nested.previous_p=c->irq2_previous_p;
             *vector=theron_v1_cpu_irq_vector(nested);
+            if (*vector==0xfff6u && !c->irq2_nested) {
+                c->outer_irq=c->irq; c->outer_interrupted=c->interrupted;
+                memcpy(c->outer_mpr,c->mpr,8);
+                snapshot(c); c->irq=(TheronV1NativeResetIrqEntry){0};
+                if (!theron_v1_native_irq2_enter_live(&t->host->bus,&t->host->cpu,
+                    t->audio,speed,nested,&c->irq,budget)) goto fault;
+                c->irq2_nested=true; c->irq2_previous_p=t->host->cpu.p;
+                *vector=0;
+                return t->audio->line->between_frames ? THERON_NATIVE_CD_FRAME :
+                    THERON_NATIVE_CD_STEP;
+            }
             if (*vector) {
                 c->nested_interrupted=t->host->cpu;
                 memcpy(c->nested_mpr,t->host->bus.mpr,8);
@@ -90,8 +101,14 @@ TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *c,
             c->external=true; return THERON_NATIVE_CD_IRQ_EXTERNAL;
         }
         if (!restored(c)) goto fault;
-        c->irq_active=false; c->irq2_active=false;
-        c->irq=(TheronV1NativeResetIrqEntry){0};
+        if (c->irq2_nested) {
+            c->irq=c->outer_irq; c->interrupted=c->outer_interrupted;
+            memcpy(c->mpr,c->outer_mpr,8);
+            c->irq2_nested=false; c->irq2_previous_p=t->host->cpu.p;
+        } else {
+            c->irq_active=false; c->irq2_active=false;
+            c->irq=(TheronV1NativeResetIrqEntry){0};
+        }
         return THERON_NATIVE_CD_STEP;
     }
     if (t->pending_master) {

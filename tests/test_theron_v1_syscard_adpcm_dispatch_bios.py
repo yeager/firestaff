@@ -2,6 +2,7 @@
 """Verify the private System Card 3 routines used by the ADPCM adapter."""
 import hashlib
 import os
+import re
 from pathlib import Path
 
 def main():
@@ -22,7 +23,15 @@ def main():
     ]:
         if hashlib.sha256(span(lo,hi)).hexdigest() != digest:
             raise ValueError(f"Unexpected BIOS routine at {lo:04x}")
-    print("PASS: authentic System Card 3 AD_PLAY/STOP/STAT routines")
+    source = (Path(__file__).resolve().parents[1] /
+              "src/theron/theron_v1_native_reset_irq2.c").read_text()
+    match = re.search(r"static const uint8_t transfer_math\[\]=\{([^}]+)\}", source)
+    if not match:
+        raise ValueError("Missing IRQ2 transfer arithmetic source guard")
+    expected = bytes(int(x.strip(), 0) for x in match.group(1).split(","))
+    if len(expected) != 0x35 or span(0xf68c, 0xf6c1) != expected:
+        raise ValueError("Unexpected IRQ2 transfer arithmetic source")
+    print("PASS: authentic System Card 3 ADPCM and IRQ2 transfer routines")
     return 0
 
 if __name__ == "__main__":

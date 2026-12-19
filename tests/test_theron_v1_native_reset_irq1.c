@@ -102,6 +102,41 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
         assert(theron_v1_native_cd_irq_resume(&cd));
         assert(cd.irq_active && cd.irq2_active && !cd.external);
     }
+    /* A second IRQ2 runs on the live stack and restores the outer owner.
+     * Its acknowledgement removes the pending source before the outer resumes. */
+    {
+        io=(Irq2Io){0}; ram[0xf2]=0; ram[0xf5]=0;
+        TheronV1SceneColdHost host={.bound=true,.bus=bus,
+            .cpu={.pc=0xe7c2,.sp=0xe8,.a=2,.x=3,.y=4,.p=0}};
+        TheronV1ColdCpu outer_cpu=host.cpu;
+        TheronV1ColdStage2Timed stage={.bound=true,.service_wait=true,
+            .host=&host,.audio=&owner->audio};
+        TheronV1ColdCpu original={.pc=0x4567,.sp=0xf0,.p=0x80};
+        TheronV1NativeCdCoordinator cd={.stage=&stage,.active=true,
+            .irq_active=true,.irq2_active=true,.interrupted=original,
+            .irq={.entered=true}};
+        memcpy(cd.mpr,host.bus.mpr,8);
+        TheronV1CpuIrqSample sample={.previous_p=0,.mask_delay=1,.pending=1};
+        uint16_t vector=0;
+        if (owner->line.between_frames)
+            assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+        TheronV1NativeCdResult r=theron_v1_native_cd_step(&cd,
+            THERON_CPU_CLOCK_HIGH,sample,200,&vector);
+        assert((r==THERON_NATIVE_CD_STEP || r==THERON_NATIVE_CD_FRAME) &&
+            cd.irq2_nested && host.cpu.pc==0xe736 && host.cpu.sp==0xe5);
+        assert(ram[0x1e6]==0 && ram[0x1e7]==0xc2 && ram[0x1e8]==0xe7);
+        sample.pending=0;
+        for (unsigned i=0;cd.irq2_nested;i++) {
+            assert(i<80);
+            if (owner->line.between_frames)
+                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+            r=theron_v1_native_cd_step(&cd,THERON_CPU_CLOCK_HIGH,sample,200,&vector);
+            assert(r==THERON_NATIVE_CD_STEP || r==THERON_NATIVE_CD_FRAME);
+        }
+        assert(!memcmp(&host.cpu,&outer_cpu,sizeof outer_cpu));
+        assert(cd.irq_active && cd.irq2_active && cd.irq.entered &&
+            !memcmp(&cd.interrupted,&original,sizeof original));
+    }
     TheronV1CpuIrqSample sample={.previous_p=0xc0,.mask_delay=1,.pending=1};
     for (unsigned service=0;service<2;service++) {
         io=(Irq2Io){.mask=service ? 0x6f : 0,.status=service ? 0x42 : 0};
@@ -109,7 +144,7 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
         TheronV1ColdCpu before=cpu;
         TheronV1NativeResetIrqEntry e={0};
         if (system_rom) {
-            const unsigned offsets[]={0x736,0x748,0x74f,0x7b3,0x82d,0x842,0x866};
+            const unsigned offsets[]={0x736,0x748,0x74f,0x7b3,0x82d,0x842,0x866,0x168c};
             for (unsigned j=0;j<sizeof offsets/sizeof *offsets;j++) {
                 rom[offsets[j]]^=1u;
                 assert(!theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
@@ -193,12 +228,12 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
                 THERON_CPU_CLOCK_HIGH,&e,200);
             assert(r>=0);
             if (pc==0xe7ed || pc==0xe7f8 || pc==0xe809 || pc==0xe814) seen_poll=true;
-            if (r==2) {
-                assert(service && cpu.pc==0xf68c);
+            assert(r!=2);
+            if (service && cpu.pc==0xf68c) {
                 assert(ram[0x100u|(uint8_t)(cpu.sp+1u)]==0x24 &&
                     ram[0x100u|(uint8_t)(cpu.sp+2u)]==0xe8);
-                break;
             }
+            if (service && cpu.pc==0xe825 && !e.remaining_master) break;
             if (r==1) {
                 assert(!service && cpu.pc==before.pc && cpu.sp==before.sp &&
                     cpu.a==before.a && cpu.x==before.x && cpu.y==before.y && cpu.p==before.p);
@@ -207,6 +242,52 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
         }
         assert(seen_poll && io.port_index==8 && io.mask==0x0b && io.status_reads==1);
         assert(ram[0xf2]==2 && !ram[0x2a4]);
+    }
+    /* F68C performs two independent 24-bit operations. Exercise carry
+     * propagation, borrow, wrap and signed overflow on authentic instructions.
+     * These are constructed arithmetic vectors, not captured game state. */
+    for (unsigned k=0;k<4;k++) {
+        const uint32_t address[]={0x12ffffu,0xffffffu,0x7fffffu,0u};
+        const uint32_t amount[]={1u,1u,1u,1u};
+        const uint32_t count[]={0x010000u,0u,0x800000u,0xffffffu};
+        const uint8_t decrement[]={1u,1u,1u,1u};
+        uint32_t x=address[k], y=count[k];
+        ram[0x2a3]=(uint8_t)x; ram[0x2a2]=(uint8_t)(x>>8);
+        ram[0x2a1]=(uint8_t)(x>>16); ram[0x29d]=decrement[k];
+        ram[0x29e]=(uint8_t)y; ram[0x29f]=(uint8_t)(y>>8);
+        ram[0x2a0]=(uint8_t)(y>>16);
+        ram[0x1ed]=0x24; ram[0x1ee]=0xe8;
+        TheronV1ColdCpu cpu={.pc=0xf68c,.sp=0xec,.p=0x40};
+        TheronV1NativeResetIrqEntry e={.entered=true};
+        uint64_t start=owner->line.master.elapsed_master;
+        for (unsigned j=0;cpu.pc!=0xe825 || e.remaining_master;j++) {
+            assert(j<60);
+            if (owner->line.between_frames)
+                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+            assert(theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                THERON_CPU_CLOCK_HIGH,&e,200)==0);
+        }
+        uint32_t sum=(x+amount[k])&0xffffffu;
+        uint32_t difference=(y-decrement[k])&0xffffffu;
+        assert(ram[0x2a3]==(uint8_t)sum && ram[0x2a2]==(uint8_t)(sum>>8) &&
+            ram[0x2a1]==(uint8_t)(sum>>16));
+        assert(ram[0x29e]==(uint8_t)difference && ram[0x29f]==(uint8_t)(difference>>8) &&
+            ram[0x2a0]==(uint8_t)(difference>>16) && cpu.a==(uint8_t)(difference>>16));
+        uint8_t high=(uint8_t)(difference>>16), old_high=(uint8_t)(y>>16);
+        unsigned flags=(y>=decrement[k] ? 1u : 0u) | (high ? 0u : 2u) |
+            (high&0x80u) | (((old_high^high)&old_high&0x80u) ? 0x40u : 0u);
+        assert((cpu.p&0xc3u)==flags);
+        assert(cpu.sp==0xee && owner->line.master.elapsed_master-start==89u*3u);
+    }
+    {
+        TheronV1ColdCpu cpu={.pc=0xf68c,.sp=0xec,.p=0};
+        TheronV1NativeResetIrqEntry e={.entered=true};
+        ram[0x1ed]=0x25; ram[0x1ee]=0xe8;
+        assert(theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+            THERON_CPU_CLOCK_HIGH,&e,200)<0 && cpu.pc==0xf68c);
+        ram[0x1ed]=0x24; cpu.p=8;
+        assert(theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+            THERON_CPU_CLOCK_HIGH,&e,200)<0 && cpu.pc==0xf68c);
     }
     /* The half-reached service clears its mask and latch bit. A nonzero
      * counter hands off to the unowned service at E764. */
