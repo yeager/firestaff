@@ -412,8 +412,21 @@ costs are -1, 11, -2 and -1 in order. The positive cost is scaled to
 3 by `FUN_060360fc`. At frame 1963 the mana recovery amount is 1.
 The source arithmetic is available in `nexus_v1_saturn_stamina_step`.
 It leaves damage dispatch and subsequent flag updates to the caller.
-The runtime scheduler still needs a bound source for its timing and
-cost inputs before this helper can drive gameplay.
+The normal-mode clock in `nexus_v1_saturn_stat_clock_step` models the
+accumulator at `0x06080994`, countdown at `0x0604b8f0`, and phase at
+`0x0604b8ec`. In the control capture, the caller supplies delta 1 on each
+of 3,000 frames. The accumulator wraps at 128 and the countdown expires
+after eight wraps. The resulting events at frames 939, 1963 and 2987
+match the stat writes. The phase argument follows the bit permutation in
+`06036936..0603694a`. The special mode at context offset `+0x31` remains
+outside this helper. Gameplay still needs a source-owned initial clock,
+elapsed-time input and per-champion cost inputs before it can use the clock.
+
+Run the clock verifier with `--timers <directory> --accum <directory>` to
+check the two additional complete write traces. They are retained on TRV2
+under `ymir-stat-clock-timers-20261219/dumps` and
+`ymir-stat-clock-accum-20261219/dumps` in the same scratch directory.
+The primary capture is `ymir-stat-clock-20261219/dumps`.
 
 The register CSVs are named `cost-registers.csv` and
 `mana-registers.csv` in the copied evidence directory. They come from

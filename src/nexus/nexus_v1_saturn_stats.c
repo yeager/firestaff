@@ -2,6 +2,35 @@
 
 #include <limits.h>
 
+int nexus_v1_saturn_stat_clock_step(Nexus_V1_SaturnStatClock *clock,
+    int32_t delta, int *event, int32_t *phase_argument)
+{
+    Nexus_V1_SaturnStatClock next;
+    int fired = 0;
+    int32_t argument = 0;
+    if (!clock || !event || !phase_argument || delta < 0 || delta > 8 ||
+        clock->accumulator < 0 || clock->accumulator >= 128 ||
+        clock->countdown < 1 || clock->countdown > 8) return 0;
+    next = *clock;
+    next.accumulator += delta;
+    if (next.accumulator >= 128) {
+        next.accumulator -= 128;
+        next.countdown -= delta;
+        if (next.countdown <= 0) {
+            next.countdown += 8;
+            ++next.phase;
+            fired = 1;
+            /* 06036936..0603694a permutes the low three phase bits. */
+            argument = (int32_t)((((next.phase & 4U) >> 2) +
+                ((next.phase & 1U) << 2) + (next.phase & 2U)) * 16U);
+        }
+    }
+    *clock = next;
+    *event = fired;
+    *phase_argument = argument;
+    return 1;
+}
+
 int nexus_v1_saturn_stamina_step(int32_t stamina, int32_t maximum,
     int32_t cost, int16_t modifier, Nexus_V1_SaturnStaminaResult *output)
 {

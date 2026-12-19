@@ -4,6 +4,34 @@
 
 int main(void)
 {
+    {
+        /* Initial clock state and event frames from the Ymir control trace. */
+        Nexus_V1_SaturnStatClock clock = {84, 8, 2};
+        static const int frames[] = {939, 1963, 2987};
+        static const int arguments[] = {96, 16, 80};
+        int count = 0;
+        for (int frame = 0; frame < 3000; ++frame) {
+            int event;
+            int32_t argument;
+            if (!nexus_v1_saturn_stat_clock_step(&clock, 1, &event, &argument))
+                return 1;
+            if (event) {
+                if (count >= 3 || frames[count] != frame ||
+                    arguments[count] != argument) return 1;
+                ++count;
+            }
+        }
+        if (count != 3) return 1;
+        {
+            Nexus_V1_SaturnStatClock before = clock;
+            int event = 7;
+            int32_t argument = 9;
+            if (nexus_v1_saturn_stat_clock_step(&clock, 9, &event, &argument) ||
+                clock.accumulator != before.accumulator ||
+                clock.countdown != before.countdown || clock.phase != before.phase ||
+                event != 7 || argument != 9) return 1;
+        }
+    }
     /* Costs and writes observed at 0603614e and 06036158 in the
      * four-champion Ymir capture. The modifier word is -1 in all slots. */
     static const int costs[] = {-1, 11, -2, -1};
