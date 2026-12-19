@@ -3466,9 +3466,10 @@ and verifies the remainder across successive frames.
 
 ### Capture-only Gouraud interpolation
 
-The RGBA capture sequence accepts nonuniform, hash-verified VDP1 Gouraud
-tables. After validating the source image and palette joins, nonuniform
-commands use the shared Ymir integer scanline stepper and the captured
-Gouraud table. Unsupported stepper state is rejected atomically. The sequence
+The RGBA capture sequence accepts hash-verified VDP1 Gouraud tables.
+After validating the source image and palette joins, commands use the shared
+Ymir integer scanline stepper and the captured Gouraud table when enabled.
+The caller supplies verified single-density state from VDP1 FBCR and VDP2
+TVMD. Unsupported stepper state is rejected atomically. The sequence
 continues to return `renderer_permitted=0`. Pixel-exact parity for a complete
 scene still requires an independent framebuffer comparison.

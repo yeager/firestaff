@@ -509,6 +509,7 @@ int main(void)
     rgba_sequence_input.local_coordinate_state_verified = 1;
     rgba_sequence_input.end_record_verified = 1;
     rgba_sequence_input.system_clip_state_verified = 1;
+    rgba_sequence_input.single_density_verified = 1;
     rgba_sequence_input.system_clip_x = 320;
     rgba_sequence_input.system_clip_y = 224;
     memset(&rgba_sequence_receipt, 0, sizeof(rgba_sequence_receipt));
@@ -541,6 +542,30 @@ int main(void)
         fprintf(stderr, "FAIL: command-local palette preservation\n");
         return 1;
     }
+    wl16(rgba_command_bytes[0] + 4, (1U << 2) | (1U << 3) | 0x1000U);
+    if (nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
+            &rgba_framebuffer, &rgba_sequence_input, &rgba_sequence_receipt)) {
+        fprintf(stderr, "FAIL: unverified shrink coordinate selection accepted\n");
+        return 1;
+    }
+    rgba_sequence_input.even_odd_coord_select_verified = 1;
+    rgba_sequence_input.even_odd_coord_select = 0;
+    if (!nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
+            &rgba_framebuffer, &rgba_sequence_input, &rgba_sequence_receipt)) {
+        fprintf(stderr, "FAIL: verified shrink coordinate selection rejected\n");
+        return 1;
+    }
+    wl16(rgba_command_bytes[0] + 4, (1U << 2) | (1U << 3));
+    rgba_sequence_input.single_density_verified = 0;
+    if (nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
+            &rgba_framebuffer, &rgba_sequence_input, &rgba_sequence_receipt) ||
+        rgba_sequence_receipt.valid ||
+        rgba_framebuffer.rgba_buffer[112 * NEXUS_FB_W + 160] !=
+            UINT32_C(0xff7b7bff)) {
+        fprintf(stderr, "FAIL: unverified density must reject atomically\n");
+        return 1;
+    }
+    rgba_sequence_input.single_density_verified = 1;
     wl16(rgba_vdp1_vram + 32, 0x0000U);
     if (!nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             &rgba_framebuffer, &rgba_sequence_input,

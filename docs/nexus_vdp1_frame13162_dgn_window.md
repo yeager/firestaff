@@ -69,8 +69,9 @@ vertex corrections along the A-D and B-C edges, then across each scanline
 using integer error steppers. Clipping skips advance those steppers too. A
 two-triangle barycentric approximation therefore cannot establish Ymir pixel
 parity even when the four Gouraud values happen to be uniform. Firestaff's
-source-joined RGBA compositor still uses that approximation and remains
-capture-only. A separate `nexus_v1_vdp1_ymir_stepper_capture` module now ports
+source-joined RGBA sequence now uses the shared integer stepper after validating
+each image and palette join. It requires verified single-density state and
+remains capture-only. A separate `nexus_v1_vdp1_ymir_stepper_capture` module now ports
 Ymir's integer quad, line, texture, and Gouraud stepping for authenticated
 mode-1 distorted sprites. It requires verified command, source, palette,
 VRAM, coordinate, clipping, and single-density state; unsupported states are

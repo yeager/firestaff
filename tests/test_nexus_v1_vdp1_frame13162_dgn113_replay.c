@@ -589,7 +589,7 @@ int main(int argc, char **argv)
     const char *execution_path;
     const char *rgba_path;
     uint8_t sequence_commands[TRACE_ROWS * COMMAND_BYTES];
-    Blob registers = {0};
+    Blob registers = {0}, vdp2_registers = {0};
     Nexus_V1_Vdp1RgbaCaptureFramebuffer *rgba = NULL;
     unsigned int joined = 0U;
     unsigned int transparent_noop_pixels = 0U;
@@ -631,6 +631,7 @@ int main(int argc, char **argv)
     LOAD_CAPTURE(snapshot_vram, "dumps/vdp1-vram.bin");
     LOAD_CAPTURE(fbs, "dumps/vdp1-fbs.bin");
     LOAD_CAPTURE(registers, "dumps/vdp1-registers.bin");
+    LOAD_CAPTURE(vdp2_registers, "dumps/vdp2-registers.bin");
     LOAD_CAPTURE(bundle, "dumps/vdp1-capture-bundle.txt");
     LOAD_CAPTURE(reconstructed_vram,
         "vdp1-vram-command-trace-reconstructed-le.bin");
@@ -653,6 +654,11 @@ int main(int argc, char **argv)
         !blob_hash_is(&registers,
             "13fc8537361274b6665fa85257edaa5a64789cde92ba326489a9defc9ae880c8") ||
         registers.size != 32U ||
+        !blob_hash_is(&vdp2_registers,
+            "e69d03094ef856922413e073cb9078015e52849786268d6421c7df00a655965e") ||
+        vdp2_registers.size != 512U ||
+        (((unsigned)vdp2_registers.data[0] << 8 | vdp2_registers.data[1]) & 0x00c0U) ||
+        (((unsigned)registers.data[2] << 8 | registers.data[3]) & 0x0008U) ||
         !blob_hash_is(&bundle,
             "1a32f6cfa3def2ce1c54f66a94a3b3a9ac75b01ad267edc3033ef8c86b3be982") ||
         !blob_hash_is(&execution,
@@ -855,6 +861,10 @@ int main(int argc, char **argv)
     rgba_input.local_coordinate_state_verified = 1;
     rgba_input.end_record_verified = 1;
     rgba_input.system_clip_state_verified = 1;
+    rgba_input.single_density_verified = 1;
+    rgba_input.even_odd_coord_select_verified = 1;
+    rgba_input.even_odd_coord_select =
+        ((((unsigned)registers.data[2] << 8) | registers.data[3]) >> 4) & 1U;
     rgba_input.system_clip_x = 320;
     rgba_input.system_clip_y = 224;
     memset(&rgba_receipt, 0, sizeof(rgba_receipt));
@@ -895,6 +905,7 @@ done:
     release_blob(&reconstructed_vram);
     release_blob(&fbs);
     release_blob(&registers);
+    release_blob(&vdp2_registers);
     release_blob(&snapshot_vram);
     release_blob(&bundle);
     release_blob(&execution);
