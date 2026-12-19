@@ -15,13 +15,13 @@ int main(void)
     CSB_AtariMessageArea a, before;
     uint8_t font[768] = {0};
     glyph_pixel(font, 'A', 0, 0);
-    glyph_pixel(font, 'B', 5, 5);
+    glyph_pixel(font, 'B', 4, 5);
     csb_atari_message_init(&a);
     assert(a.row == 3 && a.column == 0 && a.scrolling_lines == -1);
     /* F0045 starts scrolling; F0046 writes the staging row. */
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nAB", 13, 10));
     assert(a.row == 3 && a.column == 2 && a.scrolling_lines == 0 && a.scroll_pending);
-    assert(a.new_row[1][0] == 13 && a.new_row[6][11] == 13);
+    assert(a.new_row[1][0] == 13 && a.new_row[6][10] == 13);
     assert(a.screen[22][0] == 0 && a.expires[3] == 80);
     for (int i = 1; i <= 7; ++i) {
         csb_atari_message_vblank(&a);
@@ -30,7 +30,7 @@ int main(void)
         assert(a.scroll_pending);
         assert(a.scrolling_lines == (i == 7 ? -1 : i));
     }
-    assert(a.screen[22][0] == 13 && a.screen[27][11] == 13);
+    assert(a.screen[22][0] == 13 && a.screen[27][10] == 13);
     csb_atari_message_vblank(&a);
     assert(!a.scroll_pending && a.screen[22][0] == 13);
     /* Direct output sets G0355 without requesting shifts. If the seven
@@ -47,13 +47,23 @@ int main(void)
     assert(a.scrolling_lines == -1 && a.scroll_pending);
     assert(csb_atari_message_print(&a, font, sizeof(font), "B", 7, 20));
     assert(a.prepaid_vblanks == 1 && a.scroll_pending);
-    assert(a.screen[27][11] == 7);
+    assert(a.screen[27][10] == 7);
     before = a;
     csb_atari_message_vblank(&a);
     assert(!a.prepaid_vblanks && a.scroll_pending);
     assert(!memcmp(a.screen, before.screen, sizeof(a.screen)));
     csb_atari_message_vblank(&a);
     assert(!a.scroll_pending);
+    /* F0040 clears only the five glyph pixels, leaving the sixth
+     * pixel unchanged even if the following font byte has bit 7 set. */
+    csb_atari_message_init(&a);
+    a.row = 0;
+    memset(a.screen, 3, sizeof(a.screen));
+    font['B'] |= 0x80u;
+    assert(csb_atari_message_print(&a, font, sizeof(font), "A", 9, 20));
+    assert(a.screen[1][0] == 9 && a.screen[1][1] == 0 &&
+           a.screen[1][4] == 0 && a.screen[1][5] == 3);
+    font['B'] &= 0x7fu;
     /* F0047 wraps a word at 53, with the source's two-column indent. */
     csb_atari_message_init(&a);
     a.row = 1; a.column = 52;

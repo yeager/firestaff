@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB map-edge pit ornament flags and Atari message glyph spacing.
+
 - Correct CSB F31J editor button frame geometry.
 
 - Correct CSB fake-wall floor presentation and F31J editor palette rims.

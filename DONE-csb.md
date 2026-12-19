@@ -1,3 +1,12 @@
+## CSB boundary walls and Atari message glyphs (2026-12-19)
+
+F0151 now allows directional wall ornaments beside edge pits as well as
+corridors. Atari F0040 message glyphs leave the sixth spacer pixel intact.
+Both focused regressions passed on trv2. An original Amiga 3.3 map probe
+checked 438 boundary positions across three language files without failures.
+Those maps contained no boundary pits, so the pit case is covered by the
+synthetic element matrix.
+
 ## CSB F31J editor buttons (2026-12-19)
 
 The six Japanese editor buttons now use F7030's exterior frame geometry.
