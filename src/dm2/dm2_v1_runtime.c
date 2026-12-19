@@ -29746,6 +29746,10 @@ static int dm2_runtime_attack_creature_at(
      * load, sleep state and three low-three-bit RNG draws.  Keep all inputs
      * owned by the restored original party and runtime RNG; no host-side
      * combat statistic is substituted here. */
+    /* SKULLWIN/c_hero.cpp draws the initial five-bit hit roll before it
+     * evaluates DM2_USE_DEXTERITY_ATTRIBUTE. Keep this first session RNG
+     * advance ahead of the aura and dexterity-bound draws below. */
+    request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     {
         int16_t rand16_ability = 0;
         if (hero->ench_power != 0 && hero->ench_aura == 4) {
@@ -29948,7 +29952,6 @@ static int dm2_runtime_attack_creature_at(
     }
     g_dm2_last_wield_attack.map_difficulty = request.map_difficulty;
     g_dm2_last_wield_attack.party_power_level = request.party_power_level;
-    request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     request.rand_defense = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     request.rand_armor = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     g_dm2_last_wield_attack.command_power = request.power_base;
