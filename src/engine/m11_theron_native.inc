@@ -108,7 +108,7 @@ static void m11_theron_native_close(M11_TheronNativeOwner *o)
  * Validate a bounded, canonical view of the matching record without changing
  * the physical image that the guest will read and write. The caller has
  * already verified every directory record and checksum. */
-static bool m11_theron_native_valid_save(const uint8_t *backup)
+static bool m11_theron_native_valid_directory(const uint8_t *backup)
 {
     static const uint8_t name[12]={0,0x0b,'D','M','S','-','S','G','.','0','0','1'};
     unsigned end=(backup[6]|((unsigned)backup[7]<<8))-0x8000u;
@@ -134,7 +134,9 @@ static bool m11_theron_native_valid_save(const uint8_t *backup)
         }
         pos+=size;
     }
-    return false;
+    /* A valid directory may contain only other games. The guest's
+     * BM_READ reports the missing name and BM_WRITE can append it. */
+    return true;
 }
 static M11_TheronNativeOwner *m11_theron_native_open(
     const char *path,const char *md5,const char *cue,const char *data_dir,
@@ -258,11 +260,10 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         fprintf(stderr,"Theron: invalid native backup RAM directory, preserving file\n");
         goto fail;
     }
-    /* The default backing file is subject to the same payload checks as
-     * an explicitly selected file. A valid HUBM directory alone does not
-     * establish a restorable Theron record. Empty directories remain valid. */
+    /* Validate a Theron record when present. Other games' valid records
+     * remain available to the guest and must survive an eventual append. */
     if (o->backup_exists && !empty_backup) {
-        if (!m11_theron_native_valid_save(o->backup)) {
+        if (!m11_theron_native_valid_directory(o->backup)) {
             fprintf(stderr,"Theron: invalid native backup RAM%s\n",
                 save_path && *save_path ? " supplied with --save" : " in the default save file");
             goto fail;

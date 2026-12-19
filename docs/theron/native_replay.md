@@ -28,3 +28,14 @@ recent source PCs. An early boundary is a failed replay even when the process
 exits successfully. A passing movement receipt requires the expected source
 state and input observations through the requested frame. Focused source tests
 with scripted device responses do not establish end-to-end gameplay parity.
+
+With trace diagnostics enabled, a replay also records a bounded sequence of
+CD phase, interrupt, DMA and selected BIOS instruction transitions. The trace
+can stop at its capacity during repeated interrupts. It is diagnostic evidence
+and does not establish that the game reached a playable scene.
+
+The native backup RAM path validates the complete HUBM directory and any
+Theron record present. A valid directory containing other games can be opened.
+The BIOS write path can append the Theron record when space permits, preserving
+other records and writing the directory terminator. Invalid directories and
+invalid Theron payloads are rejected without modifying the backing file.

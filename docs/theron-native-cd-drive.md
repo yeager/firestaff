@@ -43,3 +43,9 @@ CTest runs the JP test using the pinned original CUE and Track 02 BIN from
 resolves the CUE's PCM and data lengths and explicit pregaps, and skips when
 the required files are absent. This test-only layout reader is not a runtime
 disc resolver.
+
+The native drive also exposes the original US P-W subchannel symbols through
+the bounded subchannel FIFO. The Japanese CUE does not supply raw P-W symbols.
+The native IRQ2 owner models the System Card `$F5F5` callback using its live
+parameters and ADPCM port accesses. These focused paths do not establish
+complete CD or gameplay parity.

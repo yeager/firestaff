@@ -34,11 +34,112 @@ static void setup(void)
         &control,cd_read,NULL,NULL));
 }
 static unsigned word(const uint8_t *p) { return p[0]|((unsigned)p[1]<<8); }
+/* Test-only execution of the source-translated System Card body provides
+ * an independent instruction-level reference for the fast preflight path. */
+#define theron_v1_syscard_bm_write_body_step test_write_body_step
+#define theron_v1_syscard_bm_read_body_step test_read_body_step
+#include "../src/theron/theron_v1_syscard_bm_write_body.c"
+#undef theron_v1_syscard_bm_write_body_step
+#undef theron_v1_syscard_bm_read_body_step
+
+static void append_after_record(const uint8_t original[2048],unsigned count)
+{
+    unsigned size=word(original+16), length=size-16;
+    assert(size==0x1a9 && word(original+6)==0x8010u+size);
+    uint8_t initial[2048],expected[2048];
+    assert(count==1u || count==3u);
+    memcpy(initial,original,sizeof initial);
+    /* Unused BRAM may contain stale data. The BIOS clears the new
+     * terminator while moving the directory. */
+    unsigned end=16u+count*size;
+    for (unsigned i=end+2u;i<sizeof initial;i++)
+        initial[i]=(uint8_t)(i*37u+11u);
+    for (unsigned record=0;record<count;record++) {
+        unsigned pos=16u+record*size;
+        memcpy(initial+pos,original+16,size);
+        /* Test-only preceding records retain the authentic payload. */
+        memcpy(initial+pos+4,"OTHER-TEST01",12);
+        initial[pos+15]=(uint8_t)('1'+record);
+        unsigned sum=0;
+        for (unsigned i=4;i<size;i++) sum+=initial[pos+i];
+        unsigned checksum=(0u-sum)&0xffffu;
+        initial[pos+2]=(uint8_t)checksum; initial[pos+3]=(uint8_t)(checksum>>8);
+    }
+    initial[end]=initial[end+1]=0;
+    initial[6]=(uint8_t)(0x8000u+end);
+    initial[7]=(uint8_t)((0x8000u+end)>>8);
+    memcpy(backup,initial,sizeof backup);
+    memset(main_ram,0,sizeof main_ram);
+    setup();
+    memcpy(main_ram+0x400,original+20,12);
+    memcpy(main_ram+0x500,original+32,length);
+    uint8_t zp[]={0,0x24,0,0x25,(uint8_t)length,(uint8_t)(length>>8),0,0};
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    memcpy(main_ram+0x2b5,cold.mpr,8);
+    assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+    assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+    /* The same source scan reports a missing name for BM_READ and
+     * leaves the existing directory untouched. */
+    TheronV1ColdCpu read_cpu={.pc=0xf8e6,.sp=0xff,.p=4};
+    for (unsigned i=0;read_cpu.pc!=0xfc7f && i<2000000u;i++) {
+        unsigned n=0; assert(execute(&cold,&read_cpu,&n) && n);
+    }
+    assert(read_cpu.pc==0xfc7f && read_cpu.a==1 && read_cpu.sp==0xff);
+    assert(!memcmp(backup,initial,sizeof backup));
+    /* Rebind the original mapping for the independent write run. */
+    memset(main_ram,0,sizeof main_ram);
+    setup();
+    memcpy(main_ram+0x400,original+20,12);
+    memcpy(main_ram+0x500,original+32,length);
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    memcpy(main_ram+0x2b5,cold.mpr,8);
+    assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+    assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+    TheronV1ColdCpu cpu={.pc=0xf958,.sp=0xff,.p=4};
+    unsigned steps=0,cycles=0;
+    while (cpu.pc!=0xfc7f && steps++<2000000u) {
+        unsigned n=0;
+        assert(execute(&cold,&cpu,&n) && n);
+        cycles+=n;
+    }
+    assert(cpu.pc==0xfc7f && cycles && cpu.sp==0xff);
+    memcpy(expected,backup,sizeof expected);
+    memcpy(backup,initial,sizeof backup);
+    memset(main_ram,0,sizeof main_ram);
+    setup();
+    memcpy(main_ram+0x400,original+20,12);
+    memcpy(main_ram+0x500,original+32,length);
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    /* Unsupported requests must not touch the previous records or MPRs. */
+    uint8_t mpr[8]; memcpy(mpr,cold.mpr,sizeof mpr);
+    main_ram[0xfe]=1;
+    assert(!theron_v1_syscard_bm_write_supported(0xe051,&cold));
+    assert(!memcmp(backup,initial,sizeof backup) && !memcmp(cold.mpr,mpr,8));
+    main_ram[0xfe]=0;
+    unsigned limit=0x8000u+16u+size+16u+length-1u;
+    backup[4]=(uint8_t)limit; backup[5]=(uint8_t)(limit>>8);
+    assert(!theron_v1_syscard_bm_write_supported(0xe051,&cold));
+    assert(backup[4]==(uint8_t)limit && backup[5]==(uint8_t)(limit>>8));
+    backup[4]=initial[4]; backup[5]=initial[5];
+    assert(!memcmp(backup,initial,sizeof backup));
+    TheronV1BmWriteHandoff h={0};
+    assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
+    assert(!h.return_a && !h.unwind_signature_failure && !cold.backup_enabled);
+    assert(!memcmp(backup+16,initial+16,count*size));
+    assert(word(backup+6)==0x8010u+(count+1u)*size);
+    assert(!memcmp(backup+end+4,original+20,12u+length));
+    assert(!memcmp(backup,expected,sizeof backup));
+}
 static void run(const char *path)
 {
     FILE *f=fopen(path,"rb"); assert(f);
     assert(fread(backup,1,sizeof backup,f)==sizeof backup && fgetc(f)==EOF); fclose(f);
     assert(!memcmp(backup,"HUBM",4)); memcpy(before,backup,sizeof backup);
+    append_after_record(before,1);
+    append_after_record(before,3);
+    memcpy(backup,before,sizeof backup);
     setup();
     unsigned size=word(backup+16); assert(size>24 && size<=2032);
     memcpy(main_ram+0x400,backup+20,12);

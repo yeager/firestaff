@@ -13,6 +13,8 @@ static bool write_io(void *c,uint32_t a,uint8_t v)
 typedef struct {
     uint8_t mask,status,dma,data,ports[16],ack,control;
     unsigned status_reads,port_count,port_index,ack_reads,ad_reads;
+    uint8_t address_lo,address_hi,divider,control_writes[12];
+    unsigned control_count,read_data_count;
 } Irq2Io;
 static bool irq2_read(void *ctx,uint32_t a,uint8_t *v)
 {
@@ -22,6 +24,7 @@ static bool irq2_read(void *ctx,uint32_t a,uint8_t *v)
         *v=io->ports[io->port_index++];
     }
     else if (a==0x1ff807u) { *v=io->ack; ++io->ack_reads; }
+    else if (a==0x1ff80au) { *v=0; ++io->read_data_count; }
     else if (a==0x1ff80cu) { *v=io->ad_reads++ ? 0 : 8; }
     else if (a==0x1ff80du) *v=io->control;
     else if (a==0x1ff801u) *v=io->data;
@@ -33,7 +36,13 @@ static bool irq2_read(void *ctx,uint32_t a,uint8_t *v)
 static bool irq2_write(void *ctx,uint32_t a,uint8_t v)
 {
     Irq2Io *io=ctx;
-    if (a==0x1ff80du) io->control=v;
+    if (a==0x1ff808u) io->address_lo=v;
+    else if (a==0x1ff809u) io->address_hi=v;
+    else if (a==0x1ff80eu) io->divider=v;
+    else if (a==0x1ff80du) {
+        if (io->control_count>=sizeof io->control_writes) return false;
+        io->control_writes[io->control_count++]=v; io->control=v;
+    }
     else if (a==0x1ff802u) io->mask=v;
     else if (a==0x1ff80bu) io->dma=v;
     else return false;
@@ -148,7 +157,8 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
         TheronV1ColdCpu before=cpu;
         TheronV1NativeResetIrqEntry e={0};
         if (system_rom) {
-            const unsigned offsets[]={0x736,0x748,0x74f,0x7b3,0x82d,0x842,0x866,0x168c};
+            const unsigned offsets[]={0x736,0x748,0x74f,0x7b3,0x82d,0x842,0x866,0x168c,
+                0x15f5,0x161e,0x16ff,0x171e,0x1729};
             for (unsigned j=0;j<sizeof offsets/sizeof *offsets;j++) {
                 rom[offsets[j]]^=1u;
                 assert(!theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
@@ -197,6 +207,15 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
             if (owner->line.between_frames)
                 assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
             uint16_t pc=cpu.pc;
+            if (pc==0xf5f5 && !e.remaining_master) {
+                unsigned slot=0x100u|(uint8_t)(cpu.sp+1u);
+                TheronV1ColdCpu saved=cpu;
+                ram[slot]^=1u;
+                assert(theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                    THERON_CPU_CLOCK_HIGH,&e,200)==-1);
+                assert(!memcmp(&cpu,&saved,sizeof cpu));
+                ram[slot]^=1u;
+            }
             int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
                 THERON_CPU_CLOCK_HIGH,&e,200);
             assert(r>=0 && r!=1);
@@ -210,41 +229,57 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
         assert(ram[0x2a4]==(counter && !data));
         for (unsigned j=0;j<4;j++) assert(ram[0x29d+j]==(seen_clear ? 0 : 0x55));
     }
-    /* ADPCM end followed by subchannel acknowledgement. The callback
-     * boundary retains its actual JSR return frame. */
+    /* ADPCM end followed by subchannel acknowledgement and the complete
+     * callback. The callback uses live RAM parameters and ADPCM ports. */
     for (unsigned callback=0;callback<2;callback++) {
         io=(Irq2Io){.mask=0x18,.status=0x18,.ack=0xa5,.control=0x60};
         ram[0xf2]=0; ram[0xf5]=0; ram[0x2a5]=(uint8_t)callback;
+        ram[0x2a6]=0x12; ram[0x2a7]=0x34; ram[0x2a8]=0x56;
+        ram[0x2a9]=0x78; ram[0x2aa]=0x09;
         memset(ram+0x29d,0x55,4);
         TheronV1ColdCpu cpu={.pc=0x1234,.sp=0xee,.a=0x83,.x=0x56,.y=0x21,.p=0xc0};
         TheronV1ColdCpu before=cpu;
         TheronV1NativeResetIrqEntry e={0};
         assert(theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
             THERON_CPU_CLOCK_HIGH,sample,&e,200));
-        bool seen_ad=false,seen_sub=false;
+        bool seen_ad=false,seen_sub=false,seen_callback=false;
         for (unsigned steps=0;;steps++) {
-            assert(steps<120);
+            assert(steps<200);
             if (owner->line.between_frames)
                 assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
             uint16_t pc=cpu.pc;
+            if (pc==0xf5f5 && !e.remaining_master) {
+                unsigned slot=0x100u|(uint8_t)(cpu.sp+1u);
+                TheronV1ColdCpu saved=cpu;
+                ram[slot]^=1u;
+                assert(theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                    THERON_CPU_CLOCK_HIGH,&e,200)==-1);
+                assert(!memcmp(&cpu,&saved,sizeof cpu));
+                ram[slot]^=1u;
+            }
             int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
                 THERON_CPU_CLOCK_HIGH,&e,200);
             assert(r>=0);
             if (pc==0xf35a) seen_ad=true;
             if (pc==0xe853) seen_sub=true;
-            if (r==2) {
-                assert(callback && cpu.pc==0xf5f5);
-                assert(ram[0x100u|(uint8_t)(cpu.sp+1u)]==0x65 &&
-                    ram[0x100u|(uint8_t)(cpu.sp+2u)]==0xe8);
-                break;
-            }
+            assert(r!=2);
+            if (pc==0xf5f5) seen_callback=true;
             if (r==1) {
-                assert(!callback && !memcmp(&cpu,&before,sizeof cpu)); break;
+                assert(!memcmp(&cpu,&before,sizeof cpu)); break;
             }
         }
         assert(seen_ad && seen_sub && io.ack_reads==1 && ram[0x27e]==0xa5);
-        assert(io.mask==0x10 && io.control==0 && ram[0xf2]==0);
+        assert(seen_callback==(callback!=0));
+        assert(io.mask==(callback ? 0x18 : 0x10) && ram[0xf2]==0);
         assert(io.ad_reads==(callback ? 2u : 0u));
+        if (callback) {
+            assert(io.address_lo==0x12 && io.address_hi==0x34 && io.divider==0x09);
+            assert(io.read_data_count==1 && io.control==0x60);
+            assert(io.control_count==6 && io.control_writes[0]==0 &&
+                io.control_writes[1]==8 && io.control_writes[2]==0 &&
+                io.control_writes[3]==0x10 && io.control_writes[4]==0 &&
+                io.control_writes[5]==0x60);
+        }
         for (unsigned j=0;j<4;j++) assert(!ram[0x29d+j]);
     }
     /* The transfer handshake polls the real port on every iteration.
@@ -265,6 +300,15 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
                 assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
             if (cpu.pc==0xe81a && service) ram[0x2a4]=1;
             uint16_t pc=cpu.pc;
+            if (pc==0xf5f5 && !e.remaining_master) {
+                unsigned slot=0x100u|(uint8_t)(cpu.sp+1u);
+                TheronV1ColdCpu saved=cpu;
+                ram[slot]^=1u;
+                assert(theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                    THERON_CPU_CLOCK_HIGH,&e,200)==-1);
+                assert(!memcmp(&cpu,&saved,sizeof cpu));
+                ram[slot]^=1u;
+            }
             int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
                 THERON_CPU_CLOCK_HIGH,&e,200);
             assert(r>=0);
@@ -371,6 +415,15 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
             if (owner->line.between_frames)
                 assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
             uint16_t pc=cpu.pc;
+            if (pc==0xf5f5 && !e.remaining_master) {
+                unsigned slot=0x100u|(uint8_t)(cpu.sp+1u);
+                TheronV1ColdCpu saved=cpu;
+                ram[slot]^=1u;
+                assert(theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                    THERON_CPU_CLOCK_HIGH,&e,200)==-1);
+                assert(!memcmp(&cpu,&saved,sizeof cpu));
+                ram[slot]^=1u;
+            }
             int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
                 THERON_CPU_CLOCK_HIGH,&e,200);
             assert(r>=0);
