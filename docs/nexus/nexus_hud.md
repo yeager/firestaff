@@ -349,3 +349,23 @@ backup was consumed. Compare the resulting WRAM, VRAM and screenshot
 against an otherwise identical retail-save control. The modified image is
 diagnostic input and does not establish a retail-authored save or a
 verified partial-bar raster.
+
+### Diagnostic health decrease in Ymir
+
+A checksummed diagnostic copy of the four-champion retail BKR changed
+slot 0's current health from 47 to 20. A cold boot in an isolated Ymir
+`--debug` profile loaded the copy through the retail Continue menu.
+The captured runtime values were health 21/47, stamina 65/67 and mana 19/20
+for slot 0. The other slots retained health 47/47, stamina 66/67 and mana
+19/20. The first slot's left column contains 14 rows of index `0x11` and
+10 rows of `0x13`. The two adjacent columns and the other slots retain
+the full-bar edge pattern.
+
+The diagnostic capture is retained on TRV2 at
+`/home/trv2/.codex-scratch/nexus-24h-20261216/ymir-health-probe-20261219/dumps`.
+The VRAM SHA-256 is
+`4c687a6b5e7ef61151ccccfcc5375a920279442c41915f3f7702e6899a3d052b`.
+Run `python3 scripts/verify_nexus_hud_partial_health_capture.py <STABG.BIN> <capture-directory>`
+to check the pinned RAM, VRAM, CRAM, register identities and all four
+groups. The observed value alone does not establish the general fill
+calculation or the other two columns' stat assignments.
