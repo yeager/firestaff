@@ -1012,13 +1012,14 @@ void nexus_viewport_render(Nexus_Viewport *vp, Nexus_V1_Engine *engine) {
     int px, py, pdir;
 
     if (!vp) return;
+    /* A receipt describes this render attempt, including early exits. */
+    memset(&vp->last_dgn_render_receipt, 0,
+           sizeof(vp->last_dgn_render_receipt));
     if (vp->source_scene) {
         viewport_render_bound_gameplay(vp, engine);
         return;
     }
     if (!engine || !engine->level_loaded) return;
-    memset(&vp->last_dgn_render_receipt, 0,
-           sizeof(vp->last_dgn_render_receipt));
 
     /* Clear framebuffer */
     nexus_fb_clear(&vp->fb);
