@@ -5085,3 +5085,20 @@ loader. The Entrance remains active if loading fails. The focused synthetic
 layout test passed on trv2, and local original CDATA/CJDATA geometry was
 checked for both languages. M11 compiled and linked previously; a complete
 interactive click-to-save handoff with original media remains unverified.
+
+## CSB F31 compressed-disc CDDA ranges (2026-12-19)
+
+The CDDA path now reads only the selected track from stored or deflated ZIP
+members. Deflate uses fixed working buffers and decodes from the start to the
+requested range. A read through the member end checks its CRC; partial reads
+cannot validate the whole member. Later tracks may still incur synchronous
+decoding time, and the audio transport may retain a track-sized copy.
+
+The synthetic range test passed on trv2 for both compression methods and
+malformed inputs. Local original-disc probes matched an independent hash for
+track 2 and verified the member CRC when reading through track 31. M11 compiled
+on trv2. Physical audio playback remains unverified.
+
+The preceding GitHub run exposed two viewport test expectations that still
+assumed the native black band retained a sentinel. They now expect the
+F0098 clear value; the complete phase-three test passed on trv2.

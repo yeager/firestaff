@@ -20514,50 +20514,9 @@ static int m11_read_loose_fmtowns_cue_media(const char *directory,
     return 1;
 }
 
-static int m11_csb_read_fmtowns_cdda_media(const CSB_V1_BootProfile *profile,
-                                           uint8_t **out_cue,
-                                           size_t *out_cue_size,
-                                           uint8_t **out_image,
-                                           size_t *out_image_size)
-{
-    char image_member[M11_GAME_VIEW_PATH_CAPACITY];
-
-    if (!profile || !profile->asset_root[0] || !out_cue || !out_cue_size ||
-        !out_image || !out_image_size) return 0;
-    *out_cue = NULL;
-    *out_cue_size = 0U;
-    *out_image = NULL;
-    *out_image_size = 0U;
-    if (FSP_FileExists(profile->asset_root) &&
-        !FSP_DirExists(profile->asset_root)) {
-        if (firestaff_zip_extract_by_suffix(profile->asset_root, ".cue",
-                                            out_cue, out_cue_size) != 0 ||
-            !fmtowns_cue_parse_image_member((const char *)*out_cue,
-                                            *out_cue_size, image_member,
-                                            sizeof(image_member)) ||
-            firestaff_zip_extract_by_name(profile->asset_root, image_member,
-                                          out_image, out_image_size) != 0) {
-            free(*out_cue);
-            free(*out_image);
-            *out_cue = NULL;
-            *out_cue_size = 0U;
-            *out_image = NULL;
-            *out_image_size = 0U;
-            return 0;
-        }
-        return 1;
-    }
-    return m11_read_loose_fmtowns_cue_media(profile->asset_root, 0,
-                                             out_cue, out_cue_size,
-                                             out_image, out_image_size);
-}
-
-/* A stored Towns ZIP keeps its original BIN range directly seekable. Read
- * only the selected CDDA track instead of allocating and copying the full
- * 507 MiB disc image for every source music request. Compressed ZIP entries
- * return the documented unsupported result and retain the existing fallback
- * below. */
-static int m11_csb_read_stored_fmtowns_cdda_track(
+/* Read only the selected CDDA span from a stored or deflated Towns ZIP.
+ * Deflate must decode the preceding bytes, but does not allocate the disc. */
+static int m11_csb_read_zip_fmtowns_cdda_track(
     const CSB_V1_BootProfile *profile, uint16_t source_track,
     uint8_t **out_pcm, size_t *out_pcm_size)
 {
@@ -20598,9 +20557,13 @@ static int m11_csb_read_stored_fmtowns_cdda_track(
     image_offset = (uint64_t)track->start_sector *
                    CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
     if (image_offset > SIZE_MAX) return 0;
-    requested_size = track->sector_count == 0U ? 0U :
-        (size_t)track->sector_count * CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
-    result = firestaff_zip_extract_stored_range_by_name(
+    {
+        uint64_t bytes = (uint64_t)track->sector_count *
+                         CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
+        if (bytes > SIZE_MAX) return 0;
+        requested_size = (size_t)bytes;
+    }
+    result = firestaff_zip_extract_range_by_name(
         profile->asset_root, image_member, image_offset, requested_size,
         out_pcm, out_pcm_size);
     if (result != 0 || !*out_pcm || *out_pcm_size == 0U ||
@@ -20730,16 +20693,9 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
                                                 uint16_t source_track)
 {
     const CSB_V1_BootProfile *profile;
-    uint8_t *cue_bytes = NULL;
-    size_t cue_size = 0U;
-    uint8_t *image_bytes = NULL;
-    size_t image_size = 0U;
     uint8_t *pcm = NULL;
     size_t pcm_size = 0u;
-    CSB_V1_FmtownsCddaLayout layout;
-    const CSB_V1_FmtownsCddaTrack *track = NULL;
     int pcm_loaded_from_range = 0;
-    int i;
 
     /* MUSIC.C F0719 only pauses/starts the CD device when the pending
      * music setting is on. ANM TR may still arrive while music is off. */
@@ -20759,45 +20715,15 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
         state->csbFmtownsCddaPlaying = 0;
         state->csbFmtownsCddaPaused = 0;
     }
-    pcm_loaded_from_range = m11_csb_read_stored_fmtowns_cdda_track(
+    pcm_loaded_from_range = m11_csb_read_zip_fmtowns_cdda_track(
         profile, source_track, &pcm, &pcm_size);
     if (!pcm_loaded_from_range && FSP_DirExists(profile->asset_root)) {
         if (!m11_csb_read_loose_fmtowns_cdda_track(profile, source_track,
                                                    &pcm, &pcm_size)) return;
         pcm_loaded_from_range = 1;
     }
-    if (!pcm_loaded_from_range) {
-        if (!m11_csb_read_fmtowns_cdda_media(profile, &cue_bytes, &cue_size,
-                                             &image_bytes, &image_size) ||
-            cue_size == 0U || cue_size > 64U * 1024U || image_size == 0U) {
-            free(cue_bytes);
-            free(image_bytes);
-            return;
-        }
-        if (csb_v1_fmtowns_cdda_parse_cue((const char *)cue_bytes, cue_size,
-                                          &layout) != 0 || !layout.valid ||
-            layout.track_count !=
-                (int)CSB_FMTOWNS_CD_CDDA_TRACK_COUNT) {
-            free(cue_bytes);
-            free(image_bytes);
-            return;
-        }
-        free(cue_bytes);
-        for (i = 0; i < layout.track_count; ++i) {
-            if (layout.tracks[i].track_number == source_track) {
-                track = &layout.tracks[i];
-                break;
-            }
-        }
-        if (!track || csb_v1_fmtowns_cdda_read_alloc(
-                          image_bytes, image_size, track, &pcm,
-                          &pcm_size) != 0) {
-            free(image_bytes);
-            free(pcm);
-            return;
-        }
-        free(image_bytes);
-    }
+    if (!pcm_loaded_from_range) return;
+
     /* F0719's CD mtplay uses the next CUE track as the end boundary. It is
      * not a host loop; replay occurs only if a later source TR asks for it. */
     if (M11_Audio_PlayCdda(&state->audioState, pcm, pcm_size, 0)) {

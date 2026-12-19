@@ -9243,3 +9243,4 @@ does not switch to a neighboring copy.
 - CSB: clear the native viewport black band at its source position.
 - CSB: use the FM Towns Japanese glyph for F31J inscriptions and names.
 - CSB: route the FM Towns Entrance Resume button to the native save loader.
+- CSB: stream selected FM Towns CDDA tracks from deflated ZIPs without allocating the full disc image.

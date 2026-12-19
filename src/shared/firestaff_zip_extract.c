@@ -311,9 +311,66 @@ static int zip_extract_impl(const char *zip_path,
     return -1;
 }
 
-int firestaff_zip_extract_stored_range_by_name(
+#ifdef FIRESTAFF_HAS_ZLIB
+/* Inflate only as far as the requested interval. The fixed-size buffers
+ * bound working memory independently of the uncompressed member size. */
+static int zip_inflate_range(FILE *fp, uint32_t compressed_size,
+                             uint32_t uncompressed_size, uint32_t expected_crc,
+                             uint64_t offset, size_t range_size, uint8_t *range)
+{
+    unsigned char input[32768], output[32768];
+    uint32_t remaining = compressed_size;
+    uint64_t produced = 0U, end = offset + range_size;
+    z_stream stream;
+    uLong crc = crc32(0L, Z_NULL, 0);
+    int status = Z_OK, result = -1;
+
+    memset(&stream, 0, sizeof(stream));
+    if (inflateInit2(&stream, -MAX_WBITS) != Z_OK) return -1;
+    while (status != Z_STREAM_END) {
+        size_t count;
+        uint64_t chunk_end, copy_start, copy_end;
+        if (!stream.avail_in && remaining) {
+            size_t n = remaining > sizeof(input) ? sizeof(input) : remaining;
+            if (fread(input, 1U, n, fp) != n) goto done;
+            remaining -= (uint32_t)n;
+            stream.next_in = input;
+            stream.avail_in = (uInt)n;
+        }
+        stream.next_out = output;
+        stream.avail_out = sizeof(output);
+        status = inflate(&stream, Z_NO_FLUSH);
+        if (status != Z_OK && status != Z_STREAM_END) goto done;
+        count = sizeof(output) - stream.avail_out;
+        if (!count && !stream.avail_in && !remaining && status != Z_STREAM_END)
+            goto done;
+        chunk_end = produced + count;
+        if (chunk_end > uncompressed_size) goto done;
+        crc = crc32(crc, output, (uInt)count);
+        copy_start = produced > offset ? produced : offset;
+        copy_end = chunk_end < end ? chunk_end : end;
+        if (copy_end > copy_start)
+            memcpy(range + (size_t)(copy_start - offset),
+                   output + (size_t)(copy_start - produced),
+                   (size_t)(copy_end - copy_start));
+        produced = chunk_end;
+        if (produced >= end && end < uncompressed_size) {
+            result = 0;
+            goto done;
+        }
+    }
+    if (produced == uncompressed_size && produced >= end &&
+        remaining == 0U && stream.avail_in == 0U && crc == expected_crc)
+        result = 0;
+done:
+    inflateEnd(&stream);
+    return result;
+}
+#endif
+
+static int zip_extract_range_impl(
     const char *zip_path, const char *filename, uint64_t offset,
-    size_t requested_size, uint8_t **out_data, size_t *out_size) {
+    size_t requested_size, uint8_t **out_data, size_t *out_size, int allow_deflate) {
     FILE *fp = NULL;
     long file_size;
     long search_start;
@@ -359,7 +416,7 @@ int firestaff_zip_extract_stored_range_by_name(
          (uint64_t)pos + 46U <= cd_end; ++i) {
         unsigned char hdr[46];
         uint16_t flags, method, name_len, extra_len, comment_len;
-        uint32_t compressed_size, uncompressed_size, local_offset;
+        uint32_t compressed_size, uncompressed_size, local_offset, expected_crc;
         char name[512];
         uint64_t next_pos;
 
@@ -367,6 +424,7 @@ int firestaff_zip_extract_stored_range_by_name(
             fread(hdr, 1U, sizeof(hdr), fp) != sizeof(hdr) ||
             zr_u32le(hdr) != 0x02014b50U) goto done;
         flags = zr_u16le(hdr + 8U);
+        expected_crc = zr_u32le(hdr + 16U);
         method = zr_u16le(hdr + 10U);
         compressed_size = zr_u32le(hdr + 20U);
         uncompressed_size = zr_u32le(hdr + 24U);
@@ -387,12 +445,16 @@ int firestaff_zip_extract_stored_range_by_name(
             strcasecmp(basename_of(name), filename) != 0) continue;
 
         if (flags & 1U) goto done; /* Encrypted ZIP members are unsupported. */
-        if (method != 0U) {
-            result = 1;
+        if (method != 0U && (!allow_deflate || method != 8U)) {
+            result = allow_deflate ? -1 : 1;
             goto done;
         }
-        if (compressed_size != uncompressed_size || offset >= uncompressed_size)
-            goto done;
+#ifndef FIRESTAFF_HAS_ZLIB
+        (void)expected_crc;
+        if (method == 8U) goto done;
+#endif
+        if ((method == 0U && compressed_size != uncompressed_size) ||
+            offset >= uncompressed_size) goto done;
         {
             unsigned char local[30];
             unsigned char local_name[512];
@@ -405,7 +467,9 @@ int firestaff_zip_extract_stored_range_by_name(
 #endif
             if (fseek(fp, (long)local_offset, SEEK_SET) != 0 ||
                 fread(local, 1U, sizeof(local), fp) != sizeof(local) ||
-                zr_u32le(local) != 0x04034b50U) goto done;
+                zr_u32le(local) != 0x04034b50U ||
+                (zr_u16le(local + 6U) & 1U) != 0U ||
+                zr_u16le(local + 8U) != method) goto done;
             local_name_len = zr_u16le(local + 26U);
             local_extra_len = zr_u16le(local + 28U);
             if (local_name_len != name_len ||
@@ -414,7 +478,8 @@ int firestaff_zip_extract_stored_range_by_name(
             data_offset = (uint64_t)local_offset + sizeof(local) +
                           local_name_len + local_extra_len;
             if (data_offset > (uint64_t)file_size ||
-                compressed_size > (uint64_t)file_size - data_offset)
+                compressed_size > (uint64_t)file_size - data_offset ||
+                data_offset + compressed_size > cd_offset)
                 goto done;
             range_size = requested_size == 0U
                 ? (uint64_t)uncompressed_size - offset
@@ -422,14 +487,27 @@ int firestaff_zip_extract_stored_range_by_name(
             if (range_size == 0U ||
                 range_size > (uint64_t)uncompressed_size - offset ||
                 range_size > SIZE_MAX ||
-                fseek(fp, (long)(data_offset + offset), SEEK_SET) != 0)
+                fseek(fp, (long)(data_offset + (method == 0U ? offset : 0U)), SEEK_SET) != 0)
                 goto done;
             range = (uint8_t *)malloc((size_t)range_size);
             if (!range) goto done;
-            if (fread(range, 1U, (size_t)range_size, fp) !=
-                (size_t)range_size) {
+            if (method == 0U) {
+                if (fread(range, 1U, (size_t)range_size, fp) != (size_t)range_size) {
+                    free(range);
+                    goto done;
+                }
+            } else {
+#ifdef FIRESTAFF_HAS_ZLIB
+                if (zip_inflate_range(fp, compressed_size, uncompressed_size,
+                                      expected_crc, offset, (size_t)range_size,
+                                      range) != 0) {
+                    free(range);
+                    goto done;
+                }
+#else
                 free(range);
                 goto done;
+#endif
             }
             *out_data = range;
             *out_size = (size_t)range_size;
@@ -441,6 +519,22 @@ done:
     free(tail);
     if (fp) fclose(fp);
     return result;
+}
+
+int firestaff_zip_extract_stored_range_by_name(
+    const char *zip_path, const char *filename, uint64_t offset,
+    size_t requested_size, uint8_t **out_data, size_t *out_size)
+{
+    return zip_extract_range_impl(zip_path, filename, offset, requested_size,
+                                  out_data, out_size, 0);
+}
+
+int firestaff_zip_extract_range_by_name(
+    const char *zip_path, const char *filename, uint64_t offset,
+    size_t requested_size, uint8_t **out_data, size_t *out_size)
+{
+    return zip_extract_range_impl(zip_path, filename, offset, requested_size,
+                                  out_data, out_size, 1);
 }
 
 int firestaff_zip_extract_by_suffix(const char *zip_path,

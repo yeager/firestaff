@@ -29656,6 +29656,11 @@ endif()
         target_compile_options(test_firestaff_zip_metadata PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
     add_test(NAME firestaff_zip_metadata COMMAND test_firestaff_zip_metadata)
+    if(FIRESTAFF_HAS_ZLIB)
+        add_executable(test_firestaff_zip_range tests/test_firestaff_zip_range.c)
+        target_link_libraries(test_firestaff_zip_range PRIVATE firestaff_zip_extract)
+        add_test(NAME firestaff_zip_range COMMAND test_firestaff_zip_range)
+    endif()
     add_executable(test_firestaff_zip_extract
         tests/test_firestaff_zip_extract.c
     )
