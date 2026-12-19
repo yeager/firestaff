@@ -8191,10 +8191,14 @@ static void expect_atari_native_idle_action_area(M11_GameViewState *view)
                                (mode == 0 ? 0x0008u : 0u));
                 profile->runtime.candidate_champion_ordinal = mode == 1 ? 1 : 0;
                 view->resting = mode == 2;
+                profile->runtime.csbwin_party_sleeping = mode == 2;
                 M11_GameView_Draw(view, frame, 320, 200);
                 for (int y = 86; y <= 120; ++y)
                     for (int x = 233; x <= 252; ++x) {
-                        unsigned char expected = ((x ^ y) & 1) ?
+                        /* F0456 hatches the whole action area during rest,
+                         * after the individual F0386 cells. */
+                        int hatch = mode == 2 ? (((x ^ y) & 1) == 0) : ((x ^ y) & 1);
+                        unsigned char expected = hatch ?
                             0 : idle[y * 320 + x];
                         bad += frame[y * 320 + x] != expected;
                     }
