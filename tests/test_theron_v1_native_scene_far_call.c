@@ -35,6 +35,7 @@ static void run(const char *path,const char *md5)
     assert(theron_v1_scene_descriptor_source_read(track,(size_t)len,md5,&desc));
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
+    memcpy(cd+0x167u,src.startup_caller,sizeof src.startup_caller);
     memcpy(cd+8u*8192u+0x1d1u,src.caller,sizeof src.caller);
     memcpy(cd+8u*8192u+0x1d8u,src.following,(size_t)src.following_count*7u);
     memcpy(cd+8192u+0x1dfu,src.dispatch,sizeof src.dispatch);
@@ -92,6 +93,34 @@ static void run(const char *path,const char *md5)
         assert(ram[1]==0x76 && ram[2]==0x98 && bus.mpr[5]==0x70);
         assert(ram[0x727]==0 && ram[0x720]==0 && ram[0x721]==0 && ram[0x71b]==0xff);
     }
+    /* The startup call shares the dispatcher but has live MPR5, not $70.
+     * Its JSR frame and inline descriptor must be used unchanged. */
+    assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x6a));
+    ram[0]=0x68; ram[1]=0x76; ram[2]=0x98;
+    TheronV1ColdCpu startup={.pc=0x4167,.sp=0xf0};
+    unsigned startup_cycles=0;
+    TheronV1NativeSceneFarCallResult sr=theron_v1_native_scene_far_call_step(
+        &src,&bus,&startup,&startup_cycles);
+    assert(sr==THERON_NATIVE_FAR_STEP && startup.pc==0xc1df &&
+        startup.sp==0xee && startup_cycles==7);
+    assert(ram[0x1f0]==0x41 && ram[0x1ef]==0x69);
+    for (unsigned i=0;i<100 && sr==THERON_NATIVE_FAR_STEP;i++)
+        sr=theron_v1_native_scene_far_call_step(&src,&bus,&startup,&startup_cycles);
+    assert(sr==THERON_NATIVE_FAR_DESCRIPTOR && startup.pc==0xc39e);
+    assert(startup.x==src.startup_caller[3] && startup.y==src.startup_caller[4]);
+    assert(ram[1]==0x69 && ram[2]==0x41 && startup.sp==0xec);
+    assert(ram[0x1ed]==0xe4 && ram[0x1ee]==0xc1);
+    /* A changed inline descriptor or wrong dispatcher bank is rejected
+     * before the call changes CPU/stack. */
+    startup=(TheronV1ColdCpu){.pc=0x4167,.sp=0xf0};
+    cd[0x16a]^=1;
+    assert(theron_v1_native_scene_far_call_step(&src,&bus,&startup,&startup_cycles)==
+        THERON_NATIVE_FAR_INVALID && startup.pc==0x4167 && startup.sp==0xf0);
+    cd[0x16a]^=1;
+    assert(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x68));
+    assert(theron_v1_native_scene_far_call_step(&src,&bus,&startup,&startup_cycles)==
+        THERON_NATIVE_FAR_INVALID && startup.pc==0x4167 && startup.sp==0xf0);
+    assert(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x69));
     assert(!theron_v1_native_scene_far_call_is_caller(&src,0xa1d2));
     assert(!theron_v1_native_scene_far_call_is_caller(&src,
         (uint16_t)(0xa1d1u+7u*(src.following_count+1u))));

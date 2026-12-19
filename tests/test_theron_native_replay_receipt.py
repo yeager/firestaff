@@ -93,9 +93,22 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(probe["bank_qualified_boundaries"], "000000")
         self.assertEqual(probe["position_changes"], 0)
 
+    def test_failed_probe_preserves_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD probe=script frames=3373 result=-1 pc=45dd "
+                           "bank-qualified-boundaries=000000 position-changes=0\n",
+                           encoding="utf-8")
+            receipt = replay.replay_receipt(log)
+        self.assertEqual(receipt["probe"]["result"], -1)
+        self.assertEqual(receipt["probe"]["pc"], "45DD")
+        self.assertFalse(replay.valid_receipt(receipt, "control"))
+
     def receipt(self, mode):
         return {
-            "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1},
+            "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1,
+                      "position_changes": 1 if mode == "move" else 0,
+                      "bank_qualified_boundaries": "111111"},
             "replay": {"reads": 8, "mismatches": 0, "observed": "00000007",
                        "required": "00000003"},
             "motion": {"mode": mode, "matched": True},
@@ -118,6 +131,19 @@ class ReceiptTests(unittest.TestCase):
         receipt = self.receipt("move")
         receipt["motion"]["matched"] = False
         self.assertFalse(replay.valid_receipt(receipt, "move"))
+
+    def test_motion_requires_all_bank_qualified_boundaries(self):
+        for mode in ("control", "move"):
+            for boundaries in (None, "000000", "111110"):
+                receipt = self.receipt(mode)
+                receipt["probe"]["bank_qualified_boundaries"] = boundaries
+                self.assertFalse(replay.valid_receipt(receipt, mode))
+
+    def test_motion_requires_position_evidence(self):
+        for mode, changes in (("move", 0), ("control", 1), ("move", None)):
+            receipt = self.receipt(mode)
+            receipt["probe"]["position_changes"] = changes
+            self.assertFalse(replay.valid_receipt(receipt, mode))
 
 
 if __name__ == "__main__":

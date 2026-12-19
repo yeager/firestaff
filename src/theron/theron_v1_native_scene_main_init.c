@@ -20,7 +20,9 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
         .writer_pc=jp?0xdb91:0xdd43,.draw_pc=0xd57f,.route_pc=jp?0x50fb:0x5100,
         .route_inner_pc=jp?0x50c7:0x50cc,.sprite_pc=0xcd73};
     size_t base=jp?0x81800u:0x82000u;
-    if (!code(t,n,md5,base,0x68,0x411f,s.main,sizeof s.main) ||
+    if (!code(t,n,md5,base,0x68,0x418a,s.startup_call,sizeof s.startup_call) ||
+        !code(t,n,md5,base,0x6e,0xdd99,s.startup_child,sizeof s.startup_child) ||
+        !code(t,n,md5,base,0x68,0x411f,s.main,sizeof s.main) ||
         !code(t,n,md5,base,0x68,s.wrapper_pc,s.wrapper,sizeof s.wrapper) ||
         !code(t,n,md5,base,0x6f,0xd570,s.first,sizeof s.first) ||
         !code(t,n,md5,base,0x68,s.palette_pc,s.palette,sizeof s.palette) ||
@@ -49,6 +51,13 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
     expected[2]=expected[17]=expected[22]=expected[27]=(uint8_t)s.wrapper_pc;
     expected[14]=(uint8_t)s.palette_pc; expected[15]=0x4f;
     expected[19]=jp?0xfc:0xae; expected[20]=jp?0xbb:0xbd;
+    uint8_t startup_child[26]={
+        0xa9,0xff,0x8d,0,0x2d,0xa9,0xff,0x8d,0,0x2d,
+        0xa9,0xff,0x8d,0,0x2d,0xa9,0xff,0x8d,0,0x2d,
+        0xa9,0x01,0x8d,0,0x2d,0x60};
+    for (unsigned i=0;i<5;i++) startup_child[3u+5u*i]=(uint8_t)((jp?0xf3u:0xf4u)+i);
+    if (memcmp(s.startup_call,(const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,0x99,0xdd},5) ||
+        memcmp(s.startup_child,startup_child,sizeof startup_child)) return false;
     static const uint8_t first[]={0x82,0xa5,0x61,0xf0,0x09,0xda,0x8a,0x20,
         0x53,0xce,0xfa,0xe8,0x80,0xf3,0x60};
     if (s.visibility_adj[11]!=0x20 || s.visibility_adj[12]!=(jp?0xdd:0xe3) ||
@@ -88,6 +97,16 @@ static bool match(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *p,size
     for(size_t i=0;i<n;++i) {
         uint8_t v;
         if(!rd(b,(uint16_t)(a+i),&v) || v!=p[i]) return false;
+    }
+    return true;
+}
+/* The far wrapper patches the JSR operand before each call. */
+static bool match_wrapper(TheronV1SceneColdMappedBus *b,const TheronV1NativeMainInitSource *s)
+{
+    for (unsigned i=0;i<sizeof s->wrapper;i++) {
+        uint8_t v;
+        if (i==0x43u || i==0x44u) continue;
+        if (!rd(b,(uint16_t)(s->wrapper_pc+i),&v) || v!=s->wrapper[i]) return false;
     }
     return true;
 }
@@ -624,6 +643,28 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         }
         default: return THERON_MAIN_INIT_INVALID;
         }
+    } else if(c.pc==0x418au) {
+        NEED(!f.active && b->mpr[6]!=0x6eu &&
+            match(b,0x418a,s->startup_call,sizeof s->startup_call));
+        f.active=true; f.startup=true; f.saved_mpr=b->mpr[6];
+        NEED(call(b,&c,s->wrapper_pc)); n=7;
+    } else if(f.startup && c.pc>=0xdd99u && c.pc<0xdd99u+sizeof s->startup_child) {
+        NEED(f.active && b->mpr[6]==0x6eu &&
+            match(b,0xdd99,s->startup_child,sizeof s->startup_child));
+        unsigned off=c.pc-0xdd99u;
+        if (off==0u || off==5u || off==10u || off==15u || off==20u) {
+            c.a=s->startup_child[off+1u]; nz(&c,c.a); c.pc+=2; n=2;
+        } else if (off==2u || off==7u || off==12u || off==17u || off==22u) {
+            uint16_t addr=(uint16_t)(s->startup_child[off+1u]|((unsigned)s->startup_child[off+2u]<<8));
+            NEED(wr(b,addr,c.a)); c.pc+=3; n=5;
+        } else if (off==25u) {
+            uint8_t lo,hi;
+            NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
+                 rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) &&
+                 lo==(uint8_t)(s->wrapper_pc+0x44u) &&
+                 hi==(uint8_t)((s->wrapper_pc+0x44u)>>8) && rts(b,&c));
+            n=7;
+        } else return THERON_MAIN_INIT_INVALID;
     } else if(c.pc>=0x411f && c.pc<=0x413e) {
         NEED(match(b,0x411f,s->main,sizeof s->main));
         switch(c.pc-0x411f) {
@@ -831,7 +872,7 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         default: return THERON_MAIN_INIT_INVALID;
         }
     } else if(c.pc>=s->wrapper_pc && c.pc<=s->wrapper_pc+0x4cu) {
-        NEED(f.active && match(b,s->wrapper_pc,s->wrapper,sizeof s->wrapper));
+        NEED(f.active && match_wrapper(b,s));
         unsigned off=(uint16_t)(c.pc-s->wrapper_pc);
         switch(off) {
         case 0: NEED(wr(b,0x20d8,c.a)); c.pc+=2; n=4; break;
@@ -850,19 +891,25 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         case 20: NEED(push(b,&c,c.a)); ++c.pc; n=3; break;
         case 21: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
         case 23: NEED(indirect(b,c.y,&c.a)); nz(&c,c.a); c.pc+=2; n=7; break;
-        case 25: f.target=c.a; c.pc+=3; n=5; break;
+        case 25:
+            NEED(wr(b,(uint16_t)(s->wrapper_pc+0x43u),c.a));
+            f.target=c.a; c.pc+=3; n=5; break;
         case 28: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
         case 29: NEED(indirect(b,c.y,&c.a)); nz(&c,c.a); c.pc+=2; n=7; break;
         case 31: c.a&=0x1f; nz(&c,c.a); c.pc+=2; n=2; break;
         case 33: c.a|=0xc0; nz(&c,c.a); c.pc+=2; n=2; break;
-        case 35: f.target=(uint16_t)((f.target&0xffu)|((unsigned)c.a<<8)); c.pc+=3; n=5; break;
+        case 35:
+            NEED(wr(b,(uint16_t)(s->wrapper_pc+0x44u),c.a));
+            f.target=(uint16_t)((f.target&0xffu)|((unsigned)c.a<<8)); c.pc+=3; n=5; break;
         case 38: NEED(indirect(b,c.y,&c.a)); nz(&c,c.a); c.pc+=2; n=7; break;
         case 40: case 41: case 42: case 43: case 44:
             c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); ++c.pc; n=2; break;
         case 45: c.pc+=(c.p&2u)?2u:12u; n=(c.p&2u)?2u:4u; break;
         case 47: c.a=(uint8_t)(f.target>>8); nz(&c,c.a); c.pc+=3; n=5; break;
         case 50: c.a&=0x7f; nz(&c,c.a); c.pc+=2; n=2; break;
-        case 52: f.target=(uint16_t)((f.target&255u)|((unsigned)c.a<<8)); c.pc+=3; n=5; break;
+        case 52:
+            NEED(wr(b,(uint16_t)(s->wrapper_pc+0x44u),c.a));
+            f.target=(uint16_t)((f.target&255u)|((unsigned)c.a<<8)); c.pc+=3; n=5; break;
         case 55: c.pc+=7; n=4; break;
         case 57: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
         case 58: NEED(rd(b,0x2000,&v)); adc(&c,v); c.pc+=2; n=4; break;
@@ -870,8 +917,12 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         case 62: NEED(rd(b,0x20d9,&c.y)); nz(&c,c.y); c.pc+=2; n=4; break;
         case 64: NEED(rd(b,0x20d8,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
         case 66:
-            NEED(call(b,&c,f.target)); n=7;
-            if(f.target!=0xd570u && f.target!=s->upload_pc && f.target!=s->draw_pc) {
+            NEED(rd(b,(uint16_t)(s->wrapper_pc+0x43u),&lo) &&
+                 rd(b,(uint16_t)(s->wrapper_pc+0x44u),&hi) &&
+                 (uint16_t)(lo|((unsigned)hi<<8))==f.target && call(b,&c,f.target)); n=7;
+            if (f.startup) {
+                NEED(f.target==0xdd99u && b->mpr[6]==0x6eu);
+            } else if(f.target!=0xd570u && f.target!=s->upload_pc && f.target!=s->draw_pc) {
                 f.external_resume_pc=(uint16_t)(s->wrapper_pc+0x45u);
                 result=THERON_MAIN_INIT_FAR_CHILD;
             }
@@ -882,7 +933,19 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
             theron_v1_scene_cold_bus_set_mpr(b,6,c.a)); c.pc+=2; n=5; break;
         case 74: NEED(rd(b,0x20d8,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
         case 76: NEED(rts(b,&c));
-            if(f.inner) f.inner=false; else f.active=false;
+            if(f.inner) f.inner=false; else {
+                f.active=false;
+                if (f.startup) {
+                    NEED(c.pc==0x418fu);
+                    f.startup=false; result=THERON_MAIN_INIT_RETURN;
+                } else if (c.pc==0x5d8au || c.pc==0x5d8cu ||
+                           c.pc==0x407fu || c.pc==0x4089u) {
+                    /* A direct scene-main far call has returned through
+                     * the inline descriptor. The timed caller checks the
+                     * saved continuation and SP before resuming main. */
+                    result=THERON_MAIN_INIT_RETURN;
+                }
+            }
             n=7; break;
         default: return THERON_MAIN_INIT_INVALID;
         }

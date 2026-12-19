@@ -43,7 +43,7 @@ def cold_plan(move):
 
 def replay_receipt(log):
     """Extract the last native probe and replay receipts without changing them."""
-    probe = re.compile(r"WORLD probe=script frames=(\d+) result=(\d+) pc=([0-9a-fA-F]+)"
+    probe = re.compile(r"WORLD probe=script frames=(\d+) result=(-?\d+) pc=([0-9a-fA-F]+)"
                        r"(?: bank-qualified-boundaries=([01]+) position-changes=(\d+))?")
     replay = re.compile(r"WORLD replay reads=(\d+) mismatches=(\d+) "
                         r"observed=([0-9a-fA-F]+) required=([0-9a-fA-F]+)")
@@ -145,7 +145,14 @@ def valid_receipt(receipt, mode):
             or not 0 < required <= 0xffffffff or not 0 <= observed <= 0xffffffff
             or observed & required != required):
         return False
-    return mode == "replay" or receipt.get("motion") == {"mode": mode, "matched": True}
+    if mode == "replay":
+        return True
+    if probe.get("bank_qualified_boundaries") != "111111":
+        return False
+    if receipt.get("motion") != {"mode": mode, "matched": True}:
+        return False
+    changes = probe.get("position_changes")
+    return isinstance(changes, int) and (changes > 0 if mode == "move" else changes == 0)
 
 
 def main():

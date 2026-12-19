@@ -2,6 +2,7 @@
 #include "theron_v1_startup_bat_return.h"
 #include "theron_v1_startup_after_bat.h"
 #include "theron_v1_startup_far_entry.h"
+#include "theron_v1_startup_far_return.h"
 #include "theron_v1_scene_media_internal.h"
 #include <assert.h>
 #include <stdio.h>
@@ -63,6 +64,9 @@ static void check(const char *path,const char *md5,bool jp)
     assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&far));
     assert(scene_media_copy_user(raw,(size_t)len,md5,base+((jp?0x45ddu:0x45e3u)&8191u),
         memory+(jp?0x45ddu:0x45e3u),sizeof far.wrapper));
+    assert(scene_media_copy_user(raw,(size_t)len,md5,base+0x159u,memory+0x4159,5));
+    assert(scene_media_copy_user(raw,(size_t)len,md5,
+        base+2u*8192u+((jp?0xcbb5u:0xcbc8u)&8191u),memory+(jp?0xcbb5u:0xcbc8u),25));
     free(raw);
     Theron_V1_StartupDisplay display={0};
     Theron_V1_DisplayGeometryShadows geometry={0};
@@ -170,6 +174,81 @@ static void check(const char *path,const char *md5,bool jp)
     assert(memory[0x2100u|((sp+3u)&255u)]==0x6a);
     assert(memory[0x2100u|((sp+4u)&255u)]==(jp?0xe2:0xe5));
     assert(memory[0x2100u|((sp+5u)&255u)]==0x41);
+    /* The later scene-table far call has a nested $413F caller. Its
+     * trampoline adjusts the inline descriptor return from $415B to $415D. */
+    cpu=(TheronV1SystemIrq1Cpu){.core={.pc=0x4159,.sp=0xfb,.p=0},.a=1,.x=2,.y=3};
+    mpr[6]=0x6b;
+    memory[0x21fc]=jp?0xe8:0xeb; memory[0x21fd]=0x41;
+    memory[0x21fe]=0x3f; memory[0x21ff]=0x40;
+    entry=(TheronV1StartupFarEntry){0}; write_count=0; far_steps=0;
+    memory[0x415c]^=1;
+    assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+    assert(cpu.core.pc==0x4159 && cpu.core.sp==0xfb);
+    memory[0x415c]^=1;
+    do {
+        route=theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus);
+        assert(route!=THERON_START_FAR_INVALID && ++far_steps<50);
+    } while(route==THERON_START_FAR_STEP);
+    assert(cpu.core.pc==(jp?0xd9b5:0xd9f0) && mpr[6]==0x6d);
+    uint8_t top=cpu.core.sp;
+    assert(memory[0x2100u|(uint8_t)(top+1u)]==(jp?0x21:0x27));
+    assert(memory[0x2100u|(uint8_t)(top+2u)]==0x46);
+    assert(memory[0x2100u|(uint8_t)(top+4u)]==0x5d);
+    assert(memory[0x2100u|(uint8_t)(top+5u)]==0x41);
+    /* Supply only the callee's RTS to exercise the wrapper contract. */
+    ++cpu.core.sp; uint16_t lo=memory[0x2100u|cpu.core.sp];
+    ++cpu.core.sp; uint16_t hi=memory[0x2100u|cpu.core.sp];
+    cpu.core.pc=(uint16_t)((lo|(hi<<8u))+1u);
+    memory[0x2100u|(uint8_t)(cpu.core.sp+4u)]^=1;
+    assert(theron_v1_startup_far_return_step(&far,0x6b,&cpu,mpr,&bus)==THERON_START_FRET_INVALID);
+    memory[0x2100u|(uint8_t)(cpu.core.sp+4u)]^=1;
+    TheronV1StartupFarReturn rr;
+    do {
+        rr=theron_v1_startup_far_return_step(&far,0x6b,&cpu,mpr,&bus);
+        assert(rr!=THERON_START_FRET_INVALID);
+    } while(rr==THERON_START_FRET_STEP);
+    assert(cpu.core.pc==0x415e && cpu.core.sp==0xfb && mpr[6]==0x6b);
+    /* Both nested far calls retain the RAM trampoline and outer bank frame.
+     * The callee RTS is supplied here; all wrapper instructions run normally. */
+    for (unsigned which=0;which<2;which++) {
+        uint16_t caller=(uint16_t)((jp?0xcbb5u:0xcbc8u)+10u*which);
+        const uint8_t frame[]={jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+            jp?0x04:0x07,0x42,0x3f,0x40};
+        memcpy(memory+0x21f7,frame,sizeof frame);
+        cpu=(TheronV1SystemIrq1Cpu){.core={.pc=caller,.sp=0xf6,.p=0},.a=0x12,.x=0x34,.y=0x56};
+        mpr[6]=0x6a; entry=(TheronV1StartupFarEntry){0}; write_count=0;
+        for (unsigned i=0;i<sizeof frame;i++) {
+            memory[0x21f7+i]^=1;
+            assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+            assert(cpu.core.pc==caller && cpu.core.sp==0xf6 && !write_count);
+            memory[0x21f7+i]^=1;
+        }
+        mpr[6]=0x69;
+        assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+        mpr[6]=0x6a;
+        far_steps=0;
+        do {
+            route=theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus);
+            assert(route!=THERON_START_FAR_INVALID && ++far_steps<50);
+        } while(route==THERON_START_FAR_STEP);
+        assert(route==THERON_START_FAR_CALLEE && cpu.core.pc==(which?0xd4e4:0xd3d7)
+            && mpr[6]==0x6c && cpu.core.sp==0xf1);
+        ++cpu.core.sp; uint16_t rlo=memory[0x2100u|cpu.core.sp];
+        ++cpu.core.sp; uint16_t rhi=memory[0x2100u|cpu.core.sp];
+        cpu.core.pc=(uint16_t)((rlo|(rhi<<8u))+1u);
+        assert(cpu.core.pc==(jp?0x4622:0x4628) && cpu.core.sp==0xf3);
+        /* The frame below the saved mapper must remain guarded at return. */
+        for (unsigned i=1;i<=12;i++) {
+            memory[0x2100u|(uint8_t)(cpu.core.sp+i)]^=1;
+            assert(theron_v1_startup_far_return_step(&far,0x6a,&cpu,mpr,&bus)==THERON_START_FRET_INVALID);
+            memory[0x2100u|(uint8_t)(cpu.core.sp+i)]^=1;
+        }
+        do {
+            rr=theron_v1_startup_far_return_step(&far,0x6a,&cpu,mpr,&bus);
+            assert(rr!=THERON_START_FRET_INVALID);
+        } while(rr==THERON_START_FRET_STEP);
+        assert(cpu.core.pc==caller+5u && cpu.core.sp==0xf6 && mpr[6]==0x6a);
+    }
     free(assets);
 }
 int main(void)

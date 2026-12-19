@@ -3,7 +3,7 @@
 #include "theron_v1_scene_cold_host.h"
 
 typedef struct {
-    uint8_t caller[7], dispatch[33], enter[34], clear[15], resume[22];
+    uint8_t caller[7], startup_caller[7], dispatch[33], enter[34], clear[15], resume[22];
     uint8_t following[21], following_count;
     uint16_t enter_pc, clear_pc, resume_pc;
     uint32_t tag;

@@ -1871,6 +1871,8 @@ int main(int argc,char **argv)
                             for (unsigned i=0;i<sizeof stack;i++)
                                 fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);
                         fputc('\n',stderr);
+                        fprintf(stderr,"WORLD stopped registers a=%02x x=%02x y=%02x\n",
+                            stopped.cpu.a,stopped.cpu.x,stopped.cpu.y);
                         uint8_t irq_mask,irq_status;
                         if (theron_v1_native_frontend_debug_cd_irq(s,&irq_mask,&irq_status))
                             fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x "

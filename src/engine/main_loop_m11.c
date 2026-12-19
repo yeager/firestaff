@@ -13395,6 +13395,8 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
 #endif
         uint8_t raw=theron_v1_host_mouse_buttons(held,
             (buttons&SDL_BUTTON_LMASK)!=0,(buttons&SDL_BUTTON_RMASK)!=0);
+        if (view->theronNativeFrontend)
+            return theron_v1_scene_physical_pad_mouse_relative(port,(float)dx,(float)dy,raw);
         return theron_v1_scene_physical_pad_mouse_update(port,
             m11_theron_mouse_delta((float)dx),m11_theron_mouse_delta((float)dy),raw);
     }

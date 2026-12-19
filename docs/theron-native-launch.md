@@ -1495,8 +1495,26 @@ mapped to bank $68 in the observed cold-start trace. The first descriptor
 contains regional stores to $42B4/$42B5 for JP and $42B7/$42B8 for US.
 The native owner covers the following VDC and palette setup, System Card
 waits and interrupt setup. The regional seed routine at $464A/$4650 reads
-the live timer twice and returns to $4038. The next call at $4190 remains
-under development.
+the live timer twice and returns to $4038. The scene prefix at $4190
+initializes regional work bytes and reaches the BAT gateway at $41A7.
+The native boot bridge executes the far wrapper, BAT upload, live VBlank
+waits, work-area initialization and the subsequent table-clear routine.
+The clear routine executes its source block transfers and restores the
+saved bank. The scene-table call retains the live mapper changes. The
+$4167 gateway uses the timed scene owner with the startup descriptor.
+Live JP/US runs return to $416E with MPR3=$69 and MPR4=$6A, then
+reach $4185 after the outline. The latest strict replays pass the
+$C27C actor far call and return through the trampoline to $418A/$418F.
+They reach the reverse trampoline at $4578/$457E after the nested
+bank-$6C calls at $D3D7/$D4E4, before dungeon entry.
+The $416E continuation,
+$4172 mapper, $4175 outline, $418A initializer, startup refresh, and
+regional far trampolines have focused original-track tests. The actor
+prefix, nested bank-$6C routines and US slot search also have bounded
+tests with constructed caller state. The alternate $4045 path has
+focused tests through the first hardware call.
+
+Live cold-start dungeon entry remains unverified.
 
 The BRAM lifecycle test uses an authenticated original JP save and a
 private destination. It exercises the mapped guest write interface and

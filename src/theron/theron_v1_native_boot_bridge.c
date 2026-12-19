@@ -24,17 +24,42 @@
 #include "theron_v1_jp_original_disc.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_native_irq_history.h"
+#include "theron_v1_startup_far_entry.h"
+#include "theron_v1_startup_far_return.h"
+#include "theron_v1_native_startup_bat.h"
+#include "theron_v1_startup_after_bat.h"
+#include "theron_v1_startup_wait.h"
+#include "theron_v1_startup_clear.h"
+#include "theron_v1_startup_mapper.h"
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 enum { BOOT_GAME, BOOT_STARTUP, BOOT_COLORS, BOOT_BM, BOOT_BM_WAIT,
        BOOT_CD, BOOT_LOADED, BOOT_LOADED_DRAIN, BOOT_RAM_IRQ };
 struct TheronV1NativeBootBridge {
     TheronV1NativePowerOn *power;
+    TheronV1StartupFarSource startup_far_source;
+    TheronV1StartupBatCallSource startup_bat_source;
+    TheronV1StartupAfterBatSource startup_after_source;
+    TheronV1StartupWaitSource startup_wait_source;
+    TheronV1StartupClearSource startup_clear_source;
+    TheronV1StartupMapperSource startup_mapper_source;
+    TheronV1StartupFarEntry startup_far;
+    TheronV1StartupClear startup_clear;
+    TheronV1StartupClearTail startup_clear_tail;
+    unsigned startup_wait_resume;
+    TheronV1StartupMapper startup_mapper;
+    uint16_t startup_wait_next, startup_wait_return;
+    uint8_t startup_saved_mpr6;
+    unsigned startup_phase;
+    bool startup_ready,startup_scene_far,startup_play_far,startup_nested_far,startup_finish_far,startup_game_far;
     TheronV1NativeCdda cdda;
     TheronV1NativeColdStage2 stage;
     TheronV1ColdMemoryValidity validity;
     TheronV1NativeGameTimed game;
+    TheronV1NativeGameTimed borrowed_game;
+    TheronV1NativeGameTimed startup_scene_game;
     TheronV1NativeBmCoordinator bm;
     TheronV1NativeCdCoordinator cd;
     TheronV1NativeResetIrqEntry irq,outer_irq;
@@ -47,7 +72,10 @@ struct TheronV1NativeBootBridge {
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase,pause_phase;
-    bool ram_graphics,ram_done,bm_loaded,irq2_active,irq2_nested;
+    bool ram_graphics,ram_done,bm_loaded,irq2_active,irq2_nested,irq1_over_irq2;
+    bool borrowed_game_irq;
+    bool startup_scene_active,startup_scene_irq;
+    uint8_t startup_scene_sp;
     TheronV1CddaPlayContinuation play_continuation;
     unsigned seek_transport;
     bool seek_active,ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
@@ -166,9 +194,27 @@ static bool sample_irq(void *ctx,uint8_t p,TheronV1CpuIrqSample *s)
     return true;
 }
 static TheronV1BootBridgeResult boundary(TheronV1NativeBootBridge *b,uint16_t vector)
-{ b->boundary=true; b->vector=vector; return THERON_BOOT_BRIDGE_BOUNDARY; }
+{
+    if (b->trace_enabled && !b->boundary) {
+        const TheronV1SceneColdHost *h=&b->stage.runtime.host;
+        fprintf(stderr,"WORLD bridge boundary phase=%u startup=%u pc=%04x sp=%02x "
+            "p=%02x mpr3=%02x mpr6=%02x irq=%u ram-graphics=%u vector=%04x\n",
+            b->phase,b->startup_phase,h->cpu.pc,h->cpu.sp,h->cpu.p,h->bus.mpr[3],
+            h->bus.mpr[6],b->irq_active,b->ram_graphics,vector);
+    }
+    b->boundary=true; b->vector=vector; return THERON_BOOT_BRIDGE_BOUNDARY;
+}
 static TheronV1BootBridgeResult fail(TheronV1NativeBootBridge *b)
-{ b->failed=true; return THERON_BOOT_BRIDGE_ERROR; }
+{
+    if (b->trace_enabled) {
+        const TheronV1SceneColdHost *h=&b->stage.runtime.host;
+        fprintf(stderr,"WORLD bridge fault phase=%u startup=%u pc=%04x sp=%02x "
+            "p=%02x mpr3=%02x mpr6=%02x scene=%u irq=%u\n",
+            b->phase,b->startup_phase,h->cpu.pc,h->cpu.sp,h->cpu.p,h->bus.mpr[3],
+            h->bus.mpr[6],b->startup_scene_active,b->irq_active);
+    }
+    b->failed=true; return THERON_BOOT_BRIDGE_ERROR;
+}
 static TheronV1BootBridgeResult advance_result(TheronV1NativeBootBridge *b,
     TheronV1ColdStage2TimedResult r)
 {
@@ -192,6 +238,15 @@ static bool begin_ram_irq(TheronV1NativeBootBridge *b,unsigned return_phase)
     b->irq_return_phase=return_phase;
     b->ram_graphics=false; b->ram_done=false; b->phase=BOOT_RAM_IRQ;
     return true;
+}
+/* Restore the suspended IRQ2 owner only after the nested IRQ1 RTI has
+ * restored the exact CPU and mappings. The hardware stack is shared. */
+static void restore_irq2_owner(TheronV1NativeBootBridge *b)
+{
+    b->irq=b->outer_irq; b->interrupted=b->outer_interrupted;
+    memcpy(b->mpr,b->outer_mpr,8);
+    b->irq1_over_irq2=false; b->irq_active=true; b->irq2_active=true;
+    b->irq2_previous_p=b->stage.runtime.host.cpu.p;
 }
 /* IRQ1 arbitration for source fragments outside the game timed owner. */
 static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
@@ -218,6 +273,17 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
                 return t->audio->line->between_frames ? THERON_BOOT_BRIDGE_FRAME :
                     THERON_BOOT_BRIDGE_STEP;
             }
+            if (vec==0xfff8u && !b->irq2_nested && !b->irq1_over_irq2) {
+                b->outer_irq=b->irq; b->outer_interrupted=b->interrupted;
+                memcpy(b->outer_mpr,b->mpr,8);
+                b->interrupted=h->cpu; memcpy(b->mpr,h->bus.mpr,8);
+                b->irq=(TheronV1NativeResetIrqEntry){0};
+                if (!theron_v1_native_irq1_enter_live(&h->bus,&h->cpu,t->audio,
+                    b->speed,*sample,&b->irq,budget)) return fail(b);
+                b->irq1_over_irq2=true; b->irq2_active=false;
+                return t->audio->line->between_frames ? THERON_BOOT_BRIDGE_FRAME :
+                    THERON_BOOT_BRIDGE_STEP;
+            }
             if (vec) return boundary(b,vec);
         }
         uint8_t previous=h->cpu.p;
@@ -232,13 +298,46 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
             if (!b->irq.completed) {
                 if (h->cpu.pc==0x3b36u && begin_ram_irq(b,b->phase))
                     return THERON_BOOT_BRIDGE_STEP;
+                /* The live System Card IRQ1 vector may select the Track 02
+                 * game prologue while startup owns the foreground CPU.
+                 * Borrow the existing timed game IRQ owner through RTI. */
+                if (b->phase==BOOT_LOADED && !b->irq2_active &&
+                    !b->borrowed_game_irq && !b->game.irq.entered &&
+                    !b->game.raster.active && !b->game.palette.active &&
+                    !b->game.display_call.active && !b->game.pad_active &&
+                    !b->game.irq_return.active &&
+                    !b->game.map.active && !b->game.direction.active &&
+                    !b->game.joy_active && !b->game.display_tail.active &&
+                    !b->game.sprite.active &&
+                    !b->game.scene_prelude_remaining && !b->game.colors_remaining &&
+                    (h->cpu.pc==0x42bcu || h->cpu.pc==0x42bfu) &&
+                    h->bus.mpr[0]==0xffu && h->bus.mpr[1]==0xf8u &&
+                    h->bus.mpr[2]==0x68u) {
+                    /* Retain the foreground owner's state. Completion flags
+                     * belong to its last IRQ, not this new hardware frame. */
+                    b->borrowed_game=b->game;
+                    b->borrowed_game.display_done=false;
+                    b->borrowed_game.palette_done=false;
+                    b->borrowed_game.service_pending=false;
+                    b->borrowed_game.irq=b->irq;
+                    b->borrowed_game.game_irq_remaining=0;
+                    b->borrowed_game.game_irq_base=0;
+                    b->borrowed_game.game_irq_end=0;
+                    b->borrowed_game.previous_p=h->cpu.p;
+                    b->borrowed_game_irq=true;
+                    b->irq=(TheronV1NativeResetIrqEntry){0};
+                    b->irq_active=false;
+                    return THERON_BOOT_BRIDGE_STEP;
+                }
                 return boundary(b,0);
             }
             TheronV1ColdCpu *a=&b->interrupted,*c=&h->cpu;
             /* Hardware IRQ pushes B clear, so RTI may clear the synthetic B bit. */
             if (a->pc!=c->pc || a->sp!=c->sp || a->a!=c->a || a->x!=c->x ||
                 a->y!=c->y || ((a->p^c->p)&~0x10u) || memcmp(b->mpr,h->bus.mpr,8)) return fail(b);
-            if (b->irq2_nested) {
+            if (b->irq1_over_irq2) {
+                restore_irq2_owner(b);
+            } else if (b->irq2_nested) {
                 b->irq=b->outer_irq; b->interrupted=b->outer_interrupted;
                 memcpy(b->mpr,b->outer_mpr,8);
                 b->irq2_nested=false; b->irq2_previous_p=c->p;
@@ -264,6 +363,26 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
     if (b->irq2_active) b->irq2_previous_p=h->cpu.p;
     return t->audio->line->between_frames ? THERON_BOOT_BRIDGE_FRAME : THERON_BOOT_BRIDGE_STEP;
 }
+static TheronV1BootBridgeResult finish_ram_irq(TheronV1NativeBootBridge *b)
+{
+    TheronV1SceneColdHost *h=&b->stage.runtime.host;
+    if (b->irq_return_phase==BOOT_CD) {
+        if (!theron_v1_native_cd_irq_resume(&b->cd)) return fail(b);
+    } else {
+        TheronV1ColdCpu *a=&b->interrupted,*c=&h->cpu;
+        /* B is cleared in the hardware IRQ's stacked status. */
+        if (a->pc!=c->pc || a->sp!=c->sp || a->a!=c->a || a->x!=c->x ||
+            a->y!=c->y || ((a->p^c->p)&~0x10u) || memcmp(b->mpr,h->bus.mpr,8))
+            return fail(b);
+        if (b->irq1_over_irq2) restore_irq2_owner(b);
+        else {
+            b->irq_active=false; b->irq=(TheronV1NativeResetIrqEntry){0};
+        }
+    }
+    b->phase=b->irq_return_phase; b->previous=h->cpu.p;
+    return THERON_BOOT_BRIDGE_STEP;
+}
+
 TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(
     TheronV1NativePowerOn *power,const Theron_V1_BootProfile *profile,
     const TheronV1NativeGameEntryIo *io,uint16_t phase,uint8_t mask)
@@ -433,6 +552,18 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_host_irq_tail_source_read(track,n,md5,&pad_tail) ||
         !theron_v1_native_joypad_source_read(track,n,md5,&joy) ||
         !theron_v1_native_game_direction_source(track,n,md5,&direction)) return false;
+    TheronV1StartupFarSource startup_far={0};
+    TheronV1StartupBatCallSource startup_bat={0};
+    TheronV1StartupAfterBatSource startup_after={0};
+    TheronV1StartupWaitSource startup_wait={0};
+    TheronV1StartupClearSource startup_clear={0};
+    TheronV1StartupMapperSource startup_mapper={0};
+    if (!theron_v1_startup_far_source_read(track,n,md5,&startup_far) ||
+        !theron_v1_startup_bat_call_read(track,n,md5,&startup_bat) ||
+        !theron_v1_startup_after_bat_read(track,n,md5,&startup_after) ||
+        !theron_v1_startup_wait_source_read(track,n,md5,&startup_wait) ||
+        !theron_v1_startup_clear_source_read(track,n,md5,&startup_clear) ||
+        !theron_v1_startup_mapper_source_read(track,n,md5,&startup_mapper)) return false;
     TheronV1NativeGameTimed game=b->game;
     if (!theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude) ||
         !theron_v1_native_game_timed_enable_scene_main(&game,&scene_main) ||
@@ -464,6 +595,13 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_game_timed_enable_irq_return(&game,&irq_return)) return false;
     b->game=game;
     b->ram_irq_source=ram_irq_source;
+    b->startup_far_source=startup_far;
+    b->startup_bat_source=startup_bat;
+    b->startup_after_source=startup_after;
+    b->startup_wait_source=startup_wait;
+    b->startup_clear_source=startup_clear;
+    b->startup_mapper_source=startup_mapper;
+    b->startup_ready=true;
     return true;
 }
 bool theron_v1_native_boot_bridge_bind_cdda_jp_original(TheronV1NativeBootBridge *b,
@@ -534,6 +672,395 @@ static bool begin_loaded_tia(TheronV1NativeBootBridge *b)
         b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
 }
 
+/* Startup's far calls execute through the same mapped bus and instruction
+ * clock as the rest of the loaded game. Never sample an IRQ while debt remains. */
+enum { START_IDLE, START_FAR, START_BAT, START_WAIT, START_RESTORE,
+       START_AFTER, START_CLEAR, START_MAPPER, START_CLEAR_TAIL, START_POST, START_SCENE_RTS,
+       START_SCENE_REFRESH, START_FINISH_CLEAR, START_FINISH_RETURN, START_GAME_ENTRY, START_GAME_TARGET, START_GAME_HW };
+typedef struct { TheronV1SceneColdMappedBus *bus; bool failed; } StartupBus;
+static uint8_t startup_read(void *ctx,uint16_t address)
+{
+    StartupBus *b=ctx; uint8_t v=0;
+    if (!theron_v1_scene_cold_bus_read(b->bus,address,&v)) b->failed=true;
+    return v;
+}
+static void startup_write(void *ctx,uint16_t address,uint8_t v)
+{
+    StartupBus *b=ctx;
+    if (!theron_v1_scene_cold_bus_write(b->bus,address,v)) b->failed=true;
+}
+static TheronV1SystemIrq1Cpu startup_cpu(TheronV1ColdCpu c)
+{
+    return (TheronV1SystemIrq1Cpu){.core={c.pc,c.p,c.sp},.a=c.a,.x=c.x,.y=c.y};
+}
+static TheronV1ColdCpu startup_cold(TheronV1SystemIrq1Cpu c)
+{
+    return (TheronV1ColdCpu){c.core.pc,c.a,c.x,c.y,c.core.p,c.core.sp};
+}
+static void startup_nz(TheronV1SystemIrq1Cpu *c,uint8_t v)
+{ c->core.p=(uint8_t)((c->core.p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
+static uint16_t startup_stack(uint8_t sp,unsigned n)
+{ return (uint16_t)(0x2100u|(uint8_t)(sp+n)); }
+
+/* The BAT wait is a real PHP/CLI/LDA/CMP/BEQ/PLP/RTS loop. The
+ * timer is incremented by the live IRQ owner, not by a synthetic poll. */
+static bool startup_wait_instruction(TheronV1NativeBootBridge *b,
+    TheronV1SystemIrq1Cpu *c,const TheronV1HostCpuIrqBus *io,unsigned *cycles,
+    bool *returned)
+{
+    static const uint8_t code[]={0x08,0x58,0xad,0xb7,0x28,0xcd,0xb7,0x28,0xf0,0xfb,0x28,0x60};
+    bool jp=b->startup_wait_source.wait.jp;
+    uint16_t base=jp?0x4526u:0x452cu;
+    TheronV1SceneColdMappedBus *bus=((StartupBus *)io->context)->bus;
+    if (!b->startup_wait_source.wait.ready || bus->mpr[0]!=0xff ||
+        bus->mpr[1]!=0xf8 || bus->mpr[2]!=0x68 || bus->mpr[6]!=0x6d ||
+        bus->mpr[7]!=0 || (c->core.p&0x28u)) return false;
+    unsigned off=(uint16_t)(c->core.pc-base);
+    if ((!b->startup_wait_next && off!=0) ||
+        (b->startup_wait_next && c->core.pc!=b->startup_wait_next) ||
+        off>=sizeof code) return false;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (io->peek(io->context,(uint16_t)(base+i))!=code[i]) return false;
+    *returned=false;
+    switch (off) {
+    case 0: {
+        uint16_t ret=io->peek(io->context,startup_stack(c->core.sp,1));
+        ret|=(uint16_t)io->peek(io->context,startup_stack(c->core.sp,2))<<8u;
+        if (ret!=(jp?0xd87au:0xd8b5u) && ret!=(jp?0xd893u:0xd8ceu) &&
+            ret!=0xd636u && ret!=0xd648u && ret!=(jp?0xd9e8u:0xda23u) &&
+            ret!=(jp?0xd9fdu:0xda38u))
+            return false;
+        if (io->peek(io->context,(uint16_t)(ret-2u))!=0x20u ||
+            io->peek(io->context,(uint16_t)(ret-1u))!=(uint8_t)base ||
+            io->peek(io->context,ret)!=(uint8_t)(base>>8u)) return false;
+        b->startup_wait_return=(uint16_t)(ret+1u);
+        c->core.p&=(uint8_t)~0x20u;
+        io->write(io->context,startup_stack(c->core.sp,0),(uint8_t)(c->core.p|0x10u));
+        --c->core.sp; ++c->core.pc; *cycles=3; break;
+    }
+    case 1: c->core.p&=(uint8_t)~4u; ++c->core.pc; *cycles=2; break;
+    case 2:
+        c->a=io->read(io->context,0x28b7u); startup_nz(c,c->a);
+        c->core.pc+=3; *cycles=5; break;
+    case 5: {
+        uint8_t v=io->read(io->context,0x28b7u), a=c->a;
+        c->core.p=(uint8_t)((c->core.p&~1u)|(a>=v?1u:0u));
+        startup_nz(c,(uint8_t)(a-v)); c->core.pc+=3; *cycles=5; break;
+    }
+    case 8:
+        if (c->core.p&2u) { c->core.pc=(uint16_t)(base+5u); *cycles=4; }
+        else { c->core.pc+=2; *cycles=2; }
+        break;
+    case 10:
+        ++c->core.sp; c->core.p=io->read(io->context,startup_stack(c->core.sp,0));
+        ++c->core.pc; *cycles=4; break;
+    case 11: {
+        uint16_t ret=(uint16_t)(b->startup_wait_return-1u);
+        if (!b->startup_wait_return ||
+            io->peek(io->context,startup_stack(c->core.sp,1))!=(uint8_t)ret ||
+            io->peek(io->context,startup_stack(c->core.sp,2))!=(uint8_t)(ret>>8u))
+            return false;
+        ++c->core.sp; uint16_t lo=io->read(io->context,startup_stack(c->core.sp,0));
+        ++c->core.sp; uint16_t hi=io->read(io->context,startup_stack(c->core.sp,0));
+        c->core.pc=(uint16_t)((lo|(hi<<8u))+1u); *cycles=7;
+        b->startup_wait_next=b->startup_wait_return=0; *returned=true; return true;
+    }
+    default: return false;
+    }
+    b->startup_wait_next=c->core.pc; return true;
+}
+static unsigned startup_restore_cycles(uint16_t pc,bool jp)
+{
+    switch ((uint16_t)(pc-(jp?0x4622u:0x4628u))) {
+    case 0: case 2: case 5: return 4;
+    case 3: return 5;
+    case 7: return 7;
+    default: return 0;
+    }
+}
+/* Returns false only if this instruction belongs to another owner. */
+static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeResult *out)
+{
+    TheronV1SceneColdHost *h=b->stage.stage2.host;
+    if (!b->startup_ready) return false;
+    if (b->startup_phase==START_GAME_HW) {
+        /* Let the normal System Card owner run until its RTS returns to
+         * this exact helper. IRQ arbitration remains with the bridge. */
+        uint16_t tile=b->startup_far_source.jp?0x447bu:0x4481u;
+        uint16_t pc=h->cpu.pc;
+        if (pc!=tile+29u && pc!=tile+46u && pc!=tile+50u) return false;
+        b->startup_phase=START_GAME_TARGET;
+    }
+    if (b->startup_phase==START_IDLE) {
+        uint8_t lo,hi;
+        bool scene_call=h->cpu.pc==0x4159u && h->bus.mpr[2]==0x68u &&
+            h->bus.mpr[3]==0x76u && h->bus.mpr[6]==0x6bu &&
+            theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,1),&lo) &&
+            theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,2),&hi) &&
+            lo==(b->startup_far_source.jp?0xe8u:0xebu) && hi==0x41u &&
+            theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,3),&lo) &&
+            theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,4),&hi) &&
+            lo==0x3fu && hi==0x40u;
+        if (h->cpu.pc==0x4040u && h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x69u &&
+            h->cpu.sp==0xffu && !b->startup_finish_far && !b->startup_play_far &&
+            !b->startup_scene_far && !b->startup_nested_far) {
+            b->startup_phase=START_GAME_ENTRY;
+        } else if (b->startup_game_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
+            b->startup_phase=START_RESTORE;
+        } else if (b->startup_finish_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
+            b->startup_phase=START_RESTORE;
+        } else if (b->startup_finish_far && h->cpu.pc==(b->startup_far_source.jp?0x420fu:0x4212u)) {
+            b->startup_phase=START_FINISH_RETURN;
+        } else if (b->startup_nested_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
+            b->startup_phase=START_RESTORE;
+        } else if (b->startup_play_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
+            b->startup_phase=START_RESTORE;
+        } else if (!b->startup_play_far && !b->startup_scene_far &&
+            h->cpu.pc==(b->startup_far_source.jp?0x420au:0x420du)) {
+            if (h->bus.mpr[6]!=0x69u) return false;
+            b->startup_finish_far=true;
+            b->startup_saved_mpr6=h->bus.mpr[6];
+            b->startup_phase=START_FAR;
+        } else if (b->startup_play_far && !b->startup_nested_far &&
+            (h->cpu.pc==(b->startup_far_source.jp?0xcbb5u:0xcbc8u) ||
+             h->cpu.pc==(b->startup_far_source.jp?0xcbbfu:0xcbd2u))) {
+            if (h->bus.mpr[6]!=0x6au) return false;
+            b->startup_nested_far=true;
+            b->startup_phase=START_FAR;
+        } else if (h->cpu.pc==(b->startup_far_source.jp?0x4200u:0x4203u) &&
+            !b->startup_scene_far && !b->startup_play_far) {
+            uint8_t lo,hi;
+            if (h->bus.mpr[2]!=0x68u || h->bus.mpr[6]!=0x69u ||
+                !theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,1),&lo) ||
+                !theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,2),&hi) ||
+                lo!=0x3fu || hi!=0x40u) return false;
+            b->startup_play_far=true;
+            b->startup_saved_mpr6=h->bus.mpr[6]; b->startup_phase=START_FAR;
+        } else if (h->cpu.pc==(b->startup_far_source.jp?0x4205u:0x4208u) &&
+                   !b->startup_scene_far && !b->startup_play_far) {
+            b->startup_phase=START_SCENE_REFRESH;
+        } else if (h->cpu.pc==0x418fu && !b->startup_scene_far) {
+            b->startup_phase=START_SCENE_RTS;
+        } else if (b->startup_scene_far && h->cpu.pc==(b->startup_far_source.jp?0x4526u:0x452cu)) {
+            b->startup_wait_resume=START_IDLE; b->startup_phase=START_WAIT;
+        } else if (b->startup_scene_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
+            b->startup_phase=START_RESTORE;
+        } else if (scene_call) {
+            b->startup_scene_far=true;
+            b->startup_saved_mpr6=h->bus.mpr[6]; b->startup_phase=START_FAR;
+        } else {
+            if (h->cpu.pc!=0x41a7u || h->bus.mpr[2]!=0x68u ||
+                !theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,1),&lo) ||
+                !theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,2),&hi) ||
+                lo!=0x3fu || hi!=0x40u) return false;
+            b->startup_saved_mpr6=h->bus.mpr[6]; b->startup_phase=START_FAR;
+        }
+    }
+    StartupBus ctx={&h->bus,false};
+    TheronV1HostCpuIrqBus io={.context=&ctx,.read=startup_read,.peek=startup_read,
+        .write=startup_write};
+    TheronV1SystemIrq1Cpu c=startup_cpu(h->cpu);
+    uint8_t previous=h->cpu.p; unsigned cycles=0;
+    switch (b->startup_phase) {
+    case START_FAR: {
+        cycles=theron_v1_startup_far_entry_cycles(c.core.pc,b->startup_far_source.jp);
+        TheronV1StartupFarResult r=theron_v1_startup_far_entry_step(
+            &b->startup_far_source,&b->startup_far,&c,h->bus.mpr,&io);
+        if (r==THERON_START_FAR_INVALID) goto invalid;
+        if (r==THERON_START_FAR_CALLEE) {
+            if (c.core.pc==0xd5fau) b->startup_phase=START_CLEAR;
+            else if (c.core.pc==(b->startup_far_source.jp?0xd9b5u:0xd9f0u))
+                b->startup_phase=START_IDLE;
+            else if (b->startup_game_far && c.core.pc==(b->startup_far_source.jp?0xdc60u:0xde12u))
+                b->startup_phase=START_GAME_TARGET;
+            else if (b->startup_finish_far && c.core.pc==0xcc3au)
+                b->startup_phase=START_FINISH_CLEAR;
+            else if (b->startup_nested_far &&
+                (c.core.pc==0xd3d7u || c.core.pc==0xd4e4u))
+                b->startup_phase=START_IDLE;
+            else if (b->startup_play_far &&
+                c.core.pc==(b->startup_far_source.jp?0xcb9au:0xcbadu))
+                b->startup_phase=START_IDLE;
+            else b->startup_phase=START_BAT;
+        }
+        break;
+    }
+    case START_BAT: {
+        TheronV1ColdCpu cpu=startup_cold(c);
+        TheronV1NativeStartupBatResult r=theron_v1_native_startup_bat_step(
+            &b->startup_bat_source,&h->bus,&cpu,&cycles);
+        if (r==THERON_NATIVE_BAT_INVALID) goto invalid;
+        c=startup_cpu(cpu);
+        if (r==THERON_NATIVE_BAT_WAIT) {
+            b->startup_wait_resume=START_BAT; b->startup_phase=START_WAIT;
+        }
+        if (r==THERON_NATIVE_BAT_RESTORE) b->startup_phase=START_RESTORE;
+        break;
+    }
+    case START_WAIT: {
+        bool returned=false;
+        if (!startup_wait_instruction(b,&c,&io,&cycles,&returned)) goto invalid;
+        if (returned) b->startup_phase=b->startup_wait_resume;
+        break;
+    }
+    case START_RESTORE: {
+        cycles=startup_restore_cycles(c.core.pc,b->startup_far_source.jp);
+        TheronV1StartupFarReturn r=theron_v1_startup_far_return_step(
+            &b->startup_far_source,b->startup_nested_far?0x6au:b->startup_saved_mpr6,
+            &c,h->bus.mpr,&io);
+        if (r==THERON_START_FRET_INVALID) goto invalid;
+        if (r==THERON_START_FRET_CALLER) {
+            if (b->startup_game_far && c.core.pc==0x404au) {
+                b->startup_game_far=false; b->startup_phase=START_GAME_ENTRY;
+            } else if (c.core.pc==0x41acu) b->startup_phase=START_AFTER;
+            else if (c.core.pc==(b->startup_far_source.jp?0x41e3u:0x41e6u))
+                b->startup_phase=START_POST;
+            else if (b->startup_finish_far &&
+                c.core.pc==(b->startup_far_source.jp?0x420fu:0x4212u))
+                b->startup_phase=START_FINISH_RETURN;
+            else if (b->startup_nested_far &&
+                (c.core.pc==(b->startup_far_source.jp?0xcbbau:0xcbcdu) ||
+                 c.core.pc==(b->startup_far_source.jp?0xcbc4u:0xcbd7u))) {
+                b->startup_nested_far=false; b->startup_phase=START_IDLE;
+            }
+            else if (b->startup_play_far && c.core.pc==(b->startup_far_source.jp?0x4205u:0x4208u)) {
+                b->startup_play_far=false; b->startup_phase=START_SCENE_REFRESH;
+            } else if (b->startup_scene_far && c.core.pc==0x415eu) {
+                b->startup_scene_far=false; b->startup_phase=START_IDLE;
+            } else goto invalid;
+        }
+        break;
+    }
+    case START_AFTER: {
+        TheronV1ColdCpu cpu=startup_cold(c);
+        TheronV1StartupAfterBatResult r=theron_v1_startup_after_bat_timed_step(
+            &b->startup_after_source,&h->bus,&cpu,&cycles);
+        if (r==THERON_AFTER_BAT_INVALID) goto invalid;
+        if (r==THERON_AFTER_BAT_FAR_CALL) {
+            b->startup_saved_mpr6=h->bus.mpr[6]; b->startup_phase=START_FAR;
+            /* No instruction was executed. The next step samples the same
+             * boundary before the far owner performs its JSR. */
+            *out=THERON_BOOT_BRIDGE_STEP; return true;
+        }
+        c=startup_cpu(cpu); break;
+    }
+    case START_CLEAR: {
+        uint16_t pc=c.core.pc;
+        TheronV1StartupClearResult r=theron_v1_startup_clear_step(
+            &b->startup_clear_source,&b->startup_clear,&c,h->bus.mpr,&io);
+        if (r==THERON_START_CLEAR_INVALID) goto invalid;
+        cycles=theron_v1_startup_clear_cycles(pc,previous);
+        if (r==THERON_START_CLEAR_MAPPER) b->startup_phase=START_MAPPER;
+        break;
+    }
+    case START_MAPPER: {
+        unsigned off=(uint16_t)(c.core.pc-(b->startup_mapper_source.jp?0x44e7u:0x44edu));
+        TheronV1StartupMapperResult r=theron_v1_startup_mapper_step(
+            &b->startup_mapper_source,&b->startup_mapper,&c,h->bus.mpr,&io);
+        if (r==THERON_START_MAPPER_INVALID) goto invalid;
+        switch (off) {
+        case 0: cycles=3; break;
+        case 1: cycles=3; break;
+        case 2: cycles=2; break;
+        case 3: cycles=4; break;
+        case 5: cycles=5; break;
+        case 7: case 8: cycles=4; break;
+        case 9: cycles=7; break;
+        default: goto invalid;
+        }
+        if (r==THERON_START_MAPPER_RETURN) b->startup_phase=START_CLEAR_TAIL;
+        break;
+    }
+    case START_CLEAR_TAIL: {
+        TheronV1StartupClearTailResult r=theron_v1_startup_clear_tail_step(
+            &b->startup_clear_source,&b->startup_clear_tail,&c,h->bus.mpr,&io,&cycles);
+        if (r==THERON_START_TAIL_INVALID) goto invalid;
+        if (r==THERON_START_TAIL_WAIT) {
+            b->startup_wait_resume=START_CLEAR_TAIL; b->startup_phase=START_WAIT;
+        }
+        if (r==THERON_START_TAIL_RETURN) b->startup_phase=START_RESTORE;
+        break;
+    }
+    case START_SCENE_REFRESH: {
+        TheronV1ColdCpu cpu=startup_cold(c);
+        if (!theron_v1_startup_scene_refresh_step(&b->startup_after_source,
+                &h->bus,&cpu,&cycles)) goto invalid;
+        c=startup_cpu(cpu);
+        if (cpu.pc==(b->startup_far_source.jp?0x4210u:0x4213u))
+            b->startup_phase=START_IDLE;
+        break;
+    }
+    case START_GAME_ENTRY: {
+        TheronV1ColdCpu cpu=startup_cold(c);
+        if (!theron_v1_startup_game_entry_step(&b->startup_after_source,
+                &h->bus,&cpu,&cycles)) goto invalid;
+        c=startup_cpu(cpu);
+        if (cpu.pc==0x4050u) b->startup_phase=START_IDLE;
+        /* $4045 is the explicit unsupported negative-flag far call. */
+        else if (cpu.pc==0x4045u) {
+            b->startup_game_far=true; b->startup_saved_mpr6=h->bus.mpr[6];
+            b->startup_phase=START_FAR;
+        }
+        break;
+    }
+    case START_GAME_TARGET: {
+        TheronV1ColdCpu cpu=startup_cold(c);
+        if (!theron_v1_startup_game_target_step(&b->startup_after_source,
+                &h->bus,&cpu,&cycles)) goto invalid;
+        c=startup_cpu(cpu);
+        if (cpu.pc==0xe02du || cpu.pc==0xe018u)
+            b->startup_phase=START_GAME_HW;
+        else if (cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u))
+            b->startup_phase=START_RESTORE;
+        break;
+    }
+    case START_FINISH_CLEAR: {
+        TheronV1ColdCpu cpu=startup_cold(c);
+        if (!theron_v1_startup_finish_clear_step(&b->startup_after_source,
+                &h->bus,&cpu,&cycles)) goto invalid;
+        c=startup_cpu(cpu);
+        if (cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u))
+            b->startup_phase=START_RESTORE;
+        break;
+    }
+    case START_FINISH_RETURN: {
+        TheronV1ColdCpu cpu=startup_cold(c);
+        if (!theron_v1_startup_finish_return_step(&b->startup_after_source,
+                &h->bus,&cpu,&cycles)) goto invalid;
+        c=startup_cpu(cpu);
+        b->startup_finish_far=false; b->startup_phase=START_IDLE;
+        break;
+    }
+    case START_SCENE_RTS: {
+        TheronV1ColdCpu cpu=startup_cold(c);
+        if (!theron_v1_startup_scene_return_step(&b->startup_after_source,
+                &h->bus,&cpu,&cycles)) goto invalid;
+        c=startup_cpu(cpu);
+        b->startup_phase=START_IDLE;
+        break;
+    }
+    case START_POST: {
+        TheronV1StartupPostResult r=theron_v1_startup_post_clear_step(
+            &b->startup_clear_source,&c,h->bus.mpr,&io,&cycles);
+        if (r==THERON_START_POST_INVALID) goto invalid;
+        if (r==THERON_START_POST_RETURN) b->startup_phase=START_IDLE;
+        break;
+    }
+    default: goto invalid;
+    }
+    if (ctx.failed || !cycles) goto invalid;
+    h->cpu=startup_cold(c); b->previous=previous;
+    b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+    *out=THERON_BOOT_BRIDGE_STEP; return true;
+invalid:
+    if (b->trace_enabled)
+        fprintf(stderr,"WORLD startup boundary phase=%u pc=%04x live-pc=%04x sp=%02x "
+            "mpr3=%02x mpr6=%02x wait-next=%04x wait-return=%04x bus-failed=%u cycles=%u\n",
+            b->startup_phase,c.core.pc,h->cpu.pc,c.core.sp,h->bus.mpr[3],
+            h->bus.mpr[6],b->startup_wait_next,b->startup_wait_return,ctx.failed,cycles);
+    *out=boundary(b,0); return true;
+}
+
 TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBridge *b,uint64_t budget)
 {
     if (!b || b->failed || budget<32u) return THERON_BOOT_BRIDGE_ERROR;
@@ -543,6 +1070,141 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
     TheronV1SceneColdHost *h=t->host;
     if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
     trace_cd_event(b,h);
+    /* A scene call may be interrupted by CD IRQ2 or a System Card
+     * IRQ1 that dispatches the Track 02 RAM handler. The fragment owns
+     * those clocks and the interrupted CPU until its RTI completes. */
+    if (b->startup_scene_irq && b->phase!=BOOT_RAM_IRQ) {
+        if (b->irq_active) {
+            TheronV1CpuIrqSample sample; bool handled=false;
+            TheronV1BootBridgeResult q=fragment_irq(b,&sample,&handled,budget);
+            if (!handled) return fail(b);
+            return q;
+        }
+        b->startup_scene_game.previous_p=b->previous;
+        b->startup_scene_irq=false;
+    }
+    if (b->startup_scene_active && !b->startup_scene_irq && b->phase==BOOT_LOADED) {
+        uint16_t vec=0;
+        TheronV1NativeGameTimed *sg=&b->startup_scene_game;
+        /* Clock drains retain the preceding PC without executing it again. */
+        if (!t->pending_master && !sg->scene_prelude_remaining && !sg->colors_remaining)
+            trace_loaded(b,h);
+        /* The timed owner may enter IRQ1 in this step. Preserve the
+         * pre-entry state for the RAM IRQ handoff. */
+        TheronV1ColdCpu before=h->cpu;
+        uint8_t before_mpr[8];
+        memcpy(before_mpr,h->bus.mpr,8);
+        bool entering=!sg->irq.entered;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            sg,b->speed,budget,&vec);
+        if (entering && sg->irq.entered) {
+            b->interrupted=before;
+            memcpy(b->mpr,before_mpr,8);
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_IRQ_OTHER && vec==0xfff6u) {
+            b->previous=sg->previous_p;
+            TheronV1CpuIrqSample sample; bool handled=false;
+            TheronV1BootBridgeResult q=fragment_irq(b,&sample,&handled,budget);
+            if (!handled) return fail(b);
+            if (b->irq_active) b->startup_scene_irq=true;
+            return q;
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER && h->cpu.pc==0x3b36u &&
+            sg->irq.entered && sg->irq.dispatched && !sg->irq.remaining_master) {
+            b->irq=sg->irq;
+            sg->irq=(TheronV1NativeResetIrqEntry){0};
+            b->irq_active=true; b->irq2_active=false;
+            b->startup_scene_irq=true;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+        if (r==THERON_NATIVE_GAME_TIMED_STEP && b->startup_play_far &&
+            !b->startup_scene_game.scene_phase && !sg->scene_prelude_remaining &&
+            !sg->irq.entered && h->cpu.sp==b->startup_scene_sp &&
+            (h->cpu.pc==(b->startup_far_source.jp?0xcbcbu:0xcbdeu) ||
+             h->cpu.pc==(b->startup_far_source.jp?0xcbdau:0xcbedu) ||
+             h->cpu.pc==(b->startup_far_source.jp?0xcbe1u:0xcbf4u))) {
+            b->previous=sg->previous_p;
+            b->startup_scene_active=false;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_STEP &&
+            h->cpu.pc==(b->startup_far_source.jp?0x420au:0x420du) &&
+            !b->startup_scene_game.scene_prelude_remaining &&
+            !b->startup_scene_game.irq.entered &&
+            b->startup_scene_game.scene_main_active && h->cpu.sp==b->startup_scene_sp) {
+            b->previous=b->startup_scene_game.previous_p;
+            b->startup_scene_active=false;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_STEP) return THERON_BOOT_BRIDGE_STEP;
+        if (r==THERON_NATIVE_GAME_TIMED_MAIN_CALL && h->cpu.pc==0x4185u &&
+            !b->startup_scene_game.scene_prelude_remaining &&
+            !b->startup_scene_game.irq.entered &&
+            b->startup_scene_game.scene_main_waiting && h->cpu.sp==b->startup_scene_sp) {
+            b->previous=b->startup_scene_game.previous_p;
+            b->startup_scene_active=false;
+            if (b->trace_enabled)
+                fprintf(stderr,"WORLD startup scene returned pc=%04x sp=%02x mpr3=%02x mpr4=%02x\n",
+                    h->cpu.pc,h->cpu.sp,h->bus.mpr[3],h->bus.mpr[4]);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_SCENE_CALL &&
+            (h->cpu.pc==0x416eu || h->cpu.pc==0x418au || h->cpu.pc==0x418fu) &&
+            !b->startup_scene_game.scene_prelude_remaining &&
+            !b->startup_scene_game.irq.entered &&
+            !b->startup_scene_game.scene_phase &&
+            h->cpu.sp==b->startup_scene_sp) {
+            /* The far owner has returned through the live inline descriptor.
+             * The startup caller resumes after the seven-byte call record. */
+            b->previous=b->startup_scene_game.previous_p;
+            b->startup_scene_active=false;
+            if (b->trace_enabled)
+                fprintf(stderr,"WORLD startup scene returned pc=%04x sp=%02x mpr3=%02x mpr4=%02x\n",
+                    h->cpu.pc,h->cpu.sp,h->bus.mpr[3],h->bus.mpr[4]);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_FAILED) {
+            if (b->trace_enabled)
+                fprintf(stderr,"WORLD startup scene fault pc=%04x sp=%02x "
+                    "init=%u subphase=%u main=%u wait=%u call=%u debt=%llu\n",
+                    h->cpu.pc,h->cpu.sp,sg->scene_init_active,sg->scene_init_subphase,
+                    sg->scene_main_active,sg->scene_main_waiting,sg->scene_prelude_call,
+                    (unsigned long long)sg->scene_prelude_remaining);
+            return fail(b);
+        }
+        if (b->trace_enabled)
+            fprintf(stderr,"WORLD startup scene result=%d pc=%04x vector=%04x phase=%u "
+                "main=%u wait=%u init=%u scene=%u call=%u service=%u debt=%llu\n",
+                r,h->cpu.pc,vec,sg->scene_phase,sg->scene_main_active,
+                sg->scene_main_waiting,sg->scene_init_active,sg->scene_phase,
+                sg->scene_prelude_call,sg->service_pending,(unsigned long long)t->pending_master);
+        return boundary(b,vec);
+    }
+    if (b->borrowed_game_irq) {
+        uint16_t vec=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &b->borrowed_game,b->speed,budget,&vec);
+        if (r==THERON_NATIVE_GAME_TIMED_FAILED) return fail(b);
+        if (!b->borrowed_game.irq.entered && r==THERON_NATIVE_GAME_TIMED_STEP) {
+            TheronV1ColdCpu *a=&b->interrupted,*c=&h->cpu;
+            if (a->pc!=c->pc || a->sp!=c->sp || a->a!=c->a || a->x!=c->x ||
+                a->y!=c->y || ((a->p^c->p)&~0x10u) || memcmp(b->mpr,h->bus.mpr,8))
+                return fail(b);
+            b->borrowed_game_irq=false;
+            if (b->irq1_over_irq2) restore_irq2_owner(b);
+            else b->previous=c->p;
+        }
+        if (r==THERON_NATIVE_GAME_TIMED_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+        if (r==THERON_NATIVE_GAME_TIMED_STEP) return THERON_BOOT_BRIDGE_STEP;
+        if (b->trace_enabled)
+            fprintf(stderr,"WORLD borrowed irq result=%d pc=%04x entered=%u dispatched=%u "
+                "base=%04x end=%u display-done=%u palette-done=%u\n",
+                r,h->cpu.pc,b->borrowed_game.irq.entered,b->borrowed_game.irq.dispatched,
+                b->borrowed_game.game_irq_base,b->borrowed_game.game_irq_end,b->borrowed_game.display_done,
+                b->borrowed_game.palette_done);
+        return boundary(b,vec);
+    }
     if (b->phase==BOOT_GAME) {
         /* CD loading can replace the code at $4014 while the game owner
          * retains the caller. Transfer only after its clock debt drains. */
@@ -687,20 +1349,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (!begin_loaded_tia(b)) return boundary(b,0);
             return step_loaded_tia(b,budget);
         }
-        if (b->ram_done) {
-            if (b->irq_return_phase==BOOT_CD) {
-                if (!theron_v1_native_cd_irq_resume(&b->cd)) return fail(b);
-            } else {
-                TheronV1ColdCpu *a=&b->interrupted,*c=&h->cpu;
-                /* B is cleared in the hardware IRQ's stacked status. */
-                if (a->pc!=c->pc || a->sp!=c->sp || a->a!=c->a || a->x!=c->x ||
-                    a->y!=c->y || ((a->p^c->p)&~0x10u) || memcmp(b->mpr,h->bus.mpr,8))
-                    return fail(b);
-                b->irq_active=false; b->irq=(TheronV1NativeResetIrqEntry){0};
-            }
-            b->phase=b->irq_return_phase; b->previous=h->cpu.p;
-            return THERON_BOOT_BRIDGE_STEP;
-        }
+        if (b->ram_done) return finish_ram_irq(b);
         uint8_t p=h->cpu.p;
         unsigned cycles=0;
         if (b->ram_graphics && h->cpu.pc!=0x3b47u) {
@@ -780,6 +1429,225 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         /* Include System Card and other source owners in the optional
          * instruction history, before dispatch changes the live CPU. */
         if (b->phase==BOOT_LOADED) trace_loaded(b,h);
+        if (b->phase==BOOT_LOADED &&
+            h->cpu.pc==(b->startup_far_source.jp?0x4210u:0x4213u) &&
+            !b->startup_scene_active && !b->borrowed_game_irq) {
+            TheronV1NativeGameTimed *g=&b->game;
+            uint8_t frame[4],v;
+            const uint8_t expected[]={b->startup_far_source.jp?0x09u:0x0cu,
+                0x42u,0x3fu,0x40u};
+            bool ok=g->bound && !g->faulted && g->scene_main_enabled &&
+                !g->irq.entered && !g->scene_main_active && !g->scene_main_waiting &&
+                !g->scene_init_active && !g->scene_phase && !g->scene_prelude_active &&
+                !g->scene_prelude_call && !g->scene_prelude_remaining &&
+                !g->colors_active && !g->colors_remaining && !t->service_wait &&
+                !t->pending_master && h->bus.mpr[6]==0x69u &&
+                theron_v1_native_scene_main_owns(&g->scene_main_source,&h->bus,h->cpu.pc);
+            for (unsigned i=0;ok && i<sizeof frame;i++) {
+                ok=theron_v1_scene_cold_bus_read(&h->bus,
+                    startup_stack(h->cpu.sp,1u+i),&v);
+                if (ok) frame[i]=v;
+            }
+            if (!ok || memcmp(frame,expected,sizeof frame)) return boundary(b,0);
+            b->startup_scene_game=*g;
+            b->startup_scene_game.service_pending=false;
+            b->startup_scene_game.display_done=false;
+            b->startup_scene_game.palette_done=false;
+            b->startup_scene_game.scene_main_active=true;
+            b->startup_scene_game.previous_p=b->previous;
+            b->startup_scene_sp=(uint8_t)(h->cpu.sp+2u);
+            b->startup_scene_active=true;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0x4175u &&
+            !b->startup_scene_active && !b->borrowed_game_irq) {
+            TheronV1NativeGameTimed *g=&b->game;
+            bool ok=g->bound && !g->faulted && g->scene_main_enabled &&
+                !g->irq.entered && !g->scene_main_active && !g->scene_main_waiting &&
+                !g->scene_init_active && !g->scene_phase && !g->scene_prelude_active &&
+                !g->scene_prelude_call && !g->scene_prelude_remaining &&
+                !g->colors_active && !g->colors_remaining && !t->service_wait &&
+                !t->pending_master && theron_v1_native_scene_main_owns(
+                    &g->scene_main_source,&h->bus,h->cpu.pc);
+            if (!ok) return boundary(b,0);
+            /* The foreground game owner can be suspended at a serviced
+             * handoff. Its service flag belongs to that owner alone. */
+            b->startup_scene_game=*g;
+            b->startup_scene_game.service_pending=false;
+            b->startup_scene_game.display_done=false;
+            b->startup_scene_game.palette_done=false;
+            b->startup_scene_game.scene_main_active=true;
+            b->startup_scene_game.previous_p=b->previous;
+            b->startup_scene_sp=h->cpu.sp;
+            b->startup_scene_active=true;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0x411fu &&
+            !b->startup_scene_active && !b->borrowed_game_irq && h->cpu.sp==0xf9u &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[3]==0x69u &&
+            h->bus.mpr[4]==0x6au && h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x69u) {
+            TheronV1NativeGameTimed *g=&b->game;
+            bool ok=g->bound && !g->faulted && g->scene_init_enabled &&
+                !g->irq.entered && !g->scene_main_active && !g->scene_main_waiting &&
+                !g->scene_init_active && !g->scene_phase && !g->scene_prelude_active &&
+                !g->scene_prelude_call && !g->scene_prelude_remaining &&
+                !g->colors_active && !g->colors_remaining && !t->service_wait &&
+                !t->pending_master;
+            const uint8_t call[]={0x20,0x1f,0x41};
+            const uint8_t frame[]={0x89,0x41,b->startup_far_source.jp?0xe8u:0xebu,
+                0x41,0x3f,0x40};
+            uint8_t v;
+            for (unsigned i=0;ok && i<sizeof call;i++)
+                ok=theron_v1_scene_cold_bus_read(&h->bus,(uint16_t)(0x4187u+i),&v) && v==call[i];
+            for (unsigned i=0;ok && i<sizeof frame;i++)
+                ok=theron_v1_scene_cold_bus_read(&h->bus,
+                    (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u+i)),&v) && v==frame[i];
+            if (!ok) return boundary(b,0);
+            /* The foreground game owner can be suspended at a serviced
+             * handoff. Its service flag belongs to that owner alone. */
+            b->startup_scene_game=*g;
+            b->startup_scene_game.service_pending=false;
+            b->startup_scene_game.display_done=false;
+            b->startup_scene_game.palette_done=false;
+            b->startup_scene_game.scene_init_active=true;
+            b->startup_scene_game.scene_init_subphase=0;
+            b->startup_scene_game.scene_init=(TheronV1NativeMainInit){0};
+            b->startup_scene_game.scene_init_outer_pc=0x418a;
+            b->startup_scene_game.scene_init_outer_sp=0xfb;
+            b->startup_scene_game.previous_p=b->previous;
+            b->startup_scene_sp=0xfb;
+            b->startup_scene_active=true;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0x418au &&
+            !b->startup_scene_active && !b->borrowed_game_irq && h->cpu.sp==0xfbu &&
+            h->bus.mpr[0]==0xffu && h->bus.mpr[1]==0xf8u &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x69u && h->bus.mpr[7]==0) {
+            TheronV1NativeGameTimed *g=&b->game;
+            bool ok=g->bound && !g->faulted && g->scene_init_enabled &&
+                !g->irq.entered && !g->scene_main_active && !g->scene_main_waiting &&
+                !g->scene_init_active && !g->scene_phase && !g->scene_prelude_active &&
+                !g->scene_prelude_call && !g->scene_prelude_remaining &&
+                !g->colors_active && !g->colors_remaining && !t->service_wait &&
+                !t->pending_master;
+            const uint8_t call[]={0x20,b->startup_far_source.jp?0xddu:0xe3u,0x45,0x99,0xdd};
+            const uint8_t frame[]={b->startup_far_source.jp?0xe8u:0xebu,0x41,0x3f,0x40};
+            uint8_t v;
+            for (unsigned i=0;ok && i<sizeof call;i++)
+                ok=theron_v1_scene_cold_bus_read(&h->bus,(uint16_t)(0x418au+i),&v) && v==call[i];
+            for (unsigned i=0;ok && i<sizeof frame;i++)
+                ok=theron_v1_scene_cold_bus_read(&h->bus,
+                    (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u+i)),&v) && v==frame[i];
+            if (!ok) return boundary(b,0);
+            /* The foreground game owner can be suspended at a serviced
+             * handoff. Its service flag belongs to that owner alone. */
+            b->startup_scene_game=*g;
+            b->startup_scene_game.service_pending=false;
+            b->startup_scene_game.display_done=false;
+            b->startup_scene_game.palette_done=false;
+            b->startup_scene_game.scene_init_active=true;
+            b->startup_scene_game.scene_init_subphase=0;
+            b->startup_scene_game.scene_init=(TheronV1NativeMainInit){0};
+            b->startup_scene_game.scene_init_outer_pc=0x418f;
+            b->startup_scene_game.scene_init_outer_sp=h->cpu.sp;
+            b->startup_scene_game.previous_p=b->previous;
+            b->startup_scene_sp=h->cpu.sp;
+            b->startup_scene_active=true;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_nested_far && !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au && h->cpu.sp==0xf4u) {
+            TheronV1NativeGameTimed *g=&b->game;
+            bool jp=b->startup_far_source.jp;
+            uint16_t pc=h->cpu.pc;
+            unsigned phase=pc==(jp?0x5034u:0x5039u)?36u:
+                pc==(jp?0x510cu:0x5111u)?43u:pc==(jp?0x5179u:0x517eu)?54u:0u;
+            if (phase) {
+                uint16_t raw=phase==36u?(jp?0xcbcau:0xcbddu):
+                    phase==43u?(jp?0xcbd9u:0xcbecu):(jp?0xcbe0u:0xcbf3u);
+                uint8_t v;
+                const uint8_t frame[]={(uint8_t)raw,(uint8_t)(raw>>8),
+                    jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+                    jp?0x04:0x07,0x42,0x3f,0x40};
+                bool ok=g->bound && !g->faulted && g->scene_reference_enabled &&
+                    !g->irq.entered && !g->scene_main_active && !g->scene_main_waiting &&
+                    !g->scene_init_active && !g->scene_phase && !g->scene_prelude_active &&
+                    !g->scene_prelude_call && !g->scene_prelude_remaining &&
+                    !g->colors_active && !g->colors_remaining && !t->service_wait &&
+                    !t->pending_master;
+                for (unsigned i=0;ok && i<sizeof frame;i++)
+                    ok=theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,i+1u),&v) &&
+                        v==frame[i];
+                if (!ok) return boundary(b,0);
+                b->startup_scene_game=*g;
+                b->startup_scene_game.service_pending=false;
+                b->startup_scene_game.display_done=false;
+                b->startup_scene_game.palette_done=false;
+                b->startup_scene_game.scene_prelude_call=false;
+                b->startup_scene_game.scene_prelude_active=false;
+                b->startup_scene_game.scene_phase=phase;
+                b->startup_scene_game.previous_p=b->previous;
+                b->startup_scene_sp=(uint8_t)(h->cpu.sp+2u);
+                b->startup_scene_active=true;
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0x4167u &&
+            !b->borrowed_game_irq && !b->startup_scene_active) {
+            /* $4167 uses the same far dispatcher as the scene renderer, but
+             * has a startup caller and live MPR5. Do not disturb the
+             * foreground game owner while borrowing its scene machinery. */
+            TheronV1NativeGameTimed *g=&b->game;
+            bool ok=g->bound && !g->faulted && g->scene_far_enabled &&
+                g->scene_clip_chain_enabled && g->scene_bitmap_chain_enabled &&
+                !g->irq.entered && !g->raster.active && !g->palette.active &&
+                !g->display_call.active && !g->display_tail.active &&
+                !g->sprite.active && !g->pad_active && !g->joy_active &&
+                !g->map.active && !g->direction.active && !g->irq_return.active &&
+                !g->scene_main_active && !g->scene_main_waiting && !g->scene_init_active &&
+                !g->scene_phase && !g->scene_prelude_active && !g->scene_prelude_call &&
+                !g->colors_active && !g->scene_prelude_remaining && !g->colors_remaining &&
+                !t->pending_master && !t->service_wait &&
+                h->bus.mpr[0]==0xffu && h->bus.mpr[1]==0xf8u &&
+                h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x69u;
+            uint8_t v;
+            const uint8_t frame[]={b->startup_far_source.jp?0xe8u:0xebu,0x41,0x3f,0x40};
+            for (unsigned i=0;ok && i<sizeof frame;i++)
+                ok=theron_v1_scene_cold_bus_read(&h->bus,
+                    (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u+i)),&v) && v==frame[i];
+            for (unsigned i=0;ok && i<sizeof g->scene_far.startup_caller;i++)
+                ok=theron_v1_scene_cold_bus_read(&h->bus,(uint16_t)(0x4167u+i),&v) &&
+                    v==g->scene_far.startup_caller[i];
+            if (!ok) {
+                if (b->trace_enabled)
+                    fprintf(stderr,"WORLD startup scene admission pc=4167 bound=%u fault=%u "
+                        "far=%u clip=%u bitmap=%u irq=%u scene=%u main=%u wait=%u init=%u "
+                        "prelude=%u call=%u debt=%llu colors=%u service=%u pending=%llu\n",
+                        g->bound,g->faulted,g->scene_far_enabled,g->scene_clip_chain_enabled,
+                        g->scene_bitmap_chain_enabled,g->irq.entered,g->scene_phase,
+                        g->scene_main_active,g->scene_main_waiting,g->scene_init_active,
+                        g->scene_prelude_active,g->scene_prelude_call,
+                        (unsigned long long)g->scene_prelude_remaining,g->colors_active,
+                        g->service_pending,(unsigned long long)t->pending_master);
+                return boundary(b,0);
+            }
+            /* The foreground game owner can be suspended at a serviced
+             * handoff. Its service flag belongs to that owner alone. */
+            b->startup_scene_game=*g;
+            b->startup_scene_game.service_pending=false;
+            b->startup_scene_game.display_done=false;
+            b->startup_scene_game.palette_done=false;
+            b->startup_scene_game.scene_prelude_call=false;
+            b->startup_scene_game.scene_prelude_active=false;
+            b->startup_scene_game.scene_phase=11;
+            b->startup_scene_game.previous_p=b->previous;
+            b->startup_scene_sp=h->cpu.sp;
+            b->startup_scene_active=true;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED &&
+            step_startup_scene(b,&q)) return q;
         if (b->phase==BOOT_LOADED && (b->seek_active || h->cpu.pc==0xe00cu)) {
             uint8_t previous=h->cpu.p;
             unsigned cycles=0;

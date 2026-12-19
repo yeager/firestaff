@@ -1,5 +1,6 @@
 #include "theron_v1_scene_physical_pad.h"
 #include <assert.h>
+#include <math.h>
 #include <string.h>
 
 static uint8_t main_ram[8192],cd_ram[THERON_COLD_BUS_CD_BYTES],backup[2048];
@@ -79,6 +80,31 @@ int main(void)
     assert(!theron_v1_scene_physical_pad_mouse_update(&p,1,1,0));
     assert(theron_v1_scene_physical_pad_enable_mouse(&p,mouse_time,&time));
     assert(!theron_v1_scene_physical_pad_enable_mouse(&p,mouse_time,&time));
+    /* SDL3 reports float relative deltas. Preserve sub-count motion across
+     * polls, including reversal, and never carry it across focus or detach. */
+    {
+        TheronV1ScenePhysicalPad q=p;
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,0.5f,-0.5f,0));
+        assert(q.mouse.pending_x==0 && q.mouse.pending_y==0);
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,0.5f,-0.5f,0));
+        assert(q.mouse.pending_x==1 && q.mouse.pending_y==-1);
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,0.75f,-0.75f,0));
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,-0.5f,0.5f,0));
+        assert(q.mouse_fraction_x==0.25 && q.mouse_fraction_y==-0.25);
+        assert(theron_v1_scene_physical_pad_mouse_button(&q,1,false,false));
+        assert(q.mouse_fraction_x==0 && q.mouse_fraction_y==0);
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,0.75f,-0.75f,0));
+        assert(q.mouse.pending_x==1 && q.mouse.pending_y==-1);
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,40000.0f,-40000.0f,0));
+        assert(q.mouse.pending_x==32768 && q.mouse.pending_y==-32769);
+        assert(q.mouse_fraction_x==0 && q.mouse_fraction_y==0);
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,NAN,INFINITY,0));
+        assert(q.mouse.pending_x==32768 && q.mouse.pending_y==-32769);
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,0.5f,-0.5f,0));
+        theron_v1_scene_physical_pad_disable_mouse(&q);
+        assert(q.mouse_fraction_x==0 && q.mouse_fraction_y==0);
+        assert(!theron_v1_scene_physical_pad_mouse_relative(&q,1,1,0));
+    }
     assert(theron_v1_scene_physical_pad_mouse_update(&p,20,-35,0x0a));
     assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
     assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) && v==0x35);

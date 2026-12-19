@@ -113,7 +113,7 @@ bool theron_v1_native_game_command_helper_owns(
     const TheronV1SceneColdMappedBus *b,uint16_t pc,bool jp)
 {
     if (!b || !b->bound || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
-        (b->mpr[6]!=0x6du && b->mpr[6]!=0x6eu)) return false;
+        (b->mpr[6]!=0x6au && b->mpr[6]!=0x6cu && b->mpr[6]!=0x6du && b->mpr[6]!=0x6eu)) return false;
     unsigned base=jp?0x453au:0x4540u;
     if (pc<base || pc>=base+sizeof helper) return false;
     unsigned off=pc-base;
@@ -159,7 +159,16 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
         /* Only the live $CD87 JSR frame belongs to this helper instance. */
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if (b->mpr[6]==0x6eu) {
+        if (b->mpr[6]==0x6au) {
+            uint16_t caller=jp?0xcb9au:0xcbadu;
+            const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x0d,0x85,0xbb};
+            if (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
+                !bytes(b,caller,call,sizeof call)) return false;
+        } else if (b->mpr[6]==0x6cu) {
+            const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb};
+            if (lo!=0xe6u || hi!=0xd4u || !bytes(b,0xd4e4,call,sizeof call))
+                return false;
+        } else if (b->mpr[6]==0x6eu) {
             bool visibility=lo==0x63u && hi==0xc7u &&
                 bytes(b,0xc761u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x16,0x86},5);
             if (!visibility && (lo!=0x43u || hi!=0xc1u ||
@@ -217,7 +226,10 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     case 61:
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if (b->mpr[6]==0x6eu ?
+        if (b->mpr[6]==0x6cu ? (lo!=0xe7u || hi!=0xd4u) :
+            b->mpr[6]==0x6au ?
+            (lo!=(jp?0x9du:0xb0u) || hi!=0xcbu) :
+            b->mpr[6]==0x6eu ?
             !((lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u)) :
             (lo!=0x8au || hi!=0xcdu)) return false;
         if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;

@@ -68,6 +68,8 @@ static void check(const char *path,const char *md5,bool jp)
     TheronV1HostCpuIrqBus bus={.peek=peek,.read=read_byte,.write=write_byte};
     TheronV1SystemIrq1Cpu cpu={.core={.pc=jp?0x41de:0x41e1,.sp=0xfd,.p=4},
         .a=0xff,.x=0x12,.y=0x34};
+    /* Raw return from the enclosing JSR $4190. */
+    memory[0x21fe]=0x3f; memory[0x21ff]=0x40;
     TheronV1StartupSequence state={0};
     TheronV1SceneClock clock={.timer_28b7=7};
     TheronV1VdcDisplayClock video={.device=&vdc};

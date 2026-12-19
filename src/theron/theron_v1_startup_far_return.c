@@ -21,15 +21,45 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     uint16_t base=s->jp?0x4622u:0x4628u, caller=s->jp?0x41e2u:0x41e5u;
     unsigned off=(uint16_t)(c->core.pc-base);
     if(off!=0 && off!=2 && off!=3 && off!=5 && off!=7) return THERON_START_FRET_INVALID;
-    if(mpr[6]!=(off<=3?0x6du:saved)) return THERON_START_FRET_INVALID;
+    /* The $4200/$4203 caller selects bank $6A. Its adjusted return
+     * is below the saved MPR until the wrapper restores it. */
+    bool play=pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x4204u:0x4207u);
+    bool finish=pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x420eu:0x4211u);
+    bool game=pair(b,c->core.sp,off<=2?2u:1u,0x4049u);
+    unsigned nested_depth=off<=2?2u:1u;
+    uint16_t nested_first=s->jp?0xcbb9u:0xcbccu;
+    uint16_t nested_second=s->jp?0xcbc3u:0xcbd6u;
+    bool nested=pair(b,c->core.sp,nested_depth,nested_first) ||
+        pair(b,c->core.sp,nested_depth,nested_second);
+    if(mpr[6]!=(off<=3?(nested?0x6cu:play?0x6au:0x6du):saved))
+        return THERON_START_FRET_INVALID;
     for(unsigned i=0;i<sizeof code;++i)
         if(s->wrapper[0x45u+i]!=code[i] || b->peek(b->context,(uint16_t)(base+i))!=code[i])
             return THERON_START_FRET_INVALID;
     uint8_t sp=c->core.sp;
-    if(off<=2) {
-        if(b->peek(b->context,stack(sp,1))!=saved || !pair(b,sp,2,caller))
-            return THERON_START_FRET_INVALID;
-    } else if(!pair(b,sp,1,caller)) return THERON_START_FRET_INVALID;
+    unsigned depth=off<=2 ? 2u : 1u;
+    if(off<=2 && b->peek(b->context,stack(sp,1))!=saved)
+        return THERON_START_FRET_INVALID;
+    if (nested) {
+        uint16_t trampoline=s->jp?0x4577u:0x457du;
+        uint16_t outer=s->jp?0x4621u:0x4627u;
+        uint16_t resumed=s->jp?0x4204u:0x4207u;
+        if (saved!=0x6au || (off<=2 && b->peek(b->context,stack(sp,1))!=saved) ||
+            !pair(b,sp,depth+2u,trampoline) ||
+            !pair(b,sp,depth+4u,outer) ||
+            b->peek(b->context,stack(sp,depth+6u))!=0x69u ||
+            !pair(b,sp,depth+7u,resumed) ||
+            !pair(b,sp,depth+9u,0x403fu)) return THERON_START_FRET_INVALID;
+    } else if (pair(b,sp,depth,0x415du)) {
+        if (!pair(b,sp,depth+2u,s->jp?0x41e8u:0x41ebu) ||
+            !pair(b,sp,depth+4u,0x403fu)) return THERON_START_FRET_INVALID;
+    } else if(game) {
+        /* $4045 is reached by a branch, with no enclosing JSR frame. */
+        if ((uint8_t)(sp+depth+1u)!=0xffu) return THERON_START_FRET_INVALID;
+    } else if(finish || pair(b,sp,depth,s->jp?0x4204u:0x4207u)) {
+        if (!pair(b,sp,depth+2u,0x403fu)) return THERON_START_FRET_INVALID;
+    } else if(!pair(b,sp,depth,caller) && !pair(b,sp,depth,0x41abu))
+        return THERON_START_FRET_INVALID;
     switch(off) {
     case 0: b->write(b->context,0x20d8u,c->a); c->core.pc+=2; break;
     case 2: c->a=pull(c,b); nz(c); c->core.pc++; break;

@@ -229,6 +229,21 @@ static bool run(const char *path,const char *md5,const char *bram,unsigned timed
             CHECK(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(dest+i),&value));
             CHECK(value==original[32u+i]);
         }
+        /* Resume the actual stage-two caller after a successful BM_READ.
+         * The saved outer JSR frame must survive the service and be consumed
+         * only by the caller's RTS. */
+        CHECK(theron_v1_cold_stage2_entry_resume(&host.bus,&entry,&cpu));
+        CHECK(entry.pc==0x4166 && entry.a==0 && entry.sp==(uint8_t)(cpu.sp));
+        unsigned caller_cycles;
+        CHECK(theron_v1_cold_stage2_entry_step(&host.bus,&entry,&caller_cycles)==THERON_STAGE2_ENTRY_STEP);
+        CHECK(entry.pc==0x4168 && (entry.p&3u)==3u && caller_cycles==2);
+        CHECK(theron_v1_cold_stage2_entry_step(&host.bus,&entry,&caller_cycles)==THERON_STAGE2_ENTRY_STEP);
+        CHECK(entry.pc==0x4177 && caller_cycles==4);
+        CHECK(theron_v1_cold_stage2_entry_step(&host.bus,&entry,&caller_cycles)==THERON_STAGE2_ENTRY_STEP);
+        CHECK(entry.pc==0x4178 && !(entry.p&1u) && caller_cycles==2);
+        CHECK(theron_v1_cold_stage2_entry_step(&host.bus,&entry,&caller_cycles)==THERON_STAGE2_ENTRY_STEP);
+        CHECK(entry.pc==0x40e6 && entry.sp==(uint8_t)(cpu.sp+2u) &&
+              !(entry.p&1u) && caller_cycles==7 && !memcmp(host.bus.mpr,mpr,8));
         /* Exercise the timed panel write with bytes from the original
          * record, then restore its last byte. The reference file is read
          * only and the modified backup exists only on this test bus. */
