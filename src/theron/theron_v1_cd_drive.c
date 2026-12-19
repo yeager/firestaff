@@ -205,9 +205,9 @@ static bool settle(TheronV1CdDrive *d)
         d->phase=THERON_CD_MESSAGE; d->db=0; d->req=true; return true;
     case THERON_CD_MESSAGE:
         d->phase=THERON_CD_BUS_FREE;
-        /* CD-DA completion stays asserted until the next selection. */
-        if (d->command[0]!=0xd8u && d->command[0]!=0xd9u)
-            d->irq_flags&=(uint8_t)~0x20u;
+        /* PCE Fast ChangePhase(PHASE_BUS_FREE) clears transfer done
+         * after the message handshake, regardless of command opcode. */
+        d->irq_flags&=(uint8_t)~0x20u;
         return true;
     }
     return false;

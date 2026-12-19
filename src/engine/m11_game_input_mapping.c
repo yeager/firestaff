@@ -99,6 +99,16 @@ M12_MenuInput M11_GamepadActionToMenuInput(M12_InputAction action,
     }
 }
 
+const SDL_GamepadAxis *M11_TheronGamepadMovementAxes(size_t *count)
+{
+    static const SDL_GamepadAxis axes[]={
+        SDL_GAMEPAD_AXIS_LEFTY, SDL_GAMEPAD_AXIS_LEFTX,
+        SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY
+    };
+    if (count) *count=sizeof axes/sizeof axes[0];
+    return axes;
+}
+
 M12_MenuInput M11_GamepadAxisToMenuInput(SDL_GamepadAxis axis,
                                          M12_AxisRole role,
                                          int processedValue,

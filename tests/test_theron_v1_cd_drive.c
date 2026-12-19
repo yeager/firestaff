@@ -184,6 +184,24 @@ int main(int argc,char **argv) {
         }
         finish(&d);
     }
+    /* PCE Fast clears transfer-done on BUS_FREE, not on status/message
+     * entry. Exercise both CD-DA commands using the authentic disc TOC.
+     * The bound transport's first track is sufficient for this handshake
+     * test; no audio samples are requested. */
+    audio.start[0]=toc.tracks[0].start_lba;
+    audio.end[0]=toc.tracks[1].start_lba;
+    uint8_t cdda_cmd[10]={0xd8,1,1,0,0,0,0,0,0,0x80};
+    for (unsigned op=0;op<2;op++) {
+        cdda_cmd[0]=op ? 0xd9 : 0xd8;
+        if (op) cdda_cmd[1]=0;
+        command(&d,cdda_cmd,10);
+        assert(rd(&d,0)==0xd8 && (rd(&d,3)&0x20u));
+        ack(&d);
+        assert(rd(&d,0)==0xf8 && (rd(&d,3)&0x20u));
+        ack(&d);
+        assert(rd(&d,0)==0 && !(rd(&d,3)&0x20u));
+        assert(!theron_v1_cd_drive_irq_pending(&d));
+    }
     d.cdda=NULL;
     wr(&d,4,2); assert(rd(&d,0)==0); wr(&d,4,0);
     assert(rd(&d,3)==0); assert(rd(&d,3)==2);

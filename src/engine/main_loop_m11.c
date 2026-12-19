@@ -13357,9 +13357,13 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
                     held=next;
             }
         }
-        static const SDL_GamepadAxis axes[]={SDL_GAMEPAD_AXIS_LEFTY,
+        static const SDL_GamepadAxis legacy_axes[]={SDL_GAMEPAD_AXIS_LEFTY,
             SDL_GAMEPAD_AXIS_LEFTX,SDL_GAMEPAD_AXIS_RIGHTX};
-        for (unsigned i=0;i<sizeof axes/sizeof axes[0];++i) {
+        size_t axis_count=sizeof legacy_axes/sizeof legacy_axes[0];
+        const SDL_GamepadAxis *axes=legacy_axes;
+        if (view->theronNativeFrontend)
+            axes=M11_TheronGamepadMovementAxes(&axis_count);
+        for (size_t i=0;i<axis_count;++i) {
             M12_MenuInput input=m11_gamepad_axis_input(map,axes[i],
                 SDL_GetGamepadAxis(gamepad->handle,axes[i]),1);
             if (add(mode,input,held,&next)) held=next;

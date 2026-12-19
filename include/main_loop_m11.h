@@ -163,6 +163,9 @@ M12_MenuInput M11_GamepadActionToMenuInput(M12_InputAction action,
  * snapshot. The caller owns focus and the source IRQ sampling boundary. */
 uint8_t M11_TheronHeldGamepadPad(const M12_GamepadStatus *status,
     const M12_GamepadMap *map, uint8_t held);
+/* Axes that can drive the native Theron standard pad when configured
+ * with a movement or turn role. Other roles remain inactive. */
+const SDL_GamepadAxis *M11_TheronGamepadMovementAxes(size_t *count);
 M12_MenuInput M11_GamepadAxisToMenuInput(SDL_GamepadAxis axis,
                                          M12_AxisRole role,
                                          int processedValue,

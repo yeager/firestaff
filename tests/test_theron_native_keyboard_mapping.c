@@ -15,6 +15,33 @@ static int failures;
 
 int main(void)
 {
+    /* The native held sampler must include right Y when the user
+     * remaps it to MOVE. Its default LOOK role remains inactive. */
+    {
+        M12_GamepadMap map;
+        M12_GamepadMap_SetDefaults(&map);
+        size_t count=0;
+        const SDL_GamepadAxis *axes=M11_TheronGamepadMovementAxes(&count);
+        unsigned right_y_count=0;
+        for (size_t i=0;i<count;i++) {
+            if (axes[i]!=SDL_GAMEPAD_AXIS_RIGHTY) continue;
+            right_y_count++;
+            const M12_GamepadAxisConfig *cfg=M12_GamepadMap_GetAxisConfig(&map,axes[i]);
+            CHECK(cfg && cfg->role==M12_AXIS_ROLE_LOOK);
+            CHECK(M11_GamepadAxisToMenuInput(axes[i],cfg->role,
+                M12_GamepadAxis_Process(cfg,32767),1)==M12_MENU_INPUT_NONE);
+            map.axes[SDL_GAMEPAD_AXIS_RIGHTY].role=M12_AXIS_ROLE_MOVE;
+            cfg=M12_GamepadMap_GetAxisConfig(&map,axes[i]);
+            CHECK(M11_GamepadAxisToMenuInput(axes[i],cfg->role,
+                M12_GamepadAxis_Process(cfg,32767),1)==M12_MENU_INPUT_DOWN);
+            CHECK(M11_GamepadAxisToMenuInput(axes[i],cfg->role,
+                M12_GamepadAxis_Process(cfg,-32767),1)==M12_MENU_INPUT_UP);
+            CHECK(M11_GamepadAxisToMenuInput(axes[i],cfg->role,
+                M12_GamepadAxis_Process(cfg,0),1)==M12_MENU_INPUT_NONE);
+        }
+        CHECK(right_y_count==1u);
+    }
+
     uint8_t heldKeys[SDL_SCANCODE_COUNT];
 
     memset(heldKeys, 0, sizeof(heldKeys));

@@ -15466,3 +15466,11 @@ Focused tests reject changed CPU and MPR state on external resume.
 Mapped gamepad button edges, including Start and Back, are retained until
 the corresponding standard-pad nibble is read. Mixed keyboard and gamepad
 chords are covered by the native frontend regression.
+
+The live IRQ2 transfer-done path now executes its register, latch and
+counter operations through $E7E8. The subsequent CD handshake remains
+a separate boundary. CD transfer-done is cleared on bus free for CDDA
+commands as well as other commands.
+
+Native gamepad movement sampling also includes right-stick Y when mapped
+to movement or turning. The default look role remains unchanged.

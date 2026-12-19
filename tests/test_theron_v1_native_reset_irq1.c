@@ -10,11 +10,12 @@ static bool read_io(void *c,uint32_t a,uint8_t *v)
 { (void)c; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
 static bool write_io(void *c,uint32_t a,uint8_t v)
 { (void)c; (void)a; (void)v; return true; }
-typedef struct { uint8_t mask,status,dma; unsigned status_reads; } Irq2Io;
+typedef struct { uint8_t mask,status,dma,data; unsigned status_reads; } Irq2Io;
 static bool irq2_read(void *ctx,uint32_t a,uint8_t *v)
 {
     Irq2Io *io=ctx;
-    if (a==0x1ff802u) *v=io->mask;
+    if (a==0x1ff801u) *v=io->data;
+    else if (a==0x1ff802u) *v=io->mask;
     else if (a==0x1ff803u) { *v=io->status; ++io->status_reads; }
     else return false;
     return true;
@@ -132,6 +133,35 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
         assert(io.status_reads==1 && io.mask==(service ? 0x2f : 0) &&
             io.dma==(service ? 2 : 0));
         assert(ram[0xf2]==(service ? 2 : 0));
+    }
+    /* Transfer-end acknowledgement and optional counter reset. The CD phase
+     * handshake at E7E8 is a separate owner. */
+    for (unsigned counter=0;counter<2;counter++) for (unsigned data=0;data<2;data++) {
+        io=(Irq2Io){.mask=0x2b,.status=0x24,.dma=0xaa,.data=(uint8_t)data};
+        ram[0xf2]=2; ram[0x2a4]=(uint8_t)counter; ram[0x27b]=0xff;
+        memset(ram+0x29d,0x55,4);
+        TheronV1ColdCpu cpu={.pc=0x1234,.sp=0xee,.a=0x83,.p=0xc0};
+        TheronV1NativeResetIrqEntry e={0};
+        assert(theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
+            THERON_CPU_CLOCK_HIGH,sample,&e,200));
+        bool seen_cli=false, seen_clear=false;
+        for (unsigned steps=0;;steps++) {
+            assert(steps<80);
+            if (owner->line.between_frames)
+                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+            uint16_t pc=cpu.pc;
+            int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                THERON_CPU_CLOCK_HIGH,&e,200);
+            assert(r>=0 && r!=1);
+            if (pc==0xe7d1) { assert(!(cpu.p&4u)); seen_cli=true; }
+            if (pc==0xf6ce) seen_clear=true;
+            if (r==2) { assert(cpu.pc==0xe7e8); break; }
+        }
+        assert(seen_cli && seen_clear==(data!=0));
+        assert(io.mask==0x0b && io.status_reads==1 && ram[0xf2]==2);
+        assert(io.dma==(counter ? 0 : 0xaa) && ram[0x27b]==data);
+        assert(ram[0x2a4]==(counter && !data));
+        for (unsigned j=0;j<4;j++) assert(ram[0x29d+j]==(seen_clear ? 0 : 0x55));
     }
     /* The half-reached service clears its mask and latch bit. A nonzero
      * counter hands off to the unowned service at E764. */
