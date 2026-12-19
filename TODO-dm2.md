@@ -1521,8 +1521,10 @@ water gain, three charges spent, retained hand ownership,
 and exhausted-charge rejection. It does not prove natural pickup from tile
 (0,0), saved-game water availability, source noise/HUD dirty flags, or other
 edition routes. New Game reaches the same GAME_LOAD-ready state as Resume;
-its bounded map-16 floor pickup-to-mouth food route is now verified. Natural
-campaign navigation to the item remains open.
+its bounded map-16 same-square floor pickup-to-mouth food route is verified.
+The earlier adjacent `(4,4)` pose draws the direction-zero item but source
+cell 3 does not admit its click. Natural campaign navigation to the item
+remains open.
 Potions and other non-food item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate

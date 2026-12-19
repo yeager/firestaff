@@ -1780,8 +1780,10 @@ GRAPHICS.DAT. This does not establish full viewport parity.
 ## DM2 DOS New Game floor food to mouth (2026-12-19)
 
 The original DOS map-16 floor square `(4,3)` carries DB10 `0x2878`, whose
-retail GDAT food delta is 250. From a test-selected source-valid party pose
-at `(4,4)` facing north, M11 publishes the item as a viewport click target.
+retail GDAT food delta is 250. The former fixture at passable `(4,4)` facing
+north drew the item but could not publish a click target: its relative
+direction zero is blocked by the source-cell-3 gate. The revised fixture
+selects the item's passable square `(4,3)` and uses the same-square click.
 The original-media regression clicks that target, verifies that its square
 chain releases ownership and the leader hand receives the record, then clicks
 the retail inventory mouth event 70. The hand clears and food rises from
