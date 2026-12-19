@@ -74164,6 +74164,14 @@ static int m11_draw_dm_object_icon_index(const M11_GameViewState* state,
     return 1;
 }
 
+static unsigned int m11_dialog_box_graphic(const M11_GameViewState *state)
+{
+    /* ReDMCSB MEMORY.C loads C000 for DIALOG.C. The shared DM1
+     * compatibility helper resolves to its existing host asset index. */
+    return state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+        ? M11_CSB_DIALOG_BOX_GRAPHIC : (unsigned int)dm1_v1_graphic_dialog_box_pc34();
+}
+
 static int m11_draw_dm_dialog_backdrop(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
                                        int framebufferWidth,
@@ -74172,11 +74180,11 @@ static int m11_draw_dm_dialog_backdrop(const M11_GameViewState* state,
     if (!state || !state->assetsAvailable || !framebuffer) return 0;
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         !m11_csb_install_runtime_source_graphic(
-            state, (unsigned int)dm1_v1_graphic_dialog_box_pc34())) {
+            state, m11_dialog_box_graphic(state))) {
         return 0;
     }
     slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
-                                (unsigned int)dm1_v1_graphic_dialog_box_pc34());
+                                m11_dialog_box_graphic(state));
     if (!slot || !slot->loaded || !slot->pixels ||
         (int)slot->width != M11_VIEWPORT_W ||
         (int)slot->height != M11_VIEWPORT_H) {
@@ -74202,11 +74210,11 @@ static int m11_copy_dm_dialog_patch(const M11_GameViewState* state,
     if (!state || !state->assetsAvailable || !framebuffer) return 0;
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         !m11_csb_install_runtime_source_graphic(
-            state, (unsigned int)dm1_v1_graphic_dialog_box_pc34())) {
+            state, m11_dialog_box_graphic(state))) {
         return 0;
     }
     slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
-                                (unsigned int)dm1_v1_graphic_dialog_box_pc34());
+                                m11_dialog_box_graphic(state));
     if (!slot || !slot->loaded || !slot->pixels) return 0;
     if (patchW <= 0) patchW = (int)slot->width;
     if (patchH <= 0) patchH = (int)slot->height;
@@ -100702,27 +100710,22 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         if (drewSourceBackdrop) {
             m11_apply_dm_dialog_choice_patch(state, framebuffer,
                                              framebufferWidth, framebufferHeight);
-            M11_TextStyle versionStyle = g_text_small;
-            versionStyle.color = M11_COLOR_LIGHT_GRAY;
-            versionStyle.shadowColor = M11_COLOR_DARK_GRAY;
-            /* DIALOG.C:F0427 selects the version per media build.
-             * COORD.C C450 is viewport-relative (192, 7). The shared
-             * PC dialog origin also applies to the supported CSB profiles. */
-            const char *version = "V3.4";
-            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-                state->csbBootProfile) {
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
                 const CSB_V1_BootProfile *profile =
                     (const CSB_V1_BootProfile *)state->csbBootProfile;
-                const char *sourceVersion = m11_csb_dialog_version(profile->variant_id);
-                if (sourceVersion) version = sourceVersion;
+                if (profile && state->originalFontAvailable)
+                    (void)m11_csb_draw_dialog_version(&state->originalFont,
+                        framebuffer, framebufferWidth, framebufferHeight,
+                        M11_VIEWPORT_X, M11_VIEWPORT_Y, profile->variant_id);
+            } else {
+                M11_TextStyle versionStyle = g_text_small;
+                int versionX, versionY;
+                versionStyle.color = M11_COLOR_LIGHT_GRAY;
+                versionStyle.shadowColor = M11_COLOR_DARK_GRAY;
+                (void)dm1_v1_dialog_version_text_origin_pc34(&versionX, &versionY);
+                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                              versionX, versionY, "V3.4", &versionStyle);
             }
-            int versionX, versionY;
-            (void)dm1_v1_dialog_version_text_origin_pc34(&versionX,
-                                                         &versionY);
-            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                          versionX,
-                          versionY,
-                          version, &versionStyle);
         }
         /* Word-wrap the dialog text into the box.  Source-dialog mode uses the
          * C469 zone width decision instead of the old fixed 40-character cut. */

@@ -29,5 +29,30 @@ int main(void)
         }
     }
     if (m11_csb_dialog_version(CSB_V1_VARIANT_UNKNOWN)) return 1;
+    {
+        M11_FontState font = {0};
+        unsigned char frame[320 * 200];
+        const char *version = "V2.1";
+        font.loaded = 1;
+        for (const char *p = version; *p; ++p)
+            font.bitmap[(unsigned char)*p] = 0x10;
+        memset(frame, 0xee, sizeof(frame));
+        if (M11_CSB_DIALOG_BOX_GRAPHIC != 0 ||
+            !m11_csb_draw_dialog_version(&font, frame, 320, 200, 0, 33,
+                                         CSB_V1_VARIANT_ST21_EN)) return 1;
+        for (int y = 0; y < 200; ++y) {
+            for (int x = 0; x < 320; ++x) {
+                unsigned char expected = 0xee;
+                if (y >= 36 && y < 42 && x >= 192 && x < 216) {
+                    int col = (x - 192) % 6;
+                    expected = y == 36 && col == 0 ? 2 : 1;
+                }
+                if (frame[y * 320 + x] != expected) {
+                    fprintf(stderr, "CSB dialog pixel mismatch at %d,%d\n", x, y);
+                    return 1;
+                }
+            }
+        }
+    }
     return 0;
 }
