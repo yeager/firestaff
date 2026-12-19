@@ -1376,3 +1376,13 @@ to 32 stack bytes and a 24-byte code window from mapped RAM. The diagnostic
 reads no device ports. The frontend debug stack API accepts up to
 `THERON_NATIVE_DEBUG_STACK_MAX` bytes and leaves the output unchanged on
 failure.
+
+The same diagnostic option enables a 64-entry history of attempted loaded
+source instructions. Entries include the CPU registers, memory mapping and
+IRQ ownership. The history is returned oldest first and includes the failed
+attempt when the loaded executor rejects an instruction. Other owners are
+not recorded. Tracing is disabled by default and does not read the guest bus.
+
+The pointer fallback test covers clicks outside the supported cursor region,
+held-button re-entry, short clicks, focus changes and button chords.
+Full in-game mouse behavior remains subject to live gameplay verification.

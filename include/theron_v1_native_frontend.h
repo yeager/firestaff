@@ -19,7 +19,7 @@ typedef struct {
     TheronV1SceneColdBusStorage storage;
     Theron_V1_Viewport *viewport;
     unsigned audio_rate;
-    bool direct_start, mouse;
+    bool direct_start, mouse, debug_loaded_trace;
     /* Optional original audio track descriptors, paired by region. */
     const char *cue, *ccd, *img;
     /* Optional original US CloneCD subchannel image. Verified and copied
@@ -110,6 +110,9 @@ uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);
  * when non-null. No bus reads or clock advances are performed. */
 bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *,
     TheronV1NativeSnapshot *);
+/* Read the opt-in loaded-source trace without touching the guest bus. */
+size_t theron_v1_native_frontend_debug_trace(const TheronV1NativeFrontend *,
+    TheronV1NativeTraceEntry *,size_t);
 enum { THERON_NATIVE_DEBUG_STACK_MAX = 64 };
 /* Copy live stack bytes after SP for debugger diagnostics. Only mapped main
  * RAM is read. Failure leaves the output unchanged. */

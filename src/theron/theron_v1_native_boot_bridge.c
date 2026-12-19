@@ -46,8 +46,41 @@ struct TheronV1NativeBootBridge {
     bool ram_graphics,ram_done,bm_loaded;
     TheronV1CddaPlayContinuation play_continuation;
     bool ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
+    TheronV1NativeTraceEntry *trace;
+    unsigned trace_head,trace_count;
     char track_md5[33];
 };
+
+bool theron_v1_native_boot_bridge_enable_trace(TheronV1NativeBootBridge *b)
+{
+    if (!b) return false;
+    if (!b->trace) b->trace=calloc(THERON_NATIVE_LOADED_TRACE_MAX,sizeof *b->trace);
+    return b->trace!=NULL;
+}
+
+size_t theron_v1_native_boot_bridge_trace(const TheronV1NativeBootBridge *b,
+    TheronV1NativeTraceEntry *out,size_t capacity)
+{
+    if (!b || !b->trace || !out || !capacity) return 0;
+    size_t count=b->trace_count<capacity ? b->trace_count : capacity;
+    for (size_t i=0;i<count;i++) {
+        unsigned index=(b->trace_head+THERON_NATIVE_LOADED_TRACE_MAX-(unsigned)count+(unsigned)i)
+            %THERON_NATIVE_LOADED_TRACE_MAX;
+        out[i]=b->trace[index];
+    }
+    return count;
+}
+
+static void trace_loaded(TheronV1NativeBootBridge *b,const TheronV1SceneColdHost *h)
+{
+    if (!b->trace) return;
+    TheronV1NativeTraceEntry *entry=&b->trace[b->trace_head];
+    entry->cpu=h->cpu;
+    memcpy(entry->mpr,h->bus.mpr,sizeof entry->mpr);
+    entry->irq=b->phase==BOOT_RAM_IRQ;
+    b->trace_head=(b->trace_head+1u)%THERON_NATIVE_LOADED_TRACE_MAX;
+    if (b->trace_count<THERON_NATIVE_LOADED_TRACE_MAX) ++b->trace_count;
+}
 
 static bool speed_change(void *ctx,bool high)
 {
@@ -571,6 +604,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (!theron_v1_native_irq_graphics_step(&h->bus,&h->cpu,&cycles))
                     return boundary(b,0);
             } else {
+                trace_loaded(b,h);
                 TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(
                     &h->bus,&h->cpu,&cycles);
                 if (r==THERON_LOADED_ENTRY_INVALID) return boundary(b,0);
@@ -834,6 +868,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return step_loaded_tia(b,budget);
         }
         unsigned cycles=0;
+        trace_loaded(b,h);
         TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&h->bus,&h->cpu,&cycles);
         if (r==THERON_LOADED_ENTRY_INVALID) return boundary(b,0);
         b->previous=p;
@@ -936,5 +971,6 @@ void theron_v1_native_boot_bridge_close(TheronV1NativeBootBridge *b)
         !theron_v1_native_cold_runtime_scanout_abort(&b->stage.runtime)) return;
     theron_v1_native_cdda_close(&b->cdda);
     if (b->power && b->power->handed_off) b->power->io_line=NULL;
+    free(b->trace);
     free(b);
 }

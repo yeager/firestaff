@@ -129,6 +129,27 @@ static void run(const char *path,const char *md5,bool jp)
     c=initial; ram[0x1e9]^=1; unsigned rejected;
     assert(theron_v1_native_loaded_entry_step(&b,&c,&rejected)==THERON_LOADED_ENTRY_INVALID);
     ram[0x1e9]^=1;
+    /* The display call keeps the saved descriptor above the index
+     * return and the direct foreground caller. */
+    uint8_t stack_copy[256];
+    for (unsigned i=0;i<256;i++) stack_copy[i]=ram[0x100u+i];
+    TheronV1ColdCpu display={.pc=jp ? 0x51b3 : 0x517d,.sp=0xe0};
+    frame(ram,display.sp,0,jp ? 0x5153 : 0x511d);
+    frame(ram,display.sp,4,jp ? 0x5131 : 0x50fc);
+    frame(ram,display.sp,6,jp ? 0x5117 : 0x50e5);
+    frame(ram,display.sp,8,jp ? 0x5087 : 0x507a);
+    frame(ram,display.sp,10,jp ? 0x5971 : 0x58f7);
+    frame(ram,display.sp,12,jp ? 0x5949 : 0x58cf);
+    frame(ram,display.sp,16,jp ? 0x575a : 0x56e0);
+    frame(ram,display.sp,18,0x3a79); frame(ram,display.sp,20,0x4315);
+    frame(ram,display.sp,22,0x42bc); frame(ram,display.sp,24,0x429c);
+    frame(ram,display.sp,26,0x4d60);
+    assert(step(&b,&display)==7 && display.pc==(jp ? 0x5c77 : 0x5bf5));
+    for (unsigned i=0;i<64 && display.pc!=(jp ? 0x51b6 : 0x5180);i++)
+        assert(step(&b,&display)>0);
+    assert(display.pc==(jp ? 0x51b6 : 0x5180) && display.sp==0xe0);
+    assert(step(&b,&display)==7 && display.pc==(jp ? 0x5d0e : 0x5c8c));
+    for (unsigned i=0;i<256;i++) ram[0x100u+i]=stack_copy[i];
     c=initial; ram[0x1e3]^=1; unsigned n;
     assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);
     ram[0x1e3]^=1;

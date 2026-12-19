@@ -46,7 +46,7 @@ struct TheronV1NativeFrontend {
     uint16_t vector;
     uint8_t control,key_pending;
     TheronV1HostPointerPad pointer;
-    bool mouse,frame,scan,boundary,failed,pointer_seen;
+    bool mouse,frame,scan,boundary,failed,pointer_seen,debug_loaded_trace;
     bool debug_input,debug_nibble_seen[2];
     uint8_t debug_nibble[2];
     enum { POINTER_BUTTON_IDLE, POINTER_BUTTON_DIRECT, POINTER_BUTTON_STEER,
@@ -120,7 +120,7 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
         (c->jp_zip_path && !c->jp_audio13)) return NULL;
     TheronV1NativeFrontend *s=calloc(1,sizeof *s);
     if (!s) return NULL;
-    s->viewport=c->viewport; s->mouse=c->mouse;
+    s->viewport=c->viewport; s->mouse=c->mouse; s->debug_loaded_trace=c->debug_loaded_trace;
     s->storage=c->storage;
     if (c->jp_font) {
         if (!theron_v1_jp_font_asset_bind(&s->jp_font,c->jp_font,c->jp_font_size)) goto fail;
@@ -255,9 +255,37 @@ void theron_v1_native_frontend_key_release(TheronV1NativeFrontend *s,unsigned ke
             s->direction_keys[i].bits=0;
 }
 
+/* Match the bounded source cursor region used by the pointer adapter.
+ * Coordinates here are in the normalized active image after unprojection. */
+static bool pointer_target_supported(const TheronV1NativeFrontend *s,int x,int y)
+{
+    if (!s || !s->viewport || x<0 || x>=320 || y<0 || y>=200) return false;
+    const Theron_V1_Viewport *v=s->viewport;
+    int w=v->native_projection.width ? v->native_projection.active_width : v->fb.w;
+    int h=v->native_projection.width ? v->native_projection.active_height : v->fb.h;
+    if (w<=0 || w>1024 || h<=0 || h>1024) return false;
+    int rx=x*w/320, ry=y*h/200;
+    return rx<222 && ry>=46 && ry<182;
+}
+
+static void block_pointer_target(TheronV1NativeFrontend *s)
+{
+    s->pointer_pending=0;
+    s->pointer_button_mode=(s->pointer_left || s->pointer_right) ?
+        POINTER_BUTTON_BLOCKED : POINTER_BUTTON_IDLE;
+    theron_v1_host_pointer_pad_release(&s->pointer);
+}
+
 static uint8_t sample_pointer_pad_at(TheronV1NativeFrontend *s,uint8_t held,
     TheronV1HostPointerCursor cursor)
 {
+    /* Unsupported targets cannot consume a pending click. Keep a held
+     * button blocked until release instead of retargeting it on re-entry. */
+    if (cursor.valid && s->pointer.owned &&
+        !pointer_target_supported(s,s->pointer.x,s->pointer.y)) {
+        block_pointer_target(s);
+        return held;
+    }
     if (held && (s->pointer_button_mode==POINTER_BUTTON_STEER ||
         (s->pointer_button_mode==POINTER_BUTTON_IDLE && cursor.valid))) {
         s->pointer_pending=0;
@@ -379,6 +407,16 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     }
     /* Host events can arrive between physical pad reads. Discard edges
      * against a retained frame even if a newer frame arrives before a read. */
+    /* Reject an out-of-region make at event time as well. A complete
+     * move and click may precede the next physical pad read. */
+    if (s->viewport && s->viewport->native_vdc_frame_ready &&
+        theron_v1_native_boot_bridge_cursor(s->bridge).valid &&
+        !pointer_target_supported(s,x,y)) {
+        s->pointer_seen=true; s->pointer_x=x; s->pointer_y=y;
+        s->pointer_left=left; s->pointer_right=right;
+        block_pointer_target(s);
+        return;
+    }
     if (pointer_frame_stale(s)) block_stale_pointer(s);
     else if (s->pointer_button_mode==POINTER_BUTTON_BLOCKED &&
         !s->pointer_left && !s->pointer_right && !s->pointer_pending)
@@ -505,6 +543,8 @@ TheronV1NativeFrontendResult theron_v1_native_frontend_step(
         if (s->mouse && !theron_v1_native_power_on_enable_mouse(&s->power))
             return failed(s);
         s->bridge=theron_v1_native_boot_bridge_open_power(&s->machine,&s->profile);
+        if (s->bridge && s->debug_loaded_trace &&
+            !theron_v1_native_boot_bridge_enable_trace(s->bridge)) return failed(s);
         if (!s->bridge || !theron_v1_native_boot_bridge_enable_game_sources(
                 s->bridge,s->source,s->source_size,s->profile.graphics_md5))
             return failed(s);
@@ -600,6 +640,12 @@ bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,
     out->failed=out->failed || s->failed;
     if (s->boundary) out->vector=s->vector;
     return available;
+}
+
+size_t theron_v1_native_frontend_debug_trace(const TheronV1NativeFrontend *s,
+    TheronV1NativeTraceEntry *out,size_t capacity)
+{
+    return s ? theron_v1_native_boot_bridge_trace(s->bridge,out,capacity) : 0;
 }
 
 bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *s,

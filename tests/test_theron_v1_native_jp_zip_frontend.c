@@ -194,6 +194,38 @@ static void check_short_pointer_click(void)
     assert(sample_pointer_pad_read(&s,THERON_PAD_UP,far,true)==THERON_PAD_UP);
     assert(sample_pointer_pad_read(&s,0,target,true)==0);
 }
+/* The bounded cursor cannot reach points outside the source's mode-zero
+ * region. A held press there must not become a click after re-entry. */
+static void check_pointer_target_bounds(void)
+{
+    Theron_V1_Viewport vp={0}; vp.fb.w=320; vp.fb.h=200;
+    TheronV1NativeFrontend s={0}; s.viewport=&vp;
+    s.bridge=(TheronV1NativeBootBridge *)&s;
+    TheronV1HostPointerCursor cursor={150,100,true};
+    assert(pointer_target_supported(&s,221,46));
+    assert(pointer_target_supported(&s,221,181));
+    assert(!pointer_target_supported(&s,222,100));
+    assert(!pointer_target_supported(&s,150,45));
+    assert(!pointer_target_supported(&s,150,182));
+    theron_v1_native_frontend_pointer(&s,230,100,true,false,true);
+    assert(sample_pointer_pad_read(&s,0,cursor,true)==0);
+    assert(!s.pointer_pending && s.pointer_button_mode==POINTER_BUTTON_BLOCKED);
+    theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
+    assert(sample_pointer_pad_read(&s,0,cursor,true)==0);
+    theron_v1_native_frontend_pointer(&s,150,100,false,false,true);
+    theron_v1_native_frontend_pointer(&s,150,100,true,false,true);
+    assert(sample_pointer_pad_read(&s,0,cursor,true)==THERON_PAD_I);
+    /* With no live cursor, physical button behavior remains available. */
+    theron_v1_native_frontend_pointer(&s,230,100,false,false,true);
+    assert(sample_pointer_pad_read(&s,0,cursor,true)==0);
+    theron_v1_native_frontend_pointer(&s,230,100,false,true,true);
+    assert(sample_pointer_pad_read(&s,0,(TheronV1HostPointerCursor){0},true)==THERON_PAD_II);
+    vp.fb.w=256; vp.fb.h=232;
+    assert(pointer_target_supported(&s,276,40));
+    assert(!pointer_target_supported(&s,278,40));
+    assert(!pointer_target_supported(&s,150,157));
+}
+
 /* Host-only event state. A focus loss followed by regain before the next
  * source read must not replay a pending key make or pointer click. */
 static void check_focus_loss(void)
@@ -291,6 +323,7 @@ int main(int argc,char **argv)
     check_direction_chords();
     check_focus_loss();
     check_short_pointer_click();
+    check_pointer_target_bounds();
     check_pointer_without_cursor();
     check_pointer_button_latch();
     if (argc==2 && !strcmp(argv[1],"--pointer-only")) return 0;

@@ -415,7 +415,8 @@ int main(int argc,char **argv)
         .track02=t2,.track19=t19,.size02=n2,.size19=n19,
         .md5_02=argv[2],.md5_19=argv[4],.toc=&toc,
         .storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,io_read,io_write,NULL},
-        .viewport=&vp,.audio_rate=44100,.direct_start=true,.mouse=true
+        .viewport=&vp,.audio_rate=44100,.direct_start=true,.mouse=true,
+        .debug_loaded_trace=getenv("FIRESTAFF_THERON_WORLD_DIAGNOSTICS")!=NULL
     };
 #ifdef THERON_ZIP_STAGE_PROBE
     bool post_4a1b=getenv("FIRESTAFF_THERON_VERIFY_POST_4A1B")!=NULL;
@@ -514,6 +515,10 @@ int main(int argc,char **argv)
     }
 #endif
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
+    TheronV1NativeTraceEntry empty_trace={.cpu.pc=0xffff};
+    assert(!theron_v1_native_frontend_debug_trace(s,&empty_trace,1));
+    assert(empty_trace.cpu.pc==0xffff);
+
     check_live_snapshot(s,&c.storage);
     free(subchannel);
     if (stage_stream) {
@@ -1795,6 +1800,16 @@ int main(int argc,char **argv)
                                 fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);
                         fputc('\n',stderr);
                         world_probe_code_window(&stopped,ram,cd);
+                        TheronV1NativeTraceEntry history[THERON_NATIVE_LOADED_TRACE_MAX];
+                        size_t n=theron_v1_native_frontend_debug_trace(s,history,
+                            THERON_NATIVE_LOADED_TRACE_MAX);
+                        for (size_t i=0;i<n;i++) {
+                            const TheronV1NativeTraceEntry *e=&history[i];
+                            fprintf(stderr,"WORLD loaded trace %zu pc=%04x sp=%02x p=%02x "
+                                "a=%02x x=%02x y=%02x mpr3=%02x mpr6=%02x irq=%u\n",
+                                i,e->cpu.pc,e->cpu.sp,e->cpu.p,e->cpu.a,e->cpu.x,e->cpu.y,
+                                e->mpr[3],e->mpr[6],e->irq);
+                        }
                     }
                 }
                 break;

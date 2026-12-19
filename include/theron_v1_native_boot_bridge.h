@@ -7,6 +7,19 @@
 #include "theron_v1_host_pointer_pad.h"
 
 typedef struct TheronV1NativeBootBridge TheronV1NativeBootBridge;
+enum { THERON_NATIVE_LOADED_TRACE_MAX = 64 };
+/* One attempted instruction in the loaded source executor. */
+typedef struct {
+    TheronV1ColdCpu cpu;
+    uint8_t mpr[8];
+    bool irq;
+} TheronV1NativeTraceEntry;
+/* Return the newest entries in chronological order. Zero means unavailable.
+ * Tracing is disabled unless explicitly enabled before stepping. */
+size_t theron_v1_native_boot_bridge_trace(const TheronV1NativeBootBridge *,
+    TheronV1NativeTraceEntry *,size_t);
+bool theron_v1_native_boot_bridge_enable_trace(TheronV1NativeBootBridge *);
+
 /* Read-only architectural snapshot. Phase names describe the current owner,
  * including an IRQ borrowing that owner's CPU. Validity is explicit so a
  * failed handoff never exposes an obsolete CPU. */
