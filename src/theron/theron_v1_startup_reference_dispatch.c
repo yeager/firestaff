@@ -199,6 +199,12 @@ static bool call(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t targe
 }
 bool theron_v1_startup_reference_selected_pc(uint16_t pc,bool jp)
 {
+ uint16_t tail=jp?0xcbcbu:0xcbdeu;
+ switch((uint16_t)(pc-tail)) {
+ case 0: case 2: case 4: case 6: case 8: case 10:
+ case 12: case 15: case 17: case 19: case 22: case 24: return true;
+ default: break;
+ }
  uint16_t base=jp?0xcc82u:0xcc95u;
  switch((uint16_t)(pc-base)) {
  case 0: case 2: case 4: case 7: case 9:
@@ -217,6 +223,46 @@ bool theron_v1_startup_reference_selected_step(TheronV1SceneColdMappedBus *b,
  uint16_t base=jp?0xcc82u:0xcc95u, trampoline=jp?0xd7d7u:0xd7eau;
  TheronV1ColdCpu c=*cpu;
  unsigned n; uint8_t v;
+ uint16_t tail=jp?0xcbcbu:0xcbdeu;
+ unsigned off=(uint16_t)(c.pc-tail);
+ if(off<=24u) {
+  /* This bank-$6A tail follows the projected slot, with the selected
+   * gateway frame still at the top of the stack. */
+  static const uint8_t code[]={0xa5,0x36,0xc9,0xfe,0xd0,0x04,0xa5,0x37,
+      0xc9,0xff,0xf0,0x0c,0x20,0,0x51,0xc9,0x02,0xf0,0x06,
+      0x20,0,0x51,0x80,0xe8,0x60};
+  unsigned len=off==12u || off==19u?3u:off==24u?1u:2u;
+  if(c.sp!=0xf6u || !selected_frame(b,c.sp,0,jp)) return false;
+  for(unsigned i=0;i<len;i++) {
+   uint8_t expected=code[off+i];
+   if(off+i==13u) expected=jp?0x0c:0x11;
+   if(off+i==20u) expected=jp?0x79:0x7e;
+   if(!byte(b,(uint16_t)(c.pc+i),expected)) return false;
+  }
+  switch(off) {
+  case 0: case 6:
+   if(!rd(b,off==0u?0x2036u:0x2037u,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  case 2: case 8: case 15:
+   { uint8_t rhs=off==2u?0xfeu:off==8u?0xffu:2u;
+   c.p=(uint8_t)((c.p&~1u)|(c.a>=rhs)); nz(&c,(uint8_t)(c.a-rhs));
+   c.pc+=2; n=2; break; }
+  case 4: case 10: case 17: {
+   bool take=off==4u?!(c.p&2u):!!(c.p&2u);
+   c.pc=take?(uint16_t)(tail+(off==4u?10u:off==10u?24u:25u)):
+       (uint16_t)(c.pc+2u); n=take?4:2; break;
+  }
+  case 12: case 19:
+   if(!call(b,&c,off==12u?(jp?0x510cu:0x5111u):(jp?0x5179u:0x517eu)))
+    return false;
+   n=7; break;
+  case 22: c.pc=tail; n=4; break;
+  case 24:
+   c.sp+=2; c.pc=jp?0x4578u:0x457eu; n=7; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  if(c.pc==trampoline) {
   /* Verify the caller and gateway entry before pushing the JSR frame.
    * The gateway consumes its inline bank byte in a separate owner. */

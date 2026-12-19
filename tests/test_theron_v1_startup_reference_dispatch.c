@@ -166,6 +166,48 @@ static bool run(const char *path,const char *md5,bool jp)
   }
   word(ram,0xf6,1,jp?0x4577:0x457d); word(ram,0xf6,3,jp?0x4621:0x4627);
  }
+ /* The projector returns into a distinct bank-$6A tail. */
+ {
+  uint16_t tail=jp?0xcbcbu:0xcbdeu;
+  static const unsigned offsets[]={0,2,4,6,8,10,12,15,17,19,22,24};
+  for(unsigned i=0;i<sizeof offsets/sizeof offsets[0];i++) {
+   unsigned off=offsets[i],len=off==12u || off==19u?3u:off==24u?1u:2u;
+   for(unsigned k=0;k<len;k++) {
+    TheronV1ColdCpu c={(uint16_t)(tail+off),0,0,0,0,0xf6};
+    unsigned at=2u*8192u+((tail+off+k)&8191u);
+    cd[at]^=1;
+    CHECK(!theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
+    CHECK(c.pc==tail+off && c.sp==0xf6);
+    cd[at]^=1;
+   }
+  }
+  for(unsigned mode=0;mode<3;mode++) {
+   TheronV1ColdCpu c={tail,0,0,0,0,0xf6};
+   ram[0x36]=mode==0?0xfe:1; ram[0x37]=mode==0?0xff:0;
+   for(unsigned k=0;k<8u;k++) {
+    CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
+    if(c.pc==(jp?0x510cu:0x5111u) || c.pc==(jp?0x4578u:0x457eu)) break;
+   }
+   if(mode==0) CHECK(c.pc==(jp?0x4578u:0x457eu) && c.sp==0xf8 && cycles==7);
+   else {
+    CHECK(c.pc==(jp?0x510cu:0x5111u) && c.sp==0xf4 &&
+          ram[0x1f5]==(uint8_t)(tail+14u) && ram[0x1f6]==0xcb);
+    c.pc=tail+15u; c.sp=0xf6; c.a=mode==1?2:1;
+    CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
+    CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
+    CHECK(c.pc==(mode==1?tail+25u:tail+19u));
+    if(mode==2) {
+     CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
+     CHECK(c.pc==(jp?0x5179u:0x517eu) && c.sp==0xf4 &&
+           ram[0x1f5]==(uint8_t)(tail+21u));
+     c.pc=tail+22u; c.sp=0xf6;
+     CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp) &&
+           c.pc==tail && cycles==4);
+    }
+   }
+   word(ram,0xf6,1,jp?0x4577:0x457d);
+  }
+ }
  CHECK(!theron_v1_startup_reference_dispatch_pc((uint16_t)(start+1u),jp));
  ok=true;
 done:
