@@ -4959,3 +4959,12 @@ on trv2. The original-media assertions compiled but have not run.
 ANIM.C F1798 opcode 9 clears the wait baseline to zero. Trace and replay
 now use the absolute VBlank deadline for opcode 11. Synthetic trace, replay
 and fade checks passed on trv2. Original-media playback remains unverified.
+
+## CSB input clock and Atari fake-wall ornaments (2026-12-19)
+
+ReDMCSB GAMELOOP.C ages movement locks before the input wait loop.
+Repeated inputs no longer advance the CSB source clock. DUNGEON.C F0172
+allows explicit ornaments on closed fake walls while F0171 random
+selection remains limited to physical walls. Focused synthetic tests
+passed on trv2. Matching Atari original-media raster verification remains
+pending.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB input clock aging and Atari fake-wall ornaments.
+
 - Select the CSB inventory owner when clicking their status hand.
 
 - Restore CSB Atari inventory food/water and action-hand container opening.
