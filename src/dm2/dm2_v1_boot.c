@@ -14845,6 +14845,17 @@ int dm2_v1_boot_hud_core_asset_address(int field,
         field < 0 || field > DM2_V1_VIEWPORT_GFX_HUD_CORE_FIELD_MASK) {
         return 0;
     }
+    /* Only the source-backed HUD pieces below have GDAT addresses.
+     * An unknown logical field must never fall through to interface 0. */
+    if (field != DM2_V1_VIEWPORT_GFX_HUD_CORE_TOP_BAR &&
+        field != DM2_V1_VIEWPORT_GFX_HUD_CORE_ACTION_STRIP &&
+        field != DM2_V1_VIEWPORT_GFX_HUD_CORE_GOLD_BOX &&
+        field != DM2_V1_VIEWPORT_GFX_HUD_CORE_PORTRAIT_PANEL &&
+        !(field >= DM2_V1_VIEWPORT_GFX_HUD_CORE_ACTION_ICON_BASE &&
+          field < DM2_V1_VIEWPORT_GFX_HUD_CORE_ACTION_ICON_BASE +
+                      DM2_V1_HUD_ACTION_ICON_COUNT)) {
+        return 0;
+    }
 
     *out_category = DM2_GDAT_CATEGORY_INTERFACE_GENERAL;
     *out_index = 0;

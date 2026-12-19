@@ -1,10 +1,63 @@
 #include "csb_v1_amiga_message_area.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CHECK(expr) do { if (!(expr)) { \
     fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; \
 } } while (0)
+
+static unsigned read_be16(const uint8_t *p)
+{
+    return ((unsigned)p[0] << 8) | p[1];
+}
+
+/* Optional original-media check. The input is read only and never copied. */
+static int check_original_font(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    CSB_AmigaMessageArea area;
+    uint8_t *data;
+    long length;
+    unsigned count;
+    size_t offset;
+    CHECK(file && fseek(file, 0, SEEK_END) == 0);
+    length = ftell(file);
+    CHECK(length >= 4 && length <= 2 * 1024 * 1024);
+    CHECK(fseek(file, 0, SEEK_SET) == 0);
+    data = malloc((size_t)length);
+    CHECK(data && fread(data, 1, (size_t)length, file) == (size_t)length);
+    CHECK(fclose(file) == 0);
+    CHECK(read_be16(data) == 0x8001u);
+    count = read_be16(data + 2);
+    CHECK(count > 695u && count <= 800u && 4u + count * 8u <= (size_t)length);
+    CHECK(read_be16(data + 4u + 695u * 2u) == 768u);
+    CHECK(read_be16(data + 4u + count * 2u + 695u * 2u) == 768u);
+    offset = 4u + count * 8u;
+    for (unsigned i = 0; i < 695u; ++i)
+        offset += read_be16(data + 4u + i * 2u);
+    CHECK(offset <= (size_t)length && 768u <= (size_t)length - offset);
+    const uint8_t *font = data + offset;
+    csb_amiga_message_init(&area);
+    for (unsigned ch = 32; ch <= 126; ++ch) {
+        char text[2] = {(char)ch, 0};
+        unsigned waited = 0;
+        csb_amiga_message_move(&area, 0, 0);
+        CHECK(csb_amiga_message_print(&area, font, 768u, text, 5, 10, &waited));
+        CHECK(waited == 0 && area.scroll_pending && area.scrolling_lines == -1);
+        for (unsigned y = 0; y < 6; ++y)
+            for (unsigned x = 0; x < 6; ++x) {
+                unsigned bit = ch * 8u + 3u + x;
+                unsigned expected = font[y * 128u + bit / 8u] &
+                    (0x80u >> (bit % 8u)) ? 5u : 0u;
+                CHECK(area.screen[y][x] == expected);
+            }
+        csb_amiga_message_vblank(&area, 1, 0);
+        CHECK(!area.scroll_pending);
+    }
+    free(data);
+    return 0;
+}
 
 int main(void)
 {
@@ -20,12 +73,12 @@ int main(void)
     csb_amiga_message_fragment(&a, glyphs, 2, 5, 10);
     CHECK(a.screen[0][12] == 5 && a.screen[0][13] == 0);
     CHECK(a.screen[1][13] == 5 && a.screen[0][18] == 5);
-    CHECK(a.column == 12 && !a.scroll_pending && a.expires[0] == 80);
+    CHECK(a.column == 12 && a.scroll_pending && a.expires[0] == 80);
     csb_amiga_message_advance(&a, 12);
     CHECK(a.column == 24);
     csb_amiga_message_vblank(&a, 1, 0);
     CHECK(!a.scroll_pending && a.scrolling_lines == -1);
-    CHECK(a.screen[25][0] == 7 && a.screen[26][319] == 7);
+    CHECK(a.screen[25][0] == 0 && a.screen[26][319] == 0);
 
     /* F0045 at the bottom stages a row and shifts the expiry records. */
     csb_amiga_message_move(&a, 0, 3);
@@ -87,6 +140,13 @@ int main(void)
         font[('A' * 8 + 3) / 8] = 0x10;
         font[128 + ('B' * 8 + 4) / 8] = 0x08;
         csb_amiga_message_init(&a);
+        a.row = 0;
+        CHECK(csb_amiga_message_print(&a, font, sizeof(font), "A", 3, 10, &waited));
+        CHECK(waited == 0 && a.scroll_pending && a.scrolling_lines == -1);
+        csb_amiga_message_advance(&a, 6);
+        CHECK(csb_amiga_message_print(&a, font, sizeof(font), "B", 5, 10, &waited));
+        CHECK(waited == 1 && a.scroll_pending && a.screen[0][0] == 3);
+        csb_amiga_message_init(&a);
         CHECK(csb_amiga_message_print(&a, font, sizeof(font), "\nA", 3, 10, &waited));
         CHECK(waited == 0 && a.new_row[1][0] == 3);
         CHECK(csb_amiga_message_print(&a, font, sizeof(font), "\nB", 5, 10, &waited));
@@ -102,11 +162,13 @@ int main(void)
             memset(word, 'A', 60); word[60] = '\0';
             csb_amiga_message_init(&a);
             CHECK(csb_amiga_message_print(&a, font, sizeof(font), word, 3, 10, &waited));
-            CHECK(waited == 0 && a.scrolling_lines == 6 && a.column == 54);
+            CHECK(waited == 1 && a.scrolling_lines == 6 && a.column == 54);
             csb_amiga_message_init(&a);
             CHECK(csb_amiga_message_print(&a, font, sizeof(font), "A\nB", 3, 10, &waited));
             CHECK(a.scrolling_lines == 6 && a.column == 6 && waited == 0);
         }
     }
+    if (getenv("FIRESTAFF_CSB_AMIGA_GRAPHICS"))
+        CHECK(check_original_font(getenv("FIRESTAFF_CSB_AMIGA_GRAPHICS")) == 0);
     return 0;
 }

@@ -5,6 +5,15 @@
 
 static void test_rect_d2l(void)
 {
+    /* DUNVIEW.C calls F0112 for D2L with C0_FALSE; the mirrored
+     * C1_TRUE call belongs to D2R, using the same left graphic. */
+    assert(dm1_v1_ceiling_pit_viewport_rect_for_profile_pc34(
+        DM1_V1_CEILING_PIT_PROFILE_PC34,
+        DM1_V1_GRAPHIC_CEILING_PIT_D2L_PC34,
+        DM1_V1_ZONE_CEILING_PIT_D2L_PC34, 1) == NULL);
+    assert(dm1_v1_ceiling_pit_viewport_rect_pc34(
+        DM1_V1_GRAPHIC_CEILING_PIT_D2L_PC34,
+        DM1_V1_ZONE_CEILING_PIT_D2L_PC34, 1) == NULL);
     const DM1V1CeilingPitViewportRectPc34 *r =
         dm1_v1_ceiling_pit_viewport_rect_pc34(
             DM1_V1_GRAPHIC_CEILING_PIT_D2L_PC34,
