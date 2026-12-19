@@ -42,13 +42,41 @@ static bool panel_directory_parent(TheronV1SceneColdMappedBus *b,uint8_t sp,
         frame(b,sp,off+4u,0xbc,0x42) && frame(b,sp,off+6u,0x9c,0x42) &&
         theron_v1_native_stage_root_frame(b,sp,off+4u);
 }
+/* The resident DMS-SG.001 dispatcher reads at $DE69 and writes at
+ * $DEF8. The $86-byte body is one of three $88-byte file slots. */
+static bool eligible_game_body(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *cpu,bool writing)
+{
+    uint8_t v,ordinal;
+    if (!b || !b->bound || !cpu || cpu->pc!=(writing ? 0xe051u : 0xe04eu) ||
+        (cpu->p&0x28u) || b->backup_enabled || b->mpr[0]!=0xff ||
+        b->mpr[1]!=0xf8 || b->mpr[2]<0x68 || b->mpr[2]>0x87 ||
+        b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
+        !frame(b,cpu->sp,0,writing ? 0xfa : 0x6b,0xde) ||
+        !rd(b,0x42b8,&ordinal) || ordinal<1 || ordinal>3) return false;
+    /* FNV-1a of the authenticated setup and JSR, excluding mutable RAM. */
+    uint32_t hash=2166136261u;
+    uint16_t start=writing ? 0xded3u : 0xde44u;
+    for (unsigned i=0;i<0x28u;i++) {
+        if (!rd(b,(uint16_t)(start+i),&v)) return false;
+        hash=(hash^v)*16777619u;
+    }
+    if (hash!=(writing ? 0xc8f56469u : 0xd73e708eu)) return false;
+    unsigned offset=(unsigned)(ordinal-1u)*0x88u;
+    const uint8_t args[]={0xff,0xdd,0x7c,0x26,0x86,0x00,
+                          (uint8_t)offset,(uint8_t)(offset>>8)};
+    for (unsigned i=0;i<sizeof args;i++)
+        if (!rd(b,(uint16_t)(0x20f8u+i),&v) || v!=args[i]) return false;
+    return !writing || theron_v1_syscard_bm_write_supported(0xe051,b);
+}
+
 static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
     bool deleting,uint8_t *cr)
 {
     uint8_t lo,hi,sel;
     if (!b || !b->bound || !cpu ||
         !b->storage.read_other || !b->storage.write_other || b->backup_enabled ||
-        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[7]!=0 ||
         cpu->pc!=(deleting ? 0xe054u : 0xe04eu) || (cpu->p&0x28u) ||
         !rd(b,0x20f8,&lo) || !rd(b,0x20f9,&hi) || !rd(b,0x20f3,cr) ||
         !rd(b,0x20f7,&sel)) return false;
@@ -94,10 +122,12 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
         rd(b,0x3885,&call2) && call2==0xe0 &&
         rd(b,0x20fa,&d0) && d0==0x7c && rd(b,0x20fb,&d1) && d1==0x26 &&
         rd(b,0x20fc,&d2) && d2==0x86 && rd(b,0x20fd,&d3) && d3==0;
-    if (!stage && !game && !panel && !nonempty && !reset) return false;
+    bool save_read=!deleting && eligible_game_body(b,cpu,false);
+    if (!save_read && (b->mpr[2]!=0x80 ||
+        (!stage && !game && !panel && !nonempty && !reset))) return false;
     static const uint8_t stage_tail[]={0x99,0x01,0x00,0x00};
     static const uint8_t game_tail[]={0x88,0x00};
-    if (reset) {
+    if (save_read || reset) {
         /* Descriptor and live call frame were checked above. */
     } else if (panel || nonempty) {
         static const uint8_t tail[]={0x99,0x01,0x00,0x00};
@@ -178,6 +208,9 @@ static bool eligible_panel_write(TheronV1SceneColdMappedBus *b,const TheronV1Col
     }
     return theron_v1_syscard_bm_write_supported(0xe051,b);
 }
+
+static bool eligible_write(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu)
+{ return eligible_panel_write(b,cpu) || eligible_game_body(b,cpu,true); }
 
 static TheronV1BmReadResult begin(
     TheronV1BmReadEmpty *s,TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
@@ -316,7 +349,7 @@ bool theron_v1_syscard_bm_prefix_begin(TheronV1BmPrefix *s,
 {
     uint8_t cr;
     if (!s || s->bound || !cpu ||
-        !(cpu->pc==0xe051u && !deleting ? eligible_panel_write(b,cpu) :
+        !(cpu->pc==0xe051u && !deleting ? eligible_write(b,cpu) :
           eligible(b,cpu,deleting,&cr)) ||
         (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW)) return false;
     *s=(TheronV1BmPrefix){.initial=*cpu,.bus=b,.pc=cpu->pc,.speed=speed,

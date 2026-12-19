@@ -4013,3 +4013,8 @@ dungeon entry, live controls, and a game-driven save and reload.
 Verify the new far continuation in strict original replays, then continue
 the next source-owned branch. Native dungeon controls and game-driven save
 and reload remain unverified.
+
+## Connect the resident save serializer
+
+The authenticated $DE69/$DEF8 backup transport has focused coverage.
+Connect its live $DE21 caller and verify a game-driven save and reload.

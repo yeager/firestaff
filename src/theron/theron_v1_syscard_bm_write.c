@@ -74,15 +74,25 @@ static TheronV1BmWriteResult run(uint16_t vector,
             record=end; create=true;
         } else if (offset>word(ram+record)-16u ||
             length!=word(ram+record)-16u-offset) {
+            /* The resident DMS-SG.001 writer updates only one $86-byte
+             * body. Preserve each slot's two padding bytes, the other
+             * slots and the selected-slot byte. */
+            static const uint8_t theron_name[12]={0,0x0b,'D','M','S','-','S','G','.','0','0','1'};
+            unsigned size=word(ram+record);
+            bool slot_body=length==0x86u && (size==0x1a9u || size==0x1a3u) &&
+                (offset==0u || offset==0x88u || offset==0x110u) &&
+                offset+length<=size-16u && !memcmp(name,theron_name,12);
+            if (slot_body) goto supported_record;
             /* The JP file manager writes $0193 bytes. If an existing
              * DMS-SG.001 record has the US $0199-byte transport layout,
              * System Card 3 retains its size and six trailing bytes.
              * Admit only that exact named, zero-offset short write. */
-            static const uint8_t theron_name[12]={0,0x0b,'D','M','S','-','S','G','.','0','0','1'};
+
             if (offset || length!=0x193u || word(ram+record)!=0x1a9u ||
                 memcmp(name,theron_name,sizeof theron_name))
                 return THERON_V1_BM_WRITE_UNSUPPORTED;
         }
+supported_record: ;
     }
     if (preflight) return THERON_V1_BM_WRITE_WAIT;
     uint8_t saved[8]; memcpy(saved,b->mpr,8);

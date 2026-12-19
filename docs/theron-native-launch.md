@@ -1856,3 +1856,12 @@ interactive dungeon handoff still require strict replay verification.
 The selected $6B:$C7C6/$C7D4 continuation now follows the local
 comparison branches to their next call boundaries. Focused original JP/US
 tests cover the direct return and all three call boundaries.
+
+## Resident save transport
+
+The loaded-game backup service admits the authenticated $DE69/$DEF8
+read and write callers for the three $86-byte DMS-SG.001 slot bodies.
+The write preserves slot padding and the remaining records. Focused tests
+exercise original System Card page bytes and reject corrupted frames and
+descriptors. The live $DE21 serializer and game-driven save and reload
+remain unverified.
