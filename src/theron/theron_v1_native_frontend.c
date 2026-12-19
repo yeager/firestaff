@@ -892,6 +892,18 @@ bool theron_v1_native_frontend_debug_cd_state(const TheronV1NativeFrontend *s,
     };
     return true;
 }
+bool theron_v1_native_frontend_debug_vdc_state(const TheronV1NativeFrontend *s,
+    TheronV1NativeVdcDebug *out)
+{
+    if (!out) return false;
+    *out=(TheronV1NativeVdcDebug){0};
+    if (!s || s->display.device!=&s->vdc) return false;
+    *out=(TheronV1NativeVdcDebug){
+        .control=s->vdc.ports.registers[5],.status=s->display.status,
+        .vblank_phase=s->display.vblank_phase,.irq_asserted=s->display.irq_asserted
+    };
+    return true;
+}
 bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,
     TheronV1NativeSnapshot *out)
 {

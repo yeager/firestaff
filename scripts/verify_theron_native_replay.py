@@ -43,7 +43,8 @@ def cold_plan(move):
 
 def replay_receipt(log):
     """Extract the last native probe and replay receipts without changing them."""
-    probe = re.compile(r"WORLD probe=script frames=(\d+) result=(\d+) pc=([0-9a-fA-F]+)")
+    probe = re.compile(r"WORLD probe=script frames=(\d+) result=(\d+) pc=([0-9a-fA-F]+)"
+                       r"(?: bank-qualified-boundaries=([01]+) position-changes=(\d+))?")
     replay = re.compile(r"WORLD replay reads=(\d+) mismatches=(\d+) "
                         r"observed=([0-9a-fA-F]+) required=([0-9a-fA-F]+)")
     motion = re.compile(r"WORLD motion=(control|move) .*matched=(\d+)")
@@ -55,6 +56,11 @@ def replay_receipt(log):
     cd_irq = re.compile(r"WORLD cd-irq mask=([0-9a-fA-F]+) status=([0-9a-fA-F]+) "
                         r"latch=([0-9a-fA-F]+) service=([0-9a-fA-F]+),"
                         r"([0-9a-fA-F]+),([0-9a-fA-F]+)")
+    irq_counters = re.compile(
+        r"WORLD irq-counters vblank-count=([0-9a-fA-F]+) "
+        r"irq-control=([0-9a-fA-F]+) irq-status=([0-9a-fA-F]+) "
+        r"vdc-cr=([0-9a-fA-F]+) vdc-status=([0-9a-fA-F]+) "
+        r"vdc-irq=(\d+) vblank-phase=(\d+)")
     cd_state = re.compile(
         r"WORLD cd-state now=(\d+) phase=(\d+) command=([0-9a-fA-F]+) "
         r"bus=([0-9a-fA-F]+) req=(\d+) ack=(\d+) sector=(\d+)/(\d+) "
@@ -70,6 +76,9 @@ def replay_receipt(log):
             if match:
                 receipt["probe"] = {"frames": int(match[1]), "result": int(match[2]),
                                     "pc": match[3].upper()}
+                if match[4]:
+                    receipt["probe"].update(bank_qualified_boundaries=match[4],
+                                            position_changes=int(match[5]))
             match = replay.search(line)
             if match:
                 receipt["replay"] = {"reads": int(match[1]), "mismatches": int(match[2]),
@@ -90,6 +99,11 @@ def replay_receipt(log):
                 receipt["cd_irq"] = {"mask": match[1].upper(), "status": match[2].upper(),
                                      "latch": match[3].upper(),
                                      "service": [part.upper() for part in match.groups()[3:]]}
+            match = irq_counters.search(line)
+            if match:
+                names = ("vblank_count", "irq_control", "irq_status", "vdc_control", "vdc_status")
+                receipt["irq_counters"] = dict(zip(names, (v.upper() for v in match.groups()[:5])))
+                receipt["irq_counters"].update(vdc_irq=int(match[6]), vblank_phase=int(match[7]))
             match = cd_state.search(line)
             if match:
                 names = ("now", "phase", "command", "bus", "req", "ack", "sector_pos",

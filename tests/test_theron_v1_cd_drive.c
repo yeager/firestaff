@@ -32,6 +32,20 @@ static uint8_t data(TheronV1CdDrive *d) {
     assert(theron_v1_cd_drive_advance(d,1));
     return v;
 }
+/* Consume CHECK CONDITION and its persistent sense. */
+static void condition(TheronV1CdDrive *d,uint8_t key,uint8_t asc) {
+    assert(!d->unsupported && rd(d,0)==0xd8 && rd(d,1)==1);
+    ack(d); assert(rd(d,0)==0xf8 && rd(d,1)==0);
+    ack(d); assert(rd(d,0)==0);
+    const uint8_t request[6]={3,0,0,0,18,0};
+    command(d,request,6);
+    for (unsigned j=0;j<18;j++) {
+        uint8_t expected=j==0 ? 0x70 : j==2 ? key :
+            j==7 ? 0x0a : j==12 ? asc : 0;
+        assert(data(d)==expected);
+    }
+    finish(d);
+}
 /* Usage: test TRACK02 MD5 TOC. TOC is a real resolved disc table:
  * count leadout followed by number control start_lba for every track. */
 int main(int argc,char **argv) {
@@ -107,12 +121,44 @@ int main(int argc,char **argv) {
     assert(data(&d)==toc.tracks[1].control);
     assert(theron_v1_cd_drive_irq_pending(&d)); finish(&d);
     assert(!theron_v1_cd_drive_irq_pending(&d));
+    /* GETDIRINFO uses unchecked BCD_to_U8, then rejects values above
+     * 99 (except AA, whose control is not available in this TOC). */
+    static const uint8_t invalid_tracks[]={0x9a,0xa0,0xff};
+    for (unsigned i=0;i<sizeof invalid_tracks;i++) {
+        dir[2]=invalid_tracks[i]; command(&d,dir,10);
+        condition(&d,5,0x22);
+    }
+    dir[2]=0x99; command(&d,dir,10);
+    assert(toc.count<99);
+    assert(data(&d)==0 && data(&d)==2 && data(&d)==0 && data(&d)==0);
+    finish(&d);
+    dir[2]=0x0a; command(&d,dir,10);
+    frame=toc.tracks[9].start_lba+150u;
+    msf[0]=frame/4500; msf[1]=frame/75%60; msf[2]=frame%75;
+    for (unsigned i=0;i<3;i++)
+        assert(data(&d)==(uint8_t)(((msf[i]/10)<<4)|(msf[i]%10)));
+    assert(data(&d)==toc.tracks[9].control);
+    finish(&d);
+    /* At leadout the source starts the timed read; beyond it the
+     * condition is immediate. */
+    uint64_t first=UINT64_C(3)*2048*236250000/(UINT64_C(11)*126000);
+    for (unsigned beyond=0;beyond<2;beyond++) {
+        uint32_t at=toc.leadout+beyond;
+        uint8_t r[6]={8,(uint8_t)(at>>16),(uint8_t)(at>>8),(uint8_t)at,1,0};
+        command(&d,r,6);
+        if (!beyond) {
+            assert(rd(&d,0)==0x90);
+            assert(theron_v1_cd_drive_advance(&d,first-1));
+            assert(rd(&d,0)==0x90);
+            assert(theron_v1_cd_drive_advance(&d,1));
+        }
+        condition(&d,5,0x25);
+    }
     uint32_t lba=toc.tracks[1].start_lba+995;
     assert(lba<0x200000 && theron_v1_cd_media_sector_count(m)>996);
     uint8_t read[6]={8,(uint8_t)(lba>>16),(uint8_t)(lba>>8),(uint8_t)lba,2,0};
     command(&d,read,6);
     assert(rd(&d,0)==0x90 && !theron_v1_cd_drive_irq_pending(&d));
-    uint64_t first=UINT64_C(3)*2048*236250000/(UINT64_C(11)*126000);
     assert(theron_v1_cd_drive_advance(&d,first-1)); assert(rd(&d,0)==0x90);
     assert(theron_v1_cd_drive_advance(&d,1)); assert(rd(&d,0)==0xc8);
     wr(&d,2,0x60); assert(theron_v1_cd_drive_irq_pending(&d));
@@ -131,10 +177,10 @@ int main(int argc,char **argv) {
     assert(rd(&d,0)==0xd8 && theron_v1_cd_drive_irq_pending(&d));
     finish(&d); assert(!theron_v1_cd_drive_irq_pending(&d));
     if (!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)) {
-        /* Cold JP trace: READ(6) LBA 3822 supplied the 114-byte
-         * pointer table at Track 02 user offset $2A291. */
-        assert(toc.tracks[1].start_lba==3738u);
-        lba=3822u;
+        /* The original multi-BIN and normalized CUE use different
+         * track starts. Read the same authenticated Track 02 offset. */
+        assert(toc.tracks[1].start_lba==3738u || toc.tracks[1].start_lba==3590u);
+        lba=toc.tracks[1].start_lba+84u;
         read[1]=(uint8_t)(lba>>16); read[2]=(uint8_t)(lba>>8);
         read[3]=(uint8_t)lba; read[4]=1;
         command(&d,read,6);
@@ -151,6 +197,41 @@ int main(int argc,char **argv) {
         assert(hash==UINT32_C(0xa3abfd33));
         finish(&d);
     }
+    /* Unknown command opcodes complete with ILLEGAL REQUEST / INVALID
+     * COMMAND. REQUEST SENSE reports and clears it. Exercise both CDB
+     * lengths and then a valid read on the same drive. */
+    static const struct { uint8_t opcode; unsigned length; } unknown[]={
+        {0x12,6},{0x28,10},{0xff,10}
+    };
+    for (unsigned i=0;i<sizeof unknown/sizeof *unknown;i++) {
+        uint8_t bad[12]={0}; bad[0]=unknown[i].opcode;
+        command(&d,bad,unknown[i].length);
+        assert(!d.unsupported && rd(&d,0)==0xd8 && rd(&d,1)==1);
+        ack(&d); assert(rd(&d,0)==0xf8 && rd(&d,1)==0);
+        ack(&d); assert(rd(&d,0)==0);
+        uint8_t sense[6]={3,0,0,0,18,0};
+        command(&d,sense,6);
+        for (unsigned j=0;j<18;j++) {
+            uint8_t expected=j==0 ? 0x70 : j==2 ? 5 :
+                j==7 ? 0x0a : j==12 ? 0x20 : 0;
+            assert(data(&d)==expected);
+        }
+        finish(&d);
+    }
+    /* DoREAD6 ignores reserved address bits and the control byte. The
+     * address and payload still come from the authenticated data track. */
+    lba=toc.tracks[1].start_lba+995u;
+    read[1]=(uint8_t)(0xe0u|(lba>>16));
+    read[2]=(uint8_t)(lba>>8); read[3]=(uint8_t)lba;
+    read[4]=1; read[5]=0xff;
+    command(&d,read,6);
+    assert(theron_v1_cd_drive_advance(&d,first));
+    for (unsigned j=0;j<2048;j++) {
+        size_t offset=(995u+gap)*width+(width==2352u ? 16u : 0u)+j;
+        assert(data(&d)==bytes[offset]);
+    }
+    finish(&d);
+    read[1]&=0x1fu; read[4]=2; read[5]=0;
     /* READ(6) to audio or outside the disc is a SCSI CHECK
      * CONDITION, followed by a persistent REQUEST SENSE response.
      * This differs from a valid data track whose bytes are unavailable
@@ -203,9 +284,9 @@ int main(int argc,char **argv) {
         cdda_cmd[0]=op ? 0xd9 : 0xd8;
         if (op) cdda_cmd[1]=0;
         command(&d,cdda_cmd,10);
-        assert(rd(&d,0)==0xd8 && (rd(&d,3)&0x20u));
+        assert(rd(&d,0)==0xd8 && !!(rd(&d,3)&0x20u)==!op);
         ack(&d);
-        assert(rd(&d,0)==0xf8 && (rd(&d,3)&0x20u));
+        assert(rd(&d,0)==0xf8 && !!(rd(&d,3)&0x20u)==!op);
         ack(&d);
         assert(rd(&d,0)==0 && !(rd(&d,3)&0x20u));
         assert(!theron_v1_cd_drive_irq_pending(&d));
@@ -220,8 +301,13 @@ int main(int argc,char **argv) {
         assert(fseek(f,0,SEEK_END)==0); long n19=ftell(f); assert(n19>0); rewind(f);
         uint8_t *b19=malloc((size_t)n19); assert(b19);
         assert(fread(b19,1,(size_t)n19,f)==(size_t)n19); fclose(f);
-        TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(
-            b19,(size_t)n19,"f9f069a5e489b91207f3156059b756f1");
+        bool jp=!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN) ||
+                !strcmp(argv[2],THERON_TRACK02_MD5_JP_ISO);
+        const char *md19=jp ? (n19==6291456L ?
+            "f9f069a5e489b91207f3156059b756f1" : THERON_V1_TRACK19_JP_REV1_RAW_MD5) :
+            (n19==5984256L ? "51b40a17b92a30339957ba564aa0015c" :
+             THERON_V1_TRACK19_US_RAW_MD5);
+        TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(b19,(size_t)n19,md19);
         assert(m19 && toc.count==19);
         assert(theron_v1_cd_drive_bind_disc(&d,m,m19,&toc));
         TheronV1CdTransfer transfer;
@@ -231,8 +317,28 @@ int main(int argc,char **argv) {
         read[3]=(uint8_t)lba; read[4]=1;
         command(&d,read,6);
         assert(theron_v1_cd_drive_advance(&d,first));
-        for(unsigned j=0;j<2048;j++) assert(data(&d)==b19[10u*2048u+j]);
+        size_t width19=(size_t)n19==6291456u || (size_t)n19==5984256u ? 2048u : 2352u;
+        size_t gap19=width19==2048u ? 0u : (jp ? 224u : 225u);
+        for(unsigned j=0;j<2048;j++)
+            assert(data(&d)==b19[(gap19+10u)*width19+(width19==2352u ? 16u : 0u)+j]);
         finish(&d);
+        /* When the bound final track reaches leadout, a two-sector
+         * request delivers its last sector before reporting end-of-volume. */
+        size_t nsectors=theron_v1_cd_media_sector_count(m19);
+        if (nsectors==toc.leadout-toc.tracks[18].start_lba) {
+            lba=toc.leadout-1u;
+            read[1]=(uint8_t)(lba>>16); read[2]=(uint8_t)(lba>>8);
+            read[3]=(uint8_t)lba; read[4]=2;
+            command(&d,read,6);
+            assert(theron_v1_cd_drive_advance(&d,first));
+            for (unsigned j=0;j<2048;j++)
+                assert(data(&d)==b19[(gap19+nsectors-1u)*width19+
+                    (width19==2352u ? 16u : 0u)+j]);
+            assert(rd(&d,0)==0x88);
+            assert(theron_v1_cd_drive_advance(&d,
+                UINT64_C(2048)*236250000/(UINT64_C(11)*126000)));
+            condition(&d,5,0x25);
+        }
         theron_v1_cd_media_close(m19); free(b19);
     }
     theron_v1_cd_media_close(m); free(bytes);

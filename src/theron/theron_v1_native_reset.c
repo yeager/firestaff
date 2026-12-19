@@ -285,7 +285,7 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xf38c:
         if (!theron_v1_scene_cold_bus_read(r->bus,0x1802,&lo) ||
             !theron_v1_scene_cold_bus_write(r->bus,0x1802,(uint8_t)(lo&~c.a))) goto fault;
-        c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|((lo&c.a) ? 0u : 2u));
+        c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|((lo&~c.a) ? 0u : 2u));
         c.pc+=3; *cycles=7; break;
     case 0xf392:
         if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
@@ -1000,7 +1000,7 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
             !theron_v1_scene_cold_bus_write(r->bus,0x1802,c.pc==0xea37 ?
                 (uint8_t)(lo|c.a) : (uint8_t)(lo&~c.a))) goto fault;
         c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|
-            ((lo&c.a) ? 0u : 2u));
+            ((c.pc==0xea37 ? (lo|c.a) : (lo&~c.a)) ? 0u : 2u));
         c.pc+=3; *cycles=7; break;
     case 0xe918: case 0xe944:
         if (!theron_v1_scene_cold_bus_write(r->bus,0x1800,c.a)) goto fault;

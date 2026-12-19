@@ -72,6 +72,27 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(state["write_due"], 140)
         self.assertEqual(state["dma_ack_pending"], 1)
 
+    def test_irq_counters_preserve_vdc_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD irq-counters vblank-count=7f irq-control=02 "
+                           "irq-status=20 vdc-cr=00c8 vdc-status=20 vdc-irq=1 "
+                           "vblank-phase=0\n", encoding="utf-8")
+            state = replay.replay_receipt(log)["irq_counters"]
+        self.assertEqual(state, {"vblank_count": "7F", "irq_control": "02",
+                                 "irq_status": "20", "vdc_control": "00C8",
+                                 "vdc_status": "20", "vdc_irq": 1, "vblank_phase": 0})
+
+    def test_probe_preserves_game_boundaries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD probe=script frames=4500 result=1 pc=f3d4 "
+                           "bank-qualified-boundaries=000000 position-changes=0\n",
+                           encoding="utf-8")
+            probe = replay.replay_receipt(log)["probe"]
+        self.assertEqual(probe["bank_qualified_boundaries"], "000000")
+        self.assertEqual(probe["position_changes"], 0)
+
     def receipt(self, mode):
         return {
             "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1},

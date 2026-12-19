@@ -38,7 +38,7 @@ static void run(const char *path,const char *md5,size_t base)
         assert(off<(size_t)len); cd[(0x80u-0x68u)*8192u+i]=raw[off];
     }
     uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
-    Io io={.mask=0x7f,.control=0x7f};
+    Io io={.mask=0x10,.control=0x1f};
     TheronV1SceneColdBusStorage storage={main,8192,cd,262144,backup,2048,NULL,0,
         read_io,write_io,&io};
     TheronV1SceneColdMappedBus bus;
@@ -56,11 +56,11 @@ static void run(const char *path,const char *md5,size_t base)
     assert(cpu.pc==0xf6c3 && !io.writes);
     io.reject=false;
     assert(theron_v1_syscard_ad_stop_step(&bus,&cpu,&n)==THERON_AD_STOP_STEP);
-    assert(cpu.pc==0xf6c6 && io.mask==0x73 && n==7);
+    assert(cpu.pc==0xf6c6 && io.mask==0x10 && !(cpu.p&2u) && n==7);
     assert(theron_v1_syscard_ad_stop_step(&bus,&cpu,&n)==THERON_AD_STOP_STEP);
     assert(cpu.pc==0xf6c8 && cpu.a==0x60 && n==2);
     assert(theron_v1_syscard_ad_stop_step(&bus,&cpu,&n)==THERON_AD_STOP_STEP);
-    assert(cpu.pc==0xf6cb && io.control==0x1f && n==7 && io.writes==2);
+    assert(cpu.pc==0xf6cb && io.control==0x1f && !(cpu.p&2u) && n==7 && io.writes==2);
     const unsigned addresses[]={0x2a5,0x29d,0x29e,0x29f,0x2a0};
     for (unsigned i=0;i<5;i++) {
         assert(theron_v1_syscard_ad_stop_step(&bus,&cpu,&n)==THERON_AD_STOP_STEP);

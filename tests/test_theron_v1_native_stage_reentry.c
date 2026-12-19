@@ -504,11 +504,14 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
 
     /* The preceding probe executes the actual JSR $E030. */
     assert(c.pc==0xe030 && c.sp==0xfb);
-    io.mask=0x10; io.ad=0xff; io.captured=0; io.capture_ad_init=true;
+    io.mask=0x7f; io.ad=0xff; io.captured=0; io.capture_ad_init=true;
     before=c; ram[0x1fc]^=1u;
     assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
     assert(!memcmp(&c,&before,sizeof c)); ram[0x1fc]^=1u;
     if (have_rom) {
+        /* $F38A loads $6F and $F38C clears those IRQ enables with TRB. */
+        static const uint8_t ad_mask_code[]={0xa9,0x6f,0x1c,0x02,0x18};
+        assert(!memcmp(system_rom+0x138a,ad_mask_code,sizeof ad_mask_code));
         system_rom[0x137f]^=1u;
         assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
         assert(!memcmp(&c,&before,sizeof c)); system_rom[0x137f]^=1u;
@@ -516,13 +519,22 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     const uint16_t ad_pc[]={0xf37f,0xf381,0xf384,0xf387,0xf38a,0xf38c,0xf38f,0xf392,0x3821};
     const unsigned ad_cycles[]={4,2,5,5,5,2,7,5,7};
     for (unsigned i=0;i<sizeof ad_pc/sizeof *ad_pc;i++) {
+        if (c.pc==0xf38c) {
+            /* TRB with only an unselected bit distinguishes result Z from
+             * the original A/operand intersection. */
+            TheronV1ColdCpu probe=c;
+            io.capture_ad_init=false; io.mask=0x10;
+            assert(theron_v1_native_loaded_entry_step(&bus,&probe,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(probe.pc==0xf38f && !(probe.p&2u) && io.mask==0x10 && cycles==7);
+            io.mask=0x7f; io.capture_ad_init=true;
+        }
         assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
         assert(c.pc==ad_pc[i] && cycles==ad_cycles[i]);
     }
     static const uint32_t ad_ports[]={0x1ff80d,0x1ff80d,0x1ff80b,0x1ff802,0x1ff80e};
-    static const uint8_t ad_values[]={0x80,0,0,0x7f,0};
+    static const uint8_t ad_values[]={0x80,0,0,0x10,0};
     assert(c.sp==0xfd && c.a==0x6f && c.x==0x83 && c.y==0x0f &&
-        (c.p&0xc2u)==2u && io.captured==5 && io.mask==0x7f &&
+        (c.p&0xc2u)==0x40u && io.captured==5 && io.mask==0x10 &&
         !memcmp(io.ports,ad_ports,sizeof ad_ports) &&
         !memcmp(io.values,ad_values,sizeof ad_values));
     io.capture_ad_init=false;
@@ -625,6 +637,24 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     assert(ram[0x67c]==merged && ram[0x14]==0 && ram[0x15]==((merged&0x7fu)>>1));
     assert(c.sp==0xfc && ram[0x1fd]==0xac && ram[0x1fe]==0x38 &&
         ram[0x1ff]==saved_y);
+    /* $38AA calls the original RAM mapper. Its four TAM writes must
+     * remain visible before RTS, including the intermediate mappings. */
+    {
+    static const uint16_t next[]={0x399e,0x399f,0x39a1,0x39a2,
+        0x39a4,0x39a5,0x39a7,0x38ad};
+    static const unsigned clocks[]={5,2,5,2,5,2,5,7};
+    c.a=0x68;
+    before=c; ram[0x199c]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x199c]^=1u;
+    for (unsigned i=0;i<sizeof next/sizeof *next;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[i] && cycles==clocks[i]);
+    }
+    assert(c.sp==0xfe && c.a==0x6b && bus.mpr[2]==0x68 &&
+        bus.mpr[3]==0x69 && bus.mpr[4]==0x6a && bus.mpr[5]==0x6b &&
+        bus.mpr[6]==0x6b);
+    }
     }
 
     free(cd); free(ram);

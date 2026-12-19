@@ -17415,8 +17415,9 @@ static TheronV1LoadedEntryResult reset_stage3_cd_probe(
         c.pc+=3; n=5; break;
     case 0xf38a: c.a=0x6f; nz(&c,c.a); c.pc=0xf38c; n=2; break;
     case 0xf38c:
-        G(R(0x1802,&v) && theron_v1_scene_cold_bus_write(b,0x1802,(uint8_t)(v|c.a)));
-        c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v&c.a) ? 0u : 2u));
+        /* $F38C is TRB $1802. Clear the selected IRQ enables. */
+        G(R(0x1802,&v) && theron_v1_scene_cold_bus_write(b,0x1802,(uint8_t)(v&~c.a)));
+        c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v&~c.a) ? 0u : 2u));
         c.pc=0xf38f; n=7; break;
     case 0xf392:
         G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
@@ -17592,9 +17593,59 @@ static TheronV1LoadedEntryResult reset_stage3_backup_return(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
+/* $38AA calls this RAM-resident mapper routine. TAM changes only the
+ * selected MPRs; INC A advances the bank number between writes. */
+static TheronV1LoadedEntryResult reset_stage3_map(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0x53,0x04,0x1a,0x53,0x08,0x1a,
+        0x53,0x10,0x1a,0x53,0x20,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[6]!=0x6b ||
+        b->mpr[7]!=0) return THERON_LOADED_ENTRY_INVALID;
+    uint16_t pc=cpu->pc;
+    if (pc<0x399c || pc>0x39a7 ||
+        !(pc==0x399c || pc==0x399e || pc==0x399f || pc==0x39a1 ||
+          pc==0x39a2 || pc==0x39a4 || pc==0x39a5 || pc==0x39a7))
+        return THERON_LOADED_ENTRY_INVALID;
+    unsigned stage=pc<0x399f ? 0u : pc<0x39a2 ? 1u : pc<0x39a5 ? 2u : 3u;
+    /* At each instruction, verify all banks already written and all
+     * banks still belonging to the caller. */
+    if (b->mpr[2]!=(pc==0x399c ? 0x80 : 0x68) ||
+        b->mpr[3]!=(pc<0x39a1 ? 0x81 : 0x69) ||
+        b->mpr[4]!=(pc<0x39a4 ? 0x69 : 0x6a) ||
+        b->mpr[5]!=(pc<0x39a7 ? 0x6a : 0x6b) ||
+        cpu->a!=(uint8_t)(0x68u+stage) || cpu->sp!=0xfcu)
+        return THERON_LOADED_ENTRY_INVALID;
+    uint8_t v,lo,hi;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x399cu+i),&v) ||
+            v!=code[i]) return THERON_LOADED_ENTRY_INVALID;
+    static const uint8_t call[]={0x20,0x9c,0x39};
+    for (unsigned i=0;i<sizeof call;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x38aau+i),&v) ||
+            v!=call[i]) return THERON_LOADED_ENTRY_INVALID;
+    if (!theron_v1_scene_cold_bus_read(b,0x21fd,&lo) || lo!=0xac ||
+        !theron_v1_scene_cold_bus_read(b,0x21fe,&hi) || hi!=0x38)
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    if (pc==0x399c || pc==0x399f || pc==0x39a2 || pc==0x39a5) {
+        b->mpr[2u+(pc==0x399f ? 1u : pc==0x39a2 ? 2u : pc==0x39a5 ? 3u : 0u)]=c.a;
+        c.pc+=2; n=5; /* TAM */
+    } else if (pc==0x399e || pc==0x39a1 || pc==0x39a4) {
+        ++c.a; nz(&c,c.a); ++c.pc; n=2; /* INC A */
+    } else {
+        c.sp=(uint8_t)(c.sp+2u); c.pc=0x38ad; n=7; /* RTS */
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (cpu && cpu->pc>=0x399cu && cpu->pc<=0x39a7u)
+        return reset_stage3_map(b,cpu,cycles);
     if (b && b->bound && cpu && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
         b->mpr[4]==0x69 && cpu->pc>=0x3886u && cpu->pc<=0x38aau) {
         /* Other loaded routines reuse these logical addresses. */

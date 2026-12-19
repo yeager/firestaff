@@ -105,10 +105,14 @@ static void trace_cd_event(TheronV1NativeBootBridge *b,const TheronV1SceneColdHo
         b->cd_event_count=b->cd_event_seen=0; b->cd_event_active=true;
     }
     if (!b->cd_event_active) return;
+    /* VBlank IRQ1 runs every frame. Keep the CD transaction's IRQ2
+     * transitions without filling the bounded trace with IRQ1 entries. */
+    if (b->irq_active && !b->irq2_active) return;
     const TheronV1CdDrive *cd=b->stage.runtime.cd;
     if (!cd) return;
     static const uint16_t pcs[]={0xf3c8,0xf3cb,0xf3cd,0xf3d0,0xf3d4,
-        0xf3d6,0xf3d9,0xf3db,0xf3dd,0xe7c8,0xe7d1,0xe7e8,0xe866};
+        0xf3d6,0xf3d9,0xf3db,0xf3dd,0xe7c8,0xe7d1,0xe7e8,0xe866,
+        0xe9a4,0xe9b8,0xe9bf,0xe9c1,0xe9c4,0xe9a7,0xe9bd,0xe7c2};
     bool first=false;
     for (unsigned i=0;i<sizeof pcs/sizeof pcs[0];i++) {
         if (pc==pcs[i] && !(b->cd_event_seen&(1u<<i))) {

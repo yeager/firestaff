@@ -34,6 +34,10 @@ CD phase, interrupt, DMA and selected BIOS instruction transitions. The trace
 can stop at its capacity during repeated interrupts. It is diagnostic evidence
 and does not establish that the game reached a playable scene.
 
+The diagnostic receipt also records the live VBlank counter, IRQ control and
+status, and VDC control and interrupt state. Reading this snapshot does not
+acknowledge the guest's VDC interrupt.
+
 The native backup RAM path validates the complete HUBM directory and any
 Theron record present. A valid directory containing other games can be opened.
 The BIOS write path can append the Theron record when space permits, preserving

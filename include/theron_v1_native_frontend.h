@@ -141,6 +141,15 @@ typedef struct {
 } TheronV1NativeCdDebug;
 bool theron_v1_native_frontend_debug_cd_state(const TheronV1NativeFrontend *,
     TheronV1NativeCdDebug *);
+/* Non-destructive VDC interrupt state. Reading the guest status port would
+ * acknowledge the IRQ, so this copies the device's internal state. */
+typedef struct {
+    uint16_t control;
+    uint8_t status,vblank_phase;
+    bool irq_asserted;
+} TheronV1NativeVdcDebug;
+bool theron_v1_native_frontend_debug_vdc_state(const TheronV1NativeFrontend *,
+    TheronV1NativeVdcDebug *);
 /* Borrow the last complete active raster before display projection.
  * The pixels remain valid until the next frame is advanced or the owner closes.
  * Returns false when the latest scanout was suppressed or unavailable. */

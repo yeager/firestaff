@@ -98,6 +98,13 @@ static void check_live_snapshot(const TheronV1NativeFrontend *s,
     assert(theron_v1_native_frontend_debug_cd_irq(s,&mask,&status));
     assert(theron_v1_native_frontend_debug_cd_irq(s,&mask_again,&status_again));
     assert(mask==mask_again && status==status_again);
+    TheronV1NativeVdcDebug vd,vd_again;
+    assert(!theron_v1_native_frontend_debug_vdc_state(NULL,&vd));
+    assert(!theron_v1_native_frontend_debug_vdc_state(s,NULL));
+    assert(theron_v1_native_frontend_debug_vdc_state(s,&vd));
+    assert(theron_v1_native_frontend_debug_vdc_state(s,&vd_again));
+    assert(vd.control==vd_again.control && vd.status==vd_again.status &&
+        vd.vblank_phase==vd_again.vblank_phase && vd.irq_asserted==vd_again.irq_asserted);
     TheronV1NativeCdEvent event;
     assert(!theron_v1_native_frontend_cd_events(NULL,&event,1));
     assert(!theron_v1_native_frontend_cd_events(s,NULL,1));
@@ -1931,15 +1938,22 @@ int main(int argc,char **argv)
                 fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x "
                     "service=%02x,%02x,%02x\n",mask,status,ram[0xf2],
                     ram[0x29e],ram[0x29f],ram[0x2a0]);
+            TheronV1NativeVdcDebug vd;
+            if (theron_v1_native_frontend_debug_vdc_state(s,&vd))
+                fprintf(stderr,"WORLD irq-counters vblank-count=%02x irq-control=%02x "
+                    "irq-status=%02x vdc-cr=%04x vdc-status=%02x vdc-irq=%u vblank-phase=%u\n",
+                    ram[0x241],ram[0xf5],ram[0xf6],vd.control,vd.status,
+                    vd.irq_asserted,vd.vblank_phase);
             TheronV1NativeCdEvent events[THERON_NATIVE_CD_EVENTS_MAX];
             size_t count=theron_v1_native_frontend_cd_events(s,events,
                 THERON_NATIVE_CD_EVENTS_MAX);
             for (size_t i=0;i<count;i++) {
                 const TheronV1NativeCdEvent *e=&events[i];
                 fprintf(stderr,"WORLD cd-event tick=%llu pc=%04x p=%02x "
-                    "irq=%u nested=%u phase=%u flags=%02x mask=%02x dma=%02x "
+                    "a=%02x x=%02x y=%02x sp=%02x irq=%u nested=%u phase=%u flags=%02x mask=%02x dma=%02x "
                     "req=%u ack=%u sector=%u left=%u lba=%u write=%u\n",
-                    (unsigned long long)e->now,e->cpu.pc,e->cpu.p,e->irq,e->nested,
+                    (unsigned long long)e->now,e->cpu.pc,e->cpu.p,e->cpu.a,e->cpu.x,e->cpu.y,e->cpu.sp,
+                    e->irq,e->nested,
                     e->phase,e->flags,e->mask,e->dma,e->req,e->ack,e->sector_pos,
                     e->sectors_left,e->next_lba,e->write_pending);
             }

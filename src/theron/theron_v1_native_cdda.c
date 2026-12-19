@@ -485,10 +485,12 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
                 end=c->extra_end[t];
             }
             c->cd_active=true;
-            if (!seek(c,tick,lba,end,(cmd[1]&1u) ?
+            if (!seek(c,tick,lba,end,cmd[1] ?
                 THERON_CDDA_SEEK_PLAY : THERON_CDDA_SEEK_PAUSE)) return false;
         } else if (cmd[0]==0xd9u) {
-            unsigned mode=cmd[1]&3u;
+            /* PCE Fast switches on the complete SAPEP mode byte.
+             * Unknown values select normal playback. */
+            unsigned mode=cmd[1]<=3u ? cmd[1] : 3u;
             if (!c->cd_active) return false;
             if (!mode) {
                 e.tick=tick; e.mode=THERON_CDDA_STOPPED; e.end=lba;
@@ -499,7 +501,9 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
                 if (!seek(c,tick,e.start,lba,THERON_CDDA_SEEK_PLAY)) return false;
             }
         } else return false;
-        *completed=true;
+        /* SAPSP raises transfer-done immediately. SAPEP only raises it
+         * later if interrupt playback reaches the end. */
+        *completed=cmd[0]==0xd8u;
     }
     *status=0u; return true;
 }
