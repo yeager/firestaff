@@ -1,4 +1,5 @@
 #include "theron_v1_vdc_display_clock.h"
+#include "theron_v1_vdc_sprites.h"
 
 /* PCE Fast DrawSprites counts 16-pixel SAT units, including those
  * horizontally off screen. A 32-pixel sprite consumes two units. */
@@ -29,7 +30,26 @@ bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,
     return true;
 }
 
-int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)
+/* PCE Fast CalcStartEnd, vdc.cpp. Only the difference between the
+ * clipped endpoints affects sprite collision. */
+static unsigned sprite_visible_width(const Theron_V1_VdcDevice *d, uint8_t control)
+{
+    static const unsigned pixels[3]={341,455,682};
+    unsigned dot=(control&2u)?2u:(control&1u);
+    unsigned hds=(d->ports.registers[10]>>8u)&0x7fu;
+    unsigned hsw=d->ports.registers[10]&0x1fu;
+    unsigned hdw=d->ports.registers[11]&0x7fu;
+    unsigned hde=(d->ports.registers[11]>>8u)&0x7fu;
+    unsigned start=(hds+1u)*8u, width=(hdw+1u)*8u;
+    if (dot==1 && hds==5 && hde==6 && hdw==43 && hsw==2) start-=8;
+    else if (dot==0 && hds==2 && hde==3 && hdw==33 && hsw==2) start-=4;
+    else if (dot==1 && hds==4 && hde==4 && hdw==43 && hsw==9) start-=4;
+    if (start>=pixels[dot]) return 8;
+    return width>pixels[dot]-start ? pixels[dot]-start : width;
+}
+
+int theron_v1_vdc_display_line_begin_control(TheronV1VdcDisplayClock *clock,
+    uint8_t vce_control)
 {
     if (!clock || !clock->device || clock->vblank_phase)
         return THERON_V1_SCAN_INVALID;
@@ -70,6 +90,18 @@ int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)
             clock->status|=0x04u;
             clock->irq_asserted=true;
         }
+        /* PCE Fast DrawSprites raises sprite-zero collision regardless of
+         * sprite/background priority and even when the frame is skipped. */
+        if (!clock->dma_burst && dc>=first && dc-first<clock->scan.display_height &&
+            (clock->device->ports.registers[5]&0x41u)==0x41u) {
+            Theron_V1_VdcDevice *d=clock->device;
+            bool hit=false;
+            if (!theron_v1_vdc_sprite_collision_checked(d->vram,d->sat,
+                d->ports.registers[9],dc-first,sprite_visible_width(d,vce_control),
+                d->unavailable_words ? d->unavailable : NULL,&hit))
+                return THERON_V1_SCAN_INVALID;
+            if (hit) { clock->status|=0x01u; clock->irq_asserted=true; }
+        }
         /* Sprite overflow is generated during active sprite drawing,
          * even when the host does not render this frame. */
         if (!clock->dma_burst && dc>=first && dc-first<clock->scan.display_height &&
@@ -81,6 +113,11 @@ int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)
         if (event & THERON_V1_SCAN_VBLANK) clock->vblank_phase=1;
     }
     return event;
+}
+
+int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)
+{
+    return theron_v1_vdc_display_line_begin_control(clock,0);
 }
 
 bool theron_v1_vdc_display_vblank_sample(TheronV1VdcDisplayClock *clock)

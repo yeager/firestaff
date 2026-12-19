@@ -19,6 +19,9 @@ typedef struct {
 bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,
     Theron_V1_VdcDevice *device);
 int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock);
+/* Live VCE dot clock determines the horizontally visible sprite range. */
+int theron_v1_vdc_display_line_begin_control(TheronV1VdcDisplayClock *clock,
+    uint8_t vce_control);
 /* True at the beginning of an enabled active display period, after
  * line_begin and before CPU work for that line. Timing is frame-latched.
  * A changed live VDW is outside the bounded frame-snapshot path. */

@@ -74891,6 +74891,21 @@ if(BUILD_TESTING AND THERON_SOURCES)
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_sprite_hit tests/test_theron_v1_sprite_hit.c)
+    target_link_libraries(test_theron_v1_sprite_hit PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_sprite_hit PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_sprite_hit PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_sprite_hit COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_sprite_hit.py"
+        "$<TARGET_FILE:test_theron_v1_sprite_hit>")
+    set_tests_properties(theron_v1_sprite_hit PROPERTIES
+        LABELS "theron;rendering;real_data" SKIP_RETURN_CODE 77)
+endif()
+
 foreach(clock_test IN ITEMS vdc_display_clock)
     if(BUILD_TESTING AND THERON_SOURCES)
         add_executable(test_theron_v1_${clock_test} tests/test_theron_v1_${clock_test}.c)

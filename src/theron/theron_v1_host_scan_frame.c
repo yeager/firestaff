@@ -9,7 +9,7 @@ TheronV1HostScanStep theron_v1_host_scan_line(TheronV1VdcDisplayClock *clock,
     unsigned line = clock->scan.line;
     if (!callback(context, THERON_HOST_SCAN_BEFORE_LINE, line, 0))
         return THERON_HOST_SCAN_STEP_INVALID;
-    int event = theron_v1_vdc_display_line_begin(clock);
+    int event = theron_v1_vdc_display_line_begin_control(clock,*vce_control);
     if (event < 0 ||
         !callback(context, THERON_HOST_SCAN_LINE_STARTED, line, event))
         return THERON_HOST_SCAN_STEP_INVALID;

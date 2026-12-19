@@ -19,4 +19,10 @@ bool theron_v1_vdc_sprite_scanline_checked(const uint8_t vram[65536],
     const uint8_t sat[512], uint16_t mwr, unsigned int y,
     unsigned int width, uint16_t *background,const uint8_t *unavailable);
 
+/* PCE Fast sprite-zero collision, independent of background priority.
+ * Width is the clipped display width in pixels. */
+bool theron_v1_vdc_sprite_collision_checked(const uint8_t vram[65536],
+    const uint8_t sat[512], uint16_t mwr, unsigned y, unsigned width,
+    const uint8_t *unavailable, bool *collision);
+
 #endif

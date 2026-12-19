@@ -2,9 +2,9 @@
 
 #include <stddef.h>
 
-bool theron_v1_vdc_sprite_scanline_checked(const uint8_t vram[65536],
+static bool sprite_scanline(const uint8_t vram[65536],
     const uint8_t sat[512], uint16_t mwr, unsigned int y,
-    unsigned int width, uint16_t *background,const uint8_t *unavailable) {
+    unsigned int width, uint16_t *background,const uint8_t *unavailable, bool *hit) {
     if (!vram || !sat || !background || !width || width > 1024u || y >= 1024u)
         return false;
     /* Sprite priority is resolved among SAT entries before
@@ -13,6 +13,7 @@ bool theron_v1_vdc_sprite_scanline_checked(const uint8_t vram[65536],
     struct SpritePiece {
         uint16_t flags, pattern, palette;
         unsigned cgmode;
+        bool sprite_zero;
         int x, row;
     } active[16];
     int active_count = 0;
@@ -40,6 +41,7 @@ bool theron_v1_vdc_sprite_scanline_checked(const uint8_t vram[65536],
             unsigned pattern = base | (unsigned)half;
             int piece_x = (int)(sxw & 0x03ffu) - 0x20 + half * 16;
             if ((flags & 0x0800u) && sprite_width == 32) pattern ^= 1u;
+            active[active_count].sprite_zero = sprite == 0 && half == 0;
             active[active_count].flags = flags;
             active[active_count].pattern = (uint16_t)pattern;
             active[active_count].cgmode = pn & 1u;
@@ -81,6 +83,11 @@ bool theron_v1_vdc_sprite_scanline_checked(const uint8_t vram[65536],
             for (int plane = 0; plane < plane_count; ++plane)
                 pixel |= ((planes[plane] >> bit) & 1u) << plane;
             if (!pixel) continue;
+            /* PCE Fast tests sprite zero against the already drawn
+             * nontransparent sprite pixels, before background priority.
+             * Only the first 16-pixel unit of SAT entry zero carries
+             * SPRF_SPRITE0 in DrawSprites. */
+            if (hit && sp->sprite_zero && sprite_line[dx]) *hit = true;
             /* Lower SAT numbers overwrite higher ones, even
              * when the winning sprite is behind the background.
              * Bit 15 carries the priority through the mix. */
@@ -94,6 +101,28 @@ bool theron_v1_vdc_sprite_scanline_checked(const uint8_t vram[65536],
         if (sprite && ((sprite & 0x8000u) || (*bg & 0x0fu) == 0u))
             *bg = sprite & 0x01ffu;
     }
+    return true;
+}
+
+bool theron_v1_vdc_sprite_scanline_checked(const uint8_t vram[65536],
+    const uint8_t sat[512], uint16_t mwr, unsigned int y,
+    unsigned int width, uint16_t *background,const uint8_t *unavailable)
+{
+    return sprite_scanline(vram,sat,mwr,y,width,background,unavailable,NULL);
+}
+
+/* Check the same visible sprite units used by the compositor. The caller
+ * supplies the visible width after horizontal clipping. A missing pattern
+ * word fails the check without publishing a collision result. */
+bool theron_v1_vdc_sprite_collision_checked(const uint8_t vram[65536],
+    const uint8_t sat[512], uint16_t mwr, unsigned y, unsigned width,
+    const uint8_t *unavailable, bool *collision)
+{
+    uint16_t scratch[1024] = {0};
+    bool hit = false;
+    if (!collision || !sprite_scanline(vram,sat,mwr,y,width,scratch,unavailable,&hit))
+        return false;
+    *collision = hit;
     return true;
 }
 
