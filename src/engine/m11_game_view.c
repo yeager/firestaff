@@ -96840,9 +96840,10 @@ static int m11_draw_dm2_dos_item_weight(
     return 1;
 }
 
-/* SKW_DRAW_ITEM_SURVEY, SKWINDOS/dm2byf.cpp:716-754. This first live
- * binding handles static, named items. Animated items, hero bones,
- * containers' contents, scroll text and stat bars remain separate. */
+/* SKW_DRAW_ITEM_SURVEY, SKWINDOS/dm2byf.cpp:716-815. This live binding
+ * handles named DB5/6/8/9/10 items and their DOS stat bars. Animated item
+ * frames, champion bones, container contents and DB7 scroll documents still
+ * need their source-specific survey paths. */
 static int m11_draw_dm2_dos_item_survey(
     const M11_GameViewState *state, uint8_t *framebuffer,
     int framebuffer_width, int framebuffer_height,
