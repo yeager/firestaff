@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB Atari ST palette expansion to the Hatari ST/STE conversion.
+
 - Preserve the CSB FM Towns eye-panel video wait and entrance CDDA fade.
 - Separate CSB FM Towns entrance video and Timer-A timing, and correct
   Japanese name raster baselines.

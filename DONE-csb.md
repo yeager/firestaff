@@ -1,3 +1,11 @@
+## CSB Atari ST palette expansion (2026-12-19)
+
+The Atari ST presentation now expands native three-bit channels using the
+Hatari ST/STE conversion (0, 34, ..., 238). Focused conversion tests pass.
+A paired static Entrance capture identified palette expansion as the main
+source of raw RGB differences. A post-change capture is needed to verify
+the displayed result; dungeon and HUD parity remain open.
+
 ## CSB FM Towns eye timing and entrance audio (2026-12-19)
 
 F31 F0352 waits eight video VBlanks after sampling the eye button. The
