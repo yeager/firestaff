@@ -1072,6 +1072,20 @@ map descriptor's XP scale, and calls `dm2_v1_adjust_skills` from the live WIELD
 epilogue with session RNG and mutable hero skills. These owners are implemented,
 but no authentic successful WIELD hit has established creature HP, XP, level-up
 RNG, or UI postconditions. Keep combat XP parity open until that test passes.
+
+2026-12-19 local diagnostic: a separate temporary SKSAVE1 fixture strengthened
+hero abilities and skills in memory, leaving the baseline miss test and retail
+archive untouched. It reached positive WIELD damage and reported skill XP
+application, but the CAII attack did not accept HP. A survey of 205 DB4
+materials found no active CAII slot immediately after SKSAVE1 resume. A
+separate read-only survey of all four DOS save slots found no active,
+damageable CAII owner at resume (SKSAVE3 has two active high-defense records).
+Scheduling and advancing selected creatures yielded only a high-defense
+active target. This diagnostic does not establish an HP or XP postcondition.
+Find a live,
+damageable CAII owner and compare DB4 HP plus the hero's actual skill value
+before and after the same admitted attack.
+
 Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,
 `SKULLWIN/c_creature.cpp:34-56,1088,1880`, `SKULLWIN/dm2data.cpp:1105`, and
