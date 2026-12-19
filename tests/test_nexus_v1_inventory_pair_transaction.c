@@ -1,4 +1,7 @@
 #include "nexus_v1_inventory_pair_transaction.h"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <assert.h>
 #include <string.h>
 
