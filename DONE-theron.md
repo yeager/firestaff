@@ -15490,3 +15490,10 @@ arithmetic and returns to the transfer acknowledgement.
 Default nonempty native BRAM files receive the same Theron payload
 validation as explicit saves. Invalid files are preserved. The private
 JP original-save CLI regression covers both paths and a damaged record.
+
+IRQ2 now follows the ADPCM and subchannel acknowledgement instructions
+through their live port accesses. The shared counter-clear helper accepts
+the two source-backed return frames. The subchannel callback remains an
+explicit boundary, and the drive still needs original subchannel FIFO
+support. Frame-limit replay diagnostics also record the CD IRQ and
+transfer counters without reading device registers.

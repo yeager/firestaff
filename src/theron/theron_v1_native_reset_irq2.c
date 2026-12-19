@@ -301,6 +301,16 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
         0x9c,0x9d,0x22,0x9c,0x9e,0x22,0x9c,0x9f,0x22,0x9c,0xa0,0x22,
         0x60,
     };
+    static const uint8_t ad_sub[]={
+        0xa9,0x10,0x1c,0x02,0x18,0xa9,0x10,0x14,0xf2,0x58,0x20,0x5a,
+        0xf3,0xa9,0x10,0x0c,0x02,0x18,0x3f,0xf2,0x21,0xa9,0x0c,0x1c,
+        0x02,0x18,0xa9,0x08,0x14,0xf2,0xa9,0x60,0x1c,0x0d,0x18,0x20,
+        0xce,0xf6,0x58,0xad,0xa5,0x22,0xf0,0x0a,0xad,0x0c,0x18,0x29,
+        0x08,0xd0,0xf9,0x20,0xf5,0xf5,
+    };
+    static const uint8_t ad_ack[]={
+        0xad,0x07,0x18,0x8d,0x7e,0x22,0x18,0x60,
+    };
     static const uint8_t end[]={0x4f,0xf2,0x12};
     static const uint8_t sub[]={0x3f,0xf2,0x21};
     const uint8_t *rom=b->storage.system_rom;
@@ -313,6 +323,8 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
         !memcmp(rom+0x168c,transfer_math,sizeof transfer_math) &&
         !memcmp(rom+0x16ce,clear,sizeof clear) &&
         !memcmp(rom+0x7e8,handshake,sizeof handshake) &&
+        !memcmp(rom+0x830,ad_sub,sizeof ad_sub) &&
+        !memcmp(rom+0x135a,ad_ack,sizeof ad_ack) &&
         !memcmp(rom+0x82d,end,sizeof end) &&
         !memcmp(rom+0x842,sub,sizeof sub) && rom[0x866]==0x60;
 }
@@ -394,7 +406,7 @@ int theron_v1_native_irq2_step_live(TheronV1SceneColdMappedBus *b,
         live_nz(&c,c.a); c.pc+=3; n=5; break;
     case 0xe762:
         c.pc=(c.p&2u) ? 0xe7b3 : 0xe764; n=(c.p&2u) ? 4 : 2; break;
-    case 0xe764: case 0xe830: case 0xe845:
+    case 0xe764:
         return 2; /* nonempty half, transfer-end, ADPCM end, subchannel services */
     /* Transfer-end service. The live CD ports own the handshake; polling
      * consumes guest cycles and may span host frames. */
@@ -426,9 +438,11 @@ int theron_v1_native_irq2_step_live(TheronV1SceneColdMappedBus *b,
             c.pc==0xf6d4 ? 0x229f : 0x22a0,0)) return -1;
         c.pc+=3; n=5; break;
     case 0xf6da:
-        if (!live_pull(b,&c,&lo) || !live_pull(b,&c,&hi) || lo!=0xe7 || hi!=0xe7)
-            return -1;
-        c.pc=0xe7e8; n=7; break;
+        if (!live_pull(b,&c,&lo) || !live_pull(b,&c,&hi) ||
+            !((lo==0xe7 && hi==0xe7) || (lo==0x55 && hi==0xe8))) return -1;
+        /* JSR $F6CE at $E7E5 clears the transfer counters before
+         * handshake. $E853 uses the same helper after ADPCM end. */
+        c.pc=lo==0xe7 ? 0xe7e8 : 0xe856; n=7; break;
     /* CD phase handshake. Each poll reads the live port and advances the
      * clock. No phase is synthesized when the drive is still busy. */
     case 0xe7e8: case 0xe7f3: case 0xe804: case 0xe80f:
@@ -510,6 +524,58 @@ int theron_v1_native_irq2_step_live(TheronV1SceneColdMappedBus *b,
         if (!live_pull(b,&c,&lo) || !live_pull(b,&c,&hi) || lo!=0x24 || hi!=0xe8)
             return -1;
         c.pc=0xe825; n=7; break;
+    /* ADPCM end and subchannel service. The acknowledge routines use
+     * live device ports; the subchannel callback remains an explicit boundary. */
+    case 0xe830: case 0xe835: c.a=0x10; live_nz(&c,c.a);
+        c.pc+=2; n=2; break;
+    case 0xe832: if (!live_trb(b,&c,0x1802)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xe837: if (!live_trb(b,&c,0x20f2)) return -1;
+        c.pc+=2; n=6; break;
+    case 0xe839: case 0xe856: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+    case 0xe83a:
+        if (!live_push(b,&c,0xe8) || !live_push(b,&c,0x3c)) return -1;
+        c.pc=0xf35a; n=7; break;
+    case 0xf35a: if (!R(0x1807,&c.a)) return -1;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xf35d: if (!W(0x227e,c.a)) return -1;
+        c.pc+=3; n=5; break;
+    case 0xf360: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xf361:
+        if (!live_pull(b,&c,&lo) || !live_pull(b,&c,&hi) || lo!=0x3c || hi!=0xe8)
+            return -1;
+        c.pc=0xe83d; n=7; break;
+    case 0xe83d: c.a=0x10; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe83f:
+        if (!R(0x1802,&v) || !W(0x1802,(uint8_t)(v|c.a))) return -1;
+        c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v|c.a) ? 0u : 2u));
+        c.pc+=3; n=7; break;
+    case 0xe845: c.a=0x0c; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe847: if (!live_trb(b,&c,0x1802)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xe84a: c.a=8; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe84c: if (!live_trb(b,&c,0x20f2)) return -1;
+        c.pc+=2; n=6; break;
+    case 0xe84e: c.a=0x60; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe850: if (!live_trb(b,&c,0x180d)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xe853:
+        if (!live_push(b,&c,0xe8) || !live_push(b,&c,0x55)) return -1;
+        c.pc=0xf6ce; n=7; break;
+    case 0xe857:
+        if (!R(0x22a5,&c.a)) return -1;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xe85a:
+        c.pc=(c.p&2u) ? 0xe866 : 0xe85c; n=(c.p&2u) ? 4 : 2; break;
+    case 0xe85c: if (!R(0x180c,&c.a)) return -1;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xe85f: c.a&=8u; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe861:
+        c.pc=(c.p&2u) ? 0xe863 : 0xe85c; n=(c.p&2u) ? 2 : 4; break;
+    case 0xe863:
+        if (!live_push(b,&c,0xe8) || !live_push(b,&c,0x65)) return -1;
+        c.pc=0xf5f5; n=7; break;
+    case 0xf5f5: return 2; /* subchannel callback */
     case 0xe7b6: c.a=0x40; live_nz(&c,c.a); c.pc+=2; n=2; break;
     case 0xe7b8: if (!live_trb(b,&c,0x1802)) return -1;
         c.pc+=3; n=7; break;

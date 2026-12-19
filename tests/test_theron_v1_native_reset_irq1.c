@@ -11,8 +11,8 @@ static bool read_io(void *c,uint32_t a,uint8_t *v)
 static bool write_io(void *c,uint32_t a,uint8_t v)
 { (void)c; (void)a; (void)v; return true; }
 typedef struct {
-    uint8_t mask,status,dma,data,ports[16];
-    unsigned status_reads,port_count,port_index;
+    uint8_t mask,status,dma,data,ports[16],ack,control;
+    unsigned status_reads,port_count,port_index,ack_reads,ad_reads;
 } Irq2Io;
 static bool irq2_read(void *ctx,uint32_t a,uint8_t *v)
 {
@@ -21,6 +21,9 @@ static bool irq2_read(void *ctx,uint32_t a,uint8_t *v)
         if (io->port_index>=io->port_count) return false;
         *v=io->ports[io->port_index++];
     }
+    else if (a==0x1ff807u) { *v=io->ack; ++io->ack_reads; }
+    else if (a==0x1ff80cu) { *v=io->ad_reads++ ? 0 : 8; }
+    else if (a==0x1ff80du) *v=io->control;
     else if (a==0x1ff801u) *v=io->data;
     else if (a==0x1ff802u) *v=io->mask;
     else if (a==0x1ff803u) { *v=io->status; ++io->status_reads; }
@@ -30,7 +33,8 @@ static bool irq2_read(void *ctx,uint32_t a,uint8_t *v)
 static bool irq2_write(void *ctx,uint32_t a,uint8_t v)
 {
     Irq2Io *io=ctx;
-    if (a==0x1ff802u) io->mask=v;
+    if (a==0x1ff80du) io->control=v;
+    else if (a==0x1ff802u) io->mask=v;
     else if (a==0x1ff80bu) io->dma=v;
     else return false;
     return true;
@@ -206,6 +210,43 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
         assert(ram[0x2a4]==(counter && !data));
         for (unsigned j=0;j<4;j++) assert(ram[0x29d+j]==(seen_clear ? 0 : 0x55));
     }
+    /* ADPCM end followed by subchannel acknowledgement. The callback
+     * boundary retains its actual JSR return frame. */
+    for (unsigned callback=0;callback<2;callback++) {
+        io=(Irq2Io){.mask=0x18,.status=0x18,.ack=0xa5,.control=0x60};
+        ram[0xf2]=0; ram[0xf5]=0; ram[0x2a5]=(uint8_t)callback;
+        memset(ram+0x29d,0x55,4);
+        TheronV1ColdCpu cpu={.pc=0x1234,.sp=0xee,.a=0x83,.x=0x56,.y=0x21,.p=0xc0};
+        TheronV1ColdCpu before=cpu;
+        TheronV1NativeResetIrqEntry e={0};
+        assert(theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
+            THERON_CPU_CLOCK_HIGH,sample,&e,200));
+        bool seen_ad=false,seen_sub=false;
+        for (unsigned steps=0;;steps++) {
+            assert(steps<120);
+            if (owner->line.between_frames)
+                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+            uint16_t pc=cpu.pc;
+            int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                THERON_CPU_CLOCK_HIGH,&e,200);
+            assert(r>=0);
+            if (pc==0xf35a) seen_ad=true;
+            if (pc==0xe853) seen_sub=true;
+            if (r==2) {
+                assert(callback && cpu.pc==0xf5f5);
+                assert(ram[0x100u|(uint8_t)(cpu.sp+1u)]==0x65 &&
+                    ram[0x100u|(uint8_t)(cpu.sp+2u)]==0xe8);
+                break;
+            }
+            if (r==1) {
+                assert(!callback && !memcmp(&cpu,&before,sizeof cpu)); break;
+            }
+        }
+        assert(seen_ad && seen_sub && io.ack_reads==1 && ram[0x27e]==0xa5);
+        assert(io.mask==0x10 && io.control==0 && ram[0xf2]==0);
+        assert(io.ad_reads==(callback ? 2u : 0u));
+        for (unsigned j=0;j<4;j++) assert(!ram[0x29d+j]);
+    }
     /* The transfer handshake polls the real port on every iteration.
      * Exercise both the clear counter and the separate F68C handoff. */
     for (unsigned service=0;service<2;service++) {
@@ -288,6 +329,30 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
         ram[0x1ed]=0x24; cpu.p=8;
         assert(theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
             THERON_CPU_CLOCK_HIGH,&e,200)<0 && cpu.pc==0xf68c);
+    }
+    /* The shared $F6CE clear has two distinct JSR return frames. */
+    for (unsigned k=0;k<5;k++) {
+        memset(ram+0x29d,0x55,4);
+        ram[0x1ed]=k==0 || k==4 ? 0xe7 : k==2 ? 0x56 : 0x55;
+        ram[0x1ee]=k==1 || k==4 ? 0xe8 : 0xe7;
+        TheronV1ColdCpu cpu={.pc=0xf6ce,.sp=0xec};
+        TheronV1NativeResetIrqEntry e={.entered=true};
+        uint64_t start=owner->line.master.elapsed_master;
+        for (unsigned j=0;;j++) {
+            assert(j<12);
+            if (owner->line.between_frames)
+                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+            int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                THERON_CPU_CLOCK_HIGH,&e,200);
+            if (k>=2 && r<0) break;
+            assert(r==0);
+            if (!e.remaining_master && (cpu.pc==0xe7e8 || cpu.pc==0xe856)) break;
+        }
+        if (k<2) {
+            assert(cpu.pc==(k ? 0xe856 : 0xe7e8) && cpu.sp==0xee);
+            assert(owner->line.master.elapsed_master-start==27u*3u);
+        } else assert(cpu.pc==0xf6da);
+        for (unsigned j=0;j<4;j++) assert(ram[0x29d+j]==0);
     }
     /* The half-reached service clears its mask and latch bit. A nonzero
      * counter hands off to the unowned service at E764. */

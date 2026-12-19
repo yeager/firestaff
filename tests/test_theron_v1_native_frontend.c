@@ -1911,6 +1911,17 @@ int main(int argc,char **argv)
             "bank-qualified-boundaries=%u%u%u%u%u%u position-changes=%u\n",
             world_probe,frames,result,theron_v1_native_frontend_pc(s),
             seen[0],seen[1],seen[2],seen[3],seen[4],seen[5],position_changes);
+        if (diagnostics && result==THERON_FRONTEND_FRAME) {
+            uint8_t mask,status;
+            if (theron_v1_native_frontend_debug_cd_irq(s,&mask,&status))
+                fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x "
+                    "service=%02x,%02x,%02x\n",mask,status,ram[0xf2],
+                    ram[0x29e],ram[0x29f],ram[0x2a0]);
+            fprintf(stderr,"WORLD wait-state ad-trans=%02x cd-mode=%02x "
+                "count=%02x,%02x,%02x address=%02x,%02x,%02x\n",
+                ram[0x273],ram[0x24c],ram[0x29e],ram[0x29f],ram[0x2a0],
+                ram[0x2a1],ram[0x2a2],ram[0x2a3]);
+        }
         /* Control measures spontaneous changes. A shared TII or position
          * change alone is not proof of movement. */
         bool ok=choice_check ? choice_done :
