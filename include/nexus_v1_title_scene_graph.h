@@ -26,8 +26,8 @@ int nexus_v1_scene_window(int32_t center_x, int32_t center_z, uint32_t radius,
 
 /* Construct the supported title hierarchy from source placements. The built-in
  * mesh indices identify the runtime-generated pool, whose geometry is supplied
- * separately. UINT32_MAX marks null links. Windows touching the final grid
- * row or column are unsupported by the flat placement decoders.
+ * separately. UINT32_MAX marks null links. The center must be inside the grid
+ * and the inclusive window is clipped to its bounds.
  *
  * The caller authenticates the DGN and supplies the active center and radius.
  * Query the count with NULL output and zero capacity. Output is unchanged on

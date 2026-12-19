@@ -70,8 +70,12 @@ def main():
     if not build(dgn, len(dgn), 32, 31, 5, nodes, n.value, C.byref(n)):
         raise ValueError("Title graph construction failed")
     if build(dgn, 16, 32, 31, 5, None, 0, C.byref(n)) or build(
-            dgn, len(dgn), 63, 63, 0, None, 0, C.byref(n)):
+            dgn, len(dgn), 64, 63, 0, None, 0, C.byref(n)):
         raise ValueError("Unsupported graph input accepted")
+    # The last grid cell is valid. Its clipped window may contain no
+    # placements, but the root and built-in child must still be present.
+    if not build(dgn, len(dgn), 63, 63, 0, None, 0, C.byref(n)) or n.value < 2:
+        raise ValueError("Valid edge window rejected")
 
     def read(address, fmt):
         return struct.unpack_from(">" + fmt, ram, address - 0x06000000)
