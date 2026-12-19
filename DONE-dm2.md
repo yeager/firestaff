@@ -1730,9 +1730,10 @@ The DOS-English original-media M11 test cuts a charged map-0 DB10 record
 from its original wall-square chain into the in-memory hand and verifies the
 square no longer owns it. The test checks that the original food and water
 fixture cells are non-passable walls. It then verifies the retail mouth
-hitbox, water gain,
-hand retention, each charge decrement, and rejection after charge exhaustion.
+hitbox, water gain, hand retention, each charge decrement, and rejection
+after charge exhaustion.
 It does not prove a natural floor-pickup route or other editions.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the
@@ -1752,3 +1753,15 @@ receipt; a production consumer remains to be connected.
 Unknown HUD fields are rejected before resolving GDAT addresses. The focused
 check validates admission and the M11 command family against original DOS
 GRAPHICS.DAT. This does not establish full viewport parity.
+
+## DM2 DOS New Game floor food to mouth (2026-12-19)
+
+The original DOS map-16 floor square `(4,3)` carries DB10 `0x2878`, whose
+retail GDAT food delta is 250. From a test-selected source-valid party pose
+at `(4,4)` facing north, M11 publishes the item as a viewport click target.
+The original-media regression clicks that target, verifies that its square
+chain releases ownership and the leader hand receives the record, then clicks
+the retail inventory mouth event 70. The hand clears and food rises from
+1592 to 1842. This proves the bounded New Game pickup-to-mouth route. Natural
+navigation from the starting map, food sound/animation and other editions
+remain open.

@@ -262,9 +262,12 @@ map-0 edible record `e80b` sits on a wall cell (raw tile `16`, passage false).
 All four adjacent cells are passable, but none publishes `e80b` as a viewport
 item target. The older assumption that `(4,4)` was a floor square was wrong.
 Thus generic floor pickup works, while natural pickup of this wall-owned food
-record is unsupported by the observed geometry. Keep this `PARTIAL`; food
-animation/sound, potion/scroll routes, water beyond the bounded DOS path,
-FM Towns mouth-event binding, and natural food pickup remain open.
+record is unsupported by the observed geometry. A separate original-media
+New Game test now proves map-16 DB10 `2878` is visible and pickable from a
+test-selected pose at `(4,4)` facing north, leaves its square owner, and raises
+food from 1592 to 1842 through event 70. Keep this `PARTIAL`; natural campaign
+navigation to that food, food animation/sound, potion/scroll routes, water
+beyond the bounded DOS path, and FM Towns mouth-event binding remain open.
 References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
 `PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
 
@@ -1467,8 +1470,8 @@ water gain, three charges spent, retained hand ownership,
 and exhausted-charge rejection. It does not prove natural pickup from tile
 (0,0), saved-game water availability, source noise/HUD dirty flags, or other
 edition routes. New Game reaches the same GAME_LOAD-ready state as Resume;
-food consumption remains unproven there because no edible item has been
-verified as reachable through a natural pickup route.
+its bounded map-16 floor pickup-to-mouth food route is now verified. Natural
+campaign navigation to the item remains open.
 Potions and other non-food item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
