@@ -677,6 +677,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         TheronV1CpuIrqSample s; bool handled=false;
         TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
         if (handled) return q;
+        /* Include System Card and other source owners in the optional
+         * instruction history, before dispatch changes the live CPU. */
+        if (b->phase==BOOT_LOADED) trace_loaded(b,h);
         if (b->phase==BOOT_LOADED && (b->seek_active || h->cpu.pc==0xe00cu)) {
             uint8_t previous=h->cpu.p;
             unsigned cycles=0;
@@ -905,7 +908,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return step_loaded_tia(b,budget);
         }
         unsigned cycles=0;
-        trace_loaded(b,h);
+        if (b->phase!=BOOT_LOADED) trace_loaded(b,h);
         TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&h->bus,&h->cpu,&cycles);
         if (r==THERON_LOADED_ENTRY_INVALID) return boundary(b,0);
         b->previous=p;
