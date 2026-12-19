@@ -7507,6 +7507,24 @@ static int m11_csb_present_atari_st_runtime_hud(
                                                      candidate)) {
             return 0;
         }
+        /* PANEL.C F0352:2151 blits C203 after the eye delay. C017
+         * retains the unpressed eye, so its base cannot show this state.
+         * F0353:2178 separately blits C202 on release. */
+        if (state->v1EyePressActive) {
+            CSB_V1_CSBWinInventoryIconMaterial0232 eye;
+            const uint8_t *atlas = NULL;
+            int width = 0, height = 0;
+            if (!csb_v1_csbwin_layout_0232_build_inventory_icon_material(
+                    &layout, 0u, 203u, &eye) ||
+                !m11_csb_csbwin_hud_source_resolver(
+                    state, eye.graphic_index, &atlas, &width, &height) ||
+                !atlas || eye.source_x + 16 > width || eye.source_y + 16 > height)
+                return 0;
+            for (int ey = 0; ey < 16; ++ey)
+                memcpy(candidate + (size_t)(33 + 13 + ey) * 320u + 12u,
+                       atlas + (size_t)(eye.source_y + ey) * (size_t)width + eye.source_x,
+                       16u);
+        }
         /* ReDMCSB CHAMDRAW.C F0292 draws F0290 statistics before
          * F0345's held-mouth panel, whose C020 covers the right edge
          * of the maximum-value fields. */

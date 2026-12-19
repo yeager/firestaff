@@ -8009,6 +8009,48 @@ static void expect_atari_native_invisible_portrait(M11_GameViewState *view)
     free(plain); free(hidden);
 }
 
+/* PANEL.C F0352:2151 blits C203 at (12,13) after the eye delay.
+ * Check the original atlas crop, independently of C019's object indicator. */
+static void expect_atari_native_pressed_eye(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_CSBWinLayout0232 layout;
+    CSB_V1_CSBWinInventoryIconMaterial0232 eye;
+    unsigned char frame[320 * 200];
+    const M11_AssetSlot *atlas;
+    int old_active, old_ordinal, old_eye, bad = 0;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 ||
+        !csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path, &layout) ||
+        !csb_v1_csbwin_layout_0232_build_inventory_icon_material(&layout, 0u, 203u, &eye)) {
+        expect_true(0, "Atari F0352 resolves the original C203 atlas");
+        return;
+    }
+    old_active = view->inventoryPanelActive;
+    old_ordinal = view->dm1InventoryChampionOrdinal;
+    old_eye = view->v1EyePressActive;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->v1EyePressActive = 1;
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(view, frame, 320, 200);
+    atlas = M11_AssetLoader_Load(&view->assetLoader, eye.graphic_index);
+    if (!atlas || !atlas->loaded || !atlas->pixels ||
+        eye.source_x + 16 > atlas->width || eye.source_y + 16 > atlas->height) {
+        ++bad;
+    } else {
+        for (int y = 0; y < 16; ++y)
+            for (int x = 0; x < 16; ++x)
+                if (frame[(33 + 13 + y) * 320 + 12 + x] !=
+                    atlas->pixels[(eye.source_y + y) * atlas->width + eye.source_x + x])
+                    ++bad;
+    }
+    expect_true(bad == 0, "Atari F0352 paints the opaque native C203 eye");
+    view->inventoryPanelActive = old_active;
+    view->dm1InventoryChampionOrdinal = old_ordinal;
+    view->v1EyePressActive = old_eye;
+}
+
 /* CHAMDRAW.C F0292 draws the load label at viewport (104,132)
  * and the padded decimal value at (148,132), using M653 and C12. */
 static void expect_atari_native_inventory_load(M11_GameViewState *view)
@@ -10003,6 +10045,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             expect_atari_native_selected_inventory_slots(&view);
             expect_atari_native_inventory_borders(&view);
             expect_atari_native_inventory_load(&view);
+            expect_atari_native_pressed_eye(&view);
             expect_atari_native_shield_borders(&view);
             expect_atari_f0349_empty_hand_route(&view);
             expect_csb_native_eye_vblank_wait(&view);
