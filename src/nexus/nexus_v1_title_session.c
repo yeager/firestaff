@@ -1,4 +1,5 @@
 #include "nexus_v1_title_session.h"
+#include "nexus_v1_title_texture_restore.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -7,14 +8,14 @@ struct Nexus_V1_TitleSession {
     Nexus_V1_TitleHostBinding host;
     Nexus_V1_TitleSceneBinding scene;
     Nexus_V1_TitleSceneMenuInput menu;
+    Nexus_V1_SceneBankCandidateState candidates;
     Nexus_V1_SceneVdp1Bank bank;
     Nexus_V1_SceneVdp1RasterState raster;
     Nexus_V1_SceneVdp1PacketState packet;
     Nexus_V1_Vdp2SceneInput display;
     Nexus_V1_SceneVdp1WordSurface display_surface;
-    uint8_t bank_bus[0x80000], bank_little[0x80000], descriptors[0x800 * 10];
+    Nexus_V1_SceneTextureResources *textures;
     uint8_t display_vram[0x80000], display_cram[0x1000], registers[0x120];
-    uint16_t grid_flags[32];
     Nexus_V1_GameplayWorkspace *workspace;
     uint8_t *ram;
     int32_t camera_parent[12], scene_parent[12];
@@ -24,6 +25,7 @@ static void title_session_destroy(struct Nexus_V1_TitleSession *session)
 {
     if (!session) return;
     nexus_v1_gameplay_workspace_destroy(session->workspace);
+    nexus_v1_scene_texture_resources_destroy(session->textures);
     free(session->ram);
     free(session);
 }
@@ -37,32 +39,31 @@ void nexus_v1_title_session_clear(Nexus_TitleScreen *title)
     title_session_destroy(session);
 }
 
-/* Copy the hardware inputs used by the source renderer. The scene's DGN,
- * level and menu assets remain borrowed. */
+/* Restore source-owned textures and copy the remaining hardware inputs. */
 static int title_session_copy_scene(struct Nexus_V1_TitleSession *s,
-    const Nexus_V1_TitleSceneRenderInput *source, Nexus_V1_TitleSceneRenderInput *scene)
+    const Nexus_V1_TitleSceneRenderInput *source, Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *ram, size_t ram_size, const uint8_t *dm, size_t dm_size)
 {
+    const Nexus_V1_GridTextureFlags *flags;
+    const Nexus_V1_LoaderBases *bases;
     size_t i;
     if (!source->bank || !source->raster || !source->packet || !source->display ||
-        !source->grid_flags || !source->bank->descriptors || !source->bank->vram_bus ||
-        source->bank->vram_size != sizeof(s->bank_bus) ||
-        source->bank->first > 0x7ffu || !source->bank->count ||
-        source->bank->count > 0x800u - source->bank->first ||
-        !source->raster->vram_le || source->raster->vram_size != sizeof(s->bank_little))
-        return 0;
-    for (i = 0; i < sizeof(s->bank_bus); i += 2) {
+        !source->candidates || !source->grid_flags || !source->bank->vram_bus ||
+        source->bank->vram_size != 0x80000u || !source->raster->vram_le ||
+        source->raster->vram_size != 0x80000) return 0;
+    for (i = 0; i < 0x80000u; i += 2)
         if (source->raster->vram_le[i] != source->bank->vram_bus[i + 1] ||
             source->raster->vram_le[i + 1] != source->bank->vram_bus[i]) return 0;
-        s->bank_little[i] = source->bank->vram_bus[i + 1];
-        s->bank_little[i + 1] = source->bank->vram_bus[i];
-    }
-    memcpy(s->bank_bus, source->bank->vram_bus, sizeof(s->bank_bus));
-    memcpy(s->descriptors, source->bank->descriptors, source->bank->count * 10u);
-    s->bank = *source->bank;
-    s->bank.descriptors = s->descriptors;
-    s->bank.vram_bus = s->bank_bus;
+    s->textures = nexus_v1_title_texture_restore(source->dgn, (size_t)source->dgn_size,
+        dm, dm_size, ram, ram_size, 1, source->bank->vram_bus, source->bank->vram_size);
+    if (!s->textures) return 0;
+    s->candidates = *source->candidates;
     s->raster = *source->raster;
-    s->raster.vram_le = s->bank_little;
+    if (!nexus_v1_scene_texture_resources_bind(s->textures, &s->candidates,
+            &s->bank, &s->raster, &flags, &bases) ||
+        s->bank.first != source->bank->first || s->bank.count != source->bank->count ||
+        s->bank.palette_vram_base != source->bank->palette_vram_base ||
+        memcmp(flags->flags, source->grid_flags, sizeof(flags->flags))) return 0;
     s->packet = *source->packet;
     s->display = *source->display;
     if (s->display.display) {
@@ -85,13 +86,13 @@ static int title_session_copy_scene(struct Nexus_V1_TitleSession *s,
         s->display.registers = s->registers;
         s->display.registers_size = sizeof(s->registers);
     }
-    memcpy(s->grid_flags, source->grid_flags, sizeof(s->grid_flags));
     *scene = *source;
+    scene->candidates = &s->candidates;
     scene->bank = &s->bank;
     scene->raster = &s->raster;
     scene->packet = &s->packet;
     scene->display = &s->display;
-    scene->grid_flags = s->grid_flags;
+    scene->grid_flags = flags->flags;
     return 1;
 }
 
@@ -126,7 +127,8 @@ int nexus_v1_title_session_install(Nexus_TitleScreen *title,
     memcpy(session->scene_parent, scene_parent, sizeof(session->scene_parent));
     session->menu = *menu;
     session->menu.publication = NULL;
-    if (!title_session_copy_scene(session, scene, &owned_scene)) goto done;
+    if (!title_session_copy_scene(session, scene, &owned_scene,
+            session->ram, ram_size, dm, dm_size)) goto done;
     session->host.scene = &owned_scene;
     session->host.workspace = nexus_v1_gameplay_workspace_render(session->workspace);
     session->host.workspace->clear_projection_per_node = 0;

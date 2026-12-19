@@ -8,6 +8,7 @@
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_title_host_binding.h"
 #include "nexus_v1_title_session.h"
+#include "nexus_v1_title_texture_restore.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_saturn_position.h"
@@ -634,6 +635,45 @@ int main(int argc, char **argv)
         !nexus_v1_title_scene_graph(dgn, (size_t)dgn_size, 32, 31, 5,
                                     nodes, 128, &count) || count != 61) return 3;
     if (!captured_light_direction(ram, dm, (size_t)dm_size)) return 158;
+    {
+        Nexus_V1_SceneTextureResources *restored = nexus_v1_title_texture_restore(
+            dgn, (size_t)dgn_size, dm, (size_t)dm_size, ram, (size_t)ram_size, 1,
+            vram, sizeof(vram));
+        Nexus_V1_SceneBankCandidateState candidates = {0};
+        Nexus_V1_SceneVdp1Bank bank;
+        Nexus_V1_SceneVdp1RasterState raster = {0};
+        const Nexus_V1_GridTextureFlags *flags;
+        const Nexus_V1_LoaderBases *bases;
+        size_t offset = 0x4be44u + (size_t)(((unsigned)ram[0x49b0a] << 8) |
+            ram[0x49b0b]) * 10u;
+        if (!restored || !nexus_v1_scene_texture_resources_bind(restored, &candidates,
+                &bank, &raster, &flags, &bases) ||
+            memcmp(bank.descriptors, ram + offset, bank.count * 10u) ||
+            memcmp(bank.vram_bus, vram, sizeof(vram))) return 218;
+        nexus_v1_scene_texture_resources_destroy(restored);
+        if (nexus_v1_title_texture_restore(dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+                ram, (size_t)ram_size, 0, vram, sizeof(vram))) return 219;
+        ram[offset] ^= 1u;
+        restored = nexus_v1_title_texture_restore(dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+            ram, (size_t)ram_size, 1, vram, sizeof(vram));
+        ram[offset] ^= 1u;
+        if (restored) return 220;
+        vram[0x1814u * 8u] ^= 1u;
+        restored = nexus_v1_title_texture_restore(dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+            ram, (size_t)ram_size, 1, vram, sizeof(vram));
+        vram[0x1814u * 8u] ^= 1u;
+        if (restored) return 221;
+        {
+            size_t image = (size_t)(((unsigned)ram[offset] << 8) | ram[offset + 1]) * 8u;
+            if (image >= sizeof(vram)) return 222;
+            vram[image] ^= 1u;
+            restored = nexus_v1_title_texture_restore(dgn, (size_t)dgn_size, dm,
+                (size_t)dm_size, ram, (size_t)ram_size, 1, vram, sizeof(vram));
+            vram[image] ^= 1u;
+            if (restored) return 223;
+        }
+        puts("Retail title texture bank restored from captured memory");
+    }
     {
         uint8_t captured_tables[32 * 8];
         const size_t table_offset = 0x1814u * 8u;

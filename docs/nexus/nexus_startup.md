@@ -3796,10 +3796,19 @@ uses the same pose. Failed installation leaves the existing session intact.
 The title releases its session in `nexus_title_free`, or it can be detached
 with `nexus_v1_title_session_clear`.
 
-The session copies the hardware bank, raster, packet, display and grid flags.
+The session restores the complete texture bank from the authenticated DGN,
+DM.BIN, active descriptors and VDP1 VRAM. It verifies source uploads and
+the shading tables against the supplied hardware state. The session copies
+the raster, packet and display and owns the restored grid flags.
 The scene's source assets and level, DM.BIN, and menu assets remain borrowed
 and must outlive the session. The caller must establish the authentic
 RAM boundary and supply the matching scene and menu. This interface does not
 yet acquire or advance the loader state automatically. The real-data title
 scene test checks the session against the authenticated Ymir composition and
 checks that rejected installation preserves the active binding.
+
+
+`nexus_v1_title_texture_restore` returns caller-owned texture resources after
+checking the active title state, canonical source identity, descriptor count,
+source uploads, free-list ownership and shading tables. The real-data test
+rejects modified descriptors, texture bytes and shading tables.
