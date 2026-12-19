@@ -217,6 +217,23 @@ static void run(const char *path,const char *md5,bool jp)
   if(!b.startup_scene_active && h->cpu.pc==0xcae1u) { ground_returned=true; break; }
  }
  assert(ground_returned && visited_ground && visited_mapper && h->cpu.sp==0xe6u);
+ /* The next JSR maps the tile bank while preserving the loaded A/P
+  * and returning to $CAE6 with the selected slot frame intact. */
+ uint8_t expected_a=ram[0xb9],expected_bank=(uint8_t)(ram[0]+ram[0xb9]);
+ bool mapper_entered=false,mapper_returned=false; uint8_t expected_p=0;
+ for(unsigned i=0;i<100u;i++) {
+  if(h->cpu.pc==(jp?0x44e7u:0x44edu)) {
+   mapper_entered=true; expected_p=h->cpu.p;
+   assert(h->cpu.sp==0xe4u && ram[0x1e5]==0xe5u && ram[0x1e6]==0xcau);
+  }
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r==THERON_BOOT_BRIDGE_FRAME) { assert(theron_v1_native_boot_bridge_next_frame(&b)); continue; }
+  assert(r==THERON_BOOT_BRIDGE_STEP);
+  if(!b.startup_scene_active && h->cpu.pc==0xcae6u) { mapper_returned=true; break; }
+ }
+ assert(mapper_entered && mapper_returned && h->cpu.sp==0xe6u &&
+     h->cpu.a==expected_a && h->cpu.p==(uint8_t)(expected_p&~0x10u) &&
+     h->bus.mpr[3]==expected_bank);
 
  }
  free(raw); free(ram); free(cd);

@@ -15747,3 +15747,12 @@ path preserves its mapper and nested builder frames. The $CADA square
 call reuses the scene-reference owner and restores the selected slot
 frame. Strict original JP and US replays reach $CAE1. The next mapper
 call and later gameplay remain separate verification boundaries.
+
+
+## 2026-12-19 — continue the selected mapper and type paths
+
+The selected $CAE1 call now uses the timed mapper and restores the
+slot frame at $CAE6. The alternate full-slot type check and its two
+branches have original-byte tests for all input values. The full
+$5034/$5039 projector remains a separate handoff. Strict original
+JP and US replays reach $CAE6.

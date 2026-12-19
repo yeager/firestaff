@@ -473,6 +473,42 @@ static bool run(const char *path,bool jp)
    }
   }
  }
+ /* Full-slot type helper and its two distinct downstream calls. */
+ {
+  uint16_t full=jp?0xcdc8u:0xcddbu, type=jp?0x510cu:0x5111u;
+  w(ram,0xf2,1,jp?0x4577:0x457d); w(ram,0xf2,3,jp?0xcca9:0xccbc);
+  w(ram,0xf2,5,jp?0x4577:0x457d); w(ram,0xf2,7,jp?0x4621:0x4627);
+  ram[0x1fb]=0x69; w(ram,0xf2,10,jp?0x4204:0x4207); w(ram,0xf2,12,0x403f);
+  cpu=(TheronV1ColdCpu){.pc=full+19u,.sp=0xf2,.p=0};
+  for(unsigned i=0;i<42u;i++) {
+   unsigned a=2u*8192u+(full&8191u)+i; cd[a]^=1;
+   C(!theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+  }
+  for(unsigned value=0;value<256u;value++) {
+   cpu=(TheronV1ColdCpu){.pc=full+19u,.sp=0xf2,.p=0};
+   ram[0x37]=(uint8_t)value;
+   C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==7 &&
+     cpu.pc==type && cpu.sp==0xf0);
+   unsigned a=type&8191u;
+   for(unsigned i=0;i<7u;i++) {
+    cd[a+i]^=1; C(!theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp)); cd[a+i]^=1;
+   }
+   for(unsigned i=1;i<=2u;i++) {
+    unsigned q=0x100u|(uint8_t)(cpu.sp+i); ram[q]^=1;
+    C(!theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp)); ram[q]^=1;
+   }
+   const unsigned cycles[]={4,2,2,2,7};
+   for(unsigned i=0;i<5u;i++)
+    C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==cycles[i]);
+   C(cpu.pc==full+22u && cpu.sp==0xf2 && cpu.a==((value&0x3cu)>>2));
+   C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==2);
+   bool small=cpu.a<3u;
+   C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==(small?4u:2u));
+   C(cpu.pc==full+(small?39u:26u));
+   C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==7 &&
+     cpu.pc==(small?(jp?0x5179u:0x517eu):(jp?0x5142u:0x5147u)) && cpu.sp==0xf0);
+  }
+ }
  return true;
 }
 int main(void)

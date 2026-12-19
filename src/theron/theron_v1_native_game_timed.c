@@ -2000,10 +2000,24 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             break;
         }
         case 38: {
+            if (g->scene_nested_return_pc==0xcae6u) {
+                uint8_t lo,hi;
+                if (cpu->sp<0xe2u || cpu->sp>0xe4u ||
+                    !theron_v1_scene_cold_bus_read(bus,0x21e5u,&lo) ||
+                    !theron_v1_scene_cold_bus_read(bus,0x21e6u,&hi) ||
+                    lo!=0xe5u || hi!=0xcau) goto fault;
+            }
             TheronV1NativeSceneTileLookupResult r=theron_v1_native_scene_tile_lookup_step(
                 &g->scene_lookup,bus,cpu,&cycles);
             if (r!=THERON_NATIVE_TILE_LOOKUP_STEP) goto fault;
-            if (cpu->pc==g->scene_nested_return_pc) g->scene_phase=36;
+            if (cpu->pc==g->scene_nested_return_pc) {
+                if (cpu->pc==0xcae6u) {
+                    if (cpu->sp!=0xe6u ||
+                        !theron_v1_native_game_command_slot_frame(bus,
+                            g->scene_reference.entry_pc==0x5034u)) goto fault;
+                    g->scene_phase=0;
+                } else g->scene_phase=36;
+            }
             break;
         }
         case 39: {
@@ -2120,7 +2134,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         unsigned cycles=0;
         uint16_t at=cpu->pc;
         if (at==0xcd87u && t->host->bus.mpr[2]!=0x68u) goto fault;
-        if ((at==0xcadau || at==0xcadcu || at==0xcadeu) &&
+        if ((at==0xcadau || at==0xcadcu || at==0xcadeu ||
+             at==0xcae1u || at==0xcae3u) &&
             (!g->scene_chain_enabled || !g->scene_reference_enabled ||
              cpu->sp!=0xe6u || !theron_v1_native_game_command_slot_frame(
                 &t->host->bus,g->direction_source.jp))) goto fault;
@@ -2130,6 +2145,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (!theron_v1_native_game_command_step(&t->host->bus,cpu,
                 g->direction_source.jp,&cycles) || !cycles || cycles>29u)
             goto fault;
+        if (at==0xcae3u) {
+            g->scene_nested_return_pc=0xcae6u;
+            g->scene_phase=38;
+        }
         if (at==0xcadeu) {
             g->scene_command_ground_active=true;
             g->scene_phase=36;

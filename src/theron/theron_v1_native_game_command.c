@@ -82,7 +82,8 @@ bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint
         pc==0xcd9du || pc==0xcd9eu || pc==0xcda0u || pc==0xcda2u ||
         pc==0xcda3u || pc==0xcda5u || pc==0xcda7u || pc==0xcda8u ||
         pc==0xcdaau || pc==0xcdabu)))) ||
-        (b->mpr[6]==0x6eu && (pc==0xcadau || pc==0xcadcu || pc==0xcadeu || pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
+        (b->mpr[6]==0x6eu && (pc==0xcadau || pc==0xcadcu || pc==0xcadeu ||
+        pc==0xcae1u || pc==0xcae3u || pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
         (b->mpr[2]==0x68u && (pc==0x5332u || pc==0x5337u))));
 }
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -197,6 +198,21 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) ||
     !theron_v1_native_game_command_slot_frame(b,jp)) return false;
+ /* The selected slot's ground lookup returns here. The following
+  * mapper call uses the original saved slot frame. */
+ if(cpu->pc==0xcae1u || cpu->pc==0xcae3u) {
+  const uint8_t code[]={0xa5,0xb9,0x20,jp?0xe7:0xed,0x44};
+  if(cpu->sp!=0xe6u || !bytes(b,0xcae1u,code,sizeof code)) return false;
+  TheronV1ColdCpu c=*cpu; unsigned n;
+  if(c.pc==0xcae1u) {
+   if(!rd(b,0x20b9u,&c.a)) return false;
+   nz(&c,c.a); c.pc=0xcae3u; n=4;
+  } else {
+   if(!push(b,&c,0xcau) || !push(b,&c,0xe5u)) return false;
+   c.pc=jp?0x44e7u:0x44edu; n=7;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  /* Direct selected-slot ground lookup after the square routine. */
  if(cpu->pc==0xcadau || cpu->pc==0xcadcu || cpu->pc==0xcadeu) {
   const uint8_t code[]={0x86,0xb5,0x84,0xb6,0x20,jp?0x4b:0x50,0x50};
@@ -674,7 +690,8 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
         !theron_v1_native_game_command_owns(b,cpu->pc)) return false;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
-    if (c.pc==0xcadau || c.pc==0xcadcu || c.pc==0xcadeu)
+    if (c.pc==0xcadau || c.pc==0xcadcu || c.pc==0xcadeu ||
+        c.pc==0xcae1u || c.pc==0xcae3u)
         return theron_v1_native_game_command_slot_step(b,cpu,jp,cycles);
     if (c.pc==0xd395u || c.pc==0xcd87u) {
         const uint8_t far[]={0x20,jp?0x3a:0x40,0x45};
