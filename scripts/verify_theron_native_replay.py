@@ -2,12 +2,21 @@
 """Run the native Theron cold-input replays with private original media."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+
+
+def executable_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def cold_plan(move):
@@ -125,6 +134,7 @@ def main():
     failed = False
     results = []
     for (region, mode), log in zip(cases, logs):
+        executable_sha256 = executable_digest(executable)
         env = {key: value for key, value in os.environ.items()
                if not key.startswith("FIRESTAFF_THERON_WORLD_")}
         env.update({
@@ -147,10 +157,18 @@ def main():
                 output.write("\nReplay timed out.\n")
                 status = 124
         receipt = replay_receipt(log)
+        try:
+            unchanged = executable_digest(executable) == executable_sha256
+        except OSError:
+            unchanged = False
+        if not unchanged:
+            status = 1
+            receipt["error"] = "native executable changed during replay"
         if status == 0 and not valid_receipt(receipt, mode):
             status = 1
             receipt["error"] = "missing or incomplete native verification receipt"
         results.append({"region": region, "mode": mode, "exit": status,
+                        "executable_sha256": executable_sha256,
                         "log": log.name, **receipt})
         probe = receipt.get("probe", {})
         print(f"{region} {mode}: exit={status} frames={probe.get('frames', '?')} "

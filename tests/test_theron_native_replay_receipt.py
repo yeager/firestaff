@@ -14,6 +14,13 @@ spec.loader.exec_module(replay)
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_executable_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / "binary"
+            binary.write_bytes(b"abc")
+            self.assertEqual(replay.executable_digest(binary),
+                             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+
     def test_stop_diagnostics_keep_last_eight_pcs(self):
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / "probe.log"
