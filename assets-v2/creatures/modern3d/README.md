@@ -11,6 +11,7 @@ creature rules, timing, item drops or campaign state.
 | Mummy | [mummy.blend](mummy-blender/mummy.blend) | [mummy.glb](mummy-blender/mummy.glb) | [full figure](mummy-blender/mummy-review.png), [three-quarter](mummy-blender/mummy-three-quarter.png), [portrait](mummy-blender/mummy-head.png) | DMWeb Atari ST view and creature table; ReDMCSB confirms creature type 10 has no fixed possessions |
 | Giant Scorpion | [giant-scorpion.blend](giant-scorpion-blender/giant-scorpion.blend) | [giant-scorpion.glb](giant-scorpion-blender/giant-scorpion.glb) | [three-quarter](giant-scorpion-blender/giant-scorpion-three-quarter.png) | DM1 giant-scorpion card and DMWeb creature imagery; conceptual proportions only |
 | Red Dragon | [red-dragon.blend](red-dragon-blender/red-dragon.blend) | [red-dragon.glb](red-dragon-blender/red-dragon.glb) | [three-quarter](red-dragon-blender/red-dragon-three-quarter.png) | [DMWeb Atari ST stance and DM1 card details](red-dragon-blender/README.md#visual-references) |
+| Swamp Slime | [swamp-slime.blend](swamp-slime-blender/swamp-slime.blend) | [swamp-slime.glb](swamp-slime-blender/swamp-slime.glb) | [front](swamp-slime-blender/swamp-slime-front.png), [three-quarter](swamp-slime-blender/swamp-slime-three-quarter.png) | [DMWeb Atari ST view and ReDMCSB projectile data](swamp-slime-blender/README.md) |
 
 All models are static art studies. Rigging, animation with source-matched
 cycle lengths, distance variants, optimized runtime meshes, dungeon lighting,
