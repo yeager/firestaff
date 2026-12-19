@@ -3846,3 +3846,12 @@ for the same state. Command ownership indices reflect the traced prefix.
 engine's active media source and uses its authenticated DM.BIN cache. It
 installs the same owned session from the verified hardware and RAM inputs.
 The real-data regression exercises the extracted-file route.
+
+`nexus_v1_title_session_update_from_work_ram` stages a verified active title
+snapshot against the installed source and hardware. It requires the same
+palette, shading table and root, and the binding verifies the material
+descriptors. The supplied menu is rendered before the new RAM and pose are
+published. A rejected update preserves the previous session. The real-data
+test compares an update from the Ymir camera capture to the first-frame capture
+with a fresh installation from that first-frame capture. Earlier captures
+without the required menu descriptors are rejected.

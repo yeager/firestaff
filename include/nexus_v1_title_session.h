@@ -56,6 +56,14 @@ int nexus_v1_title_session_install_from_engine(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state,
     Nexus_V1_GameplayWorkspaceCapacity capacity);
 
+/* Update an owned session at a verified active title RAM boundary. Hardware
+ * and source assets must still describe the same scene. The new RAM is copied
+ * and the supplied menu frame is validated before publication. Failure leaves
+ * the previous session and pose intact. */
+int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    const Nexus_V1_RetailTitleMenuState *state);
+
 /* Detach and destroy only the session owned by this title. */
 void nexus_v1_title_session_clear(Nexus_TitleScreen *title);
 

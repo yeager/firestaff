@@ -180,6 +180,55 @@ done:
     return ok;
 }
 
+int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
+    const uint8_t *ram, size_t ram_size, int verified,
+    const Nexus_V1_RetailTitleMenuState *state)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_V1_TitleSceneBinding *prepared = NULL;
+    Nexus_V1_TitleHostBinding host;
+    Nexus_TitleScreen staged;
+    uint8_t *copy = NULL, *frame = NULL, *old;
+    size_t frame_size = (size_t)NEXUS_FB_W * NEXUS_FB_H * 4u;
+    int ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !ram || ram_size != 0x100000u ||
+        !verified || !state) return 0;
+    prepared = malloc(sizeof(*prepared));
+    copy = malloc(ram_size);
+    frame = malloc(frame_size);
+    if (!prepared || !copy || !frame) goto done;
+    memcpy(copy, ram, ram_size);
+    host = session->host;
+    staged = *title;
+    if (!nexus_v1_title_host_bind_from_work_ram(&staged, &host, prepared,
+            copy, ram_size, verified) ||
+        prepared->state.palette_base != session->bank.palette_vram_base ||
+        prepared->state.shading.table_base != session->scene.state.shading.table_base ||
+        prepared->state.root_child != session->scene.state.root_child ||
+        !nexus_v1_title_host_pose_from_work_ram(&host)) goto done;
+    /* Render against a staged host so validation cannot advance the live pose. */
+    {
+        Nexus_V1_TitleHostBinding initial = host;
+        if (!nexus_v1_title_host_render_menu(&staged, state, frame, frame_size)) goto done;
+        host = initial;
+    }
+    old = session->ram;
+    session->ram = copy;
+    copy = NULL;
+    session->scene = *prepared;
+    host.scene = nexus_v1_title_scene_binding_apply(&session->scene);
+    host.verified_scene = &session->scene;
+    session->host = host;
+    free(old);
+    ok = 1;
+done:
+    free(frame);
+    free(copy);
+    free(prepared);
+    return ok;
+}
+
 int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified,

@@ -51,6 +51,11 @@ def main():
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected SHA-256: {path}")
     low_ram = os.environ.get("FIRESTAFF_NEXUS_TITLE_LOW_RAM")
+    next_ram = os.environ.get("FIRESTAFF_NEXUS_TITLE_NEXT_WORK_RAM")
+    if next_ram and hashlib.sha256(Path(next_ram).read_bytes()).hexdigest() != (
+        "16456fb8c017a6005dfd46eb7604983ddc08f9cf9d08218a5c761e8e09d7ae38"
+    ):
+        raise ValueError(f"Unexpected next title RAM SHA-256: {next_ram}")
     if low_ram and hashlib.sha256(Path(low_ram).read_bytes()).hexdigest() != (
         "61611ac742487770b045559425895b93b01f15632821c7d3cd448ac12bf14dad"
     ):

@@ -3882,6 +3882,58 @@ int main(int argc, char **argv)
                                                                         memcmp(actual, expected, sizeof(actual)))
                                                                         return 226;
                                                                 }
+                                                                if (nexus_v1_title_session_update_from_work_ram(
+                                                                        &owned, ram, 0x100000U, 0, &state) ||
+                                                                    owned.owned_scene_session != previous ||
+                                                                    !nexus_v1_title_session_update_from_work_ram(
+                                                                        &owned, ram, 0x100000U, 1, &state) ||
+                                                                    !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                        &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                    memcmp(actual, expected, sizeof(actual)))
+                                                                    return 227;
+                                                                {
+                                                                    const char *path = getenv("FIRESTAFF_NEXUS_TITLE_NEXT_WORK_RAM");
+                                                                    if (path && *path) {
+                                                                        int next_size = 0;
+                                                                        uint8_t *next = load(path, &next_size);
+                                                                        Nexus_TitleScreen reference = owned;
+                                                                        reference.scene_binding = NULL;
+                                                                        reference.owned_scene_session = NULL;
+                                                                        if (!next || next_size != 0x100000U) return 228;
+                                                                        if (!nexus_v1_title_session_update_from_work_ram(
+                                                                                &owned, next, next_size, 1, &state)) {
+                                                                            fprintf(stderr, "Next title RAM update rejected\n");
+                                                                            return 229;
+                                                                        }
+                                                                        {
+                                                                            const uint8_t *bound_ram = owned.scene_binding->scene->work_ram_high;
+                                                                            next[0x9521b] ^= 8u;
+                                                                            if (bound_ram == next ||
+                                                                                nexus_v1_title_session_update_from_work_ram(
+                                                                                    &owned, next, next_size, 1, &state) ||
+                                                                                owned.scene_binding->scene->work_ram_high != bound_ram) {
+                                                                                fprintf(stderr, "Changed title palette was admitted\n");
+                                                                                return 230;
+                                                                            }
+                                                                            next[0x9521b] ^= 8u;
+                                                                        }
+                                                                        if (!nexus_v1_title_session_install_from_source(
+                                                                                &reference, dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+                                                                                next, next_size, 1, &hw, parent, parent, &state, limits)) {
+                                                                            fprintf(stderr, "Fresh next title RAM installation rejected\n");
+                                                                            return 230;
+                                                                        }
+                                                                        if (
+                                                                            !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                                &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                            !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                                &reference, &state, 0, expected, sizeof(expected)) ||
+                                                                            memcmp(actual, expected, sizeof(actual)))
+                                                                            return 228;
+                                                                        nexus_v1_title_session_clear(&reference);
+                                                                        free(next);
+                                                                    }
+                                                                }
                                                                 nexus_v1_title_session_clear(&owned);
                                                                 {
                                                                     const char *retail_dir = getenv("FIRESTAFF_NEXUS_RETAIL_DIRECTORY");
