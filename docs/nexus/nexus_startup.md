@@ -3588,6 +3588,8 @@ the bounded retail pose and camera setter instructions and checks both gate
 outcomes against a pinned capture. The descriptor angle and replacement
 argument are explicit seeds. The external call and historical execution
 remain outside this verification.
+The separate [Ymir write witness](../../parity-evidence/verification/nexus_title_camera_pose_ymir_20261219/README.md)
+observes the title pose caller writing the camera over eight frames.
 
 The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
 and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.
