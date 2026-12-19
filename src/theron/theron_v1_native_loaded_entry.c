@@ -3756,7 +3756,7 @@ static TheronV1LoadedEntryResult loaded_item_post11_scan(
     uint16_t base=jp ? 0x5208 : 0x51d2, incbase=jp ? 0x508b : 0x507e;
     uint16_t caller=jp ? 0x5968 : 0x58ee;
     unsigned off=(uint16_t)(cpu->pc-base), depth=0;
-    bool increment=cpu->pc>=incbase && cpu->pc<=incbase+6u;
+    bool increment=cpu->pc>=incbase && cpu->pc<=incbase+(jp ? 11u : 6u);
     if (increment) {
         depth=2;
         if ((!dir_frame(b,cpu->sp,0,(uint16_t)(base+(jp ? 27u : 25u))) &&
@@ -17861,6 +17861,19 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
          dir_frame(b,cpu->sp,1,0x5557) || dir_frame(b,cpu->sp,1,0x558b) || dir_frame(b,cpu->sp,1,0x54dd) ||
          dir_frame(b,cpu->sp,1,0x5cb5) || dir_frame(b,cpu->sp,1,0x5c33)))
         return loaded_item_service_prefix(b,cpu,cycles);
+    if (b && b->mpr[3]==0x68) {
+        bool jp=cpu->pc==0x5966u || (cpu->pc>=0x5208u && cpu->pc<=0x5236u) ||
+            (cpu->pc>=0x508bu && cpu->pc<=0x5096u);
+        if (cpu->pc==0x5966u || cpu->pc==0x58ecu)
+            return loaded_item_post11(b,cpu,cycles,cpu->pc==0x5966u);
+        if ((cpu->pc>=0x5208u && cpu->pc<=0x5236u && dir_frame(b,cpu->sp,0,0x5968)) ||
+            (cpu->pc>=0x51d2u && cpu->pc<=0x51f8u && dir_frame(b,cpu->sp,0,0x58ee)) ||
+            (cpu->pc>=0x508bu && cpu->pc<=0x5096u &&
+             (dir_frame(b,cpu->sp,0,0x5223) || dir_frame(b,cpu->sp,0,0x5235))) ||
+            (cpu->pc>=0x507eu && cpu->pc<=0x5084u &&
+             (dir_frame(b,cpu->sp,0,0x51eb) || dir_frame(b,cpu->sp,0,0x51f7))))
+            return loaded_item_post11_scan(b,cpu,cycles,jp);
+    }
     if (cpu && b && b->mpr[3]==0x68) {
         bool jp=cpu->pc>=0x525eu && cpu->pc<=0x527bu;
         bool us=cpu->pc>=0x5220u && cpu->pc<=0x523du;
@@ -18112,19 +18125,6 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         ((cpu->pc>=0x5558u && cpu->pc<=0x555cu && loaded_item_11_service_frame(b,cpu->sp,0,true)) ||
          (cpu->pc>=0x54deu && cpu->pc<=0x54e2u && loaded_item_11_service_frame(b,cpu->sp,0,false))))
         return loaded_item_11_dispatch(b,cpu,cycles,cpu->pc>=0x5558u);
-    if (b && b->mpr[3]==0x68) {
-        bool jp=cpu->pc==0x5966u || (cpu->pc>=0x5208u && cpu->pc<=0x522eu) ||
-            (cpu->pc>=0x508bu && cpu->pc<=0x5096u);
-        if (cpu->pc==0x5966u || cpu->pc==0x58ecu)
-            return loaded_item_post11(b,cpu,cycles,cpu->pc==0x5966u);
-        if ((cpu->pc>=0x5208u && cpu->pc<=0x522eu && dir_frame(b,cpu->sp,0,0x5968)) ||
-            (cpu->pc>=0x51d2u && cpu->pc<=0x51f8u && dir_frame(b,cpu->sp,0,0x58ee)) ||
-            (cpu->pc>=0x508bu && cpu->pc<=0x5096u &&
-             (dir_frame(b,cpu->sp,0,0x5223) || dir_frame(b,cpu->sp,0,0x522d))) ||
-            (cpu->pc>=0x507eu && cpu->pc<=0x5084u &&
-             (dir_frame(b,cpu->sp,0,0x51eb) || dir_frame(b,cpu->sp,0,0x51f7))))
-            return loaded_item_post11_scan(b,cpu,cycles,jp);
-    }
     if (b && b->mpr[3]==0x68 &&
         (cpu->pc==0x5984u || cpu->pc==0x5987u || cpu->pc==0x590au || cpu->pc==0x590du))
         return loaded_item_11_call(b,cpu,cycles,cpu->pc>=0x5984u);

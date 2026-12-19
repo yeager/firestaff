@@ -1117,6 +1117,11 @@ static void check_selector11(FILE *f)
         assert(!fseek(f,(long)(callback/2048u)*2352+16+callback%2048u,SEEK_SET));
         assert(fread(cd+bank80+0xf7a+j,1,1,f)==1);
     }
+    unsigned inc=1226u*2048u+326u+(0x508bu-0x5946u);
+    for (unsigned i=0;i<12u;i++,inc++) {
+        assert(!fseek(f,(long)(inc/2048u)*2352+16+inc%2048u,SEEK_SET));
+        assert(fread(cd+bank80+0x108b+i,1,1,f)==1);
+    }
     assert(cd[bank80+0x1946]==0x44 && cd[bank80+0x1947]==0xd9);
     const uint8_t caller[]={0x20,0x29,0x57,0x4c,0xf9,0x40};
     memcpy(cd+bank80+0x66e,caller,sizeof caller);
@@ -1357,6 +1362,21 @@ static void check_selector11(FILE *f)
         assert(cycles);
     }
     assert(cpu.pc==0x5606 && steps<20000000);
+    steps=0;
+    while(cpu.pc!=0x5966 && steps++<20000000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 post caller failed at %04x\n",pc); abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x5966 && steps<20000000);
+    /* Exercise the nonempty source scan and its two-byte JP terminator. */
+    cd[bank80+0xf91]=1;
+    cd[bank80+0xf9a]=0; cd[bank80+0xf9b]=0x70;
+    cd[bank80+0xfd9]=0; cd[bank80+0xfda]=0;
+    cd[0x1002]=0x81; cd[0x1003]=0x97;
     steps=0;
     while(cpu.pc!=0x5969 && steps++<20000000) {
         uint16_t pc=cpu.pc;
