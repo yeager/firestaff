@@ -1272,7 +1272,16 @@ static void check_selector11(FILE *f)
     }
     assert(cpu.pc==0x55ad && steps<2000);
     steps=0;
+    bool checked_callback_source=false;
     while(cpu.pc!=0x551a && steps++<1000000) {
+        if (cpu.pc==0x4f7a && !checked_callback_source) {
+            TheronV1ColdCpu probe=cpu;
+            cd[bank80+0xf7a]^=1;
+            assert(theron_v1_native_loaded_entry_step(&bus,&probe,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&probe,&cpu,sizeof cpu));
+            cd[bank80+0xf7a]^=1;
+            checked_callback_source=true;
+        }
         uint16_t pc=cpu.pc;
         TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
         if (r!=THERON_LOADED_ENTRY_STEP) {
@@ -1281,8 +1290,18 @@ static void check_selector11(FILE *f)
         }
         assert(cycles);
     }
-    assert(cpu.pc==0x551a && steps<1000000);
-    /* The next pointer helper is a separate source boundary. */
+    assert(cpu.pc==0x551a && steps<1000000 && checked_callback_source);
+    steps=0;
+    while(cpu.pc!=0x5649 && steps++<2000000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 VDC tail failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x5649 && steps<2000000);
     free(cd);
 }
 

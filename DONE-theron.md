@@ -15276,3 +15276,6 @@ unverified.
 The selector-11 original-media test now executes the RAM delay callback
 through $551A, using the original JP callback bytes. The live replay still
 requires further callback and dungeon verification.
+
+The selector-11 original-media test continues through the nested VDC
+tail and row advance to $5649. It also rejects a corrupted RAM callback.

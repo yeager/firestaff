@@ -1239,3 +1239,7 @@ the JP path. Live dungeon movement remains unverified.
 
 The original-media selector-11 test follows the RAM callback through
 $551A. Live dungeon movement remains unverified.
+
+The selector-11 test follows the nested VDC tail and row advance through
+$5649 and rejects a corrupted callback. The live replay still stops before
+dungeon play.
