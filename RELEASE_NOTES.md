@@ -2,6 +2,8 @@
 
 - Match source DB8 and DB9 item-class bitfields; original DOS DB8 records with the high flag now retain their source class.
 - Activate DM2 DOS wall creature generators through the live creature and timer state; correct tick-generator W4 bit extraction so the original relay chain can spawn its creature.
+- Activate DM2 DOS wall creature generators through the live creature and timer state.
+- Restore the native CSB Amiga frozen viewport and preserve its palette and inventory state.
 
 - Extend native Theron inventory pointer targeting and verified CD audio ranges. Full dungeon play remains under verification.
 - Match the CSB FM Towns Japanese food and water shadow offset to its source.

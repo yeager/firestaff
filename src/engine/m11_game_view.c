@@ -16225,7 +16225,8 @@ static int m11_csb_present_amiga_runtime_surface(
     if (palette_index > 5) palette_index = 5;
     memset(framebuffer, 0, (size_t)framebuffer_width *
                            (size_t)framebuffer_height);
-    if (!state->resting && !profile->runtime.csbwin_party_sleeping &&
+    if (!state->resting && !state->csbGameFrozen &&
+        !profile->runtime.csbwin_party_sleeping &&
         !state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
         !state->candidateMirrorRenameActive) {
         /* GAMELOOP.C reaches F0128 before MENUDRAW.C restores C013/C010.
@@ -16374,9 +16375,29 @@ static int m11_csb_present_amiga_runtime_surface(
     }
     m11_csb_draw_amiga_damage(state, profile, framebuffer,
                               framebuffer_width, framebuffer_height);
+    /* COMMAND.C C147 clears G0296 and prints C006, then F0097(C2)
+     * preserves the palette-switching state from before the freeze.
+     * Inventory remains selected if it was open. */
+    if (state->csbGameFrozen) {
+        const char *text = "GAME FROZEN";
+        int x, y;
+        m11_fill_rect(framebuffer, framebuffer_width, framebuffer_height,
+                      0, 33, 224, 136, 0u);
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
+            text = csb_v1_runtime_language_text_c700(&profile->runtime, 20u);
+        if (text && state->originalFontAvailable &&
+            M11_Font_ResolvedGraphicIndex(&state->originalFont) == 695 &&
+            csb_v1_media720_f0379_rest_text_origin(state->csbAmigaLayout696,
+                state->csbAmigaLayout696Size, 1, strlen(text), &x, &y))
+            for (int i = 0; text[i]; ++i)
+                (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
+                    framebuffer_width, framebuffer_height, x + 6*i, 33 + y,
+                    (unsigned char)text[i], 4u, 0, 1);
+    }
     /* COMMAND.C F0379 clears G0296 and writes C006. F0097 with
      * C2 presents that bitmap without drawing a fresh dungeon view. */
-    if (state->resting || profile->runtime.csbwin_party_sleeping) {
+    if (!state->csbGameFrozen && (state->resting || profile->runtime.csbwin_party_sleeping)) {
         const char *text = "WAKE UP";
         int x, y;
         m11_fill_rect(framebuffer, framebuffer_width, framebuffer_height,
@@ -16396,7 +16417,7 @@ static int m11_csb_present_amiga_runtime_surface(
     /* STARTUP2.C F0456 disables C009 (unless inventory is open),
      * C013 and C011. BLITFILL.C F0136 / GRF1.C F1032 apply G3209's
      * alternating black pixels in screen coordinates, preserving the rest. */
-    if (state->resting || profile->runtime.csbwin_party_sleeping) {
+    if (state->csbGameFrozen || state->resting || profile->runtime.csbwin_party_sleeping) {
         if (!state->inventoryPanelActive)
             m11_hatch_rect(framebuffer, framebuffer_width, framebuffer_height,
                            233, 124, 87, 45, 0u, 1);
