@@ -127,8 +127,22 @@ static int verify_retail_launcher_start(const char *directory, const char *level
             return 0;
         }
     }
+    {
+        Nexus_V1_ChampionPool *pool = &nexus_v1_launcher_get_engine()->champions;
+        if (nexus_v1_champion_recruit(pool, 0) != 0 ||
+            nexus_v1_champion_recruit(pool, 1) != 1 ||
+            pool->champions[0].alive || pool->champions[1].alive) {
+            nexus_v1_launcher_shutdown();
+            return 0;
+        }
+    }
     nexus_v1_launcher_get_engine()->game.tick_count = 27;
     ok = nexus_v1_launcher_start_retail_new_game(&first) &&
+         nexus_v1_launcher_get_engine()->champions.champions[0].alive ==
+             (nexus_v1_launcher_get_engine()->champions.champions[0].health != 0) &&
+         nexus_v1_launcher_get_engine()->champions.champions[1].alive ==
+             (nexus_v1_launcher_get_engine()->champions.champions[1].health != 0) &&
+         !nexus_v1_launcher_get_engine()->champions.champions[2].alive &&
          nexus_v1_launcher_get_engine()->game.tick_count == 0 &&
          first.status == NEXUS_V1_DUNGEON_START_READY &&
          first.saturn_initial_placement_bound &&
