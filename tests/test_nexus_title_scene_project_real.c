@@ -2194,6 +2194,41 @@ int main(int argc, char **argv)
                                                                     memcmp(viewport.source_scene->frame, &pipeline_frame,
                                                                         sizeof(pipeline_frame))) return 169;
                                                             }
+                                                            {
+                                                                Nexus_V1_RetailStartEntry start;
+                                                                uint8_t placement[16];
+                                                                const uint16_t retained[5] = {
+                                                                    0xffff, 0xffff, 0xffff, 0xffff, 0xffff};
+                                                                uint32_t response;
+                                                                Nexus_V1_SceneCamera before;
+                                                                if (!nexus_v1_game_parse_retail_start_entry(dm,
+                                                                        (size_t)dm_size, 1, &start) ||
+                                                                    !nexus_v1_game_retail_new_game_placement(dm,
+                                                                        (size_t)dm_size, placement))
+                                                                    return 174;
+                                                                nexus_v1_game_sync_pose(&engine->game, start.level,
+                                                                    start.x, start.y, start.party_dir);
+                                                                if (!nexus_v1_game_bind_saturn_pose_from_level(&engine->game,
+                                                                        level_data, (size_t)level_size, placement, 16,
+                                                                        NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET,
+                                                                        start.retail_heading))
+                                                                    return 175;
+                                                                nexus_viewport_render(&viewport, engine);
+                                                                if (!nexus_viewport_source_scene_ready(&viewport)) return 176;
+                                                                before = viewport.source_scene->camera;
+                                                                if (nexus_v1_game_advance_saturn_pose(&engine->game,
+                                                                        &engine->current_level, level_data, (size_t)level_size,
+                                                                        dm, (size_t)dm_size, engine->game.saturn_live_heading,
+                                                                        0x400, 0x400, 1, 0x9000,
+                                                                        NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET,
+                                                                        retained, 0xffff, &response) != 1)
+                                                                    return 177;
+                                                                nexus_viewport_render(&viewport, engine);
+                                                                if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                    !memcmp(&before, &viewport.source_scene->camera, sizeof(before)))
+                                                                    return 178;
+                                                                puts("PASS retail start and continuous movement through owned viewport");
+                                                            }
                                                             nexus_v1_gameplay_session_clear(engine);
                                                             if (viewport.source_scene || engine->gameplay_session)
                                                                 return 170;
