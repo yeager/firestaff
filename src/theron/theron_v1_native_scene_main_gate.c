@@ -31,6 +31,142 @@ bool theron_v1_native_scene_main_read(const uint8_t *track,size_t size,
         s.display[1]!=8 || s.display[2]!=0x20 || s.display[3]!=(uint8_t)s.mapper_pc ||
         s.display[4]!=(uint8_t)(s.mapper_pc>>8) || s.display[5]!=0x20 ||
         s.display[6]!=0x97 || s.display[7]!=0xa0) return false;
+    /* The main-loop initializer calls a different bank-$68 routine from
+     * the similarly addressed cold loader. Authenticate both spans. */
+    unsigned prefix=jp ? 0x4210u : 0x4213u;
+    unsigned refresh=jp ? 0x5d7bu : 0x5d7du;
+    unsigned wrapper=jp ? 0x45ddu : 0x45e3u;
+    const uint8_t prefix_code[]={0x73,0x40,0x20,0x45,0x20,0x02,0x00,
+        0xa2,0xff,0xc2,0x4c,(uint8_t)refresh,(uint8_t)(refresh>>8)};
+    const uint8_t refresh_code[]={0xa9,0xff,0x8d,0x36,0x20,0xa9,0xff,0x8d,0x37,0x20,
+        0x20,(uint8_t)wrapper,(uint8_t)(wrapper>>8),0x41,0xc1,0x60};
+    uint8_t actual[sizeof refresh_code];
+    if (!scene_media_copy_user(track,size,md5,base+(prefix&8191u),actual,sizeof prefix_code) ||
+        memcmp(actual,prefix_code,sizeof prefix_code) ||
+        !scene_media_copy_user(track,size,md5,base+(refresh&8191u),actual,sizeof refresh_code) ||
+        memcmp(actual,refresh_code,sizeof refresh_code)) return false;
+    unsigned present=jp ? 0x4dbdu : 0x4dbcu;
+    if (!scene_media_copy_user(track,size,md5,base+(present&8191u),
+                               s.present,sizeof s.present)) return false;
+    if (s.present[0]!=0xad || s.present[1]!=(jp ? 8u : 9u) ||
+        s.present[2]!=0x2e || s.present[3]!=0xf0 || s.present[4]!=0x16 ||
+        s.present[5]!=0x9c || s.present[8]!=0xa9 ||
+        s.present[10]!=0x20 || s.present[11]!=(uint8_t)s.mapper_pc ||
+        s.present[12]!=(uint8_t)(s.mapper_pc>>8) ||
+        s.present[19]!=0x20 || s.present[20]!=(jp ? 0x4au : 0xcdu) ||
+        s.present[21]!=0xba || s.present[26]!=0xff || s.present[27]!=0x60)
+        return false;
+    if (!scene_media_copy_user(track,size,md5,base+0x7au,s.present_next,
+                               sizeof s.present_next)) return false;
+    const uint8_t next[]={0x20,(uint8_t)(jp?0x45dd:0x45e3),0x45,0xc7,0xd5,
+        0xad,(uint8_t)(jp?0xfc:0xfd),0x2d,0xf0,0x05,0x20,
+        (uint8_t)(jp?0x45dd:0x45e3),0x45,(uint8_t)(jp?0x60:0x12),(uint8_t)(jp?0xbc:0xbe)};
+    if (memcmp(s.present_next,next,sizeof next)) return false;
+    unsigned outline=jp ? 0xba4au : 0xbacdu;
+    if (!scene_media_copy_user(track,size,md5,base+8u*8192u+(outline&8191u),
+                               s.outline_prefix,sizeof s.outline_prefix)) return false;
+    const uint8_t prefix_bytes[]={0x73,0xa7,0x20,(uint8_t)(jp?0x2c:0x09),
+        0x2f,0x15,0x00,0x85,0xb7,0x20,(uint8_t)(jp?0x81:0x83),0x59};
+    if (memcmp(s.outline_prefix,prefix_bytes,sizeof prefix_bytes)) return false;
+    unsigned helper=jp ? 0x5981u : 0x5983u;
+    static const uint8_t helper_code[]={0xfa,0x7a,0xe8,0xd0,0x01,0xc8,0x86,0x03,
+        0x84,0x04,0xa6,0x01,0xa4,0x02,0x68,0x85,0x01,0x68,0x85,0x02,
+        0x5a,0xda,0xa0,0x01,0xb1,0x01,0xaa,0xc8,0xb1,0x01,0xa8,0x6c,0x03,0x20};
+    if (sizeof helper_code!=sizeof s.outline_helper ||
+        !scene_media_copy_user(track,size,md5,base+(helper&8191u),
+                               s.outline_helper,sizeof s.outline_helper) ||
+        memcmp(s.outline_helper,helper_code,sizeof helper_code)) return false;
+    unsigned reader=jp ? 0xba56u : 0xbad9u;
+    const uint8_t reader_code[]={0xa0,0x01,0xb1,0x01,0xc8,0xc9,0xff,0xf0,0x55,
+        0x85,0xb1,0xb1,0x01,0xc8,0x85,0xaf,0xb1,0x01,0xc8,0x85,0xb0,
+        0xb1,0x01,0xc8,0x85,0xae,0x5a,0x20,(uint8_t)(jp?0xc3:0x46),
+        (uint8_t)(jp?0xb8:0xb9)};
+    if (!scene_media_copy_user(track,size,md5,base+8u*8192u+(reader&8191u),
+                               s.outline_reader,sizeof s.outline_reader) ||
+        memcmp(s.outline_reader,reader_code,sizeof reader_code)) return false;
+    const uint8_t end_code[]={0x73,(uint8_t)(jp?0x2c:0x09),0x2f,0xa7,0x20,
+        0x15,0x00,0x98,0x4c,(uint8_t)(jp?0xa3:0xa5),0x59};
+    unsigned end=jp ? 0xbab4u : 0xbb37u;
+    if (!scene_media_copy_user(track,size,md5,base+8u*8192u+(end&8191u),
+                               s.outline_end,sizeof s.outline_end) ||
+        memcmp(s.outline_end,end_code,sizeof end_code)) return false;
+    unsigned surface=jp ? 0xb8c3u : 0xb946u;
+    const uint8_t surface_code[]={0xa5,0x07,0x0a,0x0a,0x0a,0x85,0xb6,0xaa,
+        0xbd,(uint8_t)(jp?0x42:0x48),0x48,0x64,0xb3,0x0a,0x26,0xb3,
+        0x0a,0x26,0xb3,0x0a,0x26,0xb3,0x0a,0x26,0xb3,0x85,0xb2,0x60};
+    if (!scene_media_copy_user(track,size,md5,base+8u*8192u+(surface&8191u),
+                               s.surface_helper,sizeof s.surface_helper) ||
+        memcmp(s.surface_helper,surface_code,sizeof surface_code)) return false;
+    unsigned dispatch=jp ? 0x59a3u : 0x59a5u;
+    static const uint8_t dispatch_code[]={0x18,0x65,0x01,0x85,0x03,0x90,0x02,
+        0xe6,0x02,0xa5,0x02,0x85,0x04,0x68,0x85,0x01,0x68,0x85,0x02,0x6c,0x03,0x20};
+    if (!scene_media_copy_user(track,size,md5,base+(dispatch&8191u),
+                               s.outline_dispatch,sizeof s.outline_dispatch) ||
+        memcmp(s.outline_dispatch,dispatch_code,sizeof dispatch_code)) return false;
+    unsigned record=jp ? 0xba74u : 0xbaf7u;
+    const uint8_t record_code[]={0xa5,0xaf,0xc5,0xb1,0xf0,0x1a,0x38,0xe5,0xb1,
+        0x1a,0x85,0xad,0xa6,0xb1,0xa4,0xb0,0x44,0x39,0xa5,0xae,0xc5,0xb0,
+        0xf0,0x25,0xa5,0xad,0xa6,0xb1,0xa4,0xae,0x44,0x2b,0xa5,0xae,0x38,
+        0xe5,0xb0,0x85,0xac,0xa6,0xb1,0xa4,0xb0,0x20,
+        (uint8_t)(jp?0x5d:0xe0),(uint8_t)(jp?0xbb:0xbb)};
+    if (!scene_media_copy_user(track,size,md5,base+8u*8192u+(record&8191u),
+                               s.outline_record,sizeof s.outline_record) ||
+        memcmp(s.outline_record,record_code,sizeof record_code)) return false;
+    /* The outline record calls these two bank-$70 drawing loops. */
+    unsigned horizontal=jp ? 0xbabfu : 0xbb42u;
+    unsigned vertical=jp ? 0xbb5du : 0xbbe0u;
+    unsigned address=jp ? 0xb8dfu : 0xb962u;
+    const uint8_t h[]={0x86,0xbb,0x84,0xba,0x85,0xb9,0x20,(uint8_t)address,
+        (uint8_t)(address>>8),0xa5,0xba,0x0a,0x85,0xba,0x44,0x16,0xa5,0xb9,
+        0x18,0x65,0xbb,0x38,0xe9,0x08,0x90,0x0b,0xf0,0x09,0x85,0xb9,
+        0x64,0xbb,0x20,(uint8_t)(jp?0xb7:0x3a),(uint8_t)(jp?0xb8:0xb9),
+        0x80,0xe9,0x60};
+    const uint8_t v[]={0x86,0xbb,0x84,0xba,0x85,0xb8,0x20,(uint8_t)address,
+        (uint8_t)(address>>8),0x44,0x1e,0xa5,0xb8,0x18,0x65,0xba,0x38,
+        0xe9,0x08,0x90,0x0b,0xf0,0x09,0x85,0xb8,0x64,0xba,0x20,
+        (uint8_t)(jp?0xa9:0x2c),(uint8_t)(jp?0xb8:0xb9),0x80,0xe9,0x60};
+    const uint8_t a[]={0xa6,0xb6,0xbd,(uint8_t)(jp?0x44:0x4a),0x48,0x85,0xaa,
+        0xbd,(uint8_t)(jp?0x45:0x4b),0x48,0x85,0xab,
+        0xa5,0xba,0x4a,0x4a,0x4a,0xa8,0xf0,0x05,0x44,0xb4,0x88,0xd0,0xfb,
+        0x73,0xaa,0x20,0xb4,0x20,0x02,0x00,0xa5,0xbb,0x4a,0x4a,0x4a,
+        0xa8,0xf0,0x0c,0x44,0xae,0x88,0xd0,0xfb,0x73,0xb4,0x20,0xaa,0x20,
+        0x02,0x00,0xa5,0xba,0x29,0x07,0x85,0xba,0xa5,0xbb,0x29,0x07,0x85,0xbb,0x60};
+    const uint8_t ops[]={0xa5,0xaa,0x18,0x65,0xb2,0x85,0xaa,0xa5,0xab,0x65,
+        0xb3,0x85,0xab,0x60,0xa5,0xb4,0x18,0x69,0x10,0x85,0xb4,0x90,0x02,
+        0xe6,0xb5,0x60};
+    unsigned ops_pc=jp ? 0xb8a9u : 0xb92cu;
+    if (sizeof h!=sizeof s.horizontal || sizeof v!=sizeof s.vertical ||
+        !scene_media_copy_user(track,size,md5,base+8u*8192u+(horizontal&8191u),
+                               s.horizontal,sizeof s.horizontal) ||
+        memcmp(s.horizontal,h,sizeof h) ||
+        !scene_media_copy_user(track,size,md5,base+8u*8192u+(vertical&8191u),
+                               s.vertical,sizeof s.vertical) ||
+        memcmp(s.vertical,v,sizeof v) ||
+        !scene_media_copy_user(track,size,md5,base+8u*8192u+(address&8191u),
+                               s.surface_address,sizeof s.surface_address) ||
+        memcmp(s.surface_address,a,sizeof a) ||
+        !scene_media_copy_user(track,size,md5,base+8u*8192u+(ops_pc&8191u),
+                               s.surface_ops,sizeof s.surface_ops) ||
+        memcmp(s.surface_ops,ops,sizeof ops)) return false;
+    /* Drawing routines and their indexed bit masks in bank $70. */
+    unsigned hd=jp ? 0xbae5u : 0xbb68u, vd=jp ? 0xbb86u : 0xbc09u;
+    unsigned hm=jp ? 0xb991u : 0xba14u, vm=jp ? 0xbb7eu : 0xbc01u;
+    if (!scene_media_copy_user(track,size,md5,base+8u*8192u+(hd&8191u),
+                               s.horizontal_draw,sizeof s.horizontal_draw) ||
+        !scene_media_copy_user(track,size,md5,base+8u*8192u+(vd&8191u),
+                               s.vertical_draw,sizeof s.vertical_draw) ||
+        !scene_media_copy_user(track,size,md5,base+8u*8192u+(hm&8191u),
+                               s.horizontal_masks,sizeof s.horizontal_masks) ||
+        !scene_media_copy_user(track,size,md5,base+8u*8192u+(vm&8191u),
+                               s.vertical_masks,sizeof s.vertical_masks) ||
+        s.horizontal_draw[0]!=0x78 || s.horizontal_draw[119]!=0x60 ||
+        s.vertical_draw[0]!=0x78 || s.vertical_draw[54]!=0x60) return false;
+    unsigned vh=jp ? 0xba05u : 0xba88u;
+    if (!scene_media_copy_user(track,size,md5,base+8u*8192u+(vh&8191u),
+                               s.vertical_helper,sizeof s.vertical_helper) ||
+        s.vertical_helper[0]!=0xa5 || s.vertical_helper[11]!=0x90 ||
+        s.vertical_helper[23]!=0x0f || s.vertical_helper[66]!=0xd0 ||
+        s.vertical_helper[68]!=0x60) return false;
     s.tag=TAG; *out=s; return true;
 }
 
@@ -67,16 +203,247 @@ static uint16_t main_target(const TheronV1NativeSceneMainSource *s,uint16_t pc)
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(!v ? 2u : 0u)); }
 
+static bool horizontal_draw_pc(unsigned off)
+{
+    switch (off) {
+    case 0: return true;
+    case 1: return true;
+    case 3: return true;
+    case 10: return true;
+    case 12: return true;
+    case 19: return true;
+    case 20: return true;
+    case 22: return true;
+    case 25: return true;
+    case 27: return true;
+    case 29: return true;
+    case 31: return true;
+    case 33: return true;
+    case 34: return true;
+    case 36: return true;
+    case 37: return true;
+    case 39: return true;
+    case 41: return true;
+    case 42: return true;
+    case 45: return true;
+    case 47: return true;
+    case 49: return true;
+    case 51: return true;
+    case 53: return true;
+    case 55: return true;
+    case 57: return true;
+    case 59: return true;
+    case 62: return true;
+    case 64: return true;
+    case 66: return true;
+    case 68: return true;
+    case 70: return true;
+    case 73: return true;
+    case 75: return true;
+    case 77: return true;
+    case 79: return true;
+    case 81: return true;
+    case 84: return true;
+    case 86: return true;
+    case 88: return true;
+    case 90: return true;
+    case 92: return true;
+    case 95: return true;
+    case 97: return true;
+    case 99: return true;
+    case 100: return true;
+    case 102: return true;
+    case 109: return true;
+    case 111: return true;
+    case 118: return true;
+    case 119: return true;
+    default: return false;
+    }
+}
+static bool vertical_draw_pc(unsigned off)
+{
+    switch (off) {
+    case 0: return true;
+    case 1: return true;
+    case 3: return true;
+    case 10: return true;
+    case 12: return true;
+    case 19: return true;
+    case 20: return true;
+    case 22: return true;
+    case 25: return true;
+    case 27: return true;
+    case 29: return true;
+    case 31: return true;
+    case 34: return true;
+    case 35: return true;
+    case 37: return true;
+    case 44: return true;
+    case 46: return true;
+    case 53: return true;
+    case 54: return true;
+    default: return false;
+    }
+}
+static bool vertical_helper_pc(unsigned off)
+{
+    switch (off) {
+    case 0: return true;
+    case 2: return true;
+    case 3: return true;
+    case 4: return true;
+    case 6: return true;
+    case 7: return true;
+    case 9: return true;
+    case 11: return true;
+    case 13: return true;
+    case 15: return true;
+    case 16: return true;
+    case 18: return true;
+    case 19: return true;
+    case 21: return true;
+    case 23: return true;
+    case 26: return true;
+    case 28: return true;
+    case 30: return true;
+    case 32: return true;
+    case 34: return true;
+    case 37: return true;
+    case 39: return true;
+    case 41: return true;
+    case 43: return true;
+    case 45: return true;
+    case 48: return true;
+    case 50: return true;
+    case 52: return true;
+    case 54: return true;
+    case 56: return true;
+    case 59: return true;
+    case 61: return true;
+    case 63: return true;
+    case 64: return true;
+    case 65: return true;
+    case 66: return true;
+    case 68: return true;
+    default: return false;
+    }
+}
 bool theron_v1_native_scene_main_owns(const TheronV1NativeSceneMainSource *s,
     const TheronV1SceneColdMappedBus *b,uint16_t pc)
 {
     if (!s || s->tag!=TAG || !b || !b->bound || b->mpr[2]!=0x68u ||
         b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u || b->mpr[7]!=0) return false;
+    unsigned prefix=s->display_pc==0x4222u ? 0x4210u : 0x4213u;
+    unsigned refresh=s->display_pc==0x4222u ? 0x5d7bu : 0x5d7du;
+    if (pc==prefix || pc==prefix+7u || pc==prefix+9u || pc==prefix+10u ||
+        pc==refresh || pc==refresh+2u || pc==refresh+5u ||
+        pc==refresh+7u || pc==refresh+10u || pc==refresh+15u) return true;
+    unsigned present=s->display_pc==0x4222u ? 0x4dbdu : 0x4dbcu;
+    if (pc>=present && pc<=present+27u) {
+        unsigned off=pc-present;
+        return off==0 || off==3 || off==5 || off==8 || off==10 ||
+            off==13 || off==15 || off==17 || off==19 || off==27;
+    }
+    unsigned outline=s->display_pc==0x4222u ? 0xba4au : 0xbacdu;
+    if (pc==outline || pc==outline+7u || pc==outline+9u) return true;
+    unsigned end=s->display_pc==0x4222u ? 0xbab4u : 0xbb37u;
+    if (pc==end || pc==end+7u || pc==end+8u) return true;
+    unsigned record=s->display_pc==0x4222u ? 0xba74u : 0xbaf7u;
+    if (pc>=record && pc<record+46u) {
+        switch (pc-record) {
+        case 0: case 2: case 4: case 6: case 7: case 9: case 10: case 12:
+        case 14: case 16: case 18: case 20: case 22: case 24: case 26:
+        case 28: case 30: case 32: case 34: case 35: case 37: case 39:
+        case 41: case 43: return true;
+        default: return false;
+        }
+    }
+    unsigned dispatch=s->display_pc==0x4222u ? 0x59a3u : 0x59a5u;
+    if (pc>=dispatch && pc<dispatch+22u) {
+        switch (pc-dispatch) {
+        case 0: case 1: case 3: case 5: case 7: case 9: case 11:
+        case 13: case 14: case 16: case 17: case 19: return true;
+        default: return false;
+        }
+    }
+    unsigned surface=s->display_pc==0x4222u ? 0xb8c3u : 0xb946u;
+    if (pc>=surface && pc<surface+28u) {
+        switch (pc-surface) {
+        case 0: case 2: case 3: case 4: case 5: case 7: case 8: case 11:
+        case 13: case 14: case 16: case 17: case 19: case 20: case 22:
+        case 23: case 25: case 27: return true;
+        default: return false;
+        }
+    }
+    unsigned vh=s->display_pc==0x4222u ? 0xba05u : 0xba88u;
+    if (pc>=vh && pc<vh+69u) return vertical_helper_pc(pc-vh);
+    unsigned hd=s->display_pc==0x4222u ? 0xbae5u : 0xbb68u;
+    unsigned vd=s->display_pc==0x4222u ? 0xbb86u : 0xbc09u;
+    if (pc>=hd && pc<hd+120u) return horizontal_draw_pc(pc-hd);
+    if (pc>=vd && pc<vd+55u) return vertical_draw_pc(pc-vd);
+    unsigned horizontal=s->display_pc==0x4222u ? 0xbabfu : 0xbb42u;
+    unsigned vertical=s->display_pc==0x4222u ? 0xbb5du : 0xbbe0u;
+    unsigned address=s->display_pc==0x4222u ? 0xb8dfu : 0xb962u;
+    if (pc>=horizontal && pc<horizontal+38u) {
+        switch (pc-horizontal) {
+        case 0: case 2: case 4: case 6: case 9: case 11: case 12:
+        case 14: case 16: case 18: case 19: case 21: case 22: case 24:
+        case 26: case 28: case 30: case 32: case 35: case 37: return true;
+        default: return false;
+        }
+    }
+    if (pc>=vertical && pc<vertical+33u) {
+        switch (pc-vertical) {
+        case 0: case 2: case 4: case 6: case 9: case 11: case 13:
+        case 14: case 16: case 17: case 19: case 21: case 23: case 25:
+        case 27: case 30: case 32: return true;
+        default: return false;
+        }
+    }
+    if (pc>=address && pc<address+65u) {
+        switch (pc-address) {
+        case 0: case 2: case 5: case 7: case 10: case 12: case 14: case 15:
+        case 16: case 17: case 18: case 20: case 22: case 23: case 25:
+        case 32: case 34: case 35: case 36: case 37: case 38: case 40:
+        case 42: case 43: case 45: case 52: case 54: case 56: case 58:
+        case 60: case 62: case 64: return true;
+        default: return false;
+        }
+    }
+    unsigned ops=s->display_pc==0x4222u ? 0xb8a9u : 0xb92cu;
+    if (pc>=ops && pc<ops+26u) {
+        switch (pc-ops) {
+        case 0: case 2: case 3: case 5: case 7: case 9: case 11: case 13:
+        case 14: case 16: case 17: case 19: case 21: case 23: case 25: return true;
+        default: return false;
+        }
+    }
+    unsigned reader=s->display_pc==0x4222u ? 0xba56u : 0xbad9u;
+    if (pc>=reader && pc<reader+30u) {
+        switch (pc-reader) {
+        case 0: case 2: case 4: case 5: case 7: case 9: case 11:
+        case 13: case 14: case 16: case 18: case 19: case 21:
+        case 23: case 24: case 26: case 27: return true;
+        default: return false;
+        }
+    }
+    unsigned helper=s->display_pc==0x4222u ? 0x5981u : 0x5983u;
+    if (pc>=helper && pc<helper+34u) {
+        unsigned off=pc-helper;
+        switch (off) {
+        case 0: case 1: case 2: case 3: case 5: case 6: case 8:
+        case 10: case 12: case 14: case 15: case 17: case 18: case 20:
+        case 21: case 22: case 24: case 26: case 27: case 28: case 30: case 31:
+            return true;
+        default: return false;
+        }
+    }
     switch (pc) {
     case 0x4050: case 0x4053: case 0x4056: case 0x4058: case 0x405a:
     case 0x405d: case 0x4060: case 0x4062: case 0x4064: case 0x4067:
     case 0x4069: case 0x406b: case 0x406d: case 0x406f: case 0x4072:
-    case 0x4074: case 0x4077: return true;
+    case 0x4074: case 0x4077: case 0x407a: case 0x407f:
+    case 0x4082: case 0x4084: return true;
     default:
         if (pc>=s->wait_pc && pc<=s->wait_pc+11u) {
             unsigned off=pc-s->wait_pc;
@@ -93,6 +460,144 @@ bool theron_v1_native_scene_main_owns(const TheronV1NativeSceneMainSource *s,
     }
 }
 
+/* Execute the source drawing code one instruction at a time. Block transfers
+ * use the live VDC ports and preserve the CPU registers on the hardware stack. */
+static TheronV1NativeSceneMainResult draw_step(const TheronV1NativeSceneMainSource *s,
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,unsigned kind)
+{
+#define DNEED(x) do { if (!(x)) return THERON_NATIVE_MAIN_INVALID; } while (0)
+    bool jp=s->display_pc==0x4222u;
+    bool vertical=kind==1, helper=kind==2;
+    uint16_t base=helper?(jp?0xba05:0xba88):
+        vertical?(jp?0xbb86:0xbc09):(jp?0xbae5:0xbb68);
+    const uint8_t *code=helper?s->vertical_helper:
+        vertical?s->vertical_draw:s->horizontal_draw;
+    size_t size=helper?sizeof s->vertical_helper:
+        vertical?sizeof s->vertical_draw:sizeof s->horizontal_draw;
+    TheronV1ColdCpu c=*cpu;
+    DNEED(b->mpr[5]==0x70 && matches(b,base,code,size));
+    unsigned off=c.pc-base;
+    uint8_t op=code[off],v=0,lo=0,hi=0;
+    unsigned n=0;
+    TheronV1NativeSceneMainResult r=THERON_NATIVE_MAIN_STEP;
+    if (off==0) {
+        DNEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
+              rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi));
+        uint16_t ret=(uint16_t)((unsigned)hi<<8|lo);
+        DNEED(ret==(helper?(jp?0xbba7:0xbc2a):
+                    vertical?(jp?0xbb67:0xbbea):(jp?0xbace:0xbb51)));
+    }
+    if ((op&0x0fu)==0x0fu) {
+        DNEED(rd(b,(uint16_t)(0x2000u|code[off+1u]),&v));
+        bool take=!!(v&(1u<<((op>>4)&7u)))==!!(op&0x80u);
+        c.pc=(uint16_t)(c.pc+3u+(take?(int8_t)code[off+2u]:0));
+        n=take?8:6;
+    } else switch (op) {
+    case 0x78: c.p|=4u; ++c.pc; n=2; break;
+    case 0x58: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+    case 0x03:
+        DNEED(wr(b,0,code[off+1u])); c.pc+=2; n=4; break;
+    case 0x73: case 0xf3: case 0xe3: {
+        uint16_t src=(uint16_t)(code[off+1u]|(unsigned)code[off+2u]<<8);
+        uint16_t dst=(uint16_t)(code[off+3u]|(unsigned)code[off+4u]<<8);
+        unsigned len=code[off+5u]|(unsigned)code[off+6u]<<8;
+        DNEED((op==0x73 && len==2 && (src==0x20aa || src==0x20b4) && dst==2) ||
+              (op==0xf3 && src==2 && dst==0x2062 && len==32) ||
+              (op==0xe3 && src==0x2062 && dst==2 && len==32));
+        DNEED(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
+        for (unsigned j=0;j<len;j++) {
+            uint16_t from=(uint16_t)(src+(op==0xf3?(j&1u):j));
+            uint16_t to=(uint16_t)(dst+(op==0xe3?(j&1u):j));
+            DNEED(rd(b,from,&v) && wr(b,to,v));
+        }
+        DNEED(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
+        c.pc+=7; n=17u+6u*len; break;
+    }
+    case 0xa6: case 0xa5: case 0xb5: {
+        uint8_t zp=code[off+1u];
+        if (op==0xb5) zp=(uint8_t)(zp+c.x);
+        DNEED(rd(b,(uint16_t)(0x2000u|zp),&v));
+        if (op==0xa6) { c.x=v; nz(&c,c.x); }
+        else { c.a=v; nz(&c,c.a); }
+        c.pc+=2; n=4; break;
+    }
+    case 0xbd: {
+        uint16_t addr=(uint16_t)(code[off+1u]|(unsigned)code[off+2u]<<8);
+        uint16_t hm=jp?0xb991:0xba14, vm=jp?0xbb7e:0xbc01;
+        DNEED((addr==hm || addr==(uint16_t)(hm+8u) || addr==vm) && c.x<8u);
+        DNEED(addr==vm ? matches(b,vm,s->vertical_masks,sizeof s->vertical_masks) :
+              matches(b,hm,s->horizontal_masks,sizeof s->horizontal_masks));
+        DNEED(rd(b,(uint16_t)(addr+c.x),&c.a));
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    }
+    case 0x85: case 0x95: {
+        uint8_t zp=code[off+1u]; if (op==0x95) zp=(uint8_t)(zp+c.x);
+        DNEED(wr(b,(uint16_t)(0x2000u|zp),c.a)); c.pc+=2; n=4; break;
+    }
+    case 0x49: c.a^=code[off+1u]; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x18: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0x65: {
+        DNEED(rd(b,(uint16_t)(0x2000u|code[off+1u]),&v));
+        unsigned sum=(unsigned)c.a+v+(c.p&1u); uint8_t value=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+            ((~(c.a^v)&(c.a^value)&0x80u)?0x40u:0u));
+        c.a=value; nz(&c,c.a); c.pc+=2; n=4; break;
+    }
+    case 0xc9: {
+        uint8_t rhs=code[off+1u]; c.p=(uint8_t)((c.p&~1u)|(c.a>=rhs?1u:0u));
+        nz(&c,(uint8_t)(c.a-rhs)); c.pc+=2; n=2; break;
+    }
+    case 0x3a: --c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xb0: {
+        bool take=!!(c.p&1u);
+        c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)code[off+1u]:0));
+        n=take?4:2; break;
+    }
+    case 0xaa: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x25: case 0x05:
+        DNEED(rd(b,(uint16_t)(0x2000u|code[off+1u]),&v));
+        c.a=op==0x25?(uint8_t)(c.a&v):(uint8_t)(c.a|v);
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x20: {
+        uint16_t target=(uint16_t)(code[off+1u]|(unsigned)code[off+2u]<<8);
+        DNEED(vertical && target==(jp?0xba05:0xba88));
+        DNEED(call(b,&c,target)); n=7; break;
+    }
+    case 0x0a:
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+        nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xa9: c.a=code[off+1u]; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x90: case 0xd0: {
+        bool take=op==0x90 ? !(c.p&1u) : !(c.p&2u);
+        c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)code[off+1u]:0));
+        n=take?4:2; break;
+    }
+    case 0x38: c.p|=1u; ++c.pc; n=2; break;
+    case 0xe5: {
+        DNEED(rd(b,(uint16_t)(0x2000u|code[off+1u]),&v));
+        uint8_t rhs=(uint8_t)~v, old=c.a;
+        unsigned sum=(unsigned)old+rhs+(c.p&1u); c.a=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+            (((old^v)&(old^c.a)&0x80u)?0x40u:0u));
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    }
+    case 0xa8: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0xe8: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x88: --c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x60: {
+        DNEED(pop(b,&c,&lo) && pop(b,&c,&hi));
+        uint16_t ret=(uint16_t)((unsigned)hi<<8|lo);
+        DNEED(ret==(helper?(jp?0xbba7:0xbc2a):
+                    vertical?(jp?0xbb67:0xbbea):(jp?0xbace:0xbb51)));
+        c.pc=(uint16_t)(ret+1u); n=7; break;
+    }
+    default: return THERON_NATIVE_MAIN_INVALID;
+    }
+    *cpu=c; *cycles=n;
+#undef DNEED
+    return r;
+}
+
 TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
     const TheronV1NativeSceneMainSource *s,TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
@@ -101,12 +606,59 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
         !theron_v1_native_scene_main_owns(s,b,cpu->pc) ||
         !matches(b,0x4050,s->main,sizeof s->main))
         return THERON_NATIVE_MAIN_INVALID;
+    unsigned hd=s->display_pc==0x4222u ? 0xbae5u : 0xbb68u;
+    unsigned vd=s->display_pc==0x4222u ? 0xbb86u : 0xbc09u;
+    unsigned vh=s->display_pc==0x4222u ? 0xba05u : 0xba88u;
+    if (cpu->pc>=vh && cpu->pc<vh+69u)
+        return draw_step(s,b,cpu,cycles,2);
+    if (cpu->pc>=hd && cpu->pc<hd+120u)
+        return draw_step(s,b,cpu,cycles,0);
+    if (cpu->pc>=vd && cpu->pc<vd+55u)
+        return draw_step(s,b,cpu,cycles,1);
     TheronV1ColdCpu c=*cpu;
     unsigned n=0;
     uint8_t v,lo,hi;
     TheronV1NativeSceneMainResult result=THERON_NATIVE_MAIN_STEP;
 #define NEED(x) do { if (!(x)) return THERON_NATIVE_MAIN_INVALID; } while (0)
-    if (c.pc>=s->wait_pc && c.pc<=s->wait_pc+11u) {
+    unsigned prefix=s->display_pc==0x4222u ? 0x4210u : 0x4213u;
+    unsigned refresh=s->display_pc==0x4222u ? 0x5d7bu : 0x5d7du;
+    if (c.pc>=prefix && c.pc<=prefix+10u) {
+        const uint8_t code[]={0x73,0x40,0x20,0x45,0x20,0x02,0x00,
+            0xa2,0xff,0xc2,0x4c,(uint8_t)refresh,(uint8_t)(refresh>>8)};
+        NEED(matches(b,(uint16_t)prefix,code,sizeof code));
+        switch (c.pc-prefix) {
+        case 0: {
+            /* TII preserves registers through the hardware stack. */
+            NEED(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
+            for (unsigned j=0;j<2u;j++) {
+                NEED(rd(b,(uint16_t)(0x2040u+j),&v));
+                NEED(wr(b,(uint16_t)(0x2045u+j),v));
+            }
+            NEED(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
+            c.pc+=7; n=29; break;
+        }
+        case 7: c.x=0xff; nz(&c,c.x); c.pc+=2; n=2; break;
+        case 9: c.y=0; ++c.pc; n=2; break; /* CLY does not affect P */
+        case 10: c.pc=(uint16_t)refresh; n=4; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>=refresh && c.pc<=refresh+15u) {
+        unsigned wrapper=s->display_pc==0x4222u ? 0x45ddu : 0x45e3u;
+        const uint8_t code[]={0xa9,0xff,0x8d,0x36,0x20,0xa9,0xff,0x8d,0x37,0x20,
+            0x20,(uint8_t)wrapper,(uint8_t)(wrapper>>8),0x41,0xc1,0x60};
+        NEED(matches(b,(uint16_t)refresh,code,sizeof code));
+        switch (c.pc-refresh) {
+        case 0: case 5: c.a=0xff; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 2: case 7:
+            NEED(wr(b,c.pc-refresh==2u ? 0x2036 : 0x2037,c.a));
+            c.pc+=3; n=5; break;
+        case 10: NEED(call(b,&c,(uint16_t)wrapper)); n=7;
+            result=THERON_NATIVE_MAIN_CALL; break;
+        case 15: NEED(pop(b,&c,&lo) && pop(b,&c,&hi));
+            c.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u); n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>=s->wait_pc && c.pc<=s->wait_pc+11u) {
         NEED(matches(b,s->wait_pc,s->wait,sizeof s->wait));
         switch (c.pc-s->wait_pc) {
         case 0: NEED(push(b,&c,(uint8_t)(c.p|0x10u))); ++c.pc; n=3; break;
@@ -130,6 +682,32 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
         if (c.pc==s->display_pc) { c.a=8; nz(&c,c.a); c.pc+=2; n=2; }
         else if (c.pc==s->display_pc+2u) { NEED(call(b,&c,s->mapper_pc)); n=7; }
         else { NEED(call(b,&c,0xa097)); n=7; result=THERON_NATIVE_MAIN_CALL_A097; }
+    } else if (c.pc>=(s->display_pc==0x4222u ? 0x4dbdu : 0x4dbcu) &&
+               c.pc<=(s->display_pc==0x4222u ? 0x4df4u : 0x4df3u)) {
+        uint16_t base=s->display_pc==0x4222u ? 0x4dbd : 0x4dbc;
+        NEED(matches(b,base,s->present,sizeof s->present));
+        /* This owner is entered only by the live $4077 JSR. */
+        NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
+             rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) &&
+             lo==0x79u && hi==0x40u);
+        switch (c.pc-base) {
+        case 0: NEED(rd(b,(uint16_t)(0x2e00u|s->present[1]),&c.a));
+            nz(&c,c.a); c.pc+=3; n=5; break;
+        case 3: c.pc=(uint16_t)(base+((c.p&2u) ? 27u : 5u));
+            n=(c.p&2u) ? 4 : 2; break;
+        case 5: NEED(wr(b,(uint16_t)(0x2e00u|s->present[6]),0));
+            c.pc+=3; n=5; break;
+        case 8: c.a=8; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 10: NEED(call(b,&c,s->mapper_pc)); n=7; break;
+        case 13: c.a=10; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 15: NEED(wr(b,0x2007,c.a)); c.pc+=2; n=4; break;
+        case 17: c.a=8; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 19: NEED(call(b,&c,(uint16_t)(s->present[20]|0xba00u)));
+            n=7; break;
+        case 27: NEED(pop(b,&c,&lo) && pop(b,&c,&hi));
+            c.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u); n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
     } else if (c.pc>=s->mapper_pc && c.pc<s->mapper_pc+10u) {
         NEED(matches(b,s->mapper_pc,s->mapper,sizeof s->mapper));
         switch (c.pc-s->mapper_pc) {
@@ -150,13 +728,424 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
             n=7; break;
         default: return THERON_NATIVE_MAIN_INVALID;
         }
+    } else if (c.pc==(s->display_pc==0x4222u ? 0xba4au : 0xbacdu) ||
+               c.pc==(s->display_pc==0x4222u ? 0xba51u : 0xbad4u) ||
+               c.pc==(s->display_pc==0x4222u ? 0xba53u : 0xbad6u)) {
+        uint16_t base=s->display_pc==0x4222u ? 0xba4a : 0xbacd;
+        uint16_t ret=(uint16_t)(s->display_pc==0x4222u ? 0x4dd2 : 0x4dd1);
+        NEED(b->mpr[5]==0x70 && matches(b,base,s->outline_prefix,sizeof s->outline_prefix));
+        NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
+             rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) &&
+             lo==(uint8_t)ret && hi==(uint8_t)(ret>>8));
+        if (c.pc==base) {
+            /* TII $20A7,$2F2C/$2F09,$0015 preserves A/X/Y. */
+            uint8_t bytes[21];
+            for (unsigned j=0;j<21;j++) NEED(rd(b,(uint16_t)(0x20a7u+j),&bytes[j]));
+            NEED(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
+            uint16_t dst=(uint16_t)(0x2f00u|s->outline_prefix[3]);
+            for (unsigned j=0;j<21;j++) NEED(wr(b,(uint16_t)(dst+j),bytes[j]));
+            NEED(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
+            c.pc+=7; n=143;
+        } else if (c.pc==base+7u) {
+            NEED(wr(b,0x20b7,c.a)); c.pc+=2; n=4;
+        } else {
+            NEED(call(b,&c,(uint16_t)(0x5900u|s->outline_prefix[10])));
+            n=7;
+        }
+    } else if (c.pc>= (s->display_pc==0x4222u ? 0x5981u : 0x5983u) &&
+               c.pc< (s->display_pc==0x4222u ? 0x59a3u : 0x59a5u)) {
+        uint16_t base=s->display_pc==0x4222u ? 0x5981u : 0x5983u;
+        uint16_t resume=s->display_pc==0x4222u ? 0xba56u : 0xbad9u;
+        NEED(b->mpr[5]==0x70 && matches(b,base,s->outline_helper,sizeof s->outline_helper));
+        unsigned off=c.pc-base;
+        if (off==0) {
+            uint8_t a,d,e,f;
+            NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&a) &&
+                 rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&d) &&
+                 rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+3u)),&e) &&
+                 rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+4u)),&f));
+            NEED((uint16_t)(a|((unsigned)d<<8))==(uint16_t)(resume-1u) &&
+                 (uint16_t)(e|((unsigned)f<<8))==(s->display_pc==0x4222u ? 0x4dd2u : 0x4dd1u));
+        }
+        switch (off) {
+        case 0: NEED(pop(b,&c,&c.x)); nz(&c,c.x); ++c.pc; n=4; break;
+        case 1: NEED(pop(b,&c,&c.y)); nz(&c,c.y); ++c.pc; n=4; break;
+        case 2: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+        case 3: c.pc+=(c.p&2u)?2u:3u; n=(c.p&2u)?2u:4u; break;
+        case 5: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 6: NEED(wr(b,0x2003,c.x)); c.pc+=2; n=4; break;
+        case 8: NEED(wr(b,0x2004,c.y)); c.pc+=2; n=4; break;
+        case 10: NEED(rd(b,0x2001,&c.x)); nz(&c,c.x); c.pc+=2; n=4; break;
+        case 12: NEED(rd(b,0x2002,&c.y)); nz(&c,c.y); c.pc+=2; n=4; break;
+        case 14: case 17: NEED(pop(b,&c,&c.a)); nz(&c,c.a); ++c.pc; n=4; break;
+        case 15: NEED(wr(b,0x2001,c.a)); c.pc+=2; n=4; break;
+        case 18: NEED(wr(b,0x2002,c.a)); c.pc+=2; n=4; break;
+        case 20: NEED(push(b,&c,c.y)); ++c.pc; n=3; break;
+        case 21: NEED(push(b,&c,c.x)); ++c.pc; n=3; break;
+        case 22: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
+        case 24: case 28:
+            NEED(rd(b,0x2001,&lo) && rd(b,0x2002,&hi) &&
+                 rd(b,(uint16_t)(((unsigned)hi<<8|lo)+c.y),&c.a));
+            nz(&c,c.a); c.pc+=2; n=7; break;
+        case 26: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+        case 27: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 30: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+        case 31: NEED(rd(b,0x2003,&lo) && rd(b,0x2004,&hi));
+            c.pc=(uint16_t)((unsigned)hi<<8|lo); NEED(c.pc==resume); n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc== (s->display_pc==0x4222u ? 0xbab4u : 0xbb37u) ||
+               c.pc== (s->display_pc==0x4222u ? 0xbabbu : 0xbb3eu) ||
+               c.pc== (s->display_pc==0x4222u ? 0xbabcu : 0xbb3fu)) {
+        uint16_t base=s->display_pc==0x4222u ? 0xbab4u : 0xbb37u;
+        NEED(b->mpr[5]==0x70 && matches(b,base,s->outline_end,sizeof s->outline_end));
+        if (c.pc==base) {
+            uint8_t bytes[21];
+            uint16_t src=(uint16_t)(0x2f00u|s->outline_end[1]);
+            for (unsigned j=0;j<21;j++) NEED(rd(b,(uint16_t)(src+j),&bytes[j]));
+            NEED(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
+            for (unsigned j=0;j<21;j++) NEED(wr(b,(uint16_t)(0x20a7u+j),bytes[j]));
+            NEED(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
+            c.pc+=7; n=143;
+        } else if (c.pc==base+7u) {
+            c.a=c.y; nz(&c,c.a); ++c.pc; n=2;
+        } else {
+            c.pc=(uint16_t)(s->outline_end[9]|((unsigned)s->outline_end[10]<<8)); n=4;
+        }
+    } else if ((c.pc>= (s->display_pc==0x4222u ? 0xbabfu : 0xbb42u) &&
+               c.pc< (s->display_pc==0x4222u ? 0xbabfu : 0xbb42u)+38u) ||
+              (c.pc>= (s->display_pc==0x4222u ? 0xbb5du : 0xbbe0u) &&
+               c.pc< (s->display_pc==0x4222u ? 0xbb5du : 0xbbe0u)+33u)) {
+        bool jp=s->display_pc==0x4222u;
+        uint16_t horizontal=jp?0xbabf:0xbb42, vertical=jp?0xbb5d:0xbbe0;
+        bool vert=c.pc>=vertical && c.pc<vertical+33u;
+        uint16_t base=vert?vertical:horizontal;
+        const uint8_t *code=vert?s->vertical:s->horizontal;
+        size_t size=vert?sizeof s->vertical:sizeof s->horizontal;
+        NEED(b->mpr[5]==0x70 && matches(b,base,code,size));
+        unsigned off=c.pc-base;
+        unsigned accum=vert?0xb8u:0xb9u, count=vert?0xbau:0xbbu;
+        if (off==0 || off==2 || off==4) {
+            uint8_t dst=off==0?0xbbu:off==2?0xbau:(uint8_t)accum;
+            NEED(wr(b,(uint16_t)(0x2000u|dst),off==0?c.x:off==2?c.y:c.a));
+            c.pc+=2; n=4;
+        } else if (off==6) {
+            NEED(call(b,&c,jp?0xb8df:0xb962)); n=7;
+        } else if (!vert && off==9) {
+            NEED(rd(b,0x20ba,&c.a)); nz(&c,c.a); c.pc+=2; n=4;
+        } else if (!vert && off==11) {
+            c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+            nz(&c,c.a); ++c.pc; n=2;
+        } else if (!vert && off==12) {
+            NEED(wr(b,0x20ba,c.a)); c.pc+=2; n=4;
+        } else if ((!vert && off==14) || (vert && off==9) ||
+                   (!vert && off==32) || (vert && off==27)) {
+            bool jsr=(!vert && off==32) || (vert && off==27);
+            uint16_t dest=jsr?(uint16_t)(code[off+1]|(unsigned)code[off+2]<<8):
+                (uint16_t)(c.pc+2u+(int8_t)code[off+1]);
+            if (jsr) { NEED(call(b,&c,dest)); n=7; }
+            else {
+                uint16_t ret=(uint16_t)(c.pc+1u);
+                NEED(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+                c.pc=dest; n=8;
+            }
+            /* Both the surface preparation and drawing body are owned here. */
+            (void)dest;
+        } else {
+            unsigned k=off-(vert?11u:16u);
+            switch (k) {
+            case 0: NEED(rd(b,(uint16_t)(0x2000u|accum),&c.a));
+                nz(&c,c.a); c.pc+=2; n=4; break;
+            case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+            case 3: case 6: {
+                uint8_t operand;
+                if (k==3) NEED(rd(b,(uint16_t)(0x2000u|count),&operand));
+                else operand=8;
+                uint8_t rhs=k==3?operand:(uint8_t)~operand;
+                unsigned sum=(unsigned)c.a+rhs+(c.p&1u);
+                uint8_t value=(uint8_t)sum;
+                c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+                    ((~(c.a^rhs)&(c.a^value)&0x80u)?0x40u:0u));
+                c.a=value; nz(&c,c.a); c.pc+=2; n=4; break;
+            }
+            case 5: c.p|=1u; ++c.pc; n=2; break;
+            case 8: case 10: {
+                bool take=k==8 ? !(c.p&1u) : !!(c.p&2u);
+                c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)code[off+1]:0));
+                n=take?4:2; break;
+            }
+            case 12: NEED(wr(b,(uint16_t)(0x2000u|accum),c.a)); c.pc+=2; n=4; break;
+            case 14: NEED(wr(b,(uint16_t)(0x2000u|count),0)); c.pc+=2; n=4; break;
+            case 19: c.pc=(uint16_t)(c.pc+2u+(int8_t)code[off+1]); n=4; break;
+            case 21: {
+                NEED(pop(b,&c,&lo) && pop(b,&c,&hi));
+                uint16_t ret=(uint16_t)((unsigned)hi<<8|lo);
+                uint16_t rec=jp?0xba74:0xbaf7;
+                NEED(vert ? ret==(uint16_t)(rec+45u) :
+                    (ret==(uint16_t)(rec+17u) || ret==(uint16_t)(rec+31u)));
+                c.pc=(uint16_t)(ret+1u); n=7; break;
+            }
+            default: return THERON_NATIVE_MAIN_INVALID;
+            }
+        }
+    } else if (c.pc>= (s->display_pc==0x4222u ? 0xb8dfu : 0xb962u) &&
+               c.pc< (s->display_pc==0x4222u ? 0xb8dfu : 0xb962u)+65u) {
+        bool jp=s->display_pc==0x4222u;
+        uint16_t base=jp?0xb8df:0xb962;
+        NEED(b->mpr[5]==0x70 && matches(b,base,s->surface_address,sizeof s->surface_address));
+        unsigned off=c.pc-base;
+        switch (off) {
+        case 0: {
+            NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
+                 rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi));
+            uint16_t ret=(uint16_t)((unsigned)hi<<8|lo);
+            NEED(ret==(jp?0xbac7:0xbb4a) || ret==(jp?0xbb65:0xbbe8));
+            NEED(rd(b,0x20b6,&c.x)); nz(&c,c.x); c.pc+=2; n=4; break;
+        }
+        case 2: case 7: {
+            uint16_t addr=(uint16_t)(s->surface_address[off+1]|
+                (unsigned)s->surface_address[off+2]<<8);
+            NEED(rd(b,(uint16_t)(addr+c.x),&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+        }
+        case 5: case 10: NEED(wr(b,(uint16_t)(0x2000u|s->surface_address[off+1]),c.a));
+            c.pc+=2; n=4; break;
+        case 12: case 32:
+            NEED(rd(b,(uint16_t)(0x2000u|s->surface_address[off+1]),&c.a));
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 14: case 15: case 16: case 34: case 35: case 36:
+            c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); ++c.pc; n=2; break;
+        case 17: case 37: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+        case 18: case 23: case 38: case 43: {
+            bool take=off==18 || off==38 ? !!(c.p&2u) : !(c.p&2u);
+            c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)s->surface_address[off+1]:0));
+            n=take?4:2; break;
+        }
+        case 20: case 40: {
+            uint16_t ret=(uint16_t)(c.pc+1u);
+            NEED(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+            c.pc=(uint16_t)(c.pc+2u+(int8_t)s->surface_address[off+1]); n=8; break;
+        }
+        case 22: case 42: --c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 25: case 45: {
+            /* TII increments both addresses, including when source and destination overlap. */
+            uint16_t src=off==25?0x20aa:0x20b4, dst=off==25?0x20b4:0x20aa;
+            NEED(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
+            for (unsigned j=0;j<2;j++) {
+                NEED(rd(b,(uint16_t)(src+j),&v) && wr(b,(uint16_t)(dst+j),v));
+            }
+            NEED(pop(b,&c,&c.x) && pop(b,&c,&c.a) && pop(b,&c,&c.y));
+            c.pc+=7; n=29; break;
+        }
+        case 52: case 58: NEED(rd(b,(uint16_t)(0x2000u|s->surface_address[off+1]),&c.a));
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 54: case 60: c.a&=s->surface_address[off+1]; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 56: case 62: NEED(wr(b,(uint16_t)(0x2000u|s->surface_address[off+1]),c.a));
+            c.pc+=2; n=4; break;
+        case 64: NEED(pop(b,&c,&lo) && pop(b,&c,&hi));
+            c.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u); n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>= (s->display_pc==0x4222u ? 0xb8a9u : 0xb92cu) &&
+               c.pc< (s->display_pc==0x4222u ? 0xb8a9u : 0xb92cu)+26u) {
+        bool jp=s->display_pc==0x4222u;
+        uint16_t base=jp?0xb8a9:0xb92c;
+        NEED(b->mpr[5]==0x70 && matches(b,base,s->surface_ops,sizeof s->surface_ops));
+        unsigned off=c.pc-base;
+        if (off==0 || off==14) {
+            NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
+                 rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi));
+            uint16_t ret=(uint16_t)((unsigned)hi<<8|lo);
+            uint16_t surface=jp?0xb8df:0xb962;
+            NEED(off==0 ? (ret==(uint16_t)(surface+21u) ||
+                           ret==(jp?0xbb7a:0xbbfd)) :
+                          (ret==(uint16_t)(surface+41u) ||
+                           ret==(jp?0xbae1:0xbb64)));
+        }
+        switch (off) {
+        case 0: case 7: case 14: NEED(rd(b,(uint16_t)(0x2000u|s->surface_ops[off+1]),&c.a));
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 2: case 16: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 3: case 9: case 17: {
+            uint8_t rhs=0;
+            if (off==17) rhs=s->surface_ops[off+1];
+            else NEED(rd(b,(uint16_t)(0x2000u|s->surface_ops[off+1]),&rhs));
+            unsigned sum=(unsigned)c.a+rhs+(c.p&1u);
+            uint8_t value=(uint8_t)sum;
+            c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+                ((~(c.a^rhs)&(c.a^value)&0x80u)?0x40u:0u));
+            c.a=value; nz(&c,c.a); c.pc+=2; n=off==17?2:4; break;
+        }
+        case 5: case 11: case 19: NEED(wr(b,(uint16_t)(0x2000u|s->surface_ops[off+1]),c.a));
+            c.pc+=2; n=4; break;
+        case 13: case 25: NEED(pop(b,&c,&lo) && pop(b,&c,&hi));
+            c.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u); n=7; break;
+        case 21: c.pc+=(c.p&1u)?2u:4u; n=(c.p&1u)?2:4; break;
+        case 23: NEED(rd(b,(uint16_t)(0x2000u|s->surface_ops[off+1]),&v));
+            ++v; nz(&c,v); NEED(wr(b,(uint16_t)(0x2000u|s->surface_ops[off+1]),v));
+            c.pc+=2; n=6; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>= (s->display_pc==0x4222u ? 0xba74u : 0xbaf7u) &&
+               c.pc< (s->display_pc==0x4222u ? 0xbaa2u : 0xbb25u)) {
+        uint16_t base=s->display_pc==0x4222u ? 0xba74u : 0xbaf7u;
+        NEED(b->mpr[5]==0x70 && matches(b,base,s->outline_record,sizeof s->outline_record));
+        unsigned off=c.pc-base;
+        switch (off) {
+        case 0: case 18: case 24: case 32: NEED(rd(b,(uint16_t)(0x2000u|s->outline_record[off+1]),&c.a));
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 2: case 20: {
+            NEED(rd(b,(uint16_t)(0x2000u|s->outline_record[off+1]),&v));
+            uint8_t diff=(uint8_t)(c.a-v);
+            c.p=(uint8_t)((c.p&~1u)|(c.a>=v ? 1u : 0u)); nz(&c,diff);
+            c.pc+=2; n=4; break;
+        }
+        case 4: case 22: {
+            bool take=!!(c.p&2u);
+            c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)s->outline_record[off+1]:0));
+            n=take?4:2; break;
+        }
+        case 6: case 34: c.p|=1u; ++c.pc; n=2; break;
+        case 7: case 35: {
+            NEED(rd(b,(uint16_t)(0x2000u|s->outline_record[off+1]),&v));
+            unsigned sum=(unsigned)c.a+(uint8_t)~v+(c.p&1u);
+            uint8_t r=(uint8_t)sum;
+            c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+                (((c.a^v)&(c.a^r)&0x80u)?0x40u:0u));
+            c.a=r; nz(&c,r); c.pc+=2; n=4; break;
+        }
+        case 9: ++c.a; nz(&c,c.a); ++c.pc; n=2; break;
+        case 10: case 37: NEED(wr(b,(uint16_t)(0x2000u|s->outline_record[off+1]),c.a));
+            c.pc+=2; n=4; break;
+        case 12: case 26: case 39:
+            NEED(rd(b,(uint16_t)(0x2000u|s->outline_record[off+1]),&c.x));
+            nz(&c,c.x); c.pc+=2; n=4; break;
+        case 14: case 28: case 41:
+            NEED(rd(b,(uint16_t)(0x2000u|s->outline_record[off+1]),&c.y));
+            nz(&c,c.y); c.pc+=2; n=4; break;
+        case 16: case 30: {
+            uint16_t ret=(uint16_t)(c.pc+1u);
+            uint16_t dest=(uint16_t)(c.pc+2u+(int8_t)s->outline_record[off+1]);
+            NEED(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+            c.pc=dest; n=8; break;
+        }
+        case 43: NEED(call(b,&c,(uint16_t)(s->outline_record[44]|
+                    ((unsigned)s->outline_record[45]<<8))));
+            n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>= (s->display_pc==0x4222u ? 0x59a3u : 0x59a5u) &&
+               c.pc< (s->display_pc==0x4222u ? 0x59b9u : 0x59bbu)) {
+        uint16_t base=s->display_pc==0x4222u ? 0x59a3u : 0x59a5u;
+        NEED(b->mpr[2]==0x68 && b->mpr[5]==0x70 &&
+             matches(b,base,s->outline_dispatch,sizeof s->outline_dispatch));
+        switch (c.pc-base) {
+        case 0: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 1: {
+            NEED(rd(b,0x2001,&v));
+            unsigned sum=c.a+v+(c.p&1u); uint8_t r=(uint8_t)sum;
+            c.p=(uint8_t)((c.p&~0x41u)|(sum>255u ? 1u : 0u)|
+                ((~(c.a^v)&(c.a^r)&0x80u) ? 0x40u : 0u));
+            c.a=r; nz(&c,r); c.pc+=2; n=4; break;
+        }
+        case 3: NEED(wr(b,0x2003,c.a)); c.pc+=2; n=4; break;
+        case 5: c.pc+=(c.p&1u)?2u:4u; n=(c.p&1u)?2:4; break;
+        case 7: NEED(rd(b,0x2002,&v)); ++v; NEED(wr(b,0x2002,v));
+            nz(&c,v); c.pc+=2; n=6; break;
+        case 9: NEED(rd(b,0x2002,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
+        case 11: NEED(wr(b,0x2004,c.a)); c.pc+=2; n=4; break;
+        case 13: case 16: NEED(pop(b,&c,&c.a)); nz(&c,c.a); ++c.pc; n=4; break;
+        case 14: NEED(wr(b,0x2001,c.a)); c.pc+=2; n=4; break;
+        case 17: NEED(wr(b,0x2002,c.a)); c.pc+=2; n=4; break;
+        case 19: NEED(rd(b,0x2003,&lo) && rd(b,0x2004,&hi));
+            c.pc=(uint16_t)(lo|((unsigned)hi<<8)); n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>= (s->display_pc==0x4222u ? 0xb8c3u : 0xb946u) &&
+               c.pc< (s->display_pc==0x4222u ? 0xb8dfu : 0xb962u)) {
+        uint16_t base=s->display_pc==0x4222u ? 0xb8c3u : 0xb946u;
+        uint16_t ret=s->display_pc==0x4222u ? 0xba73u : 0xbaf6u;
+        NEED(b->mpr[5]==0x70 && matches(b,base,s->surface_helper,sizeof s->surface_helper));
+        NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
+             rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) &&
+             (uint16_t)(lo|((unsigned)hi<<8))==ret);
+        switch (c.pc-base) {
+        case 0: NEED(rd(b,0x2007,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
+        case 2: case 3: case 4:
+        case 13: case 16: case 19: case 22:
+            c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1; nz(&c,c.a);
+            ++c.pc; n=2; break;
+        case 5: NEED(wr(b,0x20b6,c.a)); c.pc+=2; n=4; break;
+        case 7: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+        case 8:
+            NEED(rd(b,(uint16_t)(((s->surface_helper[10]<<8)|
+                 s->surface_helper[9])+c.x),&c.a));
+            nz(&c,c.a); c.pc+=3; n=5; break;
+        case 11: NEED(wr(b,0x20b3,0)); c.pc+=2; n=4; break;
+        case 14: case 17: case 20: case 23: {
+            NEED(rd(b,0x20b3,&v));
+            uint8_t next=(uint8_t)((v<<1)|(c.p&1u));
+            c.p=(uint8_t)((c.p&~1u)|(v>>7)); nz(&c,next);
+            NEED(wr(b,0x20b3,next)); c.pc+=2; n=6; break;
+        }
+        case 25: NEED(wr(b,0x20b2,c.a)); c.pc+=2; n=4; break;
+        case 27: NEED(pop(b,&c,&lo) && pop(b,&c,&hi));
+            c.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u); n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>= (s->display_pc==0x4222u ? 0xba56u : 0xbad9u) &&
+               c.pc< (s->display_pc==0x4222u ? 0xba74u : 0xbaf7u)) {
+        uint16_t base=s->display_pc==0x4222u ? 0xba56u : 0xbad9u;
+        uint16_t outer=s->display_pc==0x4222u ? 0x4dd2u : 0x4dd1u;
+        NEED(b->mpr[5]==0x70 && matches(b,base,s->outline_reader,sizeof s->outline_reader));
+        NEED(rd(b,0x2001,&lo) && rd(b,0x2002,&hi) &&
+             (uint16_t)(lo|((unsigned)hi<<8))==outer);
+        unsigned off=c.pc-base;
+        switch(off) {
+        case 0: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
+        case 2: case 11: case 16: case 21:
+            NEED(rd(b,(uint16_t)(outer+c.y),&c.a));
+            nz(&c,c.a); c.pc+=2; n=7; break;
+        case 4: case 13: case 18: case 23: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 5: {
+            uint8_t d=(uint8_t)(c.a-0xffu);
+            c.p=(uint8_t)((c.p&~1u)|(c.a==0xffu ? 1u : 0u));
+            nz(&c,d); c.pc+=2; n=2; break;
+        }
+        case 7: c.pc=(uint16_t)(base+9u+((c.p&2u)?0x55u:0u));
+            n=(c.p&2u)?4:2; break;
+        case 9: case 14: case 19: case 24: {
+            static const uint8_t dst[]={0xb1,0xaf,0xb0,0xae};
+            unsigned j=off==9?0u:off==14?1u:off==19?2u:3u;
+            NEED(wr(b,(uint16_t)(0x2000u|dst[j]),c.a)); c.pc+=2; n=4; break;
+        }
+        case 26: NEED(push(b,&c,c.y)); ++c.pc; n=3; break;
+        case 27: NEED(call(b,&c,(uint16_t)(s->outline_reader[28]|
+                    ((unsigned)s->outline_reader[29]<<8))));
+            n=7; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
+    } else if (c.pc>=0x407au && c.pc<=0x4084u) {
+        NEED(matches(b,0x407a,s->present_next,sizeof s->present_next));
+        switch (c.pc) {
+        case 0x407a: case 0x4084:
+            NEED(call(b,&c,s->display_pc==0x4222u ? 0x45dd : 0x45e3));
+            n=7; result=THERON_NATIVE_MAIN_CALL; break;
+        case 0x407f:
+            NEED(rd(b,(uint16_t)(0x2d00u|s->present_next[6]),&c.a));
+            nz(&c,c.a); c.pc+=3; n=5; break;
+        case 0x4082:
+            c.pc=(c.p&2u) ? 0x4089 : 0x4084;
+            n=(c.p&2u) ? 4 : 2; break;
+        default: return THERON_NATIVE_MAIN_INVALID;
+        }
     } else switch (c.pc) {
     case 0x4050: NEED(call(b,&c,s->wait_pc)); n=7; break;
     case 0x4053: NEED(wr(b,0x28b7,0)); c.pc+=3; n=5; break;
     case 0x4056: NEED(rd(b,0x2044,&c.x)); nz(&c,c.x); c.pc+=2; n=4; break;
     case 0x4058: c.pc=(c.p&0x80u) ? 0x4064 : 0x405a; n=(c.p&0x80u) ? 4 : 2; break;
     case 0x405a: NEED(call(b,&c,main_target(s,0x405a))); n=7; result=THERON_NATIVE_MAIN_CALL; break;
-    case 0x405d: NEED(call(b,&c,main_target(s,0x405d))); n=7; result=THERON_NATIVE_MAIN_CALL; break;
+    case 0x405d: NEED(main_target(s,0x405d)==prefix);
+        NEED(call(b,&c,(uint16_t)prefix)); n=7; break;
     case 0x4060: c.a=0xff; nz(&c,c.a); c.pc+=2; n=2; break;
     case 0x4062: NEED(wr(b,0x2044,c.a)); c.pc+=2; n=4; break;
     case 0x4064: NEED(call(b,&c,main_target(s,0x4064))); n=7; result=THERON_NATIVE_MAIN_CALL; break;
@@ -168,7 +1157,11 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
         nz(&c,c.a); c.pc+=3; n=5; break;
     case 0x4072: c.pc=(c.p&2u) ? 0x4074 : 0x4077; n=(c.p&2u) ? 2 : 4; break;
     case 0x4074: NEED(call(b,&c,s->display_pc)); n=7; break;
-    case 0x4077: NEED(call(b,&c,main_target(s,0x4077))); n=7; result=THERON_NATIVE_MAIN_CALL; break;
+    case 0x4077: {
+        uint16_t target=main_target(s,0x4077);
+        NEED(target==(s->display_pc==0x4222u ? 0x4dbdu : 0x4dbcu));
+        NEED(call(b,&c,target)); n=7; break;
+    }
     default: return THERON_NATIVE_MAIN_INVALID;
     }
 #undef NEED

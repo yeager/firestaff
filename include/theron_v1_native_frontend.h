@@ -71,6 +71,9 @@ bool theron_v1_native_frontend_game_started(const TheronV1NativeFrontend *);
  * Mouse deltas are accumulated by the live serial port. Unfocused samples
  * release buttons and discard incoming motion. */
 bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *,uint8_t held,bool focused);
+/* Log changes to the nibbles actually sampled by the guest standard port.
+ * The diagnostic is disabled by default and has no effect on input. */
+void theron_v1_native_frontend_debug_input(TheronV1NativeFrontend *,bool enabled);
 /* Retain a non-repeating host key make until the corresponding standard-pad
  * nibble is read. Held state is still published separately by pad().
  * Returns false for a physical mouse or before the standard pad attaches. */
@@ -89,10 +92,16 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *,int x,int y,
  * Returns false when this session does not own standard-pad pointer input. */
 bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *,int x,int y,
     bool right,bool down,bool focused);
+/* Returns false for the standard-pad configuration. */
+bool theron_v1_native_frontend_mouse_button(TheronV1NativeFrontend *,
+    bool right,bool down,bool focused);
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *,int16_t dx,int16_t dy,
     uint8_t buttons,bool focused);
 /* Mix scheduled stereo into an existing interleaved S16 host buffer. */
 size_t theron_v1_native_frontend_mix(TheronV1NativeFrontend *,int16_t *,size_t frames);
+/* Last complete backup-latch transaction, never an in-progress write. */
+bool theron_v1_native_frontend_committed_bram(const TheronV1NativeFrontend *,
+    uint8_t *out,size_t size);
 /* Number of live guest PSG writes observed since power-on. */
 uint64_t theron_v1_native_frontend_psg_writes(const TheronV1NativeFrontend *);
 uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);
@@ -101,6 +110,15 @@ uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);
  * when non-null. No bus reads or clock advances are performed. */
 bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *,
     TheronV1NativeSnapshot *);
+/* Copy up to 16 live stack bytes after SP for debugger diagnostics. Only
+ * mapped main RAM is read. Failure leaves the output unchanged. */
+bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *,
+    uint8_t *bytes,size_t count);
+/* Borrow the last complete active raster before display projection.
+ * The pixels remain valid until the next frame is advanced or the owner closes.
+ * Returns false when the latest scanout was suppressed or unavailable. */
+bool theron_v1_native_frontend_debug_active_raster(const TheronV1NativeFrontend *,
+    const uint32_t **pixels,size_t *stride,unsigned *width,unsigned *height);
 /* Live logical CPU address, including after a boundary or failed step. */
 uint16_t theron_v1_native_frontend_pc(const TheronV1NativeFrontend *);
 void theron_v1_native_frontend_close(TheronV1NativeFrontend *);

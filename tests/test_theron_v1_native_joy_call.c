@@ -22,7 +22,7 @@ int main(void)
     uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x84,0x85,0x86,0};
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
-    static const uint16_t returns[]={0x40d1,0x6e43,0x5d37,0x5cb5,0x7569,0x7567,0x7578,0x7576,0x7587,0x7585};
+    static const uint16_t returns[]={0x40d1,0x6e43,0x5d37,0x5cb5,0x7569,0x7567,0x7578,0x7576,0x7587,0x7585,0x5049,0x5042};
     for (unsigned i=0;i<sizeof returns/sizeof returns[0];i++) {
         theron_v1_scene_physical_pad_bind(&pad,8,NULL,NULL,NULL);
         memset(ram,0,sizeof ram);

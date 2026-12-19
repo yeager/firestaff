@@ -81,7 +81,14 @@ int main(int argc,char **argv)
     assert(theron_v1_host_audio_clock_advance(&clock,900,1,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
     assert(used==900 && drive.now==900);
     TheronV1SceneColdMappedBus bus={0};
-    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,true));
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    uint8_t committed[THERON_COLD_BUS_BACKUP_BYTES];
+    assert(theron_v1_scene_cold_bus_track_backup(&bus,committed,sizeof committed));
+    assert(theron_v1_scene_cold_bus_set_backup(&bus,true));
+    assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&bus,0x8008,backup[0]));
+    assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,mpr[4]));
+    assert(bus.backup_dirty && committed[8]==0 && backup[8]==backup[0]);
     /* A pending ADPCM write crosses the clock handoff. */
     assert(theron_v1_adpcm_dma_write(&dma,0x0a,line.master.elapsed_master,0x5a));
     TheronV1NativeColdStage2 *out=calloc(1,sizeof *out); assert(out);
@@ -96,6 +103,10 @@ int main(int argc,char **argv)
     assert(theron_v1_native_stage2_handoff(out,p,&bus,&cpu,&storage,&pad,&clock,&vce,&control,speed,NULL,THERON_CPU_CLOCK_HIGH));
     assert(!line.bound && clock.faulted && out->runtime.line.master.elapsed_master==900);
     assert(out->runtime.line.cd==&drive && out->runtime.host.bus.backup_enabled);
+    assert(out->runtime.host.bus.backup_committed==committed &&
+        out->runtime.host.bus.backup_dirty);
+    assert(theron_v1_scene_cold_bus_set_backup(&out->runtime.host.bus,false));
+    assert(!out->runtime.host.bus.backup_dirty && committed[8]==backup[0]);
     assert(out->runtime.line.timer==&timer && out->runtime.line.adpcm_dma==&dma);
     assert(out->runtime.pad_attached && out->runtime.pad.held==0 && out->runtime.pad.select==3);
     uint8_t mouse_value=0;

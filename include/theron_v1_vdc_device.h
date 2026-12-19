@@ -40,6 +40,9 @@ bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
 bool theron_v1_vdc_device_read_vrr(Theron_V1_VdcDevice *device,
                                     uint8_t port, uint8_t *value);
 Theron_V1_VdcDmaStep theron_v1_vdc_device_dma_cycle(Theron_V1_VdcDevice *device);
+/* Drain a pending VRAM DMA before a mapped CPU VWR commit, as PCE Fast does.
+ * Returns false if a DMA read requires unavailable or unmapped VRAM. */
+bool theron_v1_vdc_device_finish_dma(Theron_V1_VdcDevice *device);
 Theron_V1_VdcSatResult theron_v1_vdc_device_vblank(Theron_V1_VdcDevice *device);
 void theron_v1_vdc_device_scanline_end(Theron_V1_VdcDevice *device);
 

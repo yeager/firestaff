@@ -1,3 +1,10 @@
+## 2026-12-19 — finish the native cold path and play verification
+
+Original JP and US cold replays reach the regional callback after $4653.
+Continue the selector and callback paths with their source-defined caller
+frames. Verify dungeon scanout, movement, keyboard and mouse controls, and
+save and restore through the native frontend on original media.
+
 ## 2026-12-18 — continue the regional service and idle return
 
 Continue after JP $5097 / US $5085 and the idle $4409 handoff.
@@ -3672,6 +3679,48 @@ The original live frontend still needs a verified dungeon handoff.
 Continue the source-owned stage path after $355E and verify dungeon scanout
 and interactive keyboard and mouse play with original media.
 
-Continue the stage body after $3BAD and the direction-render divide helper
-at regional $5A74/$5A76. Verify native dungeon scanout and interactive play
-with original media.
+Continue after the mapped return at $3142 and verify native dungeon scanout and
+interactive play with original media.
+
+## 2026-12-18 — connect direction command successors
+
+Connect the $D3B0 callee and far trampoline to the source-qualified command
+instructions. Verify a native cold-start path and compare movement and
+no-input runs against the original game.
+
+## 2026-12-18 — continue after the direct-pad wait
+
+Continue the source-owned path after JP $755C / US $755A and verify
+native dungeon entry and interactive keyboard and mouse movement.
+
+## 2026-12-18 — continue the command transfer return
+
+Connect the $CD8F and $C23F successors and the $5332/$5337 callee to
+source-owned gameplay. Verify the $CD87 mapping and movement from a native
+cold start against the original game.
+
+## 2026-12-18 — continue the world graphics call
+
+Continue after the world-choice saved-pointer restoration and verify the native
+dungeon view and movement from keyboard and mouse.
+
+## 2026-12-18 — continue the cold main initializer
+
+Trace the remaining main-gate calls and far-call continuations from a native
+cold start through dungeon scanout and interactive movement.
+
+Continue the outline drawing bodies and the $59A3/$59A5 indirect destination.
+Trace the $C7BF/$C804 far returns and $C852 scene dispatch.
+Verify their actual cold-start reachability and native dungeon scanout.
+
+## 2026-12-19 — continue visibility and presentation
+
+Connect the non-sentinel $C79F continuation, $C7D4 scene dispatch and
+$BA4A/$BACD outline call. Verify native dungeon entry and keyboard and mouse
+movement from a cold start against the original media.
+
+Supply authenticated US CloneCD metadata for record-path and idle tests.
+Use the authentic JP archive or original CUE and tracks for CDDA and
+subchannel timing. The legacy projected CUE has different track positions.
+Continue the remaining external drawing targets and verify cold dungeon
+entry and interactive keyboard and mouse movement.

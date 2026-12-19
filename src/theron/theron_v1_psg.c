@@ -59,7 +59,7 @@ static const double attenuation[32]={
 };
 static int sample_channel(const TheronV1PsgChannel *c)
 {
-    if (c->noise_control&0x80u) return c->noise_out ? 15 : -16;
+    if (c->noise_control&c->control&0x80u) return c->noise_out ? 15 : -16;
     if (c->control&0x40u) return (int)c->dda_sample-16;
     return (int)c->wave[c->phase]-16;
 }
@@ -92,7 +92,9 @@ bool theron_v1_psg_write(TheronV1Psg *p,uint16_t offset,uint8_t v)
     case 5: if (c) c->balance=v; break;
     case 6:
         if (c) {
-            if (c->control&0x40u) c->dda_sample=v&31u;
+            if (c->control&0x40u) {
+                if (c->control&0x80u) c->dda_sample=v&31u;
+            }
             else {
                 c->wave[c->write_index]=v&31u;
                 c->write_index=(c->write_index+1u)&31u;
@@ -181,7 +183,10 @@ void theron_v1_psg_sample(const TheronV1Psg *p,int16_t *left,int16_t *right)
     double l=0,r=0;
     if (p) for (unsigned i=0;i<6;i++) {
         const TheronV1PsgChannel *c=&p->channel[i];
-        if (!(c->control&0x80u)) continue;
+        /* PCE Fast RecalcUOFunc selects silence only when both the
+         * channel-enable and DDA bits are clear. DDA can remain audible
+         * with bit 7 clear, and noise then does not override its latch. */
+        if (!(c->control&0xc0u)) continue;
         unsigned vol=31u-(c->control&31u);
         unsigned al=vol+31u-balance_scale[c->balance>>4]+31u-balance_scale[p->balance>>4];
         unsigned ar=vol+31u-balance_scale[c->balance&15u]+31u-balance_scale[p->balance&15u];

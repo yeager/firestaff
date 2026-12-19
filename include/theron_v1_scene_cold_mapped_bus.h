@@ -42,6 +42,9 @@ typedef struct {
     bool backup_enabled, bound;
     TheronV1ColdMemoryValidity *validity;
     const TheronV1JpFontAsset *jp_font;
+    /* Optional host-owned snapshot, updated when the backup latch closes. */
+    uint8_t *backup_committed;
+    bool backup_dirty;
 } TheronV1SceneColdMappedBus;
 
 /* Bind caller-owned live storage and an explicit MPR state. No memory is reset.
@@ -52,6 +55,10 @@ bool theron_v1_scene_cold_bus_bind(TheronV1SceneColdMappedBus *bus,
     const TheronV1SceneColdBusStorage *storage, const uint8_t mpr[8], bool backup_enabled);
 bool theron_v1_scene_cold_bus_set_mpr(TheronV1SceneColdMappedBus *bus,
     unsigned page, uint8_t bank);
+/* Initialize a separate persistent snapshot from the current physical
+ * backing. Its storage must outlive the bus and any stage-two handoff. */
+bool theron_v1_scene_cold_bus_track_backup(TheronV1SceneColdMappedBus *,
+    uint8_t *snapshot,size_t size);
 /* The CD I/O owner calls this when its backup-RAM latch changes. */
 bool theron_v1_scene_cold_bus_set_backup(TheronV1SceneColdMappedBus *bus, bool enabled);
 bool theron_v1_scene_cold_bus_read(TheronV1SceneColdMappedBus *bus,

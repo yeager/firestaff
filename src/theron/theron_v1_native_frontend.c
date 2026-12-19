@@ -5,6 +5,7 @@
 #include "theron_v1_host_physical_pad.h"
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_track02.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -24,6 +25,7 @@ struct TheronV1NativeFrontend {
     TheronV1AdpcmSchedule audio;
     TheronV1Psg psg;
     TheronV1SceneColdBusStorage storage;
+    uint8_t committed_backup[THERON_COLD_BUS_BACKUP_BYTES];
     PsgEvent *psg_events;
     unsigned psg_head,psg_count;
     uint64_t psg_clock,sample_tick,sample_fraction,psg_writes;
@@ -45,6 +47,8 @@ struct TheronV1NativeFrontend {
     uint8_t control,key_pending;
     TheronV1HostPointerPad pointer;
     bool mouse,frame,scan,boundary,failed,pointer_seen;
+    bool debug_input,debug_nibble_seen[2];
+    uint8_t debug_nibble[2];
     enum { POINTER_BUTTON_IDLE, POINTER_BUTTON_DIRECT, POINTER_BUTTON_STEER,
         POINTER_BUTTON_BLOCKED } pointer_button_mode;
     int pointer_x,pointer_y;
@@ -167,6 +171,8 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
         !theron_v1_adpcm_schedule_init(&s->audio,c->audio_rate) ||
         !theron_v1_native_power_on_bind(&s->power,&storage,&s->cd,&s->display,
             &s->vce,&s->control,&s->audio,scan_event,s) ||
+        !theron_v1_scene_cold_bus_track_backup(&s->power.bus,
+            s->committed_backup,sizeof s->committed_backup) ||
         !theron_v1_native_power_on_attach_timer(&s->power,&s->timer) ||
         !theron_v1_native_power_machine_bind(&s->machine,&s->power) ||
         (c->direct_start && !theron_v1_native_power_machine_enable_direct_start(&s->machine)))
@@ -202,7 +208,7 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
         theron_v1_host_pointer_pad_release(&s->pointer);
         if (p && p->mouse_clock)
-            (void)theron_v1_scene_physical_pad_mouse_update(p,0,0,0);
+            (void)theron_v1_scene_physical_pad_mouse_button(p,1u,false,false);
     }
     if (p && !s->bridge && s->machine.direct_start_phase==1) {
         if (!focused) held=0;
@@ -280,7 +286,8 @@ static uint8_t sample_pointer_pad_at(TheronV1NativeFrontend *s,uint8_t held,
         return held;
     }
     return theron_v1_host_pointer_pad_sample(&s->pointer,cursor,
-        s->viewport->fb.w,s->viewport->fb.h,held);
+        s->viewport->native_projection.width ? s->viewport->native_projection.active_width : s->viewport->fb.w,
+        s->viewport->native_projection.width ? s->viewport->native_projection.active_height : s->viewport->fb.h,held);
 }
 
 /* Deliver a short host click after the source cursor arrives. Consume it
@@ -327,15 +334,43 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
     TheronV1ScenePhysicalPad *port=pad(s);
     bool buttons=port && !(port->select&1u);
     uint8_t value=sample_pointer_pad_read(s,(uint8_t)(held|s->key_pending),cursor,buttons);
+    if (s->debug_input) {
+        unsigned kind=buttons ? 0u : 1u;
+        uint8_t nibble=buttons ? value&15u : value>>4u;
+        if (!s->debug_nibble_seen[kind] || s->debug_nibble[kind]!=nibble) {
+            fprintf(stderr,"firestaff: theron-native-pad master=%llu nibble=%s held=%02x port=%x\n",
+                (unsigned long long)theron_v1_native_frontend_master(s),
+                buttons ? "buttons" : "directions",(unsigned)value,(unsigned)(nibble^15u));
+            s->debug_nibble_seen[kind]=true;
+            s->debug_nibble[kind]=nibble;
+        }
+    }
     /* Each nibble is consumed only by its actual physical-port read. */
     if (port) s->key_pending&=(uint8_t)~(buttons ? 0x0fu : 0xf0u);
     return value;
+}
+
+void theron_v1_native_frontend_debug_input(TheronV1NativeFrontend *s,bool enabled)
+{
+    if (!s || s->debug_input==enabled) return;
+    s->debug_input=enabled;
+    s->debug_nibble_seen[0]=s->debug_nibble_seen[1]=false;
 }
 
 void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     bool left,bool right,bool focused)
 {
     if (!s) return;
+    /* The host supplies coordinates normalized over the presented image.
+     * Convert back to the active raster before the pad adapter steers. */
+    if (s->viewport && s->viewport->native_projection.width &&
+        x>=0 && x<320 && y>=0 && y<200) {
+        const Theron_V1_Viewport *v=s->viewport;
+        if (!theron_v1_host_pointer_unproject(x,y,v->native_projection.width,
+            v->native_projection.height,v->native_projection.x,v->native_projection.y,
+            v->native_projection.active_width,v->native_projection.active_height,&x,&y))
+            x=y=-1;
+    }
     if (!focused || !s->bridge || s->mouse || x<0 || y<0 || x>=320 || y>=200) {
         theron_v1_host_pointer_pad_release(&s->pointer);
         s->pointer_seen=false; s->pointer_pending=0;
@@ -357,16 +392,19 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     if (s->pointer_button_mode!=POINTER_BUTTON_BLOCKED) {
         if (left && (!s->pointer_seen || !s->pointer_left)) s->pointer_pending|=THERON_PAD_I;
         if (right && (!s->pointer_seen || !s->pointer_right)) s->pointer_pending|=THERON_PAD_II;
-        /* A button pressed after a held direction starts a chord too.
-         * Retain both parts until the corresponding pad nibbles are read. */
-        if ((left && (!s->pointer_seen || !s->pointer_left)) ||
-            (right && (!s->pointer_seen || !s->pointer_right))) {
-            uint8_t directions=0;
-            for (unsigned i=0;i<32;i++) directions|=s->direction_keys[i].bits;
-            if (directions&0xf0u)
-                s->key_pending|=theron_v1_host_native_direction_chord(
-                    directions,left,right,true);
-        }
+    }
+    /* A button pressed after a held direction starts a chord too. The
+     * physical port also contains gamepad directions, which have no key
+     * make event. Retain the chord across a short mouse click. */
+    if (s->pointer_button_mode!=POINTER_BUTTON_BLOCKED && !pointer_frame_stale(s) &&
+        ((left && (!s->pointer_seen || !s->pointer_left)) ||
+         (right && (!s->pointer_seen || !s->pointer_right)))) {
+        TheronV1ScenePhysicalPad *port=pad(s);
+        uint8_t directions=port ? (uint8_t)(port->held&0xf0u) : 0;
+        for (unsigned i=0;i<32;i++) directions|=s->direction_keys[i].bits;
+        if (directions&0xf0u)
+            s->key_pending|=theron_v1_host_native_direction_chord(
+                directions,left,right,true);
     }
     /* Each released click owns its old target independently. Moving while
      * the other button is held must not retarget that released click. */
@@ -393,6 +431,16 @@ bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,in
     return true;
 }
 
+bool theron_v1_native_frontend_mouse_button(TheronV1NativeFrontend *s,
+    bool right,bool down,bool focused)
+{
+    if (!s || !s->mouse || s->failed) return false;
+    if (!s->bridge) return true;
+    TheronV1ScenePhysicalPad *p=pad(s);
+    return p && theron_v1_scene_physical_pad_mouse_button(p,right?2u:1u,
+        down,focused);
+}
+
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *s,int16_t dx,int16_t dy,
     uint8_t buttons,bool focused)
 {
@@ -401,6 +449,8 @@ bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *s,int16_t dx,int16_
     /* Firmware starts with a standard pad. Attach the selected mouse at
      * the live game handoff, after the physical Run has been accepted. */
     if (!s->bridge) return true;
+    if (!focused && p->mouse_clock)
+        (void)theron_v1_scene_physical_pad_mouse_button(p,1u,false,false);
     return theron_v1_scene_physical_pad_mouse_update(p,
         focused ? dx : 0,focused ? dy : 0,focused ? buttons : 0);
 }
@@ -502,6 +552,7 @@ bool theron_v1_native_frontend_next_frame(TheronV1NativeFrontend *s)
             .background_y=&s->display.background_y_offset,.staging_rgba=s->pixels,
             .stride=1024,.capacity=1024u*512u,
             .width=((s->vdc.ports.registers[0x0b]&0x7fu)+1u)*8u,
+            .project_display=true,
             .height=(s->vdc.ports.registers[0x0d]&0x1ffu)+1u
         };
         if (!theron_v1_native_boot_bridge_scanout_begin(s->bridge,&scan)) {
@@ -509,6 +560,14 @@ bool theron_v1_native_frontend_next_frame(TheronV1NativeFrontend *s)
         }
         s->scan=true;
     }
+    return true;
+}
+
+bool theron_v1_native_frontend_committed_bram(const TheronV1NativeFrontend *s,
+    uint8_t *out,size_t size)
+{
+    if (!s || !out || size!=sizeof s->committed_backup) return false;
+    memcpy(out,s->committed_backup,size);
     return true;
 }
 
@@ -541,6 +600,38 @@ bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,
     out->failed=out->failed || s->failed;
     if (s->boundary) out->vector=s->vector;
     return available;
+}
+
+bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *s,
+    uint8_t *bytes,size_t count)
+{
+    if (!s || !s->bridge || !bytes || !count || count>16u) return false;
+    TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(s->bridge);
+    if (!stage) return false;
+    TheronV1SceneColdHost *host=&stage->runtime.host;
+    if (!host->bound || !host->bus.bound || host->bus.mpr[1]<0xf8u ||
+        host->bus.mpr[1]>0xfbu) return false;
+    uint8_t copy[16];
+    for (size_t i=0;i<count;i++) {
+        uint16_t address=(uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u+i));
+        if (!theron_v1_scene_cold_bus_read(&host->bus,address,&copy[i])) return false;
+    }
+    memcpy(bytes,copy,count);
+    return true;
+}
+
+bool theron_v1_native_frontend_debug_active_raster(const TheronV1NativeFrontend *s,
+    const uint32_t **pixels,size_t *stride,unsigned *width,unsigned *height)
+{
+    if (!s || !s->frame || s->scan || s->failed || !s->pixels || !s->viewport ||
+        !pixels || !stride || !width || !height ||
+        !s->viewport->native_vdc_frame_current || !s->viewport->native_projection.width)
+        return false;
+    int w=s->viewport->native_projection.active_width;
+    int h=s->viewport->native_projection.active_height;
+    if (w<=0 || w>1024 || h<=0 || h>512) return false;
+    *pixels=s->pixels; *stride=1024u; *width=(unsigned)w; *height=(unsigned)h;
+    return true;
 }
 
 uint16_t theron_v1_native_frontend_pc(const TheronV1NativeFrontend *s)

@@ -524,6 +524,17 @@ int main(void) {
     result = M11_GameView_HandleInput(&state, M12_MENU_INPUT_BACK);
     assert(result == M11_GAME_INPUT_REDRAW);
 
+    /* The native owner is opaque here. Opening and closing the host popup
+     * only tests its presence and must leave the guest owner untouched. */
+    state.sourceKind = M11_GAME_SOURCE_THERON_TRACK02;
+    state.theronNativeFrontend = &state;
+    state.graphicsPopupActive = 0;
+    result = M11_GameView_HandleInput(&state, M12_MENU_INPUT_GRAPHICS_POPUP);
+    assert(result == M11_GAME_INPUT_REDRAW && state.graphicsPopupActive);
+    result = M11_GameView_HandleInput(&state, M12_MENU_INPUT_BACK);
+    assert(result == M11_GAME_INPUT_REDRAW && !state.graphicsPopupActive);
+    state.theronNativeFrontend = NULL;
+
     puts("m11 runtime graphics popup: ok");
     return 0;
 }

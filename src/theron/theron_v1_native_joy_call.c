@@ -42,7 +42,9 @@ bool theron_v1_native_joy_call_step(TheronV1SceneColdMappedBus *b,
                (y==0x75 && (x==0x69 || x==0x67 || x==0x78 || x==0x76 ||
                              x==0x87 || x==0x85)) ||
                (x==0x37 && y==0x5d) || (x==0xb5 && y==0x5c) ||
-               (x==0x18 && y==0x5d) || (x==0x96 && y==0x5c))) return false;
+               (x==0x18 && y==0x5d) || (x==0x96 && y==0x5c) ||
+               (x==0x49 && y==0x50) || (x==0x42 && y==0x50) ||
+               (x==0x58 && y==0x75) || (x==0x56 && y==0x75))) return false;
         c.pc=0xe49a; n=4;
     } else {
         if (c.pc<0xe49a || c.pc>0xe503) return false;
@@ -121,7 +123,11 @@ bool theron_v1_native_joy_call_step(TheronV1SceneColdMappedBus *b,
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x5d37 &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x5cb5 &&
                  (uint16_t)(lo|((uint16_t)hi<<8))!=0x5d18 &&
-                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x5c96))
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x5c96 &&
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x5049 &&
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x5042 &&
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x7558 &&
+                 (uint16_t)(lo|((uint16_t)hi<<8))!=0x7556))
                 return false;
             c.sp=(uint8_t)(c.sp+2u); next=(uint16_t)(((uint16_t)hi<<8|lo)+1u); n=7; break;
         default: return false;

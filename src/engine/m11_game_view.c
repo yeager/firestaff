@@ -43847,10 +43847,6 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
     if (!srmCampaignReplay && !srmLaunchDiscovery && !launchTraceIdentity &&
         !traceBundle && !sectorRecordCorpus &&
         (!captureManifestPath || !captureManifestPath[0])) {
-        if (savePath && savePath[0]) {
-            fprintf(stderr,"Theron: native resume from --save is not yet supported\n");
-            return 0;
-        }
         const char *cue=NULL;
         FirestaffTheronMediaStatus media;
         char root[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY]={0};
@@ -43862,8 +43858,16 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
             media.has_cue && media.paired_track01_track02 &&
             !strcmp(media.track02_path,verifiedPath))
             cue=media.cue_path;
+        /* A JP raw Track 02 may be selected alongside the original CUE's
+         * ISO projection. Both identities are authenticated independently. */
+        if (!cue && !strcmp(verifiedMd5,THERON_TRACK02_MD5_JP_BIN) &&
+            FSP_ParentDir(root,sizeof root,verifiedPath) &&
+            FirestaffTheronMedia_FindCuePackageByTrack02Md5(
+                root,THERON_TRACK02_MD5_JP_ISO,&media)==0 &&
+            media.has_cue && media.paired_track01_track02)
+            cue=media.cue_path;
         M11_TheronNativeOwner *native=m11_theron_native_open(
-            verifiedPath,verifiedMd5,cue,dataDir);
+            verifiedPath,verifiedMd5,cue,dataDir,savePath);
         if (!native) {
             fprintf(stderr,"Theron: authenticated native media unavailable\n");
             return 0;
@@ -53227,7 +53231,7 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuI
         state->dm1EyeDelayPending)
         return M11_GAME_INPUT_IGNORED;
     if (state && state->theronNativeFrontend && !state->graphicsPopupActive &&
-        !state->dialogOverlayActive) {
+        !state->dialogOverlayActive && input!=M12_MENU_INPUT_GRAPHICS_POPUP) {
         M11_TheronNativeOwner *owner=m11_theron_native_owner(state);
         if (owner && owner->stopped && input==M12_MENU_INPUT_BACK)
             return M11_GAME_INPUT_RETURN_TO_MENU;

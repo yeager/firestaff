@@ -539,6 +539,21 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
             frame(b,cpu->sp,2,0x9c,0x42) &&
             theron_v1_native_stage_root_frame(b,cpu->sp,0));
     }
+    /* $3678 maps the published cursor under the $3656 caller. */
+    if (cpu->pc>=0x329bu && cpu->pc<=0x32dcu && frame(b,cpu->sp,0,0x7a,0x36)) {
+        uint8_t bank;
+        BREQ(b->mpr[2]==0x80 && frame(b,cpu->sp,2,0x41,0x31) &&
+            rd(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+5u)),&bank) && bank==0x80 &&
+            frame(b,cpu->sp,6,0x17,0x31) && frame(b,cpu->sp,8,0x64,0x4f) &&
+            frame(b,cpu->sp,10,0x38,0x4a) && frame(b,cpu->sp,12,0xbc,0x42) &&
+            frame(b,cpu->sp,14,0x9c,0x42) && theron_v1_native_stage_root_frame(b,cpu->sp,12));
+        static const uint16_t changed[]={0x32b2,0x32bf,0x32cc,0x32d9};
+        for (unsigned j=0;j<4;j++) {
+            if (cpu->pc<changed[j]) BREQ(rd(b,(uint16_t)(0x3b82u+j),&bank) && b->mpr[3+j]==bank);
+            else BREQ(b->mpr[3+j]>=0x68 && b->mpr[3+j]<=0x87 &&
+                b->mpr[3+j]==b->mpr[3]+j);
+        }
+    }
     /* Validate the $3629 frame before executing its nested mapper calls. */
     if (cpu->pc>=0x329bu && cpu->pc<=0x32dcu && frame(b,cpu->sp,0,0x2b,0x36)) {
         BREQ(stage_bank_swap_frame(b,cpu->sp,0));
@@ -622,7 +637,16 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
     }
     if (cpu->pc>=0x3142u && cpu->pc<=0x3155u) {
         unsigned off=cpu->pc==0x3142u ? 2u : cpu->pc<=0x314cu ? 1u : 0u;
-        if (frame(b,cpu->sp,off+4u,0x29,0x4c) || frame(b,cpu->sp,off+4u,0x10,0x4c) ||
+        if (frame(b,cpu->sp,off+4u,0x38,0x4a)) {
+            uint8_t bank;
+            BREQ(frame(b,cpu->sp,off,0x17,0x31) && frame(b,cpu->sp,off+2u,0x64,0x4f) &&
+                frame(b,cpu->sp,off+6u,0xbc,0x42) && frame(b,cpu->sp,off+8u,0x9c,0x42) &&
+                theron_v1_native_stage_root_frame(b,cpu->sp,off+6u));
+            for (unsigned j=0;j<4;j++)
+                BREQ(rd(b,(uint16_t)(0x3b7eu+j),&bank) &&
+                    (b->mpr[3+j]==bank || (b->mpr[3]>=0x68 && b->mpr[3]<=0x84 &&
+                     b->mpr[3+j]==b->mpr[3]+j)));
+        } else if (frame(b,cpu->sp,off+4u,0x29,0x4c) || frame(b,cpu->sp,off+4u,0x10,0x4c) ||
             cpu->pc==0x3151u || cpu->pc==0x3154u || cpu->pc==0x3155u) {
             uint8_t bank;
             bool alternate=frame(b,cpu->sp,off+4u,0x10,0x4c) &&
@@ -841,7 +865,7 @@ bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *b,
             BREQ(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&sl) &&
                 rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&sh));
             ret=(uint16_t)(sl|((uint16_t)sh<<8));
-            BREQ(ret==0x362b || ret==0x3141 || ret==0x32e8 || ret==0x352f || ret==0x354b || ret==0x3501);
+            BREQ(ret==0x362b || ret==0x3141 || ret==0x32e8 || ret==0x352f || ret==0x354b || ret==0x3501 || ret==0x367a);
             break;
         }
         case 0x36fb: ret=0x3141; break;
@@ -1867,7 +1891,7 @@ bool theron_v1_native_stage_far_step(TheronV1SceneColdMappedBus *b,
             for (unsigned i=0;i<sizeof caller;i++)
                 if (!rd(b,(uint16_t)(0x44b7u+i),&v) || v!=caller[i]) return false;
         }
-        static const uint16_t scene_returns[]={0x44c6,0x44d1,0x44dc,0x44e3};
+        static const uint16_t scene_returns[]={0x44c6,0x44d1,0x44dc,0x44e3,0x46c1};
         if (b->mpr[2]==0x80) for (unsigned j=0;j<sizeof scene_returns/sizeof scene_returns[0];j++) {
             uint16_t ret=scene_returns[j];
             if (stage_zero_frame(b,cpu->sp,saved,(uint8_t)ret,(uint8_t)(ret>>8))) {
@@ -1973,6 +1997,8 @@ bool theron_v1_native_stage_far_step(TheronV1SceneColdMappedBus *b,
             if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&l) ||
                 !rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&h) ||
                 !boot_return(b,&c,(uint16_t)(l|((uint16_t)h<<8)))) return false;
+        } else if (stage_zero_frame(b,c.sp,0,0xc1,0x46)) {
+            if (!boot_return(b,&c,0x46c1)) return false;
         } else if (stage_zero_frame(b,c.sp,0,0x19,0x46)) {
             if (!boot_return(b,&c,0x4619)) return false;
         } else if (stage_zero_frame(b,c.sp,0,0xb9,0x44)) {
@@ -1998,10 +2024,10 @@ bool theron_v1_native_stage_far_step(TheronV1SceneColdMappedBus *b,
         } else if (!boot_return(b,&c,0x464b)) return false;
         n=7; break;
     case 0x3ad2:
-        if ((c.x!=0 && c.x!=2 && c.x!=4 && c.x!=6 && c.x!=10 && c.x!=12 && c.x!=14 && c.x!=16 && c.x!=20 && c.x!=24 && c.x!=26 && c.x!=28 && c.x!=32 && c.x!=34) || !rd(b,(uint16_t)(0x3ae5u+c.x),&lo) ||
+        if ((c.x!=0 && c.x!=2 && c.x!=4 && c.x!=6 && c.x!=10 && c.x!=12 && c.x!=14 && c.x!=16 && c.x!=18 && c.x!=20 && c.x!=24 && c.x!=26 && c.x!=28 && c.x!=32 && c.x!=34) || !rd(b,(uint16_t)(0x3ae5u+c.x),&lo) ||
             !rd(b,(uint16_t)(0x3ae6u+c.x),&hi)) return false;
         c.pc=(uint16_t)(lo|((uint16_t)hi<<8));
-        if (c.pc!=(c.x==0 ? 0x4000 : c.x==2 ? 0x45b1 : c.x==4 ? 0x4860 : c.x==6 ? 0x4875 : c.x==10 ? 0x4c16 : c.x==12 ? 0x4cbf : c.x==14 ? 0x4ce3 : c.x==16 ? 0x4cfe : c.x==20 ? 0x4d55 : c.x==24 ? 0x4dbb : c.x==26 ? 0x4dc2 : c.x==28 ? 0x4dc8 : c.x==32 ? 0x48af : 0x5732)) return false;
+        if (c.pc!=(c.x==0 ? 0x4000 : c.x==2 ? 0x45b1 : c.x==4 ? 0x4860 : c.x==6 ? 0x4875 : c.x==10 ? 0x4c16 : c.x==12 ? 0x4cbf : c.x==14 ? 0x4ce3 : c.x==16 ? 0x4cfe : c.x==18 ? 0x4d3f : c.x==20 ? 0x4d55 : c.x==24 ? 0x4dbb : c.x==26 ? 0x4dc2 : c.x==28 ? 0x4dc8 : c.x==32 ? 0x48af : 0x5732)) return false;
         n=7; break;
     default: return false;
     }
@@ -2397,6 +2423,12 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
             stage49_frame(b,cpu->sp,2,0x444e) &&
             stream_parent(b,cpu->sp,4) && (b->mpr[3]==0x81 || b->mpr[3]==0x68);
         if (stage49_frame(b,cpu->sp,0,0x4f49) &&
+            stage49_frame(b,cpu->sp,2,0x4660) &&
+            (stage_record_windows(b) || (b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+             b->mpr[5]==0x6a && b->mpr[6]==0x6b)) &&
+            stage49_frame(b,cpu->sp,5,0x42bc) && stage49_frame(b,cpu->sp,7,0x429c) &&
+            theron_v1_native_stage_root_frame(b,cpu->sp,5)) off=5;
+        else if (stage49_frame(b,cpu->sp,0,0x4f49) &&
             stage49_frame(b,cpu->sp,2,0x4c24) &&
             stage49_frame(b,cpu->sp,4,0x4a18) &&
             (stage_record_windows(b) || (b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
@@ -2450,7 +2482,12 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
             off=8;
         }
     } else if (pc>=0x4f48u && pc<=0x4f5du) {
-        if (stage49_frame(b,cpu->sp,0,0x4c24) &&
+        if (stage49_frame(b,cpu->sp,0,0x4660) &&
+            (stage_record_windows(b) || (b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+             b->mpr[5]==0x6a && b->mpr[6]==0x6b)) &&
+            stage49_frame(b,cpu->sp,3,0x42bc) && stage49_frame(b,cpu->sp,5,0x429c) &&
+            theron_v1_native_stage_root_frame(b,cpu->sp,3)) off=3;
+        else if (stage49_frame(b,cpu->sp,0,0x4c24) &&
             stage49_frame(b,cpu->sp,2,0x4a18) &&
             (stage_record_windows(b) || (b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
              b->mpr[5]==0x6a && b->mpr[6]==0x6b)) &&
@@ -2749,7 +2786,8 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
         c.pc+=3; n=5; break;
     case 0x4f54: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
     case 0x4f5d:
-        if (!boot_return(b,&c,stage49_frame(b,c.sp,0,0x4c24) ? 0x4c24 :
+        if (!boot_return(b,&c,stage49_frame(b,c.sp,0,0x4660) ? 0x4660 :
+            stage49_frame(b,c.sp,0,0x4c24) ? 0x4c24 :
             stage49_frame(b,c.sp,0,0x4c0b) ? 0x4c0b :
             stage49_frame(b,c.sp,0,0x4c15) ? 0x4c15 :
             stage49_frame(b,c.sp,0,0x42e7) ? 0x42e7 :
@@ -4712,55 +4750,67 @@ bool theron_v1_native_stage_463b_step(TheronV1SceneColdMappedBus *b,
     *cpu=c; *cycles=n; return true;
 }
 
-/* Bank-$80 selection reads one stream byte before entering the far
- * trampoline. The BSR frame is separate from the stage root frame. */
-static bool stage_4629_owns(uint16_t pc)
+/* Stage-two dispatch entries $461D..$4635 share the $463B stream-byte
+ * helper and $4641 far call in both authenticated regional images. */
+static bool stage_461d_owns(uint16_t pc)
 {
     switch(pc) {
-    case 0x4629: case 0x462b: case 0x462d: case 0x462f: case 0x4631:
-    case 0x4633: case 0x4635: case 0x4637: case 0x4639: case 0x463b:
-    case 0x463c: case 0x463e: case 0x4640: case 0x4641: case 0x4644:
-        return true;
+    case 0x461d: case 0x461f: case 0x4621: case 0x4623: case 0x4625:
+    case 0x4627: case 0x4629: case 0x462b: case 0x462d: case 0x462f:
+    case 0x4631: case 0x4633: case 0x4635: case 0x4637: case 0x4639:
+    case 0x463b: case 0x463c: case 0x463e: case 0x4640:
+    case 0x4641: case 0x4644: return true;
     default: return false;
     }
 }
-static bool stage_4629_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
+static bool stage_461d_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
     unsigned *cycles)
 {
-    static const uint8_t code[]={0x44,0x10,0xa9,0x0c,0x80,0x12,0x44,0x0a,
-        0xa9,0x0d,0x80,0x0c,0x44,0x04,0xa9,0x0e,0x80,0x06,0xc8,0xb1,
-        0x1c,0x85,0x0e,0x60,0x20,0xb7,0x3a,0x4c,0xf5,0x40};
+    static const uint8_t code[]={
+        0x44,0x1c,0xa9,0x09,0x80,0x1e, 0x44,0x16,0xa9,0x0b,0x80,0x18,
+        0x44,0x10,0xa9,0x0c,0x80,0x12, 0x44,0x0a,0xa9,0x0d,0x80,0x0c,
+        0x44,0x04,0xa9,0x0e,0x80,0x06, 0xc8,0xb1,0x1c,0x85,0x0e,0x60,
+        0x20,0xb7,0x3a,0x4c,0xf5,0x40};
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
-        b->mpr[7]!=0 || !stage_4629_owns(cpu->pc)) return false;
-    bool sub=cpu->pc>=0x463b && cpu->pc<=0x4640;
-    if (sub && !stage_zero_frame(b,cpu->sp,0,0x2a,0x46) &&
-        !stage_zero_frame(b,cpu->sp,0,0x30,0x46) &&
-        !stage_zero_frame(b,cpu->sp,0,0x36,0x46)) return false;
-    if (!theron_v1_native_stage_root_frame(b,cpu->sp,sub ? 2 : 0)) return false;
+        b->mpr[3]!=0x81 || b->mpr[7]!=0 || !stage_461d_owns(cpu->pc))
+        return false;
+    bool sub=cpu->pc>=0x463bu && cpu->pc<=0x4640u;
+    static const uint8_t returns[]={0x1e,0x24,0x2a,0x30,0x36};
+    if (sub) {
+        bool frame=false;
+        for (unsigned j=0;j<sizeof returns;j++)
+            if (stage_zero_frame(b,cpu->sp,0,returns[j],0x46)) frame=true;
+        if (!frame) return false;
+    }
+    if (!theron_v1_native_stage_root_frame(b,cpu->sp,sub?2u:0u)) return false;
     uint8_t v;
-    for(unsigned i=0;i<sizeof code;i++)
-        if (!rd(b,(uint16_t)(0x4629u+i),&v) || v!=code[i]) return false;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!rd(b,(uint16_t)(0x461du+i),&v) || v!=code[i]) return false;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch(c.pc) {
-    case 0x4629: case 0x462f: case 0x4635: {
+    case 0x461d: case 0x4623: case 0x4629: case 0x462f: case 0x4635: {
         uint16_t ret=(uint16_t)(c.pc+1u);
         if (!boot_call(b,&c,ret,0x463b)) return false;
         n=8; break;
     }
-    case 0x462b: case 0x4631: case 0x4637:
-        c.a=c.pc==0x462b ? 12 : c.pc==0x4631 ? 13 : 14;
+    case 0x461f: case 0x4625: case 0x462b: case 0x4631: case 0x4637:
+        c.a=c.pc==0x461f?9:c.pc==0x4625?11:c.pc==0x462b?12:
+            c.pc==0x4631?13:14;
         nz(&c,c.a); c.pc+=2; n=2; break;
-    case 0x462d: case 0x4633: case 0x4639: c.pc=0x4641; n=4; break;
+    case 0x4621: case 0x4627: case 0x462d: case 0x4633: case 0x4639:
+        c.pc=0x4641; n=4; break;
     case 0x463b: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
     case 0x463c: if (!indirect(b,0x1c,c.y,&c.a)) return false;
         nz(&c,c.a); c.pc+=2; n=7; break;
-    case 0x463e: if (!wr(b,0x200e,c.a)) return false; c.pc+=2; n=4; break;
+    case 0x463e: if (!wr(b,0x200e,c.a)) return false;
+        c.pc+=2; n=4; break;
     case 0x4640: {
-        uint16_t ret=stage_zero_frame(b,c.sp,0,0x2a,0x46) ? 0x462a :
-            stage_zero_frame(b,c.sp,0,0x30,0x46) ? 0x4630 : 0x4636;
-        if (!boot_return(b,&c,ret)) return false;
+        uint16_t ret=0;
+        for (unsigned j=0;j<sizeof returns;j++)
+            if (stage_zero_frame(b,c.sp,0,returns[j],0x46)) ret=0x4600u|returns[j];
+        if (!ret || !boot_return(b,&c,ret)) return false;
         n=7; break;
     }
     case 0x4641: if (!boot_call(b,&c,0x4643,0x3ab7)) return false;
@@ -4774,7 +4824,7 @@ static bool stage_4629_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
 /* Bank-$80 $45F8 reads a stream word for the next far call. */
 bool theron_v1_native_stage_45f8_bank80_owns(uint16_t pc)
 {
-    if (stage_4629_owns(pc)) return true;
+    if (stage_461d_owns(pc)) return true;
 
     switch(pc) {
     case 0x45f8: case 0x45fa: case 0x45fc: case 0x45fe: case 0x4600: case 0x4602: case 0x4604: case 0x4605:
@@ -4785,7 +4835,7 @@ bool theron_v1_native_stage_45f8_bank80_owns(uint16_t pc)
 bool theron_v1_native_stage_45f8_bank80_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
-    if (cpu && stage_4629_owns(cpu->pc)) return stage_4629_step(b,cpu,cycles);
+    if (cpu && stage_461d_owns(cpu->pc)) return stage_461d_step(b,cpu,cycles);
 
     static const uint8_t caller[]={0x44,0x0a,0xa9,0x08,0x80,0x11};
     static const uint8_t second[]={0x44,0x04,0xa9,0x0a,0x80,0x0b};
@@ -4827,6 +4877,8 @@ bool theron_v1_native_stage_45f8_bank80_step(TheronV1SceneColdMappedBus *b,
 bool theron_v1_native_stage_4cfe_owns(uint16_t pc)
 {
     switch(pc) {
+     case 0x4d3f: case 0x4d41: case 0x4d43: case 0x4d45: case 0x4d47:
+     case 0x4d49: case 0x4d4c: case 0x4d4e: case 0x4d50: case 0x4d52: case 0x4d54:
      case 0x4d55: case 0x4d57: case 0x4d59: case 0x4d5b: case 0x4d5c: case 0x4d5d: case 0x4d60: case 0x4d62: case 0x4d63: case 0x4d66: case 0x4d68: case 0x4d6a: case 0x4d6c: case 0x4d6e: case 0x4d70: case 0x4d72: case 0x4d75: case 0x4d76: case 0x4d78: case 0x4d7a: case 0x4d7d: case 0x4d7f: case 0x4d81: case 0x4d83: case 0x4d85: case 0x4d87: case 0x4d88: case 0x4d8a: case 0x4d8c: case 0x4d8e: case 0x4d90: case 0x4d92: case 0x4d94: case 0x4cfe: case 0x4d00: case 0x4d03: case 0x4d05: case 0x4d06: case 0x4d07: case 0x4d0a: case 0x4d0c: case 0x4d0d: case 0x4d10: case 0x4d12: case 0x4d14: case 0x4d16: case 0x4d18: case 0x4d1a: case 0x4d1c: case 0x4d1f: case 0x4d20: case 0x4d22: case 0x4d24: case 0x4d27: case 0x4d29: case 0x4d2b: case 0x4d2d: case 0x4d2f: case 0x4d31: case 0x4d32: case 0x4d34: case 0x4d36: case 0x4d38: case 0x4d3a: case 0x4d3c: case 0x4d3e: case 0x4da2: case 0x4da4: case 0x4da6: case 0x4da8: case 0x4daa: case 0x4dac: case 0x4dad: case 0x4dae: case 0x4daf: case 0x4db0: case 0x4db1: case 0x4db2: case 0x4db4: case 0x4db6: case 0x4db8: case 0x4dba: return true;
     default: return false;
     }
@@ -4839,9 +4891,66 @@ static bool stage_4cfe_write_indirect(TheronV1SceneColdMappedBus *b,
         rd(b,(uint16_t)(0x2000u|(uint8_t)(zp+1u)),&hi) &&
         wr(b,(uint16_t)((lo|((uint16_t)hi<<8))+y),v);
 }
+/* Track 02 $4D3F sets the object pointer and conditionally updates
+ * its flags. The far trampoline saves five registers above the $4643
+ * caller. BBR7 preserves the CPU flags. */
+static bool stage_4d3f_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xa5,0x0e,0x85,0x10,0xc6,0x5a,0x44,0x5b,
+        0xb2,0x00,0x7f,0x10,0x02,0x29,0x7f,0x29,0xfd,0x92,0x00,0x64,0x5a,0x60};
+    if (!stage_zero_frame(b,cpu->sp,0,0xd4,0x3a) ||
+        !stage_zero_frame(b,cpu->sp,7,0x43,0x46) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,9)) return false;
+    uint8_t v;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!rd(b,(uint16_t)(0x4d3fu+i),&v) || v!=code[i]) return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x4d3f:
+        if (!rd(b,0x200e,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x4d41:
+        if (!wr(b,0x2010,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0x4d43:
+        if (!rd(b,0x205a,&v) || !wr(b,0x205a,--v)) return false;
+        nz(&c,v); c.pc+=2; n=6; break;
+    case 0x4d45:
+        if (!boot_call(b,&c,0x4d46,0x4da2)) return false;
+        n=8; break;
+    case 0x4d47:
+        if (!indirect(b,0,0,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x4d49:
+        if (!rd(b,0x2010,&v)) return false;
+        if (!(v&0x80u)) { c.pc=0x4d4e; n=8; }
+        else { c.pc=0x4d4c; n=6; }
+        break;
+    case 0x4d4c: case 0x4d4e:
+        c.a&=c.pc==0x4d4c ? 0x7fu : 0xfdu;
+        nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x4d50:
+        if (!stage_4cfe_write_indirect(b,0,0,c.a)) return false;
+        c.pc+=2; n=7; break;
+    case 0x4d52:
+        if (!wr(b,0x205a,0)) return false;
+        c.pc+=2; n=4; break;
+    case 0x4d54:
+        if (!boot_return(b,&c,0x3ad4)) return false;
+        n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}
 bool theron_v1_native_stage_4cfe_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
+        b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x82 &&
+        b->mpr[7]==0 && cpu->pc>=0x4d3fu && cpu->pc<=0x4d54u)
+        return stage_4d3f_step(b,cpu,cycles);
     static const uint8_t code[]={0xc6,0x5a,0x20,0xa2,0x4d,0xa5,0x10,0xa,0x18,0x6d,0xe5,0x4d,0x85,0x2,0x62,0x6d,0xe6,0x4d,0x85,0x3,0xa0,0x1,0xb2,0x2,0x85,0xe,0xb1,0x2,0x85,0xf,0xad,0xe3,0x4d,0x18,0x65,0xe,0x85,0xe,0xad,0xe4,0x4d,0x65,0xf,0x85,0xf,0xa0,0xc,0xa5,0xe,0x91,0x0,0xc8,0xa5,0xf,0x91,0x0,0xb2,0x0,0x9,0x2,0x92,0x0,0x64,0x5a,0x60};
     static const uint8_t second[]={0xc6,0x5a,0x44,0x49,0xa5,0x10,0xa,0x18,0x6d,0xe7,0x4d,0x85,0x2,0x62,0x6d,0xe8,0x4d,0x85,0x3,0xa0,0x1,0xb2,0x2,0x85,0xe,0xb1,0x2,0x85,0xf,0xad,0xe3,0x4d,0x18,0x65,0xe,0x85,0xe,0xad,0xe4,0x4d,0x65,0xf,0x85,0xf,0xa0,0x14,0xa5,0xe,0x91,0x0,0xc8,0xa5,0xf,0x91,0x0,0xb2,0x0,0x9,0x1,0x92,0x0,0x64,0x5a,0x60};
     static const uint8_t helper[]={0xa9,0xef,0x85,0x0,0xa9,0x4d,0x85,0x1,0xa5,0xe,0xa,0xa,0xa,0xa,0xa,0x18,0x65,0x0,0x85,0x0,0x90,0x2,0xe6,0x1,0x60};
@@ -4852,9 +4961,12 @@ bool theron_v1_native_stage_4cfe_step(TheronV1SceneColdMappedBus *b,
     bool sub=c.pc>=0x4da2;
     unsigned off=sub ? 2 : 0;
     if ((sub && !stage_zero_frame(b,c.sp,0,0x02,0x4d) &&
-         !stage_zero_frame(b,c.sp,0,0x58,0x4d)) ||
+         !stage_zero_frame(b,c.sp,0,0x58,0x4d) &&
+         !stage_zero_frame(b,c.sp,0,0x46,0x4d)) ||
         !stage_zero_frame(b,c.sp,off,0xd4,0x3a) ||
-        !stage_zero_frame(b,c.sp,off+7,0x11,0x46) ||
+        !(sub && stage_zero_frame(b,c.sp,0,0x46,0x4d) ?
+          stage_zero_frame(b,c.sp,off+7,0x43,0x46) :
+          stage_zero_frame(b,c.sp,off+7,0x11,0x46)) ||
         !theron_v1_native_stage_root_frame(b,c.sp,off+9)) return false;
     bool other=!sub && c.pc>=0x4d55u;
     const uint8_t *bytes=sub ? helper : other ? second : code;
@@ -4909,7 +5021,8 @@ bool theron_v1_native_stage_4cfe_step(TheronV1SceneColdMappedBus *b,
         n=take ? 4 : 2; break;
     }
     case 0x60: if (!boot_return(b,&c,sub ?
-            (stage_zero_frame(b,c.sp,0,0x58,0x4d) ? 0x4d58 : 0x4d02) : 0x3ad4)) return false;
+            (stage_zero_frame(b,c.sp,0,0x58,0x4d) ? 0x4d58 :
+             stage_zero_frame(b,c.sp,0,0x46,0x4d) ? 0x4d46 : 0x4d02) : 0x3ad4)) return false;
         n=7; break;
     default: return false;
     }

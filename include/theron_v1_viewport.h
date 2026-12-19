@@ -127,6 +127,11 @@ typedef struct {
     uint16_t             vdc_source_input_mask;
     uint16_t             vdc_source_input_result;
     uint16_t             vdc_source_input_hold_frames;
+    /* Geometry of the last projected native display. Zero width means the
+     * framebuffer contains the unprojected active raster. */
+    struct {
+        int width,height,x,y,active_width,active_height;
+    } native_projection;
     int                  native_vdc_frame_ready; /* last published native device frame */
     int                  native_vdc_frame_current; /* latest scanout completed */
     /* Cold scene snapshots are valid only for the pose that produced them.

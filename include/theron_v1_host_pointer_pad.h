@@ -31,6 +31,12 @@ TheronV1HostPointerCursor theron_v1_host_pointer_cursor(
 bool theron_v1_host_pointer_presented_point(int x,int y,int width,int height,
     int *out_x,int *out_y);
 
+/* Convert normalized display coordinates into the active raster. Border
+ * points are rejected. Coordinates remain in the 320x200 host space. */
+bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,
+    int active_x,int active_y,int active_width,int active_height,
+    int *out_x,int *out_y);
+
 /* Call on a real pointer motion or button transition, not every host poll.
  * Coordinates are in the same raster as the presented image. */
 void theron_v1_host_pointer_pad_event(TheronV1HostPointerPad *,int x,int y,

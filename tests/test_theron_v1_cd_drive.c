@@ -103,6 +103,27 @@ int main(int argc,char **argv) {
     }
     assert(rd(&d,0)==0xd8 && theron_v1_cd_drive_irq_pending(&d));
     finish(&d); assert(!theron_v1_cd_drive_irq_pending(&d));
+    if (!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)) {
+        /* Cold JP trace: READ(6) LBA 3822 supplied the 114-byte
+         * pointer table at Track 02 user offset $2A291. */
+        assert(toc.tracks[1].start_lba==3738u);
+        lba=3822u;
+        read[1]=(uint8_t)(lba>>16); read[2]=(uint8_t)(lba>>8);
+        read[3]=(uint8_t)lba; read[4]=1;
+        command(&d,read,6);
+        assert(theron_v1_cd_drive_advance(&d,first));
+        size_t start=(84u+gap)*width+(width==2352u ? 16u : 0u);
+        assert(start+2048u<=(size_t)n);
+        uint32_t hash=UINT32_C(2166136261);
+        for (unsigned j=0;j<2048;j++) {
+            uint8_t v=data(&d);
+            assert(v==bytes[start+j]);
+            if (j>=0x291u && j<0x303u)
+                hash=(hash^v)*UINT32_C(16777619);
+        }
+        assert(hash==UINT32_C(0xa3abfd33));
+        finish(&d);
+    }
     uint8_t tur[6]={0}; command(&d,tur,6); finish(&d);
     /* A stopped transport rejects PAUSE. REQUEST SENSE reports the
      * reference's ILLEGAL REQUEST / AUDIO NOT PLAYING, then clears it. */

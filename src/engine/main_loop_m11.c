@@ -13351,9 +13351,11 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
     }
     if (port->mouse_clock) {
         if (!SDL_GetMouseFocus() || (view->theronNativeFrontend &&
-            SDL_GetMouseFocus()!=M11_Render_GetWindow()))
+            SDL_GetMouseFocus()!=M11_Render_GetWindow())) {
+            (void)theron_v1_scene_physical_pad_mouse_button(port,1u,false,false);
             return theron_v1_scene_physical_pad_mouse_update(port,0,0,
                 theron_v1_host_mouse_buttons(held,false,false));
+        }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         float dx=0,dy=0;
         unsigned buttons=SDL_GetRelativeMouseState(&dx,&dy);
@@ -13411,8 +13413,11 @@ bool M11_TheronSampleNativePad(const M11_GameViewState *view,
 
 /* Preserve SDL button edges in event order for the native standard-pad
  * pointer. SDL_GetMouseState reflects the final state after event pumping. */
+static bool m11_theron_native_pointer_available(const M11_GameViewState *view);
+
 static bool m11_theron_native_pointer_button(M11_GameViewState *view,
-    int window_x,int window_y,bool right,bool down)
+    int window_x,int window_y,bool right,bool down,
+    const M12_GamepadStatus *gamepad,const M12_GamepadMap *map)
 {
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (!native) return false;
@@ -13423,8 +13428,17 @@ static bool m11_theron_native_pointer_button(M11_GameViewState *view,
         px=nx; py=ny;
     } else { px=-1; py=-1; }
     SDL_Window *window=M11_Render_GetWindow();
+    bool focused=window && SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window;
+    /* A gamepad direction may have changed since the last host-motion
+     * sample. Capture it at mouse make, before SDL processes a release. */
+    if (down && focused && m11_theron_native_pointer_available(view)) {
+        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+            THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
+        (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,
+            M11_GameView_TheronNativePort(view));
+    }
     return theron_v1_native_frontend_pointer_button(native,px,py,right,down,
-        window && SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window);
+        focused);
 }
 
 static bool m11_theron_native_pointer_available(const M11_GameViewState *view)
@@ -13436,7 +13450,7 @@ static bool m11_theron_native_pointer_available(const M11_GameViewState *view)
 
 /* Record a physical key make before SDL's held-state snapshot can lose a
  * complete tap. The source port owns consumption; OS repeats add no presses. */
-static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode)
+static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,bool repeat)
 {
     if (!m11_theron_native_pointer_available(view)) return false;
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
@@ -13448,7 +13462,10 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode)
         M12_MenuInput input=M11_TheronGameplayInputFromScancode(scancode);
         if (!theron_v1_host_native_pad_add(mode,input,0,&bits)) return false;
     }
-    return theron_v1_native_frontend_key_make(native,(unsigned)scancode,bits);
+    /* A mapped key belongs to the native session even before its standard
+     * pad attaches. Held state is sampled separately during startup. */
+    if (!repeat) (void)theron_v1_native_frontend_key_make(native,(unsigned)scancode,bits);
+    return true;
 }
 
 /* Observe held host controls. Host loop iterations are not source IRQs.
@@ -14201,8 +14218,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             SDL_Window *window=M11_Render_GetWindow();
             if (!window || ev.key.windowID!=SDL_GetWindowID(window)) continue;
             bool shortcut=(ev.key.mod & (SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI))!=0;
-            if (!ev.key.repeat && !shortcut && SDL_GetKeyboardFocus()==window &&
-                m11_theron_native_key_press(gameView,(int)ev.key.scancode)) continue;
+            if (!shortcut && SDL_GetKeyboardFocus()==window &&
+                m11_theron_native_key_press(gameView,(int)ev.key.scancode,ev.key.repeat)) continue;
         }
         bool native_button_down=ev.type==SDL_EVENT_MOUSE_BUTTON_DOWN;
         bool native_button_up=ev.type==SDL_EVENT_MOUSE_BUTTON_UP;
@@ -14217,8 +14234,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             SDL_Window *window=M11_Render_GetWindow();
             if (!window || ev.key.windowID!=SDL_GetWindowID(window)) continue;
             bool shortcut=(ev.key.keysym.mod & (KMOD_CTRL|KMOD_ALT|KMOD_GUI))!=0;
-            if (!ev.key.repeat && !shortcut && SDL_GetKeyboardFocus()==window &&
-                m11_theron_native_key_press(gameView,(int)ev.key.keysym.scancode)) continue;
+            if (!shortcut && SDL_GetKeyboardFocus()==window &&
+                m11_theron_native_key_press(gameView,(int)ev.key.keysym.scancode,ev.key.repeat)) continue;
         }
         bool native_button_down=ev.type==SDL_MOUSEBUTTONDOWN;
         bool native_button_up=ev.type==SDL_MOUSEBUTTONUP;
@@ -14230,8 +14247,12 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             SDL_Window *window=M11_Render_GetWindow();
             /* Events from another SDL window cannot target this game. */
             if (!window || ev.button.windowID!=SDL_GetWindowID(window)) continue;
+            bool focused=SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window;
+            if (theron_v1_native_frontend_mouse_button(M11_GameView_TheronNative(gameView),
+                ev.button.button==SDL_BUTTON_RIGHT,native_button_down,focused)) continue;
             if (m11_theron_native_pointer_button(gameView,(int)ev.button.x,(int)ev.button.y,
-                ev.button.button==SDL_BUTTON_RIGHT,native_button_down)) continue;
+                ev.button.button==SDL_BUTTON_RIGHT,native_button_down,gamepadStatus,
+                gamepadMap)) continue;
         }
         Uint32 rawWindow;
         unsigned rawUsb;

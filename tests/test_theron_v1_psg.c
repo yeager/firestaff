@@ -8,6 +8,27 @@ int main(void)
 {
     TheronV1Psg p,q;
     int16_t l,r;
+    /* PCE Fast RecalcUOFunc and Write(6): DDA remains selected with
+     * channel enable clear. Noise requires enable, and writes update the
+     * DDA latch only while enable is set. */
+    {
+        theron_v1_psg_init(&p);
+        write_reg(&p,1,0xff);
+        write_reg(&p,0,4);
+        write_reg(&p,5,0xff);
+        write_reg(&p,4,0xdf);
+        write_reg(&p,6,31);
+        write_reg(&p,7,0x9f);
+        write_reg(&p,4,0x5f);
+        theron_v1_psg_sample(&p,&l,&r);
+        assert(l>0 && r>0);
+        write_reg(&p,6,0);
+        theron_v1_psg_sample(&p,&l,&r);
+        assert(l>0 && r>0 && p.channel[4].dda_sample==31);
+        write_reg(&p,4,0x1f);
+        theron_v1_psg_sample(&p,&l,&r);
+        assert(!l && !r);
+    }
     theron_v1_psg_init(&p);
     write_reg(&p,1,0xff);
     write_reg(&p,0,0);

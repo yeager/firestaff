@@ -15048,3 +15048,242 @@ The direction owner continues through the $CC8C table and $CC9E selector
 paths, including queue writes, wrap and return. The in-range special case
 reaches the regional $5A74/$5A76 divide helper with its saved frame intact.
 That helper remains an explicit boundary.
+
+## 2026-12-18 — continue direction division and stage decoding
+
+The direction owner executes the $5A74/$5A76 divide helper and returns to
+queue publication. Original-track differential tests compare 14,170 source
+instructions per edition across controlled inputs, including both selectors.
+The mapped stage decoder continues through $3BDE to $3BF5 in original ZIP tests.
+
+The native stop diagnostic under --debug can report up to 16 live stack bytes
+when the stack is mapped to known main RAM.
+
+The mapped stage caller continues through $3656 and $3C6E to $366F.
+The registered JP/US ZIP tests verify the ordered path and mapped stack.
+
+The direction caller executes its regional RTS and hands the restored frame
+to the native IRQ epilogue. Controlled tests cover the stack and bank guards,
+the 21 master ticks through the RTS, and the subsequent RTI.
+
+The mapped caller saves the transfer cursor and destination and clears the
+wait flag through $3716. Original JP/US ZIP tests reach $3719. The stage
+instruction verifier also checks the mapping, stack and transfer setup.
+
+The VBlank poll and VDC transfer are source-owned through $3738. The
+instruction verifier checks VDC wait cycles and memory-backed TIA transfers,
+including the $6000-byte case. The $3672 caller continues through the bank
+mapper and returns to $3142. Decoder frame tests cover both caller layouts.
+
+RTI now publishes the restored interrupt mask immediately in the native game
+and System Card IRQ paths. Controlled regression tests cover both paths.
+
+The native VDC TIA now advances the device clock between individual transfers.
+The instruction retains IRQ ownership across frame boundaries. Tests check
+the bus timestamps and the original $6000-byte transfer length.
+
+Mapped VWR commits drain pending VRAM DMA first, matching PCE Fast.
+An original US replay showed an overlap at frame 2972. Tests cover a partially
+read DMA word, destination overlap, IRQ acknowledgement and unavailable sources.
+
+The ordered original JP and US replays continue from $3142 through the
+mapper calls to $4101 with the expected live stack and bank mapping.
+
+Both editions continue through the $46B8 stream test and regional palette
+call to $46C7. Source comparisons cover the zero and nonzero branches.
+
+VRR increments MARR on the high-byte read using the live increment setting.
+Tests cover partial writes, address wrap and unavailable VRAM. Strict input
+replay tests require each scheduled gameplay-port event to be sampled.
+
+The selected-list output continues through the regional $5B44/$5AC2 caller
+and its nested record prefix. Original-media replay checks the live stack at
+the next call boundary.
+
+The selected-list and world-choice frames now share the source toggle owner.
+Instruction comparisons cover both values and caller layouts in both editions.
+
+The VDC display clock latches sprite overflow and its IRQ when enabled. Tests
+cover the 16-unit limit, wide sprites and horizontally offscreen entries.
+
+## 2026-12-18 — bounded direction command instructions
+
+The timed owner recognizes the source-qualified $D395, $D3CB, $CD87,
+$CD8D and $C1FC instructions in their live banks. Original JP and US
+media tests cover stack writes, transfer cycles and changed source bytes.
+The caller and far trampoline still need to reach these instructions from
+native startup before movement can be verified.
+
+The ordered original JP/US input replay also reaches the world-choice
+self-modification and the first item-service load at $53EB / $5371.
+The optional live check verifies the nested stack and the loaded byte.
+
+## 2026-12-18 — continue the regional direct-pad wait
+
+The original JP and US ZIP runs reach the regional $7554/$7552 direct
+pad wait and return from the joy service with the live caller frames.
+The source verifier compares 19 additional instructions per region and
+rejects crossed frames, changed banks and corrupted code.
+
+## 2026-12-18 — bounded command transfer helper
+
+The source-qualified command owner now executes the regional self-modifying
+$453A/$4540 helper, its bounded TDD transfer, and the $CD8B/$CD8D return
+instructions. Original JP/US BIN and ISO tests cover the helper and the
+$C203 branch paths. Cold gameplay reachability remains unverified.
+
+## 2026-12-18 — resume the world-choice caller
+
+The original JP and US input replay now returns from the item service,
+continues through the list stream and reaches the graphics call at
+$54B3/$5439. The live check verifies 18 ordered milestones and the
+nested return frames.
+
+The world-choice replay can also check the graphics pointer lookup after
+$54B3/$5439. The source-qualified command tail covers the $CD8F–$CDAB
+branches and the $C23F/$5332/$5337 calls in bounded tests.
+
+The world-choice caller resumes after the graphics lookup and writes the
+two source fields before the copy call. Regional live checks cover the
+nested caller frames through $5B70/$5AEE.
+
+The world-choice caller now enters the next item service with its live nested
+return frames. The regional replay checks 33 milestones through the service
+prefix.
+
+The main gate owns the source-qualified $4210/$4213 cold prefix and
+$5D7B/$5D7D refresh. It routes the inline far-call descriptor to the
+existing initializer with the caller frame preserved. Bounded gate and
+timed tests cover original media.
+
+The world-choice item service now accepts the exact nested caller frame.
+JP/US live replay reaches 37 ordered milestones through $5419/$539F.
+
+The world item service returns through $5B73/$5AF1 and restores the saved
+pointer. Regional replay covers 43 milestones through $5B4D/$5ACB.
+The nested cold initializer executes the $C141 helper and branches to the
+explicit $C761 callee boundary in bounded original-media tests.
+
+The main presentation gate executes both flag branches through the direct
+return or the source outline call. Original-media tests check stack and
+mapper effects.
+
+The world-choice return restores its saved pointer and enters the nested
+$4F7A delay helper. Original JP/US replay reaches 50 ordered milestones
+through $59E3/$5961 with zero input mismatches.
+
+## 2026-12-19 — extend the native main and choice paths
+
+The main gate owns the optional $407A/$4084 initializer calls and flag test.
+The bounded $C761 sentinel path scans the original slot table through $C7D4.
+JP/US world replay reaches 51 ordered milestones through the nested toggle entry.
+The production build and six targeted original-data tests passed on trv2.
+Cold dungeon entry and interactive movement remain unverified.
+
+The outline prefix and $5981/$5983 helper now execute through the reader
+at $BA56/$BAD9, reaching the $B8C3/$B946 surface call or the $FF tail. The $C761 visibility prefix covers both sentinel branches,
+slot search and sample-preparation routing. Four targeted production tests
+passed on trv2. Dispatch beyond the bounded paths remains unverified.
+
+The outline reader and $B8C3/$B946 stride helper now reach the next
+record boundary. The terminator copies the outline block and jumps to
+$59A3/$59A5. The $C7A6 direction scan and nested wrapper calls also
+execute in bounded original-media tests. Six targeted tests passed on trv2.
+
+The $59A3/$59A5 outline dispatch executes the source pointer arithmetic,
+stack restoration and indirect jump. Focused JP/US tests cover both carry
+branches and the destination boundary.
+
+The outline dispatch and next record execute through the drawing call
+boundaries. The $C877/$C8CC visibility paths and indexed-reader handoffs
+are covered by original-code branch tests. Six targeted tests passed on trv2.
+A broader 186-test run reported three US failures at $EA31 and skipped
+15 tests for unavailable fixtures. The three US tests passed serially with
+the authenticated CloneCD metadata explicitly provided.
+
+The outline drawing loops and surface address helpers execute through their
+source drawing-call boundaries. Timed bounds include the 29-cycle transfers.
+Six targeted tests passed on trv2.
+
+The shared stage-two dispatch now covers $461D through $4644 for both
+regions. The original source, stack frames and bank mapping are checked before
+execution. The new original-media test covers all five entries and rejects
+corrupted source and stack data. The native CLI debug test passed with complete
+JP and US descriptors on trv2.
+
+The coherent native test run passed 174 tests with 13 optional fixtures
+skipped. Explicit native BRAM selection now accepts a validated original
+Theron save and rejects malformed copies. The CLI test passed with an
+authentic US BRAM reference on trv2.
+
+The original JP and US cold input sequences reach the $3AD2 dispatch with
+index $12. The $4D3F object flag path and its nested helper now execute with
+source and stack checks. The original-media branch test passed on trv2.
+
+The $4653 dispatcher now preserves its stream byte across the bank selection
+and copy services, then enters the regional callback. Paired original-media
+tests cover the nested returns and reject corrupted source or stack data.
+Cold replay reaches the regional callback in both regions. Dungeon play remains
+unverified.
+
+The original ZIP stage, mapped-stream, frontend and CD-DA checks passed on
+trv2. The ZIP scan also passed with each region in its own search directory.
+
+The US foreground $58CC path now executes its source field copies and
+returns through the nested callers to $590A. The original-media test
+checks the copied fields, both returns and corrupted source or stack.
+The optional physical mouse retains short button presses until the guest
+reads the button nibble, with focus-loss cleanup.
+
+The JP $5946 selector accepts the source-defined mapped caller chain and
+continues through the shared field copy to $5984. Tests cover the original
+code and reject corrupted caller frames. The full cold replay remains open.
+
+The US $590A foreground wrapper now executes the $54DB call and its
+conditional return. The original-media test covers both carry branches
+and rejects corrupted source and caller state.
+
+The selector-11 service now preserves its regional caller and saved item
+pointer through the nested transfer helpers. Original-media tests exercise
+the JP mapped path and the paired foreground wrapper. A live cold replay is
+still required to establish the next boundary.
+
+Explicit native BRAM selection accepts the authenticated empty JP directory
+while retaining structural checks for populated records. The JP empty and
+US populated CLI tests passed on trv2, including malformed-file rejection.
+
+The mapped item caller now treats the saved stream pointer as data and
+checks the original pointer save/restore instructions and enclosing frames.
+The native host persists the backup RAM snapshot taken when the hardware
+latch closes, preserving the previous snapshot during an interrupted write.
+A new explicit native `--save` path may be initialized by the guest.
+Existing explicit files still require a valid Theron directory.
+
+The regional geometry helpers now accept the selector-11 caller frames.
+A mouse click made while a gamepad direction is held retains both pad
+nibbles until the guest reads them.
+Mapped item dispatch identifies the regional selector from original code.
+The mutable byte at $831F no longer controls the mapped foreground path.
+The PSG follows the reference DDA and noise control-bit behavior.
+The selector-11 original-media test now executes the geometry, row fill,
+plane composition and row return through $56CE. It also checks rejection
+of corrupted or ambiguous selector signatures.
+
+The selector-11 source test also follows the foreground row return into
+the nested row service through $55AD. Live dungeon movement remains
+unverified.
+
+The selector-11 original-media test now executes the RAM delay callback
+through $551A, using the original JP callback bytes. The live replay still
+requires further callback and dungeon verification.
+
+The selector-11 original-media test continues through the nested VDC
+tail and row advance to $5649. It also rejects a corrupted RAM callback.
+
+Repeated selector callbacks now account for the saved accumulator in the
+foreground stack. The original-media test follows the repeat through $561F.
+
+Native scanout projects the active raster into the reference display
+rectangle and records border colors per line. Pointer mapping rejects
+border positions. The projection test and regional frontend tests passed
+on trv2. Private exports retain the original active raster.
