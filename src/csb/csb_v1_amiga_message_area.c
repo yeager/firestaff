@@ -57,9 +57,9 @@ void csb_amiga_message_fragment(CSB_AmigaMessageArea *a,
                 dst[dx] = glyphs[i][y] & (0x80u >> x) ? color & 15u : 0u;
         }
     }
-    /* F0046 sets G0355 only in the staging branch if the interrupt
-     * completed the scroll while drawing. Direct output leaves it clear.
-     * This synchronous fragment cannot cross a VBlank. */
+    /* TEXT.C F0046 sets G0355 after direct output when the scrolling
+     * counter is -1. VBLANK.C consumes it by copying the staging row. */
+    if (a->scrolling_lines == -1) a->scroll_pending = 1;
     a->expires[a->row] = now + 70u;
     /* G0360 uses -1 as the inactive-row sentinel. */
     a->expiry_valid[a->row] = a->expires[a->row] != UINT32_MAX;

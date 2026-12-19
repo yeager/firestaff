@@ -3990,7 +3990,7 @@ static void test_adjust_ui_event(void)
               cryocell.lever_icon.cls2 == 0x5bu &&
               cryocell.lever_icon.entry == 0xfbu &&
               cryocell.lever_icon.button_id == 0x1eeu &&
-              cryocell.requested_drawings_completed &&
+              cryocell.requested_inventory_viewport_restore &&
               cryocell.requested_open_sound,
           "DRAW_CRYOCELL_LEVER down route draws 0xfb and queues open sound");
     CHECK(dm2_v1_skproject_draw_cryocell_lever(

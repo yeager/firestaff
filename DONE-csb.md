@@ -4634,3 +4634,10 @@ ReDMCSB TEXT.C F0046 sets the scroll-pending flag after direct output
 when the line counter is -1. F0044 clears Atari rows immediately even
 during a scroll. Focused tests cover the subsequent VBlank injection and
 the distinction from Amiga's wait.
+
+## Amiga direct text and original font, 2026-12-19
+
+TEXT.C F0046 also sets G0355 after direct output when the scroll counter
+is -1. The next VBlank consumes the pending staging row. The focused test
+covers consecutive fragments and can check all 95 printable glyphs against
+an original A33 Graphics.DAT with FIRESTAFF_CSB_AMIGA_GRAPHICS.

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct CSB Amiga message staging and add an optional original-font check.
+- Align the DM1 D2L and DM2 cryocell compatibility contracts with their references.
+
 - Let the DM2 DOS inventory mouth drink charged water, retaining the item until its charges run out.
 - Correct CSB Atari message output and expiry timing against ReDMCSB.
 - Restore the inventory viewport in the DM2 wake-up handler.

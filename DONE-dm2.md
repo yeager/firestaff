@@ -1739,3 +1739,10 @@ The SKW_38c8_0060 compatibility handler now requests restoration of the
 inventory viewport after drawing wake-up text, matching SKProject
 SKWINDOS/dm2bya.cpp:3873-3884. The focused callback test checks the order
 and the false argument. This verifies the isolated handler contract.
+
+## Cryocell viewport receipt, 2026-12-19
+
+SKProject SKWINDOS/dm2byb.cpp:917-932 restores the inventory viewport
+for the active lever. The compatibility receipt now records that request
+instead of a drawings-completed request. The focused test covers the
+receipt; a production consumer remains to be connected.
