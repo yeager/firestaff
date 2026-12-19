@@ -75,6 +75,7 @@ done:
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    const char *save_archive = getenv("FIRESTAFF_DM2_DOS_SAVE_ARCHIVE");
     DM2_V1_BootStartupLaunch launch;
     uint16_t owner = 0xffffu, slots[8];
     static uint8_t frame[320 * 200];
@@ -94,8 +95,10 @@ int main(void)
     char save[1024];
     int ok = 0, stage = 0;
     if (!archive || !*archive) return 77;
+    if (!save_archive || !*save_archive) save_archive = archive;
     { FILE *file = fopen(archive, "rb"); if (!file) return 77; fclose(file); }
-    if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", archive) >=
+    { FILE *file = fopen(save_archive, "rb"); if (!file) return 77; fclose(file); }
+    if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", save_archive) >=
         (int)sizeof(save)) return 1;
     memset(&launch, 0, sizeof(launch));
     if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||

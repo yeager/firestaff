@@ -2039,5 +2039,7 @@ RAW4 0xe3, and a failed overlay draw invalidates the chest render receipt.
 The original-media slot-0 region changes on withdrawal and returns
 pixel-identically after replacement; its empty-slot background is not
 independently matched to source pixels.
-Full panel equivalence, save/reload, other editions and byte-for-byte
+The cross-edition French DOS fixture passes the same GDAT pixel, slot-click,
+close-chain and overfull-tail assertions using the local English save in
+memory. Full panel equivalence, save/reload, non-DOS editions and byte-for-byte
 record-pool equivalence remain unverified.

@@ -67219,6 +67219,13 @@ set_tests_properties(dm2_v1_dos_m11_chest_pointer_real_media PROPERTIES
     SKIP_RETURN_CODE 77
     LABELS "dm2;dos;chest;m11;pointer;real-media;skip-safe")
 
+add_test(NAME dm2_v1_dos_fr_action_chest_fixture
+    COMMAND test_dm2_v1_dos_action_chest_real_media)
+set_tests_properties(dm2_v1_dos_fr_action_chest_fixture PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip;FIRESTAFF_DM2_DOS_SAVE_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;fr;chest;fixture;in-memory;skip-safe")
+
 # The French retail archive has no SKSAVE backup. Use the English backup
 # as a cross-edition test fixture for French GDAT and the DOS input path.
 add_test(NAME dm2_v1_dos_fr_moneybox_fixture

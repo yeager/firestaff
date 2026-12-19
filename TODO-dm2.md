@@ -4286,8 +4286,10 @@ reach the open chest through the screen hitboxes; the authentic test withdraws
 and replaces its child through slot 38. A separate M11 test clicks the RAW4
 0xe5 screen rectangle twice and checks the same transfer and closed chain.
 The original CLS2=3 overlay from GDAT field 0x12 is now required in the
-render receipt and compared at RAW4 0xe3. Complete panel composition,
-save/reload and non-DOS behavior remain open. The original DOS test confirms
+render receipt and compared at RAW4 0xe3. The same action-chest test also
+passes with French DOS GDAT and the local English save as an in-memory
+fixture. Complete panel composition, save/reload and non-DOS behavior remain
+open. The original DOS test confirms
 that the slot-0 icon changes on withdrawal and returns pixel-identically
 after replacement; exact empty-slot pixels remain unverified. Chest gameplay
 stays PARTIAL.
