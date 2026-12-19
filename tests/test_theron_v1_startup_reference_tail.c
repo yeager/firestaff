@@ -65,6 +65,25 @@ static bool run(const char *path,bool jp)
   if(mode==2) C(cpu.pc==(jp?0x53ef:0x53f1) && cpu.sp==0xf4 && ram[0xb7]==4);
   if(mode==3) C(cpu.pc==base+0x63u && cpu.sp==0xf6 && ram[0xb7]==4);
  }
+ /* The taken branch exits through either the zero-state service or
+  * the $CD3F/$CD52 far gateway. Both calls push the real return. */
+ for(unsigned nonzero=0;nonzero<2;nonzero++) {
+  uint16_t exit_pc=jp?0xcc9a:0xccad;
+  ram[jp?0xefb:0xefc]=(uint8_t)nonzero;
+  cpu=(TheronV1ColdCpu){.pc=exit_pc,.sp=0xf6};
+  unsigned at=2u*8192u+(exit_pc&8191u);
+  cd[at]^=1; C(!theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp)); cd[at]^=1;
+  C(theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp) && n==5);
+  C(theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp) && n==(nonzero?4u:2u));
+  C(theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp) && n==(nonzero?2u:4u));
+  C(theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp) && n==7);
+  C(cpu.pc==(nonzero?(jp?0xcd3fu:0xcd52u):0xc002u) && cpu.sp==0xf4);
+  uint16_t raw=(uint16_t)(exit_pc+(nonzero?15u:9u));
+  C(ram[0x1f5]==(uint8_t)raw && ram[0x1f6]==(uint8_t)(raw>>8));
+  cpu.pc=(uint16_t)(raw+1u); cpu.sp=0xf6;
+  C(theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp) && n==7 &&
+    cpu.pc==0x4578u+(jp?0u:6u) && cpu.sp==0xf8);
+ }
  /* Selected reference: real pointer entry, its inline BSR and the
   * sentinel path. The builder owns the non-sentinel nested instructions. */
  TheronV1NativeSceneTileHelperSource tile={0};

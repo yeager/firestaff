@@ -2206,7 +2206,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,1u),&lo) &&
                 theron_v1_scene_cold_bus_read(&h->bus,startup_stack(h->cpu.sp,2u),&hi) &&
                 (unsigned)(lo|((unsigned)hi<<8))==base+27u;
-            if ((h->cpu.sp==0xf6u && pc>=base && pc<=base+32u) || type_call || facing_call) {
+            uint16_t exit_pc=jp?0xcc9au:0xccadu;
+            if ((h->cpu.sp==0xf6u && ((pc>=base && pc<=base+32u) ||
+                 (pc>=exit_pc && pc<=exit_pc+16u))) || type_call || facing_call) {
                 unsigned cycles=0;
                 uint8_t p=h->cpu.p;
                 if (!theron_v1_startup_reference_tail_step(&h->bus,&h->cpu,&cycles,jp))

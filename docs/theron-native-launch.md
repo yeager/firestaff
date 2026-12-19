@@ -1677,3 +1677,7 @@ optional setter call and counter increment. Strict original JP/US replays
 return through the gateway and reach $CC9A/$CCAD. Native dungeon entry
 remains unverified. A separate [original recruitment capture](source-lock/theron-natural-jp-start-recruit-2026-12-19.md)
 records the normal controller inputs and the limits of the reference evidence.
+
+The source-bound $CC9A/$CCAD branch now reaches the inline gateway at
+$CD3F/$CD52 in strict original JP/US replays. The gateway callee and its
+selected return frame remain the next live boundary.

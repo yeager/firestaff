@@ -3896,3 +3896,9 @@ tail. Continue the gateway return and subsequent scene initialization.
 Verify native dungeon entry, live keyboard and mouse movement, and
 game-driven save and reload. The original recruitment capture does not
 establish a progressed backup save.
+
+Strict JP/US replays now reach $CD3F/$CD52 through the selected gateway.
+Continue the callee and its selected return frame. The System Card tests
+cover JP-sized creation and prefix readback with authentic payloads.
+Bind the live game file-manager caller and verify a progressed save and
+reload.

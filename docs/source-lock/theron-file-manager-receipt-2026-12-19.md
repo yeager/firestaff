@@ -32,3 +32,18 @@ The [original English manual](https://mocagh.org/ftl/theronsquest-manual.pdf)
 describes automatic saves after stage completion and simplified movement
 using Button II with a direction. A mid-stage emulator state serves as
 research evidence and does not establish a game-produced backup save.
+
+## System Card creation and readback
+
+The focused differential test creates a record using the JP source-observed
+$0193-byte transfer length and an authentic backup payload prefix. It compares
+the entire backup window with the original System Card instruction path, then
+reads the record back through the original BM_READ path. Directory layouts
+with one and three preceding records are test fixtures. This verifies the
+System Card operation for those inputs. The live game file-manager caller
+and a progressed save and reload remain unverified.
+
+The original BM_READ path also reads a $0193-byte prefix of an existing
+$0199-byte payload without changing the six remaining destination bytes.
+The differential fixture checks this after the short write. The live game
+caller still requires an observed file-manager entry and return.

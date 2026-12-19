@@ -268,6 +268,36 @@ bool theron_v1_startup_reference_tail_step(TheronV1SceneColdMappedBus *b,
   b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
   b->mpr[6]!=0x6a || b->mpr[7]!=0 || !byte(b,0x4036,jp?0x4a:0x50))
   return false;
+ /* The taken branch at $CC40/$CC53 reaches the reference exit.
+  * The called services retain their own execution boundaries. */
+ uint16_t exit_pc=jp?0xcc9au:0xccadu;
+ if(cpu->pc>=exit_pc && cpu->pc<=exit_pc+16u) {
+  const uint8_t bytes[]={0xad,jp?0xfb:0xfc,0x2e,0xd0,0x06,0xa6,0xba,
+   0x20,0x02,0xc0,0x60,0xa9,0xa0,0x20,jp?0x3f:0x52,0xcd,0x60};
+  if(cpu->sp!=0xf6u || !reference_tail_frame(b,cpu->sp,0,jp)) return false;
+  unsigned off=(uint16_t)(cpu->pc-exit_pc);
+  unsigned len=off==0u || off==7u || off==13u?3u:
+      off==10u || off==16u?1u:2u;
+  switch(off) {
+  case 0: case 3: case 5: case 7: case 10: case 11: case 13: case 16: break;
+  default: return false;
+  }
+  for(unsigned i=0;i<len;i++)
+   if(!byte(b,(uint16_t)(cpu->pc+i),bytes[off+i])) return false;
+  TheronV1ColdCpu c=*cpu; unsigned n=0;
+  switch(off) {
+  case 0: if(!rd(b,jp?0x2efb:0x2efc,&c.a)) return false;
+   nz(&c,c.a); c.pc+=3; n=5; break;
+  case 3: if(!(c.p&2u)) { c.pc+=8; n=4; } else { c.pc+=2; n=2; } break;
+  case 5: if(!rd(b,0x20ba,&c.x)) return false; nz(&c,c.x); c.pc+=2; n=4; break;
+  case 7: if(!jsr(b,&c,0xc002)) return false; n=7; break;
+  case 11: c.a=0xa0; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 13: if(!jsr(b,&c,jp?0xcd3fu:0xcd52u)) return false; n=7; break;
+  case 10: case 16: if(!rts(b,&c)) return false; n=7; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  uint16_t base=jp?0xcc32u:0xcc45u, type=jp?0x510cu:0x5111u;
  uint16_t facing=jp?0x5104u:0x5109u;
  const uint8_t code[]={0xa9,0x0d,0x85,0xb9,0xa5,0x36,0xc9,0xfe,

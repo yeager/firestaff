@@ -2,8 +2,8 @@
 #define THERON_V1_SYSCARD_BM_WRITE_H
 #include "theron_v1_scene_cold_mapped_bus.h"
 
-/* System Card 3 BM_WRITE ($E051). This projection admits only an existing
- * valid record and a nonempty write ending at its current payload end.
+/* System Card 3 BM_WRITE ($E051). The projection supports creation in a
+ * valid formatted directory and bounded writes to an existing record.
  * The caller owns the live cold bus and all timing. No CPU is executed. */
 typedef struct {
     uint8_t saved_a, return_a, return_x, flags_mask, flags_bits;

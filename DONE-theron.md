@@ -15639,3 +15639,13 @@ tail and reach $CC9A/$CCAD. The focused 73 startup, 19 other, one lifecycle
 and two System Card write tests pass. A private original JP session reached
 the dungeon and recruited Pentai through normal input. It did not clear
 a stage or produce a progressed backup save.
+
+## 2026-12-19 — gateway handoff and JP backup readback
+
+The $CC9A/$CCAD branch has original-track tests and strict replays reach
+$CD3F/$CD52. System Card differential tests cover creating a $0193-byte
+record and reading a $0193-byte prefix from an existing $0199-byte record
+without changing the destination suffix. These tests use authentic payload
+data with test-only directory fixtures. The focused startup, input,
+lifecycle and write suites pass. A live progressed save and reload remain
+unverified.
