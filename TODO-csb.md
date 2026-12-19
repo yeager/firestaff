@@ -5,6 +5,12 @@ handoff failures against matched source state. The focused eye timing and
 entrance audio changes do not establish complete interactive parity.
 Original-frame comparisons and skipped cases remain open.
 
+The full F31 original-media handoff on 2026-12-19 reports 11 English
+and 2 Japanese assertion failures. The focused C008 and switch checks pass.
+Full handoff parity remains unverified.
+The English and Japanese native CLI boot suites pass, including original
+Entrance captures and start-menu routes.
+
 ## CSB Atari and F31J presentation verification
 
 Compare the Atari native-origin composition and inventory against a
