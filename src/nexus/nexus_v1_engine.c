@@ -6181,8 +6181,8 @@ int nexus_v1_current_level_visit_structure2_payload_anchors(
             packet.next_anchor_offset = next_anchor;
             packet.candidate_byte_count = next_anchor - anchor;
             packet.descriptor = *descriptor;
-            packet.no_draw_only = 0;
-            packet.blocks_real_dgn_mesh_render = 0;
+            packet.no_draw_only = 1;
+            packet.blocks_real_dgn_mesh_render = 1;
             if (consumer && consumer(context, &packet) != 0) {
                 *out_receipt = receipt;
                 return 0;
@@ -6203,6 +6203,8 @@ int nexus_v1_current_level_visit_structure2_payload_anchors(
             receipt.anchor_count &&
         receipt.unique_anchor_count + receipt.reused_anchor_count ==
             receipt.anchor_count;
+    receipt.no_draw_only = receipt.valid ? 1 : 0;
+    receipt.blocks_real_dgn_mesh_render = receipt.valid ? 1 : 0;
     *out_receipt = receipt;
     return receipt.valid ? 1 : 0;
 }
@@ -6484,6 +6486,9 @@ int nexus_v1_engine_build_structure1a_structure3_material_capture_target(
     out_target->owner_to_entry_mapping_proven = 0;
     out_target->capture_producer_required = 1;
     out_target->original_saturn_capture_required = 1;
+    out_target->no_draw_only = 1;
+    out_target->blocks_real_dgn_mesh_render = 1;
+    out_target->fallback_visuals_permitted = 0;
     *out_receipt = owner_route;
     return 1;
 }

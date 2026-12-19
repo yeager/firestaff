@@ -38,6 +38,7 @@ int main(int argc, char **argv)
     Nexus_V1_DgnStructure1AStructure3CaptureTargetReceipt target;
     Nexus_V1_DgnStructure1AStructure3CaptureTargetReceipt engine_target;
     Nexus_V1_DgnStructure1AStructure3CaptureTargetRouteReceipt engine_route;
+    Nexus_V1_DgnStructure1AStructure3MaterialCaptureTarget material_target;
     const Nexus_V1_DgnStructure1AStructure3TopologyCandidate *selected = NULL;
     int level_index;
     int party_x;
@@ -49,7 +50,9 @@ int main(int argc, char **argv)
     int candidate_index;
     int written = 0;
 
-    if (argc != 10 || !parse_nonnegative(argv[2], &level_index) ||
+    if ((argc != 10 && argc != 11) ||
+        (argc == 11 && strcmp(argv[10], "--material") != 0) ||
+        !parse_nonnegative(argv[2], &level_index) ||
         !parse_nonnegative(argv[3], &party_x) ||
         !parse_nonnegative(argv[4], &party_y) ||
         !parse_nonnegative(argv[5], &party_dir) ||
@@ -59,7 +62,7 @@ int main(int argc, char **argv)
         party_x >= NEXUS_MAX_MAP_SIZE || party_y >= NEXUS_MAX_MAP_SIZE ||
         party_dir > 3) {
         fprintf(stderr,
-                "usage: %s DATA_DIR LEVEL X Y DIR STRUCTURE1F_ENTRY STRUCTURE3_ENTRY FACE OUTPUT\n",
+                "usage: %s DATA_DIR LEVEL X Y DIR STRUCTURE1F_ENTRY STRUCTURE3_ENTRY FACE OUTPUT [--material]\n",
                 argv[0]);
         return 2;
     }
@@ -115,14 +118,29 @@ int main(int argc, char **argv)
         if (engine_built && engine_route.material_plan_prepared &&
             engine_route.topology_candidate_bound &&
             memcmp(&target, &engine_target, sizeof(target)) == 0) {
-            written = nexus_v1_dgn_structure1a_structure3_capture_target_write(
-                argv[9], &engine_target);
+            if (argc == 11) {
+                written = nexus_v1_engine_write_structure1a_structure3_material_capture_target(
+                    &engine, candidate_index, (uint32_t)structure3_entry_index,
+                    (uint32_t)face_ordinal, argv[9], &material_target,
+                    &engine_route);
+                written = written == 1 && material_target.valid &&
+                    material_target.owner_face_source_bound &&
+                    material_target.static_material_source_bound &&
+                    !material_target.owner_to_entry_mapping_proven &&
+                    material_target.no_draw_only &&
+                    material_target.blocks_real_dgn_mesh_render &&
+                    !material_target.fallback_visuals_permitted;
+            } else {
+                written = nexus_v1_dgn_structure1a_structure3_capture_target_write(
+                    argv[9], &engine_target);
+            }
         }
     }
     printf("canonical_dgn_bound=%d\n", source_receipt.canonical_hash_verified);
     printf("visible_owner_sources=%d\n", owner_receipt.floor_command_source_count);
     printf("topology_candidates=%d\n", candidate_receipt.topology_candidate_count);
     printf("structure1f_owner_target_written=%d\n", written ? 1 : 0);
+    printf("material_target_requested=%d\n", argc == 11);
     printf("structure3_entry_mapping_proven=0\n");
     printf("original_saturn_capture_required=1\n");
     printf("no_draw_only=1\n");
