@@ -158,11 +158,24 @@ second during the recording. The image threshold and capture timestamps
 make these estimates approximate. This does not establish a universal
 hardware timing constant.
 
-ReDMCSB `ENTRANCE.C` F0438 performs the composite copy and door blits
-before its VBlank wait. The source does not assign a fixed duration to
-those CPU operations. Determine their emulated execution cost and check
-a second matched trace before changing the current one-VBlank-per-step
-model. Full opening cadence parity remains open.
+A separate Hatari CPU profile counted 4,991 executions of each of the
+four adjacent MOVEM instructions in F0438's T0438004 copy loop, matching
+161 rows for each of 31 steps. The profiled loop consumed approximately
+3.19 million cycles in total, or 12.84 ms per step at Hatari's reported
+8,021,247 cycles/s. These are measurements of this executable and emulator
+configuration, not a portable fixed delay.
+
+A second run placed debugger markers at the step start, copy start and
+copy end. Across 31 steps the elapsed time from step start to copy start
+was 104–204 ms (median 144 ms), and the copy interval was 12–16 ms
+(median 16 ms). Consecutive step starts were 120–219 ms apart
+(median 161 ms). This calculation uses VBL and FrameCycles with
+160,256 cycles per PAL VBL. Elapsed intervals include interrupts and
+any waits inside called routines, so they cannot be treated as exclusive
+CPU costs. The PCs are specific to the tested executable. ReDMCSB
+`ENTRANCE.C` F0438 copies and blits before waiting for VBlank. A fixed
+delay inferred from this run would not establish timing parity on other
+hardware or editions. Full opening cadence parity remains open.
 
 ## Atari F0349 held-food route
 
