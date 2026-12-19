@@ -3849,6 +3849,87 @@ static TheronV1LoadedEntryResult loaded_item_post11_scan(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
+/* The second foreground call tests the source marker at $00. */
+static TheronV1LoadedEntryResult loaded_item_post11_marker(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    static const uint8_t jc[]={0xc2,0xb1,0x00,0xc9,0x81,0xd0,0x0d,0xc8,0xb1,0x00,
+        0xc9,0x96,0xd0,0x06,0x8d,0xde,0x4f,0x20,0x8b,0x50,0x60};
+    static const uint8_t uc[]={0xb2,0x00,0xc9,0x05,0xd0,0x06,0x8d,0xde,0x4f,
+        0x20,0x7e,0x50,0x60};
+    static const uint8_t ji[]={0x18,0xa5,0x00,0x69,0x02,0x85,0x00,0x90,0x02,0xe6,0x01,0x60};
+    static const uint8_t ui[]={0xe6,0x00,0xd0,0x02,0xe6,0x01,0x60};
+    if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) || b->mpr[3]!=0x68)
+        return THERON_LOADED_ENTRY_INVALID;
+    uint16_t call=jp ? 0x5969 : 0x58ef, base=jp ? 0x5989 : 0x590f;
+    uint16_t inc=jp ? 0x508b : 0x507e;
+    uint8_t callcode[]={0x20,(uint8_t)base,(uint8_t)(base>>8)};
+    bool inside=cpu->pc>=inc && cpu->pc<=inc+(jp ? 11u : 6u);
+    bool entry=cpu->pc==call;
+    unsigned depth=entry ? 0u : inside ? 4u : 2u;
+    if ((!entry && !dir_frame(b,cpu->sp,inside ? 2u : 0u,(uint16_t)(call+2u))) ||
+        (inside && !dir_frame(b,cpu->sp,0,(uint16_t)(base+(jp ? 19u : 11u)))) ||
+        !loaded_item_post11_frame(b,cpu->sp,depth,jp) ||
+        !loaded_cd_code_matches(b,call,callcode,sizeof callcode) ||
+        !loaded_cd_code_matches(b,base,jp ? jc : uc,jp ? sizeof jc : sizeof uc) ||
+        !loaded_cd_code_matches(b,inc,jp ? ji : ui,jp ? sizeof ji : sizeof ui))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    if (entry) {
+        uint16_t ret=(uint16_t)(call+2u);
+        G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=base; n=7;
+    } else if (inside) {
+        unsigned k=(uint16_t)(c.pc-inc);
+        if (jp && k==0) { c.p&=(uint8_t)~1u; ++c.pc; n=2; }
+        else if (jp && k==1) { G(R(0x2000,&c.a)); nz(&c,c.a); c.pc+=2; n=4; }
+        else if (jp && k==3) { adc(&c,2); c.pc+=2; n=2; }
+        else if (jp && k==5) { G(W(0x2000,c.a)); c.pc+=2; n=4; }
+        else if (k==(jp ? 7u : 2u)) {
+            bool take=jp ? !(c.p&1u) : !(c.p&2u);
+            c.pc+=take ? 4u : 2u; n=take ? 4 : 2;
+        } else if ((!jp && (k==0 || k==4)) || (jp && k==9)) {
+            uint16_t a=(uint16_t)(0x2000u+(jp ? 1u : k==0 ? 0u : 1u));
+            G(R(a,&v)); ++v; G(W(a,v)); nz(&c,v); c.pc+=2; n=6;
+        } else if (k==(jp ? 11u : 6u)) {
+            G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+            c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
+        } else return THERON_LOADED_ENTRY_INVALID;
+    } else {
+        unsigned k=(uint16_t)(c.pc-base);
+        if (jp && k==0) { c.y=0; ++c.pc; n=2; }
+        else if (k==(jp ? 1u : 0u) || (jp && k==8)) {
+            G(R(0x2000,&lo) && R(0x2001,&hi) &&
+              R((uint16_t)((lo|((uint16_t)hi<<8))+(jp && k==8 ? c.y : 0)),&c.a));
+            nz(&c,c.a); c.pc+=2; n=7;
+        } else if (k==(jp ? 3u : 2u) || (jp && k==10)) {
+            uint8_t a=c.a; compare(&c,jp ? (k==3 ? 0x81 : 0x96) : 5);
+            c.a=a; c.pc+=2; n=2;
+        } else if (k==(jp ? 5u : 4u) || (jp && k==12)) {
+            c.pc+=(c.p&2u) ? 2u : (jp && k==5 ? 15u : 8u);
+            n=(c.p&2u) ? 2 : 4;
+        } else if (jp && k==7) { ++c.y; nz(&c,c.y); ++c.pc; n=2; }
+        else if (k==(jp ? 14u : 6u)) { G(W(0x4fde,c.a)); c.pc+=3; n=5; }
+        else if (k==(jp ? 17u : 9u)) {
+            uint16_t ret=(uint16_t)(c.pc+2u);
+            G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+            c.pc=inc; n=7;
+        } else if (k==(jp ? 20u : 12u)) {
+            G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+            c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
+        } else return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef W
+#undef R
+#undef G
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 /* The mapped foreground call saves the stream pointer between its return
  * address and the stage frame. The saved pointer is live data. */
 static bool loaded_foreground_service_outer(TheronV1SceneColdMappedBus *b,
@@ -17873,6 +17954,16 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             (cpu->pc>=0x507eu && cpu->pc<=0x5084u &&
              (dir_frame(b,cpu->sp,0,0x51eb) || dir_frame(b,cpu->sp,0,0x51f7))))
             return loaded_item_post11_scan(b,cpu,cycles,jp);
+    }
+    if (cpu && b && b->mpr[3]==0x68) {
+        bool caller=(cpu->pc==0x5969u || cpu->pc==0x58efu);
+        bool direct=((cpu->pc>=0x5989u && cpu->pc<=0x599du && dir_frame(b,cpu->sp,0,0x596b)) ||
+            (cpu->pc>=0x590fu && cpu->pc<=0x591bu && dir_frame(b,cpu->sp,0,0x58f1)));
+        bool sub=((cpu->pc>=0x508bu && cpu->pc<=0x5096u && dir_frame(b,cpu->sp,0,0x599c)) ||
+            (cpu->pc>=0x507eu && cpu->pc<=0x5084u && dir_frame(b,cpu->sp,0,0x591a)));
+        if (caller || direct || sub)
+            return loaded_item_post11_marker(b,cpu,cycles,caller ? cpu->pc==0x5969u :
+                direct ? cpu->pc>=0x5989u : cpu->pc>=0x508bu);
     }
     if (cpu && b && b->mpr[3]==0x68) {
         bool jp=cpu->pc>=0x525eu && cpu->pc<=0x527bu;

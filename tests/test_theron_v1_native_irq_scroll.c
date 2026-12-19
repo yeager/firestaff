@@ -1388,6 +1388,15 @@ static void check_selector11(FILE *f)
         assert(cycles);
     }
     assert(cpu.pc==0x5969 && steps<20000000);
+    cd[0x1004]=0x81; cd[0x1005]=0x96;
+    steps=0;
+    while(cpu.pc!=0x596c && steps++<100) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"JP marker failed %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+        assert(r==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==0x596c && ram[0]==6 && ram[1]==0x70 && cd[bank80+0xfde]==0x96);
     free(cd);
 }
 
@@ -1399,7 +1408,7 @@ static void check_post11_us(FILE *f)
     uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
     unsigned bank80=(0x80-0x68)*8192;
     static const struct { unsigned addr,len; } ranges[]={
-        {0x51d2,39},{0x507e,7},{0x4297,12},{0x466e,6}
+        {0x51d2,39},{0x507e,7},{0x4297,12},{0x466e,6},{0x590f,13},{0x58ef,3}
     };
     for(unsigned j=0;j<sizeof ranges/sizeof ranges[0];j++) {
         unsigned u=0x260000u+ranges[j].addr;
@@ -1430,6 +1439,15 @@ static void check_post11_us(FILE *f)
         assert(r==THERON_LOADED_ENTRY_STEP && cycles);
     }
     assert(cpu.pc==0x58ef && ram[0]==2 && ram[1]==0x70 && cpu.sp==0xef);
+    cd[0x1002]=5;
+    steps=0;
+    while(cpu.pc!=0x58f2 && steps++<100) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"US marker failed %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+        assert(r==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==0x58f2 && ram[0]==3 && ram[1]==0x70 && cd[bank80+0xfde]==5);
     free(cd);
 }
 

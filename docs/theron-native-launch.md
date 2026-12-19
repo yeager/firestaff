@@ -1265,6 +1265,10 @@ original-media test follows the scan through its pointer increments and
 return. The next callback and dungeon movement remain unverified in a live
 cold start.
 
+The following foreground call at $5969 (JP) or $58EF (US) evaluates the
+regional marker and advances the same source pointer. Focused tests
+exercise nonempty markers and the nested increment routine.
+
 Pausing the native view or opening the graphics popup freezes the host
 deadline clock. Resuming preserves the remaining frame time without
 running accumulated frames in a burst. The native audio stream pauses
