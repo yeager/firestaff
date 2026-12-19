@@ -1,5 +1,6 @@
 #include <string.h>
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_stage_display_setup.h"
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_startup_transfer.h"
 #include "theron_v1_native_joy_call.h"
@@ -16228,6 +16229,15 @@ static TheronV1LoadedEntryResult loaded_foreground_58cc_step(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    for (unsigned region=0;region<2;region++) {
+        bool jp=region==0;
+        if (theron_v1_native_stage_display_setup_owns(b,cpu,jp)) {
+            TheronV1NativeStageDisplaySetupResult r=
+                theron_v1_native_stage_display_setup_mapped_step(jp,b,cpu,cycles);
+            return r==THERON_STAGE_DISPLAY_SETUP_INVALID ?
+                THERON_LOADED_ENTRY_INVALID : THERON_LOADED_ENTRY_STEP;
+        }
+    }
     if (loaded_foreground_service_owns(b,cpu))
         return loaded_foreground_service_step(b,cpu,cycles);
     if (loaded_foreground_58cc_owns(b,cpu))

@@ -1275,6 +1275,10 @@ indexed pair and entering the source pointer setup routine.
 The source pointer setup and its relative subroutine return are now
 executed through $5025 (JP) or $501E (US). The mapped stage bytes are
 checked in their live bank.
+The subsequent display setup at $51CE (JP) or $5198 (US) executes its
+two bounded helpers and preserves the source call frames and cycle counts
+before handing control to $51B3 or $517D. The original-media test also
+exercises this path through the native loaded-entry dispatcher.
 
 Pausing the native view or opening the graphics popup freezes the host
 deadline clock. Resuming preserves the remaining frame time without
