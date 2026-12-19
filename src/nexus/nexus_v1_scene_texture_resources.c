@@ -2,6 +2,7 @@
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_vram_pool.h"
+#include "nexus_v1_scene_pool_layout.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +35,28 @@ Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create(
     r->state->head = head;
     r->palette_base = palette_base;
     return r;
+}
+
+Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_pool(
+    const uint8_t *vram, size_t size, const uint8_t *header, size_t header_size)
+{
+    const uint32_t base = UINT32_C(0x25c00000);
+    Nexus_V1_ScenePoolLayout layout;
+    Nexus_V1_SceneTextureResources *resources;
+    uint32_t palette;
+    if (!vram || size != VRAM_BYTES ||
+        !nexus_v1_scene_pool_layout(header, header_size, base, &layout)) return NULL;
+    /* SH-2 06073156..06073164 stores the palette base at 06095218. */
+    palette = layout.pointers[3] + (uint32_t)layout.words[3] * 32u;
+    if (palette < base || palette - base >= VRAM_BYTES) return NULL;
+    resources = nexus_v1_scene_texture_resources_create(vram, size, 0, palette - base);
+    if (!resources) return NULL;
+    if (!nexus_v1_scene_pool_initialize(header, header_size, resources->state->bus,
+            sizeof(resources->state->bus), &resources->state->head)) {
+        nexus_v1_scene_texture_resources_destroy(resources);
+        return NULL;
+    }
+    return resources;
 }
 
 void nexus_v1_scene_texture_resources_destroy(Nexus_V1_SceneTextureResources *r)

@@ -8102,9 +8102,8 @@ list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_screen_text\\.c$")
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_rasterizer\\.c$")
 # The shared Ymir integer stepper serves the source-bound scene raster adapter.
 # Capture entry points remain diagnostic and do not authorize presentation.
-# ITEM.IBS and TITLE.CG decoders retain source-format bytes, but their RGBA
-# writers are host presentation helpers without authenticated Saturn VDP1/VDP2
-# ownership. Keep both sources in their explicit receipt probes only.
+# ITEM.IBS RGBA writers remain isolated to receipt probes. TITLE.CG upload
+# supplies the source-bound title VDP2 renderer.
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_item_ibs\\.c$")
 # Item-use, container, shop-object and fountain implementations are studies:
 # their caller-supplied mutations have no authenticated Saturn producer or
@@ -8114,7 +8113,6 @@ list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_item_use\\.c$")
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_containers\\.c$")
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_shop\\.c$")
 list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_fountain\\.c$")
-list(FILTER NEXUS_SOURCES EXCLUDE REGEX "nexus_v1_title_cg\\.c$")
 # These modules are source-format/host-presentation probes only.  Their M11
 # callbacks copy decoded WARNING.BIN planes into a host framebuffer, which is
 # not a Saturn VDP capture and must not be exported by firestaff_nexus.

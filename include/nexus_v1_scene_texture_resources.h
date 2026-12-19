@@ -13,6 +13,13 @@ typedef struct Nexus_V1_SceneTextureResources Nexus_V1_SceneTextureResources;
  * No source or hardware state is inferred by this object. */
 Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create(
     const uint8_t *vram, size_t size, uint32_t head, uint32_t palette_base);
+/* Initialize a new pool in a copy of the supplied VRAM image using the
+ * active pool header and the retail layout. The caller establishes ownership
+ * of the header and reserved VRAM. The palette base is derived from the pool.
+ * This must only be used before loading the scene's texture bank. */
+Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_pool(
+    const uint8_t *vram, size_t size, const uint8_t *pool_header,
+    size_t pool_header_size);
 void nexus_v1_scene_texture_resources_destroy(Nexus_V1_SceneTextureResources *resources);
 /* Return the current VDP1 free-list head in Saturn bus address units. */
 /* Restore a captured, already loaded bank. Every descriptor and uploaded
