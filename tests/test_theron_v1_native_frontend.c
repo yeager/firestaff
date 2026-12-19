@@ -3360,6 +3360,37 @@ panel_continue:
                         stale=pointer_probe.sample(pointer_probe.context,0);
                         assert(!(stale&(THERON_PAD_I|THERON_PAD_II)));
                         theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        /* A completed click survives a later mouse leave
+                         * and reentry before the source reads the pad. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+                        assert(theron_v1_native_frontend_pointer_motion(s,-1,-1,true));
+                        assert(theron_v1_native_frontend_pointer_motion(s,110,100,true));
+                        port->select=0;
+                        uint8_t completed=pointer_probe.sample(pointer_probe.context,0);
+                        assert(completed&THERON_PAD_I);
+                        completed=pointer_probe.sample(pointer_probe.context,0);
+                        assert(!(completed&(THERON_PAD_I|THERON_PAD_II)));
+                        /* Keyboard focus loss still cancels a completed click. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+                        assert(theron_v1_native_frontend_pointer_motion(s,-1,-1,true));
+                        assert(theron_v1_native_frontend_pad(s,0,false));
+                        assert(theron_v1_native_frontend_pad(s,0,true));
+                        completed=pointer_probe.sample(pointer_probe.context,0);
+                        assert(!(completed&(THERON_PAD_I|THERON_PAD_II)));
+                        /* Focus loss reported by motion also releases the
+                         * detached target and permits a later make. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+                        assert(theron_v1_native_frontend_pointer_motion(s,-1,-1,true));
+                        assert(theron_v1_native_frontend_pointer_motion(s,-1,-1,false));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,true,true));
+                        completed=pointer_probe.sample(pointer_probe.context,0);
+                        assert(completed&THERON_PAD_II);
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,false,true));
+                        (void)pointer_probe.sample(pointer_probe.context,0);
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
                         /* Ordered leave and reentry must not deliver a held
                          * click at the new location before its break. */
                         assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));

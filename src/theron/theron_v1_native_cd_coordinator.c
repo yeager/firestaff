@@ -37,7 +37,7 @@ bool theron_v1_native_cd_irq_resume(TheronV1NativeCdCoordinator *c)
 {
     if (!c || !c->active || !c->external || !usable(c->stage) ||
         c->stage->audio->line->between_frames || !restored(c)) return false;
-    c->external=false; c->irq_active=false;
+    c->external=false; c->irq_active=false; c->irq2_active=false;
     c->irq=(TheronV1NativeResetIrqEntry){0};
     return true;
 }
@@ -54,8 +54,11 @@ TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *c,
     if (t->audio->line->between_frames) return THERON_NATIVE_CD_FRAME;
     if (c->external) return THERON_NATIVE_CD_IRQ_EXTERNAL;
     if (c->irq_active) {
-        int r=theron_v1_native_irq1_step_live(&t->host->bus,&t->host->cpu,
-            t->audio,speed,&c->irq,budget);
+        int r=c->irq2_active ?
+            theron_v1_native_irq2_step_live(&t->host->bus,&t->host->cpu,
+                t->audio,speed,&c->irq,budget) :
+            theron_v1_native_irq1_step_live(&t->host->bus,&t->host->cpu,
+                t->audio,speed,&c->irq,budget);
         if (r<0) goto fault;
         if (t->audio->line->between_frames) return THERON_NATIVE_CD_FRAME;
         if (r==0) return THERON_NATIVE_CD_STEP;
@@ -63,7 +66,7 @@ TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *c,
             c->external=true; return THERON_NATIVE_CD_IRQ_EXTERNAL;
         }
         if (!restored(c)) goto fault;
-        c->irq_active=false;
+        c->irq_active=false; c->irq2_active=false;
         c->irq=(TheronV1NativeResetIrqEntry){0};
         return THERON_NATIVE_CD_STEP;
     }
@@ -76,11 +79,16 @@ TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *c,
     *vector=theron_v1_cpu_irq_vector(sample);
     if (*vector) {
         snapshot(c);
-        if (*vector!=0xfff8u) {
+        if (*vector!=0xfff8u && *vector!=0xfff6u) {
             c->external=true; return THERON_NATIVE_CD_IRQ_EXTERNAL;
         }
-        if (!theron_v1_native_irq1_enter_live(&t->host->bus,&t->host->cpu,
-            t->audio,speed,sample,&c->irq,budget)) goto fault;
+        c->irq2_active=*vector==0xfff6u;
+        bool entered=c->irq2_active ?
+            theron_v1_native_irq2_enter_live(&t->host->bus,&t->host->cpu,
+                t->audio,speed,sample,&c->irq,budget) :
+            theron_v1_native_irq1_enter_live(&t->host->bus,&t->host->cpu,
+                t->audio,speed,sample,&c->irq,budget);
+        if (!entered) goto fault;
         c->irq_active=true;
         return t->audio->line->between_frames ? THERON_NATIVE_CD_FRAME : THERON_NATIVE_CD_STEP;
     }

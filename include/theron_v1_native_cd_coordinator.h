@@ -11,7 +11,7 @@ typedef struct {
     TheronV1NativeResetIrqEntry irq;
     TheronV1ColdCpu interrupted;
     uint8_t mpr[8];
-    bool active,irq_active,external,faulted;
+    bool active,irq_active,irq2_active,external,faulted;
 } TheronV1NativeCdCoordinator;
 typedef enum {
     THERON_NATIVE_CD_ERROR=-1,

@@ -43,4 +43,14 @@ TheronV1PowerTimerResult theron_v1_native_reset_irq2_step(
 TheronV1PowerTimerResult theron_v1_native_reset_irq2_cd_step(
     TheronV1NativePowerOn *,uint64_t *remaining_master,uint64_t budget,
     uint8_t previous_p);
+/* Live CD IRQ2 entry and the bounded System Card data-ready handler.
+ * A step returns 0 for progress, 1 after RTI, 2 at an unsupported
+ * service branch, and -1 on failure. Drain remaining_master before
+ * interpreting completion or sampling another IRQ. */
+bool theron_v1_native_irq2_enter_live(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,TheronV1HostAudioClockBridge *,TheronV1CpuClockSpeed,
+    TheronV1CpuIrqSample,TheronV1NativeResetIrqEntry *,uint64_t budget);
+int theron_v1_native_irq2_step_live(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,TheronV1HostAudioClockBridge *,TheronV1CpuClockSpeed,
+    TheronV1NativeResetIrqEntry *,uint64_t budget);
 #endif

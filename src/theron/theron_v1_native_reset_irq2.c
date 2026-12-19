@@ -221,3 +221,156 @@ TheronV1PowerTimerResult theron_v1_native_reset_irq2_cd_step(
     }
     return irq2_step(o,remaining,budget,true);
 }
+
+/* Live counterpart of the System Card $E736 CD interrupt path. The
+ * data-ready service ($F2 bit 6) acknowledges the mask and starts the
+ * source's ADPCM DMA operation. Other service branches remain explicit
+ * boundaries. $1803 is read once, at the instruction that reads it. */
+static bool live_push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
+{
+    if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c->sp),v)) return false;
+    --c->sp; return true;
+}
+static bool live_pull(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
+{ return theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|++c->sp),v); }
+static void live_nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v ? 0u : 2u)); }
+static bool live_trb(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t a)
+{
+    uint8_t v;
+    if (!theron_v1_scene_cold_bus_read(b,a,&v) ||
+        !theron_v1_scene_cold_bus_write(b,a,(uint8_t)(v&~c->a))) return false;
+    c->p=(uint8_t)((c->p&~0xc2u)|(v&0xc0u)|((v&c->a) ? 0u : 2u));
+    return true;
+}
+static bool live_clock_ready(TheronV1HostAudioClockBridge *a,uint64_t ticks,uint64_t budget)
+{
+    if (!a || !a->line || !a->audio || a->busy || a->faulted ||
+        !theron_v1_host_line_clock_can_advance(a->line,ticks,budget)) return false;
+    TheronV1AdpcmSchedule probe=*a->audio;
+    return theron_v1_adpcm_schedule_advance(&probe,ticks)==THERON_V1_ADPCM_ADVANCE_OK;
+}
+static int live_clock_drain(TheronV1HostAudioClockBridge *a,
+    TheronV1NativeResetIrqEntry *e,uint64_t budget)
+{
+    uint64_t used=0;
+    TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+        a,e->remaining_master,budget,&used);
+    if (used>e->remaining_master) return -1;
+    e->remaining_master-=used;
+    return r==THERON_V1_CLOCK_BRIDGE_ADVANCED || r==THERON_V1_CLOCK_BRIDGE_FRAME ? 0 : -1;
+}
+/* Optional bound System Card ROM must agree with the source instructions
+ * owned here. Runtime execution does not require an external ROM image. */
+static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
+{
+    static const uint8_t prefix[]={0x8f,0xf5,0xfa,0x48,0xda,0x5a,0x44,0x04,
+        0x7a,0xfa,0x68,0x40,0xad,0x02,0x18,0x2d,0x03,0x18,0x05,0xf2,
+        0x85,0xf2,0x2f,0xf2,0x64};
+    static const uint8_t data[]={0x6f,0xf2,0x0f,0xa9,0x40,0x1c,0x02,0x18,
+        0xa9,0x40,0x14,0xf2,0x58,0xa9,0x02,0x8d,0x0b,0x18};
+    static const uint8_t end[]={0x4f,0xf2,0x12};
+    static const uint8_t sub[]={0x3f,0xf2,0x21};
+    const uint8_t *rom=b->storage.system_rom;
+    if (!rom) return true;
+    return b->storage.rom_size>=0x2000u &&
+        !memcmp(rom+0x736,prefix,sizeof prefix) &&
+        !memcmp(rom+0x7b3,data,sizeof data) &&
+        !memcmp(rom+0x82d,end,sizeof end) &&
+        !memcmp(rom+0x842,sub,sizeof sub) && rom[0x866]==0x60;
+}
+bool theron_v1_native_irq2_enter_live(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,TheronV1HostAudioClockBridge *a,TheronV1CpuClockSpeed speed,
+    TheronV1CpuIrqSample sample,TheronV1NativeResetIrqEntry *e,uint64_t budget)
+{
+    if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[7]!=0 ||
+        !cpu || !e || e->entered || !live_irq2_source(b) ||
+        theron_v1_cpu_irq_vector(sample)!=0xfff6u ||
+        (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW)) return false;
+    uint64_t ticks=8u*(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+    if (!live_clock_ready(a,ticks,budget)) return false;
+    uint16_t pc=cpu->pc;
+    if (!live_push(b,cpu,(uint8_t)(pc>>8)) || !live_push(b,cpu,(uint8_t)pc) ||
+        !live_push(b,cpu,(uint8_t)(cpu->p&~0x10u))) return false;
+    cpu->p=(uint8_t)((cpu->p|4u)&~0x28u); cpu->pc=0xe736;
+    *e=(TheronV1NativeResetIrqEntry){.entered=true,.remaining_master=ticks};
+    return live_clock_drain(a,e,budget)>=0;
+}
+int theron_v1_native_irq2_step_live(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,TheronV1HostAudioClockBridge *a,TheronV1CpuClockSpeed speed,
+    TheronV1NativeResetIrqEntry *e,uint64_t budget)
+{
+    if (!b || !b->bound || !cpu || !e || !e->entered ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[7]!=0 ||
+        (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW)) return -1;
+    if (e->remaining_master) return live_clock_drain(a,e,budget);
+    if (e->completed) return 1;
+    uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+    if (!live_clock_ready(a,8u*ratio,budget)) return -1;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi; unsigned n;
+#define R(addr,dst) theron_v1_scene_cold_bus_read(b,(addr),(dst))
+#define W(addr,val) theron_v1_scene_cold_bus_write(b,(addr),(val))
+    switch(c.pc) {
+    case 0xe736:
+        if (!R(0x20f5,&v)) return -1;
+        c.pc=(v&1u) ? 0xe733 : 0xe739; n=(v&1u) ? 8 : 6; break;
+    case 0xe733: return 2;
+    case 0xe739: case 0xe73a: case 0xe73b:
+        v=c.pc==0xe739 ? c.a : c.pc==0xe73a ? c.x : c.y;
+        if (!live_push(b,&c,v)) return -1;
+        ++c.pc; n=3; break;
+    case 0xe73c:
+        if (!live_push(b,&c,0xe7) || !live_push(b,&c,0x3d)) return -1;
+        c.pc=0xe742; n=8; break;
+    case 0xe742:
+        if (!R(0x1802,&c.a)) return -1;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xe745:
+        if (!R(0x1803,&v)) return -1;
+        c.a&=v; live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xe748:
+        if (!R(0x20f2,&v)) return -1;
+        c.a|=v; live_nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xe74a:
+        if (!W(0x20f2,c.a)) return -1;
+        c.pc+=2; n=4; break;
+    case 0xe74c: case 0xe7b3: case 0xe7c5: case 0xe82d: case 0xe842: {
+        unsigned bit=c.pc==0xe74c ? 4u : c.pc==0xe7b3 ? 0x40u :
+            c.pc==0xe7c5 ? 0x20u : c.pc==0xe82d ? 0x10u : 8u;
+        uint16_t taken=c.pc==0xe74c ? 0xe7b3 : c.pc==0xe7b3 ? 0xe7c5 :
+            c.pc==0xe7c5 ? 0xe82d : c.pc==0xe82d ? 0xe842 : 0xe866;
+        if (!R(0x20f2,&v)) return -1;
+        c.pc=(v&bit) ? (uint16_t)(c.pc+3) : taken; n=(v&bit) ? 6 : 8; break;
+    }
+    case 0xe74f: case 0xe7c8: case 0xe830: case 0xe845:
+        return 2; /* timer, transfer-end, ADPCM, and subchannel services */
+    case 0xe7b6: c.a=0x40; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe7b8: if (!live_trb(b,&c,0x1802)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xe7bb: c.a=0x40; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe7bd: if (!live_trb(b,&c,0x20f2)) return -1;
+        c.pc+=2; n=6; break;
+    case 0xe7bf: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+    case 0xe7c0: c.a=2; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe7c2: if (!W(0x180b,c.a)) return -1;
+        c.pc+=3; n=5; break;
+    case 0xe866:
+        if (!live_pull(b,&c,&lo) || !live_pull(b,&c,&hi) || lo!=0x3d || hi!=0xe7)
+            return -1;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); n=7; break;
+    case 0xe73e: case 0xe73f: case 0xe740:
+        if (!live_pull(b,&c,&v)) return -1;
+        if (c.pc==0xe73e) c.y=v; else if (c.pc==0xe73f) c.x=v; else c.a=v;
+        live_nz(&c,v); ++c.pc; n=4; break;
+    case 0xe741:
+        if (!live_pull(b,&c,&c.p) || !live_pull(b,&c,&lo) || !live_pull(b,&c,&hi))
+            return -1;
+        c.pc=(uint16_t)(lo|((uint16_t)hi<<8)); n=7; e->completed=true; break;
+    default: return -1;
+    }
+#undef W
+#undef R
+    *cpu=c; e->remaining_master=n*ratio;
+    return live_clock_drain(a,e,budget);
+}

@@ -15445,3 +15445,10 @@ the helper and the public dispatcher on original JP/US data. The live CD
 status register now performs one drive read per CPU read, preserving its
 alternating bit. The replay receipt also records the interrupt vector at
 a diagnostic boundary when available.
+
+The loaded and CD stages now execute the System Card's data-ready IRQ2
+handler through RTI. The focused tests cover the observed $6F/$42 mask and
+status, a single status read, DMA control, stack restoration, and rejection
+of other service branches. Those other IRQ2 services remain boundaries.
+Completed mouse clicks retain their target across a subsequent window leave
+until the source reads the pad. Keyboard focus loss still cancels them.

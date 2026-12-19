@@ -9,6 +9,100 @@ static bool read_io(void *c,uint32_t a,uint8_t *v)
 { (void)c; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
 static bool write_io(void *c,uint32_t a,uint8_t v)
 { (void)c; (void)a; (void)v; return true; }
+typedef struct { uint8_t mask,status,dma; unsigned status_reads; } Irq2Io;
+static bool irq2_read(void *ctx,uint32_t a,uint8_t *v)
+{
+    Irq2Io *io=ctx;
+    if (a==0x1ff802u) *v=io->mask;
+    else if (a==0x1ff803u) { *v=io->status; ++io->status_reads; }
+    else return false;
+    return true;
+}
+static bool irq2_write(void *ctx,uint32_t a,uint8_t v)
+{
+    Irq2Io *io=ctx;
+    if (a==0x1ff802u) io->mask=v;
+    else if (a==0x1ff80bu) io->dma=v;
+    else return false;
+    return true;
+}
+static void check_live_irq2(TheronV1NativePowerOn *owner)
+{
+    uint8_t ram[8192]={0};
+    Irq2Io io={0};
+    static uint8_t rom[THERON_COLD_BUS_ROM_BYTES];
+    const uint8_t *system_rom=NULL;
+    const char *path=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+    if (path) {
+        FILE *f=fopen(path,"rb"); assert(f && !fseek(f,512,SEEK_SET));
+        assert(fread(rom,1,sizeof rom,f)==sizeof rom && fgetc(f)==EOF);
+        fclose(f); system_rom=rom;
+    }
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,owner->bus.storage.cd_ram,
+        owner->bus.storage.cd_size,owner->bus.storage.backup_ram,
+        owner->bus.storage.backup_size,system_rom,system_rom ? sizeof rom : 0,
+        irq2_read,irq2_write,&io};
+    TheronV1SceneColdMappedBus bus;
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1CpuIrqSample sample={.previous_p=0xc0,.mask_delay=1,.pending=1};
+    for (unsigned service=0;service<2;service++) {
+        io=(Irq2Io){.mask=service ? 0x6f : 0,.status=service ? 0x42 : 0};
+        TheronV1ColdCpu cpu={.pc=0x1234,.sp=0xee,.a=0x83,.x=0x56,.y=0x21,.p=0xc0};
+        TheronV1ColdCpu before=cpu;
+        TheronV1NativeResetIrqEntry e={0};
+        if (system_rom) {
+            const unsigned offsets[]={0x736,0x748,0x7b3,0x82d,0x842,0x866};
+            for (unsigned j=0;j<sizeof offsets/sizeof *offsets;j++) {
+                rom[offsets[j]]^=1u;
+                assert(!theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
+                    THERON_CPU_CLOCK_HIGH,sample,&e,200));
+                assert(!memcmp(&cpu,&before,sizeof cpu) && !e.entered);
+                rom[offsets[j]]^=1u;
+            }
+        }
+        TheronV1CpuIrqSample bad=sample; bad.previous_p=4;
+        assert(!theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
+            THERON_CPU_CLOCK_HIGH,bad,&e,200));
+        assert(!memcmp(&cpu,&before,sizeof cpu) && !e.entered);
+        assert(theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
+            THERON_CPU_CLOCK_HIGH,sample,&e,200));
+        assert(cpu.pc==0xe736 && cpu.sp==0xeb && ram[0x1ec]==0xc0 &&
+            ram[0x1ed]==0x34 && ram[0x1ee]==0x12);
+        for (unsigned steps=0;;steps++) {
+            assert(steps<80);
+            if (owner->line.between_frames)
+                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+            int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                THERON_CPU_CLOCK_HIGH,&e,200);
+            assert(r>=0 && r!=2);
+            if (r==1) break;
+        }
+        assert(cpu.pc==before.pc && cpu.sp==before.sp && cpu.a==before.a &&
+            cpu.x==before.x && cpu.y==before.y && cpu.p==before.p);
+        assert(io.status_reads==1 && io.mask==(service ? 0x2f : 0) &&
+            io.dma==(service ? 2 : 0));
+        assert(ram[0xf2]==(service ? 2 : 0));
+    }
+    /* Unsupported service bits stop at the live branch without acknowledging
+     * a device or fabricating a return. */
+    io=(Irq2Io){.mask=4,.status=4};
+    ram[0xf2]=0;
+    TheronV1ColdCpu cpu={.pc=0x1234,.sp=0xee,.p=0xc0};
+    TheronV1NativeResetIrqEntry e={0};
+    assert(theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
+        THERON_CPU_CLOCK_HIGH,sample,&e,200));
+    for (unsigned steps=0;;steps++) {
+        assert(steps<80);
+        if (owner->line.between_frames)
+            assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+        int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+            THERON_CPU_CLOCK_HIGH,&e,200);
+        assert(r>=0 && r!=1);
+        if (r==2) break;
+    }
+    assert(cpu.pc==0xe74f && !e.completed && io.mask==4 && io.status_reads==1);
+}
 static bool scan(void *c,TheronV1HostScanEvent e,unsigned l,int f)
 { (void)c; (void)e; (void)l; (void)f; return true; }
 static uint8_t *load(const char *path,size_t *size)
@@ -65,6 +159,7 @@ int main(int argc,char **argv)
     assert(!theron_v1_native_power_on_bind(owner,&storage,NULL,&display,&vce,&control,&audio,scan,NULL));
     assert(theron_v1_native_power_on_bind(owner,&storage,&drive,&display,&vce,&control,&audio,scan,NULL));
     assert(owner->cpu.pc==0xe0f3 && owner->line.cd==&drive);
+    check_live_irq2(owner);
 
     /* A sampled vector alone cannot authorize an IRQ on a different bus
      * mapping or without a live VDC assertion. The guard must leave the

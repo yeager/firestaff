@@ -13449,7 +13449,10 @@ static bool m11_theron_native_pointer_button(M11_GameViewState *view,
     int px,py;
     m11_theron_native_pointer_position(window_x,window_y,&px,&py);
     SDL_Window *window=M11_Render_GetWindow();
-    bool focused=window && SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window;
+    /* The button event already belongs to this window. SDL's current
+     * mouse focus may reflect a later queued leave. Coordinates still
+     * reject presses outside the presented image. */
+    bool focused=window && SDL_GetKeyboardFocus()==window;
     /* A gamepad direction may have changed since the last host-motion
      * sample. Capture it at mouse make, before SDL processes a release. */
     if (down && focused && m11_theron_native_pointer_available(view)) {
@@ -14274,7 +14277,9 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             SDL_Window *window=M11_Render_GetWindow();
             /* Events from another SDL window cannot target this game. */
             if (!window || ev.button.windowID!=SDL_GetWindowID(window)) continue;
-            bool focused=SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window;
+            /* The event window owns this edge even if SDL has already
+             * pumped a later mouse-leave event. */
+            bool focused=SDL_GetKeyboardFocus()==window;
             if (theron_v1_native_frontend_mouse_button(M11_GameView_TheronNative(gameView),
                 ev.button.button==SDL_BUTTON_RIGHT,native_button_down,focused)) continue;
             if (m11_theron_native_pointer_button(gameView,(int)ev.button.x,(int)ev.button.y,

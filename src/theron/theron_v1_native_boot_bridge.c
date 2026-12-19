@@ -47,7 +47,7 @@ struct TheronV1NativeBootBridge {
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase,pause_phase;
-    bool ram_graphics,ram_done,bm_loaded;
+    bool ram_graphics,ram_done,bm_loaded,irq2_active;
     TheronV1CddaPlayContinuation play_continuation;
     unsigned seek_transport;
     bool seek_active,ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
@@ -144,9 +144,12 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
     TheronV1SceneColdHost *h=t->host;
     *handled=true;
     if (b->irq_active) {
-        int r=theron_v1_native_irq1_step_live(&h->bus,&h->cpu,t->audio,b->speed,&b->irq,budget);
+        int r=b->irq2_active ?
+            theron_v1_native_irq2_step_live(&h->bus,&h->cpu,t->audio,b->speed,&b->irq,budget) :
+            theron_v1_native_irq1_step_live(&h->bus,&h->cpu,t->audio,b->speed,&b->irq,budget);
         if (r<0) return fail(b);
         if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
+        if (r==2 && b->irq2_active) return boundary(b,0xfff6u);
         if (r==1) {
             if (!b->irq.completed) {
                 if (h->cpu.pc==0x3b36u && begin_ram_irq(b,b->phase))
@@ -157,7 +160,8 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
             /* Hardware IRQ pushes B clear, so RTI may clear the synthetic B bit. */
             if (a->pc!=c->pc || a->sp!=c->sp || a->a!=c->a || a->x!=c->x ||
                 a->y!=c->y || ((a->p^c->p)&~0x10u) || memcmp(b->mpr,h->bus.mpr,8)) return fail(b);
-            b->irq_active=false; b->irq=(TheronV1NativeResetIrqEntry){0};
+            b->irq_active=false; b->irq2_active=false;
+            b->irq=(TheronV1NativeResetIrqEntry){0};
             b->previous=c->p;
         }
         return THERON_BOOT_BRIDGE_STEP;
@@ -165,10 +169,13 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
     if (!sample_irq(b,b->previous,sample)) return fail(b);
     uint16_t vec=theron_v1_cpu_irq_vector(*sample);
     if (!vec) { *handled=false; return THERON_BOOT_BRIDGE_STEP; }
-    if (vec!=0xfff8) return boundary(b,vec);
+    if (vec!=0xfff8 && vec!=0xfff6) return boundary(b,vec);
     b->interrupted=h->cpu; memcpy(b->mpr,h->bus.mpr,8);
-    if (!theron_v1_native_irq1_enter_live(&h->bus,&h->cpu,t->audio,b->speed,*sample,&b->irq,budget))
-        return fail(b);
+    b->irq2_active=vec==0xfff6;
+    bool entered=b->irq2_active ?
+        theron_v1_native_irq2_enter_live(&h->bus,&h->cpu,t->audio,b->speed,*sample,&b->irq,budget) :
+        theron_v1_native_irq1_enter_live(&h->bus,&h->cpu,t->audio,b->speed,*sample,&b->irq,budget);
+    if (!entered) return fail(b);
     b->irq_active=true;
     return t->audio->line->between_frames ? THERON_BOOT_BRIDGE_FRAME : THERON_BOOT_BRIDGE_STEP;
 }

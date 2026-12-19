@@ -53,7 +53,7 @@ struct TheronV1NativeFrontend {
     enum { POINTER_BUTTON_IDLE, POINTER_BUTTON_DIRECT, POINTER_BUTTON_STEER,
         POINTER_BUTTON_BLOCKED } pointer_button_mode;
     int pointer_x,pointer_y;
-    bool pointer_left,pointer_right;
+    bool pointer_left,pointer_right,pointer_detached;
     uint8_t pointer_pending, pointer_inventory_mode, pointer_world_down;
     /* Physical key identities distinguish aliases and preserve the order
      * of overlapping direction and Button II makes and breaks. */
@@ -229,6 +229,7 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
         s->key_pending=0;
         memset(s->key_controls,0,sizeof s->key_controls);
         s->pointer_pending=0;
+        s->pointer_detached=false;
         s->pointer_world_down=0;
         s->pointer_seen=false;
         s->pointer_left=false;
@@ -518,6 +519,15 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
             s->debug_nibble[kind]=nibble;
         }
     }
+    /* A completed click may have left the window before the source read.
+     * Its original target survives until delivery, then relinquish hover. */
+    if (s->pointer_detached && !s->pointer_pending) {
+        s->pointer_detached=false;
+        s->pointer_seen=false;
+        s->pointer_inventory_mode=0;
+        s->pointer_button_mode=POINTER_BUTTON_IDLE;
+        theron_v1_host_pointer_pad_release(&s->pointer);
+    }
     /* Each nibble is consumed only by its actual physical-port read. */
     if (port) s->key_pending&=(uint8_t)~(buttons ? 0x0fu : 0xf0u);
     return value;
@@ -547,6 +557,7 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     if (!focused || !s->bridge || s->mouse || x<0 || y<0 || x>=320 || y>=200) {
         theron_v1_host_pointer_pad_release(&s->pointer);
         s->pointer_seen=false; s->pointer_pending=0; s->pointer_inventory_mode=0;
+        s->pointer_detached=false;
         s->pointer_world_down=0;
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
         return;
@@ -640,6 +651,15 @@ bool theron_v1_native_frontend_pointer_motion(TheronV1NativeFrontend *s,int x,in
     bool focused)
 {
     if (!s || !s->bridge || s->mouse) return false;
+    /* Leave/reentry is ordered with button events. A completed click owns
+     * its original target until the guest reads it. A held drag still
+     * follows the existing leave cancellation path. */
+    if (focused && s->pointer_detached) return true;
+    if (focused && (x<0 || y<0 || x>=320 || y>=200) &&
+        s->pointer_pending && !s->pointer_left && !s->pointer_right) {
+        s->pointer_detached=true;
+        return true;
+    }
     bool left=s->pointer_seen && s->pointer_left;
     bool right=s->pointer_seen && s->pointer_right;
     theron_v1_native_frontend_pointer(s,x,y,left,right,focused);
@@ -658,6 +678,22 @@ bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,in
     bool right,bool down,bool focused)
 {
     if (!s || s->mouse || s->failed) return false;
+    if (s->pointer_detached && !focused) {
+        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+        return true;
+    }
+    if (s->pointer_detached) {
+        /* A new make supersedes the undelivered click. An unrelated break
+         * cannot retarget it. */
+        if (!down) return true;
+        s->pointer_detached=false;
+        s->pointer_pending=0;
+        s->pointer_inventory_mode=0;
+        s->pointer_seen=false;
+        s->pointer_left=false; s->pointer_right=false;
+        s->pointer_button_mode=POINTER_BUTTON_IDLE;
+        theron_v1_host_pointer_pad_release(&s->pointer);
+    }
     if (!s->bridge) {
         /* The firmware title polls the standard pad for Run. The host's
          * primary title button supplies Run, including a complete click
