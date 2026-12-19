@@ -83466,7 +83466,9 @@ static int m11_restore_v1_inventory_panel(M11_GameViewState* state) {
         (m11_source_is_csb(state) &&
          (m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile) ||
           (profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                       profile->variant_id == CSB_V1_VARIANT_ST21_EN))))) {
+                       profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+                       profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+                       profile->variant_id == CSB_V1_VARIANT_ST_F20J))))) {
         state->v1FoodWaterPanelActive =
             action_hand == THING_NONE || action_hand == THING_ENDOFLIST ||
             (THING_GET_TYPE(action_hand) != THING_TYPE_SCROLL &&
@@ -91433,7 +91435,9 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
         if (m11_csb_is_fmtowns_profile(profile) ||
             (profile && (m11_csb_is_amiga_profile(profile) ||
                          profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                         profile->variant_id == CSB_V1_VARIANT_ST21_EN))) {
+                         profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+                         profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+                         profile->variant_id == CSB_V1_VARIANT_ST_F20J))) {
             unsigned short hand = state->world.party.champions[championIndex]
                 .inventory[CHAMPION_SLOT_ACTION_HAND];
             /* F0347 selects F0345 for an empty or ordinary action hand. */
@@ -91449,10 +91453,7 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
      * action-hand container before returning to F0380. The
      * previous chest was closed before assigning this inventory ordinal.
      * This narrow transaction does not replace candidate/scroll rendering. */
-    if ((m11_dm1_english_input_identity(state) ||
-         (m11_source_is_csb(state) &&
-          (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
-           m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)))) &&
+    if ((m11_dm1_english_input_identity(state) || m11_source_is_csb(state)) &&
         !state->candidateMirrorPanelActive &&
         THING_GET_TYPE(state->world.party.champions[championIndex]
             .inventory[CHAMPION_SLOT_ACTION_HAND]) == THING_TYPE_CONTAINER) {

@@ -2179,12 +2179,36 @@ int main(void)
                             int count = csb_v1_runtime_read_container_slots(&profile->runtime, chest, residents);
                             if (count <= 0) continue;
                             unsigned char beforeChest[320 * 200];
+                            /* Normalize the panel before each original chest.
+                             * The preceding iteration leaves the inventory open. */
+                            if (view.inventoryPanelActive) {
+                                (void)M11_GameView_ToggleInventoryPanel(&view);
+                            }
+                            CHECK(!view.inventoryPanelActive, "Atari chest test starts with inventory closed");
+                            if (view.inventoryPanelActive) { M11_GameView_Shutdown(&view); return 1; }
+                            CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                                      M11_GAME_INPUT_REDRAW && view.inventoryPanelActive &&
+                                      view.dm1InventoryChampionOrdinal == 1,
+                                  "Atari chest test opens champion one inventory for baseline");
+                            if (!view.inventoryPanelActive || view.dm1InventoryChampionOrdinal != 1) {
+                                M11_GameView_Shutdown(&view); return 1;
+                            }
                             memset(beforeChest, 0, sizeof(beforeChest));
                             M11_GameView_Draw(&view, beforeChest, 320, 200);
+                            CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                                      M11_GAME_INPUT_REDRAW && !view.inventoryPanelActive,
+                                  "Atari chest test closes inventory before installing the chest");
+                            if (view.inventoryPanelActive) { M11_GameView_Shutdown(&view); return 1; }
+                            /* F0355/F0347/F0342/F0333 opens the container
+                             * when the inventory opens, not via a test-only call. */
                             CHECK(csb_v1_runtime_write_inventory_slot_from_boot_profile_pc34(
                                       view.csbBootProfile, 0, 1, chest) &&
-                                      DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(&view),
-                                  "original Atari chest opens from the action hand");
+                                  M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
+                                      M11_GAME_INPUT_REDRAW &&
+                                  view.inventoryPanelActive && view.dm1InventoryChampionOrdinal == 1 &&
+                                  view.v1OpenChestThing == chest && view.v1OpenChestSlotsValid,
+                                  "original Atari inventory toggle opens its action-hand chest");
+                            if (failures) { M11_GameView_Shutdown(&view); return 1; }
                             {
                                 unsigned char *panel = NULL;
                                 int pw = 0, ph = 0, checked = 0, transparent = 0;

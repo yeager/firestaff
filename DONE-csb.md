@@ -1,3 +1,11 @@
+## CSB Atari inventory panel selection (2026-12-19)
+
+F0355/F0347 now selects the food/water page and opens an action-hand
+container for Atari editions as well as Amiga and FM Towns. The Atari
+original-media test now enters through the inventory command. Syntax and
+16 synthetic guard cases passed on trv2. The updated original-media test
+has not yet been run.
+
 ## CSB F0341 scroll centering (2026-12-19)
 
 Atari, Amiga and both F31 languages share the source line count after

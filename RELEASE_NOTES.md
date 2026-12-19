@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB Atari inventory food/water and action-hand container opening.
+
 - Correct CSB scroll centering across Atari, Amiga and FM Towns.
 
 - Stage supported CSB mirror possessions and transfer them on confirmation.
