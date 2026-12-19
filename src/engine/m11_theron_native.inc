@@ -389,6 +389,7 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
 {
     M11_TheronNativeOwner *o=m11_theron_native_owner(v);
     if (!o || o->stopped || v->pauseReasons || v->graphicsPopupActive) return false;
+    theron_v1_native_frontend_debug_input(o->session,v->debugMovementTraceEnabled);
     uint64_t now=SDL_GetTicksNS();
     if (!o->started) { o->epoch_ns=now; o->started=true; }
     if (o->frame_waiting) {

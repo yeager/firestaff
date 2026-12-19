@@ -3371,6 +3371,11 @@ panel_continue:
             while (theron_v1_native_frontend_mix(s,stereo,THERON_V1_ADPCM_MIX_MAX)) {}
             if (ready_frames>=2 && frames>=100) break;
             assert(theron_v1_native_frontend_next_frame(s));
+            const uint32_t *raster=NULL;
+            size_t stride=0;
+            unsigned width=0,height=0;
+            assert(!theron_v1_native_frontend_debug_active_raster(s,
+                &raster,&stride,&width,&height));
             r=THERON_FRONTEND_STEP;
         }
     }

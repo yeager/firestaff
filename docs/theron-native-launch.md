@@ -1253,3 +1253,8 @@ Private frame exports continue to use the unprojected active raster.
 The indexed host currently accepts up to 256 distinct colors per frame.
 The checked authentic reference captures contained at most 33 colors.
 A larger palette is rejected rather than quantized.
+
+With `--debug`, the native standard-pad frontend logs changes to the
+button and direction nibbles actually sampled by the guest. The log includes
+the master clock, held bits and active-low port value. Physical mouse mode
+uses the serial port instead.

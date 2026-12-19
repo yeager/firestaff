@@ -5,6 +5,7 @@
 #include "theron_v1_host_physical_pad.h"
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_track02.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -46,6 +47,8 @@ struct TheronV1NativeFrontend {
     uint8_t control,key_pending;
     TheronV1HostPointerPad pointer;
     bool mouse,frame,scan,boundary,failed,pointer_seen;
+    bool debug_input,debug_nibble_seen[2];
+    uint8_t debug_nibble[2];
     enum { POINTER_BUTTON_IDLE, POINTER_BUTTON_DIRECT, POINTER_BUTTON_STEER,
         POINTER_BUTTON_BLOCKED } pointer_button_mode;
     int pointer_x,pointer_y;
@@ -331,9 +334,27 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
     TheronV1ScenePhysicalPad *port=pad(s);
     bool buttons=port && !(port->select&1u);
     uint8_t value=sample_pointer_pad_read(s,(uint8_t)(held|s->key_pending),cursor,buttons);
+    if (s->debug_input) {
+        unsigned kind=buttons ? 0u : 1u;
+        uint8_t nibble=buttons ? value&15u : value>>4u;
+        if (!s->debug_nibble_seen[kind] || s->debug_nibble[kind]!=nibble) {
+            fprintf(stderr,"firestaff: theron-native-pad master=%llu nibble=%s held=%02x port=%x\n",
+                (unsigned long long)theron_v1_native_frontend_master(s),
+                buttons ? "buttons" : "directions",(unsigned)value,(unsigned)(nibble^15u));
+            s->debug_nibble_seen[kind]=true;
+            s->debug_nibble[kind]=nibble;
+        }
+    }
     /* Each nibble is consumed only by its actual physical-port read. */
     if (port) s->key_pending&=(uint8_t)~(buttons ? 0x0fu : 0xf0u);
     return value;
+}
+
+void theron_v1_native_frontend_debug_input(TheronV1NativeFrontend *s,bool enabled)
+{
+    if (!s || s->debug_input==enabled) return;
+    s->debug_input=enabled;
+    s->debug_nibble_seen[0]=s->debug_nibble_seen[1]=false;
 }
 
 void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
@@ -602,7 +623,8 @@ bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *s,
 bool theron_v1_native_frontend_debug_active_raster(const TheronV1NativeFrontend *s,
     const uint32_t **pixels,size_t *stride,unsigned *width,unsigned *height)
 {
-    if (!s || !s->pixels || !s->viewport || !pixels || !stride || !width || !height ||
+    if (!s || !s->frame || s->scan || s->failed || !s->pixels || !s->viewport ||
+        !pixels || !stride || !width || !height ||
         !s->viewport->native_vdc_frame_current || !s->viewport->native_projection.width)
         return false;
     int w=s->viewport->native_projection.active_width;

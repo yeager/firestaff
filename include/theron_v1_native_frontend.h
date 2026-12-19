@@ -71,6 +71,9 @@ bool theron_v1_native_frontend_game_started(const TheronV1NativeFrontend *);
  * Mouse deltas are accumulated by the live serial port. Unfocused samples
  * release buttons and discard incoming motion. */
 bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *,uint8_t held,bool focused);
+/* Log changes to the nibbles actually sampled by the guest standard port.
+ * The diagnostic is disabled by default and has no effect on input. */
+void theron_v1_native_frontend_debug_input(TheronV1NativeFrontend *,bool enabled);
 /* Retain a non-repeating host key make until the corresponding standard-pad
  * nibble is read. Held state is still published separately by pad().
  * Returns false for a physical mouse or before the standard pad attaches. */
