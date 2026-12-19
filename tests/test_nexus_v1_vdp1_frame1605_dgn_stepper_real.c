@@ -2,6 +2,9 @@
 #include "nexus_v1_vdp1_dgn_material_resolver.h"
 #include "nexus_v1_vdp1_ymir_stepper_capture.h"
 #include "nexus_v1_scene_vdp1_raster.h"
+#ifdef NEXUS_COLD_GAME_PROFILE
+#include "nexus_v1_vdp2_scene_compositor.h"
+#endif
 
 #include <ctype.h>
 #include <limits.h>
@@ -233,7 +236,48 @@ static int load_required_file(const char *root, const char *name,
     return 1;
 }
 
-int main(void)
+#ifdef NEXUS_COLD_GAME_PROFILE
+/* The command chain and VDP2 state remain supplied by the same Ymir frame. */
+static int compose_replayed_frame(const char *root, const Blob *registers,
+                                  const Nexus_V1_Vdp1YmirCaptureSurface *replay)
+{
+    Blob vram = {NULL, 0U}, cram = {NULL, 0U};
+    Nexus_V1_SceneVdp1WordSurface *words = calloc(1U, sizeof(*words));
+    Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    int ok = 0;
+    if (!words || !frame ||
+        load_required_file(root, "vdp2-vram.bin",
+            "4f80838441586898fc109bcd997adf5202b597cf3542d358e075d40478c51ce7",
+            0x80000U, &vram) != 1 ||
+        load_required_file(root, "vdp2-cram.bin",
+            "d3640f2ad55c9d1e871270ab277e57dbfecdbeb2b182a97a9b1986fcab44dd1b",
+            4096U, &cram) != 1) goto done;
+    for (size_t i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint32_t rgba = replay->rgba[i];
+        words->words[i] = rgba_to_555(rgba);
+        if (rgba >> 24U) words->words[i] |= 0x8000U;
+    }
+    input.display = words;
+    input.vram = vram.bytes; input.vram_size = vram.size;
+    input.cram = cram.bytes; input.cram_size = cram.size;
+    input.registers = registers->bytes; input.registers_size = registers->size;
+    input.display_state_verified = 1;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt)) goto done;
+    for (size_t i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint32_t color = frame->rgba[i];
+        uint8_t rgb[3] = {(uint8_t)(color >> 16U), (uint8_t)(color >> 8U), (uint8_t)color};
+        if (fwrite(rgb, 1U, sizeof(rgb), stdout) != sizeof(rgb)) goto done;
+    }
+    ok = 1;
+done:
+    free(frame); free(words); free_blob(&cram); free_blob(&vram);
+    return ok;
+}
+#endif
+
+int main(int argc, char **argv)
 {
 #ifdef NEXUS_COLD_GAME_PROFILE
     const char *capture_env = getenv("FIRESTAFF_NEXUS_COLD_GAME_DISPLAY_DIR");
@@ -640,6 +684,15 @@ int main(void)
     }
     if (native_matches != 108U) { fprintf(stderr, "expected 108 source-bound raster matches, got %u\n", native_matches); goto done; }
     if (word_matches != native_matches) goto done;
+#ifdef NEXUS_COLD_GAME_PROFILE
+    if (argc == 2 && strcmp(argv[1], "--compose") == 0) {
+        if (!compose_replayed_frame(dump_root, &blobs[3], surface)) goto done;
+        result = 0;
+        goto done;
+    }
+#else
+    (void)argc; (void)argv;
+#endif
     printf("Source-bound VDP1 primitive matches=%u word_draws=%u\n", native_matches, word_matches);
     printf("Ymir VDP1 capture replay: rows=%lu retail_image_joins=%u indexed=%u retail_palette_joins=%u direct_rgb=%u flat_polygons=%u opaque=%llu rgb_exact=%llu alpha_exact=%llu renderer_permitted=false\n",
         frame_rows, dgn_image_joins, mode1_draws, dgn_palette_joins,

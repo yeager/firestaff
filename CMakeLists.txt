@@ -44685,6 +44685,14 @@ add_executable(test_nexus_v1_dgn_material_raster
     set_tests_properties(nexus_v1_cold_game_display PROPERTIES
         LABELS "nexus;saturn;ymir;vdp2;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_v1_cold_game_replayed_display
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_cold_game_display.py
+            $<TARGET_FILE:test_nexus_v1_cold_game_display>
+            $<TARGET_FILE:test_nexus_v1_cold_game_vdp1_replay>)
+    set_tests_properties(nexus_v1_cold_game_replayed_display PROPERTIES
+        LABELS "nexus;saturn;ymir;vdp1;vdp2;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_test(NAME nexus_cold_game_vdp1_sources
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_vdp1_sources.py)

@@ -242,3 +242,9 @@ generation or complete source ownership. Run
 `ctest -R nexus_v1_cold_game_vdp1_replay` with
 `FIRESTAFF_NEXUS_COLD_GAME_DISPLAY_DIR` pointing to the replay's dump
 directory and `FIRESTAFF_NEXUS_DATA_DIR` pointing to the authentic corpus.
+
+The replay can feed its reconstructed VDP1 pixels into the native VDP2
+compositor. `nexus_v1_cold_game_replayed_display` compares the resulting
+image with the pinned Ymir screenshot. All 286,720 displayed pixels match.
+The command chain, register snapshots and VDP2 memory still come from Ymir.
+Use the same display directory and retail data environment variables.

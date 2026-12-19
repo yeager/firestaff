@@ -32,7 +32,19 @@ def main():
         reference = image.convert("RGB")
     if reference.size != (640, 448):
         return 1
-    result = subprocess.run([sys.argv[1], root], capture_output=True, check=False)
+    if len(sys.argv) > 2:
+        # The replay uses the captured command chain and retail textures.
+        # Its output replaces the captured VDP1 framebuffer.
+        data = os.environ.get("FIRESTAFF_NEXUS_DATA_DIR")
+        if not data or not (Path(data) / "LEV01.DGN").is_file():
+            print("SKIP: authentic retail data unavailable")
+            return 77
+        result = subprocess.run([sys.argv[2], "--compose"], capture_output=True, check=False)
+        if result.returncode == 77:
+            print("SKIP: authentic VDP1 replay inputs unavailable")
+            return 77
+    else:
+        result = subprocess.run([sys.argv[1], root], capture_output=True, check=False)
     if result.returncode or len(result.stdout) != 320 * 224 * 3:
         print("FAIL: native composition rejected the capture")
         return 1
