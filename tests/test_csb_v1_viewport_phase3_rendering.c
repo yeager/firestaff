@@ -1613,6 +1613,73 @@ static int test_d2c_ceiling_geometry(void *user, int graphic, int zone,
     return 1;
 }
 
+static int test_layered_ceiling_graphic(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static const uint8_t distant[] = {7};
+    static const uint8_t near[] = {9};
+    (void)user;
+    if (index != 65 && index != 67) return 0;
+    *pixels = index == 65 ? distant : near;
+    *width = *height = 1;
+    return 1;
+}
+
+static int test_layered_ceiling_geometry(void *user, int graphic, int zone,
+    int width, int height, int *x, int *y)
+{
+    int *sequence = user;
+    if (width != 1 || height != 1 ||
+        !((graphic == 65 && zone == 865) || (graphic == 67 && zone == 868)))
+        return 0;
+    *sequence = *sequence * 100 + graphic;
+    *x = 67;
+    *y = 19;
+    return 1;
+}
+
+static void test_fmtowns_ceiling_square_order_without_inline_things(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[98], grid[49], screen[320 * 200];
+    int sequence = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    /* Open pits on the upper map expose the D2C and D1C ceilings. */
+    raw[49 + 3 * 7 + 1] = raw[49 + 3 * 7 + 2] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_layered_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_layered_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &sequence;
+    /* Disable the separate inline thing pass without changing geometry. */
+    cfg.runtime_overlay_source_required = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("ceiling.f31.square_order", sequence, 6567);
+    check_int("ceiling.f31.near_over_distant", screen[19 * 320 + 67], 9);
+}
+
 
 static int test_d2c_ceiling_field_graphic(void *user, int index,
     const uint8_t **pixels, int *width, int *height)
@@ -3340,11 +3407,11 @@ static void test_native_d2c_sensor_ornament_ceiling(void)
     check_int("ceiling.d2c.sensors_floor", floor_calls, 1);
     check_int("ceiling.d2c.sensors_ceiling", calls, 1);
     check_int("ceiling.d2c.sensors_pixel", screen[19 * 320 + 67], 7);
-    /* A cyclic list cannot be admitted to the late pass. */
+    /* A cyclic thing list must remain bounded. F0112 does not walk it. */
     write_fixture_u16(raw, 208, (uint16_t)((THING_TYPE_SENSOR << 10) | 1));
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-    check_int("ceiling.d2c.sensors_cycle", calls, 0);
+    check_int("ceiling.d2c.sensors_cycle", calls, 1);
     /* F0172 skips text records before reading the sensor ordinal. */
     dungeon.thing_type_counts[THING_TYPE_TEXTSTRING] = 1;
     dungeon.thing_data_bases[THING_TYPE_TEXTSTRING] = 180;
@@ -3469,7 +3536,7 @@ static void test_native_d2c_hidden_teleporter_ceiling_before_object(void)
     cfg.object_sprite_user = &receipt;
     csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
     /* F0172 normalizes closed or invisible teleporters to corridors.
-     * An open visible teleporter has a separate field pass. */
+     * F0121 also routes an open visible teleporter through F0112. */
     {
         static const uint8_t squares[] = {0xb0, 0xb4, 0xb8, 0xbc};
         for (size_t i = 0; i < sizeof(squares); ++i) {
@@ -3477,7 +3544,7 @@ static void test_native_d2c_hidden_teleporter_ceiling_before_object(void)
             calls = 0;
             memset(&receipt, 0, sizeof(receipt));
             csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-            check_int("ceiling.d2c.hidden_teleporter_geometry", calls, i < 3);
+            check_int("ceiling.d2c.hidden_teleporter_geometry", calls, 1);
             if (i < 3) {
                 check_int("ceiling.d2c.hidden_teleporter_saw_ceiling", receipt.saw_ceiling, 1);
                 check_int("ceiling.d2c.hidden_teleporter_pixel", screen[19 * 320 + 67], 9);
@@ -11171,6 +11238,7 @@ int main(void)
     test_native_amiga_background_parity();
     test_native_fmtowns_background_parity();
     test_native_d1_side_ceiling_pits();
+    test_fmtowns_ceiling_square_order_without_inline_things();
     test_native_d2c_ceiling_pit();
     test_native_d2c_ceiling_and_field();
     test_shared_door_floor_csb_gate();

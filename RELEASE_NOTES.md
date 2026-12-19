@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB F31 ceiling order and Atari animation blit bounds.
+
 - Select the native A33/A35 CSB replacement-palette table.
 
 - Correct D1 side-wall ornament bitmap selection in the shared viewport.

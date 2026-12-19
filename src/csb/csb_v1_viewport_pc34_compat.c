@@ -5094,9 +5094,15 @@ static void csb_v1_viewport_draw_square_pass(
     /* The ceiling lookup uses the runtime party coordinates. Do not
      * composite those pixels into a different requested view. */
     if (!context->runtime_matches_view) return;
-    if (forward == 2 && !context->inline_d2) return;
+    /* MEDIA720 F0119–F0121 call F0112 in square order before
+     * F0115. Ceiling geometry does not depend on admitting the separate
+     * runtime thing pass. */
+    if (forward == 2 && !context->inline_d2 &&
+        (!context->cfg->runtime_profile ||
+         (context->cfg->runtime_profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+          context->cfg->runtime_profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA))) return;
     csb_v1_viewport_draw_square_ceiling_pit(context->cfg, square, forward, side);
-    if (forward == 2)
+    if (forward == 2 && context->inline_d2)
         csb_v1_viewport_draw_runtime_thing_overlays(
             context->cfg, &context->things, 0, side, 0);
 }
@@ -7610,7 +7616,9 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
-    if (!square_pass.inline_d2) {
+    if (!square_pass.inline_d2 && (!cfg->runtime_profile ||
+        (cfg->runtime_profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         cfg->runtime_profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA))) {
         csb_v1_viewport_draw_native_d2_side_ceiling_pits(cfg, party_dir, party_x, party_y,
             deferred_field_pass >= 7);
         csb_v1_viewport_draw_native_d2c_ceiling_pit(cfg, party_dir, party_x, party_y,

@@ -4681,3 +4681,10 @@ source-table test covers all global ornament IDs and view indices.
 The live F0093 owner builder selects the A33/A35 G0219 table for the
 corresponding variants. Type 14 no longer overrides an earlier owner of
 color 10. PC and A31 retain their source tables. Focused profile tests pass.
+
+## F31 ceiling order and Atari animation blits, 2026-12-19
+
+F31 ceiling pits now follow square order even when the separate thing pass
+cannot be inlined. The viewport test checks overlapping distant and near
+layers. Atari ANIM.C opcode 6 now uses the destination box and source origin
+in source order. The animation test also supports original IMG1 media.
