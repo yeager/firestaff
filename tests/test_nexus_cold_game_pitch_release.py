@@ -16,6 +16,17 @@ CAPTURES = {
     "down-50": "1ae058ffc461e552291d177840584ebca6f2eba5bd4aab7b665b8b4d11cd3dfb",
     "down-65": "92bdc2d08e58b23bd19ab97c7dcdc9105d94fc3561ced673a24b3c0925a201de",
 }
+FRAMES = {
+    "up-40": "de767d6f1f19faba40933072dd31d2a0cf4544e1dbed73fa44c1f026d1effdea",
+    "down-40": "546f9f939d64251dab29807368a80c7017ee3bd72ff22c4ab06135be10e1a3f0",
+    "up-50": "8ede95f1fd777eda69ebcfc91d0268194e501f145306eb1fc2971ed0113a2274",
+    "down-50": "8ede95f1fd777eda69ebcfc91d0268194e501f145306eb1fc2971ed0113a2274",
+}
+# The current native raster adds these pixels along two edges in up-40.
+# Permit their removal as the raster implementation improves.
+KNOWN_EDGE_PIXELS = {(x, 111) for x in
+                     (100, 101, 102, 103, 106, 107, 108, 109,
+                      210, 211, 212, 213, 214, 217, 218, 219)}
 
 
 def main():
@@ -23,8 +34,13 @@ def main():
     if len(sys.argv) != 2 or not root or not all(os.environ.get(key) for key in (
             "FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR", "FIRESTAFF_NEXUS_COLD_GAME_RETAIL_DIR")):
         return 77
+    try:
+        from PIL import Image
+    except ImportError:
+        return 77
     with tempfile.TemporaryDirectory(prefix="nexus-pitch-release-") as temp:
         pose_path = Path(temp) / "pose.json"
+        rgb_path = Path(temp) / "frame.rgb"
         for name, digest in CAPTURES.items():
             path = Path(root) / name / "wram-hi.bin"
             if not path.is_file():
@@ -49,7 +65,34 @@ def main():
                     pose["angles"] != list(struct.unpack_from(">HHH", camera, 24))):
                 print(f"FAIL: {name} camera")
                 return 1
-    print("PASS: released camera pitch and origin match six retail captures")
+            if name in FRAMES:
+                frame_path = Path(root) / name / "frame.png"
+                if not frame_path.is_file():
+                    return 77
+                if hashlib.sha256(frame_path.read_bytes()).hexdigest() != FRAMES[name]:
+                    print(f"FAIL: {name} screenshot identity")
+                    return 1
+                # The displayed buffer trails the camera by two capture frames.
+                env["FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS"] = str(int(frames) - 3)
+                env["FIRESTAFF_NEXUS_COLD_LAUNCH_MOVED_RGB_OUT"] = str(rgb_path)
+                result = subprocess.run([sys.argv[1]], env=env, capture_output=True)
+                if result.returncode:
+                    sys.stderr.buffer.write(result.stderr)
+                    return 1
+                native = Image.frombytes("RGB", (320, 224), rgb_path.read_bytes())
+                with Image.open(frame_path) as reference:
+                    reference = reference.convert("RGB")
+                    if reference.size != (640, 448):
+                        print(f"FAIL: {name} screenshot dimensions")
+                        return 1
+                    reference = reference.resize(native.size, Image.Resampling.NEAREST)
+                    allowed = KNOWN_EDGE_PIXELS if name == "up-40" else set()
+                    for y in range(224):
+                        for x in range(320):
+                            if native.getpixel((x, y)) != reference.getpixel((x, y)) and (x, y) not in allowed:
+                                print(f"FAIL: {name} pixel {(x, y)}")
+                                return 1
+    print("PASS: six camera states and four frames within the documented raster tolerance")
     return 0
 
 

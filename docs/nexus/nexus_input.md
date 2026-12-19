@@ -687,5 +687,8 @@ compares camera angles and origin against six hash-pinned high-WRAM snapshots.
 
 Set `FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT` to the external capture
 directory and provide the usual cold-game dump and retail directory variables.
-This test checks camera state. It does not establish framebuffer parity during
-the release interval.
+The test also compares four displayed frames. Down at frame 40 and both
+directions at frame 50 match exactly. Up at frame 40 differs at 16 pixels
+on row 111, at x=100–103, 106–109, 210–214 and 217–219. The test allows
+these known differences and rejects additional ones. Their raster cause
+remains open.
