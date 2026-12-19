@@ -200,7 +200,9 @@ case the compositor clears captured panel slots using the verified blank tile
 and omits the leader marker. Recruiting a champion restores the corresponding
 source-backed panel and marker. The real-data `m11_nexus_retail_start_real`
 test exercises title input, New Game, the empty viewport, and keyboard and
-mouse movement after a test-only recruitment. Set
+mouse movement after a test-only recruitment. It also cycles the leader
+through all four recruited slots and checks that the resulting pixel changes
+stay within the HUD. Set
 `FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR` to the extracted retail data directory
 and configure the capture and HUD assets as described above.
 

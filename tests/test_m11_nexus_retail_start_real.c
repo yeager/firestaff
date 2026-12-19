@@ -168,6 +168,59 @@ int main(void)
             return 8;
         }
     }
+    {
+        static unsigned char previous[sizeof(pixels)];
+        int slot;
+        size_t i;
+        for (slot = 1; slot < 4; ++slot) {
+            if (nexus_v1_champion_recruit(&view.nexusEngine->champions, slot) != slot) {
+                fprintf(stderr, "Nexus retail party recruitment fixture failed\n");
+                M11_GameView_Shutdown(&view);
+                return 14;
+            }
+        }
+        nexus_viewport_render(view.nexusEngine->viewport, view.nexusEngine);
+        if (!nexus_viewport_source_scene_ready(view.nexusEngine->viewport) ||
+            !nexus_viewport_compose_native_rgba(view.nexusEngine->viewport,
+                &view.nexusEngine->ui, 4, 0, pixels, sizeof(pixels))) {
+            M11_GameView_Shutdown(&view);
+            return 15;
+        }
+        for (slot = 1; slot <= 4; ++slot) {
+            int changed = 0;
+            memcpy(previous, pixels, sizeof(previous));
+            if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_CYCLE_CHAMPION) !=
+                    M11_GAME_INPUT_REDRAW ||
+                view.nexusEngine->champions.leader_index != slot % 4) {
+                fprintf(stderr, "Nexus keyboard leader cycle failed at %d\n", slot);
+                M11_GameView_Shutdown(&view);
+                return 16;
+            }
+            nexus_viewport_render(view.nexusEngine->viewport, view.nexusEngine);
+            if (!nexus_viewport_source_scene_ready(view.nexusEngine->viewport) ||
+                !nexus_viewport_compose_native_rgba(view.nexusEngine->viewport,
+                    &view.nexusEngine->ui, 4, slot % 4, pixels, sizeof(pixels))) {
+                M11_GameView_Shutdown(&view);
+                return 17;
+            }
+            for (i = 0; i < 320U * 224U; ++i) {
+                size_t x = i % 320U, y = i / 320U;
+                if (memcmp(previous + i * 4U, pixels + i * 4U, 4U)) {
+                    if (y >= 48U || x < 8U || x >= 272U) {
+                        fprintf(stderr, "Nexus leader cycle changed scene pixel %zu\n", i);
+                        M11_GameView_Shutdown(&view);
+                        return 18;
+                    }
+                    changed = 1;
+                }
+            }
+            if (!changed) {
+                fprintf(stderr, "Nexus leader cycle did not change HUD\n");
+                M11_GameView_Shutdown(&view);
+                return 19;
+            }
+        }
+    }
     M11_GameView_Shutdown(&view);
     puts("Nexus retail debug title, menu and New Game viewport passed");
     return 0;
