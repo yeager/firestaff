@@ -15,6 +15,7 @@ def main():
     for address,expected in [
         (0xe00c,"4c cb ed"),
         (0xedcb,"9c 73 22 20 09 f3 20 ee f0 a9 08 8d 4c 22 20 04 f1 a2 04 a0 01 20 27 f3 a9 01 8d 50 22 20 00 e9"),
+        (0xe221,"ad 7c 22 f0 3d c9 04 d0 05 8d 47 22 80 34 c9 0b f0 32 c9 0d f0 2e c9 11 f0 28 c9 15 f0 24 c9 16 f0 20 c9 1c f0 1e c9 1d f0 1a c9 20 f0 16 c9 21 f0 12 c9 22 f0 0e c9 25 f0 0a c9 2a f0 06 c9 2c f0 02 18 60 38 60"),
         (0xe20b,"c9 06 f0 54 c9 02 d0 50 a0 09 b9 4c 22"),
         (0xe263,"18 60 38 60"),
         (0xee02,"ad 7c 22 c9 10 90 c8 a9 01 8d 73 22 80 c1"),

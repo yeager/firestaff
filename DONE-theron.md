@@ -15365,3 +15365,7 @@ The native seek recovery now handles a nested REQUEST SENSE transfer through
 $E221. Paired original-track tests verify its command and ten data reads.
 Both live regions reach $402F after the normal seek return. JP/US native
 frontend tests and the `--debug` launch smoke checks passed on trv2.
+
+The nested sense result now follows the System Card classifier, including
+its carry result and the $2247 write. Original JP/US track tests cover all
+256 sense-byte values and verify the System Card instruction bytes.

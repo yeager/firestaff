@@ -135,11 +135,24 @@ static void run(const char *path,const char *md5,size_t base)
     c=(TheronV1ColdCpu){.pc=0xe20b,.a=2,.sp=0xf7}; phase=10;
     ram[0x1f8]=0xfb; ram[0x1f9]=0xed;
     r=THERON_CD_SEEK_STEP;
-    for (unsigned i=0;i<10000 && r==THERON_CD_SEEK_STEP;i++)
+    for (unsigned i=0;i<10000 && c.pc!=0xe221 && r==THERON_CD_SEEK_STEP;i++)
         r=theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles);
-    assert(r==THERON_CD_SEEK_HANDOFF && c.pc==0xe221 && c.sp==0xf7 &&
+    assert(r==THERON_CD_SEEK_STEP && c.pc==0xe221 && c.sp==0xf7 &&
         phase==18 && device.count==7 && device.cdb[1]==3 &&
         device.cdb[5]==10 && device.data_reads==10);
+    for (unsigned value=0;value<256;value++) {
+        static const uint8_t hard[]={0x0b,0x0d,0x1c,0x1d,0x20,0x21,0x22,0x25,0x2a,0x2c};
+        bool carry=false;
+        for (unsigned i=0;i<sizeof hard;i++) if (value==hard[i]) carry=true;
+        ram[0x27c]=(uint8_t)value; ram[0x247]=0x55;
+        ram[0x1f8]=0xfb; ram[0x1f9]=0xed;
+        c=(TheronV1ColdCpu){.pc=0xe221,.sp=0xf7}; phase=18;
+        r=THERON_CD_SEEK_STEP;
+        for (unsigned i=0;i<64 && c.pc!=0xedfc && r==THERON_CD_SEEK_STEP;i++)
+            r=theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles);
+        assert(r==THERON_CD_SEEK_STEP && c.pc==0xedfc && c.sp==0xf9 &&
+            !!(c.p&1u)==carry && ram[0x247]==(value==4 ? 4 : 0x55));
+    }
     free(raw); free(ram); free(cd);
 }
 int main(void)

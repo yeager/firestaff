@@ -134,6 +134,51 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_step(
     *cpu=c; *cycles=n; return result;
 }
 
+/* $E221 classifies the sense byte. Each compare and branch is a
+ * separate instruction so IRQs and clock debt retain their real order. */
+static bool sense_result(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const struct { uint16_t pc; uint8_t value; bool carry; } compares[]={
+        {0xe22f,0x0b,true},{0xe233,0x0d,true},{0xe237,0x11,false},
+        {0xe23b,0x15,false},{0xe23f,0x16,false},{0xe243,0x1c,true},
+        {0xe247,0x1d,true},{0xe24b,0x20,true},{0xe24f,0x21,true},
+        {0xe253,0x22,true},{0xe257,0x25,true},{0xe25b,0x2a,true},
+        {0xe25f,0x2c,true}
+    };
+    if (!theron_v1_syscard_cd_seek_context(b,cpu->sp,0,0xedfb)) return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0xe221:
+        if (!rd(b,0x227c,&c.a)) return false;
+        nz(&c,c.a); c.pc=0xe224; n=5; break;
+    case 0xe224: c.pc=(c.p&2u) ? 0xe263 : 0xe226; n=(c.p&2u) ? 4 : 2; break;
+    case 0xe226:
+        c.p=(uint8_t)((c.p&~1u)|(c.a>=4 ? 1u : 0u));
+        nz(&c,(uint8_t)(c.a-4u)); c.pc=0xe228; n=2; break;
+    case 0xe228: c.pc=(c.p&2u) ? 0xe22a : 0xe22f; n=(c.p&2u) ? 2 : 4; break;
+    case 0xe22a:
+        if (!wr(b,0x2247,c.a)) return false;
+        c.pc=0xe22d; n=5; break;
+    case 0xe22d: c.pc=0xe263; n=4; break;
+    default: {
+        bool found=false; n=0;
+        for (unsigned i=0;i<sizeof compares/sizeof compares[0];i++) {
+            if (c.pc==compares[i].pc) {
+                uint8_t v=compares[i].value;
+                c.p=(uint8_t)((c.p&~1u)|(c.a>=v ? 1u : 0u));
+                nz(&c,(uint8_t)(c.a-v)); c.pc+=2u; n=2; found=true; break;
+            }
+            if (c.pc==compares[i].pc+2u) {
+                c.pc=(c.p&2u) ? (compares[i].carry ? 0xe265 : 0xe263) :
+                    (uint16_t)(c.pc+2u);
+                n=(c.p&2u) ? 4 : 2; found=true; break;
+            }
+        }
+        if (!found) return false;
+    }}
+    *cpu=c; *cycles=n; return true;
+}
 /* $E900 is shared by several CD commands. Route only the complete $EDEA
  * caller frame above, leaving the device and each instruction to its owner.
  * Phase changes execute no instruction and never consume clock debt. */
@@ -243,17 +288,16 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
             if (r==THERON_CD_SEEK_HANDOFF) p=1;
             else if (r!=THERON_CD_SEEK_STEP) return THERON_CD_SEEK_INVALID;
         } else if (p==18) {
-            /* The sense result returns to $E221 for classification.
-             * Leave that distinct classifier as an explicit boundary. */
-            if (c->pc==0xe221u) {
-                if (!theron_v1_syscard_cd_seek_context(b,c->sp,0,0xedfb))
-                    return THERON_CD_SEEK_INVALID;
-                *phase=p; *cycles=0; return THERON_CD_SEEK_HANDOFF;
+            if (c->pc>=0xe221u && c->pc<=0xe262u) {
+                if (!sense_result(b,c,&n)) return THERON_CD_SEEK_INVALID;
+                if (c->pc==0xe263u || c->pc==0xe265u) p=10;
+            } else {
+                TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,c,&n);
+                if (r!=THERON_CD_RECOVERY_STEP) return THERON_CD_SEEK_INVALID;
+                if (c->pc==0xea3bu) p=19;
+                else if (c->pc==0xe9c5u) p=20;
+                else if (c->pc==0xe221u) p=18;
             }
-            TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,c,&n);
-            if (r!=THERON_CD_RECOVERY_STEP) return THERON_CD_SEEK_INVALID;
-            if (c->pc==0xea3bu) p=19;
-            else if (c->pc==0xe9c5u) p=20;
         } else if (p==19) {
             TheronV1CddaPauseContinueResult r=
                 theron_v1_syscard_cdda_pause_continue_step(b,c,&n);
