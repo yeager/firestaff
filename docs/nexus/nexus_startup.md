@@ -3473,3 +3473,26 @@ The caller supplies verified single-density state from VDP1 FBCR and VDP2
 TVMD. Unsupported stepper state is rejected atomically. The sequence
 continues to return `renderer_permitted=0`. Pixel-exact parity for a complete
 scene still requires an independent framebuffer comparison.
+
+### VDP1 scene pool initialization
+
+The retail initializer at SH-2 `060730d4..06073198` derives the pool
+words and four eight-byte-stride pointer slots from the caller's header and
+the VDP1 base at `06095200`. The reset at `06073476..06073492` sets
+the free-list head and writes its null link and block count into VDP1 VRAM.
+`nexus_v1_scene_pool_layout` computes those fields and
+`nexus_v1_scene_pool_initialize` performs the bounded VRAM write.
+The caller still owns the active header and reserved VRAM state.
+
+The pinned title work-RAM snapshot verifies all seven pool words, four
+pointers and the free head. The verifier reconstructs the header from the
+retained words. The low two bits of the rounded second word are unavailable.
+This title comparison does not establish a gameplay header owner.
+
+```sh
+python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \
+  <DM.BIN> <title-work-ram-high> <native-library>
+```
+
+The work-RAM SHA-256 is
+`f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39`.
