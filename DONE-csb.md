@@ -4609,3 +4609,7 @@ multiple synchronous waits remains open in `TODO-csb.md`.
 Implemented native Atari message raster, staged rows, source VBlank scrolling
 and expiration. Bound the original M653 font and added data-free tests.
 Corrected Atari handoff test coordinates to the native viewport origin.
+
+## CSB Amiga message follow-up, 2026-12-19
+
+Corrected direct text handling so it leaves the staged row untouched. Matched the source unsigned expiration comparison at the clock boundary.

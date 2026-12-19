@@ -57,8 +57,9 @@ void csb_amiga_message_fragment(CSB_AmigaMessageArea *a,
                 dst[dx] = glyphs[i][y] & (0x80u >> x) ? color & 15u : 0u;
         }
     }
-    if (a->scrolling_lines == -1)
-        a->scroll_pending = 1;
+    /* F0046 sets G0355 only in the staging branch if the interrupt
+     * completed the scroll while drawing. Direct output leaves it clear.
+     * This synchronous fragment cannot cross a VBlank. */
     a->expires[a->row] = now + 70u;
     /* G0360 uses -1 as the inactive-row sentinel. */
     a->expiry_valid[a->row] = a->expires[a->row] != UINT32_MAX;
@@ -100,7 +101,10 @@ unsigned csb_amiga_message_expire(CSB_AmigaMessageArea *a, uint32_t now)
     unsigned waited = 0;
     if (!a) return 0;
     for (int row = 0; row < CSB_AMIGA_MESSAGE_ROWS; ++row) {
-        if (a->expiry_valid[row] && (int32_t)(now - a->expires[row]) >= 0) {
+        /* F0044 compares the signed long expiration with unsigned game
+         * time, after excluding the -1 sentinel. */
+        if (a->expiry_valid[row] && a->expires[row] != UINT32_MAX &&
+            a->expires[row] <= now) {
             /* F0044 waits for F0045/F0046 to finish before clearing. */
             while (a->scrolling_lines >= 0 || a->scroll_pending) {
                 csb_amiga_message_vblank(a, 1, 0);
