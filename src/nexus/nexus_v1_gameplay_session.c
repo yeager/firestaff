@@ -254,6 +254,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         memmove(s->display_vram, display->vram, sizeof(s->display_vram));
         memmove(s->display_cram, display->cram, sizeof(s->display_cram));
         memmove(s->display_registers, display->registers, sizeof(s->display_registers));
+        s->hud.display_panels_present = 1;
     }
     free(s->remap);
     s->remap = remap;

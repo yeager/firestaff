@@ -2740,9 +2740,23 @@ int main(int argc, char **argv)
                                                                                     engine, parts[0], 0x100000, 1, &updated)) return 244;
                                                                             {
                                                                                 const Nexus_V1_Vdp2SceneInput *owned = viewport.source_scene->scene->display;
+                                                                                Nexus_V1_HudSceneInput live_hud = *viewport.source_scene->hud;
+                                                                                Nexus_V1_Vdp2SceneInput direct = *owned;
+                                                                                Nexus_V1_Vdp2SceneGameplayReceipt direct_receipt;
+                                                                                Nexus_V1_HudSceneReceipt hud_receipt;
+                                                                                Nexus_V1_Vdp1YmirCaptureReceipt marker_receipt;
+                                                                                static Nexus_V1_Vdp2SceneFrame direct_frame, captured_hud_frame;
                                                                                 if (owned->vram == parts[1] || owned->cram == parts[2] ||
                                                                                     memcmp(owned->vram, parts[1], 0x80000) ||
                                                                                     memcmp(owned->cram, parts[2], 4096)) return 245;
+                                                                                if (!live_hud.display_panels_present ||
+                                                                                    !nexus_v1_hud_scene_bind_party(&live_hud, &engine->champions)) return 248;
+                                                                                raster_b = *owned->display;
+                                                                                direct.display = &raster_b;
+                                                                                if (!nexus_v1_hud_scene_draw_marker(&raster_b, &live_hud, &marker_receipt) ||
+                                                                                    !nexus_v1_vdp2_scene_compose_gameplay(&direct_frame, &direct, &direct_receipt) ||
+                                                                                    !nexus_v1_hud_scene_compose(&captured_hud_frame, &live_hud, &hud_receipt) ||
+                                                                                    memcmp(&direct_frame, &captured_hud_frame, sizeof(direct_frame))) return 249;
                                                                             }
                                                                             for (part = 0; part < 4; ++part) free(parts[part]);
                                                                             nexus_viewport_render(&viewport, engine);

@@ -19,6 +19,9 @@ typedef struct {
     size_t party_count;
     int leader_slot;
     uint32_t character_base, name_page_base;
+    /* The verified display already contains the current HUD panels and palette.
+     * Preserve them when composing a captured frame. */
+    int display_panels_present;
     /* The caller owns these VRAM spans and the live VDP1 state. */
     Nexus_V1_HudMarkerDisplayState marker_state;
     /* Draw ordinal in the same increasing sequence as surface owners.
@@ -66,8 +69,8 @@ int nexus_v1_hud_scene_compose_after_marker(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, const Nexus_V1_Vdp1YmirCaptureReceipt *marker,
     Nexus_V1_HudSceneReceipt *receipt);
 
-/* Upload source panels and draw the source marker before composing the
- * supplied gameplay state. The bounded profile requires an unscrolled
+/* Upload source panels when absent and draw the source marker before composing
+ * the supplied gameplay state. The bounded profile requires an unscrolled
  * 64x64 NBG2 page at the supplied address and CRAM bank zero. The caller
  * binds the live slot selection, display state and memory reservations.
  * The base display must exclude the leader marker and the reserved panel

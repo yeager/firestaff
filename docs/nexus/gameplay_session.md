@@ -62,6 +62,9 @@ the session unchanged.
 VRAM, CRAM and registers from a caller-verified matching frame. The VDP1 base
 surface remains owned by the session. The work RAM shadow is checked against
 the supplied registers before any state is published.
+The caller supplies display memory containing the current HUD panels and
+palette. Composition preserves those bytes instead of uploading the static
+STABG panels over them. Subsequent RAM-only updates retain this display.
 When DM.BIN is supplied by the engine cache, the installed binding retains
 that resolved reference. When HUD resources are resolved from the engine,
 the session copies the resolved leader marker and retains the engine UI.

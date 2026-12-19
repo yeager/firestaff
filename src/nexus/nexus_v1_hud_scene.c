@@ -74,6 +74,7 @@ static int prepare_hud(const Nexus_V1_HudSceneInput *input,
         return 0;
     memcpy(vram, input->scene->vram, 0x80000U);
     memcpy(cram, input->scene->cram, 4096U);
+    if (input->display_panels_present) return 1;
     return nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
                input->character_base) &&
         nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000U, cram, 4096U,

@@ -69,7 +69,8 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
 int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
     const uint8_t *work_ram_high, size_t size, int scene_verified);
 /* Refresh the VDP2 memory and registers along with the renderer globals.
- * The caller verifies that the display and RAM describe the same frame.
+ * The caller verifies that the display and RAM describe the same frame and
+ * that its VDP2 memory contains the current HUD panels and palette.
  * The session retains its VDP1 base surface and copies the VDP2 data. */
 int nexus_v1_gameplay_session_update_from_capture(Nexus_V1_Engine *engine,
     const uint8_t *work_ram_high, size_t size, int scene_verified,
