@@ -76842,3 +76842,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_native_retry_first PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
 endif()
+
+# Exercise the retail Nexus debug capture through the public M11 launch path.
+if(BUILD_TESTING AND TARGET firestaff_nexus)
+add_executable(test_m11_nexus_retail_start_real tests/test_m11_nexus_retail_start_real.c)
+target_link_libraries(test_m11_nexus_retail_start_real PRIVATE firestaff_m12 firestaff_m11 firestaff_nexus firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+add_test(NAME m11_nexus_retail_start_real COMMAND test_m11_nexus_retail_start_real)
+set_tests_properties(m11_nexus_retail_start_real PROPERTIES SKIP_RETURN_CODE 77 LABELS "nexus;real-data;startup")
+endif()

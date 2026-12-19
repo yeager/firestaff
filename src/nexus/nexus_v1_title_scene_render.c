@@ -141,7 +141,7 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     } else {
         *ws->surface = *in->display->display;
     }
-    if (hud) {
+    if (hud && hud->party_count) {
         size_t first = in->raster->command_index;
         hud_draw.input = *hud;
         if (hud->marker_after_scene) {
@@ -205,8 +205,10 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
                 bound.line_register_count = in->gameplay_line_count;
                 bound.line_registers_verified = in->gameplay_lines_verified;
             }
-            if (!nexus_v1_hud_scene_compose_after_marker(frame, &bound,
-                    &hud_draw.receipt, &composed)) return 0;
+            if (bound.party_count) {
+                if (!nexus_v1_hud_scene_compose_after_marker(frame, &bound,
+                        &hud_draw.receipt, &composed)) return 0;
+            } else if (!nexus_v1_hud_scene_compose(frame, &bound, &composed)) return 0;
             gameplay.composition = composed.composition;
             *hud_receipt = composed;
         } else if (gameplay_lines) {

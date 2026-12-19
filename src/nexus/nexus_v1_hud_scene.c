@@ -78,7 +78,12 @@ int nexus_v1_hud_scene_bind_capture(Nexus_V1_HudSceneInput *input,
 int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
     const Nexus_V1_ChampionPool *pool)
 {
-    if (!input || !nexus_v1_champion_party_renderable(pool)) return 0;
+    if (!input || !pool) return 0;
+    /* A newly initialized pool has no recruited champions or leader. */
+    if (pool->party_count == 0) {
+        if (pool->leader_index != -1 || pool->champion_count <= 0 ||
+            pool->champion_count > NEXUS_MAX_CHAMPIONS) return 0;
+    } else if (!nexus_v1_champion_party_renderable(pool)) return 0;
     if (input->display_panels_present &&
         (input->party_count != (size_t)pool->party_count ||
          input->leader_slot != pool->leader_index)) {
@@ -130,11 +135,13 @@ static int prepare_hud(const Nexus_V1_HudSceneInput *input,
         !hud_display_profile(input->scene, input->name_page_base) ||
         !input->marker_state.display_state_verified ||
         input->marker_state.cram_palette_base != 0U ||
-        !nexus_ui_stabg_party_panel_maps(input->party_count, input->leader_slot, maps, 4))
+        (input->party_count == 0 ? input->leader_slot != -1 :
+         !nexus_ui_stabg_party_panel_maps(input->party_count, input->leader_slot, maps, 4)))
         return 0;
     memcpy(vram, input->scene->vram, 0x80000U);
     memcpy(cram, input->scene->cram, 4096U);
     if (input->display_panels_present) return 1;
+    if (input->party_count == 0) return clear_captured_slots(input, vram);
     return clear_captured_slots(input, vram) &&
         nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
                input->character_base) &&
@@ -181,8 +188,10 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     if (!ws || !prepare_hud(input, &ws->panels, ws->vram, ws->cram)) goto done;
     ws->display = *input->scene->display;
     memset(&result, 0, sizeof(result));
-    if (drawn_marker) result.marker = *drawn_marker;
-    else if (!draw_marker(&ws->display, input, ws->cram, &result.marker)) goto done;
+    if (input->party_count) {
+        if (drawn_marker) result.marker = *drawn_marker;
+        else if (!draw_marker(&ws->display, input, ws->cram, &result.marker)) goto done;
+    }
     scene = *input->scene;
     scene.display = &ws->display; scene.vram = ws->vram; scene.cram = ws->cram;
     if (input->line_registers || input->line_register_stride ||

@@ -1,0 +1,101 @@
+#include "m11_game_view.h"
+#include "nexus_v1_champions.h"
+#include "nexus_v1_engine.h"
+#include "nexus_v1_title.h"
+#include "nexus_v1_viewport.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+unsigned short G2157_;
+unsigned char* G2159_puc_Bitmap_Source;
+unsigned char* G2160_puc_Bitmap_Destination;
+
+int main(void)
+{
+    static M11_GameViewState view;
+    static unsigned char pixels[320 * 224 * 4];
+    M11_GameLaunchSpec spec = {0};
+    const char *directory = getenv("FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR");
+    const char *capture = getenv("FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR");
+    unsigned heading;
+    int frame;
+    if (!directory || !*directory || !capture || !*capture) return 77;
+    spec.title = "Dungeon Master Nexus";
+    spec.gameId = "nexus";
+    spec.dataDir = directory;
+    spec.debugStartup = 1;
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, &spec)) {
+        fprintf(stderr, "Nexus retail startup failed\n");
+        return 1;
+    }
+    for (frame = 0; frame < 10000 &&
+         !nexus_title_full_boot_start_ready(view.nexusState.title_frame); ++frame)
+        M11_GameView_AdvanceIdleTick(&view);
+    if (!nexus_title_full_boot_start_ready(view.nexusState.title_frame) ||
+        M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACTION) != M11_GAME_INPUT_REDRAW ||
+        !view.nexusState.retail_title_menu.menu_active ||
+        view.nexusState.retail_title_menu.selection != NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME) {
+        fprintf(stderr, "Nexus retail title menu did not open at frame %d\n", frame);
+        M11_GameView_Shutdown(&view);
+        return 2;
+    }
+    if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACTION) != M11_GAME_INPUT_REDRAW ||
+        view.nexusState.title_active || !view.nexusEngine ||
+        !view.nexusEngine->viewport ||
+        !nexus_viewport_source_scene_ready(view.nexusEngine->viewport)) {
+        fprintf(stderr, "Nexus retail New Game did not publish a ready scene\n");
+        M11_GameView_Shutdown(&view);
+        return 3;
+    }
+    memset(pixels, 0, sizeof(pixels));
+    if (!nexus_viewport_compose_native_rgba(view.nexusEngine->viewport,
+            &view.nexusEngine->ui, 0, -1, pixels, sizeof(pixels))) {
+        fprintf(stderr, "Nexus native viewport presentation failed\n");
+        M11_GameView_Shutdown(&view);
+        return 4;
+    }
+    for (frame = 0; frame < (int)sizeof(pixels); ++frame)
+        if (frame % 4 != 3 && pixels[frame]) break;
+    if (frame == (int)sizeof(pixels)) {
+        fprintf(stderr, "Nexus retail viewport was blank\n");
+        M11_GameView_Shutdown(&view);
+        return 4;
+    }
+    heading = view.nexusEngine->game.saturn_live_heading;
+    if (view.nexusEngine->champions.party_count != 0 ||
+        nexus_v1_champion_recruit(&view.nexusEngine->champions, 0) < 0 ||
+        M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_RIGHT) != M11_GAME_INPUT_REDRAW ||
+        view.nexusEngine->game.saturn_live_heading == heading) {
+        fprintf(stderr, "Nexus keyboard gameplay transition failed\n");
+        M11_GameView_Shutdown(&view);
+        return 5;
+    }
+    nexus_viewport_render(view.nexusEngine->viewport, view.nexusEngine);
+    if (!nexus_viewport_source_scene_ready(view.nexusEngine->viewport)) {
+        fprintf(stderr, "Nexus recruited party viewport failed\n");
+        M11_GameView_Shutdown(&view);
+        return 6;
+    }
+    if (view.nexusEngine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT) {
+        fprintf(stderr, "Nexus retail movement pad is unavailable\n");
+        M11_GameView_Shutdown(&view);
+        return 7;
+    } else {
+        const Nexus_HitRect *pad = &view.nexusEngine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
+        int x = pad->x1 + (pad->x2 - pad->x1) * 5 / 6;
+        int y = pad->y1 + (pad->y2 - pad->y1) / 4;
+        heading = view.nexusEngine->game.saturn_live_heading;
+        if (M11_GameView_HandlePointer(&view, x, y, 1) != M11_GAME_INPUT_REDRAW ||
+            view.nexusEngine->game.saturn_live_heading == heading) {
+            fprintf(stderr, "Nexus mouse movement failed\n");
+            M11_GameView_Shutdown(&view);
+            return 8;
+        }
+    }
+    M11_GameView_Shutdown(&view);
+    puts("Nexus retail debug title, menu and New Game viewport passed");
+    return 0;
+}

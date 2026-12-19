@@ -194,3 +194,16 @@ or an automatic native implementation of the Saturn startup state.
 The retail integration test enables the source with the environment variable,
 starts through the ordinary launcher, moves the player, and checks all four
 party sizes for changes outside the HUD region.
+
+The public M11 launch path also supports the initialized empty party. In this
+case the compositor clears captured panel slots using the verified blank tile
+and omits the leader marker. Recruiting a champion restores the corresponding
+source-backed panel and marker. The real-data `m11_nexus_retail_start_real`
+test exercises title input, New Game, the empty viewport, and keyboard and
+mouse movement after a test-only recruitment. Set
+`FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR` to the extracted retail data directory
+and configure the capture and HUD assets as described above.
+
+The empty HUD uses the captured page's blank tile as its background.
+An independent empty-party hardware capture is still needed to verify its
+appearance against the original.
