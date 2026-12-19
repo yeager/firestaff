@@ -1861,6 +1861,13 @@ int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
  * the cursor-hand preview. No record links are detached. */
 int dm2_v1_runtime_get_active_hand_chest(uint16_t *out_object_id,
                                          uint16_t out_items[8]);
+/* Source CHECK_ROOM_FOR_CONTAINER / PUT_OBJECT_INTO_CONTAINER boundary.
+ * Open detaches at most eight children into slots; close appends occupied
+ * slots in order. Both operations roll back the session record pool on error. */
+int dm2_v1_runtime_open_active_hand_chest(void);
+int dm2_v1_runtime_get_open_chest(uint16_t *out_object_id,
+                                  uint16_t out_items[8]);
+int dm2_v1_runtime_close_open_chest(void);
 /* Resolve SKProject LOAD_MISCITEM, GET_ITEM_ORDER_IN_CONTAINER, and
  * COUNT_BY_COIN_TYPES for that active moneybox. Arrays contain ten source
  * denomination rows; coin_order uses -1 for source slots with no currency. */

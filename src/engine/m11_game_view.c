@@ -3329,12 +3329,14 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
     const DM2_V1_BootProfile *profile, int x, int y, unsigned button_mask,
     int *out_source_slot)
 {
-    static const uint16_t source_rects[38] = {
+    static const uint16_t source_rects[46] = {
         0x0d1u, 0x0d2u, 0x0d3u, 0x0d4u, 0x0d5u, 0x0d6u, 0x0d7u, 0x0d8u,
         0x1fbu, 0x1fcu, 0x1fdu, 0x1feu, 0x1ffu, 0x200u, 0x201u, 0x202u,
         0x203u, 0x204u, 0x205u, 0x206u, 0x207u, 0x208u, 0x209u, 0x20au,
         0x20bu, 0x20cu, 0x20du, 0x20eu, 0x20fu, 0x210u, 0x211u, 0x212u,
-        0x213u, 0x214u, 0x215u, 0x216u, 0x217u, 0x218u
+        0x213u, 0x214u, 0x215u, 0x216u, 0x217u, 0x218u,
+        0x0e5u, 0x0e6u, 0x0e7u, 0x0e8u,
+        0x0e9u, 0x0eau, 0x0ebu, 0x0ecu
     };
     if (out_source_slot) *out_source_slot = -1;
     if (!profile || !out_source_slot ||
@@ -3344,11 +3346,16 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
     for (int slot = 0; slot < (int)(sizeof(source_rects) / sizeof(source_rects[0]));
          ++slot) {
         DM2_V1_BootExpandedRectReceipt rect;
+        uint16_t chest_owner, chest_slots[8];
+        if (slot >= 38 && !dm2_v1_runtime_get_open_chest(
+                              &chest_owner, chest_slots)) break;
         memset(&rect, 0, sizeof(rect));
         if (!dm2_v1_boot_query_expanded_rect_receipt(
                 profile, source_rects[slot], &rect) || !rect.valid ||
             rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
             rect.rect.h <= 0) continue;
+        /* Chest panel RAW4 expanded origins use doubled screen coordinates. */
+        if (slot >= 38) { rect.rect.x /= 2; rect.rect.y /= 2; }
         if (x >= rect.rect.x && y >= rect.rect.y &&
             x < rect.rect.x + rect.rect.w &&
             y < rect.rect.y + rect.rect.h) {
@@ -57157,8 +57164,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 !receipt.item_swapped) {
                 return M11_GAME_INPUT_IGNORED;
             }
-            state->inventorySelectedSlot = source_slot >= 8
-                ? source_slot - 8 : source_slot;
+            if (source_slot < 38)
+                state->inventorySelectedSlot = source_slot >= 8
+                    ? source_slot - 8 : source_slot;
             m11_sync_dm2_state_from_runtime(state);
             return M11_GAME_INPUT_REDRAW;
         }

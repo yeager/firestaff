@@ -935,6 +935,11 @@ typedef struct {
     uint8_t moneybox_container_cls2;
     uint32_t moneybox_panel_hash;
     int moneybox_panel_draw_count;
+    int chest_panel_required;
+    int chest_panel_consumed;
+    uint16_t chest_panel_owner;
+    uint32_t chest_panel_hash;
+    int chest_panel_draw_count;
     DM2_V1_ViewportDoorPresentationCommand door_command;
     DM2_V1_ViewportDungeonMaterialCommand dungeon_ceiling_command;
     DM2_V1_ViewportDungeonMaterialCommand dungeon_floor_command;
@@ -2305,6 +2310,14 @@ typedef struct {
      * The runtime supplies source ObjectID/denomination state; the renderer
      * resolves only the corresponding retail GDAT materials and RAW4 rects. */
     int moneybox_panel_active;
+    int chest_panel_active;
+    uint16_t chest_panel_object_id;
+    uint8_t chest_panel_cls2;
+    uint8_t chest_panel_categories[8];
+    uint8_t chest_panel_types[8];
+    uint8_t chest_panel_fields[8];
+    uint32_t chest_panel_draw_hash;
+    int chest_panel_draw_count;
     uint16_t moneybox_object_id;
     uint8_t moneybox_container_cls2;
     int16_t moneybox_coin_order[10];
@@ -2463,6 +2476,10 @@ void dm2_v1_viewport_set_moneybox_panel(
     DM2_V1_ViewportState *s, uint16_t object_id, uint8_t container_cls2,
     const int16_t coin_order[10], const int16_t coin_counts[10],
     const uint16_t coin_values[10], const uint16_t money_item_ids[10]);
+void dm2_v1_viewport_set_chest_panel(
+    DM2_V1_ViewportState *s, uint16_t object_id, uint8_t container_cls2,
+    const uint8_t categories[8], const uint8_t types[8],
+    const uint8_t fields[8]);
 void dm2_v1_viewport_set_gdat_dialogue_box_host_command(
     DM2_V1_ViewportState *s,
     const DM2_V1_DialogueBoxHostCommand *command,

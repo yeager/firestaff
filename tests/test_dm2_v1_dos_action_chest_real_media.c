@@ -1,16 +1,98 @@
 #include "dm2_v1_boot.h"
+#include "dm2_v1_asset_loader.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_sksave_game_load_owner.h"
+#include "dm2_v1_skproject_core.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int overfull_in_memory(const char *archive, const char *save)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    uint8_t *child, *chest;
+    uint8_t child_copy[32];
+    uint16_t extra[8], owner, slots[8];
+    int count = 0, ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
+    candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate || dm2_v1_record_pool_record_size(5) > (int)sizeof(child_copy) ||
+        !(child = dm2_v1_record_pool_address_mut(&candidate->record_pools, 0x1400)) ||
+        !(chest = dm2_v1_record_pool_address_mut(&candidate->record_pools, 0x2400)) ||
+        (uint16_t)(chest[2] | ((uint16_t)chest[3] << 8)) != 0x1400u ||
+        (uint16_t)(child[0] | ((uint16_t)child[1] << 8)) != 0xfffeu)
+        goto done;
+    memcpy(child_copy, child, (size_t)dm2_v1_record_pool_record_size(5));
+    for (int i = candidate->record_pools.pools[5].record_count - 1;
+         i >= 0 && count < 8; --i) {
+        uint16_t handle = (uint16_t)(0x1400u | (uint16_t)i);
+        uint8_t *record = dm2_v1_record_pool_address_mut(
+            &candidate->record_pools, (int16_t)handle);
+        if (record && record[0] == 0xffu && record[1] == 0xffu)
+            extra[count++] = handle;
+    }
+    if (count != 8) goto done;
+    child[0] = (uint8_t)extra[0]; child[1] = (uint8_t)(extra[0] >> 8);
+    for (int i = 0; i < 8; ++i) {
+        uint16_t next = i == 7 ? 0xfffeu : extra[i + 1];
+        uint8_t *record = dm2_v1_record_pool_address_mut(
+            &candidate->record_pools, (int16_t)extra[i]);
+        memcpy(record, child_copy, (size_t)dm2_v1_record_pool_record_size(5));
+        record[0] = (uint8_t)next; record[1] = (uint8_t)(next >> 8);
+    }
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        dm2_v1_runtime_set_leader_hand_object(0x1400u) != 0 ||
+        dm2_v1_runtime_set_champion_inventory_object(1, 21, 0xffffu) != 0 ||
+        dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0 ||
+        !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
+        slots[1] != extra[0] ||
+        !dm2_v1_runtime_open_active_hand_chest() ||
+        !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        owner != 0x2400u || slots[0] != 0x1400u) goto done;
+    for (int i = 1; i < 8; ++i)
+        if (slots[i] != extra[i - 1]) goto done;
+    if (!dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
+        slots[0] != extra[7]) goto done;
+    if (
+        !dm2_v1_runtime_close_open_chest() ||
+        !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
+        slots[0] != extra[7]) goto done;
+    for (int i = 1; i < 8; ++i)
+        if (slots[i] != (i == 1 ? 0x1400u : extra[i - 2])) goto done;
+    ok = 1;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
 
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
     DM2_V1_BootStartupLaunch launch;
     uint16_t owner = 0xffffu, slots[8];
+    static uint8_t frame[320 * 200];
+    DM2_V1_BootRuntimeRenderReceipt render;
+    DM2_V1_InterfaceRect rect;
+    DM2_V1_BootExpandedRectReceipt expanded;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    const DM2_V1_AssetLoader *loader;
+    uint8_t *pixels = NULL, palette[16];
+    uint32_t palette_hash = 0;
+    int width = 0, height = 0, checked = 0;
+    uint8_t icon_cls1 = 0xffu, icon_cls2 = 0xffu;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    const DM2_V1_SksaveGameLoadOwner *save_source;
+    int16_t sx = 0, sy = 0;
     char save[1024];
-    int ok = 0;
+    int ok = 0, stage = 0;
     if (!archive || !*archive) return 77;
     { FILE *file = fopen(archive, "rb"); if (!file) return 77; fclose(file); }
     if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", archive) >=
@@ -18,7 +100,15 @@ int main(void)
     memset(&launch, 0, sizeof(launch));
     if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
         !launch.profile ||
-        !dm2_v1_boot_prepare_sksave_resume_path(&launch, save) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
+    save_source = launch.profile->sksave_game_load_source;
+    if (!save_source ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            0x1400u, &save_source->record_pools,
+            &icon_cls1, &cls1_receipt) ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            0x1400u, &save_source->record_pools,
+            &icon_cls2, &cls2_receipt) ||
         !dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
     /* The original save owns this chest in hero 1 slot 21. Move only the
      * in-memory session handle to that hero's action hand. */
@@ -32,12 +122,124 @@ int main(void)
         dm2_v1_runtime_get_leader_hand_object() != 0x1400u) goto done;
     for (int i = 1; i < 8; ++i)
         if (slots[i] != 0xffffu) goto done;
+    loader = dm2_v1_boot_asset_loader(launch.profile);
+    stage = 1;
+    memset(&render, 0, sizeof(render));
+    memset(frame, 0, sizeof(frame));
+    if (!loader || !dm2_v1_boot_runtime_render_frame(
+            launch.profile, frame, 320, 320, 200, NULL, NULL, &render) ||
+        !render.v1_succeeded ||
+        !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        owner != 0x2400u || slots[0] != 0x1400u ||
+        !dm2_v1_asset_load_image_local_palette(
+            loader, 0x14, 3, 0x10, palette, &palette_hash) ||
+        !(pixels = dm2_v1_asset_load_image_field(
+            loader, 0x14, 3, 0x10, &width, &height, &format)) ||
+        !dm2_v1_boot_query_blit_rect_details(
+            launch.profile, 0x5c, width, height, &rect, &sx, &sy) ||
+        sx < 0 || sy < 0 || rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.w > 320 || rect.y + rect.h > 200 ||
+        sx + rect.w > width || sy + rect.h > height) goto done;
+    stage = 2;
+    for (int y = 0; y < rect.h; ++y)
+        for (int x = 0; x < rect.w; ++x) {
+            uint8_t index = pixels[(size_t)(sy + y) * (size_t)width +
+                                   (size_t)(sx + x)];
+            /* Child and overlay pixels may cover the background. */
+            if (x < 4 && y < 4) {
+                uint8_t expected = index >= 16u ? index : palette[index];
+                ++checked;
+                if (frame[(size_t)(rect.y + y) * 320 + rect.x + x] !=
+                    expected) {
+                    memset(&expanded, 0, sizeof(expanded));
+                    (void)dm2_v1_boot_query_expanded_rect_receipt(launch.profile, 0x5c, &expanded);
+                    fprintf(stderr, "bg mismatch at %d,%d image=%u actual=%u expected=%u rect=%d,%d,%d,%d expanded=%d,%d,%d,%d format=%d\n",
+                        x, y, index, frame[(size_t)(rect.y+y)*320+rect.x+x], expected,
+                        rect.x, rect.y, rect.w, rect.h,
+                        expanded.rect.x, expanded.rect.y, expanded.rect.w, expanded.rect.h, format);
+                    goto done;
+                }
+            }
+        }
+    if (!checked) goto done;
+    stage = 3;
+    dm2_v1_asset_free_pixels(pixels);
+    pixels = NULL;
+    /* Compare the original DOS fixture's selected base icon field. */
+    if (!dm2_v1_asset_load_image_local_palette(
+            loader, icon_cls1, icon_cls2, 0x18, palette, &palette_hash) ||
+        !(pixels = dm2_v1_asset_load_image_field(
+            loader, icon_cls1, icon_cls2, 0x18, &width, &height, &format)) ||
+        !dm2_v1_boot_query_blit_rect_details(
+            launch.profile, 0xe5, width, height, &rect, &sx, &sy) ||
+        sx < 0 || sy < 0 || rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.w > 320 || rect.y + rect.h > 200 ||
+        sx + rect.w > width || sy + rect.h > height) goto done;
+    checked = 0;
+    for (int y = 0; y < rect.h; ++y)
+        for (int x = 0; x < rect.w; ++x) {
+            uint8_t index = pixels[(size_t)(sy + y) * (size_t)width +
+                                   (size_t)(sx + x)];
+            uint8_t expected = index >= 16u ? index : palette[index];
+            if (index == 12u) continue;
+            ++checked;
+            if (frame[(size_t)(rect.y + y) * 320 + rect.x + x] != expected)
+                goto done;
+        }
+    if (!checked) goto done;
+    dm2_v1_asset_free_pixels(pixels);
+    pixels = NULL;
+    if (!dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        !dm2_v1_runtime_open_active_hand_chest() ||
+        !dm2_v1_runtime_open_active_hand_chest() ||
+        !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        owner != 0x2400u || slots[0] != 0x1400u ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x1400u) goto done;
+    for (int i = 1; i < 8; ++i)
+        if (slots[i] != 0xffffu) goto done;
+    {
+        DM2_V1_ClickItemSlotReceipt click;
+        if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
+            dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0)
+            goto done;
+        memset(&click, 0, sizeof(click));
+        stage = 5;
+        if (!dm2_v1_runtime_click_item_slot(38, &click) ||
+            dm2_v1_runtime_get_leader_hand_object() != 0x1400u ||
+            !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+            slots[0] != 0xffffu) goto done;
+        stage = 6;
+        if (!dm2_v1_runtime_click_item_slot(38, &click) ||
+            dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+            slots[0] != 0x1400u) goto done;
+        if (dm2_v1_runtime_click_item_slot(46, &click) ||
+            dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+            slots[0] != 0x1400u) goto done;
+        stage = 7;
+    }
+    if (!dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
+        owner != 0x2400u) goto done;
+    for (int i = 0; i < 8; ++i)
+        if (slots[i] != 0xffffu) goto done;
+    if (!dm2_v1_runtime_close_open_chest() ||
+        dm2_v1_runtime_close_open_chest() ||
+        dm2_v1_runtime_get_open_chest(&owner, slots) ||
+        !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
+        owner != 0x2400u || slots[0] != 0x1400u ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto done;
     if (dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2401u) != 0 ||
         dm2_v1_runtime_get_active_hand_chest(&owner, slots)) goto done;
     ok = 1;
 done:
+    dm2_v1_asset_free_pixels(pixels);
+    if (!ok) fprintf(stderr, "action chest stage=%d render=%d checked=%d\n", stage, render.v1_succeeded, checked);
     dm2_v1_boot_startup_launch_cleanup(&launch);
-    if (!ok) { fputs("FAIL: active action-hand chest owner\n", stderr); return 1; }
+    if (!ok || !overfull_in_memory(archive, save)) {
+        fputs("FAIL: active action-hand chest owner or overfull tail\n", stderr);
+        return 1;
+    }
     puts("PASS: original DOS action-hand chest owner and cursor independence");
     return 0;
 }
