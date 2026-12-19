@@ -92,7 +92,7 @@ FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$runtime_probe" \
 HOME="$picker_home" XDG_CONFIG_HOME="$picker_home" APPDATA="$picker_home" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --debug --verbose --width 1920 --height 1080 --data-dir "$picker_data_root" \
-    --script 'wait-scan-complete,wait20,click:1680:262,wait20,click:934:405,wait20,click:450:405,wait:1800,key:enter,key:enter' \
+    --script 'wait-scan-complete,wait20,click:1348:262,wait20,click:934:405,wait20,click:450:405,wait:1800,key:enter,key:enter' \
     --duration 60000 >"$runtime_log" 2>&1
 if ! grep -Fq 'startup game=none mode=menu' "$runtime_log" ||
    ! grep -Fq "launch phase=game-handoff mode=menu game=dm2 platform=PC edition=pc-fr source=$picker_archive" "$runtime_log"; then
