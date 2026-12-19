@@ -1254,6 +1254,7 @@ void dm2_v1_push_pull_rigid_body(
     int16_t push_dir;
     int16_t mode;
     int16_t movement_command;
+    int16_t movement_dir;
     int16_t target_x, target_y;
 
     memset(&r, 0, sizeof(r));
@@ -1305,6 +1306,9 @@ void dm2_v1_push_pull_rigid_body(
     default:
         return;
     }
+    /* skmove.cpp:3142-3147 resolves the party step independently from the
+     * click-zone push direction: command 3..6 offsets ddat.v1e0264. */
+    movement_dir = (int16_t)((cb->party_absdir + movement_command - 3) & 3);
 
     /* Target tile in push direction from party */
     target_x = (int16_t)(cb->party_x + cb->dx_table[cb->party_dir]);
@@ -1347,6 +1351,7 @@ void dm2_v1_push_pull_rigid_body(
     r.target_y = dest_y;
     r.push_direction = push_dir;
     r.movement_command = movement_command;
+    r.movement_direction = movement_dir;
     r.turn_mode = mode;
     if (receipt) *receipt = r;
 }

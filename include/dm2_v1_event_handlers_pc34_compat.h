@@ -230,7 +230,8 @@ void dm2_v1_player_testing_wall(
 typedef struct {
     int16_t party_x;
     int16_t party_y;
-    int16_t party_dir;
+    int16_t party_dir;       /* ddat.v1e0258: party facing */
+    int16_t party_absdir;    /* ddat.v1e0264: movement-vector base */
     int (*get_tile_class)(void *ctx, int16_t x, int16_t y);
     int16_t (*get_creature_at)(void *ctx, int16_t x, int16_t y);
     int (*is_tile_blocked)(void *ctx, int16_t x, int16_t y);
@@ -262,6 +263,7 @@ typedef struct {
      * owns the full party/record transaction. */
     int16_t push_direction;
     int16_t movement_command;
+    int16_t movement_direction; /* (party_absdir + command - 3) & 3 */
     /* The turn mode handed to DM2_PERFORM_TURN_SQUAD (0 = no turn). */
     int16_t turn_mode;
 } DM2_V1_PushPullRigidBodyReceipt;

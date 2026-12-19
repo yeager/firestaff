@@ -386,6 +386,7 @@ static void test_push_pull_rigid_body_source_mapping(void)
         callbacks.party_x = 10;
         callbacks.party_y = 10;
         callbacks.party_dir = (int16_t)facing;
+        callbacks.party_absdir = (int16_t)facing;
         callbacks.dx_table = dx;
         callbacks.dy_table = dy;
         callbacks.is_tile_blocked = push_pull_is_tile_blocked;
@@ -397,6 +398,8 @@ static void test_push_pull_rigid_body_source_mapping(void)
         assert(receipt.handled && receipt.pushed);
         assert(receipt.push_direction == push_dir);
         assert(receipt.movement_command == expected_command[arrow]);
+        assert(receipt.movement_direction ==
+               ((facing + expected_command[arrow] - 3) & 3));
         assert(receipt.turn_mode == expected_turn[arrow]);
         assert(probe.turn_mode == expected_turn[arrow]);
         assert(probe.move_calls == 1 && probe.record == 0x1200);
