@@ -3544,7 +3544,6 @@ native title RGBA entry points. It checks the Japanese level and DM.BIN
 identities and keeps the existing route when no binding is installed. The
 caller owns the scene, pose, menu publication and workspace and must detach
 the binding before freeing them. The title menu uses the published snapshot.
-Configuration continues through the existing regional renderer.
 
 The prompt adapter overlays the Start sprite on the composed title scene.
 The title VDP2 compositor already supplies NBG0. A real-data regression
@@ -3595,3 +3594,27 @@ setup using the runtime root word at `06049b04`. The original code supplies
 the depth limits and scale numerator. Camera, light heading, palette and
 command-buffer state remain runtime-owned. The real-data test compares the
 initial projection with the captured title state.
+
+### Capturing Configuration setting writes
+
+Use the Ymir fork with bounded SH-2 memory tracing and an isolated profile
+containing the authentic IPL. Prepare and verify a save state with the
+Configuration page open and Music selected. The slot and input below are
+examples and must match the prepared state.
+
+```sh
+"$YMIR" --profile "$PROFILE" --disc "$CUE" --debug \
+  --load-state 2 --capture-frames 120 --dump-memory \
+  --capture-pad-input 30:a:2 \
+  --trace-sh2-writes-begin 0x06000000 --trace-sh2-writes-end 0x06100000 \
+  --trace-sh2-writes-frame-range 20:90 --trace-sh2-writes-max-rows 1000000
+```
+
+Repeat with an identical profile copy and state, omitting the input for the
+control. Retain the dumps separately. Check the trace receipt for dropped rows
+and compare CPU and DMA writes. Verify the toggle in a separate screenshot
+capture. Repeat with a read trace narrowed to any candidate address.
+For persistence, change the setting in an isolated profile, exit cleanly,
+and compare its configured backup image against the control. Cold boot the
+same profile without loading a state and verify the setting and read path.
+SH-2 write traces do not establish backup-bus ownership or setting encoding.
