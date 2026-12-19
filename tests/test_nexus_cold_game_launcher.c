@@ -5,6 +5,8 @@
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_mechanics.h"
 #include "nexus_v1_movement.h"
+#include "nexus_v1_scene_camera.h"
+#include "nexus_v1_scene_resources.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -90,7 +92,7 @@ static int write_frame(const Nexus_V1_Engine *engine, const char *variable)
 }
 
 /* Test-only VDP1 ownership probe for a single source scanline. */
-static int write_raster_row(const Nexus_V1_Engine *engine)
+static int write_raster_row(Nexus_V1_Engine *engine)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_RASTER_ROW_OUT");
     const char *row_text = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_RASTER_ROW");
@@ -122,6 +124,22 @@ static int write_raster_row(const Nexus_V1_Engine *engine)
         }
     }
     if (fclose(file) != 0) return 0;
+    {
+        const Nexus_V1_ViewportSceneBinding *binding = engine->viewport->source_scene;
+        size_t dm_size = binding->dm_size;
+        const uint8_t *dm = binding->dm;
+        int32_t matrix[12];
+        char view_path[1024];
+        int length = snprintf(view_path, sizeof(view_path), "%s.view", path);
+        if (!dm) dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+        if (length < 0 || (size_t)length >= sizeof(view_path) ||
+            !nexus_v1_scene_camera_transform(&binding->camera, dm, dm_size,
+                                             binding->camera_parent, matrix)) return 0;
+        file = fopen(view_path, "w");
+        if (!file) return 0;
+        for (size_t i = 0; i < 12; ++i) fprintf(file, "%d%s", matrix[i], i == 11 ? "\n" : ",");
+        if (fclose(file) != 0) return 0;
+    }
     if (scene && scene->raster && workspace->queue) {
         const Nexus_V1_SceneDrawQueue *queue = workspace->queue;
         size_t ordinal = scene->raster->command_index;
@@ -130,19 +148,26 @@ static int write_raster_row(const Nexus_V1_Engine *engine)
         if (length < 0 || (size_t)length >= sizeof(command_path)) return 0;
         file = fopen(command_path, "w");
         if (!file) return 0;
-        fprintf(file, "ordinal,node,face,flat,corner0,corner1,corner2,corner3\n");
+        fprintf(file, "ordinal,bucket,submission,node,face,pass,flat,corner0,corner1,corner2,corner3,"
+                      "depth0,depth1,depth2,depth3,flags,mode,near,shift,buckets,descending\n");
         for (size_t b = 0; b < queue->bucket_count; ++b) {
             size_t bucket = scene->descending_buckets ? queue->bucket_count - 1 - b : b;
             int index = queue->heads[bucket];
             size_t visited = 0;
             while (index >= 0 && (size_t)index < queue->count && visited++ < queue->count) {
                 const Nexus_V1_SceneQueuedFace *face = &queue->faces[index];
-                fprintf(file, "%zu,%u,%u,%d,%u,%u,%u,%u\n", ordinal++,
-                        face->node_index, face->face_index, face->flat,
+                fprintf(file, "%zu,%zu,%d,%u,%u,%u,%d,%u,%u,%u,%u,%d,%d,%d,%d,%u,%u,%d,%d,%zu,%d\n",
+                        ordinal++, bucket, index, face->node_index, face->face_index,
+                        face->submission_pass, face->flat,
                         face->flat ? 0u : face->texture.corners[0],
                         face->flat ? 0u : face->texture.corners[1],
                         face->flat ? 0u : face->texture.corners[2],
-                        face->flat ? 0u : face->texture.corners[3]);
+                        face->flat ? 0u : face->texture.corners[3],
+                        face->camera_depths[0], face->camera_depths[1],
+                        face->camera_depths[2], face->camera_depths[3],
+                        ((unsigned)face->face.flags << 8) | face->face.raw_byte_9,
+                        scene->depth_mode, scene->near_depth, scene->depth_shift,
+                        queue->bucket_count, scene->descending_buckets);
                 index = queue->links[index];
             }
         }

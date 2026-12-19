@@ -705,3 +705,26 @@ For the Up frame-40 discrepancy, native owners 36 and 38 match the ordered
 corners of Ymir frame-38 commands 40 and 44 respectively. This establishes
 geometry correspondence for those commands. The displayed-frame timing and
 the cause of the 16 differing pixels remain open.
+
+The scanline export also records bucket, submission pass, camera depths and
+the native camera matrix. The following diagnostic compares the face order
+with a Ymir command trace and evaluates the bucket calculation using a
+captured near depth.
+
+```sh
+python3 scripts/analyze_nexus_cold_raster_row.py ROW.csv Ymir-trace.csv \
+  --frame 38 --compare-order --ymir-wram WRAM-hi.bin
+```
+
+In the archived Up capture, 143 native faces match unique ordered Ymir
+corners. The native order has 18 inversions. Using the matching Ymir near
+depth of -453259 removes all 18 in the diagnostic. This calculation uses
+captured state as an oracle and does not establish a native source for the
+depth. The runtime still uses its installed scene depth.
+
+The archived inputs are checked by `nexus_cold_raster_order`. Set
+`FIRESTAFF_NEXUS_RASTER_ORDER_EVIDENCE` to the raster-order evidence
+directory and `FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT` to the
+pitch-release evidence directory. The command trace and WRAM come from
+separate captures of the same input sequence. Their matching frame geometry
+and depth are checked by the diagnostic.
