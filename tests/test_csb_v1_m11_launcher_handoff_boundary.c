@@ -8804,7 +8804,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 unsigned char color = asset->pixels[y * 16 + x];
                 if (color != 8u) {
                     ++opaque;
-                    mismatch += frame[(90 + y) * 320 + 131 + x] != color;
+                    mismatch += frame[(90 + y) * 320 + 83 + x] != color;
                 }
             }
     }
