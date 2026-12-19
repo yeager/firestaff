@@ -4989,3 +4989,9 @@ F0173 selects a sampled map without rebuilding the party-map ornament
 tables. F0174 and F0096 own those tables. Magic-map ornament callbacks
 now use the party level during remote views. The focused test passed with
 NDEBUG on trv2, and the integrated M11 source compiled.
+
+## CSB FM Towns Swoosh palette (2026-12-19)
+
+ANIMTOWN.C G8170 sets palette entries 11–13 to 63, 47 and 31.
+The F31 source now uses those RGB6 values. The expanded synthetic FTL
+palette and timing test passed on trv2. Original-media color capture remains open.

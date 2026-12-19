@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns Swoosh palette entries.
+
 - Preserve party-map ornament tables in CSB remote magic-map views.
 
 - Correct CSB Atari wall-ornament interaction zones.
