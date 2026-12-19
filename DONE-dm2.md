@@ -1727,7 +1727,9 @@ and retains the object in the hand. `SKW_PLAYER_CONSUME_OBJECT`
 The PC M11 event-70 route now commits those source-owned record and hero
 updates for a charged DB5, DB6 or DB10 object, including New Game sessions.
 The DOS-English original-media M11 test cuts a charged map-0 DB10 record
-from its original floor chain into the in-memory hand and verifies the floor
-no longer owns it. It then verifies the retail mouth hitbox, water gain,
+from its original wall-square chain into the in-memory hand and verifies the
+square no longer owns it. The test checks that the original food and water
+fixture cells are non-passable walls. It then verifies the retail mouth
+hitbox, water gain,
 hand retention, each charge decrement, and rejection after charge exhaustion.
 It does not prove a natural floor-pickup route or other editions.

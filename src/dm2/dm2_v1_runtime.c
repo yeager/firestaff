@@ -26099,6 +26099,7 @@ int dm2_v1_runtime_drink_water_from_leader_hand(void)
     if (!rt->boot ||
         (rt->boot->platform != DM2_PLATFORM_PC_EN &&
          rt->boot->platform != DM2_PLATFORM_PC_FR) ||
+        !rt->boot->source_game_load_session_ready ||
         !rt->source_party_valid || !rt->session_snapshot_valid ||
         !rt->record_pools_valid || !rt->record_pools.valid ||
         !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||

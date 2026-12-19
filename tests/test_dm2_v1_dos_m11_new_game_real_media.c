@@ -581,7 +581,7 @@ typedef struct {
     uint16_t map0_water_charge;
     int map0_water_x;
     int map0_water_y;
-} DM2_DosFoodFloorScan;
+} DM2_DosFoodSquareScan;
 
 typedef struct {
     uint8_t champion;
@@ -591,11 +591,11 @@ typedef struct {
     DM2_V1_GdatWordQueryReceipt food;
 } DM2_DosFoodInventoryCandidate;
 
-static int dos_scan_food_floor_thing(
+static int dos_scan_food_square_thing(
     void *context, uint16_t thing, int type, int index,
     const uint8_t *record, int record_size, int level, int x, int y)
 {
-    DM2_DosFoodFloorScan *scan = (DM2_DosFoodFloorScan *)context;
+    DM2_DosFoodSquareScan *scan = (DM2_DosFoodSquareScan *)context;
     DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
     DM2_V1_GdatWordQueryReceipt food;
@@ -638,14 +638,14 @@ static int dos_scan_food_floor_thing(
     return 0;
 }
 
-/* Read-only check of admitted File_header floor chains. This locates a real
- * item for live pickup without rewriting the source archive or save slots. */
-static int dos_scan_food_on_source_floors(
-    DM2_V1_BootProfile *profile, DM2_DosFoodFloorScan *out_scan)
+/* Read-only check of admitted File_header square chains. The source may
+ * attach items to walls; this census alone does not establish pickup. */
+static int dos_scan_food_on_source_squares(
+    DM2_V1_BootProfile *profile, DM2_DosFoodSquareScan *out_scan)
 {
     const DM2_V1_DungeonData *dungeon = profile
         ? (const DM2_V1_DungeonData *)profile->dungeon_data : NULL;
-    DM2_DosFoodFloorScan scan;
+    DM2_DosFoodSquareScan scan;
     DM2_V1_RecordPoolSet pools;
     if (!dungeon || !dm2_v1_boot_asset_loader(profile) ||
         !dm2_v1_record_pool_set_init_from_dungeon(&pools, dungeon))
@@ -658,7 +658,7 @@ static int dos_scan_food_on_source_floors(
             for (int x = 0; x < dungeon->level_widths[level]; ++x) {
                 if (dm2_v1_dungeon_walk_square_things(
                         dungeon, level, x, y, 256,
-                        dos_scan_food_floor_thing, &scan) < 0) {
+                        dos_scan_food_square_thing, &scan) < 0) {
                     dm2_v1_record_pool_set_free(&pools);
                     return -1;
                 }
@@ -666,10 +666,10 @@ static int dos_scan_food_on_source_floors(
         }
     }
     dm2_v1_record_pool_set_free(&pools);
-    printf("DM2 admitted static floor scan: %d edible candidates across %d maps\n",
+    printf("DM2 admitted static square scan: %d edible candidates across %d maps\n",
            scan.edible_count, dungeon->level_count);
     if (scan.map0_food_object)
-        printf("DM2 map-0 edible floor item: tile=(%d,%d) object=%04x food=%d\n",
+        printf("DM2 map-0 edible square item: tile=(%d,%d) object=%04x food=%d\n",
                scan.map0_food_x, scan.map0_food_y,
                scan.map0_food_object, scan.map0_food_delta);
     if (out_scan) *out_scan = scan;
@@ -679,13 +679,13 @@ static int dos_scan_food_on_source_floors(
 typedef struct {
     uint16_t object;
     int matches;
-} DM2_DosFloorOwnerCheck;
+} DM2_DosSquareOwnerCheck;
 
-static int dos_count_water_floor_owner(
+static int dos_count_water_square_owner(
     void *context, uint16_t thing, int type, int index,
     const uint8_t *record, int record_size, int level, int x, int y)
 {
-    DM2_DosFloorOwnerCheck *check = context;
+    DM2_DosSquareOwnerCheck *check = context;
     (void)type;
     (void)index;
     (void)record;
@@ -697,11 +697,11 @@ static int dos_count_water_floor_owner(
     return 0;
 }
 
-/* Move a charged original record from its map chain into the in-memory hand.
+/* Move a charged original wall-square record into the in-memory hand.
  * This isolates event-70 effects; it does not establish visible pickup parity. */
 static int dos_new_game_water_mouth_input(
     M11_GameViewState *view, DM2_V1_BootProfile *profile,
-    const DM2_DosFoodFloorScan *scan)
+    const DM2_DosFoodSquareScan *scan)
 {
     const DM2_V1_DungeonData *dungeon = NULL;
     const DM2_V1_RecordPoolSet *pools = NULL;
@@ -710,7 +710,7 @@ static int dos_new_game_water_mouth_input(
     DM2_V1_DungeonInputOwner owner;
     DM2_V1_SkprojectItemChargeReceipt charge;
     DM2_V1_SkprojectCutRecordReceipt cut;
-    DM2_DosFloorOwnerCheck floor_owner;
+    DM2_DosSquareOwnerCheck square_owner;
     DM2_V1_DungeonData *mutable_dungeon;
     DM2_V1_RecordPoolSet *mutable_pools;
     uint16_t w2;
@@ -764,8 +764,8 @@ static int dos_new_game_water_mouth_input(
         dm2_v1_dungeon_set_first_thing(
             mutable_dungeon, 0, scan->map0_water_x,
             scan->map0_water_y, raw_head) != 0) return 0;
-    /* CUT_RECORD_FROM detaches the raw record. Match the runtime pickup's
-     * pool link, then verify the source square no longer owns the handle. */
+    /* CUT_RECORD_FROM detaches the raw record. Match its pool link, then
+     * verify the source wall square no longer owns the handle. */
     {
         uint8_t *held = dm2_v1_record_pool_address_mut(
             mutable_pools, (int16_t)scan->map0_water_object);
@@ -773,12 +773,12 @@ static int dos_new_game_water_mouth_input(
         held[0] = 0xfeu;
         held[1] = 0xffu;
     }
-    memset(&floor_owner, 0, sizeof(floor_owner));
-    floor_owner.object = scan->map0_water_object;
+    memset(&square_owner, 0, sizeof(square_owner));
+    square_owner.object = scan->map0_water_object;
     if (dm2_v1_dungeon_walk_square_things(
             dungeon, 0, scan->map0_water_x, scan->map0_water_y, 256,
-            dos_count_water_floor_owner, &floor_owner) < 0 ||
-        floor_owner.matches != 0 ||
+            dos_count_water_square_owner, &square_owner) < 0 ||
+        square_owner.matches != 0 ||
         dm2_v1_runtime_set_leader_hand_object(
             scan->map0_water_object) != 0) return 0;
     w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
@@ -4421,7 +4421,7 @@ int main(int argc, char **argv)
         int width = 0;
         int height = 0;
         int exact_pixels = 1;
-        DM2_DosFoodFloorScan floor_scan;
+        DM2_DosFoodSquareScan square_scan;
         uint8_t *inventory_overlay_mask =
             (uint8_t *)calloc(1u, sizeof(framebuffer));
         uint8_t *prior_inventory_frame =
@@ -4525,12 +4525,32 @@ int main(int argc, char **argv)
         puts("PASS: DM2 DOS inventory draws the exact clipped retail CHARSHEET frame and closes");
         /* Identify source food records independently of the current inventory
          * so missing candidates are recorded as a skip, not a false pass. */
-        memset(&floor_scan, 0, sizeof(floor_scan));
-        if (dos_scan_food_on_source_floors(profile, &floor_scan) < 0) {
-            fputs("FAIL: could not scan admitted DM2 DOS floor records for food\n",
+        memset(&square_scan, 0, sizeof(square_scan));
+        if (dos_scan_food_on_source_squares(profile, &square_scan) < 0) {
+            fputs("FAIL: could not scan admitted DM2 DOS square records for food\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;
+        }
+        {
+            const DM2_V1_DungeonData *source_dungeon =
+                (const DM2_V1_DungeonData *)profile->dungeon_data;
+            if (!square_scan.map0_food_object ||
+                !square_scan.map0_water_object ||
+                dm2_v1_dungeon_get_tile_raw(source_dungeon, 0,
+                    square_scan.map0_food_x, square_scan.map0_food_y) != 16 ||
+                dm2_v1_dungeon_c_map_is_tile_passage(source_dungeon, 0,
+                    square_scan.map0_food_x, square_scan.map0_food_y) ||
+                dm2_v1_dungeon_get_tile_raw(source_dungeon, 0,
+                    square_scan.map0_water_x, square_scan.map0_water_y) != 16 ||
+                dm2_v1_dungeon_c_map_is_tile_passage(source_dungeon, 0,
+                    square_scan.map0_water_x, square_scan.map0_water_y)) {
+                fputs("FAIL: original map-0 food/water square ownership changed\n",
+                      stderr);
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
+            puts("PASS: original map-0 food and water fixtures belong to non-passable wall squares");
         }
         if (!dos_resume_food_consume_input(&view, profile)) {
             fputs("FAIL: new-game DM2 DOS mouth event rejected active-hand food\n",
@@ -4538,7 +4558,7 @@ int main(int argc, char **argv)
             M11_GameView_Shutdown(&view);
             return 1;
         }
-        if (!dos_new_game_water_mouth_input(&view, profile, &floor_scan)) {
+        if (!dos_new_game_water_mouth_input(&view, profile, &square_scan)) {
             fputs("FAIL: new-game DM2 DOS mouth event rejected staged source water\n",
                   stderr);
             M11_GameView_Shutdown(&view);
