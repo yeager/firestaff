@@ -1,4 +1,5 @@
 #include "theron_v1_native_game_command.h"
+#include "theron_v1_startup_object.h"
 #include "theron_v1_scene_media_internal.h"
 
 static const uint8_t dispatch[]={0x20,0xb0,0xd3};
@@ -113,7 +114,7 @@ bool theron_v1_native_game_command_helper_owns(
     const TheronV1SceneColdMappedBus *b,uint16_t pc,bool jp)
 {
     if (!b || !b->bound || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
-        (b->mpr[6]!=0x6du && b->mpr[6]!=0x6eu)) return false;
+        (b->mpr[6]!=0x6au && b->mpr[6]!=0x6cu && b->mpr[6]!=0x6bu && b->mpr[6]!=0x6du && b->mpr[6]!=0x6eu)) return false;
     unsigned base=jp?0x453au:0x4540u;
     if (pc<base || pc>=base+sizeof helper) return false;
     unsigned off=pc-base;
@@ -159,10 +160,39 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
         /* Only the live $CD87 JSR frame belongs to this helper instance. */
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if (b->mpr[6]==0x6eu) {
+        if (b->mpr[6]==0x6au) {
+            uint16_t caller=jp?0xcb9au:0xcbadu;
+            const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x0d,0x85,0xbb};
+            if (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
+                !bytes(b,caller,call,sizeof call)) return false;
+        } else if (b->mpr[6]==0x6cu) {
+            const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb};
+            const uint8_t startup[]={0x20,jp?0x3a:0x40,0x45,0x06,0x86,0xbb};
+            bool original=lo==0xe6u && hi==0xd4u && bytes(b,0xd4e4,call,sizeof call);
+            bool second=lo==0x61u && hi==0xd5u && bytes(b,0xd55f,startup,sizeof startup);
+            bool object=lo==0xefu && hi==0xd2u &&
+                theron_v1_startup_object_direction_helper_frame(b,c.sp,jp) &&
+                bytes(b,0xd2ed,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x06,0x73,0x36},6);
+            if (!original && !second && !object) return false;
+        } else if (b->mpr[6]==0x6bu) {
+            uint16_t caller=jp?0xcc77u:0xcc85u;
+            const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x04,0x86,0xbb};
+            if (lo!=(uint8_t)(caller+2u) || hi!=0xccu ||
+                !bytes(b,caller,call,sizeof call)) return false;
+        } else if (b->mpr[6]==0x6du && lo==0x04u && hi==0xcfu) {
+            if (!bytes(b,0xcf02u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb},6))
+                return false;
+        } else if (b->mpr[6]==0x6du && hi==(jp?0xdau:0xdbu)) {
+            uint16_t caller=jp?0xda6du:0xdb9fu;
+            const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,jp?0x05:0x08,0x9c,0x76,0x28};
+            if (lo!=(uint8_t)(caller+2u) || !bytes(b,caller,call,sizeof call))
+                return false;
+        } else if (b->mpr[6]==0x6eu) {
             bool visibility=lo==0x63u && hi==0xc7u &&
                 bytes(b,0xc761u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x16,0x86},5);
-            if (!visibility && (lo!=0x43u || hi!=0xc1u ||
+            bool direction=lo==0x3du && hi==0xd7u &&
+                bytes(b,0xd73bu,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x02,0x5a},5);
+            if (!visibility && !direction && (lo!=0x43u || hi!=0xc1u ||
                 !bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5)))
                 return false;
         } else if (lo!=0x89u || hi!=0xcdu) return false;
@@ -217,9 +247,17 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     case 61:
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if (b->mpr[6]==0x6eu ?
-            !((lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u)) :
-            (lo!=0x8au || hi!=0xcdu)) return false;
+        if (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+                                  (lo==0x62u && hi==0xd5u) ||
+                                  (lo==0xf0u && hi==0xd2u)) :
+            b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :
+            b->mpr[6]==0x6au ?
+            (lo!=(jp?0x9du:0xb0u) || hi!=0xcbu) :
+            b->mpr[6]==0x6eu ?
+            !((lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u) ||
+              (lo==0x3eu && hi==0xd7u)) :
+            !((lo==0x05u && hi==0xcfu) || (lo==0x8au && hi==0xcdu) ||
+              (lo==(jp?0x70u:0xa2u) && hi==(jp?0xdau:0xdbu)))) return false;
         if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
     default: return false;

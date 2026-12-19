@@ -62,21 +62,70 @@ def main():
         if run.returncode or "theron-native-session active=1" not in run.stdout:
             print(run.stdout[-8000:], file=sys.stderr)
             return 1
-        # Preserve HUBM structure and its checksum while damaging the
-        # Theron record name. The physical directory remains well formed.
-        wrong_record = bytearray(original)
-        size = int.from_bytes(wrong_record[0x10:0x12], "little")
-        if size < 16 or 0x10 + size > len(wrong_record):
+        # Exercise the System Card's named-record scan when Theron is not
+        # first. The payload is the original save; only a test-only preceding
+        # record and the directory length are constructed here.
+        record_size = int.from_bytes(original[0x10:0x12], "little")
+        if record_size < 16 or 16 + 2 * record_size + 2 > len(original):
             return 1
-        wrong_record[0x16] ^= 1
-        checksum = -sum(wrong_record[0x14:0x10 + size]) & 0xffff
-        wrong_record[0x12:0x14] = checksum.to_bytes(2, "little")
-        default.write_bytes(wrong_record)
+        shifted = bytearray(original)
+        record = original[16:16 + record_size]
+        preceding = bytearray(record)
+        preceding[4:16] = b"TEST-RECORD!"
+        checksum = -sum(preceding[4:]) & 0xffff
+        preceding[2:4] = checksum.to_bytes(2, "little")
+        shifted[16:16 + record_size] = preceding
+        shifted[16 + record_size:16 + 2 * record_size] = record
+        end = 16 + 2 * record_size
+        shifted[end:end + 2] = b"\0\0"
+        shifted[6:8] = (0x8000 + end).to_bytes(2, "little")
+        multi = home / "multi.bram"
+        multi.write_bytes(shifted)
+        command[command.index("--save") + 1] = str(multi)
+        run = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=30, check=False)
+        if run.returncode or "theron-native-session active=1" not in run.stdout:
+            print(run.stdout[-8000:], file=sys.stderr)
+            return 1
+        # Corruption of the preceding record still invalidates the directory.
+        damaged_multi = bytearray(shifted)
+        damaged_multi[16 + 4] ^= 1
+        multi.write_bytes(damaged_multi)
+        run = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=30, check=False)
+        if ("invalid native backup RAM" not in run.stdout or
+                "theron-native-session active=1" in run.stdout or
+                multi.read_bytes() != damaged_multi):
+            print(run.stdout[-8000:], file=sys.stderr)
+            return 1
+        # A checksum-valid record with a different name belongs to an
+        # unknown game. Accept it and preserve its physical bytes.
+        other_record = bytearray(original)
+        size = int.from_bytes(other_record[0x10:0x12], "little")
+        if size < 16 or 0x10 + size > len(other_record):
+            return 1
+        other_record[0x16] ^= 1
+        checksum = -sum(other_record[0x14:0x10 + size]) & 0xffff
+        other_record[0x12:0x14] = checksum.to_bytes(2, "little")
+        default.write_bytes(other_record)
+        run = subprocess.run(default_command, env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=30, check=False)
+        if (run.returncode or "theron-native-session active=1" not in run.stdout or
+                default.read_bytes() != other_record):
+            print(run.stdout[-8000:], file=sys.stderr)
+            return 1
+        # A named Theron record with an invalid selected slot must still
+        # fail closed even when its physical checksum is valid.
+        bad_payload = bytearray(original)
+        bad_payload[0x20 + 0x198] = 0xff
+        checksum = -sum(bad_payload[0x14:0x10 + size]) & 0xffff
+        bad_payload[0x12:0x14] = checksum.to_bytes(2, "little")
+        default.write_bytes(bad_payload)
         run = subprocess.run(default_command, env=env, text=True, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, timeout=30, check=False)
         if ("invalid native backup RAM in the default save file" not in run.stdout or
                 "theron-native-session active=1" in run.stdout or
-                default.read_bytes() != wrong_record):
+                default.read_bytes() != bad_payload):
             print(run.stdout[-8000:], file=sys.stderr)
             return 1
         # A new explicit path starts with uninitialized physical backup RAM.

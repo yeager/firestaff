@@ -149,6 +149,8 @@ int32_t dm2_v1_hero_get_adj_ability2_raw(
 int16_t dm2_v1_hero_get_stamina_adj_raw(DM2_V1_Hero *hero, int16_t input);
 
 int16_t dm2_v1_hero_get_max_load_raw(DM2_V1_Hero *hero, int16_t rand16_value);
+int16_t dm2_v1_hero_get_max_load_dos_raw(DM2_V1_Hero *hero,
+                                           int16_t rand16_value);
 
 int dm2_v1_hero_use_luck_raw(
     DM2_V1_Hero *hero, int16_t input,

@@ -325,7 +325,7 @@ typedef struct {
     int16_t *v1e0b30;
     int16_t curacthero;
     void (*draw_wake_up_text)(void *ctx);
-    void (*drawings_completed)(void *ctx);
+    void (*change_viewport_to_inventory)(void *ctx, int show);
     void (*guidraw_24a5_1798)(void *ctx, int16_t param);
     void (*init_backbuff)(void *ctx);
     void (*guidraw_29ee_000f)(void *ctx);

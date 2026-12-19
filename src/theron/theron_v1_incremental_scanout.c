@@ -59,13 +59,15 @@ bool theron_v1_incremental_scanout_begin(TheronV1IncrementalScanout *s,
         .original_w=v->fb.w,.original_h=v->fb.h,.original_stride=v->fb.stride};
     result.projection_dot=(*input->vce_control & 2u) ? 2u : (*input->vce_control & 1u);
     for (unsigned i=0;i<5;++i) result.timing[i]=d->ports.registers[0x0au+i];
+    if (line->draw_phase_enabled || line->draw_pending) return false;
     *s=result;
+    line->draw_phase_enabled=input->project_display;
     return true;
 }
-bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent event,
+static bool scanout_sample(TheronV1IncrementalScanout *s,TheronV1HostScanEvent event,
     unsigned line,int flags)
 {
-    TheronV1IncrementalScanout *s=opaque;
+    (void)flags;
     if (!binding_valid(s) || s->failed || s->in_callback || !s->line->busy)
         return false;
     s->in_callback=true;
@@ -73,7 +75,8 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
     const Theron_V1_VdcScanClock *scan=&clock->scan;
     bool ok=true;
     if (event==THERON_HOST_SCAN_LINE_STARTED) {
-        if (line!=scan->line || !scan->line_started ||
+        bool delayed=s->line->draw_phase_enabled;
+        if ((!delayed && (line!=scan->line || !scan->line_started)) ||
             s->lines>=524u || s->line->master.completed_lines<s->first_line ||
             s->line->master.completed_lines-s->first_line!=s->lines+1u) ok=false;
         else ++s->lines;
@@ -85,7 +88,7 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
                     s->input.vce->colors[0x100],*s->input.vce_control);
         }
         unsigned first=scan->display_start_counter, height=scan->display_height;
-        unsigned dc=scan->display_counter;
+        unsigned dc=delayed ? s->draw_counter : scan->display_counter;
         if (ok && dc>=first && dc-first<height) {
             Theron_V1_VdcDevice *d=clock->device;
             if (s->suppressed) {
@@ -130,7 +133,7 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
                         }
                     }
                     s->started=true; s->active_control=control;
-                    if (ok && clock->dma_burst)
+                    if (ok && (delayed ? s->draw_burst : clock->dma_burst))
                         ok=theron_v1_vce_scan_overscan_line(&s->frame,s->input.vce,
                             *s->input.vce_control);
                     else if (ok)
@@ -146,8 +149,37 @@ bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent even
             }
         }
     }
-    if (ok) ok=s->callback(s->context,event,line,flags);
     s->in_callback=false;
+    if (!ok) s->failed=true;
+    return ok;
+}
+
+bool theron_v1_incremental_scanout_event(void *opaque,TheronV1HostScanEvent event,
+    unsigned line,int flags)
+{
+    TheronV1IncrementalScanout *s=opaque;
+    if (!binding_valid(s) || s->failed || s->in_callback || !s->line->busy)
+        return false;
+    if (event==THERON_HOST_SCAN_DRAW) {
+        if (!s->line->draw_phase_enabled || !s->draw_pending) return false;
+        s->draw_pending=false;
+        return scanout_sample(s,THERON_HOST_SCAN_LINE_STARTED,s->draw_line,0);
+    }
+    bool ok=true;
+    if (event==THERON_HOST_SCAN_LINE_STARTED && s->line->draw_phase_enabled) {
+        if (s->draw_pending) return false;
+        s->draw_pending=true;
+        s->draw_line=line;
+        s->draw_counter=s->line->display->scan.display_counter;
+        s->draw_burst=s->line->display->dma_burst;
+    } else {
+        ok=scanout_sample(s,event,line,flags);
+    }
+    if (ok) {
+        s->in_callback=true;
+        ok=s->callback(s->context,event,line,flags);
+        s->in_callback=false;
+    }
     if (!ok) s->failed=true;
     return ok;
 }
@@ -163,6 +195,8 @@ bool theron_v1_incremental_scanout_finish(TheronV1IncrementalScanout *s)
         v->fb.h!=s->original_h || v->fb.stride!=s->original_stride) {
         s->failed=true; return false;
     }
+    if (s->draw_pending || s->line->draw_pending) return false;
+    s->line->draw_phase_enabled=false;
     if (s->suppressed) {
         /* Retain the last complete image for presentation. Its pixels no
          * longer describe the current scan, so it cannot guide input. */
@@ -208,6 +242,10 @@ bool theron_v1_incremental_scanout_finish(TheronV1IncrementalScanout *s)
 bool theron_v1_incremental_scanout_abort(TheronV1IncrementalScanout *s)
 {
     if (!s || s->in_callback || (s->line && s->line->busy)) return false;
+    if (s->line && s->line->context==s) {
+        s->line->draw_pending=false;
+        s->line->draw_phase_enabled=false;
+    }
     *s=(TheronV1IncrementalScanout){0};
     return true;
 }

@@ -44,7 +44,13 @@ TheronV1StartupWaitResult theron_v1_startup_wait_step(
         uint8_t sp=c->core.sp;
         uint16_t ret=b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+1u)));
         ret|=(uint16_t)b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+2u)))<<8u;
-        if(ret!=0xd636u && ret!=0xd648u) return THERON_START_WAIT_INVALID;
+        bool bat=ret==(s->wait.jp?0xd87au:0xd8b5u) ||
+                 ret==(s->wait.jp?0xd893u:0xd8ceu);
+        if(ret!=0xd636u && ret!=0xd648u && !bat) return THERON_START_WAIT_INVALID;
+        if(bat && (b->peek(b->context,(uint16_t)(ret-2u))!=0x20u ||
+                   b->peek(b->context,(uint16_t)(ret-1u))!=(uint8_t)base ||
+                   b->peek(b->context,ret)!=(uint8_t)(base>>8u)))
+            return THERON_START_WAIT_INVALID;
         st->return_pc=(uint16_t)(ret+1u);
         c->core.p&=(uint8_t)~0x20u; push(c,b,(uint8_t)(c->core.p|0x10u));
         c->core.pc++; break; }
@@ -75,7 +81,10 @@ TheronV1StartupWaitResult theron_v1_startup_wait_step(
     case 11: {
         uint8_t sp=c->core.sp;
         uint16_t ret_expected=(uint16_t)(st->return_pc-1u);
-        if((st->return_pc!=0xd637u && st->return_pc!=0xd649u) ||
+        bool valid=st->return_pc==0xd637u || st->return_pc==0xd649u ||
+            st->return_pc==(s->wait.jp?0xd87bu:0xd8b6u) ||
+            st->return_pc==(s->wait.jp?0xd894u:0xd8cfu);
+        if(!valid ||
            b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+1u)))!=(uint8_t)ret_expected ||
            b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+2u)))!=(uint8_t)(ret_expected>>8u))
             return THERON_START_WAIT_INVALID;

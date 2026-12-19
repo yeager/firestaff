@@ -29,6 +29,7 @@ static bool sector_tick(uint64_t sector,uint64_t *tick)
 }
 static bool event(TheronV1NativeCdda *c,TheronV1CddaEvent e)
 {
+    if (e.mode!=THERON_CDDA_PLAYING) c->subcode_active=false;
     if (c->count) {
         unsigned last=(c->head+c->count-1u)%THERON_CDDA_EVENTS;
         if (e.tick<c->events[last].tick) return false;
@@ -484,10 +485,12 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
                 end=c->extra_end[t];
             }
             c->cd_active=true;
-            if (!seek(c,tick,lba,end,(cmd[1]&1u) ?
+            if (!seek(c,tick,lba,end,cmd[1] ?
                 THERON_CDDA_SEEK_PLAY : THERON_CDDA_SEEK_PAUSE)) return false;
         } else if (cmd[0]==0xd9u) {
-            unsigned mode=cmd[1]&3u;
+            /* PCE Fast switches on the complete SAPEP mode byte.
+             * Unknown values select normal playback. */
+            unsigned mode=cmd[1]<=3u ? cmd[1] : 3u;
             if (!c->cd_active) return false;
             if (!mode) {
                 e.tick=tick; e.mode=THERON_CDDA_STOPPED; e.end=lba;
@@ -498,9 +501,47 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
                 if (!seek(c,tick,e.start,lba,THERON_CDDA_SEEK_PLAY)) return false;
             }
         } else return false;
-        *completed=true;
+        /* SAPSP raises transfer-done immediately. SAPEP only raises it
+         * later if interrupt playback reaches the end. */
+        *completed=cmd[0]==0xd8u;
     }
     *status=0u; return true;
+}
+/* PCE Fast clocks one symbol per six stereo samples. A sector has 588
+ * samples: two sync symbols followed by its 96 authentic P-W symbols.
+ * Catch up without iterating over an arbitrarily large elapsed interval.
+ * A full hardware FIFO drops subsequent symbols until software reads it. */
+static bool advance_subcode(TheronV1NativeCdda *c,TheronV1CddaEvent e,uint64_t tick)
+{
+    if (!c->drive || !theron_v1_cd_subchannel_is_us_original(c->drive->subchannel)) {
+        c->subcode_active=false; return true;
+    }
+    if (e.sector>UINT64_MAX/588u) return false;
+    uint64_t first=e.sector*588u, last=units_at(tick,SAMPLE_DEN);
+    if (!c->subcode_active) {
+        c->subcode_next_sample=first; c->subcode_active=true;
+    }
+    if (last<first) return true;
+    uint64_t n=c->subcode_next_sample;
+    while (n<=last) {
+        uint64_t sector=n/588u-e.sector;
+        if (sector>UINT32_MAX-e.start) return false;
+        uint32_t lba=e.start+(uint32_t)sector;
+        int index=(int)((n%588u)/6u)-2;
+        if (!theron_v1_cd_drive_subcode(c->drive,lba,index)) return false;
+        if (n>UINT64_MAX-6u) return false;
+        n+=6u;
+        if (c->drive->subcode_count==16u && n<=last) {
+            /* All remaining symbols are dropped. Preserve the IRQ even if
+             * software acknowledged it while the FIFO was full. */
+            c->drive->irq_flags|=0x10u;
+            uint64_t steps=(last-n)/6u+1u;
+            if (steps>(UINT64_MAX-n)/6u) return false;
+            n+=steps*6u;
+        }
+    }
+    c->subcode_next_sample=n;
+    return true;
 }
 bool theron_v1_native_cdda_advance(TheronV1NativeCdda *c,uint64_t tick,bool *completed)
 {
@@ -508,6 +549,7 @@ bool theron_v1_native_cdda_advance(TheronV1NativeCdda *c,uint64_t tick,bool *com
     *completed=false;
     for (;;) {
         TheronV1CddaEvent e=c->live;
+        if (e.mode!=THERON_CDDA_PLAYING) c->subcode_active=false;
         if (e.mode!=THERON_CDDA_SEEK_PLAY && e.mode!=THERON_CDDA_SEEK_PAUSE &&
             e.mode!=THERON_CDDA_PLAYING) return true;
         uint64_t at;
@@ -520,6 +562,7 @@ bool theron_v1_native_cdda_advance(TheronV1NativeCdda *c,uint64_t tick,bool *com
         }
         if (!sector_tick(target,&at)) return false;
         if (at>tick) {
+            if (e.mode==THERON_CDDA_PLAYING && !advance_subcode(c,e,tick)) return false;
             if (e.mode==THERON_CDDA_PLAYING) {
                 uint64_t n=units_at(tick,SECTOR_DEN);
                 if (n>=e.sector && n-e.sector<e.end-e.start)
@@ -531,6 +574,8 @@ bool theron_v1_native_cdda_advance(TheronV1NativeCdda *c,uint64_t tick,bool *com
             return true;
         }
         if (e.mode==THERON_CDDA_PLAYING) {
+            if (at && !advance_subcode(c,e,at-1u)) return false;
+            c->subcode_active=false;
             theron_v1_cd_subchannel_observe(c->drive ? c->drive->subchannel : NULL,e.start,e.end-1u);
             c->head_lba=e.end;
             if (c->play_mode==1u) {

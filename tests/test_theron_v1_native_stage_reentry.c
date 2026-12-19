@@ -15,7 +15,8 @@ typedef struct {
     uint8_t mask,ad,fader;
     unsigned fades,video_writes,clear_writes;
     bool check_clear,capture_video,alternate_cd_signature,capture_ad_init;
-    unsigned captured,vce_writes;
+    bool check_stage3_clear;
+    unsigned captured,vce_writes,stage3_writes;
     uint32_t ports[128];
     uint8_t values[128];
 } StopIo;
@@ -34,12 +35,31 @@ static bool read_io(void *ctx,uint32_t a,uint8_t *v)
 static bool write_io(void *ctx,uint32_t a,uint8_t v)
 {
     StopIo *io=ctx;
-    if (io->capture_ad_init) {
+    if (io->check_stage3_clear) {
+        unsigned i=io->stage3_writes++;
+        uint32_t port;
+        uint8_t expected=0;
+        if (i<2) port=0x1fe402u+i;
+        else if (i<34) port=0x1fe404u+((i-2u)&1u);
+        else if (i<38) {
+            static const uint32_t ports[]={0x1fe000u,0x1fe002u,0x1fe003u,0x1fe000u};
+            port=ports[i-34u]; expected=i==37 ? 2 : 0;
+        } else {
+            assert(i<38u+65536u); port=0x1fe002u+((i-38u)&1u);
+        }
+        assert(a==port && v==expected);
+    }
+    else if (io->capture_ad_init) {
         assert(io->captured<128);
         io->ports[io->captured]=a;
         io->values[io->captured++]=v;
         if (a==0x1ff802u) io->mask=v;
         if (a==0x1ff80du) io->ad=v;
+    }
+    else if (io->capture_video && a==0x1ff401u) {
+        assert(io->captured<128);
+        io->ports[io->captured]=a;
+        io->values[io->captured++]=v;
     }
     else if (io->capture_video && a==0x1fe400u) {
         ++io->vce_writes;
@@ -504,11 +524,14 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
 
     /* The preceding probe executes the actual JSR $E030. */
     assert(c.pc==0xe030 && c.sp==0xfb);
-    io.mask=0x10; io.ad=0xff; io.captured=0; io.capture_ad_init=true;
+    io.mask=0x7f; io.ad=0xff; io.captured=0; io.capture_ad_init=true;
     before=c; ram[0x1fc]^=1u;
     assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
     assert(!memcmp(&c,&before,sizeof c)); ram[0x1fc]^=1u;
     if (have_rom) {
+        /* $F38A loads $6F and $F38C clears those IRQ enables with TRB. */
+        static const uint8_t ad_mask_code[]={0xa9,0x6f,0x1c,0x02,0x18};
+        assert(!memcmp(system_rom+0x138a,ad_mask_code,sizeof ad_mask_code));
         system_rom[0x137f]^=1u;
         assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
         assert(!memcmp(&c,&before,sizeof c)); system_rom[0x137f]^=1u;
@@ -516,13 +539,22 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     const uint16_t ad_pc[]={0xf37f,0xf381,0xf384,0xf387,0xf38a,0xf38c,0xf38f,0xf392,0x3821};
     const unsigned ad_cycles[]={4,2,5,5,5,2,7,5,7};
     for (unsigned i=0;i<sizeof ad_pc/sizeof *ad_pc;i++) {
+        if (c.pc==0xf38c) {
+            /* TRB with only an unselected bit distinguishes result Z from
+             * the original A/operand intersection. */
+            TheronV1ColdCpu probe=c;
+            io.capture_ad_init=false; io.mask=0x10;
+            assert(theron_v1_native_loaded_entry_step(&bus,&probe,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(probe.pc==0xf38f && !(probe.p&2u) && io.mask==0x10 && cycles==7);
+            io.mask=0x7f; io.capture_ad_init=true;
+        }
         assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
         assert(c.pc==ad_pc[i] && cycles==ad_cycles[i]);
     }
     static const uint32_t ad_ports[]={0x1ff80d,0x1ff80d,0x1ff80b,0x1ff802,0x1ff80e};
-    static const uint8_t ad_values[]={0x80,0,0,0x7f,0};
+    static const uint8_t ad_values[]={0x80,0,0,0x10,0};
     assert(c.sp==0xfd && c.a==0x6f && c.x==0x83 && c.y==0x0f &&
-        (c.p&0xc2u)==2u && io.captured==5 && io.mask==0x7f &&
+        (c.p&0xc2u)==0x40u && io.captured==5 && io.mask==0x10 &&
         !memcmp(io.ports,ad_ports,sizeof ad_ports) &&
         !memcmp(io.values,ad_values,sizeof ad_values));
     io.capture_ad_init=false;
@@ -625,8 +657,662 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     assert(ram[0x67c]==merged && ram[0x14]==0 && ram[0x15]==((merged&0x7fu)>>1));
     assert(c.sp==0xfc && ram[0x1fd]==0xac && ram[0x1fe]==0x38 &&
         ram[0x1ff]==saved_y);
+    /* $38AA calls the original RAM mapper. Its four TAM writes must
+     * remain visible before RTS, including the intermediate mappings. */
+    {
+    static const uint16_t next[]={0x399e,0x399f,0x39a1,0x39a2,
+        0x39a4,0x39a5,0x39a7,0x38ad};
+    static const unsigned clocks[]={5,2,5,2,5,2,5,7};
+    c.a=0x68;
+    before=c; ram[0x199c]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x199c]^=1u;
+    for (unsigned i=0;i<sizeof next/sizeof *next;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[i] && cycles==clocks[i]);
+    }
+    assert(c.sp==0xfe && c.a==0x6b && bus.mpr[2]==0x68 &&
+        bus.mpr[3]==0x69 && bus.mpr[4]==0x6a && bus.mpr[5]==0x6b &&
+        bus.mpr[6]==0x6b);
+    }
+    /* Seven original inline windows follow the first CD descriptor.
+     * Exercise caller and TAM steps; descriptor service is independently
+     * covered. Resume at the next source return after each handoff. */
+    {
+    ram[0]=0x68;
+    for (unsigned slot=1;slot<=7;slot++) {
+        uint16_t start=(uint16_t)(0x38b6u+17u*(slot-1u));
+        c.pc=start; c.sp=0xfe;
+        const uint16_t pcs[]={start+2,start+3,start+5,0x399c,
+            0x399e,0x399f,0x39a1,0x39a2,0x39a4,0x39a5,0x39a7,
+            start+8,start+8,0x39e0};
+        const unsigned clocks[]={2,2,4,7,5,2,5,2,5,2,5,7,0,7};
+        for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+            if (i==12) continue;
+            if (i==0) {
+                before=c; ram[0x1800u+start-0x3800u]^=1u;
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+                assert(!memcmp(&c,&before,sizeof c));
+                ram[0x1800u+start-0x3800u]^=1u;
+            }
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(c.pc==pcs[i] && cycles==clocks[i]);
+        }
+        assert(c.sp==0xfc && bus.mpr[2]==0x68u+4u*slot &&
+            bus.mpr[3]==bus.mpr[2]+1u && bus.mpr[4]==bus.mpr[2]+2u &&
+            bus.mpr[5]==bus.mpr[2]+3u);
+        assert(ram[0x1fd]==(uint8_t)(start+10u) &&
+            ram[0x1fe]==(uint8_t)((start+10u)>>8));
+    }
+    }
+    /* After the final descriptor, the source clears the VCE and VDC
+     * registers and writes 32768 zero words through the VDC ports. */
+    {
+    c.pc=0x392d; c.sp=0xfe;
+    before=c; ram[0x192d]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x192d]^=1u;
+    io.check_stage3_clear=true; io.stage3_writes=0;
+    unsigned steps=0; uint64_t clocks=0;
+    while (c.pc!=0x3958u) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        clocks+=cycles; assert(++steps<200000u);
+    }
+    assert(io.stage3_writes==38u+65536u && (c.p&4u) && c.a==0 &&
+        c.x==0 && c.y==0 && c.sp==0xfe);
+    assert(steps==131404u && clocks==590660u);
+    io.check_stage3_clear=false;
+    }
+    /* $3958 calls the System Card's RMB7 $F3 service. */
+    {
+    assert(c.pc==0x3958 && c.sp==0xfe);
+    uint8_t flags=c.p;
+    ram[0xf3]=0xff;
+    if (have_rom) {
+        before=c; system_rom[0x8d]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); system_rom[0x8d]^=1u;
+    }
+    const uint16_t pcs[]={0xe08d,0xe3e5,0xe3e7,0x395b};
+    const unsigned clocks[]={7,4,7,7};
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        if (c.pc==0xe3e5) {
+            before=c; ram[0x1fd]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c) && ram[0xf3]==0xff);
+            ram[0x1fd]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==pcs[i] && cycles==clocks[i]);
+    }
+    assert(c.sp==0xfe && c.p==flags && ram[0xf3]==0x7f);
+    }
+    /* $395B waits for a VBlank counter change. Execute CLI, the nested
+     * VDC setup, and the polling loop before advancing the IRQ counter. */
+    {
+    assert(c.pc==0x395b && c.sp==0xfe);
+    ram[0xf5]=0; ram[0xf3]=0x40; ram[0x241]=0x23;
+    io.capture_video=true; io.captured=0;
+    const uint16_t pcs[]={0xe07b,0xe3b5,0xe3b8,0xe3b9,0xe3bc,0xe3cf,
+        0xe3d1,0xe3d5,0xe3d7,0xe3d9,0xe3dc,0xe3de,0xe3e1,0xe3be,
+        0xe3c1,0xe3c4,0xe3c1};
+    const unsigned clocks[]={7,4,6,2,6,8,7,4,2,4,6,4,6,7,5,5,4};
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==pcs[i] && cycles==clocks[i]);
+        if (c.pc==0xe3b9) assert(!(c.p&4u));
+    }
+    assert(io.captured==2 && io.ports[0]==0x1fe000u && io.values[0]==5 &&
+        io.ports[1]==0x1fe002u && io.values[1]==0x48 && ram[0xf3]==0x48);
+    /* Model the live IRQ's increment of $2241, then resume the compare. */
+    ++ram[0x241];
+    const uint16_t tail[]={0xe3c4,0xe3c6,0x395e,0xe093,0xe3eb,0xe3ed,0x3961};
+    const unsigned tail_clocks[]={5,2,7,7,4,7,7};
+    for (unsigned i=0;i<sizeof tail/sizeof *tail;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==tail[i] && cycles==tail_clocks[i]);
+    }
+    assert(c.sp==0xfe && ram[0xf3]==8);
+    /* The second wait can return immediately when $F5 bit 1 is set. */
+    ram[0xf5]=2;
+    const uint16_t fast[]={0xe07b,0xe3b5,0xe3c6,0x3964};
+    const unsigned fast_clocks[]={7,4,8,7};
+    for (unsigned i=0;i<sizeof fast/sizeof *fast;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==fast[i] && cycles==fast_clocks[i]);
+    }
+    io.capture_video=false;
+    }
+    /* $3964 sets the VDC increment mode, then requests 40 by 25
+     * geometry. The geometry service has its own next boundary. */
+    {
+    assert(c.pc==0x3964 && c.sp==0xfe);
+    ram[0x242]=0xa3; io.capture_video=true; io.captured=0;
+    const uint16_t pcs[]={0x3966,0xe069,0xe267,0xe269,0xe26a,0xe26b,0xe26c,
+        0xe26d,0xe26e,0xe270,0xe277,0xe27a,0xe27d,0xe27e,0xe281,0xe284,
+        0xe286,0xe288,0xe28b,0xe28e,0xe291,0x3969,0x396b,0x396d,0x396f,0xe06f};
+    const unsigned clocks[]={2,7,4,2,2,2,2,2,2,2,4,5,5,2,5,5,2,4,6,5,6,7,2,2,2,7};
+    if (have_rom) {
+        before=c; system_rom[0x267]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); system_rom[0x267]^=1u;
+    }
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        if (c.pc==0xe267) {
+            before=c; ram[0x1fd]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fd]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==pcs[i] && cycles==clocks[i]);
+    }
+    assert(io.captured==2 && io.ports[0]==0x1fe000u && io.values[0]==9 &&
+        io.ports[1]==0x1fe002u && io.values[1]==0xd3 &&
+        ram[0x242]==0xd3 && ram[0xf7]==9);
+    assert(c.sp==0xfc && c.a==1 && c.x==0x28 && c.y==0x19 &&
+        ram[0x1fd]==0x71 && ram[0x1fe]==0x39);
+    io.capture_video=false;
+    }
+    /* $396F uses the 40x25 geometry path. Run the actual BIOS
+     * instructions through both nested calls and the outer RTS. */
+    {
+    assert(c.pc==0xe06f && c.sp==0xfc);
+    before=c; ram[0x1fd]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1fd]^=1u;
+    if (have_rom) {
+        before=c; system_rom[0x320]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); system_rom[0x320]^=1u;
+    }
+    io.capture_video=true; io.captured=0;
+    unsigned steps=0; uint64_t clocks=0;
+    bool saw_vertical=false,saw_control=false;
+    while (c.pc!=0x3972) {
+        if (c.pc==0xe341) {
+            assert(c.sp==0xfa && ram[0x1fb]==0x0a && ram[0x1fc]==0xe3);
+            saw_vertical=true;
+        }
+        if (c.pc==0xe272) {
+            assert(c.sp==0xfa && ram[0x1fb]==0x3e && ram[0x1fc]==0xe3);
+            saw_control=true;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        clocks+=cycles; assert(++steps<200);
+    }
+    assert(saw_vertical && saw_control && c.sp==0xfe);
+    assert(ram[0x244]==1 && ram[0x245]==0x28 && ram[0x246]==0x19);
+    assert(io.captured==17 && io.vce_writes>0 &&
+        io.ports[0]==0x1fe000u && io.values[0]==0x0c);
+    assert(steps==95 && clocks==347);
+    io.capture_video=false;
+    }
+    /* Program the remaining VDC timing, restore the work-window bank
+     * from $00, and resume the original stage at $4000. */
+    {
+    assert(c.pc==0x3972 && c.sp==0xfe);
+    ram[0]=0x68; ram[0x1ff]=0x7d;
+    io.capture_video=true; io.captured=0;
+    const uint16_t pcs[]={0x3974,0x3976,0x3978,0x397a,0x397c,0x397e,
+        0x397f,0x3982,0x4000};
+    const unsigned clocks[]={4,4,4,4,4,5,4,5,4};
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        if (c.pc==0x397e) {
+            before=c; bus.mpr[2]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); bus.mpr[2]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==pcs[i] && cycles==clocks[i]);
+    }
+    assert(io.captured==4 && io.ports[0]==0x1fe000u && io.values[0]==0x0a &&
+        io.ports[1]==0x1fe003u && io.values[1]==0x05 &&
+        io.ports[2]==0x1fe000u && io.values[2]==0x0b &&
+        io.ports[3]==0x1fe003u && io.values[3]==0x03);
+    assert(bus.mpr[2]==0x68 && c.sp==0xff && c.a==0x7d && c.y==ram[0x1989]);
+    io.capture_video=false;
+    }
+    /* The first descriptor contains the regional $4000 entry. Its
+     * System Card calls program VDC register $13 and the volume shadow. */
+    {
+    assert(c.pc==0x4000 && c.sp==0xff && bus.mpr[2]==0x68);
+    size_t pos=(jp ? 259u : 260u)*2352u+16u;
+    assert(pos+2048u<=size);
+    memcpy(cd,raw+pos,2048);
+    before=c; cd[0]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); cd[0]^=1u;
+    io.capture_video=true; io.captured=0;
+    const uint16_t pcs[]={0x4003,0x4006,0x4008,0x400b,0x400d,0x4010,
+        0xe09f,0xe40b,0xe40d,0xe40f,0xe412,0xe415,0xe418,0xe41b,
+        0xe41e,0x4013,0x4015,0xe09c,0xe3f8,0xe3fa,0xe3fd,0xe3ff,
+        0xe401,0xe404,0xe407,0xe40a,0x4018};
+    const unsigned clocks[]={5,5,2,5,2,5,7,4,2,4,6,5,6,5,6,7,2,7,
+        4,2,5,2,4,6,5,6,7};
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        if (c.pc==0xe09f || c.pc==0xe09c) {
+            before=c; ram[0x1fe]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==pcs[i] && cycles==clocks[i]);
+    }
+    assert(cd[jp ? 0x2b4 : 0x2b7]==0x7d &&
+        cd[jp ? 0x2b5 : 0x2b8]==ram[0x1989] &&
+        ram[0x214]==0 && ram[0x215]==0x7f && ram[0x243]==0x10 && c.sp==0xff);
+    assert(io.captured==5 && io.ports[0]==0x1fe000u && io.values[0]==0x13 &&
+        io.ports[1]==0x1fe002u && io.values[1]==0 &&
+        io.ports[2]==0x1fe003u && io.values[2]==0x7f &&
+        io.ports[3]==0x1fe000u && io.values[3]==0x0f &&
+        io.ports[4]==0x1fe002u && io.values[4]==0x10);
+    io.capture_video=false;
+    }
+    /* The next source call installs the regional palette pointer. */
+    {
+    assert(c.pc==0x4018 && c.sp==0xff);
+    const uint16_t pcs[]={0x401a,0x401c,0x401e,0xe05d,0xf034,0xf035,
+        0xf036,0xf038,0xf042,0xf043,0xf044,0xf045,0xf046,0xf047,
+        0xf048,0xf04b,0xf04c,0xf04d,0xf050,0xf051,0xf052,0x4021};
+    const unsigned clocks[]={2,2,2,7,4,3,2,2,4,3,3,3,2,2,4,5,2,4,5,4,4,7};
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        if (c.pc==0xf034) {
+            before=c; ram[0x1fe]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1u;
+            if (have_rom) {
+                system_rom[0x1045]^=1u;
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+                assert(!memcmp(&c,&before,sizeof c)); system_rom[0x1045]^=1u;
+            }
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==pcs[i] && cycles==clocks[i]);
+    }
+    assert(c.sp==0xff && c.a==1 && c.x==3 && c.y==0x42 &&
+        ram[0x202]==(jp ? 0xbcu : 0xbfu) && ram[0x203]==0x42);
+    }
+    /* SMB7 sets only bit 7 and preserves the caller's flags. */
+    {
+    assert(c.pc==0x4021 && c.sp==0xff);
+    ram[0xf3]=0x11;
+    uint8_t flags=c.p;
+    const uint16_t pcs[]={0xe08a,0xe3e2,0xe3e4,0x4024};
+    const unsigned clocks[]={7,4,7,7};
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        if (c.pc==0xe08a) {
+            before=c; ram[0x1fe]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==pcs[i] && cycles==clocks[i] && c.p==flags);
+    }
+    assert(c.sp==0xff && ram[0xf3]==0x91);
+    }
+    /* The first VBlank wait polls until IRQ1 advances $2241. The
+     * second can take the already-signalled $F5 path. */
+    {
+    assert(c.pc==0x4024 && c.sp==0xff);
+    ram[0xf5]=0; ram[0xf3]=0x91; ram[0x241]=0x23;
+    io.capture_video=true; io.captured=0;
+    bool saw_cli=false,saw_nested=false,saw_poll=false,saw_fast=false;
+    unsigned steps=0;
+    while (c.pc!=0x402d) {
+        if (c.pc==0x402a) ram[0xf5]=2;
+        if (c.pc==0xe3b8) saw_cli=true;
+        if (c.pc==0xe3cf) {
+            saw_nested=true;
+            assert(c.sp==0xfb && ram[0x1fc]==0xbd && ram[0x1fd]==0xe3 &&
+                ram[0x1fe]==0x26 && ram[0x1ff]==0x40);
+            before=c; ram[0x1fc]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fc]^=1u;
+        }
+        bool poll=c.pc==0xe3c4 && !saw_poll;
+        bool fast=c.pc==0xe3b5 && (ram[0xf5]&2u);
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        if (saw_cli && c.pc==0xe3b9) assert(!(c.p&4u));
+        if (poll) { assert(c.pc==0xe3c1 && cycles==4); ++ram[0x241]; saw_poll=true; }
+        if (fast) { assert(c.pc==0xe3c6 && cycles==8); saw_fast=true; }
+        assert(++steps<100);
+    }
+    assert(saw_cli && saw_nested && saw_poll && saw_fast && c.sp==0xff &&
+        !(c.p&4u) && ram[0xf3]==0xd9 && ram[0x241]==0x24);
+    assert(io.captured==2 && io.ports[0]==0x1fe000u && io.values[0]==5 &&
+        io.ports[1]==0x1fe002u && io.values[1]==0x99);
+    io.capture_video=false;
     }
 
+
+
+
+    }
+
+    /* The interrupt setup follows the VBlank wait. TSB must use
+     * the old byte for N/V, and CLI must be visible before STZ. */
+    {
+    assert(c.pc==0x402d && c.sp==0xff);
+    c.p=0x05; ram[0xf5]=0xc0;
+    io.capture_video=true; io.captured=0;
+    const uint16_t pcs[]={0x402f,0x4031,0x4032,0x4035};
+    const unsigned clocks[]={2,6,2,5};
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        before=c; size_t off=0x4000u+(c.pc-0x4000u);
+        if (i==1) {
+            cd[off-0x4000u]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); cd[off-0x4000u]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==pcs[i] && cycles==clocks[i]);
+        if (i==1) assert(ram[0xf5]==0xc2 && (c.p&0xc2)==0xc0 && (c.p&5)==5);
+        if (i==2) assert(!(c.p&4u));
+    }
+    assert(io.captured==1 && io.ports[0]==0x1ff401u && io.values[0]==0);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==(jp ? 0x464a : 0x4650) && c.sp==0xfd && cycles==7 &&
+        ram[0x1fe]==0x37 && ram[0x1ff]==0x40);
+    io.capture_video=false;
+    }
+
+    /* The two timer reads may observe different values. Preserve the
+     * carry from the first ADC through the second LDA and stores. */
+    {
+    uint16_t base=jp ? 0x464a : 0x4650;
+    assert(c.pc==base && c.sp==0xfd);
+    ram[0x8b7]=0xff; ram[0xdb]=0x55; ram[jp ? 0xe09 : 0xe0a]=0x66;
+    const unsigned offsets[]={3,4,6,9,12,14,16,19,22};
+    const unsigned clocks[]={5,2,2,5,5,2,2,5,5};
+    for (unsigned i=0;i<sizeof offsets/sizeof *offsets;i++) {
+        if (i==4) {
+            assert(ram[0x8b9]==0x41 && (c.p&1u));
+            ram[0x8b7]=0xa0;
+        }
+        if (i==0) {
+            before=c; ram[0x1fe]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==base+offsets[i] && cycles==clocks[i]);
+    }
+    assert(ram[0x8ba]==0x48 && ram[0x8bb]==0x48 && (c.p&1u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x4038 && c.sp==0xff && cycles==7);
+    const uint16_t next[]={0x403a,0x403d,0x4190};
+    const unsigned ticks[]={4,5,7};
+    for (unsigned i=0;i<3;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[i] && cycles==ticks[i]);
+    }
+    assert(!ram[0xdb] && !ram[jp ? 0xe09 : 0xe0a] && c.sp==0xfd &&
+        ram[0x1fe]==0x3f && ram[0x1ff]==0x40);
+    }
+
+    /* The scene prefix initializes regional RAM before the far call. */
+    {
+    assert(c.pc==0x4190 && c.sp==0xfd);
+    const uint16_t next[]={0x4192,0x4195,0x4197,0x419a,0x419d,0x419f,0x41a2,0x41a4,0x41a7};
+    const unsigned ticks[]={2,5,2,5,5,2,5,2,5};
+    for (unsigned i=0;i<sizeof next/sizeof *next;i++) {
+        if (i==0) {
+            before=c; ram[0x1fe]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[i] && cycles==ticks[i]);
+    }
+    assert(c.sp==0xfd && ram[jp ? 0xdf8 : 0xdf9]==1 &&
+        ram[jp ? 0xe2c : 0xe2d]==0xff && ram[jp ? 0xe39 : 0xe3a]==0xff &&
+        ram[jp ? 0xe1a : 0xe1b]==0xff && ram[jp ? 0xe1b : 0xe1c]==0xff);
+    }
+
+    /* The clear-table routine has returned. Exercise the JSR and
+     * regional initialization through the next far-call boundary. */
+    {
+    bus.mpr[3]=0x76; /* The clear routine's mapper leaves this bank live. */
+    c.pc=jp ? 0x41e6 : 0x41e9; c.sp=0xfd;
+    ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+    const uint16_t next[]={0x413f,0x4142,0x4145,0x4148,0x414b,0x414e,
+        0x4151,0x4153,0x4156,0x4159};
+    const unsigned ticks[]={7,5,5,5,5,5,5,2,5,5};
+    const uint16_t cleared[]={jp ? 0xe02 : 0xe03,jp ? 0xe03 : 0xe04,
+        jp ? 0xe04 : 0xe05,jp ? 0xe05 : 0xe06,jp ? 0xdfa : 0xdfb,
+        jp ? 0xe1c : 0xe1d,0x928};
+    for (unsigned i=0;i<sizeof cleared/sizeof *cleared;i++) ram[cleared[i]]=0x88;
+    ram[jp ? 0xe20 : 0xe21]=0x88;
+    for (unsigned i=0;i<sizeof next/sizeof *next;i++) {
+        if (i==1) {
+            before=c; ram[0x1fe]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[i] && cycles==ticks[i]);
+    }
+    assert(c.sp==0xfb && ram[0x1fc]==(jp ? 0xe8 : 0xeb) &&
+        ram[0x1fd]==0x41 && ram[0x1fe]==0x3f && ram[0x1ff]==0x40);
+    assert(ram[jp ? 0xe20 : 0xe21]==1);
+    for (unsigned i=0;i<sizeof cleared/sizeof *cleared;i++) assert(!ram[cleared[i]]);
+    }
+
+    /* Reconstruct the genuine far-wrapper stack and exercise the live
+     * mapper and both atomic TII instructions from the second call. */
+    {
+    uint16_t base=jp ? 0xd9b5 : 0xd9f0, map=jp ? 0x44e7 : 0x44ed;
+    size_t u=5u*8192u+(base&8191u);
+    size_t pos=((jp ? 259u : 260u)+u/2048u)*2352u+16u+u%2048u;
+    assert(pos+21u<=size); memcpy(cd+u,raw+pos,21);
+    bus.mpr[3]=0x76; bus.mpr[6]=0x6d; ram[0]=0x68;
+    ram[0x1f7]=jp ? 0x21 : 0x27; ram[0x1f8]=0x46;
+    ram[0x1f9]=0x6b; ram[0x1fa]=0x5d; ram[0x1fb]=0x41;
+    ram[0x1fc]=jp ? 0xe8 : 0xeb; ram[0x1fd]=0x41;
+    ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+    c=(TheronV1ColdCpu){.pc=base,.sp=0xf6,.a=0x77,.x=0x22,.y=0x33,.p=0x41};
+    const uint16_t next[]={base+2,base+4,map,map+1,map+2,map+3,map+5,map+7,
+        map+8,map+9,base+7,base+14,base+21};
+    const unsigned ticks[]={4,2,7,3,3,2,4,5,4,4,7,209,209};
+    for (unsigned i=0;i<sizeof next/sizeof *next;i++) {
+        if (i==0 || i==3) {
+            before=c; ram[0x1f9]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1f9]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[i] && cycles==ticks[i]);
+    }
+    assert(c.sp==0xf6 && c.a==0x0e && c.x==0x22 && c.y==0x33 &&
+        bus.mpr[3]==0x76 && !ram[0xd3]);
+    assert(!memcmp(ram+0x8bc,cd+(0x76u-0x68u)*8192u+0xbf7u,32) &&
+        !memcmp(ram+0x8dc,cd+(0x76u-0x68u)*8192u+0xc57u,32));
+    bus.mpr[3]=0x85; bus.mpr[6]=0x6b;
+    }
+
+    /* First buffer parameter setup after the two scene TII transfers. */
+    {
+    uint16_t base=jp ? 0xd9ca : 0xda05;
+    size_t u=5u*8192u+(base&8191u);
+    size_t pos=((jp ? 259u : 260u)+u/2048u)*2352u+16u+u%2048u;
+    assert(pos+31u<=size); memcpy(cd+u,raw+pos,31);
+    bus.mpr[3]=0x76; bus.mpr[6]=0x6d;
+    ram[0x1f7]=jp ? 0x21 : 0x27; ram[0x1f8]=0x46;
+    ram[0x1f9]=0x6b; ram[0x1fa]=0x5d; ram[0x1fb]=0x41;
+    ram[0x1fc]=jp ? 0xe8 : 0xeb; ram[0x1fd]=0x41;
+    ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+    c=(TheronV1ColdCpu){.pc=base,.sp=0xf6};
+    const unsigned off[]={2,5,7,10,12,14,16,18,20,22,24,26,28};
+    const unsigned ticks[]={2,5,2,5,2,4,2,4,2,4,4,2,4};
+    for (unsigned i=0;i<sizeof off/sizeof *off;i++) {
+        if (!i) {
+            before=c; ram[0x1f9]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1f9]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==base+off[i] && cycles==ticks[i]);
+    }
+    assert(ram[0x8ec]==0x82 && !ram[0x8ed] && ram[0xd0]==0x28 &&
+        ram[0xcf]==0xbc && ram[0xd1]==0x10 && !ram[0xd2] && ram[0xd3]==0x20);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==(jp ? 0x4526 : 0x452c) && cycles==7 && c.sp==0xf4 &&
+        ram[0x1f5]==(uint8_t)(base+30u) && ram[0x1f6]==(uint8_t)((base+30u)>>8));
+    bus.mpr[3]=0x85; bus.mpr[6]=0x6b;
+    }
+
+    /* Resume the second buffer setup after the first wait. */
+    {
+    uint16_t base=jp ? 0xd9e9 : 0xda24;
+    size_t u=5u*8192u+(base&8191u);
+    size_t pos=((jp ? 259u : 260u)+u/2048u)*2352u+16u+u%2048u;
+    assert(pos+22u<=size); memcpy(cd+u,raw+pos,22);
+    bus.mpr[3]=0x76; bus.mpr[6]=0x6d;
+    ram[0x1f7]=jp ? 0x21 : 0x27; ram[0x1f8]=0x46;
+    ram[0x1f9]=0x6b; ram[0x1fa]=0x5d; ram[0x1fb]=0x41;
+    ram[0x1fc]=jp ? 0xe8 : 0xeb; ram[0x1fd]=0x41;
+    ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+    c=(TheronV1ColdCpu){.pc=base,.sp=0xf6};
+    const unsigned off[]={2,5,7,10,12,14,16,18},ticks[]={2,5,2,5,2,4,2,4};
+    for (unsigned i=0;i<8;i++) {
+        if (!i) {
+            before=c; ram[0x1f9]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1f9]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==base+off[i] && cycles==ticks[i]);
+    }
+    assert(ram[0x8ce]==0x82 && !ram[0x8cf] && ram[0xd1]==0x30 && ram[0xd3]==0x10);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==(jp ? 0x4526 : 0x452c) && cycles==7 && c.sp==0xf4 &&
+        ram[0x1f5]==(uint8_t)(base+20u) && ram[0x1f6]==(uint8_t)((base+20u)>>8));
+    c.pc=base+21u; c.sp=0xf6;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==(jp ? 0x4622 : 0x4628) && cycles==7 && c.sp==0xf8);
+    bus.mpr[3]=0x85; bus.mpr[6]=0x6b;
+    }
+
+    /* The far clear restores MPR6 before the next scene mapper. The
+     * post-clear caller and mapper are in the first loaded bank $68. */
+    {
+    size_t sector=(jp ? 259u : 260u)*2352u+16u;
+    assert(sector+2048u<=size);
+    memcpy(cd,raw+sector,2048u);
+    bus.mpr[3]=0x76; bus.mpr[4]=0x86; bus.mpr[5]=0x87;
+    bus.mpr[6]=0x6b; ram[0]=0x68;
+    ram[0x1fc]=jp ? 0xe8 : 0xeb; ram[0x1fd]=0x41;
+    ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+    c=(TheronV1ColdCpu){.pc=0x415e,.sp=0xfb,.p=0x41};
+    uint16_t map=jp ? 0x4505 : 0x450b;
+    const uint16_t next[]={0x4160,map,map+1,map+2,map+3,map+5,map+7,map+8,map+9,0x4163,0x4165,0x4167};
+    const unsigned ticks[]={2,7,3,3,2,4,5,4,4,7,2,4};
+    for (unsigned j=0;j<sizeof next/sizeof *next;j++) {
+        if (j==2) {
+            before=c; ram[0x1fa]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fa]^=1u;
+        }
+        TheronV1LoadedEntryResult result=theron_v1_native_loaded_entry_step(&bus,&c,&cycles);
+        if (result!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"scene mapper step %u pc=%04x sp=%02x mpr6=%02x result=%d\n",
+                j,c.pc,c.sp,bus.mpr[6],result);
+        assert(result==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[j] && cycles==ticks[j]);
+    }
+    assert(c.sp==0xfb && c.a==10 && ram[7]==10 && bus.mpr[6]==0x69);
+    bus.mpr[3]=0x85; bus.mpr[4]=0x69; bus.mpr[5]=0x6a; bus.mpr[6]=0x6b;
+    }
+
+    /* The far scene leaves MPR3/4 mapped to the descriptor banks.
+     * The next mapper selects MPR5, then reaches the scene call. */
+    {
+    size_t sector=(jp ? 259u : 260u)*2352u+16u;
+    assert(sector+2048u<=size);
+    memcpy(cd,raw+sector,2048u);
+    bus.mpr[3]=0x69; bus.mpr[4]=0x6a; bus.mpr[5]=0x87;
+    bus.mpr[6]=0x69; ram[0]=0x68;
+    ram[0x1fc]=jp ? 0xe8 : 0xeb; ram[0x1fd]=0x41;
+    ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+    c=(TheronV1ColdCpu){.pc=0x416e,.sp=0xfb,.p=0x41};
+    uint16_t map=jp ? 0x44fb : 0x4501;
+    const uint16_t next[]={0x4170,map,map+1,map+2,map+3,map+5,map+7,map+8,map+9,0x4173,0x4175};
+    const unsigned ticks[]={2,7,3,3,2,4,5,4,4,7,2};
+    for (unsigned j=0;j<sizeof next/sizeof *next;j++) {
+        if (j==2) {
+            before=c; ram[0x1fa]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fa]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[j] && cycles==ticks[j]);
+    }
+    assert(c.sp==0xfb && c.a==8 && bus.mpr[3]==0x69 && bus.mpr[4]==0x6a &&
+        bus.mpr[5]==0x70 && bus.mpr[6]==0x69);
+    /* The outline returns to the startup initializer call with the same
+     * outer frame. Check its source JSR and stack before entering it. */
+    c.pc=0x4185; ram[0x3e]=0x27;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x4187 && c.x==0x27 && cycles==4);
+    before=c; ram[0x1fc]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1fc]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x411f && c.sp==0xf9 && cycles==7);
+    assert(ram[0x1fa]==0x89 && ram[0x1fb]==0x41);
+    bus.mpr[3]=0x85; bus.mpr[4]=0x69; bus.mpr[5]=0x6a; bus.mpr[6]=0x6b;
+    }
+
+    /* The startup reset uses bank $68 after the scene clear returns.
+     * Copy the original first user sector, not the similarly addressed
+     * bank-$80 scene overlay. The outer $403F return survives the JSR. */
+    {
+    size_t sector=(jp ? 259u : 260u)*2352u+16u;
+    assert(sector+2048u<=size);
+    memcpy(cd,raw+sector,2048u);
+    bus.mpr[2]=0x68; bus.mpr[3]=0x76; bus.mpr[4]=0x86;
+    bus.mpr[5]=0x87; bus.mpr[6]=0x69;
+    ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+    ram[(jp ? 0x2efbu : 0x2efcu)&8191u]=0xff;
+    uint16_t call=jp ? 0x41e9 : 0x41ec, body=jp ? 0x4679 : 0x467f;
+    c=(TheronV1ColdCpu){.pc=call,.sp=0xfd,.p=0x41};
+    before=c; ram[0x1fe]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==body && c.sp==0xfb && cycles==7);
+    before=c; ram[0x1fc]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1fc]^=1u;
+    cd[body&8191u]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); cd[body&8191u]^=1u;
+    const unsigned offsets[]={0,2,5,8,10,13,16,19,22,24,27,29,32};
+    const unsigned ticks[]={2,5,5,2,5,5,5,5,2,5,2,5,7};
+    for (unsigned j=0;j<sizeof offsets/sizeof *offsets;j++) {
+        assert(c.pc==body+offsets[j]);
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==ticks[j]);
+    }
+    assert(c.pc==call+3u && c.sp==0xfd && c.a==1);
+    assert(ram[(jp ? 0x2e3au : 0x2e3bu)&8191u]==0x78);
+    assert(ram[(jp ? 0x2e7au : 0x2e7bu)&8191u]==0x78);
+    assert(ram[(jp ? 0x2ebau : 0x2ebbu)&8191u]==0);
+    assert(ram[(jp ? 0x2ebbu : 0x2ebcu)&8191u]==2);
+    assert(!ram[0x91e] && !ram[0x91f] && !ram[0x91d] && ram[0x923]==1);
+    const unsigned post[]={0,2,4,6,8,10,12,14,16,19};
+    const unsigned post_ticks[]={2,4,2,4,2,4,2,4,7,2};
+    uint8_t before_cla=0;
+    for (unsigned j=0;j<sizeof post/sizeof *post;j++) {
+        assert(c.pc==call+3u+post[j]);
+        if (j==9) before_cla=c.p;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==post_ticks[j]);
+    }
+    assert(c.pc==(jp ? 0x4200u : 0x4203u) && c.sp==0xfd && c.a==0 && !c.x && !c.y);
+    assert(c.p==before_cla && !ram[0x3e] && ram[0x3f]==1 && !ram[0x40] &&
+        !ram[0x41] && !ram[(jp ? 0x2efbu : 0x2efcu)&8191u]);
+    }
     free(cd); free(ram);
 }
 

@@ -505,6 +505,69 @@ static int dm2_v1_dm1_creature_generator(
     return 1;
 }
 
+/* SKWINDOS/dm2bya.cpp:5925-5943, ACTUATE_WALL_MECHA case 39 (0x2e).
+ * DOS uses bit 2 to request RAND02, unlike the SPX v4 fixed-direction
+ * condition in skevent.cpp:1439-1460. */
+static int dm2_v1_dos_wall_creature_generator(
+    DM2_V1_RecordPoolSet *pool_set, DM2_V1_DungeonData *dungeon,
+    const uint8_t *actu_record, int action_type, int map,
+    uint32_t game_tick, DM2_V1_DropRng *rng,
+    const DM2_V1_CreatureGeneratorCallbacks *callbacks,
+    DM2_V1_CreatureGeneratorReceipt *receipt)
+{
+    int16_t creature;
+    uint8_t *creature_record;
+    uint8_t *raw_creature_record;
+    int raw_size = 0;
+    uint16_t x, y, direction;
+    if (!receipt) return 0;
+    memset(receipt, 0, sizeof(*receipt));
+    if (action_type != 0) {
+        receipt->valid = 1;
+        return 1;
+    }
+    if (!pool_set || !dungeon || !actu_record || !callbacks ||
+        !callbacks->allocate || map < 0 || map >= dungeon->level_count ||
+        (dm2_actu_once_only(actu_record) && !rng)) {
+        receipt->fail_closed = 1;
+        return 0;
+    }
+    x = dm2_actu_xcoord(actu_record);
+    y = dm2_actu_ycoord(actu_record);
+    direction = dm2_actu_once_only(actu_record)
+        ? dm2_v1_drops_randdir(rng)
+        : dm2_actu_action_type(actu_record);
+    creature = callbacks->allocate(callbacks->context,
+        dm2_actu_data(actu_record), 7u, direction, x, y);
+    if (creature != DM2_V1_RECORD_HANDLE_NULL) {
+        if (dm2_v1_record_handle_pool(creature) != 4 ||
+            !(creature_record = dm2_v1_record_pool_address_mut(
+                pool_set, creature)) || pool_set->pools[4].record_size < 10 ||
+            !(raw_creature_record = (uint8_t *)(uintptr_t)
+                dm2_v1_dungeon_get_thing_record(
+                    dungeon, (uint16_t)creature, NULL, NULL, &raw_size)) ||
+            raw_size < 10) {
+            receipt->fail_closed = 1;
+            return 0;
+        }
+        receipt->creature_allocated = 1;
+        receipt->creature_placed = 1;
+        if (dm2_actu_revert_effect(actu_record)) {
+            dm2_v1_creature_record_set_w8(
+                pool_set, creature_record, dm2_actu_delay(actu_record));
+            dm2_v1_creature_record_set_w8(
+                pool_set, raw_creature_record, dm2_actu_delay(actu_record));
+            receipt->anim_seq_set = 1;
+        }
+    }
+    if (dm2_actu_sound_effect(actu_record) &&
+        callbacks->queue_teleport_noise)
+        receipt->sound_queued = callbacks->queue_teleport_noise(
+            callbacks->context, map, x, y, game_tick) != 0;
+    receipt->valid = 1;
+    return 1;
+}
+
 /* ── ACTIVATE_SHOOTER ─────────────────────────────────────────────── */
 
 /* Source: skevent.cpp:1536-1631; sktimprc.cpp:1611-1800.
@@ -1502,9 +1565,15 @@ static int wall_mecha_visitor(void *context,
         if (ctx->action_type != 0) break;
         r->creature_generator_invoked++;
         memset(&cg_receipt, 0, sizeof(cg_receipt));
-        dm2_v1_creature_generator(ctx->pool_set, ctx->dungeon, ctx->queue,
-                                   record, ctx->map, ctx->game_tick,
-                                   &cg_receipt);
+        if (ctx->creature_generator_cb)
+            dm2_v1_dos_wall_creature_generator(
+                ctx->pool_set, ctx->dungeon, record, ctx->action_type,
+                ctx->map, ctx->game_tick, ctx->rng,
+                ctx->creature_generator_cb, &cg_receipt);
+        else
+            dm2_v1_creature_generator(
+                ctx->pool_set, ctx->dungeon, ctx->queue, record,
+                ctx->map, ctx->game_tick, &cg_receipt);
         if (cg_receipt.fail_closed) r->fail_closed++;
         break;
     }
@@ -1899,7 +1968,7 @@ static int wall_mecha_visitor(void *context,
 
 /* ── ACTUATE_WALL_MECHA ────────────────────────────────────────────── */
 
-int dm2_v1_actuate_wall_mecha_with_rng_and_revive(
+int dm2_v1_actuate_wall_mecha_with_generator(
                               DM2_V1_RecordPoolSet *pool_set,
                               DM2_V1_DungeonData *dungeon,
                               DM2_V1_CaiiArray *caii,
@@ -1919,6 +1988,7 @@ int dm2_v1_actuate_wall_mecha_with_rng_and_revive(
                               DM2_V1_DropRng *rng,
                               DM2_V1_ReviveChampionFn revive_champion,
                               void *revive_ctx,
+                              const DM2_V1_CreatureGeneratorCallbacks *creature_generator_cb,
                               DM2_V1_ActuatorEventReceipt *receipt)
 {
     WallMechaCtx ctx;
@@ -1954,6 +2024,7 @@ int dm2_v1_actuate_wall_mecha_with_rng_and_revive(
     ctx.rng = rng;
     ctx.revive_champion = revive_champion;
     ctx.revive_ctx = revive_ctx;
+    ctx.creature_generator_cb = creature_generator_cb;
     ctx.receipt     = receipt;
 
     memset(&walk_receipt, 0, sizeof(walk_receipt));
@@ -1966,6 +2037,36 @@ int dm2_v1_actuate_wall_mecha_with_rng_and_revive(
 
     receipt->valid = 1;
     return 1;
+}
+
+int dm2_v1_actuate_wall_mecha_with_rng_and_revive(
+                              DM2_V1_RecordPoolSet *pool_set,
+                              DM2_V1_DungeonData *dungeon,
+                              DM2_V1_CaiiArray *caii,
+                              const DM2_V1_AssetLoader *asset_loader,
+                              DM2_V1_SourceTimerQueue *queue,
+                              int map, int x, int y,
+                              int action_type, int direction,
+                              uint32_t game_tick,
+                              DM2_V1_GlobVarState *global_state,
+                              const DM2_V1_CreatureKillerCallbacks *creature_killer_cb,
+                              DM2_V1_GetOrnateAnimLenFn get_ornate_anim_len,
+                              void *ornate_ctx,
+                              DM2_V1_QueueOrnateActivationSoundFn queue_ornate_sound,
+                              void *ornate_sound_ctx,
+                              DM2_V1_QueueShooterNoiseFn queue_shooter_noise,
+                              void *shooter_sound_ctx,
+                              DM2_V1_DropRng *rng,
+                              DM2_V1_ReviveChampionFn revive_champion,
+                              void *revive_ctx,
+                              DM2_V1_ActuatorEventReceipt *receipt)
+{
+    return dm2_v1_actuate_wall_mecha_with_generator(
+        pool_set, dungeon, caii, asset_loader, queue, map, x, y,
+        action_type, direction, game_tick, global_state,
+        creature_killer_cb, get_ornate_anim_len, ornate_ctx,
+        queue_ornate_sound, ornate_sound_ctx, queue_shooter_noise,
+        shooter_sound_ctx, rng, revive_champion, revive_ctx, NULL, receipt);
 }
 
 int dm2_v1_actuate_wall_mecha_with_rng(

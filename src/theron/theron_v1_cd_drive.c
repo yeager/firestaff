@@ -35,9 +35,17 @@ static bool msf(uint32_t lba,uint8_t out[3])
     out[2]=bcd((unsigned)(frame%75u));
     return true;
 }
+/* PCE Fast CommandCCError: the condition survives until REQUEST SENSE.
+ * A guest command error must not disable the host drive. */
+static bool check_condition(TheronV1CdDrive *d,uint8_t key,uint8_t asc)
+{
+    d->sense_key=key; d->sense_asc=asc;
+    d->sense_ascq=d->sense_fru=0;
+    d->phase=THERON_CD_STATUS; d->db=1; d->req=true;
+    return true;
+}
 static bool directory(TheronV1CdDrive *d)
 {
-    /* Track-address modes still require a valid track. */
     unsigned mode=d->command[1], track;
     /* Mednafen's PCE DoNEC_PCE_GETDIRINFO defaults unknown full-byte
      * modes to 0. The PC-FX command uses a different two-bit selector. */
@@ -52,12 +60,21 @@ static bool directory(TheronV1CdDrive *d)
         uint8_t q=d->command[2];
         /* Leadout control is not supplied by this TOC. */
         if (q==0xaau) return false;
-        if ((q>>4)>9u || (q&15u)>9u) return false;
+        /* PCE Fast uses BCD_to_U8, without validating each nibble.
+         * Track entries beyond the last are zero-initialized in its TOC.
+         * Values above 99 are an invalid parameter, except AA (leadout).
+         * Leadout control is not supplied by our TOC, so retain the
+         * explicit host limitation for AA. */
         track=(q>>4)*10u+(q&15u);
         if (!track) track=1;
-        if (track>d->toc.count ||
-            !msf(d->toc.tracks[track-1u].start_lba,d->sector)) return false;
-        d->sector[3]=d->toc.tracks[track-1u].control;
+        if (track>99u) return check_condition(d,5,0x22);
+        if (track>d->toc.count) {
+            if (!msf(0,d->sector)) return false;
+            d->sector[3]=0;
+        } else {
+            if (!msf(d->toc.tracks[track-1u].start_lba,d->sector)) return false;
+            d->sector[3]=d->toc.tracks[track-1u].control;
+        }
         d->sector_len=4;
     } else return false;
     d->sector_pos=0; d->sectors_left=0; d->sector_pending=false;
@@ -125,8 +142,17 @@ static bool dispatch(TheronV1CdDrive *d)
         if (!directory(d)) goto unsupported;
         return true;
     }
-    if (d->command[0]!=0x08u || (d->command[1]&0xe0u) || d->command[5])
-        goto unsupported;
+    if (d->command[0]!=0x08u) {
+        /* PCE Fast PCECommandDefs contains only 00/03/08/D8/D9/DA/DD/DE.
+         * Unknown opcodes return CHECK CONDITION / INVALID COMMAND (20h).
+         * This is a guest-visible response, not an unavailable host medium. */
+        d->sense_key=5; d->sense_asc=0x20;
+        d->sense_ascq=d->sense_fru=0;
+        d->phase=THERON_CD_STATUS; d->db=1; d->req=true;
+        return true;
+    }
+    /* PCE Fast DoREAD6 masks the high three bits of CDB byte 1 and
+     * does not inspect the control byte. */
     uint32_t lba=((uint32_t)(d->command[1]&31u)<<16)|
         ((uint32_t)d->command[2]<<8)|d->command[3];
     unsigned count=d->command[4] ? d->command[4] : 256u;
@@ -143,19 +169,22 @@ static bool dispatch(TheronV1CdDrive *d)
             break;
         }
     }
-    /* Pinned Beetle PCE scsicd.cpp DoREADBase returns CHECK CONDITION
-     * for an address outside the TOC or on an audio track. These are
-     * drive responses. A data track without bound bytes remains a host
-     * limitation and must still fail closed below. */
-    if (!track || !(track->control&4u)) {
-        d->sense_key=track ? 3u : 5u;
-        d->sense_asc=track ? 0x1du : 0x25u;
-        d->sense_ascq=d->sense_fru=0;
-        d->phase=THERON_CD_STATUS; d->db=1; d->req=true;
-        return true;
+    /* PCE Fast rejects addresses strictly beyond the leadout immediately.
+     * At leadout it starts the read and reports end-of-volume when the
+     * first sector is due. A read crossing leadout delivers the preceding
+     * sectors before the same timed error. */
+    if (!track && lba!=d->toc.leadout) return check_condition(d,5,0x25);
+    if (track && !(track->control&4u)) {
+        /* Audio-sector raw EDC behavior requires raw audio sector bytes.
+         * Retain the existing explicit audio-track rejection until bound. */
+        return check_condition(d,3,0x1d);
     }
     size_t sectors=theron_v1_cd_media_sector_count(media);
-    if (!media || lba<start || (uint64_t)(lba-start)+count>sectors ||
+    unsigned needed=count;
+    if (lba==d->toc.leadout) needed=0;
+    else if (track==&d->toc.tracks[d->toc.count-1u] &&
+             count>d->toc.leadout-lba) needed=d->toc.leadout-lba;
+    if ((needed && (!media || (uint64_t)(lba-start)+needed>sectors)) ||
         !deadline(d->now,FIRST_TICKS,&d->sector_due)) goto unsupported;
     if (d->cdda) {
         /* READ takes ownership of the same physical drive as CD-DA. */
@@ -181,12 +210,13 @@ static bool settle(TheronV1CdDrive *d)
     if (d->req || d->ack) return true;
     switch(d->phase) {
     case THERON_CD_BUS_FREE: case THERON_CD_READ_WAIT: return true;
-    case THERON_CD_COMMAND:
+    case THERON_CD_COMMAND: {
         /* CDB group lengths for the PCE CD command bus. */
         static const uint8_t lengths[16]={6,6,10,10,10,10,10,10,10,10,12,12,10,10,10,10};
         if (d->command_size &&
             d->command_size==lengths[d->command[0]>>4]) return dispatch(d);
         d->req=true; return true;
+    }
     case THERON_CD_DATA_IN:
         if (d->sector_pos<d->sector_len) {
             d->db=d->sector[d->sector_pos++]; d->req=true;
@@ -194,10 +224,10 @@ static bool settle(TheronV1CdDrive *d)
             d->irq_flags&=(uint8_t)~0x40u;
             if (!d->sectors_left && !d->sector_pending) {
                 d->phase=THERON_CD_STATUS; d->db=0; d->req=true;
-                /* GET DIRECTORY is a simple data-in response. The
-                 * reference raises transfer-done for sector reads, while
-                 * DoSimpleDataIn proceeds directly to status/message. */
-                if (d->command[0]==0x08u) d->irq_flags|=0x20u;
+                /* PCE Fast DoSimpleDataIn and the final READ sector both
+                 * set data_transfer_done. PHASE_DATA_IN raises the IRQ
+                 * when the FIFO drains, before status/message. */
+                d->irq_flags|=0x20u;
             }
         }
         return true;
@@ -277,6 +307,12 @@ bool theron_v1_cd_drive_advance(TheronV1CdDrive *d,uint64_t ticks)
                 if (!deadline(horizon,delta,&d->sector_due)) return false;
                 continue;
             }
+            if (d->next_lba>=d->toc.leadout) {
+                d->sector_pending=false; d->sectors_left=0;
+                d->irq_flags&=(uint8_t)~0x40u;
+                check_condition(d,5,0x25);
+                continue;
+            }
             size_t relative=d->next_lba-d->active_start;
             if (!theron_v1_cd_media_read_sector(d->active_media,relative,d->sector)) {
                 d->unsupported=true; return false;
@@ -298,6 +334,25 @@ bool theron_v1_cd_drive_advance(TheronV1CdDrive *d,uint64_t ticks)
     }
     d->now=target; return true;
 }
+/* PCE Fast StuffSubchannel: retain the oldest 16 symbols, drop new
+ * symbols when full, but set the interrupt flag on every arrival. */
+bool theron_v1_cd_drive_subcode(TheronV1CdDrive *d,uint32_t lba,int index)
+{
+    if (!d || !d->bound || d->unsupported ||
+        !theron_v1_cd_subchannel_is_us_original(d->subchannel) ||
+        index< -2 || index>=96) return false;
+    uint8_t symbol=0;
+    if (index==-1) symbol=0x80u;
+    else if (index>=0 &&
+        !theron_v1_cd_subchannel_symbol(d->subchannel,lba,(unsigned)index,&symbol))
+        return false;
+    if (d->subcode_count<16u) {
+        d->subcode_fifo[(d->subcode_head+d->subcode_count)%16u]=symbol;
+        ++d->subcode_count;
+    }
+    d->irq_flags|=0x10u;
+    return true;
+}
 bool theron_v1_cd_drive_read(void *ctx,uint32_t addr,uint8_t *v)
 {
     TheronV1CdDrive *d=ctx;
@@ -316,6 +371,16 @@ bool theron_v1_cd_drive_read(void *ctx,uint32_t addr,uint8_t *v)
     case 0x1ff803u:
         *v=d->irq_flags|d->port3; d->port3^=2u; return true;
     case 0x1ff804u: *v=d->port4; return true;
+    case 0x1ff807u:
+        if (!theron_v1_cd_subchannel_is_us_original(d->subchannel)) return false;
+        *v=0;
+        if (d->subcode_count) {
+            *v=d->subcode_fifo[d->subcode_head];
+            d->subcode_head=(d->subcode_head+1u)%16u;
+            --d->subcode_count;
+        }
+        if (!d->subcode_count) d->irq_flags&=(uint8_t)~0x10u;
+        return true;
     case 0x1ff808u:
         *v=d->db;
         if (d->req && !d->ack && d->phase==THERON_CD_DATA_IN) {
@@ -355,4 +420,4 @@ bool theron_v1_cd_drive_write(void *ctx,uint32_t addr,uint8_t v)
     }
 }
 bool theron_v1_cd_drive_irq_pending(const TheronV1CdDrive *d)
-{ return d && d->bound && (d->port2&d->irq_flags&0x60u)!=0; }
+{ return d && d->bound && (d->port2&d->irq_flags&0x70u)!=0; }

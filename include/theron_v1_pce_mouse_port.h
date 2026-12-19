@@ -7,7 +7,7 @@
  * that Theron's live game code selects or consumes a mouse. */
 typedef struct {
     int32_t pending_x,pending_y;
-    uint64_t last_write,last_latch;
+    uint64_t last_write,last_read,last_latch;
     uint16_t shift;
     uint8_t buttons;
     bool sel,clr;
@@ -18,10 +18,11 @@ void theron_v1_pce_mouse_port_init(TheronV1PceMousePort *port);
  * the peripheral's raw four-bit mask. */
 void theron_v1_pce_mouse_port_update(TheronV1PceMousePort *port,
     int16_t dx,int16_t dy,uint8_t buttons);
-/* Monotonic PCE clock units. A rising CLR latches motion after more than
- * 30000 units, or shifts the previous packet otherwise. Rejects time
- * reversal without changing state. */
+/* Monotonic high-speed HuC6280 cycle units. Writes select the port;
+ * PCE Fast latches and shifts motion on SEL-high reads. */
 bool theron_v1_pce_mouse_port_write(TheronV1PceMousePort *port,
     uint64_t timestamp,bool sel,bool clr);
-uint8_t theron_v1_pce_mouse_port_read(const TheronV1PceMousePort *port);
+/* Returns FF on time reversal without modifying the port. */
+uint8_t theron_v1_pce_mouse_port_read(TheronV1PceMousePort *port,
+    uint64_t timestamp);
 #endif

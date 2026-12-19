@@ -2,7 +2,7 @@
 #define THERON_V1_NATIVE_SCENE_TILE_HELPER_H
 #include "theron_v1_scene_cold_host.h"
 typedef struct {
-    uint8_t entry[478], trampoline[101], type[7], open_scan[56], open_step[20], kernel[103], projection[95], product[138], divide[73], facing[8], direction[16], pointer[25], builder[55], map3[10], reader[9], reader_inner[10], bit[7], split[41], position[23], sprite_clear[27], sprite_far[6];
+    uint8_t actor_far_call[7], actor_far_wrapper[0x4d], actor_far_body[0x21], actor_prefix[0x1e], actor_slot[0x113], actor_decode[0x45], actor_project[0x2b], actor_bits[0x90], entry[478], trampoline[101], type[7], open_scan[56], open_step[20], kernel[103], projection[95], product[138], divide[73], facing[8], direction[16], pointer[25], builder[55], map3[10], reader[9], reader_inner[10], bit[7], split[41], position[23], sprite_clear[27], sprite_far[6];
     uint16_t entry_pc, trampoline_pc, next_pc, gate_pc, family_pc, type_pc, open_scan_pc, kernel_pc, projection_pc, product_pc, divide_pc, facing_pc, direction_pc, pointer_pc, builder_pc, map3_pc, reader_pc, reader_inner_pc, bit_pc, split_pc, position_pc, sprite_clear_pc, sprite_far_pc;
     uint32_t tag;
 } TheronV1NativeSceneTileHelperSource;

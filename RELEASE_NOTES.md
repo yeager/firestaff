@@ -1,5 +1,28 @@
 # Unreleased development notes
 
+- Let the DM2 DOS inventory mouth drink charged water, retaining the item until its charges run out.
+- Correct CSB Atari message output and expiry timing against ReDMCSB.
+- Restore the inventory viewport in the DM2 wake-up handler.
+- Harden the DM1 legacy text timer and expand raw palette-step tests.
+
+- Match source DB8 and DB9 item-class bitfields; original DOS DB8 records with the high flag now retain their source class.
+- Activate DM2 DOS wall creature generators through the live creature and timer state; correct tick-generator W4 bit extraction so the original relay chain can spawn its creature.
+- Activate DM2 DOS wall creature generators through the live creature and timer state.
+- Draw each selected CSB FM Towns switch button before its source action.
+
+- Preserve the native F31 dead-champion status artwork outside the name text.
+
+- Preserve the CSB Amiga message raster after direct text and match source expiry comparisons.
+
+- Restore the CSB Atari native message raster and VBlank scrolling.
+- Correct CSB Atari handoff fixture coordinates and wait for entrance fades before scripted clicks.
+
+- Restore source-based CSB Amiga message raster scrolling, row expiry and PAL clock integration.
+- Apply the native CSB Atari D1C eye-window mask before door animation.
+- Correct CSB Amiga launch and inventory test fixtures and verify native message geometry.
+
+- Restore the native CSB Amiga frozen viewport and preserve its palette and inventory state.
+
 - Extend native Theron inventory pointer targeting and verified CD audio ranges. Full dungeon play remains under verification.
 - Match the CSB FM Towns Japanese food and water shadow offset to its source.
 
@@ -688,6 +711,10 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.426...v3.0.427
 
 ### Changed
 
+- `DOS push/pull`: connect the retail creature and movement-arrow clicks to
+  source-ordered party and body movement. An authentic saved-game fixture
+  verifies one delayed move, five blocked arrows and stale-pose cancellation;
+  other directions, failed lifts and exact RNG parity remain under verification.
 - `Incomplete loose installations`: preserve the authenticated graphics-edition match when the corresponding dungeon data is absent. Diagnostics identify the missing requirement, while launch remains blocked.
 - `Shop display`: change the DM2 display to show merchandise and source-derived prices for mounted media; purchase and sale transactions are still incomplete.
 - `Mac and Amiga input`: change input handling to recognize source action-hand and movement-arrow rectangles during gameplay.

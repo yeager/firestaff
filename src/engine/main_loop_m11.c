@@ -60,6 +60,7 @@
 #include "entrance_mouse_routes_pc34_compat.h"
 #include "csb_v1_keyboard_commands_pc34_compat.h"
 #include "input_remap_m11.h"
+#include "theron_native_keyboard_binding.h"
 #include "colorblind_m11.h"
 #include "ui_scale_m11.h"
 #include "touch_layout_m12.h"
@@ -13348,7 +13349,12 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
          * dedicated physical Run and Select keys available throughout
          * startup and play, including while Return is used for Button I. */
         if (view->theronNativeFrontend) {
-            uint8_t bit=M11_TheronNativeControlBitFromScancode(sc);
+            uint8_t bit=0;
+            if (theron_native_keyboard_motion(sc,mode==THERON_HOST_PAD_DUNGEON,&bit)) {
+                held|=bit;
+                continue;
+            }
+            bit=M11_TheronNativeControlBitFromScancode(sc);
             if (bit) {
                 held|=bit;
                 continue;
@@ -13413,6 +13419,8 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
 #endif
         uint8_t raw=theron_v1_host_mouse_buttons(held,
             (buttons&SDL_BUTTON_LMASK)!=0,(buttons&SDL_BUTTON_RMASK)!=0);
+        if (view->theronNativeFrontend)
+            return theron_v1_scene_physical_pad_mouse_relative(port,(float)dx,(float)dy,raw);
         return theron_v1_scene_physical_pad_mouse_update(port,
             m11_theron_mouse_delta((float)dx),m11_theron_mouse_delta((float)dy),raw);
     }
@@ -13511,10 +13519,13 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,boo
     if (!m11_theron_native_pointer_available(view)) return false;
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (!native) return false;
-    uint8_t bits=M11_TheronNativeControlBitFromScancode(scancode);
+    TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+        THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
+    uint8_t bits=0;
+    if (theron_native_keyboard_motion(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
+        if (!bits) return true;
+    } else bits=M11_TheronNativeControlBitFromScancode(scancode);
     if (!bits) {
-        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
-            THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
         M12_MenuInput input=M11_TheronGameplayInputFromScancode(scancode);
         if (!theron_v1_host_native_pad_add(mode,input,0,&bits)) return false;
     }
@@ -17464,7 +17475,13 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             const int csbEyeWaitBeforeVblank =
                 gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                 gameView.dm1EyeDelayPending;
-            M11_GameView_AdvanceCsbNativeGameplayVBlankMs(&gameView, loopDeltaMs);
+            const int csbMessageAdvanced =
+                M11_GameView_AdvanceCsbNativeGameplayVBlankMs(&gameView, loopDeltaMs);
+            if (csbMessageAdvanced) {
+                m11_draw_game_frame_for_loop(&gameView, o->debug,
+                    &perfLoopDrawMs, &perfLoopDrawCount);
+                gameFrameNeedsPresent = 1;
+            }
             if (csbEyeWaitBeforeVblank && !gameView.dm1EyeDelayPending) {
                 m11_draw_game_frame_for_loop(&gameView, o->debug,
                     &perfLoopDrawMs, &perfLoopDrawCount);
@@ -17595,13 +17612,15 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             }
         }
         if (scriptWaitForRuntime == 2) {
-            /* ANIMATE.SCR advances on source VBlanks while script frame
-             * counts depend on host speed. Wait for the actual F0441 page
-             * before sending the next physical SDL pointer event. */
+            /* F0441 owns input only after the entrance and credits fades.
+             * The page may be active while F0436 still rejects clicks. */
             if (gameView.active && gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                 gameView.csbState.startup_entrance_active &&
                 !gameView.csbState.startup_title_active &&
-                !gameView.csbState.startup_entrance_opening_active) {
+                !gameView.csbState.startup_entrance_opening_active &&
+                !gameView.csbState.startup_entrance_credits_active &&
+                gameView.csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_NONE &&
+                gameView.csbEntranceCreditsFadePhase == M11_CSB_ST_FADE_NONE) {
                 scriptWaitForRuntime = 0;
                 if (o->debug) fprintf(stderr, "firestaff: autotest csb-entrance-ready\n");
             }

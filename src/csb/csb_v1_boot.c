@@ -14,6 +14,7 @@
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_cd.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_amiga_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0111_door_pc34_compat.h"
@@ -1215,6 +1216,37 @@ static int csb_v1_boot_load_amiga_language_texts(CSB_V1_BootProfile *profile)
                sizeof(decoded), &size) &&
            csb_v1_runtime_load_language_texts_c700(&profile->runtime,
                                                    decoded, size);
+}
+
+/* M653 is the raw 1024x6 interface font. Bind the selected disk's item
+ * before runtime text operations, including when GRAPHICS.DAT is loose. */
+static int csb_v1_boot_bind_amiga_message_font(CSB_V1_BootProfile *profile)
+{
+    const uint8_t *graphics;
+    uint8_t *owned = NULL;
+    size_t size;
+    CSB_V1_AmigaGraphicsItem font;
+    int ok = 0;
+    if (!profile) return 0;
+    graphics = profile->media_graphics_bytes;
+    size = profile->media_graphics_size;
+    if (!graphics || !size) {
+        if (!asset_read_path_alloc(profile->graphics_path, &owned, &size) ||
+            !owned || !size) {
+            free(owned);
+            return 0;
+        }
+        graphics = owned;
+    }
+    if (csb_v1_amiga_graphics_item(graphics, size, 695u, &font) &&
+        font.compressedByteCount == 768u &&
+        font.decompressedByteCount == 768u &&
+        (size_t)font.dataOffset <= size &&
+        768u <= size - (size_t)font.dataOffset)
+        ok = csb_v1_runtime_bind_amiga_message_font(
+            &profile->runtime, graphics + font.dataOffset, 768u);
+    free(owned);
+    return ok;
 }
 
 static int csb_v1_boot_load_object_names_m564(CSB_V1_BootProfile *profile)
@@ -10258,6 +10290,15 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
     profile->runtime.utility_search_dir = profile->utility_search_root[0]
         ? profile->utility_search_root : profile->asset_root;
     profile->runtime.variant_id = profile->variant_id;
+    if ((profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
+        !csb_v1_boot_bind_amiga_message_font(profile)) {
+        csb_v1_runtime_cleanup(&profile->runtime);
+        profile->state = CSB_V1_BOOT_STATE_ASSETS_READY;
+        return -1;
+    }
     /* ReDMCSB BASE.C:193-194 (MEDIA551 F31E/F31J) initializes
      * G0349 to 31459, not the PC/I34 zero default. Bind only at fresh
      * runtime creation; a later source save restore owns its saved seed. */

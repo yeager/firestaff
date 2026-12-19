@@ -5,6 +5,12 @@ handoff failures against matched source state. The focused eye timing and
 entrance audio changes do not establish complete interactive parity.
 Original-frame comparisons and skipped cases remain open.
 
+The full F31 original-media handoff on 2026-12-19 reports 11 English
+and 2 Japanese assertion failures. The focused C008 and switch checks pass.
+Full handoff parity remains unverified.
+The English and Japanese native CLI boot suites pass, including original
+Entrance captures and start-menu routes.
+
 ## CSB Atari and F31J presentation verification
 
 Compare the Atari native-origin composition and inventory against a
@@ -3095,16 +3101,20 @@ before claiming cycle-exact timing.
 
 - Complete matched-state original captures for Amiga and Atari viewport/HUD
   composition and verify physical high-DPI presentation.
-- The Atari STX full CLI campaign still has a later runtime assertion failure.
-  The source-correct startup, recruitment, door and stair route reaches that point.
 - F31J file-choice dialogs support display and cancellation. File transfers and
   savegame work remain deferred.
 
 ## CSB Amiga message scrolling
 
-The C015 final row positions match the source, but `TEXT.C` F0045/F0046
-wait for `SCRLTASK.C` F0563 to scroll one pixel per VBlank before the
-next message. The current runtime publishes final rows directly and may
-roll back staged receipts. A source-ordered event and wait mechanism is
-needed to reproduce overlapping message requests without advancing gameplay
-too early. The final-row pixel check does not verify this animation.
+Compare simultaneous source text requests against matched original captures.
+The native C015 raster and 50 Hz scroll now run independently of repaint,
+with source waits accounted for in the host clock. Synchronous waits can
+advance the stored raster before intermediate frames are presented.
+See `parity-evidence/csb-amiga-c015-scroll-20261219.md`.
+
+## CSB Atari C015 scrolling
+
+Compare the native message raster against matched Atari captures. During
+synchronous source waits the stored raster can advance before intermediate
+host frames are presented. Verify timing against other interrupt owners.
+See `parity-evidence/csb-atari-c015-scroll-20261219.md`.

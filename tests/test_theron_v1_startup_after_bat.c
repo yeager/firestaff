@@ -32,6 +32,60 @@ static void tick(TheronV1SceneClock *clock)
     (void)theron_v1_scene_clock_irq_route(clock,1);
     assert(theron_v1_scene_clock_irq_finish(clock));
 }
+/* Exercise the mapped owner against the same authenticated code used by the
+ * source reader. The stack is the live $403D JSR return frame. */
+static void check_timed(const TheronV1StartupAfterBatSource *source,bool jp)
+{
+    static uint8_t main_ram[8192],cd_ram[32*8192],backup[2048];
+    memset(main_ram,0xa5,sizeof main_ram);
+    memcpy(cd_ram+0x1ac,source->code,jp?0x37u:0x3au);
+    main_ram[0x1fe]=0x3f; main_ram[0x1ff]=0x40;
+    TheronV1SceneColdBusStorage storage={
+        .main_ram=main_ram,.main_size=sizeof main_ram,
+        .cd_ram=cd_ram,.cd_size=sizeof cd_ram,
+        .backup_ram=backup,.backup_size=sizeof backup
+    };
+    uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1ColdCpu cpu={.pc=0x41ac,.sp=0xfd,.a=0x80,.x=0x12,.y=0x34,.p=0xc5};
+    unsigned cycles=99;
+    cd_ram[0x1ac]^=1;
+    assert(theron_v1_startup_after_bat_timed_step(source,&bus,&cpu,&cycles)
+        ==THERON_AFTER_BAT_INVALID && cpu.pc==0x41ac && main_ram[5]==0xa5);
+    cd_ram[0x1ac]^=1;
+    main_ram[0x1fe]^=1;
+    assert(theron_v1_startup_after_bat_timed_step(source,&bus,&cpu,&cycles)
+        ==THERON_AFTER_BAT_INVALID && cpu.pc==0x41ac);
+    main_ram[0x1fe]^=1;
+    bus.mpr[2]=0x80;
+    assert(theron_v1_startup_after_bat_timed_step(source,&bus,&cpu,&cycles)
+        ==THERON_AFTER_BAT_INVALID && cpu.pc==0x41ac);
+    bus.mpr[2]=0x68;
+    cpu.pc=0x41adu;
+    assert(theron_v1_startup_after_bat_timed_step(source,&bus,&cpu,&cycles)
+        ==THERON_AFTER_BAT_INVALID);
+    cpu.pc=0x41ac;
+    static const uint16_t pcs[]={0x41ac,0x41ae,0x41b0,0x41b3,0x41b5,0x41b7,
+        0x41ba,0x41bd,0x41c0,0x41c2,0x41c5,0x41c7,0x41c9,0x41cc,0x41cf,
+        0x41d2,0x41d5,0x41d8,0x41db,0x41de};
+    static const unsigned expected_cycles[]={4,4,5,4,4,5,5,5,2,5,2,4,5,5,5,5,5,5,5,5};
+    unsigned count=jp?19u:20u;
+    for(unsigned i=0;i<count;i++) {
+        assert(cpu.pc==pcs[i] && cpu.sp==0xfd && cpu.x==0x12 && cpu.y==0x34);
+        assert(theron_v1_startup_after_bat_timed_step(source,&bus,&cpu,&cycles)
+            ==THERON_AFTER_BAT_STEP && cycles==expected_cycles[i]);
+    }
+    assert(cpu.pc==(jp?0x41de:0x41e1) && cpu.a==0xff && cpu.p==0xc5);
+    assert(theron_v1_startup_after_bat_timed_step(source,&bus,&cpu,&cycles)
+        ==THERON_AFTER_BAT_FAR_CALL && !cycles);
+    const uint16_t addresses[]={0x2005,0x2006,0x27a0,0x20d6,0x20d7,0x2727,
+        0x271f,0x271d,0x271e,0x2044,0x271b,0x279e,0x279d,0x2728,0x2931,0x2932,
+        0x2933,0x2934};
+    for(unsigned i=0;i<(jp?17u:18u);i++)
+        assert(main_ram[addresses[i]&8191u]==(i==8?0xdfu:(i>=9 && i<=13?0xffu:0u)));
+    if(jp) assert(main_ram[0x2934&8191u]==0xa5);
+}
 static void check(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -56,6 +110,7 @@ static void check(const char *path,const char *md5,bool jp)
         base+((jp?0x4622u:0x4628u)&8191u),memory+(jp?0x4622u:0x4628u),8));
     TheronV1StartupAfterBatSource after={0};
     assert(theron_v1_startup_after_bat_read(raw,(size_t)len,md5,&after));
+    check_timed(&after,jp);
     assert(scene_media_copy_user(raw,(size_t)len,md5,base+(0x41acu&8191u),
         memory+0x41ac,jp?0x37u:0x3au));
     free(raw);

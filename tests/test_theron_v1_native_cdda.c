@@ -15,7 +15,9 @@ static void command(TheronV1CdDrive *d,const uint8_t cmd[10],uint8_t status)
 {
     wr(d,0,0);
     for (unsigned i=0;i<10;i++) { assert(rd(d,0)==0xd0); wr(d,1,cmd[i]); ack(d); }
-    assert(rd(d,0)==0xd8 && rd(d,1)==status); ack(d);
+    assert(rd(d,0)==0xd8 && rd(d,1)==status);
+    assert(!!(d->irq_flags&0x20u)==(cmd[0]==0xd8u && status==0));
+    ack(d);
     assert(rd(d,0)==0xf8 && rd(d,1)==0); ack(d);
     assert(rd(d,0)==0);
 }
@@ -55,8 +57,9 @@ int main(int argc,char **argv)
     uint8_t pause[10]={0xda};
     command(&d,pause,1); /* No preceding CD-DA command. */
     command(&d,pause_start,0);
-    assert(cd.live.mode==THERON_CDDA_SEEK_PAUSE && (d.irq_flags&0x20));
+    assert(cd.live.mode==THERON_CDDA_SEEK_PAUSE && !(d.irq_flags&0x20u));
     command(&d,once,0);
+    assert(!(d.irq_flags&0x20u)); /* SAPEP has no immediate completion IRQ. */
     assert(cd.live.mode==THERON_CDDA_SEEK_PLAY);
     uint64_t first=sector_tick(cd.live.sector);
     assert(first>0 && theron_v1_cd_drive_advance(&d,first-1));
@@ -102,6 +105,14 @@ int main(int argc,char **argv)
     last=sector_tick(cd.live.sector+cd.live.end-cd.live.start-1u);
     assert(theron_v1_cd_drive_advance(&d,last-d.now));
     assert(cd.live.mode==THERON_CDDA_SEEK_PLAY); /* Loop seeks again. */
+    /* Full-byte mode selection follows PCE Fast SAPSP/SAPEP.
+     * A nonzero SAPSP byte starts playing; unknown SAPEP modes play normally. */
+    pause_start[1]=0x80;
+    command(&d,pause_start,0);
+    assert(cd.live.mode==THERON_CDDA_SEEK_PLAY);
+    once[1]=0x80;
+    command(&d,once,0);
+    assert(cd.live.mode==THERON_CDDA_SEEK_PLAY && cd.play_mode==3u);
     theron_v1_native_cdda_close(&cd);
     assert(!d.cdda && !dma.cdda);
     theron_v1_cd_media_close(media);

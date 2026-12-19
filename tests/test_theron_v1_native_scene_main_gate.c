@@ -352,6 +352,83 @@ static void presentation(const TheronV1NativeSceneMainSource *source,
 
 }
 
+/* Startup calls the same outline reader with a different inline list and
+ * outer frame. Check the first real record and the authentic terminator. */
+static void startup_outline(const TheronV1NativeSceneMainSource *source,
+    TheronV1SceneColdMappedBus *bus,uint8_t *ram,uint8_t *cd,
+    const uint8_t startup[2048],bool jp)
+{
+    memcpy(cd,startup,2048);
+    memcpy(cd+8u*8192u+((jp?0xba4au:0xbacdu)&8191u),
+        source->outline_prefix,sizeof source->outline_prefix);
+    memcpy(cd+((jp?0x5981u:0x5983u)&8191u),source->outline_helper,sizeof source->outline_helper);
+    memcpy(cd+8u*8192u+((jp?0xba56u:0xbad9u)&8191u),
+        source->outline_reader,sizeof source->outline_reader);
+    memcpy(cd+8u*8192u+((jp?0xbab4u:0xbb37u)&8191u),source->outline_end,sizeof source->outline_end);
+    memcpy(cd+((jp?0x59a3u:0x59a5u)&8191u),source->outline_dispatch,sizeof source->outline_dispatch);
+    memset(ram,0,8192);
+    bus->mpr[2]=0x68; bus->mpr[3]=0x69; bus->mpr[4]=0x6a;
+    bus->mpr[5]=0x70; bus->mpr[6]=0x69;
+    ram[0x1fc]=jp?0xe8:0xeb; ram[0x1fd]=0x41;
+    ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+    TheronV1ColdCpu c={.pc=0x4175,.a=8,.sp=0xfb},before=c;
+    unsigned n=0;
+    ram[0x1fe]^=1;
+    assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1;
+    assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+    assert(c.pc==(jp?0xba4a:0xbacd) && c.sp==0xf9 && n==7);
+    ram[0x1fc]^=1; before=c;
+    assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1fc]^=1;
+    for (unsigned j=0;j<80 && c.pc!=(jp?0xb8c3:0xb946);j++) {
+        unsigned pc=c.pc; int r=theron_v1_native_scene_main_step(source,bus,&c,&n);
+        if (r!=THERON_NATIVE_MAIN_STEP) {
+            fprintf(stderr,"startup outline pc=%04x sp=%02x step=%u result=%d zp=%02x%02x stack=",pc,c.sp,j,r,ram[2],ram[1]);
+            for (unsigned k=1;k<=8;k++) fprintf(stderr,"%02x ",ram[0x100u+(uint8_t)(c.sp+k)]);
+            fputc('\n',stderr);
+        }
+        assert(r==THERON_NATIVE_MAIN_STEP);
+    }
+    assert(c.pc==(jp?0xb8c3:0xb946) && ram[1]==0x77 && ram[2]==0x41);
+    assert(ram[0xb1]==0x09 && ram[0xaf]==0x5f && ram[0xb0]==0x03 && ram[0xae]==0x2f);
+    /* Resume the reader at the actual $FF after the three four-byte records. */
+    c.pc=jp?0xba58:0xbadb; c.y=13; c.sp=0xf9;
+    for (unsigned j=0;j<40 && c.pc!=0x4185;j++)
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+    assert(c.pc==0x4185 && c.sp==0xfb);
+    /* Continue after the first vertical outline call, including the optional
+     * second call and the branch back to the source reader. */
+    unsigned record=jp?0xba74u:0xbaf7u;
+    memcpy(cd+8u*8192u+(record&8191u),source->outline_record,sizeof source->outline_record);
+    /* Both vertical calls return through the same RTS with distinct frames. */
+    for (unsigned i=0;i<2;i++) {
+        unsigned ret=record+(i?60u:45u);
+        ram[0x1f9]=(uint8_t)ret; ram[0x1fa]=(uint8_t)(ret>>8);
+        c=(TheronV1ColdCpu){.pc=jp?0xbb7d:0xbc00,.sp=0xf8};
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+        assert(c.pc==ret+1u && c.sp==0xfa && n==7);
+    }
+    for (unsigned equal=0;equal<2;equal++) {
+        ram[0xaf]=1; ram[0xb1]=equal?1:2; ram[0xac]=4; ram[0xb0]=3;
+        ram[0x1fb]=0x42;
+        c=(TheronV1ColdCpu){.pc=(uint16_t)(record+46u),.sp=0xfa};
+        for (unsigned j=0;j<12 && c.pc!=record-28u;j++) {
+            unsigned pc=c.pc;
+            int r=theron_v1_native_scene_main_step(source,bus,&c,&n);
+            if (r!=THERON_NATIVE_MAIN_STEP)
+                fprintf(stderr,"outline continuation pc=%04x equal=%u step=%u result=%d sp=%02x p=%02x mpr5=%02x\n",
+                    pc,equal,j,r,c.sp,c.p,bus->mpr[5]);
+            assert(r==THERON_NATIVE_MAIN_STEP);
+            if (pc==record+58u) {
+                assert(c.pc==(jp?0xbb5d:0xbbe0));
+                service_return(bus,&c);
+            }
+        }
+        assert(c.pc==record-28u && c.sp==0xfb && c.y==0x42);
+    }
+}
+
 static void test(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -381,6 +458,12 @@ static void test(const char *path,const char *md5,bool jp)
         size_t v=u+j, raw=iso ? v-(jp?224u:225u)*2048u : v/2048u*2352u+16u+v%2048u;
         assert(raw<(size_t)len); surface[j]=media[raw];
     }
+    uint8_t startup[2048];
+    size_t startup_user=jp?0x81800u:0x82000u;
+    size_t startup_raw=iso ? startup_user-(jp?224u:225u)*2048u :
+        startup_user/2048u*2352u+16u+startup_user%2048u;
+    assert(startup_raw+sizeof startup<=(size_t)len);
+    memcpy(startup,media+startup_raw,sizeof startup);
     free(media);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
@@ -433,6 +516,7 @@ static void test(const char *path,const char *md5,bool jp)
     assert(theron_v1_native_scene_main_step(&source,&bus,&cpu,&cycles)==THERON_NATIVE_MAIN_INVALID);
     cd[0x50]^=1; bus.mpr[2]=0x68;
     presentation(&source,&bus,ram,cd,jp);
+    startup_outline(&source,&bus,ram,cd,startup,jp);
     free(ram); free(cd);
     printf("PASS %s main gate\n",jp ? "JP" : "US");
 }

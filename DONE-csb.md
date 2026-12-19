@@ -4596,3 +4596,41 @@ ceiling-pit passes. The focused layout test passed on trv2. F31 closes the
 active inventory before entering rest. The isolated English and Japanese original-media handoffs retain 17 and 5
 failures versus 18 and 6 on the production baseline. Full interactive parity
 remains unverified.
+
+## CSB Amiga C015 raster and PAL scroll, 2026-12-19
+
+Implemented the source-owned message raster, staged row, expiry and PAL
+clock integration. Data-free tests and original-media handoffs pass for
+A31E, A31M, A33M, A35E and A35M. Timing of intermediate frames during
+multiple synchronous waits remains open in `TODO-csb.md`.
+
+## CSB Atari C015 source raster, 2026-12-19
+
+Implemented native Atari message raster, staged rows, source VBlank scrolling
+and expiration. Bound the original M653 font and added data-free tests.
+Corrected Atari handoff test coordinates to the native viewport origin.
+
+## CSB Amiga message follow-up, 2026-12-19
+
+Corrected direct text handling so it leaves the staged row untouched. Matched the source unsigned expiration comparison at the clock boundary.
+
+## CSB F31 dead status artwork, 2026-12-19
+
+Preserved C008 pixels outside the dead champion name. Original F31E/J media tests cover the short-name case and living status clear.
+
+## CSB FM Towns switch selection, 2026-12-19
+
+F2280 now draws all selected buttons before the action. The original SWITCHTW resource test checks each button in both languages and preserves pixels outside its bounds. No extra delay is introduced for exit actions.
+
+## CSB Atari CLI input coordinates, 2026-12-19
+
+Corrected the campaign test's action-icon and action-row clicks to the
+source 320x200 layout scaled to its 960x600 window. The original archive
+route then passed its damage receipt and movement checks.
+
+## Atari C015 direct output and expiry, 2026-12-19
+
+ReDMCSB TEXT.C F0046 sets the scroll-pending flag after direct output
+when the line counter is -1. F0044 clears Atari rows immediately even
+during a scroll. Focused tests cover the subsequent VBlank injection and
+the distinction from Amiga's wait.

@@ -37,7 +37,12 @@ bool theron_v1_native_scene_far_call_read(const uint8_t *track,size_t n,
     expected[31]=(uint8_t)s.resume_pc; expected[32]=(uint8_t)(s.resume_pc>>8);
     const uint8_t caller_jp[]={0x20,0xdf,0xc1,0x24,0x63,0x10,0x81};
     const uint8_t caller_us[]={0x20,0xdf,0xc1,0xe3,0x66,0x10,0x80};
-    if (!scene_media_copy_user(track,n,md5,base+8u*8192u+0x1d1u,s.caller,sizeof s.caller) ||
+    const uint8_t startup_jp[]={0x20,0xdf,0xc1,0xec,0x7d,0x01,0x82};
+    const uint8_t startup_us[]={0x20,0xdf,0xc1,0xde,0x7c,0x01,0x82};
+    if (!scene_media_copy_user(track,n,md5,base+0x167u,s.startup_caller,
+            sizeof s.startup_caller) ||
+        memcmp(s.startup_caller,jp?startup_jp:startup_us,sizeof s.startup_caller) ||
+        !scene_media_copy_user(track,n,md5,base+8u*8192u+0x1d1u,s.caller,sizeof s.caller) ||
         !scene_media_copy_user(track,n,md5,base+8192u+0x1dfu,s.dispatch,sizeof s.dispatch) ||
         !scene_media_copy_user(track,n,md5,base+(s.enter_pc&8191u),s.enter,sizeof s.enter) ||
         !scene_media_copy_user(track,n,md5,base+(s.clear_pc&8191u),s.clear,sizeof s.clear) ||
@@ -168,6 +173,13 @@ other:
         default: return THERON_NATIVE_FAR_INVALID;
         }
     } else switch (c.pc) {
+    case 0x4167: {
+        /* Startup uses the same far dispatcher with a different inline
+         * descriptor and without the scene caller's MPR5 constraint. */
+        REQ(matches(b,c.pc,s->startup_caller,sizeof s->startup_caller));
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        REQ(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=0xc1df; n=7; break; }
     case 0xa1d1: case 0xa1d8: case 0xa1df: case 0xa1e6: {
         REQ(theron_v1_native_scene_far_call_is_caller(s,c.pc) && b->mpr[5]==0x70u);
         unsigned index=(unsigned)(c.pc-0xa1d1u)/7u;

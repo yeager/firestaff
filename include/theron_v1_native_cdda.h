@@ -36,6 +36,9 @@ typedef struct TheronV1NativeCdda {
     bool audio_borrowed;
     bool extra_owned[19];
     char *jp_cue_path,*us_img_path;
+    /* Next CDDA sample at which a P-W symbol is clocked. */
+    uint64_t subcode_next_sample;
+    bool subcode_active;
 } TheronV1NativeCdda;
 
 /* Original JP Rev 1 CUE/BIN is preferred. The historical pinned CUE

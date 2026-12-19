@@ -34,6 +34,82 @@ static void tick(TheronV1SceneClock *clock)
     (void)theron_v1_scene_clock_irq_route(clock,1);
     assert(theron_v1_scene_clock_irq_finish(clock));
 }
+/* The wait owner executes the real subroutine in production. Here only
+ * its RTS is projected, so the surrounding source and frames can be tested
+ * independently of VBlank delivery. */
+static void check_clear_tail(const TheronV1StartupClearSource *source,bool jp)
+{
+    uint8_t mpr[]={0xff,0xf8,0x68,0x76,0x69,0x6a,0x6d,0};
+    TheronV1HostCpuIrqBus bus={.peek=peek,.read=read_byte,.write=write_byte};
+    TheronV1SystemIrq1Cpu cpu={.core={.pc=0xd615,.sp=0xf8,.p=0x81},
+        .a=0x0e,.x=0xff,.y=0x23};
+    memory[0x21f9]=jp?0x21:0x27; memory[0x21fa]=0x46;
+    memory[0x21fb]=0x6a; memory[0x21fc]=jp?0xe2:0xe5;
+    memory[0x21fd]=0x41; memory[0x21fe]=0x3f; memory[0x21ff]=0x40;
+    TheronV1StartupClearTail tail={0};
+    unsigned cycles=0;
+    write_count=0;
+    memory[0xd615]^=1;
+    assert(theron_v1_startup_clear_tail_step(source,&tail,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_TAIL_INVALID && !write_count && cpu.core.pc==0xd615);
+    memory[0xd615]^=1;
+    memory[0x21fc]^=1;
+    assert(theron_v1_startup_clear_tail_step(source,&tail,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_TAIL_INVALID && !write_count);
+    memory[0x21fc]^=1;
+    mpr[3]=0x75;
+    assert(theron_v1_startup_clear_tail_step(source,&tail,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_TAIL_INVALID && !write_count);
+    mpr[3]=0x76;
+    assert(theron_v1_startup_clear_tail_step(source,&tail,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_TAIL_STEP && cycles==17+6*32 && cpu.core.pc==0xd61c);
+    assert(cpu.a==0x0e && cpu.x==0xff && cpu.y==0x23 && cpu.core.p==0x81 &&
+        cpu.core.sp==0xf8 && !memcmp(memory+0x28bc,memory+0x6bf7,32));
+    unsigned waits=0,steps=0;
+    for(;;) {
+        uint16_t pc=cpu.core.pc;
+        TheronV1StartupClearTailResult r=
+            theron_v1_startup_clear_tail_step(source,&tail,&cpu,mpr,&bus,&cycles);
+        assert(r!=THERON_START_TAIL_INVALID && ++steps<30);
+        if(pc==0xd637) {
+            assert(cycles==17+6*32);
+            for(unsigned i=0;i<32;i++) assert(memory[0x28bc+i]==memory[0x411d+(i&1u)]);
+        }
+        if(r==THERON_START_TAIL_WAIT) {
+            assert(cycles==7 && cpu.core.pc==(jp?0x4526:0x452c));
+            ++waits;
+            uint8_t lo=memory[0x2100u|++cpu.core.sp];
+            uint8_t hi=memory[0x2100u|++cpu.core.sp];
+            cpu.core.pc=(uint16_t)((lo|((uint16_t)hi<<8u))+1u);
+        } else if(r==THERON_START_TAIL_RETURN) {
+            assert(cycles==7 && cpu.core.pc==(jp?0x4622:0x4628) && cpu.core.sp==0xfa);
+            break;
+        }
+    }
+    assert(waits==2 && memory[0x2926]==1 && memory[0x28be]==memory[0x411d] &&
+        memory[0x28bf]==memory[0x411e]);
+    /* Far wrapper restores MPR6 and returns to the caller. */
+    cpu.core.pc=jp?0x41e3:0x41e6; cpu.core.sp=0xfd; mpr[6]=0x6b;
+    memory[0x21fe]=0x3f; memory[0x21ff]=0x40;
+    write_count=0;
+    memory[jp?0x421d:0x4220]^=1;
+    assert(theron_v1_startup_post_clear_step(source,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_POST_INVALID && !write_count);
+    memory[jp?0x421d:0x4220]^=1;
+    assert(theron_v1_startup_post_clear_step(source,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_POST_STEP && cycles==7 && cpu.core.pc==(jp?0x421d:0x4220));
+    memory[0x2100u|(uint8_t)(cpu.core.sp+1u)]^=1;
+    assert(theron_v1_startup_post_clear_step(source,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_POST_INVALID);
+    memory[0x2100u|(uint8_t)(cpu.core.sp+1u)]^=1;
+    assert(theron_v1_startup_post_clear_step(source,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_POST_STEP && cycles==4 && memory[0x20da]==0);
+    assert(theron_v1_startup_post_clear_step(source,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_POST_STEP && cycles==2 && cpu.a==1);
+    assert(theron_v1_startup_post_clear_step(source,&cpu,mpr,&bus,&cycles)
+        ==THERON_START_POST_RETURN && cycles==7 && cpu.core.pc==(jp?0x41e6:0x41e9) &&
+        cpu.core.sp==0xfd);
+}
 static void check(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -68,6 +144,13 @@ static void check(const char *path,const char *md5,bool jp)
     assert(theron_v1_startup_clear_source_read(raw,(size_t)len,md5,&clear));
     assert(scene_media_copy_user(raw,(size_t)len,md5,base+5u*8192u+(0xd5fau&8191u),
         memory+0xd5fa,sizeof clear.code));
+    memcpy(memory+0xd615,clear.tail,sizeof clear.tail);
+    memcpy(memory+(jp?0x41e3:0x41e6),clear.post_call,sizeof clear.post_call);
+    memcpy(memory+(jp?0x421d:0x4220),clear.post_code,sizeof clear.post_code);
+    assert(scene_media_copy_user(raw,(size_t)len,md5,base+14u*8192u+(0x6bf7u&8191u),
+        memory+0x6bf7,32));
+    assert(scene_media_copy_user(raw,(size_t)len,md5,base+(0x411du&8191u),
+        memory+0x411d,2));
     free(raw);
     Theron_V1_StartupDisplay display={0};
     Theron_V1_DisplayGeometryShadows geometry={0};
@@ -175,12 +258,38 @@ static void check(const char *path,const char *md5,bool jp)
     assert(memory[0x2100u|((sp+3u)&255u)]==0x6a);
     assert(memory[0x2100u|((sp+4u)&255u)]==(jp?0xe2:0xe5));
     assert(memory[0x2100u|((sp+5u)&255u)]==0x41);
+    /* The enclosing $4190 caller's raw return follows the far frame. */
+    memory[0x2100u|((sp+6u)&255u)]=0x3f;
+    memory[0x2100u|((sp+7u)&255u)]=0x40;
     TheronV1StartupClear clearing={0};
     write_count=0;
     memory[0xd604]^=1;
     assert(theron_v1_startup_clear_step(&clear,&clearing,&cpu,mpr,&bus)==THERON_START_CLEAR_INVALID);
     assert(!write_count && cpu.core.pc==0xd5fa);
     memory[0xd604]^=1;
+    const unsigned pages[]={0,1,2,6,7};
+    for (unsigned i=0;i<sizeof pages/sizeof pages[0];i++) {
+        mpr[pages[i]]^=1;
+        assert(theron_v1_startup_clear_step(&clear,&clearing,&cpu,mpr,&bus)
+            ==THERON_START_CLEAR_INVALID && !write_count && cpu.core.pc==0xd5fa);
+        mpr[pages[i]]^=1;
+    }
+    const unsigned slots[]={1,2,3,4,5,6,7};
+    for (unsigned i=0;i<sizeof slots/sizeof slots[0];i++) {
+        uint16_t addr=(uint16_t)(0x2100u|(uint8_t)(cpu.core.sp+slots[i]));
+        memory[addr]^=0x80;
+        assert(theron_v1_startup_clear_step(&clear,&clearing,&cpu,mpr,&bus)
+            ==THERON_START_CLEAR_INVALID && !write_count && cpu.core.pc==0xd5fa);
+        memory[addr]^=0x80;
+    }
+    assert(theron_v1_startup_clear_step(&clear,&clearing,&cpu,mpr,&bus)
+        ==THERON_START_CLEAR_STEP);
+    uint16_t saved_slot=(uint16_t)(0x2100u|(uint8_t)(cpu.core.sp+3u));
+    memory[saved_slot]^=1;
+    unsigned writes_before=write_count;
+    assert(theron_v1_startup_clear_step(&clear,&clearing,&cpu,mpr,&bus)
+        ==THERON_START_CLEAR_INVALID && write_count==writes_before);
+    memory[saved_slot]^=1;
     unsigned n=0;
     TheronV1StartupClearResult r;
     do {
@@ -200,6 +309,7 @@ static void check(const char *path,const char *md5,bool jp)
     }
     assert(writes[194]==(uint16_t)(0x2100u|((cpu.core.sp+2u)&255u)));
     assert(values[194]==0xd6 && values[195]==0x14);
+    check_clear_tail(&clear,jp);
     free(assets);
 }
 int main(void)

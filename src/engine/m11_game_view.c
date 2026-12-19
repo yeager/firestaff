@@ -7380,6 +7380,14 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
         M11_Font_ResolvedGraphicIndex(font) != M11_FONT_GRAPHIC_INDEX_LEGACY ||
         !runtime || !pixels || width < 320) return 0;
     rows = &runtime->csb_party_text_rows_receipt;
+    if (rows->atari_bound) {
+        for (row = 169; row < 172; ++row)
+            memset(pixels + (size_t)row * width, 0, 320u);
+        for (row = 0; row < 28; ++row)
+            memcpy(pixels + (size_t)(172 + row) * width,
+                   rows->atari_area.screen[row], 320u);
+        return 1;
+    }
     message = &runtime->csbwin_text_message_receipt;
     use_rows = rows->valid && (!message->valid ||
         (uint32_t)(runtime->game_time - rows->source_game_time) <=
@@ -7411,7 +7419,9 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
 }
 
 /* Amiga C696 C014/C015 owns the bottom 320x27 pixels. TEXT.C F0046
- * prints four 6x6 cells on baselines 177,184,191,198, and F0044
+ * passes C015.top + row*7 + 6 - 1 - 1 to F0053 for direct output.
+ * TEXT2.C subtracts four, so the first glyph row starts at 173.
+ * The separate staged-row F0644 path starts one pixel lower. F0044
  * expires each row independently. The native compositor clears the whole
  * screen, so the source rows must be restored on every presentation. */
 int m11_csb_draw_amiga_message_area(const M11_FontState *font,
@@ -7424,6 +7434,13 @@ int m11_csb_draw_amiga_message_area(const M11_FontState *font,
         M11_Font_ResolvedGraphicIndex(font) != 695 ||
         !runtime || !pixels || width < 320 || height < 200) return 0;
     rows = &runtime->csb_party_text_rows_receipt;
+    if (rows->amiga_bound) {
+        /* C015 is advanced by the native video clock, never by repaint. */
+        for (row = 0; row < CSB_AMIGA_MESSAGE_HEIGHT; ++row)
+            memcpy(pixels + (size_t)(173 + row) * width,
+                   rows->amiga_area.screen[row], CSB_AMIGA_MESSAGE_WIDTH);
+        return 1;
+    }
     message = &runtime->csbwin_text_message_receipt;
     use_rows = rows->valid && (!message->valid ||
         (uint32_t)(runtime->game_time - rows->source_game_time) <=
@@ -7756,12 +7773,12 @@ done:
 static int m11_csb_atari_st_blit_ornamented_door(
     M11_GameViewState *state, const CSB_V1_DungeonData *dungeon, int level,
     CSB_V1_RuntimeProfile *runtime, int animated,
-    uint16_t door_word, uint8_t door_state, uint8_t depth,
+    uint16_t door_word, uint8_t door_state, uint8_t depth, int d1_center,
     uint16_t graphic, const CSB_V1_CSBWinViewportProjectionRectangle *first,
     const CSB_V1_CSBWinViewportProjectionRectangle *second,
     uint8_t *viewport, int viewport_width, int viewport_height)
 {
-    CSB_V1_AtariDoorOrnamentPlan plans[2];
+    CSB_V1_AtariDoorOrnamentPlan plans[3];
     unsigned count = 0u, layer;
     uint16_t width = depth == 0u ? 96u : depth == 1u ? 64u : 48u;
     uint16_t height = depth == 0u ? 88u : depth == 1u ? 61u : 41u;
@@ -7777,6 +7794,9 @@ static int m11_csb_atari_st_blit_ornamented_door(
                 dungeon, level, door_word, door_state, depth, layer,
                 &plans[count])) ++count;
     }
+    if (runtime && csb_v1_csbwin_atari_door_window_plan(
+            d1_center, runtime->party_state.Event73CountThievesEye,
+            &plans[count])) ++count;
     if (!count && !animated) {
         return (!first || m11_csb_blit_atari_st_viewport_graphic(
                     state, graphic, 0, first, viewport,
@@ -10389,6 +10409,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     door_word, door_state,
                     draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 ? 0u :
                     draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 ? 1u : 2u,
+                    draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F1,
                     panel_graphic, panel_first, panel_second, viewport,
                     VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
             /* CSBWin Viewport.cpp's facing-door scripts issue
@@ -14134,6 +14155,12 @@ static void m11_csb_atari_st_vblank_original_handler(void *context)
     M11_GameViewState *state = (M11_GameViewState *)context;
     if (state == NULL) return;
     ++state->csbAtariStAnimationVbl;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN)
+            csb_v1_runtime_atari_message_vblank(&profile->runtime);
+    }
     /* PANEL.C F0352 waits eight source VBlanks after hiding the pointer.
      * A release received during the wait follows the continuation. */
     m11_csb_advance_eye_vblank(state);
@@ -14149,27 +14176,53 @@ static void m11_csb_advance_atari_st_vblank(M11_GameViewState *state,
 
 static int m11_csb_is_amiga_profile(const CSB_V1_BootProfile *profile);
 
-void M11_GameView_AdvanceCsbNativeGameplayVBlankMs(
+int M11_GameView_AdvanceCsbNativeGameplayVBlankMs(
     M11_GameViewState *state, uint32_t elapsed_ms)
 {
     const CSB_V1_BootProfile *profile;
     if (!state || !state->active ||
         state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
         !state->csbBootProfile || state->csbState.startup_title_active ||
-        state->csbState.startup_entrance_active) return;
+        state->csbState.startup_entrance_active) return 0;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
         profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        CSB_V1_RuntimeProfile *runtime =
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+        CSB_V1_RuntimePartyTextRowsReceipt *messages =
+            &runtime->csb_party_text_rows_receipt;
+        int scrolling = messages->atari_bound &&
+            (messages->atari_area.scrolling_lines >= 0 ||
+             messages->atari_area.scroll_pending);
         m11_csb_advance_atari_st_vblank(state, elapsed_ms);
+        return scrolling;
     } else if (m11_csb_is_amiga_profile(profile)) {
         /* Amiga's native PAL video clock continues from TITL into play. */
         uint64_t units = (uint64_t)state->csbAmigaTitlVblRemainder +
                          (uint64_t)elapsed_ms * 50u;
         state->csbAmigaTitlVblRemainder = (uint16_t)(units % 1000u);
         uint64_t edges = units / 1000u;
-        while (edges-- && state->dm1EyeDelayPending)
+        CSB_V1_RuntimeProfile *runtime =
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+        uint64_t eye_edges = edges;
+        while (eye_edges-- && state->dm1EyeDelayPending)
             m11_csb_advance_eye_vblank(state);
+        CSB_V1_RuntimePartyTextRowsReceipt *messages =
+            &runtime->csb_party_text_rows_receipt;
+        uint64_t waited = messages->amiga_waited_vblanks;
+        if (waited > edges) waited = edges;
+        messages->amiga_waited_vblanks -= (uint32_t)waited;
+        edges -= waited;
+        int redraw = 0;
+        while (edges-- && messages->amiga_bound &&
+               (messages->amiga_area.scrolling_lines >= 0 ||
+                messages->amiga_area.scroll_pending)) {
+            csb_v1_runtime_amiga_message_vblank(runtime, 1, 0);
+            redraw = 1;
+        }
+        return redraw;
     }
+    return 0;
 }
 
 static int m11_csb_is_amiga_a31_profile(const CSB_V1_BootProfile *profile)
@@ -16225,7 +16278,8 @@ static int m11_csb_present_amiga_runtime_surface(
     if (palette_index > 5) palette_index = 5;
     memset(framebuffer, 0, (size_t)framebuffer_width *
                            (size_t)framebuffer_height);
-    if (!state->resting && !profile->runtime.csbwin_party_sleeping &&
+    if (!state->resting && !state->csbGameFrozen &&
+        !profile->runtime.csbwin_party_sleeping &&
         !state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
         !state->candidateMirrorRenameActive) {
         /* GAMELOOP.C reaches F0128 before MENUDRAW.C restores C013/C010.
@@ -16374,9 +16428,29 @@ static int m11_csb_present_amiga_runtime_surface(
     }
     m11_csb_draw_amiga_damage(state, profile, framebuffer,
                               framebuffer_width, framebuffer_height);
+    /* COMMAND.C C147 clears G0296 and prints C006, then F0097(C2)
+     * preserves the palette-switching state from before the freeze.
+     * Inventory remains selected if it was open. */
+    if (state->csbGameFrozen) {
+        const char *text = "GAME FROZEN";
+        int x, y;
+        m11_fill_rect(framebuffer, framebuffer_width, framebuffer_height,
+                      0, 33, 224, 136, 0u);
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
+            text = csb_v1_runtime_language_text_c700(&profile->runtime, 20u);
+        if (text && state->originalFontAvailable &&
+            M11_Font_ResolvedGraphicIndex(&state->originalFont) == 695 &&
+            csb_v1_media720_f0379_rest_text_origin(state->csbAmigaLayout696,
+                state->csbAmigaLayout696Size, 1, strlen(text), &x, &y))
+            for (int i = 0; text[i]; ++i)
+                (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
+                    framebuffer_width, framebuffer_height, x + 6*i, 33 + y,
+                    (unsigned char)text[i], 4u, 0, 1);
+    }
     /* COMMAND.C F0379 clears G0296 and writes C006. F0097 with
      * C2 presents that bitmap without drawing a fresh dungeon view. */
-    if (state->resting || profile->runtime.csbwin_party_sleeping) {
+    if (!state->csbGameFrozen && (state->resting || profile->runtime.csbwin_party_sleeping)) {
         const char *text = "WAKE UP";
         int x, y;
         m11_fill_rect(framebuffer, framebuffer_width, framebuffer_height,
@@ -16396,7 +16470,7 @@ static int m11_csb_present_amiga_runtime_surface(
     /* STARTUP2.C F0456 disables C009 (unless inventory is open),
      * C013 and C011. BLITFILL.C F0136 / GRF1.C F1032 apply G3209's
      * alternating black pixels in screen coordinates, preserving the rest. */
-    if (state->resting || profile->runtime.csbwin_party_sleeping) {
+    if (state->csbGameFrozen || state->resting || profile->runtime.csbwin_party_sleeping) {
         if (!state->inventoryPanelActive)
             m11_hatch_rect(framebuffer, framebuffer_width, framebuffer_height,
                            233, 124, 87, 45, 0u, 1);
@@ -21550,14 +21624,14 @@ static M11_GameInputResult m11_csb_handle_fmtowns_switch_pointer(
          * COMMAND.C's unrelated PC34 command rectangles. */
         return M11_GAME_INPUT_REDRAW;
     }
+    /* F2280 draws every hit before SWITCH exits or waits for a language
+     * change. The exit buttons have no source-owned presentation delay. */
+    if (!csb_v1_fmtowns_switch_draw_button(
+            state->csbFmtownsSwitchBytes, state->csbFmtownsSwitchByteCount,
+            &state->csbFmtownsSwitchReceipt, state->csbFmtownsSwitchLanguage,
+            receipt.button_index, state->csbFmtownsSwitchPixels,
+            sizeof(state->csbFmtownsSwitchPixels))) return M11_GAME_INPUT_IGNORED;
     if (receipt.action == CSB_FMTOWNS_SWITCH_ACTION_TOGGLE_LANGUAGE) {
-        /* F2280 draws the hit bitmap on the current page before the
-         * sixty F0693 waits. F2279 only registered the other buttons. */
-        if (!csb_v1_fmtowns_switch_draw_button(
-                state->csbFmtownsSwitchBytes, state->csbFmtownsSwitchByteCount,
-                &state->csbFmtownsSwitchReceipt, state->csbFmtownsSwitchLanguage,
-                receipt.button_index, state->csbFmtownsSwitchPixels,
-                sizeof(state->csbFmtownsSwitchPixels))) return M11_GAME_INPUT_IGNORED;
         state->csbFmtownsSwitchLanguage =
             state->csbFmtownsSwitchLanguage == CSB_FMTOWNS_SWITCH_JAPANESE
                 ? CSB_FMTOWNS_SWITCH_ENGLISH : CSB_FMTOWNS_SWITCH_JAPANESE;
@@ -24431,6 +24505,11 @@ static int m11_csb_apply_boot_runtime_receipt(
         state->originalFontAvailable = m11_csb_load_atari_st_m653_font(
             receipt->graphics_path, &state->originalFont);
     }
+    if (state->originalFontAvailable &&
+        (receipt->profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         receipt->profile->variant_id == CSB_V1_VARIANT_ST21_EN))
+        (void)csb_v1_runtime_bind_atari_message_font(&receipt->profile->runtime,
+            state->originalFont.bitmap, sizeof(state->originalFont.bitmap));
     /* A new boot or original-save handoff cannot reuse the previous
      * campaign's source page, even when its pose and clock happen to match. */
     state->csbAtariStSourceViewportValid = 0;
@@ -54972,8 +55051,19 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     state->pointerY = y;
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_push_pull_active()) {
-        return dm2_v1_runtime_update_push_pull_pointer(x, y)
-            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        DM2_V1_BootProfile *profile =
+            (DM2_V1_BootProfile *)state->dm2BootProfile;
+        int changed = dm2_v1_runtime_update_push_pull_pointer(x, y);
+        for (int arrow = 0; profile && arrow < 6; ++arrow) {
+            DM2_V1_InterfaceRect rect;
+            if (dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, (uint16_t)(40 + arrow), 29, 23, &rect) &&
+                m11_point_in_rect(x, y, rect.x, rect.y,
+                                  rect.w, rect.h))
+                return changed ? M11_GAME_INPUT_REDRAW
+                               : M11_GAME_INPUT_IGNORED;
+        }
+        return changed ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
     if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal)
         return M11_GAME_INPUT_REDRAW;
@@ -56947,7 +57037,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     (int16_t)x, (int16_t)y, buttonMask,
                     NULL, NULL, &route) && route.accepted &&
                 route.event_index == 70u) {
-                if (!dm2_v1_runtime_consume_food_from_leader_hand())
+                if (!dm2_v1_runtime_consume_food_from_leader_hand() &&
+                    !dm2_v1_runtime_drink_water_from_leader_hand())
                     return M11_GAME_INPUT_IGNORED;
                 m11_sync_dm2_state_from_runtime(state);
                 return M11_GAME_INPUT_REDRAW;
@@ -57114,7 +57205,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     (int16_t)x, (int16_t)y, buttonMask,
                     NULL, NULL, &route) && route.accepted &&
                 route.event_index == 70u) {
-                if (!dm2_v1_runtime_consume_food_from_leader_hand())
+                if (!dm2_v1_runtime_consume_food_from_leader_hand() &&
+                    !dm2_v1_runtime_drink_water_from_leader_hand())
                     return M11_GAME_INPUT_IGNORED;
                 m11_sync_dm2_state_from_runtime(state);
                 return M11_GAME_INPUT_REDRAW;
@@ -57508,6 +57600,27 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                           M11_VIEWPORT_W,
                           M11_VIEWPORT_H)) {
         if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
+            if (dm2_v1_runtime_push_pull_active()) {
+                DM2_V1_BootProfile *profile =
+                    (DM2_V1_BootProfile *)state->dm2BootProfile;
+                for (int arrow = 0; profile && arrow < 6; ++arrow) {
+                    DM2_V1_InterfaceRect rect;
+                    if (dm2_v1_boot_query_blit_rect_for_dimensions(
+                            profile, (uint16_t)(40 + arrow), 29, 23, &rect) &&
+                        m11_point_in_rect(x, y, rect.x, rect.y,
+                                          rect.w, rect.h)) {
+                        if (!dm2_v1_runtime_commit_push_pull())
+                            dm2_v1_runtime_cancel_push_pull();
+                        m11_sync_dm2_state_from_runtime(state);
+                        return M11_GAME_INPUT_REDRAW;
+                    }
+                }
+                dm2_v1_runtime_cancel_push_pull();
+                return M11_GAME_INPUT_REDRAW;
+            }
+            /* A click may arrive without a preceding motion event (touch,
+             * automation, or a fast press). Resolve the source arrow from
+             * this press before C080 commits the selected push/pull mode. */
             DM2_V1_BootProfile *profile =
                 (DM2_V1_BootProfile *)state->dm2BootProfile;
             DM2_V1_DungeonInputOwner input_owner;
@@ -57942,6 +58055,30 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
+    /* Once the source C080 center hit has armed push/pull, the six retail
+     * movement-arrow rectangles own the next click. Resolve them before the
+     * ordinary PC MOUSE_INPUT route can turn the same coordinates into a
+     * party strafe/step. */
+    if (state && state->active &&
+        state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_push_pull_active()) {
+        DM2_V1_BootProfile *profile =
+            (DM2_V1_BootProfile *)state->dm2BootProfile;
+        for (int arrow = 0; profile && arrow < 6; ++arrow) {
+            DM2_V1_InterfaceRect rect;
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, (uint16_t)(40 + arrow), 29, 23, &rect) ||
+                !m11_point_in_rect(x, y, rect.x, rect.y,
+                                   rect.w, rect.h))
+                continue;
+            if (!dm2_v1_runtime_commit_push_pull())
+                dm2_v1_runtime_cancel_push_pull();
+            m11_sync_dm2_state_from_runtime(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        dm2_v1_runtime_cancel_push_pull();
+        return M11_GAME_INPUT_REDRAW;
+    }
     if(state && (state->graphicsPopupActive||state->dialogOverlayActive))
         return m11_handle_pointer_button_unchecked(state,x,y,buttonMask);
     if(m11_dm1_english_input_identity(state) && m11_dm1_terminal_input_owned(state)){
@@ -63188,12 +63325,12 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         return M11_GAME_INPUT_IGNORED;
     }
 
-    /* Once the source center-hit arms push/pull, the next viewport click is
-     * owned by that mode. Until its complete PERFORM_MOVE owner is bound,
-     * consume the click and clear the transient preview instead of allowing
-     * a floor-item or wall handler to claim it. */
+    /* Once a source center-hit arms push/pull, its next viewport click owns
+     * the selected arrow and commits the source lift/move/record transaction. */
     if (dm2_v1_runtime_push_pull_active()) {
+        (void)dm2_v1_runtime_commit_push_pull();
         dm2_v1_runtime_cancel_push_pull();
+        m11_sync_dm2_state_from_runtime(state);
         return M11_GAME_INPUT_REDRAW;
     }
 
@@ -93579,13 +93716,17 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                         profile->runtime.csbwin_character_tail_invisible != 0u);
                 }
             } else {
-            /* V1 champion name/title status text. Source F0292 does not
-             * draw the 19x14 champion icon inside the compact status box.
-             * It clears C159+n (43x7) to C01 then writes Name[8] at the
-             * fixed C163+n TEXT2 origin, clipped to seven 6px cells. */
+            /* F0292 clears C159 for living champions. On F31 the dead
+             * branch instead writes the name directly over the opaque C008
+             * graphic, preserving its pixels outside the text cells. */
             if (!useV2PartyHud) {
                 unsigned char nameColor;
-                if (m11_source_is_csb(state) && champ->hp.current > 0) {
+                if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                    m11_csb_is_fmtowns_profile(
+                        (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+                    isDead) {
+                    nameColor = 13u; /* F0292 dead name, C13 */
+                } else if (m11_source_is_csb(state) && champ->hp.current > 0) {
                     /* CSB F0292 uses C09 for the leader and C13 for other
                      * living champions. DM1 uses a different palette pair. */
                     nameColor = (unsigned char)CSB_ChampionPanel_NameColor(
@@ -93602,10 +93743,13 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                                                                &nameRect)) {
                         continue;
                     }
-                    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                                  nameRect.x, nameRect.y, nameRect.w, nameRect.h,
-                                  (unsigned char)
-                                      dm1_v1_champion_status_name_clear_color_pc34());
+                    if (!(isDead && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                          m11_csb_is_fmtowns_profile(
+                              (const CSB_V1_BootProfile *)state->csbBootProfile)))
+                        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                                      nameRect.x, nameRect.y, nameRect.w, nameRect.h,
+                                      (unsigned char)
+                                          dm1_v1_champion_status_name_clear_color_pc34());
                 }
                 {
                     DM1_V1_ChampionStatusRectPc34 nameTextRect;

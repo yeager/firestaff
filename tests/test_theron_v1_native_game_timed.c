@@ -855,6 +855,45 @@ int main(int argc,char **argv)
         ((1u<<1)|(1u<<2)|(1u<<4)|(1u<<7)|(1u<<8)));
     assert(host->cpu.sp==0xf0 && host->bus.mpr[3]==0x70 && block_stack_checked);
     assert(timed->audio->line->master.elapsed_master>start && samples>100);
+    /* The startup scene-reference path borrows phase 37 for the same
+     * trampoline block used by the tile chain. Exercise the live patched
+     * TDD length (11 bytes) and its full 83-cycle clock charge. */
+    {
+        host->bus.mpr[2]=0x68;
+        project(&host->bus,t2,n2,jp,iso,0x68,helper.trampoline_pc,
+            sizeof helper.trampoline,2);
+        uint16_t at=(uint16_t)(helper.trampoline_pc+0x32u);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(at+5u),11));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(at+6u),0));
+        /* TDD reads $20BB down to $20B1. The isolated fixture must
+         * establish those bytes before the validity-tracked bus reads them. */
+        for (unsigned i=0;i<11;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x20bbu-i),(uint8_t)(i+1u)));
+        host->cpu=(TheronV1ColdCpu){.pc=at,.p=4,.sp=0xf0,.a=0x5a,.x=0x34,.y=0x12};
+        assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&samples,host->cpu.p));
+        game.scene_tile_helper=helper;
+        game.scene_chain_enabled=true;
+        game.scene_phase=37;
+        uint64_t before=timed->audio->line->master.elapsed_master;
+        uint16_t vector=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+        while (r==THERON_NATIVE_GAME_TIMED_FRAME) {
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            if (!game.scene_prelude_remaining) break;
+            r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+        }
+        assert(r==THERON_NATIVE_GAME_TIMED_STEP ||
+            (r==THERON_NATIVE_GAME_TIMED_FRAME && !game.scene_prelude_remaining));
+        assert(host->cpu.pc==at+7u && host->cpu.sp==0xf0 && host->cpu.a==0x5a &&
+            host->cpu.x==0x34 && host->cpu.y==0x12);
+        assert(timed->audio->line->master.elapsed_master-before==83u*3u);
+        for (unsigned i=0;i<11;i++) {
+            uint8_t value;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(0x2300u-i),&value));
+            assert(value==i+1u);
+        }
+    }
     /* Exercise the alternate game RTI and the System Card RTI with
      * an explicitly controlled interrupt frame. Both must expose the
      * restored interrupt mask before the next instruction. */

@@ -124,9 +124,32 @@ enum { THERON_NATIVE_DEBUG_STACK_MAX = 64 };
  * RAM is read. Failure leaves the output unchanged. */
 bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *,
     uint8_t *bytes,size_t count);
+/* Retrieve bounded AD_TRANS events when loaded tracing is enabled. */
+size_t theron_v1_native_frontend_cd_events(const TheronV1NativeFrontend *,
+    TheronV1NativeCdEvent *,size_t);
 /* Inspect the CD interrupt mask and status without reading the device bus. */
 bool theron_v1_native_frontend_debug_cd_irq(const TheronV1NativeFrontend *,
     uint8_t *mask,uint8_t *status);
+/* Non-destructive CD/ADPCM timing snapshot. Times use master ticks.
+ * Phase uses TheronV1CdPhase values. No guest bus accesses occur. */
+typedef struct {
+    uint64_t now,sector_due,ack_due,write_due,read_due;
+    uint32_t next_lba;
+    unsigned sectors_left,sector_pos,sector_len,phase;
+    uint8_t irq_flags,irq_mask,dma_enable,write_data,command,data_bus;
+    bool req,ack,sector_pending,ack_pending,write_pending,read_pending,dma_ack_pending;
+} TheronV1NativeCdDebug;
+bool theron_v1_native_frontend_debug_cd_state(const TheronV1NativeFrontend *,
+    TheronV1NativeCdDebug *);
+/* Non-destructive VDC interrupt state. Reading the guest status port would
+ * acknowledge the IRQ, so this copies the device's internal state. */
+typedef struct {
+    uint16_t control;
+    uint8_t status,vblank_phase;
+    bool irq_asserted;
+} TheronV1NativeVdcDebug;
+bool theron_v1_native_frontend_debug_vdc_state(const TheronV1NativeFrontend *,
+    TheronV1NativeVdcDebug *);
 /* Borrow the last complete active raster before display projection.
  * The pixels remain valid until the next frame is advanced or the owner closes.
  * Returns false when the latest scanout was suppressed or unavailable. */

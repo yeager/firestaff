@@ -9,7 +9,9 @@ typedef enum {
     THERON_HOST_SCAN_VBLANK_SAMPLED,
     THERON_HOST_SCAN_VBLANK_COMMITTED,
     THERON_HOST_SCAN_BEFORE_LINE_END,
-    THERON_HOST_SCAN_SAT_IRQ
+    THERON_HOST_SCAN_SAT_IRQ,
+    /* Internal incremental pixel sampling event after horizontal lead-in. */
+    THERON_HOST_SCAN_DRAW
 } TheronV1HostScanEvent;
 
 /* The callback owns CPU work, DMA cycles and interrupt delivery. In

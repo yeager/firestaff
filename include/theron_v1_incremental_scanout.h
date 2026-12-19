@@ -19,6 +19,8 @@ typedef struct {
     unsigned projection_dot;
     uint8_t active_control;
     bool started, active, failed, in_callback, suppressed;
+    bool draw_pending, draw_burst;
+    unsigned draw_line, draw_counter;
     uint64_t first_line, lines;
     uint8_t *original_fb;
     int original_w, original_h, original_stride;
@@ -27,9 +29,9 @@ typedef struct {
 bool theron_v1_incremental_scanout_begin(TheronV1IncrementalScanout *,
     const TheronV1HostScanout *,TheronV1HostLineClock *,
     TheronV1HostScanCallback,void *context);
-/* Host line callback. Samples live video before forwarding LINE_STARTED.
- * The forwarded callback owns CPU and IRQ work and must not mutate the
- * viewport, scanout state, or advance the line clock. */
+/* Host line callback. Projected scanout samples at the horizontal draw
+ * phase. Other scanout samples at LINE_STARTED. The forwarded callback
+ * must not mutate the viewport, scanout state, or advance the line clock. */
 bool theron_v1_incremental_scanout_event(void *,TheronV1HostScanEvent,
     unsigned line,int flags);
 /* Call after the line clock reports FRAME, before next_frame. Publication

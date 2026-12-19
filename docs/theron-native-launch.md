@@ -1443,3 +1443,109 @@ The native CD-DA owner accepts an audio stop position beyond the starting
 track only when every traversed track is already bound to verified audio.
 The original JP and US ZIP tests compare PCM from the second track in a
 multi-track range and reject missing audio and data-track crossings.
+
+## Stage-three inline CD descriptor
+
+The native loaded owner executes the RAM mapper at $399C and the shared
+inline descriptor trampoline at $39E0 for eight callers. The trampoline preserves the
+zero-page pointer, builds the CD_READ arguments from the mapped source and
+returns through $3A07. The CD service checks the mapped call sites and live
+return frame before accepting this path. Its return resumes the loaded owner.
+
+The descriptor owner checks the original mapped source window with a
+checksum. The checksum is a source identity guard and does not provide
+replacement game data. The eight callers are checked against their bank
+windows and inline descriptors.
+
+Title clicks are delivered through the standard pad before the game bridge
+starts, including when the physical mouse is selected. The optional PCE
+mouse protocol latches and shifts its packet on SEL-high reads, following
+the pinned PCE Fast behavior. Native dungeon entry, live movement and save
+reload remain subject to cold-start verification.
+
+Pointer projection selects the nearest representable normalized coordinate
+for the active raster. The focused test covers clipped and wide rasters.
+Coordinates beyond the normalized grid's resolution can still differ by a
+pixel or more.
+
+The stage-three owner also covers the $392D palette initialization and
+the VDC clear loop through $3958. Each VDC port write and loop branch
+retains its source timing. The focused original-track test checks the
+complete write sequence and cycle count for both editions. The strict
+cold-start replay remains the authority for reaching this code.
+
+Native BRAM persistence applies the same named-record validation used when
+opening a session. A checksum-valid record with an invalid Theron payload
+cannot replace an existing save. The optional original-save test mutates
+a private copy and verifies that the reference and good destination remain
+unchanged.
+
+The next System Card calls at $3958 and $395B clear the video interrupt
+flags and execute the VBlank wait. The wait retains CLI and the live
+$2241 counter comparison at instruction boundaries. Focused tests cover
+the nested VDC setup, the polling branch and the immediate-return path.
+
+The stage-three geometry call at $3964 executes the System Card VDC mode
+routine and reaches the $396F geometry request. The source checks include
+the caller and System Card bytes, with separate stack guards for shared
+BIOS vectors.
+
+The geometry and video setup returns to $4000 with the work window
+mapped to bank $68 in the observed cold-start trace. The first descriptor
+contains regional stores to $42B4/$42B5 for JP and $42B7/$42B8 for US.
+The native owner covers the following VDC and palette setup, System Card
+waits and interrupt setup. The regional seed routine at $464A/$4650 reads
+the live timer twice and returns to $4038. The scene prefix at $4190
+initializes regional work bytes and reaches the BAT gateway at $41A7.
+The native boot bridge executes the far wrapper, BAT upload, live VBlank
+waits, work-area initialization and the subsequent table-clear routine.
+The clear routine executes its source block transfers and restores the
+saved bank. The scene-table call retains the live mapper changes. The
+$4167 gateway uses the timed scene owner with the startup descriptor.
+Live JP/US runs return to $416E with MPR3=$69 and MPR4=$6A, then
+reach $4185 after the outline. The latest strict replays pass the
+$C27C actor far call and return through the trampoline to $418A/$418F.
+They pass the nested bank-$6C calls at $D3D7/$D4E4 and reverse
+trampolines at $4578/$457E, then pass $CBE4/$CBF7 and reach the next
+far call at $CBE6/$CBF9 before dungeon entry.
+The $416E continuation,
+$4172 mapper, $4175 outline, $418A initializer, startup refresh, and
+regional far trampolines have focused original-track tests. The actor
+prefix, nested bank-$6C routines and US slot search also have bounded
+tests with constructed caller state. The alternate $4045 path has
+focused tests through the first hardware call.
+
+Live cold-start dungeon entry remains unverified.
+
+The BRAM lifecycle test uses an authenticated original JP save and a
+private destination. It exercises the mapped guest write interface and
+the production persistence routine with a controlled clock, including
+debounce, interrupted writes, closing and reopening. The test drives the
+writes directly and does not establish that the game reaches its save UI.
+
+Projected incremental scanout samples pixels at the horizontal draw phase
+derived from the live VDC timing registers and VCE dot clock. Focused
+tests cover all three dot clocks and palette writes before the sample.
+Projected scanout samples VBlank status after the horizontal lead-in and
+commits IRQ1 two high-speed CPU cycles later. The clock still approximates
+sprite collision, overflow and non-VBlank SAT completion at line boundaries.
+CPU device access remains instruction-granular, and wrapping-line samples
+are immediate. These limitations can affect timing-sensitive scanout.
+
+Native keyboard movement honors the shared DM1 movement bindings, including
+the two configured slots. The physical Run and Select keys remain available.
+The keypad aliases continue to work when they are unbound.
+A second mouse button can join a held world gesture at the same target.
+Moving the pointer while dragging retains the original target until release.
+Projected scanout also latches the background Y counter at draw time.
+A BYR write during horizontal lead-in can affect the next sampled row.
+Standalone line scans retain their immediate latch behavior.
+
+The startup scene owners execute bounds updates, the $D55F initializer,
+digit accumulation, index calculation and regional output loops at
+instruction boundaries. Original JP/US track tests cover source and
+stack guards. Strict cold replays execute the JP $DABB and US $DBF6
+output paths and reach $4622/$4628 after the nested $DDB3 call. The
+second scene call has an additional return word, which its source owner
+checks separately. Dungeon entry, keyboard
+and mouse movement, and game-driven save/reload remain unverified end to end.

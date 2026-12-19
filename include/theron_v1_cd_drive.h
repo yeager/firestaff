@@ -33,6 +33,9 @@ typedef struct {
     bool req,ack,sector_pending,ack_pending,bound,unsupported;
     struct TheronV1NativeCdda *cdda;
     TheronV1CdSubchannel *subchannel;
+    /* PCE CD subcode FIFO, fed by the audio clock. */
+    uint8_t subcode_fifo[16];
+    unsigned subcode_head,subcode_count;
 } TheronV1CdDrive;
 
 /* The authenticated media must outlive the drive. TOC is copied. This bounded
@@ -55,4 +58,7 @@ bool theron_v1_cd_drive_advance(TheronV1CdDrive *,uint64_t master_ticks);
 bool theron_v1_cd_drive_read(void *,uint32_t physical,uint8_t *);
 bool theron_v1_cd_drive_write(void *,uint32_t physical,uint8_t);
 bool theron_v1_cd_drive_irq_pending(const TheronV1CdDrive *);
+/* Audio clock only. index -2/-1 are sync symbols, 0..95 are raw P-W.
+ * Returns false when no authentic raw subcode is bound. */
+bool theron_v1_cd_drive_subcode(TheronV1CdDrive *,uint32_t lba,int index);
 #endif

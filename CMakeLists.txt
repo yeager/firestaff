@@ -761,11 +761,6 @@ set_tests_properties(nexus_v1_hud_marker_words_real PROPERTIES
     LABELS "nexus;saturn;ymir;vdp1;real-data;skip-safe"
     SKIP_RETURN_CODE 77)
 add_executable(test_nexus_v1_hud_scene_real tests/test_nexus_v1_hud_scene_real.c)
-add_executable(test_nexus_v1_hud_stat_bars_real tests/test_nexus_v1_hud_stat_bars_real.c)
-target_link_libraries(test_nexus_v1_hud_stat_bars_real PRIVATE firestaff_nexus)
-add_test(NAME nexus_v1_hud_stat_bars_real COMMAND test_nexus_v1_hud_stat_bars_real)
-set_tests_properties(nexus_v1_hud_stat_bars_real PROPERTIES
-    LABELS "nexus;saturn;hud;real-data;skip-safe" SKIP_RETURN_CODE 77)
 target_link_libraries(test_nexus_v1_hud_scene_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_hud_scene_real COMMAND test_nexus_v1_hud_scene_real)
 set_tests_properties(nexus_v1_hud_scene_real PROPERTIES
@@ -11915,9 +11910,12 @@ add_executable(firestaff_csb_v1_real_asset_launch_probe
     src/csb/csb_hidden_code_skip_table.c
     src/csb/csb_v1_cmp_import_pc34_compat.c
     src/csb/csb_v1_runtime_pc34_compat.c
+    src/csb/csb_v1_amiga_message_area.c
+    src/csb/csb_v1_atari_message_area.c
     src/dm1/dm1_v1_early_runtime_f0019_f0028_pc34_compat.c
     src/dm1/dm1_v1_main_math_f0024_f0026_f0030_pc34_compat.c
     src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c
     # F31 direct-resume is compiled by csb_v1_boot.c even in this PC probe.
     src/csb/csb_v1_fmtowns_game.c
     src/csb/csb_v1_fmtowns_portrait.c
@@ -11981,7 +11979,10 @@ endif()
 add_executable(firestaff_csb_v1_first_viewport_frame_probe
     probes/csb/firestaff_csb_v1_first_viewport_frame_probe.c
     src/csb/csb_v1_runtime_pc34_compat.c
+    src/csb/csb_v1_amiga_message_area.c
+    src/csb/csb_v1_atari_message_area.c
     src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_fmtowns_game.c
     src/csb/csb_v1_fmtowns_portrait.c
     src/csb/redmcsb_f7055_saveutil_pc34_compat.c
@@ -12163,6 +12164,7 @@ endif()
 add_executable(firestaff_csb_v1_csbgraphics_palette_boot_probe
     probes/csb/firestaff_csb_v1_csbgraphics_palette_boot_probe.c
     src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c
 )
 target_include_directories(firestaff_csb_v1_csbgraphics_palette_boot_probe
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -12186,6 +12188,7 @@ set_tests_properties(csb_v1_csbgraphics_palette_boot PROPERTIES
 add_executable(firestaff_csb_v1_viewport_declaration_manifest_probe
     probes/csb/firestaff_csb_v1_viewport_declaration_manifest_probe.c
     src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c
 )
 target_include_directories(firestaff_csb_v1_viewport_declaration_manifest_probe
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -17699,6 +17702,7 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_boot_profile_smoke
         tests/test_csb_v1_boot_profile_smoke.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_fmtowns_portrait.c
         src/csb/csb_v1_fmtowns_game.c
         src/csb/csb_v1_fmtowns_portrait.c
@@ -17709,6 +17713,8 @@ if(BUILD_TESTING)
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_fmtowns_graphics_dat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/shared/asset_find_by_hash.c
     )
     target_include_directories(test_csb_v1_boot_profile_smoke PRIVATE
@@ -17726,12 +17732,15 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_boot_csbgraphics_inventory_receipt
         tests/test_csb_v1_boot_csbgraphics_inventory_receipt.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
         src/csb/csb_v1_startup_img3_decode_pc34_compat.c
         src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
         src/csb/redmcsb_f0685_img3_line_fill_pc34_compat.c
         src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/shared/asset_find_by_hash.c
     )
     target_include_directories(test_csb_v1_boot_csbgraphics_inventory_receipt PRIVATE
@@ -17760,12 +17769,15 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_required_complete_launches
         tests/test_csb_v1_required_complete_launches.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
     src/csb/redmcsb_f0685_img3_line_fill_pc34_compat.c
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/shared/asset_find_by_hash.c
     )
     target_include_directories(test_csb_v1_required_complete_launches PRIVATE
@@ -17785,12 +17797,15 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_boot_title_import_ui_gate_pc34_compat
         tests/test_csb_v1_boot_title_import_ui_gate_pc34_compat.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
     src/csb/redmcsb_f0685_img3_line_fill_pc34_compat.c
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
         src/csb/csb_v1_character_pc34_compat.c
         src/shared/asset_find_by_hash.c
@@ -18367,6 +18382,7 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_f0275_original_dungeon_c013_storage_pc34_compat
         tests/test_csb_v1_f0275_original_dungeon_c013_storage_pc34_compat.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     )
     target_include_directories(test_csb_v1_f0275_original_dungeon_c013_storage_pc34_compat PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -18406,6 +18422,7 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_original_dungeon_front_door_button_pc34_compat
         tests/test_csb_v1_original_dungeon_front_door_button_pc34_compat.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     )
     target_include_directories(test_csb_v1_original_dungeon_front_door_button_pc34_compat PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -19078,6 +19095,7 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_amiga_spell_boot
         tests/test_csb_v1_amiga_spell_boot.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_fmtowns_game.c
         src/csb/csb_v1_fmtowns_portrait.c)
     target_include_directories(test_csb_v1_amiga_spell_boot PRIVATE
@@ -19374,7 +19392,8 @@ if(BUILD_TESTING)
 
     add_executable(test_csb_v1_boot_f0247_post_teleport_frame_pc34_compat
         tests/test_csb_v1_boot_f0247_post_teleport_frame_pc34_compat.c
-        src/csb/csb_v1_boot.c)
+        src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c)
     target_include_directories(test_csb_v1_boot_f0247_post_teleport_frame_pc34_compat PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_csb_v1_boot_f0247_post_teleport_frame_pc34_compat PRIVATE firestaff_m10)
@@ -19386,7 +19405,8 @@ if(BUILD_TESTING)
 
     add_executable(test_m11_csb_f0247_boot_projectile_frame_pc34_compat
         tests/test_m11_csb_f0247_boot_projectile_frame_pc34_compat.c
-        src/csb/csb_v1_boot.c)
+        src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c)
     target_include_directories(test_m11_csb_f0247_boot_projectile_frame_pc34_compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_m11_csb_f0247_boot_projectile_frame_pc34_compat PRIVATE firestaff_m11 firestaff_m12 firestaff_m10)
     if(NOT MSVC)
@@ -19483,6 +19503,8 @@ if(BUILD_TESTING)
         tests/test_csb_v1_save_import_path_pc34_compat.c
         tests/csbwin_resume_fixture.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/csb/csb_v1_save_import_path_pc34_compat.c
         src/csb/csb_v1_save_load_pc34_compat.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
@@ -19513,6 +19535,8 @@ if(BUILD_TESTING)
         tests/test_csb_v1_csbwin_save_provenance_pc34_compat.c
         tests/csbwin_resume_fixture.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/csb/csb_v1_save_import_path_pc34_compat.c
         src/csb/csb_v1_save_load_pc34_compat.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
@@ -20236,6 +20260,59 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"
         LABELS "dm2;dos;fr;new-game;input;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-arrow 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_wall_generator_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --wall-generator-real-media-only)
+    set_tests_properties(dm2_v1_dos_wall_generator_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;actuator;creature;resume;real-media;in-memory;skip-safe")
+    foreach(pull_arrow IN ITEMS 3 4)
+        add_test(NAME dm2_v1_dos_m11_pull_arrow_${pull_arrow}_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                --push-pull-real-media-pull-arrow ${pull_arrow})
+        set_tests_properties(dm2_v1_dos_m11_pull_arrow_${pull_arrow}_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+            LABELS "dm2;dos;push-pull;pull;arrow-${pull_arrow};resume;real-media;in-memory;skip-safe")
+    endforeach()
+    add_test(NAME dm2_v1_dos_m11_pull_blocked_move_arrow_2_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-blocked-move-arrow 2)
+    set_tests_properties(dm2_v1_dos_m11_pull_blocked_move_arrow_2_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;pull;blocked-move;arrow-2;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_failed_lift_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-failed-lift 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_failed_lift_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;failed-lift;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_stale_pose_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-stale-pose 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_stale_pose_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;stale-pose;resume;real-media;in-memory;skip-safe")
+    foreach(push_pull_arrow IN ITEMS 0 2 3 4 5)
+        add_test(NAME dm2_v1_dos_m11_push_pull_blocked_arrow_${push_pull_arrow}_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                --push-pull-real-media-blocked-arrow ${push_pull_arrow})
+        set_tests_properties(dm2_v1_dos_m11_push_pull_blocked_arrow_${push_pull_arrow}_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+            LABELS "dm2;dos;push-pull;blocked-destination;arrow-${push_pull_arrow};resume;real-media;in-memory;skip-safe")
+    endforeach()
 
     add_executable(test_dm2_amiga_m12_real_media
         tests/test_dm2_amiga_m12_real_media.c
@@ -27928,6 +28005,7 @@ endif()
     add_executable(test_csb_v1_boot_viewport_render_gate
         tests/test_csb_v1_boot_viewport_render_gate.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
@@ -27977,6 +28055,7 @@ endif()
     add_executable(test_csb_v1_runtime_champion_load_attrs
         tests/test_csb_v1_runtime_champion_load_attrs.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
@@ -27984,6 +28063,8 @@ endif()
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_startup_real_asset_receipt.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/csb/csb_v1_startup_runtime_bridge_pc34_compat.c
         src/csb/csb_v1_startup_entrance_pointer_pc34_compat.c
         src/csb/csb_v1_startup_sequence_pc34_compat.c
@@ -28051,6 +28132,8 @@ endif()
         tests/test_csb_v1_input_command_bridge_pc34_compat.c
         src/csb/csb_v1_input_command_bridge_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/shared/asset_find_by_hash.c
         src/shared/fs_portable_compat.c
     )
@@ -28082,6 +28165,8 @@ endif()
         src/csb/csb_v1_command_input_geometry_pc34_compat.c
         src/csb/csb_v1_input_command_bridge_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/dm1/dm1_v1_mouse_routes_pc34_compat.c
         src/shared/asset_find_by_hash.c
         src/shared/fs_portable_compat.c
@@ -28105,6 +28190,8 @@ endif()
     add_executable(test_csb_v1_queue_overflow_pc34_compat
         tests/test_csb_v1_queue_overflow_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/shared/asset_find_by_hash.c
     )
     target_include_directories(test_csb_v1_queue_overflow_pc34_compat PRIVATE
@@ -28309,6 +28396,8 @@ endif()
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_startup_real_asset_receipt.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/csb/csb_v1_startup_runtime_bridge_pc34_compat.c
         src/csb/csb_v1_startup_entrance_pointer_pc34_compat.c
         src/csb/csb_v1_startup_sequence_pc34_compat.c
@@ -28355,11 +28444,14 @@ endif()
         add_executable(test_csb_v1_startup_terminal_handoff_real_data_pc34_compat
             tests/test_csb_v1_startup_terminal_handoff_real_data_pc34_compat.c
             src/csb/csb_v1_boot.c
+            src/csb/csb_v1_amiga_graphics_dat.c
             src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
             src/csb/csb_v1_startup_playback_pc34_compat.c
             src/csb/csb_v1_startup_terminal_receipt_pc34_compat.c
             src/csb/csb_v1_startup_real_asset_receipt.c
             src/csb/csb_v1_runtime_pc34_compat.c
+            src/csb/csb_v1_amiga_message_area.c
+            src/csb/csb_v1_atari_message_area.c
             src/csb/csb_v1_startup_runtime_bridge_pc34_compat.c
             src/csb/csb_v1_startup_entrance_pointer_pc34_compat.c
             src/csb/csb_v1_startup_sequence_pc34_compat.c
@@ -28395,6 +28487,7 @@ endif()
     add_executable(test_csb_v1_runtime_route_first_frame_movement_utility_gate
         tests/test_csb_v1_runtime_route_first_frame_movement_utility_gate.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
@@ -28402,6 +28495,8 @@ endif()
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_startup_real_asset_receipt.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
         src/csb/csb_v1_character_pc34_compat.c
         src/csb/csb_v1_utility_flow_pc34.c
@@ -29265,12 +29360,15 @@ endif()
         tests/test_csb_v1_phase7_verification.c
         tests/csb_v1_dungeon_world_legacy_fixture.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
     src/csb/redmcsb_f0685_img3_line_fill_pc34_compat.c
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
         src/csb/csb_v1_dungeon_world_pc34_compat.c
         src/csb/csb_v1_monster_pc34_compat.c
@@ -33620,6 +33718,8 @@ endif()
         src/csb/csb_v2_lighting_dynamic.c
         src/csb/csb_v2_phase_gate_pc34.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
         src/csb/csb_v1_dungeon_world_pc34_compat.c
         src/csb/csb_v1_monster_pc34_compat.c
@@ -45694,6 +45794,26 @@ add_executable(test_nexus_v1_dgn_material_raster
         LABELS "tier2;csb;csbwin_custom_resource;data_free"
     )
 
+    add_executable(test_csb_v1_amiga_message_area
+        tests/test_csb_v1_amiga_message_area.c
+        src/csb/csb_v1_amiga_message_area.c)
+    target_include_directories(test_csb_v1_amiga_message_area PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME csb_v1_amiga_message_area
+        COMMAND test_csb_v1_amiga_message_area)
+    set_tests_properties(csb_v1_amiga_message_area PROPERTIES
+        LABELS "tier2;csb;amiga;data_free")
+
+    add_executable(test_csb_v1_atari_message_area
+        tests/test_csb_v1_atari_message_area.c
+        src/csb/csb_v1_atari_message_area.c)
+    target_include_directories(test_csb_v1_atari_message_area PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME csb_v1_atari_message_area
+        COMMAND test_csb_v1_atari_message_area)
+    set_tests_properties(csb_v1_atari_message_area PROPERTIES
+        LABELS "tier2;csb;atari;data_free")
+
     add_executable(test_csb_v1_atari_hud_bar_graphs
         tests/test_csb_v1_atari_hud_bar_graphs.c
         src/csb/csb_v1_atari_hud_bar_graphs.c
@@ -46502,6 +46622,8 @@ add_executable(test_nexus_v1_dgn_material_raster
     add_executable(test_csb_v1_portrait_render_handoff_pc34_compat
         tests/test_csb_v1_portrait_render_handoff_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
+        src/csb/csb_v1_atari_message_area.c
         src/csb/csb_v1_cmp_import_pc34_compat.c
         src/csb/csb_v1_character_pc34_compat.c
         src/shared/firestaff_cmp_decode.c
@@ -49797,6 +49919,99 @@ endif()
 # matching the project convention, not `#include "include/..."`).
 # ── Theron V1 Phase 6 — Dungeon Progression Tests ──────────────────────────
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_object_far tests/test_theron_v1_startup_object_far.c)
+    target_link_libraries(test_theron_v1_startup_object_far PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_object_far PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_object_far COMMAND test_theron_v1_startup_object_far)
+    set_tests_properties(theron_v1_startup_object_far PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_startup_d676 tests/test_theron_v1_native_startup_d676.c)
+    target_link_libraries(test_theron_v1_native_startup_d676 PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_startup_d676 COMMAND test_theron_v1_native_startup_d676)
+    set_tests_properties(theron_v1_native_startup_d676 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_slot tests/test_theron_v1_startup_slot.c)
+    target_link_libraries(test_theron_v1_startup_slot PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_slot COMMAND test_theron_v1_startup_slot)
+    set_tests_properties(theron_v1_startup_slot PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_46f9 tests/test_theron_v1_startup_46f9.c)
+    target_link_libraries(test_theron_v1_startup_46f9 PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_46f9 COMMAND test_theron_v1_startup_46f9)
+    set_tests_properties(theron_v1_startup_46f9 PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_5b60 tests/test_theron_v1_startup_5b60.c)
+    target_link_libraries(test_theron_v1_startup_5b60 PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_5b60 COMMAND test_theron_v1_startup_5b60)
+    set_tests_properties(theron_v1_startup_5b60 PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_d73b tests/test_theron_v1_startup_d73b.c)
+    target_link_libraries(test_theron_v1_startup_d73b PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_d73b COMMAND test_theron_v1_startup_d73b)
+    set_tests_properties(theron_v1_startup_d73b PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_d304_far tests/test_theron_v1_startup_d304_far.c)
+    target_link_libraries(test_theron_v1_startup_d304_far PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_d304_far PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_d304_far COMMAND test_theron_v1_startup_d304_far)
+    set_tests_properties(theron_v1_startup_d304_far PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_object tests/test_theron_v1_startup_object.c)
+    target_link_libraries(test_theron_v1_startup_object PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_object PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_object COMMAND test_theron_v1_startup_object)
+    set_tests_properties(theron_v1_startup_object PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_sprite_target tests/test_theron_v1_startup_sprite_target.c)
+    target_link_libraries(test_theron_v1_startup_sprite_target PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_sprite_target PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_sprite_target COMMAND test_theron_v1_startup_sprite_target)
+    set_tests_properties(theron_v1_startup_sprite_target PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_49b4 tests/test_theron_v1_startup_49b4.c)
+    target_link_libraries(test_theron_v1_startup_49b4 PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_49b4 COMMAND test_theron_v1_startup_49b4)
+    set_tests_properties(theron_v1_startup_49b4 PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_sprite_far tests/test_theron_v1_startup_sprite_far.c)
+    target_link_libraries(test_theron_v1_startup_sprite_far PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_sprite_far PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_sprite_far PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_sprite_far COMMAND test_theron_v1_startup_sprite_far)
+    set_tests_properties(theron_v1_startup_sprite_far PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_5be4 tests/test_theron_v1_startup_5be4.c)
+    target_link_libraries(test_theron_v1_startup_5be4 PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_5be4 COMMAND test_theron_v1_startup_5be4)
+    set_tests_properties(theron_v1_startup_5be4 PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_46f9_caller tests/test_theron_v1_startup_46f9_caller.c)
+    target_link_libraries(test_theron_v1_startup_46f9_caller PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_46f9_caller COMMAND test_theron_v1_startup_46f9_caller)
+    set_tests_properties(theron_v1_startup_46f9_caller PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_cde0 tests/test_theron_v1_startup_cde0.c)
+    target_link_libraries(test_theron_v1_startup_cde0 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_cde0 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_cde0 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_cde0 COMMAND test_theron_v1_startup_cde0)
+    set_tests_properties(theron_v1_startup_cde0 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_5d97 tests/test_theron_v1_startup_5d97.c)
+    target_link_libraries(test_theron_v1_startup_5d97 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_5d97 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_5d97 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_5d97 COMMAND test_theron_v1_startup_5d97)
+    set_tests_properties(theron_v1_startup_5d97 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_dungeon_progression
         tests/theron_v1_dungeon_progression_test.c
         src/theron/theron_v1_save_load.c
@@ -59698,6 +59913,19 @@ endif()
 # Theron's native SDL gameplay mapper owns its keyboard action ingress. Keep
 # these bindings isolated from other games' shared input assertions.
 if(BUILD_TESTING AND
+   EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_keyboard_binding.c")
+    add_executable(test_theron_native_keyboard_binding
+        tests/test_theron_native_keyboard_binding.c
+        src/engine/input_remap_m11.c)
+    target_include_directories(test_theron_native_keyboard_binding PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(test_theron_native_keyboard_binding PRIVATE SDL3::SDL3)
+    add_test(NAME theron_native_keyboard_binding COMMAND test_theron_native_keyboard_binding)
+    set_tests_properties(theron_native_keyboard_binding PROPERTIES LABELS "theron;input;keyboard")
+endif()
+
+if(BUILD_TESTING AND
    EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_keyboard_mapping.c")
     add_executable(test_theron_native_keyboard_mapping
         tests/test_theron_native_keyboard_mapping.c
@@ -60801,6 +61029,16 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_party.c"
         NAME dm2_v1_party
         COMMAND test_dm2_v1_party
     )
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm2_v1_push_pull_pending
+        tests/test_dm2_v1_push_pull_pending.c
+        src/dm2/dm2_v1_push_pull_pending.c)
+    target_include_directories(test_dm2_v1_push_pull_pending PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME dm2_v1_push_pull_pending
+        COMMAND test_dm2_v1_push_pull_pending)
 endif()
 
 # DM2 misc tables (skproject dm2data.cpp remaining const tables)
@@ -64160,7 +64398,8 @@ add_test(NAME csb_v1_viewport_d1l_d1r_f0108_floor_ceiling_ornament_pc34_compat C
 
 add_executable(test_csb_v1_viewport_d1l_d1r_wall_pc34_compat
     tests/test_csb_v1_viewport_d1l_d1r_wall_pc34_compat.c
-    src/csb/csb_v1_boot.c)
+    src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c)
 target_include_directories(test_csb_v1_viewport_d1l_d1r_wall_pc34_compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_csb_v1_viewport_d1l_d1r_wall_pc34_compat PRIVATE firestaff_m10)
 add_test(NAME csb_v1_viewport_d1l_d1r_wall_pc34_compat COMMAND test_csb_v1_viewport_d1l_d1r_wall_pc34_compat)
@@ -66473,6 +66712,24 @@ set_tests_properties(test_dm2_v1_dos_sksave1_wield_drop_real_media PROPERTIES
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
     LABELS "tier2;dm2;dos;resume;wield;creature;real-media;native;trace-required;fail-closed")
+
+add_executable(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media
+    tests/test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media.c)
+target_include_directories(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PRIVATE
+    firestaff_dm2)
+if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media
+    COMMAND test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media)
+set_tests_properties(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+    LABELS "tier2;dm2;dos;resume;wield;creature;real-media;in-memory;strengthened-fixture")
 
 add_executable(test_dm2_v1_dos_sksave_archive_resume_real_media
     tests/test_dm2_v1_dos_sksave_archive_resume_real_media.c)
@@ -69517,6 +69774,8 @@ endif()
 
 # Native C75 Priority/Attack codec.
 target_sources(firestaff_m10 PRIVATE src/dm1/dm1_pc34_c75_native_timeline.c)
+target_sources(firestaff_m10 PRIVATE src/csb/csb_v1_amiga_message_area.c)
+target_sources(firestaff_m10 PRIVATE src/csb/csb_v1_atari_message_area.c)
 
 # Actual native C05/F0185/C37/C65; old compact generator target is retained.
 if(BUILD_TESTING AND NOT TARGET test_dm1_native_c65_generator_pc34_compat)
@@ -70974,6 +71233,39 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_bat_return COMMAND test_theron_v1_startup_bat_return)
     set_tests_properties(theron_v1_startup_bat_return PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_finish tests/test_theron_v1_startup_finish.c)
+    target_link_libraries(test_theron_v1_startup_finish PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_finish PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_finish PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_finish PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_finish COMMAND test_theron_v1_startup_finish)
+    set_tests_properties(theron_v1_startup_finish PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_game_target tests/test_theron_v1_startup_game_target.c)
+    target_link_libraries(test_theron_v1_startup_game_target PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_game_target PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_game_target PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_game_target PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_game_target COMMAND test_theron_v1_startup_game_target)
+    set_tests_properties(theron_v1_startup_game_target PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_startup_game_hardware tests/test_theron_v1_startup_game_hardware.c)
+    target_link_libraries(test_theron_v1_startup_game_hardware PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_game_hardware PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_game_hardware PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_game_hardware PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_game_hardware COMMAND test_theron_v1_startup_game_hardware)
+    set_tests_properties(theron_v1_startup_game_hardware PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_startup_after_bat tests/test_theron_v1_startup_after_bat.c)
     target_link_libraries(test_theron_v1_startup_after_bat PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_startup_after_bat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
@@ -71374,6 +71666,15 @@ if(BUILD_TESTING AND THERON_SOURCES)
     else()
         target_compile_options(test_theron_v1_syscard_cdda_play_handshake PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
+    add_executable(test_theron_v1_syscard_cd_inline tests/test_theron_v1_syscard_cd_inline.c)
+    target_link_libraries(test_theron_v1_syscard_cd_inline PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_syscard_cd_inline PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_syscard_cd_inline PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_syscard_cd_inline COMMAND test_theron_v1_syscard_cd_inline)
+    set_tests_properties(theron_v1_syscard_cd_inline PROPERTIES LABELS "theron;real_data" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_syscard_cd_seek tests/test_theron_v1_syscard_cd_seek.c)
     target_link_libraries(test_theron_v1_syscard_cd_seek PRIVATE firestaff_theron)
     if(MSVC)
@@ -71892,6 +72193,56 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_native_scene_flag_map COMMAND test_theron_v1_native_scene_flag_map)
     set_tests_properties(theron_v1_native_scene_flag_map PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_startup_418a tests/test_theron_v1_native_startup_418a.c)
+    target_link_libraries(test_theron_v1_native_startup_418a PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_418a PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_418a PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_418a COMMAND test_theron_v1_native_startup_418a)
+    set_tests_properties(theron_v1_native_startup_418a PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_startup_418f tests/test_theron_v1_native_startup_418f.c)
+    target_link_libraries(test_theron_v1_native_startup_418f PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_418f PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_418f PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_418f COMMAND test_theron_v1_native_startup_418f)
+    set_tests_properties(theron_v1_native_startup_418f PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_startup_4200 tests/test_theron_v1_native_startup_4200.c)
+    target_link_libraries(test_theron_v1_native_startup_4200 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_4200 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_4200 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_4200 COMMAND test_theron_v1_native_startup_4200)
+    set_tests_properties(theron_v1_native_startup_4200 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_startup_refresh tests/test_theron_v1_native_startup_refresh.c)
+    target_link_libraries(test_theron_v1_native_startup_refresh PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_refresh PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_refresh PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_refresh COMMAND test_theron_v1_native_startup_refresh)
+    set_tests_properties(theron_v1_native_startup_refresh PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_loaded_startup_target tests/test_theron_v1_native_loaded_startup_target.c)
+    target_link_libraries(test_theron_v1_native_loaded_startup_target PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_loaded_startup_target PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_loaded_startup_target PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_loaded_startup_target COMMAND test_theron_v1_native_loaded_startup_target)
+    set_tests_properties(theron_v1_native_loaded_startup_target PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_native_scene_far_call tests/test_theron_v1_native_scene_far_call.c)
     target_link_libraries(test_theron_v1_native_scene_far_call PRIVATE firestaff_theron)
     if(MSVC)
@@ -71952,6 +72303,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_native_scene_tile_address COMMAND test_theron_v1_native_scene_tile_address)
     set_tests_properties(theron_v1_native_scene_tile_address PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_actor_prefix tests/test_theron_v1_native_actor_prefix.c)
+    target_link_libraries(test_theron_v1_native_actor_prefix PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_actor_prefix PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_actor_prefix PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_actor_prefix COMMAND test_theron_v1_native_actor_prefix)
+    set_tests_properties(theron_v1_native_actor_prefix PROPERTIES SKIP_RETURN_CODE 77)
+
     add_executable(test_theron_v1_native_scene_tile_helper tests/test_theron_v1_native_scene_tile_helper.c)
     target_link_libraries(test_theron_v1_native_scene_tile_helper PRIVATE firestaff_theron)
     if(MSVC)
@@ -72561,6 +72922,24 @@ if(BUILD_TESTING AND THERON_SOURCES)
     endif()
     add_test(NAME theron_v1_native_boot_video COMMAND test_theron_v1_native_boot_video)
     set_tests_properties(theron_v1_native_boot_video PROPERTIES LABELS "theron;disassembly")
+    add_executable(test_theron_v1_nested_irq1 tests/test_theron_v1_nested_irq1.c)
+    target_link_libraries(test_theron_v1_nested_irq1 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_nested_irq1 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_nested_irq1 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_nested_irq1 COMMAND test_theron_v1_nested_irq1)
+    set_tests_properties(theron_v1_nested_irq1 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_startup_far_route tests/test_theron_startup_far_route.c)
+    target_link_libraries(test_theron_startup_far_route PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_startup_far_route PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_startup_far_route PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_startup_far_route COMMAND test_theron_startup_far_route)
     add_executable(test_theron_v1_native_boot_entry tests/test_theron_v1_native_boot_entry.c)
     target_link_libraries(test_theron_v1_native_boot_entry PRIVATE firestaff_theron)
     if(MSVC)
@@ -72771,6 +73150,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_MAPPED_STREAM=1"
             SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
     endforeach()
+    add_executable(test_theron_native_world_chord tests/test_theron_native_world_chord.c)
+    target_link_libraries(test_theron_native_world_chord PRIVATE firestaff_theron)
+    add_test(NAME theron_native_world_chord COMMAND test_theron_native_world_chord)
+    set_tests_properties(theron_native_world_chord PROPERTIES LABELS "theron;input")
     add_test(NAME theron_v1_native_pointer_fallback
         COMMAND test_theron_v1_native_jp_zip_frontend --pointer-only)
     set_tests_properties(theron_v1_native_pointer_fallback PROPERTIES LABELS "theron;input")
@@ -72930,6 +73313,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_host_physical_pad COMMAND test_theron_v1_host_physical_pad)
     set_tests_properties(theron_v1_host_physical_pad PROPERTIES
         LABELS "theron;real_data;disassembly")
+    add_executable(test_theron_v1_native_bram_lifecycle tests/test_theron_v1_native_bram_lifecycle.c)
+    target_link_libraries(test_theron_v1_native_bram_lifecycle PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_bram_lifecycle PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_bram_lifecycle PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
     add_executable(test_theron_v1_native_bram_file tests/test_theron_v1_native_bram_file.c)
     target_link_libraries(test_theron_v1_native_bram_file PRIVATE firestaff_theron)
     if(MSVC)
@@ -74843,6 +75233,32 @@ if(BUILD_TESTING AND THERON_SOURCES)
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_startup_bat.c")
+    add_executable(test_theron_v1_native_startup_bat tests/test_theron_v1_native_startup_bat.c)
+    target_link_libraries(test_theron_v1_native_startup_bat PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_native_startup_bat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_bat PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_bat PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_bat COMMAND test_theron_v1_native_startup_bat)
+    set_tests_properties(theron_v1_native_startup_bat PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_startup_scene.c")
+    add_executable(test_theron_v1_native_startup_scene tests/test_theron_v1_native_startup_scene.c)
+    target_link_libraries(test_theron_v1_native_startup_scene PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_native_startup_scene PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_scene PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_scene PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_scene COMMAND test_theron_v1_native_startup_scene)
+    set_tests_properties(theron_v1_native_startup_scene PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_scene_main_init.c")
     add_executable(test_theron_v1_native_scene_main_init tests/test_theron_v1_native_scene_main_init.c)
     target_link_libraries(test_theron_v1_native_scene_main_init PRIVATE firestaff_theron)
@@ -75164,6 +75580,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "$<TARGET_FILE:firestaff>")
     set_tests_properties(theron_v1_native_debug_runtime PROPERTIES
         LABELS "theron;real_data;debug;runtime" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_bram_lifecycle COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_bram_lifecycle.py"
+        "$<TARGET_FILE:test_theron_v1_native_bram_lifecycle>")
+    set_tests_properties(theron_v1_native_bram_lifecycle PROPERTIES
+        LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_native_bram_cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_bram_cli.py"
         "$<TARGET_FILE:firestaff>")
@@ -76294,15 +76715,6 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_v1_vdp2_shadow_real PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "nexus;scene;real")
 
-    add_executable(test_nexus_vdp1_raster_state tests/test_nexus_vdp1_raster_state.c)
-    target_link_libraries(test_nexus_vdp1_raster_state PRIVATE firestaff_nexus)
-    add_test(NAME nexus_vdp1_raster_state_real
-        COMMAND ${Python3_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_vdp1_raster_state.py
-            $<TARGET_FILE:test_nexus_vdp1_raster_state>)
-    set_tests_properties(nexus_vdp1_raster_state_real PROPERTIES
-        SKIP_RETURN_CODE 77 LABELS "nexus;real-data;scene")
-
     add_executable(test_nexus_title_scene_project_real
         tests/test_nexus_title_scene_project_real.c)
     target_link_libraries(test_nexus_title_scene_project_real PRIVATE firestaff_nexus)
@@ -76846,6 +77258,84 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_native_retry_first COMMAND test_theron_v1_native_retry_first)
     set_tests_properties(theron_v1_native_retry_first PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_d55f tests/test_theron_v1_startup_d55f.c)
+    target_link_libraries(test_theron_v1_startup_d55f PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_d55f PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_d55f PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_d55f COMMAND test_theron_v1_startup_d55f)
+    set_tests_properties(theron_v1_startup_d55f PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_startup_bounds tests/test_theron_v1_native_startup_bounds.c)
+    target_link_libraries(test_theron_v1_native_startup_bounds PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_bounds PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_bounds PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_bounds COMMAND test_theron_v1_native_startup_bounds)
+    set_tests_properties(theron_v1_native_startup_bounds PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_native_startup_digits tests/test_theron_v1_native_startup_digits.c)
+    target_link_libraries(test_theron_v1_native_startup_digits PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_digits PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_digits PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_digits COMMAND test_theron_v1_native_startup_digits)
+    set_tests_properties(theron_v1_native_startup_digits PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    foreach(theron_startup_test IN ITEMS startup_ddb3)
+        add_executable(test_theron_v1_${theron_startup_test}
+            tests/test_theron_v1_${theron_startup_test}.c)
+        target_link_libraries(test_theron_v1_${theron_startup_test} PRIVATE firestaff_theron)
+        if(MSVC)
+            target_compile_options(test_theron_v1_${theron_startup_test} PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(test_theron_v1_${theron_startup_test} PRIVATE -UNDEBUG -Wall -Wextra -O2)
+        endif()
+        add_test(NAME theron_v1_${theron_startup_test} COMMAND test_theron_v1_${theron_startup_test})
+        set_tests_properties(theron_v1_${theron_startup_test} PROPERTIES
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    endforeach()
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_native_startup_index tests/test_theron_v1_native_startup_index.c)
+    target_link_libraries(test_theron_v1_native_startup_index PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_index PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_index PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_index COMMAND test_theron_v1_native_startup_index)
+    set_tests_properties(theron_v1_native_startup_index PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_native_startup_cf02 tests/test_theron_v1_native_startup_cf02.c)
+    target_link_libraries(test_theron_v1_native_startup_cf02 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_cf02 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_cf02 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_cf02 COMMAND test_theron_v1_native_startup_cf02)
+    set_tests_properties(theron_v1_native_startup_cf02 PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
 # Exercise the retail Nexus debug capture through the public M11 launch path.

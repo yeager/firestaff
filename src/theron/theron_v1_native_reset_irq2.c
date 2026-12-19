@@ -272,6 +272,16 @@ static int live_clock_drain(TheronV1HostAudioClockBridge *a,
 }
 /* Optional bound System Card ROM must agree with the source instructions
  * owned here. Runtime execution does not require an external ROM image. */
+/* TSB uses the original memory byte for N/V and the OR result for Z,
+ * matching PCE Fast huc6280.cpp TSB. */
+static bool live_tsb(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t a)
+{
+    uint8_t v;
+    if (!theron_v1_scene_cold_bus_read(b,a,&v) ||
+        !theron_v1_scene_cold_bus_write(b,a,(uint8_t)(v|c->a))) return false;
+    c->p=(uint8_t)((c->p&~0xc2u)|(v&0xc0u)|((v|c->a) ? 0u : 2u));
+    return true;
+}
 static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
 {
     static const uint8_t prefix[]={0x8f,0xf5,0xfa,0x48,0xda,0x5a,0x44,0x04,
@@ -313,6 +323,17 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
     };
     static const uint8_t end[]={0x4f,0xf2,0x12};
     static const uint8_t sub[]={0x3f,0xf2,0x21};
+    /* $F5F5 subchannel callback and its three small helpers. */
+    static const uint8_t callback[]={
+        0xae,0xa8,0x22,0xac,0xa9,0x22,0x20,0x29,0xf7,0x20,0xff,0xf6,
+        0xae,0xa6,0x22,0xac,0xa7,0x22,0x20,0x29,0xf7,0x20,0x1e,0xf7,
+        0xad,0xaa,0x22,0x8d,0x0e,0x18,0xa9,0x08,0x0c,0x02,0x18,
+        0xa9,0x60,0x8d,0x0d,0x18,0x62,0x60};
+    static const uint8_t callback_helpers[]={
+        0xa9,0x08,0x0c,0x0d,0x18,0xad,0x0a,0x18,0xa9,0x05,0x3a,0xd0,0xfd,
+        0xa9,0x08,0x80,0x15,0xa9,0x03,0x0c,0x0d,0x18,0xa9,0x01,0x1c,
+        0x0d,0x18,0xa9,0x02,0x80,0x07,0xa9,0x10,0x0c,0x0d,0x18,
+        0xa9,0x10,0x1c,0x0d,0x18,0x60,0x8e,0x08,0x18,0x8c,0x09,0x18,0x60};
     const uint8_t *rom=b->storage.system_rom;
     if (!rom) return true;
     return b->storage.rom_size>=0x2000u &&
@@ -326,7 +347,9 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
         !memcmp(rom+0x830,ad_sub,sizeof ad_sub) &&
         !memcmp(rom+0x135a,ad_ack,sizeof ad_ack) &&
         !memcmp(rom+0x82d,end,sizeof end) &&
-        !memcmp(rom+0x842,sub,sizeof sub) && rom[0x866]==0x60;
+        !memcmp(rom+0x842,sub,sizeof sub) && rom[0x866]==0x60 &&
+        !memcmp(rom+0x15f5,callback,sizeof callback) &&
+        !memcmp(rom+0x16ff,callback_helpers,sizeof callback_helpers);
 }
 bool theron_v1_native_irq2_enter_live(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,TheronV1HostAudioClockBridge *a,TheronV1CpuClockSpeed speed,
@@ -575,7 +598,69 @@ int theron_v1_native_irq2_step_live(TheronV1SceneColdMappedBus *b,
     case 0xe863:
         if (!live_push(b,&c,0xe8) || !live_push(b,&c,0x65)) return -1;
         c.pc=0xf5f5; n=7; break;
-    case 0xf5f5: return 2; /* subchannel callback */
+    /* $F5F5 reads the BIOS parameters, sets the two ADPCM addresses,
+     * strobes the controller and restores the IRQ2 caller. Each operation
+     * is timed on the live bus, including the dummy $180A read. */
+    case 0xf5f5:
+        if (!R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+            !R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
+            lo!=0x65 || hi!=0xe8 || !R(0x22a8,&c.x)) return -1;
+        live_nz(&c,c.x); c.pc+=3; n=5; break;
+    case 0xf5f8:
+        if (!R(0x22a9,&c.y)) return -1;
+        live_nz(&c,c.y); c.pc+=3; n=5; break;
+    case 0xf5fb: case 0xf5fe: case 0xf607: case 0xf60a: {
+        uint16_t ret=c.pc==0xf5fb ? 0xf5fd : c.pc==0xf5fe ? 0xf600 :
+            c.pc==0xf607 ? 0xf609 : 0xf60c;
+        uint16_t dst=c.pc==0xf5fe ? 0xf6ff : c.pc==0xf60a ? 0xf71e : 0xf729;
+        if (!live_push(b,&c,(uint8_t)(ret>>8)) || !live_push(b,&c,(uint8_t)ret))
+            return -1;
+        c.pc=dst; n=7; break;
+    }
+    case 0xf601:
+        if (!R(0x22a6,&c.x)) return -1;
+        live_nz(&c,c.x); c.pc+=3; n=5; break;
+    case 0xf604:
+        if (!R(0x22a7,&c.y)) return -1;
+        live_nz(&c,c.y); c.pc+=3; n=5; break;
+    case 0xf60d:
+        if (!R(0x22aa,&c.a)) return -1;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xf610: case 0xf61a: case 0xf72c: {
+        uint16_t addr=c.pc==0xf610 ? 0x180e : c.pc==0xf61a ? 0x180d : 0x1809;
+        if (!W(addr,c.pc==0xf72c ? c.y : c.a)) return -1;
+        c.pc+=3; n=5; break;
+    }
+    case 0xf613: c.a=8; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xf615: if (!live_tsb(b,&c,0x1802)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xf618: c.a=0x60; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xf61d: c.a=0; ++c.pc; n=2; break; /* CLA leaves P unchanged */
+    case 0xf6ff: case 0xf707: case 0xf70c: case 0xf71e: case 0xf723:
+        c.a=c.pc==0xf707 ? 5 : c.pc==0xf71e || c.pc==0xf723 ? 0x10 : 8;
+        live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xf701: case 0xf720:
+        if (!live_tsb(b,&c,0x180d)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xf704:
+        if (!R(0x180a,&c.a)) return -1;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xf709: --c.a; live_nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xf70a: c.pc=(c.p&2u) ? 0xf70c : 0xf709; n=(c.p&2u) ? 2 : 4; break;
+    case 0xf70e: c.pc=0xf725; n=4; break;
+    case 0xf725: if (!live_trb(b,&c,0x180d)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xf729:
+        if (!W(0x1808,c.x)) return -1;
+        c.pc+=3; n=5; break;
+    case 0xf72f: case 0xf728: case 0xf61e: {
+        if (!live_pull(b,&c,&lo) || !live_pull(b,&c,&hi)) return -1;
+        uint16_t raw=(uint16_t)(lo|((uint16_t)hi<<8));
+        if ((c.pc==0xf72f && raw!=0xf5fd && raw!=0xf609) ||
+            (c.pc==0xf728 && raw!=0xf60c && raw!=0xf600) ||
+            (c.pc==0xf61e && raw!=0xe865)) return -1;
+        c.pc=(uint16_t)(raw+1u); n=7; break;
+    }
     case 0xe7b6: c.a=0x40; live_nz(&c,c.a); c.pc+=2; n=2; break;
     case 0xe7b8: if (!live_trb(b,&c,0x1802)) return -1;
         c.pc+=3; n=7; break;

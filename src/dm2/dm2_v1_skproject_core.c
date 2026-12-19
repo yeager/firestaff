@@ -27443,7 +27443,9 @@ int dm2_v1_skproject_query_cls2_from_record(
             { uint16_t w1 = pools && pools->source_words_big_endian
                     ? (uint16_t)(((uint16_t)rec[2] << 8) | rec[3])
                     : (uint16_t)rec[2] | ((uint16_t)rec[3] << 8);
-              uint8_t cls2 = (uint8_t)((w1 * 2) >> 9);
+              /* SKULLWIN/c_record.cpp:253-259 shifts the low 16-bit word;
+               * DB8's high flag must not enter the item class. */
+              uint8_t cls2 = (uint8_t)((w1 >> 8) & 0x7fu);
               out_receipt->valid = 1; out_receipt->cls2 = cls2;
               if (out_cls2) { *out_cls2 = cls2; } return 1; }
 
@@ -27452,9 +27454,10 @@ int dm2_v1_skproject_query_cls2_from_record(
             { uint16_t w2 = pools && pools->source_words_big_endian
                     ? (uint16_t)(((uint16_t)rec[4] << 8) | rec[5])
                     : (uint16_t)rec[4] | ((uint16_t)rec[5] << 8);
-              uint8_t hi = (uint8_t)((w2 << 13) >> 14);
-              hi = (uint8_t)(8 * hi);
-              hi = (uint8_t)(hi & 0xff);
+              /* SKULLWIN/c_record.cpp:263-271 keeps only the low 16 bits
+               * after shifting W4 left; DB9 flags above bit 2 are not
+               * part of this class field. */
+              uint8_t hi = (uint8_t)(8u * ((w2 >> 1) & 3u));
               uint8_t lo = (uint8_t)(w2 >> 13);
               uint8_t cls2 = lo | hi;
               out_receipt->valid = 1; out_receipt->cls2 = cls2;

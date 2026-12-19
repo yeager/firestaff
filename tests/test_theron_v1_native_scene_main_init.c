@@ -226,6 +226,9 @@ static void check_nested_c141(const uint8_t *media,size_t size,const char *md5,b
             !=THERON_MAIN_INIT_INVALID);
     assert(cpu.pc==0xc7a6 && cpu.sp==0xed && ram[0x5f]==0x5a &&
         ram[0x5d]==0x12 && ram[0x5e]==0x34);
+    /* A previous far call has patched the JSR operand in the live wrapper. */
+    cd[(source.wrapper_pc&8191u)+0x43u]=0x99;
+    cd[(source.wrapper_pc&8191u)+0x44u]=0xdd;
     /* Both visibility far calls preserve the outer wrapper's bank.
      * Return from the target is supplied explicitly for this wrapper test. */
     for (unsigned route=0;route<2;route++) {
@@ -458,6 +461,28 @@ static void test(const char *path,const char *md5,bool jp)
     }
     cd[0x11f]^=1; cpu.pc=0x411f; state=(TheronV1NativeMainInit){0};
     assert(theron_v1_native_main_init_step(&s,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_INVALID);
+    /* The far wrapper returns through the adjusted inline descriptor.
+     * Direct scene-main callers must yield ownership to the timed caller.
+     * Ordinary and nested wrapper returns remain under main-init. */
+    {
+        const uint16_t callers[]={0x5d8a,0x5d8c,0x407f,0x4089,0x4125,0x418f};
+        bus.mpr[2]=0x68; bus.mpr[6]=0x69;
+        for(unsigned i=0;i<sizeof callers/sizeof callers[0];i++) {
+            uint16_t raw=(uint16_t)(callers[i]-1u);
+            ram[0x1fc]=(uint8_t)raw; ram[0x1fd]=(uint8_t)(raw>>8);
+            cpu=(TheronV1ColdCpu){.pc=(uint16_t)(s.wrapper_pc+76u),.sp=0xfb};
+            state=(TheronV1NativeMainInit){.active=true,.saved_mpr=0x69,.startup=i==5u};
+            TheronV1NativeMainInitResult r=theron_v1_native_main_init_step(
+                &s,&state,&bus,&cpu,&cycles);
+            assert(r==(i<4u || i==5u ? THERON_MAIN_INIT_RETURN : THERON_MAIN_INIT_STEP));
+            assert(cpu.pc==callers[i] && cpu.sp==0xfd && cycles==7 && !state.active);
+        }
+        ram[0x1fc]=0x89; ram[0x1fd]=0x5d;
+        cpu=(TheronV1ColdCpu){.pc=(uint16_t)(s.wrapper_pc+76u),.sp=0xfb};
+        state=(TheronV1NativeMainInit){.active=true,.inner=true,.saved_mpr=0x69};
+        assert(theron_v1_native_main_init_step(&s,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+        assert(cpu.pc==0x5d8a && state.active && !state.inner);
+    }
     free(ram); free(cd); printf("PASS %s main init\n",jp?"JP":"US");
 }
 int main(void)

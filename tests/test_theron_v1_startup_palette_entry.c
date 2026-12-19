@@ -187,6 +187,9 @@ static void check(const char *path,const char *md5,bool jp)
     assert(memory[0x2100u|((sp+3u)&255u)]==0x6a);
     assert(memory[0x2100u|((sp+4u)&255u)]==(jp?0xe2:0xe5));
     assert(memory[0x2100u|((sp+5u)&255u)]==0x41);
+    /* The enclosing $4190 caller's raw return follows the far frame. */
+    memory[0x2100u|((sp+6u)&255u)]=0x3f;
+    memory[0x2100u|((sp+7u)&255u)]=0x40;
     TheronV1StartupClear clearing={0};
     write_count=0;
     memory[0xd604]^=1;

@@ -18,6 +18,36 @@ static void check_presented_point(void)
     assert(!theron_v1_host_pointer_presented_point(0,0,320,200,NULL,&y));
 }
 
+/* Compare with every representable coordinate, using the same floor
+ * reconstruction as the presenter-to-pad adapter. Include wide rasters,
+ * clipped projections and the lower/right edges. */
+static void check_unproject_round_trip(void)
+{
+    static const int sizes[][2]={{256,224},{320,200},{341,232},{512,240}};
+    for (unsigned i=0;i<sizeof sizes/sizeof sizes[0];++i) {
+        int w=sizes[i][0],h=sizes[i][1];
+        for (int x=0;x<320;++x) for (int y=0;y<200;++y) {
+            int nx,ny, ax=x*w/320-7,ay=y*h/200-11;
+            if (ax<0 || ay<0 || ax>=w || ay>=h) continue;
+            assert(theron_v1_host_pointer_unproject(x,y,w,h,7,11,w,h,&nx,&ny));
+            assert(nx>=0 && nx<320 && ny>=0 && ny<200);
+            int dx=nx*w/320-ax,dy=ny*h/200-ay;
+            if (dx<0) dx=-dx;
+            if (dy<0) dy=-dy;
+            for (int n=0;n<320;++n) {
+                int d=n*w/320-ax;
+                if (d<0) d=-d;
+                assert(dx<=d);
+            }
+            for (int n=0;n<200;++n) {
+                int d=n*h/200-ay;
+                if (d<0) d=-d;
+                assert(dy<=d);
+            }
+        }
+    }
+}
+
 static void check_cursor(void)
 {
     uint8_t ram[8192]={0};
@@ -123,6 +153,28 @@ static void check_bounds(void)
     }
 }
 
+static void check_world_second_button(void)
+{
+    uint8_t down=THERON_PAD_II;
+    assert(theron_v1_host_pointer_world_make(down,THERON_PAD_II,
+        THERON_PAD_I|THERON_PAD_II,true)==THERON_PAD_I);
+    assert(!theron_v1_host_pointer_world_make(down,THERON_PAD_II,
+        THERON_PAD_I|THERON_PAD_II,false));
+    assert(!theron_v1_host_pointer_world_make(down,THERON_PAD_I|THERON_PAD_II,
+        THERON_PAD_I|THERON_PAD_II,true));
+    /* Only the button nibble acknowledges the second make. */
+    assert(theron_v1_host_pointer_world_buttons(down,THERON_PAD_I|THERON_PAD_II,
+        THERON_PAD_I,false)==THERON_PAD_II);
+    down=theron_v1_host_pointer_world_buttons(down,THERON_PAD_I|THERON_PAD_II,
+        THERON_PAD_I,true);
+    assert(down==(THERON_PAD_I|THERON_PAD_II));
+    assert(theron_v1_host_pointer_world_buttons(down,THERON_PAD_I,0,false)==
+        THERON_PAD_I);
+    TheronV1SceneSpriteIrq sprites={0};
+    TheronV1SceneJoypadIrq pad={.last_291d=THERON_PAD_II,.input_28b8=down};
+    assert(theron_v1_scene_joypad_post(&pad,&sprites)==THERON_JOYPAD_CALL_CC4D);
+}
+
 static void check_world_button_hold(void)
 {
     uint8_t down=theron_v1_host_pointer_world_buttons(0,THERON_PAD_I,
@@ -150,8 +202,9 @@ static void check_world_button_hold(void)
 
 int main(void)
 {
+    check_world_second_button();
     check_world_button_hold();
-    check_presented_point(); check_cursor(); check_controls(); check_bounds();
+    check_presented_point(); check_unproject_round_trip(); check_cursor(); check_controls(); check_bounds();
     puts("PASS: bounded Theron host pointer to physical pad");
     return 0;
 }

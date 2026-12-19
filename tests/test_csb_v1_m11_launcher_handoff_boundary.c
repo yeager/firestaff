@@ -8215,6 +8215,122 @@ static void expect_atari_native_pressed_eye(M11_GameViewState *view)
     view->dm1EyeLookingIcon = old_eye_icon;
 }
 
+/* C015 is a bottom-left anchor within the C014 message container.
+ * COORD.C F0635/F0638 resolves its 27px height from the parent. */
+static void expect_amiga_native_message_layout(const M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)view->csbBootProfile;
+    const uint8_t *graphics = profile ? profile->media_graphics_bytes : NULL;
+    size_t graphics_size = profile ? profile->media_graphics_size : 0;
+    uint8_t *owned = NULL;
+    CSB_V1_AmigaGraphicsItem font;
+    int bound = 0;
+    if (profile && !graphics && asset_read_path_alloc(profile->graphics_path,
+                                                      &owned, &graphics_size))
+        graphics = owned;
+    if (profile && graphics &&
+        csb_v1_amiga_graphics_item(graphics, graphics_size, 695u, &font) &&
+        font.compressedByteCount == 768u && font.decompressedByteCount == 768u &&
+        (size_t)font.dataOffset <= graphics_size &&
+        768u <= graphics_size - (size_t)font.dataOffset) {
+        bound = profile->runtime.csb_party_text_rows_receipt.amiga_bound &&
+            memcmp(profile->runtime.csb_amiga_message_font,
+                   graphics + font.dataOffset, 768u) == 0;
+    }
+    free(owned);
+    expect_true(bound, "Amiga C015 owns the selected original M653 font");
+    uint16_t type, parent;
+    int16_t x, y;
+    const uint8_t *layout = view->csbAmigaLayout696;
+    size_t size = view->csbAmigaLayout696Size;
+    int container = amiga_layout_record(layout, size, 14u, &type, &parent, &x, &y) &&
+        type == 9u && parent == 2u && x == 320 && y == 27;
+    expect_true(container, "Amiga C014 defines the native message container");
+    int anchor = amiga_layout_record(layout, size, 15u, &type, &parent, &x, &y) &&
+        type == 4u && parent == 14u && x == 0 && y == 199;
+    expect_true(anchor && container && y - 27 + 1 == 173 &&
+                    (y - 27 + 1) + 6 - 1 - 1 - 4 == 173 &&
+                    (y - 27 + 1) + 6 - 1 - 4 == 174,
+                "Amiga F0046 direct and staged glyphs have distinct origins");
+}
+
+/* COMMAND.C C147 clears G0296, prints C006, and calls F0097(C2).
+ * The previous palette-switching mode survives both dungeon and inventory
+ * freezes. Check the actual font raster and encoded palette bank. */
+static void expect_amiga_native_frozen_page(M11_GameViewState *view,
+                                           const char *edition)
+{
+    CSB_V1_BootProfile *profile;
+    const char *text = "GAME FROZEN";
+    unsigned char frame[320 * 200], replay[320 * 200];
+    int x, y, level, opened = 0;
+    (void)edition;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !view->originalFontAvailable || view->csbGameFrozen ||
+        view->inventoryPanelActive ||
+        M11_Font_ResolvedGraphicIndex(&view->originalFont) != 695) {
+        expect_true(0, "Amiga C147 has a native font and active dungeon");
+        return;
+    }
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
+        text = csb_v1_runtime_language_text_c700(&profile->runtime, 20u);
+    if (!text || !csb_v1_media720_f0379_rest_text_origin(
+            view->csbAmigaLayout696, view->csbAmigaLayout696Size, 1,
+            strlen(text), &x, &y)) {
+        expect_true(0, "Amiga C147 has a native C006 text origin");
+        return;
+    }
+    level = M11_GameView_GetDungeonPaletteIndex(view);
+    if (level < 0) level = 0;
+    if (level > 5) level = 5;
+    for (int inventory = 0; inventory < 2; ++inventory) {
+        int bad = 0, ink = 0;
+        if (inventory) {
+            opened = M11_GameView_ToggleInventoryPanel(view);
+            if (!opened) {
+                expect_true(0, "Amiga C147 can open the native inventory");
+                break;
+            }
+        }
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        memset(frame, 0xee, sizeof(frame));
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int py = 0; py < 136; ++py) {
+            for (int px = 0; px < 224; ++px) {
+                unsigned char expected = 0;
+                if (py >= y && py < y + 6 && px >= x &&
+                    px < x + (int)strlen(text) * 6) {
+                    int col = px - x;
+                    int ch = (unsigned char)text[col / 6];
+                    if (M11_Font_GetPixel(&view->originalFont,
+                            ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col % 6,
+                            py - y)) {
+                        expected = 4;
+                        ++ink;
+                    }
+                }
+                expected |= (unsigned char)((inventory ? 0 : level + 1) << 4);
+                if (frame[(py + 33) * 320 + px] != expected) ++bad;
+            }
+        }
+        expect_true(view->csbGameFrozen && !!view->inventoryPanelActive == inventory &&
+                    ink > 0 && bad == 0,
+            inventory ? "Amiga frozen inventory retains its palette and C006 raster" :
+                        "Amiga frozen dungeon retains its palette and C006 raster");
+        memset(replay, 0xee, sizeof(replay));
+        M11_GameView_Draw(view, replay, 320, 200);
+        expect_true(memcmp(frame, replay, sizeof(frame)) == 0,
+                    "Amiga frozen page survives a host repaint");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        M11_GameView_Draw(view, replay, 320, 200);
+        expect_true(!view->csbGameFrozen && !!view->inventoryPanelActive == inventory &&
+                    memcmp(frame, replay, sizeof(frame)) != 0,
+                    "Amiga unfreeze restores the prior viewport mode");
+        if (inventory) (void)M11_GameView_ToggleInventoryPanel(view);
+    }
+}
+
 /* COMMAND.C C147 prints at viewport (81,69); TEXT.C F0040
  * starts four pixels above the baseline. Check the original font raster,
  * black viewport, and replay of the frozen page on a host repaint. */
@@ -9046,25 +9162,25 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             (85 + y >= 116 && 85 + y <= 127)) continue; /* F0342/F0335 text. */
                         if (c != 8u) {
                             ++material_count;
-                            material_bad += frame[(85 + y) * 320 + 128 + x] != c;
+                            material_bad += frame[(85 + y) * 320 + 80 + x] != c;
                         }
                     }
                 for (int y = 0; y < 27; ++y)
                     for (int x = 0; x < 32; ++x) {
                         unsigned char c = circle->pixels[y * 32 + x];
-                        if (86 + y >= 97 && 86 + y <= 102 && 153 + x >= 182) continue;
-                        if (153 + x >= 159 && 153 + x < 175 &&
+                        if (86 + y >= 97 && 86 + y <= 102 && 105 + x >= 134) continue;
+                        if (105 + x >= 111 && 105 + x < 127 &&
                             86 + y >= 92 && 86 + y < 108) continue;
                         if (c != 12u) {
                             ++material_count;
-                            material_bad += frame[(86 + y) * 320 + 153 + x] != c;
+                            material_bad += frame[(86 + y) * 320 + 105 + x] != c;
                         }
                     }
                 for (int y = 0; y < 16; ++y)
                     for (int x = 0; x < 16; ++x) {
 
                         ++material_count;
-                        material_bad += frame[(92 + y) * 320 + 159 + x] !=
+                        material_bad += frame[(92 + y) * 320 + 111 + x] !=
                             atlas->pixels[(material.source_y + y) * atlas->width + material.source_x + x];
                     }
             }
@@ -9080,7 +9196,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                         unsigned char c = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)expected_text[i] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + x, y) ? 13u : 12u;
-                        weight_bad += frame[(116 + y) * 320 + 156 + i * 6 + x] != c;
+                        weight_bad += frame[(116 + y) * 320 + 108 + i * 6 + x] != c;
                     }
         }
         if (M11_Font_IsLoaded(&view->originalFont) && name[0]) {
@@ -9090,11 +9206,11 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                         (unsigned char)name[0] * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
                     ++glyph_count;
-                    glyph_bad += frame[(97 + y) * 320 + 182 + x] != expected;
+                    glyph_bad += frame[(97 + y) * 320 + 134 + x] != expected;
                     expected = M11_Font_GetPixel(&view->originalFont,
                         (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
-                    weight_bad += frame[(116 + y) * 320 + 156 + x] != expected;
+                    weight_bad += frame[(116 + y) * 320 + 108 + x] != expected;
                 }
         }
         asset = M11_AssetLoader_Load(&view->assetLoader, mode ? 19u : 18u);
@@ -9130,7 +9246,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                     expected = M11_Font_GetPixel(&view->originalFont,
                         (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
-                    weight_bad += frame[(130 + y) * 320 + 156 + x] != expected;
+                    weight_bad += frame[(130 + y) * 320 + 108 + x] != expected;
                 }
             record[3] = old;
         }
@@ -9163,13 +9279,13 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             first * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row)
                             ? 13u : 12u;
                         ++samples;
-                        torch_bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                        torch_bad += frame[(116 + row) * 320 + 108 + col] != expected;
                         if (!charged) {
                             expected = M11_Font_GetPixel(&view->originalFont,
                                 (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                             ++samples;
-                            torch_bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                            torch_bad += frame[(123 + row) * 320 + 108 + col] != expected;
                         }
                     }
             }
@@ -10146,7 +10262,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                 expect_true(view.csbState.startup_entrance_active &&
                                 view.csbAtariStTitleEntranceFadePhase ==
                                     M11_CSB_ST_FADE_IN &&
-                                view.csbAtariStTitleEntranceFadeStep == (int)(tick + 1u),
+                                view.csbAtariStTitleEntranceFadeStep == tick + 1u,
                             "Atari ST retains the entrance fade until its final VBlank");
             }
         }
@@ -10637,6 +10753,8 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     /* F0355 requires a recruited, living champion. */
     expect_amiga_c017_inventory_source_frame(
         &view, "A31M inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_native_message_layout(&view);
+    expect_amiga_native_frozen_page(&view, "A31M");
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
     expect_amiga_native_inventory_slots(&view);
@@ -10943,6 +11061,8 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     /* F0355 requires a recruited, living champion. */
     expect_amiga_c017_inventory_source_frame(
         &view, "A35M inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_native_message_layout(&view);
+    expect_amiga_native_frozen_page(&view, "A35M");
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
     expect_amiga_native_torch(&view, "A35M");
@@ -11108,6 +11228,8 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
     /* F0355 requires a recruited, living champion. */
     expect_amiga_c017_inventory_source_frame(
         &view, "A35E inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_native_message_layout(&view);
+    expect_amiga_native_frozen_page(&view, "A35E");
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
     expect_amiga_f0410_failure_feedback(&view);
@@ -11133,6 +11255,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     const CSB_V1_BootProfile *profile;
     char runtime_dir[M12_ASSET_DATA_DIR_CAPACITY];
     int version_index;
+    M12_LaunchIntent intent;
 
     if (!data_dir || !data_dir[0]) {
         expect_skip("FIRESTAFF_CSB_AMIGA31_EN_DATA_DIR not set");
@@ -11162,7 +11285,24 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     menu.selectedIndex = 1;
     menu.activatedIndex = 1;
     menu.launchRequested = 1;
+    /* AUTO resolves the first matched platform, even if a version row was
+     * assigned. A concrete edition selection also binds its architecture. */
+    menu.gameOptions[1].architectureIndex = M12_ARCH_AUTO;
     menu.gameOptions[1].versionIndex = version_index;
+    {
+        int auto_index = M12_AssetStatus_FindFirstMatchedVersionForArchitecture(
+            &menu.assetStatus, "csb", M12_ARCH_AUTO);
+        intent = M12_StartupMenu_GetLaunchIntent(&menu);
+        expect_true(auto_index >= 0 && intent.valid &&
+                        intent.options.versionIndex == auto_index,
+                    "CSB AUTO selects the first matched edition");
+    }
+    menu.gameOptions[1].architectureIndex = M12_ARCH_AMIGA;
+    intent = M12_StartupMenu_GetLaunchIntent(&menu);
+    expect_true(intent.valid && intent.versionId &&
+                    strcmp(intent.versionId, "amiga31-en") == 0 &&
+                    intent.options.versionIndex == version_index,
+                "A31E explicit Amiga selection owns the launch");
     menu.gameOptions[1].cheatsEnabled = 1;
     menu.gameOptions[1].gameSpeed = 0;
     M11_QolRuntime_SetSpeedMultiplier(200);
@@ -11233,6 +11373,8 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     /* F0355 requires a recruited, living champion. */
     expect_amiga_c017_inventory_source_frame(
         &view, "A31E inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_native_message_layout(&view);
+    expect_amiga_native_frozen_page(&view, "A31E");
     expect_amiga_f0399_rune_mana(&view);
     expect_amiga_spell_inventory_transition(&view);
     expect_amiga_inventory_pointer_transactions(&view);
@@ -11362,6 +11504,114 @@ static void expect_csb_dead_caster_clears_symbols(void)
     free(view);
 }
 
+/* CHAMDRAW.C F0292 draws opaque C008 for a dead champion, then
+ * F0650 prints only the name in C163. Unlike the living C159 clear,
+ * pixels beyond the name must retain the original C008 artwork. */
+static void run_real_fmtowns_dead_status_if_available(void)
+{
+    const char *root = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
+    if (!root || !root[0]) {
+        expect_skip("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR not set for C008");
+        return;
+    }
+    for (int japanese = 0; japanese < 2; ++japanese) {
+        M11_GameViewState *view = calloc(1, sizeof(*view));
+        M11_GameLaunchSpec spec;
+        CSB_V1_BootProfile *profile;
+        const M11_AssetSlot *dead;
+        unsigned char *frame = malloc(320u * 200u);
+        CSB_V1_Champion saved;
+        unsigned int tick;
+        int ok = 1, saved_count;
+        if (!view || !frame) {
+            expect_true(0, "F31 C008 fixture allocated");
+            free(frame); free(view); continue;
+        }
+        memset(&spec, 0, sizeof(spec));
+        spec.gameId = "csb";
+        spec.sourceId = "csb";
+        spec.title = "CHAOS STRIKES BACK";
+        spec.dataDir = root;
+        spec.verifiedAssetMd5 = japanese
+            ? "761d6fc588b31aeaaa9caf3725e111b9"
+            : "405b757038eea3c263e60f240854d6de";
+        spec.csbFmtownsJapanese = japanese;
+        spec.rendererBackend = M12_RENDERER_BACKEND_SOFTWARE;
+        spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+        spec.presentationWidth = 320;
+        spec.presentationHeight = 200;
+        M11_GameView_Init(view);
+        if (!M11_GameView_Start(view, &spec)) {
+            expect_true(0, "F31 C008 starts verified original media");
+            M11_GameView_Shutdown(view);
+            free(frame); free(view); continue;
+        }
+        M11_GameView_SetBootProbeMode(view, 1);
+        for (tick = 0; tick < 12000u &&
+             (!view->csbFmtownsSwitchBound || view->csbFmtownsSwitchVblanksRemaining); ++tick)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        M11_GameView_SetBootProbeMode(view, 0);
+        if (!view->csbFmtownsSwitchBound || view->csbFmtownsSwitchVblanksRemaining ||
+            M11_GameView_HandlePointerButton(view, 52, 110, DM1_V1_MOUSE_MASK_LEFT_PC34)
+                != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandlePointerButton(view, 250, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
+                != M11_GAME_INPUT_REDRAW) {
+            expect_true(0, "F31 C008 reaches the native Game entrance");
+            M11_GameView_Shutdown(view);
+            free(frame); free(view); continue;
+        }
+        for (tick = 0; tick < 240u && view->csbState.startup_entrance_active; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+        if (view->csbState.startup_entrance_active || !view->csbState.level_loaded ||
+            !profile || !profile->runtime.party_state_valid ||
+            profile->runtime.party_state.ChampionCount < 1) {
+            expect_true(0, "F31 C008 has a native live champion");
+            M11_GameView_Shutdown(view);
+            free(frame); free(view); continue;
+        }
+        dead = M11_AssetLoader_Load(&view->assetLoader, 8u);
+        if (!dead || !dead->pixels || dead->width != 67u || dead->height != 29u) {
+            expect_true(0, "F31 C008 original dead status bitmap is loaded");
+            M11_GameView_Shutdown(view);
+            free(frame); free(view); continue;
+        }
+        saved = profile->runtime.party_state.Champions[0];
+        saved_count = profile->runtime.party_state.ChampionCount;
+        /* Controlled death and short name, not a naturally played state.
+         * C008 columns 41 and 42 are C12 in both original F31 editions.
+         * The two-character C163 name occupies only x=1..12. */
+        memset(profile->runtime.party_state.Champions[0].Name, 0,
+               sizeof(profile->runtime.party_state.Champions[0].Name));
+        memcpy(profile->runtime.party_state.Champions[0].Name, "JO", 2);
+        profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+        memset(frame, 0xee, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int y = 0; y < 7; ++y)
+            for (int x = 13; x < 43; ++x)
+                if ((frame[y * 320 + x] & 15u) != 1u) ok = 0;
+        expect_true(ok, "F31 living C159 clears the name area beyond the short name");
+        ok = 1;
+        profile->runtime.party_state.Champions[0].CurrentHealth = 0;
+        memset(frame, 0xee, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int y = 0; y < 7; ++y) {
+            for (int x = 13; x < 43; ++x)
+                if ((frame[y * 320 + x] & 15u) !=
+                    (dead->pixels[y * 67 + x] & 15u)) ok = 0;
+            for (int x = 41; x <= 42; ++x)
+                if ((dead->pixels[y * 67 + x] & 15u) != 12u) ok = 0;
+        }
+        expect_true(ok, japanese
+            ? "F31J dead C008 preserves the pixels beyond the short C163 name"
+            : "F31E dead C008 preserves the pixels beyond the short C163 name");
+        profile->runtime.party_state.Champions[0] = saved;
+        profile->runtime.party_state.ChampionCount = saved_count;
+        M11_GameView_Shutdown(view);
+        free(frame); free(view);
+    }
+}
+
 /* Exercise the public M11 F0389 selection and G0713 readback without media.
  * F0383 always admits the first action, then filters the optional rows. */
 static void test_fmtowns_action_snapshot_without_media(void) {
@@ -11454,6 +11704,7 @@ int main(void) {
     test_csb_inventory_source_guards_without_media();
     expect_csb_dead_caster_clears_symbols();
     test_fmtowns_native_acting_owner_without_media();
+    run_real_fmtowns_dead_status_if_available();
     const char *atari_only = getenv("FIRESTAFF_CSB_ATARI_ST_ONLY");
     const char *amiga31_only = getenv("FIRESTAFF_CSB_AMIGA31_ONLY");
     const char *amiga_only = getenv("FIRESTAFF_CSB_AMIGA_ONLY");

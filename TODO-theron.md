@@ -1,3 +1,13 @@
+## 2026-12-19 — continue the native startup path
+
+Strict JP and US replays return from the scene initialization gate and
+reach $CBE6/$CBF9 after both nested bank-$6C targets, their reverse
+trampolines and the branch at $CBE4/$CBF7. Continue the next startup far call.
+Original-track tests cover the
+startup refresh, actor dispatch, nested trampoline and regional target.
+Verify dungeon scanout, keyboard and mouse movement, and game-driven
+save and reload before declaring parity.
+
 ## 2026-12-19 — finish the native cold path and play verification
 
 Continue the source-owned selector and callback paths from the latest
@@ -3749,3 +3759,48 @@ The native startup $10/$01 System Card paths now return to the bank-$80
 caller. Strict JP/US replays reach $4B2D. Continue after the source delay
 and verify the subsequent startup calls. Native dungeon entry, interactive
 movement and save/reload still require end-to-end verification.
+
+## 2026-12-19 — continue the stage-three descriptors
+
+The strict original JP and US runs reach the BAT gateway at $41A7 after
+stage-three CD reads, VDC setup, VBlank waits, the regional timer seed and
+scene workspace initialization. Connect the far-call wrapper and BAT
+upload, then continue the scene startup. Native dungeon entry, keyboard
+and mouse movement, and save/reload still need end-to-end verification.
+
+
+## 2026-12-19 — BAT and scene-table startup
+
+The native bridge now routes the $41A7 BAT gateway, its timed source
+instructions and VBlank waits, the $41DE/$41E1 clear-table gateway and the
+$4159 scene-table gateway. Focused JP/US original-data tests cover the
+wrapper, transfer timing and nested stack frames. The live replay exposed
+an IRQ1 callback at $42BC/$42BF during the BAT wait. The bridge now borrows
+the existing timed game IRQ owner for that callback and validates the
+restored CPU and bank mappings before resuming startup.
+
+The strict JP and US runs now reach $4163 after both scene buffer waits
+and the $4505/$450B mapper. The live mapper changes MPR6 to $69, which
+the next startup owner must retain.
+
+The $4167 far-call owner accepts the startup descriptor and returns through
+the live inline record. Strict JP/US runs reach $416E. The bridge preserves
+the resulting MPR3=$69 and MPR4=$6A mappings and isolates the suspended
+foreground owner's service flag. Original-track tests cover the $416E
+continuation, $4172 mapper, $4175 outline and $418A initializer.
+Verify the integrated cold replay through the remaining scene startup and
+interrupts during the borrowed scene owner.
+Dungeon entry, keyboard and mouse movement, and game-driven save/reload
+remain pending end-to-end verification.
+
+## 2026-12-19 — startup scene calculations
+
+The strict original JP and US runs reach the far-return wrapper at
+$4622/$4628 after $D55F and the nested $5D97/$DDB3 call. The regional
+record output loops at $DABB/$DBF6 execute during cold startup. Focused
+original-data tests cover bounds, digit accumulation, index calculation,
+object geometry, sprite target preparation and the startup trampolines.
+The live second-call stack has its own checked frame.
+
+Continue the scene calls through dungeon entry. Verify keyboard and
+mouse movement and game-driven save/reload.

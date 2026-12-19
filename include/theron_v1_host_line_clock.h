@@ -16,6 +16,12 @@ typedef struct {
     TheronV1HostScanCallback callback;
     void *context;
     bool bound, busy, faulted, between_frames;
+    /* Used only by incremental projected scanout. */
+    bool draw_phase_enabled, draw_pending;
+    /* 0 idle, 1 awaiting draw, 2 awaiting IRQ commit, 3 awaiting line end. */
+    unsigned vblank_stage, vblank_line;
+    int vblank_event;
+    uint16_t draw_phase, vblank_commit_phase;
     TheronV1CdDrive *cd;
     TheronV1HucTimer *timer;
     TheronV1AdpcmDma *adpcm_dma;

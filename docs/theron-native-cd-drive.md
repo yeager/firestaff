@@ -13,10 +13,11 @@ own owners. A failed operation indicates an unsupported command/range or an
 invalid state. The host must stop or explicitly rebind rather than return a
 fabricated successful response.
 
-Supported commands are TEST UNIT READY, READ(6) within the bound data tracks,
-and GET DIRECTORY INFO modes 0, 1, and 2 for numbered tracks. Leadout mode 2,
-sense/error replies, audio commands, physical pregap reads, and other commands
-remain unsupported. Track 19 US raw tail sectors are excluded from the authored
+Supported commands include TEST UNIT READY, REQUEST SENSE, READ(6) within the
+bound data tracks, GET DIRECTORY INFO modes 0, 1, and 2 for numbered tracks,
+and the bound CD-DA commands. Unknown commands and reads beyond leadout return
+guest-visible sense conditions. Leadout directory control, raw audio-sector
+validation, and physical pregap reads remain limited. Track 19 US raw tail sectors are excluded from the authored
 payload, consistent with the existing Track 19 inventory. The TOC must be
 resolved from the actual CUE or equivalent source; no guessed track locations
 are generated here.
@@ -43,3 +44,12 @@ CTest runs the JP test using the pinned original CUE and Track 02 BIN from
 resolves the CUE's PCM and data lengths and explicit pregaps, and skips when
 the required files are absent. This test-only layout reader is not a runtime
 disc resolver.
+
+The native drive also exposes the original US P-W subchannel symbols through
+the bounded subchannel FIFO. The Japanese CUE does not supply raw P-W symbols.
+The native IRQ2 owner models the System Card `$F5F5` callback using its live
+parameters and ADPCM port accesses. These focused paths do not establish
+complete CD or gameplay parity.
+
+System Card `$F38C` clears the selected CD interrupt enables with `TRB $1802`.
+The loaded native path preserves the unselected bits, matching the reset path.

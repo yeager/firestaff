@@ -72,6 +72,27 @@ int main(void)
     CHECK(read_color(fade.next_palette, 1u) == 0x0111u);
     CHECK(read_color(fade.next_palette, 2u) == 0x0532u);
 
+    /* DARKCOLR.C F0431 and PALETTE.C F0436: verify every raw 0x0RGB
+     * value against independently computed component steps. */
+    for (unsigned color = 0; color <= 0xfffu; ++color) {
+        unsigned expected_dark = 0, expected_fade = 0;
+        unsigned opposite = 0xfffu - color;
+        for (unsigned shift = 0; shift <= 8; shift += 4) {
+            unsigned component = (color >> shift) & 15u;
+            unsigned goal = (opposite >> shift) & 15u;
+            expected_dark |= (component ? component - 1u : 0u) << shift;
+            expected_fade |= (component < goal ? component + 1u :
+                              component > goal ? component - 1u : component) << shift;
+        }
+        write_color(current, 0u, (uint16_t)color);
+        write_color(target, 0u, (uint16_t)opposite);
+        CHECK(dm1_v1_f0431_get_darkened_color_pc34(&current_palette, 0u, &darkened));
+        CHECK(darkened.darkened_color == expected_dark);
+        CHECK(dm1_v1_f0436_fade_to_palette_step_pc34(
+            &current_palette, &target_palette, 1, &fade));
+        CHECK(read_color(fade.next_palette, 0u) == expected_fade);
+    }
+
     current_palette.source_bytes_verified = 0;
     CHECK(!dm1_v1_f0436_fade_to_palette_step_pc34(
         &current_palette, &target_palette, 1, &fade));

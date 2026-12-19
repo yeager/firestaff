@@ -15,6 +15,10 @@ TheronV1CdSubchannel *theron_v1_cd_subchannel_open_jp_original(const TheronV1CdT
 bool theron_v1_cd_subchannel_is_us_original(const TheronV1CdSubchannel *);
 bool theron_v1_cd_subchannel_matches_jp_original(const TheronV1CdSubchannel *,const TheronV1CdToc *);
 void theron_v1_cd_subchannel_close(TheronV1CdSubchannel *);
+/* Read one interleaved symbol from the original US P-W record. No symbol
+ * is available for a CUE-only disc or an out-of-range address. */
+bool theron_v1_cd_subchannel_symbol(const TheronV1CdSubchannel *,uint32_t lba,
+    unsigned index,uint8_t *value);
 /* Record the last CRC-valid ADR=1 Q in the inclusive sector range.
  * Call only for sectors actually read by the drive, in time order. */
 void theron_v1_cd_subchannel_observe(TheronV1CdSubchannel *,uint32_t first,uint32_t last);

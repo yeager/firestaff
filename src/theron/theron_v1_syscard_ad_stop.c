@@ -19,14 +19,13 @@ static bool caller(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,
     *ret=(uint16_t)(a+1u); return true;
 }
 
-/* TRB sets Z from the original A/operand intersection. The other
- * condition bits follow the same HuC6280 convention as the CD owners. */
+/* TRB sets Z from the cleared result and N/V from the original byte. */
 static bool trb(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t address)
 {
     uint8_t v;
     if (!theron_v1_scene_cold_bus_read(b,address,&v) ||
         !theron_v1_scene_cold_bus_write(b,address,(uint8_t)(v&~c->a))) return false;
-    c->p=(uint8_t)((c->p&~0xc2u)|(v&0xc0u)|((v&c->a) ? 0u : 2u));
+    c->p=(uint8_t)((c->p&~0xc2u)|(v&0xc0u)|((v&~c->a) ? 0u : 2u));
     return true;
 }
 

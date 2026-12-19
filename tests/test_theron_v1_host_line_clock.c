@@ -34,8 +34,73 @@ static bool event(void *context,TheronV1HostScanEvent event,unsigned line,int fl
     return true;
 }
 
+typedef struct {
+    TheronV1HostLineClock *line;
+    unsigned sampled, committed, ended;
+    bool ack;
+} BlankProbe;
+
+static bool blank_event(void *opaque,TheronV1HostScanEvent event,unsigned row,int flags)
+{
+    BlankProbe *p=opaque;
+    TheronV1VdcDisplayClock *d=p->line->display;
+    if (row!=6u) return true;
+    if (event==THERON_HOST_SCAN_VBLANK_SAMPLED) {
+        assert((flags&THERON_V1_SCAN_VBLANK) && p->line->master.phase==234);
+        assert(d->vblank_phase==2 && (d->status&0x20u) && !d->irq_asserted);
+        ++p->sampled;
+        if (p->ack) {
+            uint8_t status=0;
+            assert(theron_v1_vdc_display_status_read(d,&status) && (status&0x20u));
+        }
+    } else if (event==THERON_HOST_SCAN_VBLANK_COMMITTED) {
+        assert(p->line->master.phase==240 && !d->vblank_phase);
+        assert(d->irq_asserted==!p->ack);
+        ++p->committed;
+    } else if (event==THERON_HOST_SCAN_BEFORE_LINE_END) {
+        assert(p->line->master.phase==0);
+        ++p->ended;
+    }
+    return true;
+}
+
+static void blank_phases(bool ack)
+{
+    Theron_V1_VdcDevice *v=calloc(1,sizeof *v);
+    assert(v);
+    theron_v1_vdc_device_init(v);
+    v->ports.registers[0x0a]=0x0503;
+    v->ports.registers[0x0b]=0x0327;
+    v->ports.registers[0x0c]=0x0202;
+    v->ports.registers[0x0d]=1;
+    v->ports.registers[0x0e]=16;
+    /* Enable VBlank only immediately before the sample. */
+    TheronV1VdcDisplayClock d={0};
+    TheronV1HostLineClock l={0};
+    uint8_t control=5;
+    BlankProbe p={.line=&l,.ack=ack};
+    assert(theron_v1_vdc_display_frame_begin(&d,v));
+    assert(theron_v1_host_line_clock_bind(&l,&d,&control,0,0,blank_event,&p));
+    l.draw_phase_enabled=true;
+    uint64_t used=0;
+    assert(theron_v1_host_line_clock_advance(&l,7u*1365u+233u,8,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && used==7u*1365u+233u);
+    assert(d.vblank_phase==1 && d.scan.line_started && !d.status && !d.irq_asserted);
+    v->ports.registers[5]=8;
+    assert(theron_v1_host_line_clock_advance(&l,1,1,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && p.sampled==1 && !p.committed);
+    assert(theron_v1_host_line_clock_advance(&l,5,1,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && !p.committed);
+    assert(theron_v1_host_line_clock_advance(&l,1,1,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && p.committed==1 && !p.ended);
+    assert(theron_v1_host_line_clock_advance(&l,1125,1,&used)==
+        THERON_HOST_LINE_CLOCK_ADVANCED && p.ended==1);
+    free(v);
+}
+
 int main(void)
 {
+    blank_phases(false); blank_phases(true);
     Theron_V1_VdcDevice *device=calloc(1,sizeof *device);
     assert(device);
     theron_v1_vdc_device_init(device);

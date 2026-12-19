@@ -15497,3 +15497,17 @@ the two source-backed return frames. The subchannel callback remains an
 explicit boundary, and the drive still needs original subchannel FIFO
 support. Frame-limit replay diagnostics also record the CD IRQ and
 transfer counters without reading device registers.
+
+The drive now raises transfer-done for simple data-in replies as the
+PCE Fast reference does. Original US P-W records feed the CDDA subchannel
+FIFO, with its 16-symbol capacity, timing and interrupt acknowledgement.
+The JP CUE has no physical P-W dump, so raw subchannel FIFO reads remain
+unavailable for that edition. No R-W symbols are generated for it.
+
+Native BRAM validation can locate an existing Theron record after other
+valid HUBM records. The physical image remains unchanged during validation.
+Creating a missing Theron record in an already populated directory remains
+unsupported by the native write preflight.
+
+Read-only CD and ADPCM snapshots now expose command, phase, FIFO progress
+and device deadlines in frame-limit diagnostics.

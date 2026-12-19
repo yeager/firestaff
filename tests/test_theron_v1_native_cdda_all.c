@@ -25,7 +25,7 @@ static void check_tracks(TheronV1NativeCdda *c,const TheronV1CdToc *toc)
         assert(theron_v1_native_cdda_command(c,toc,tick,start,&status,&done));
         assert(done && !status);
         assert(theron_v1_native_cdda_command(c,toc,tick,end,&status,&done));
-        assert(done && !status);
+        assert(!done && !status);
         uint64_t first=sector_tick(c->live.sector);
         assert(theron_v1_native_cdda_advance(c,first,&done) && !done);
         tick=first+UINT64_C(236250000)/110u;
@@ -61,7 +61,7 @@ static void check_range(TheronV1NativeCdda *c,const TheronV1CdToc *toc)
     assert(theron_v1_native_cdda_command(c,toc,tick,start,&status,&done));
     assert(done && !status);
     assert(theron_v1_native_cdda_command(c,toc,tick,end,&status,&done));
-    assert(done && !status && c->live.end==toc->tracks[14].start_lba);
+    assert(!done && !status && c->live.end==toc->tracks[14].start_lba);
     uint64_t sector=c->live.sector+toc->tracks[13].start_lba-toc->tracks[12].start_lba;
     tick=sector_tick(sector)+5000u;
     assert(theron_v1_native_cdda_advance(c,tick,&done) && !done);

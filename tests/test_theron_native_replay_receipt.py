@@ -55,9 +55,60 @@ class ReceiptTests(unittest.TestCase):
                                              "latch": "22", "service": ["00", "0A", "FF"]})
         self.assertFalse(replay.valid_receipt(receipt, "control"))
 
+    def test_cd_state_preserves_timing_and_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text(
+                "WORLD cd-state now=123 phase=3 command=08 bus=ab req=1 ack=0 "
+                "sector=12/2048 left=1 next-lba=42 sector-pending=1 ack-pending=0 "
+                "sector-due=500 ack-due=0 flags=40 dma=02 write-pending=1 "
+                "write-due=140 data=fe read-pending=0 read-due=0 dma-ack-pending=1\n",
+                encoding="utf-8")
+            state = replay.replay_receipt(log)["cd_state"]
+        self.assertEqual(state["command"], "08")
+        self.assertEqual(state["bus"], "AB")
+        self.assertEqual(state["sector_pos"], 12)
+        self.assertEqual(state["sector_len"], 2048)
+        self.assertEqual(state["write_due"], 140)
+        self.assertEqual(state["dma_ack_pending"], 1)
+
+    def test_irq_counters_preserve_vdc_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD irq-counters vblank-count=7f irq-control=02 "
+                           "irq-status=20 vdc-cr=00c8 vdc-status=20 vdc-irq=1 "
+                           "vblank-phase=0\n", encoding="utf-8")
+            state = replay.replay_receipt(log)["irq_counters"]
+        self.assertEqual(state, {"vblank_count": "7F", "irq_control": "02",
+                                 "irq_status": "20", "vdc_control": "00C8",
+                                 "vdc_status": "20", "vdc_irq": 1, "vblank_phase": 0})
+
+    def test_probe_preserves_game_boundaries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD probe=script frames=4500 result=1 pc=f3d4 "
+                           "bank-qualified-boundaries=000000 position-changes=0\n",
+                           encoding="utf-8")
+            probe = replay.replay_receipt(log)["probe"]
+        self.assertEqual(probe["bank_qualified_boundaries"], "000000")
+        self.assertEqual(probe["position_changes"], 0)
+
+    def test_failed_probe_preserves_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD probe=script frames=3373 result=-1 pc=45dd "
+                           "bank-qualified-boundaries=000000 position-changes=0\n",
+                           encoding="utf-8")
+            receipt = replay.replay_receipt(log)
+        self.assertEqual(receipt["probe"]["result"], -1)
+        self.assertEqual(receipt["probe"]["pc"], "45DD")
+        self.assertFalse(replay.valid_receipt(receipt, "control"))
+
     def receipt(self, mode):
         return {
-            "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1},
+            "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1,
+                      "position_changes": 1 if mode == "move" else 0,
+                      "bank_qualified_boundaries": "111111"},
             "replay": {"reads": 8, "mismatches": 0, "observed": "00000007",
                        "required": "00000003"},
             "motion": {"mode": mode, "matched": True},
@@ -80,6 +131,19 @@ class ReceiptTests(unittest.TestCase):
         receipt = self.receipt("move")
         receipt["motion"]["matched"] = False
         self.assertFalse(replay.valid_receipt(receipt, "move"))
+
+    def test_motion_requires_all_bank_qualified_boundaries(self):
+        for mode in ("control", "move"):
+            for boundaries in (None, "000000", "111110"):
+                receipt = self.receipt(mode)
+                receipt["probe"]["bank_qualified_boundaries"] = boundaries
+                self.assertFalse(replay.valid_receipt(receipt, mode))
+
+    def test_motion_requires_position_evidence(self):
+        for mode, changes in (("move", 0), ("control", 1), ("move", None)):
+            receipt = self.receipt(mode)
+            receipt["probe"]["position_changes"] = changes
+            self.assertFalse(replay.valid_receipt(receipt, mode))
 
 
 if __name__ == "__main__":

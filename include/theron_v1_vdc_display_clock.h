@@ -14,6 +14,9 @@ typedef struct {
     bool irq_asserted, raster_count_valid, dma_burst;
     /* Background Y latched for the current display line. */
     uint16_t background_y_offset;
+    /* Projected host scans latch BG_Y at the horizontal draw phase.
+     * Standalone line scans retain their immediate latch behavior. */
+    bool defer_background_latch, background_latch_pending, background_latch_first;
 } TheronV1VdcDisplayClock;
 
 bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,
@@ -22,6 +25,8 @@ int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock);
 /* Live VCE dot clock determines the horizontally visible sprite range. */
 int theron_v1_vdc_display_line_begin_control(TheronV1VdcDisplayClock *clock,
     uint8_t vce_control);
+/* Complete a deferred HDS latch before sampling the scanout. */
+bool theron_v1_vdc_display_latch_background(TheronV1VdcDisplayClock *clock);
 /* True at the beginning of an enabled active display period, after
  * line_begin and before CPU work for that line. Timing is frame-latched.
  * A changed live VDW is outside the bounded frame-snapshot path. */

@@ -64,11 +64,12 @@ static TheronV1BmWriteResult run(uint16_t vector,
         if (end>2046u || word(ram+end)!=0) return THERON_V1_BM_WRITE_UNSUPPORTED;
         if (!record) {
             /* $F95D calls $FAE2 to create the 16-byte name header at
-             * the end of an empty directory. $F96D extends it by the
+             * the end of the directory. $F96D extends it by the
              * requested data length. Restrict this path to offset zero
-             * and enough space for the source $FCD3 move as well. */
-            if (end!=16u || offset || length+16u>limit-used ||
-                16u+2u*length>limit-used)
+             * and room for the new record and directory terminator.
+             * The $FCD3 move may touch unused physical addresses beyond
+             * the window, where the mapped bus ignores writes. */
+            if (offset || length+18u>limit-used)
                 return THERON_V1_BM_WRITE_UNSUPPORTED;
             record=end; create=true;
         } else if (offset>word(ram+record)-16u ||
@@ -101,14 +102,18 @@ static TheronV1BmWriteResult run(uint16_t vector,
             header[0]=(uint8_t)size; header[1]=(uint8_t)(size>>8);
             memcpy(header+4,name,12);
             used_bytes[0]=(uint8_t)used; used_bytes[1]=(uint8_t)(used>>8);
-            /* $FCD3 moves the trailing bytes backwards before $FD2C
-             * copies the caller's payload into the new record. */
+            /* $FAE2 appends a 16-byte header. $F96D then expands
+             * the last record and $FCD3 moves its trailing bytes.
+             * The new directory terminator is zeroed by the source
+             * even when unused physical BRAM contains old data. */
             for (unsigned i=length;ok && i>0;i--) {
                 uint8_t v;
                 ok=theron_v1_scene_cold_bus_read(b,(uint16_t)(dest+i-1u),&v) &&
                     theron_v1_scene_cold_bus_write(b,(uint16_t)(dest+length+i-1u),v);
             }
-            if (ok) ok=write_bytes(b,0x8000u+record,header,sizeof header) &&
+            const uint8_t terminator[2]={0,0};
+            if (ok) ok=write_bytes(b,dest+length,terminator,2) &&
+                write_bytes(b,0x8000u+record,header,sizeof header) &&
                 write_bytes(b,0x8006u,used_bytes,2);
         }
         if (ok) ok=write_bytes(b,dest,payload,length);

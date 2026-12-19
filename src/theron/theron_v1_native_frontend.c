@@ -492,10 +492,18 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
         block_pointer_target(s);
     uint8_t value;
     if (world_mode && s->pointer_world_down && !physical) {
-        /* Do not release I/II to steer a held drag. That would create
-         * another source button edge when the pointer reaches a new target.
-         */
+        /* Keep the drag at its original target. A second make at that
+         * target is independent, and is acknowledged on a button read.
+         * Direction reads must not consume a short second click. */
         value=s->pointer_world_down;
+        if (buttons) {
+            uint8_t down=(uint8_t)((s->pointer_left ? THERON_PAD_I : 0u) |
+                                  (s->pointer_right ? THERON_PAD_II : 0u));
+            value|=s->pointer_pending;
+            s->pointer_pending&=(uint8_t)~value;
+            s->pointer_world_down=theron_v1_host_pointer_world_buttons(
+                s->pointer_world_down,down,value,true);
+        }
     } else {
         value=world_cursor_unavailable ? physical :
             inventory_mode ? sample_inventory_pad(s,&inventory,physical,buttons) :
@@ -575,13 +583,21 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     if (s->pointer_world_down) {
         uint8_t down=(uint8_t)((left ? THERON_PAD_I : 0u) |
                               (right ? THERON_PAD_II : 0u));
+        bool same_target=x==s->pointer_x && y==s->pointer_y;
+        if (world_mode && !pointer_frame_stale(s))
+            s->pointer_pending|=theron_v1_host_pointer_world_make(
+                s->pointer_world_down,
+                (uint8_t)((s->pointer_left ? THERON_PAD_I : 0u) |
+                          (s->pointer_right ? THERON_PAD_II : 0u)),
+                down,same_target);
         s->pointer_world_down=theron_v1_host_pointer_world_buttons(
             s->pointer_world_down,down,0,false);
         if (s->pointer_world_down && world_mode && !pointer_frame_stale(s)) {
             s->pointer_left=left; s->pointer_right=right;
             return;
         }
-        if (left || right || !world_mode || pointer_frame_stale(s)) {
+        if ((!s->pointer_pending && (left || right)) ||
+            !world_mode || pointer_frame_stale(s) || !same_target) {
             s->pointer_left=left; s->pointer_right=right;
             block_pointer_target(s);
             return;
@@ -677,7 +693,16 @@ bool theron_v1_native_frontend_pointer_motion(TheronV1NativeFrontend *s,int x,in
 bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,int y,
     bool right,bool down,bool focused)
 {
-    if (!s || s->mouse || s->failed) return false;
+    if (!s || s->failed) return false;
+    if (!s->bridge) {
+        /* Firmware uses the standard pad even when a mouse is selected
+         * for the game. A complete title click must reach Run. */
+        if (down && focused && x>=0 && x<320 && y>=0 && y<200)
+            (void)theron_v1_native_frontend_key_press(s,
+                right ? THERON_PAD_II : THERON_PAD_RUN);
+        return true;
+    }
+    if (s->mouse) return false;
     if (s->pointer_detached && !focused) {
         theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
         return true;
@@ -694,15 +719,6 @@ bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,in
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
         theron_v1_host_pointer_pad_release(&s->pointer);
     }
-    if (!s->bridge) {
-        /* The firmware title polls the standard pad for Run. The host's
-         * primary title button supplies Run, including a complete click
-         * between source reads. Do not retain a click outside the image. */
-        if (down && focused && x>=0 && x<320 && y>=0 && y<200)
-            (void)theron_v1_native_frontend_key_press(s,
-                right ? THERON_PAD_II : THERON_PAD_RUN);
-        return true;
-    }
     bool left_held=s->pointer_seen && s->pointer_left;
     bool right_held=s->pointer_seen && s->pointer_right;
     if (right) right_held=down;
@@ -714,8 +730,7 @@ bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,in
 bool theron_v1_native_frontend_mouse_button(TheronV1NativeFrontend *s,
     bool right,bool down,bool focused)
 {
-    if (!s || !s->mouse || s->failed) return false;
-    if (!s->bridge) return true;
+    if (!s || !s->mouse || s->failed || !s->bridge) return false;
     TheronV1ScenePhysicalPad *p=pad(s);
     return p && theron_v1_scene_physical_pad_mouse_button(p,right?2u:1u,
         down,focused);
@@ -866,8 +881,42 @@ bool theron_v1_native_frontend_debug_cd_irq(const TheronV1NativeFrontend *s,
 {
     if (!s || !s->cd.bound || !mask || !status) return false;
     *mask=s->cd.port2;
-    *status=(uint8_t)(((s->cd.irq_flags|s->cd.port3)&0x62u) |
+    *status=(uint8_t)(((s->cd.irq_flags|s->cd.port3)&0x72u) |
         (s->power.adpcm_bus.half ? 4u : 0u) | (s->power.adpcm_bus.end ? 8u : 0u));
+    return true;
+}
+bool theron_v1_native_frontend_debug_cd_state(const TheronV1NativeFrontend *s,
+    TheronV1NativeCdDebug *out)
+{
+    if (!out) return false;
+    *out=(TheronV1NativeCdDebug){0};
+    if (!s || !s->cd.bound || !s->power.adpcm_bus.bound) return false;
+    const TheronV1CdDrive *cd=&s->cd;
+    const TheronV1AdpcmDma *ad=&s->power.adpcm_bus;
+    *out=(TheronV1NativeCdDebug){
+        .now=cd->now,.sector_due=cd->sector_due,.ack_due=cd->ack_due,
+        .write_due=ad->write_due,.read_due=ad->read_due,.next_lba=cd->next_lba,
+        .sectors_left=cd->sectors_left,.sector_pos=cd->sector_pos,
+        .sector_len=cd->sector_len,.phase=cd->phase,.irq_flags=cd->irq_flags,
+        .irq_mask=cd->port2,.dma_enable=s->power.adpcm_dma,
+        .write_data=ad->write_data,.command=cd->command[0],.data_bus=cd->db,
+        .req=cd->req,.ack=cd->ack,
+        .sector_pending=cd->sector_pending,.ack_pending=cd->ack_pending,
+        .write_pending=ad->write_pending,.read_pending=ad->read_pending,
+        .dma_ack_pending=ad->dma_ack_pending
+    };
+    return true;
+}
+bool theron_v1_native_frontend_debug_vdc_state(const TheronV1NativeFrontend *s,
+    TheronV1NativeVdcDebug *out)
+{
+    if (!out) return false;
+    *out=(TheronV1NativeVdcDebug){0};
+    if (!s || s->display.device!=&s->vdc) return false;
+    *out=(TheronV1NativeVdcDebug){
+        .control=s->vdc.ports.registers[5],.status=s->display.status,
+        .vblank_phase=s->display.vblank_phase,.irq_asserted=s->display.irq_asserted
+    };
     return true;
 }
 bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,
@@ -903,6 +952,12 @@ bool theron_v1_native_frontend_set_debug_trace(TheronV1NativeFrontend *s,bool en
     if (s->bridge && !theron_v1_native_boot_bridge_set_trace(s->bridge,enabled)) return false;
     s->debug_loaded_trace=enabled;
     return true;
+}
+
+size_t theron_v1_native_frontend_cd_events(const TheronV1NativeFrontend *s,
+    TheronV1NativeCdEvent *out,size_t cap)
+{
+    return s ? theron_v1_native_boot_bridge_cd_events(s->bridge,out,cap) : 0;
 }
 
 size_t theron_v1_native_frontend_debug_trace(const TheronV1NativeFrontend *s,

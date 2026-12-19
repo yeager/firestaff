@@ -7,6 +7,7 @@
 #endif
 #endif
 #include "theron_v1_native_bram_file.h"
+#include "theron_v1_srm_classifier.h"
 #include "fs_portable_compat.h"
 #include <errno.h>
 #include <stdio.h>
@@ -44,6 +45,45 @@ bool theron_v1_native_bram_formatted(const uint8_t bytes[THERON_NATIVE_BRAM_BYTE
     *empty=used==16u;
     return true;
 }
+
+/* The System Card searches the HUBM directory by its 12-byte name
+ * ($FB96/$FBC3). The legacy save classifier proves the first record only.
+ * Validate a bounded, canonical view of the matching record without changing
+ * the physical image that the guest will read and write. The caller has
+ * already verified every directory record and checksum. */
+bool theron_v1_native_bram_game_valid(const uint8_t backup[THERON_NATIVE_BRAM_BYTES])
+{
+    bool empty;
+    if (!theron_v1_native_bram_formatted(backup,&empty)) return false;
+    static const uint8_t name[12]={0,0x0b,'D','M','S','-','S','G','.','0','0','1'};
+    unsigned end=(backup[6]|((unsigned)backup[7]<<8))-0x8000u;
+    for (unsigned pos=16;pos<end;) {
+        if (end-pos<16u) return false;
+        unsigned size=backup[pos]|((unsigned)backup[pos+1u]<<8);
+        if (size<16u || size>end-pos) return false;
+        if (!memcmp(backup+pos+4u,name,sizeof name)) {
+            if (size!=THERON_V1_PCE_BRAM_RECORD_BYTES) return false;
+            uint8_t view[THERON_NATIVE_BRAM_BYTES]={0};
+            memcpy(view,backup,16u);
+            memcpy(view+16u,backup+pos,size);
+            unsigned used=0x8010u+size;
+            view[6]=(uint8_t)used; view[7]=(uint8_t)(used>>8);
+            Theron_V1PceBramReceipt receipt;
+            if (!(theron_v1_pce_bram_classify(view,sizeof view,&receipt)==
+                    THERON_V1_PCE_BRAM_READY &&
+                receipt.save_record_layout_proven &&
+                receipt.selected_slot_layout_proven &&
+                receipt.save_body_layout_proven &&
+                (receipt.save_body_campaign_valid || receipt.serialized_campaign_byte==0u) &&
+                receipt.save_slot_tail_unconsumed_padding)) return false;
+        }
+        pos+=size;
+    }
+    /* A valid directory may contain only other games. The guest's
+     * BM_READ reports the missing name and BM_WRITE can append it. */
+    return true;
+}
+
 
 FILE *theron_v1_native_bram_lock(const char *path)
 {
@@ -85,14 +125,14 @@ bool theron_v1_native_bram_load(const char *path,
 bool theron_v1_native_bram_store(const char *path,
     const uint8_t bytes[THERON_NATIVE_BRAM_BYTES])
 {
-    bool empty,exists;
+    bool exists;
     /* A closed hardware latch can still contain an incomplete directory
      * after a failed guest write. Never replace a good save with it. */
     if (!path || !*path || !bytes ||
-        !theron_v1_native_bram_formatted(bytes,&empty)) return false;
+        !theron_v1_native_bram_game_valid(bytes)) return false;
     uint8_t previous[THERON_NATIVE_BRAM_BYTES];
     if (!theron_v1_native_bram_load(path,previous,&exists) ||
-        (exists && !theron_v1_native_bram_formatted(previous,&empty))) return false;
+        (exists && !theron_v1_native_bram_game_valid(previous))) return false;
     char temporary[FSP_PATH_MAX];
     FILE *f=NULL;
     for (unsigned i=0;i<32 && !f;i++) {

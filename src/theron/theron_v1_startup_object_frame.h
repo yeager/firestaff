@@ -1,0 +1,59 @@
+#ifndef THERON_V1_STARTUP_OBJECT_FRAME_H
+#define THERON_V1_STARTUP_OBJECT_FRAME_H
+#include "theron_v1_system_irq1_dispatch.h"
+
+/* Offsets count bytes above SP, with the HuC6280's 8-bit stack wrap. */
+static inline uint8_t startup_object_byte(const TheronV1HostCpuIrqBus *b,
+    uint8_t sp,unsigned n)
+{
+    return b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+n)));
+}
+static inline bool startup_object_pair(const TheronV1HostCpuIrqBus *b,
+    uint8_t sp,unsigned n,uint16_t v)
+{
+    return startup_object_byte(b,sp,n)==(uint8_t)v &&
+        startup_object_byte(b,sp,n+1u)==(uint8_t)(v>>8);
+}
+/* Validate the caller's frame, below an adjusted far return. Kind 0
+ * starts at the inline-copy return, kind 1 at the $D678 JSR return,
+ * and kind 2 at the X saved by PHX. */
+static inline bool startup_object_parent(const TheronV1HostCpuIrqBus *b,
+    bool jp,uint8_t sp,unsigned n,unsigned kind)
+{
+    uint16_t trampoline=jp?0x4577u:0x457du;
+    uint16_t outer=jp?0x4621u:0x4627u;
+    if (kind==0u) {
+        if (!startup_object_pair(b,sp,n,trampoline)) return false;
+        n+=2;
+    } else {
+        if (kind==1u) {
+            if (!startup_object_pair(b,sp,n,jp?0xd678u:0xd68bu)) return false;
+            n+=2;
+        } else if (kind==2u) ++n;
+        else return false;
+        if (!startup_object_pair(b,sp,n,outer) ||
+            startup_object_byte(b,sp,n+2u)!=0x6du ||
+            !startup_object_pair(b,sp,n+3u,0xcf31u) ||
+            !startup_object_pair(b,sp,n+5u,trampoline)) return false;
+        n+=7;
+    }
+    return startup_object_pair(b,sp,n,outer) &&
+        startup_object_byte(b,sp,n+2u)==0x6au &&
+        startup_object_pair(b,sp,n+3u,jp?0xcc0du:0xcc20u) &&
+        startup_object_pair(b,sp,n+5u,trampoline) &&
+        startup_object_pair(b,sp,n+7u,outer) &&
+        startup_object_byte(b,sp,n+9u)==0x69u &&
+        startup_object_pair(b,sp,n+10u,jp?0x4204u:0x4207u) &&
+        startup_object_pair(b,sp,n+12u,0x403fu);
+}
+/* $D304 is called with saved X above the first inline-copy return.
+ * The $D2ED target itself has a saved-X parent in $D676/$D689. */
+static inline bool startup_object_direction_parent(const TheronV1HostCpuIrqBus *b,
+    bool jp,uint8_t sp,unsigned n)
+{
+    return startup_object_pair(b,sp,n,jp?0x4621u:0x4627u) &&
+        startup_object_byte(b,sp,n+2u)==0x6au &&
+        startup_object_pair(b,sp,n+3u,jp?0xd699u:0xd6acu) &&
+        startup_object_parent(b,jp,sp,n+5u,2u);
+}
+#endif

@@ -488,6 +488,30 @@ static void test_events_38c8_0060_null_safety(void)
     printf("test_events_38c8_0060_null_safety OK\n");
 }
 
+static void wake_text(void *ctx) { *(int *)ctx = *(int *)ctx * 10 + 1; }
+static void wake_inventory(void *ctx, int show)
+{
+    assert(show == 0);
+    *(int *)ctx = *(int *)ctx * 10 + 2;
+}
+
+static void test_events_38c8_wake_restores_inventory(void)
+{
+    int16_t active = 1, dialog = 0, waking = 1;
+    int calls = 0;
+    DM2_V1_Events38c80060Callbacks cb = {0};
+    cb.v1e13f0 = &active;
+    cb.dialog2 = &dialog;
+    cb.v1e0238 = &waking;
+    cb.draw_wake_up_text = wake_text;
+    cb.change_viewport_to_inventory = wake_inventory;
+    dm2_v1_events_38c8_0060(&cb, &calls);
+    assert(calls == 12 && active == 1);
+    dialog = 1;
+    dm2_v1_events_38c8_0060(&cb, &calls);
+    assert(calls == 12);
+}
+
 static void test_remove_rune_from_tail(void)
 {
     int16_t mock_nrunes = 3;
@@ -778,6 +802,7 @@ int main(void)
     test_events_5bfb_sound_dispatch();
     test_events_38c8_0002_null_safety();
     test_events_38c8_0060_null_safety();
+    test_events_38c8_wake_restores_inventory();
     test_remove_rune_from_tail();
     test_click_moneybox_null_safety();
     test_click_moneybox_source_flow();

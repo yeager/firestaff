@@ -1,0 +1,57 @@
+#include "theron_v1_native_startup_5d97.h"
+
+static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
+{ return theron_v1_scene_cold_bus_read(b,a,v); }
+static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
+{ return theron_v1_scene_cold_bus_write(b,a,v); }
+static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t raw)
+{
+    uint8_t lo,hi;
+    return rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) &&
+        rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi) &&
+        (uint16_t)(lo|((uint16_t)hi<<8))==raw;
+}
+static bool byte(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
+{
+    uint8_t live;
+    return rd(b,a,&live) && live==v;
+}
+TheronV1StartupD55fResult theron_v1_startup_5d97_step(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    uint16_t start=jp?0x5d97u:0x5d99u, trampoline=jp?0x45ddu:0x45e3u;
+    uint8_t region,saved,lo,hi;
+    if (!b || !b->bound || !cpu || !cycles) return THERON_D55F_INVALID;
+    uint8_t base=frame(b,0xef,0,jp?0x4577:0x457d)?0xefu:0xf1u;
+    unsigned shift=(unsigned)(0xf1u-base);
+    if ((cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+        b->mpr[6]!=0x6c || b->mpr[7]!=0 ||
+        !rd(b,0x4036,&region) || region!=(jp?0x4a:0x50) ||
+        !byte(b,start,0x20) || !byte(b,start+1u,(uint8_t)trampoline) ||
+        !byte(b,start+2u,(uint8_t)(trampoline>>8)) ||
+        !byte(b,start+3u,0xb3) || !byte(b,start+4u,0xdd) ||
+        !byte(b,start+5u,0x60) ||
+        !frame(b,(uint8_t)(base-2u),0,0xd569) ||
+        !frame(b,base,0,jp?0x4577:0x457d) ||
+        !frame(b,base,2,jp?0x4621:0x4627) ||
+        !rd(b,(uint16_t)(0x21f6u-shift),&saved) || saved!=0x6a || !frame(b,base,5,jp?(shift?0xcbf1:0xcbef):0xcc04) ||
+        !frame(b,base,7,jp?0x4577:0x457d) ||
+        !frame(b,base,9,jp?0x4621:0x4627) ||
+        !rd(b,(uint16_t)(0x21fdu-shift),&saved) || saved!=0x69 ||
+        !frame(b,base,12,jp?0x4204:0x4207) || !frame(b,base,14,0x403f) ||
+        cpu->sp!=(uint8_t)(base-2u)) return THERON_D55F_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    if (c.pc==start) {
+        uint16_t raw=(uint16_t)(start+2u);
+        if (!wr(b,(uint16_t)(0x2100u|(uint8_t)(base-2u)),(uint8_t)(raw>>8)) ||
+            !wr(b,(uint16_t)(0x2100u|(uint8_t)(base-3u)),(uint8_t)raw)) return THERON_D55F_INVALID;
+        c.sp-=2; c.pc=trampoline; *cpu=c; *cycles=7;
+        return THERON_D55F_CALL;
+    }
+    if (c.pc!=start+5u) return THERON_D55F_INVALID;
+    if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(base-1u)),&lo) || !rd(b,(uint16_t)(0x2100u|base),&hi)) return THERON_D55F_INVALID;
+    c.sp+=2; c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
+    *cpu=c; *cycles=7;
+    return THERON_D55F_RETURN;
+}

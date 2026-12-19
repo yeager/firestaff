@@ -63,32 +63,7 @@ static uint8_t *m11_theron_native_load(const char *path,size_t *size)
     if (!p || fread(p,1,(size_t)n,f)!=(size_t)n) { free(p); fclose(f); return NULL; }
     fclose(f); *size=(size_t)n; return p;
 }
-static void m11_theron_native_save(M11_TheronNativeOwner *o,bool closing)
-{
-    if (!o || !o->backup_ready || !o->backup) return;
-    uint8_t committed[THERON_NATIVE_BRAM_BYTES];
-    if (!theron_v1_native_frontend_committed_bram(o->session,committed,sizeof committed))
-        return;
-    uint64_t now=SDL_GetTicksNS();
-    if (memcmp(o->observed_backup,committed,THERON_NATIVE_BRAM_BYTES)) {
-        memcpy(o->observed_backup,committed,THERON_NATIVE_BRAM_BYTES);
-        o->backup_changed_ns=now;
-    }
-    if (!memcmp(o->saved_backup,committed,THERON_NATIVE_BRAM_BYTES) ||
-        (!closing && (now-o->backup_changed_ns<UINT64_C(1000000000) ||
-         (o->backup_attempt_ns && now-o->backup_attempt_ns<UINT64_C(1000000000))))) return;
-    o->backup_attempt_ns=now;
-    uint8_t disk[THERON_NATIVE_BRAM_BYTES];
-    bool exists=false;
-    if (!theron_v1_native_bram_load(o->save_path,disk,&exists) ||
-        exists!=o->backup_exists || (exists && memcmp(disk,o->saved_backup,sizeof disk)) ||
-        !theron_v1_native_bram_store(o->save_path,committed)) {
-        fprintf(stderr,"Theron: could not safely save backup RAM\n");
-        return;
-    }
-    memcpy(o->saved_backup,committed,THERON_NATIVE_BRAM_BYTES);
-    o->backup_exists=true;
-}
+#include "m11_theron_native_save.inc"
 static void m11_theron_native_close(M11_TheronNativeOwner *o)
 {
     if (!o) return;
@@ -225,17 +200,10 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         fprintf(stderr,"Theron: invalid native backup RAM directory, preserving file\n");
         goto fail;
     }
-    /* The default backing file is subject to the same payload checks as
-     * an explicitly selected file. A valid HUBM directory alone does not
-     * establish a restorable Theron record. Empty directories remain valid. */
+    /* Validate a Theron record when present. Other games' valid records
+     * remain available to the guest and must survive an eventual append. */
     if (o->backup_exists && !empty_backup) {
-        Theron_V1PceBramReceipt receipt;
-        if (theron_v1_pce_bram_classify(o->backup,
-                THERON_NATIVE_BRAM_BYTES,&receipt)!=THERON_V1_PCE_BRAM_READY ||
-            !receipt.save_record_layout_proven || !receipt.selected_slot_layout_proven ||
-            !receipt.save_body_layout_proven ||
-            (!receipt.save_body_campaign_valid && receipt.serialized_campaign_byte!=0u) ||
-            !receipt.save_slot_tail_unconsumed_padding) {
+        if (!theron_v1_native_bram_game_valid(o->backup)) {
             fprintf(stderr,"Theron: invalid native backup RAM%s\n",
                 save_path && *save_path ? " supplied with --save" : " in the default save file");
             goto fail;

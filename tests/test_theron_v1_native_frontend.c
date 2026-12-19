@@ -98,6 +98,27 @@ static void check_live_snapshot(const TheronV1NativeFrontend *s,
     assert(theron_v1_native_frontend_debug_cd_irq(s,&mask,&status));
     assert(theron_v1_native_frontend_debug_cd_irq(s,&mask_again,&status_again));
     assert(mask==mask_again && status==status_again);
+    TheronV1NativeVdcDebug vd,vd_again;
+    assert(!theron_v1_native_frontend_debug_vdc_state(NULL,&vd));
+    assert(!theron_v1_native_frontend_debug_vdc_state(s,NULL));
+    assert(theron_v1_native_frontend_debug_vdc_state(s,&vd));
+    assert(theron_v1_native_frontend_debug_vdc_state(s,&vd_again));
+    assert(vd.control==vd_again.control && vd.status==vd_again.status &&
+        vd.vblank_phase==vd_again.vblank_phase && vd.irq_asserted==vd_again.irq_asserted);
+    TheronV1NativeCdEvent event;
+    assert(!theron_v1_native_frontend_cd_events(NULL,&event,1));
+    assert(!theron_v1_native_frontend_cd_events(s,NULL,1));
+    assert(!theron_v1_native_frontend_cd_events(s,&event,0));
+    TheronV1NativeCdDebug cd,cd_again;
+    assert(!theron_v1_native_frontend_debug_cd_state(NULL,&cd));
+    assert(!theron_v1_native_frontend_debug_cd_state(s,NULL));
+    assert(theron_v1_native_frontend_debug_cd_state(s,&cd));
+    assert(theron_v1_native_frontend_debug_cd_state(s,&cd_again));
+    assert(cd.now==cd_again.now && cd.phase==cd_again.phase &&
+        cd.req==cd_again.req && cd.ack==cd_again.ack &&
+        cd.sector_pos==cd_again.sector_pos && cd.dma_enable==cd_again.dma_enable &&
+        cd.write_pending==cd_again.write_pending && cd.irq_flags==cd_again.irq_flags);
+    assert(cd.irq_mask==mask && cd.phase<=THERON_CD_MESSAGE);
     TheronV1NativeSnapshot snap;
     uint16_t pc=theron_v1_native_frontend_pc(s);
     uint64_t master=theron_v1_native_frontend_master(s);
@@ -542,6 +563,35 @@ int main(int argc,char **argv)
     assert(empty_trace.cpu.pc==0xffff);
 
     check_live_snapshot(s,&c.storage);
+    /* Firmware owns a standard pad until handoff, even with mouse
+     * selected. Complete title taps survive until their actual nibble
+     * read, and a held key remains held after its pending make is spent. */
+    {
+        TheronV1ScenePhysicalPad *p=theron_v1_native_frontend_port(s);
+        assert(p && !p->mouse_clock);
+        TheronV1ScenePhysicalPad saved=*p;
+        uint8_t value;
+        p->select=0; p->read_index=0;
+        assert(theron_v1_native_frontend_key_make(s,42,THERON_PAD_RUN));
+        theron_v1_native_frontend_key_release(s,42);
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x37);
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        assert(!theron_v1_native_frontend_mouse_button(s,false,true,true));
+        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+        p->select=1;
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        p->select=0;
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x37);
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        assert(theron_v1_native_frontend_pad(s,THERON_PAD_RUN,true));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x37);
+        assert(theron_v1_native_frontend_key_make(s,43,THERON_PAD_I));
+        assert(theron_v1_native_frontend_pad(s,0,false));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        assert(theron_v1_native_frontend_pad(s,0,true));
+        *p=saved;
+    }
     free(subchannel);
     if (stage_stream) {
         /* Follow the selected stage's live stream call, including the
@@ -1821,6 +1871,8 @@ int main(int argc,char **argv)
                             for (unsigned i=0;i<sizeof stack;i++)
                                 fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);
                         fputc('\n',stderr);
+                        fprintf(stderr,"WORLD stopped registers a=%02x x=%02x y=%02x\n",
+                            stopped.cpu.a,stopped.cpu.x,stopped.cpu.y);
                         uint8_t irq_mask,irq_status;
                         if (theron_v1_native_frontend_debug_cd_irq(s,&irq_mask,&irq_status))
                             fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x "
@@ -1917,6 +1969,38 @@ int main(int argc,char **argv)
                 fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x "
                     "service=%02x,%02x,%02x\n",mask,status,ram[0xf2],
                     ram[0x29e],ram[0x29f],ram[0x2a0]);
+            TheronV1NativeVdcDebug vd;
+            if (theron_v1_native_frontend_debug_vdc_state(s,&vd))
+                fprintf(stderr,"WORLD irq-counters vblank-count=%02x irq-control=%02x "
+                    "irq-status=%02x vdc-cr=%04x vdc-status=%02x vdc-irq=%u vblank-phase=%u\n",
+                    ram[0x241],ram[0xf5],ram[0xf6],vd.control,vd.status,
+                    vd.irq_asserted,vd.vblank_phase);
+            TheronV1NativeCdEvent events[THERON_NATIVE_CD_EVENTS_MAX];
+            size_t count=theron_v1_native_frontend_cd_events(s,events,
+                THERON_NATIVE_CD_EVENTS_MAX);
+            for (size_t i=0;i<count;i++) {
+                const TheronV1NativeCdEvent *e=&events[i];
+                fprintf(stderr,"WORLD cd-event tick=%llu pc=%04x p=%02x "
+                    "a=%02x x=%02x y=%02x sp=%02x irq=%u nested=%u phase=%u flags=%02x mask=%02x dma=%02x "
+                    "req=%u ack=%u sector=%u left=%u lba=%u write=%u\n",
+                    (unsigned long long)e->now,e->cpu.pc,e->cpu.p,e->cpu.a,e->cpu.x,e->cpu.y,e->cpu.sp,
+                    e->irq,e->nested,
+                    e->phase,e->flags,e->mask,e->dma,e->req,e->ack,e->sector_pos,
+                    e->sectors_left,e->next_lba,e->write_pending);
+            }
+            TheronV1NativeCdDebug cd;
+            if (theron_v1_native_frontend_debug_cd_state(s,&cd))
+                fprintf(stderr,"WORLD cd-state now=%llu phase=%u command=%02x bus=%02x req=%u ack=%u "
+                    "sector=%u/%u left=%u next-lba=%u sector-pending=%u "
+                    "ack-pending=%u sector-due=%llu ack-due=%llu flags=%02x "
+                    "dma=%02x write-pending=%u write-due=%llu data=%02x "
+                    "read-pending=%u read-due=%llu dma-ack-pending=%u\n",
+                    (unsigned long long)cd.now,cd.phase,cd.command,cd.data_bus,cd.req,cd.ack,cd.sector_pos,
+                    cd.sector_len,cd.sectors_left,cd.next_lba,cd.sector_pending,
+                    cd.ack_pending,(unsigned long long)cd.sector_due,
+                    (unsigned long long)cd.ack_due,cd.irq_flags,cd.dma_enable,
+                    cd.write_pending,(unsigned long long)cd.write_due,cd.write_data,
+                    cd.read_pending,(unsigned long long)cd.read_due,cd.dma_ack_pending);
             fprintf(stderr,"WORLD wait-state ad-trans=%02x cd-mode=%02x "
                 "count=%02x,%02x,%02x address=%02x,%02x,%02x\n",
                 ram[0x273],ram[0x24c],ram[0x29e],ram[0x29f],ram[0x2a0],

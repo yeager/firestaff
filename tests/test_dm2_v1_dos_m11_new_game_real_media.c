@@ -5,11 +5,14 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_creature.h"
 #include "dm2_v1_startup_menu.h"
 #include "dm2_v1_dungeon_input_owner.h"
 #include "dm2_v1_inventory_panel.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_actuator_event_pc34_compat.h"
+#include "dm2_v1_game.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +23,494 @@ static int file_readable(const char *path)
     FILE *file;
     if (!path || !path[0] || !(file = fopen(path, "rb"))) return 0;
     fclose(file);
+    return 1;
+}
+
+/* End-to-end DOS push/pull check using authentic SKSAVE0 dungeon and DB4
+ * records. Test-only pose, stats and hand-clear edits stay in this process;
+ * the archive and user save are read-only. A rendered source viewport target
+ * and retail HUD arrow click commit the transaction. */
+static int dos_push_pull_real_media_check(M11_GameViewState *view,
+                                         const char *archive,
+                                         uint8_t *framebuffer,
+                                         int requested_arrow,
+                                         int expect_blocked,
+                                         int stale_pose,
+                                         int pull_fixture,
+                                         int expect_move_blocked,
+                                         int failed_lift_fixture)
+{
+    DM2_V1_BootProfile *profile;
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate = NULL;
+    DM2_V1_BootExpandedRectReceipt scene;
+    DM2_V1_RuntimeViewportClickReceipt target;
+    DM2_V1_RuntimeSourceHeroStateReceipt before[DM2_MAX_HEROES];
+    DM2_V1_RuntimeCreatureRecordReceipt creature_receipt;
+    DM2_V1_ViewportM11FrameReceipt frame_receipt;
+    DM2_V1_RuntimeCreatureRenderReceipt last_creature;
+    int16_t max_stamina[DM2_MAX_HEROES] = {0, 0, 0, 0};
+    DM2_V1_DungeonData *dungeon;
+    char save_path[1024];
+    static const int8_t push_offset[6] = {0, 1, 2, 2, 2, -1};
+    static const int8_t command_for_arrow[6] = {3, 3, 4, 5, 6, 3};
+    static const int8_t dx[4] = {0, 1, 0, -1};
+    static const int8_t dy[4] = {-1, 0, 1, 0};
+    static const int pointer_x[6] = {10, 210, 210, 160, 100, 100};
+    /* RECT_7 starts at screen y=40. Bottom sectors need local y>=115 but
+     * must remain inside the 200-pixel screen; local y=160 falls offscreen. */
+    static const int pointer_y[6] = {10, 100, 120, 120, 120, 100};
+    int party_count, target_x = 7, target_y = 10;
+    int fixture_dir = pull_fixture ? 1 : 2;
+    int party_start_x = pull_fixture ? 6 : 7;
+    int party_start_y = pull_fixture ? 10 : 9;
+    int destination_x, destination_y, push_dir;
+    int test_leader;
+    int16_t creature_before = DM2_V1_RECORD_HANDLE_NULL;
+    int target_screen_x = -1, target_screen_y = -1;
+    int click_hits = 0, creature_hits = 0;
+    int16_t destination_before = DM2_V1_RECORD_HANDLE_NULL;
+    M11_GameInputResult target_click_result = M11_GAME_INPUT_IGNORED;
+    uint16_t pc_parent_event = 0u;
+
+    memset(&scene, 0, sizeof(scene));
+    memset(&creature_receipt, 0, sizeof(creature_receipt));
+
+    if (!view || !archive || !framebuffer ||
+        snprintf(save_path, sizeof(save_path), "%s::data/sksave0.dat",
+                 archive) >= (int)sizeof(save_path) ||
+        !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile)) {
+        fprintf(stderr, "push/pull missing launch state: view=%p archive=%p framebuffer=%p profile=%p\n",
+                (void *)view, (const void *)archive, (void *)framebuffer,
+                view ? view->dm2BootProfile : NULL);
+        return 0;
+    }
+    memset(&launch, 0, sizeof(launch));
+    launch.profile = profile;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path) ||
+        !(candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+              profile->game_load_runtime_session_candidate)) {
+        fprintf(stderr, "push/pull setup candidate failed: map=%d pose=%u,%u heroes=%d\n",
+                candidate ? candidate->current_map : -1,
+                candidate ? candidate->source_party_x : 0,
+                candidate ? candidate->source_party_y : 0,
+                candidate ? candidate->party.heros_in_party : 0);
+        return 0;
+    }
+    if (candidate->current_map != 11 || candidate->source_party_x != 15 ||
+        candidate->source_party_y != 2 || candidate->party.heros_in_party < 1) {
+        fprintf(stderr, "push/pull setup candidate failed: map=%d pose=%u,%u heroes=%d\n",
+                candidate ? candidate->current_map : -1,
+                candidate ? candidate->source_party_x : 0,
+                candidate ? candidate->source_party_y : 0,
+                candidate ? candidate->party.heros_in_party : 0);
+        return 0;
+    }
+    party_count = candidate->party.heros_in_party;
+    /* A separate in-memory seed reaches the nonzero RAND16 admission path
+     * in SKProject skmove.cpp:805-905 while retaining the saved DB4 world. */
+    if (failed_lift_fixture) candidate->source_random_seed = 4u;
+    for (int h = 0; h < party_count; ++h) {
+        DM2_V1_Hero *hero = &candidate->party.hero[h];
+        hero->ability[DM2_ABILITY_STRENGTH][0] = 0;
+        hero->eability[DM2_ABILITY_STRENGTH] = 0;
+        hero->ench_power = 0;
+        hero->ench_aura = 0;
+        hero->curStamina = failed_lift_fixture
+            ? hero->maxStamina / 16 + 1 : hero->maxStamina;
+        max_stamina[h] = hero->maxStamina;
+    }
+    if (!dm2_v1_boot_commit_sksave_resume_session(profile)) {
+        fputs("push/pull setup candidate commit failed\n", stderr);
+        return 0;
+    }
+    /* SKSAVE0 resumes with an object in the active hand. C080 requires an
+     * empty hand before the rigid-body transaction can arm. */
+    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+        fputs("push/pull setup could not clear the test hand\n", stderr);
+        return 0;
+    }
+    {
+        DM2_V1_SessionState session;
+        if (!dm2_v1_runtime_get_session_snapshot(&session) ||
+            session.champion_count == 0 ||
+            session.leader_index >= session.champion_count) {
+            fputs("push/pull fixture has no active leader\n", stderr);
+            return 0;
+        }
+        test_leader = session.leader_index;
+    }
+    /* The authentic save has no simple walk route to the known movable DB4
+     * body. Keep its saved DB4/dungeon records, but place the party in the
+     * adjacent source-valid tile solely as an isolated runtime interaction
+     * fixture. This does not claim that the campaign route is tested. */
+    dm2_v1_runtime_set_position(11, party_start_x, party_start_y, fixture_dir);
+    view->dm2State.party_x = party_start_x;
+    view->dm2State.party_y = party_start_y;
+    view->dm2State.party_dir = fixture_dir;
+    view->dm2State.startup_menu_active = 0;
+    view->dm2State.level_loaded = 1;
+    dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    if (!dungeon || !dm2_v1_boot_query_expanded_rect_receipt(
+            profile, 7u, &scene) || !scene.valid || scene.rect.w != 224 ||
+        scene.rect.h != 136 ||
+        !dm2_v1_runtime_query_creature_at(11, target_x, target_y,
+                                          &creature_before) ||
+        creature_before == DM2_V1_RECORD_HANDLE_NULL ||
+        !dm2_v1_runtime_creature_record_receipt(creature_before,
+                                                 &creature_receipt) ||
+        creature_receipt.creature_type != 22u) {
+        fprintf(stderr, "push/pull scene/body setup failed: dungeon=%p scene=%d rect=%d,%d creature=%d type=%u\n",
+                (void *)dungeon, scene.valid, scene.rect.w, scene.rect.h,
+                creature_before, creature_receipt.creature_type);
+        return 0;
+    }
+
+    if (dm2_v1_runtime_get_party_x() != party_start_x ||
+        dm2_v1_runtime_get_party_y() != party_start_y ||
+        dm2_v1_runtime_get_party_dir() != fixture_dir) {
+        fputs("push/pull fixture party pose was not admitted\n", stderr);
+        return 0;
+    }
+
+    for (int h = 0; h < party_count; ++h)
+        if (!dm2_v1_runtime_get_source_hero_state((uint8_t)h, &before[h])) {
+            fprintf(stderr, "push/pull could not read hero %d before click\n", h);
+            return 0;
+        }
+
+    memset(framebuffer, 0, M11_FB_BYTES);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memset(&frame_receipt, 0, sizeof(frame_receipt));
+    (void)dm2_v1_runtime_last_m11_frame_receipt(&frame_receipt);
+    memset(&last_creature, 0, sizeof(last_creature));
+    (void)dm2_v1_runtime_last_creature_render_receipt(&last_creature);
+    target_screen_x = target_screen_y = -1;
+    for (int sy = 0; sy < M11_FB_HEIGHT && target_screen_x < 0; ++sy) {
+        for (int sx = 0; sx < M11_FB_WIDTH; ++sx) {
+            if (!dm2_v1_runtime_route_viewport_click(sx, sy, &target) ||
+                !target.accepted)
+                continue;
+            ++click_hits;
+            if (target.target_kind == 5) {
+                ++creature_hits;
+                if (creature_hits <= 8)
+                    fprintf(stderr, "push/pull viewport creature hit: map=%d,%d id=%d slot=%d rect=%d,%d,%d,%d\n",
+                            target.map_x, target.map_y, target.object_id,
+                            target.view_slot, target.rect.x, target.rect.y,
+                            target.rect.w, target.rect.h);
+            }
+            if (target.target_kind != 5 || target.view_slot != 3 ||
+                target.map_x != target_x || target.map_y != target_y ||
+                target.orientation != 0)
+                continue;
+            /* CLICK_VWPT accepts only opaque sprite pixels, not the
+             * bounding rectangle centre. Retain the hit that passed the
+             * source mask while scanning. */
+            target_screen_x = sx;
+            target_screen_y = sy;
+            break;
+        }
+    }
+    if (target_screen_x >= 0 && target_screen_y >= 0) {
+        DM2_V1_DungeonInputOwner input_owner;
+        DM2_V1_DungeonInputReceipt input_receipt;
+        memset(&input_owner, 0, sizeof(input_owner));
+        memset(&input_receipt, 0, sizeof(input_receipt));
+        if (dm2_v1_dungeon_input_owner_init(
+                &input_owner, profile->graphics_md5) &&
+            dm2_v1_dungeon_input_owner_route_pc_view(
+                &input_owner, DM2_TOUCH_CLICK_VIEW_DUNGEON_PC34_COMPAT,
+                (int16_t)target_screen_x, (int16_t)target_screen_y,
+                DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL, &input_receipt))
+            pc_parent_event = input_receipt.event_index;
+        target_click_result = M11_GameView_HandlePointerButton(
+            view, target_screen_x, target_screen_y,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+    }
+    if (target_screen_x < 0 || target_screen_y < 0 ||
+        target_click_result != M11_GAME_INPUT_REDRAW ||
+        !dm2_v1_runtime_push_pull_active())
+    {
+        fprintf(stderr, "push/pull front hitbox not armed at %d,%d click_result=%d parent=%u view_active=%d source_kind=%d for creature %d,%d kind=%d slot=%d accepted=%d orientation=%d hits=%d creature_hits=%d frame=%d source=%d creature_plan=%d/%d/%d last_creature=%d:%d,%d type=%d depth=%d dst=%d,%d,%d,%d\n",
+                target_screen_x, target_screen_y, target_click_result,
+                pc_parent_event,
+                view->active, view->sourceKind,
+                target.map_x, target.map_y,
+                target.target_kind, target.view_slot, target.accepted,
+                target.orientation,
+                click_hits, creature_hits, frame_receipt.valid,
+                frame_receipt.source_materials_required,
+                frame_receipt.creature_material_plan_required,
+                frame_receipt.creature_material_plan_command_count,
+                frame_receipt.creature_material_plan_consumed,
+                last_creature.valid, last_creature.map_x, last_creature.map_y,
+                last_creature.creature_type, last_creature.depth,
+                last_creature.asset_dst_rect.x,
+                last_creature.asset_dst_rect.y,
+                last_creature.asset_dst_rect.w,
+                last_creature.asset_dst_rect.h);
+        return 0;
+    }
+
+    push_dir = (fixture_dir + push_offset[requested_arrow] + 4) & 3;
+    destination_x = target_x + dx[push_dir];
+    destination_y = target_y + dy[push_dir];
+    if (!dm2_v1_runtime_query_creature_at(11, destination_x,
+                                          destination_y,
+                                          &destination_before)) {
+        fputs("push/pull destination pre-state unavailable\n", stderr);
+        return 0;
+    }
+    /* Select one of the six source sectors over the rendered dungeon, then
+     * click its retail GDAT arrow rectangle. */
+    {
+        DM2_V1_InterfaceRect arrow;
+        int arrow_x, arrow_y;
+        if (requested_arrow < 0 || requested_arrow >= 6) {
+            fprintf(stderr, "invalid push/pull arrow %d\n", requested_arrow);
+            return 0;
+        }
+        /* Pointer modes use the full 320x200 RECT_7 backbuffer and the
+         * source's 20-pixel horizontal and 15-pixel vertical thresholds. */
+        (void)M11_GameView_HandlePointerMove(
+            view, scene.rect.x + pointer_x[requested_arrow],
+            scene.rect.y + pointer_y[requested_arrow]);
+        if (!dm2_v1_runtime_push_pull_has_selected_arrow()) {
+            int unchanged = dm2_v1_runtime_push_pull_active();
+            int16_t source_after = DM2_V1_RECORD_HANDLE_NULL;
+            int16_t destination_after = DM2_V1_RECORD_HANDLE_NULL;
+            if (!expect_blocked || !unchanged ||
+                !dm2_v1_runtime_query_creature_at(
+                    11, target_x, target_y, &source_after) ||
+                !dm2_v1_runtime_query_creature_at(
+                    11, destination_x, destination_y, &destination_after) ||
+                source_after != creature_before ||
+                destination_after != destination_before ||
+                dm2_v1_runtime_get_party_x() != party_start_x ||
+                dm2_v1_runtime_get_party_y() != party_start_y) {
+                fprintf(stderr, "push/pull source arrow %d preview was not admitted (selected=%d)\n",
+                        requested_arrow,
+                        dm2_v1_runtime_push_pull_selected_arrow());
+                dm2_v1_runtime_cancel_push_pull();
+                return 0;
+            }
+            for (int h = 0; h < party_count; ++h) {
+                DM2_V1_RuntimeSourceHeroStateReceipt after;
+                if (!dm2_v1_runtime_get_source_hero_state((uint8_t)h,
+                                                           &after) ||
+                    after.cur_stamina != before[h].cur_stamina) {
+                    fprintf(stderr, "blocked push/pull arrow %d changed hero %d stamina\n",
+                            requested_arrow, h);
+                    dm2_v1_runtime_cancel_push_pull();
+                    return 0;
+                }
+            }
+            dm2_v1_runtime_cancel_push_pull();
+            printf("PASS: authentic SKSAVE0 DB4 M11 push/pull arrow %d is blocked by its destination with party and body unchanged\n",
+                   requested_arrow);
+            return 1;
+        }
+        if (expect_blocked ||
+            dm2_v1_runtime_push_pull_selected_arrow() != requested_arrow) {
+            fprintf(stderr, "push/pull source arrow %d preview was not admitted (selected=%d)\n",
+                    requested_arrow,
+                    dm2_v1_runtime_push_pull_selected_arrow());
+            dm2_v1_runtime_cancel_push_pull();
+            return 0;
+        }
+        {
+            int selected_arrow = dm2_v1_runtime_push_pull_selected_arrow();
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, (uint16_t)(40 + selected_arrow), 29, 23,
+                    &arrow) || arrow.w <= 0 || arrow.h <= 0) {
+                fputs("push/pull selected source arrow rect unavailable\n", stderr);
+                return 0;
+            }
+            arrow_x = arrow.x + arrow.w / 2;
+            arrow_y = arrow.y + arrow.h / 2;
+            fprintf(stderr, "push/pull arrow selected=%d rect=%d,%d %dx%d click=%d,%d active=%d\n",
+                    selected_arrow, arrow.x, arrow.y, arrow.w, arrow.h,
+                    arrow_x, arrow_y, dm2_v1_runtime_push_pull_active());
+        }
+        if (M11_GameView_HandlePointerButton(view, arrow_x, arrow_y,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW) {
+            fprintf(stderr, "push/pull source arrow click rejected at %d,%d active=%d\n",
+                    arrow_x, arrow_y,
+                    dm2_v1_runtime_push_pull_active());
+            return 0;
+        }
+    }
+
+    int16_t creature_after = DM2_V1_RECORD_HANDLE_NULL;
+    int16_t creature_destination = DM2_V1_RECORD_HANDLE_NULL;
+    if (!dm2_v1_runtime_query_creature_at(11, target_x, target_y,
+                                          &creature_after) ||
+        !dm2_v1_runtime_query_creature_at(11, destination_x, destination_y,
+                                          &creature_destination)) {
+        fputs("push/pull outcome cells unavailable\n", stderr);
+        return 0;
+    }
+    if (failed_lift_fixture) {
+        int unclamped_hero_count = 0;
+        if (creature_after != creature_before ||
+            creature_destination != destination_before ||
+            dm2_v1_runtime_get_party_x() != party_start_x ||
+            dm2_v1_runtime_get_party_y() != party_start_y ||
+            dm2_v1_runtime_get_party_dir() != fixture_dir ||
+            dm2_v1_runtime_push_pull_active()) {
+            fputs("FAIL: failed lift changed party or body state\n", stderr);
+            return 0;
+        }
+        for (int h = 0; h < party_count; ++h) {
+            DM2_V1_RuntimeSourceHeroStateReceipt after;
+            if (!dm2_v1_runtime_get_source_hero_state((uint8_t)h, &after))
+                return 0;
+            if (before[h].cur_hp > 0 &&
+                before[h].cur_stamina > max_stamina[h] / 16) {
+                if (before[h].cur_stamina > 5) ++unclamped_hero_count;
+                int expected_stamina = before[h].cur_stamina > 5
+                    ? before[h].cur_stamina - 5 : 0;
+                if (after.cur_stamina != expected_stamina) {
+                    fprintf(stderr, "FAIL: failed lift hero %d stamina %d -> %d\n",
+                            h, before[h].cur_stamina, after.cur_stamina);
+                    return 0;
+                }
+            } else if (after.cur_stamina != before[h].cur_stamina) {
+                fprintf(stderr, "FAIL: failed lift changed gated hero %d stamina\n", h);
+                return 0;
+            }
+        }
+        if (unclamped_hero_count == 0) {
+            fputs("FAIL: failed-lift fixture has no unclamped stamina witness\n", stderr);
+            return 0;
+        }
+        puts("PASS: authentic SKSAVE0 failed lift keeps party and DB4 body in place and charges five stamina per eligible hero, clamped at zero");
+        return 1;
+    }
+    if (stale_pose) {
+        if (creature_after != creature_before ||
+            creature_destination != destination_before ||
+            dm2_v1_runtime_get_party_x() != party_start_x ||
+            dm2_v1_runtime_get_party_y() != party_start_y) {
+            fputs("FAIL: stale-pose fixture did not enter a pending transaction\n", stderr);
+            return 0;
+        }
+        dm2_v1_runtime_set_position(11, party_start_x + 1,
+                                    party_start_y, fixture_dir);
+        for (int tick = 0; tick < 16; ++tick)
+            dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_query_creature_at(11, target_x, target_y,
+                                              &creature_after) ||
+            !dm2_v1_runtime_query_creature_at(11, destination_x,
+                                              destination_y,
+                                              &creature_destination) ||
+            creature_after != creature_before ||
+            creature_destination != destination_before ||
+            dm2_v1_runtime_get_party_x() != party_start_x + 1 ||
+            dm2_v1_runtime_get_party_y() != party_start_y) {
+            fputs("FAIL: stale party pose executed pending push/pull\n", stderr);
+            return 0;
+        }
+        puts("PASS: authentic SKSAVE0 pending push/pull cancels after party pose changes");
+        return 1;
+    }
+    int moved = creature_after == DM2_V1_RECORD_HANDLE_NULL &&
+                creature_destination == creature_before;
+    int waited_ticks = 0;
+    /* A source walk delay can leave the admitted click pending. Advance
+     * source ticks and require the body/party postcondition, rather than
+     * accepting an unchanged body as a successful arrow-1 test. */
+    for (int tick = 0; tick < (expect_move_blocked ? 16 : 64) && !moved; ++tick) {
+        if (creature_after != creature_before ||
+            creature_destination != destination_before ||
+            dm2_v1_runtime_get_party_x() != party_start_x ||
+            dm2_v1_runtime_get_party_y() != party_start_y) {
+            fputs("FAIL: push/pull changed part of the pending transaction\n",
+                  stderr);
+            return 0;
+        }
+        dm2_v1_runtime_tick();
+        ++waited_ticks;
+        if (!dm2_v1_runtime_query_creature_at(11, target_x, target_y,
+                                              &creature_after) ||
+            !dm2_v1_runtime_query_creature_at(11, destination_x,
+                                              destination_y,
+                                              &creature_destination))
+            return 0;
+        moved = creature_after == DM2_V1_RECORD_HANDLE_NULL &&
+                creature_destination == creature_before;
+    }
+    if (expect_move_blocked) {
+        if (moved || creature_after != creature_before ||
+            creature_destination != destination_before ||
+            dm2_v1_runtime_get_party_x() != party_start_x ||
+            dm2_v1_runtime_get_party_y() != party_start_y ||
+            dm2_v1_runtime_get_party_dir() != fixture_dir) {
+            fputs("FAIL: blocked pull moved the party or body\n", stderr);
+            return 0;
+        }
+        for (int h = 0; h < party_count; ++h) {
+            DM2_V1_RuntimeSourceHeroStateReceipt after;
+            if (!dm2_v1_runtime_get_source_hero_state((uint8_t)h, &after))
+                return 0;
+            if (before[h].cur_hp > 0 &&
+                before[h].cur_stamina > max_stamina[h] / 16) {
+                if (after.cur_stamina >= before[h].cur_stamina ||
+                    after.cur_stamina < 0) {
+                    fprintf(stderr, "FAIL: blocked pull stamina hero %d: %d -> %d\n",
+                            h, before[h].cur_stamina, after.cur_stamina);
+                    return 0;
+                }
+            } else if (after.cur_stamina != before[h].cur_stamina) {
+                fprintf(stderr, "FAIL: gated blocked pull changed hero %d stamina\n", h);
+                return 0;
+            }
+        }
+        printf("PASS: authentic SKSAVE0 pull arrow %d selected and charged stamina, but blocked party step kept party and DB4 body in place\n",
+               requested_arrow);
+        return 1;
+    }
+    int party_dx = dm2_v1_runtime_get_party_x() - party_start_x;
+    int party_dy = dm2_v1_runtime_get_party_y() - party_start_y;
+    int party_move_dir = (fixture_dir + command_for_arrow[requested_arrow] - 3) & 3;
+    if (!moved || party_dx != dx[party_move_dir] ||
+        party_dy != dy[party_move_dir]) {
+        fprintf(stderr, "FAIL: push/pull arrow %d did not move party and body (party=%d,%d source=%d destination=%d)\n",
+                requested_arrow,
+                dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+                creature_after, creature_destination);
+        return 0;
+    }
+    for (int h = 0; h < party_count; ++h) {
+        DM2_V1_RuntimeSourceHeroStateReceipt after;
+        if (!dm2_v1_runtime_get_source_hero_state((uint8_t)h, &after)) {
+            fprintf(stderr, "push/pull could not read hero %d after click\n", h);
+            return 0;
+        }
+        if (before[h].cur_hp > 0 &&
+            before[h].cur_stamina > max_stamina[h] / 16) {
+            if (after.cur_stamina >= before[h].cur_stamina ||
+                after.cur_stamina < 0) {
+                fprintf(stderr, "FAIL: push/pull stamina hero %d did not decrease: %d -> %d\n",
+                        h, before[h].cur_stamina, after.cur_stamina);
+                fprintf(stderr, "      hp=%d max_stamina=%d threshold=%d party=%d,%d body=%d,%d outcome=%s event-leader=%d\n",
+                        before[h].cur_hp, max_stamina[h], max_stamina[h] / 16,
+                        dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+                        creature_after == DM2_V1_RECORD_HANDLE_NULL ? -1 : target_x,
+                        creature_destination == DM2_V1_RECORD_HANDLE_NULL ? -1 : target_x - 1,
+                        "moved", test_leader);
+                return 0;
+            }
+        } else if (after.cur_stamina != before[h].cur_stamina) {
+            fprintf(stderr, "FAIL: gated hero %d changed stamina during push/pull\n", h);
+            return 0;
+        }
+    }
+    printf("PASS: authentic SKSAVE0 DB4 M11 push/pull arrow %d runtime fixture lift/move at (%d,%d); party=%d,%d; body source=%d destination=%d; waited ticks=%d\n",
+           requested_arrow, target_x, target_y,
+           dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+           creature_after, creature_destination, waited_ticks);
     return 1;
 }
 
@@ -86,7 +577,11 @@ typedef struct {
     int map0_food_x;
     int map0_food_y;
     int map0_food_delta;
-} DM2_DosFoodFloorScan;
+    uint16_t map0_water_object;
+    uint16_t map0_water_charge;
+    int map0_water_x;
+    int map0_water_y;
+} DM2_DosFoodSquareScan;
 
 typedef struct {
     uint8_t champion;
@@ -96,27 +591,43 @@ typedef struct {
     DM2_V1_GdatWordQueryReceipt food;
 } DM2_DosFoodInventoryCandidate;
 
-static int dos_scan_food_floor_thing(
+static int dos_scan_food_square_thing(
     void *context, uint16_t thing, int type, int index,
     const uint8_t *record, int record_size, int level, int x, int y)
 {
-    DM2_DosFoodFloorScan *scan = (DM2_DosFoodFloorScan *)context;
+    DM2_DosFoodSquareScan *scan = (DM2_DosFoodSquareScan *)context;
     DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
     DM2_V1_GdatWordQueryReceipt food;
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    uint16_t field = 0u;
     (void)index;
-    if (!scan || !scan->loader || !scan->pools || !record || record_size < 2 ||
+    if (!scan || !scan->loader || !scan->pools || !record || record_size < 4 ||
         type < 5 || type > 10 ||
         !dm2_v1_skproject_query_cls1_from_record_ex(
             thing, scan->pools, &cls1, &cls1_receipt) ||
         !dm2_v1_skproject_query_cls2_from_record(
             thing, scan->pools, &cls2, &cls2_receipt) ||
-        !cls1_receipt.valid || !cls2_receipt.valid ||
-        !dm2_v1_query_gdat_food_value_from_record_receipt(
-            scan->loader, cls1, cls2, &food) || !food.accepted ||
-        (int16_t)food.value == 0)
+        !cls1_receipt.valid || !cls2_receipt.valid)
         return 0;
+    if (level == 0 && !scan->map0_water_object &&
+        dm2_v1_query_gdat_entry_data_index(
+            scan->loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE,
+            0, &field) && (field & 1u)) {
+        uint16_t w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+        DM2_V1_SkprojectItemChargeReceipt charge;
+        uint16_t amount = dm2_v1_skproject_add_item_charge(
+            thing, &w2, 0, &charge);
+        if (charge.valid && amount > 0) {
+            scan->map0_water_object = thing;
+            scan->map0_water_charge = amount;
+            scan->map0_water_x = x;
+            scan->map0_water_y = y;
+        }
+    }
+    if (!dm2_v1_query_gdat_food_value_from_record_receipt(
+            scan->loader, cls1, cls2, &food) || !food.accepted ||
+        (int16_t)food.value == 0) return 0;
     ++scan->edible_count;
     if (level == 0 && !scan->map0_food_object) {
         scan->map0_food_object = thing;
@@ -127,14 +638,14 @@ static int dos_scan_food_floor_thing(
     return 0;
 }
 
-/* Read-only check of admitted File_header floor chains. This locates a real
- * item for live pickup without rewriting the source archive or save slots. */
-static int dos_scan_food_on_source_floors(
-    DM2_V1_BootProfile *profile, DM2_DosFoodFloorScan *out_scan)
+/* Read-only check of admitted File_header square chains. The source may
+ * attach items to walls; this census alone does not establish pickup. */
+static int dos_scan_food_on_source_squares(
+    DM2_V1_BootProfile *profile, DM2_DosFoodSquareScan *out_scan)
 {
     const DM2_V1_DungeonData *dungeon = profile
         ? (const DM2_V1_DungeonData *)profile->dungeon_data : NULL;
-    DM2_DosFoodFloorScan scan;
+    DM2_DosFoodSquareScan scan;
     DM2_V1_RecordPoolSet pools;
     if (!dungeon || !dm2_v1_boot_asset_loader(profile) ||
         !dm2_v1_record_pool_set_init_from_dungeon(&pools, dungeon))
@@ -147,7 +658,7 @@ static int dos_scan_food_on_source_floors(
             for (int x = 0; x < dungeon->level_widths[level]; ++x) {
                 if (dm2_v1_dungeon_walk_square_things(
                         dungeon, level, x, y, 256,
-                        dos_scan_food_floor_thing, &scan) < 0) {
+                        dos_scan_food_square_thing, &scan) < 0) {
                     dm2_v1_record_pool_set_free(&pools);
                     return -1;
                 }
@@ -155,14 +666,176 @@ static int dos_scan_food_on_source_floors(
         }
     }
     dm2_v1_record_pool_set_free(&pools);
-    printf("DM2 admitted static floor scan: %d edible candidates across %d maps\n",
+    printf("DM2 admitted static square scan: %d edible candidates across %d maps\n",
            scan.edible_count, dungeon->level_count);
     if (scan.map0_food_object)
-        printf("DM2 map-0 edible floor item: tile=(%d,%d) object=%04x food=%d\n",
+        printf("DM2 map-0 edible square item: tile=(%d,%d) object=%04x food=%d\n",
                scan.map0_food_x, scan.map0_food_y,
                scan.map0_food_object, scan.map0_food_delta);
     if (out_scan) *out_scan = scan;
     return scan.edible_count;
+}
+
+typedef struct {
+    uint16_t object;
+    int matches;
+} DM2_DosSquareOwnerCheck;
+
+static int dos_count_water_square_owner(
+    void *context, uint16_t thing, int type, int index,
+    const uint8_t *record, int record_size, int level, int x, int y)
+{
+    DM2_DosSquareOwnerCheck *check = context;
+    (void)type;
+    (void)index;
+    (void)record;
+    (void)record_size;
+    (void)level;
+    (void)x;
+    (void)y;
+    if (check && thing == check->object) ++check->matches;
+    return 0;
+}
+
+/* Move a charged original wall-square record into the in-memory hand.
+ * This isolates event-70 effects; it does not establish visible pickup parity. */
+static int dos_new_game_water_mouth_input(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile,
+    const DM2_DosFoodSquareScan *scan)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_RuntimeSourceHeroStateReceipt before = {0}, after = {0};
+    DM2_V1_DungeonInputOwner owner;
+    DM2_V1_SkprojectItemChargeReceipt charge;
+    DM2_V1_SkprojectCutRecordReceipt cut;
+    DM2_DosSquareOwnerCheck square_owner;
+    DM2_V1_DungeonData *mutable_dungeon;
+    DM2_V1_RecordPoolSet *mutable_pools;
+    uint16_t w2;
+    uint16_t raw_head;
+    int16_t pool_head;
+    const uint8_t *record = NULL;
+    int hero, hand, x = -1, y = -1, expected_water;
+    M11_GameInputResult result;
+
+    if (!view || !profile || !scan || !scan->map0_water_object ||
+        scan->map0_water_charge < 2u ||
+        !dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &loader) || !pools || !dungeon ||
+        !(record = dm2_v1_record_pool_address(
+            pools, (int16_t)scan->map0_water_object)) ||
+        !dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) ||
+        !dos_find_source_event_point(&owner, 70u, &x, &y)) return 0;
+    hero = dm2_v1_runtime_get_active_champion_index();
+    hand = dm2_v1_runtime_get_active_hand();
+    if (hero < 0 || (hand != 0 && hand != 1)) {
+        for (int h = 0; h < dm2_v1_runtime_get_champion_count(); ++h) {
+            if (dm2_v1_runtime_activate_action_hand(h, 0) ||
+                dm2_v1_runtime_activate_action_hand(h, 1)) {
+                hero = h;
+                hand = dm2_v1_runtime_get_active_hand();
+                break;
+            }
+        }
+    }
+    if (hero < 0 || hand < 0 || hand > 1 ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &before) ||
+        before.cur_hp <= 0 ||
+        (dm2_v1_runtime_get_leader_hand_object() != 0u &&
+         dm2_v1_runtime_get_leader_hand_object() != 0xffffu)) {
+        fprintf(stderr, "water hand setup: hero=%d hand=%d hp=%d\n",
+                hero, hand, before.cur_hp);
+        return 0;
+    }
+    mutable_dungeon = (DM2_V1_DungeonData *)(uintptr_t)dungeon;
+    mutable_pools = (DM2_V1_RecordPoolSet *)(uintptr_t)pools;
+    raw_head = (uint16_t)dm2_v1_dungeon_get_first_thing(
+        dungeon, 0, scan->map0_water_x, scan->map0_water_y);
+    pool_head = (int16_t)raw_head;
+    memset(&cut, 0, sizeof(cut));
+    if (!dm2_v1_record_pool_cut_from_list(
+            mutable_pools, &pool_head, (int16_t)scan->map0_water_object) ||
+        !dm2_v1_skproject_cut_record_from(
+            mutable_dungeon, scan->map0_water_object, &raw_head,
+            -1, -1, -1, &cut) || !cut.valid ||
+        (uint16_t)pool_head != raw_head ||
+        dm2_v1_dungeon_set_first_thing(
+            mutable_dungeon, 0, scan->map0_water_x,
+            scan->map0_water_y, raw_head) != 0) return 0;
+    /* CUT_RECORD_FROM detaches the raw record. Match its pool link, then
+     * verify the source wall square no longer owns the handle. */
+    {
+        uint8_t *held = dm2_v1_record_pool_address_mut(
+            mutable_pools, (int16_t)scan->map0_water_object);
+        if (!held) return 0;
+        held[0] = 0xfeu;
+        held[1] = 0xffu;
+    }
+    memset(&square_owner, 0, sizeof(square_owner));
+    square_owner.object = scan->map0_water_object;
+    if (dm2_v1_dungeon_walk_square_things(
+            dungeon, 0, scan->map0_water_x, scan->map0_water_y, 256,
+            dos_count_water_square_owner, &square_owner) < 0 ||
+        square_owner.matches != 0 ||
+        dm2_v1_runtime_set_leader_hand_object(
+            scan->map0_water_object) != 0) return 0;
+    w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+    if (dm2_v1_skproject_add_item_charge(
+            scan->map0_water_object, &w2, 0, &charge) !=
+        scan->map0_water_charge || !charge.valid) return 0;
+    if (!view->inventoryPanelActive && M11_GameView_HandleInput(
+            view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+        M11_GAME_INPUT_REDRAW) return 0;
+    result = M11_GameView_HandlePointerButton(
+        view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    record = dm2_v1_record_pool_address(
+        pools, (int16_t)scan->map0_water_object);
+    if (!record || !dm2_v1_runtime_get_source_hero_state(
+            (uint8_t)hero, &after)) return 0;
+    w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+    expected_water = before.water + 0x320;
+    if (expected_water > 0x800) expected_water = 0x800;
+    if (result != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() !=
+            scan->map0_water_object ||
+        dm2_v1_skproject_add_item_charge(
+            scan->map0_water_object, &w2, 0, &charge) + 1u !=
+            scan->map0_water_charge || !charge.valid ||
+        after.water != expected_water || after.food != before.food) {
+        fprintf(stderr, "water event: result=%d hand=%04x charge=%u before=%d after=%d expected=%d\n",
+                result, (unsigned)dm2_v1_runtime_get_leader_hand_object(),
+                charge.new_charge, before.water, after.water, expected_water);
+        return 0;
+    }
+    for (uint16_t remaining = scan->map0_water_charge - 2u;;
+         --remaining) {
+        result = M11_GameView_HandlePointerButton(
+            view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        record = dm2_v1_record_pool_address(
+            pools, (int16_t)scan->map0_water_object);
+        if (!record) return 0;
+        w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+        if (result != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_skproject_add_item_charge(
+                scan->map0_water_object, &w2, 0, &charge) != remaining ||
+            !charge.valid ||
+            dm2_v1_runtime_get_leader_hand_object() !=
+                scan->map0_water_object) return 0;
+        if (remaining == 0u) break;
+    }
+    if (!dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &before) ||
+        M11_GameView_HandlePointerButton(
+            view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_IGNORED ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) ||
+        after.water != before.water ||
+        dm2_v1_runtime_get_leader_hand_object() !=
+            scan->map0_water_object) return 0;
+    printf("PASS: authentic DM2 DOS water item %04x keeps hand, exhausts charges, raises water\n",
+           scan->map0_water_object);
+    return 1;
 }
 
 static int dos_count_edible_inventory_items(
@@ -3141,6 +3814,129 @@ done:
     return ok;
 }
 
+static int dos_wall_generator_real_media_check(
+    M11_GameViewState *view, const char *archive)
+{
+    DM2_V1_BootProfile *profile;
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_GameState *game;
+    DM2_V1_G1RuntimeMapActuatorReceipt roots;
+    DM2_V1_RuntimeCreatureRecordReceipt spawned;
+    DM2_V1_SourceTimer timer;
+    const uint8_t *spawned_raw;
+    int spawned_raw_size = 0;
+    char save_path[1024];
+    int16_t creature_before = DM2_V1_RECORD_HANDLE_NULL;
+    int16_t creature_after = DM2_V1_RECORD_HANDLE_NULL;
+    int party_x = -1, party_y = -1, found = 0;
+    int relay_found = 0, tick_generator_found = 0;
+    uint32_t due_tick;
+    if (!view || !archive ||
+        !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
+        snprintf(save_path, sizeof(save_path), "%s::data/sksave0.dat",
+                 archive) >= (int)sizeof(save_path)) return 0;
+    memset(&launch, 0, sizeof(launch));
+    launch.profile = profile;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path) ||
+        !dm2_v1_boot_commit_sksave_resume_session(profile) ||
+        !(dungeon = (DM2_V1_DungeonData *)profile->dungeon_data) ||
+        !(game = (DM2_V1_GameState *)profile->dm2_state)) return 0;
+    memset(&roots, 0, sizeof(roots));
+    if (!dm2_v1_dungeon_collect_file_header_runtime_map_actuators(
+            dungeon, 1, &roots) || !roots.committed) return 0;
+    for (int i = 0; i < roots.actuator_root_count; ++i) {
+        const DM2_V1_G1DirectActuatorRoot *actuator = &roots.actuators[i];
+        if (actuator->x == 14 && actuator->y == 7 &&
+            actuator->direction == 3 &&
+            actuator->actuator_type == DM2_ACTU_CREATURE_GENERATOR &&
+            actuator->actuator_data == 42 &&
+            actuator->control_word == 0x03a0u &&
+            actuator->target_x == 8 && actuator->target_y == 6) {
+            found = 1;
+        }
+        if (actuator->x == 12 && actuator->y == 13 &&
+            actuator->direction == 0 &&
+            actuator->actuator_type == DM2_ACTU_RELAY_2 &&
+            actuator->control_word == 0x0080u &&
+            actuator->target_x == 14 && actuator->target_y == 10 &&
+            actuator->target_direction == 3)
+            relay_found = 1;
+        if (actuator->x == 14 && actuator->y == 10 &&
+            actuator->direction == 3 &&
+            actuator->actuator_type == DM2_ACTU_TICK_GENERATOR &&
+            actuator->actuator_data == 128 &&
+            actuator->control_word == 0x0080u &&
+            actuator->target_x == 14 && actuator->target_y == 7 &&
+            actuator->target_direction == 3)
+            tick_generator_found = 1;
+    }
+    if (!found || !relay_found || !tick_generator_found ||
+        dm2_v1_dungeon_get_square_type(dungeon, 1, 14, 7) != 0 ||
+        dm2_v1_dungeon_get_square_type(dungeon, 1, 8, 6) != 1) return 0;
+    for (int x = 0; x < dungeon->level_widths[1] && party_x < 0; ++x)
+        for (int y = 0; y < dungeon->level_heights[1]; ++y)
+            if ((x != 8 || y != 6) &&
+                dm2_v1_dungeon_get_square_type(dungeon, 1, x, y) == 1) {
+                party_x = x;
+                party_y = y;
+                break;
+            }
+    if (party_x < 0) return 0;
+    /* Only the test fixture changes the resumed pose. The DB3 record,
+     * dungeon and save bytes remain authentic and read-only. */
+    dm2_v1_runtime_set_position(1, party_x, party_y, 0);
+    if (game->current_level != 1 ||
+        !dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_before) ||
+        creature_before != DM2_V1_RECORD_HANDLE_NULL) return 0;
+    due_tick = (uint32_t)dm2_v1_runtime_get_tick_count() + 1u;
+    memset(&timer, 0, sizeof(timer));
+    timer.ticks_and_map = (due_tick & DM2_V1_SOURCE_TIMER_TICK_MASK) |
+                          (1u << 24);
+    timer.type = 0x04u;
+    timer.value_a = (int16_t)(14u | (7u << 8));
+    timer.value_b = (int16_t)(3u | (1u << 8));
+    if (dm2_v1_runtime_enqueue_source_timer(&timer, 0u) !=
+        DM2_V1_SOURCE_TIMER_OK) return 0;
+    dm2_v1_runtime_tick();
+    if (!dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_after) ||
+        creature_after != DM2_V1_RECORD_HANDLE_NULL) return 0;
+    /* Exercise the original map-1 relay and tick generator, rather than
+     * sending the creature generator's message directly a second time. */
+    due_tick = (uint32_t)dm2_v1_runtime_get_tick_count() + 1u;
+    timer.ticks_and_map = (due_tick & DM2_V1_SOURCE_TIMER_TICK_MASK) |
+                          (1u << 24);
+    timer.value_a = (int16_t)(12u | (13u << 8));
+    timer.value_b = 0;
+    if (dm2_v1_runtime_enqueue_source_timer(&timer, 0u) !=
+        DM2_V1_SOURCE_TIMER_OK) return 0;
+    for (int i = 0; i < 260; ++i) {
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_after))
+            return 0;
+        if (creature_after != DM2_V1_RECORD_HANDLE_NULL) break;
+    }
+    if (!dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_after) ||
+        creature_after == DM2_V1_RECORD_HANDLE_NULL ||
+        !dm2_v1_runtime_creature_record_receipt(
+            creature_after, &spawned) || !spawned.valid ||
+        spawned.creature_type != 42 || spawned.base_hp == 0 ||
+        spawned.hp < spawned.base_hp ||
+        spawned.hp > spawned.base_hp + (spawned.base_hp >> 3) ||
+        spawned.caii_slot == 0xffu) {
+        fprintf(stderr, "FAIL: DOS wall generator did not publish DB4/CAII (record=%d)\n",
+                creature_after);
+        return 0;
+    }
+    spawned_raw = dm2_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)creature_after, NULL, NULL, &spawned_raw_size);
+    if (!spawned_raw || spawned_raw_size < 10 ||
+        ((uint16_t)spawned_raw[8] | ((uint16_t)spawned_raw[9] << 8)) != 7u)
+        return 0;
+    puts("PASS: authentic DOS wall relay and tick generator create a live DB4/CAII creature");
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -3234,6 +4030,59 @@ int main(int argc, char **argv)
         }
         M11_GameView_Shutdown(&view);
         return poison_ok ? 0 : 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--wall-generator-real-media-only") == 0) {
+        int ok = dos_wall_generator_real_media_check(&view, archive);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if ((argc == 2 && strcmp(argv[1], "--push-pull-real-media-only") == 0) ||
+        (argc == 3 &&
+         (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
+          strcmp(argv[1], "--push-pull-real-media-pull-arrow") == 0 ||
+          strcmp(argv[1], "--push-pull-real-media-blocked-move-arrow") == 0 ||
+          strcmp(argv[1], "--push-pull-real-media-failed-lift") == 0 ||
+          strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0 ||
+          strcmp(argv[1], "--push-pull-real-media-stale-pose") == 0))) {
+        int push_pull_arrow = 1;
+        int failed_lift_fixture = argc == 3 &&
+            strcmp(argv[1], "--push-pull-real-media-failed-lift") == 0;
+        int expect_move_blocked = argc == 3 &&
+            strcmp(argv[1], "--push-pull-real-media-blocked-move-arrow") == 0;
+        int pull_fixture = argc == 3 &&
+            (strcmp(argv[1], "--push-pull-real-media-pull-arrow") == 0 ||
+             expect_move_blocked);
+        int push_pull_expect_blocked = 0;
+        int push_pull_stale_pose = argc == 3 &&
+            strcmp(argv[1], "--push-pull-real-media-stale-pose") == 0;
+        int arrow_argument = argc == 3 &&
+            strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0;
+        if (!(argc == 3 &&
+              (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
+               pull_fixture || failed_lift_fixture || arrow_argument ||
+               push_pull_stale_pose)) &&
+            !(argc == 2 &&
+              strcmp(argv[1], "--push-pull-real-media-only") == 0))
+            return 2;
+        if (argc == 3) {
+            char *end = NULL;
+            long parsed = strtol(argv[2], &end, 10);
+            if (!end || *end != '\0' || parsed < 0 || parsed >= 6) {
+                fprintf(stderr, "invalid push/pull arrow argument: %s\n", argv[2]);
+                M11_GameView_Shutdown(&view);
+                return 2;
+            }
+            push_pull_arrow = (int)parsed;
+            push_pull_expect_blocked = arrow_argument;
+        }
+        fputs("push/pull test mode entered\n", stderr);
+        int push_pull_ok = dos_push_pull_real_media_check(
+            &view, archive, framebuffer, push_pull_arrow,
+            push_pull_expect_blocked, push_pull_stale_pose, pull_fixture,
+            expect_move_blocked, failed_lift_fixture);
+        fprintf(stderr, "push/pull test mode returned %d\n", push_pull_ok);
+        M11_GameView_Shutdown(&view);
+        return push_pull_ok ? 0 : 1;
     }
     memset(&layout, 0, sizeof(layout));
     if (!dm2_v1_boot_startup_menu_pointer_layout(
@@ -3572,7 +4421,7 @@ int main(int argc, char **argv)
         int width = 0;
         int height = 0;
         int exact_pixels = 1;
-        DM2_DosFoodFloorScan floor_scan;
+        DM2_DosFoodSquareScan square_scan;
         uint8_t *inventory_overlay_mask =
             (uint8_t *)calloc(1u, sizeof(framebuffer));
         uint8_t *prior_inventory_frame =
@@ -3676,15 +4525,41 @@ int main(int argc, char **argv)
         puts("PASS: DM2 DOS inventory draws the exact clipped retail CHARSHEET frame and closes");
         /* Identify source food records independently of the current inventory
          * so missing candidates are recorded as a skip, not a false pass. */
-        memset(&floor_scan, 0, sizeof(floor_scan));
-        if (dos_scan_food_on_source_floors(profile, &floor_scan) < 0) {
-            fputs("FAIL: could not scan admitted DM2 DOS floor records for food\n",
+        memset(&square_scan, 0, sizeof(square_scan));
+        if (dos_scan_food_on_source_squares(profile, &square_scan) < 0) {
+            fputs("FAIL: could not scan admitted DM2 DOS square records for food\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;
         }
+        {
+            const DM2_V1_DungeonData *source_dungeon =
+                (const DM2_V1_DungeonData *)profile->dungeon_data;
+            if (!square_scan.map0_food_object ||
+                !square_scan.map0_water_object ||
+                dm2_v1_dungeon_get_tile_raw(source_dungeon, 0,
+                    square_scan.map0_food_x, square_scan.map0_food_y) != 16 ||
+                dm2_v1_dungeon_c_map_is_tile_passage(source_dungeon, 0,
+                    square_scan.map0_food_x, square_scan.map0_food_y) ||
+                dm2_v1_dungeon_get_tile_raw(source_dungeon, 0,
+                    square_scan.map0_water_x, square_scan.map0_water_y) != 16 ||
+                dm2_v1_dungeon_c_map_is_tile_passage(source_dungeon, 0,
+                    square_scan.map0_water_x, square_scan.map0_water_y)) {
+                fputs("FAIL: original map-0 food/water square ownership changed\n",
+                      stderr);
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
+            puts("PASS: original map-0 food and water fixtures belong to non-passable wall squares");
+        }
         if (!dos_resume_food_consume_input(&view, profile)) {
             fputs("FAIL: new-game DM2 DOS mouth event rejected active-hand food\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_new_game_water_mouth_input(&view, profile, &square_scan)) {
+            fputs("FAIL: new-game DM2 DOS mouth event rejected staged source water\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;

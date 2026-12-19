@@ -13,6 +13,7 @@ typedef struct {
     TheronColdBusWriteOther write_fallback;
     void *fallback_context;
     TheronV1PceMousePort mouse;
+    double mouse_fraction_x, mouse_fraction_y;
     TheronV1PadClock mouse_clock;
     void *mouse_clock_context;
     /* Optional host adapter, sampled on actual standard-pad reads.
@@ -39,6 +40,10 @@ bool theron_v1_scene_physical_pad_rebind_master_mouse(TheronV1ScenePhysicalPad *
 void theron_v1_scene_physical_pad_disable_mouse(TheronV1ScenePhysicalPad *);
 bool theron_v1_scene_physical_pad_mouse_update(TheronV1ScenePhysicalPad *,
     int16_t dx,int16_t dy,uint8_t buttons);
+/* SDL relative motion can be fractional. Retain the signed remainder until
+ * it contributes a whole device count. Clear it on focus loss or detach. */
+bool theron_v1_scene_physical_pad_mouse_relative(TheronV1ScenePhysicalPad *,
+    float dx,float dy,uint8_t buttons);
 /* Preserve host button makes until the guest reads the mouse button nibble.
  * A release updates the live level without cancelling an unobserved make.
  * Focus loss clears both the live level and pending makes. */

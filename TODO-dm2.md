@@ -18,12 +18,34 @@ branch even though its callback had already queued the normal
 admits that successful mobile handoff; unsuccessful mobile paths and missing
 XACT callbacks still fail closed. The focused strategy regression verifies
 that the admitted mobile branch keeps command `0x01` and bypasses XACT. The
-authentic Amiga new-game test reported 36 dynamic path admissions, 39 move
-timer queues, 39 timer consumptions and 28 successful moves. That full test
-still exits failing on its separate open-pit and stairs transition checks;
-this evidence closes only the mobile-goal handoff path, not complete Amiga
-movement parity. Source: SKProject `c_ai.cpp::DM2_14cd_09e2` and
+authentic Amiga NEW GAME test now passes its open-pit transition
+`4,6,4 -> 7,7,10`, stairs transition `8,12,1 -> 11,14,1`, DB1 route, and
+dynamic creature-movement checks (63 path attempts, 24 admissions, 26 move
+queues, 27 consumed timers, 26 successful moves). Verified with
+`ctest --test-dir .codex-scratch/build-combat-check -V -R
+'^test_dm2_v1_amiga_new_game_real_media$'` against the local retail archive.
+This closes those tested transitions and the mobile-goal handoff path, not
+complete Amiga movement parity. Source: SKProject `c_ai.cpp::DM2_14cd_09e2` and
 `c_creature.cpp::MOVE_RECORD_TO`.
+
+2026-12-19 DM2 DOS M11 push/pull arrow coverage: the authentic SKSAVE0 runtime
+fixture now uses the retail C080 hitbox and movement-arrow GDAT rectangles.
+Arrow 1 executes the lift/move transaction and verifies DB4 relocation, party
+movement, and stamina reduction. Arrows 0, 2, 3, 4 and 5 are rejected as
+non-movable in this save pose; the tests verify unchanged party/body state and
+stamina. The controlled party pose and stats are memory-only. All six zones
+are now exercised with onscreen pointer positions for this geometry. A second
+in-memory pose beside the same authentic DB4 body admits pull arrows 3 and 4:
+both move the body into the party's old cell and step the party after eight
+ticks. Pull arrow 2 is selected and charges lift stamina, but its party step
+is blocked: party pose and body cells remain unchanged after 16 ticks, as
+SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905` prescribe.
+An isolated SKSAVE0 fixture with low in-memory stamina and seed 4 verifies a
+failed lift: the party and body stay put and each eligible hero pays the
+source five-point cost, clamped to zero. Command 4 pull success, unmodified
+retail RNG outcomes, and complete record-chain integrity remain open.
+References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
+`skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 
 2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now
 requires a valid source damage-calculation receipt before it classifies the
@@ -225,9 +247,9 @@ SKWIN `SkWinCore.cpp::_32cb_0f82_SHOP_GLASS` and `DME.h::Actuator::Xcoord`,
 2026-12-16 DM2 DOS food input: M11 resolves event 70's mouth rectangle from
 the PC inventory page before the shared DM1/CSB hit table. Dungeon-view event
 70 remains forward movement. The
-14-case `dm2_v1_input_pc34_compat` test passes. The real-media test found 55
-edible floor records across 44 maps, including `e80b` at map 0 `(4,4)`. The
-New Game party has no edible inventory object; the authentic Resume party
+14-case `dm2_v1_input_pc34_compat` test passes. The real-media square-chain
+census found 55 edible records across 44 maps, including `e80b` at map 0
+`(4,4)`. The New Game party has no edible inventory object; the authentic Resume party
 inventories exercise the path using retail GDAT objects. The transaction now
 uses the source `PROCESS_ITEM_BONUS` mode-2 weight refresh and skips authenticated
 non-item database roots outside DB5..DB10, matching the SKSAVE weight pass.
@@ -235,13 +257,14 @@ The retail real-media integration passes food consumption in three Resume
 sessions and verifies the signed GDAT food delta, `0x800` cap, hand clearing,
 record deallocation, and ownership-preserving test setup. A retail DOS
 floor-pickup test also passes for an accessible DB10 item on map 9 and returns
-it to the floor. The New Game food `e80b` at map 0 `(4,4)` has no
-renderer-published item target from `(4,5)` facing north, even though its tile
-is a floor square; the rendered target there is a wall panel. Thus the generic
-floor pickup works, but this food record is not verified as reachable. Keep
-this `PARTIAL`; food
-animation/sound, water/potion/scroll routes, FM Towns mouth-event binding, and
-food floor reachability remain open.
+it to the floor. A later original-media diagnostic established that the sole
+map-0 edible record `e80b` sits on a wall cell (raw tile `16`, passage false).
+All four adjacent cells are passable, but none publishes `e80b` as a viewport
+item target. The older assumption that `(4,4)` was a floor square was wrong.
+Thus generic floor pickup works, while natural pickup of this wall-owned food
+record is unsupported by the observed geometry. Keep this `PARTIAL`; food
+animation/sound, potion/scroll routes, water beyond the bounded DOS path,
+FM Towns mouth-event binding, and natural food pickup remain open.
 References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
 `PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
 
@@ -1048,14 +1071,30 @@ RAND/RANDDIR draws in the source combat bridge. `--debug` now reports the
 poison adjustment and calculated skill-XP amount. At the time of this
 2026-11-01 review, the runtime did not apply the receipt through
 `dm2_v1_adjust_skills`; the live WIELD XP adjustment was subsequently
-implemented and is documented in the 2026-12-18 combat audit. Successful
-original-media XP and level-up behavior remain unverified.
+implemented and is documented in the 2026-12-18 combat audit. A strengthened
+SKSAVE1 original-media fixture now verifies one positive hit, while unmodified
+retail XP and level-up behavior remain unverified.
 Skproject's `ddat.v1d26a4` starts at `0xffffff38`, is restored from save field
 `l_16`, and is advanced by creature AI paths; its combat-window halving and
-doubling affect skill IDs 4-11. Firestaff has no authoritative live owner for
-that field, XP scale, skill mutation, or level-up RNG/UI effects. Therefore
-combat skill XP and level-up effects remain an open parity gap; do not treat
-the existing helper or receipt as production coverage. Source anchors:
+doubling affect skill IDs 4-11. Firestaff now restores the experience-window
+tick from GAME_LOAD, advances it in the bound creature attack paths, reads the
+map descriptor's XP scale, and calls `dm2_v1_adjust_skills` from the live WIELD
+epilogue with session RNG and mutable hero skills. These owners are implemented.
+The separate strengthened fixture checks CAII pending damage, the next
+source-scheduled think tick's DB4 HP transfer, and before/after raw hero skill
+XP. It does not establish an unmodified retail input/RNG trace, natural CAII
+activation, level-up RNG, or UI postconditions. Keep full combat XP parity open.
+
+2026-12-19 CAII activation boundary: a read-only survey of all four DOS save
+slots found no active, damageable CAII owner immediately after resume; SKSAVE1
+has 205 DB4 materials with no active slot, and SKSAVE3 has two active
+high-defense records. Scheduling a think timer alone does not allocate CAII.
+The positive-hit fixture explicitly invokes the source moverec activation on
+the authentic map-25 DB4 record in the retained in-memory candidate, and
+strengthens only hero 3 before commit. Find an unmodified campaign route to
+the same activation and compare its RNG, level-up and UI postconditions.
+
+Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,
 `SKULLWIN/c_creature.cpp:34-56,1088,1880`, `SKULLWIN/dm2data.cpp:1105`, and
 `SKULLWIN/c_savegame.cpp:1494`.
@@ -1269,8 +1308,51 @@ the viewport renderer and the complete actuator animation cases remain open.
 
 # Firestaff TODO — DM2
 
-2026-12-19 SKProject v5 push/pull source re-audit (repository HEAD
-`834f117e2c10ba9b000cbf937da9ce1670889442`):
+2026-12-19 DM2 delayed push/pull (partial original-media verification):
+SKProject DOS and v5 preserve a pending creature, command, party pose and
+countdown when `PERFORM_MOVE` delays a heavy party step. Firestaff now stores
+that transaction independently of the click preview, revalidates the party
+and DB4 creature at tick reentry, and runs command 3's pre-move or commands
+4–6's post-move body transfer. Immediate movement reuses the first walk-delay
+calculation, while delayed reentry performs a new source delay pass and retains
+the source's minimum one-tick movement clock while the countdown is one. A
+new party-map transition clears the pending countdown before reentry, following
+both source game loops. Timer handlers may temporarily change Firestaff's
+active record map; pending reentry restores the saved party map as
+`DM2_PROCEED_TIMERS` does before returning to the game loop. The local
+app and DM2 integration target build. The new data-free pending-state test
+checks countdown and stale map, pose, facing and creature; six other focused
+DM2 tests, including the movement collision gate and shared runtime weather
+test, pass. With the local original DOS archive, all six authentic push/pull
+tests pass: arrow 1 moves both party and DB4 body, while arrows 0, 2, 3, 4,
+and 5 reject blocked destinations without changing party, body, or stamina.
+The arrow-1 transaction completes after eight runtime ticks, exercising
+the delayed handoff, but the test does not assert the exact source countdown.
+An additional authentic test changes the party pose while the transaction is
+pending; after 16 ticks, the party stays at the new pose and the DB4 body
+stays at its source. Add original-media tests for exact countdown,
+stale creature, command 3 versus 4–6 ordering, stamina/RNG, turning and
+DB4 ownership before calling the handoff fully verified.
+
+2026-12-19 DM2 movement RNG order (source-backed, original-media check open):
+SKProject v5 `skmove.cpp::DM2_PERFORM_MOVE` calls
+`DM2_CALC_PLAYER_WALK_DELAY` only for living heroes, then calls
+`get_max_load` again in the movement stamina pass. The delay helper returns
+before `get_max_load` while Aura of Speed is active.
+DOS `SKWINDOS/dm2byf.cpp::SKW_PERFORM_MOVE` confirms the two call sites, but
+`dm2bya.cpp::SKW_GET_PLAYER_ABILITY` changes the aura byte during the first
+current-ability query. The second DOS load query therefore does not repeat
+the strength-enchantment draw in the ordinary path. Firestaff previously
+queried dead heroes and reused the delay pass's max load for stamina. Runtime
+now makes both source calls and applies the DOS aura mutation; Aura of Speed
+skips the delay-pass query. The DOS helper has a data-free regression, and the
+local app and DM2 integration target build. The local DM2 archive is now
+available; the specific enchanted-hero and Aura of Speed cases have not been
+run against it. Verify live RNG,
+stamina and movement receipts with a strength-enchanted hero and Aura of Speed
+before calling gameplay parity for these branches.
+
+2026-12-19 SKProject v5 push/pull live transaction (partial):
 `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION` tests the candidate party step and
 `DM2_IS_CREATURE_MOVABLE_THERE`, then highlights a valid arrow. It does not
 test whether the party can lift the creature. On the following viewport
@@ -1278,20 +1360,26 @@ click, `skevents.cpp::DM2_CLICK_VWPT` calls
 `DM2_PUSH_PULL_RIGID_BODY`; that function resolves the selected direction,
 checks the creature destination, runs `DM2_move_12b4_099e` (including its
 stamina effects), publishes the displacement context, then enters
-`DM2_PERFORM_MOVE`. The six pointer zones map to push direction offsets
+`DM2_PERFORM_MOVE`. Firestaff now wires the PC C080 click to a runtime
+transaction that revalidates the preview pose and creature identity, runs the
+click-time lift check, and applies the source failed-lift RANDDIR/noise followup.
+It carries the pending creature through party movement, moves it before
+command-3 movement or after accepted command-4/5/6 movement, and applies the
+source turn mode. DB4/timer/dungeon rollback is limited to technical partial
+record-move failure. The six pointer zones map to push direction offsets
 `[0,+1,+2,+2,+2,-1]`, movement parameters `[3,3,4,5,6,3]`, and squad turn modes
-`[0,2,1,0,2,1]`, all relative to the party's facing. Firestaff currently has
-the source-shaped preview checks, but the production C080 click path only
-cancels the armed preview; `dm2_v1_push_pull_rigid_body` is not wired to the
-live transaction. Keep push/pull gameplay open until the party movement,
-creature record relocation, lift/stamina result, and turn are committed in
-source order. Preserve source RNG/stamina and the command-specific creature
-relocation on ordinary gameplay rejection; use rollback only for a technical
-partial-write failure that would corrupt party state or DB4 ownership. Do not
-gate preview arrows on party strength. References: SKWINSPX v5
+`[0,2,1,0,2,1]`, all relative to the party's facing. The current build and
+focused `dm2_v1_skproject_core`, `dm2_v1_event_handlers_pc34_compat`, and
+authentic DOS new-game startup tests pass. The authentic SKSAVE0 C080/HUD
+fixture now covers one successful delayed transaction, five blocked arrow
+previews, and stale-party-pose cancellation. Success/failure RNG receipts,
+command 4–6 movement, rejected party movement, stale creature cancellation,
+and DB4 chain integrity remain unverified. Keep the feature partial until
+those scenarios pass. Do not gate
+preview arrows on party strength. References: SKWINSPX v5
 `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`,
 `skevents.cpp::DM2_CLICK_VWPT` and `DM2_PUSH_PULL_RIGID_BODY`,
-`skmove.cpp::DM2_PERFORM_MOVE`.
+`skmove.cpp::DM2_move_12b4_099e` and `DM2_PERFORM_MOVE`.
 
 2026-12-17 DM2 push/pull HUD materials: the source-native HUD plan can now
 rebuild all six arrows from INTERFACE_GENERAL/3 fields 14, 16, 18, 20, 22,
@@ -1302,9 +1390,9 @@ selected and unselected arrows without fallback. The PC-English/French M11 path 
 opaque center hit of the live front creature, updates the preview on pointer
 motion only when `IS_CREATURE_MOVABLE_THERE` accepts the candidate, and passes
 the transient state into the source-native HUD plan. The next click currently
-clears the preview without moving the creature; M11 still needs the source
-`DM2_PUSH_PULL_RIGID_BODY` → `PERFORM_MOVE` record transaction. Push/pull is not
-playable yet. References: SKProject `skguidrw.cpp` (`DRAW_ARROW_PANEL`,
+dispatches through the runtime transaction described in the 2026-12-19 entry;
+live creature movement remains unverified. References: SKProject
+`skguidrw.cpp` (`DRAW_ARROW_PANEL`,
 `HIGHLIGHT_ARROW_PANEL`), `skguivwp.cpp` (`DM2_CHANCE_TABLE_OPERATION`), and
 `skevents.cpp` (`DM2_CLICK_VWPT`, `DM2_PUSH_PULL_RIGID_BODY`). Source arming
 starts from an opaque center hit on the front creature when AI flag bit 0 is
@@ -1312,19 +1400,19 @@ set and weight is not `0xff`; pointer preview checks the proposed creature
 destination before highlighting an arrow. On click, the source runs
 `DM2_move_12b4_099e` to determine whether the party can lift the creature and
 applies stamina effects before entering `PERFORM_MOVE`. That lift check is a
-click-time gate, not a preview gate. The remaining gameplay gap is dispatching
-the selected arrow through the authenticated record transaction and source
+click-time gate, not a preview gate. The remaining gap is authentic-media
+runtime evidence for the selected arrow transaction and all source
 `PERFORM_MOVE` consequences.
 
 2026-12-17 DM2 push/pull pointer zones: added a source-shaped geometry helper
 for `CHANCE_TABLE_OPERATION`, including the 20-pixel horizontal and 15-pixel
 vertical boundaries, mode 0 upper-region fallthrough, mode 6 center/outside
 behavior, and source viewport-origin clipping. Boundary cases compile and
-pass in an isolated runtime check. This is only the coordinate classifier;
-M11 still lacks the active-mode/front-creature gates (`v1e12ce`,
-`v1d4000`), weight and destination validation, source arrow highlight, and
-`PERFORM_MOVE` transaction. Keep push/pull gameplay and yellow arrow fields
-PARTIAL. Reference: SKProject `SKWINSPX/src/v5/skguivwp.cpp`,
+pass in an isolated runtime check. That classifier is now integrated with the
+active-mode/front-creature gates (`v1e12ce`, `v1d4000`), destination validation,
+source arrow highlight and commit transaction. Keep push/pull gameplay PARTIAL
+until authentic-media transaction coverage passes. Reference: SKProject
+`SKWINSPX/src/v5/skguivwp.cpp`,
 `DM2_CHANCE_TABLE_OPERATION` (6989–7128).
 
 2026-12-07 SKProject item-consumption and input-dispatch gap: DOS
@@ -1368,6 +1456,20 @@ SKWINDOS
 `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+,4232+`; SPX v4 `skitem.cpp:420-423`,
 `skchamp.cpp:1359+`, `skuievnt.cpp:855`; SPX v5 `skgdtqdb.cpp:1040-1044`,
 `skhero.cpp:3064+`, `uiinput.cpp:407`.
+
+2026-12-19 DOS water mouth follow-up: the M11 event-70 path now supports the
+source charged-water branch. Original DOS English map 0 has a charged DB10
+record (`a8be`, class 21/1) on a non-passable wall cell (raw tile `16`)
+whose DBSPEC field 0 carries the drink flag.
+The original-media test cuts that source record from its original wall-square
+chain into the in-memory hand and checks that its square owner is gone. It proves
+water gain, three charges spent, retained hand ownership,
+and exhausted-charge rejection. It does not prove natural pickup from tile
+(0,0), saved-game water availability, source noise/HUD dirty flags, or other
+edition routes. New Game reaches the same GAME_LOAD-ready state as Resume;
+food consumption remains unproven there because no edible item has been
+verified as reachable through a natural pickup route.
+Potions and other non-food item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's
@@ -4543,3 +4645,38 @@ not consume charge. The DOS-English M11 real-media test passes. French DOS,
 other platform variants, and every chargeable/stat-bearing class still need
 coverage. References: SKProject SKWINDOS/dm2byf.cpp:716-812,
 dm2byb.cpp:883-898 and c_rect.cpp:640-682.
+
+2026-12-19 actuator 0x2e tile split: DOS `SKWINDOS/dm2bya.cpp:5925-5943`
+uses wall 0x2e to allocate a creature; SPX v4
+`SKWINSPX/src/v4/skevent.cpp:1439-1460` has the corresponding wall-generator
+branch. DOS `dm2bya.cpp:6187-6211` and SPX v5
+`SKWINSPX/src/v5/sktimprc.cpp:3122-3160` instead decode floor 0x2e to move
+and rotate the party through `R_3BF83`/`DM2_map_3BF83`. DOS
+`dm2bya.cpp:3399-3435` confirms the party record, cross-map load and squad
+rotation. Firestaff now binds the DOS wall generator to the live DB4/CAII
+owner. An original DOS DUNGEON.DAT record-graph survey found many 0x2e
+records across the campaign, all on wall tiles. A separate SKSAVE0 fixture
+selects map 1 and proves the original wall actuator at (14,7) creates a
+type-42 creature at (8,6), with source HP range, CAII slot and W8 animation
+override. Its nonzero action does not spawn. This proves a forced timer and
+postconditions, not natural activation or all generator variants. The same
+fixture now injects an action-zero timer into the original map-1 relay at
+(12,13), then observes the original tick generator and wall generator create
+the DB4/CAII creature. The chain previously failed because C integer
+promotion let W4's high bits leak into the tick generator's action and
+continuation fields; 16-bit source bit extraction fixes it. The floor
+party-move branch remains open for an authentic trigger or a source-shaped
+fixture; do not infer that the wall records exercise it. Other platform
+runtime bindings and source parity remain open.
+
+The original map-1 generator at (14,7), side 3, is targeted by the
+type-0x1e tick generator at (14,10), side 3. That tick generator starts with
+its enable bit clear. A type-0x3d relay at (12,13), side 0, and a type-0x1d
+counter on the generator tile target the tick generator. The map-1 record
+graph has no same-map link into the relay, and a survey of all original DOS
+type-0x16 cross-map actuators found none targeting that relay. The original
+DOS SKSAVE corpus also has no pending source c_tim type-0x04 message into
+that relay. Determine the player's actual trigger before claiming natural
+activation. The current viewport wall-click path handles switches, buttons,
+keyholes and alcoves but rejects other source types, so it cannot yet
+establish that the relay is player-clickable.
