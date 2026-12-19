@@ -700,7 +700,7 @@ int nexus_render_boot_title_frame(const Nexus_TitleScreen *title,
                                   int boot_frame)
 {
     Nexus_V1_BootFrame boot;
-    if (!fb ||
+    if (!fb || !nexus_title_screen_surface_ready(title) ||
         !nexus_v1_boot_frame(boot_frame, NEXUS_FB_H, &boot) ||
         boot.phase != NEXUS_V1_BOOT_PHASE_TITLE) {
         return 0;

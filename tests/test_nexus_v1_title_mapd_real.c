@@ -146,6 +146,20 @@ int main(void)
     size_t bin_size = 0, cg_size = 0;
     Nexus_TitleScreen title;
     int map;
+    {
+        static Nexus_Framebuffer frame, saved;
+        Nexus_TitleScreen empty = {0};
+        memset(&frame, 0x5a, sizeof(frame));
+        saved = frame;
+        check(!nexus_render_boot_title_frame(NULL, &frame, nexus_title_boot_warning_frames()) &&
+              !memcmp(&frame, &saved, sizeof(frame)),
+              "null title leaves the boot framebuffer unchanged");
+        empty.decoded_map_source_bound = 1;
+        empty.decoded_map_count = NEXUS_V1_TITLE_MAP_COUNT;
+        check(!nexus_render_boot_title_frame(&empty, &frame, nexus_title_boot_warning_frames()) &&
+              !memcmp(&frame, &saved, sizeof(frame)),
+              "incomplete title leaves the boot framebuffer unchanged");
+    }
 
     if (!root || !*root) root = ".firestaff/data/nexus";
     title_bin = read_retail_file(root, "TITLE.BIN", &bin_size);

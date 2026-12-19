@@ -1040,3 +1040,7 @@ special-square event dispatch remains open.
 indices before NBG0 priority and color calculation. Real-data tests check
 palette binding, the captured bar interiors and gaps, and preservation of
 winning VDP1 pixels. Partial bars remain capture-gated.
+
+2026-12-19: The boot title renderer now rejects missing or incomplete
+source surfaces before clearing the framebuffer. The retail MAPD test checks
+unchanged output for rejected titles and successful rendering of real maps.
