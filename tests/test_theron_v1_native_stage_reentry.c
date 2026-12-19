@@ -10,7 +10,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct { uint8_t mask,ad,fader; unsigned fades; } StopIo;
+typedef struct {
+    uint8_t mask,ad,fader;
+    unsigned fades,video_writes,clear_writes;
+    bool check_clear,capture_video;
+    unsigned captured,vce_writes;
+    uint32_t ports[128];
+    uint8_t values[128];
+} StopIo;
 static bool read_io(void *ctx,uint32_t a,uint8_t *v)
 {
     StopIo *io=ctx;
@@ -22,9 +29,37 @@ static bool read_io(void *ctx,uint32_t a,uint8_t *v)
 static bool write_io(void *ctx,uint32_t a,uint8_t v)
 {
     StopIo *io=ctx;
-    if (a==0x1ff802u) io->mask=v;
+    if (io->capture_video && a==0x1fe400u) {
+        ++io->vce_writes;
+    }
+    else if (io->capture_video && a>=0x1fe000u && a<=0x1fe003u) {
+        assert(io->captured<128);
+        io->ports[io->captured]=a;
+        io->values[io->captured++]=v;
+    }
+    else if (io->check_clear && (a==0x1fe000u || a==0x1fe002u || a==0x1fe003u)) {
+        unsigned i=io->clear_writes++;
+        const unsigned words=120u*256u;
+        uint32_t port;
+        uint8_t value;
+        if (i<4u) {
+            static const uint32_t ports[]={0x1fe000u,0x1fe002u,0x1fe003u,0x1fe000u};
+            static const uint8_t values[]={0,0,8,2};
+            port=ports[i]; value=values[i];
+        } else if (i<4u+2u*words) {
+            port=(i&1u) ? 0x1fe003u : 0x1fe002u; value=0;
+        } else if (i==4u+2u*words) {
+            port=0x1fe000u; value=5;
+        } else {
+            assert(i==5u+2u*words); port=0x1fe002u; value=0x15;
+        }
+        assert(a==port && v==value);
+    }
+    else if (a==0x1ff802u) io->mask=v;
     else if (a==0x1ff80du) io->ad=v;
     else if (a==0x1ff80fu) { io->fader=v; ++io->fades; }
+    else if (a==0x1fe000u && v==9 && io->video_writes==0) ++io->video_writes;
+    else if (a==0x1fe002u && v==0x70 && io->video_writes==1) ++io->video_writes;
     else return false;
     return true;
 }
@@ -38,9 +73,9 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     assert(theron_v1_track02_raw_bytes_match_md5(raw,size,md5));
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
-    const uint16_t addresses[]={0x61c4,0x401e,0x40ae,0x4b2d};
-    const unsigned lengths[]={3,44,9,15};
-    for (unsigned j=0;j<4;j++) {
+    const uint16_t addresses[]={0x61c4,0x401e,0x40ae,0x4b2d,0x4000,0x4b73};
+    const unsigned lengths[]={3,117,9,15,20,35};
+    for (unsigned j=0;j<6;j++) {
         unsigned a=addresses[j];
         size_t user=0x1ef800u+a;
         size_t sector=(jp ? 224u : 225u)+user/2048u;
@@ -52,6 +87,15 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     StopIo io={.mask=0x7f,.ad=0x7f};
     TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,
         NULL,0,read_io,write_io,&io};
+    static uint8_t system_rom[262144];
+    bool have_rom=false;
+    const char *rom_path=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+    if (rom_path) {
+        FILE *rom=fopen(rom_path,"rb"); assert(rom);
+        assert(!fseek(rom,512,SEEK_SET) && fread(system_rom,1,sizeof system_rom,rom)==sizeof system_rom);
+        assert(fgetc(rom)==EOF && !fclose(rom));
+        storage.system_rom=system_rom; storage.rom_size=sizeof system_rom; have_rom=true;
+    }
     TheronV1SceneColdMappedBus bus;
     const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
@@ -196,6 +240,176 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     }
     assert(c.pc==0x4047 && c.sp==0xff && c.a==saved_a && c.x==saved_x);
     assert(steps==130821u && elapsed==391701u);
+    /* $4B2D returns to $4047. Model the port-clear return only;
+     * validate the subsequent System Card call independently. */
+    c.pc=0x4047; c.sp=0xff;
+    before=c;
+    size_t caller_code=(0x80u-0x68u)*8192u+(0x4047u&8191u);
+    cd[caller_code]^=1u;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    assert(!memcmp(&c,&before,sizeof c));
+    cd[caller_code]^=1u;
+    bus.mpr[3]=0x82;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    bus.mpr[3]=0x81;
+    c.sp=0xfe;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    c=before;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x4b73 && c.sp==0xfd && cycles==7 &&
+        ram[0x1fe]==0x49 && ram[0x1ff]==0x40);
+    /* Execute the original clear routine and check every VDC port write. */
+    c.x=2; ram[0xf3]=0xd5; io.check_clear=true;
+    unsigned clear_steps=0;
+    while (c.pc!=0x404a && clear_steps++<200000u)
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x404a && c.sp==0xff && c.x==0 && c.y==0 &&
+        !(c.p&4u) && ram[0xf3]==0x15 && io.clear_writes==6u+2u*120u*256u);
+    io.check_clear=false;
+    c.pc=0x404a; c.sp=0xff; c.a=0xff;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x404c && c.a==0 && (c.p&2u) && !(c.p&0x80u) && cycles==2);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0xe06c && c.sp==0xfd && cycles==7 &&
+        ram[0x1fe]==0x4e && ram[0x1ff]==0x40);
+    /* Execute the video service with the authentic caller bytes and
+     * verify the two VDC writes and their extra bus cycles. */
+    ram[0x242]=0xff;
+    for (unsigned i=0;i<32 && c.pc!=0x404f;i++) {
+        uint16_t pc=c.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"video call stopped at %04x sp=%02x\n",pc,c.sp);
+        assert(r==THERON_LOADED_ENTRY_STEP);
+        if (pc==0xe288 || pc==0xe28e) assert(cycles==6);
+    }
+    assert(c.pc==0x404f && c.sp==0xff && ram[0x242]==0x70 &&
+        ram[0xf7]==9 && io.video_writes==2);
+    /* The video call returns to the geometry argument setup. */
+    before=c;
+    size_t geometry=(0x80u-0x68u)*8192u+(0x4055u&8191u);
+    cd[geometry]^=1u;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    assert(!memcmp(&c,&before,sizeof c));
+    cd[geometry]^=1u;
+    bus.mpr[4]=0x84;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    bus.mpr[4]=0x69;
+    c.sp=0xfe;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    c=before;
+    const uint16_t geo_pc[]={0x4051,0x4053,0x4055,0xe06f};
+    const unsigned geo_cycles[]={2,2,2,7};
+    for (unsigned i=0;i<4;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==geo_pc[i] && cycles==geo_cycles[i]);
+    }
+    assert(c.a==0 && c.x==0x20 && c.y==0x1e && c.sp==0xfd &&
+        ram[0x1fe]==0x57 && ram[0x1ff]==0x40);
+    if (have_rom) {
+        system_rom[0x6f]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        system_rom[0x6f]^=1u;
+    }
+    io.capture_video=true;
+    for (unsigned i=0;i<1000 && c.pc!=0x4058;i++) {
+        uint16_t pc=c.pc;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        if (pc==0xe288 || pc==0xe28e || pc==0xe345 || pc==0xe358 ||
+            pc==0xe35f || pc==0xe362 || pc==0xe36b || pc==0xe374 ||
+            pc==0xe37e) assert(cycles==6);
+    }
+    assert(c.pc==0x4058 && c.sp==0xff && ram[0x245]==0x20 &&
+        ram[0x246]==0x1e && io.vce_writes==1);
+    if (have_rom) {
+        system_rom[0x78]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        system_rom[0x78]^=1u;
+    }
+    io.captured=0;
+    for (unsigned i=0;i<200 && c.pc!=0x4066;i++) {
+        uint16_t pc=c.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"video control stopped at %04x sp=%02x\n",pc,c.sp);
+        assert(r==THERON_LOADED_ENTRY_STEP);
+        if (pc==0xe3ac || pc==0xe3b1 || pc==0xe3d9 || pc==0xe3de ||
+            pc==0xe401 || pc==0xe407) assert(cycles==6);
+    }
+    static const uint32_t ports[]={0x1fe000,0x1fe003,0x1fe000,0x1fe002,0x1fe000,0x1fe002};
+    assert(c.pc==0x4066 && c.sp==0xff && io.captured==6);
+    assert(!memcmp(io.ports,ports,sizeof ports) && io.values[0]==5 &&
+        io.values[2]==5 && io.values[4]==15 && io.values[5]==0x10);
+    io.captured=0;
+    if (have_rom) {
+        system_rom[0x28e]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        system_rom[0x28e]^=1u;
+    }
+    for (unsigned i=0;i<100 && c.pc!=0x406a;i++) {
+        uint16_t pc=c.pc;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        if (pc==0xe288 || pc==0xe28e) assert(cycles==6);
+    }
+    assert(c.pc==0x406a && c.sp==0xff && io.captured==2 && c.a==0);
+    for (unsigned i=0;i<8;i++) ram[0x20c+i]=0xa5;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x406d && !ram[0x20c] && cycles==5);
+    before=c;
+    size_t block_code=(0x80u-0x68u)*8192u+(0x406du&8191u);
+    cd[block_code]^=1u;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles) && !memcmp(&c,&before,sizeof c));
+    cd[block_code]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x4074 && cycles==59 && c.sp==before.sp && c.a==before.a &&
+        c.x==before.x && c.y==before.y && c.p==before.p);
+    for (unsigned i=0;i<8;i++) assert(!ram[0x20c+i]);
+    assert(ram[0x1ff]==before.y && ram[0x1fe]==before.a && ram[0x1fd]==before.x);
+    io.captured=0; ram[0xf5]=0; ram[0xf3]&=(uint8_t)~8u;
+    unsigned polls=0;
+    for (unsigned i=0;i<200 && c.pc!=0x4077;i++) {
+        uint16_t pc=c.pc;
+        if (pc==0xe3c4 && ++polls==3) ++ram[0x241];
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        if (pc==0xe3d9 || pc==0xe3de) assert(cycles==6);
+    }
+    assert(c.pc==0x4077 && c.sp==0xff && polls>=3 && io.captured==2);
+    io.capture_video=false;
+    /* Copy live RAM, then initialize the source CD_READ arguments. */
+    c.a=0x87; c.x=0x42; c.y=0x19; c.p=0x81;
+    uint8_t expected[128];
+    /* Use original Track 02 bytes as the transfer payload. */
+    size_t payload_user=0x1ef800u+0x4000u;
+    size_t payload_sector=(jp ? 224u : 225u)+payload_user/2048u;
+    size_t payload_pos=payload_sector*2352u+16u+payload_user%2048u;
+    assert(payload_pos+sizeof expected<=size);
+    memcpy(expected,raw+payload_pos,sizeof expected);
+    memcpy(ram+0x700,expected,sizeof expected);
+    before=c;
+    block_code=(0x80u-0x68u)*8192u+(0x4077u&8191u);
+    cd[block_code]^=1u;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles) && !memcmp(&c,&before,sizeof c));
+    cd[block_code]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x407e && cycles==785 && c.sp==before.sp && c.a==before.a &&
+        c.x==before.x && c.y==before.y && c.p==before.p && !memcmp(ram,expected,128));
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0x40ae && c.sp==0xfd && cycles==8 &&
+        ram[0x1fe]==0x7f && ram[0x1ff]==0x40);
+    const uint16_t init_pc[]={0x40b0,0x40b2,0x40b4,0x40b6,0x4080};
+    for (unsigned i=0;i<5;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==init_pc[i]);
+    }
+    assert(ram[0xfe]==2 && !ram[0xfd] && !ram[0xfc]);
+    const uint16_t read_pc[]={0x4082,0x4084,0x4086,0x4088,0x408a,
+        0x408c,0x408e,0x4090,0xe009};
+    for (unsigned i=0;i<9;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==read_pc[i]);
+    }
+    assert(c.sp==0xfd && ram[0xf8]==1 && ram[0xff]==1 &&
+        ram[0xfa]==0 && ram[0xfb]==0x38 && ram[0x1fe]==0x92 && ram[0x1ff]==0x40);
+
     free(cd); free(ram);
 }
 

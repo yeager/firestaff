@@ -39,6 +39,7 @@ static bool run(void)
             bool step=theron_v1_syscard_vblank_wait_step(&bus,&cpu,&cycles);
             if (!step) fprintf(stderr,"scenario %u pc %04x sp %02x\n",scenario,pc,cpu.sp);
             CHECK(step);
+            if (pc==0xe3d9 || pc==0xe3de) CHECK(cycles==6);
             if (branch_taken) CHECK(cpu.pc==0xe3c1 && cpu.a==prior_a);
             total+=cycles;
         }

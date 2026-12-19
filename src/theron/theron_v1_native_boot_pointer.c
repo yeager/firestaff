@@ -1342,6 +1342,14 @@ bool theron_v1_native_stage_call_owns(uint16_t pc)
     case 0x402f: case 0x4030: case 0x4032: case 0x4034:
     case 0x4035: case 0x4036: case 0x4038: case 0x403a:
     case 0x403d: case 0x403f: case 0x4041: case 0x4044:
+    case 0x4047: case 0x404a: case 0x404c:
+    case 0x404f: case 0x4051: case 0x4053: case 0x4055:
+    case 0x406a: case 0x406d: case 0x4074:
+    case 0x4077: case 0x407e: case 0x4080: case 0x4082:
+    case 0x4084: case 0x4086: case 0x4088: case 0x408a:
+    case 0x408c: case 0x408e: case 0x4090:
+    case 0x4093: case 0x4095: case 0x4097: case 0x409a:
+    case 0x409d: case 0x40a0: case 0x40a1: case 0x40a4: case 0x40ab:
         return true;
     default: return false;
     }
@@ -1349,6 +1357,206 @@ bool theron_v1_native_stage_call_owns(uint16_t pc)
 bool theron_v1_native_stage_call_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* The second CD_READ returns here without a caller frame. On success
+     * the table supplies X/A/Y, then the original overlapping TII clears
+     * $2700..$37FF before jumping to the newly loaded $3800 code. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x4093u || cpu->pc==0x4095u || cpu->pc==0x4097u ||
+         cpu->pc==0x409au || cpu->pc==0x409du || cpu->pc==0x40a0u ||
+         cpu->pc==0x40a1u || cpu->pc==0x40a4u || cpu->pc==0x40abu)) {
+        static const uint8_t code[]={0xc9,0x00,0xd0,0xe7,0xad,0x8a,0x27,
+            0xae,0x8b,0x27,0xac,0x8c,0x27,0xc8,0x9c,0xff,0x26,
+            0x73,0xff,0x26,0x00,0x27,0x00,0x11,0x4c,0x00,0x38};
+        if ((cpu->p&0x28u) || cpu->sp!=0xffu ||
+            b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+            b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+            b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+        uint8_t v;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!rd(b,(uint16_t)(0x4093u+i),&v) || v!=code[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x4093:
+            c.p=(uint8_t)(c.p|1u); nz(&c,c.a); c.pc=0x4095; n=2; break;
+        case 0x4095: c.pc=(c.p&2u) ? 0x4097 : 0x407e; n=(c.p&2u) ? 2 : 4; break;
+        case 0x4097: case 0x409a: case 0x409d:
+            if (!rd(b,c.pc==0x4097 ? 0x278a : c.pc==0x409a ? 0x278b : 0x278c,&v))
+                return false;
+            if (c.pc==0x4097) c.a=v;
+            else if (c.pc==0x409a) c.x=v;
+            else c.y=v;
+            nz(&c,v); c.pc+=3; n=5; break;
+        case 0x40a0: ++c.y; nz(&c,c.y); c.pc=0x40a1; n=2; break;
+        case 0x40a1:
+            if (!wr(b,0x26ff,0)) return false;
+            c.pc=0x40a4; n=5; break;
+        case 0x40a4: {
+            uint8_t x,a,y;
+            if (!boot_push(b,&c,c.y) || !boot_push(b,&c,c.a) || !boot_push(b,&c,c.x))
+                return false;
+            for (unsigned j=0;j<0x1100u;j++)
+                if (!rd(b,(uint16_t)(0x26ffu+j),&v) ||
+                    !wr(b,(uint16_t)(0x2700u+j),v)) return false;
+            if (!boot_pop(b,&c,&x) || !boot_pop(b,&c,&a) || !boot_pop(b,&c,&y))
+                return false;
+            c.x=x; c.a=a; c.y=y; c.pc=0x40ab; n=17+6*0x1100; break;
+        }
+        default: c.pc=0x3800; n=4; break;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    /* $E069 returns to the startup interrupt-mask initialization.
+     * TII copies the newly cleared byte forward through the overlapping
+     * destination, clearing all eight bytes before the $E07B call. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x406au || cpu->pc==0x406du || cpu->pc==0x4074u)) {
+        static const uint8_t code[]={0x9c,0x0c,0x22,0x73,0x0c,0x22,0x0d,
+            0x22,0x07,0x00,0x20,0x7b,0xe0};
+        if ((cpu->p&0x28u) || cpu->sp!=0xffu ||
+            b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+            b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+            b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+        uint8_t v;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!rd(b,(uint16_t)(0x406au+i),&v) || v!=code[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x406a:
+            if (!wr(b,0x220c,0)) return false;
+            c.pc=0x406d; n=5; break;
+        case 0x406d: {
+            uint8_t x,a,y;
+            if (!boot_push(b,&c,c.y) || !boot_push(b,&c,c.a) || !boot_push(b,&c,c.x))
+                return false;
+            for (unsigned i=0;i<7;i++)
+                if (!rd(b,(uint16_t)(0x220cu+i),&v) ||
+                    !wr(b,(uint16_t)(0x220du+i),v)) return false;
+            if (!boot_pop(b,&c,&x) || !boot_pop(b,&c,&a) || !boot_pop(b,&c,&y))
+                return false;
+            c.x=x; c.a=a; c.y=y; c.pc=0x4074; n=17+6*7; break;
+        }
+        default: if (!boot_call(b,&c,0x4076,0xe07b)) return false; n=7; break;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    /* The startup $E07B service returns to a RAM block transfer.
+     * TII saves and restores Y/A/X and completes as one instruction. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x4077u || cpu->pc==0x407eu ||
+         (cpu->pc>=0x4080u && cpu->pc<=0x4090u))) {
+        static const uint8_t code[]={0x73,0x00,0x27,0x00,0x20,0x80,0x00,
+            0x44,0x2e,0xa9,0x01,0x85,0xf8,0xa9,0x01,0x85,0xff,
+            0xa9,0x00,0x85,0xfa,0xa9,0x38,0x85,0xfb,0x20,0x09,0xe0};
+        if ((cpu->p&0x28u) || cpu->sp!=0xffu ||
+            b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+            b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+            b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+        uint8_t v;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!rd(b,(uint16_t)(0x4077u+i),&v) || v!=code[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x4077: {
+            uint8_t data[128],x,a,y;
+            for (unsigned i=0;i<128;i++)
+                if (!rd(b,(uint16_t)(0x2700u+i),&data[i])) return false;
+            if (!boot_push(b,&c,c.y) || !boot_push(b,&c,c.a) || !boot_push(b,&c,c.x))
+                return false;
+            for (unsigned i=0;i<128;i++)
+                if (!wr(b,(uint16_t)(0x2000u+i),data[i])) return false;
+            if (!boot_pop(b,&c,&x) || !boot_pop(b,&c,&a) || !boot_pop(b,&c,&y))
+                return false;
+            c.x=x; c.a=a; c.y=y; c.pc=0x407e; n=17+6*128; break;
+        }
+        case 0x407e: if (!boot_call(b,&c,0x407f,0x40ae)) return false; n=8; break;
+        case 0x4080: case 0x4084: case 0x4088: case 0x408c:
+            c.a=c.pc==0x4080 || c.pc==0x4084 ? 1 : c.pc==0x4088 ? 0 : 0x38;
+            nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0x4082: case 0x4086: case 0x408a: case 0x408e:
+            if (!wr(b,(uint16_t)(0x2000u|code[c.pc-0x4077u+1u]),c.a)) return false;
+            c.pc+=2; n=4; break;
+        case 0x4090: if (!boot_call(b,&c,0x4092,0xe009)) return false; n=7; break;
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    /* The same $40AE initializer is also called by startup $407E. */
+    if (b && b->bound && cpu && cycles &&
+        cpu->pc>=0x40aeu && cpu->pc<=0x40b6u &&
+        frame(b,cpu->sp,0,0x7f,0x40)) {
+        static const uint8_t call[]={0x44,0x2e};
+        static const uint8_t code[]={0xa9,0x02,0x85,0xfe,0x64,0xfd,0x64,0xfc,0x60};
+        if ((cpu->p&0x28u) || cpu->sp!=0xfdu ||
+            b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+            b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+            b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+        uint8_t v;
+        for (unsigned i=0;i<sizeof call;i++)
+            if (!rd(b,(uint16_t)(0x407eu+i),&v) || v!=call[i]) return false;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!rd(b,(uint16_t)(0x40aeu+i),&v) || v!=code[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x40ae: c.a=2; nz(&c,c.a); c.pc=0x40b0; n=2; break;
+        case 0x40b0:
+            if (!wr(b,0x20fe,c.a)) return false;
+            c.pc=0x40b2; n=4; break;
+        case 0x40b2: case 0x40b4:
+            if (!wr(b,c.pc==0x40b2 ? 0x20fd : 0x20fc,0)) return false;
+            c.pc+=2; n=4; break;
+        case 0x40b6: if (!boot_return(b,&c,0x407f)) return false; n=7; break;
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    /* The $E06C video call returns to the startup geometry arguments.
+     * Leave $E06F to its own System Card service owner. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x404fu || cpu->pc==0x4051u ||
+         cpu->pc==0x4053u || cpu->pc==0x4055u)) {
+        static const uint8_t code[]={0xa9,0x00,0xa2,0x20,0xa0,0x1e,0x20,0x6f,0xe0};
+        if ((cpu->p&0x28u) || cpu->sp!=0xffu ||
+            b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+            b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+            b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+        uint8_t v;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!rd(b,(uint16_t)(0x404fu+i),&v) || v!=code[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x404f: c.a=0; nz(&c,c.a); c.pc=0x4051; n=2; break;
+        case 0x4051: c.x=0x20; nz(&c,c.x); c.pc=0x4053; n=2; break;
+        case 0x4053: c.y=0x1e; nz(&c,c.y); c.pc=0x4055; n=2; break;
+        default: if (!boot_call(b,&c,0x4057,0xe06f)) return false; n=7; break;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    /* The delay at $4B2D returns to $4047. The port-clear helper and
+     * the following System Card call each get their own JSR frame. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x4047u || cpu->pc==0x404au || cpu->pc==0x404cu)) {
+        static const uint8_t code[]={0x20,0x73,0x4b,0xa9,0x00,0x20,0x6c,0xe0};
+        if ((cpu->p&0x28u) || cpu->sp!=0xffu ||
+            b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+            b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+            b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+        uint8_t v;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!rd(b,(uint16_t)(0x4047u+i),&v) || v!=code[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x4047: if (!boot_call(b,&c,0x4049,0x4b73)) return false; n=7; break;
+        case 0x404a: c.a=0; nz(&c,c.a); c.pc=0x404c; n=2; break;
+        default: if (!boot_call(b,&c,0x404e,0xe06c)) return false; n=7; break;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* The first $E0D8 returns to $403D. Set the next subfunction,
      * call it, and enter the following $4B2D helper with a real JSR frame. */
     if (b && b->bound && cpu && cycles &&

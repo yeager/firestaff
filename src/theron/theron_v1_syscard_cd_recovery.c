@@ -36,6 +36,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (theron_v1_syscard_cd_reset_context(b,sp,off)) return true;
     /* $ECC6 calls $E900 on the $FE path of $EC05. */
     if (frame(b,sp,off,0xc8,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
         (frame(b,sp,off+4u,0xf7,0x36) ||

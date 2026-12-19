@@ -52,13 +52,13 @@ bool theron_v1_syscard_vblank_wait_step(TheronV1SceneColdMappedBus *b,
         c.pc=0xe3d9; n=4; break;
     case 0xe3d9:
         if (!wr(b,0,c.a)) return false;
-        c.pc=0xe3dc; n=5; break;
+        c.pc=0xe3dc; n=6; break; /* Absolute VDC write steals a cycle. */
     case 0xe3dc:
         if (!rd(b,0x20f3,&c.a)) return false;
         nz(&c,c.a); c.pc=0xe3de; n=4; break;
     case 0xe3de:
         if (!wr(b,2,c.a)) return false;
-        c.pc=0xe3e1; n=5; break;
+        c.pc=0xe3e1; n=6; break; /* Absolute VDC write steals a cycle. */
     case 0xe3be:
         if (!rd(b,0x2241,&c.a)) return false;
         nz(&c,c.a); c.pc=0xe3c1; n=5; break;

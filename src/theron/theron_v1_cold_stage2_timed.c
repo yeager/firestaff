@@ -2075,7 +2075,10 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
               theron_v1_scene_cold_bus_read(&t->host->bus,
                 (uint16_t)(0x2100u|(uint8_t)(t->host->cpu.sp+4u)),&outer_hi) &&
               outer_lo==0x41 && outer_hi==0x31));
-        if (!ram_return && t->host->cpu.pc!=(t->cd_exec_active ? 0xebf8u : 0x40d0u)) {
+        bool reset_return=!t->cd_exec_active && t->host->cpu.pc==0x4093u &&
+            theron_v1_syscard_cd_reset_call(&t->host->bus);
+        if (!ram_return && !reset_return &&
+            t->host->cpu.pc!=(t->cd_exec_active ? 0xebf8u : 0x40d0u)) {
             t->faulted=true; return THERON_STAGE2_TIMED_FAILED;
         }
         t->cd_prefix_phase=0;

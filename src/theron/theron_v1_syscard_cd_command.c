@@ -14,6 +14,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (theron_v1_syscard_cd_reset_context(b,sp,off)) return true;
     /* $3840 calls $E009. The descriptor caller is $36F5 ->
      * $383E, itself called by $313F -> $36CC. Check every frame. */
     if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0xf7,0x36) &&

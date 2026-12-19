@@ -20,4 +20,7 @@ TheronStage2EntryResult theron_v1_cold_stage2_loaded_geometry_step(
  * service and applied its live bus effects. No result is synthesized. */
 bool theron_v1_cold_stage2_entry_resume(TheronV1SceneColdMappedBus *bus,
     TheronV1ColdCpu *cpu,const TheronV1ColdCpu *returned);
+/* Reset caller $4066 -> $E069, using the live System Card geometry. */
+TheronStage2EntryResult theron_v1_cold_stage2_reset_geometry_step(
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
 #endif

@@ -21,6 +21,25 @@ static inline bool theron_v1_syscard_ad_frame(TheronV1SceneColdMappedBus *b,
         theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi) &&
         (uint16_t)(lo|((uint16_t)hi<<8))==raw;
 }
+/* Reset's second $E009 call executes in the mixed loaded-game window.
+ * The arguments are mutable during the service; validate them at entry only.
+ * Check the actual call instruction as well as the live return frame. */
+static inline bool theron_v1_syscard_cd_reset_call(TheronV1SceneColdMappedBus *b)
+{
+    uint8_t op,lo,hi;
+    return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x80 && b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+        b->mpr[5]==0x6a && b->mpr[6]==0x6b && b->mpr[7]==0 &&
+        theron_v1_scene_cold_bus_read(b,0x4090,&op) && op==0x20 &&
+        theron_v1_scene_cold_bus_read(b,0x4091,&lo) && lo==0x09 &&
+        theron_v1_scene_cold_bus_read(b,0x4092,&hi) && hi==0xe0;
+}
+static inline bool theron_v1_syscard_cd_reset_context(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off)
+{
+    return theron_v1_syscard_cd_reset_call(b) &&
+        theron_v1_syscard_ad_frame(b,sp,off,0x4092);
+}
 static inline bool theron_v1_syscard_ad_outer(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off)
 {

@@ -15381,3 +15381,19 @@ mapping and original BIOS bytes. Original BIOS verification and focused
 PSG register-effects tests pass on trv2. Strict JP/US replays reach $4B2D
 at frames 3163 and 2923. The following startup delay also passes its
 original-track instruction and cycle-count tests.
+
+The native reset path now executes the VRAM clear, video control, geometry
+setup, VBlank wait, and block transfers through the $4092 CD_READ call.
+Focused JP/US original-track tests verify the caller bytes, stack frames,
+VDC writes, transfer effects and instruction timing. The VBlank transition
+in the focused test is a controlled device stimulus.
+
+The reset $4092 CD_READ caller now routes through the native CD coordinator
+with its mixed-bank mapping and live return frame checked. Focused original
+JP/US call tests cover the source bytes and scripted controller handoff.
+The native CD and backup-memory coordinators preserve the previous CPU
+interrupt mask across clock debt and host frame boundaries. A focused
+regression covers CLI, SEI and interrupt return.
+The $4093 return now executes the status branch, register loads and
+overlapping work-RAM transfer through the $3800 jump. Original-track tests
+cover both the retry and successful return paths.

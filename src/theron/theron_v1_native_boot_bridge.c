@@ -23,6 +23,7 @@
 #include "theron_v1_syscard_cdda_play_handshake.h"
 #include "theron_v1_jp_original_disc.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_native_irq_history.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -528,8 +529,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (!sample_irq(b,b->previous,&s)) return fail(b);
         uint8_t p=h->cpu.p;
         if (b->phase==BOOT_BM) {
+            bool debt=b->bm.prefix.draining || (b->bm.body.bound && b->bm.body.remaining);
+            bool irq=b->bm.irq_active;
             TheronV1NativeBmResult r=theron_v1_native_bm_step(&b->bm,s,speed_change,b,budget);
-            b->previous=p;
+            theron_v1_native_irq_history_update(&b->previous,p,h->cpu.p,debt,irq,b->bm.irq_active);
             if (r==THERON_NATIVE_BM_FRAME) return THERON_BOOT_BRIDGE_FRAME;
             if (r==THERON_NATIVE_BM_STEP) return THERON_BOOT_BRIDGE_STEP;
             if (r==THERON_NATIVE_BM_WAIT) {
@@ -540,13 +543,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return fail(b);
         }
         uint16_t vec=0;
+        bool debt=t->pending_master!=0;
+        bool irq=b->cd.irq_active;
         TheronV1NativeCdResult r=theron_v1_native_cd_step(&b->cd,b->speed,s,budget,&vec);
-        b->previous=p;
+        theron_v1_native_irq_history_update(&b->previous,p,h->cpu.p,debt,irq,b->cd.irq_active);
         if (r==THERON_NATIVE_CD_FRAME) return THERON_BOOT_BRIDGE_FRAME;
         if (r==THERON_NATIVE_CD_STEP) return THERON_BOOT_BRIDGE_STEP;
         if (r==THERON_NATIVE_CD_READY) {
             /* The RAM helper resumes in its own timed source owner. */
-            if (h->cpu.pc==0x3843u) {
+            if (h->cpu.pc==0x3843u ||
+                (h->cpu.pc==0x4093u && theron_v1_syscard_cd_reset_call(&h->bus))) {
                 b->phase=BOOT_LOADED; b->previous=h->cpu.p;
                 return THERON_BOOT_BRIDGE_STEP;
             }
@@ -738,6 +744,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && h->cpu.pc==0xe009u) {
+            if (theron_v1_syscard_cd_reset_context(&h->bus,h->cpu.sp,0)) {
+                uint8_t count,mode,lo,hi;
+                if (h->cpu.sp!=0xfdu || t->service_wait ||
+                    !theron_v1_scene_cold_bus_read(&h->bus,0x20f8,&count) || count!=1 ||
+                    !theron_v1_scene_cold_bus_read(&h->bus,0x20ff,&mode) || mode!=1 ||
+                    !theron_v1_scene_cold_bus_read(&h->bus,0x20fa,&lo) || lo!=0 ||
+                    !theron_v1_scene_cold_bus_read(&h->bus,0x20fb,&hi) || hi!=0x38)
+                    return fail(b);
+                t->service_wait=true;
+                if (!theron_v1_native_cd_begin(&b->cd,t)) {
+                    t->service_wait=false; return fail(b);
+                }
+                b->phase=BOOT_CD; b->previous=p;
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             uint8_t v[4];
             for (unsigned i=0;i<4;i++)
                 if (!theron_v1_scene_cold_bus_read(&h->bus,
