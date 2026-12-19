@@ -113,6 +113,14 @@ static void run(const char *path,const char *md5,bool jp)
     uint8_t v;
     assert(theron_v1_scene_cold_bus_read(&b,0x4f8e,&v) && v==0x34);
     assert(theron_v1_scene_cold_bus_read(&b,0x4f8d,&v) && v==0x12);
+    /* The restored descriptor now feeds the selected display row and
+     * leaves the three saved bytes for the drawing call. */
+    unsigned prefix_steps=0;
+    uint16_t draw=jp ? 0x5197 : 0x5161;
+    while (c.pc!=draw && prefix_steps++<100u) (void)step(&b,&c);
+    assert(c.pc==draw && c.sp==(uint8_t)(initial.sp-1u));
+    assert(theron_v1_scene_cold_bus_read(&b,0x2006,&v));
+    assert(theron_v1_scene_cold_bus_read(&b,0x2007,&v));
     /* The direct retry-work caller has a single return word below
      * the selected-advance frame, followed by the foreground parent. */
     frame(ram,initial.sp,6,jp ? 0x5087 : 0x507a);
