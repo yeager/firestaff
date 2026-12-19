@@ -46,7 +46,7 @@ Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_poo
     uint32_t palette;
     if (!vram || size != VRAM_BYTES ||
         !nexus_v1_scene_pool_layout(header, header_size, base, &layout)) return NULL;
-    /* SH-2 06073156..06073164 stores the palette base at 06095218. */
+    /* SH-2 06083156..06083164 stores the palette base at 06095218. */
     palette = layout.pointers[3] + (uint32_t)layout.words[3] * 32u;
     if (palette < base || palette - base >= VRAM_BYTES) return NULL;
     resources = nexus_v1_scene_texture_resources_create(vram, size, 0, palette - base);

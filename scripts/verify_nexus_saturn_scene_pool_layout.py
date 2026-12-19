@@ -24,21 +24,34 @@ def main():
     parser.add_argument("dm_bin", type=Path)
     parser.add_argument("work_ram_high", type=Path)
     parser.add_argument("native_library", type=Path)
+    parser.add_argument("--relocated-work-ram", type=Path)
     args = parser.parse_args()
     dm = verified(args.dm_bin, 555144,
                   "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124")
     if hashlib.sha256(dm[0x730a8:0x7319c]).hexdigest() != (
             "89bd592143b7f67f599e1660c78cc5fb54798e75b7b2d31bf00536f3a2eb4f08"):
         raise ValueError("Pool initializer instruction bytes differ")
+    if args.relocated_work_ram:
+        relocated = verified(args.relocated_work_ram, 0x100000,
+            "58fe3672bf632710c980f17615672ef265ebd67f388c89769e377e2100d87fda")
+        # DM.BIN loads at 06010000. High WRAM starts at 06000000.
+        if dm[0x730a8:0x73268] != relocated[0x830a8:0x83268]:
+            raise ValueError("Relocated pool initializer differs from DM.BIN")
+        print("PASS: initializer at 060830a8 matches relocated retail bytes")
     ram = verified(args.work_ram_high, 0x100000,
                    "f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39")
     word = lambda offset: int.from_bytes(ram[offset:offset + 2], "big")
     longword = lambda offset: int.from_bytes(ram[offset:offset + 4], "big")
-    # The second source word is rounded up to four by SH-2. Its original
-    # low two bits cannot be recovered from the retained pool state.
-    header = ((word(0x9520c) - 4).to_bytes(2, "big") +
-              word(0x95210).to_bytes(2, "big") +
-              word(0x95214).to_bytes(2, "big") + bytes(6))
+    # The title caller loads the header and initializer addresses from
+    # PC-relative literals at 0601166e/70 and calls through R3 at 06011672.
+    for offset, expected in ((0x166e, 0xd434), (0x1670, 0xd334),
+                             (0x1672, 0x430b), (0x1674, 0x0009)):
+        if int.from_bytes(dm[offset:offset + 2], "big") != expected:
+            raise ValueError("Title pool caller instruction differs")
+    if (int.from_bytes(dm[0x1740:0x1744], "big"),
+        int.from_bytes(dm[0x1744:0x1748], "big")) != (0x060494e8, 0x060830a8):
+        raise ValueError("Title pool caller literals differ")
+    header = dm[0x394e8:0x394e8 + 36]
     function = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_scene_pool_layout
     function.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
                          ctypes.POINTER(Layout)]

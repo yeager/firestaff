@@ -21,7 +21,7 @@ int nexus_v1_scene_pool_layout(const uint8_t *header, size_t size,
     r.words[2] = (uint16_t)b;
     r.words[3] = (uint16_t)(b >> 2);
     r.words[4] = r.words[5] = (uint16_t)c;
-    /* 060730f2..0607310a uses signed word loads and stores. Restrict
+    /* 060830f2..0608310a uses signed word loads and stores. Restrict
      * dimensions to the nonnegative signed range used by the loader. */
     if (a > INT16_MAX || b > INT16_MAX || c > INT16_MAX) return 0;
     used = 1u + 2u * ((uint32_t)r.words[3] + a) + c;
@@ -56,7 +56,7 @@ int nexus_v1_scene_pool_initialize(const uint8_t *header, size_t header_size,
         return 0;
     offset = layout.free_head - base;
     if ((uint32_t)blocks * 32u != vram_size - offset) return 0;
-    /* SH-2 06073480..0607348c stores a null next pointer and the
+    /* SH-2 06083480..0608348c stores a null next pointer and the
      * pool's free block count at the node's word offset 4. */
     vram[offset] = vram[offset + 1u] = 0;
     vram[offset + 2u] = vram[offset + 3u] = 0;

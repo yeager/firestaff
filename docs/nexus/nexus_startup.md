@@ -3476,9 +3476,9 @@ scene still requires an independent framebuffer comparison.
 
 ### VDP1 scene pool initialization
 
-The retail initializer at SH-2 `060730d4..06073198` derives the pool
+The retail initializer at SH-2 `060830d4..06083198` derives the pool
 words and four eight-byte-stride pointer slots from the caller's header and
-the VDP1 base at `06095200`. The reset at `06073476..06073492` sets
+the VDP1 base at `06095200`. The reset at `06083476..06083492` sets
 the free-list head and writes its null link and block count into VDP1 VRAM.
 `nexus_v1_scene_pool_layout` computes those fields and
 `nexus_v1_scene_pool_initialize` performs the bounded VRAM write.
@@ -3492,14 +3492,19 @@ establish the active header and reserved VRAM before using this path.
 Gameplay installation still uses the verified captured allocator state.
 
 The pinned title work-RAM snapshot verifies all seven pool words, four
-pointers and the free head. The verifier reconstructs the header from the
-retained words. The low two bits of the rounded second word are unavailable.
+pointers and the free head. The title caller at `0601166e..06011674` passes
+the header at `060494e8` to the initializer at `060830a8`. The verifier uses
+those original bytes. The pointer in R4 is transient. `06095204` is initialized
+as a buffer selector and later toggled, so it cannot identify the header.
 This title comparison does not establish a gameplay header owner.
 
 ```sh
 python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \
-  <DM.BIN> <title-work-ram-high> <native-library>
+  <DM.BIN> <title-work-ram-high> <native-library> \
+  --relocated-work-ram <scene-combined-work-ram-high>
 ```
 
 The work-RAM SHA-256 is
 `f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39`.
+The relocated-code snapshot SHA-256 is
+`58fe3672bf632710c980f17615672ef265ebd67f388c89769e377e2100d87fda`.
