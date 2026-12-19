@@ -2818,7 +2818,7 @@ static void check_f31_english_food_description(M11_GameViewState *view,
                 if ((px >= 106 && px < 132 && py >= 54 && py < 80) ||
                     (px >= 83 && px < 99 && py >= 57 && py < 66) ||
                     (px >= 108 && px < 222 && py >= 83 && py <= 95) ||
-                    (px >= 134 && py >= 66 && py <= 71)) continue;
+                    (px >= 134 && py >= 65 && py <= 70)) continue;
                 ++pixels;
                 if (frame[(vy + py) * 320 + vx + px] != expected) ++errors;
             }
@@ -2871,15 +2871,16 @@ static void check_f31_english_food_description(M11_GameViewState *view,
                         if (frame[(vy + 59 + y) * 320 + vx + 111 + x] !=
                             atlas[(zone.y + y) * 256 + zone.x + x]) ++wrong;
                     }
-                /* F0335's weight overlaps the first two name rows. */
+                /* F0648's measured C506 height is 5. F0644 draws
+                 * its six-row cell at the zone top for this layout. */
                 for (int c = 0; name[c] && c < 18; ++c)
-                    for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                         for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                             int expected = M11_Font_GetPixel(&view->originalFont,
                                 (unsigned char)name[c] * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13 : 12;
                             ++matches;
-                            if (frame[(vy + 66 + row) * 320 + vx + 134 + 6 * c + col] !=
+                            if (frame[(vy + 65 + row) * 320 + vx + 134 + 6 * c + col] !=
                                 expected) ++wrong;
                         }
                 CHECK(matches > 100 && wrong == 0,
