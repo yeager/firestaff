@@ -1715,8 +1715,10 @@ The same session then puts the party on original map 9 and sends the floor
 timer to map 22. An out-of-bounds destination rejects without changing map,
 pose or the observed hero formation. A valid W6 destination moves the party
 to map 22, sets facing and rotates that hero. The next frame is runtime-owned
-and has a GDAT provider; its full material-valid flag is false, so this test
-does not prove visual parity or all `LOAD_NEWMAP` side effects. The cross-map
+and has a GDAT provider. Its material-valid result matches direct selection
+of the same map-22 pose; both are currently false. This narrows the observed
+invalid frame to that pose rather than the cross-map transition, but does
+not prove visual parity or all `LOAD_NEWMAP` side effects. The cross-map
 fixture also exposed that rejected timer rollback replaces the live record
 pool; the test reacquires its DB3 pointer before the next timer.
 

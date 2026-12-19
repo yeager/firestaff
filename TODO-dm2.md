@@ -4730,8 +4730,9 @@ archive has no floor 0x2e record, so natural activation is unproven. A
 second source-shaped timer verifies a map-9 to map-22 move, facing and one
 hero's formation rotation, following an out-of-bounds cross-map rejection
 that leaves the party unchanged. A subsequent frame is runtime-owned with
-GDAT bound, but its full material-valid flag is false. `LOAD_NEWMAP` side
-effects and visual parity, mixed-actuator tile order, other editions, and
+GDAT bound and has the same material-valid result as a direct selection of
+the same map-22 pose; both are currently false. `LOAD_NEWMAP` side effects
+and visual parity, mixed-actuator tile order, other editions, and
 remaining squad/record side effects still need source parity evidence.
 
 The original map-1 generator at (14,7), side 3, is targeted by the
