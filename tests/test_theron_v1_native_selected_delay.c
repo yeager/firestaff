@@ -405,6 +405,33 @@ static void run(const char *path,const char *md5,bool jp)
     c=initial; c.pc=jp ? 0x5158 : 0x5122; c.p=0;
     assert(step(&b,&c)==7 && c.pc==0x4f66);
     assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+    /* The bank-$80 stage calls the physical pad reader and branches on
+     * the live pad result. Preserve the mapped root below its JSR. */
+    b.mpr[3]=0x81;
+    TheronV1ColdCpu pad={.pc=0x4862,.sp=0xc0,.p=0};
+    frame(ram,pad.sp,0,0x42bc); frame(ram,pad.sp,2,0x429c);
+    frame(ram,pad.sp,4,0x4d60); frame(ram,pad.sp,6,0x401d);
+    assert(step(&b,&pad)==7 && pad.pc==0xe063 && pad.sp==0xbe);
+    assert(step(&b,&pad)==4 && pad.pc==0xe49a);
+    /* Verify the source return whitelist with the actual JSR frame. */
+    pad.pc=0xe503;
+    assert(step(&b,&pad)==7 && pad.pc==0x4865 && pad.sp==0xc0);
+    assert(theron_v1_scene_cold_bus_write(&b,0x2228,0));
+    assert(step(&b,&pad)==5 && pad.pc==0x4868 && (pad.p&2));
+    assert(step(&b,&pad)==2); assert(step(&b,&pad)==2);
+    assert(step(&b,&pad)==2 && pad.pc==0x486c);
+    assert(step(&b,&pad)==2 && pad.a==0x95);
+    assert(step(&b,&pad)==4); assert(step(&b,&pad)==2 && pad.a==0x48);
+    assert(step(&b,&pad)==4 && pad.pc==0x4874);
+    pad.pc=0x4865;
+    assert(theron_v1_scene_cold_bus_write(&b,0x2228,1));
+    assert(step(&b,&pad)==5 && !(pad.p&2));
+    assert(step(&b,&pad)==2); assert(step(&b,&pad)==2);
+    assert(step(&b,&pad)==4 && pad.pc==0x487e);
+    pad.pc=0x4862; ram[0x1c1]^=1; unsigned invalid_pad;
+    assert(theron_v1_native_loaded_entry_step(&b,&pad,&invalid_pad)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1c1]^=1;
+    b.mpr[3]=0x68;
     free(track);free(ram);free(cd);
 }
 int main(void)
