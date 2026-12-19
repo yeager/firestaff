@@ -62,11 +62,28 @@ bool theron_v1_native_stage_display_toggle_read(const uint8_t *track,size_t n,
 }
 static bool matches(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *p,size_t n)
 {
-    for (size_t i=0;i<n;i++) {
-        uint8_t v;
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(a+i),&v) || v!=p[i]) return false;
+    /* Both windows are in the mapped CD bank. Preserve byte validity while
+     * comparing the contiguous code without a bus read for every byte. */
+    if (!b || !b->bound || !p || a<0x4000u || a>=0x6000u || b->mpr[2]!=0x80u ||
+        n>0x6000u-a) return false;
+    size_t index=(0x80u-0x68u)*8192u+(a&0x1fffu);
+    if (b->validity) {
+        const uint8_t *known=b->validity->cd_known;
+        size_t pos=index,end=index+n;
+        while (pos<end && (pos&7u)) {
+            if (!(known[pos>>3]&(1u<<(pos&7u)))) return false;
+            ++pos;
+        }
+        while (end-pos>=8u) {
+            if (known[pos>>3]!=0xffu) return false;
+            pos+=8u;
+        }
+        while (pos<end) {
+            if (!(known[pos>>3]&(1u<<(pos&7u)))) return false;
+            ++pos;
+        }
     }
-    return true;
+    return !memcmp(b->storage.cd_ram+index,p,n);
 }
 static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t ret)
 {

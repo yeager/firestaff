@@ -1664,11 +1664,54 @@ static void check_foreground_record_chain(FILE *f,bool jp)
         if(cpu.pc==path[next]) ++next;
     }
     assert(next==sizeof jpath/sizeof jpath[0] && cpu.sp==0xe0);
+    /* The nonzero record flag reaches the source preparation call. Verify
+     * saved work registers and the nested worker against this same frame. */
+    cpu=(TheronV1ColdCpu){.pc=jp?0x505a:0x5050,.sp=0xe0,.p=0};
+    unsigned work=jp?0x525e:0x5220, nested=jp?0x52d9:0x5280;
+    unsigned seen_work=0;
+    for (unsigned n=0;n<80 && cpu.pc!=nested+3u;n++) {
+        if (cpu.pc==work) ++seen_work;
+        if (theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"foreground work failed pc=%04x sp=%02x step=%u\n",cpu.pc,cpu.sp,n);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(seen_work==1 && cpu.pc==nested+3u);
+    /* At the restore routine, four saved bytes precede the caller return. */
+    ram[0x1df]=jp?0x5c:0x52; ram[0x1e0]=0x50;
+    cpu=(TheronV1ColdCpu){.pc=jp?0x5104:0x50d2,.sp=0xda,.p=0};
+    ram[0x1dc]=2;
+    unsigned retry=jp?0x5023:0x501c, restored=jp?0x505d:0x5053;
+    unsigned seen_restore=0;
+    for (unsigned n=0;n<80 && cpu.pc!=retry;n++) {
+        if (cpu.pc==restored) ++seen_restore;
+        if (theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"foreground return failed pc=%04x sp=%02x step=%u\n",cpu.pc,cpu.sp,n);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(seen_restore==1 && cpu.pc==retry && cpu.sp==0xe0 && ram[4]==1);
+    cpu=(TheronV1ColdCpu){.pc=jp?0x5025:0x501e,.sp=0xe0,.p=0};
     /* A crossed stage return must fail before changing CPU or memory. */
     cpu.pc=jp?0x5025:0x501e;
     ram[0x1e1+10]^=1;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==(jp?0x5025:0x501e) && cpu.sp==0xe0);
+    /* The foreground poll has its own return above the same caller chain. */
+    memcpy(ram+0x1e1,stack,sizeof stack);
+    /* Regional flag lives in the same original CD bank. */
+    cd[base+(jp ? 0x10f4u : 0x10c2u)]=1;
+    cpu=(TheronV1ColdCpu){.pc=jp?0x503f:0x5038,.sp=0xe0,.p=0};
+    for (unsigned i=0;i<4;i++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0xe063 && cpu.sp==0xde);
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0xe49a);
+    cpu.pc=0xe063; ram[0x1e1+10]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0xe063 && cpu.sp==0xde);
     free(cd);
 }
 static void check_track_identity(const char *path,const char *md5)

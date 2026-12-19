@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static void frame(uint8_t *ram,uint8_t sp,unsigned off,uint16_t ret)
 {
@@ -69,6 +70,13 @@ static void run(const char *path,const char *md5,bool jp)
         cd[idx]^=1u;
         assert(theron_v1_native_stage_display_toggle_step(&src,&bus,&cpu,&n)==THERON_STAGE_DISPLAY_TOGGLE_INVALID);
         cd[idx]^=1u;
+        TheronV1ColdMemoryValidity *known=malloc(sizeof *known); assert(known);
+        memset(known,0xff,sizeof *known);
+        bus.validity=known;
+        size_t bit=(0x80u-0x68u)*8192u+((jp ? 0x53e8u : 0x536eu)&0x1fffu);
+        known->cd_known[bit>>3]&=(uint8_t)~(1u<<(bit&7u));
+        assert(theron_v1_native_stage_display_toggle_step(&src,&bus,&cpu,&n)==THERON_STAGE_DISPLAY_TOGGLE_INVALID);
+        bus.validity=NULL; free(known);
     }
     /* The graphics RTS resumes the source after the nested JSR. */
     {

@@ -43,6 +43,7 @@ bool theron_v1_native_joy_call_step(TheronV1SceneColdMappedBus *b,
                              x==0x87 || x==0x85)) ||
                (x==0x37 && y==0x5d) || (x==0xb5 && y==0x5c) ||
                (x==0x18 && y==0x5d) || (x==0x96 && y==0x5c) ||
+               (x==0x49 && y==0x50) || (x==0x42 && y==0x50) ||
                (x==0x58 && y==0x75) || (x==0x56 && y==0x75))) return false;
         c.pc=0xe49a; n=4;
     } else {
