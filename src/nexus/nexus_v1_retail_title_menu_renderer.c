@@ -568,8 +568,9 @@ int nexus_v1_retail_title_menu_render_native_rgba(
          title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
          title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_FRENCH) ||
         !rgba || capacity < count * 4U) return 0;
-    nexus_fb_init(&frame);
-    /* Configuration uses the host scene underlay with NBG0 disabled. */
+    /* Preserve the existing host underlay until the live 3D scene is bound.
+     * Compose the retail layers directly in RGBA so their colour calculation
+     * retains the second layer's colour and cannot exhaust an indexed palette. */
     if (state->configuration_active ||
         title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH ||
         title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_FRENCH) {
@@ -579,9 +580,19 @@ int nexus_v1_retail_title_menu_render_native_rgba(
             !nexus_v1_title_build_render_plan(title,
                 animation_frame + nexus_title_boot_warning_frames(), &plan))
             return 0;
+        nexus_fb_init(&frame);
         nexus_render_title(title, &frame, animation_frame);
+        framebuffer_to_rgba(&frame, rgba);
+    } else {
+        size_t pixel;
+        for (pixel = 0; pixel < count; ++pixel) {
+            rgba[pixel * 4U] = 0;
+            rgba[pixel * 4U + 1U] = 0;
+            rgba[pixel * 4U + 2U] = 0;
+            rgba[pixel * 4U + 3U] = 255U;
+        }
     }
-    return render_title_menu(title, state, &frame, animation_frame, rgba, 0);
+    return render_title_menu(title, state, NULL, animation_frame, rgba, 1);
 }
 
 int nexus_v1_title_render_boot_rgba(const Nexus_TitleScreen *title,

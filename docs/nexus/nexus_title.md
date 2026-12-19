@@ -1070,3 +1070,9 @@ FIRESTAFF_NEXUS_YMIR_TITLE_LAYERS and FIRESTAFF_NEXUS_YMIR_TITLE_RENDERED set to
 the retained frame-zero layer trace and RGBX frame, the Japanese real-data
 test compares 13,405 NBG0-over-sprite pixels and 963 Start sprite pixels
 against Ymir's composed output. The test pins both capture files.
+
+The desktop menu and Configuration now compose their retail layers directly
+in RGBA over the existing host underlay. This retains the second layer's
+colour during blending and avoids the indexed palette limit. The underlay
+still uses the host MAPD animation for Western menus and Configuration,
+and black for the Japanese main menu. The live 3D scene remains unbound.
