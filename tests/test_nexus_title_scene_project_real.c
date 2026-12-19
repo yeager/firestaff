@@ -2754,6 +2754,37 @@ int main(int argc, char **argv)
                                                                             memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
                                                                             return 269;
                                                                         installed = viewport.source_scene;
+                                                                        {
+                                                                            size_t descriptor = 0x4be44u + (size_t)state.material_base * 10u;
+                                                                            size_t descriptor_bytes = (size_t)state.descriptor_count * 10u;
+                                                                            if (!memcmp(installed->scene->bank->descriptors,
+                                                                                    work_ram + descriptor, descriptor_bytes) ||
+                                                                                !nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                    engine, work_ram, (size_t)bytes, 1)) return 274;
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                memcmp(&expected, installed->frame, sizeof(expected))) return 275;
+                                                                            work_ram[descriptor] ^= 1u;
+                                                                            if (nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                    engine, work_ram, (size_t)bytes, 1) ||
+                                                                                viewport.source_scene != installed) return 276;
+                                                                            work_ram[descriptor] ^= 1u;
+                                                                            {
+                                                                                const char *path = getenv("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM");
+                                                                                if (path && *path) {
+                                                                                    int size = 0;
+                                                                                    uint8_t *next = load(path, &size);
+                                                                                    if (!next || size != 0x100000 ||
+                                                                                        !nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                            engine, next, (size_t)size, 1) ||
+                                                                                        memcmp(installed->scene->candidates->remap,
+                                                                                            next + 0x747a8u, 0x8000u)) return 277;
+                                                                                    free(next);
+                                                                                    nexus_viewport_render(&viewport, engine);
+                                                                                    if (!nexus_viewport_source_scene_ready(&viewport)) return 278;
+                                                                                }
+                                                                            }
+                                                                        }
                                                                         work_ram[0x95218] ^= 1u;
                                                                         if (nexus_v1_gameplay_session_install_reallocated_capture(
                                                                                 engine, &profile, &seed, work_ram, (size_t)bytes) ||

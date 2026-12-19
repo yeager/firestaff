@@ -238,6 +238,8 @@ struct Nexus_V1_GameplaySession {
     int32_t camera_parent[12], scene_parent[12];
     uint16_t palette_index_base;
     uint8_t *remap;
+    uint8_t *capture_descriptors;
+    size_t capture_descriptor_size;
     Nexus_V1_GameplayWorkspace *workspace;
     Nexus_V1_SceneTextureResources *textures;
 };
@@ -248,6 +250,7 @@ static void session_destroy(Nexus_V1_GameplaySession *session)
     nexus_v1_gameplay_workspace_destroy(session->workspace);
     nexus_v1_scene_texture_resources_destroy(session->textures);
     free(session->remap);
+    free(session->capture_descriptors);
     free(session);
 }
 
@@ -300,7 +303,9 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     offset = 0x4be44u + (size_t)state.material_base * 10u;
     bytes = (size_t)state.descriptor_count * 10u;
     if (offset > size || bytes > size - offset ||
-        memcmp(s->bank.descriptors, ram + offset, bytes)) return 0;
+        (s->capture_descriptors && bytes != s->capture_descriptor_size) ||
+        memcmp(s->capture_descriptors ? s->capture_descriptors : s->bank.descriptors,
+            ram + offset, bytes)) return 0;
     dm = s->binding.dm;
     dm_size = s->binding.dm_size;
     if (!dm && !dm_size) dm = nexus_v1_engine_scene_dm(engine, &dm_size);
@@ -412,20 +417,36 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     if (!session->workspace || !session->textures) goto fail;
     if (verified_ram) {
         Nexus_V1_GridTextureFlags flags;
+        Nexus_V1_SceneTextureResources *captured = NULL;
         size_t offset, bytes;
         if (ram_size < 0x9524cu ||
             seed->allocator_head != scene_long(verified_ram + 0x95248) ||
             !nexus_v1_scene_grid_texture_flags(engine->current_level_dgn_data,
                 (size_t)engine->current_level_dgn_size, &flags)) goto fail;
+        offset = 0x4be44u + (size_t)scene_word(verified_ram + 0x49b0a) * 10u;
+        bytes = (size_t)flags.descriptor_count * 10u;
+        if (offset > ram_size || bytes > ram_size - offset ||
+            !(session->capture_descriptors = malloc(bytes))) goto fail;
+        memcpy(session->capture_descriptors, verified_ram + offset, bytes);
+        session->capture_descriptor_size = bytes;
         if (reallocate) {
+            /* Verify the original bank before replacing its addresses. Future
+             * snapshots are checked against these original descriptors. */
+            captured = nexus_v1_scene_texture_resources_create(seed->vram,
+                seed->vram_size, seed->allocator_head, seed->palette_base);
+            if (!captured || !nexus_v1_scene_texture_resources_restore(captured,
+                    engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
+                    1, seed->level_header, seed->level_header_size,
+                    session->capture_descriptors, bytes)) {
+                nexus_v1_scene_texture_resources_destroy(captured);
+                goto fail;
+            }
+            nexus_v1_scene_texture_resources_destroy(captured);
             if (!nexus_v1_scene_texture_resources_load(session->textures,
                     engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
                     1, seed->level_header, seed->level_header_size)) goto fail;
         } else {
-            offset = 0x4be44u + (size_t)scene_word(verified_ram + 0x49b0a) * 10u;
-            bytes = (size_t)flags.descriptor_count * 10u;
-            if (offset > ram_size || bytes > ram_size - offset ||
-                !nexus_v1_scene_texture_resources_restore(session->textures,
+            if (!nexus_v1_scene_texture_resources_restore(session->textures,
                 engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
                 1, seed->level_header, seed->level_header_size, verified_ram + offset, bytes))
                 goto fail;

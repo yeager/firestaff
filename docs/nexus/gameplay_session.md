@@ -166,3 +166,8 @@ Set `reallocate_texture_bank` in the capture profile to select this path
 through the ordinary launcher provider. The default value of zero restores
 the captured bank. The launcher regression exercises both modes and retries
 after a rejected pool pointer.
+The rebuilt path verifies the captured bank before allocating the replacement.
+It retains the original descriptor bytes for subsequent work-RAM checks,
+since the native allocation addresses can differ. The retail regression
+updates and renders a moved snapshot through the rebuilt session and rejects
+an altered source descriptor.
