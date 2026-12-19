@@ -10,6 +10,7 @@
 #include "asset_find_by_hash.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_game_scene.h"
+#include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_startup_menu.h"
@@ -91,6 +92,27 @@ static int verify_retail_launcher_start(const char *directory, const char *level
             nexus_v1_engine_scene_dm(engine, &cached_size) != source || cached_size != size) {
             nexus_v1_launcher_shutdown();
             return 0;
+        }
+        if (getenv("FIRESTAFF_NEXUS_TEST_NATIVE_HUD_RESOURCES")) {
+            Nexus_V1_HudSceneInput hud = {0}, saved;
+            Nexus_UI_Surface *surface = &engine->ui.surfaces[NEXUS_SURFACE_STABG];
+            uint64_t hash = surface->source_bytes_fnv1a64;
+            hud.character_base = 0x20000;
+            if (!nexus_v1_engine_hud_bind_resources(engine, &hud) ||
+                hud.ui != &engine->ui ||
+                hud.marker != nexus_v1_engine_hud_leader_marker(engine) ||
+                !hud.marker->valid || hud.character_base != 0x20000) {
+                nexus_v1_launcher_shutdown();
+                return 0;
+            }
+            saved = hud;
+            surface->source_bytes_fnv1a64 ^= 1;
+            if (nexus_v1_engine_hud_bind_resources(engine, &hud) ||
+                memcmp(&hud, &saved, sizeof(hud))) {
+                nexus_v1_launcher_shutdown();
+                return 0;
+            }
+            surface->source_bytes_fnv1a64 = hash;
         }
     }
     nexus_v1_launcher_get_engine()->game.tick_count = 27;

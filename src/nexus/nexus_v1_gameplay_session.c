@@ -45,6 +45,7 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
 {
     Nexus_V1_GameplaySession *session, *previous;
     Nexus_Viewport *probe = NULL;
+    Nexus_V1_HudSceneInput hud;
     const Nexus_V1_GridTextureFlags *flags;
     const Nexus_V1_LoaderBases *bases;
     if (!engine || !engine->viewport || !source || !source->scene || !seed ||
@@ -58,7 +59,6 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
         source->scene->display->vram_size != 0x80000U ||
         source->scene->display->cram_size != 4096U ||
         source->scene->display->registers_size < 0x120U ||
-        !source->hud->ui || !source->hud->marker || !source->hud->marker->valid ||
         !source->hud->marker_state.display_state_verified ||
         !engine->level_loaded || !engine->current_level_dgn_data ||
         engine->current_level_dgn_size <= 0 ||
@@ -72,6 +72,10 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
         !engine->current_level_dgn_identity_data ||
         memcmp(engine->current_level_dgn_data, engine->current_level_dgn_identity_data,
                (size_t)engine->current_level_dgn_size)) return 0;
+    hud = *source->hud;
+    if (!hud.ui && !hud.marker &&
+        !nexus_v1_engine_hud_bind_resources(engine, &hud)) return 0;
+    if (!hud.ui || !hud.marker || !hud.marker->valid) return 0;
     session = calloc(1, sizeof(*session));
     if (!session) return 0;
     session->workspace = nexus_v1_gameplay_workspace_create(seed->capacity);
@@ -101,7 +105,7 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
         session->shading = *source->scene->shading;
         session->scene.shading = &session->shading;
     }
-    session->hud = *source->hud;
+    session->hud = hud;
     session->hud.scene = &session->display;
     session->marker = *source->hud->marker;
     session->hud.marker = &session->marker;

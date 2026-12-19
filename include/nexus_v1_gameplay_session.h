@@ -6,6 +6,12 @@
 
 typedef struct Nexus_V1_GameplaySession Nexus_V1_GameplaySession;
 
+/* Bind the engine's authenticated STABG panels and MENU.BPK leader marker.
+ * The caller supplies the remaining display and placement state. The asset
+ * pointers remain owned by the engine. Failure leaves the input unchanged. */
+int nexus_v1_engine_hud_bind_resources(Nexus_V1_Engine *engine,
+    Nexus_V1_HudSceneInput *hud);
+
 /* The caller binds the display, packet, HUD and allocator state to the same
  * live scene. Referenced display resources must outlive the session. The
  * allocator seed and header are copied during installation. */

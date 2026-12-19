@@ -15,6 +15,12 @@ The VRAM seed and level header are copied during installation. The viewport
 binds the current party and recalculates the camera and light direction each
 frame.
 
+When both HUD asset pointers are unset, session installation binds the engine's
+STABG panels and MENU.BPK leader marker. The binding checks the canonical
+STABG source against the loaded surface and requires all eight panel maps.
+The caller still supplies the verified marker display state and VRAM placement.
+The resource pointers remain owned by the engine.
+
 Level replacement, failed loads, and shutdown retire owned sessions. The
 viewport stays closed to rendering until another binding is installed.
 
