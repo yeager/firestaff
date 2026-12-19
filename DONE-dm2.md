@@ -1685,3 +1685,14 @@ source `0x04` timer. A nonzero action leaves `(8,6)` empty; action zero creates
 a type-42 DB4 there, with HP in the DOS source range, a CAII slot, and W8 set
 to the actuator's animation override. The retail save and dungeon data remain
 unchanged. This does not prove natural activation or floor-branch parity.
+
+The original map-1 relay at `(12,13)` targets the tick generator at `(14,10)`,
+which targets the wall generator. A source `0x04` timer injected at that relay
+now propagates through the original DB3 records and creates the same live
+DB4/CAII creature. The integration first exposed an incorrect W4 bit extract
+in `dm2_v1_continue_tick_generator`: C integer promotion retained higher
+bits after a left shift, whereas DOS `SKWINDOS/dm2bya.cpp:5606-5633`
+extracts from a 16-bit word. Explicit right-shift masks correct the action
+and continuation fields. The authenticated SKSAVE0 fixture checks the relay
+and tick-generator records before dispatch; original data is untouched.
+The player's natural trigger remains unverified.

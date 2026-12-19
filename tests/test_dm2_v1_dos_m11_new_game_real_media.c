@@ -3648,6 +3648,7 @@ static int dos_wall_generator_real_media_check(
     int16_t creature_before = DM2_V1_RECORD_HANDLE_NULL;
     int16_t creature_after = DM2_V1_RECORD_HANDLE_NULL;
     int party_x = -1, party_y = -1, found = 0;
+    int relay_found = 0, tick_generator_found = 0;
     uint32_t due_tick;
     if (!view || !archive ||
         !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
@@ -3671,10 +3672,25 @@ static int dos_wall_generator_real_media_check(
             actuator->control_word == 0x03a0u &&
             actuator->target_x == 8 && actuator->target_y == 6) {
             found = 1;
-            break;
         }
+        if (actuator->x == 12 && actuator->y == 13 &&
+            actuator->direction == 0 &&
+            actuator->actuator_type == DM2_ACTU_RELAY_2 &&
+            actuator->control_word == 0x0080u &&
+            actuator->target_x == 14 && actuator->target_y == 10 &&
+            actuator->target_direction == 3)
+            relay_found = 1;
+        if (actuator->x == 14 && actuator->y == 10 &&
+            actuator->direction == 3 &&
+            actuator->actuator_type == DM2_ACTU_TICK_GENERATOR &&
+            actuator->actuator_data == 128 &&
+            actuator->control_word == 0x0080u &&
+            actuator->target_x == 14 && actuator->target_y == 7 &&
+            actuator->target_direction == 3)
+            tick_generator_found = 1;
     }
-    if (!found || dm2_v1_dungeon_get_square_type(dungeon, 1, 14, 7) != 0 ||
+    if (!found || !relay_found || !tick_generator_found ||
+        dm2_v1_dungeon_get_square_type(dungeon, 1, 14, 7) != 0 ||
         dm2_v1_dungeon_get_square_type(dungeon, 1, 8, 6) != 1) return 0;
     for (int x = 0; x < dungeon->level_widths[1] && party_x < 0; ++x)
         for (int y = 0; y < dungeon->level_heights[1]; ++y)
@@ -3703,13 +3719,21 @@ static int dos_wall_generator_real_media_check(
     dm2_v1_runtime_tick();
     if (!dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_after) ||
         creature_after != DM2_V1_RECORD_HANDLE_NULL) return 0;
+    /* Exercise the original map-1 relay and tick generator, rather than
+     * sending the creature generator's message directly a second time. */
     due_tick = (uint32_t)dm2_v1_runtime_get_tick_count() + 1u;
     timer.ticks_and_map = (due_tick & DM2_V1_SOURCE_TIMER_TICK_MASK) |
                           (1u << 24);
-    timer.value_b = 3;
+    timer.value_a = (int16_t)(12u | (13u << 8));
+    timer.value_b = 0;
     if (dm2_v1_runtime_enqueue_source_timer(&timer, 0u) !=
         DM2_V1_SOURCE_TIMER_OK) return 0;
-    dm2_v1_runtime_tick();
+    for (int i = 0; i < 260; ++i) {
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_after))
+            return 0;
+        if (creature_after != DM2_V1_RECORD_HANDLE_NULL) break;
+    }
     if (!dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_after) ||
         creature_after == DM2_V1_RECORD_HANDLE_NULL ||
         !dm2_v1_runtime_creature_record_receipt(
@@ -3727,7 +3751,7 @@ static int dos_wall_generator_real_media_check(
     if (!spawned_raw || spawned_raw_size < 10 ||
         ((uint16_t)spawned_raw[8] | ((uint16_t)spawned_raw[9] << 8)) != 7u)
         return 0;
-    puts("PASS: authentic DOS wall 0x2e creates a live DB4/CAII creature");
+    puts("PASS: authentic DOS wall relay and tick generator create a live DB4/CAII creature");
     return 1;
 }
 

@@ -4644,7 +4644,12 @@ records across the campaign, all on wall tiles. A separate SKSAVE0 fixture
 selects map 1 and proves the original wall actuator at (14,7) creates a
 type-42 creature at (8,6), with source HP range, CAII slot and W8 animation
 override. Its nonzero action does not spawn. This proves a forced timer and
-postconditions, not natural activation or all generator variants. The floor
+postconditions, not natural activation or all generator variants. The same
+fixture now injects an action-zero timer into the original map-1 relay at
+(12,13), then observes the original tick generator and wall generator create
+the DB4/CAII creature. The chain previously failed because C integer
+promotion let W4's high bits leak into the tick generator's action and
+continuation fields; 16-bit source bit extraction fixes it. The floor
 party-move branch remains open for an authentic trigger or a source-shaped
 fixture; do not infer that the wall records exercise it. Other platform
 runtime bindings and source parity remain open.
