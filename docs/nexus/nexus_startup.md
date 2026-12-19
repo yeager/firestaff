@@ -3620,6 +3620,10 @@ The real-data test accepts `FIRESTAFF_NEXUS_TITLE_LOW_RAM` and
 `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. The low RAM snapshot is pinned to the
 capture described in the [low RAM witness](../../parity-evidence/verification/nexus_title_lowram_init_ymir_20261219/README.md).
 Its final contents do not establish the historical title-read timing.
+`nexus_v1_title_host_initial_pose_from_loader` connects the bounded
+loader result to the admitted host pose. The caller still owns the
+snapshot timing. The real scene projection test exercises this binding
+when the low RAM path is supplied.
 
 The title loader retains the authenticated `TITLE.CG` member alongside the
 regional `TITLE.BIN`. Both cached and uncached load paths own and release

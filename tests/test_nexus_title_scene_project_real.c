@@ -600,6 +600,7 @@ int main(int argc, char **argv)
     static Nexus_V1_SceneVdp1WordSurface raster_a, raster_b, batch_scratch;
     static uint8_t decoded[504 * 255 * 2], packed[504 * 255 * 2];
     int raster_verified = 0, indexed_verified = 0, direct_verified = 0, batch_verified = 0;
+    int loader_pose_verified = 0;
     static Nexus_V1_Level level;
     Nexus_V1_SceneNodeProjectionBuffers ba, bb;
     Nexus_V1_TitleSceneNode nodes[128];
@@ -3600,6 +3601,23 @@ int main(int argc, char **argv)
                                                             !nexus_v1_title_host_bind(&host_title, NULL))
                                                             return 201;
                                                         {
+                                                            const char *path = getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM");
+                                                            if (path && *path) {
+                                                                uint8_t low[12];
+                                                                FILE *file = fopen(path, "rb");
+                                                                int ok = file && fread(low, 1, sizeof(low), file) == sizeof(low);
+                                                                if (file) fclose(file);
+                                                                if (!ok ||
+                                                                    !nexus_v1_title_host_initial_pose_from_loader(&host,
+                                                                        low, sizeof(low), NULL, 0) ||
+                                                                    memcmp(host.position, camera.origin_translation,
+                                                                        sizeof(host.position)) ||
+                                                                    memcmp(host.angles, camera.angles, sizeof(host.angles)))
+                                                                    return 213;
+                                                                loader_pose_verified = 1;
+                                                            }
+                                                        }
+                                                        {
                                                             uint8_t gate = ram[0x6460fU];
                                                             int32_t position[3];
                                                             const Nexus_V1_TitleSceneRenderInput *bound = host.scene;
@@ -3887,6 +3905,8 @@ int main(int argc, char **argv)
             }
         }
     }
+    if (getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM") &&
+        *getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM") && !loader_pose_verified) return 214;
     nexus_v1_scene_texture_resources_destroy(texture_resources);
     free(ram); free(dgn); free(dm);
     printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);

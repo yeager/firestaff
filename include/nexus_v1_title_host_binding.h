@@ -50,6 +50,13 @@ int nexus_v1_title_host_pose_from_work_ram(Nexus_V1_TitleHostBinding *host);
  * entry_state must be the value read by the initial source branch. */
 int nexus_v1_title_host_initial_pose(Nexus_V1_TitleHostBinding *host, uint32_t entry_state);
 
+/* Resolve the loader state before applying the initial pose. The caller
+ * supplies snapshots at the loader boundaries documented by the entry helper.
+ * Failure leaves the host unchanged. */
+int nexus_v1_title_host_initial_pose_from_loader(Nexus_V1_TitleHostBinding *host,
+    const uint8_t *before, size_t before_size, const uint8_t *after_call,
+    size_t after_size);
+
 /* Render through the source scene adapter. Failure leaves RGBA, camera and
  * window unchanged. The caller owns publication and scene advancement. */
 int nexus_v1_title_host_render(Nexus_TitleScreen const *title,
