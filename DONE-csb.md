@@ -4968,3 +4968,11 @@ allows explicit ornaments on closed fake walls while F0171 random
 selection remains limited to physical walls. Focused synthetic tests
 passed on trv2. Matching Atari original-media raster verification remains
 pending.
+
+## CSB Amiga gameplay cadence and map floor ornaments (2026-12-19)
+
+GAMELOOP.C and VBLANK.C require thirteen PAL blanks for the Amiga
+idle wait. The scheduler now uses 260 ms at normal speed. The focused
+cadence test passed on trv2. F0172 also routes open fake walls through
+the corridor floor-ornament selection for the magic map; the isolated
+production callback probe passed. Interactive rendering remains unverified.

@@ -154,6 +154,19 @@ int main(void) {
             expect_interval(M11_GameView_IdleTickIntervalMs(&view, 200),
                             110u, "CSB Atari ST scales idle wait with speed");
         }
+        {
+            const CSB_V1_VariantId amiga[] = {
+                CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+                CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+            };
+            for (size_t i = 0; i < sizeof(amiga) / sizeof(amiga[0]); ++i) {
+                profile.variant_id = amiga[i];
+                expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100),
+                                260u, "CSB Amiga waits thirteen PAL blanks");
+                expect_interval(M11_GameView_IdleTickIntervalMs(&view, 200),
+                                130u, "CSB Amiga scales its source wait");
+            }
+        }
         view.csbBootProfile = NULL;
     }
     view.csbState.startup_title_active = 1;

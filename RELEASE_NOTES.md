@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga idle cadence and magic-map ornaments on open fake walls.
+
 - Correct CSB input clock aging and Atari fake-wall ornaments.
 
 - Select the CSB inventory owner when clicking their status hand.
