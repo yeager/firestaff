@@ -9,7 +9,7 @@ F31J name raster placement follows the clipped C155/C222 source baselines.
 
 The focused original-media handoff runs on trv2 reported no eye-timing
 failures. The Atari handoff reported 5,472 checks passed, 11 failed and
-4 skipped. F31 English and Japanese still reported 12 and 5 failures
+4 skipped. F31 English and Japanese still reported 12 and 2 failures
 respectively. The focused entrance clock test passed. These results do not
 establish complete interactive parity.
 
