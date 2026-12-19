@@ -143,15 +143,15 @@ static int expect_atari_st_initial_palette(const char *graphics_path) {
 
     if (!graphics_path || !graphics_path[0] ||
         !csb_v1_csbwin_layout_0232_read_graphics_dat(graphics_path, &layout) ||
-        !layout.valid || !M11_Render_CopyIndexedPaletteRgb6(actual)) {
+        !layout.valid || !M11_Render_CopyIndexedPaletteRgb8(actual)) {
         return 0;
     }
     for (color = 0; color < 256; ++color) {
         const uint16_t source = layout.viewport_palettes[0][color & 15];
         const uint8_t expected[3] = {
-            (uint8_t)(((source >> 8) & 7u) * 9u),
-            (uint8_t)(((source >> 4) & 7u) * 9u),
-            (uint8_t)((source & 7u) * 9u)
+            (uint8_t)(((source >> 8) & 7u) * 34u),
+            (uint8_t)(((source >> 4) & 7u) * 34u),
+            (uint8_t)((source & 7u) * 34u)
         };
         if ((source & 0xf888u) != 0u ||
             memcmp(actual[color], expected, sizeof(expected)) != 0) {
