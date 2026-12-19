@@ -25,7 +25,12 @@ def replay_receipt(log):
     replay = re.compile(r"WORLD replay reads=(\d+) mismatches=(\d+) "
                         r"observed=([0-9a-fA-F]+) required=([0-9a-fA-F]+)")
     motion = re.compile(r"WORLD motion=(control|move) .*matched=(\d+)")
+    stopped = re.compile(r"WORLD stopped frame=(\d+) result=(-?\d+) pc=([0-9a-fA-F]+) "
+                         r"sp=([0-9a-fA-F]+) p=([0-9a-fA-F]+) "
+                         r"mpr3=([0-9a-fA-F]+) mpr6=([0-9a-fA-F]+)")
+    trace = re.compile(r"WORLD loaded trace \d+ pc=([0-9a-fA-F]+)")
     receipt = {}
+    recent = []
     with log.open(encoding="utf-8", errors="replace") as stream:
         for line in stream:
             match = probe.search(line)
@@ -39,6 +44,18 @@ def replay_receipt(log):
             match = motion.search(line)
             if match:
                 receipt["motion"] = {"mode": match[1], "matched": bool(int(match[2]))}
+            match = stopped.search(line)
+            if match:
+                receipt["stop"] = {"frame": int(match[1]), "result": int(match[2]),
+                                   "pc": match[3].upper(), "sp": match[4].upper(),
+                                   "p": match[5].upper(), "mpr3": match[6].upper(),
+                                   "mpr6": match[7].upper()}
+            match = trace.search(line)
+            if match:
+                recent.append(match[1].upper())
+                recent = recent[-8:]
+    if recent:
+        receipt["recent_pcs"] = recent
     return receipt
 
 

@@ -2,6 +2,7 @@
 """Check validation of native replay receipts without game data."""
 import importlib.util
 from pathlib import Path
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +14,20 @@ spec.loader.exec_module(replay)
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_stop_diagnostics_keep_last_eight_pcs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text(
+                "WORLD stopped frame=3160 result=3 pc=4029 sp=fb p=01 mpr3=81 mpr6=6b stack=2a,43\n"
+                + "".join(f"WORLD loaded trace {i} pc={0x4000+i:04x} sp=ff\n" for i in range(10)),
+                encoding="utf-8",
+            )
+            receipt = replay.replay_receipt(log)
+        self.assertEqual(receipt["stop"], {"frame": 3160, "result": 3, "pc": "4029",
+                                          "sp": "FB", "p": "01", "mpr3": "81", "mpr6": "6B"})
+        self.assertEqual(receipt["recent_pcs"], [f"{0x4000+i:04X}" for i in range(2, 10)])
+        self.assertFalse(replay.valid_receipt(receipt, "control"))
+
     def receipt(self, mode):
         return {
             "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1},
