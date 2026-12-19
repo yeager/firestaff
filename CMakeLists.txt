@@ -63397,6 +63397,20 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_cd.c")
     endif()
     add_test(NAME csb_v1_fmtowns_cd COMMAND test_csb_v1_fmtowns_cd)
     add_test(NAME csb_v1_fmtowns_cdda_file_range COMMAND test_csb_v1_fmtowns_cd --file-range-only)
+    if(FIRESTAFF_HAS_ZLIB)
+        add_executable(test_csb_fmtowns_zip_range_probe
+            tests/csb_fmtowns_zip_range_probe.c
+            src/csb/csb_v1_fmtowns_cd.c)
+        target_include_directories(test_csb_fmtowns_zip_range_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(test_csb_fmtowns_zip_range_probe PRIVATE firestaff_zip_extract)
+        add_test(NAME csb_fmtowns_zip_range_real
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_zip_range_real.py
+                $<TARGET_FILE:test_csb_fmtowns_zip_range_probe>
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
+        set_tests_properties(csb_fmtowns_zip_range_real PROPERTIES
+            SKIP_RETURN_CODE 77 LABELS "csb;fmtowns;cdda;real-media" TIMEOUT 120)
+    endif()
     add_test(NAME csb_v1_fmtowns_cd_sector_formats COMMAND test_csb_v1_fmtowns_cd --sector-formats-only)
     set_tests_properties(csb_v1_fmtowns_cdda_file_range PROPERTIES LABELS "csb;fmtowns;cdda" TIMEOUT 10)
     set_tests_properties(csb_v1_fmtowns_cd PROPERTIES

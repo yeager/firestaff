@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Add an original-media regression check for CSB FM Towns CDDA ZIP ranges.
+
 - Bind explicitly selected authentic US Theron CloneCD descriptors to their own IMG and SUB companions.
 
 - Preserve explicitly selected authenticated JP Theron CUE companions and reject mismatched selections.
