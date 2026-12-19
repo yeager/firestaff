@@ -554,6 +554,13 @@ descriptors and allocator head. The reconstructed pool exposes free spans that
 were not necessarily available during the original load. Its allocation
 addresses therefore cannot establish the historical New Game allocation order.
 
+The same test checks that all 122 captured allocations are contiguous in
+descending source order. It derives the occupied span from the captured
+descriptors, initializes a free list for that span, and verifies that the native
+allocator reproduces every descriptor. This establishes placement within the
+observed span. The other free nodes and the original initialization sequence
+remain unverified.
+
 With `FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR` pointing to the same dumps,
 `nexus_title_scene_project_real` also compares the native party-derived camera
 with the captured camera block. At the LEV01 start cell the grid height is

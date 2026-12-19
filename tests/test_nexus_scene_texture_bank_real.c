@@ -7,6 +7,16 @@
 #include <string.h>
 static uint16_t word(const uint8_t *p) { return (uint16_t)((p[0]<<8)|p[1]); }
 static uint32_t lng(const uint8_t *p) { return ((uint32_t)word(p)<<16)|word(p+2); }
+static void put_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+static void put_long(uint8_t *p, uint32_t value)
+{
+    put_word(p, (uint16_t)(value >> 16));
+    put_word(p + 2, (uint16_t)value);
+}
 static int load(const char *path, uint8_t *p, size_t n)
 {
     FILE *f=fopen(path,"rb"); int ok;
@@ -92,6 +102,33 @@ static int verify_new_game(const char *ram_path, const char *dgn_path, const cha
                 palette, v, sizeof(v), &head, descriptors, sizeof(descriptors),
                 &flags, &bases) ||
             head != loaded_head || memcmp(descriptors, replay, sizeof(replay))) return 1;
+        /* The captured allocations form one descending contiguous span.
+         * Reconstruct only that span to test the allocator's placement rule.
+         * This does not establish the other free nodes during startup. */
+        {
+            uint8_t config[26] = {0};
+            uint32_t upper = (uint32_t)word(expected) * 8u +
+                             (uint32_t)word(expected + 8) * 32u;
+            uint32_t lower = (uint32_t)word(expected + 121u * 10u) * 8u;
+            uint32_t cursor = upper;
+            if (upper > sizeof(v) || lower >= upper || ((upper - lower) & 31u))
+                return 1;
+            for (i = 0; i < 122; ++i) {
+                uint32_t position = (uint32_t)word(expected + i * 10u) * 8u;
+                uint32_t length = (uint32_t)word(expected + i * 10u + 8) * 32u;
+                if (position > cursor || cursor - position != length) return 1;
+                cursor = position;
+            }
+            if (cursor != lower || (upper - lower) / 32u > UINT16_MAX) return 1;
+            put_long(config + 20, UINT32_C(0x25c00000) + lower);
+            put_word(config + 24, (uint16_t)((upper - lower) / 32u));
+            memcpy(v, captured, sizeof(v));
+            if (!nexus_v1_scene_vram_init(v, sizeof(v), config, sizeof(config), &head) ||
+                !nexus_v1_scene_load(dgn, sizeof(dgn), 1, header, sizeof(header),
+                    palette, v, sizeof(v), &head, descriptors, sizeof(descriptors),
+                    &flags, &bases) || head || memcmp(descriptors, expected, sizeof(expected)))
+                return 1;
+        }
     }
     puts("PASS: 122 LEV01 descriptors and images, 119 indexed palettes uploaded");
     return 0;
