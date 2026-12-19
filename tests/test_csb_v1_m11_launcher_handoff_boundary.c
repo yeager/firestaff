@@ -8219,6 +8219,26 @@ static void expect_atari_native_pressed_eye(M11_GameViewState *view)
  * COORD.C F0635/F0638 resolves its 27px height from the parent. */
 static void expect_amiga_native_message_layout(const M11_GameViewState *view)
 {
+    const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)view->csbBootProfile;
+    const uint8_t *graphics = profile ? profile->media_graphics_bytes : NULL;
+    size_t graphics_size = profile ? profile->media_graphics_size : 0;
+    uint8_t *owned = NULL;
+    CSB_V1_AmigaGraphicsItem font;
+    int bound = 0;
+    if (profile && !graphics && asset_read_path_alloc(profile->graphics_path,
+                                                      &owned, &graphics_size))
+        graphics = owned;
+    if (profile && graphics &&
+        csb_v1_amiga_graphics_item(graphics, graphics_size, 695u, &font) &&
+        font.compressedByteCount == 768u && font.decompressedByteCount == 768u &&
+        (size_t)font.dataOffset <= graphics_size &&
+        768u <= graphics_size - (size_t)font.dataOffset) {
+        bound = profile->runtime.csb_party_text_rows_receipt.amiga_bound &&
+            memcmp(profile->runtime.csb_amiga_message_font,
+                   graphics + font.dataOffset, 768u) == 0;
+    }
+    free(owned);
+    expect_true(bound, "Amiga C015 owns the selected original M653 font");
     uint16_t type, parent;
     int16_t x, y;
     const uint8_t *layout = view->csbAmigaLayout696;

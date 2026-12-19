@@ -7426,6 +7426,13 @@ int m11_csb_draw_amiga_message_area(const M11_FontState *font,
         M11_Font_ResolvedGraphicIndex(font) != 695 ||
         !runtime || !pixels || width < 320 || height < 200) return 0;
     rows = &runtime->csb_party_text_rows_receipt;
+    if (rows->amiga_bound) {
+        /* C015 is advanced by the native video clock, never by repaint. */
+        for (row = 0; row < CSB_AMIGA_MESSAGE_HEIGHT; ++row)
+            memcpy(pixels + (size_t)(173 + row) * width,
+                   rows->amiga_area.screen[row], CSB_AMIGA_MESSAGE_WIDTH);
+        return 1;
+    }
     message = &runtime->csbwin_text_message_receipt;
     use_rows = rows->valid && (!message->valid ||
         (uint32_t)(runtime->game_time - rows->source_game_time) <=
@@ -14155,14 +14162,14 @@ static void m11_csb_advance_atari_st_vblank(M11_GameViewState *state,
 
 static int m11_csb_is_amiga_profile(const CSB_V1_BootProfile *profile);
 
-void M11_GameView_AdvanceCsbNativeGameplayVBlankMs(
+int M11_GameView_AdvanceCsbNativeGameplayVBlankMs(
     M11_GameViewState *state, uint32_t elapsed_ms)
 {
     const CSB_V1_BootProfile *profile;
     if (!state || !state->active ||
         state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
         !state->csbBootProfile || state->csbState.startup_title_active ||
-        state->csbState.startup_entrance_active) return;
+        state->csbState.startup_entrance_active) return 0;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
         profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
@@ -14173,9 +14180,27 @@ void M11_GameView_AdvanceCsbNativeGameplayVBlankMs(
                          (uint64_t)elapsed_ms * 50u;
         state->csbAmigaTitlVblRemainder = (uint16_t)(units % 1000u);
         uint64_t edges = units / 1000u;
-        while (edges-- && state->dm1EyeDelayPending)
+        CSB_V1_RuntimeProfile *runtime =
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+        uint64_t eye_edges = edges;
+        while (eye_edges-- && state->dm1EyeDelayPending)
             m11_csb_advance_eye_vblank(state);
+        CSB_V1_RuntimePartyTextRowsReceipt *messages =
+            &runtime->csb_party_text_rows_receipt;
+        uint64_t waited = messages->amiga_waited_vblanks;
+        if (waited > edges) waited = edges;
+        messages->amiga_waited_vblanks -= (uint32_t)waited;
+        edges -= waited;
+        int redraw = 0;
+        while (edges-- && messages->amiga_bound &&
+               (messages->amiga_area.scrolling_lines >= 0 ||
+                messages->amiga_area.scroll_pending)) {
+            csb_v1_runtime_amiga_message_vblank(runtime, 1, 0);
+            redraw = 1;
+        }
+        return redraw;
     }
+    return 0;
 }
 
 static int m11_csb_is_amiga_a31_profile(const CSB_V1_BootProfile *profile)

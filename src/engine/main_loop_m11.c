@@ -17451,7 +17451,13 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             const int csbEyeWaitBeforeVblank =
                 gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                 gameView.dm1EyeDelayPending;
-            M11_GameView_AdvanceCsbNativeGameplayVBlankMs(&gameView, loopDeltaMs);
+            const int csbMessageAdvanced =
+                M11_GameView_AdvanceCsbNativeGameplayVBlankMs(&gameView, loopDeltaMs);
+            if (csbMessageAdvanced) {
+                m11_draw_game_frame_for_loop(&gameView, o->debug,
+                    &perfLoopDrawMs, &perfLoopDrawCount);
+                gameFrameNeedsPresent = 1;
+            }
             if (csbEyeWaitBeforeVblank && !gameView.dm1EyeDelayPending) {
                 m11_draw_game_frame_for_loop(&gameView, o->debug,
                     &perfLoopDrawMs, &perfLoopDrawCount);

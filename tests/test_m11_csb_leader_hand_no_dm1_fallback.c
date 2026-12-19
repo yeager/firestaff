@@ -1166,10 +1166,48 @@ static void check_amiga_message_area(void)
           pixels[194 * 320 + 1] == 0 && pixels[187 * 320] == 0 &&
           pixels[172 * 320] == 7 && pixels[199 * 320 + 319] == 0,
           "Amiga F0046 baselines, independent expiration and C015 bounds");
+    runtime->csb_party_text_rows_receipt.amiga_bound = 1;
+    csb_amiga_message_init(&runtime->csb_party_text_rows_receipt.amiga_area);
+    runtime->csb_party_text_rows_receipt.amiga_area.screen[4][19] = 12;
+    memset(pixels, 7, sizeof(pixels));
+    check(m11_csb_draw_amiga_message_area(&font, runtime, pixels, 320, 200) &&
+          pixels[177 * 320 + 19] == 12 && pixels[172 * 320] == 7,
+          "Amiga C015 presents the native raster at its screen origin");
     font.graphicIndex = M11_FONT_GRAPHIC_INDEX_LEGACY;
     check(!m11_csb_draw_amiga_message_area(&font, runtime, pixels, 320, 200),
           "Amiga C015 rejects non-native font");
     free(runtime);
+}
+
+static void check_amiga_message_clock(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        check(0, "allocate Amiga clock owners");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    CSB_V1_RuntimePartyTextRowsReceipt *messages =
+        &profile->runtime.csb_party_text_rows_receipt;
+    messages->amiga_bound = 1;
+    csb_amiga_message_init(&messages->amiga_area);
+    check(csb_amiga_message_new_row(&messages->amiga_area), "start native C015 scroll");
+    messages->amiga_area.new_row[1][0] = 9;
+    check(!M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 19) &&
+          messages->amiga_area.scrolling_lines == 6, "no early Amiga VBlank");
+    check(M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 1) &&
+          messages->amiga_area.scrolling_lines == 5, "one PAL edge advances C015");
+    messages->amiga_waited_vblanks = 2;
+    check(!M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 40) &&
+          messages->amiga_area.scrolling_lines == 5 && !messages->amiga_waited_vblanks,
+          "synchronous source waits are not counted twice");
+    check(M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 120) &&
+          messages->amiga_area.scrolling_lines == -1, "scroll completes on PAL edges");
+    free(profile); free(view);
 }
 
 extern int csb_v1_runtime_format_atari_message_rows_pc34(
@@ -1221,6 +1259,7 @@ int main(void)
     check_atari_message_wrap();
     check_atari_message_area();
     check_amiga_message_area();
+    check_amiga_message_clock();
     check_csb_message_cell_stride();
     check_atari_inventory_movement_arrows();
     check_amiga_inventory_movement_arrows();

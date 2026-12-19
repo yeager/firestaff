@@ -4596,3 +4596,10 @@ ceiling-pit passes. The focused layout test passed on trv2. F31 closes the
 active inventory before entering rest. The isolated English and Japanese original-media handoffs retain 17 and 5
 failures versus 18 and 6 on the production baseline. Full interactive parity
 remains unverified.
+
+## CSB Amiga C015 raster and PAL scroll, 2026-12-19
+
+Implemented the source-owned message raster, staged row, expiry and PAL
+clock integration. Data-free tests and original-media handoffs pass for
+A31E, A31M, A33M, A35E and A35M. Timing of intermediate frames during
+multiple synchronous waits remains open in `TODO-csb.md`.

@@ -11910,9 +11910,11 @@ add_executable(firestaff_csb_v1_real_asset_launch_probe
     src/csb/csb_hidden_code_skip_table.c
     src/csb/csb_v1_cmp_import_pc34_compat.c
     src/csb/csb_v1_runtime_pc34_compat.c
+    src/csb/csb_v1_amiga_message_area.c
     src/dm1/dm1_v1_early_runtime_f0019_f0028_pc34_compat.c
     src/dm1/dm1_v1_main_math_f0024_f0026_f0030_pc34_compat.c
     src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c
     # F31 direct-resume is compiled by csb_v1_boot.c even in this PC probe.
     src/csb/csb_v1_fmtowns_game.c
     src/csb/csb_v1_fmtowns_portrait.c
@@ -11976,7 +11978,9 @@ endif()
 add_executable(firestaff_csb_v1_first_viewport_frame_probe
     probes/csb/firestaff_csb_v1_first_viewport_frame_probe.c
     src/csb/csb_v1_runtime_pc34_compat.c
+    src/csb/csb_v1_amiga_message_area.c
     src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_fmtowns_game.c
     src/csb/csb_v1_fmtowns_portrait.c
     src/csb/redmcsb_f7055_saveutil_pc34_compat.c
@@ -12158,6 +12162,7 @@ endif()
 add_executable(firestaff_csb_v1_csbgraphics_palette_boot_probe
     probes/csb/firestaff_csb_v1_csbgraphics_palette_boot_probe.c
     src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c
 )
 target_include_directories(firestaff_csb_v1_csbgraphics_palette_boot_probe
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -12181,6 +12186,7 @@ set_tests_properties(csb_v1_csbgraphics_palette_boot PROPERTIES
 add_executable(firestaff_csb_v1_viewport_declaration_manifest_probe
     probes/csb/firestaff_csb_v1_viewport_declaration_manifest_probe.c
     src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c
 )
 target_include_directories(firestaff_csb_v1_viewport_declaration_manifest_probe
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -17694,6 +17700,7 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_boot_profile_smoke
         tests/test_csb_v1_boot_profile_smoke.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_fmtowns_portrait.c
         src/csb/csb_v1_fmtowns_game.c
         src/csb/csb_v1_fmtowns_portrait.c
@@ -17704,6 +17711,7 @@ if(BUILD_TESTING)
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_fmtowns_graphics_dat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/shared/asset_find_by_hash.c
     )
     target_include_directories(test_csb_v1_boot_profile_smoke PRIVATE
@@ -17721,12 +17729,14 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_boot_csbgraphics_inventory_receipt
         tests/test_csb_v1_boot_csbgraphics_inventory_receipt.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
         src/csb/csb_v1_startup_img3_decode_pc34_compat.c
         src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
         src/csb/redmcsb_f0685_img3_line_fill_pc34_compat.c
         src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/shared/asset_find_by_hash.c
     )
     target_include_directories(test_csb_v1_boot_csbgraphics_inventory_receipt PRIVATE
@@ -17755,12 +17765,14 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_required_complete_launches
         tests/test_csb_v1_required_complete_launches.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
     src/csb/redmcsb_f0685_img3_line_fill_pc34_compat.c
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/shared/asset_find_by_hash.c
     )
     target_include_directories(test_csb_v1_required_complete_launches PRIVATE
@@ -17780,12 +17792,14 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_boot_title_import_ui_gate_pc34_compat
         tests/test_csb_v1_boot_title_import_ui_gate_pc34_compat.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
     src/csb/redmcsb_f0685_img3_line_fill_pc34_compat.c
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
         src/csb/csb_v1_character_pc34_compat.c
         src/shared/asset_find_by_hash.c
@@ -18362,6 +18376,7 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_f0275_original_dungeon_c013_storage_pc34_compat
         tests/test_csb_v1_f0275_original_dungeon_c013_storage_pc34_compat.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     )
     target_include_directories(test_csb_v1_f0275_original_dungeon_c013_storage_pc34_compat PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -18401,6 +18416,7 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_original_dungeon_front_door_button_pc34_compat
         tests/test_csb_v1_original_dungeon_front_door_button_pc34_compat.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     )
     target_include_directories(test_csb_v1_original_dungeon_front_door_button_pc34_compat PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -19073,6 +19089,7 @@ if(BUILD_TESTING)
     add_executable(test_csb_v1_amiga_spell_boot
         tests/test_csb_v1_amiga_spell_boot.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_fmtowns_game.c
         src/csb/csb_v1_fmtowns_portrait.c)
     target_include_directories(test_csb_v1_amiga_spell_boot PRIVATE
@@ -19369,7 +19386,8 @@ if(BUILD_TESTING)
 
     add_executable(test_csb_v1_boot_f0247_post_teleport_frame_pc34_compat
         tests/test_csb_v1_boot_f0247_post_teleport_frame_pc34_compat.c
-        src/csb/csb_v1_boot.c)
+        src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c)
     target_include_directories(test_csb_v1_boot_f0247_post_teleport_frame_pc34_compat PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_csb_v1_boot_f0247_post_teleport_frame_pc34_compat PRIVATE firestaff_m10)
@@ -19381,7 +19399,8 @@ if(BUILD_TESTING)
 
     add_executable(test_m11_csb_f0247_boot_projectile_frame_pc34_compat
         tests/test_m11_csb_f0247_boot_projectile_frame_pc34_compat.c
-        src/csb/csb_v1_boot.c)
+        src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c)
     target_include_directories(test_m11_csb_f0247_boot_projectile_frame_pc34_compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_m11_csb_f0247_boot_projectile_frame_pc34_compat PRIVATE firestaff_m11 firestaff_m12 firestaff_m10)
     if(NOT MSVC)
@@ -19478,6 +19497,7 @@ if(BUILD_TESTING)
         tests/test_csb_v1_save_import_path_pc34_compat.c
         tests/csbwin_resume_fixture.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/csb/csb_v1_save_import_path_pc34_compat.c
         src/csb/csb_v1_save_load_pc34_compat.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
@@ -19508,6 +19528,7 @@ if(BUILD_TESTING)
         tests/test_csb_v1_csbwin_save_provenance_pc34_compat.c
         tests/csbwin_resume_fixture.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/csb/csb_v1_save_import_path_pc34_compat.c
         src/csb/csb_v1_save_load_pc34_compat.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
@@ -27976,6 +27997,7 @@ endif()
     add_executable(test_csb_v1_boot_viewport_render_gate
         tests/test_csb_v1_boot_viewport_render_gate.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
@@ -28025,6 +28047,7 @@ endif()
     add_executable(test_csb_v1_runtime_champion_load_attrs
         tests/test_csb_v1_runtime_champion_load_attrs.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
         src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
@@ -28032,6 +28055,7 @@ endif()
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_startup_real_asset_receipt.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/csb/csb_v1_startup_runtime_bridge_pc34_compat.c
         src/csb/csb_v1_startup_entrance_pointer_pc34_compat.c
         src/csb/csb_v1_startup_sequence_pc34_compat.c
@@ -28099,6 +28123,7 @@ endif()
         tests/test_csb_v1_input_command_bridge_pc34_compat.c
         src/csb/csb_v1_input_command_bridge_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/shared/asset_find_by_hash.c
         src/shared/fs_portable_compat.c
     )
@@ -28130,6 +28155,7 @@ endif()
         src/csb/csb_v1_command_input_geometry_pc34_compat.c
         src/csb/csb_v1_input_command_bridge_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/dm1/dm1_v1_mouse_routes_pc34_compat.c
         src/shared/asset_find_by_hash.c
         src/shared/fs_portable_compat.c
@@ -28153,6 +28179,7 @@ endif()
     add_executable(test_csb_v1_queue_overflow_pc34_compat
         tests/test_csb_v1_queue_overflow_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/shared/asset_find_by_hash.c
     )
     target_include_directories(test_csb_v1_queue_overflow_pc34_compat PRIVATE
@@ -28357,6 +28384,7 @@ endif()
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_startup_real_asset_receipt.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/csb/csb_v1_startup_runtime_bridge_pc34_compat.c
         src/csb/csb_v1_startup_entrance_pointer_pc34_compat.c
         src/csb/csb_v1_startup_sequence_pc34_compat.c
@@ -28403,11 +28431,13 @@ endif()
         add_executable(test_csb_v1_startup_terminal_handoff_real_data_pc34_compat
             tests/test_csb_v1_startup_terminal_handoff_real_data_pc34_compat.c
             src/csb/csb_v1_boot.c
+            src/csb/csb_v1_amiga_graphics_dat.c
             src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
             src/csb/csb_v1_startup_playback_pc34_compat.c
             src/csb/csb_v1_startup_terminal_receipt_pc34_compat.c
             src/csb/csb_v1_startup_real_asset_receipt.c
             src/csb/csb_v1_runtime_pc34_compat.c
+            src/csb/csb_v1_amiga_message_area.c
             src/csb/csb_v1_startup_runtime_bridge_pc34_compat.c
             src/csb/csb_v1_startup_entrance_pointer_pc34_compat.c
             src/csb/csb_v1_startup_sequence_pc34_compat.c
@@ -28443,6 +28473,7 @@ endif()
     add_executable(test_csb_v1_runtime_route_first_frame_movement_utility_gate
         tests/test_csb_v1_runtime_route_first_frame_movement_utility_gate.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
@@ -28450,6 +28481,7 @@ endif()
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_startup_real_asset_receipt.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
         src/csb/csb_v1_character_pc34_compat.c
         src/csb/csb_v1_utility_flow_pc34.c
@@ -29313,12 +29345,14 @@ endif()
         tests/test_csb_v1_phase7_verification.c
         tests/csb_v1_dungeon_world_legacy_fixture.c
         src/csb/csb_v1_boot.c
+        src/csb/csb_v1_amiga_graphics_dat.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
     src/csb/redmcsb_f0691_draw_compressed_img3_pc34_compat.c
     src/csb/redmcsb_f0685_img3_line_fill_pc34_compat.c
     src/csb/redmcsb_f0687_f0688_img3_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
         src/csb/csb_v1_dungeon_world_pc34_compat.c
         src/csb/csb_v1_monster_pc34_compat.c
@@ -33668,6 +33702,7 @@ endif()
         src/csb/csb_v2_lighting_dynamic.c
         src/csb/csb_v2_phase_gate_pc34.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/csb/csb_v1_dungeon_loader_pc34_compat.c
         src/csb/csb_v1_dungeon_world_pc34_compat.c
         src/csb/csb_v1_monster_pc34_compat.c
@@ -45742,6 +45777,16 @@ add_executable(test_nexus_v1_dgn_material_raster
         LABELS "tier2;csb;csbwin_custom_resource;data_free"
     )
 
+    add_executable(test_csb_v1_amiga_message_area
+        tests/test_csb_v1_amiga_message_area.c
+        src/csb/csb_v1_amiga_message_area.c)
+    target_include_directories(test_csb_v1_amiga_message_area PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME csb_v1_amiga_message_area
+        COMMAND test_csb_v1_amiga_message_area)
+    set_tests_properties(csb_v1_amiga_message_area PROPERTIES
+        LABELS "tier2;csb;amiga;data_free")
+
     add_executable(test_csb_v1_atari_hud_bar_graphs
         tests/test_csb_v1_atari_hud_bar_graphs.c
         src/csb/csb_v1_atari_hud_bar_graphs.c
@@ -46550,6 +46595,7 @@ add_executable(test_nexus_v1_dgn_material_raster
     add_executable(test_csb_v1_portrait_render_handoff_pc34_compat
         tests/test_csb_v1_portrait_render_handoff_pc34_compat.c
         src/csb/csb_v1_runtime_pc34_compat.c
+        src/csb/csb_v1_amiga_message_area.c
         src/csb/csb_v1_cmp_import_pc34_compat.c
         src/csb/csb_v1_character_pc34_compat.c
         src/shared/firestaff_cmp_decode.c
@@ -64324,7 +64370,8 @@ add_test(NAME csb_v1_viewport_d1l_d1r_f0108_floor_ceiling_ornament_pc34_compat C
 
 add_executable(test_csb_v1_viewport_d1l_d1r_wall_pc34_compat
     tests/test_csb_v1_viewport_d1l_d1r_wall_pc34_compat.c
-    src/csb/csb_v1_boot.c)
+    src/csb/csb_v1_boot.c
+    src/csb/csb_v1_amiga_graphics_dat.c)
 target_include_directories(test_csb_v1_viewport_d1l_d1r_wall_pc34_compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_csb_v1_viewport_d1l_d1r_wall_pc34_compat PRIVATE firestaff_m10)
 add_test(NAME csb_v1_viewport_d1l_d1r_wall_pc34_compat COMMAND test_csb_v1_viewport_d1l_d1r_wall_pc34_compat)
@@ -69699,6 +69746,7 @@ endif()
 
 # Native C75 Priority/Attack codec.
 target_sources(firestaff_m10 PRIVATE src/dm1/dm1_pc34_c75_native_timeline.c)
+target_sources(firestaff_m10 PRIVATE src/csb/csb_v1_amiga_message_area.c)
 
 # Actual native C05/F0185/C37/C65; old compact generator target is retained.
 if(BUILD_TESTING AND NOT TARGET test_dm1_native_c65_generator_pc34_compat)
