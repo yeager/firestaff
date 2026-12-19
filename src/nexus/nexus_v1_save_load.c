@@ -31,6 +31,8 @@
 #include "nexus_v1_engine.h"
 #include "nexus_v1_champions.h"
 #include "nexus_v1_world.h"
+#include "nexus_v1_game.h"
+#include "nexus_v1_mechanics.h"
 #include "nexus_v1_light_runtime.h"
 #include <stdio.h>
 #include <string.h>
@@ -466,11 +468,8 @@ static Nexus_SaveResult do_load(const char *path,
 /* ── Maximum serialized sizes ─────────────────────────────────────────── */
 
 /* Conservative upper bound for the champion-pool data section.
- * Source-lock: derived from NEXUS_MAX_CHAMPIONS + NEXUS_SLOT_COUNT +
- * champion_blob_size() = 270 bytes (matches the per-champion layout
- * written by nexus_v1_champion_pool_serialize() in
- * src/nexus/nexus_v1_champions.c). Header (24) + 24 * 270 +
- * 4 * 4 (party slots) = 6520 bytes; we round up to 8 KiB for headroom
+ * The CHPN v2 record includes the PLRD source references. Header (24),
+ * 24 records and four party slots fit within 8 KiB
  * so probe-then-load paths don't have to know the exact value. */
 size_t nexus_v1_save_max_champion_pool_size(void) {
     return 8192;
@@ -698,6 +697,30 @@ Nexus_SaveResult nexus_v1_load_from_path(const char *path,
 
 /* ── High-level save/load (automatic serialization) ─────────────────── */
 
+/* Preserve the live session if either section is malformed. The world
+ * includes loaded level data that the save does not serialize. */
+static int decode_full_state(void *champion_pool, void *world,
+                             const uint8_t *champ_buf, size_t champ_size,
+                             const uint8_t *world_buf, size_t world_size)
+{
+    Nexus_V1_ChampionPool *pool = malloc(sizeof(*pool));
+    Nexus_V1_World *decoded = malloc(sizeof(*decoded));
+    int ok = 0;
+    if (!pool || !decoded) goto done;
+    memcpy(pool, champion_pool, sizeof(*pool));
+    memcpy(decoded, world, sizeof(*decoded));
+    if (nexus_v1_champion_pool_deserialize(pool, champ_buf, champ_size) != 0 ||
+        nexus_v1_world_deserialize(decoded, world_buf, world_size) != 0)
+        goto done;
+    memcpy(champion_pool, pool, sizeof(*pool));
+    memcpy(world, decoded, sizeof(*decoded));
+    ok = 1;
+done:
+    free(pool);
+    free(decoded);
+    return ok;
+}
+
 Nexus_SaveResult nexus_v1_save_full(Nexus_V1_SaveManager *mgr, uint8_t slot,
                                      int32_t current_level,
                                      int32_t party_x, int32_t party_y, int32_t party_dir,
@@ -711,13 +734,22 @@ Nexus_SaveResult nexus_v1_save_full(Nexus_V1_SaveManager *mgr, uint8_t slot,
     size_t champ_size = nexus_v1_champion_pool_serialize_size((const Nexus_V1_ChampionPool *)champion_pool);
     uint8_t *champ_buf = (uint8_t *)malloc(champ_size);
     if (!champ_buf) return NEXUS_SAVE_ERR_WRITE;
-    nexus_v1_champion_pool_serialize((const Nexus_V1_ChampionPool *)champion_pool, champ_buf, champ_size);
+    if (!champ_size || nexus_v1_champion_pool_serialize(
+            (const Nexus_V1_ChampionPool *)champion_pool, champ_buf, champ_size) != champ_size) {
+        free(champ_buf);
+        return NEXUS_SAVE_ERR_WRITE;
+    }
 
     /* Serialize world */
     size_t world_size = nexus_v1_world_serialize_size((const Nexus_V1_World *)world);
     uint8_t *world_buf = (uint8_t *)malloc(world_size);
     if (!world_buf) { free(champ_buf); return NEXUS_SAVE_ERR_WRITE; }
-    nexus_v1_world_serialize((const Nexus_V1_World *)world, world_buf, world_size);
+    if (!world_size || nexus_v1_world_serialize(
+            (const Nexus_V1_World *)world, world_buf, world_size) != world_size) {
+        free(champ_buf);
+        free(world_buf);
+        return NEXUS_SAVE_ERR_WRITE;
+    }
 
     Nexus_SaveResult r = nexus_v1_save(mgr, slot, current_level,
                                         party_x, party_y, party_dir,
@@ -764,16 +796,8 @@ Nexus_SaveResult nexus_v1_load_full(Nexus_V1_SaveManager *mgr, uint8_t slot,
         return r;
     }
 
-    /* Deserialize into caller's structures */
-    int ok = nexus_v1_champion_pool_deserialize((Nexus_V1_ChampionPool *)champion_pool,
-                                                 champ_buf, champ_read);
-    if (ok != 0) {
-        free(champ_buf);
-        free(world_buf);
-        return NEXUS_SAVE_ERR_READ;
-    }
-    ok = nexus_v1_world_deserialize((Nexus_V1_World *)world, world_buf, world_read);
-    if (ok != 0) {
+    if (!decode_full_state(champion_pool, world, champ_buf, champ_read,
+                           world_buf, world_read)) {
         free(champ_buf);
         free(world_buf);
         return NEXUS_SAVE_ERR_READ;
@@ -782,6 +806,61 @@ Nexus_SaveResult nexus_v1_load_full(Nexus_V1_SaveManager *mgr, uint8_t slot,
     free(champ_buf);
     free(world_buf);
     return NEXUS_SAVE_OK;
+}
+
+Nexus_SaveResult nexus_v1_save_movement_session_to_path(const char *path,
+    const Nexus_V1_Engine *engine)
+{
+    Nexus_V1_World *snapshot;
+    Nexus_SaveResult result;
+    if (!path || !engine) return NEXUS_SAVE_ERR_NULL;
+    if (engine->source == NEXUS_SRC_NONE || !engine->level_loaded ||
+        !engine->game.saturn_live_pose_bound || engine->game.saturn_events.count ||
+        nexus_v1_action_semantics_proven() || !engine->mechanics ||
+        engine->mechanics->input_count || engine->mechanics->pending_teleport ||
+        engine->mechanics->pending_level_change >= 0 ||
+        engine->mechanics->map_index != engine->game.current_level ||
+        engine->mechanics->party_x != engine->game.party_x ||
+        engine->mechanics->party_y != engine->game.party_y ||
+        engine->mechanics->party_dir != engine->game.party_dir) return NEXUS_SAVE_ERR_WRITE;
+    snapshot = calloc(1, sizeof(*snapshot));
+    if (!snapshot) return NEXUS_SAVE_ERR_WRITE;
+    nexus_v1_world_init(snapshot);
+    nexus_v1_party_place(snapshot, engine->game.current_level, engine->game.party_x,
+        engine->game.party_y, engine->game.party_dir);
+    snapshot->world_tick = (uint32_t)engine->game.tick_count;
+    if (!nexus_v1_world_bind_game_saturn_pose(snapshot, &engine->game)) {
+        free(snapshot);
+        return NEXUS_SAVE_ERR_WRITE;
+    }
+    snapshot->saturn_turn_speed = engine->mechanics->saturn_turn_speed;
+    result = nexus_v1_save_full_to_path(path, engine->game.current_level,
+        engine->game.party_x, engine->game.party_y, engine->game.party_dir,
+        (uint32_t)engine->game.tick_count, nexus_v1_world_hash(snapshot),
+        &engine->champions, snapshot);
+    free(snapshot);
+    return result;
+}
+
+Nexus_SaveResult nexus_v1_save_game_to_path(const char *path,
+    const Nexus_V1_GameState *game, const void *champion_pool,
+    const Nexus_V1_World *world, uint64_t state_hash)
+{
+    Nexus_V1_World *snapshot;
+    Nexus_SaveResult result;
+    if (!path || !game || !champion_pool || !world) return NEXUS_SAVE_ERR_NULL;
+    snapshot = malloc(sizeof(*snapshot));
+    if (!snapshot) return NEXUS_SAVE_ERR_WRITE;
+    memcpy(snapshot, world, sizeof(*snapshot));
+    if (!nexus_v1_world_bind_game_saturn_pose(snapshot, game)) {
+        free(snapshot);
+        return NEXUS_SAVE_ERR_WRITE;
+    }
+    result = nexus_v1_save_full_to_path(path, game->current_level, game->party_x,
+        game->party_y, game->party_dir, (uint32_t)game->tick_count, state_hash,
+        champion_pool, snapshot);
+    free(snapshot);
+    return result;
 }
 
 Nexus_SaveResult nexus_v1_save_full_to_path(const char *path,
@@ -796,12 +875,21 @@ Nexus_SaveResult nexus_v1_save_full_to_path(const char *path,
     size_t champ_size = nexus_v1_champion_pool_serialize_size((const Nexus_V1_ChampionPool *)champion_pool);
     uint8_t *champ_buf = (uint8_t *)malloc(champ_size);
     if (!champ_buf) return NEXUS_SAVE_ERR_WRITE;
-    nexus_v1_champion_pool_serialize((const Nexus_V1_ChampionPool *)champion_pool, champ_buf, champ_size);
+    if (!champ_size || nexus_v1_champion_pool_serialize(
+            (const Nexus_V1_ChampionPool *)champion_pool, champ_buf, champ_size) != champ_size) {
+        free(champ_buf);
+        return NEXUS_SAVE_ERR_WRITE;
+    }
 
     size_t world_size = nexus_v1_world_serialize_size((const Nexus_V1_World *)world);
     uint8_t *world_buf = (uint8_t *)malloc(world_size);
     if (!world_buf) { free(champ_buf); return NEXUS_SAVE_ERR_WRITE; }
-    nexus_v1_world_serialize((const Nexus_V1_World *)world, world_buf, world_size);
+    if (!world_size || nexus_v1_world_serialize(
+            (const Nexus_V1_World *)world, world_buf, world_size) != world_size) {
+        free(champ_buf);
+        free(world_buf);
+        return NEXUS_SAVE_ERR_WRITE;
+    }
 
     Nexus_SaveResult r = nexus_v1_save_to_path(path, current_level,
                                                 party_x, party_y, party_dir,
@@ -842,15 +930,8 @@ Nexus_SaveResult nexus_v1_load_full_from_path(const char *path,
         return r;
     }
 
-    int ok = nexus_v1_champion_pool_deserialize((Nexus_V1_ChampionPool *)champion_pool,
-                                                 champ_buf, champ_read);
-    if (ok != 0) {
-        free(champ_buf);
-        free(world_buf);
-        return NEXUS_SAVE_ERR_READ;
-    }
-    ok = nexus_v1_world_deserialize((Nexus_V1_World *)world, world_buf, world_read);
-    if (ok != 0) {
+    if (!decode_full_state(champion_pool, world, champ_buf, champ_read,
+                           world_buf, world_read)) {
         free(champ_buf);
         free(world_buf);
         return NEXUS_SAVE_ERR_READ;
@@ -928,15 +1009,20 @@ Nexus_SaveResult nexus_v1_save_full_to_path_with_runtime(
     size_t champ_size = nexus_v1_champion_pool_serialize_size((const Nexus_V1_ChampionPool *)champion_pool);
     uint8_t *champ_buf = (uint8_t *)malloc(champ_size > 0 ? champ_size : 1);
     if (!champ_buf) return NEXUS_SAVE_ERR_WRITE;
-    if (champ_size > 0) {
-        nexus_v1_champion_pool_serialize((const Nexus_V1_ChampionPool *)champion_pool, champ_buf, champ_size);
+    if (!champ_size || nexus_v1_champion_pool_serialize(
+            (const Nexus_V1_ChampionPool *)champion_pool, champ_buf, champ_size) != champ_size) {
+        free(champ_buf);
+        return NEXUS_SAVE_ERR_WRITE;
     }
 
     size_t world_size = nexus_v1_world_serialize_size((const Nexus_V1_World *)world);
     uint8_t *world_buf = (uint8_t *)malloc(world_size > 0 ? world_size : 1);
     if (!world_buf) { free(champ_buf); return NEXUS_SAVE_ERR_WRITE; }
-    if (world_size > 0) {
-        nexus_v1_world_serialize((const Nexus_V1_World *)world, world_buf, world_size);
+    if (!world_size || nexus_v1_world_serialize(
+            (const Nexus_V1_World *)world, world_buf, world_size) != world_size) {
+        free(champ_buf);
+        free(world_buf);
+        return NEXUS_SAVE_ERR_WRITE;
     }
 
     /* Optional NGLT tail. The runtime may be NULL (no tail) or non-NULL
@@ -1083,15 +1169,8 @@ Nexus_SaveResult nexus_v1_load_full_from_path_with_runtime(
         return r;
     }
 
-    int ok = nexus_v1_champion_pool_deserialize((Nexus_V1_ChampionPool *)champion_pool,
-                                                 champ_buf, champ_read);
-    if (ok != 0) {
-        free(champ_buf);
-        free(world_buf);
-        return NEXUS_SAVE_ERR_READ;
-    }
-    ok = nexus_v1_world_deserialize((Nexus_V1_World *)world, world_buf, world_read);
-    if (ok != 0) {
+    if (!decode_full_state(champion_pool, world, champ_buf, champ_read,
+                           world_buf, world_read)) {
         free(champ_buf);
         free(world_buf);
         return NEXUS_SAVE_ERR_READ;
@@ -1157,6 +1236,7 @@ Nexus_SaveResult nexus_v1_load_full_from_path_with_runtime(
                  * save. The runtime stays at its caller-supplied
                  * init state. */
                 }
+                fclose(fp);
             }
         }
     }

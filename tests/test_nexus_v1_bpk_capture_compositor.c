@@ -106,6 +106,32 @@ static int verify_retail_load_base(void)
     return 1;
 }
 
+static int verify_prs3_length_bounds(void)
+{
+    uint8_t archive[64U + 20U + 12U + 4U + 5U + 524U];
+    uint8_t output[4];
+    Nexus_V1_BpkSurfaceEntry surface;
+    size_t written = 0;
+    make_archive(archive, sizeof(archive));
+    memcpy(archive + 84, "PRS3", 4);
+    wb32(archive + 88, 1U);
+    wb32(archive + 92, 4U);
+    wb32(archive + 96, 5U);
+    archive[100] = 0x0f;
+    archive[101] = 1;
+    archive[102] = 2;
+    archive[103] = 3;
+    archive[104] = 4;
+    if (nexus_v1_bpk_archive_decode_surface(archive, sizeof(archive), 0,
+            output, sizeof(output), &surface, &written) != NEXUS_V1_BPK_DECODE_OK ||
+        written != 4 || memcmp(output, archive + 101, 4) != 0)
+        return 0;
+    wb32(archive + 96, UINT32_C(0x80000000));
+    return nexus_v1_bpk_archive_decode_surface(archive, sizeof(archive), 0,
+               output, sizeof(output), &surface, &written) ==
+               NEXUS_V1_BPK_DECODE_ERR_STREAM && written == 0;
+}
+
 int main(void)
 {
     uint8_t archive[64U + 24U + 524U];
@@ -162,6 +188,10 @@ int main(void)
     if (nexus_v1_bpk_capture_surface(&framebuffer, &input, &receipt) != 0 ||
         receipt.valid) {
         fprintf(stderr, "FAIL: mismatched BPK crop was admitted\n");
+        return 1;
+    }
+    if (!verify_prs3_length_bounds()) {
+        fprintf(stderr, "FAIL: PRS3 length bounds\n");
         return 1;
     }
     if (!verify_retail_load_base()) {

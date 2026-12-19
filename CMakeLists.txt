@@ -785,6 +785,19 @@ add_test(NAME nexus_v1_saturn_position COMMAND test_nexus_v1_saturn_position)
 set_tests_properties(nexus_v1_saturn_position PROPERTIES
     LABELS "nexus;position;capture-aligned")
 
+add_executable(test_nexus_v1_frame_clock tests/test_nexus_v1_frame_clock.c)
+target_include_directories(test_nexus_v1_frame_clock PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_frame_clock COMMAND test_nexus_v1_frame_clock)
+set_tests_properties(nexus_v1_frame_clock PROPERTIES LABELS "nexus;timing")
+
+add_executable(test_nexus_v1_title_cg_upload
+    tests/test_nexus_v1_title_cg_upload.c
+    src/nexus/nexus_v1_title_cg.c)
+target_include_directories(test_nexus_v1_title_cg_upload PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_title_cg_upload COMMAND test_nexus_v1_title_cg_upload)
+add_test(NAME nexus_v1_title_cg_upload_retail COMMAND test_nexus_v1_title_cg_upload --retail)
+set_tests_properties(nexus_v1_title_cg_upload_retail PROPERTIES SKIP_RETURN_CODE 77)
+
 add_executable(test_nexus_v1_title_nbg0_source
     tests/test_nexus_v1_title_nbg0_source.c
     src/nexus/nexus_v1_title_nbg0_source.c)
@@ -802,6 +815,37 @@ add_executable(test_nexus_v1_title_nbg0_transfers_real
 target_include_directories(test_nexus_v1_title_nbg0_transfers_real PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_nexus_v1_title_nbg0_transfers_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_title_nbg0_transfers_real COMMAND test_nexus_v1_title_nbg0_transfers_real)
+add_executable(test_nexus_v1_title_prompt_real tests/test_nexus_v1_title_prompt_real.c)
+target_include_directories(test_nexus_v1_title_prompt_real PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_title_prompt_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_prompt_real COMMAND test_nexus_v1_title_prompt_real)
+add_test(NAME nexus_v1_title_prompt_english_real COMMAND test_nexus_v1_title_prompt_real --english)
+add_test(NAME nexus_v1_title_prompt_french_real COMMAND test_nexus_v1_title_prompt_real --french)
+set_tests_properties(nexus_v1_title_prompt_real nexus_v1_title_prompt_english_real nexus_v1_title_prompt_french_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+add_executable(test_nexus_v1_title_menu_overlay_real tests/test_nexus_v1_title_menu_overlay_real.c)
+target_include_directories(test_nexus_v1_title_menu_overlay_real PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_title_menu_overlay_real PRIVATE firestaff_nexus)
+foreach(region japanese english french)
+    add_test(NAME nexus_v1_title_menu_overlay_${region}_real
+        COMMAND test_nexus_v1_title_menu_overlay_real ${region})
+    set_tests_properties(nexus_v1_title_menu_overlay_${region}_real PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+endforeach()
+add_executable(test_nexus_v1_title_prompt_ymir_layers_real
+    tests/test_nexus_v1_title_prompt_ymir_layers_real.c)
+target_include_directories(test_nexus_v1_title_prompt_ymir_layers_real PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_title_prompt_ymir_layers_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_prompt_ymir_layers_real COMMAND test_nexus_v1_title_prompt_ymir_layers_real)
+set_tests_properties(nexus_v1_title_prompt_ymir_layers_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;vdp2;real-data")
+add_executable(test_nexus_v1_title_menu_ymir_layers_real
+    tests/test_nexus_v1_title_menu_ymir_layers_real.c)
+target_include_directories(test_nexus_v1_title_menu_ymir_layers_real PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_title_menu_ymir_layers_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_menu_ymir_layers_real COMMAND test_nexus_v1_title_menu_ymir_layers_real)
+set_tests_properties(nexus_v1_title_menu_ymir_layers_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;vdp2;real-data")
 set_tests_properties(nexus_v1_title_nbg0_transfers_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;vdp2;real-data")
 
@@ -44699,6 +44743,14 @@ add_executable(test_nexus_v1_dgn_material_raster
     # timers + transition + world_tick + state_hash) +
     # src/nexus/nexus_v1_champions.c (CHPN magic, 268-byte champion blob)
     # + ReDMCSB LOADSAVE.C F0433/F0434 save/load structure lineage.
+    add_executable(test_nexus_v1_world_save_ids tests/test_nexus_v1_world_save_ids.c)
+    target_link_libraries(test_nexus_v1_world_save_ids PRIVATE firestaff_nexus)
+    target_include_directories(test_nexus_v1_world_save_ids PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(NOT MSVC)
+        target_compile_options(test_nexus_v1_world_save_ids PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME nexus_v1_world_save_ids COMMAND test_nexus_v1_world_save_ids)
+
     add_executable(test_nexus_v1_save_multislot_roundtrip_pc34_compat
         tests/test_nexus_v1_save_multislot_roundtrip_pc34_compat.c
     )
@@ -44719,6 +44771,7 @@ add_executable(test_nexus_v1_dgn_material_raster
     )
     set_tests_properties(nexus_v1_save_multislot_roundtrip_pc34_compat PROPERTIES
         LABELS "tier4;nexus;save_load"
+        SKIP_RETURN_CODE 77
     )
 
     add_executable(test_nexus_v1_startup_menu_pc34_compat
@@ -75926,6 +75979,16 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_flat_grid_project_real PROPERTIES
         LABELS "nexus;scene;projection;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
+    add_executable(test_nexus_v1_vdp2_shadow_real
+        tests/test_nexus_v1_vdp2_shadow_real.c)
+    target_link_libraries(test_nexus_v1_vdp2_shadow_real PRIVATE firestaff_nexus)
+    add_test(NAME nexus_v1_vdp2_shadow_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_vdp2_shadow_real.py
+            $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>)
+    set_tests_properties(nexus_v1_vdp2_shadow_real PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;real")
+
     add_executable(test_nexus_title_scene_project_real
         tests/test_nexus_title_scene_project_real.c)
     target_link_libraries(test_nexus_title_scene_project_real PRIVATE firestaff_nexus)
@@ -76023,6 +76086,13 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_placement_list_real.py
             $<TARGET_FILE:nexus_title_camera_test_bridge>)
     set_tests_properties(nexus_scene_placement_list_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_scene_placements_ymir_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_placements_ymir_real.py
+            $<TARGET_FILE:nexus_title_camera_test_bridge>)
+    set_tests_properties(nexus_scene_placements_ymir_real PROPERTIES
         LABELS "nexus;scene;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
     add_test(NAME nexus_scene_directory_real

@@ -56,7 +56,7 @@ typedef struct {
     uint8_t saturn_initial_placement[16];
 } Nexus_V1_DungeonStartReceipt;
 
-typedef struct {
+typedef struct Nexus_V1_GameState {
     int debug_enabled;
     int current_level;
     int party_x, party_y, party_dir;
@@ -123,6 +123,27 @@ int nexus_v1_game_bind_saturn_pose(Nexus_V1_GameState *state,
 int nexus_v1_game_bind_saturn_pose_from_level(Nexus_V1_GameState *state,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *placement,
     size_t placement_size, int32_t vertical_offset, uint16_t heading);
+/* Advance a bound source placement using caller-owned travel timing and
+ * collision scratch. The caller authenticates the level and DM.BIN. Return
+ * 1 after committing a clear step, 0 for a collision, or -1 for invalid
+ * input. A collision leaves the game unchanged. The response is written only
+ * after the source collision dispatch succeeds. Sliding remains caller-owned. */
+int nexus_v1_game_advance_saturn_pose(Nexus_V1_GameState *state,
+    const Nexus_V1_Level *level, const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, uint16_t travel_angle,
+    int32_t remaining, int32_t rate, int32_t ticks, int32_t probe_scale,
+    int32_t vertical_offset, const uint16_t retained_secondary[5],
+    uint16_t scratch, uint32_t *response);
+/* Execute the source's single collision retry using the caller-owned actor
+ * record. Its placement must describe the same pose as state. Return 0 when
+ * no retry is requested or the retry collides, 1 on commit, and -1 for invalid
+ * inputs. A failed retry leaves the pose unchanged. */
+int nexus_v1_game_retry_saturn_pose(Nexus_V1_GameState *state,
+    const Nexus_V1_Level *level, const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, uint32_t collision_response,
+    const uint8_t *actor, size_t actor_size, int32_t travel_scale,
+    int32_t vertical_offset, const uint16_t retained_secondary[5],
+    uint16_t scratch, uint32_t *response);
 const char *nexus_v1_dungeon_start_status_name(
     Nexus_V1_DungeonStartStatus status);
 

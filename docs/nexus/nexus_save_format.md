@@ -18,6 +18,16 @@ The data section contains serialized champion and world sections. The
 optional `NGLT` light-runtime blob is appended after those sections and
 validated independently.
 
+The native `FNXW` world section uses version 2 to preserve object IDs and
+their links across reloads. Version 1 worlds containing objects are rejected
+because that version omitted their IDs. Empty version 1 worlds remain readable.
+This change does not establish support for writing original Saturn BKR saves.
+
+The native `CHPN` section uses version 2 to retain PLRD name indices, TABL
+codes, luck, portrait type, roster availability and direction. Version 1 remains
+readable with those omitted fields marked unavailable or set to their defaults.
+The retail-derived PLRD round-trip test covers both versions.
+
 The loader rejects unknown magic, unsupported version, truncation, invalid
 sizes, and CRC mismatch. Writes use a temporary file and atomic rename.
 
@@ -167,6 +177,12 @@ source-owned consumer are identified and
 exercised against the retail game.
 
 ### Name-byte comparison against the Japanese roster
+
+The native roster loader resolves PLRD#0 and TABL#0 through the RES* directory.
+It validates both resource spans and publishes the new pool only after all
+20 rows have decoded. A malformed row or a missing directory entry leaves
+the previous pool unchanged. The retail roster test exercises these failures
+against the Japanese and English RLOWFIX revisions.
 
 The Japanese Track 1 image in the external real-data corpus contains
 `RLOWFIX.BIN` (72,332 bytes, SHA-256

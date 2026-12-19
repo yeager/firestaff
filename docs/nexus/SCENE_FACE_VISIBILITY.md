@@ -492,3 +492,35 @@ source palette against captured VDP1 VRAM. All 108 source-bound frame-1605
 candidates matched the image and palette in this level. The 27 independent
 instance matches also passed. This does not resolve other levels or animated
 selectors.
+
+## Source placement comparison
+
+The native placement enumerator can be compared with the capture-end scene
+tree from the Japanese retail Ymir face-selection run. The comparison
+requires an exact position, three rotation words and a Structure3 geometry
+signature. It excludes the mutable last four bytes of each face record.
+
+Build the placement helper and its dependencies as a shared library. For
+example, on macOS run the following from the repository root.
+
+```sh
+cc -O2 -dynamiclib -undefined dynamic_lookup -Iinclude \
+  src/nexus/nexus_v1_{scene_placement_list,flat_scene_placement,structure1e_placement,floor_decoration_placement,scene_node,sh2_trig,fixed_projection}.c \
+  -o /tmp/nexus-placements.dylib
+python3 scripts/verify_nexus_ymir_scene_placements.py \
+  --wram /path/to/dumps/wram-hi.bin --retail /path/to/retail-source \
+  --library /tmp/nexus-placements.dylib --require-matches 15 --window-radius 5
+```
+
+The script pins the WRAM snapshot hash and verifies LEV01.DGN and DM.BIN
+against the repository disc manifest. Of 17 non-null type-zero mesh records, 15 uniquely
+matched native placements. Two records remained unmatched. The ordered
+matched retail list is consistent with ten radius-five window centers.
+The unmatched records are excluded from that window comparison. The snapshot
+does not identify the active center or establish when the nodes were traversed.
+
+The source placement transform also matches the native transform of each
+corresponding captured node for all 15 records, using the same parent
+matrix from the reconstructed hierarchy. The root parent is identity.
+This comparison verifies equivalence of the two native paths with
+authentic node data. It does not compare the matrices with DSP transfers.

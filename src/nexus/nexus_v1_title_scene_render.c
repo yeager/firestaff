@@ -1,5 +1,6 @@
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_title_nbg0_source.h"
+#include "nexus_v1_title_cg.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -22,9 +23,29 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     const Nexus_V1_TitleSceneMenuInput *menu, Nexus_V1_SceneVdp1BatchReceipt *menu_receipt)
 {
     Nexus_V1_TitleSceneRenderReceipt result = {0};
-    Nexus_V1_Vdp2SceneInput display;
+    Nexus_V1_Vdp2SceneInput display, shadow_display;
+    Nexus_V1_TitleSceneRenderInput shadow_scene;
+    uint8_t shadow_registers[0x120];
     HudDrawContext hud_draw;
     size_t i;
+    int gameplay_lines = in && (in->gameplay_line_registers ||
+        in->gameplay_line_stride || in->gameplay_line_count || in->gameplay_lines_verified);
+    if (gameplay_lines && (!gameplay_receipt || hud || !in->gameplay_lines_verified ||
+        !in->gameplay_line_registers || !in->display)) return 0;
+    if (in && (in->work_ram_high || in->work_ram_size || in->work_ram_scene_verified)) {
+        if (!in->display || !in->display->registers ||
+            in->display->registers_size < sizeof(shadow_registers)) return 0;
+        memcpy(shadow_registers, in->display->registers, sizeof(shadow_registers));
+        if (!nexus_v1_vdp2_scene_registers_from_shadow(in->work_ram_high,
+                in->work_ram_size, in->work_ram_scene_verified,
+                shadow_registers, sizeof(shadow_registers))) return 0;
+        shadow_display = *in->display;
+        shadow_display.registers = shadow_registers;
+        shadow_display.registers_size = sizeof(shadow_registers);
+        shadow_scene = *in;
+        shadow_scene.display = &shadow_display;
+        in = &shadow_scene;
+    }
     if (!frame || !in || !ws || (!title_receipt && !gameplay_receipt) ||
         ((hud != NULL || hud_receipt != NULL) && (!hud || !hud_receipt || !gameplay_receipt)) ||
         ((menu != NULL || menu_receipt != NULL) &&
@@ -33,7 +54,8 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         in->node_count > 256 || !in->window || !in->level || !in->dgn ||
         in->dgn_size <= 0 || !in->source_hash_verified || !in->grid_flags ||
         !in->direction || !in->candidates || !in->bank || !in->packet || !in->raster ||
-        !in->display || !in->display->display || !in->display->display_state_verified ||
+        !in->display || (!in->display->display && !(menu && menu->source_display_only)) ||
+        !in->display->display_state_verified ||
         !ws->projection || !ws->candidates || !ws->queue || ws->queue->count ||
         !ws->surface || !ws->scratch || ws->surface == ws->scratch || !ws->raster ||
         in->display->display == ws->surface || in->display->display == ws->scratch) return 0;
@@ -100,13 +122,19 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         ++result.nodes;
     }
     result.queued = ws->queue->count;
-    *ws->surface = *in->display->display;
+    if (menu && menu->source_display_only) {
+        memset(ws->surface, 0, sizeof(*ws->surface));
+        memset(ws->surface->command_owner, 0xff, sizeof(ws->surface->command_owner));
+    } else {
+        *ws->surface = *in->display->display;
+    }
     if (hud) {
         size_t first = in->raster->command_index;
         if (hud->marker_command_index == NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER ||
             hud->marker_command_index < first ||
             (size_t)hud->marker_command_index - first > ws->queue->count) return 0;
         hud_draw.input = *hud;
+        if (!hud_draw.input.workspace) hud_draw.input.workspace = ws->hud_workspace;
         hud_draw.input.scene = in->display;
         if (!nexus_v1_scene_vdp1_rasterize_queue_insert(ws->surface, ws->scratch,
                 in->dgn, in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,
@@ -130,17 +158,48 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
                 menu->layout, menu->count, menu->descriptors, menu->descriptor_size,
                 menu->descriptors_verified, menu->title_bin, menu->title_size,
                 display.cram, display.cram_size, menu->raster, menu_receipt)) return 0;
+        if (menu->source_display_only) {
+            size_t pixel;
+            for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                uint16_t word = ws->surface->words[pixel];
+                unsigned index = word & 0x03ffU;
+                size_t i;
+                if (!word || (word & 0x8000U) || index < 256U) continue;
+                for (i = 0; i < menu->count; ++i) {
+                    const uint8_t *d = menu->descriptors + i * 10U;
+                    unsigned colour = ((unsigned)d[6] << 8U) | d[7];
+                    if ((colour & 0x03f0U) == (index & 0x03f0U)) break;
+                }
+                if (i == menu->count) return 0;
+            }
+        }
     }
     if (gameplay_receipt) {
         Nexus_V1_GameplaySceneRenderReceipt gameplay;
         if (hud) {
             Nexus_V1_HudSceneInput bound = *hud;
             Nexus_V1_HudSceneReceipt composed;
+            if (!bound.workspace) bound.workspace = ws->hud_workspace;
             bound.scene = &display;
             if (!nexus_v1_hud_scene_compose_after_marker(frame, &bound,
                     &hud_draw.receipt, &composed)) return 0;
             gameplay.composition = composed.composition;
             *hud_receipt = composed;
+        } else if (gameplay_lines) {
+            typedef struct {
+                Nexus_V1_Vdp2YmirNbg0RowState nbg0[NEXUS_FB_H], nbg1[NEXUS_FB_H];
+                Nexus_V1_Vdp2Nbg2LineState nbg2[NEXUS_FB_H];
+            } Lines;
+            Lines *lines = malloc(sizeof(*lines));
+            int ok = lines && nexus_v1_vdp2_scene_build_gameplay_scanlines(
+                lines->nbg0, lines->nbg1, lines->nbg2, NEXUS_FB_H,
+                display.registers, display.registers_size, in->gameplay_line_registers,
+                in->gameplay_line_stride, in->gameplay_line_count) &&
+                nexus_v1_vdp2_scene_compose_gameplay_scanlines(frame, &display,
+                    lines->nbg0, NEXUS_FB_H, lines->nbg1, NEXUS_FB_H,
+                    lines->nbg2, NEXUS_FB_H, 1, &gameplay.composition);
+            free(lines);
+            if (!ok) return 0;
         } else if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &display,
                                                           &gameplay.composition)) return 0;
         gameplay.nodes = result.nodes;
@@ -171,28 +230,96 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneMenuReceipt result;
     Nexus_V1_TitleSceneRenderInput scene;
     Nexus_V1_Vdp2SceneInput display;
+    Nexus_V1_TitleSceneMenuInput bound_menu;
+    uint8_t descriptors[NEXUS_V1_TITLE_MENU_SPRITE_COUNT * 10U];
+    uint8_t registers[0x120U] = {0};
     uint8_t *memory = NULL;
     int ok;
-    if (!menu || !receipt || (menu->source_nbg0 != 0 && menu->source_nbg0 != 1)) return 0;
-    if (menu->source_nbg0) {
-        if (!input || !input->display || !input->display->vram || !input->display->cram ||
-            input->display->vram_size != 0x80000U || input->display->cram_size != 0x1000U)
-            return 0;
-        memory = malloc(0x81000U);
-        if (!memory) return 0;
+    if (!menu || !receipt || (menu->source_nbg0 != 0 && menu->source_nbg0 != 1) ||
+        (menu->source_menu_palettes != 0 && menu->source_menu_palettes != 1) ||
+        (menu->source_display_only != 0 && menu->source_display_only != 1) ||
+        ((menu->title_cg != NULL || menu->title_cg_size != 0) &&
+            (!menu->source_display_only || !menu->title_cg || !menu->title_cg_size)) ||
+        (menu->source_display_only && (!menu->source_nbg0 || !menu->source_menu_palettes ||
+            !menu->back_table_dm || !input || !input->work_ram_high ||
+            !input->work_ram_scene_verified)) ||
+        ((!menu->source_nbg0) && (menu->back_table_dm || menu->back_table_dm_size))) return 0;
+    if (menu->source_display_only) {
+        if (!nexus_v1_title_menu_descriptors_from_work_ram(menu->layout, menu->count,
+                input->work_ram_high, input->work_ram_size, input->work_ram_scene_verified,
+                descriptors, sizeof(descriptors))) return 0;
+        bound_menu = *menu;
+        bound_menu.descriptors = descriptors;
+        bound_menu.descriptor_size = sizeof(descriptors);
+        bound_menu.descriptors_verified = 1;
+        menu = &bound_menu;
+    }
+    if (menu->source_nbg0 || menu->source_menu_palettes) {
+        size_t i, j;
+        if (!input || !input->display) return 0;
+        scene = *input;
         display = *input->display;
-        memcpy(memory, display.vram, 0x80000U);
-        memcpy(memory + 0x80000U, display.cram, 0x1000U);
-        if (!nexus_v1_title_nbg0_build_bitmap(menu->title_bin, menu->title_size,
+        if (!menu->source_display_only && (!display.vram || !display.cram ||
+            display.vram_size != 0x80000U || display.cram_size != 0x1000U)) return 0;
+        memory = menu->source_display_only ? calloc(1, 0x81000U) : malloc(0x81000U);
+        if (!memory) return 0;
+        if (menu->source_display_only) {
+            display.registers = registers;
+            display.registers_size = sizeof(registers);
+            display.vram_size = 0x80000U;
+            display.cram_size = 0x1000U;
+        } else {
+            memcpy(memory, display.vram, 0x80000U);
+            memcpy(memory + 0x80000U, display.cram, 0x1000U);
+        }
+        if ((menu->title_cg &&
+             !nexus_v1_title_cg_upload(menu->title_cg, menu->title_cg_size, memory, 0x80000U)) ||
+            (menu->source_nbg0 &&
+            (!nexus_v1_title_nbg0_build_bitmap(menu->title_bin, menu->title_size,
                 memory, 0x80000U) ||
             !nexus_v1_title_nbg0_build_palette(menu->title_bin, menu->title_size,
-                memory + 0x80000U, 0x1000U)) {
+                    memory + 0x80000U, 0x1000U))) ||
+            ((menu->back_table_dm || menu->back_table_dm_size) &&
+             !nexus_v1_title_build_back_table(menu->back_table_dm, menu->back_table_dm_size,
+                    memory, 0x80000U))) {
             free(memory);
             return 0;
         }
+        if (menu->source_menu_palettes) {
+            if (!menu->layout || menu->count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
+                !menu->descriptors || menu->descriptor_size < menu->count * 10U) {
+                free(memory);
+                return 0;
+            }
+            for (i = 0; i < menu->count; ++i) {
+                const uint8_t *descriptor = menu->descriptors + i * 10U;
+                Nexus_V1_TitleMenuSource source;
+                unsigned colour = ((unsigned)descriptor[6] << 8U) | descriptor[7];
+                size_t destination = (size_t)(colour & 0x03f0U) * 2U;
+                if ((menu->source_nbg0 && destination < NEXUS_V1_TITLE_NBG0_PALETTE_BYTES) ||
+                    !nexus_v1_title_menu_sprite_source(menu->layout[i].sprite_id, &source) ||
+                    !nexus_v1_title_menu_upload_palette(menu->layout[i].sprite_id, descriptor,
+                        10U, menu->descriptors_verified, menu->title_bin, menu->title_size,
+                        memory + 0x80000U, 0x1000U)) {
+                    free(memory);
+                    return 0;
+                }
+                for (j = 0; j < i; ++j) {
+                    const uint8_t *prior = menu->descriptors + j * 10U;
+                    unsigned prior_colour = ((unsigned)prior[6] << 8U) | prior[7];
+                    Nexus_V1_TitleMenuSource prior_source;
+                    if ((colour & 0x03f0U) == (prior_colour & 0x03f0U) &&
+                        (!nexus_v1_title_menu_sprite_source(menu->layout[j].sprite_id, &prior_source) ||
+                         memcmp(menu->title_bin + source.palette_offset,
+                                menu->title_bin + prior_source.palette_offset, 32U))) {
+                        free(memory);
+                        return 0;
+                    }
+                }
+            }
+        }
         display.vram = memory;
         display.cram = memory + 0x80000U;
-        scene = *input;
         scene.display = &display;
         input = &scene;
     }
@@ -239,6 +366,8 @@ static int render_live_title_scene(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_SceneCamera next_camera;
     Nexus_V1_SceneWindow next_window;
     Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_TitleSceneMenuInput bound_menu;
+    Nexus_V1_TitleMenuLayoutSprite live_layout[NEXUS_V1_TITLE_MENU_SPRITE_COUNT];
     size_t count = 0;
     if (!frame || !scene_template || !scene_template->dgn || scene_template->dgn_size <= 0 ||
         !workspace || !previous_camera ||
@@ -256,6 +385,15 @@ static int render_live_title_scene(Nexus_V1_Vdp2SceneFrame *frame,
     scene.node_count = count;
     scene.window = &next_window;
     if (menu) {
+        if (menu->source_display_only && !menu->layout) {
+            if (!nexus_v1_title_menu_layout_from_work_ram(dm, dm_size,
+                    scene.work_ram_high, scene.work_ram_size, scene.work_ram_scene_verified,
+                    live_layout, NEXUS_V1_TITLE_MENU_SPRITE_COUNT)) return 0;
+            bound_menu = *menu;
+            bound_menu.layout = live_layout;
+            bound_menu.count = NEXUS_V1_TITLE_MENU_SPRITE_COUNT;
+            menu = &bound_menu;
+        }
         if (!nexus_v1_title_scene_render_menu(frame, &scene, workspace, menu, menu_receipt)) return 0;
     } else if (!nexus_v1_title_scene_render(frame, &scene, workspace, receipt)) return 0;
     *camera = next_camera;

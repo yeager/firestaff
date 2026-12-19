@@ -4116,6 +4116,7 @@ static void nexus_v1_clear_structure3_runtime_source(Nexus_V1_Engine *engine)
 static void nexus_v1_clear_failed_level_load(Nexus_V1_Engine *engine)
 {
     if (!engine) return;
+    nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     nexus_v1_invalidate_dgn_material_plan(engine);
     nexus_v1_free_structure2_surfaces(engine);
     free(engine->current_level_dgn_data);
@@ -5094,6 +5095,7 @@ int nexus_v1_load_level(Nexus_V1_Engine *engine, int level) {
                  name);
     }
 
+    nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     nexus_v1_invalidate_dgn_material_plan(engine);
     free(engine->current_level_dgn_data);
     free(engine->current_level_dgn_identity_data);
@@ -11321,6 +11323,7 @@ void nexus_v1_tick(Nexus_V1_Engine *engine) {
 void nexus_v1_shutdown(Nexus_V1_Engine *engine) {
     int i;
     if (!engine) return;
+    nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     nexus_v1_clear_structure3_runtime_source(engine);
     free(engine->current_level_dgn_data);
     free(engine->current_level_dgn_identity_data);
@@ -11341,6 +11344,8 @@ void nexus_v1_shutdown(Nexus_V1_Engine *engine) {
     nexus_v1_free_structure2_surfaces(engine);
     free(engine->rlowfix_data);
     engine->rlowfix_data = NULL;
+    free(engine->saturn_motion_dm);
+    engine->saturn_motion_dm = NULL;
     if (engine->source == NEXUS_SRC_ISO)
         nexus_iso_close(&engine->iso);
     if (engine->supplemental_iso_valid)

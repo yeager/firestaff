@@ -6,6 +6,12 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_ui_surfaces.h"
 
+typedef struct Nexus_V1_HudSceneWorkspace Nexus_V1_HudSceneWorkspace;
+
+/* Reusable storage for sequential HUD draws and composition. */
+Nexus_V1_HudSceneWorkspace *nexus_v1_hud_scene_workspace_create(void);
+void nexus_v1_hud_scene_workspace_destroy(Nexus_V1_HudSceneWorkspace *workspace);
+
 typedef struct {
     const Nexus_V1_Vdp2SceneInput *scene;
     const Nexus_UI_Manager *ui;
@@ -34,6 +40,8 @@ typedef struct {
     const uint8_t *line_registers;
     size_t line_register_stride, line_register_count;
     int line_registers_verified;
+    /* Optional caller-owned scratch. One render at a time per workspace. */
+    Nexus_V1_HudSceneWorkspace *workspace;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {

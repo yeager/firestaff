@@ -41,13 +41,37 @@ static uint8_t *read_title_asset(const char *root, const char *name, size_t *siz
     return data;
 }
 
+/* Build the host underlay independently, then exercise the RGBA layer API. */
+static int reference_native_menu(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *menu, int animation, uint8_t *rgba)
+{
+    Nexus_Framebuffer *frame = malloc(sizeof(*frame));
+    size_t pixel;
+    int use_map = menu->configuration_active ||
+        title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH ||
+        title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_FRENCH;
+    if (!frame) return 0;
+    nexus_fb_init(frame);
+    if (use_map) nexus_render_title(title, frame, animation);
+    for (pixel = 0; pixel < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+        uint32_t color = use_map ? frame->palette[frame->color_buffer[pixel]] : 0U;
+        rgba[4U * pixel] = (uint8_t)(color >> 16U);
+        rgba[4U * pixel + 1U] = (uint8_t)(color >> 8U);
+        rgba[4U * pixel + 2U] = (uint8_t)color;
+        rgba[4U * pixel + 3U] = 255U;
+    }
+    free(frame);
+    return nexus_v1_retail_title_menu_overlay_rgba(title, menu, animation,
+        rgba, (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U);
+}
+
 static int check_western_native_menu(const char *environment_name, int region)
 {
     const char *root = getenv(environment_name);
     Nexus_TitleScreen title = {0};
     Nexus_V1_RetailTitleMenuState menu;
     Nexus_Framebuffer *frame;
-    uint8_t *bin, *cg, *rgba, *dm;
+    uint8_t *bin, *cg, *rgba, *reference, *dm;
     size_t bin_size = 0, cg_size = 0, dm_size = 0, pixel;
     unsigned row;
     int ok;
@@ -57,7 +81,8 @@ static int check_western_native_menu(const char *environment_name, int region)
     dm = read_title_asset(root, "DM.BIN", &dm_size);
     frame = malloc(sizeof(*frame));
     rgba = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
-    ok = bin && cg && dm && frame && rgba && bin_size == 112216U &&
+    reference = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
+    ok = bin && cg && dm && frame && rgba && reference && bin_size == 112216U &&
          nexus_v1_title_decode_mapd(bin + 0xe278U, bin_size - 0xe278U,
                                    cg, cg_size, &title);
     if (ok) {
@@ -101,16 +126,11 @@ static int check_western_native_menu(const char *environment_name, int region)
             ok = ok && (indexed || menu.configuration_active) &&
                  nexus_v1_retail_title_menu_render_native_rgba(&title, &menu, animation,
                      rgba, NEXUS_FB_W * NEXUS_FB_H * 4U);
-            for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
-                uint32_t color = frame->palette[frame->color_buffer[pixel]];
-                ok = rgba[pixel * 4U + 3U] == 255U;
-                if (indexed)
-                    ok = ok && rgba[pixel * 4U] == (uint8_t)(color >> 16) &&
-                         rgba[pixel * 4U + 1U] == (uint8_t)(color >> 8) &&
-                         rgba[pixel * 4U + 2U] == (uint8_t)color;
-            }
+            ok = ok && reference_native_menu(&title, &menu, animation, reference) &&
+                 memcmp(rgba, reference, NEXUS_FB_W * NEXUS_FB_H * 4U) == 0;
         }
         if (ok && !menu.configuration_active &&
+            region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
             frame->palette[frame->color_buffer[transparent]] != underlay) ok = 0;
         if (ok && menu.configuration_active) {
             /* NBG0 has priority zero. This pixel lies outside all sprites. */
@@ -196,6 +216,7 @@ static int check_western_native_menu(const char *environment_name, int region)
     free(dm);
     free(frame);
     free(rgba);
+    free(reference);
     return ok;
 }
 
@@ -218,6 +239,8 @@ static int check_live_native_boot(const Nexus_TitleScreen *title)
         ok = nexus_render_boot_title_frame(title, frame, boot) &&
              nexus_v1_title_render_boot_rgba(title, boot, rgba,
                  NEXUS_FB_W * NEXUS_FB_H * 4U);
+        if (ok && nexus_title_full_boot_start_ready(boot))
+            ok = nexus_v1_retail_title_prompt_render(title, frame);
         for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
             uint32_t color = frame->palette[frame->color_buffer[pixel]];
             ok = rgba[pixel * 4U] == (uint8_t)(color >> 16) &&
@@ -225,6 +248,37 @@ static int check_live_native_boot(const Nexus_TitleScreen *title)
                  rgba[pixel * 4U + 2U] == (uint8_t)color &&
                  rgba[pixel * 4U + 3U] == 255U;
         }
+    }
+    if (ok) {
+        Nexus_TitleScreen invalid = *title;
+        size_t opaque = 0;
+        invalid.retail_menu_source_size = 0;
+        nexus_fb_init(frame);
+        frame->color_buffer[0] = 37;
+        ok = !nexus_v1_retail_title_prompt_render(&invalid, frame) &&
+             frame->color_buffer[0] == 37 &&
+             nexus_v1_retail_title_prompt_render(title, frame);
+        for (pixel = 0; ok && pixel < 168U * 12U; ++pixel) {
+            const uint8_t *source = title->retail_menu_source_bytes;
+            uint8_t packed = source[0x1f26U + pixel / 2U];
+            unsigned index = pixel & 1U ? packed & 15U : packed >> 4U;
+            uint16_t word;
+            uint32_t expected, actual;
+            size_t destination;
+            if (!index) continue;
+            ++opaque;
+            word = (uint16_t)((source[0x1f06U + index * 2U] << 8U) |
+                              source[0x1f07U + index * 2U]);
+            expected = UINT32_C(0xff000000) |
+                (((word & 31U) * 8U * 31U / 32U) << 16U) |
+                ((((word >> 5U) & 31U) * 8U * 31U / 32U) << 8U) |
+                (((word >> 10U) & 31U) * 8U * 31U / 32U);
+            destination = (164U + pixel / 168U) * NEXUS_FB_W + 79U + pixel % 168U;
+            actual = frame->palette[frame->color_buffer[destination]];
+            if (actual != expected) ok = 0;
+        }
+        if (opaque != (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_FRENCH
+                       ? 926U : 963U)) ok = 0;
     }
     free(rgba);
     free(frame);
@@ -276,9 +330,10 @@ static int check_live_retail_menu_draw(M11_GameViewState *state,
     Nexus_Framebuffer *expected = malloc(sizeof(*expected));
     uint8_t *actual = malloc(NEXUS_FB_W * NEXUS_FB_H);
     uint8_t *native = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
+    uint8_t *reference = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
     Nexus_V1_RetailTitleMenuState saved = state->nexusState.retail_title_menu;
     unsigned row;
-    int ok = expected && actual && native;
+    int ok = expected && actual && native && reference;
     for (row = 0; ok && row < 13U; ++row) {
         Nexus_V1_RetailTitleMenuState *menu = &state->nexusState.retail_title_menu;
         *menu = saved;
@@ -309,21 +364,14 @@ static int check_live_retail_menu_draw(M11_GameViewState *state,
                 state->nexusState.title_frame - nexus_title_boot_warning_frames());
             ok = indexed || menu->configuration_active;
             if (ok) {
-                size_t pixel;
                 int frame = state->nexusState.title_frame - nexus_title_boot_warning_frames();
                 memset(native, 0x5a, NEXUS_FB_W * NEXUS_FB_H * 4U);
                 ok = !nexus_v1_retail_title_menu_render_native_rgba(title, menu, frame,
                          native, NEXUS_FB_W * NEXUS_FB_H * 4U - 1U) && native[0] == 0x5a &&
                      nexus_v1_retail_title_menu_render_native_rgba(title, menu, frame,
                          native, NEXUS_FB_W * NEXUS_FB_H * 4U);
-                for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
-                    uint32_t color = expected->palette[expected->color_buffer[pixel]];
-                    ok = native[pixel * 4U + 3U] == 255U;
-                    if (indexed)
-                        ok = ok && native[pixel * 4U] == (uint8_t)(color >> 16) &&
-                             native[pixel * 4U + 1U] == (uint8_t)(color >> 8) &&
-                             native[pixel * 4U + 2U] == (uint8_t)color;
-                }
+                ok = ok && reference_native_menu(title, menu, frame, reference) &&
+                     memcmp(native, reference, NEXUS_FB_W * NEXUS_FB_H * 4U) == 0;
             }
             if (!indexed) continue;
         }
@@ -344,6 +392,7 @@ static int check_live_retail_menu_draw(M11_GameViewState *state,
     }
     state->nexusState.retail_title_menu = saved;
     free(native);
+    free(reference);
     free(actual);
     free(expected);
     return ok;

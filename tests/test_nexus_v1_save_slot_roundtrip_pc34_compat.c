@@ -143,11 +143,10 @@ int main(void) {
     }
 
     /* ── Arrange: deterministic world + empty champion pool ────────── */
-    nexus_v1_champions_init(pool_before);
-    expect(pool_before->champion_count > 0,
-           "roster is seeded from g_nexus_roster so champion_count > 0");
-    /* Drop the party to empty to keep the champion blob tiny — the gate
-     * here is about the world field, not the pool serialization. */
+    memset(pool_before, 0, sizeof(*pool_before));
+    expect(pool_before->champion_count == 0,
+           "unbound production roster starts empty");
+    /* This test covers the world field without a retail roster. */
     pool_before->party_count = 0;
     pool_before->leader_index = -1;
 
@@ -187,13 +186,41 @@ int main(void) {
                "slot 0 file exists on disk after save");
     }
 
+    /* Reject invalid in-memory counts before touching an existing slot.
+     * The subsequent load must still return the original valid save. */
+    {
+        int count = pool_before->champion_count;
+        pool_before->champion_count = NEXUS_MAX_CHAMPIONS + 1;
+        expect(nexus_v1_champion_pool_serialize_size(pool_before) == 0,
+               "invalid champion count has no serialized size");
+        expect(nexus_v1_save_full(&mgr, SLOT_INDEX, 0, 0, 0, 0, 0, 0,
+                                  pool_before, world_before) == NEXUS_SAVE_ERR_WRITE,
+               "invalid champion count cannot overwrite a slot");
+        pool_before->champion_count = count;
+        count = world_before->object_count;
+        world_before->object_count = NEXUS_MAX_OBJECTS + 1;
+        expect(nexus_v1_world_serialize_size(world_before) == 0,
+               "invalid object count has no serialized size");
+        expect(nexus_v1_save_full(&mgr, SLOT_INDEX, 0, 0, 0, 0, 0, 0,
+                                  pool_before, world_before) == NEXUS_SAVE_ERR_WRITE,
+               "invalid object count cannot overwrite a slot");
+        world_before->object_count = count;
+        count = world_before->event_count;
+        world_before->event_count = -1;
+        expect(nexus_v1_world_serialize_size(world_before) == 0,
+               "negative event count has no serialized size");
+        world_before->event_count = count;
+        expect(nexus_v1_world_serialize_size(NULL) == 0,
+               "null world has no serialized size");
+    }
+
     /* ── Reset the destination world, then load through the manager API ─ */
     /* The high-level load_full sizes its scratch buffers from the destination
      * structures' champion_count / object_count fields, so the destination
      * must already be initialized (callers cannot pass uninitialized
      * memory). Init both, then clear party_count for symmetry with the
      * saved pool. */
-    nexus_v1_champions_init(pool_after);
+    memset(pool_after, 0, sizeof(*pool_after));
     pool_after->party_count = 0;
     pool_after->leader_index = -1;
     nexus_v1_world_init(world_after);

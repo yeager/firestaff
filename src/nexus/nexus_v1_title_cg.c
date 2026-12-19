@@ -33,8 +33,8 @@ int nexus_v1_title_cg_render_tile(const uint8_t *data, int data_size,
     int i;
 
     if (!data || !palette || !rgba_out) return 0;
-    if (tile_index < 0) return 0;
-    if ((uint64_t)(tile_index + 1) * NEXUS_TITLE_CG_TILE_BYTES > (uint64_t)data_size) return 0;
+    if (tile_index < 0 || data_size < NEXUS_TITLE_CG_TILE_BYTES ||
+        tile_index >= data_size / NEXUS_TITLE_CG_TILE_BYTES) return 0;
 
     tile = data + tile_index * NEXUS_TITLE_CG_TILE_BYTES;
     for (i = 0; i < NEXUS_TITLE_CG_TILE_BYTES; ++i) {
@@ -42,5 +42,21 @@ int nexus_v1_title_cg_render_tile(const uint8_t *data, int data_size,
         rgba_out[i * 2] = palette[(b >> 4) & 0x0F];
         rgba_out[i * 2 + 1] = palette[b & 0x0F];
     }
+    return 1;
+}
+
+int nexus_v1_title_cg_upload(const uint8_t *source, size_t source_size,
+                             uint8_t *vram, size_t vram_size)
+{
+    uint64_t fingerprint = UINT64_C(1469598103934665603);
+    size_t i;
+    if (!source || source_size != NEXUS_TITLE_CG_MEMBER_BYTES || !vram ||
+        vram_size < 0x80000U) return 0;
+    for (i = 0; i < source_size; ++i) {
+        fingerprint ^= source[i];
+        fingerprint *= UINT64_C(1099511628211);
+    }
+    if (fingerprint != UINT64_C(0xe512247083f14d30)) return 0;
+    memmove(vram + NEXUS_TITLE_CG_VDP2_OFFSET, source, source_size);
     return 1;
 }

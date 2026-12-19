@@ -12,7 +12,17 @@
  */
 
 #include "nexus_v1_launcher.h"
+#include "nexus_v1_viewport.h"
 #include <string.h>
+
+/* Loading a level precedes installation of the final Saturn pose. Publish
+ * the first viewport attempt only after the new session owns that pose. */
+static void nexus_v1_launcher_refresh_session_view(Nexus_V1_Engine *engine)
+{
+    if (!engine || !engine->level_loaded || !engine->game.game_started) return;
+    engine->game.needs_redraw = 1;
+    if (engine->viewport) nexus_viewport_render(engine->viewport, engine);
+}
 
 int nexus_v1_launcher_select_saturn_card_startup(
     Nexus_V1_Engine *engine, uint64_t route_epoch, uint64_t card_fnv1a64,
@@ -54,6 +64,7 @@ static void nexus_v1_launcher_clear_failed_level_state(
     if (!engine) {
         return;
     }
+    nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     free(engine->current_level_dgn_data);
     free(engine->current_level_dgn_identity_data);
     engine->current_level_dgn_data = NULL;
@@ -337,6 +348,7 @@ int nexus_v1_launcher_start_retail_new_game(
     s_engine.mechanics->map_index = receipt.level;
     /* Title ticks precede the new dungeon session. */
     s_engine.game.tick_count = 0;
+    nexus_v1_launcher_refresh_session_view(&s_engine);
     *out_receipt = receipt;
     return 1;
 }
@@ -9438,6 +9450,32 @@ int nexus_v1_launcher_boot_level0_runtime_startup_with_debug(
     return 1;
 }
 
+/* Check the saved destination against the same authenticated DGN used by
+ * the level loader before replacing the active session. */
+static int nexus_v1_launcher_resume_preflight(Nexus_V1_Engine *engine,
+                                               int level, int x, int y)
+{
+    char name[32];
+    uint8_t *data;
+    Nexus_V1_Level *parsed;
+    int size = 0, result = -1;
+    if (!engine || level < NEXUS_V1_FIRST_PLAYABLE_LEVEL || level >= NEXUS_MAX_LEVELS)
+        return -1;
+    snprintf(name, sizeof(name), "LEV%02d.DGN", level);
+    data = nexus_v1_read_file(engine, name, &size);
+    if (!data || !nexus_v1_dgn_bytes_match_canonical_md5(data, size,
+            nexus_v1_known_file_md5(name))) {
+        free(data);
+        return -1;
+    }
+    parsed = calloc(1, sizeof(*parsed));
+    if (parsed && nexus_v1_level_load(parsed, data, size, level) == 0)
+        result = nexus_v1_level_move_allowed(parsed, x, y, x, y) ? 1 : 0;
+    free(parsed);
+    free(data);
+    return result;
+}
+
 int nexus_v1_launcher_resume_from_save_path(
     const char *save_path,
     Nexus_V1_LightRuntime *light_runtime,
@@ -9445,7 +9483,11 @@ int nexus_v1_launcher_resume_from_save_path(
 {
     Nexus_V1_SaveHeader header;
     Nexus_V1_ChampionPool champions;
-    Nexus_V1_World world;
+    Nexus_V1_World *world;
+    int party_x, party_y, party_dir, pose_bound, turn_speed;
+    uint8_t placement[16];
+    int32_t height;
+    uint16_t heading;
     Nexus_V1_Engine *engine;
     Nexus_SaveResult result;
     Nexus_V1_LightRuntime *runtime_for_load = NULL;
@@ -9459,7 +9501,12 @@ int nexus_v1_launcher_resume_from_save_path(
 
     memset(&header, 0, sizeof(header));
     memset(&champions, 0, sizeof(champions));
-    memset(&world, 0, sizeof(world));
+    world = calloc(1, sizeof(*world));
+    if (!world) {
+        snprintf(out_receipt->diagnostic, sizeof(out_receipt->diagnostic),
+                 "world allocation failed");
+        return 0;
+    }
     memset(nglt_diagnostic, 0, sizeof(nglt_diagnostic));
 
     /* The NGLT blob is a native Firestaff light model, not an authenticated
@@ -9474,7 +9521,7 @@ int nexus_v1_launcher_resume_from_save_path(
         save_path,
         &header,
         &champions,
-        &world,
+        world,
         runtime_for_load,
         &out_receipt->nglt_decoded,
         nglt_diagnostic,
@@ -9482,6 +9529,7 @@ int nexus_v1_launcher_resume_from_save_path(
         out_receipt->diagnostic,
         sizeof(out_receipt->diagnostic));
     if (result != NEXUS_SAVE_OK) {
+        free(world);
         (void)nexus_v1_startup_resume_status_host_receipt(
             NEXUS_V1_STARTUP_RESUME_STATUS_FAILED,
             &out_receipt->host_receipt);
@@ -9494,7 +9542,25 @@ int nexus_v1_launcher_resume_from_save_path(
         return 0;
     }
 
-    level = world.party_level;
+    level = world->party_level;
+    party_x = world->party_x;
+    party_y = world->party_y;
+    party_dir = world->party_dir;
+    pose_bound = world->saturn_pose_bound;
+    turn_speed = world->saturn_turn_speed;
+    memcpy(placement, world->saturn_placement, sizeof(placement));
+    height = world->saturn_height;
+    heading = world->saturn_heading;
+    free(world);
+    /* A grid-only save cannot establish the source camera or movement pose.
+     * Reject it before changing the current session. */
+    if (!pose_bound) {
+        (void)nexus_v1_startup_resume_status_host_receipt(
+            NEXUS_V1_STARTUP_RESUME_STATUS_POSE_INVALID, &out_receipt->host_receipt);
+        snprintf(out_receipt->diagnostic, sizeof(out_receipt->diagnostic),
+                 "save has no continuous Saturn pose");
+        return 0;
+    }
     if (level < 0 || level > 15) {
         level = header.current_level;
     }
@@ -9508,25 +9574,25 @@ int nexus_v1_launcher_resume_from_save_path(
                  level);
         return 0;
     }
-    if (world.party_dir < 0 || world.party_dir > 3) {
+    if (party_dir < 0 || party_dir > 3) {
         (void)nexus_v1_startup_resume_status_host_receipt(
             NEXUS_V1_STARTUP_RESUME_STATUS_DIR_INVALID,
             &out_receipt->host_receipt);
         snprintf(out_receipt->diagnostic,
                  sizeof(out_receipt->diagnostic),
                  "bad dir %d",
-                 world.party_dir);
+                 party_dir);
         return 0;
     }
-    if (world.party_x < 0 || world.party_x >= NEXUS_MAX_MAP_SIZE ||
-        world.party_y < 0 || world.party_y >= NEXUS_MAX_MAP_SIZE) {
+    if (party_x < 0 || party_x >= NEXUS_MAX_MAP_SIZE ||
+        party_y < 0 || party_y >= NEXUS_MAX_MAP_SIZE) {
         (void)nexus_v1_startup_resume_status_host_receipt(
             NEXUS_V1_STARTUP_RESUME_STATUS_POSE_INVALID,
             &out_receipt->host_receipt);
         snprintf(out_receipt->diagnostic,
                  sizeof(out_receipt->diagnostic),
                  "bad pose %d,%d",
-                 world.party_x, world.party_y);
+                 party_x, party_y);
         return 0;
     }
 
@@ -9540,13 +9606,24 @@ int nexus_v1_launcher_resume_from_save_path(
                  "engine lost");
         return 0;
     }
+    {
+        int admission = nexus_v1_launcher_resume_preflight(engine, level, party_x, party_y);
+        if (admission != 1) {
+            (void)nexus_v1_startup_resume_status_host_receipt(
+                admission == 0 ? NEXUS_V1_STARTUP_RESUME_STATUS_POSE_INVALID :
+                                 NEXUS_V1_STARTUP_RESUME_STATUS_LEVEL_ERROR,
+                &out_receipt->host_receipt);
+            snprintf(out_receipt->diagnostic, sizeof(out_receipt->diagnostic),
+                admission == 0 ? "pose is not a playable cell" : "level source unavailable");
+            return 0;
+        }
+    }
     /* Seed the loader with the save-owned pose so it cannot transiently
      * render or materialize a playable level at the title's (-1) pose. */
-    engine->game.party_x = world.party_x;
-    engine->game.party_y = world.party_y;
-    engine->game.party_dir = world.party_dir;
-    /* FNXS stores a grid pose, so a prior New Game placement cannot
-     * establish the resumed party's subcell position. */
+    engine->game.party_x = party_x;
+    engine->game.party_y = party_y;
+    engine->game.party_dir = party_dir;
+    /* A prior New Game placement cannot establish the resumed pose. */
     engine->game.saturn_start_cell_departed = 1;
     engine->game.game_started = 1;
 
@@ -9567,8 +9644,8 @@ int nexus_v1_launcher_resume_from_save_path(
      * the save-owned destination against the authenticated DGN that was just
      * loaded before installing the remaining world/champion state. */
     if (!nexus_v1_level_move_allowed(&engine->current_level,
-                                     world.party_x, world.party_y,
-                                     world.party_x, world.party_y)) {
+                                     party_x, party_y,
+                                     party_x, party_y)) {
         nexus_v1_launcher_clear_failed_level_state(engine);
         (void)nexus_v1_startup_resume_status_host_receipt(
             NEXUS_V1_STARTUP_RESUME_STATUS_POSE_INVALID,
@@ -9576,26 +9653,37 @@ int nexus_v1_launcher_resume_from_save_path(
         snprintf(out_receipt->diagnostic,
                  sizeof(out_receipt->diagnostic),
                  "pose %d,%d is not a playable cell on level %d",
-                 world.party_x, world.party_y, level);
+                 party_x, party_y, level);
         return 0;
     }
 
     engine->champions = champions;
-    nexus_v1_sync_dgn_runtime_pose(engine, level, world.party_x,
-                                   world.party_y, world.party_dir);
+    nexus_v1_sync_dgn_runtime_pose(engine, level, party_x,
+                                   party_y, party_dir);
+    /* Replace the previous session's placement with the saved source pose. */
+    engine->game.saturn_live_pose_bound = 0;
+    engine->game.saturn_live_pose_required = 1;
+    if (!nexus_v1_game_bind_saturn_pose(&engine->game, placement, 16,
+            height, heading)) {
+        nexus_v1_launcher_clear_failed_level_state(engine);
+        (void)nexus_v1_startup_resume_status_host_receipt(
+            NEXUS_V1_STARTUP_RESUME_STATUS_POSE_INVALID, &out_receipt->host_receipt);
+        snprintf(out_receipt->diagnostic, sizeof(out_receipt->diagnostic),
+                 "invalid saved Saturn pose");
+        return 0;
+    }
     engine->game.tick_count = (int)header.game_time;
     if (engine->mechanics) {
+        /* Native movement saves do not carry transient mechanics state.
+         * Discard the previous session's turn acceleration, cooldowns,
+         * action selections and queued events before resuming. */
+        nexus_mechanics_init(engine->mechanics, party_x, party_y, party_dir);
         engine->mechanics->map_index = level;
-        engine->mechanics->party_x = world.party_x;
-        engine->mechanics->party_y = world.party_y;
-        engine->mechanics->party_dir = world.party_dir;
         engine->mechanics->total_ticks = header.game_time;
-        engine->mechanics->pending_level_change = -1;
-        engine->mechanics->pending_teleport = 0;
-        engine->mechanics->input_head = 0;
-        engine->mechanics->input_tail = 0;
-        engine->mechanics->input_count = 0;
+        if (turn_speed) engine->mechanics->saturn_turn_speed = turn_speed;
     }
+
+    nexus_v1_launcher_refresh_session_view(engine);
 
     out_receipt->engine = engine;
     out_receipt->resumed = 1;

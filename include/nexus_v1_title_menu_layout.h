@@ -82,6 +82,19 @@ int nexus_v1_title_menu_command_prefix(
     int descriptor_join_verified, uint16_t link,
     uint8_t *output, size_t output_size);
 
+/* Gather the active layout's descriptors from the Japanese scene's
+ * high work RAM descriptor table. Failure leaves output unchanged. */
+int nexus_v1_title_menu_descriptors_from_work_ram(
+    const Nexus_V1_TitleMenuLayoutSprite *layout, size_t count,
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    uint8_t *output, size_t output_size);
+
+/* Decode the current menu selection and marker frame from the active
+ * Japanese scene's work RAM, then build the corresponding DM.BIN layout. */
+int nexus_v1_title_menu_layout_from_work_ram(
+    const uint8_t *dm, size_t dm_size, const uint8_t *ram, size_t ram_size,
+    int scene_verified, Nexus_V1_TitleMenuLayoutSprite *output, size_t output_count);
+
 /* Copy one authenticated Japanese TITLE.BIN sprite palette into its
  * descriptor's Saturn CRAM bank. The caller binds the descriptor to the
  * sprite ID and supplies the live CRAM image. Failure leaves CRAM unchanged. */

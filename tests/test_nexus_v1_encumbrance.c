@@ -1,10 +1,30 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <limits.h>
 #include "nexus_v1_encumbrance.h"
 
 int main(void) {
     int fail = 0;
+
+    /* Corrupt or imported values must never overflow the arithmetic. */
+    {
+        Nexus_V1_Champion ch;
+        memset(&ch, 0, sizeof(ch));
+        ch.max_load = 1;
+        ch.load = INT_MAX;
+        if (nexus_v1_encumbrance_ratio(&ch) != INT_MAX ||
+            nexus_v1_encumbrance_move_ticks(&ch) != NEXUS_MAX_MOVE_TICKS ||
+            nexus_v1_encumbrance_stamina_cost(&ch) != INT_MAX) fail++;
+        ch.load = INT_MIN;
+        if (nexus_v1_encumbrance_ratio(&ch) != INT_MIN ||
+            nexus_v1_encumbrance_move_ticks(&ch) != NEXUS_MIN_MOVE_TICKS ||
+            nexus_v1_encumbrance_stamina_cost(&ch) != NEXUS_STAMINA_COST_LIGHT) fail++;
+        ch.max_load = INT_MAX;
+        ch.load = INT_MAX;
+        if (nexus_v1_encumbrance_ratio(&ch) != 100 ||
+            nexus_v1_encumbrance_stamina_cost(&ch) != NEXUS_STAMINA_COST_MEDIUM) fail++;
+    }
 
     /* Test 1: unloaded champion — min ticks (DM.BIN 0x02C2EE: min=2) */
     {
