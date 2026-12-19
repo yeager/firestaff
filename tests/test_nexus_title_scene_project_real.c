@@ -1845,6 +1845,40 @@ int main(int argc, char **argv)
                                                 memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
                                                 return 123;
                                             {
+                                                static uint8_t lines[NEXUS_FB_H][0x120];
+                                                Nexus_V1_HudSceneInput scanline_hud = hud;
+                                                size_t line;
+                                                for (line = 0; line < NEXUS_FB_H; ++line) {
+                                                    memcpy(lines[line], game_display.registers, 0x120);
+                                                    if (line >= NEXUS_FB_H / 2) lines[line][0x71] += 17U;
+                                                }
+                                                scanline_hud.line_registers = &lines[0][0];
+                                                scanline_hud.line_register_stride = sizeof(lines[0]);
+                                                scanline_hud.line_register_count = NEXUS_FB_H;
+                                                scanline_hud.line_registers_verified = 1;
+                                                if (!nexus_v1_hud_scene_compose(&expected_hud, &scanline_hud,
+                                                        &hud_receipt)) return 142;
+                                                scene.gameplay_line_registers = &lines[0][0];
+                                                scene.gameplay_line_stride = sizeof(lines[0]);
+                                                scene.gameplay_line_count = NEXUS_FB_H;
+                                                scene.gameplay_lines_verified = 1;
+                                                memset(a.camera, 0, sizeof(a.camera));
+                                                memset(a.screen, 0, sizeof(a.screen));
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    !nexus_v1_gameplay_scene_render_hud(&pipeline_frame, &scene,
+                                                        &work, &hud, &gameplay, &hud_receipt) ||
+                                                    memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
+                                                    return 143;
+                                                if (nexus_v1_gameplay_scene_render_hud(&pipeline_frame, &scene,
+                                                        &work, &scanline_hud, &gameplay, &hud_receipt)) return 144;
+                                                scene.gameplay_line_registers = NULL;
+                                                scene.gameplay_line_stride = scene.gameplay_line_count = 0;
+                                                scene.gameplay_lines_verified = 0;
+                                                if (!nexus_v1_hud_scene_compose(&expected_hud, &hud,
+                                                        &hud_receipt)) return 145;
+                                            }
+                                            {
                                                 static uint8_t snapshots[NEXUS_FB_H][512];
                                                 static Nexus_V1_Vdp2YmirNbg0RowState rows0[NEXUS_FB_H], rows1[NEXUS_FB_H];
                                                 static Nexus_V1_Vdp2Nbg2LineState lines2[NEXUS_FB_H];

@@ -30,8 +30,13 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     size_t i;
     int gameplay_lines = in && (in->gameplay_line_registers ||
         in->gameplay_line_stride || in->gameplay_line_count || in->gameplay_lines_verified);
-    if (gameplay_lines && (!gameplay_receipt || hud || !in->gameplay_lines_verified ||
+    if (gameplay_lines && (!gameplay_receipt || !in->gameplay_lines_verified ||
         !in->gameplay_line_registers || !in->display)) return 0;
+    if (gameplay_lines && hud && (hud->nbg0_rows || hud->nbg0_row_count ||
+        hud->nbg0_rows_verified || hud->nbg1_rows || hud->nbg1_row_count ||
+        hud->nbg2_lines || hud->nbg2_line_count || hud->line_registers ||
+        hud->line_register_stride || hud->line_register_count ||
+        hud->line_registers_verified)) return 0;
     if (in && (in->work_ram_high || in->work_ram_size || in->work_ram_scene_verified)) {
         if (!in->display || !in->display->registers ||
             in->display->registers_size < sizeof(shadow_registers)) return 0;
@@ -181,6 +186,12 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             Nexus_V1_HudSceneReceipt composed;
             if (!bound.workspace) bound.workspace = ws->hud_workspace;
             bound.scene = &display;
+            if (gameplay_lines) {
+                bound.line_registers = in->gameplay_line_registers;
+                bound.line_register_stride = in->gameplay_line_stride;
+                bound.line_register_count = in->gameplay_line_count;
+                bound.line_registers_verified = in->gameplay_lines_verified;
+            }
             if (!nexus_v1_hud_scene_compose_after_marker(frame, &bound,
                     &hud_draw.receipt, &composed)) return 0;
             gameplay.composition = composed.composition;
