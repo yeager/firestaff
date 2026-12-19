@@ -50,5 +50,7 @@ int nexus_v1_title_host_render(Nexus_TitleScreen const *title,
  * Publication and camera advance only after a successful frame render. */
 int nexus_v1_title_host_render_menu(const Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity);
+int nexus_v1_title_host_render_configuration(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity);
 
 #endif

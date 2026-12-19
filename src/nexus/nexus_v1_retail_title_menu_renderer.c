@@ -590,6 +590,10 @@ int nexus_v1_retail_title_menu_render_native_rgba(
          title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
          title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_FRENCH) ||
         !rgba || capacity < count * 4U) return 0;
+    if (title->scene_binding && title->scene_binding->native_menu &&
+        state->configuration_active &&
+        title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE)
+        return nexus_v1_title_host_render_configuration(title, state, rgba, capacity);
     if (title->scene_binding && !state->configuration_active) {
         if (title->scene_binding->native_menu)
             return nexus_v1_title_host_render_menu(title, state, rgba, capacity);

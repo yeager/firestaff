@@ -3637,6 +3637,7 @@ int main(int argc, char **argv)
                                                                 (size_t)title_size, bitmap, sizeof(bitmap)) ||
                                                             !nexus_v1_title_host_bind(&host_title, &host))
                                                             return 198;
+                                                        host_title.retail_menu_layout_valid = 1;
                                                         scene.display = saved_display;
                                                         host.camera = camera;
                                                         if (!nexus_v1_title_host_render(&host_title,
@@ -3649,9 +3650,22 @@ int main(int argc, char **argv)
                                                         if (!nexus_v1_title_host_render(&host_title,
                                                                 NEXUS_V1_TITLE_PRESENTATION_PROMPT,
                                                                 actual, sizeof(actual)) ||
+                                                            memcmp(actual, expected, sizeof(actual)))
+                                                            return 200;
+                                                        host.native_menu = 1;
+                                                        nexus_v1_retail_title_menu_init(&state);
+                                                        state.menu_active = 1;
+                                                        state.configuration_active = 1;
+                                                        host.camera = camera;
+                                                        if (!nexus_v1_title_host_render_configuration(
+                                                                &host_title, &state, expected, sizeof(expected)))
+                                                            return 207;
+                                                        host.camera = camera;
+                                                        if (!nexus_v1_retail_title_menu_render_native_rgba(
+                                                                &host_title, &state, 0, actual, sizeof(actual)) ||
                                                             memcmp(actual, expected, sizeof(actual)) ||
                                                             !nexus_v1_title_host_bind(&host_title, NULL))
-                                                            return 200;
+                                                            return 208;
                                                         scene.display = &source_display;
                                                     }
                                                 }

@@ -3,6 +3,7 @@
 
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_title.h"
+#include "nexus_v1_retail_title_menu.h"
 
 typedef enum {
     NEXUS_V1_TITLE_PRESENTATION_SCENE,
@@ -33,5 +34,20 @@ int nexus_v1_title_present_rgba(
     Nexus_V1_TitleSceneTransform *transforms, size_t transform_capacity,
     Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
     const Nexus_V1_TitleSceneMenuInput *menu, uint8_t *rgba, size_t capacity);
+
+/* Render Configuration using a source scene without NBG0, which has
+ * priority zero on that page. Outputs are published only on success. */
+int nexus_v1_title_present_configuration_rgba(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state,
+    const Nexus_V1_TitleSceneRenderInput *scene,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_SceneCamera *previous_camera,
+    const int32_t position[3], const uint16_t angles[3],
+    int32_t height_offset, int16_t vertical_step,
+    const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_TitleSceneTransform *transforms, size_t transform_capacity,
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    const uint8_t *title_cg, size_t title_cg_size, uint8_t *rgba, size_t capacity);
 
 #endif

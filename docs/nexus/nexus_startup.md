@@ -3568,8 +3568,18 @@ arbitrary RAM image is the active title scene.
 With `native_menu` enabled, the host binding stages the reducer's selection
 and marker using the authenticated layout and verified descriptor table.
 It advances the retained publication and camera after a successful render.
-The host renderer does not model a hardware framebuffer swap here. The
-existing Configuration renderer remains responsible for that page.
+The host renderer does not model a hardware framebuffer swap here. For the
+Japanese source, Configuration uses the verified scene with a blank NBG0 layer
+and the existing Configuration sprite overlay. The integration test checks
+the host and direct presentation paths against each other. Independent
+frame-by-frame Configuration parity remains to be established.
+
+`nexus_v1_title_initial_projection_from_dm` reads the initial projection root
+word from authenticated DM.BIN. The captured title state confirms this initial
+value for the tested session. Runtime writes can supersede it.
+`nexus_v1_title_camera_seed` follows the active pose and height pointers and
+preserves the previous camera's first translation. The caller must establish
+that the supplied work RAM belongs to the active title scene.
 
 The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
 and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.

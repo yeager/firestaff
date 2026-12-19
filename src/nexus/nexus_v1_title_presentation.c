@@ -1,5 +1,7 @@
 #include "nexus_v1_title_presentation.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
+#include "nexus_v1_title_cg.h"
+#include "nexus_v1_title_nbg0_source.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -60,5 +62,73 @@ int nexus_v1_title_present_rgba(
 done:
     free(staged);
     free(frame);
+    return ok;
+}
+
+int nexus_v1_title_present_configuration_rgba(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state,
+    const Nexus_V1_TitleSceneRenderInput *scene,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_SceneCamera *previous_camera,
+    const int32_t position[3], const uint16_t angles[3],
+    int32_t height_offset, int16_t vertical_step,
+    const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_TitleSceneTransform *transforms, size_t transform_capacity,
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    const uint8_t *title_cg, size_t title_cg_size, uint8_t *rgba, size_t capacity)
+{
+    const size_t bytes = (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U;
+    Nexus_V1_TitleSceneRenderInput bound;
+    Nexus_V1_Vdp2SceneInput display;
+    Nexus_V1_SceneCamera next_camera;
+    Nexus_V1_SceneWindow next_window;
+    Nexus_V1_TitleSceneRenderReceipt receipt;
+    Nexus_V1_SceneVdp1WordSurface *blank = NULL;
+    Nexus_V1_Vdp2SceneFrame *frame = NULL;
+    uint8_t registers[0x120] = {0};
+    uint8_t *memory = NULL, *staged = NULL;
+    int ok = 0;
+    if (!title || !state || !state->menu_active || !state->configuration_active ||
+        !scene || !scene->display || !scene->work_ram_scene_verified ||
+        !scene->work_ram_high || !title_cg || !dm || !camera || !window ||
+        !rgba || capacity < bytes) return 0;
+    memory = calloc(1, 0x81000U);
+    blank = calloc(1, sizeof(*blank));
+    frame = malloc(sizeof(*frame));
+    staged = malloc(bytes);
+    if (!memory || !blank || !frame || !staged ||
+        !nexus_v1_title_cg_upload(title_cg, title_cg_size, memory, 0x80000U) ||
+        !nexus_v1_title_nbg0_build_palette(title->retail_menu_source_bytes,
+            title->retail_menu_source_size, memory + 0x80000U, 0x1000U) ||
+        !nexus_v1_title_build_back_table(dm, dm_size, memory, 0x80000U)) goto done;
+    memset(blank->command_owner, 0xff, sizeof(blank->command_owner));
+    /* NBG0 has priority zero on Configuration. Leave its bitmap blank.
+     * The scene renderer reconstructs register shadows from the verified RAM. */
+    display = *scene->display;
+    display.display = blank;
+    display.vram = memory;
+    display.vram_size = 0x80000U;
+    display.cram = memory + 0x80000U;
+    display.cram_size = 0x1000U;
+    display.registers = registers;
+    display.registers_size = sizeof(registers);
+    bound = *scene;
+    bound.display = &display;
+    if (!nexus_v1_live_title_scene_render(frame, &bound, workspace, previous_camera,
+            position, angles, height_offset, vertical_step, dm, dm_size,
+            camera_parent, scene_parent, transforms, transform_capacity,
+            &next_camera, &next_window, &receipt) ||
+        !nexus_v1_vdp2_scene_rgba_bytes(frame, staged, bytes) ||
+        !nexus_v1_retail_title_menu_overlay_rgba(title, state, 0, staged, bytes)) goto done;
+    memcpy(rgba, staged, bytes);
+    *camera = next_camera;
+    *window = next_window;
+    ok = 1;
+done:
+    free(staged);
+    free(frame);
+    free(blank);
+    free(memory);
     return ok;
 }
