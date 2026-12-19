@@ -50314,6 +50314,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_input_latch_disassembly PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;disassembly;real_data;input")
+    add_test(NAME theron_candidate_tii_parser
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_candidate_tii_parser.py)
+    set_tests_properties(theron_candidate_tii_parser PROPERTIES
+        LABELS "theron;trace;format")
     add_test(NAME theron_tia_vram_ram_join_format
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_join_theron_tia_vram_ram.py)
