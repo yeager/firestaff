@@ -1,4 +1,7 @@
 #include "nexus_v1_gameplay_capture_source.h"
+#include "main_loop_m11.h"
+#include "input_remap_m11.h"
+#include "nexus_v1_hud_hit_rects.h"
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_mechanics.h"
 #include "nexus_v1_movement.h"
@@ -6,6 +9,48 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int keyboard_command(SDL_Scancode key)
+{
+    M12_MenuInput input = M11_NexusMovementInputFromScancode(key);
+    if (input == M12_MENU_INPUT_NONE) {
+        switch (M11_Input_ActionForScancode(key)) {
+        case M11_ACTION_MOVE_FORWARD: input = M12_MENU_INPUT_UP; break;
+        case M11_ACTION_MOVE_BACKWARD: input = M12_MENU_INPUT_DOWN; break;
+        case M11_ACTION_TURN_LEFT: input = M12_MENU_INPUT_TURN_LEFT; break;
+        case M11_ACTION_TURN_RIGHT: input = M12_MENU_INPUT_TURN_RIGHT; break;
+        case M11_ACTION_STRAFE_LEFT: input = M12_MENU_INPUT_STRAFE_LEFT; break;
+        case M11_ACTION_STRAFE_RIGHT: input = M12_MENU_INPUT_STRAFE_RIGHT; break;
+        default: break;
+        }
+    }
+    return M11_NexusMovementCommandFromInput(input);
+}
+
+static int verify_controls(const Nexus_V1_Engine *engine)
+{
+    static const struct { int column, row, command; SDL_Scancode key; } controls[] = {
+        {1, 0, NEXUS_CMD_FORWARD, SDL_SCANCODE_W},
+        {1, 1, NEXUS_CMD_BACKWARD, SDL_SCANCODE_S},
+        {0, 0, NEXUS_CMD_TURN_LEFT, SDL_SCANCODE_A},
+        {2, 0, NEXUS_CMD_TURN_RIGHT, SDL_SCANCODE_D},
+        {0, 1, NEXUS_CMD_STRAFE_LEFT, SDL_SCANCODE_LEFT},
+        {2, 1, NEXUS_CMD_STRAFE_RIGHT, SDL_SCANCODE_RIGHT}
+    };
+    const Nexus_HitRect *pad;
+    if (engine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT) return 0;
+    pad = &engine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
+    M11_Input_SetDefaults();
+    for (size_t i = 0; i < sizeof(controls) / sizeof(controls[0]); ++i) {
+        int x = pad->x1 + (pad->x2 - pad->x1) * (2 * controls[i].column + 1) / 6;
+        int y = pad->y1 + (pad->y2 - pad->y1) * (2 * controls[i].row + 1) / 4;
+        M12_MenuInput input = M11_NexusMovementPadInputAt(
+            x, y, pad->x1, pad->y1, pad->x2, pad->y2);
+        if (M11_NexusMovementCommandFromInput(input) != controls[i].command ||
+            keyboard_command(controls[i].key) != controls[i].command) return 0;
+    }
+    return M11_NexusMovementCommandFromInput(M12_MENU_INPUT_NONE) == NEXUS_CMD_NONE;
+}
 
 static int write_frame(const Nexus_V1_Engine *engine, const char *variable)
 {
@@ -49,6 +94,9 @@ int main(void)
     if (!nexus_v1_launcher_start_retail_new_game(&start) ||
         !nexus_viewport_source_scene_ready(engine->viewport)) {
         fputs("Cold-boot scene installation failed\n", stderr); goto done;
+    }
+    if (!verify_controls(engine)) {
+        fputs("Nexus keyboard or mouse movement mapping failed\n", stderr); goto done;
     }
     if (engine->champions.party_count != 0 ||
         engine->viewport->source_scene->hud->party_count != 0) {

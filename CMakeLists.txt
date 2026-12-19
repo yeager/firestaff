@@ -76906,8 +76906,10 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_cold_game_grid_projection PROPERTIES
         LABELS "nexus;scene;projection;vdp1;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
-    add_executable(test_nexus_cold_game_launcher tests/test_nexus_cold_game_launcher.c)
-    target_link_libraries(test_nexus_cold_game_launcher PRIVATE firestaff_nexus)
+    add_executable(test_nexus_cold_game_launcher
+        tests/test_nexus_cold_game_launcher.c
+        src/engine/m11_game_input_mapping.c src/engine/input_remap_m11.c)
+    target_link_libraries(test_nexus_cold_game_launcher PRIVATE firestaff_nexus SDL3::SDL3)
     add_test(NAME nexus_cold_game_launcher COMMAND test_nexus_cold_game_launcher)
     set_tests_properties(nexus_cold_game_launcher PROPERTIES
         LABELS "nexus;startup;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
