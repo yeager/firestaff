@@ -74,6 +74,21 @@ int main(int argc,char **argv) {
     unsigned count=toc.count; assert(data(&d)==(uint8_t)(((count/10)<<4)|(count%10)));
     assert(!theron_v1_cd_drive_irq_pending(&d));
     finish(&d);
+    /* PCE GET DIRECTORY INFO defaults unknown mode bytes to mode 0.
+     * The high bit is not masked as it is in the PC-FX command. */
+    static const uint8_t unknown_modes[]={3,0x81,0xff};
+    for (unsigned i=0;i<sizeof unknown_modes;i++) {
+        dir[1]=unknown_modes[i]; command(&d,dir,10);
+        assert(data(&d)==0x01);
+        assert(data(&d)==(uint8_t)(((count/10)<<4)|(count%10)));
+        finish(&d);
+    }
+    dir[1]=1; command(&d,dir,10);
+    uint32_t lead=toc.leadout+150u;
+    unsigned lead_msf[]={lead/4500,lead/75%60,lead%75};
+    for (unsigned i=0;i<3;i++)
+        assert(data(&d)==(uint8_t)(((lead_msf[i]/10)<<4)|(lead_msf[i]%10)));
+    finish(&d);
     dir[1]=2; dir[2]=2; command(&d,dir,10);
     uint32_t frame=toc.tracks[1].start_lba+150;
     unsigned msf[]={frame/4500,frame/75%60,frame%75};

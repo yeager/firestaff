@@ -37,8 +37,11 @@ static bool msf(uint32_t lba,uint8_t out[3])
 }
 static bool directory(TheronV1CdDrive *d)
 {
-    /* Only documented modes with valid track addresses are admitted. */
+    /* Track-address modes still require a valid track. */
     unsigned mode=d->command[1], track;
+    /* Mednafen's PCE DoNEC_PCE_GETDIRINFO defaults unknown full-byte
+     * modes to 0. The PC-FX command uses a different two-bit selector. */
+    if (mode>2u) mode=0;
     if (mode==0u) {
         d->sector[0]=bcd(1); d->sector[1]=bcd(d->toc.count);
         d->sector_len=2;
