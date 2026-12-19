@@ -3578,6 +3578,21 @@ int main(int argc, char **argv)
                                                         !nexus_v1_title_host_bind(&host_title, NULL) ||
                                                         host_title.scene_binding) return 197;
                                                     {
+                                                        static Nexus_V1_TitleSceneBinding verified_scene;
+                                                        host.camera = camera;
+                                                        if (!nexus_v1_title_host_bind_from_work_ram(
+                                                                &host_title, &host, &verified_scene,
+                                                                ram, 0x100000U, 1) ||
+                                                            !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                &host_title, &state, 0, actual,
+                                                                sizeof(actual)) ||
+                                                            memcmp(actual, expected, sizeof(actual)) ||
+                                                            !nexus_v1_title_host_bind(&host_title, NULL))
+                                                            return 201;
+                                                        host.scene = &scene;
+                                                        host.verified_scene = NULL;
+                                                    }
+                                                    {
                                                         static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
                                                         host_title.retail_menu_source_bytes = title;
                                                         host_title.retail_menu_source_size = (size_t)title_size;

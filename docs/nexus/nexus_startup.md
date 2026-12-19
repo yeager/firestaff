@@ -3552,3 +3552,18 @@ checks the host menu against the captured title frame and checks prompt
 composition against the scene and sprite stages. The prompt comparison
 verifies stage integration. It does not establish independent prompt parity.
 No live title session is created automatically from game assets alone.
+
+`nexus_v1_title_scene_state_decode` reads the verified title root, camera,
+lighting, projection, clipping, depth and material fields from active work
+RAM and authentic DM.BIN. It checks the source root and bounded values.
+`nexus_v1_title_scene_binding_prepare` checks the light transform and the
+descriptor bank against that state, then owns copies of the remap and
+descriptors. Call `nexus_v1_title_scene_binding_apply` after moving a binding.
+The host helper `nexus_v1_title_host_bind_from_work_ram` connects this storage
+to the native presentation path. The caller supplies the live pose and
+publication, and keeps borrowed scene resources and work RAM alive. A changed
+scene requires a new preparation. The decoder does not establish that an
+arbitrary RAM image is the active title scene.
+
+The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
+and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.
