@@ -76,11 +76,14 @@ static bool outline(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
   if(!rd(b,off==10?0x2001:0x2002,&v)) return false;
   if(off==10) t.x=v; else t.y=v; nz(&t,v); t.pc+=2; n=4; break;
  case 14: case 17:
-  if(!pop(b,&t,&t.a)) return false; nz(&t,t.a); ++t.pc; n=4; break;
+  if(!pop(b,&t,&t.a)) return false;
+  nz(&t,t.a); ++t.pc; n=4; break;
  case 15: case 18:
-  if(!wr(b,off==15?0x2001:0x2002,t.a)) return false; t.pc+=2; n=4; break;
+  if(!wr(b,off==15?0x2001:0x2002,t.a)) return false;
+  t.pc+=2; n=4; break;
  case 20: case 21:
-  if(!push(b,&t,off==20?t.y:t.x)) return false; ++t.pc; n=3; break;
+  if(!push(b,&t,off==20?t.y:t.x)) return false;
+  ++t.pc; n=3; break;
  case 22: t.y=1; nz(&t,t.y); t.pc+=2; n=2; break;
  case 24: case 28:
   if(!rd(b,0x2001,&lo) || !rd(b,0x2002,&hi) ||
@@ -96,6 +99,36 @@ static bool outline(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
  default: return false;
  }
  *c=t; *cycles=n; return true;
+}
+/* $C39E is a TAI, with writable source operands. The CPU saves Y/A/X
+ * before the transfer and restores X/A/Y afterward, even when the source
+ * aliases the stack. No IRQ is sampled inside the instruction. */
+static bool clip_entry(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
+    unsigned *cycles,bool jp)
+{
+ static const uint8_t tail[]={0x62,0x20,0x20,0x00,0x20,0x00,0xc2};
+ uint16_t caller=jp?0x49e3:0x49e9;
+ if(b->mpr[6]!=0x69 || c->sp!=0xe2 || !frame(b,0xe4,0,jp) ||
+    !eq(b,st(c->sp,1),0xe4) || !eq(b,st(c->sp,2),0xc1) ||
+    !eq(b,0x2001,caller&255u) || !eq(b,0x2002,caller>>8) ||
+    !eq(b,0x2003,0xe2) || !eq(b,0x2004,0xc1) ||
+    !eq(b,0xc39e,0xf3) || !code(b,0xc3a1,tail,sizeof tail)) return false;
+ TheronV1ColdCpu t=*c;
+ if(t.pc==0xc39e) {
+  uint8_t lo,hi,v;
+  if(!push(b,&t,t.y) || !push(b,&t,t.a) || !push(b,&t,t.x) ||
+     !rd(b,0xc39f,&lo) || !rd(b,0xc3a0,&hi)) return false;
+  uint16_t src=(uint16_t)(lo|((unsigned)hi<<8));
+  for(unsigned i=0;i<32;i++)
+   if(!rd(b,(uint16_t)(src+(i&1u)),&v) ||
+      !wr(b,(uint16_t)(0x2062u+i),v)) return false;
+  if(!pop(b,&t,&t.x) || !pop(b,&t,&t.a) || !pop(b,&t,&t.y)) return false;
+  t.pc=0xc3a5; *cycles=17u+6u*32u;
+ } else if(t.pc==0xc3a5) {
+  if(!jsr(b,&t,0xc200)) return false;
+  *cycles=7;
+ } else return false;
+ *c=t; return true;
 }
 bool theron_v1_startup_sprite_target_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
@@ -139,6 +172,8 @@ bool theron_v1_startup_sprite_target_step(TheronV1SceneColdMappedBus *b,
    c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
   default: return false;
   }
+ } else if(c.pc==0xc39e || c.pc==0xc3a5) {
+  return clip_entry(b,cpu,cycles,jp);
  } else if(c.pc>=(jp?0x5981u:0x5983u) && c.pc<(jp?0x59a3u:0x59a5u)) {
   if(b->mpr[6]!=0x69 || !code(b,0xc1df,jp?entry_jp:entry_us,sizeof entry_jp)) return false;
   return outline(b,cpu,cycles,jp);

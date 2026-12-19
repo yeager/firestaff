@@ -2143,7 +2143,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool jp=b->startup_far_source.jp;
             uint16_t pc=h->cpu.pc, mapper=jp?0x4505u:0x450bu;
             if ((pc>=mapper && pc<=mapper+9u) || pc==0xc1dfu || pc==0xc1e2u ||
-                (pc>=(jp?0x5981u:0x5983u) && pc<(jp?0x59a3u:0x59a5u))) {
+                (pc>=(jp?0x5981u:0x5983u) && pc<(jp?0x59a3u:0x59a5u)) ||
+                pc==0xc39eu || pc==0xc3a5u) {
                 unsigned cycles=0;
                 if (!theron_v1_startup_sprite_target_step(&h->bus,&h->cpu,&cycles,jp))
                     return boundary(b,0);

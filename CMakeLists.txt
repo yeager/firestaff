@@ -49864,6 +49864,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_5b60 COMMAND test_theron_v1_startup_5b60)
     set_tests_properties(theron_v1_startup_5b60 PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(test_theron_v1_startup_d73f tests/test_theron_v1_startup_d73f.c)
+    target_link_libraries(test_theron_v1_startup_d73f PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_d73f COMMAND test_theron_v1_startup_d73f)
+    set_tests_properties(theron_v1_startup_d73f PROPERTIES SKIP_RETURN_CODE 77)
+
     add_executable(test_theron_v1_startup_d73b tests/test_theron_v1_startup_d73b.c)
     target_link_libraries(test_theron_v1_startup_d73b PRIVATE firestaff_theron)
     add_test(NAME theron_v1_startup_d73b COMMAND test_theron_v1_startup_d73b)

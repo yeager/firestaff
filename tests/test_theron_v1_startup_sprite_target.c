@@ -81,6 +81,24 @@ static bool run(const char *path,const char *md5,bool jp)
  CHECK(theron_v1_startup_sprite_target_step(&bus,&cpu,&cycles,jp) &&
   cycles==7 && cpu.pc==0xc39e && cpu.sp==0xe2);
  CHECK(ram[0x1e3]==0xe4 && ram[0x1e4]==0xc1);
+ /* $C39E TAI copies alternating bytes and restores the live registers. */
+ unsigned clip=8192u+0x39eu;
+ const uint8_t offsets[]={0,3,4,5,6,7,8,9};
+ for(unsigned i=0;i<sizeof offsets;i++) {
+  cd[clip+offsets[i]]^=1;
+  CHECK(!theron_v1_startup_sprite_target_step(&bus,&cpu,&cycles,jp));
+  cd[clip+offsets[i]]^=1;
+ }
+ TheronV1ColdCpu before=cpu;
+ uint8_t v0=cd[0x11d],v1=cd[0x11e];
+ CHECK(theron_v1_startup_sprite_target_step(&bus,&cpu,&cycles,jp) &&
+  cycles==209 && cpu.pc==0xc3a5 && cpu.sp==before.sp &&
+  cpu.a==before.a && cpu.x==before.x && cpu.y==before.y && cpu.p==before.p);
+ for(unsigned i=0;i<32;i++) CHECK(ram[0x62+i]==((i&1u)?v1:v0));
+ CHECK(ram[0x1e2]==before.y && ram[0x1e1]==before.a && ram[0x1e0]==before.x);
+ CHECK(theron_v1_startup_sprite_target_step(&bus,&cpu,&cycles,jp) &&
+  cycles==7 && cpu.pc==0xc200 && cpu.sp==0xe0);
+ CHECK(ram[0x1e1]==0xa7 && ram[0x1e2]==0xc3);
  ok=true;
 done:
  if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
