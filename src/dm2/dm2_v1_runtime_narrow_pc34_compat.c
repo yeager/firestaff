@@ -4,6 +4,17 @@
 
 #include "dm2_v1_runtime_narrow_pc34_compat.h"
 #include "dm2_v1_party.h"
+
+/* c_hero::ability[][cur/max] layout from dm2_v1_party.h. Keep these local
+ * numeric values aligned with the serialized DOS order. */
+enum {
+    DM2_ADJUST_ABILITY_STRENGTH = DM2_ABILITY_STRENGTH,
+    DM2_ADJUST_ABILITY_DEXTERITY = DM2_ABILITY_DEXTERITY,
+    DM2_ADJUST_ABILITY_WIZARDRY = DM2_ABILITY_WIZARDRY,
+    DM2_ADJUST_ABILITY_VITALITY = DM2_ABILITY_VITALITY,
+    DM2_ADJUST_ABILITY_ANTIMAGIC = DM2_ABILITY_ANTIMAGIC,
+    DM2_ADJUST_ABILITY_ANTIFIRE = DM2_ABILITY_ANTIFIRE
+};
 #include <stddef.h>
 #include <string.h>
 
@@ -449,12 +460,14 @@ static int32_t dm2_v1_adjust_skills_variant(
         if (group != 2)
             vit_gain &= (uint8_t)level_gain;
         if (cb->add_ability_max)
-            cb->add_ability_max(ctx, hero_idx, /*E_VITALITY*/ 0, (int16_t)vit_gain);
+            cb->add_ability_max(ctx, hero_idx, DM2_ADJUST_ABILITY_VITALITY,
+                                (int16_t)vit_gain);
 
         int rb3 = cb->random_bit ? cb->random_bit(ctx) : 0;
         int16_t antifire_gain = (int16_t)(rb3 & ~(uint8_t)level_gain);
         if (cb->add_ability_max)
-            cb->add_ability_max(ctx, hero_idx, /*E_ANTIFIRE*/ 1, antifire_gain);
+            cb->add_ability_max(ctx, hero_idx, DM2_ADJUST_ABILITY_ANTIFIRE,
+                                antifire_gain);
 
         int32_t stamina_base = (uint16_t)(spx_v4
             ? cb->get_current_stamina(ctx, hero_idx)
@@ -466,16 +479,20 @@ static int32_t dm2_v1_adjust_skills_variant(
             stamina_base >>= 4;
             level_gain *= 3;
             if (cb->add_ability_max) {
-                cb->add_ability_max(ctx, hero_idx, /*E_STRENGTH*/ 2, vit_delta);
-                cb->add_ability_max(ctx, hero_idx, /*E_DEXTERITY*/ 3, (int16_t)rb0);
+                cb->add_ability_max(ctx, hero_idx, DM2_ADJUST_ABILITY_STRENGTH,
+                                    vit_delta);
+                cb->add_ability_max(ctx, hero_idx, DM2_ADJUST_ABILITY_DEXTERITY,
+                                    (int16_t)rb0);
             }
             break;
         case 1: /* ninja */
             stamina_base /= 21;
             level_gain *= 2;
             if (cb->add_ability_max) {
-                cb->add_ability_max(ctx, hero_idx, /*E_STRENGTH*/ 2, (int16_t)rb0);
-                cb->add_ability_max(ctx, hero_idx, /*E_DEXTERITY*/ 3, vit_delta);
+                cb->add_ability_max(ctx, hero_idx, DM2_ADJUST_ABILITY_STRENGTH,
+                                    (int16_t)rb0);
+                cb->add_ability_max(ctx, hero_idx, DM2_ADJUST_ABILITY_DEXTERITY,
+                                    vit_delta);
             }
             break;
         case 2: /* priest */
@@ -483,13 +500,15 @@ static int32_t dm2_v1_adjust_skills_variant(
             maxmp_gain = level_gain;
             level_gain += (level_gain + 1) >> 1;
             if (cb->add_ability_max)
-                cb->add_ability_max(ctx, hero_idx, /*E_WIZARDRY*/ 4, (int16_t)rb0);
+                cb->add_ability_max(ctx, hero_idx, DM2_ADJUST_ABILITY_WIZARDRY,
+                                    (int16_t)rb0);
             break;
         case 3: /* wizard */
             stamina_base >>= 5;
             maxmp_gain = level_gain + (level_gain >> 1);
             if (cb->add_ability_max)
-                cb->add_ability_max(ctx, hero_idx, /*E_WIZARDRY*/ 4, vit_delta);
+                cb->add_ability_max(ctx, hero_idx, DM2_ADJUST_ABILITY_WIZARDRY,
+                                    vit_delta);
             break;
         default:
             break;
@@ -510,7 +529,7 @@ static int32_t dm2_v1_adjust_skills_variant(
                  * happens to expose the antimagic-stat write. */
                 int antimagic_jitter = cb->random_dir(ctx) & 3;
                 if (cb->add_ability_max) {
-                    cb->add_ability_max(ctx, hero_idx, /*E_ANTIMAGIC*/ 5,
+                    cb->add_ability_max(ctx, hero_idx, DM2_ADJUST_ABILITY_ANTIMAGIC,
                                         (int16_t)antimagic_jitter);
                 }
             }
