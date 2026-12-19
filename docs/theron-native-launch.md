@@ -1283,6 +1283,10 @@ The selector's record test also accepts the foreground caller at $5025
 (JP) or $501E (US). The next stage copies four live display bytes and
 clears $4FD1 before entering $5D0E (JP) or $5C8C (US). Tests verify the
 original code windows, stack frames and cycle counts for both regions.
+The display countdown and toggle now execute through $5D0E (JP) or
+$5C8C (US), including both countdown branches. A chained original-media
+test follows setup, copy and countdown with the same live stack. The
+foreground record-cross routine also accepts the selector's call frame.
 
 Pausing the native view or opening the graphics popup freezes the host
 deadline clock. Resuming preserves the remaining frame time without
