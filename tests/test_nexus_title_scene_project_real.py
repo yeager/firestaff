@@ -51,6 +51,11 @@ def main():
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected SHA-256: {path}")
     low_ram = os.environ.get("FIRESTAFF_NEXUS_TITLE_LOW_RAM")
+    next_scene_ram = os.environ.get("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM")
+    if next_scene_ram and hashlib.sha256(Path(next_scene_ram).read_bytes()).hexdigest() != (
+        "56da81bd326ccf9483a71e8517b2d6ca76a3e7de0079f8a622f6b4893571d535"
+    ):
+        raise ValueError(f"Unexpected moved scene RAM SHA-256: {next_scene_ram}")
     next_ram = os.environ.get("FIRESTAFF_NEXUS_TITLE_NEXT_WORK_RAM")
     if next_ram and hashlib.sha256(Path(next_ram).read_bytes()).hexdigest() != (
         "16456fb8c017a6005dfd46eb7604983ddc08f9cf9d08218a5c761e8e09d7ae38"

@@ -60,6 +60,14 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
     const Nexus_V1_GameplaySessionSeed *seed,
     const uint8_t *work_ram_high, size_t size);
+
+/* Refresh renderer globals and material remapping from a verified snapshot of
+ * the same active level. The level bank and display resources must remain
+ * unchanged. The live player pose continues to come from the game state.
+ * Failure preserves the installed session. A successful update invalidates
+ * the previous frame until the viewport renders again. */
+int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
+    const uint8_t *work_ram_high, size_t size, int scene_verified);
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine);
 
 #endif

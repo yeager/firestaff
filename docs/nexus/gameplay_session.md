@@ -50,6 +50,14 @@ not necessarily reproduce the original allocation order.
 The caller still establishes the same-scene ownership of the work RAM,
 allocator seed and display resources. The helper does not establish that
 ownership from a memory image alone.
+`nexus_v1_gameplay_session_update_from_work_ram` refreshes an installed
+session's material remap, projection, bounds, shading and light from a
+verified snapshot of the same level. It checks the level identity, descriptor
+bytes, palette bases, display register shadow, queue size and Gouraud tables.
+The caller must retain the matching display and texture resources. The live
+game state continues to supply the player pose. A successful update invalidates
+the previous frame until the viewport renders again. A rejected update leaves
+the session unchanged.
 When DM.BIN is supplied by the engine cache, the installed binding retains
 that resolved reference. When HUD resources are resolved from the engine,
 the session copies the resolved leader marker and retains the engine UI.
@@ -58,6 +66,10 @@ registers. Hardware-only register values remain independently supplied.
 
 The optional integration case uses
 `FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
+With `FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM` set to the pinned moved-up snapshot,
+it also checks that the remap changes and the refreshed scene renders.
+The integration case requires the frame-300 display fixture and the Japanese
+MENU.BPK and STABG.BIN fixture paths used by the HUD tests.
 It checks installation from captured VDP1 VRAM, rejection of mismatched
 descriptors, free-list heads, texture bytes, Gouraud tables and palettes, and rendering after
 the input RAM is released. The test uses the matching captured VDP2 VRAM,

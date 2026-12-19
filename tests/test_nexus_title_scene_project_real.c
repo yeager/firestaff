@@ -584,6 +584,7 @@ static int insert_probe(Nexus_V1_SceneVdp1WordSurface *surface, void *context)
 
 int main(int argc, char **argv)
 {
+    int scene_update_tested = 0, moved_scene_update_tested = 0;
     const char *retail_directory = getenv("FIRESTAFF_NEXUS_RETAIL_DIRECTORY");
     if (retail_directory && *retail_directory && !retail_extended_meshes(retail_directory))
         return 96;
@@ -2650,6 +2651,54 @@ int main(int argc, char **argv)
                                                                         memcmp(viewport.source_scene->scene->display->registers,
                                                                             expected_registers, sizeof(expected_registers)))
                                                                         return 201;
+                                                                    {
+                                                                        Nexus_V1_ViewportSceneBinding *installed = viewport.source_scene;
+                                                                        const uint8_t *old_remap = installed->scene->candidates->remap;
+                                                                        size_t descriptor = 0x4be44u + (size_t)state.material_base * 10u;
+                                                                        nexus_viewport_render(&viewport, engine);
+                                                                        if (!nexus_viewport_source_scene_ready(&viewport)) return 237;
+                                                                        if (nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                engine, work_ram, (size_t)bytes, 0) ||
+                                                                            !nexus_viewport_source_scene_ready(&viewport) ||
+                                                                            viewport.source_scene != installed ||
+                                                                            installed->scene->candidates->remap != old_remap)
+                                                                            return 232;
+                                                                        work_ram[descriptor] ^= 1u;
+                                                                        if (nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                engine, work_ram, (size_t)bytes, 1) ||
+                                                                            viewport.source_scene != installed ||
+                                                                            installed->scene->candidates->remap != old_remap)
+                                                                            return 233;
+                                                                        work_ram[descriptor] ^= 1u;
+                                                                        if (!nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                engine, work_ram, (size_t)bytes, 1) ||
+                                                                            nexus_viewport_source_scene_ready(&viewport) ||
+                                                                            installed->scene->candidates->remap == work_ram + 0x747a8u ||
+                                                                            memcmp(installed->scene->candidates->remap,
+                                                                                work_ram + 0x747a8u, 0x8000u))
+                                                                            return 234;
+                                                                        scene_update_tested = 1;
+                                                                        {
+                                                                            const char *next_path = getenv("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM");
+                                                                            if (next_path && *next_path) {
+                                                                                int next_size = 0;
+                                                                                uint8_t *next = load(next_path, &next_size);
+                                                                                if (!next || next_size != 0x100000 ||
+                                                                                    !memcmp(work_ram + 0x747a8u, next + 0x747a8u, 0x8000u) ||
+                                                                                    !nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                        engine, next, (size_t)next_size, 1) ||
+                                                                                    memcmp(installed->scene->candidates->remap,
+                                                                                        next + 0x747a8u, 0x8000u)) return 235;
+                                                                                free(next);
+                                                                                nexus_viewport_render(&viewport, engine);
+                                                                                if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                    !nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                        engine, work_ram, (size_t)bytes, 1)) return 236;
+                                                                                puts("Retail moved scene remap refreshed and rendered");
+                                                                                moved_scene_update_tested = 1;
+                                                                            }
+                                                                        }
+                                                                    }
                                                                     free(captured_vram);
                                                                     bound_scene = saved_template;
                                                                     bound_scene.display = previous_display;
@@ -4292,6 +4341,8 @@ int main(int argc, char **argv)
     }
     if (getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM") &&
         *getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM") && !loader_pose_verified) return 214;
+    if (getenv("FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR") && !scene_update_tested) return 238;
+    if (getenv("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM") && !moved_scene_update_tested) return 239;
     nexus_v1_scene_texture_resources_destroy(texture_resources);
     free(ram); free(dgn); free(dm);
     printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);
