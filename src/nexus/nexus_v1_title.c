@@ -535,13 +535,10 @@ static int nexus_title_map_for_frame(int frame)
 
 static uint32_t nexus_title_bgr555_to_rgba(uint16_t bgr555)
 {
-    uint32_t red = (uint32_t)(bgr555 & 0x1fU);
-    uint32_t green = (uint32_t)((bgr555 >> 5U) & 0x1fU);
-    uint32_t blue = (uint32_t)((bgr555 >> 10U) & 0x1fU);
-    red = (red << 3U) | (red >> 2U);
-    green = (green << 3U) | (green >> 2U);
-    blue = (blue << 3U) | (blue >> 2U);
-    return UINT32_C(0xff000000) | (red << 16U) | (green << 8U) | blue;
+    /* Match the Ymir VDP2 RGB555 expansion used by the scene compositor. */
+    return UINT32_C(0xff000000) | ((uint32_t)(bgr555 & 0x1fU) << 19U) |
+        ((uint32_t)((bgr555 >> 5U) & 0x1fU) << 11U) |
+        ((uint32_t)((bgr555 >> 10U) & 0x1fU) << 3U);
 }
 
 int nexus_v1_title_build_render_plan(const Nexus_TitleScreen *title,

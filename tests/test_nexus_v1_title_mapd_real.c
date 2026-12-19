@@ -309,6 +309,14 @@ int main(void)
         }
         check(title_frame.palette[1] != 0U && title_frame.palette[15] != 0U,
               "native title renderer uses the real MAPD BGR555 palette");
+        for (map = 0; map < 16; ++map) {
+            uint16_t word = title.decoded_map_palette[map];
+            uint32_t expected = 0xff000000U | ((uint32_t)(word & 31U) << 19U) |
+                ((uint32_t)((word >> 5U) & 31U) << 11U) |
+                ((uint32_t)((word >> 10U) & 31U) << 3U);
+            check(title_frame.palette[map] == expected,
+                  "title palette uses the VDP2 RGB555 channel expansion");
+        }
     }
     free(title.pixels);
     title.pixels = NULL;
