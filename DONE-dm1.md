@@ -1,3 +1,11 @@
+## Modern DM1 Pain Rat study (2026-12-19)
+
+The [Pain Rat](assets-v2/creatures/modern3d/pain-rat-blender/README.md)
+study includes an editable scene and a standalone GLB. Reimport in Blender
+5.0.1 preserved 29 mesh objects, 46,592 triangles, four materials and the
+parent hierarchy. All four paws touch the ground plane. Animation and
+runtime integration remain open.
+
 ## Modern DM1 Animated Armour study (2026-12-19)
 
 The [Animated Armour](assets-v2/creatures/modern3d/animated-armour-blender/README.md)
