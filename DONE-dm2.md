@@ -2033,6 +2033,8 @@ shared blitter change. Source slot indices 38..45 now map to PC DOS chest
 hitboxes and detached slots; the original-media fixture withdraws and replaces
 its child via slot 38, and rejects index 46 without changing that slot or the
 cursor. A separate original-media M11 pointer test withdraws and replaces
-that child by clicking RAW4 0xe5 and checks the closed chain. Full panel
-equivalence, save/reload, other editions and byte-for-byte
+that child by clicking RAW4 0xe5 and checks the closed chain.
+The original DOS CLS2=3 overlay GDAT field 0x12 is also pixel checked at
+RAW4 0xe3, and a failed overlay draw invalidates the chest render receipt.
+Full panel equivalence, save/reload, other editions and byte-for-byte
 record-pool equivalence remain unverified.

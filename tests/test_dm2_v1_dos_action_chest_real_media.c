@@ -162,6 +162,31 @@ int main(void)
             }
         }
     if (!checked) goto done;
+    dm2_v1_asset_free_pixels(pixels);
+    pixels = NULL;
+    if (!(pixels = dm2_v1_asset_load_image_field(
+            loader, 0x14, 3, 0x12, &width, &height, &format)) ||
+        !dm2_v1_boot_query_blit_rect_details(
+            launch.profile, 0xe3, width, height, &rect, &sx, &sy) ||
+        sx < 0 || sy < 0 || rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.w > 320 || rect.y + rect.h > 200 ||
+        sx + rect.w > width || sy + rect.h > height) goto done;
+    if (!dm2_v1_asset_load_image_local_palette(
+            loader, 0x14, 3, 0x12, palette, &palette_hash)) {
+        if (format != DM2_IMG_FMT_IMG9) goto done;
+        for (int i = 0; i < 16; ++i) palette[i] = (uint8_t)i;
+    }
+    checked = 0;
+    for (int y = 0; y < rect.h && y < 16; ++y)
+        for (int x = 0; x < rect.w; ++x) {
+            uint8_t index = pixels[(size_t)(sy + y) * (size_t)width +
+                                   (size_t)(sx + x)];
+            if (index == 10u) continue;
+            ++checked;
+            if (frame[(size_t)(rect.y + y) * 320 + rect.x + x] !=
+                (index >= 16u ? index : palette[index])) goto done;
+        }
+    if (!checked) goto done;
     stage = 3;
     dm2_v1_asset_free_pixels(pixels);
     pixels = NULL;

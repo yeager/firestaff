@@ -4285,7 +4285,8 @@ background and first-child pixels. PC DOS source slot indices 38..45 now
 reach the open chest through the screen hitboxes; the authentic test withdraws
 and replaces its child through slot 38. A separate M11 test clicks the RAW4
 0xe5 screen rectangle twice and checks the same transfer and closed chain.
-Complete panel composition,
+The original CLS2=3 overlay from GDAT field 0x12 is now required in the
+render receipt and compared at RAW4 0xe3. Complete panel composition,
 save/reload and non-DOS behavior remain open. Chest gameplay stays PARTIAL.
 
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
