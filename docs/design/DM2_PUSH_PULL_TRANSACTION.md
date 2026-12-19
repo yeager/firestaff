@@ -15,8 +15,16 @@ and [`skmove.cpp`](https://github.com/gbsphenx/skproject/blob/master/SKWINSPX/sr
 2. The helper resolves the proposed creature destination with
    `DM2_IS_CREATURE_MOVABLE_THERE`. If it is invalid, the click ends without
    moving the party or creature.
-3. It calls `DM2_move_12b4_099e` for the click-time party lift check. A failed
-   lift does not relocate the creature or party; the source may emit its
+3. It calls `DM2_move_12b4_099e` for the click-time party lift check. A
+   creature weight above `0xfd` immediately fails. Otherwise, living heroes
+   are checked in party order: source adjusted strength gets the event-hero
+   `+ strength / 8` and, for creature weight at most `0x2d`, the
+   `+ strength / 4` bonus; stamina adjustment is then applied. If that value
+   is below creature weight, the source draws
+   `RAND16((weight - adjusted_strength) / 2 + 1)` and a zero succeeds.
+   After the check, each living hero whose stamina exceeds `max_stamina / 16`
+   pays 5 stamina on failure, or `max(5, weight / 4)` on success. A failed
+   lift does not relocate the creature or party; the source may also emit its
    per-hero failed-lift noise and consume random values.
 4. On a successful lift it records the creature, source map and position,
    destination, push direction, original party pose, turn mode, and movement
@@ -54,6 +62,10 @@ is deliberately checked when clicking, not when highlighting arrows.
 - Port the source lift check with its active event hero, adjusted strength,
   stamina adjustment, and session RNG order. Do not substitute creature weight
   for party movement or just call the existing record relocation helper.
+- Preserve the source's lift sequence and costs: party-order checks, the
+  event-hero and light-creature strength bonuses, the bounded random draw on
+  insufficient strength, and per-living-hero stamina adjustment after the
+  lift result.
 - Retain the source pending-context semantics across the party move, including
   command 3's pre-move creature relocation and commands 4–6's post-move
   relocation. Apply the source squad turn mode only after an accepted move.
