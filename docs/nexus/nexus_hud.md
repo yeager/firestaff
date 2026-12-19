@@ -301,3 +301,10 @@ two-panel frame-300 capture. Its top rows differ from the separately verified
 full-bar capture, so the complete raster remains tied to that full-bar
 profile. A priority-stack regression checks that winning VDP1 pixels survive
 an NBG0 change. Partial stat groups remain unverified.
+
+The stat indices describe bitmap coordinates at VRAM zero in the retail
+512x256 NBG0 profile. Composition samples them through the same scroll and
+fixed-point increments as the bitmap, including per-line state. A real-data
+regression shifts captured pixels and compares both static and scanline
+composition with the original pixels restored in VRAM. Other bitmap layouts
+remain unbound.

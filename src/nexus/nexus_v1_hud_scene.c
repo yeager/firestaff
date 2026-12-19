@@ -81,8 +81,9 @@ int nexus_v1_hud_build_full_stat_indices(const Nexus_UI_Manager *ui,
         display->cram_size != 4096U || !display->registers ||
         display->registers_size < 0x120U ||
         !(display->registers[0x21] & 1U) ||
-        (display->registers[0x29] & 0x30U) != 0x10U ||
-        (display->registers[0x2d] & 7U) || (display->registers[0xe5] & 7U))
+        (display->registers[0x29] & 0x3cU) != 0x10U ||
+        (display->registers[0x2d] & 7U) || (display->registers[0x3d] & 7U) ||
+        (display->registers[0xe5] & 7U))
         return 0;
     surface = &ui->surfaces[NEXUS_SURFACE_STABG];
     /* Check every palette entry before modifying the caller's indices. */

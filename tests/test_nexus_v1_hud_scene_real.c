@@ -173,6 +173,48 @@ int main(void)
         if (!ok) { fprintf(stderr, "FAIL: captured NBG0 stat palette binding\n"); goto done; }
     }
     {
+        /* Reproject real bitmap pixels through shifted static and scanline
+         * accumulators. Compare against the same VRAM with the pixels intact. */
+        const size_t size = NEXUS_FB_W * NEXUS_FB_H;
+        uint8_t *overlay = calloc(size, 1);
+        Nexus_V1_Vdp2SceneFrame *reference = malloc(sizeof(*reference));
+        uint8_t saved_regs[8];
+        Nexus_V1_Vdp2GameplayWorkspace *vdp2 = nexus_v1_vdp2_gameplay_workspace_create();
+        Nexus_V1_Vdp2YmirNbg0RowState row = {0};
+        int ok = overlay && reference && vdp2;
+        if (ok) {
+            for (unsigned y = 18; y < 42; ++y)
+                for (unsigned x = 17; x < 31; ++x)
+                    overlay[y * NEXUS_FB_W + x] = vram[y * 512U + x];
+            memcpy(saved_regs, registers + 0x70, sizeof(saved_regs));
+            registers[0x70] = 0; registers[0x71] = 7; registers[0x72] = 0;
+            registers[0x74] = 0; registers[0x75] = 3; registers[0x76] = 0;
+            row.row_count = NEXUS_FB_H;
+            row.scroll_h_11_8 = 7U << 8U; row.scroll_v_11_8 = 3U << 8U;
+            row.increment_h_8_8 = row.increment_v_8_8 = 256;
+            ok = nexus_v1_vdp2_scene_compose_gameplay_workspace(reference, &scene,
+                NULL, 0, NULL, 0, NULL, 0, 0, vdp2, &composition);
+            for (unsigned y = 18; y < 42; ++y)
+                for (unsigned x = 17; x < 31; ++x)
+                    if (overlay[y * NEXUS_FB_W + x]) vram[y * 512U + x] = 0;
+            ok = ok && nexus_v1_vdp2_scene_compose_gameplay_workspace(frame, &scene,
+                NULL, 0, NULL, 0, NULL, 0, 0, vdp2, &composition) &&
+                memcmp(frame, reference, sizeof(*frame)) != 0;
+            ok = ok && nexus_v1_vdp2_scene_compose_gameplay_nbg0_overlay(frame, &scene,
+                NULL, 0, NULL, 0, NULL, 0, 0, vdp2, overlay, size, &composition) &&
+                !memcmp(frame, reference, sizeof(*frame));
+            ok = ok && nexus_v1_vdp2_scene_compose_gameplay_nbg0_overlay(frame, &scene,
+                &row, 1, NULL, 0, NULL, 0, 1, vdp2, overlay, size, &composition) &&
+                !memcmp(frame, reference, sizeof(*frame));
+            for (unsigned y = 18; y < 42; ++y)
+                for (unsigned x = 17; x < 31; ++x)
+                    if (overlay[y * NEXUS_FB_W + x]) vram[y * 512U + x] = overlay[y * NEXUS_FB_W + x];
+            memcpy(registers + 0x70, saved_regs, sizeof(saved_regs));
+        }
+        free(reference); free(overlay); nexus_v1_vdp2_gameplay_workspace_destroy(vdp2);
+        if (!ok) { fprintf(stderr, "FAIL: scrolled NBG0 bitmap overlay\n"); goto done; }
+    }
+    {
         /* Diagnostic NBG0 indices over the authentic priority stack. A
          * winning VDP1 pixel must remain unchanged, while visible NBG0
          * pixels can change. */

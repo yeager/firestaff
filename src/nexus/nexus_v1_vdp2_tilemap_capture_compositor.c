@@ -1387,12 +1387,40 @@ static int compose_verified_priority_stack(
         !apply_nbg0_gameplay_rows(nbg0, vdp2_vram, vdp2_registers,
             rows, row_count)) goto cleanup;
     if (nbg0_overlay) {
+        size_t row_index = 0;
+        uint32_t sx0, sy0, dx, dy;
+        /* HUD indices describe the first 320x224 pixels of the retail
+         * 512x256 bitmap at VRAM zero. Sample them with NBG0's accumulators. */
         if (!(STACK_REG(0x20U) & 1U) || (STACK_REG(0x2cU) & 7U) ||
-            (STACK_REG(0xe4U) & 7U)) goto cleanup;
-        /* The overlay is in output coordinates and contains NBG0 palette
-         * indices. Insert before priority, color calculation and offsets. */
-        for (pixel = 0; pixel < NEXUS_V1_VDP2_CAPTURE_PIXELS; ++pixel)
-            if (nbg0_overlay[pixel]) nbg0->index_buffer[pixel] = nbg0_overlay[pixel];
+            (STACK_REG(0xe4U) & 7U) || (STACK_REG(0x28U) & 0x0cU) ||
+            (STACK_REG(0x3cU) & 7U)) goto cleanup;
+        sx0 = ((uint32_t)STACK_REG(0x70U) << 8U) | (STACK_REG(0x72U) >> 8U);
+        sy0 = ((uint32_t)STACK_REG(0x74U) << 8U) | (STACK_REG(0x76U) >> 8U);
+        dx = ((uint32_t)STACK_REG(0x78U) << 8U) | (STACK_REG(0x7aU) >> 8U);
+        dy = ((uint32_t)STACK_REG(0x7cU) << 8U) | (STACK_REG(0x7eU) >> 8U);
+        for (unsigned y = 0; y < NEXUS_FB_H; ++y) {
+            uint64_t sx = sx0, sy = (uint64_t)sy0 + (uint64_t)y * dy;
+            uint32_t step = dx;
+            if (rows) {
+                while (row_index + 1U < row_count &&
+                       y >= rows[row_index].first_output_row + rows[row_index].row_count)
+                    ++row_index;
+                const Nexus_V1_Vdp2YmirNbg0RowState *r = &rows[row_index];
+                sx = (uint64_t)r->scroll_h_11_8 + r->fractional_scroll_x_11_8;
+                sy = (uint64_t)r->scroll_v_11_8 + r->fractional_scroll_y_11_8 +
+                    (uint64_t)(y - r->first_output_row) * r->increment_v_8_8;
+                step = r->increment_h_8_8;
+            }
+            unsigned source_y = (unsigned)(sy >> 8U) & 255U;
+            if (source_y >= NEXUS_FB_H) continue;
+            for (unsigned x = 0; x < NEXUS_FB_W; ++x) {
+                unsigned source_x = (unsigned)((sx + (uint64_t)x * step) >> 8U) & 511U;
+                if (source_x < NEXUS_FB_W) {
+                    uint8_t index = nbg0_overlay[source_y * NEXUS_FB_W + source_x];
+                    if (index) nbg0->index_buffer[y * NEXUS_FB_W + x] = index;
+                }
+            }
+        }
     }
     memset(plane->rgba_buffer, 0, sizeof(plane->rgba_buffer));
     memset(plane->top_layer_buffer, NEXUS_V1_VDP2_STACK_LAYER_EMPTY,

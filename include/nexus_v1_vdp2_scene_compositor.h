@@ -166,8 +166,9 @@ int nexus_v1_vdp2_scene_compose_gameplay_workspace(
     const Nexus_V1_Vdp2Nbg2LineState *nbg2_rows, size_t nbg2_count,
     int rows_verified, Nexus_V1_Vdp2GameplayWorkspace *workspace,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
-/* Overlay nonzero screen-positioned NBG0 indices before priority and color
- * calculation. The caller verifies the source indices and matching palette. */
+/* Overlay nonzero indices in the first 320x224 pixels of the NBG0 bitmap
+ * before priority and color calculation. The bitmap must be 512x256 at
+ * VRAM zero. The caller verifies the source indices and matching palette. */
 int nexus_v1_vdp2_scene_compose_gameplay_nbg0_overlay(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     const Nexus_V1_Vdp2YmirNbg0RowState *nbg0_rows, size_t nbg0_count,
