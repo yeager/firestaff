@@ -6663,18 +6663,8 @@ static void m11_csb_atari_st_draw_scroll(
         for (int col = 0; col < width; ++col)
             if (panel[row * width + col] != 8u)
                 pixels[(33 + 52 + row) * 320 + 80 + col] = panel[row * width + col];
-    /* F0341 counts the first line and each subsequent newline, ignoring
-     * the final empty line after a double newline. */
-    p = text;
-    while (*p && *p != '\n') ++p;
-    if (*p) {
-        char *tail = p + 1, *end = tail;
-        for (; *end; ++end) if (*end == '\n') ++lines;
-        if (end > tail) {
-            if (end[-1] != '\n') ++lines;
-            else if (end - tail >= 2 && end[-2] == '\n') --lines;
-        }
-    }
+    lines = csb_v1_f0341_scroll_center_lines(text);
+    if (!lines) return;
     y = 33 + 92 - (7 * lines) / 2 - 4;
     line = text;
     while (*line) {
@@ -12432,7 +12422,7 @@ static void m11_draw_csb_fmtowns_english_scroll(
     for (p = text; *p; ++p)
         if (*p != '\n' && csb_v1_f31e_scroll_glyph_pc34((unsigned char)*p) < 0)
             return;
-    int center_lines = csb_v1_f31e_scroll_center_lines_pc34(text);
+    int center_lines = csb_v1_f0341_scroll_center_lines(text);
     if (!center_lines) return;
     for (p = text; *p && count < 200; ) {
         lines[count++] = p;
@@ -15810,10 +15800,9 @@ int m11_csb_draw_amiga_scroll_panel(
     panel = M11_AssetLoader_Load(&state->assetLoader, 23u);
     if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73)
         return 0;
-    /* F0636 asks for a 1x1 zone. F0341 counts line feeds after the
-     * first line, ignoring the final empty line. */
-    for (p = text; *p; ++p) if (*p == '\n' && p[1]) ++line_count;
-    if (p - text >= 2 && p[-1] == '\n' && p[-2] == '\n') --line_count;
+    /* F0636 asks for a 1x1 zone. F0341 owns the shared line count. */
+    line_count = csb_v1_f0341_scroll_center_lines(text);
+    if (!line_count) return 0;
     for (p = text; *p && count < 200; ) {
         lines[count++] = p;
         while (*p && *p != '\n') ++p;

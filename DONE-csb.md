@@ -1,3 +1,11 @@
+## CSB F0341 scroll centering (2026-12-19)
+
+Atari, Amiga and both F31 languages share the source line count after
+F0341 clears its first separator. Platform-specific baselines remain separate.
+The shared function passed 8,190 synthetic source comparisons on trv2,
+alongside the inscription presentation test. Original scroll raster parity
+remains unverified.
+
 ## CSB mirror possession staging (2026-12-19)
 
 F0280 stages source-cell scrolls, potions, containers and junk in the

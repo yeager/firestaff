@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB scroll centering across Atari, Amiga and FM Towns.
+
 - Stage supported CSB mirror possessions and transfer them on confirmation.
 
 - Correct F31 music selection for CSB Prison versus CSB Game.

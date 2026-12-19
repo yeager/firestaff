@@ -121,10 +121,10 @@ int csb_v1_media720_f0386_action_icon_geometry(
     CSB_V1_Media720ActionIconGeometry *out);
 
 /* F31E F0341/F0340/F0644 scroll line top, in viewport coordinates. */
-/* F0341 excludes the final blank line after two trailing line feeds. */
+/* F0341 counts lines after clearing the first separator. */
 /* F0340 maps the F0168 scroll glyph bank to M653 indices. */
 int csb_v1_f31e_scroll_glyph_pc34(unsigned char glyph);
-int csb_v1_f31e_scroll_center_lines_pc34(const char *text);
+int csb_v1_f0341_scroll_center_lines(const char *text);
 int csb_v1_f31e_scroll_line_top_pc34(int anchor_y, int line_count, int line_index);
 
 /* F0292/F0648 resolves the C553 name/title against the native layout. */

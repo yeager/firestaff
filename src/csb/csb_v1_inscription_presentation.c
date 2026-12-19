@@ -140,22 +140,15 @@ int csb_v1_f31j_unpack_f0168_text(
 int csb_v1_f31j_scroll_lines(const uint8_t *text, size_t size, int anchor_y,
     CSB_V1_F31JScrollLine *lines, size_t capacity, size_t *out_count)
 {
-    size_t length = 0u, start = 0u, count = 0u, visual = 1u, i;
+    size_t length = 0u, start = 0u, count = 0u, visual;
     int baseline;
     if (out_count) *out_count = 0u;
     if (!text || !size || !lines || !capacity || !out_count ||
         anchor_y < -1024 || anchor_y > 1024) return 0;
     while (length < size && text[length]) ++length;
     if (!length || length == size || length > 511u) return 0;
-    /* F0341 counts from the first separator, excluding a final blank line. */
-    for (i = 0u; i < length && text[i] != '\n'; ++i) {}
-    if (i < length) {
-        size_t j;
-        for (j = i + 1u; j < length; ++j) if (text[j] == '\n') ++visual;
-        if (text[length - 1u] != '\n') ++visual;
-        else if (length >= 2u && text[length - 2u] == '\n' && visual > 1u)
-            --visual;
-    }
+    visual = (size_t)csb_v1_f0341_scroll_center_lines((const char *)text);
+    if (!visual) return 0;
     /* F0341 F31J: -(((17 * lines) - G2341 - 1) >> 1) + 16;
      * G2341 is zero. Keep the odd-line rounding from the source. */
     baseline = anchor_y - (int)((17u * visual - 1u) >> 1) + 16;
@@ -1263,17 +1256,21 @@ int csb_v1_f31e_scroll_glyph_pc34(unsigned char glyph)
     return glyph;
 }
 
-int csb_v1_f31e_scroll_center_lines_pc34(const char *text)
+int csb_v1_f0341_scroll_center_lines(const char *text)
 {
     size_t length;
     int count = 1;
     if (!text || !(length = strlen(text)) || length > 511u) return 0;
-    for (size_t i = 0; i + 1u < length; ++i)
-        if (text[i] == '\n') ++count;
-    /* PANEL.C F0341:984-1004 decrements its count when the
-     * final two characters are line feeds. */
-    if (length >= 2u && text[length - 1u] == '\n' &&
-        text[length - 2u] == '\n') --count;
+    /* F0341 clears its first separator before examining the last two bytes. */
+    const char *first = strchr(text, '\n');
+    if (first) {
+        const char *tail = first + 1;
+        size_t remaining = strlen(tail);
+        for (size_t i = 0; i < remaining; ++i)
+            if (tail[i] == '\n') ++count;
+        if (!remaining || tail[remaining - 1u] != '\n') ++count;
+        else if (remaining >= 2u && tail[remaining - 2u] == '\n') --count;
+    }
     return count;
 }
 
