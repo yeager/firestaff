@@ -14,6 +14,10 @@ typedef struct {
 int nexus_v1_scene_camera_decode(const uint8_t *bytes, size_t size,
                                  Nexus_V1_SceneCamera *camera);
 
+/* Copy the 3x4 fixed-point identity used by the SH-2 camera and scene
+ * initialization path. The caller establishes when that path executes. */
+void nexus_v1_scene_initial_parent(int32_t output[12]);
+
 /* Reproduce the camera DSP command sequence at 0x0608a09c. The parent
  * matrix is the matrix read by the initial DMA. Output is unchanged on failure.
  * This computes the camera matrix, without deciding its use by a renderer. */
