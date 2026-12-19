@@ -1360,3 +1360,16 @@ pointer comparison in both regions using original Track 02 instructions.
 The foreground IRQ test follows the nested selected-record calls through
 $5130 in JP and $50FB in US with constructed caller frames. The strict
 movement replay still needs to reach the dungeon movement interval.
+
+The `theron_v1_native_selected_index` and `theron_v1_native_selected_delay`
+tests cover the selected-record index update, nested delay and saved caller
+frames with original JP and US Track 02 code. The IRQ scroll test also covers
+the retry fallthrough into the next pointer test and record advance. The delay
+test uses bounded CPU vectors for the loop tail. These checks do not establish
+that a cold start reaches the matching branch.
+
+With `FIRESTAFF_THERON_WORLD_DIAGNOSTICS=1`, a stopped world probe reports up
+to 32 stack bytes and a 24-byte code window from mapped RAM. The diagnostic
+reads no device ports. The frontend debug stack API accepts up to
+`THERON_NATIVE_DEBUG_STACK_MAX` bytes and leaves the output unchanged on
+failure.
