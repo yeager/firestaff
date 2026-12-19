@@ -15369,3 +15369,8 @@ frontend tests and the `--debug` launch smoke checks passed on trv2.
 The nested sense result now follows the System Card classifier, including
 its carry result and the $2247 write. Original JP/US track tests cover all
 256 sense-byte values and verify the System Card instruction bytes.
+
+The bank-$80 reset prefix now executes through the first $E0D8 call,
+including the stack reset and original instruction guards. Original JP/US
+focused tests passed on trv2. The strict JP replay reaches $E0D8 at frame
+3163. Service execution remains pending.

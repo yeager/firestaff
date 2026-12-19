@@ -39,7 +39,7 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
     const uint16_t addresses[]={0x61c4,0x401e,0x40ae};
-    const unsigned lengths[]={3,17,9};
+    const unsigned lengths[]={3,31,9};
     for (unsigned j=0;j<3;j++) {
         unsigned a=addresses[j];
         size_t user=0x1ef800u+a;
@@ -115,6 +115,37 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     }
     assert(ram[0xfe]==2 && !ram[0xfd] && !ram[0xfc] &&
         c.sp==0xf9 && ram[0x1fa]==0x2e && ram[0x1fb]==0x40);
+    /* The external seek returns to $402F. The old $432A frame is
+     * present until TXS abandons it. Check the original bytes and guards. */
+    c.pc=0x402f; c.sp=0xfb; c.p=3; c.x=0; c.a=0;
+    ram[0x1fc]=0x2a; ram[0x1fd]=0x43;
+    ram[0x1fe]=0x60; ram[0x1ff]=0xac;
+    TheronV1ColdCpu before=c;
+    ram[0x1fc]^=1u;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    assert(!memcmp(&c,&before,sizeof c));
+    ram[0x1fc]^=1u;
+    bus.mpr[3]=0x82;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    bus.mpr[3]=0x81;
+    size_t code_index=(0x80u-0x68u)*8192u+(0x402fu&8191u);
+    cd[code_index]^=1u;
+    assert(!theron_v1_native_stage_call_step(&bus,&c,&cycles));
+    cd[code_index]^=1u;
+    const uint16_t reset_pcs[]={0x4030,0x4032,0x4034,0x4035,
+        0x4036,0x4038,0x403a,0xe0d8};
+    const unsigned reset_cycles[]={2,4,2,2,2,2,4,7};
+    for (unsigned i=0;i<8;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==reset_pcs[i] && cycles==reset_cycles[i]);
+        if (i==0) assert(c.p&4u);
+        if (i==1) assert(!ram[0xf5]);
+        if (i==2) assert(c.x==0xff && (c.p&0x80u));
+        if (i==3) assert(c.sp==0xff);
+        if (i==4) assert(!(c.p&4u));
+        if (i==6) assert(c.a==0x10 && ram[0xff]==0x10);
+    }
+    assert(c.sp==0xfd && ram[0x1ff]==0x40 && ram[0x1fe]==0x3c);
     free(cd); free(ram);
 }
 

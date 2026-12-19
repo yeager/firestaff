@@ -1339,6 +1339,8 @@ bool theron_v1_native_stage_call_owns(uint16_t pc)
     case 0x4022: case 0x4023: case 0x4026:
     case 0x4029: case 0x402c: case 0x40ae: case 0x40b0:
     case 0x40b2: case 0x40b4: case 0x40b6:
+    case 0x402f: case 0x4030: case 0x4032: case 0x4034:
+    case 0x4035: case 0x4036: case 0x4038: case 0x403a:
         return true;
     default: return false;
     }
@@ -1346,6 +1348,44 @@ bool theron_v1_native_stage_call_owns(uint16_t pc)
 bool theron_v1_native_stage_call_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* CD_SEEK returns to the bank-$80 startup. TXS deliberately discards
+     * the $432A frame and establishes a new top-level stack. Stop at the
+     * first $E0D8 service entry with its real JSR frame intact. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x402fu || cpu->pc==0x4030u || cpu->pc==0x4032u ||
+         cpu->pc==0x4034u || cpu->pc==0x4035u || cpu->pc==0x4036u ||
+         cpu->pc==0x4038u || cpu->pc==0x403au)) {
+        static const uint8_t code[]={0x78,0x64,0xf5,0xa2,0xff,0x9a,0x58,
+            0xa9,0x10,0x85,0xff,0x20,0xd8,0xe0};
+        if ((cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+            b->mpr[2]!=0x80 || b->mpr[3]!=0x81 || b->mpr[4]!=0x69 ||
+            b->mpr[5]!=0x6a || b->mpr[6]!=0x6b || b->mpr[7]!=0)
+            return false;
+        if (cpu->pc<=0x4034u) {
+            if (!stage_zero_frame(b,cpu->sp,0,0x2a,0x43) ||
+                !theron_v1_native_stage_root_frame(b,cpu->sp,4u)) return false;
+        } else if (cpu->sp!=0xffu) return false;
+        uint8_t v;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!rd(b,(uint16_t)(0x402fu+i),&v) || v!=code[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x402f: c.p|=4u; ++c.pc; n=2; break; /* SEI */
+        case 0x4030:
+            if (!wr(b,0x20f5,0)) return false;
+            c.pc=0x4032; n=4; break;
+        case 0x4032: c.x=0xff; nz(&c,c.x); c.pc=0x4034; n=2; break;
+        case 0x4034: c.sp=c.x; ++c.pc; n=2; break;
+        case 0x4035: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+        case 0x4036: c.a=0x10; nz(&c,c.a); c.pc=0x4038; n=2; break;
+        case 0x4038:
+            if (!wr(b,0x20ff,c.a)) return false;
+            c.pc=0x403a; n=4; break;
+        default: if (!boot_call(b,&c,0x403c,0xe0d8)) return false; n=7; break;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* After CD_PAUSE, the bank-$80 stub calls $40AE to initialize
      * the three zero-page bytes, then calls CD_SEEK. */
     if (b && b->bound && cpu && cycles &&

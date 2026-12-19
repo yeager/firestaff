@@ -3740,3 +3740,7 @@ keyboard and pointer movement. Earlier $4029 stops used a stale executable.
 Both live regions reach $402F after the CD_SEEK status tail. Continue
 the bank-$80 reset sequence and verify native dungeon interaction. The
 source-owned nested REQUEST SENSE path still stops at $E221 classification.
+
+The strict JP replay reaches the first $E0D8 call at frame 3163 after the
+bank-$80 reset prefix. Connect the System Card dispatch and continue to
+the second call before verifying native dungeon interaction.
