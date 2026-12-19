@@ -6,6 +6,8 @@
 
 - Apply the shared Attack key binding to native Theron Button I in the dungeon. Full interactive parity remains under development.
 
+- Correct CSB Atari floor-ornament arithmetic.
+
 - Correct CSB FM Towns ANM PCM sample conversion.
 
 - Match CSB Amiga and F31 magic-map ornament arithmetic to their source compilers.

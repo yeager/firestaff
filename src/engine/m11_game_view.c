@@ -28707,8 +28707,11 @@ static int m11_compute_floor_ornament_ordinal(
          * Ref: ReDMCSB F0170 call from F0172 */
         value2 = (unsigned int)(3000 + (mapIndex << 6) +
                                 (int)map->width + (int)map->height);
-        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-            m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        const CSB_V1_BootProfile *profile = state->csbBootProfile;
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && profile &&
+            (m11_csb_is_amiga_profile(profile) ||
+             profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             profile->variant_id == CSB_V1_VARIANT_ST21_EN)) {
             idx = (int)csb_v1_f0169_native_index(
                 (uint16_t)(2000 + mapX * 32 + mapY), (uint16_t)value2,
                 ornSeed, 1);

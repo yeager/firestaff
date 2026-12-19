@@ -5021,3 +5021,10 @@ samples. The host now decodes that representation to linear PCM. The
 source vectors and 372 ANM checks passed on trv2. Original ANM media
 was checked locally for byte distribution and was unavailable on trv2.
 Physical audio playback remains unverified.
+
+## CSB Atari ornament arithmetic (2026-12-19)
+
+MKSSGAME.BAT invokes Megamax C on DUNGEON.C. The Atari viewport and
+boot floor selection now use the 16-bit intermediate arithmetic model.
+The eight-profile boot test and integrated M11 compilation passed on
+trv2. Original Atari machine-code and raster comparison remain open.
