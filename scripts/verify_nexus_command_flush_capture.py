@@ -31,6 +31,15 @@ class Fields(C.Structure):
 class Words(C.Structure):
     _fields_ = [(name, C.c_uint16) for name in ("control", "pmod", "colour", "source", "size")]
 
+class FlushInput(C.Structure):
+    _fields_ = [(name, C.c_uint32) for name in ("count", "vdp1_bus", "pending", "extra")] + [
+        (name, C.c_uint16) for name in ("link_base", "previous_control", "link_word")]
+
+class FlushPlan(C.Structure):
+    _fields_ = [(name, C.c_uint32) for name in
+                ("previous_address", "count_before_increment", "updated_count", "end_marker_address")] + [
+        (name, C.c_uint16) for name in ("previous_control", "previous_link", "stack_link", "end_marker")]
+
 def trace(root, path):
     with (root / path).open(newline="") as stream:
         return list(csv.DictReader(stream))
@@ -78,6 +87,24 @@ def main():
     ram = (args.root / "scene-combined-evidence/dumps/wram-hi.bin").read_bytes()
     if int.from_bytes(ram[0x951d0:0x951d2], "big") != 0x1874:
         raise ValueError("Snapshot link base differs")
+    library = C.CDLL(str(args.library.resolve()))
+    plan = library.nexus_v1_scene_flush_plan
+    plan.argtypes = [C.POINTER(FlushInput), C.POINTER(FlushPlan)]
+    plan.restype = C.c_int
+    def long_at(offset):
+        return int.from_bytes(ram[offset:offset+4], "big")
+    bus, pending_count, extra = (long_at(x) for x in (0x951cc, 0x951dc, 0x951e8))
+    for count in events:
+        # Snapshot globals and observed counts are combined as a diagnostic.
+        # The previous control and link word were not captured at these stores.
+        inputs = FlushInput(count, bus, pending_count, extra, 0x1874, 0, 0)
+        result = FlushPlan()
+        total = count + pending_count + extra
+        if not plan(C.byref(inputs), C.byref(result)) or (
+                result.previous_address, result.updated_count, result.end_marker_address,
+                result.stack_link) != (bus + 32*(count-1), total+1, bus + 32*total,
+                                       (0x1874 + 4*total) & 0xffff):
+            raise ValueError("Native flush plan differs from snapshot arithmetic")
     for pc, destination, source in ((0x6083f8e, 0x60951f8, 0x951d8),
                                     (0x6083f96, 0x60951fc, 0x951e4)):
         stores = [r for r in rows if int(r["instruction_pc"], 0) == pc]
@@ -102,7 +129,7 @@ def main():
         links += 1
     if not links:
         raise ValueError("No executed VDP1 links")
-    fn = C.CDLL(str(args.library.resolve())).nexus_v1_scene_texture_command
+    fn = library.nexus_v1_scene_texture_command
     fn.argtypes = [C.POINTER(Fields), C.POINTER(Words)]
     pcs = (0x608f53e, 0x608f55a, 0x608f570, 0x608f542, 0x608f546)
     records, current = [], None

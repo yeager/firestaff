@@ -3521,3 +3521,8 @@ field checks use inputs normalized from observed stores. The stack link store
 was outside the write trace, so its arithmetic is checked using the captured
 base only. The captures do not establish independent material selection or
 shared command ordering between sessions.
+
+`nexus_v1_scene_flush_plan` projects the bounded command-buffer writes from
+`06083ee4..06083f32`. The verifier also checks its address and count arithmetic
+using the observed counts and the snapshot's buffer globals. Previous command
+control and link values remain caller-supplied. The plan does not submit commands.
