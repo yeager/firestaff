@@ -3923,3 +3923,6 @@ and reload.
 Strict original JP/US replays reach $6E:$CA9A through the selected
 $5D8B/$5D8D wrapper. Adapt the target body to its selected caller frame.
 Native dungeon play and a progressed save and reload remain open.
+
+Strict original JP/US replays reach $CAA2 in the selected slot target.
+Continue its branches and callees with the selected caller frame.

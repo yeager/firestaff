@@ -1698,3 +1698,7 @@ The selected $5D8B/$5D8D wrapper now authenticates the inline
 $6E:$CA9A descriptor and preserves its selected caller frame through
 the gateway. Strict original JP/US replays reach $CA9A. The selected
 target body remains the next live boundary.
+
+The selected $6E:$CA9A target now executes its source-bound prefix in
+strict original JP/US replays, reaching $CAA2 after the gateway return.
+The later branches and their callees remain open.

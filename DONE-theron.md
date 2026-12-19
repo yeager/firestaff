@@ -15679,3 +15679,8 @@ guest branches and native dungeon movement remain unverified.
 The selected $5D8B/$5D8D wrapper and gateway return have original-track
 frame tests. Strict JP/US replays reach the authenticated $6E:$CA9A
 target. The focused Debug and natural motion receipt tests pass.
+
+## 2026-12-19 — selected slot target prefix
+
+The $6E:$CA9A target and gateway return have original-track frame tests.
+Strict JP/US replays reach $CAA2. Native dungeon entry remains unverified.

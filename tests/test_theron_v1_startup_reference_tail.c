@@ -15,7 +15,8 @@ static bool run(const char *path,bool jp)
  TheronV1ColdCpu cpu={0}; unsigned n=0;
  uint8_t ram[8192]={0},cd[262144]={0},backup[2048]={0};
  FILE *f=fopen(path,"rb"); C(f);
- for(unsigned bank=0;bank<3;bank+=2) for(unsigned i=0;i<8192;i++) {
+ for(unsigned bank=0;bank<7;bank++) if(bank==0 || bank==2 || bank==6)
+  for(unsigned i=0;i<8192;i++) {
   size_t o=(jp?0x81800u:0x82000u)+bank*8192u+i;
   C(!fseek(f,(long)(o/2048u*2352u+16u+o%2048u),SEEK_SET));
   int v=fgetc(f); C(v!=EOF); cd[bank*8192u+i]=(uint8_t)v;
@@ -189,6 +190,61 @@ static bool run(const char *path,bool jp)
 
 
 
+ }
+ /* Selected $CA9A slot target, from original bank $6E. The outer
+  * gateway frame is constructed; the helper and restore run normally. */
+ {
+  bus.mpr[6]=0x6e;
+  w(ram,0xea,1,jp?0x4621:0x4627); ram[0x1ed]=0x6a;
+  w(ram,0xea,4,jp?0x5d8f:0x5d91); w(ram,0xea,6,jp?0xcdbc:0xcdcf);
+  ram[0x1f2]=0x42; w(ram,0xea,9,jp?0x4577:0x457d);
+  w(ram,0xea,11,jp?0xcca9:0xccbc); w(ram,0xea,13,jp?0x4577:0x457d);
+  w(ram,0xea,15,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+  w(ram,0xea,18,jp?0x4204:0x4207); w(ram,0xea,20,0x403f);
+  cpu=(TheronV1ColdCpu){.pc=0xca9a,.sp=0xea,.a=0x35,.x=0x24,.y=0x20};
+  for(unsigned i=1;i<=20;i++) {
+   if(i==8u) continue; /* saved Y */
+   unsigned a=0x100u|(uint8_t)(cpu.sp+i); ram[a]^=1;
+   C(!theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n)); ram[a]^=1;
+  }
+  for(unsigned i=0;i<48;i++) {
+   unsigned a=6u*8192u+(0xca9au&8191u)+i; cd[a]^=1;
+   C(!theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n)); cd[a]^=1;
+  }
+  for(unsigned i=0;i<3;i++)
+   C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n);
+  C(cpu.pc==(jp?0x453a:0x4540) && cpu.sp==0xe8);
+  unsigned steps=0; uint16_t restore=jp?0x4578:0x457e;
+  while(cpu.pc!=0xcaa2 && steps++<80)
+   C(theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&n) && n);
+  C(steps<80 && cpu.sp==0xe8);
+  /* Exercise the three actual slot-prefix outcomes. The nested target
+   * at the ensuing JSR/JMP remains a separate handoff. */
+  TheronV1ColdCpu after=cpu;
+  uint8_t stack_copy[32]; memcpy(stack_copy,ram+0x1e0,sizeof stack_copy);
+  for(unsigned mode=0;mode<3;mode++) {
+   cpu=after; memcpy(ram+0x1e0,stack_copy,sizeof stack_copy);
+   ram[0x36]=mode==1?0xfe:0x12; ram[0x37]=mode==1?0xff:0x05;
+   if(mode==2) cpu.x=0x80;
+   uint16_t endpoint=mode==1?0xcc80u:mode==2?0xcbebu:0xcac7u;
+   unsigned count=0;
+   while(cpu.pc!=endpoint && count++<32)
+    C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n);
+   C(count<32 && cpu.sp==0xe6);
+   if(mode!=1) C(ram[0xba]==cpu.x && ram[0xbb]==cpu.y && ram[0x37]==5);
+  }
+  cpu=after; memcpy(ram+0x1e0,stack_copy,sizeof stack_copy);
+  /* Supply the target RTS to test trampoline restoration with the saved frame. */
+  ++cpu.sp; uint16_t lo=ram[0x100u|cpu.sp];
+  ++cpu.sp; uint16_t hi=ram[0x100u|cpu.sp];
+  cpu.pc=(uint16_t)((lo|(hi<<8))+1u);
+  C(cpu.pc==restore && cpu.sp==0xea);
+  steps=0;
+  while(cpu.pc!=0x4622u && cpu.pc!=0x4628u && steps++<20)
+   C(theron_v1_native_game_command_reference_restore_step(&bus,&cpu,jp,&n) && n);
+  C(steps<20 && cpu.sp==0xec && cpu.pc==(jp?0x4622:0x4628) &&
+    cpu.a==0x35 && cpu.x==0x24 && cpu.y==0x20);
+  bus.mpr[6]=0x6a;
  }
  /* Selected reference: real pointer entry, its inline BSR and the
   * sentinel path. The builder owns the non-sentinel nested instructions. */

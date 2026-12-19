@@ -30,4 +30,9 @@ bool theron_v1_native_game_command_reference_exit_frame(
  * the target returns to $4578/$457E. The caller clocks each instruction. */
 bool theron_v1_native_game_command_reference_restore_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* The selected slot's $6E:$CA9A far target retains the inline
+ * gateway and reference-exit frames. */
+bool theron_v1_native_game_command_slot_frame(TheronV1SceneColdMappedBus *,bool jp);
+bool theron_v1_native_game_command_slot_step(
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,bool jp,unsigned *cycles);
 #endif
