@@ -850,7 +850,7 @@ static void check_amiga_object_description(void)
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
           frame[85*320+80] == 3 && frame[87*320+106] == 4 &&
-          frame[94*320+111] == 6 && frame[97*320+134] == 13 && frame[88*320+108] == 13,
+          frame[94*320+111] == 6 && frame[98*320+134] == 13 && frame[116*320+108] == 13,
           "F0342 native panel, circle, name and F0335 weight");
     /* F0033 selects compass icon 0..3 from the party direction.
      * F0342 prints facing before weight, each at the C556 cursor. */
@@ -860,8 +860,8 @@ static void check_amiga_object_description(void)
         strcpy(profile->runtime.object_names[dir], "COMPASS");
         memset(frame, 0xee, sizeof(frame));
         check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-              frame[88*320+108] == 13 && frame[88*320+186] == 13 &&
-              frame[95*320+108] == 13,
+              frame[116*320+108] == 13 && frame[116*320+186] == 13 &&
+              frame[123*320+108] == 13,
               "F0342 compass facing and weight rows");
     }
     /* F0342 reads the two-bit waterskin charge for four distinct
@@ -880,8 +880,8 @@ static void check_amiga_object_description(void)
             write_u16(raw+34, subtype | (charge << 14));
             memset(frame, 0xee, sizeof(frame));
             check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-                  frame[88*320+108] == 13 && frame[88*320+114+second_pixel] == 13 &&
-                  frame[95*320+108] == 13, "F0342 waterskin fullness and weight");
+                  frame[116*320+108] == 13 && frame[116*320+114+second_pixel] == 13 &&
+                  frame[123*320+108] == 13, "F0342 waterskin fullness and weight");
         }
     }
     /* F0342 selects the champion by the bones' two-bit charge. */
@@ -905,7 +905,7 @@ static void check_amiga_object_description(void)
                 write_u16(raw+34, (unsigned)subtype | ((unsigned)i << 14));
                 memset(frame, 0xee, sizeof(frame));
                 check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-                      frame[97*320+134+i] == 13,
+                      frame[98*320+134+i] == 13,
                       "F0342 named bones panel");
             }
             {
@@ -926,7 +926,7 @@ static void check_amiga_object_description(void)
                 write_u16(raw+34, (unsigned)subtype);
                 memset(frame, 0xee, sizeof(frame));
                 check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-                      frame[97*320+136] == 13 && frame[97*320+152] == 13,
+                      frame[98*320+136] == 13 && frame[98*320+152] == 13,
                       "F0342 French puts object before champion");
             }
         }
@@ -976,13 +976,13 @@ static void check_amiga_object_description(void)
                 }
             }
             memset(frame, 0xee, sizeof(frame));
-            /* C506 is centered at x=119. "b ROS POTION" has 12
-             * six-pixel cells, so the power glyph starts at (83,96)
-             * and R at (95,96). The synthetic glyphs have only row 0 set. */
+            /* C506 anchors at x=134, y=65. F0648/F0644 draw
+             * the power glyph at y=98. F0342 sets the F0335
+             * baseline to 87, giving the attribute top y=116. */
             check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-                  frame[96*320+83] == 13 && frame[96*320+95] == 13 &&
-                  frame[96*320+89] == 12 && frame[88*320+108] == 13 &&
-                  frame[95*320+108] == 13,
+                  frame[98*320+134] == 13 && frame[98*320+134+11*6] == 13 &&
+                  frame[116*320+108] == 13 &&
+                  frame[123*320+108] == 13,
                   "F0342 potion power, consumable and weight use native rows");
         }
     }

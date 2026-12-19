@@ -15787,9 +15787,14 @@ int m11_csb_draw_amiga_object_description(
     M11_AssetLoader_Blit(panel, fb, width, height, 80, 85, 8);
     M11_AssetLoader_Blit(circle, fb, width, height, cx, 33+cy, 12);
     (void)m11_draw_dm_object_icon_index(state, fb, width, height, icon, ix, 33+iy, 0);
+    /* F0648 resolves C506 with a five-pixel measured height.
+     * Its bottom is ny+4 and F0644 starts the six-row cell at bottom-4. */
     for (int c = 0; name[c]; ++c)
         (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
-            nx + c*6, 33+ny-1, (unsigned char)name[c], 13u, 12, 1);
+            nx + c*6, 33+ny, (unsigned char)name[c], 13u, 12, 1);
+    /* F0342 sets G0422 to baseline 87 after F0335's form feed
+     * resolves the C556 x coordinate. F0335 then advances by 7. */
+    ty = 87;
     /* F0335 wraps at the last space at or before character 17. */
     for (int line = 0; line < 2; ++line) {
       for (char *p = line ? weight_text : detail_text; *p; ) {
