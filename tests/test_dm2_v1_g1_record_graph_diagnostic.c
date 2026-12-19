@@ -14,6 +14,7 @@
 #include "dm2_v1_data_tables_pc34_compat.h"
 #include "dm2_v1_drops.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_v1_skproject_core.h"
 #include "dm2_v1_timeline.h"
 
 #include <stdio.h>
@@ -404,6 +405,42 @@ int main(void) {
         printf("FAIL: dm2_v1_dungeon_load rejected data\n");
         free(dat);
         return 1;
+    }
+    {
+        DM2_V1_RecordPoolSet pools = {0};
+        int high_flag_count = 0;
+        int class_mismatches = 0;
+        if (!dm2_v1_record_pool_set_init_from_dungeon(&pools, &d)) {
+            printf("FAIL: original DB8 class pool could not be retained\n");
+            ++failures;
+        } else {
+            for (int i = 0; i < 1024; ++i) {
+                uint16_t handle = (uint16_t)(0x2000u | (uint16_t)i);
+                int record_size = 0;
+                const uint8_t *record = dm2_v1_dungeon_get_thing_record(
+                    &d, handle, NULL, NULL, &record_size);
+                uint16_t w2;
+                uint8_t cls2 = 0xff;
+                DM2_V1_SkprojectQueryCls2Receipt receipt;
+                if (!record || record_size < 4) continue;
+                w2 = (uint16_t)record[2] | ((uint16_t)record[3] << 8);
+                if (!(w2 & 0x8000u)) continue;
+                ++high_flag_count;
+                if (!dm2_v1_skproject_query_cls2_from_record(
+                        handle, &pools, &cls2, &receipt) || !receipt.valid ||
+                    cls2 != (uint8_t)((w2 >> 8) & 0x7fu))
+                    ++class_mismatches;
+            }
+            if (high_flag_count == 0 || class_mismatches != 0) {
+                printf("FAIL: original DB8 high-flag class mismatch (%d/%d)\n",
+                       class_mismatches, high_flag_count);
+                ++failures;
+            } else {
+                printf("PASS: %d original DB8 high-flag classes exclude the flag\n",
+                       high_flag_count);
+            }
+            dm2_v1_record_pool_set_free(&pools);
+        }
     }
 
     if (!verify_real_push_button_switch(&d)) {

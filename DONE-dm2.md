@@ -1673,3 +1673,47 @@ combat-window and map-scale rules. This verifies the bound positive-hit,
 pending-damage, HP and XP paths for the fixture. It does not verify natural
 CAII activation, unchanged retail RNG,
 level-up behavior, or the combat UI.
+
+## DM2 DOS wall creature generator (2026-12-19)
+
+DOS `SKWINDOS/dm2bya.cpp:5925-5943` dispatches wall DB3 type `0x2e` to
+`SKW_ALLOC_NEW_CREATURE`; the floor branch with the same type instead moves
+the party. The live DOS wall-mecha transaction now uses the existing DB4,
+CAII, timer, RNG and sound owners. An authentic SKSAVE0 session fixture selects
+map 1 in memory and activates its original actuator at `(14,7)` through a
+source `0x04` timer. A nonzero action leaves `(8,6)` empty; action zero creates
+a type-42 DB4 there, with HP in the DOS source range, a CAII slot, and W8 set
+to the actuator's animation override. The retail save and dungeon data remain
+unchanged. This does not prove natural activation or floor-branch parity.
+
+The original map-1 relay at `(12,13)` targets the tick generator at `(14,10)`,
+which targets the wall generator. A source `0x04` timer injected at that relay
+now propagates through the original DB3 records and creates the same live
+DB4/CAII creature. The integration first exposed an incorrect W4 bit extract
+in `dm2_v1_continue_tick_generator`: C integer promotion retained higher
+bits after a left shift, whereas DOS `SKWINDOS/dm2bya.cpp:5606-5633`
+extracts from a 16-bit word. Explicit right-shift masks correct the action
+and continuation fields. The authenticated SKSAVE0 fixture checks the relay
+and tick-generator records before dispatch; original data is untouched.
+The player's natural trigger remains unverified.
+
+## DM2 DB8 and DB9 class bitfields (2026-12-19)
+
+`SKULLWIN/c_record.cpp:253-259` truncates the doubled DB8 word to 16 bits
+before shifting out its class. Firestaff retained the high flag as class bit
+`0x80`. The original DOS DUNGEON.DAT contains 83 DB8 records with that flag;
+the real-media graph test now checks each against the source class field.
+For example, original DB8 `0x2000` has W2=`0x830f`: its source class is 3,
+whereas the old promoted expression returned 131. DOS M11, DOS moneybox,
+Macintosh floor pickup and the focused core test pass after the correction.
+
+`SKULLWIN/c_record.cpp:263-271` masks a shifted DB9 W4 to 16 bits before
+extracting the class high field. Firestaff's promoted C expression had let
+other low W4 flags contribute to that field. The production
+`dm2_v1_skproject_query_cls2_from_record` now extracts only W4 bits 1-2.
+A source-shaped DB9 record with W4=`0x4011` distinguishes the old and new
+results and passes the focused test. The DOS English and French moneybox
+fixtures, wider M11 new-game test, and Macintosh new-game and floor-pickup
+original-media tests pass after the change. The surveyed DOS
+save's DB9 records did not expose a differing class value, so this is source
+parity with regression coverage, not an observed retail visual correction.

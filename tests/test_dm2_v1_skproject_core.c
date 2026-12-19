@@ -12207,6 +12207,27 @@ int main(void)
         dm2_v1_skproject_query_cls2_from_record(rw, NULL, &cls2, &receipt);
         CHECK(receipt.valid == 1 && cls2 == 5, "cls2: inline >= 0xff80 -> low byte - 0x80");
     }
+    {
+        DM2_V1_RecordPoolSet pools;
+        DM2_V1_SkprojectQueryCls2Receipt receipt;
+        uint8_t rec_bytes[8] = {0xfe, 0xff, 0, 0, 0x11, 0x40};
+        uint8_t cls2 = 0xff;
+        memset(&pools, 0, sizeof(pools));
+        pools.pools[9].bytes = rec_bytes;
+        pools.pools[9].record_count = 1;
+        pools.pools[9].record_size = 8;
+        pools.valid = 1;
+        CHECK(dm2_v1_skproject_query_cls2_from_record(0x2400, &pools,
+                  &cls2, &receipt) && receipt.valid && cls2 == 2,
+              "cls2: DB9 W4 flags do not alter its source class field");
+        pools.source_words_big_endian = 1;
+        rec_bytes[4] = 0x40;
+        rec_bytes[5] = 0x11;
+        cls2 = 0xff;
+        CHECK(dm2_v1_skproject_query_cls2_from_record(0x2400, &pools,
+                  &cls2, &receipt) && receipt.valid && cls2 == 2,
+              "cls2: big-endian DB9 W4 preserves the same class field");
+    }
 
     /* --- DM2_SET_ITEMTYPE tests --- */
     {

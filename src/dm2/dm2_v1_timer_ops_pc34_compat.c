@@ -140,24 +140,27 @@ int dm2_v1_continue_tick_generator(
     int should_invoke = 1;
     int remaining;
 
+    /* SKWINDOS/dm2bya.cpp:5606-5633 extracts 16-bit W4 fields with
+     * ulrshift. Direct right shifts keep higher W4 bits out after C's
+     * integer promotion; the original map-1 tick generator has W4=0x0080. */
     if ((w4 & 0x18) == 0x18) {
         /* Alternating mode */
         uint8_t toggle = (timer_state->timer_yb >> 1) & 1;
         toggle ^= 1;
         param = toggle;
         timer_state->timer_b_bit8 = toggle;
-        uint16_t act_bits = (w4 << 13) >> 15;
+        uint16_t act_bits = (w4 >> 2) & 1u;
         remaining = (int)(act_bits | toggle);
         uint8_t yb_bit0 = (timer_state->timer_yb & 1) == 0 ? 1 : 0;
         action = yb_bit0;
     } else {
         /* Normal mode */
-        action = (w4 << 13) >> 15;
+        action = (w4 >> 2) & 1u;
         remaining = (int)action;
         if (remaining == 0)
             should_invoke = 0;
         else {
-            action = (uint16_t)((w4 << 11) >> 14);
+            action = (w4 >> 3) & 3u;
             param = 0;
         }
     }

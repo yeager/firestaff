@@ -11,6 +11,8 @@
 #include "dm2_v1_inventory_panel.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_actuator_event_pc34_compat.h"
+#include "dm2_v1_game.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -3630,6 +3632,129 @@ done:
     return ok;
 }
 
+static int dos_wall_generator_real_media_check(
+    M11_GameViewState *view, const char *archive)
+{
+    DM2_V1_BootProfile *profile;
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_GameState *game;
+    DM2_V1_G1RuntimeMapActuatorReceipt roots;
+    DM2_V1_RuntimeCreatureRecordReceipt spawned;
+    DM2_V1_SourceTimer timer;
+    const uint8_t *spawned_raw;
+    int spawned_raw_size = 0;
+    char save_path[1024];
+    int16_t creature_before = DM2_V1_RECORD_HANDLE_NULL;
+    int16_t creature_after = DM2_V1_RECORD_HANDLE_NULL;
+    int party_x = -1, party_y = -1, found = 0;
+    int relay_found = 0, tick_generator_found = 0;
+    uint32_t due_tick;
+    if (!view || !archive ||
+        !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
+        snprintf(save_path, sizeof(save_path), "%s::data/sksave0.dat",
+                 archive) >= (int)sizeof(save_path)) return 0;
+    memset(&launch, 0, sizeof(launch));
+    launch.profile = profile;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path) ||
+        !dm2_v1_boot_commit_sksave_resume_session(profile) ||
+        !(dungeon = (DM2_V1_DungeonData *)profile->dungeon_data) ||
+        !(game = (DM2_V1_GameState *)profile->dm2_state)) return 0;
+    memset(&roots, 0, sizeof(roots));
+    if (!dm2_v1_dungeon_collect_file_header_runtime_map_actuators(
+            dungeon, 1, &roots) || !roots.committed) return 0;
+    for (int i = 0; i < roots.actuator_root_count; ++i) {
+        const DM2_V1_G1DirectActuatorRoot *actuator = &roots.actuators[i];
+        if (actuator->x == 14 && actuator->y == 7 &&
+            actuator->direction == 3 &&
+            actuator->actuator_type == DM2_ACTU_CREATURE_GENERATOR &&
+            actuator->actuator_data == 42 &&
+            actuator->control_word == 0x03a0u &&
+            actuator->target_x == 8 && actuator->target_y == 6) {
+            found = 1;
+        }
+        if (actuator->x == 12 && actuator->y == 13 &&
+            actuator->direction == 0 &&
+            actuator->actuator_type == DM2_ACTU_RELAY_2 &&
+            actuator->control_word == 0x0080u &&
+            actuator->target_x == 14 && actuator->target_y == 10 &&
+            actuator->target_direction == 3)
+            relay_found = 1;
+        if (actuator->x == 14 && actuator->y == 10 &&
+            actuator->direction == 3 &&
+            actuator->actuator_type == DM2_ACTU_TICK_GENERATOR &&
+            actuator->actuator_data == 128 &&
+            actuator->control_word == 0x0080u &&
+            actuator->target_x == 14 && actuator->target_y == 7 &&
+            actuator->target_direction == 3)
+            tick_generator_found = 1;
+    }
+    if (!found || !relay_found || !tick_generator_found ||
+        dm2_v1_dungeon_get_square_type(dungeon, 1, 14, 7) != 0 ||
+        dm2_v1_dungeon_get_square_type(dungeon, 1, 8, 6) != 1) return 0;
+    for (int x = 0; x < dungeon->level_widths[1] && party_x < 0; ++x)
+        for (int y = 0; y < dungeon->level_heights[1]; ++y)
+            if ((x != 8 || y != 6) &&
+                dm2_v1_dungeon_get_square_type(dungeon, 1, x, y) == 1) {
+                party_x = x;
+                party_y = y;
+                break;
+            }
+    if (party_x < 0) return 0;
+    /* Only the test fixture changes the resumed pose. The DB3 record,
+     * dungeon and save bytes remain authentic and read-only. */
+    dm2_v1_runtime_set_position(1, party_x, party_y, 0);
+    if (game->current_level != 1 ||
+        !dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_before) ||
+        creature_before != DM2_V1_RECORD_HANDLE_NULL) return 0;
+    due_tick = (uint32_t)dm2_v1_runtime_get_tick_count() + 1u;
+    memset(&timer, 0, sizeof(timer));
+    timer.ticks_and_map = (due_tick & DM2_V1_SOURCE_TIMER_TICK_MASK) |
+                          (1u << 24);
+    timer.type = 0x04u;
+    timer.value_a = (int16_t)(14u | (7u << 8));
+    timer.value_b = (int16_t)(3u | (1u << 8));
+    if (dm2_v1_runtime_enqueue_source_timer(&timer, 0u) !=
+        DM2_V1_SOURCE_TIMER_OK) return 0;
+    dm2_v1_runtime_tick();
+    if (!dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_after) ||
+        creature_after != DM2_V1_RECORD_HANDLE_NULL) return 0;
+    /* Exercise the original map-1 relay and tick generator, rather than
+     * sending the creature generator's message directly a second time. */
+    due_tick = (uint32_t)dm2_v1_runtime_get_tick_count() + 1u;
+    timer.ticks_and_map = (due_tick & DM2_V1_SOURCE_TIMER_TICK_MASK) |
+                          (1u << 24);
+    timer.value_a = (int16_t)(12u | (13u << 8));
+    timer.value_b = 0;
+    if (dm2_v1_runtime_enqueue_source_timer(&timer, 0u) !=
+        DM2_V1_SOURCE_TIMER_OK) return 0;
+    for (int i = 0; i < 260; ++i) {
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_after))
+            return 0;
+        if (creature_after != DM2_V1_RECORD_HANDLE_NULL) break;
+    }
+    if (!dm2_v1_runtime_query_creature_at(1, 8, 6, &creature_after) ||
+        creature_after == DM2_V1_RECORD_HANDLE_NULL ||
+        !dm2_v1_runtime_creature_record_receipt(
+            creature_after, &spawned) || !spawned.valid ||
+        spawned.creature_type != 42 || spawned.base_hp == 0 ||
+        spawned.hp < spawned.base_hp ||
+        spawned.hp > spawned.base_hp + (spawned.base_hp >> 3) ||
+        spawned.caii_slot == 0xffu) {
+        fprintf(stderr, "FAIL: DOS wall generator did not publish DB4/CAII (record=%d)\n",
+                creature_after);
+        return 0;
+    }
+    spawned_raw = dm2_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)creature_after, NULL, NULL, &spawned_raw_size);
+    if (!spawned_raw || spawned_raw_size < 10 ||
+        ((uint16_t)spawned_raw[8] | ((uint16_t)spawned_raw[9] << 8)) != 7u)
+        return 0;
+    puts("PASS: authentic DOS wall relay and tick generator create a live DB4/CAII creature");
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -3723,6 +3848,11 @@ int main(int argc, char **argv)
         }
         M11_GameView_Shutdown(&view);
         return poison_ok ? 0 : 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--wall-generator-real-media-only") == 0) {
+        int ok = dos_wall_generator_real_media_check(&view, archive);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
     }
     if ((argc == 2 && strcmp(argv[1], "--push-pull-real-media-only") == 0) ||
         (argc == 3 &&
