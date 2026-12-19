@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct the CSB FM Towns D2 door-ornament palette.
+
 - Preserve the DM1 FM Towns HUD when both bar values are zero.
 
 - Clear the full CSB FM Towns caster-panel zone when closed.

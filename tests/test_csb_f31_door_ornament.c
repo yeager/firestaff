@@ -152,6 +152,31 @@ int main(void)
             ++failures;
         }
     }
+    /* ReDMCSB DUNVIEW.C:1045 G0201 maps all 16 D2 colors.
+     * Check the actual scaled layer, including C09 transparency. */
+    {
+        static const uint8_t expected[16] = {
+            0,1,2,3,4,3,6,7,5,9,10,11,12,13,14,15
+        };
+        uint8_t layer[64 * 61], source[4 * 4];
+        for (int color = 0; color < 16; ++color) {
+            int painted = 0;
+            memset(layer, 0xee, sizeof(layer));
+            memset(source, color, sizeof(source));
+            if (!csb_v1_viewport_f31_ornament_layer_pc34(
+                    layer, 64, 61, source, 4, 4, 0, 1)) {
+                ++failures;
+                continue;
+            }
+            for (size_t j = 0; j < sizeof(layer); ++j) {
+                if (layer[j] == 0xee) continue;
+                ++painted;
+                if (layer[j] != expected[color]) ++failures;
+            }
+            if ((color == 9 && painted != 0) || (color != 9 && painted != 4))
+                ++failures;
+        }
+    }
     /* F0116 uses C3720..29 under C131 (30,29). Both editions
      * store the same anchors as C3740..49 under C133 (150,29). */
     {

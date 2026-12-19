@@ -76,7 +76,10 @@ static int csb_v1_viewport_f31_ornament_layer_pc34(
     static const int8_t dx[3][3] = {{0,0,0},{0,0,0},{12,8,6}};
     static const int8_t dy[3][3] = {{22,17,13},{0,-2,0},{-8,-8,-1}};
     static const uint8_t pal3[16] = {0,12,1,3,4,3,0,6,3,9,10,11,0,2,0,13};
-    static const uint8_t pal2[16] = {0,1,2,3,4,3,6,7,5,9,10,11,0,2,14,13};
+    /* ReDMCSB DUNVIEW.C:1044-1045, F0109:4079-4097 selects
+     * G0200 for D3 and G0201 for D2. F31 uses these 4-bit maps;
+     * color 9 is tested for transparency after scaling and mapping. */
+    static const uint8_t pal2[16] = {0,1,2,3,4,3,6,7,5,9,10,11,12,13,14,15};
     int dw, dh, x0, y0, x, y, scale;
     uint32_t rx, ry, ax, ay;
     if (!panel || !src || coord_set < 0 || coord_set > 2 ||

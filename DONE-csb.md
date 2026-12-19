@@ -4655,3 +4655,6 @@ explicitly invokes F0044. The focused test covers the intervening frame.
 F31 clears the full C013 zone when no caster is selected. Original CDATA
 and CJDATA C696 records give a 87x33 region at (233,42) or (233,50).
 The framebuffer handoff test checks all rows of the cleared region.
+
+F31 D2 door ornaments now use ReDMCSB G0201 color mapping. The focused
+regression checks all 16 source colors and transparency.
