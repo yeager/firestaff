@@ -584,6 +584,13 @@ static void test_legacy_compat(void) {
     DM1_V1_LegacyText_ShowCenteredPc34Compat(&s, "Centered", 100, 8);
     ASSERT_EQ(DM1_V1_LegacyText_GetActiveCountPc34Compat(&s), 2, "legacy count 2");
 
+    {
+        int remaining = s.messages[0].ticksRemaining;
+        DM1_V1_LegacyText_TickPc34Compat(&s, -1);
+        ASSERT_EQ(s.messages[0].ticksRemaining, remaining, "negative elapsed time ignored");
+        DM1_V1_LegacyText_TickPc34Compat(&s, 0);
+        ASSERT_EQ(s.messages[0].ticksRemaining, remaining, "zero elapsed time ignored");
+    }
     DM1_V1_LegacyText_TickPc34Compat(&s, DM1_V1_LEGACY_TEXT_DISPLAY_TICKS_PC34 + 1);
     ASSERT_EQ(DM1_V1_LegacyText_GetActiveCountPc34Compat(&s), 0, "legacy tick expired");
 }

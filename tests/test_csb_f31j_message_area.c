@@ -86,6 +86,14 @@ int main(void)
     check(a.row == 0 && a.column == 12, "F0042 cursor");
     csb_f31j_message_move(&a, 100, 1);
     check(a.column == 218 && a.row == 1, "F0042 clamps");
+    /* F0044 treats -1 as inactive, even when game time reaches -1. */
+    csb_f31j_message_init(&a);
+    check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, UINT32_MAX - 70u),
+          "sentinel print");
+    check(a.expires[1] == UINT32_MAX && !a.expiry_valid[1], "inactive sentinel");
+    csb_f31j_message_expire(&a, UINT32_MAX);
+    check(csb_f31j_message_render(&a, pixels, 224, glyph, NULL, UINT32_MAX) &&
+          pixels[28*224] == 4, "sentinel remains visible");
     if (failures) return 1;
     puts("F31J C015 model: PASS"); return 0;
 }

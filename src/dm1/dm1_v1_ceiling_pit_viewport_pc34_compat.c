@@ -60,7 +60,7 @@ dm1_v1_ceiling_pit_viewport_rect_for_profile_pc34(int media_profile,
 {
     if (media_profile == DM1_V1_CEILING_PIT_PROFILE_PC34) {
         if (zone == DM1_V1_ZONE_CEILING_PIT_D2L_PC34 &&
-            ceiling_pit_graphic == DM1_V1_GRAPHIC_CEILING_PIT_D2L_PC34)
+            ceiling_pit_graphic == DM1_V1_GRAPHIC_CEILING_PIT_D2L_PC34 && !parity_flag)
             return &s_d2l;
         if (zone == DM1_V1_ZONE_CEILING_PIT_D2C_PC34 &&
             ceiling_pit_graphic == DM1_V1_GRAPHIC_CEILING_PIT_D2C_PC34)
@@ -126,7 +126,7 @@ dm1_v1_ceiling_pit_viewport_rect_pc34(int ceiling_pit_graphic,
 {
     /* Preserve the prior D2-only auto-detection contract. D1/D0 requires
      * explicit profile selection because their ids overlap with D2. */
-    if ((zone == DM1_V1_ZONE_CEILING_PIT_D2L_PC34 && graphic_is_d2l(ceiling_pit_graphic)) ||
+    if ((zone == DM1_V1_ZONE_CEILING_PIT_D2L_PC34 && graphic_is_d2l(ceiling_pit_graphic) && !parity_flag) ||
         (zone == DM1_V1_ZONE_CEILING_PIT_D2L_I34E && graphic_is_d2l(ceiling_pit_graphic) && !parity_flag))
         return &s_d2l;
     if ((zone == DM1_V1_ZONE_CEILING_PIT_D2C_PC34 && graphic_is_d2c(ceiling_pit_graphic)) ||

@@ -9697,7 +9697,7 @@ int dm2_v1_skproject_draw_cryocell_lever(
     receipt.lever_icon.entry = lever_is_on ? 0xfbu : 0xfau;
     receipt.lever_icon.button_id = 0x1eeu;
     if (lever_is_on) {
-        receipt.requested_drawings_completed = 1u;
+        receipt.requested_inventory_viewport_restore = 1u;
         receipt.requested_open_sound = 1u;
     } else {
         receipt.inventory_subpanel = 7u;

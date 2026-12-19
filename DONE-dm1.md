@@ -9299,3 +9299,17 @@ The F0172 T0172030 floor-ornament scan continues through all sensor Things.
 The last matching ordinal replaces the calculated value, including zero.
 The focused native test covers multiple sensors and the zero case. This is
 a source-order check and does not establish full visual parity.
+
+## Legacy text timer and palette coverage, 2026-12-19
+
+The host compatibility timer now ignores nonpositive elapsed times and
+expires messages before subtraction could overflow. The focused test covers
+these boundaries. Palette tests check all 4096 raw RGB values against the
+DARKCOLR.C F0431 and PALETTE.C F0436 component steps.
+
+## D2L ceiling-pit contract, 2026-12-19
+
+The PC34 D2L rectangle helper now rejects the flipped variant, matching
+ReDMCSB DUNVIEW.C F0111's D2L/D2R orientation. Focused tests cover both
+profile and automatic selection. This helper has no production caller, so
+the change does not establish live viewport parity.

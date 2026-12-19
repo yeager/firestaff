@@ -33,23 +33,27 @@ int main(void)
     assert(a.screen[22][0] == 13 && a.screen[27][11] == 13);
     csb_atari_message_vblank(&a);
     assert(!a.scroll_pending && a.screen[22][0] == 13);
-    /* Direct output does not request scrolling. If the seven shifts
-     * have just finished, F0046 waits for the final injection first. */
+    /* Direct output sets G0355 without requesting shifts. If the seven
+     * shifts have finished, F0046 waits for the final injection first. */
     csb_atari_message_init(&a);
     a.row = 0;
     assert(csb_atari_message_print(&a, font, sizeof(font), "A", 9, 20));
-    assert(a.screen[1][0] == 9 && !a.scroll_pending);
+    assert(a.screen[1][0] == 9 && a.scroll_pending && a.scrolling_lines == -1);
+    csb_atari_message_vblank(&a);
+    assert(!a.scroll_pending && a.screen[1][0] == 9);
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
     for (int i = 0; i < 7; ++i) csb_atari_message_vblank(&a);
     assert(a.scrolling_lines == -1 && a.scroll_pending);
     assert(csb_atari_message_print(&a, font, sizeof(font), "B", 7, 20));
-    assert(a.prepaid_vblanks == 1 && !a.scroll_pending);
+    assert(a.prepaid_vblanks == 1 && a.scroll_pending);
     assert(a.screen[27][11] == 7);
     before = a;
     csb_atari_message_vblank(&a);
-    assert(!a.prepaid_vblanks && !a.scroll_pending);
+    assert(!a.prepaid_vblanks && a.scroll_pending);
     assert(!memcmp(a.screen, before.screen, sizeof(a.screen)));
+    csb_atari_message_vblank(&a);
+    assert(!a.scroll_pending);
     /* F0047 wraps a word at 53, with the source's two-column indent. */
     csb_atari_message_init(&a);
     a.row = 1; a.column = 52;
@@ -66,15 +70,15 @@ int main(void)
     assert(!memcmp(&a, &before, sizeof(a)));
     assert(!csb_atari_message_print(&a, font, sizeof(font), "\x7f", 0, 0));
     assert(!memcmp(&a, &before, sizeof(a)));
-    /* F0045 and F0044 wait for the active scroll before changing rows. */
+    /* Atari F0044 clears immediately while F0045 waits for scrolling. */
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
     csb_atari_message_vblank(&a);
     csb_atari_message_expire(&a, 90);
-    assert(a.scrolling_lines == -1 && !a.scroll_pending && a.prepaid_vblanks == 7);
+    assert(a.scrolling_lines == 1 && a.scroll_pending && !a.prepaid_vblanks);
     assert(!a.expiry_valid[3] && a.screen[22][0] == 0);
     for (int i = 0; i < 7; ++i) csb_atari_message_vblank(&a);
-    assert(!a.prepaid_vblanks);
+    assert(a.scrolling_lines == -1 && !a.scroll_pending && a.screen[22][0] == 9);
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nB", 7, 20));

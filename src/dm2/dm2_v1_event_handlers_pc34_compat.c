@@ -382,8 +382,10 @@ void dm2_v1_events_38c8_0060(
     if (cb->v1e0238 && *cb->v1e0238 != 0) {
         if (cb->draw_wake_up_text)
             cb->draw_wake_up_text(ctx);
-        if (cb->drawings_completed)
-            cb->drawings_completed(ctx);
+        /* SKW_38c8_0060 restores the inventory viewport after drawing
+         * wake-up text; it does not call DRAWINGS_COMPLETED here. */
+        if (cb->change_viewport_to_inventory)
+            cb->change_viewport_to_inventory(ctx, 0);
         return;
     }
 

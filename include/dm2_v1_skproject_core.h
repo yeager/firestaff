@@ -2725,7 +2725,7 @@ typedef struct {
     int valid;
     uint8_t lever_is_on;
     DM2_V1_SkprojectGdatIconPlan lever_icon;
-    uint8_t requested_drawings_completed;
+    uint8_t requested_inventory_viewport_restore;
     uint8_t requested_open_sound;
     uint8_t inventory_subpanel;
 } DM2_V1_SkprojectDrawCryocellLeverReceipt;

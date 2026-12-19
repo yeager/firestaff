@@ -1733,3 +1733,22 @@ fixture cells are non-passable walls. It then verifies the retail mouth
 hitbox, water gain,
 hand retention, each charge decrement, and rejection after charge exhaustion.
 It does not prove a natural floor-pickup route or other editions.
+## Wake-up viewport callback, 2026-12-19
+
+The SKW_38c8_0060 compatibility handler now requests restoration of the
+inventory viewport after drawing wake-up text, matching SKProject
+SKWINDOS/dm2bya.cpp:3873-3884. The focused callback test checks the order
+and the false argument. This verifies the isolated handler contract.
+
+## Cryocell viewport receipt, 2026-12-19
+
+SKProject SKWINDOS/dm2byb.cpp:917-932 restores the inventory viewport
+for the active lever. The compatibility receipt now records that request
+instead of a drawings-completed request. The focused test covers the
+receipt; a production consumer remains to be connected.
+
+## HUD source address validation, 2026-12-19
+
+Unknown HUD fields are rejected before resolving GDAT addresses. The focused
+check validates admission and the M11 command family against original DOS
+GRAPHICS.DAT. This does not establish full viewport parity.

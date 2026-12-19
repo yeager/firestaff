@@ -730,10 +730,10 @@ void DM1_V1_LegacyText_ShowCenteredPc34Compat(DM1_V1_LegacyTextStatePc34* s, con
 
 void DM1_V1_LegacyText_TickPc34Compat(DM1_V1_LegacyTextStatePc34* s, int tickMs) {
     int w = 0, r;
-    if (!s) return;
+    if (!s || tickMs <= 0) return;
     for (r = 0; r < s->messageCount; r++) {
-        s->messages[r].ticksRemaining -= tickMs;
-        if (s->messages[r].ticksRemaining > 0) {
+        if (s->messages[r].ticksRemaining > tickMs) {
+            s->messages[r].ticksRemaining -= tickMs;
             if (w != r) s->messages[w] = s->messages[r];
             w++;
         }
