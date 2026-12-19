@@ -728,6 +728,10 @@ typedef struct {
     /* Exact source clock/RNG/weather, cloned from fresh GAME_LOAD or restored
      * from SKSAVE before sorting its heap. Separate from host presentation. */
     uint32_t source_game_tick;
+    /* Saved c_savegame::s33_00.l_16 (ddat.longv1d26a4), the independent
+     * combat-skill experience window anchor. Fresh GAME_LOAD sets it when
+     * the first champion is selected. */
+    uint32_t source_experience_window_tick;
     uint32_t source_random_seed;
     DM2_V1_UpdateWeatherState source_weather_chain;
     int source_weather_chain_valid;

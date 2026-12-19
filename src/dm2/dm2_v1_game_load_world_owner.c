@@ -230,6 +230,8 @@ static int dm2_v1_game_load_restore_saved_weather(
            sizeof(candidate->source_weather_chain));
     candidate->source_game_tick = dm2_v1_game_load_read_u32(saved + 0x00u,
                                                               big_endian);
+    candidate->source_experience_window_tick =
+        dm2_v1_game_load_read_u32(saved + 0x16u, big_endian);
     candidate->source_last_champion_tick =
         dm2_v1_game_load_read_u32(saved + 0x1au, big_endian);
     candidate->source_random_seed = dm2_v1_game_load_read_u32(saved + 0x04u,
@@ -10700,6 +10702,10 @@ int dm2_v1_game_load_runtime_session_candidate_init(
         candidate.source_weather_chain = source->source_weather_chain;
         candidate.source_weather_chain_valid = 1;
         candidate.source_game_tick = (uint32_t)source->timer_queue.gametick;
+        /* DM2bye sets longv1d26a4 to longmallocx when the first champion is
+         * admitted; it is serialized independently at save offset 0x16. */
+        candidate.source_experience_window_tick =
+            (uint32_t)source->timer_queue.gametick;
         /* CAII may have consumed the same stream since weather bootstrap. */
         candidate.source_random_seed = source->caii_rng.random;
         candidate.source_weather_globalb0 = source->source_weather_globalb0;
@@ -10757,6 +10763,8 @@ int dm2_v1_game_load_runtime_session_candidate_init(
     hash = dm2_v1_game_load_owner_hash_step(hash, candidate.timer_capacity);
     if (candidate.source_weather_chain_valid) {
         hash = dm2_v1_game_load_owner_hash_step(hash, candidate.source_game_tick);
+        hash = dm2_v1_game_load_owner_hash_step(
+            hash, candidate.source_experience_window_tick);
         hash = dm2_v1_game_load_owner_hash_step(hash, candidate.source_random_seed);
         hash = dm2_v1_game_load_owner_hash_step(hash,
             dm2_v1_game_load_owner_hash_bytes(

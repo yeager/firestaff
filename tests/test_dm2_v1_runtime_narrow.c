@@ -164,17 +164,28 @@ static void test_wound_player(void)
 static int32_t g_added_exp = 0;
 static int g_marked_dirty = -1;
 
-static int16_t as_get_gametick(void *ctx) { (void)ctx; return 0; }
-static int16_t as_get_exp_window_tick(void *ctx) { (void)ctx; return 0; }
+static int32_t g_adjust_gametick;
+static int32_t g_adjust_exp_window_tick;
+static int32_t as_get_gametick(void *ctx) { (void)ctx; return g_adjust_gametick; }
+static int32_t as_get_exp_window_tick(void *ctx)
+{ (void)ctx; return g_adjust_exp_window_tick; }
 static int16_t as_get_exp_scale(void *ctx) { (void)ctx; return 1; }
 static int g_skill_lv_call = 0;
+static int16_t g_skill_lv_after = 2;
 static int16_t as_get_skill_lv(void *ctx, int hi, int sg, int wb)
-{ (void)ctx; (void)hi; (void)sg; (void)wb; return (g_skill_lv_call++ == 0) ? 1 : 2; }
+{ (void)ctx; (void)hi; (void)sg; (void)wb; return (g_skill_lv_call++ == 0) ? 1 : g_skill_lv_after; }
 static int16_t as_get_skill_exp(void *ctx, int hi, int sid)
 { (void)ctx; (void)hi; (void)sid; return 0; }
 static void as_add_skill_exp(void *ctx, int hi, int sid, int32_t amount)
 { (void)ctx; (void)hi; (void)sid; g_added_exp += amount; }
-static int as_random_bit(void *ctx) { (void)ctx; return 0; }
+static int g_random_bit_values[16];
+static int g_random_bit_pos;
+static int as_random_bit(void *ctx)
+{
+    (void)ctx;
+    assert(g_random_bit_pos < 16);
+    return g_random_bit_values[g_random_bit_pos++];
+}
 static uint16_t as_rand16(void *ctx, uint16_t max)
 { (void)ctx; (void)max; return 0; }
 static int g_random_dir_values[2];
@@ -194,9 +205,12 @@ static int16_t g_max_mp;
 static int16_t as_get_max_mp(void *ctx, int hi) { (void)ctx; (void)hi; return g_max_mp; }
 static void as_set_max_mp(void *ctx, int hi, int16_t v) { (void)ctx; (void)hi; g_max_mp = v; }
 static int16_t g_last_antimagic_delta;
+static int16_t g_ability_max_delta[7];
 static void as_add_ability_max(void *ctx, int hi, int a, int16_t d)
 {
     (void)ctx; (void)hi;
+    assert(a >= 0 && a < 7);
+    g_ability_max_delta[a] = (int16_t)(g_ability_max_delta[a] + d);
     if (a == 5)
         g_last_antimagic_delta = d;
 }
@@ -219,17 +233,40 @@ static void test_adjust_skills(void)
     g_added_exp = 0;
     g_marked_dirty = -1;
     g_skill_lv_call = 0;
+    g_skill_lv_after = 3;
+    memset(g_random_bit_values, 0, sizeof(g_random_bit_values));
+    g_random_bit_values[2] = 1;
+    g_random_bit_values[6] = 1;
+    g_random_bit_pos = 0;
+    memset(g_ability_max_delta, 0, sizeof(g_ability_max_delta));
     /* Use skill group 0 (non-combat) to avoid time-window halving/doubling.
-     * Mock returns level 1 on first call, 2 on second → triggers level-up loop. */
+     * Mock returns level 1 on first call, 3 on second → two level-up passes. */
     int32_t lvl = dm2_v1_adjust_skills(0, 0, 15, &cb, NULL);
     assert(g_added_exp == 15);
-    assert(lvl == 2);
+    assert(lvl == 3);
     assert(g_marked_dirty == 0);
+    assert(g_ability_max_delta[1] == 2); /* fighter strength */
+    assert(g_ability_max_delta[4] == 2); /* fighter vitality */
+    assert(g_ability_max_delta[6] == 0); /* antifire, not strength */
+
+    /* DOS compares the half-window unsigned, then the double-window signed.
+     * At tick 120 / anchor 100 both apply, returning combat XP to baseline. */
+    g_adjust_gametick = 120;
+    g_adjust_exp_window_tick = 100;
+    g_added_exp = 0;
+    assert(dm2_v1_adjust_skills(0, 4, 10, &cb, NULL) >= 1);
+    assert(g_added_exp == 20); /* +10 to sub-skill and parent group */
+    g_adjust_gametick = 0;
+    g_adjust_exp_window_tick = 0;
 
     /* c_hero.cpp:1335-1348 invokes DM2_RANDDIR for wizard/priest level-ups;
      * a real caller must provide that LCG step instead of inheriting zero. */
     g_added_exp = 0;
     g_skill_lv_call = 0;
+    g_skill_lv_after = 2;
+    memset(g_random_bit_values, 0, sizeof(g_random_bit_values));
+    g_random_bit_pos = 0;
+    memset(g_ability_max_delta, 0, sizeof(g_ability_max_delta));
     g_max_mp = 100;
     g_random_dir_values[0] = 3;
     g_random_dir_values[1] = 2;

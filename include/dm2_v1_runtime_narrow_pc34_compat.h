@@ -272,8 +272,8 @@ int32_t dm2_v1_hero_2c1d_135d(
  * fighter/ninja/priest/wizard) and clamps maxHP<=999, maxStamina<=9999,
  * maxMP<=900. Returns the resulting skill level. */
 typedef struct {
-    int16_t (*get_gametick)(void *ctx);
-    int16_t (*get_exp_window_tick)(void *ctx); /* ddat.v1d26a4 */
+    int32_t (*get_gametick)(void *ctx);
+    int32_t (*get_exp_window_tick)(void *ctx); /* ddat.v1d26a4 */
     int16_t (*get_exp_scale)(void *ctx);       /* ddat.v1e03c0->w_0c >> 12 */
     int16_t (*get_skill_lv)(void *ctx, int hero_idx, int skill_group, int with_bonus);
     int16_t (*get_skill_exp)(void *ctx, int hero_idx, int skill_id);

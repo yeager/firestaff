@@ -2052,6 +2052,11 @@ static void test_real_raw_save(const char *path, const char *root,
                    resume_candidate.source_weather_chain_valid &&
                    resume_candidate.source_game_tick ==
                        game_load_owner.state.game_tick &&
+                   resume_candidate.source_experience_window_tick ==
+                       ((uint32_t)game_load_owner.savegame_buffer[0x16u] |
+                        ((uint32_t)game_load_owner.savegame_buffer[0x17u] << 8) |
+                        ((uint32_t)game_load_owner.savegame_buffer[0x18u] << 16) |
+                        ((uint32_t)game_load_owner.savegame_buffer[0x19u] << 24)) &&
                    resume_candidate.source_random_seed ==
                        game_load_owner.state.random_seed &&
                    resume_candidate.movement.valid &&
