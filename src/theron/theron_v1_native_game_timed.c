@@ -2017,7 +2017,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         case 38: {
             if (g->scene_nested_return_pc==0xcae6u || g->scene_nested_return_pc==0xcafau ||
                 g->scene_nested_return_pc==0xcbafu || g->scene_nested_return_pc==0xcb35u ||
-                g->scene_nested_return_pc==0xcbc7u || g->scene_nested_return_pc==0xcbd5u) {
+                g->scene_nested_return_pc==0xcbc7u || g->scene_nested_return_pc==0xcbd5u ||
+                g->scene_nested_return_pc==0xcc75u) {
                 uint8_t lo,hi;
                 if (cpu->sp<0xe2u || cpu->sp>0xe4u ||
                     !theron_v1_scene_cold_bus_read(bus,0x21e5u,&lo) ||
@@ -2031,7 +2032,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (cpu->pc==g->scene_nested_return_pc) {
                 if (cpu->pc==0xcae6u || cpu->pc==0xcafau ||
                     cpu->pc==0xcbafu || cpu->pc==0xcb35u ||
-                    cpu->pc==0xcbc7u || cpu->pc==0xcbd5u) {
+                    cpu->pc==0xcbc7u || cpu->pc==0xcbd5u || cpu->pc==0xcc75u) {
                     if (cpu->sp!=0xe6u ||
                         !theron_v1_native_game_command_slot_frame(bus,
                             g->scene_reference.entry_pc==0x5034u)) goto fault;

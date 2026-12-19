@@ -740,6 +740,20 @@ static void startup_nz(TheronV1SystemIrq1Cpu *c,uint8_t v)
 static uint16_t startup_stack(uint8_t sp,unsigned n)
 { return (uint16_t)(0x2100u|(uint8_t)(sp+n)); }
 
+/* The selected scene resumes with its gateway frame, without the
+ * additional reference return used by the general scene entry. */
+static bool startup_selected_tail_frame(TheronV1SceneColdMappedBus *bus,
+    uint8_t sp,bool jp)
+{
+    const uint8_t frame[]={jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+        jp?0x04:0x07,0x42,0x3f,0x40};
+    uint8_t v;
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (!theron_v1_scene_cold_bus_read(bus,startup_stack(sp,i+1u),&v) ||
+            v!=frame[i]) return false;
+    return true;
+}
+
 static bool startup_selected_direction_frame(TheronV1SceneColdMappedBus *bus,bool jp)
 {
     const uint8_t expected[]={(uint8_t)(jp?0x4621u:0x4627u),0x46,0x6a,
@@ -1331,11 +1345,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (r==THERON_NATIVE_GAME_TIMED_STEP && b->startup_play_far &&
             !b->startup_scene_game.scene_phase && !sg->scene_prelude_remaining &&
             !sg->irq.entered && h->cpu.sp==b->startup_scene_sp &&
-            (h->cpu.pc==0xcc70u || h->cpu.pc==0xcbebu ||
+            ((h->cpu.pc==(b->startup_far_source.jp?0xcbcbu:0xcbdeu) &&
+              h->bus.mpr[6]==0x6au &&
+              startup_selected_tail_frame(&h->bus,h->cpu.sp,b->startup_far_source.jp)) ||
+             h->cpu.pc==0xcc70u || h->cpu.pc==0xcbebu ||
              h->cpu.pc==(b->startup_far_source.jp?0xcc32u:0xcc45u) ||
              h->cpu.pc==0xcadau || h->cpu.pc==0xcae1u || h->cpu.pc==0xcae6u ||
              h->cpu.pc==0xcafau || h->cpu.pc==0xcb14u || h->cpu.pc==0xcbafu ||
              h->cpu.pc==0xcb35u || h->cpu.pc==0xcbc7u || h->cpu.pc==0xcbd5u ||
+             h->cpu.pc==0xcc75u ||
              h->cpu.pc==(b->startup_far_source.jp?0xcdcfu:0xcde2u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcde5u:0xcdf8u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcdf2u:0xce05u))) {
@@ -3322,7 +3340,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool reverse=pc>=restore && pc<=restore+38u;
             if(target || transfer || reverse) {
                 if (pc==0xcadeu || pc==0xcae3u || pc==0xcaf7u ||
-                    pc==0xcb11u || pc==0xcbacu || pc==0xcb32u || pc==0xcbc4u || pc==0xcbd2u) {
+                    pc==0xcb11u || pc==0xcbacu || pc==0xcb32u || pc==0xcbc4u || pc==0xcbd2u || pc==0xcc72u) {
                     TheronV1NativeGameTimed *g=&b->game;
                     if (!g->bound || g->faulted || !g->scene_chain_enabled ||
                         !g->scene_reference_enabled || g->irq.entered ||
@@ -3337,7 +3355,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     theron_v1_native_game_command_reference_restore_step(&h->bus,&h->cpu,jp,&cycles);
                 if(!ok || !cycles) return boundary(b,0);
                 if (pc==0xcadeu || pc==0xcae3u || pc==0xcaf7u ||
-                    pc==0xcb11u || pc==0xcbacu || pc==0xcb32u || pc==0xcbc4u || pc==0xcbd2u) {
+                    pc==0xcb11u || pc==0xcbacu || pc==0xcb32u || pc==0xcbc4u || pc==0xcbd2u || pc==0xcc72u) {
                     b->startup_scene_game=b->game;
                     b->startup_scene_game.service_pending=false;
                     b->startup_scene_game.display_done=false;
@@ -3352,7 +3370,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                         b->startup_scene_game.scene_nested_return_pc=
                             pc==0xcae3u?0xcae6u:pc==0xcaf7u?0xcafau:
                             pc==0xcbacu?0xcbafu:pc==0xcb32u?0xcb35u:
-                            pc==0xcbc4u?0xcbc7u:0xcbd5u;
+                            pc==0xcbc4u?0xcbc7u:pc==0xcbd2u?0xcbd5u:0xcc75u;
                         b->startup_scene_game.scene_phase=38;
                     }
                     b->startup_scene_game.previous_p=p;

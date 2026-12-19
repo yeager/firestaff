@@ -202,7 +202,7 @@ bool theron_v1_startup_reference_selected_pc(uint16_t pc,bool jp)
  uint16_t tail=jp?0xcbcbu:0xcbdeu;
  switch((uint16_t)(pc-tail)) {
  case 0: case 2: case 4: case 6: case 8: case 10:
- case 12: case 15: case 17: case 19: case 22: case 24: return true;
+ case 12: case 15: case 17: case 19: case 22: case 24: case 25: return true;
  default: break;
  }
  uint16_t base=jp?0xcc82u:0xcc95u;
@@ -225,12 +225,12 @@ bool theron_v1_startup_reference_selected_step(TheronV1SceneColdMappedBus *b,
  unsigned n; uint8_t v;
  uint16_t tail=jp?0xcbcbu:0xcbdeu;
  unsigned off=(uint16_t)(c.pc-tail);
- if(off<=24u) {
+ if(off<=25u) {
   /* This bank-$6A tail follows the projected slot, with the selected
    * gateway frame still at the top of the stack. */
   static const uint8_t code[]={0xa5,0x36,0xc9,0xfe,0xd0,0x04,0xa5,0x37,
       0xc9,0xff,0xf0,0x0c,0x20,0,0x51,0xc9,0x02,0xf0,0x06,
-      0x20,0,0x51,0x80,0xe8,0x60};
+      0x20,0,0x51,0x80,0xe8,0x60,0xa9,0x82};
   unsigned len=off==12u || off==19u?3u:off==24u?1u:2u;
   if(c.sp!=0xf6u || !selected_frame(b,c.sp,0,jp)) return false;
   for(unsigned i=0;i<len;i++) {
@@ -259,6 +259,7 @@ bool theron_v1_startup_reference_selected_step(TheronV1SceneColdMappedBus *b,
   case 22: c.pc=tail; n=4; break;
   case 24:
    c.sp+=2; c.pc=jp?0x4578u:0x457eu; n=7; break;
+  case 25: c.a=0x82; nz(&c,c.a); c.pc+=2; n=2; break;
   default: return false;
   }
   *cpu=c; *cycles=n; return true;

@@ -169,7 +169,7 @@ static bool run(const char *path,const char *md5,bool jp)
  /* The projector returns into a distinct bank-$6A tail. */
  {
   uint16_t tail=jp?0xcbcbu:0xcbdeu;
-  static const unsigned offsets[]={0,2,4,6,8,10,12,15,17,19,22,24};
+  static const unsigned offsets[]={0,2,4,6,8,10,12,15,17,19,22,24,25};
   for(unsigned i=0;i<sizeof offsets/sizeof offsets[0];i++) {
    unsigned off=offsets[i],len=off==12u || off==19u?3u:off==24u?1u:2u;
    for(unsigned k=0;k<len;k++) {
@@ -196,6 +196,12 @@ static bool run(const char *path,const char *md5,bool jp)
     CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
     CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
     CHECK(c.pc==(mode==1?tail+25u:tail+19u));
+    if(mode==1) {
+     CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp) &&
+           c.pc==tail+27u && c.sp==0xf6u && c.a==0x82 &&
+           (c.p&0x82u)==0x80u && cycles==2);
+     CHECK(!theron_v1_startup_reference_selected_pc(c.pc,jp));
+    }
     if(mode==2) {
      CHECK(theron_v1_startup_reference_selected_step(&bus,&c,&cycles,jp));
      CHECK(c.pc==(jp?0x5179u:0x517eu) && c.sp==0xf4 &&

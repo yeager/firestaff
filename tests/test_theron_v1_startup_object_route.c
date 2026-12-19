@@ -23,6 +23,10 @@ static void setup(uint8_t *ram,bool jp)
  w(ram,sp,n+14u,jp?0x4621:0x4627); ram[0x100u|(uint8_t)(sp+n+16u)]=0x69;
  w(ram,sp,n+17u,jp?0x4204:0x4207); w(ram,sp,n+19u,0x403f);
 }
+static bool irq_sample(void *ctx,uint8_t p,TheronV1CpuIrqSample *s)
+{ (void)ctx; *s=(TheronV1CpuIrqSample){p,0,0}; return true; }
+static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
 static bool io_read(void *context,uint32_t physical,uint8_t *value)
 {
  (void)context;
@@ -349,17 +353,36 @@ static bool run(const char *path,const char *md5,bool jp)
  ram[0x1e7]=0x05; ram[0x1e8]=0x12;
  ram[0x3a]=0x40; ram[0x3b]=0x20;
  ram[0xb3]=0x12; ram[0xb4]=0x05; ram[0xb5]=0x12; ram[0xb6]=0x05;
+ Theron_V1_VdcDevice vdc={0}; TheronV1VdcDisplayClock display={0};
+ TheronV1VcePalettePorts vce={0}; TheronV1AdpcmSchedule adpcm={0}; uint8_t control=0;
  h->cpu=(TheronV1ColdCpu){.pc=0xcc3c,.sp=0xe6,.a=0x05,.x=0x24,.y=0x20};
  bool pointer_nested=false,mapper_seen=false,builder_seen=false;
  unsigned alt_steps=0;
  while(h->cpu.pc!=0xcc80u && alt_steps++<2000u) {
+  if(h->cpu.pc==0xcc72u && !b.game.bound) {
+   theron_v1_vdc_device_init(&vdc); theron_v1_vce_palette_init(&vce);
+   C(theron_v1_vdc_display_frame_begin(&display,&vdc));
+   C(theron_v1_adpcm_schedule_init(&adpcm,44100));
+   C(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+   C(theron_v1_host_audio_clock_bind(&audio,&line,&adpcm));
+   h->bound=true; b.stage.stage2.host=h; b.stage.stage2.audio=&audio; b.stage.stage2.bound=true;
+   C(theron_v1_native_game_timed_bind(&b.game,&b.stage.stage2,irq_sample,NULL,0));
+   C(theron_v1_native_scene_reference_read(raw,(size_t)len,md5,&b.game.scene_reference));
+   C(theron_v1_native_scene_tile_lookup_read(raw,(size_t)len,md5,&b.game.scene_lookup));
+   b.game.scene_scan_enabled=true; b.game.scene_reference_enabled=true; b.game.scene_chain_enabled=true;
+  }
   if(h->cpu.pc==(jp?0x5179u:0x517eu) && h->cpu.sp==0xe3u) pointer_nested=true;
   if(h->cpu.pc==(jp?0x44e7u:0x44edu)) mapper_seen=true;
   if(h->cpu.pc==(jp?0x5142u:0x5147u)) builder_seen=true;
+  uint64_t before_master=line.master.elapsed_master;
+  uint16_t before_pc=h->cpu.pc;
+  bool timed=b.startup_scene_active;
   TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
-  if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"alternate jp=%d step=%u pc=%04x sp=%02x result=%d\n",
-    jp,alt_steps,h->cpu.pc,h->cpu.sp,r);
-  C(r==THERON_BOOT_BRIDGE_STEP && b.remaining>0); b.remaining=0;
+  if(r!=THERON_BOOT_BRIDGE_STEP || (!b.remaining && line.master.elapsed_master==before_master))
+   fprintf(stderr,"alternate jp=%d step=%u pc=%04x->%04x sp=%02x result=%d rem=%llu elapsed=%llu->%llu timed=%d->%d\n",
+    jp,alt_steps,before_pc,h->cpu.pc,h->cpu.sp,r,(unsigned long long)b.remaining,
+    (unsigned long long)before_master,(unsigned long long)line.master.elapsed_master,timed,b.startup_scene_active);
+  C(r==THERON_BOOT_BRIDGE_STEP && (b.remaining>0 || (timed && line.master.elapsed_master>before_master))); b.remaining=0;
  }
  C(alt_steps<2000u && pointer_nested && mapper_seen && builder_seen && h->cpu.sp==0xe6u);
  C(h->bus.mpr[3]>=0x68u && h->bus.mpr[3]<=0x87u && !b.startup_slot_builder_active);

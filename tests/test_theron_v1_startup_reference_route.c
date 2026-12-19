@@ -41,6 +41,24 @@ static void run(const char *path,const char *md5,bool jp)
  assert(theron_v1_native_game_timed_enable_scene_scan_prefix(&b.game));
  b.phase=BOOT_LOADED; b.startup_play_far=true; b.startup_far_source.jp=jp;
  b.speed=THERON_CPU_CLOCK_HIGH;
+ /* A timed reference RTS can resume the selected bank-$6A tail.
+  * The public bridge must release the timed owner before the next opcode. */
+ {
+  uint16_t tail=jp?0xcbcbu:0xcbdeu;
+  const uint8_t frame[]={jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+   jp?0x04:0x07,0x42,0x3f,0x40};
+  ram[0x1f5]=(uint8_t)(tail-1u); ram[0x1f6]=(uint8_t)((tail-1u)>>8);
+  memcpy(ram+0x1f7,frame,sizeof frame);
+  b.startup_scene_game=b.game;
+  b.startup_scene_game.scene_phase=36;
+  b.startup_scene_sp=0xf6;
+  b.startup_scene_active=true;
+  h->bus.mpr[6]=0x6a;
+  h->cpu=(TheronV1ColdCpu){.pc=(uint16_t)((jp?0x5034u:0x5039u)+6u),.sp=0xf4};
+  assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  assert(!b.startup_scene_active && !b.startup_scene_game.scene_phase &&
+         h->cpu.pc==tail && h->cpu.sp==0xf6u);
+ }
  /* Full selected-slot JSR has a distinct raw return and outer frame.
   * Execute the public bridge through the real projector and its square. */
  {
@@ -400,8 +418,19 @@ static void run(const char *path,const char *md5,bool jp)
    }
    assert(h->cpu.pc==(branch<2u?0xcc70u:0xcbebu) && h->cpu.sp==0xe6u);
    assert(visits==(branch<2u?2u:0u));
-   if(branch<2u) assert(ram[0x700]==expected_low && ram[0x701]==expected_high);
-   else assert(ram[0x38]==expected_low && ram[0x39]==expected_high);
+   if(branch<2u) {
+    assert(ram[0x700]==expected_low && ram[0x701]==expected_high);
+    ram[0x1e7]=0x12; ram[0x1e8]=0x34;
+    unsigned calls=0;
+    for(unsigned i=0;i<200u && h->cpu.pc!=(jp?0x4578u:0x457eu);i++) {
+     if(h->cpu.pc==(jp?0x44e7u:0x44edu)) ++calls;
+     TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+     if(r==THERON_BOOT_BRIDGE_FRAME) { assert(theron_v1_native_boot_bridge_next_frame(&b)); continue; }
+     assert(r==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(calls==1u && h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xeau);
+    assert(ram[0x600]==0xfe && ram[0x601]==0xff && ram[0x37]==0x12 && ram[0x36]==0x34);
+   } else assert(ram[0x38]==expected_low && ram[0x39]==expected_high);
   } else {
    /* The matching path calls the tile lookup and resumes at
     * $CB14. Stop before the next external drawing JSR. */
