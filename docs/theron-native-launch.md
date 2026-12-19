@@ -1354,3 +1354,9 @@ The focused geometry test uses original US Track 02 bytes with a constructed
 stack matching the observed live frame. The IRQ scroll test also checks the
 original instruction cycle counts in the foreground call sequence. These
 checks do not establish end-to-end dungeon play.
+
+The `theron_v1_native_retry_first` test checks the exhausted-record
+pointer comparison in both regions using original Track 02 instructions.
+The foreground IRQ test follows the nested selected-record calls through
+$5130 in JP and $50FB in US with constructed caller frames. The strict
+movement replay still needs to reach the dungeon movement interval.
