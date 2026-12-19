@@ -63,11 +63,42 @@ static void check_configuration_option_edges(void)
     }
 }
 
+static void check_configuration_option_vertical_edges(void)
+{
+    unsigned row, side, edge;
+    for (row = 0; row < 4U; ++row) for (side = 0; side < 2U; ++side)
+        for (edge = 0; edge < 4U; ++edge) {
+            Nexus_V1_RetailTitleMenuState state;
+            const Nexus_V1_RetailConfigurationOption *option =
+                &nexus_v1_retail_configuration_options[row * 2U + side];
+            int *setting;
+            int y = edge == 0U ? option->y - 1 : edge == 1U ? option->y :
+                    edge == 2U ? option->y + option->height - 1 :
+                                 option->y + option->height;
+            int value = row == 0U || row == 3U ? !side : (int)side;
+            nexus_v1_retail_title_menu_init(&state);
+            state.menu_active = state.configuration_active = 1;
+            state.configuration_row = (Nexus_V1_RetailConfigurationRow)row;
+            switch (row) {
+            case 0: setting = &state.music_enabled; break;
+            case 1: setting = &state.stereo_enabled; break;
+            case 2: setting = &state.easy_level_enabled; break;
+            default: setting = &state.monster_gauge_enabled; break;
+            }
+            *setting = !value;
+            (void)nexus_v1_retail_title_menu_select_configuration_pointer(
+                &state, option->x + option->width / 2, y);
+            check(*setting == ((edge == 1U || edge == 2U) ? value : !value),
+                  "Configuration options use their visible vertical bounds");
+        }
+}
+
 int main(void)
 {
     Nexus_V1_RetailTitleMenuState state;
 
     check_configuration_option_edges();
+    check_configuration_option_vertical_edges();
     nexus_v1_retail_title_menu_init(&state);
     check(state.selection == NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME,
           "retail title menu initializes with New Game selected");

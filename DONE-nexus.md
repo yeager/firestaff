@@ -1008,3 +1008,7 @@ accumulators. The hash-pinned Ymir gameplay frame-0 replay matches all
 71,680 RGB pixels. A diagnostic mid-frame scroll change and invalid row
 coverage are tested separately. Live state ownership and other layers'
 scanline changes remain open.
+
+2026-12-19: Configuration option clicks now use the same two-dimensional
+sprite bounds as the retail renderer. Tests cover each option's horizontal
+and vertical edges. Row selection outside the option sprites remains available.

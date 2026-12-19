@@ -598,15 +598,23 @@ int main(void)
                 ++failures;
             }
             state.nexusState.retail_title_menu.music_enabled = 0;
+            state.nexusState.retail_title_menu.stereo_enabled = 1;
             if (M11_GameView_HandlePointerButton(
                     &state, 185, 83, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
                     M11_GAME_INPUT_REDRAW ||
                 state.nexusState.retail_title_menu.configuration_row !=
                     NEXUS_V1_RETAIL_CONFIGURATION_SOUND ||
                 state.nexusState.retail_title_menu.music_enabled != 0 ||
-                state.nexusState.retail_title_menu.stereo_enabled != 0) {
+                state.nexusState.retail_title_menu.stereo_enabled != 1) {
                 fprintf(stderr,
-                        "FAIL: y=83 selects Sound without changing Music\n");
+                        "FAIL: y=83 selects Sound without changing its value\n");
+                ++failures;
+            }
+            if (M11_GameView_HandlePointerButton(
+                    &state, 185, 95, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                    M11_GAME_INPUT_REDRAW ||
+                state.nexusState.retail_title_menu.stereo_enabled != 0) {
+                fprintf(stderr, "FAIL: clicking the Mono sprite selects Mono\n");
                 ++failures;
             }
             if (M11_GameView_HandlePointerButton(
