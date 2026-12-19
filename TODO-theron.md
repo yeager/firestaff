@@ -3968,3 +3968,10 @@ Strict original JP and US replays reach $CBE1 after the second tile
 lookup and the comparison loop. Continue the matching and mismatching
 slot paths and their projector handoffs. Native dungeon entry, live
 keyboard and mouse movement, and game-driven save and reload remain open.
+
+## 2026-12-19 — continue the regional slot return
+
+Strict original JP and US replays reach $CBCB and $CBDE respectively in
+bank $6A. Continue the selected scene tail and its next source-bound call.
+Interactive dungeon entry, live controls and a game-driven save and reload
+remain unverified.

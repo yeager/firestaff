@@ -1787,3 +1787,11 @@ The $CAE6 path now executes the source-bound sentinel and ground
 comparisons and the second timed mapper call. Strict original JP and US
 replays reach $CBAA. The matching square-call branch has focused
 original-byte coverage and remains a separate continuation.
+
+## Selected slot continuation
+
+The selected slot path clocks the regional tile lookup, comparison loop,
+projector and scene-state transfer with source-qualified caller frames.
+Strict original JP and US replays reach $CBCB and $CBDE in bank $6A
+respectively. These boundaries precede verified interactive dungeon play
+and a game-driven save and reload.

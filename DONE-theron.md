@@ -15778,3 +15778,10 @@ authenticated IMG and SUB. Original ZIP members in Linux memory files
 verify launch, case variants, regional rejection and invalid SUB rejection.
 Launcher scan tests cover the original ZIP fast path and virtual source
 ownership.
+
+## 2026-12-19 — continue slot projection and scene state
+
+The full-slot projector and selected tile lookup now restore their
+authenticated caller frames. The source-bound slot tail handles the scene
+state test and block transfer. Strict original JP and US replays reach
+$CBCB and $CBDE in bank $6A respectively.
