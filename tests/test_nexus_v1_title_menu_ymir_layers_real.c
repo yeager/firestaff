@@ -43,7 +43,8 @@ typedef struct {
 } Capture;
 
 static int check_capture(const char *title_path, const char *dm_path,
-    const char *layers_path, const char *frame_path, const Capture *capture)
+    const char *layers_path, const char *frame_path, const Capture *capture,
+    unsigned pass)
 {
     const size_t pixels = (size_t)NEXUS_FB_W * NEXUS_FB_H;
     const size_t layer_size = 6108936U;
@@ -55,7 +56,8 @@ static int check_capture(const char *title_path, const char *dm_path,
     size_t offset = 8U, x, y, matches = 0, sprite_matches = 0;
     int ok = 0;
 
-    if (!title_path || !dm_path || !layers_path || !frame_path || !capture) return 0;
+    if (!title_path || !dm_path || !layers_path || !frame_path || !capture ||
+        pass > 1U) return 0;
     title.retail_menu_source_size = 112216U;
     title.retail_menu_source_region = NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
     title.retail_menu_source_bytes = read_pinned(title_path, 112216U,
@@ -78,7 +80,9 @@ static int check_capture(const char *title_path, const char *dm_path,
             goto done;
     title.retail_menu_layout_valid = 1;
     nexus_v1_retail_title_menu_init(&menu);
-    menu.menu_active = 1;
+    if (nexus_v1_retail_title_menu_reduce(&menu,
+            NEXUS_V1_RETAIL_TITLE_MENU_INPUT_OPEN, 0) !=
+            NEXUS_V1_RETAIL_TITLE_MENU_RESULT_MENU_OPENED) goto done;
     /* Each capture binds a marker phase without establishing its initial
      * value at the live transition. */
     menu.marker_clock.frame = (uint16_t)capture->marker;
@@ -101,7 +105,8 @@ static int check_capture(const char *title_path, const char *dm_path,
             layer_size - offset < width * 6U) goto done;
         colors = layers + offset;
         priorities = colors + width * 4U;
-        if (le32(layers + offset - 20U) == capture->serial && (layer == 0U || layer == 2U)) {
+        if (le32(layers + offset - 20U) == capture->serial + pass &&
+            (layer == 0U || layer == 2U)) {
             if (seen[row][index]++) goto done;
             for (x = 0; x < width; ++x) {
                 size_t pixel = (size_t)row * width + x;
@@ -139,8 +144,8 @@ done:
     free(title.retail_menu_source_bytes);
     free(title.retail_menu_nbg0_bitmap);
     free(dm); free(layers); free(frame); free(rgba); free(priority);
-    if (ok) printf("PASS: %zu NBG0 and %zu menu sprite pixels match Ymir frame %u\n",
-        matches, sprite_matches, capture->frame_index);
+    if (ok) printf("PASS: %zu NBG0 and %zu menu sprite pixels match Ymir frame %u pass %u\n",
+        matches, sprite_matches, capture->frame_index, capture->serial + pass);
     return ok;
 }
 
@@ -163,7 +168,9 @@ int main(void)
     for (i = 0; i < 2U; ++i) {
         if (!layers[i] && !frames[i]) continue;
         configured = 1;
-        if (!check_capture(title, dm, layers[i], frames[i], &captures[i])) return 1;
+        if (!check_capture(title, dm, layers[i], frames[i], &captures[i], 0U) ||
+            !check_capture(title, dm, layers[i], frames[i], &captures[i], 1U))
+            return 1;
     }
     return configured ? 0 : 77;
 }

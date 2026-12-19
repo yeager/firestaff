@@ -1099,3 +1099,6 @@ FIRESTAFF_NEXUS_YMIR_SYSTEM_MENU_RENDERED to the layer trace and the
 serial-9092 RGBX frame to run this comparison. The row-state receipt
 reports incomplete coverage because it expects one pass per row.
 The layer-output receipt reports complete coverage for both passes.
+The regression checks each pass independently against the pinned RGBX
+reference for both frame 89 and frame 8037. The menu is opened through the
+input reducer before each comparison.
