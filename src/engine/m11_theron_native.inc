@@ -1,6 +1,7 @@
 /* M11 host ownership for the native Theron machine. Included by
  * m11_game_view.c after the palette helper. */
 #include "m11_theron_native.h"
+#include "m11_theron_native_clock.h"
 #include "theron_v1_cd_toc.h"
 #include "theron_v1_native_zip.h"
 #include "theron_v1_native_jp_zip.h"
@@ -29,9 +30,10 @@ typedef struct {
     uint64_t backup_changed_ns, backup_attempt_ns;
     bool backup_exists, backup_ready;
     SDL_AudioStream *stream;
-    uint64_t epoch_ns,deadline_ns,native_frames;
+    M11TheronNativeClock clock;
+    uint64_t deadline_ns,native_frames;
     uint8_t open_bus;
-    bool started,frame_waiting,stopped,debug_game_started;
+    bool frame_waiting,stopped,debug_game_started;
 } M11_TheronNativeOwner;
 
 static bool m11_theron_native_read(void *ctx,uint32_t a,uint8_t *v)
@@ -388,12 +390,13 @@ static void m11_theron_native_debug_stop(const TheronV1NativeFrontend *session)
 bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
 {
     M11_TheronNativeOwner *o=m11_theron_native_owner(v);
-    if (!o || o->stopped || v->pauseReasons || v->graphicsPopupActive) return false;
-    theron_v1_native_frontend_debug_input(o->session,v->debugMovementTraceEnabled);
+    if (!o || o->stopped) return false;
     uint64_t now=SDL_GetTicksNS();
-    if (!o->started) { o->epoch_ns=now; o->started=true; }
+    if (!m11_theron_native_clock_update(&o->clock,now,
+            v->pauseReasons || v->graphicsPopupActive)) return false;
+    theron_v1_native_frontend_debug_input(o->session,v->debugMovementTraceEnabled);
     if (o->frame_waiting) {
-        if (now-o->epoch_ns<o->deadline_ns) return false;
+        if (now-o->clock.epoch_ns<o->deadline_ns) return false;
         if (!theron_v1_native_frontend_next_frame(o->session)) { o->stopped=true; return true; }
         o->frame_waiting=false;
     }
@@ -417,7 +420,7 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
             if (v->debugMovementTraceEnabled && o->native_frames%120u==0) {
                 fprintf(stderr,"firestaff: theron-native-rate frames=%llu master=%llu wall-ns=%llu\n",
                     (unsigned long long)o->native_frames,(unsigned long long)master,
-                    (unsigned long long)(SDL_GetTicksNS()-o->epoch_ns));
+                    (unsigned long long)(SDL_GetTicksNS()-o->clock.epoch_ns));
             }
             o->deadline_ns=(master/THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)+
                 (master%THERON_V1_MASTER_HZ_NUM)*UINT64_C(11000000000)/THERON_V1_MASTER_HZ_NUM;

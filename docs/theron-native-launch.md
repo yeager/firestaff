@@ -1264,3 +1264,7 @@ after the foreground callback at $58EC (US) or $5966 (JP). The
 original-media test follows the scan through its pointer increments and
 return. The next callback and dungeon movement remain unverified in a live
 cold start.
+
+Pausing the native view or opening the graphics popup freezes the host
+deadline clock. Resuming preserves the remaining frame time without
+running accumulated frames in a burst.
