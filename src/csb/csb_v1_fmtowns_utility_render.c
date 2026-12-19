@@ -162,6 +162,21 @@ static void c06_japanese_box(C06_Box box, int width, uint8_t fill_color,
     c06_japanese_fill(inner, fill_color, pixels);
 }
 
+/* F7030 draws the supplied box in the line color, then adds four
+ * inclusive strips around it. F31J presents each source pixel as 2x2. */
+static void c06_japanese_source_box(C06_Box box, int width, uint8_t fill_color,
+                                    uint8_t line_color, uint8_t *pixels)
+{
+    C06_Box outer = {box.left - width, box.right + width,
+                     box.top - width, box.bottom + width};
+    c06_japanese_fill(box, line_color, pixels);
+    if (width <= 0) return;
+    c06_japanese_fill((C06_Box){outer.left, box.left + 1, outer.top, outer.bottom}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){box.right - 1, outer.right, outer.top, outer.bottom}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){outer.left, outer.right, outer.top, box.top + 1}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){outer.left, outer.right, box.bottom - 1, outer.bottom}, fill_color, pixels);
+}
+
 /* F7342/F0952 use 8x16 ANK for single bytes and 16x16 for SJIS pairs.
  * The F31J C06 capture presents each logical pixel as a 2x2 block. */
 static int c06_japanese_text(int x, int y, uint8_t foreground,
@@ -221,7 +236,7 @@ static int c06_japanese_button(C06_Box box, const uint8_t *sjis,
             width += 32;
         } else width += 16;
     }
-    c06_japanese_box(box, 4, C00_BLACK, C02_LIGHT_GRAY, pixels);
+    c06_japanese_source_box(box, 4, C02_LIGHT_GRAY, C00_BLACK, pixels);
     return c06_japanese_text((box.left + box.right + 1 - width) / 2 - 2,
                              box.top + 6, C15_WHITE, C00_BLACK,
                              sjis, byte_count, pixels);

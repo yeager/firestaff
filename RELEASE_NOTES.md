@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB F31J utility-button borders.
+
 - Restore CSB FM Towns D3 front-stair placement.
 
 - Correct CSB FM Towns file-picker dialog and button borders.

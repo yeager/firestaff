@@ -5309,7 +5309,12 @@ int main(void)
                           &utility_handoff, &status, 1, pixels,
                           CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
                           drawn.valid && drawn.pixel_fnv1a != loading_hash &&
-                          pixels[252u * 640u + 160u] == 2u,
+                          pixels[252u * 640u + 160u] == 2u &&
+                          pixels[248u * 640u + 156u] == 2u &&
+                          pixels[248u * 640u + 479u] == 2u &&
+                          pixels[291u * 640u + 156u] == 2u &&
+                          pixels[291u * 640u + 479u] == 2u &&
+                          pixels[254u * 640u + 162u] == 0u,
                       "F31J loading and damaged dialogs render distinct native C06 surfaces");
                 if (pixels) {
                     uint8_t border = pixels[252u * 640u + 160u];

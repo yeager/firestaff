@@ -4764,3 +4764,10 @@ The front-stair geometry now accepts C802–C804 and C815–C817 and selects
 the matching native graphics. Both endian layout variants passed focused
 synthetic checks on trv2. Local CDATA/CJDATA geometry agrees with the
 source. Full original-media rendering remains unverified.
+
+## CSB F31J utility-button borders (2026-12-19)
+
+The Japanese utility buttons use the native F7030 strips, scaled to 2×2
+physical pixels. A synthetic full-raster comparison passed on trv2.
+The updated original-media handoff assertions compiled but were not run
+with original media.
