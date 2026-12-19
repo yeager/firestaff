@@ -24,6 +24,9 @@ static inline bool theron_native_keyboard_motion(int scancode, bool dungeon, uin
     case M11_ACTION_TURN_RIGHT: *bits=(dungeon ? THERON_PAD_II : 0)|THERON_PAD_RIGHT; return true;
     default: break;
     }
+    /* Let the Button I resolver own a rebound Attack before suppressing
+     * old movement aliases. */
+    if (dungeon && action==M11_ACTION_ATTACK) return false;
     /* A keypad alias explicitly bound to another action must not
      * continue to drive its old movement fallback. */
     if (action!=M11_ACTION_COUNT) {

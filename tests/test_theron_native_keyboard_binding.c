@@ -30,11 +30,28 @@ int main(void)
     check(SDL_SCANCODE_L,true,THERON_PAD_RIGHT);
     check(SDL_SCANCODE_RIGHT,true,0);
     M11_Input_SetBinding(M11_ACTION_ATTACK,0,SDL_SCANCODE_KP_8);
-    check(SDL_SCANCODE_KP_8,true,0);
+    check(SDL_SCANCODE_KP_8,false,0);
+    uint8_t rebound=0;
+    assert(theron_native_keyboard_button_i(SDL_SCANCODE_KP_8,true,&rebound));
+    assert(rebound==THERON_PAD_I);
     M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD,0,SDL_SCANCODE_R);
     check(SDL_SCANCODE_R,false,0);
     M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD,0,SDL_SCANCODE_TAB);
     check(SDL_SCANCODE_TAB,false,0);
+    /* A former movement alias can be rebound to Attack. The movement
+     * resolver must leave it for the Button I resolver in both SDL paths. */
+    M11_Input_SetDefaults();
+    M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD,0,SDL_SCANCODE_UNKNOWN);
+    M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD,1,SDL_SCANCODE_UNKNOWN);
+    const SDL_Scancode attacks[]={SDL_SCANCODE_UP,SDL_SCANCODE_W,
+        SDL_SCANCODE_KP_8};
+    for (unsigned i=0;i<sizeof attacks/sizeof attacks[0];++i) {
+        M11_Input_SetBinding(M11_ACTION_ATTACK,0,attacks[i]);
+        check(attacks[i],false,0);
+        uint8_t bits=0;
+        assert(theron_native_keyboard_button_i(attacks[i],true,&bits));
+        assert(bits==THERON_PAD_I);
+    }
     M11_Input_SetDefaults();
     uint8_t button=0;
     assert(theron_native_keyboard_button_i(SDL_SCANCODE_SPACE,true,&button));
