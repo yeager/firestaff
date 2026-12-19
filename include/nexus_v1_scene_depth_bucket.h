@@ -42,6 +42,7 @@ int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
 typedef struct {
     uint32_t node_index, face_index, visibility;
     int generated_grid, flat;
+    unsigned submission_pass;
     int32_t camera_depths[4];
     Nexus_V1_DgnStructure3Face face;
     Nexus_V1_SceneTextureFace texture;
@@ -54,7 +55,8 @@ typedef struct {
 } Nexus_V1_SceneDrawQueue;
 
 /* Initialize caller-owned arrays, then append projected textured faces in
- * source order. The caller supplies the SH-2 depth state and node identity.
+ * source order. Within each bucket the two SH-2 face passes retain source
+ * order. The caller supplies the SH-2 depth state and node identity.
  * The queue retains face and command values across projection workspace reuse.
  * Append failure leaves the queue unchanged. Bucket traversal and submission
  * remain the caller's responsibility. */

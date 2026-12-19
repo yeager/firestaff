@@ -396,10 +396,20 @@ markers 1 and 0 for the far and near rejection branches respectively, as
 observed at `0608ed3c..0608ed50`. The current source queue contains 132
 commands and matches all 132 captured texture, corner and Gouraud values.
 
-Ascending bucket traversal with insertion order within buckets gives 124
-ordered matches by longest common subsequence. This measurement supports
-the ascending order for this capture.
-They do not establish complete scene admission or pixel parity.
+The SH-2 divides each mesh's face count by two using integer division.
+Within each ascending depth bucket, first-pass faces precede second-pass
+faces across nodes. The resulting queue matches all 132 captured packets
+in order, with no bucket inversions. This does not establish complete scene
+admission or pixel parity.
+
+The staging evidence can be checked with
+`scripts/verify_nexus_ymir_scene_submission_order.py` using the extracted
+SH-2 read and write bundles, register snapshots, write trace, WRAM and
+the exported queue. The external archive
+`ymir-scene-submission-order-20261219.tar.gz` has SHA-256
+`cd93b287ba35e271a58f3fc2381ce55cc662feb06a82b363c07109f97dadc035`.
+The 160 staging snapshots include 28 incomplete submissions. The 132
+completed submissions match the source, with zero bucket differences.
 
 Set `FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV` to an external scratch path to
 export the test queue. Run `scripts/compare_nexus_scene_queue_trace.py QUEUE
@@ -442,7 +452,7 @@ caller-bound depth bias and table base. The title test uses the bias at
 Its light vector is read from the captured context at `060968c0`.
 
 For frame 8037, all 132 captured textured commands match the source texture,
-corners and Gouraud table address. The retained queue has 132 commands and 124 ordered
+corners and Gouraud table address. The retained queue has 132 commands and 132 ordered
 matches. The VDP1 comparison reports 69,019 equal nonzero words out of 70,970
 pixels occupied in both buffers, with 710 additional captured pixels and no
 source-only pixels. Differences in raster coverage and ordering remain. The source lighting table

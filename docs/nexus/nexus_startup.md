@@ -2034,9 +2034,13 @@ the authenticated frame-8050 RAM and retail data. All 132 distorted sprites
 match texture source, size, corners, control, draw mode and colour. Their
 eight-byte Gouraud table entries also match when read from captured VRAM.
 The source and captured table addresses differ by 0x1870 in this capture.
-The longest common command subsequence is 124 of 132. All 32 inverted
-command pairs share a depth bucket. No pair crosses bucket boundaries.
-Ordering within buckets, other command types and final composition remain open.
+The earlier single-pass queue matched 124 of 132 in order, with 32 inverted
+pairs inside buckets. The source now submits the first half of each mesh
+before the second half, retaining that order within each bucket.
+The frame-8037 SH-2 staging trace verifies the split and bucket assignment.
+All 132 packets match in order at frame 8037. The frame-8050 test retains
+its earlier ordering floor until that capture is available for verification.
+Other command types and final composition remain open.
 
 Set `FIRESTAFF_NEXUS_MENU_CAPTURE_DIR` to the extracted dumps and
 `FIRESTAFF_NEXUS_MENU_RETAIL_DIR` to the directory containing `LEV00.DGN`

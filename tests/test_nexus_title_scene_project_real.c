@@ -1450,9 +1450,19 @@ int main(int argc, char **argv)
         size_t seen = 0, bucket;
         for (bucket = 0; bucket < queue.bucket_count; ++bucket) {
             int index = queue.heads[bucket], last = -1;
+            unsigned pass = 0;
+            uint32_t node = 0, face = 0;
             while (index != -1) {
-                if (index <= last || (size_t)index >= queue.count ||
-                    queue.faces[index].node_index >= count || ++seen > queue.count) return 40;
+                const Nexus_V1_SceneQueuedFace *entry;
+                if (index < 0 || (size_t)index >= queue.count || ++seen > queue.count) return 40;
+                entry = &queue.faces[index];
+                if (entry->node_index >= count || entry->submission_pass < pass ||
+                    (last >= 0 && entry->submission_pass == pass &&
+                     (entry->node_index < node ||
+                      (entry->node_index == node && entry->face_index <= face)))) return 40;
+                pass = entry->submission_pass;
+                node = entry->node_index;
+                face = entry->face_index;
                 last = index;
                 index = queue.links[index];
             }

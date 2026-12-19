@@ -106,12 +106,26 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
         faces > (size_t)p->face_capacity || vertices > (size_t)p->vertex_capacity ||
         faces > p->projected_face_capacity || vertices > p->projected_vertex_capacity ||
         faces > UINT32_MAX) return 0;
-    /* Validate the entire input and existing bucket links before writing. */
+    /* A later node's first pass can precede an earlier node's second pass,
+     * so linked indices need not be numerically increasing. Validate the
+     * existing chains before changing any of them. */
     for (i = 0; i < q->bucket_count; ++i) {
         if (q->heads[i] == -1) {
             if (q->tails[i] != -1) return 0;
-        } else if (q->heads[i] < 0 || q->tails[i] < q->heads[i] ||
-                   (size_t)q->tails[i] >= q->count || q->links[q->tails[i]] != -1) return 0;
+        } else {
+            int index = q->heads[i], last = -1;
+            size_t steps = 0;
+            unsigned previous_pass = 0;
+            while (index != -1) {
+                if (index < 0 || (size_t)index >= q->count || ++steps > q->count ||
+                    q->faces[index].submission_pass > 1 ||
+                    q->faces[index].submission_pass < previous_pass) return 0;
+                previous_pass = q->faces[index].submission_pass;
+                last = index;
+                index = q->links[index];
+            }
+            if (last != q->tails[i]) return 0;
+        }
     }
     for (pass = 0; pass < 2; ++pass) {
         for (i = 0; i < faces; ++i) {
@@ -133,16 +147,33 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
                 size_t index = q->count++;
                 Nexus_V1_SceneQueuedFace *entry = &q->faces[index];
                 entry->node_index = node_index; entry->face_index = (uint32_t)i;
+                /* DM.BIN 06089eda..06089ee8 divides the mesh face count
+                 * between two projection passes. The first pass of every
+                 * node precedes the second pass within a depth bucket. */
+                entry->submission_pass = i >= faces / 2u;
                 entry->generated_grid = 0;
                 entry->flat = candidates[i].path == NEXUS_V1_FACE_FLAT;
                 entry->face = p->faces[i]; entry->texture = candidates[i].texture;
                 entry->visibility = p->flags[i];
                 for (j = 0; j < 4; ++j)
                     entry->camera_depths[j] = p->camera[p->faces[i].vertex_indexes[j]].z;
-                /* Validated tail indices and monotonically increasing IDs
-                 * establish the append preconditions. */
-                nexus_v1_scene_bucket_append(q->heads, q->tails, q->bucket_count,
-                    q->links, q->capacity, bucket, (uint32_t)index);
+                q->links[index] = -1;
+                if (!entry->submission_pass && q->tails[bucket] >= 0 &&
+                    q->faces[q->tails[bucket]].submission_pass) {
+                    int current = q->heads[bucket], previous = -1;
+                    while (current >= 0 && !q->faces[current].submission_pass) {
+                        previous = current;
+                        current = q->links[current];
+                    }
+                    q->links[index] = (int16_t)current;
+                    if (previous < 0) q->heads[bucket] = (int16_t)index;
+                    else q->links[previous] = (int16_t)index;
+                } else {
+                    /* Existing tails were validated and all new indices
+                     * exceed every previously allocated index. */
+                    nexus_v1_scene_bucket_append(q->heads, q->tails, q->bucket_count,
+                        q->links, q->capacity, bucket, (uint32_t)index);
+                }
             }
         }
     }

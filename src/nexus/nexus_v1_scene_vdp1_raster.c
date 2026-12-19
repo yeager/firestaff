@@ -343,11 +343,13 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
             Nexus_V1_SceneVdp1RasterState draw_state = *state;
             Nexus_V1_SceneVdp1PacketState draw_packet = *packet;
             Nexus_V1_SceneVdp1RasterReceipt rr;
-            if (index <= last || (size_t)index >= q->count || result.commands >= q->count)
+            if (index < 0 || (size_t)index >= q->count || result.commands >= q->count)
                 return 0;
             if (visited[(unsigned)index / 8u] & (1u << ((unsigned)index & 7u))) return 0;
             visited[(unsigned)index / 8u] |= (uint8_t)(1u << ((unsigned)index & 7u));
             entry = &q->faces[index];
+            if (entry->submission_pass > 1 ||
+                (last >= 0 && entry->submission_pass < q->faces[last].submission_pass)) return 0;
             face = &entry->face;
             if (!entry->flat && (entry->node_index == ground_node || entry->generated_grid)) {
                 candidate.path = NEXUS_V1_FACE_TEXTURED;

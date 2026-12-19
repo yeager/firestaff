@@ -169,6 +169,7 @@ def main():
         if trace:
             result = subprocess.run([sys.executable, "-B", str(comparison), queue, trace,
                                      "--frame", "8037", "--require-matches", "132",
+                                     "--require-ordered", "132", "--require-bucket-order",
                                      "--require-shading", "132", "--require-packet", "132"],
                                     check=False)
             if result.returncode:
