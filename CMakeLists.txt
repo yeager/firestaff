@@ -75001,6 +75001,9 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_24h_readiness_tool COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_24h_readiness.py")
     set_tests_properties(theron_24h_readiness_tool PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_native_replay_receipt COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_replay_receipt.py")
+    set_tests_properties(theron_native_replay_receipt PROPERTIES LABELS "theron;tooling")
     add_test(NAME theron_v1_scene_live_pose_trace COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_live_pose_trace.py")
     set_tests_properties(theron_v1_scene_live_pose_trace PROPERTIES

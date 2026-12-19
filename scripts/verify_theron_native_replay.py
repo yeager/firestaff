@@ -43,11 +43,24 @@ def replay_receipt(log):
 
 
 def valid_receipt(receipt, mode):
+    probe = receipt.get("probe", {})
     replay = receipt.get("replay", {})
-    required = int(replay.get("required", "0"), 16)
-    observed = int(replay.get("observed", "0"), 16)
-    if (not receipt.get("probe") or not replay.get("reads") or replay.get("mismatches")
-            or not required or observed & required != required):
+    if not isinstance(probe, dict) or not isinstance(replay, dict):
+        return False
+    try:
+        required = int(replay.get("required", "0"), 16)
+        observed = int(replay.get("observed", "0"), 16)
+    except (TypeError, ValueError):
+        return False
+    # FRAME is the native frontend result at the requested stopping frame.
+    minimum_frame = 4490 if mode == "replay" else 4500
+    if (mode not in ("control", "move", "replay")
+            or probe.get("result") != 1 or not isinstance(probe.get("frames"), int)
+            or probe["frames"] < minimum_frame
+            or not isinstance(replay.get("reads"), int) or replay["reads"] <= 0
+            or replay.get("mismatches") != 0
+            or not 0 < required <= 0xffffffff or not 0 <= observed <= 0xffffffff
+            or observed & required != required):
         return False
     return mode == "replay" or receipt.get("motion") == {"mode": mode, "matched": True}
 
