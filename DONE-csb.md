@@ -12,8 +12,9 @@ position and colors. Original-dialog image comparison remains open.
 
 The focused A31M handoff passed 439 checks with no failures. Atari passed
 5,476 checks, with 11 failures and 4 skips in the wider original-media run.
-The focused F0352 and Amiga potion checks passed. F31E/J results and remaining
-original-media failures are tracked separately below. These checks do not
+The focused F0352 and Amiga potion checks passed. F31E reported 12 failures
+and F31J reported 2 in the original-media runs. Both new F31E food checks pass,
+and the remaining 12 failures match the earlier baseline. These checks do not
 establish complete interactive parity.
 
 ## CSB Atari ST palette expansion (2026-12-19)
