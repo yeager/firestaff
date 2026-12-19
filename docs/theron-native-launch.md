@@ -1388,8 +1388,11 @@ Turning debugging off clears the history.
 The pointer fallback test covers clicks outside the supported cursor region,
 held-button re-entry, short clicks, focus changes and button chords.
 The selected display and toggle tests also cover the alternate regional
-caller frames. Full in-game mouse behavior remains subject to live gameplay
-verification.
+caller frames. The selected-delay regression follows the original JP and US
+descriptor, drawing call, coordinate restoration and next row. It checks
+that a damaged outer caller frame is rejected. The world-choice regression
+covers the saved X/Y bytes above the original choice caller. Full in-game
+mouse behavior remains subject to live gameplay verification.
 
 The native presenter preserves the exact 8-bit RGB components produced by
 VCE scanout when installing the indexed palette. The
