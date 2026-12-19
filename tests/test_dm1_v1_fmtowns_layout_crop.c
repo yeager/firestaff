@@ -85,6 +85,21 @@ int main(void)
     CHECK(crop.source_x == 0 && crop.source_y == 0 && crop.destination_x == 0 &&
           crop.destination_y == 66 && crop.width == 224 && crop.height == 70);
     CHECK(!dm1_v1_fmtowns_layout_resolve_crop(718, 20, 39, &crop));
+    /* F20 GRAPHICS.DAT native C063/C064 dimensions and COORD.C G3021
+     * anchors. The center graphic is 89 pixels wide, not PC34's 96. */
+    CHECK(dm1_v1_fmtowns_layout_resolve_crop(862, 80, 5, &crop));
+    CHECK(crop.destination_x == 0 && crop.destination_y == 19 &&
+          crop.width == 80 && crop.height == 5);
+    CHECK(dm1_v1_fmtowns_layout_resolve_crop(863, 89, 5, &crop));
+    CHECK(crop.destination_x == 67 && crop.destination_y == 19 &&
+          crop.width == 89 && crop.height == 5);
+    CHECK(dm1_v1_fmtowns_layout_resolve_crop(864, 80, 5, &crop));
+    CHECK(crop.destination_x == 144 && crop.destination_y == 19 &&
+          crop.width == 80 && crop.height == 5);
+    CHECK(dm1_v1_fmtowns_layout_resolve_crop(868, 16, 4, &crop));
+    CHECK(crop.destination_x == 0 && crop.destination_y == 0 &&
+          crop.width == 16 && crop.height == 4);
+    CHECK(!dm1_v1_fmtowns_layout_resolve_crop(871, 80, 5, &crop));
     CHECK(!dm1_v1_fmtowns_layout_resolve_crop(705, 0, 39, &crop));
     if (failures) return 1;
     puts("PASS: F20's thirteen source aliases, full-native mirror before crop, C10 and bounded writes");

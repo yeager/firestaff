@@ -66815,6 +66815,30 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
             !m11_sample_viewport_cell(state, routes[i].relForward,
                                       routes[i].relSide, &cell) ||
             !m11_dm1_f0112_has_open_pit_above(state, &cell)) continue;
+        if (m11_is_dm1_fmtowns(state)) {
+            const M11_AssetSlot *slot = M11_AssetLoader_Load(
+                (M11_AssetLoader *)&state->assetLoader, routes[i].graphic);
+            DM1_V1_FmtownsLayoutCrop crop;
+            /* F20 F0112 uses C862..C870 and F0635/F0132 with the
+             * native bitmap dimensions, rather than PC34 zone sizes. */
+            if (!slot || !slot->loaded || !slot->pixels ||
+                !dm1_v1_fmtowns_layout_resolve_crop(routes[i].zone,
+                    (int)slot->width, (int)slot->height, &crop)) return;
+            for (int y = 0; y < crop.height; ++y) {
+                int fy = M11_VIEWPORT_Y + crop.destination_y + y;
+                for (int x = 0; x < crop.width; ++x) {
+                    int fx = M11_VIEWPORT_X + crop.destination_x + x;
+                    int sx = crop.source_x + x;
+                    unsigned char pixel;
+                    if (routes[i].flip) sx = (int)slot->width - 1 - sx;
+                    if (fx < 0 || fx >= fbW || fy < 0 || fy >= fbH) continue;
+                    pixel = slot->pixels[(crop.source_y + y) * slot->width + sx];
+                    if (pixel != DM1_V1_CEILING_PIT_TRANSPARENT_PC34)
+                        framebuffer[fy * fbW + fx] = pixel;
+                }
+            }
+            return;
+        }
         rect = dm1_v1_ceiling_pit_viewport_rect_for_profile_pc34(
             DM1_V1_CEILING_PIT_PROFILE_PC34, routes[i].graphic,
             routes[i].zone, routes[i].flip);

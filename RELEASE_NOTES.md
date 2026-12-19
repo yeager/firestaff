@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Use native FM Towns ceiling-pit dimensions and anchors.
+- Match SKProject HUD number padding and report missing coin tables.
+
 - Preserve CSB F31J message pixels until the explicit game-loop expiry step.
 
 - Preserve the CSB message expiration sentinel at time wraparound.

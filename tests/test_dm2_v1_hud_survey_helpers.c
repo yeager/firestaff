@@ -105,15 +105,15 @@ static void test_show_attack_result(void)
                     receipt.damage.damage_icon.cls2 == 2u &&
                     receipt.damage.damage_icon.entry == 3u &&
                     receipt.damage.damage_icon.button_id == 0xb3u &&
-                    strcmp(receipt.damage.damage_text, "047") == 0,
+                    strcmp(receipt.damage.damage_text, "47") == 0,
                 "SHOW_ATTACK_RESULT routes through player-damage HUD receipt");
 
     expect_true(dm2_v1_DM2_SHOW_ATTACK_RESULT(3u, 1000u, &receipt) == 1,
                 "DM2_SHOW_ATTACK_RESULT exposes SKULLWIN alias");
     expect_true(receipt.damage.damage_value == 1000u &&
-                    strcmp(receipt.damage.damage_text, "999") == 0 &&
+                    strcmp(receipt.damage.damage_text, "1000") == 0 &&
                     strcmp(receipt.symbol, "DM2_SHOW_ATTACK_RESULT") == 0,
-                "DM2_SHOW_ATTACK_RESULT preserves value and clamps visible text");
+                "DM2_SHOW_ATTACK_RESULT preserves the displayed value");
 
     expect_true(dm2_v1_SHOW_ATTACK_RESULT(4u, 12u, &receipt) == 0,
                 "SHOW_ATTACK_RESULT blocks invalid champion index");

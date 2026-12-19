@@ -21,6 +21,14 @@ static const DM1_FmtownsLayoutRecord g_zone_records_700_717[18] = {
     {12, 4,   0,  0}, {11, 4,  12, 28}, {12, 4, -12, 28}
 };
 
+/* COORD.C G3021 (F20), C862..C870. These are native bitmap anchors
+ * in the viewport, resolved with the bitmap dimensions by F0635. */
+static const DM1_FmtownsLayoutRecord g_ceiling_zones_862_870[9] = {
+    {11,4,0,19}, {15,4,0,19}, {12,4,0,19},
+    {11,4,0,8},  {15,4,0,8},  {12,4,0,8},
+    {11,4,0,0},  {15,4,0,0},  {12,4,0,0}
+};
+
 int dm1_v1_fmtowns_wall_panel_route(unsigned int pc34_graphic_index,
                                    int flip_walls,
                                    DM1_V1_FmtownsWallPanelRoute *out_route)
@@ -116,10 +124,13 @@ int dm1_v1_fmtowns_layout_resolve_crop(unsigned int zone_index,
     int clipped_height;
 
     if (out_crop) memset(out_crop, 0, sizeof(*out_crop));
-    if (!out_crop || zone_index < 700u || zone_index > 717u ||
+    if (!out_crop ||
+        !((zone_index >= 700u && zone_index <= 717u) ||
+          (zone_index >= 862u && zone_index <= 870u)) ||
         bitmap_width <= 0 || bitmap_height <= 0 ||
         bitmap_width > UINT16_MAX || bitmap_height > UINT16_MAX) return 0;
-    record = &g_zone_records_700_717[zone_index - 700u];
+    record = zone_index >= 862u ? &g_ceiling_zones_862_870[zone_index - 862u]
+                                : &g_zone_records_700_717[zone_index - 700u];
     if (record->type >= 10u) {
         mode = (int)record->type - 10;
     } else if (record->type == 1u) {

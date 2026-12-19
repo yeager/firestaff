@@ -1773,3 +1773,8 @@ bits after consuming an item. The DOS food and charged-water mouth routes
 now set `0x3800` in the hero flag before copying the snapshot. The existing
 original-media New Game test checks the flags after both routes. It does not
 verify the source consumption sound or complete HUD frame timing.
+
+## HUD number formatting, 2026-12-19
+
+SKProject uses space-padded current/max fields and unpadded result text.
+Focused tests cover both widths, result values and missing coin tables.
