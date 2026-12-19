@@ -1,5 +1,6 @@
 #include "nexus_v1_title.h"
 #include "nexus_v1_iso_reader.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -247,10 +248,16 @@ int main(void)
         {
             const char *capture = getenv("FIRESTAFF_NEXUS_YMIR_MAPD_COMPOSITION_DIR");
             if (capture && *capture) {
-                size_t vram_size = 0, cram_size = 0;
+                size_t vram_size = 0, cram_size = 0, registers_size = 0;
                 unsigned char *reference_vram = read_file(capture,
                     "mapd-frame891-current-vdp2-vram.bin", &vram_size);
                 unsigned char *reference_cram = read_file(capture, "vdp2-cram.bin", &cram_size);
+                unsigned char *registers = read_file(capture, "vdp2-registers.bin", &registers_size);
+                Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
+                Nexus_Framebuffer *frame = malloc(sizeof(*frame));
+                Nexus_V1_Vdp2SceneInput input = {0};
+                Nexus_V1_Vdp2Nbg1CapturePlaneReceipt receipt;
+                int matches = 0;
                 check(reference_vram && reference_cram && vram_size == sizeof(vram) &&
                       cram_size == sizeof(cram) &&
                       nexus_v1_dgn_bytes_match_canonical_md5(reference_vram,
@@ -263,6 +270,33 @@ int main(void)
                               NEXUS_V1_TITLE_MAP_CELL_BYTES) &&
                       !memcmp(cram + 0x400U, reference_cram + 0x400U, 32U),
                       "MAPD transfer matches the pinned Ymir VRAM and CRAM spans");
+                if (reference_vram && reference_cram && registers && plane && frame &&
+                    vram_size == sizeof(vram) && cram_size == sizeof(cram) &&
+                    registers_size == 512U &&
+                    nexus_v1_dgn_bytes_match_canonical_md5(registers, 512,
+                        "7b00dc049b106de6b5fc24edf8532b58")) {
+                    size_t x, y;
+                    input.vram = reference_vram; input.vram_size = vram_size;
+                    input.cram = reference_cram; input.cram_size = cram_size;
+                    input.registers = registers; input.registers_size = registers_size;
+                    input.display_state_verified = 1;
+                    if (nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt)) {
+                        nexus_fb_init(frame);
+                        nexus_render_title(&title, frame, 0);
+                        matches = 1;
+                        for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+                            size_t p = y * NEXUS_FB_W + x;
+                            unsigned index = frame->color_buffer[p];
+                            uint32_t expected = index ? plane->rgba_buffer[p] : UINT32_C(0xff000000);
+                            if (index != plane->index_buffer[p] ||
+                                frame->palette[index] != expected) matches = 0;
+                        }
+                    }
+                }
+                check(matches, "standalone N map matches the captured unscrolled NBG1 source");
+                free(frame);
+                free(plane);
+                free(registers);
                 free(reference_vram);
                 free(reference_cram);
             }

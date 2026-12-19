@@ -1122,3 +1122,7 @@ establish layer placement or the display timing.
 The standalone indexed title uses black for transparent NBG1 dots. The
 original CRAM word remains available in the decoded palette for composition
 with other layers. Nonzero dots use the VDP2 RGB555 channel expansion.
+The optional frame 891 test compares all 71,680 standalone N-map indices
+and colors with the native VDP2 tile decoder using the pinned Ymir memory
+and registers. This verifies the unscrolled source plane. Per-line priority
+and final scene composition remain separate.
