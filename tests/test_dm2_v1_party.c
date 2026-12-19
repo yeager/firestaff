@@ -69,6 +69,13 @@ int main(void) {
     assert(ml > 0);
     assert(ml % 10 == 0);
 
+    /* A strength aura contributes a bounded random bonus to get_max_load. */
+    hero.ench_aura = 3; /* strength: aura type - 2 */
+    hero.ench_power = 100;
+    int16_t ml_aura_low = dm2_v1_hero_get_max_load_raw(&hero, 0);
+    int16_t ml_aura_high = dm2_v1_hero_get_max_load_raw(&hero, 39);
+    assert(ml_aura_high > ml_aura_low);
+
     /* 2c1d_0e23: stamina cost from weight */
     assert(dm2_v1_hero_2c1d_0e23(0) == 1);
     assert(dm2_v1_hero_2c1d_0e23(4) == 2);

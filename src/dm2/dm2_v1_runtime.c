@@ -29752,6 +29752,11 @@ static int dm2_runtime_attack_creature_at(
     request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     {
         int16_t rand16_ability = 0;
+        int16_t rand16_strength = 0;
+        int16_t rand7_1;
+        int16_t max_load;
+        int16_t rand7_2;
+        int16_t rand7_3;
         if (hero->ench_power != 0 && hero->ench_aura == 4) {
             int16_t power = hero->ench_power > 100
                 ? 100 : hero->ench_power;
@@ -29762,12 +29767,27 @@ static int dm2_runtime_attack_creature_at(
                 rand16_ability = (int16_t)dm2_v1_drops_rand16(
                     &rt->session_rng, (uint16_t)range);
         }
+        rand7_1 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+        /* c_hero.cpp::DM2_USE_DEXTERITY_ATTRIBUTE calls get_max_load
+         * after the first low-three-bit roll. get_max_load calls adjusted
+         * strength and therefore consumes a bounded draw only for an active
+         * strength aura. */
+        if (hero->ench_power != 0 && hero->ench_aura == 3) {
+            int16_t power = hero->ench_power > 100
+                ? 100 : hero->ench_power;
+            int32_t range =
+                ((int32_t)power *
+                 hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR] >> 7) + 1;
+            if (range > 0 && range <= UINT16_MAX)
+                rand16_strength = (int16_t)dm2_v1_drops_rand16(
+                    &rt->session_rng, (uint16_t)range);
+        }
+        max_load = dm2_v1_hero_get_max_load_raw(hero, rand16_strength);
+        rand7_2 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+        rand7_3 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
         request.hero_dexterity = dm2_v1_hero_use_dexterity_attribute_raw(
-            hero, hero->weight, dm2_v1_hero_get_max_load_raw(hero, 0),
-            rt->source_sleeping, rand16_ability,
-            (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u),
-            (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u),
-            (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u));
+            hero, hero->weight, max_load, rt->source_sleeping,
+            rand16_ability, rand7_1, rand7_2, rand7_3);
     }
     request.hero_strength = hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR];
     g_dm2_last_wield_attack.hero_dexterity = request.hero_dexterity;
