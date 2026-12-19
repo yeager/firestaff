@@ -77311,6 +77311,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             $<TARGET_FILE:nexus_magic_composer_probe>)
     set_tests_properties(nexus_magic_composer_capture PROPERTIES
         LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_magic_undo_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_undo_capture.py
+            $<TARGET_FILE:nexus_magic_composer_probe>)
+    set_tests_properties(nexus_magic_undo_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_test(NAME nexus_cold_game_dash
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_dash.py
