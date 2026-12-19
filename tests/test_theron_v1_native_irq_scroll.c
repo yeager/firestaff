@@ -1243,6 +1243,28 @@ static void check_selector11(FILE *f)
         assert(cycles);
     }
     assert(cpu.pc==0x56ce && steps<20000);
+    steps=0;
+    while(cpu.pc!=0x5599 && steps++<2000000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 row caller failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x5599 && steps<2000000);
+    steps=0;
+    while(cpu.pc!=0x55ad && steps++<2000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 row service failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x55ad && steps<2000);
     /* The next pointer helper is a separate source boundary. */
     free(cd);
 }

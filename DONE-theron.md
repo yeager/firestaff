@@ -15268,3 +15268,7 @@ The PSG follows the reference DDA and noise control-bit behavior.
 The selector-11 original-media test now executes the geometry, row fill,
 plane composition and row return through $56CE. It also checks rejection
 of corrupted or ambiguous selector signatures.
+
+The selector-11 source test also follows the foreground row return into
+the nested row service through $55AD. Live dungeon movement remains
+unverified.

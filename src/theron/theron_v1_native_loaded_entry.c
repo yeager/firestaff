@@ -4165,6 +4165,11 @@ static TheronV1LoadedEntryResult loaded_item_scale(TheronV1SceneColdMappedBus *b
                 dir_frame(b,cpu->sp,12,jp ? 0x58d4 : 0x585a) &&
                 dir_frame(b,cpu->sp,16,jp ? 0x575a : 0x56e0) &&
                 loaded_loop_outer(b,cpu->sp,20,jp ? 0x5729 : 0x56af));
+        } else if (alternate && dir_frame(b,cpu->sp,2,jp ? 0x55ac : 0x5532) &&
+            dir_frame(b,cpu->sp,4,jp ? 0x559a : 0x5520) &&
+            dir_frame(b,cpu->sp,6,jp ? 0x555b : 0x54e1) &&
+            loaded_item_11_service_frame(b,cpu->sp,8u,jp)) {
+            /* The selector's row service called the scale helper. */
         } else if (alternate) {
             CHECK(dir_frame(b,cpu->sp,2,jp ? 0x55ac : 0x5532) &&
                 dir_frame(b,cpu->sp,4,jp ? 0x559a : 0x5520) &&
@@ -6263,7 +6268,10 @@ static TheronV1LoadedEntryResult loaded_item_row_branch(TheronV1SceneColdMappedB
     uint16_t branch=jp ? 0x56ce : 0x5654;
     if ((cpu->pc!=branch && cpu->pc!=branch+2u) ||
         !dir_frame(b,cpu->sp,0,jp ? 0x5598 : 0x551e)) return THERON_LOADED_ENTRY_INVALID;
-    if (regional) {
+    if (regional && dir_frame(b,cpu->sp,2,jp ? 0x555b : 0x54e1) &&
+        loaded_item_11_service_frame(b,cpu->sp,4u,jp)) {
+        /* Foreground row loop, with the live selector caller. */
+    } else if (regional) {
         if (!dir_frame(b,cpu->sp,2,jp ? 0x555b : 0x54e1) ||
             !dir_frame(b,cpu->sp,4,jp ? 0x58f1 : 0x5877) ||
             !dir_frame(b,cpu->sp,8,jp ? 0x585d : 0x57e3) ||
@@ -6314,7 +6322,10 @@ static TheronV1LoadedEntryResult loaded_item_caller(TheronV1SceneColdMappedBus *
     unsigned depth=inner ? 2u : 0u;
     if (inner && !dir_frame(b,cpu->sp,0,(uint16_t)(base+1u)))
         return THERON_LOADED_ENTRY_INVALID;
-    if (regional) {
+    if (regional && dir_frame(b,cpu->sp,depth,jp ? 0x555b : 0x54e1) &&
+        loaded_item_11_service_frame(b,cpu->sp,depth+2u,jp)) {
+        /* Resume the foreground selector's row caller. */
+    } else if (regional) {
         if (!dir_frame(b,cpu->sp,depth,jp ? 0x555b : 0x54e1) ||
             !dir_frame(b,cpu->sp,depth+2u,jp ? 0x58f1 : 0x5877) ||
             !dir_frame(b,cpu->sp,depth+6u,jp ? 0x585d : 0x57e3) ||
@@ -6390,7 +6401,10 @@ static TheronV1LoadedEntryResult loaded_item_row_service(TheronV1SceneColdMapped
     if (!dir_frame(b,cpu->sp,0,jp ? 0x55ac : 0x5532) ||
         !dir_frame(b,cpu->sp,2,jp ? 0x559a : 0x5520))
         return THERON_LOADED_ENTRY_INVALID;
-    if (regional) {
+    if (regional && dir_frame(b,cpu->sp,4,jp ? 0x555b : 0x54e1) &&
+        loaded_item_11_service_frame(b,cpu->sp,6u,jp)) {
+        /* Foreground selector row service. */
+    } else if (regional) {
         if (!dir_frame(b,cpu->sp,4,jp ? 0x555b : 0x54e1) ||
             !dir_frame(b,cpu->sp,6,jp ? 0x58f1 : 0x5877) ||
             !dir_frame(b,cpu->sp,10,jp ? 0x585d : 0x57e3) ||

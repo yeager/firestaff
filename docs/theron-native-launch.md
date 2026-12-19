@@ -1232,3 +1232,7 @@ for DDA and noise, including DDA with channel-enable clear.
 The selector-11 source test exercises the regional geometry and row return
 through $56CE on JP code. The native live replay remains the authority for
 later boundaries.
+
+The selector-11 foreground row service retains its source caller through
+the scale helper and row return. The original-media test reaches $55AD on
+the JP path. Live dungeon movement remains unverified.
