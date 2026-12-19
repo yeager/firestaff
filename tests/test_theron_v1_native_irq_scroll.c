@@ -1552,6 +1552,77 @@ static void check_post11_us(FILE *f)
     free(cd);
 }
 
+/* The source terminator saves A across the graphics and input-wait calls.
+ * Test the real regional code with a controlled outer stage frame. */
+static void check_list_terminator(FILE *f,bool jp)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned bank80=(0x80-0x68)*8192;
+    const struct { unsigned addr,len; } ranges[]={
+        {jp ? 0x5a8c : 0x5a0a,9},
+        {jp ? 0x5ca7 : 0x5c25,15},
+        {jp ? 0x5d32 : 0x5cb0,15}
+    };
+    for(unsigned j=0;j<sizeof ranges/sizeof ranges[0];j++) {
+        unsigned u=jp ? 1226u*2048u+326u+ranges[j].addr-0x5946u :
+            0x260000u+ranges[j].addr;
+        for(unsigned k=0;k<ranges[j].len;k++,u++) {
+            assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+            assert(fread(cd+bank80+ranges[j].addr-0x4000u+k,1,1,f)==1);
+        }
+    }
+    const uint8_t root[]={0x20,jp ? 0x29 : 0xaf,jp ? 0x57 : 0x56,0x4c,0xf5,0x40};
+    memcpy(cd+bank80+0x313,root,sizeof root);
+    uint8_t ports[4]={0};
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,selector11_vdc_read,selector11_vdc_write,ports};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    const uint8_t stack[]={jp ? 0x8a : 0x10,jp ? 0x57 : 0x57,0,0,0,0,
+        0x15,0x43,0xbc,0x42,0x9c,0x42,0x60,0x4d};
+    uint8_t frame[sizeof stack]; memcpy(frame,stack,sizeof frame);
+    if (!jp) { frame[0]=0x10; frame[1]=0x57; }
+    memcpy(ram+0x1f2,frame,sizeof frame);
+    uint16_t base=jp ? 0x5a8c : 0x5a0a;
+    TheronV1ColdCpu cpu={.pc=base,.sp=0xf1,.a=0x9a};
+    unsigned n=0;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(n==3 && cpu.pc==base+1 && cpu.sp==0xf0 && ram[0x1f1]==0x9a);
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(n==7 && cpu.pc==(jp ? 0x5ca7 : 0x5c25) && cpu.sp==0xee);
+    for(unsigned k=0;k<4;k++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x53e8 : 0x536e) && n==7);
+    assert(ram[0x1ed]==(jp ? 0xb5 : 0x33) && ram[0x1ee]==0x5c);
+    /* Resume the terminator after the graphics call has returned. */
+    cpu.pc=(uint16_t)(base+4u); cpu.sp=0xf0;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(n==7 && cpu.pc==(jp ? 0x5d32 : 0x5cb0));
+    for(unsigned k=0;k<4;k++) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&n);
+        if(r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"term wait failed %04x sp %02x p %02x stack ",pc,cpu.sp,cpu.p);
+            for(unsigned z=1;z<=16;z++) fprintf(stderr,"%02x ",ram[0x100u+(uint8_t)(cpu.sp+z)]);
+            fputc('\n',stderr);
+        }
+        assert(r==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==0xe063 && n==7);
+    cpu.pc=(uint16_t)(base+7u); cpu.sp=0xf0;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(n==4 && cpu.a==0x9a && cpu.sp==0xf1);
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(n==7 && cpu.pc==(jp ? 0x578b : 0x5711) && cpu.sp==0xf3);
+    /* A crossed outer frame must be rejected before the first push. */
+    ram[0x1f2]^=1; cpu=(TheronV1ColdCpu){.pc=base,.sp=0xf1,.a=0x9a};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)!=THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==base && cpu.sp==0xf1);
+    free(cd);
+}
+
 static void check_track_identity(const char *path,const char *md5)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -1567,6 +1638,7 @@ static void check(const char *path,unsigned sector)
     check_track_identity(path,sector==0x4d0 ? THERON_TRACK02_MD5_JP_BIN :
         THERON_TRACK02_MD5_US_BIN);
     FILE *f=fopen(path,"rb"); assert(f);
+    check_list_terminator(f,sector==0x4d0);
     check_stage_tails(f,sector==0x4d0);
     check_stage_34e1(f,sector==0x4d0);
     check_stage_3516(f,sector==0x4d0);
