@@ -1857,12 +1857,6 @@ int dm2_v1_runtime_get_active_moneybox(uint16_t *out_object_id,
 /* Read the eye-held chest's first eight linked objects without mutation. */
 int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
                                       uint16_t out_items[8]);
-/* Preserve the selected DB9 owner independently of the cursor hand. This
- * read-only selection does not detach or mutate its linked contents. */
-int dm2_v1_runtime_select_chest(uint16_t object_id);
-int dm2_v1_runtime_get_selected_chest(uint16_t *out_object_id,
-                                       uint16_t out_items[8]);
-void dm2_v1_runtime_clear_selected_chest(void);
 /* Resolve SKProject LOAD_MISCITEM, GET_ITEM_ORDER_IN_CONTAINER, and
  * COUNT_BY_COIN_TYPES for that active moneybox. Arrays contain ten source
  * denomination rows; coin_order uses -1 for source slots with no currency. */

@@ -85,16 +85,6 @@ int main(void)
         dm2_v1_runtime_get_eye_held_chest_icon_source(1, &icon)) goto done;
     if (dm2_v1_runtime_set_leader_hand_object(0x2401u) != 0 ||
         dm2_v1_runtime_get_eye_held_chest(&held, slots)) goto done;
-    if (dm2_v1_runtime_select_chest(0x2401u)) goto done;
-    if (dm2_v1_runtime_set_leader_hand_object(0x2400u) != 0 ||
-        !dm2_v1_runtime_select_chest(0x2400u) ||
-        !dm2_v1_runtime_get_selected_chest(&held, slots) ||
-        held != 0x2400u || slots[0] != 0x1400u) goto done;
-    if (dm2_v1_runtime_set_leader_hand_object(0x1400u) != 0 ||
-        !dm2_v1_runtime_get_selected_chest(&held, slots) ||
-        held != 0x2400u || slots[0] != 0x1400u) goto done;
-    dm2_v1_runtime_clear_selected_chest();
-    if (dm2_v1_runtime_get_selected_chest(&held, slots)) goto done;
     if (!dm2_v1_runtime_click_inventory_eye()) goto done;
     {
         int hero = dm2_v1_runtime_get_inventory_eye_champion_index();

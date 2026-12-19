@@ -225,8 +225,6 @@ struct DM2_V1_RuntimeState {
     int dungeon_level;
     int view_dir;
     uint32_t leader_hand_object;
-    uint16_t selected_chest_object;
-    uint8_t selected_chest_valid;
     uint32_t champion_inventory_objects[4][30];
     int session_snapshot_valid;
     DM2_V1_SessionState session_snapshot;
@@ -5249,8 +5247,6 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
     g_dm2_runtime.time_of_day_minutes = DM2_TIME_UNKNOWN;
     g_dm2_runtime.dungeon_level = 0;
     g_dm2_runtime.view_dir = 0;  /* North */
-    g_dm2_runtime.selected_chest_valid = 0u;
-    g_dm2_runtime.selected_chest_object = 0xffffu;
     /* The boot profile has already parsed G1 and published its source
      * start pose.  M11's first frame is rendered immediately after this
      * bind, before any map transition can repair a stale default.  Derive
@@ -5270,7 +5266,6 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
         }
     }
     g_dm2_runtime.leader_hand_object = 0u;
-    dm2_v1_runtime_clear_selected_chest();
     memset(g_dm2_runtime.champion_inventory_objects, 0,
            sizeof(g_dm2_runtime.champion_inventory_objects));
     /* GAME_LOAD supplies the squad state.  DUNGEON.DAT supplies the map
@@ -30210,37 +30205,6 @@ int dm2_v1_runtime_get_eye_held_chest(uint16_t *out_object_id,
     if (rt->leader_hand_object > 0xffffu) return 0;
     return dm2_runtime_read_chest((uint16_t)rt->leader_hand_object,
                                   out_object_id, out_items);
-}
-
-int dm2_v1_runtime_select_chest(uint16_t object_id)
-{
-    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
-    uint16_t items[8];
-    if (rt->leader_hand_object != object_id ||
-        !dm2_runtime_read_chest(object_id, NULL, items)) return 0;
-    rt->selected_chest_object = object_id;
-    rt->selected_chest_valid = 1u;
-    return 1;
-}
-
-int dm2_v1_runtime_get_selected_chest(uint16_t *out_object_id,
-                                       uint16_t out_items[8])
-{
-    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
-    if (!rt->selected_chest_valid) {
-        if (out_object_id) *out_object_id = 0xffffu;
-        if (out_items)
-            for (int i = 0; i < 8; ++i) out_items[i] = 0xffffu;
-        return 0;
-    }
-    return dm2_runtime_read_chest(rt->selected_chest_object,
-                                  out_object_id, out_items);
-}
-
-void dm2_v1_runtime_clear_selected_chest(void)
-{
-    g_dm2_runtime.selected_chest_valid = 0u;
-    g_dm2_runtime.selected_chest_object = 0xffffu;
 }
 
 int dm2_v1_runtime_get_eye_held_chest_icon_source(
