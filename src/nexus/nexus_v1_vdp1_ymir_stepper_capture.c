@@ -450,7 +450,7 @@ static int rasterize_distorted(
     const Nexus_V1_Vdp1YmirCaptureInput *in,
     Nexus_V1_Vdp1YmirCaptureReceipt *out,
     unsigned int expected_color_mode, int native_source,
-    Nexus_V1_SceneVdp1WordSurface *word_surface)
+    Nexus_V1_SceneVdp1WordSurface *word_surface, int inplace)
 {
     Nexus_V1_Vdp1YmirCaptureReceipt rec; Nexus_V1_Vdp1TextureCommand cmd;
     Nexus_V1_Vdp1YmirCaptureSurface *tmp=NULL;
@@ -526,9 +526,12 @@ static int rasterize_distorted(
         q.left.gouraud_enabled=q.right.gouraud_enabled=1;
     }
     if (word_surface) {
-        word_tmp=(Nexus_V1_SceneVdp1WordSurface *)malloc(sizeof(*word_tmp));
-        if (!word_tmp) return 0;
-        *word_tmp=*word_surface;
+        if (inplace) word_tmp = word_surface;
+        else {
+            word_tmp=(Nexus_V1_SceneVdp1WordSurface *)malloc(sizeof(*word_tmp));
+            if (!word_tmp) return 0;
+            *word_tmp=*word_surface;
+        }
     } else {
         tmp=(Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*tmp));
         if(!tmp) return 0;
@@ -635,12 +638,12 @@ static int rasterize_distorted(
         }
     }
     rec.valid=1; rec.renderer_permitted=0;
-    if (word_surface) *word_surface=*word_tmp;
+    if (word_surface) { if (!inplace) *word_surface=*word_tmp; }
     else *surface=*tmp;
     ok=1;
 cleanup:
     free(tmp);
-    free(word_tmp);
+    if (!inplace) free(word_tmp);
     if(!ok) { rec.valid=0; rec.renderer_permitted=0; }
     *out=rec;
     return ok;
@@ -656,7 +659,7 @@ int nexus_v1_vdp1_ymir_rasterize_source_distorted(
     unsigned int color_mode)
 {
     if (color_mode != 1U && color_mode != 5U) return 0;
-    return rasterize_distorted(surface, input, receipt, color_mode, 1, NULL);
+    return rasterize_distorted(surface, input, receipt, color_mode, 1, NULL, 0);
 }
 
 int nexus_v1_vdp1_ymir_rasterize_source_words_distorted(
@@ -666,7 +669,19 @@ int nexus_v1_vdp1_ymir_rasterize_source_words_distorted(
     unsigned int color_mode)
 {
     if (color_mode != 1U && color_mode != 5U) return 0;
-    return rasterize_distorted(NULL, input, receipt, color_mode, 1, surface);
+    return rasterize_distorted(NULL, input, receipt, color_mode, 1, surface, 0);
+}
+
+/* The queue owns this scratch surface and publishes it only after every
+ * command succeeds. A failed draw may modify the scratch surface. */
+int nexus_v1_vdp1_ymir_rasterize_source_words_scratch(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *input,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt,
+    unsigned int color_mode)
+{
+    if (!surface || (color_mode != 1U && color_mode != 5U)) return 0;
+    return rasterize_distorted(NULL, input, receipt, color_mode, 1, surface, 1);
 }
 
 int nexus_v1_vdp1_ymir_capture_rasterize_words_distorted(
@@ -675,7 +690,7 @@ int nexus_v1_vdp1_ymir_capture_rasterize_words_distorted(
     Nexus_V1_Vdp1YmirCaptureReceipt *receipt, unsigned int color_mode)
 {
     if (!input || !input->texture_capture_verified || (color_mode != 1U && color_mode != 5U)) return 0;
-    return rasterize_distorted(NULL, input, receipt, color_mode, 0, surface);
+    return rasterize_distorted(NULL, input, receipt, color_mode, 0, surface, 0);
 }
 
 int nexus_v1_vdp1_ymir_capture_rasterize_mode1_distorted(
@@ -683,7 +698,7 @@ int nexus_v1_vdp1_ymir_capture_rasterize_mode1_distorted(
     const Nexus_V1_Vdp1YmirCaptureInput *input,
     Nexus_V1_Vdp1YmirCaptureReceipt *out_receipt)
 {
-    return rasterize_distorted(surface, input, out_receipt, 1U, 0, NULL);
+    return rasterize_distorted(surface, input, out_receipt, 1U, 0, NULL, 0);
 }
 
 int nexus_v1_vdp1_ymir_capture_rasterize_mode5_distorted(
@@ -691,7 +706,7 @@ int nexus_v1_vdp1_ymir_capture_rasterize_mode5_distorted(
     const Nexus_V1_Vdp1YmirCaptureInput *input,
     Nexus_V1_Vdp1YmirCaptureReceipt *out_receipt)
 {
-    return rasterize_distorted(surface, input, out_receipt, 5U, 0, NULL);
+    return rasterize_distorted(surface, input, out_receipt, 5U, 0, NULL, 0);
 }
 
 static int rasterize_polygon(
@@ -874,7 +889,7 @@ static int rasterize_normal_sprite_as_quad(
     if (!expand_normal_sprite(in, parsed, command)) return 0;
     adapted = *in;
     adapted.command = command;
-    return rasterize_distorted(surface, &adapted, out, expected_color_mode, 0, NULL);
+    return rasterize_distorted(surface, &adapted, out, expected_color_mode, 0, NULL, 0);
 }
 
 /* The caller binds the image bytes to an authenticated retail source. */
@@ -894,12 +909,12 @@ int nexus_v1_vdp1_ymir_rasterize_source_bank_words(
         !parsed.texture_command || parsed.colour_mode != 0U ||
         !parsed.texture_source_range_valid) return 0;
     if (parsed.command_type == 2U)
-        return rasterize_distorted(NULL, in, out, 0U, 1, surface);
+        return rasterize_distorted(NULL, in, out, 0U, 1, surface, 0);
     if (parsed.command_type != 0U || !expand_normal_sprite(in, &parsed, command))
         return 0;
     adapted = *in;
     adapted.command = command;
-    return rasterize_distorted(NULL, &adapted, out, 0U, 1, surface);
+    return rasterize_distorted(NULL, &adapted, out, 0U, 1, surface, 0);
 }
 
 /* The caller binds the 8-bit image to its authenticated retail source.
@@ -924,7 +939,7 @@ int nexus_v1_vdp1_ymir_rasterize_source_mode4_normal_words(
         return 0;
     adapted = *in;
     adapted.command = command;
-    return rasterize_distorted(NULL, &adapted, out, 4U, 1, surface);
+    return rasterize_distorted(NULL, &adapted, out, 4U, 1, surface, 0);
 }
 
 int nexus_v1_vdp1_ymir_capture_rasterize_mode5_normal(

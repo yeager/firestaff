@@ -411,6 +411,11 @@ the exported queue. The external archive
 The 160 staging snapshots include 28 incomplete submissions. The 132
 completed submissions match the source, with zero bucket differences.
 
+The ordered scene renderer draws textured commands directly into its
+unpublished scratch surface. It publishes only after the entire queue
+succeeds. Single-command entry points retain their atomic surface update.
+This avoids copying the full VDP1 surface twice for each textured command.
+
 Set `FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV` to an external scratch path to
 export the test queue. Run `scripts/compare_nexus_scene_queue_trace.py QUEUE
 TRACE --frame 8037 --require-matches 132` with the authenticated Ymir command

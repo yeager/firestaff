@@ -61,7 +61,7 @@ static int rasterize(
     const Nexus_V1_SceneVdp1PacketState *packet_state,
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1RasterWorkspace *workspace,
-    Nexus_V1_SceneVdp1RasterReceipt *receipt)
+    Nexus_V1_SceneVdp1RasterReceipt *receipt, int scratch_inplace)
 {
     Nexus_V1_SceneVdp1RasterReceipt result = {0};
     Nexus_V1_SceneFaceTextureReceipt source;
@@ -174,8 +174,9 @@ static int rasterize(
     input.even_odd_coord_select_verified = state->even_odd_verified;
     input.even_odd_coord_select = state->even_odd_coord_select;
     input.single_density_verified = state->single_density;
-    if (!(words ? nexus_v1_vdp1_ymir_rasterize_source_words_distorted(
-                    words, &input, &raster, mode)
+    if (!(words ? (scratch_inplace
+                    ? nexus_v1_vdp1_ymir_rasterize_source_words_scratch(words, &input, &raster, mode)
+                    : nexus_v1_vdp1_ymir_rasterize_source_words_distorted(words, &input, &raster, mode))
                 : nexus_v1_vdp1_ymir_rasterize_source_distorted(
                     surface, &input, &raster, mode))) return 0;
     result.valid = 1;
@@ -198,7 +199,7 @@ int nexus_v1_scene_vdp1_rasterize(
     Nexus_V1_SceneVdp1RasterReceipt *receipt)
 {
     return rasterize(surface, NULL, dgn, dgn_size, source_hash_verified,
-                     source_face, command, NULL, packet_state, state, workspace, receipt);
+                     source_face, command, NULL, packet_state, state, workspace, receipt, 0);
 }
 
 int nexus_v1_scene_vdp1_rasterize_words(
@@ -212,7 +213,7 @@ int nexus_v1_scene_vdp1_rasterize_words(
     Nexus_V1_SceneVdp1RasterReceipt *receipt)
 {
     return rasterize(NULL, surface, dgn, dgn_size, source_hash_verified,
-                     source_face, command, NULL, packet_state, state, workspace, receipt);
+                     source_face, command, NULL, packet_state, state, workspace, receipt, 0);
 }
 
 int nexus_v1_scene_vdp1_rasterize_bank_words(Nexus_V1_SceneVdp1WordSurface *surface,
@@ -227,7 +228,7 @@ int nexus_v1_scene_vdp1_rasterize_bank_words(Nexus_V1_SceneVdp1WordSurface *surf
         return 0;
     }
     return rasterize(NULL, surface, dgn, dgn_size, verified, face, command, bank,
-                     packet, state, workspace, receipt);
+                     packet, state, workspace, receipt, 0);
 }
 
 int nexus_v1_scene_vdp1_rasterize_bank_batch(
@@ -368,8 +369,8 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
             draw_state.command_index = (uint16_t)(state->command_index + result.commands + inserted);
             if (entry->flat) {
                 if (!rasterize_flat(scratch, entry, shading, &draw_state, &rr)) return 0;
-            } else if (!nexus_v1_scene_vdp1_rasterize_bank_words(scratch, dgn, dgn_size, verified,
-                    face, &entry->texture, bank, &draw_packet, &draw_state, workspace, &rr))
+            } else if (!rasterize(NULL, scratch, dgn, dgn_size, verified,
+                    face, &entry->texture, bank, &draw_packet, &draw_state, workspace, &rr, 1))
                 return 0;
             ++result.commands;
             result.pixels_written += (size_t)rr.pixels_written;
