@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore full-width CSB Amiga movement pointer bounds.
+
 - Wait for CSB Amiga SWSH audio transport to finish before closing it.
 
 - Honor the current FM Towns Story frame deadline before accepting a skip key.

@@ -5144,3 +5144,10 @@ its fallback duration after PCM preparation and waits for the SDL queue to
 drain, with a bounded wait if the device stalls. Event pumping remains active.
 The integrated engine compiled on trv2 and a mocked transport check covered
 late drain, stalled device and quit. Physical audio output remains unverified.
+
+## CSB Amiga movement pointer bounds (2026-12-20)
+
+ReDMCSB COORD.C F0638 and COMMAND.C G0448 resolve Amiga C696 to the
+same six screen-space movement boxes as ST. The Amiga input path now uses
+those full-width boxes, retaining the inventory guard. Original Amiga 3.3
+geometry and an isolated production-ingress boundary test passed on trv2.

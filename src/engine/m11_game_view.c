@@ -56906,11 +56906,12 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 CSB_V1_AtariMovementFromPointer(x, y, buttonMask, &csb_pointer))
                 return M11_GameView_HandleInput(state, csb_pointer.input);
         } else if (pointer_profile &&
-                   pointer_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
-            /* F31E CDATA C696 gives C068/C069 28x21 boxes, unlike
-             * the 19-pixel-wide PC34 turn rectangles. COMMAND.C G0448
-             * binds these source zones to the same six movement commands
-             * as the ST native geometry. */
+                   (pointer_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                    m11_csb_is_amiga_profile(pointer_profile))) {
+            /* ReDMCSB COMMAND.C:397-402 and COORD.C F0638 resolve
+             * Amiga MEDIA720 C696 and F31E CDATA to the same six
+             * screen-space boxes as ST, including the 28-pixel turns.
+             * The PC34 turn boxes are only 19 pixels wide. */
             if (!state->inventoryPanelActive &&
                 CSB_V1_NativeMovementFromPointer(x, y, buttonMask, &csb_pointer))
                 return M11_GameView_HandleInput(state, csb_pointer.input);
