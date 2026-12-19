@@ -1993,5 +1993,8 @@ to eight linked children without mutation, and selects their icons through
 the source `DRAW_ITEM_ICON` path. The DOS M11 eye-held panel blits these icons
 into RAW4 rectangles 0x219–0x220. The original-media chest test checks the
 one-child slot receipt, its GDAT image material and moneybox rejection. Local
-build and focused CTest pass. Pixel equivalence, chest click transfers,
-record-chain persistence and other editions remain unverified.
+build and focused CTest pass. A second original-media M11 test holds the eye
+over the same saved chest and compares its first child's displayed icon pixels
+at RAW4 0x219 with original GDAT. This proves that icon's rendered pixels in
+one DOS fixture; full panel equivalence, chest click transfers, record-chain
+persistence and other editions remain unverified.

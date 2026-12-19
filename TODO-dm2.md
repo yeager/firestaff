@@ -4253,9 +4253,11 @@ its child chain is `0x1400` then end, and the original GDAT has no moneybox
 list for that class. `dm2_v1_dos_chest_census_real_media` checks these facts.
 The production DOS eye-held panel now reads this chain and draws child icons
 at the eight original RAW4 rectangles (0x219..0x220). The authenticated test
-checks the live slot accessor and selected GDAT image material; it does not
-compare rendered pixels. Slot hitboxes, chain mutation, save/reload behavior
-and non-DOS rendering remain unbound. Keep gameplay/visual parity PARTIAL.
+checks the live slot accessor and selected GDAT image material. The separate
+`dm2_v1_dos_m11_chest_real_media` test compares the rendered first-child icon
+pixels in RAW4 0x219 with original GDAT. Other slots, full panel composition,
+slot hitboxes, chain mutation, save/reload behavior and non-DOS rendering
+remain unbound. Keep gameplay/visual parity PARTIAL.
 
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,
