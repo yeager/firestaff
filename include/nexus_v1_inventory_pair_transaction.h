@@ -35,9 +35,9 @@ int nexus_v1_inventory_pair_transaction(unsigned slot,
     Nexus_V1_InventoryPairResult *output);
 
 /* Project the context flag stores from helpers 0603705c and 060371ac.
- * Pass the slot index for clear and the release mode for write. Resource
- * accounting and notification calls remain separate caller-owned effects. */
+ * Pass the slot index for either helper. Resource accounting and notification
+ * calls remain separate caller-owned effects. */
 uint32_t nexus_v1_inventory_slot_dirty_flags(uint32_t flags, int16_t item,
-                                              unsigned mode_or_slot);
+                                              unsigned slot);
 
 #endif

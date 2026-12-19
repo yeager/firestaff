@@ -13,8 +13,8 @@ from pathlib import Path
 def dirty_flags(flags, slot_first_word, mode_or_index):
     """Project the flag stores for a nonempty slot in either helper.
 
-    At 0603705c the third argument here is the slot index (R5).
-    At 060371ac it is the release mode (R6). The helpers have different
+    At 0603705c the slot index is R5.
+    At 060371ac it is R6. The helpers have different
     calling conventions. The first slot word is compared as a signed word
     against -1 before either path reaches the flag stores.
     """

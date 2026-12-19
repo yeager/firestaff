@@ -344,7 +344,7 @@ captured values. The library must export the pair transaction function.
 
 `nexus_v1_inventory_slot_dirty_flags` projects the context flag writes in
 the clear and write helpers. Nonempty slots set `0x0200`, and slot indices
-0 and 1 on clear or release modes 0 and 1 on write also set `0x00100000`.
+0 and 1 also set `0x00100000`.
 The empty sentinel leaves the flags unchanged. Resource accounting and
 notification calls still require separate handling. Run
 `python3 scripts/verify_nexus_slot_dirty_flags.py <DM.BIN> <native-library>`
@@ -356,6 +356,12 @@ at `0604abc8 + 2*item`, handles categories 0–7 and preserves byte and
 32-bit wrapping. Categories requiring external resource operations are
 rejected without changing the counters. The caller still owns the notification
 and resource operations, and no production inventory mapping is implied.
+`scripts/verify_nexus_inventory_resource_counts_sh2.py` compares the native
+updates with bounded execution of the retail helper using the pinned WRAM
+metadata window. It accepts `<DM.BIN>`, `<wram-hi.bin>` and
+`<native-library>`. The 512 comparisons cover both multipliers and all eight
+supported categories. The notification call is stubbed, and the window does
+not establish the valid item-table length.
 
 `scripts/verify_nexus_inventory_pair_sh2.py` executes the bounded retail
 handler instructions against the same captured pairs and compares the
