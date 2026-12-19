@@ -1947,6 +1947,20 @@ int main(int argc, char **argv)
                                                     hud.marker_state.display_state_verified = 1;
                                                     hud.marker_state.sys_clip_h = 319; hud.marker_state.sys_clip_v = 223;
                                                     hud.marker_command_index = 80;
+                                                    {
+                                                        Nexus_V1_Vdp1YmirCaptureReceipt marker_receipt;
+                                                        raster_b = raster_a;
+                                                        if (!nexus_v1_hud_scene_draw_marker(&raster_a,
+                                                                &hud, &marker_receipt)) return 186;
+                                                        batch_scratch = raster_a;
+                                                        hud.marker_command_index = UINT16_MAX;
+                                                        if (nexus_v1_hud_scene_draw_marker(&raster_a,
+                                                                &hud, &marker_receipt) ||
+                                                            memcmp(&raster_a, &batch_scratch, sizeof(raster_a)))
+                                                            return 187;
+                                                        hud.marker_command_index = 80;
+                                                        raster_a = raster_b;
+                                                    }
                                                     for (pose = 0; pose < 2; ++pose) {
                                                         memset(a.camera, 0, sizeof(a.camera));
                                                         memset(a.screen, 0, sizeof(a.screen));

@@ -426,7 +426,8 @@ static int rasterize_distorted(
     uint16_t shade[4]={0}; int gouraud,hss,calc,clipmode,userclip,mesh,flip_h,flip_v;
     uint32_t yline; int ok=0;
     memset(&rec,0,sizeof(rec)); rec.capture_only=!native_source; if(!out) return 0; *out=rec;
-    if((!surface && !word_surface)||!in||!in->command||!in->texture_bytes||
+    if((!surface && !word_surface)||!in||(word_surface && in->command_index == UINT16_MAX)||
+       !in->command||!in->texture_bytes||
        (expected_color_mode == 1U && !in->palette_bytes)||
        in->command_size!=NEXUS_V1_VDP1_COMMAND_BYTES||in->texture_size<=0||
        (expected_color_mode == 1U && in->palette_size!=32)||
@@ -648,7 +649,7 @@ static int rasterize_polygon(
     rec.capture_only = !source_verified;
     if (!out) return 0;
     *out = rec;
-    if ((!surface && !words) || !in || !in->command ||
+    if ((!surface && !words) || !in || (words && in->command_index == UINT16_MAX) || !in->command ||
         in->command_size != NEXUS_V1_VDP1_COMMAND_BYTES ||
         (!source_verified && !in->command_capture_verified) || !in->local_origin_verified ||
         !in->system_clip_verified || !in->single_density_verified ||
@@ -936,7 +937,7 @@ static int rasterize_polyline(
     rec.capture_only = !source_verified;
     if (!out) return 0;
     *out = rec;
-    if ((!surface && !words) || !in || !in->command ||
+    if ((!surface && !words) || !in || (words && in->command_index == UINT16_MAX) || !in->command ||
         in->command_size != NEXUS_V1_VDP1_COMMAND_BYTES ||
         (!source_verified && !in->command_capture_verified) || !in->local_origin_verified ||
         !in->system_clip_verified || !in->single_density_verified ||
