@@ -4571,9 +4571,10 @@ static TheronV1LoadedEntryResult loaded_loop_list_service_call(
         loaded_loop_outer(b,cpu->sp,11,jp ? 0x5729 : 0x56af);
     bool toggle=cpu && dir_frame(b,cpu->sp,0,jp ? 0x5c9f : 0x5c1d) &&
         dir_frame(b,cpu->sp,2,jp ? 0x5d10 : 0x5c8e) &&
-        dir_frame(b,cpu->sp,4,jp ? 0x59e5 : 0x5963) &&
-        dir_frame(b,cpu->sp,6,jp ? 0x578a : 0x5710) &&
-        loaded_loop_outer(b,cpu->sp,12,jp ? 0x5729 : 0x56af);
+        ((dir_frame(b,cpu->sp,4,jp ? 0x59e5 : 0x5963) &&
+          dir_frame(b,cpu->sp,6,jp ? 0x578a : 0x5710) &&
+          loaded_loop_outer(b,cpu->sp,12,jp ? 0x5729 : 0x56af)) ||
+         loaded_selected_display_call_parent(b,cpu->sp,4,jp));
     if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
         !(normal || toggle || (cpu && (loaded_loop_world_choice_parent(b,cpu->sp,0,jp) ||
         loaded_item_selected_service_frame(b,cpu->sp,0,jp) ||
@@ -4616,6 +4617,11 @@ static bool loaded_item_graphics_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
         (dir_frame(b,sp,depth+3u,jp ? 0x5c9a : 0x5c18) ||
          dir_frame(b,sp,depth+3u,jp ? 0x5c9f : 0x5c1d)) &&
         dir_frame(b,sp,depth+5u,jp ? 0x5d10 : 0x5c8e) &&
+        loaded_selected_display_call_parent(b,sp,depth+7u,jp)) return true;
+    if (dir_frame(b,sp,depth,jp ? 0x5ce5 : 0x5c63) &&
+        (dir_frame(b,sp,depth+3u,jp ? 0x5c9a : 0x5c18) ||
+         dir_frame(b,sp,depth+3u,jp ? 0x5c9f : 0x5c1d)) &&
+        dir_frame(b,sp,depth+5u,jp ? 0x5d10 : 0x5c8e) &&
         dir_frame(b,sp,depth+7u,jp ? 0x59e5 : 0x5963) &&
         dir_frame(b,sp,depth+9u,jp ? 0x578a : 0x5710) &&
         loaded_loop_outer(b,sp,depth+15u,jp ? 0x5729 : 0x56af)) return true;
@@ -4642,7 +4648,7 @@ static bool loaded_item_stream_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
         loaded_stage_display_toggle_frame(b,sp,depth+6u,jp)) return true;
     if (dir_frame(b,sp,depth,jp ? 0x5d0c : 0x5c8a) &&
         dir_frame(b,sp,depth+2u,jp ? 0x5cd4 : 0x5c52) &&
-        loaded_loop_world_choice_parent(b,sp,depth+8u,jp)) return true;
+        loaded_loop_world_choice_parent(b,sp,depth+6u,jp)) return true;
     if (dir_frame(b,sp,depth,jp ? 0x5d0c : 0x5c8a) &&
         dir_frame(b,sp,depth+2u,jp ? 0x5cd4 : 0x5c52) &&
         loaded_item_selected_service_frame(b,sp,depth+6u,jp)) return true;
@@ -14460,9 +14466,10 @@ static bool loaded_loop_list_parent(TheronV1SceneColdMappedBus *b,uint8_t sp,
     bool toggle=(dir_frame(b,sp,depth,jp ? 0x5c9a : 0x5c18) ||
                  dir_frame(b,sp,depth,jp ? 0x5c9f : 0x5c1d)) &&
         dir_frame(b,sp,depth+2u,jp ? 0x5d10 : 0x5c8e) &&
-        dir_frame(b,sp,depth+4u,jp ? 0x59e5 : 0x5963) &&
-        dir_frame(b,sp,depth+6u,jp ? 0x578a : 0x5710) &&
-        loaded_loop_outer(b,sp,depth+12u,jp ? 0x5729 : 0x56af);
+        ((dir_frame(b,sp,depth+4u,jp ? 0x59e5 : 0x5963) &&
+          dir_frame(b,sp,depth+6u,jp ? 0x578a : 0x5710) &&
+          loaded_loop_outer(b,sp,depth+12u,jp ? 0x5729 : 0x56af)) ||
+         loaded_selected_display_call_parent(b,sp,depth+4u,jp));
     return normal || toggle || loaded_stage_display_toggle_frame(b,sp,depth,jp) ||
         (dir_frame(b,sp,depth,jp ? 0x5cb5 : 0x5c33) &&
          loaded_stage_display_toggle_frame(b,sp,depth+2u,jp)) ||

@@ -114,6 +114,37 @@ static void run(const char *path,const char *md5,bool jp)
     while(cpu.pc!=(jp ? 0x5d0cu : 0x5c8au)+1u && steps++<100)
         assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==(jp ? 0x5d0du : 0x5c8bu));
+    /* The selected toggle calls the graphics service after its delay. */
+    cpu=resume;
+    cpu.pc=jp ? 0x5cda : 0x5c58;
+    TheronV1ColdCpu graphics=cpu;
+    steps=0;
+    while(cpu.pc!=(jp ? 0x54b3u : 0x5439u) && steps++<8)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x54b3u : 0x5439u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    cpu=graphics;
+    ram[0x100u+(uint8_t)(graphics.sp+5u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x100u+(uint8_t)(graphics.sp+5u)]^=1;
+    ram[0x100u+(uint8_t)(graphics.sp+23u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
+    /* The second toggle branch calls the same graphics service. */
+    ram[0x100u+(uint8_t)(graphics.sp+23u)]^=1;
+    cpu=resume;
+    cpu.pc=jp ? 0x5cae : 0x5c2c;
+    frame(ram,cpu.sp,0,jp ? 0x5c9f : 0x5c1d);
+    TheronV1ColdCpu second=cpu;
+    for (unsigned i=0;i<3;i++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x53e8u : 0x536eu));
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    cpu=second;
+    ram[0x100u+(uint8_t)(second.sp+5u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x100u+(uint8_t)(second.sp+5u)]^=1;
+    ram[0x100u+(uint8_t)(second.sp+23u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
     free(track);free(ram);free(cd);
 }
 int main(void)

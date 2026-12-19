@@ -225,6 +225,31 @@ static void run(const char *path,const char *md5,bool jp)
     assert(step(&b,&wait)==3);
     assert(step(&b,&wait)==7 && wait.pc==0x4f7a);
     assert(step(&b,&wait)==3);
+    for (unsigned i=0;i<100000 && wait.pc!=(jp ? 0x54f4 : 0x547a);i++)
+        assert(step(&b,&wait)>0);
+    assert(wait.pc==(jp ? 0x54f4 : 0x547a));
+    assert(step(&b,&wait)==8);
+    /* Finish the row upload and the remaining graphics rows. */
+    for (unsigned i=0;i<5000000 && wait.pc!=(jp ? 0x5ce6 : 0x5c64);i++)
+        assert(step(&b,&wait)>0);
+    assert(wait.pc==(jp ? 0x5ce6 : 0x5c64));
+    for (unsigned i=0;i<8;i++) assert(step(&b,&wait)>0);
+    /* World-choice stream: the two saved X/Y bytes precede the
+     * choice caller. This is the live $550C stack layout. */
+    TheronV1ColdCpu world={.pc=jp ? 0x550c : 0x5492,.sp=0xe5};
+    frame(ram,world.sp,0,jp ? 0x5d0c : 0x5c8a);
+    frame(ram,world.sp,2,jp ? 0x5cd4 : 0x5c52);
+    frame(ram,world.sp,6,jp ? 0x5b5e : 0x5adc);
+    frame(ram,world.sp,8,jp ? 0x5b46 : 0x5ac4);
+    frame(ram,world.sp,12,jp ? 0x578a : 0x5710);
+    frame(ram,world.sp,18,0x4315);
+    frame(ram,world.sp,20,0x42bc); frame(ram,world.sp,22,0x429c);
+    frame(ram,world.sp,24,0x4d60);
+    assert(step(&b,&world)==2);
+    world.pc=jp ? 0x550c : 0x5492;
+    ram[0x1ecu]^=1; unsigned invalid_cycles;
+    assert(theron_v1_native_loaded_entry_step(&b,&world,&invalid_cycles)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1ecu]^=1;
     for (unsigned i=0;i<256;i++) ram[0x100u+i]=stack_copy[i];
     c=initial; ram[0x1e3]^=1; unsigned n;
     assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);
