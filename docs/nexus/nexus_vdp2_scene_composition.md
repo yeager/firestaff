@@ -196,3 +196,12 @@ The HUD scene also accepts verified line-register snapshots directly.
 It builds the lanes against the scene's frame registers and rejects
 mixed prebuilt lanes and snapshots. A failed check leaves the composed
 frame and receipt unchanged.
+
+The source gameplay renderer also accepts line-start snapshots through
+`gameplay_line_registers`, `gameplay_line_stride`, `gameplay_line_count` and
+`gameplay_lines_verified` in `Nexus_V1_TitleSceneRenderInput`. This route is
+for gameplay without a HUD. HUD rendering takes snapshots through
+`Nexus_V1_HudSceneInput` instead. The caller must bind the snapshots to the
+same frame and display memory. The retail scene regression compares repeated
+frame-register snapshots against static composition and checks rejection of
+a changed fixed register. It does not establish live scanline timing.

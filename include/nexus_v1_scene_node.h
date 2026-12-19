@@ -53,6 +53,10 @@ int nexus_v1_scene_node_dsp_inputs(const Nexus_V1_SceneNode *node,
 int nexus_v1_scene_node_transform(const Nexus_V1_SceneNode *node,
                                   const uint8_t *dm_bin, size_t size,
                                   const int32_t parent[12], int32_t output[12]);
+/* Compose SH-2 rotation operations using the CPU trigonometry table.
+ * The scene node transform above uses the separate SCU DSP table. */
+int nexus_v1_scene_node_transform_sh2(const Nexus_V1_SceneNode *node,
+    const uint8_t *dm_bin, size_t size, const int32_t parent[12], int32_t output[12]);
 
 typedef struct {
     uint32_t address, mesh_address, parent_address;

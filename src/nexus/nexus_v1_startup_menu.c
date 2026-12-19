@@ -198,6 +198,14 @@ int nexus_v1_startup_resume_status_host_receipt(
     case NEXUS_V1_STARTUP_RESUME_STATUS_RESUMED:
         out_receipt->status = "NEXUS RESUMED";
         out_receipt->input_result = NEXUS_V1_STARTUP_HOST_INPUT_REDRAW;
+        /* A successful load replaces whichever startup screen owned input.
+         * Failed loads leave that screen and its selection intact. */
+        out_receipt->mode_update.set_title_active = 1;
+        out_receipt->mode_update.title_active = 0;
+        out_receipt->mode_update.set_save_select_active = 1;
+        out_receipt->mode_update.save_select_active = 0;
+        out_receipt->mode_update.set_champion_select_active = 1;
+        out_receipt->mode_update.champion_select_active = 0;
         break;
     default:
         out_receipt->status = "NEXUS RESUME FAILED";

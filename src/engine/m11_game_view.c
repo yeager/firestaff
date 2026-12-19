@@ -44112,6 +44112,22 @@ static void m11_dm2_clear_unbound_feedback(M11_GameViewState *state)
     state->inspectDetail[0] = '\0';
 }
 
+/* Native Nexus quicksaves have their own path and only admit the current
+ * movement-only retail session. The source action owner is still unbound. */
+static int m11_nexus_quicksave_path(const M11_GameViewState *state,
+                                    char *path, size_t capacity)
+{
+    const Nexus_V1_Engine *engine = state ? state->nexusEngine : NULL;
+    int length;
+    /* Resolving the filename is also needed by QuickLoad when the current
+     * pose is unbound. The save operation validates its own live state. */
+    if (!engine || !path || !capacity || !engine->save_manager.initialized)
+        return 0;
+    length = snprintf(path, capacity, "%s/nexus_quicksave.fnxs",
+        engine->save_manager.save_dir);
+    return length > 0 && (size_t)length < capacity;
+}
+
 int M11_GameView_QuickSave(M11_GameViewState* state) {
     /* COMMAND.C C140 calls F0433 only with a nonempty party and G0299
      * clear. A pending candidate belongs to F0282, and G0299 is not part
@@ -44143,6 +44159,15 @@ int M11_GameView_QuickSave(M11_GameViewState* state) {
 
     if (!state || !state->active) {
         return 0;
+    }
+    if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+        Nexus_V1_Engine *engine = state->nexusEngine;
+        Nexus_SaveResult result;
+        if (!m11_nexus_quicksave_path(state, path, sizeof(path))) return 0;
+        result = nexus_v1_save_movement_session_to_path(path, engine);
+        m11_set_status(state, "SAVE", result == NEXUS_SAVE_OK ?
+            "NEXUS QUICKSAVED" : "NEXUS SAVE FAILED");
+        return result == NEXUS_SAVE_OK;
     }
     if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
         char user_data[FSP_PATH_MAX];
@@ -44454,6 +44479,10 @@ static int m11_game_view_load_quicksave_path(M11_GameViewState* state,
     if (!state || !state->active || !path || path[0] == '\0') {
         return 0;
     }
+    if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+        /* Path-based callers must also stay out of the DM1 decoder. */
+        return 0;
+    }
     /* ZIP -> ADF save members are virtual paths, not host files.  Route
      * them to the format-specific F0435 admission before fopen(); otherwise
      * an authentic Amiga DMGAMEG.DAT is reported as missing even though the
@@ -44648,6 +44677,13 @@ int M11_GameView_QuickLoad(M11_GameViewState* state) {
                   M11_GameView_IsPaused(state))) return 0;
     if (!state || !state->active) {
         return 0;
+    }
+    if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+        /* Admit the native file through the Nexus launcher. The generic
+         * loader owns a different game's state. */
+        if (nexus_v1_action_semantics_proven() ||
+            !m11_nexus_quicksave_path(state, path, sizeof(path))) return 0;
+        return m11_nexus_resume_from_save_path(state, path);
     }
     if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
         /* T080 loads from the between-stage file selector at startup. There
@@ -86929,6 +86965,12 @@ static void m11_nexus_startup_exec_boot_title_frame(
             &context->state->nexusState.retail_title_menu,
             &nexusFb,
             command->title_frame);
+    } else if (nexus_title_full_boot_start_ready(
+                   context->state->nexusState.title_frame)) {
+        /* Regional prompts use their authenticated NBG0 and Start sprite
+         * data. Unsupported sources retain the existing title route. */
+        (void)nexus_v1_retail_title_prompt_render(
+            (const Nexus_TitleScreen*)context->state->nexusTitleScreen, &nexusFb);
     }
     for (color = 0; color < 256; ++color) {
         uint32_t rgba = nexusFb.palette[color];

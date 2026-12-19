@@ -72,6 +72,7 @@ int main(void)
     Nexus_V1_Vdp2SceneGameplayReceipt composition;
     Nexus_V1_HudSceneInput hud = {0};
     Nexus_V1_HudSceneReceipt receipt;
+    Nexus_V1_HudSceneWorkspace *workspace = NULL;
     size_t i;
     int result = 1, initialized = 0;
     if (!test_party_binding()) return 1;
@@ -126,6 +127,20 @@ int main(void)
     for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) if (frame->rgba[i] != baseline->rgba[i]) {
         fprintf(stderr, "HUD composition mismatch at %zu,%zu\n", i % NEXUS_FB_W, i / NEXUS_FB_W);
         goto done;
+    }
+    workspace = nexus_v1_hud_scene_workspace_create();
+    if (!workspace) goto done;
+    hud.workspace = workspace;
+    for (i = 0; i < 3; ++i) {
+        memset(frame, 0x55, sizeof(*frame));
+        if (!nexus_v1_hud_scene_compose(frame, &hud, &receipt) ||
+            memcmp(frame, baseline, sizeof(*frame)) ||
+            !receipt.marker.valid || !receipt.composition.valid) goto done;
+        hud.name_page_base = 0x40000U;
+        memset(frame, 0x55, sizeof(*frame));
+        if (nexus_v1_hud_scene_compose(frame, &hud, &receipt) ||
+            frame->rgba[0] != UINT32_C(0x55555555)) goto done;
+        hud.name_page_base = 0x60000U;
     }
     {
         Nexus_V1_ChampionPool pool = {0};
@@ -215,6 +230,7 @@ int main(void)
     puts("PASS: source STABG and leader marker reconstruct the retail HUD in the composed frame");
     result = 0;
 done:
+    nexus_v1_hud_scene_workspace_destroy(workspace);
     if (initialized) nexus_ui_manager_free(&ui);
     free(frame); free(baseline); free(display); free(cram); free(vram); free(fb); free(stabg); free(menu);
     return result;
