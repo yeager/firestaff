@@ -400,9 +400,10 @@ static int32_t dm2_v1_adjust_skills_variant(
     if (skill_id >= 4 && skill_id <= 11) {
         if (!cb->get_gametick || !cb->get_exp_window_tick)
             return -1;
-        int16_t tick = cb->get_gametick(ctx);
-        int16_t window = cb->get_exp_window_tick(ctx);
-        if ((int32_t)(tick - 150) > window)
+        int32_t tick = cb->get_gametick(ctx);
+        int32_t window = cb->get_exp_window_tick(ctx);
+        /* SKW_ADJUST_SKILLS explicitly compares both operands as UI32 here. */
+        if ((uint32_t)tick - 150u > (uint32_t)window)
             exp_gain >>= 1;
     }
     if (exp_gain == 0)
@@ -422,8 +423,8 @@ static int32_t dm2_v1_adjust_skills_variant(
     if (skill_id >= 4) {
         if (!cb->get_gametick || !cb->get_exp_window_tick)
             return -1;
-        int16_t tick = cb->get_gametick(ctx);
-        int16_t window = cb->get_exp_window_tick(ctx);
+        int32_t tick = cb->get_gametick(ctx);
+        int32_t window = cb->get_exp_window_tick(ctx);
         int double_window = spx_v4 ? 25 : 40;
         if (tick - double_window < window)
             exp_gain *= 2;

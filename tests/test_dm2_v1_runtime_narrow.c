@@ -164,8 +164,11 @@ static void test_wound_player(void)
 static int32_t g_added_exp = 0;
 static int g_marked_dirty = -1;
 
-static int16_t as_get_gametick(void *ctx) { (void)ctx; return 0; }
-static int16_t as_get_exp_window_tick(void *ctx) { (void)ctx; return 0; }
+static int32_t g_adjust_gametick;
+static int32_t g_adjust_exp_window_tick;
+static int32_t as_get_gametick(void *ctx) { (void)ctx; return g_adjust_gametick; }
+static int32_t as_get_exp_window_tick(void *ctx)
+{ (void)ctx; return g_adjust_exp_window_tick; }
 static int16_t as_get_exp_scale(void *ctx) { (void)ctx; return 1; }
 static int g_skill_lv_call = 0;
 static int16_t g_skill_lv_after = 2;
@@ -245,6 +248,16 @@ static void test_adjust_skills(void)
     assert(g_ability_max_delta[1] == 2); /* fighter strength */
     assert(g_ability_max_delta[4] == 2); /* fighter vitality */
     assert(g_ability_max_delta[6] == 0); /* antifire, not strength */
+
+    /* DOS compares the half-window unsigned, then the double-window signed.
+     * At tick 120 / anchor 100 both apply, returning combat XP to baseline. */
+    g_adjust_gametick = 120;
+    g_adjust_exp_window_tick = 100;
+    g_added_exp = 0;
+    assert(dm2_v1_adjust_skills(0, 4, 10, &cb, NULL) >= 1);
+    assert(g_added_exp == 20); /* +10 to sub-skill and parent group */
+    g_adjust_gametick = 0;
+    g_adjust_exp_window_tick = 0;
 
     /* c_hero.cpp:1335-1348 invokes DM2_RANDDIR for wizard/priest level-ups;
      * a real caller must provide that LCG step instead of inheriting zero. */
