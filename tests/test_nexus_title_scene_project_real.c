@@ -3187,6 +3187,10 @@ int main(int argc, char **argv)
                             size_t equal = 0;
                             static Nexus_V1_Vdp2SceneFrame saved;
                             size_t both = 0, same = 0, source_only = 0, captured_only = 0;
+                            if (!dump_word_surface(getenv("FIRESTAFF_NEXUS_RETAINED_WORDS"), &raster_b, 0) ||
+                                !dump_word_surface(getenv("FIRESTAFF_NEXUS_RETAINED_OWNERS"), &raster_b, 1) ||
+                                !dump_word_surface(getenv("FIRESTAFF_NEXUS_REFERENCE_WORDS"), &reference, 0))
+                                return 64;
                             saved = pipeline_frame;
                             for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
                                 uint16_t source_word = raster_b.words[pixel];

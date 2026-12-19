@@ -459,6 +459,15 @@ source-only pixels. Differences in raster coverage and ordering remain. The sour
 allocation and live VRAM initialization still need to be bound to the
 runtime. This test uses authenticated captured VRAM for table contents.
 
+The geometry-only comparison omits the menu sprites. With the Japanese
+`TITLE.BIN`, `TITLE.CG` and the frame-8037 display VRAM configured, the
+published source title path also checks all 71,680 VDP1 words and composed
+RGBA pixels. The five menu sprites account for 1,451 owned words. The test
+still uses the captured scene state and verifies the bound source resources.
+Set `FIRESTAFF_NEXUS_RETAINED_WORDS`, `FIRESTAFF_NEXUS_RETAINED_OWNERS` or
+`FIRESTAFF_NEXUS_REFERENCE_WORDS` to external scratch paths to export
+big-endian diagnostic word surfaces for the geometry-only comparison.
+
 Use `--require-shading 132` with the queue trace comparison to check the
 Gouraud addresses in addition to the geometry.
 
