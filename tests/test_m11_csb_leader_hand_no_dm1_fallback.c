@@ -931,6 +931,42 @@ static void check_amiga_object_description(void)
             }
         }
     }
+    /* F0342 uses the junk's AllowedSlots consumable bit, including food. */
+    {
+        int food_icon = -1;
+        DM1_V1_ObjectIconSourceZonePc34 zone;
+        profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        for (unsigned subtype = 0; subtype <= 52; ++subtype) {
+            write_u16(raw + 34, subtype);
+            int candidate = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
+            if (candidate > 9 && candidate != 147 &&
+                (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)) {
+                food_icon = candidate;
+                break;
+            }
+        }
+        check(food_icon >= 0, "find native consumable junk");
+        if (food_icon >= 0 && dm1_v1_object_icon_source_zone_pc34(food_icon, &zone)) {
+            int w = zone.x + zone.w, h = zone.y + zone.h;
+            unsigned char *atlas = malloc((size_t)w * (size_t)h);
+            if (atlas) {
+                memset(atlas, 6, (size_t)w * (size_t)h);
+                check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader,
+                    zone.graphic_index, atlas, w, h), "install consumable atlas");
+                free(atlas);
+            }
+            strcpy(profile->runtime.object_names[food_icon], "FOOD");
+            profile->runtime.party_state.LeaderHandThing = thing;
+            view->leaderHandThing = view->v1ObjectDescriptionThing = thing;
+            font['C'] = 0x08;
+            check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
+                  "install consumable label glyph");
+            memset(frame, 0xee, sizeof(frame));
+            check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+                  frame[116*320+108] == 13 && frame[116*320+115] == 13 &&
+                  frame[123*320+108] == 13, "F0342 consumable junk and weight");
+        }
+    }
     /* F0342/F0336 draw armour attributes in BROKEN, CURSED order. */
     {
         unsigned short armour = THING_TYPE_ARMOUR << 10;

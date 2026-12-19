@@ -4705,3 +4705,9 @@ F31 D0C door-side frames now compose after the D0 side squares, as in
 F0127/F0128. A synthetic overlap regression detects the old ordering.
 The Atari source clock test exercises 50–144 Hz host timestamps and skipped
 frames. It does not measure the actual SDL presentation cadence.
+
+## Amiga consumable descriptions, 2026-12-19
+
+The F0342 panel now accepts ordinary junk with the source consumable slot
+bit and prints its attribute and weight. Compass, water and champion-bones
+special cases remain separate. The focused panel test passes on trv2.

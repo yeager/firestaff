@@ -15862,11 +15862,7 @@ int m11_csb_draw_amiga_object_description(
          THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
          THING_GET_TYPE(thing) != THING_TYPE_POTION)) return 0;
     icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
-    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
-        (THING_GET_TYPE(thing) == THING_TYPE_JUNK && icon > 3 && icon != 8 && icon != 9 &&
-         (icon < 14 || (icon != 147 &&
-          (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)))))
-        return 0;
+    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT) return 0;
     name = profile->runtime.object_names[icon];
     english = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
               profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN;
@@ -15885,6 +15881,14 @@ int m11_csb_draw_amiga_object_description(
             : snprintf(formatted_name, sizeof(formatted_name), "%.*s %s", 8, champ->Name, name);
         if (n <= 0 || (size_t)n >= sizeof(formatted_name)) return 0;
         name = formatted_name;
+    } else if (THING_GET_TYPE(thing) == THING_TYPE_JUNK && icon > 3 && icon != 8 && icon != 9 &&
+               (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)) {
+        /* PANEL.C F0342 uses the consumable bit of AllowedSlots for ordinary junk. */
+        const char *label = english ? "CONSUMABLE" :
+            csb_v1_runtime_language_text_c700(&profile->runtime, 26u);
+        if (!label[0]) return 0;
+        n = snprintf(detail_text, sizeof(detail_text), "(%s)", label);
+        if (n <= 0 || (size_t)n >= sizeof(detail_text)) return 0;
     } else if (THING_GET_TYPE(thing) == THING_TYPE_ARMOUR) {
         /* PANEL.C F0342 and F0336 list BROKEN before CURSED. */
         int size = 0;

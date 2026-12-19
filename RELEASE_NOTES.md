@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB Amiga consumable junk descriptions.
+
 - Correct CSB F31 D0C frame layering and Amiga armour descriptions.
 - Add CSB Atari source-clock tests across display refresh rates.
 
