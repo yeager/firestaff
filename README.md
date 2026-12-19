@@ -88,7 +88,7 @@ presentation and audio verification remain open.
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
-| Theron's Quest | Original US/JP dungeon sources load; selected native US Continue, movement-command and item routes. JP CUE audio/name-bank admission has focused original-media coverage. | Source-bound fresh-start pose, state-driven dungeon presentation, combat and broader campaign parity. JP emulator observations do not establish a native playable fresh start. [Theron work](TODO-theron.md), [verified results](DONE-theron.md). |
+| Theron's Quest | Original US/JP sources and native startup handoffs have focused coverage. Explicit JP CUE selection and native keyboard bindings are verified. | Strict native replay still stops before interactive dungeon play. Movement, combat, and game-driven save and reload remain open. [Theron work](TODO-theron.md), [verified results](DONE-theron.md). |
 
 Recent verified DM1 work includes:
 
@@ -372,12 +372,12 @@ and the [DM2 FM Towns wiki guide](docs/wiki/DM2-FMTowns-Guide.md).
 ### Theron's Quest runtime boundary
 
 The native runtime and emulator reference captures are tracked separately.
-JP first-person screenshots and controller-poll traces have not established
-an authenticated cold game handoff, active-map/party-pose semantics or native
-rendering parity. The normal save inspector continues to reject incomplete
-reference states. See [capture readiness](docs/theron/THERON_CAPTURE_READINESS.md),
-[the start-pose audit](docs/source-lock/theron-disassembly/theron-runtime-start-pose-source-audit-20261203.md)
-and [input notes](docs/theron/theron_input.md).
+Original JP reference input and position observations support bounded source
+checks. Strict native JP and US replays reach the selected slot path and
+still stop before interactive dungeon play. A game-driven save and reload
+remain unverified. See [native launch status](docs/theron-native-launch.md),
+[capture readiness](docs/theron/THERON_CAPTURE_READINESS.md), and
+[input notes](docs/theron/theron_input.md).
 
 ## Chaos Strikes Back editions
 
@@ -599,6 +599,8 @@ Select the region whose original data is installed:
 ./build/firestaff --game theron --theron-native jp --data-dir "$HOME/.firestaff/data/theron"
 ```
 
+An explicitly selected authentic JP CUE retains its own audio and Track 19
+companions. US native media uses an authenticated CloneCD package or ZIP.
 A matching original CUE can retain Track 01 CD audio and, for JP, the Track 19
 name bank. A loose Track 02 does not borrow audio from an unrelated package.
 Original-media tests cover JP direct-CUE and directory admission; audio-track

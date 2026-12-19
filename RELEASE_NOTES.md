@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Preserve explicitly selected authenticated JP Theron CUE companions and reject mismatched selections.
+
+- Apply the shared Attack key binding to native Theron Button I in the dungeon. Full interactive parity remains under development.
+
 - Correct F31 music selection for CSB Prison versus CSB Game.
 
 - Correct CSB stair transitions when a creature group occupies the destination stair.

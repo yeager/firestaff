@@ -668,6 +668,15 @@ queue acceptance, not audible hardware or retail sound parity.
 
 ## Theron's Quest
 
+**Native source verification (2026-12-19):** original JP and US strict
+replays reach the selected slot mapper return at $CAE6. Focused source,
+input, backup lifecycle and native debug checks pass. Explicit JP CUE
+selection rejects a mismatched region and invalid descriptors without
+falling back to a sibling archive. Interactive dungeon play and a
+game-driven save and reload remain unverified. See the
+[native launch status](theron-native-launch.md) and [Theron work](../TODO-theron.md).
+
+
 **Native cold-scene verification (2026-12-16):** JP source-backed tests
 match the ordered scene VWR stream and complete captured VRAM. Separate
 SAT timing and captured-map scan tests pass. JP/US native `--debug` probes
