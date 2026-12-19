@@ -108,7 +108,7 @@ struct TheronV1NativeBootBridge {
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase,pause_phase;
-    bool ram_graphics,ram_done,bm_loaded,irq2_active,irq2_nested,irq1_over_irq2;
+    bool ram_graphics,ram_done,bm_loaded,bm_game,irq2_active,irq2_nested,irq1_over_irq2;
     bool borrowed_game_irq;
     bool startup_scene_active,startup_scene_irq;
     uint8_t startup_scene_sp;
@@ -1482,7 +1482,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (r==THERON_NATIVE_GAME_TIMED_SERVICE) {
             uint16_t pc=h->cpu.pc;
             b->previous=b->game.previous_p;
-            if (pc==0xe057 || pc==0xe04b || pc==0xe051 || pc==0xe048) {
+            /* The resident DMS-SG.001 dispatcher owns its own JSR
+             * frame. Resume the game executor after the real BM body returns;
+             * the startup service is reserved for startup_call_active. */
+            if ((pc==0xe04e || pc==0xe051) && h->bus.mpr[6]==0x6d &&
+                !t->startup_call_active) {
+                if (!theron_v1_native_bm_begin(&b->bm,t,false,b->speed)) return fail(b);
+                b->bm_loaded=true; b->bm_game=true; b->phase=BOOT_BM;
+            } else if (pc==0xe057 || pc==0xe04b || pc==0xe051 || pc==0xe048) {
                 if (!theron_v1_native_startup_bm_begin(&b->bm,t,b->speed)) return fail(b);
                 b->phase=BOOT_BM;
             } else if (pc==0xe07b) b->phase=BOOT_COLORS;
@@ -1528,7 +1535,12 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (q==THERON_BM_READ_RETURNED) {
                 t->bm_read=(TheronV1BmReadEmpty){0};
                 t->bm_active=false; t->service_wait=false;
-                b->bm_loaded=false; b->previous=h->cpu.p; b->phase=BOOT_LOADED;
+                b->bm_loaded=false;
+                if (b->bm_game) {
+                    b->bm_game=false;
+                    return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+                }
+                b->previous=h->cpu.p; b->phase=BOOT_LOADED;
                 return THERON_BOOT_BRIDGE_STEP;
             }
             if (q==THERON_BM_READ_HIGH || q==THERON_BM_READ_LOW) return THERON_BOOT_BRIDGE_STEP;
