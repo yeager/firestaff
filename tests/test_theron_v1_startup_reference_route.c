@@ -234,6 +234,33 @@ static void run(const char *path,const char *md5,bool jp)
  assert(mapper_entered && mapper_returned && h->cpu.sp==0xe6u &&
      h->cpu.a==expected_a && h->cpu.p==(uint8_t)(expected_p&~0x10u) &&
      h->bus.mpr[3]==expected_bank);
+ /* Exercise both sentinel exits, both ground comparisons and the
+  * matching path up to the next square JSR. The bytes are from the
+  * authenticated regional tracks already bound above. */
+ for(unsigned branch=0;branch<5u;branch++) {
+  b.remaining=0; b.boundary=false; b.startup_scene_active=false;
+  h->cpu=(TheronV1ColdCpu){.pc=0xcae6u,.sp=0xe6u};
+  ram[0xb7]=0; ram[0xb8]=0x26;
+  ram[0x3a]=0; ram[0x3b]=0x27;
+  ram[0x36]=0x11; ram[0x37]=0x22;
+  ram[0x600]=branch?0xfe:0;
+  ram[0x601]=branch==1u?0:0xff;
+  ram[0x700]=branch==2u?0x10:0x11;
+  ram[0x701]=branch==3u?0x23:0x22;
+  bool second_mapper=false,finished=false;
+  for(unsigned i=0;i<200u;i++) {
+   if(h->cpu.pc==(jp?0x44e7u:0x44edu)) second_mapper=true;
+   if(h->cpu.pc==0xcbaau || h->cpu.pc==0xcb11u) { finished=true; break; }
+   TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+   if(r==THERON_BOOT_BRIDGE_FRAME) { assert(theron_v1_native_boot_bridge_next_frame(&b)); continue; }
+   if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"compare jp=%d branch=%u pc=%04x sp=%02x r=%d\n",
+       jp,branch,h->cpu.pc,h->cpu.sp,r);
+   assert(r==THERON_BOOT_BRIDGE_STEP);
+  }
+  assert(finished && second_mapper==(branch>=2u) &&
+      h->cpu.pc==(branch==4u?0xcb11u:0xcbaau) && h->cpu.sp==0xe6u);
+  if(branch==4u) assert(h->cpu.x==ram[0xba] && h->cpu.y==ram[0xbb]);
+ }
 
  }
  free(raw); free(ram); free(cd);

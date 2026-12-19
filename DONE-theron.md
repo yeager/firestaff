@@ -15756,3 +15756,11 @@ slot frame at $CAE6. The alternate full-slot type check and its two
 branches have original-byte tests for all input values. The full
 $5034/$5039 projector remains a separate handoff. Strict original
 JP and US replays reach $CAE6.
+
+
+## 2026-12-19 — continue selected slot comparisons
+
+The $CAE6 path now executes the source-bound sentinel and ground
+comparisons and the second timed mapper call. Strict original JP and US
+replays reach $CBAA. The matching square-call branch has focused
+original-byte coverage and remains a separate continuation.

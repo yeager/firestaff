@@ -1335,7 +1335,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
              h->cpu.pc==(b->startup_far_source.jp?0xcbdau:0xcbedu) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcbe1u:0xcbf4u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcc32u:0xcc45u) ||
-             h->cpu.pc==0xcadau || h->cpu.pc==0xcae1u || h->cpu.pc==0xcae6u)) {
+             h->cpu.pc==0xcadau || h->cpu.pc==0xcae1u || h->cpu.pc==0xcae6u || h->cpu.pc==0xcafau)) {
             b->previous=sg->previous_p;
             b->startup_scene_active=false;
             return THERON_BOOT_BRIDGE_STEP;
@@ -3219,6 +3219,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             uint16_t pc=h->cpu.pc, helper=jp?0x453au:0x4540u;
             uint16_t restore=jp?0x4578u:0x457eu;
             bool target=(pc>=0xca9au && pc<=0xcadeu) || pc==0xcae1u || pc==0xcae3u ||
+                (pc>=0xcae6u && pc<0xcb11u) ||
                 (pc>=0xcc80u && pc<=0xcc86u) ||
                 pc==0xcbebu || pc==0xcbf2u || pc==0xcbf9u ||
                 (pc>=0xcbfcu && pc<=0xcc39u) ||
@@ -3229,7 +3230,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool transfer=pc>=helper && pc<restore;
             bool reverse=pc>=restore && pc<=restore+38u;
             if(target || transfer || reverse) {
-                if (pc==0xcadeu || pc==0xcae3u) {
+                if (pc==0xcadeu || pc==0xcae3u || pc==0xcaf7u) {
                     TheronV1NativeGameTimed *g=&b->game;
                     if (!g->bound || g->faulted || !g->scene_chain_enabled ||
                         !g->scene_reference_enabled || g->irq.entered ||
@@ -3243,7 +3244,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     transfer ? theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,jp,&cycles) :
                     theron_v1_native_game_command_reference_restore_step(&h->bus,&h->cpu,jp,&cycles);
                 if(!ok || !cycles) return boundary(b,0);
-                if (pc==0xcadeu || pc==0xcae3u) {
+                if (pc==0xcadeu || pc==0xcae3u || pc==0xcaf7u) {
                     b->startup_scene_game=b->game;
                     b->startup_scene_game.service_pending=false;
                     b->startup_scene_game.display_done=false;
@@ -3252,7 +3253,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                         b->startup_scene_game.scene_command_ground_active=true;
                         b->startup_scene_game.scene_phase=36;
                     } else {
-                        b->startup_scene_game.scene_nested_return_pc=0xcae6u;
+                        b->startup_scene_game.scene_nested_return_pc=
+                            pc==0xcae3u?0xcae6u:0xcafau;
                         b->startup_scene_game.scene_phase=38;
                     }
                     b->startup_scene_game.previous_p=p;

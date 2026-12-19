@@ -83,7 +83,13 @@ bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint
         pc==0xcda3u || pc==0xcda5u || pc==0xcda7u || pc==0xcda8u ||
         pc==0xcdaau || pc==0xcdabu)))) ||
         (b->mpr[6]==0x6eu && (pc==0xcadau || pc==0xcadcu || pc==0xcadeu ||
-        pc==0xcae1u || pc==0xcae3u || pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
+        pc==0xcae1u || pc==0xcae3u || pc==0xcae6u ||
+        pc==0xcae8u || pc==0xcaeau || pc==0xcaecu || pc==0xcaeeu ||
+        pc==0xcaefu || pc==0xcaf1u || pc==0xcaf3u || pc==0xcaf5u ||
+        pc==0xcaf7u || pc==0xcafau || pc==0xcafbu || pc==0xcafdu ||
+        pc==0xcaffu || pc==0xcb01u || pc==0xcb02u || pc==0xcb04u ||
+        pc==0xcb06u || pc==0xcb08u || pc==0xcb0au || pc==0xcb0du ||
+        pc==0xcb0fu || pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
         (b->mpr[2]==0x68u && (pc==0x5332u || pc==0x5337u))));
 }
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -198,6 +204,64 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) ||
     !theron_v1_native_game_command_slot_frame(b,jp)) return false;
+ /* Compare the selected slot's two sentinel bytes and the ground
+  * descriptor. The second mapper call is separately clocked. */
+ if(cpu->pc>=0xcae6u && cpu->pc<0xcb11u) {
+  const uint8_t code[]={
+   0xa0,0x00,0xb1,0xb7,0xc9,0xfe,0xd0,0x1c,0xc8,0xb1,0xb7,
+   0xc9,0xff,0xd0,0x15,0xa9,0x0c,0x20,jp?0xe7:0xed,0x44,
+   0xc2,0xb1,0x3a,0xc5,0x36,0xd0,0x09,0xc8,0xb1,0x3a,
+   0x29,0x3f,0xc5,0x37,0xf0,0x03,0x4c,0xaa,0xcb,
+   0xa6,0xba,0xa4,0xbb};
+  unsigned off=cpu->pc-0xcae6u,len=1;
+  switch(cpu->pc) {
+  case 0xcae6: case 0xcae8: case 0xcaea: case 0xcaec:
+  case 0xcaef: case 0xcaf1: case 0xcaf3: case 0xcaf5:
+  case 0xcafb: case 0xcafd: case 0xcaff: case 0xcb02:
+  case 0xcb04: case 0xcb06: case 0xcb08: case 0xcb0d: case 0xcb0f:
+   len=2; break;
+  case 0xcaf7: case 0xcb0a: len=3; break;
+  case 0xcaee: case 0xcafa: case 0xcb01: break;
+  default: return false;
+  }
+  if(cpu->sp!=0xe6u || off+len>sizeof code ||
+     !bytes(b,cpu->pc,code+off,len)) return false;
+  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi,v;
+  switch(c.pc) {
+  case 0xcae6: c.y=0; nz(&c,c.y); c.pc+=2; n=2; break;
+  case 0xcae8: case 0xcaef: case 0xcafb: case 0xcb02: {
+   uint16_t zp=c.pc==0xcae8u || c.pc==0xcaefu?0x20b7u:0x203au;
+   if(!rd(b,zp,&lo) || !rd(b,(uint16_t)(zp+1u),&hi) ||
+      !rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=7; break;
+  }
+  case 0xcaea: case 0xcaf1:
+   cmp(&c,c.a,c.pc==0xcaeau?0xfeu:0xffu); c.pc+=2; n=2; break;
+  case 0xcaec: case 0xcaf3: case 0xcaff:
+   if(!(c.p&2u)) { c.pc=0xcb0au; n=4; } else { c.pc+=2; n=2; }
+   break;
+  case 0xcaee: case 0xcb01: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+  case 0xcaf5: c.a=0x0c; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0xcaf7:
+   if(!push(b,&c,0xcau) || !push(b,&c,0xf9u)) return false;
+   c.pc=jp?0x44e7u:0x44edu; n=7; break;
+  case 0xcafa: c.y=0; ++c.pc; n=2; break; /* CLY preserves flags */
+  case 0xcafd: case 0xcb06:
+   if(!rd(b,c.pc==0xcafdu?0x2036u:0x2037u,&v)) return false;
+   cmp(&c,c.a,v); c.pc+=2; n=4; break;
+  case 0xcb04: c.a&=0x3fu; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0xcb08:
+   if(c.p&2u) { c.pc=0xcb0du; n=4; } else { c.pc+=2; n=2; }
+   break;
+  case 0xcb0a: c.pc=0xcbaau; n=4; break;
+  case 0xcb0d: case 0xcb0f:
+   if(!rd(b,c.pc==0xcb0du?0x20bau:0x20bbu,&v)) return false;
+   if(c.pc==0xcb0du) c.x=v; else c.y=v;
+   nz(&c,v); c.pc+=2; n=4; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  /* The selected slot's ground lookup returns here. The following
   * mapper call uses the original saved slot frame. */
  if(cpu->pc==0xcae1u || cpu->pc==0xcae3u) {
@@ -691,7 +755,7 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     if (c.pc==0xcadau || c.pc==0xcadcu || c.pc==0xcadeu ||
-        c.pc==0xcae1u || c.pc==0xcae3u)
+        c.pc==0xcae1u || c.pc==0xcae3u || (c.pc>=0xcae6u && c.pc<0xcb11u))
         return theron_v1_native_game_command_slot_step(b,cpu,jp,cycles);
     if (c.pc==0xd395u || c.pc==0xcd87u) {
         const uint8_t far[]={0x20,jp?0x3a:0x40,0x45};

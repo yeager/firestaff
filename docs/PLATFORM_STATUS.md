@@ -669,7 +669,7 @@ queue acceptance, not audible hardware or retail sound parity.
 ## Theron's Quest
 
 **Native source verification (2026-12-19):** original JP and US strict
-replays reach the selected slot mapper return at $CAE6. Focused source,
+replays reach the selected slot comparison loop at $CBAA. Focused source,
 input, backup lifecycle and native debug checks pass. Explicit JP CUE
 selection rejects a mismatched region and invalid descriptors without
 falling back to a sibling archive. Interactive dungeon play and a

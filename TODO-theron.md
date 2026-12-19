@@ -3954,3 +3954,10 @@ entry, live controls and a game-driven save and reload.
 Strict original JP and US replays reach $CAE6 after the mapper.
 Continue the selected comparisons and subsequent square call. Native
 dungeon play and a game-driven save and reload remain unverified.
+
+
+## 2026-12-19 — continue the selected comparison loop
+
+Strict original JP and US replays reach $CBAA. Continue the mismatch
+loop and matching square call, then verify native dungeon play and
+game-driven save and reload.
