@@ -48,6 +48,7 @@ struct TheronV1NativeBootBridge {
     unsigned phase,irq_return_phase,pause_phase;
     bool ram_graphics,ram_done,bm_loaded;
     TheronV1CddaPlayContinuation play_continuation;
+    unsigned seek_transport;
     bool seek_active,ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
     TheronV1NativeTraceEntry *trace;
     unsigned trace_head,trace_count;
@@ -679,9 +680,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && (b->seek_active || h->cpu.pc==0xe00cu)) {
             uint8_t previous=h->cpu.p;
             unsigned cycles=0;
-            TheronV1CdSeekResult r=theron_v1_syscard_cd_seek_step(&h->bus,&h->cpu,&cycles);
+            bool transport=b->seek_transport!=0;
+            TheronV1CdSeekResult r=transport ?
+                theron_v1_syscard_cd_seek_transport_step(&h->bus,&h->cpu,&b->seek_transport,&cycles) :
+                theron_v1_syscard_cd_seek_step(&h->bus,&h->cpu,&cycles);
             if (r==THERON_CD_SEEK_INVALID) return b->seek_active ? fail(b) : boundary(b,0);
-            b->seek_active=r!=THERON_CD_SEEK_HANDOFF;
+            if (!transport && r==THERON_CD_SEEK_HANDOFF) b->seek_transport=1;
+            b->seek_active=!(transport && r==THERON_CD_SEEK_HANDOFF);
+            if (!b->seek_active) b->seek_transport=0;
             b->previous=previous;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
             return THERON_BOOT_BRIDGE_STEP;

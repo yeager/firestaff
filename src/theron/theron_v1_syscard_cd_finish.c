@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cd_seek.h"
 #include "theron_v1_syscard_cd_context.h"
 #include "theron_v1_syscard_cd_recovery.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
@@ -20,6 +21,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (theron_v1_syscard_cd_seek_context(b,sp,off,0xedea)) return true;
     if (theron_v1_syscard_cdda_play_caller(b,sp,off)) return true;
     /* $ECC6 calls $E900 on the $FE path of $EC05. */
     if (frame(b,sp,off,0xc8,0xec) && frame(b,sp,off+2u,0x42,0x38) &&

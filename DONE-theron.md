@@ -15342,3 +15342,10 @@ transport completion. Replay receipts now identify the executable by SHA-256.
 
 The synced US replay also reaches $E900 at frame 2920 with the same
 transport caller state. Four focused tests passed five consecutive runs.
+
+Native CD_SEEK now routes the source-owned controller handshake and status
+return to $EDEB. Paired original-track tests verify the CDB and return with
+scripted controller register responses. Live cold replay is still required.
+Keyboard taps in the optional physical mouse mode now survive until a button
+nibble is read. Focus loss clears pending keyboard makes. The pad regression
+passed, and the source-bound replay build passed its provenance tests.

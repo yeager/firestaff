@@ -6,6 +6,43 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct {
+    unsigned reads, writes;
+    uint8_t cdb[8];
+    unsigned count, seen;
+    TheronV1ColdCpu *cpu;
+    uint8_t mask;
+} SeekPorts;
+static bool port_read(void *ctx,uint32_t port,uint8_t *v)
+{
+    SeekPorts *d=ctx;
+    if (port==0x1ff800u) {
+        /* Supply the CD bus phase appropriate to the source instruction.
+         * The command bytes themselves still come from the game. */
+        uint16_t pc=d->cpu->pc;
+        if (pc==0xe90d) *v=0;
+        else if (pc==0xe948) *v=0x40;
+        else if (pc==0xe95e) *v=d->count>=7 ? 0xd8 : 0xd0;
+        else if (pc==0xea29) *v=0;
+        else if (pc==0xe9a7) *v=0x40;
+        else return false;
+        ++d->reads; return true;
+    }
+    if (port==0x1ff802u) { *v=d->mask; return true; }
+    if (port==0x1ff801u) { *v=0; return true; }
+    return false;
+}
+static bool port_write(void *ctx,uint32_t port,uint8_t v)
+{
+    SeekPorts *d=ctx; ++d->writes;
+    if (port==0x1ff801u) {
+        /* The first byte is the bus selection value, then the six CDB bytes. */
+        if (d->count>=sizeof d->cdb) return false;
+        d->cdb[d->count++]=v;
+    }
+    if (port==0x1ff802u) d->mask=v;
+    return port==0x1ff800u || port==0x1ff801u || port==0x1ff802u;
+}
 static void run(const char *path,const char *md5,size_t base)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -44,6 +81,31 @@ static void run(const char *path,const char *md5,size_t base)
         ram[0x24f]==0x12 && ram[0x250]==1 && ram[0x251]==0);
     assert(ram[0x260+4]==0x56 && ram[0x260+5]==0x34 &&
         ram[0x260+6]==0x12 && ram[0x260+7]==0x9a);
+    /* Transport keeps the same real $EDEA frame and forwards the actual
+     * source-built CDB to the mapped controller. The device supplies only
+     * register responses, never game bytes. */
+    SeekPorts device={.cpu=&c};
+    storage.read_other=port_read; storage.write_other=port_write; storage.other_context=&device;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    unsigned phase=1;
+    while (!(c.pc==0xe985 && device.count==7) && steps<1000000) {
+        r=theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles);
+        assert(r==THERON_CD_SEEK_STEP && cycles && cycles<=8);
+        ++steps;
+    }
+    assert(c.pc==0xe985 && phase==2 && c.sp==0xf7);
+    assert(device.count==7 && device.cdb[0]==0x81 &&
+        !memcmp(device.cdb+1,ram+0x24c,6));
+    ram[0x1f8]^=1;
+    TheronV1ColdCpu saved=c;
+    assert(theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles)==THERON_CD_SEEK_INVALID);
+    assert(!memcmp(&c,&saved,sizeof c));
+    ram[0x1f8]^=1;
+    r=THERON_CD_SEEK_STEP;
+    for (unsigned i=0;i<2048 && r==THERON_CD_SEEK_STEP;i++)
+        r=theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles);
+    assert(r==THERON_CD_SEEK_HANDOFF && c.pc==0xedeb && c.sp==0xf9 &&
+        phase==0 && cycles==7);
     free(raw); free(ram); free(cd);
 }
 int main(void)

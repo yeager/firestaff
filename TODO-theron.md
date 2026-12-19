@@ -3736,3 +3736,6 @@ The synced strict JP and US replays reach $E900 at frames 3160 and 2920
 respectively after CD_SEEK setup.
 Connect the transport continuation and verify cold dungeon entry and live
 keyboard and pointer movement. Earlier $4029 stops used a stale executable.
+
+Verify the live $E900 CD_SEEK transport through $EDEB on both regions.
+Continue the post-transport source owner and verify native dungeon interaction.

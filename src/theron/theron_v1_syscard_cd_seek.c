@@ -1,3 +1,8 @@
+#include "theron_v1_syscard_cd_input.h"
+#include "theron_v1_syscard_cd_finish.h"
+#include "theron_v1_syscard_cd_handshake.h"
+#include "theron_v1_syscard_cd_select.h"
+#include "theron_v1_syscard_cd_hw_prefix.h"
 #include "theron_v1_syscard_cd_seek.h"
 #include "theron_v1_syscard_cd_command.h"
 #include "theron_v1_native_boot_pointer.h"
@@ -124,4 +129,53 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_step(
     default: return THERON_CD_SEEK_INVALID;
     }
     *cpu=c; *cycles=n; return result;
+}
+
+/* $E900 is shared by several CD commands. Route only the complete $EDEA
+ * caller frame above, leaving the device and each instruction to its owner.
+ * Phase changes execute no instruction and never consume clock debt. */
+TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *phase,unsigned *cycles)
+{
+    if (!b || !b->bound || !c || !phase || !cycles || *phase<1 || *phase>5)
+        return THERON_CD_SEEK_INVALID;
+    unsigned p=*phase, n=0;
+    for (unsigned transitions=0;transitions<8;transitions++) {
+        if (p==1) {
+            TheronV1CdHwPrefixResult r=theron_v1_syscard_cd_hw_prefix_step(b,c,&n);
+            if (r==THERON_CD_HW_PREFIX_BOUNDARY) { p=2; continue; }
+            if (r!=THERON_CD_HW_PREFIX_STEP) return THERON_CD_SEEK_INVALID;
+        } else if (p==2) {
+            TheronV1CdSelectResult r=theron_v1_syscard_cd_select_step(b,c,&n);
+            if (r==THERON_CD_SELECT_BOUNDARY) { p=c->pc==0xe908u ? 1 : 3; continue; }
+            if (r!=THERON_CD_SELECT_STEP) return THERON_CD_SEEK_INVALID;
+        } else if (p==3) {
+            TheronV1CdHandshakeResult r=theron_v1_syscard_cd_handshake_step(b,c,&n);
+            if (r==THERON_CD_HANDSHAKE_BOUNDARY) {
+                p=(c->pc==0xec51u || c->pc==0xecc9u) ? 4 : 2; continue;
+            }
+            if (r!=THERON_CD_HANDSHAKE_STEP) return THERON_CD_SEEK_INVALID;
+        } else if (p==4) {
+            TheronV1CdInputResult r=theron_v1_syscard_cd_input_step(b,c,&n);
+            if (r==THERON_CD_INPUT_BOUNDARY) { p=5; continue; }
+            if (r!=THERON_CD_INPUT_STEP) return THERON_CD_SEEK_INVALID;
+        } else {
+            TheronV1CdFinishResult r=theron_v1_syscard_cd_finish_step(b,c,&n);
+            if (r==THERON_CD_FINISH_BOUNDARY) {
+                *phase=p; *cycles=0; return THERON_CD_SEEK_HANDOFF;
+            }
+            if (r!=THERON_CD_FINISH_STEP && r!=THERON_CD_FINISH_RETURN)
+                return THERON_CD_SEEK_INVALID;
+            if (r==THERON_CD_FINISH_RETURN && c->pc==0xedebu) {
+                *phase=0; *cycles=n; return THERON_CD_SEEK_HANDOFF;
+            }
+        }
+        /* $E900 can RTS directly from the status handler as well as
+         * through the data/status completion owner. */
+        if (c->pc==0xedebu && outer(b,c->sp,0)) {
+            *phase=0; *cycles=n; return THERON_CD_SEEK_HANDOFF;
+        }
+        *phase=p; *cycles=n; return THERON_CD_SEEK_STEP;
+    }
+    return THERON_CD_SEEK_INVALID;
 }

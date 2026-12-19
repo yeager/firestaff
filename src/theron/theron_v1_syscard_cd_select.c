@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cd_seek.h"
 #include "theron_v1_syscard_cd_context.h"
 #include "theron_v1_syscard_cd_recovery.h"
 #include "theron_v1_syscard_cdda_play_prefix.h"
@@ -16,6 +17,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool cd_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
+    if (theron_v1_syscard_cd_seek_context(b,sp,0,0xedea)) return true;
     if (theron_v1_syscard_ad_child(b,sp,0,0xf3ca)) return true;
     if (theron_v1_syscard_cd_sense_frame(b,sp,0,0xf065)) return true;
     if (theron_v1_syscard_cdda_play_context(b,sp,0)) return true;
