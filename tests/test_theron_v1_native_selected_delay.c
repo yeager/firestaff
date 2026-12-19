@@ -158,6 +158,10 @@ static void run(const char *path,const char *md5,bool jp)
     assert(theron_v1_scene_cold_bus_write(&b,0x4fde,1));
     assert(step(&b,&post)==5); assert(step(&b,&post)==4);
     assert(step(&b,&post)==5 && post.pc==(jp ? 0x597d : 0x5903));
+    TheronV1ColdCpu call=post;
+    assert(step(&b,&post)==7 && post.pc==(jp ? 0x553f : 0x54c5));
+    post=call; post.pc=jp ? 0x5977 : 0x58fd;
+    assert(step(&b,&post)==7 && post.pc==(jp ? 0x5141 : 0x510b));
     /* The direct retry-work caller has a single return word below
      * the selected-advance frame, followed by the foreground parent. */
     frame(ram,initial.sp,6,jp ? 0x5087 : 0x507a);

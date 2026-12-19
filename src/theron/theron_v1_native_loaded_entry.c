@@ -4099,6 +4099,17 @@ static TheronV1LoadedEntryResult loaded_item_post11(
     } else if (off==20u) {
         if (!theron_v1_scene_cold_bus_write(b,0x4fde,0)) return THERON_LOADED_ENTRY_INVALID;
         c.pc+=3; n=5;
+    } else if (off==17u || off==23u || off==26u) {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=off==17u ? (jp ? 0x5141 : 0x510b) :
+            off==23u ? (jp ? 0x553f : 0x54c5) : (jp ? 0x555d : 0x54e3);
+        n=7;
+    } else if (off==29u) {
+        uint8_t lo,hi;
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
     } else return THERON_LOADED_ENTRY_INVALID;
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
@@ -19070,12 +19081,12 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (b && b->mpr[3]==0x68) {
         bool jp=cpu->pc==0x5966u || (cpu->pc>=0x5208u && cpu->pc<=0x5236u) ||
             (cpu->pc>=0x508bu && cpu->pc<=0x5096u);
-        if (((cpu->pc==0x5966u || cpu->pc==0x5972u || cpu->pc==0x5975u || cpu->pc==0x597au) &&
+        if (((cpu->pc==0x5966u || cpu->pc==0x5972u || cpu->pc==0x5975u || cpu->pc==0x5977u || cpu->pc==0x597au || cpu->pc==0x597du || cpu->pc==0x5980u || cpu->pc==0x5983u) &&
              loaded_item_post11_frame(b,cpu->sp,0,true)) ||
-            ((cpu->pc==0x58ecu || cpu->pc==0x58f8u || cpu->pc==0x58fbu || cpu->pc==0x5900u) &&
+            ((cpu->pc==0x58ecu || cpu->pc==0x58f8u || cpu->pc==0x58fbu || cpu->pc==0x58fdu || cpu->pc==0x5900u || cpu->pc==0x5903u || cpu->pc==0x5906u || cpu->pc==0x5909u) &&
              loaded_item_post11_frame(b,cpu->sp,0,false)))
             return loaded_item_post11(b,cpu,cycles,cpu->pc==0x5966u ||
-                cpu->pc==0x5972u || cpu->pc==0x5975u || cpu->pc==0x597au);
+                cpu->pc==0x5972u || cpu->pc==0x5975u || cpu->pc==0x5977u || cpu->pc==0x597au || cpu->pc==0x597du || cpu->pc==0x5980u || cpu->pc==0x5983u);
         if ((cpu->pc>=0x5208u && cpu->pc<=0x5236u && dir_frame(b,cpu->sp,0,0x5968)) ||
             (cpu->pc>=0x51d2u && cpu->pc<=0x51f8u && dir_frame(b,cpu->sp,0,0x58ee)) ||
             (cpu->pc>=0x508bu && cpu->pc<=0x5096u &&
