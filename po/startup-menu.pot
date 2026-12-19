@@ -359,7 +359,7 @@ msgid "OFF"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:542 src/ui/menu_startup_m12.c:558
-#: src/ui/menu_startup_render_modern_m12.c:2662
+#: src/ui/menu_startup_render_modern_m12.c:2655
 msgid "ON"
 msgstr ""
 
@@ -412,7 +412,7 @@ msgid "AVAILABLE"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:561 src/ui/menu_startup_m12.c:11874
-#: src/ui/menu_startup_m12.c:14058 src/ui/menu_startup_render_modern_m12.c:2247
+#: src/ui/menu_startup_m12.c:14058 src/ui/menu_startup_render_modern_m12.c:2240
 msgid "UNAVAILABLE"
 msgstr ""
 
@@ -527,14 +527,14 @@ msgstr ""
 #: src/ui/menu_startup_m12.c:858 src/ui/menu_startup_m12.c:879
 #: src/ui/menu_startup_m12.c:11289 src/ui/menu_startup_m12.c:11732
 #: src/ui/menu_startup_render_modern_m12.c:1622
-#: src/ui/menu_startup_render_modern_m12.c:2926
+#: src/ui/menu_startup_render_modern_m12.c:2919
 msgid "DUNGEON MASTER"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:859 src/ui/menu_startup_m12.c:889
 #: src/ui/menu_startup_m12.c:11291 src/ui/menu_startup_m12.c:11746
 #: src/ui/menu_startup_render_modern_m12.c:1624
-#: src/ui/menu_startup_render_modern_m12.c:2929
+#: src/ui/menu_startup_render_modern_m12.c:2922
 msgid "CHAOS STRIKES BACK"
 msgstr ""
 
@@ -560,8 +560,8 @@ msgid "CSB UTILITY DISK — HINT ORACLE"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:866 src/ui/menu_startup_m12.c:12830
-#: src/ui/menu_startup_m12.c:12833 src/ui/menu_startup_render_modern_m12.c:2003
-#: src/ui/menu_startup_render_modern_m12.c:2304
+#: src/ui/menu_startup_m12.c:12833 src/ui/menu_startup_render_modern_m12.c:1996
+#: src/ui/menu_startup_render_modern_m12.c:2297
 msgid "MUSEUM OF LORE"
 msgstr ""
 
@@ -1758,7 +1758,7 @@ msgstr ""
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr ""
 
-#: src/ui/menu_startup_m12.c:12135 src/ui/menu_startup_render_modern_m12.c:2457
+#: src/ui/menu_startup_m12.c:12135 src/ui/menu_startup_render_modern_m12.c:2450
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr ""
 
@@ -1863,7 +1863,7 @@ msgid "COMING SOON"
 msgstr ""
 
 #: src/ui/menu_startup_render_modern_m12.c:1566
-#: src/ui/menu_startup_render_modern_m12.c:2770
+#: src/ui/menu_startup_render_modern_m12.c:2763
 msgid "FIRESTAFF"
 msgstr ""
 
@@ -1915,52 +1915,52 @@ msgstr ""
 msgid "< BACK"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2020
+#: src/ui/menu_startup_render_modern_m12.c:2013
 msgid "CONTINUE"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2144
+#: src/ui/menu_startup_render_modern_m12.c:2137
 msgid "CHANGES ARE PERSISTED IMMEDIATELY"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2223
+#: src/ui/menu_startup_render_modern_m12.c:2216
 msgid "EXTRAS"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2225
+#: src/ui/menu_startup_render_modern_m12.c:2218
 msgid "EXPLORE FIRESTAFF"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2311
+#: src/ui/menu_startup_render_modern_m12.c:2304
 msgid "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2324
+#: src/ui/menu_startup_render_modern_m12.c:2317
 msgid "ARCHIVE SECTIONS"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2347
+#: src/ui/menu_startup_render_modern_m12.c:2340
 #, c-format
 msgid "PAGE %d/%d"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2441
+#: src/ui/menu_startup_render_modern_m12.c:2434
 msgid "CHOOSE PLATFORM"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2466
+#: src/ui/menu_startup_render_modern_m12.c:2459
 msgid "CHOOSE PRESENTATION"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2718
+#: src/ui/menu_startup_render_modern_m12.c:2711
 msgid "LAUNCH >"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2787
-#: src/ui/menu_startup_render_modern_m12.c:2912
+#: src/ui/menu_startup_render_modern_m12.c:2780
+#: src/ui/menu_startup_render_modern_m12.c:2905
 msgid "OK"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2852
+#: src/ui/menu_startup_render_modern_m12.c:2845
 msgid "CANCEL"
 msgstr ""

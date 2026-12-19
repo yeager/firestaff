@@ -160,7 +160,7 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
 FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --width 1920 --height 1080 --menu --game dm2 --platform pc --data-dir "$archive" \
-    --script 'wait20,click:1645:262,wait20,click:934:405,wait20,click:450:405,wait20' \
+    --script 'wait20,click:1348:262,wait20,click:934:405,wait20,click:450:405,wait20' \
     --duration 15000 >/dev/null 2>&1
 
 # Exercise the ordinary M12 → M11 path through DOS's admitted MVE intro,
