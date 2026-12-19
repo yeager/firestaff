@@ -179,7 +179,7 @@ unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp)
         pc==(jp?0xd839u:0xd84cu) || pc==(jp?0xd858u:0xd86bu) || pc==(jp?0x5dd3u:0x5dd5u) || pc==(jp?0x49fbu:0x4a01u) ||
         pc==(jp?0x4a01u:0x4a07u) || pc==(jp?0x4200u:0x4203u) || pc==(jp?0x420au:0x420du) || pc==0x4045u ||
         pc==(jp?0xcbb5u:0xcbc8u) ||
-        pc==(jp?0xcbbfu:0xcbd2u) || pc==(jp?0xcbe6u:0xcbf9u) ||
+        pc==(jp?0xcbbfu:0xcbd2u) || pc==(jp?0xcbe6u:0xcbf9u) || pc==(jp?0xce02u:0xce15u) ||
         pc==(jp?0xcbedu:0xcc00u) || pc==(jp?0x5d97u:0x5d99u) || pc==(jp?0x5d8bu:0x5d8du) ||
         pc==0xcf2du || pc==0xcf57u || pc==0xd304u || pc==0xd75eu ||
         pc==(jp?0x5d9du:0x5d9fu) || pc==(jp?0xd695u:0xd6a8u) ||
@@ -227,7 +227,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
         caller==(s->jp?0xcbe6u:0xcbf9u)?2:
         caller==(s->jp?0xcbedu:0xcc00u)?3:
         caller==(s->jp?0x5d97u:0x5d99u)?4:
-        caller==(s->jp?0xcc09u:0xcc1cu)?5:
+        caller==(s->jp?0xcc09u:0xcc1cu) || caller==(s->jp?0xce02u:0xce15u)?5:
         caller==(s->jp?0xcc10u:0xcc23u)?6:
         caller==(s->jp?0xd858u:0xd86bu)?6:
         caller==(s->jp?0xcc18u:0xcc2bu)?7:
@@ -300,6 +300,12 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
             /* $D695/$D6A8 has PHX above the selected-scene return. */
             if (mpr[6]!=0x6au || mpr[3]<0x68u || mpr[3]>0x87u ||
                 !startup_object_selected_parent(b,s->jp,c->core.sp,2u))
+                return THERON_START_FAR_INVALID;
+        } else if (caller==(s->jp?0xce02u:0xce15u)) {
+            /* The selected slot's third far call selects the same $6D:$CF02
+             * as $CC09, but retains the reference-exit frame. */
+            if (mpr[6]!=0x6au || c->core.sp!=0xf2u ||
+                !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,0u,s->jp))
                 return THERON_START_FAR_INVALID;
         } else if (nested==14) {
             if (mpr[6]!=0x6du || c->core.sp!=0xedu ||

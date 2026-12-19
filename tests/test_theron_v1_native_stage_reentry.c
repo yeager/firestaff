@@ -1539,6 +1539,105 @@ static void test_slot_cursor(const uint8_t *raw,size_t size,bool jp)
     free(cd);free(ram);
 }
 
+
+/* Selected slot: source lookup, restored stream, real System Card pad call,
+ * and indexed dispatch. Only the controller port is supplied by the test. */
+static bool select_read(void *ctx,uint32_t a,uint8_t *v)
+{
+    (void)ctx;
+    if (a!=0x1ff000u) return false;
+    *v=0x0b;
+    return true;
+}
+static bool select_write(void *ctx,uint32_t a,uint8_t v)
+{
+    (void)ctx; (void)v;
+    return a==0x1ff000u;
+}
+static void select_map(const uint8_t *raw,size_t size,bool jp,uint8_t *cd,
+                       uint16_t address,unsigned length)
+{
+    for (unsigned i=0;i<length;i++) {
+        unsigned a=address+i;
+        size_t user=0x1ef800u+a,sector=(jp ? 224u : 225u)+user/2048u;
+        size_t pos=sector*2352u+16u+user%2048u;
+        unsigned bank=a<0x6000u ? 0x80u : 0x81u;
+        assert(pos<size);
+        cd[(bank-0x68u)*8192u+(a&8191u)]=raw[pos];
+    }
+}
+static void test_selected_dispatch(const uint8_t *raw,size_t size,bool jp)
+{
+    assert(theron_v1_track02_raw_bytes_match_md5(raw,size,
+        jp ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN));
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    const uint16_t addr[]={0x6d8e,jp ? 0x7c80 : 0x7c7e,0x432b,0x40f9,
+        0x40e4,0x40cc,0x4af7,0x40d2,0x410d,0x6138,0x6b28,0x41b9};
+    const unsigned len[]={0xb0,4,9,4,12,6,9,18,164,16,4,18};
+    for (unsigned i=0;i<sizeof addr/sizeof addr[0];i++)
+        select_map(raw,size,jp,cd,addr[i],len[i]);
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,
+        NULL,0,select_read,select_write,NULL};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    assert(theron_v1_scene_cold_bus_write(&bus,0x6d8f,1));
+    panel_write_frame(ram,0xe0,0,0x432a);
+    panel_write_frame(ram,0xe0,2,0x286b);
+    panel_write_frame(ram,0xe0,4,0x42bc);
+    panel_write_frame(ram,0xe0,6,0x429c);
+    panel_write_frame(ram,0xe0,8,0x4d60);
+    panel_write_frame(ram,0xe0,10,0x401d);
+    TheronV1ColdCpu c={.pc=0x6df5,.sp=0xe0,.p=0};
+    unsigned cycles,steps=0,seen=0;
+    while (c.pc!=0x45eb && steps++<2000) {
+        switch(c.pc) {
+        case 0x6e09: seen|=1u; break;
+        case 0x432b: {
+            seen|=2u;
+            assert(c.sp==0xe2);
+            TheronV1ColdCpu before=c;
+            size_t pos=(0x80u-0x68u)*8192u+(0x432bu&8191u);
+            cd[pos]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c));
+            cd[pos]^=1u;
+            break;
+        }
+        case 0x40f9: seen|=4u; assert(c.sp==0xe4); break;
+        case 0x40e4: seen|=8u; break;
+        case 0x40cc: seen|=16u; break;
+        case 0x4af7: seen|=32u; break;
+        case 0x40cf: seen|=64u; break;
+        case 0xe063: seen|=128u; assert(c.sp==0xe2); break;
+        case 0x40d2: seen|=256u; assert(c.sp==0xe4); break;
+        case 0x40e1: {
+            seen|=512u;
+            assert(c.x==0x88);
+            TheronV1ColdCpu before=c;
+            size_t pos=(0x80u-0x68u)*8192u+(0x4195u&8191u);
+            cd[pos]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c));
+            cd[pos]^=1u;
+            break;
+        }
+        }
+        if (theron_v1_native_loaded_entry_step(&bus,&c,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selected %s stopped at %04x sp=%02x step=%u seen=%03x\n",
+                jp ? "JP" : "US",c.pc,c.sp,steps,seen);
+            assert(0);
+        }
+    }
+    assert(c.pc==0x45eb && c.sp==0xe4 && seen==0x3ff && steps<2000);
+    uint8_t lo,hi;
+    assert(theron_v1_scene_cold_bus_read(&bus,0x201c,&lo) && lo==0x2b);
+    assert(theron_v1_scene_cold_bus_read(&bus,0x201d,&hi) && hi==0x6b);
+    assert(!memcmp(bus.mpr,mpr,sizeof mpr));
+    free(cd);free(ram);
+}
+
 int main(void)
 {
     const char *paths[]={getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),
@@ -1556,6 +1655,7 @@ int main(void)
         test_directory_write(raw,(size_t)length,i==0);
         test_empty_slot_wait(raw,(size_t)length,i==0);
         test_slot_cursor(raw,(size_t)length,i==0);
+        test_selected_dispatch(raw,(size_t)length,i==0);
         free(raw); ++tested;
     }
     if (!tested) return 77;

@@ -966,6 +966,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             b->startup_phase=START_FAR;
         } else if (b->startup_play_far && !b->startup_nested_far &&
             (h->cpu.pc==(b->startup_far_source.jp?0xcbb5u:0xcbc8u) ||
+             h->cpu.pc==(b->startup_far_source.jp?0xce02u:0xce15u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcbbfu:0xcbd2u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcbe6u:0xcbf9u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcbedu:0xcc00u))) {
@@ -1139,8 +1140,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 c.core.pc==(b->startup_far_source.jp?0xd83eu:0xd851u)) {
                 b->startup_reference_far=false; b->startup_phase=START_IDLE;
             }
+            else if (b->startup_nested_far && c.core.pc==0xcf02u)
+                b->startup_phase=START_IDLE;
             else if (b->startup_nested_far &&
-                (c.core.pc==(b->startup_far_source.jp?0xcbbau:0xcbcdu) ||
+                (c.core.pc==(b->startup_far_source.jp?0xce07u:0xce1au) ||
+                 c.core.pc==(b->startup_far_source.jp?0xcbbau:0xcbcdu) ||
                  c.core.pc==(b->startup_far_source.jp?0xcbc4u:0xcbd7u) ||
                  c.core.pc==(b->startup_far_source.jp?0xcbebu:0xcbfeu) ||
                  c.core.pc==(b->startup_far_source.jp?0xcbf2u:0xcc05u) ||
