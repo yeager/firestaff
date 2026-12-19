@@ -101,6 +101,8 @@ typedef struct {
     uint64_t cddaLoopRefillCount;
     int   cddaPlaying;
     int   cddaPaused;
+    /* Source device gain remains independent of the user's music volume. */
+    int   cddaSourceVolume;
     int   hostPaused;
     int   hostResumeSdlStream;
     int   hostResumeDm1AmigaStereoStream[2];
@@ -438,6 +440,8 @@ int M11_Audio_SetTitleMusicOverrideWav(M11_AudioState* state,
 int M11_Audio_ConvertRedBookPcmToS16Le(const uint8_t *source,
                                        uint8_t *destination,
                                        size_t byte_count);
+/* Independent source-device gain (0–100), combined with user music volume. */
+int M11_Audio_SetCddaSourceVolume(M11_AudioState* state, int volume);
 int M11_Audio_PlayCdda(M11_AudioState* state,
                        const uint8_t *pcm_data, size_t pcm_size,
                        int loop);

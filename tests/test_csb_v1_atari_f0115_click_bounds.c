@@ -1,6 +1,7 @@
 #include "csb_v1_atari_f0115_click_bounds.h"
 
 #include <assert.h>
+#include <limits.h>
 
 int main(void)
 {
@@ -17,6 +18,12 @@ int main(void)
     assert(!csb_v1_atari_f0115_click_bounds_contains(bounds, 1, 12, 18));
     assert(!csb_v1_atari_f0115_click_bounds_add(bounds, 4, 0, 0, 1, 1));
     assert(!csb_v1_atari_f0115_click_bounds_add(bounds, 0, 0, 0, 0, 1));
+    /* Inclusive endpoints may equal INT_MAX without overflowing the
+     * intermediate addition. Reject rectangles extending beyond it. */
+    assert(csb_v1_atari_f0115_click_bounds_add(bounds, 1, INT_MAX, INT_MAX, 1, 1));
+    assert(csb_v1_atari_f0115_click_bounds_contains(bounds, 1, INT_MAX, INT_MAX));
+    assert(!csb_v1_atari_f0115_click_bounds_add(bounds, 2, INT_MAX, 0, 2, 1));
+    assert(!csb_v1_atari_f0115_click_bounds_add(bounds, 2, 0, INT_MAX, 1, 2));
     /* ReDMCSB DUNVIEW.C F0107/F0110 replaces G0291[C05] whenever a new
      * ornament or door-button rectangle is selected; only floor-object rows
      * union bounds. Model that replacement with clear then add. */

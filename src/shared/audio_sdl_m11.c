@@ -1149,6 +1149,7 @@ int M11_Audio_InitDm1Iigs(M11_AudioState* state,
     state->initialized = 1;
     state->masterVolume = state->sfxVolume = state->musicVolume =
         state->uiVolume = M11_AUDIO_VOLUME_MAX;
+    state->cddaSourceVolume = 100;
     state->lastSoundIndex = state->lastMusicTrackId = -1;
 #if M11_HAVE_SDL_AUDIO
     if (m11_sdl_audio_backend_enabled() && Firestaff_AudioDevice_PreparePlayback()) {
@@ -1217,6 +1218,7 @@ int M11_Audio_Init(M11_AudioState* state) {
     state->cddaStream   = NULL;
     state->cddaPlaying  = 0;
     state->cddaPaused   = 0;
+    state->cddaSourceVolume = 100;
 
     /* Pre-generate procedural sounds regardless of backend */
     m11_generate_sounds(state);
@@ -1549,13 +1551,28 @@ int M11_Audio_SetVolumes(M11_AudioState* state,
             (float)state->masterVolume / (float)M11_AUDIO_VOLUME_MAX);
     if (state->cddaStream) {
         float gain = ((float)state->masterVolume / M11_AUDIO_VOLUME_MAX) *
-                     ((float)state->musicVolume / M11_AUDIO_VOLUME_MAX);
+                     ((float)state->musicVolume / M11_AUDIO_VOLUME_MAX) *
+                     ((float)state->cddaSourceVolume / 100.0f);
         /* CDDA carries source PCM unchanged; apply user gain at playback so
          * queued music responds without discarding its position or pause. */
         SDL_SetAudioStreamGain((SDL_AudioStream*)state->cddaStream, gain);
     }
 #endif
 
+    return 1;
+}
+
+int M11_Audio_SetCddaSourceVolume(M11_AudioState* state, int volume) {
+    if (!state || !state->initialized) return 0;
+    state->cddaSourceVolume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
+#if M11_HAVE_SDL_AUDIO
+    if (state->cddaStream) {
+        float gain = ((float)state->masterVolume / M11_AUDIO_VOLUME_MAX) *
+                     ((float)state->musicVolume / M11_AUDIO_VOLUME_MAX) *
+                     ((float)state->cddaSourceVolume / 100.0f);
+        SDL_SetAudioStreamGain((SDL_AudioStream*)state->cddaStream, gain);
+    }
+#endif
     return 1;
 }
 

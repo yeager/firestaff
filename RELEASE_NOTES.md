@@ -1,3 +1,67 @@
+# Unreleased development notes
+
+- Draw the native Atari CSB pressed-eye indicator.
+
+- Route CSB Amiga entrance cues through the native stereo audio path.
+
+- Restore the CSB FM Towns English utility file-picker title and frame.
+
+- Match CSB FM Towns utility swatches and portrait painting to the native palette.
+
+- Place the CSB Atari object icon inside its native description circle.
+
+- Correct CSB native dialog graphics, version labels and text placement.
+- Preserve CSB Atari/Amiga eye-panel timing and input ownership.
+- Align CSB Amiga and FM Towns English consumable text with source baselines.
+
+- Match CSB Atari ST palette expansion to the Hatari ST/STE conversion.
+
+- Preserve the CSB FM Towns eye-panel video wait and entrance CDDA fade.
+- Separate CSB FM Towns entrance video and Timer-A timing, and correct
+  Japanese name raster baselines.
+- Preserve CSB utility Undo when filling with the same color and restore
+  name focus after portrait Undo or Revert.
+- Return interactive CSB FM Towns Entrance Quit to SWITCHTW while ending
+  direct `--game` sessions at the game boundary.
+- Refresh localization references after integrating current main.
+
+- Present the CSB Atari viewport and inventory at their native screen origin, with matching pointer coordinates.
+- Connect the CSB FM Towns Japanese utility to its read-only editor presentation and input. Japanese file operations remain unavailable.
+- Restore CSB FM Towns utility function keys, held palette selection and name-field focus.
+- Correct CSB Atari mirror test coordinates and FM Towns handoff test initialization.
+- Install Python for Windows CMake verification.
+
+- Preserve Atari CSB credits input through palette fades and correct rest HUD composition.
+- Add source-bound Japanese CSB utility dialogs and editor rendering components.
+
+- Correct CSB FM Towns credits timing and show native Japanese utility file-error dialogs.
+
+- Preserve CSB FM Towns gameplay timer fractions and source CDDA fades across animation handoffs.
+- Honor CSB FM Towns STORY break markers and native switch input bounds.
+
+- Match CSB Amiga entrance key qualifiers and reject repeated key events.
+
+- Verify CSB FM Towns native pile composition in both original languages and accept all credits keys.
+
+- Correct CSB FM Towns extraction from cooked CD images.
+
+- Correct CSB FM Towns entrance handoff and final-frame timing, and restore native credits presentation.
+
+- Use native F31 entrance click bounds and restore recurring CSB Amiga door sounds.
+
+- Release temporary CSB scan media and reject truncated startup identities.
+
+- Restore the CSB FM Towns entrance Control-Q shortcut.
+
+- Correct CSB Atari opening-door crop geometry and remove two unused inventory text helpers.
+- Correct native Amiga floor and ceiling parity in the CSB entrance.
+- CSB FM Towns entrance uses the source startup floor and ceiling set independently of the preloaded campaign map.
+- Correct CSB FM Towns entrance layout and closed-door viewport composition.
+- Correct the CSB Amiga scroll text baseline.
+- Clear expired CSB message rows at the source tick.
+- Correct the CSB F31J direct ASCII message baseline.
+- Expire CSB FM Towns Japanese message rows on the source tick.
+
 # Firestaff v3.0.500
 
 ## User-facing changes

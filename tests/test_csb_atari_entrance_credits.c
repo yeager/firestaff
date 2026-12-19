@@ -4,6 +4,7 @@
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
 #include "../src/engine/m11_csb_atari_st_fade.h"
+#include "../src/engine/m11_csb_amiga_credits_input.h"
 
 int main(void)
 {
@@ -67,6 +68,36 @@ int main(void)
         for (int i = 0; i < 16; ++i) (void)M11_GameView_AdvanceIdleTick(s);
         if (s->csbState.startup_entrance_credits_active ||
             !s->csbState.startup_entrance_active) ++failures;
+        /* F0442 does not drain the Atari keyboard buffer while the
+         * entrance fades out or credits fade in. A key in either interval
+         * dismisses credits only after the fade completes. */
+        for (int key_phase = 0; key_phase < 2; ++key_phase) {
+            M12_MenuInput input = M12_MENU_INPUT_NONE;
+            (void)M11_GameView_HandlePointerButton(s, 250, 190, 2);
+            if (key_phase == 1) {
+                for (int i = 0; i < 8; ++i)
+                    (void)M11_GameView_AdvanceIdleTick(s);
+            }
+            if (!m11_csb_startup_credits_keydown(s, 0, &input) ||
+                input != M12_MENU_INPUT_ACCEPT) ++failures;
+            (void)M11_GameView_HandleInput(s, input);
+            for (int i = 0; i < (key_phase ? 8 : 16); ++i)
+                (void)M11_GameView_AdvanceIdleTick(s);
+            if (!s->csbState.startup_entrance_credits_active ||
+                s->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE ||
+                s->csbState.startup_entrance_credits_remaining_ticks != 1800 ||
+                !s->csbAtariStCreditsKeyPending)
+                ++failures;
+            (void)M11_GameView_AdvanceIdleTick(s);
+            if (s->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_OUT ||
+                s->csbAtariStCreditsKeyPending)
+                ++failures;
+            for (int i = 0; i < 16; ++i)
+                (void)M11_GameView_AdvanceIdleTick(s);
+            if (s->csbState.startup_entrance_credits_active ||
+                s->csbState.startup_entrance_credits_remaining_ticks != 0)
+                ++failures;
+        }
         M11_AssetLoader_Shutdown(&s->assetLoader);
     }
     fprintf(stderr, "Atari credits fade failures %d\n", failures);

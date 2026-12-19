@@ -1,8 +1,24 @@
+## CSB remaining native handoff checks
+
+Investigate the remaining F31 English/Japanese and Atari original-media
+handoff failures against matched source state. The focused eye timing and
+entrance audio changes do not establish complete interactive parity.
+Original-frame comparisons and skipped cases remain open.
+
+## CSB Atari and F31J presentation verification
+
+Compare the Atari native-origin composition and inventory against a
+matching original capture. Verify F31J editor raster with the original
+font ROM and complete Japanese input and file-dialog parity. The editor
+handoff currently reads the source save without writing it.
+The original-media F31 handoff has pre-existing failures in several HUD and
+input checks. Compare each against matched source state before claiming parity.
+
 ## CSB FM Towns full handoff
 
-The F31E/J full original-media handoff still has failures after the CDDA,
-palette and inventory corrections. Continue comparing individual source
-paths and matching original captures before claiming visual parity.
+The focused F31E/J original MINI handoff and startup/CDDA checks pass with
+the matching language media. Continue comparing interactive source paths
+and matching original captures before claiming complete visual parity.
 
 ## CSB Amiga original-media coverage
 
@@ -14,10 +30,10 @@ dungeon has no native scroll. Full interactive visual parity remains open.
 
 ## CSB Atari rest-view verification
 
-Compare the complete Atari rest screen, including the overlapping HUD,
-against a matching original capture. The focused original-media check covers
-the unobscured viewport and verifies the source cache and wake glyphs. The
-consistent trv2 M11 handoff run passed 21,570 checks with one skip.
+Compare the complete Atari rest screen and native HUD against a matching
+original capture. The focused original-media check verifies the source cache
+and wake glyphs. The consistent trv2 M11 handoff run passed 21,570 checks
+with one skip.
 
 ## CSB Amiga interactive presentation verification
 
@@ -124,6 +140,42 @@ the Atari selection input before deciding whether that menu transition is
 missing. ReDMCSB source order is `TITLE.C:F0437` followed by
 `ENTRANCE.C:F0441/F0806`, then `F0438/F0807`; no startup, HUD, or viewport
 parity claim should use these captures until the states are matched.
+
+## Atari F0438 opening cadence comparison
+
+A paired private capture used the same English Atari ST 2.1 game and utility
+STX files. Hatari 2.6.1 ran in STE PAL mode with TOS 1.62SE, sound off and
+frame skipping disabled, under an isolated Xvfb display. Firestaff used the
+same files and a 640×400 window. Both were clicked at the Prison control.
+Lossless window recordings were reduced to 320×200 by nearest-neighbor
+sampling. No original media or captures are included in Git.
+
+The corridor aperture advanced in approximately eight-pixel steps in both
+recordings. At 50 captured frames per second, the first visible eight-pixel
+aperture to a near-full aperture took approximately 4.56 s in Hatari and
+0.52 s in Firestaff. Hatari's VBlank trace delivered 49–50 VBlanks per
+second during the recording. The image threshold and capture timestamps
+make these estimates approximate. This does not establish a universal
+hardware timing constant.
+
+A separate Hatari CPU profile counted 4,991 executions of each of the
+four adjacent MOVEM instructions in F0438's T0438004 copy loop, matching
+161 rows for each of 31 steps. The profiled loop consumed approximately
+3.19 million cycles in total, or 12.84 ms per step at Hatari's reported
+8,021,247 cycles/s. These are measurements of this executable and emulator
+configuration, not a portable fixed delay.
+
+A second run placed debugger markers at the step start, copy start and
+copy end. Across 31 steps the elapsed time from step start to copy start
+was 104–204 ms (median 144 ms), and the copy interval was 12–16 ms
+(median 16 ms). Consecutive step starts were 120–219 ms apart
+(median 161 ms). This calculation uses VBL and FrameCycles with
+160,256 cycles per PAL VBL. Elapsed intervals include interrupts and
+any waits inside called routines, so they cannot be treated as exclusive
+CPU costs. The PCs are specific to the tested executable. ReDMCSB
+`ENTRANCE.C` F0438 copies and blits before waiting for VBlank. A fixed
+delay inferred from this run would not establish timing parity on other
+hardware or editions. Full opening cadence parity remains open.
 
 ## Atari F0349 held-food route
 
@@ -3014,3 +3066,27 @@ original-media HUD baseline. The live portrait checks now pass.
 
 The A33 handoff passes with the matching Swedish catalog and the corrected
 loose-graphics rollback fixture.
+
+## PC I34 startup source scope
+
+ReDMCSB identifies I34E/I34M as Dungeon Master for PC 3.4, not a
+Chaos Strikes Back PC edition (Documentation/Readme.htm). COMPILE.H
+assigns DM.EXE to C02 and FIRES to C03. STARTUP2.C excludes I34 from
+the F0437 title call and proceeds directly to F0435 LoadGame. LOADSAVE.C
+sets the I34 dungeon ID to DM. The 60/20/20/2 compatibility sequence
+comes from TITLE.C's A31E/A35E branch and has no verified I34 timing
+claim. DM.C launches the selected video executable with IBMIO and FIRES;
+it does not call the separately compiled ANIM executable.
+
+Native PC startup parity remains unverified. Establish the intended
+product and inspect its original launcher/video data before replacing the
+compatibility sequence. No CSB PC I34 media or source route has been
+identified in ReDMCSB.
+
+## FM Towns credits timing verification
+
+F31 credits use a separate nominal 60 Hz video clock following
+ReDMCSB `ENTRANCE.C` F0442, `BASE.C` F0022 and F0693/VSYNC.
+The source does not establish that VSYNC and Timer A are the same clock.
+Compare the precise video cadence with a matching hardware or emulator trace
+before claiming cycle-exact timing.

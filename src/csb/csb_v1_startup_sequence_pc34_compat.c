@@ -7,9 +7,9 @@
 
 enum {
     CSB_V1_TITLE_PRESENTS_TICKS_PC34 = 60,
-    /* ReDMCSB TITLE.C F0437 presents the PC-path CHAOS raster sequence
-     * through source steps 2..21, keeps the full CHAOS image through the
-     * post-zoom hold, then blits STRIKES BACK before ENTRANCE.C. */
+    /* Legacy compatibility timing follows TITLE.C's A31E/A35E branch.
+     * I34E/I34M do not call F0437 in the C03 game executable. These
+     * values do not establish native PC title timing. */
     CSB_V1_TITLE_CHAOS_ZOOM_TICKS_PC34 = 20,
     /* TITLE.C:460 keeps the full C425 CHAOS raster for Delay(20) after its
      * 20 shrink frames.  C426 STRIKES BACK is then held by Delay(2). */
@@ -212,11 +212,8 @@ int csb_v1_startup_title_stage_for_frame_pc34(int frame)
 
 unsigned int csb_v1_startup_title_source_step_for_frame_pc34(int frame)
 {
-    /* ReDMCSB: TITLE.C F0437 lines 425-463 uses the CSB title path:
-     * CM58 PRESENTS is blitted, then TITLE.C waits until
-     * G0317_i_WaitForInputVerticalBlankCount + 60. The PC path reaches the
-     * full CHAOS bitmap at source step 21, holds it through Delay(20),
-     * then draws STRIKES BACK at source step 22 for Delay(2). */
+    /* Compatibility sequence based on TITLE.C's A31E/A35E branch.
+     * The I34 C03 path skips F0437. Its launcher is a separate executable. */
     if (frame < CSB_V1_TITLE_PRESENTS_TICKS_PC34) {
         return 1u;
     }
@@ -946,16 +943,13 @@ static void csb_v1_startup_set_title_rect_pc34(
          * dark-blue slots before the source-ordered zoom raster. */
         plan->title_special_palette = VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_CHAOS;
         plan->special_palette = plan->title_special_palette;
-        /* ReDMCSB PC TITLE.C F0437 lines 340-360 creates shrinked
-         * bitmaps from the full 320x80 title source, and lines 385-387
-         * blit those bitmaps centered on the screen.  Do not crop the
-         * source: the animation grows the full CHAOS image from 16x4 to
-         * 320x80. */
+        /* Legacy compatibility geometry. The I34 C03 path does not
+         * compile the TITLE.C F0437 implementation used as a reference. */
         /* The source starts its visible reverse zoom at C425 step 2 with
          * the 16x4 working bitmap.  The twentieth step is the full 320x80
          * raster; only that final step feeds TITLE.C's later Delay(20).
          * Keeping steps 19 and 20 as full size skips two source frames and
-         * visibly breaks the PC title cadence. */
+         * changes the compatibility sequence cadence. */
         zoom_index = plan->title_source_step < 21
             ? 21 - plan->title_source_step
             : 0;

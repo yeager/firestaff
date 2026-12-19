@@ -143,15 +143,15 @@ static int expect_atari_st_initial_palette(const char *graphics_path) {
 
     if (!graphics_path || !graphics_path[0] ||
         !csb_v1_csbwin_layout_0232_read_graphics_dat(graphics_path, &layout) ||
-        !layout.valid || !M11_Render_CopyIndexedPaletteRgb6(actual)) {
+        !layout.valid || !M11_Render_CopyIndexedPaletteRgb8(actual)) {
         return 0;
     }
     for (color = 0; color < 256; ++color) {
         const uint16_t source = layout.viewport_palettes[0][color & 15];
         const uint8_t expected[3] = {
-            (uint8_t)(((source >> 8) & 7u) * 9u),
-            (uint8_t)(((source >> 4) & 7u) * 9u),
-            (uint8_t)((source & 7u) * 9u)
+            (uint8_t)(((source >> 8) & 7u) * 34u),
+            (uint8_t)(((source >> 4) & 7u) * 34u),
+            (uint8_t)((source & 7u) * 34u)
         };
         if ((source & 0xf888u) != 0u ||
             memcmp(actual[color], expected, sizeof(expected)) != 0) {
@@ -1984,6 +1984,7 @@ static void expect_amiga_entrance_micro_map(M11_GameViewState *view,
     };
     unsigned char actual[320u * 200u], expected[320u * 200u];
     CSB_V1_ViewportConfig cfg;
+    static CSB_V1_RuntimeProfile reference_runtime;
     int previous_step, previous_delay;
     int mismatches = 0;
     if (!screen || !screen->pixels) {
@@ -2005,6 +2006,10 @@ static void expect_amiga_entrance_micro_map(M11_GameViewState *view,
     cfg.real_graphics_session = 1;
     cfg.graphic_provider_callback = test_amiga_entrance_graphic;
     cfg.graphic_provider_user_data = view;
+    /* Select Amiga F0128 independently of the startup-only option.
+     * No campaign runtime state participates in this reference view. */
+    reference_runtime.variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    cfg.runtime_profile = &reference_runtime;
     csb_v1_viewport_render_frame(&cfg, 2, 2, 0);
     /* At step 63 the remaining door strip is outside this viewport. */
     for (int y = 33; y < 169; ++y)
@@ -2888,7 +2893,7 @@ static void expect_atari_f0349_empty_hand_route(M11_GameViewState *view)
     if (profile && profile->graphics_path[0] &&
         csb_v1_csbwin_layout_0232_read_graphics_dat(
             profile->graphics_path, &layout) && layout.valid) {
-        center_x = 48 + (layout.mouth_box.x1 + layout.mouth_box.x2) / 2;
+        center_x = (layout.mouth_box.x1 + layout.mouth_box.x2) / 2;
         center_y = 33 + (layout.mouth_box.y1 + layout.mouth_box.y2) / 2;
     }
     expect_true(view && view->inventoryPanelActive &&
@@ -4377,11 +4382,11 @@ static void expect_atari_first_mirror_from_fresh_start(
                     view->world.party.championCount == 0 &&
                     M11_GameView_GetFrontMirrorOrdinal(view) == 4,
                 "authentic Atari input reaches retail C127 ordinal 4 from the new-game spawn");
-    /* ReDMCSB DUNVIEW's Atari source aperture begins at 48,33. The C127
-     * front-wall portrait is projected at 96,35 with size 32x29, so use its
-     * actual on-screen center (160,82), not the old PC34-relative point. */
+    /* ReDMCSB BASE.C:975-986 copies the Atari viewport to (0,33).
+     * The C127 portrait at viewport (96,35), size 32x29, therefore
+     * has screen center (112,82). C160 uses screen coordinates. */
     expect_true(M11_GameView_HandlePointerButton(
-                    view, 160, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    view, 112, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW && view->candidateMirrorPanelActive &&
                     view->candidateMirrorOrdinal == 4 &&
                     view->world.party.championCount == 1 &&
@@ -4451,7 +4456,7 @@ static void expect_atari_first_mirror_from_fresh_start(
                         M11_GameView_GetFrontMirrorOrdinal(view) == 5,
                     "Atari corridor reaches the second retail C127 mirror");
         expect_true(M11_GameView_HandlePointerButton(
-                        view, 160, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        view, 112, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                         M11_GAME_INPUT_REDRAW &&
                         view->candidateMirrorPanelActive &&
                         view->world.party.championCount == 2,
@@ -8004,6 +8009,48 @@ static void expect_atari_native_invisible_portrait(M11_GameViewState *view)
     free(plain); free(hidden);
 }
 
+/* PANEL.C F0352:2151 blits C203 at (12,13) after the eye delay.
+ * Check the original atlas crop, independently of C019's object indicator. */
+static void expect_atari_native_pressed_eye(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_CSBWinLayout0232 layout;
+    CSB_V1_CSBWinInventoryIconMaterial0232 eye;
+    unsigned char frame[320 * 200];
+    const M11_AssetSlot *atlas;
+    int old_active, old_ordinal, old_eye, bad = 0;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 ||
+        !csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path, &layout) ||
+        !csb_v1_csbwin_layout_0232_build_inventory_icon_material(&layout, 0u, 203u, &eye)) {
+        expect_true(0, "Atari F0352 resolves the original C203 atlas");
+        return;
+    }
+    old_active = view->inventoryPanelActive;
+    old_ordinal = view->dm1InventoryChampionOrdinal;
+    old_eye = view->v1EyePressActive;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->v1EyePressActive = 1;
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(view, frame, 320, 200);
+    atlas = M11_AssetLoader_Load(&view->assetLoader, eye.graphic_index);
+    if (!atlas || !atlas->loaded || !atlas->pixels ||
+        eye.source_x + 16 > atlas->width || eye.source_y + 16 > atlas->height) {
+        ++bad;
+    } else {
+        for (int y = 0; y < 16; ++y)
+            for (int x = 0; x < 16; ++x)
+                if (frame[(33 + 13 + y) * 320 + 12 + x] !=
+                    atlas->pixels[(eye.source_y + y) * atlas->width + eye.source_x + x])
+                    ++bad;
+    }
+    expect_true(bad == 0, "Atari F0352 paints the opaque native C203 eye");
+    view->inventoryPanelActive = old_active;
+    view->dm1InventoryChampionOrdinal = old_ordinal;
+    view->v1EyePressActive = old_eye;
+}
+
 /* CHAMDRAW.C F0292 draws the load label at viewport (104,132)
  * and the padded decimal value at (148,132), using M653 and C12. */
 static void expect_atari_native_inventory_load(M11_GameViewState *view)
@@ -8035,7 +8082,7 @@ static void expect_atari_native_inventory_load(M11_GameViewState *view)
     M11_GameView_Draw(view, frame, 320, 200);
     {
         const char *strings[2] = {"LOAD ", value};
-        const int xs[2] = {152, 196};
+        const int xs[2] = {104, 148};
         unsigned color = 123u > maximum ? 8u :
             (123u * 8u > maximum * 5u ? 11u : 13u);
         for (int k = 0; k < 2; ++k)
@@ -8186,10 +8233,14 @@ static void expect_atari_native_idle_action_area(M11_GameViewState *view)
                                (mode == 0 ? 0x0008u : 0u));
                 profile->runtime.candidate_champion_ordinal = mode == 1 ? 1 : 0;
                 view->resting = mode == 2;
+                profile->runtime.csbwin_party_sleeping = mode == 2;
                 M11_GameView_Draw(view, frame, 320, 200);
                 for (int y = 86; y <= 120; ++y)
                     for (int x = 233; x <= 252; ++x) {
-                        unsigned char expected = ((x ^ y) & 1) ?
+                        /* F0456 hatches the whole action area during rest,
+                         * after the individual F0386 cells. */
+                        int hatch = mode == 2 ? (((x ^ y) & 1) == 0) : ((x ^ y) & 1);
+                        unsigned char expected = hatch ?
                             0 : idle[y * 320 + x];
                         bad += frame[y * 320 + x] != expected;
                     }
@@ -8412,10 +8463,10 @@ static void expect_atari_native_selected_inventory_slots(M11_GameViewState *view
         for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x)
                 bad += frame[(33 + material.destination.pixel_y + y) * 320 +
-                             48 + material.destination.pixel_x + x] !=
+                             material.destination.pixel_x + x] !=
                        atlas->pixels[(material.source_y + y) * atlas->width + material.source_x + x];
         {
-            int x = 48 + layout.icon_display[CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST + 1].pixel_x - 1;
+            int x = layout.icon_display[CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST + 1].pixel_x - 1;
             int y = 33 + layout.icon_display[CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST + 1].pixel_y - 1;
             for (int row = 0; row < 18; ++row)
                 for (int col = 0; col < 18; ++col)
@@ -8444,6 +8495,60 @@ static void expect_atari_native_selected_inventory_slots(M11_GameViewState *view
 
 /* ReDMCSB PANEL.C F0345/F0344 and DATA.C G0032/G0035..37.
  * The selected champion, not the party's active hand owner, owns these bars. */
+static void expect_csb_native_eye_vblank_wait(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_CSBWinLayout0232 layout;
+    int x = -1, y = -1;
+    if (profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                    profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+        csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path, &layout) &&
+        layout.valid) {
+        x = (layout.eye_box.x1 + layout.eye_box.x2) / 2;
+        y = 33 + (layout.eye_box.y1 + layout.eye_box.y2) / 2;
+    } else if (view->csbAmigaLayout696) {
+        uint16_t type, parent;
+        int16_t zx, zy, w, h;
+        /* Amiga C696 C546 is a type-1 child of the 16x16 C105.
+         * Its GRAPHICS.DAT may be inside an ADF, so read the retained
+         * native layout rather than treating graphics_path as a file. */
+        if (amiga_layout_record(view->csbAmigaLayout696, view->csbAmigaLayout696Size,
+                546u, &type, &parent, &zx, &zy) && type == 1u && parent == 105u &&
+            amiga_layout_record(view->csbAmigaLayout696, view->csbAmigaLayout696Size,
+                105u, &type, &parent, &w, &h) && type == 9u && parent == 4u &&
+            w == 16 && h == 16) {
+            x = zx + w / 2;
+            y = 33 + zy + h / 2;
+        }
+    }
+    if (x < 0 || y < 0 || !view->world.party.champions[0].present) {
+        expect_true(0, "CSB native F0352 has a native eye box and champion");
+        return;
+    }
+    (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+    (void)M11_GameView_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    expect_true(view->dm1EyeDelayPending && view->dm1EyeDelayRemaining == 8 &&
+                !view->v1EyePressActive && view->dm1SourcePointerHidden,
+                "CSB native F0352 hides the pointer before the eight VBlank wait");
+    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 140);
+    expect_true(view->dm1EyeDelayPending && view->dm1EyeDelayRemaining == 1 &&
+                !view->v1EyePressActive,
+                "CSB native F0352 does not open the panel after seven VBlanks");
+    (void)M11_GameView_HandlePointerButtonRelease(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 20);
+    expect_true(!view->dm1EyeDelayPending && !view->v1EyePressActive &&
+                !view->dm1SourcePointerHidden && !view->dm1IgnoreMouseMovements &&
+                !view->dialogOverlayActive,
+                "CSB native F0352 processes early release after the source wait");
+    (void)M11_GameView_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 160);
+    expect_true(!view->dm1EyeDelayPending && view->v1EyePressActive &&
+                !view->dialogOverlayActive,
+                "CSB native F0352 opens the held panel on the eighth VBlank");
+    (void)M11_GameView_HandlePointerButtonRelease(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+}
+
 static void expect_atari_native_food_panel(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -8452,7 +8557,9 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
     int inventory, food_panel, ordinal;
     unsigned int red_bad = 0, water_bad = 0, shadow_bad = 0, labels_bad = 0;
     const unsigned int ids[] = {30u, 31u, 32u};
-    const int xs[] = {160, 160, 160}, ys[] = {93, 116, 138};
+    /* DATA.C G0035..37 are viewport-local. BASE.C presents the viewport
+     * at screen (0,33), without the host's internal working-page X offset. */
+    const int xs[] = {112, 112, 112}, ys[] = {93, 116, 138};
     if (!profile || !profile->runtime.party_state_valid ||
         profile->runtime.party_state.ChampionCount < 1 || !frame ||
         !view->world.party.champions[0].present) {
@@ -8473,13 +8580,13 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
     memset(frame, 0, 320u * 200u);
     M11_GameView_Draw(view, frame, 320, 200);
     for (int y = 102; y <= 108; ++y)
-        for (int x = 161; x <= 176; ++x)
+        for (int x = 113; x <= 128; ++x)
             red_bad += frame[y * 320 + x] != 8u;
     for (int y = 125; y <= 131; ++y)
-        for (int x = 161; x <= 193; ++x)
+        for (int x = 113; x <= 145; ++x)
             water_bad += frame[y * 320 + x] != 14u;
     for (int y = 109; y <= 110; ++y)
-        for (int x = 163; x <= 178; ++x)
+        for (int x = 115; x <= 130; ++x)
             shadow_bad += frame[y * 320 + x] != 0u;
     expect_true(red_bad == 0, "Atari F0344 food bar uses viewport coordinates and red threshold");
     expect_true(water_bad == 0, "Atari F0344 water bar uses viewport coordinates");
@@ -8510,14 +8617,14 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
         memset(frame, 0, 320u * 200u);
         M11_GameView_Draw(view, frame, 320, 200);
         for (int y = 0; y < 9; ++y)
-            memcpy(reference + y * 16, frame + (90 + y) * 320 + 131, 16);
+            memcpy(reference + y * 16, frame + (90 + y) * 320 + 83, 16);
         profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =
             (unsigned short)(THING_TYPE_WEAPON << 10);
         memset(frame, 0, 320u * 200u);
         M11_GameView_Draw(view, frame, 320, 200);
         for (int y = 0; y < 9; ++y)
             for (int x = 0; x < 16; ++x)
-                changed += reference[y * 16 + x] != frame[(90 + y) * 320 + 131 + x];
+                changed += reference[y * 16 + x] != frame[(90 + y) * 320 + 83 + x];
         expect_true(changed == 0, "Atari F0345 mouth panel suppresses F0339 action-hand indicator");
         profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = hand;
         view->v1EyePressActive = eye;
@@ -8528,6 +8635,57 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
     view->v1FoodWaterPanelActive = food_panel;
     view->dm1InventoryChampionOrdinal = ordinal;
     free(frame);
+}
+
+/* Verify F0342 material on the held water fixture independently of its
+ * text. DATA.C G0032/G0033/G0034 and PANEL.C F0342/F0339 own these boxes. */
+static void expect_atari_water_description_material(M11_GameViewState *view,
+    const CSB_V1_BootProfile *profile, uint16_t water, const unsigned char *frame)
+{
+    CSB_V1_CSBWinLayout0232 layout;
+    CSB_V1_CSBWinInventoryIconMaterial0232 material;
+    const M11_AssetSlot *panel = M11_AssetLoader_Load(&view->assetLoader, 20u);
+    const M11_AssetSlot *circle = M11_AssetLoader_Load(&view->assetLoader, 29u);
+    const M11_AssetSlot *atlas = NULL;
+    int icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, water);
+    unsigned int checked = 0, wrong = 0;
+    if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73 ||
+        !circle || !circle->pixels || circle->width != 32 || circle->height != 27 ||
+        icon < 0 || !csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path, &layout) ||
+        !csb_v1_csbwin_layout_0232_build_inventory_icon_material(&layout, 0u,
+            (uint16_t)icon, &material) || !material.valid ||
+        !(atlas = M11_AssetLoader_Load(&view->assetLoader, material.graphic_index)) ||
+        !atlas->pixels || material.source_x + 16 > atlas->width ||
+        material.source_y + 16 > atlas->height) {
+        expect_true(0, "Atari water F0342 resolves native panel, circle and icon");
+        return;
+    }
+    for (int y = 0; y < 73; ++y) for (int x = 0; x < 144; ++x) {
+        int px = x + 80, py = y + 85;
+        unsigned char c = panel->pixels[y * 144 + x];
+        if (c == 8u || (px >= 83 && px <= 98 && py >= 90 && py <= 98) ||
+            (px >= 105 && px <= 136 && py >= 86 && py <= 112) ||
+            (py >= 97 && py <= 102 && px >= 134) ||
+            (px >= 108 && ((py >= 116 && py <= 121) ||
+                           (py >= 123 && py <= 128)))) continue;
+        ++checked;
+        wrong += frame[py * 320 + px] != c;
+    }
+    for (int y = 0; y < 27; ++y) for (int x = 0; x < 32; ++x) {
+        int px = x + 105, py = y + 86;
+        unsigned char c = circle->pixels[y * 32 + x];
+        if (c == 12u || (px >= 111 && px < 127 && py >= 92 && py < 108) ||
+            (px >= 134 && py >= 97 && py <= 102)) continue;
+        ++checked;
+        wrong += frame[py * 320 + px] != c;
+    }
+    for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) {
+        ++checked;
+        wrong += frame[(92 + y) * 320 + 111 + x] !=
+            atlas->pixels[(material.source_y + y) * atlas->width + material.source_x + x];
+    }
+    expect_true(checked > 100 && !wrong,
+        "Atari water F0342 composes native panel, circle and opaque icon");
 }
 
 /* PANEL.C F0342/F0339: source arrow/eye is transparent C08 at
@@ -8743,7 +8901,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 unsigned char color = asset->pixels[y * 16 + x];
                 if (color != 8u) {
                     ++opaque;
-                    mismatch += frame[(90 + y) * 320 + 131 + x] != color;
+                    mismatch += frame[(90 + y) * 320 + 83 + x] != color;
                 }
             }
     }
@@ -8762,7 +8920,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                     unsigned char expected = M11_Font_GetPixel(&view->originalFont,
                         (unsigned char)'(' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
-                    attribute_bad += frame[(116 + y) * 320 + 156 + x] != expected;
+                    attribute_bad += frame[(116 + y) * 320 + 108 + x] != expected;
                     expected = M11_Font_GetPixel(&view->originalFont,
                         (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
@@ -8818,6 +8976,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     {
         CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
         int sleeping = profile->runtime.csbwin_party_sleeping;
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t potion = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -8840,12 +9000,12 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 ++bad;
             else {
                 CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[0];
-                champ->Slots[CSB_V1_SLOT_ACTION_HAND] = potion;
+                if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, potion)) ++bad;
                 champ->SkillExperienceValid = 1;
                 champ->SkillTemporaryExperience[2] = 0;
                 profile->runtime.csbwin_party_sleeping = 0;
                 record[2] = 120;
-                view->v1EyePressActive = 0;
+                view->v1EyePressActive = 1;
                 for (int skilled = 0; skilled <= 1; ++skilled) {
                     champ->SkillExperience[2] = skilled ? 500u : 0u;
                     if (csb_v1_runtime_get_champion_skill_level(&profile->runtime, 0, 2) != 1 + skilled) {
@@ -8861,17 +9021,21 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                                 ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row)
                                 ? 13u : 12u;
                             ++samples;
-                            bad += frame[(97 + row) * 320 + 182 + col] != expected;
+                            bad += frame[(97 + row) * 320 + 134 + col] != expected;
                             expected = M11_Font_GetPixel(&view->originalFont,
                                 (unsigned char)'(' * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                            bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                            bad += frame[(116 + row) * 320 + 108 + col] != expected;
                         }
                 }
             }
             record[2] = power;
             record[3] = subtype;
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         profile->runtime.party_state.Champions[0] = saved;
         profile->runtime.csbwin_party_sleeping = sleeping;
         expect_true(samples > 0 && bad == 0,
@@ -8879,6 +9043,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     }
     {
         CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t junk = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -8893,8 +9059,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         }
         if (junk != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
             unsigned char low = record[2], high = record[3];
-            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = junk;
-            view->v1EyePressActive = 0;
+            if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, junk)) ++bad;
+            view->v1EyePressActive = 1;
             for (int food = 0; food <= 1; ++food) {
                 char name_text[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u];
                 record[2] = food ? 29u : 9u; /* APPLE or IRON KEY */
@@ -8912,22 +9078,26 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             (unsigned char)name_text[0] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                         ++samples;
-                        bad += frame[(97 + row) * 320 + 182 + col] != expected;
+                        bad += frame[(97 + row) * 320 + 134 + col] != expected;
                         expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)(food ? '(' : 'W') * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                        bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                        bad += frame[(116 + row) * 320 + 108 + col] != expected;
                         if (food) {
                             expected = M11_Font_GetPixel(&view->originalFont,
                                 (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                            bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                            bad += frame[(123 + row) * 320 + 108 + col] != expected;
                         }
                     }
             }
             record[2] = low;
             record[3] = high;
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         profile->runtime.party_state.Champions[0] = saved;
         expect_true(samples > 0 && bad == 0,
             "Atari F0342 ordinary junk uses the source mouth mask and weight");
@@ -8935,6 +9105,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     {
         static const char *const labels[] = {"(EMPTY)", "(ALMOST EMPTY)", "(ALMOST FULL)", "(FULL)"};
         CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t water = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -8949,8 +9121,10 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         }
         if (water != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
             unsigned char low = record[2], high = record[3];
-            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = water;
-            view->v1EyePressActive = 0;
+            /* F0347 shows F0345 for ordinary action-hand items. F0352
+             * reaches F0342 with G4055 while the eye is held. */
+            if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, water)) ++bad;
+            view->v1EyePressActive = 1;
             record[2] = 1u; /* JUNK.WATERSKIN */
             for (int charge = 0; charge < 4; ++charge) {
                 int icon;
@@ -8959,6 +9133,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 if (icon < 8 || icon > 9) { ++bad; continue; }
                 memset(frame, 0, 320u * 200u);
                 M11_GameView_Draw(view, frame, 320, 200);
+                if (charge == 0) expect_atari_water_description_material(view, profile, water, frame);
                 for (int i = 0; labels[charge][i]; ++i)
                     for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                         for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
@@ -8966,19 +9141,23 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                                 (unsigned char)labels[charge][i] * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                             ++samples;
-                            bad += frame[(116 + row) * 320 + 156 + i * 6 + col] != expected;
+                            bad += frame[(116 + row) * 320 + 108 + i * 6 + col] != expected;
                         }
                 for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                        bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                        bad += frame[(123 + row) * 320 + 108 + col] != expected;
                     }
             }
             record[2] = low;
             record[3] = high;
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         profile->runtime.party_state.Champions[0] = saved;
         expect_true(samples > 0 && bad == 0,
             "Atari F0342 water states precede weight without a consumable label");
@@ -8989,6 +9168,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         };
         CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
         int old_direction = profile->runtime.party_dir;
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t compass = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -9003,8 +9184,9 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         }
         if (compass != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
             unsigned char low = record[2], high = record[3];
-            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = compass;
-            view->v1EyePressActive = 0;
+            /* F0352 calls F0342 for G4055, not the action-hand slot. */
+            if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, compass)) ++bad;
+            view->v1EyePressActive = 1;
             record[2] = 0u; /* JUNK.COMPASS */
             record[3] = 0u;
             for (int dir = 0; dir < 4; ++dir) {
@@ -9022,19 +9204,23 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                                 (unsigned char)labels[dir][i] * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                             ++samples;
-                            bad += frame[(116 + row) * 320 + 156 + i * 6 + col] != expected;
+                            bad += frame[(116 + row) * 320 + 108 + i * 6 + col] != expected;
                         }
                 for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                        bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                        bad += frame[(123 + row) * 320 + 108 + col] != expected;
                     }
             }
             record[2] = low;
             record[3] = high;
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         profile->runtime.party_dir = old_direction;
         profile->runtime.party_state.Champions[0] = saved;
         expect_true(samples > 0 && bad == 0,
@@ -9043,6 +9229,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     {
         static const char *const names[4] = {"ALPHA", "BRAVO", "CHARLIE", "DELTA"};
         char saved_names[4][sizeof(profile->runtime.party_state.Champions[0].Name)];
+        unsigned short old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int old_eye = view->v1EyePressActive, old_food = view->v1FoodWaterPanelActive;
         uint16_t bones = THING_NONE;
         uint8_t *record = NULL;
         unsigned int bad = 0, samples = 0;
@@ -9064,8 +9252,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                        sizeof(saved_names[i]));
                 memcpy(profile->runtime.party_state.Champions[i].Name, names[i], strlen(names[i]));
             }
-            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = bones;
-            view->v1EyePressActive = 0;
+            if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, bones)) ++bad;
+            view->v1EyePressActive = 1;
             for (int i = 0; i < 4; ++i) {
                 char object_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u];
                 char expected_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 11u];
@@ -9086,14 +9274,14 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                                 (unsigned char)expected_name[j] * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                             ++samples;
-                            bad += frame[(97 + row) * 320 + 182 + j * 6 + col] != expected;
+                            bad += frame[(97 + row) * 320 + 134 + j * 6 + col] != expected;
                         }
                 for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
-                        bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                        bad += frame[(116 + row) * 320 + 108 + col] != expected;
                     }
             }
             record[2] = low;
@@ -9101,6 +9289,10 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             for (int i = 0; i < 4; ++i)
                 memcpy(profile->runtime.party_state.Champions[i].Name, saved_names[i], sizeof(saved_names[i]));
         }
+        if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+        view->v1EyePressActive = old_eye;
+        view->v1FoodWaterPanelActive = old_food;
         expect_true(samples > 0 && bad == 0,
             "Atari F0342 champion bones identify the owner before the object name");
     }
@@ -9149,6 +9341,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             view->v1EyePressActive = 0;
             memset(frame, 0, 320u * 200u);
             M11_GameView_Draw(view, frame, 320, 200);
+            /* PANEL.C F0341 blits C023 at viewport (80,52).
+             * BASE.C places the Atari viewport at screen (0,33). */
             if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73) ++bad;
             else {
                 for (int row = 0; row < 4; ++row)
@@ -9156,7 +9350,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                         unsigned char v = panel->pixels[row * 144 + col];
                         if (v == 8u) continue;
                         ++panel_samples;
-                        bad += frame[(85 + row) * 320 + 128 + col] != v;
+                        bad += frame[(85 + row) * 320 + 80 + col] != v;
                     }
             }
             for (int i = 0; i < len; ++i) {
@@ -9167,7 +9361,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         unsigned char v = M11_Font_GetPixel(&view->originalFont,
                             ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 0u : 15u;
-                        int x = 48 + 162 - 3 * len + 6 * i + col;
+                        int x = 162 - 3 * len + 6 * i + col;
                         ++samples;
                         if (x >= 0 && x < 320 && y + row >= 0 && y + row < 200)
                             bad += frame[(y + row) * 320 + x] != v;
@@ -9180,7 +9374,8 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
             "Atari F0341 draws original scroll panel and centered special alphabet");
     }
     {
-        /* Atari S20E/S21E do not compile PANEL.C F0805/F0802's
+        /* Atari F0340 centers each eight-character line at x=162-24.
+         * Atari S20E/S21E do not compile PANEL.C F0805/F0802's
          * substitutions. A controlled C07/C02 stream exercises both literals
          * with the original Atari panel and font. */
         CSB_V1_DungeonData *original_dungeon = profile->runtime.dungeon_handle;
@@ -9227,7 +9422,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             unsigned char v = M11_Font_GetPixel(&view->originalFont,
                                 ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 0u : 15u;
                             ++samples;
-                            bad += frame[(y + row) * 320 + 186 + i * 6 + col] != v;
+                            bad += frame[(y + row) * 320 + 138 + i * 6 + col] != v;
                         }
                 }
             }
@@ -9278,14 +9473,16 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 unsigned char v = M11_Font_GetPixel(&view->originalFont,
                     (unsigned char)'H' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                 ++samples;
-                bad += frame[(145 + row) * 320 + 53 + col] != v;
+                /* PANEL.C F0355:2397 prints HEALTH at viewport x=5.
+                 * BASE.C presents the Atari viewport at screen x=0. */
+                bad += frame[(145 + row) * 320 + 5 + col] != v;
             }
         for (int i = 0; i < 6; ++i) {
             char current[4], maximum[5] = "/ 20";
             int value = i == 0 ? 10 : i == 1 ? 30 : 20;
             unsigned char color = i == 0 ? 8u : i == 1 ? 7u : 13u;
             const char *runs[3] = {labels[i], current, maximum};
-            int xs[3] = {156, 222, 240};
+            int xs[3] = {108, 174, 192};
             (void)snprintf(current, sizeof(current), "%3d", value);
             for (int run = 0; run < 3; ++run)
                 for (int c = 0; runs[run][c]; ++c)
@@ -9311,7 +9508,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             (unsigned char)rank[c] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                         ++samples;
-                        bad += frame[(87 + row) * 320 + 156 + c * 6 + col] != v;
+                        bad += frame[(87 + row) * 320 + 108 + c * 6 + col] != v;
                     }
         } else ++bad;
         {
@@ -9323,7 +9520,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                     unsigned char v = panel->pixels[(94 - 85 + row) * 144 + 28 + col];
                     if (v == 8u) continue;
                     ++empty_samples;
-                    bad += frame[(94 + row) * 320 + 156 + col] != v;
+                    bad += frame[(94 + row) * 320 + 108 + col] != v;
                 }
             if (!empty_samples) ++bad;
         }
@@ -9799,10 +9996,10 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
              * and places C003 at x=4 in bitmap [5]. F0438 reads [1]
              * at x=0 and [5] at x=4 on its first iteration. */
             expect_true(frame_matches_asset_slot_rect(
-                            framebuffer, left, 4, 0, 0, 30, 101, 161),
+                            framebuffer, left, 4, 0, 0, 30, 97, 161),
                         "Atari ST F0438 first step blits C002's source-owned crop");
             expect_true(frame_matches_asset_slot_rect(
-                            framebuffer, right, 0, 0, 109, 30, 123, 161),
+                            framebuffer, right, 0, 0, 113, 30, 119, 161),
                         "Atari ST F0438 first step shifts and crops C003 at G0008");
         }
         for (tick = 0; tick < 130; ++tick) {
@@ -9848,8 +10045,10 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             expect_atari_native_selected_inventory_slots(&view);
             expect_atari_native_inventory_borders(&view);
             expect_atari_native_inventory_load(&view);
+            expect_atari_native_pressed_eye(&view);
             expect_atari_native_shield_borders(&view);
             expect_atari_f0349_empty_hand_route(&view);
+            expect_csb_native_eye_vblank_wait(&view);
         } else {
             expect_native_live_mirror_and_command_handoff(
                 &view,
@@ -10215,6 +10414,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
+    expect_csb_native_eye_vblank_wait(&view);
     {
         uint8_t ending_frame[320u * 200u];
         uint8_t ending_palette_rgb8[256][3];
@@ -10517,6 +10717,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35M C545 pointer opens the source food/water panel");
+    expect_csb_native_eye_vblank_wait(&view);
     M11_GameView_Shutdown(&view);
     {
         M12_Config config;
@@ -10680,6 +10881,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35E C545 pointer opens the source food/water panel");
+    expect_csb_native_eye_vblank_wait(&view);
     M11_GameView_Shutdown(&view);
     M12_StartupMenu_Destroy(&menu);
 }
@@ -10800,6 +11002,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     expect_amiga_inventory_pointer_transactions(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31E C545 pointer opens the source food/water panel");
+    expect_csb_native_eye_vblank_wait(&view);
     {
         unsigned char timerFrame[320 * 200];
         unsigned char pausedFrame[320 * 200];
@@ -11076,6 +11279,7 @@ int main(void) {
         run_real_atari_st_launcher_handoffs_if_available();
         run_real_amiga31_selected_package_handoff_if_available();
         run_real_amiga35_selected_package_handoff_if_available();
+        run_real_amiga31_english_direct_handoff_if_available();
         run_real_amiga35_english_direct_handoff_if_available();
     } else {
         run_real_atari_st_launcher_handoffs_if_available();

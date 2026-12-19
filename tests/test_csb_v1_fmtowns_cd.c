@@ -16,6 +16,38 @@ static void test_probe_null(void) {
     ASSERT(csb_v1_fmtowns_cd_probe(NULL, 0) == 0, "probe rejects NULL");
 }
 
+static void test_sector_formats(void) {
+    const size_t sectors = 32u;
+    const size_t cooked = CSB_FMTOWNS_CD_COOKED_SECTOR_SIZE;
+    const size_t raw = CSB_FMTOWNS_CD_RAW_SECTOR_SIZE;
+    CSB_V1_FmtownsCdFile entry = {0};
+    uint8_t expected[2051], actual[2051];
+    for (size_t i = 0; i < sizeof(expected); ++i) expected[i] = (uint8_t)(i * 37u);
+    entry.lba = 20u;
+    entry.size = sizeof(expected);
+    for (int is_raw = 0; is_raw <= 1; ++is_raw) {
+        size_t sector_size = is_raw ? raw : cooked;
+        size_t data_offset = is_raw ? CSB_FMTOWNS_CD_SECTOR_DATA_OFFSET : 0u;
+        uint8_t *image = calloc(sectors, sector_size);
+        ASSERT(image != NULL, "allocate sector-format fixture");
+        if (!image) continue;
+        {
+            uint8_t *pvd = image + CSB_FMTOWNS_CD_PVD_SECTOR * sector_size + data_offset;
+            pvd[0] = 1u;
+            memcpy(pvd + 1u, "CD001", 5u);
+        }
+        memcpy(image + entry.lba * sector_size + data_offset, expected, cooked);
+        memcpy(image + (entry.lba + 1u) * sector_size + data_offset,
+               expected + cooked, sizeof(expected) - cooked);
+        memset(actual, 0, sizeof(actual));
+        ASSERT(csb_v1_fmtowns_cd_extract(image, sectors * sector_size, &entry,
+                                         actual, sizeof(actual)) == 0 &&
+               memcmp(actual, expected, sizeof(actual)) == 0,
+               "extract across sector boundary in raw and cooked images");
+        free(image);
+    }
+}
+
 static void test_cue_index_one_without_zero_padding(void) {
     static const char cue[] =
         "FILE \"CHAOS.IMG\" BINARY\n"
@@ -242,6 +274,12 @@ static void test_real_bin(void) {
 
 int main(int argc, char **argv) {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
+    test_sector_formats();
+    if (g_fail) return 1;
+    if (argc == 2 && strcmp(argv[1], "--sector-formats-only") == 0) {
+        printf("%d passed, %d failed\n", g_pass, g_fail);
+        return 0;
+    }
     test_file_cdda_ranges();
     if (g_fail) return 1;
     if (argc == 2 && strcmp(argv[1], "--file-range-only") == 0) {

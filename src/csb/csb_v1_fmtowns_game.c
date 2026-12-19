@@ -14,18 +14,15 @@ int csb_v1_fmtowns_entrance_frame_tick(int door_step, int *final_frame,
 {
     if (!final_frame || !ticks_remaining || door_step < 1 || door_step > 31)
         return 0;
-    if (*final_frame == 2) return 2;
+    if (*final_frame != 0) return 2;
     if (*ticks_remaining == 0u) *ticks_remaining = 3u;
     if (--*ticks_remaining != 0u) return 0;
     if (door_step < 31) return 1;
-    /* F0438 tests the previous widths before shrinking them. Its last
-     * iteration draws the unobstructed C432 viewport and still waits three
-     * G0317 ticks before F0710. Retain the terminal session's step 31. */
-    if (*final_frame == 0) {
-        *final_frame = 1;
-        return 0;
-    }
-    *final_frame = 2;
+    /* ENTRANCE.C F0438 waits for the previous deadline before
+     * F0807 presents the last composite. The widths are then zero,
+     * so F0710 follows immediately without another three-tick wait.
+     * Keep the final page visible while the caller drains the sound. */
+    *final_frame = 1;
     return 2;
 }
 
@@ -406,6 +403,26 @@ static int csb_v1_fmtowns_game_bind_entrance_palette(
             receipt->entrance_palette_rgb6[color][2] =
                 image[offset + color * 4u + 3u];
         }
+        /* ENTRANCE.C F0442 selects palette 27. DATA.C:857 and
+         * PALETTE.H identify the preceding COLOR_DEF row. Require the
+         * native index sequence and terminator before admitting it. */
+        if (offset >= sizeof(k_fmtowns_c28_entrance_palette)) {
+            const uint8_t *credits = image + offset -
+                sizeof(k_fmtowns_c28_entrance_palette);
+            for (color = 0u; color < 16u; ++color) {
+                if (credits[color * 4u] != color ||
+                    credits[color * 4u + 1u] > 63u ||
+                    credits[color * 4u + 2u] > 63u ||
+                    credits[color * 4u + 3u] > 63u) break;
+            }
+            if (color == 16u && credits[64] == 0xffu &&
+                credits[65] == 0u && credits[66] == 0u && credits[67] == 0u) {
+                for (color = 0u; color < 16u; ++color)
+                    memcpy(receipt->credits_palette_rgb6[color],
+                           credits + color * 4u + 1u, 3u);
+                receipt->credits_palette_verified = 1;
+            }
+        }
         receipt->entrance_palette_source_offset = offset;
         receipt->entrance_palette_verified = 1;
         free(image);
@@ -783,10 +800,12 @@ int csb_v1_fmtowns_game_load_startup_party(
     };
     unsigned char bytes[CSB_V1_FMTOWNS_CHAMPION_PARTY_BYTES];
     unsigned char header[CSB_V1_FMTOWNS_SAVE_HEADER_BYTES];
+    unsigned char global_data[CSB_V1_FMTOWNS_GLOBAL_DATA_BYTES];
     uint32_t champion_part_offset;
     uint32_t champion_index;
     uint16_t key;
     uint16_t checksum;
+    int16_t leader_index, magic_caster_index;
     int stat;
     static const int k_source_stat_to_firestaff[CSB_V1_STAT_COUNT] =
         { 6, 0, 1, 2, 3, 4, 5 };
@@ -807,6 +826,24 @@ int csb_v1_fmtowns_game_load_startup_party(
             header, sizeof(header), CSB_V1_FMTOWNS_CSB_HEADER_KEY_WORD_INDEX)) {
         return 0;
     }
+    /* ReDMCSB DEFS.H GLOBAL_DATA places LeaderIndex and
+     * MagicCasterChampionIndex at bytes 20 and 22. LOADSAVE.C F0435
+     * restores G0411/G0514 from this checksum-verified part. F31 uses
+     * little-endian words, as for the adjacent party coordinates. */
+    if (!csb_v1_fmtowns_game_read_startup_span(
+            receipt, CSB_V1_FMTOWNS_SAVE_HEADER_BYTES,
+            global_data, sizeof(global_data)) ||
+        !redmcsb_f7057_read_save_part_with_checksum_pc34(
+            global_data, sizeof(global_data),
+            csb_v1_fmtowns_game_read_le16(
+                header + CSB_V1_FMTOWNS_SAVE_HEADER_KEYS_OFFSET),
+            csb_v1_fmtowns_game_read_le16(
+                header + CSB_V1_FMTOWNS_SAVE_HEADER_CHECKSUMS_OFFSET))) return 0;
+    leader_index = (int16_t)csb_v1_fmtowns_game_read_le16(global_data + 20u);
+    magic_caster_index = (int16_t)csb_v1_fmtowns_game_read_le16(global_data + 22u);
+    if (leader_index < -1 || leader_index >= (int)receipt->startup_mini_party_champion_count ||
+        magic_caster_index < -1 ||
+        magic_caster_index >= (int)receipt->startup_mini_party_champion_count) return 0;
     champion_part_offset = CSB_V1_FMTOWNS_SAVE_HEADER_BYTES +
         CSB_V1_FMTOWNS_GLOBAL_DATA_BYTES +
         (uint32_t)receipt->startup_mini_active_group_capacity *
@@ -825,8 +862,8 @@ int csb_v1_fmtowns_game_load_startup_party(
     out_party->PartyDirection = receipt->startup_mini_party_direction & 3;
     out_party->PartyMapX = receipt->startup_mini_party_map_x;
     out_party->PartyMapY = receipt->startup_mini_party_map_y;
-    out_party->LeaderIndex = -1;
-    out_party->MagicCasterIndex = -1;
+    out_party->LeaderIndex = leader_index;
+    out_party->MagicCasterIndex = magic_caster_index;
     out_party->MagicalLightAmount = (int16_t)csb_v1_fmtowns_game_read_le16(
         bytes + party_magical_light_amount_offset);
     out_party->ShieldDefense = (int16_t)csb_v1_fmtowns_game_read_le16(
@@ -2920,7 +2957,7 @@ int csb_v1_fmtowns_utility_menu_open(
     static const uint16_t k_english_offsets[
         CSB_V1_FMTOWNS_UTILITY_MENU_ACTION_COUNT] = {0u, 16u, 32u, 52u, 60u, 68u};
     static const uint16_t k_japanese_offsets[
-        CSB_V1_FMTOWNS_UTILITY_MENU_ACTION_COUNT] = {0u, 12u, 28u, 44u, 52u, 60u};
+        CSB_V1_FMTOWNS_UTILITY_MENU_ACTION_COUNT] = {0u, 12u, 28u, 40u, 48u, 56u};
     const uint16_t *offsets;
 
     if (!out_receipt) return 0;
@@ -2965,6 +3002,105 @@ int csb_v1_fmtowns_utility_menu_open(
     out_receipt->source_evidence =
         "UTILE/UTILJ Phar Lap P3 disassembly: C06 menu label pool; "
         "ReDMCSB COMPILE.H EXEID 63/64 C06_CEDT";
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_skill_labels_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilitySkillLabelsReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11530u,
+            out_receipt->labels, sizeof(out_receipt->labels)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->labels,
+            sizeof(out_receipt->labels)) != 0x87d833d3u) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->valid = 1;
+    out_receipt->source_fnv1a = 0x87d833d3u;
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_vitals_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityVitalsReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11604u,
+            out_receipt->labels, sizeof(out_receipt->labels)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->labels,
+            sizeof(out_receipt->labels)) != 0x6ded403bu) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->valid = 1;
+    out_receipt->source_fnv1a = 0x6ded403bu;
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_load_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x1175cu,
+            out_receipt->loading, sizeof(out_receipt->loading)) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11904u,
+            out_receipt->damaged, sizeof(out_receipt->damaged)) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11668u,
+            out_receipt->ok, sizeof(out_receipt->ok)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->loading,
+            sizeof(out_receipt->loading)) != 0xacf284c3u ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->damaged,
+            sizeof(out_receipt->damaged)) != 0xdd681d54u ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->ok,
+            sizeof(out_receipt->ok)) != 0x7405f6dbu) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->source_fnv1a = 0xacf284c3u ^ 0xdd681d54u ^ 0x7405f6dbu;
+    out_receipt->valid = 1;
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_missing_csb_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityMissingCsbReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11d7cu,
+            out_receipt->message, sizeof(out_receipt->message)) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x1167cu,
+            out_receipt->choices, sizeof(out_receipt->choices)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->message,
+            sizeof(out_receipt->message)) != 0x44f6fe45u ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->choices,
+            sizeof(out_receipt->choices)) != 0xea72c7bdu) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->source_fnv1a = 0x44f6fe45u ^ 0xea72c7bdu;
+    out_receipt->valid = 1;
     return 1;
 }
 

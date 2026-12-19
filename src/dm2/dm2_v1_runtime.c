@@ -29746,12 +29746,69 @@ static int dm2_runtime_attack_creature_at(
      * load, sleep state and three low-three-bit RNG draws.  Keep all inputs
      * owned by the restored original party and runtime RNG; no host-side
      * combat statistic is substituted here. */
-    request.hero_dexterity = dm2_v1_hero_use_dexterity_attribute_raw(
-        hero, hero->weight, dm2_v1_hero_get_max_load_raw(hero, 0),
-        rt->source_sleeping,
-        (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u),
-        (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u),
-        (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u));
+    /* SKULLWIN/c_hero.cpp draws the initial five-bit hit roll before it
+     * evaluates DM2_USE_DEXTERITY_ATTRIBUTE. Keep this first session RNG
+     * advance ahead of the aura and dexterity-bound draws below. */
+    request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
+    {
+        int16_t rand16_ability = 0;
+        int16_t rand16_strength = 0;
+        int16_t rand7_1;
+        int16_t player_weight = hero->weight;
+        int16_t held_item_weight = 0;
+        int16_t max_load;
+        int16_t rand7_2;
+        int16_t rand7_3;
+        if (hero->weight < 0) return 0;
+        if (request.hero_index == rt->source_event_hero_index &&
+            rt->leader_hand_object != 0u &&
+            rt->leader_hand_object != 0xffffu) {
+            DM2_V1_SourceItemWeightReceipt hand_weight;
+            if (rt->leader_hand_object > UINT16_MAX ||
+                !dm2_v1_query_source_item_weight(
+                    (uint16_t)rt->leader_hand_object, &rt->record_pools,
+                    loader, &hand_weight) || !hand_weight.valid ||
+                hand_weight.blocked || hand_weight.final_weight < 0 ||
+                hand_weight.final_weight > INT16_MAX - hero->weight)
+                return 0;
+            held_item_weight = (int16_t)hand_weight.final_weight;
+        }
+        player_weight = dm2_v1_hero_get_player_weight_raw(
+            hero, hero->weight,
+            request.hero_index == rt->source_event_hero_index,
+            held_item_weight);
+        if (hero->ench_power != 0 && hero->ench_aura == 4) {
+            int16_t power = hero->ench_power > 100
+                ? 100 : hero->ench_power;
+            int32_t range =
+                ((int32_t)power *
+                 hero->ability[DM2_ABILITY_DEXTERITY][DM2_CUR] >> 7) + 1;
+            if (range > 0 && range <= UINT16_MAX)
+                rand16_ability = (int16_t)dm2_v1_drops_rand16(
+                    &rt->session_rng, (uint16_t)range);
+        }
+        rand7_1 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+        /* c_hero.cpp::DM2_USE_DEXTERITY_ATTRIBUTE calls get_max_load
+         * after the first low-three-bit roll. get_max_load calls adjusted
+         * strength and therefore consumes a bounded draw only for an active
+         * strength aura. */
+        if (hero->ench_power != 0 && hero->ench_aura == 3) {
+            int16_t power = hero->ench_power > 100
+                ? 100 : hero->ench_power;
+            int32_t range =
+                ((int32_t)power *
+                 hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR] >> 7) + 1;
+            if (range > 0 && range <= UINT16_MAX)
+                rand16_strength = (int16_t)dm2_v1_drops_rand16(
+                    &rt->session_rng, (uint16_t)range);
+        }
+        max_load = dm2_v1_hero_get_max_load_raw(hero, rand16_strength);
+        rand7_2 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+        rand7_3 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+        request.hero_dexterity = dm2_v1_hero_use_dexterity_attribute_raw(
+            hero, player_weight, max_load, rt->source_sleeping,
+            rand16_ability, rand7_1, rand7_2, rand7_3);
+    }
     request.hero_strength = hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR];
     g_dm2_last_wield_attack.hero_dexterity = request.hero_dexterity;
     g_dm2_last_wield_attack.hero_strength = request.hero_strength;
@@ -29765,6 +29822,7 @@ static int dm2_runtime_attack_creature_at(
     request.creature_record = creature_record;
     request.creature_defense = ai->Defense;
     request.creature_armor = ai->ArmorClass;
+    request.creature_ai_flags = ai->w0AIFlags;
     g_dm2_last_wield_attack.creature_defense = request.creature_defense;
     g_dm2_last_wield_attack.creature_armor = request.creature_armor;
     request.creature_poison_resist = ai->w24;
@@ -29823,6 +29881,12 @@ static int dm2_runtime_attack_creature_at(
     if (!have_wield_power || !have_wield_flags) {
         return 0;
     }
+    /* c_hero.cpp::DM2_WIELD_WEAPON sets argl1 bit 15 when CMDSTR field 15
+     * is nonzero. The calculator uses it to admit attacks on nonmaterial
+     * creatures; preserve field 10's remaining bits. */
+    if (field != 0)
+        request.power_random = (int16_t)(
+            (uint16_t)request.power_random | 0x8000u);
     /* CMDSTR stores the full twenty-entry skill id.  The live hero record
      * stores the sixteen learned entries in groups 1..4; the aggregate row
      * is not the level source for attack-strength calculation. */
@@ -29935,7 +29999,6 @@ static int dm2_runtime_attack_creature_at(
     }
     g_dm2_last_wield_attack.map_difficulty = request.map_difficulty;
     g_dm2_last_wield_attack.party_power_level = request.party_power_level;
-    request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     request.rand_defense = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     request.rand_armor = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
     g_dm2_last_wield_attack.command_power = request.power_base;

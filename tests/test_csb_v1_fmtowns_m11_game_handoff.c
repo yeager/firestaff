@@ -49,6 +49,28 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* F0352 samples current LEFT, then waits eight video VBlanks. Tests of
+ * the resulting panel must cross that boundary with a held button. */
+static int f31_test_current_mouse(void *user, struct M11_Dm1CurrentMouseState *out)
+{
+    out->buttons = *(const int *)user;
+    return 1;
+}
+
+static M11_GameInputResult f31_test_press_eye(M11_GameViewState *view,
+                                               int x, int y, int buttons)
+{
+    const struct M11_Dm1CurrentMouseProvider saved = view->dm1CurrentMouse;
+    int left = 2;
+    const struct M11_Dm1CurrentMouseProvider mouse = {f31_test_current_mouse, &left};
+    M11_GameView_BindDm1CurrentMouse(view, &mouse);
+    M11_GameInputResult result = M11_GameView_HandlePointerButton(view, x, y, buttons);
+    if (view->dm1EyeDelayPending)
+        (void)M11_GameView_TickSessionTimerMs(view, 134);
+    M11_GameView_BindDm1CurrentMouse(view, &saved);
+    return result;
+}
+
 #ifndef _WIN32
 #include <sys/stat.h>
 #include <unistd.h>
@@ -2158,21 +2180,24 @@ static void check_f31_english_potion_description(M11_GameViewState *view)
                 snprintf(expected_name, sizeof(expected_name), "%s", runtime->object_names[icon]);
             CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
                   "F31 potion fixture sets the native leader hand");
-            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+            CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                       view->v1ObjectDescriptionThing == thing,
                   "F31 C071 inspects the actual potion");
             memset(frame, 0, sizeof(frame));
             f31_draw_source_frame(view, frame, 320, 200);
+            /* F0648 resolves C506 with height 5, then F0644 starts
+             * the six-row raster at its bottom minus 4. F31E C506
+             * starts at (134,65) in the native viewport. */
             for (int c = 0; expected_name[c] && c < 18; ++c)
-                for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         int expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)expected_name[c] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13 : 12;
                         ++count;
-                        if (frame[(vy + 66 + row) * 320 + vx + 134 + 6*c + col] !=
+                        if (frame[(vy + 65 + row) * 320 + vx + 134 + 6*c + col] !=
                             expected) ++wrong;
                     }
             CHECK(count > 0 && wrong == 0,
@@ -2235,7 +2260,7 @@ static void check_f31_english_equipment_description(M11_GameViewState *view, int
             f |= t == 4 ? (type == THING_TYPE_ARMOUR ? 0x2100u : 0x4300u) :
                 (type == THING_TYPE_ARMOUR && t == 2 ? 0x2000u : flags[t]);
             record[2] = (uint8_t)f; record[3] = (uint8_t)(f >> 8);
-            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+            CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                       view->v1ObjectDescriptionThing == thing,
@@ -2322,7 +2347,7 @@ static void check_f31_english_champion_bones(M11_GameViewState *view)
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31 bones fixture sets native hand");
-        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+        CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                   view->v1ObjectDescriptionThing == thing,
@@ -2387,7 +2412,7 @@ static void check_f31_english_plain_junk(M11_GameViewState *view)
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31 plain junk fixture sets native hand");
-        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+        CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                   view->v1ObjectDescriptionThing == thing,
@@ -2456,7 +2481,7 @@ static void check_f31_english_compass(M11_GameViewState *view)
             bp->runtime.party_dir = dir;
             CHECK(csb_v1_runtime_object_icon_index(&bp->runtime, thing) == dir,
                   "F31 compass follows native party direction");
-            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+            CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                       view->v1ObjectDescriptionThing == thing,
@@ -2548,7 +2573,7 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31J bones fixture sets native hand");
-        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+        CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                   view->v1ObjectDescriptionThing == thing,
@@ -2649,7 +2674,7 @@ static void check_f31_english_burnt_torch(M11_GameViewState *view)
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31 torch fixture sets native hand");
-        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+        CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                   view->v1ObjectDescriptionThing == thing,
@@ -2720,7 +2745,7 @@ static void check_f31_english_water_description(M11_GameViewState *view)
         for (int charge = 0; charge < 4; ++charge) {
             int wrong = 0, count = 0;
             record[3] = (uint8_t)((original & 0x3fu) | (charge << 6));
-            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+            CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                       vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
                       view->v1ObjectDescriptionThing == thing,
@@ -2770,7 +2795,7 @@ static void check_f31_english_food_description(M11_GameViewState *view,
         return;
     }
     csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
-    CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+    CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
               vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
               M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
               view->v1ObjectDescriptionPanelActive &&
@@ -2793,7 +2818,7 @@ static void check_f31_english_food_description(M11_GameViewState *view,
                 if ((px >= 106 && px < 132 && py >= 54 && py < 80) ||
                     (px >= 83 && px < 99 && py >= 57 && py < 66) ||
                     (px >= 108 && px < 222 && py >= 83 && py <= 95) ||
-                    (px >= 134 && py >= 66 && py <= 71)) continue;
+                    (px >= 134 && py >= 65 && py <= 70)) continue;
                 ++pixels;
                 if (frame[(vy + py) * 320 + vx + px] != expected) ++errors;
             }
@@ -2846,15 +2871,16 @@ static void check_f31_english_food_description(M11_GameViewState *view,
                         if (frame[(vy + 59 + y) * 320 + vx + 111 + x] !=
                             atlas[(zone.y + y) * 256 + zone.x + x]) ++wrong;
                     }
-                /* F0335's weight overlaps the first two name rows. */
+                /* F0648's measured C506 height is 5. F0644 draws
+                 * its six-row cell at the zone top for this layout. */
                 for (int c = 0; name[c] && c < 18; ++c)
-                    for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                         for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                             int expected = M11_Font_GetPixel(&view->originalFont,
                                 (unsigned char)name[c] * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13 : 12;
                             ++matches;
-                            if (frame[(vy + 66 + row) * 320 + vx + 134 + 6 * c + col] !=
+                            if (frame[(vy + 65 + row) * 320 + vx + 134 + 6 * c + col] !=
                                 expected) ++wrong;
                         }
                 CHECK(matches > 100 && wrong == 0,
@@ -3289,6 +3315,8 @@ static void check_f31j_creature_scroll_edge(M11_GameViewState *view, int saved_s
     uint8_t panel[144 * 73], frame[320 * 200], old_scroll[2], old_text[2], old_words[12];
     uint8_t *scroll, *text, *words;
     char decoded[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+    uint8_t unpacked[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+    size_t unpacked_size = 0u;
     int ss = 0, ts = 0, vx, vy, wrong = 0, checked = 0;
     int old_x, old_y, old_dir;
     uint16_t old_slot;
@@ -3347,7 +3375,10 @@ static void check_f31j_creature_scroll_edge(M11_GameViewState *view, int saved_s
         }
     }
     CHECK(csb_v1_runtime_decode_scroll_text_pc34(&bp->runtime, 0x1c00u,
-          decoded, sizeof(decoded)) && !strcmp(decoded, marker),
+          decoded, sizeof(decoded)) &&
+          csb_v1_f31j_unpack_f0168_text((const uint8_t *)decoded, strlen(decoded) + 1u,
+              unpacked, sizeof(unpacked), &unpacked_size) &&
+          unpacked_size == sizeof(marker) - 1u && !strcmp((const char *)unpacked, marker),
           "F31J synthetic CREANAME decodes through F0168");
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = 0x1c00u;
     bp->runtime.party_x = bp->runtime.party_y = bp->runtime.party_dir = 0;
@@ -3959,6 +3990,7 @@ int main(void)
     int native_door_offset_seen = 0;
     int final_unobstructed_frame_seen = 0;
     int entrance_micro_viewport_seen = 0;
+    int entrance_top;
     int live_frame_nonblack = 0;
     uint32_t live_viewport_hash = 0u;
     int game_music_started = 0;
@@ -4024,14 +4056,12 @@ int main(void)
               "F31 last strip waits three source ticks");
         CHECK(csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
                   csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
-                  csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
-                  final_frame == 1,
-              "F31 publishes the unobstructed final page");
-        CHECK(csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
-                  csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 0 &&
                   csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 2 &&
-                  final_frame == 2,
-              "F31 final page waits three source ticks before handoff");
+                  final_frame == 1,
+              "F31 presents the final page and immediately enters the sound wait");
+        CHECK(csb_v1_fmtowns_entrance_frame_tick(31, &final_frame, &remaining) == 2 &&
+                  final_frame == 1,
+              "F31 retains the final page while sound drains");
     }
 
     if (language_name && strcmp(language_name, "ja") == 0) {
@@ -4329,6 +4359,12 @@ int main(void)
               view.csbFmtownsTitleBound && !view.csbFmtownsSwitchBound &&
               !view.csbFmtownsEndingActive,
           "source SWITCHTW Story rectangle binds retail STORY.ANM");
+    if (!view.csbFmtownsTitleBound || !view.csbFmtownsStoryActive ||
+        view.csbFmtownsSwitchBound) {
+        /* Do not advance or inspect an animation that failed to bind. */
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     memset(framebuffer, 0, sizeof(framebuffer));
     f31_draw_source_frame(&view, framebuffer, 320, 200);
     for (tick = 0u; tick < sizeof(framebuffer); ++tick) {
@@ -4351,6 +4387,63 @@ int main(void)
     }
     CHECK(view.csbFmtownsSwitchVblanksRemaining == 0u,
           "F31 Story return observes the source SWITCHTW VBlank wait");
+    if (!view.csbFmtownsSwitchBound || view.csbFmtownsTitleBound ||
+        view.csbFmtownsSwitchVblanksRemaining != 0u) {
+        /* Later checks require the returned SWITCHTW owner. */
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    {
+        /* Synthetic CDDA isolates F0740 from the optional original CUE/BIN.
+         * Force the active ANM to EOF after binding it, then use the real
+         * idle handoff. Pausing must preserve the stream and source position. */
+        static const uint8_t pcm[4096] = {0};
+        int bound = M11_GameView_HandlePointerButton(
+            &view, (int)(story_button->x + story_button->width / 2u),
+            (int)(story_button->y + story_button->height / 2u),
+            DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+            view.csbFmtownsTitleBound && view.csbFmtownsStoryActive &&
+            !view.csbFmtownsSwitchBound;
+        int played = bound && M11_Audio_PlayCdda(&view.audioState, pcm,
+                                                 sizeof(pcm), 1);
+        CHECK(played, "F31 Story completion opens synthetic CDDA transport");
+        if (!played) {
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (played) {
+            view.csbFmtownsCddaPlaying = 1;
+            view.csbFmtownsCddaPaused = 0;
+            view.csbFmtownsCddaSourceTicksRemaining = 123u;
+            view.csbFmtownsTitlePlayback.offset = view.csbFmtownsTitlePlayback.size;
+            view.csbFmtownsFrameTimerARemaining = 1u;
+            for (tick = 0u; tick < 4u && !view.csbFmtownsSwitchBound; ++tick)
+                (void)M11_GameView_AdvanceIdleTick(&view);
+            CHECK(view.csbFmtownsSwitchBound && view.csbFmtownsCddaPlaying &&
+                      view.csbFmtownsCddaPaused && view.audioState.cddaPlaying &&
+                      view.audioState.cddaPaused &&
+                      view.csbFmtownsCddaSourceTicksRemaining == 123u,
+                  "F31 F0740 pauses CDDA without discarding its position");
+            (void)M11_Audio_StopCdda(&view.audioState);
+            view.csbFmtownsCddaPlaying = 0;
+            view.csbFmtownsCddaPaused = 0;
+            view.csbFmtownsCddaSourceTicksRemaining = 0u;
+        }
+    }
+    /* The forced second STORY.ANM EOF also binds SWITCHTW before
+     * its sixty-VBlank input wait has elapsed. */
+    for (tick = 0u; tick < 80u &&
+                       view.csbFmtownsSwitchVblanksRemaining != 0u; ++tick) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    CHECK(view.csbFmtownsSwitchBound && !view.csbFmtownsTitleBound &&
+              view.csbFmtownsSwitchVblanksRemaining == 0u,
+          "F31 forced Story return is ready for source input");
+    if (!view.csbFmtownsSwitchBound || view.csbFmtownsTitleBound ||
+        view.csbFmtownsSwitchVblanksRemaining != 0u) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     memset(&direct_session, 0, sizeof(direct_session));
     memset(&direct_runtime, 0, sizeof(direct_runtime));
     CHECK(csb_v1_boot_startup_runtime_asset_session_open_pc34(
@@ -4834,12 +4927,14 @@ int main(void)
     memset(&mini_party, 0, sizeof(mini_party));
     CHECK(csb_v1_fmtowns_game_load_startup_party(&direct_handoff, &mini_party) &&
               mini_party.ChampionCount == 1 &&
+              mini_party.LeaderIndex == 0 &&
+              mini_party.MagicCasterIndex == 0 &&
               mini_party.PartyDirection == 2 &&
               mini_party.PartyMapX == 22 && mini_party.PartyMapY == 18 &&
               mini_party.MagicalLightAmount == 0 &&
               mini_party.Champions[0].Name[0] != '\0' &&
               mini_party.Champions[0].CurrentHealth > 0,
-          "F31 MINI.DAT supplies its checksum-verified champion and PARTY_INFO records");
+          "F31 MINI.DAT supplies its checksum-verified selectors, champion and PARTY_INFO");
     memset(&mini_portraits, 0, sizeof(mini_portraits));
     CHECK(csb_v1_fmtowns_game_load_startup_portraits(
               &direct_handoff, &mini_portraits) && mini_portraits.valid &&
@@ -4973,6 +5068,209 @@ int main(void)
                   (language == CSB_FMTOWNS_SWITCH_ENGLISH ? 0xfd9986bfu :
                                                            0xdceefc60u),
           "verified F31 profile resolves its language-owned C06 menu bytes");
+    memset(&utility_font, 0, sizeof(utility_font));
+    CHECK(csb_v1_fmtowns_utility_font_open(
+              (const CSB_V1_BootProfile *)view.csbBootProfile,
+              language, &utility_font) && utility_font.valid &&
+              utility_font.source_size ==
+                  CSB_V1_FMTOWNS_UTILITY_INTERFACE_FONT_BYTES &&
+              utility_font.source_fnv1a == 0x8c36f65bu &&
+              utility_font.source_file_offset ==
+                  (language == CSB_FMTOWNS_SWITCH_ENGLISH ? 0x150d8u :
+                                                           0x15140u),
+          "C06 interface font is read from the selected retail utility image");
+    if (language == CSB_FMTOWNS_SWITCH_JAPANESE) {
+        static const uint16_t expected_offsets[6] = {0u, 12u, 28u, 40u, 48u, 56u};
+        static const uint8_t revert[] = {0x95, 0x9c, 0x8c, 0xb3, 0};
+        static const uint8_t undo[] = {0x8e, 0xe6, 0x8f, 0xc1, 0};
+        static const uint8_t quit[] = {0x8f, 0x49, 0x97, 0xb9, 0};
+        CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
+        if (fmtowns_bios_host_current_pc34()) {
+            uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            {
+                CSB_V1_PartyState roster_party = mini_party;
+                roster_party.ChampionCount = 1;
+                memset(roster_party.Champions[0].Name, 0, sizeof(roster_party.Champions[0].Name));
+                roster_party.Champions[0].Name[0] = 'A';
+                roster_party.Champions[0].SkillExperience[1] = 500u;
+                {
+                    CSB_V1_FmtownsUtilitySkillLabelsReceipt skills;
+                    CHECK(csb_v1_fmtowns_utility_skill_labels_open(&utility_handoff, &skills) &&
+                              skills.valid && skills.source_fnv1a == 0x87d833d3u,
+                          "F31J F7040 skill labels bind original UTILJ");
+                    roster_party.Champions[0].SkillExperienceValid = 1u;
+                    roster_party.Champions[0].SkillExperience[0] = 499u;
+                    roster_party.Champions[0].SkillExperience[1] = 500u;
+                    CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_skills(
+                              &utility_handoff, &utility_font, &skills, &roster_party,
+                              0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                              pixels[228u * 640u] == 0u &&
+                              pixels[300u * 640u + 10u] == 0u,
+                          "F31J F7040 clears statistics and draws admitted skill levels");
+                    CSB_V1_FmtownsUtilityVitalsReceipt labels;
+                    CHECK(csb_v1_fmtowns_utility_vitals_open(&utility_handoff, &labels) &&
+                              labels.valid && labels.source_fnv1a == 0x6ded403bu,
+                          "F31J F7039 labels bind the original UTILJ source");
+                    CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_vitals(
+                              &utility_handoff, &utility_font, &labels, &roster_party,
+                              0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                              pixels[300u * 640u + 10u] == 0xaau,
+                          "F31J F7039 draws native stat labels and values in place");
+                }
+                CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_roster(
+                          &utility_handoff, &utility_font, &roster_party, &mini_portraits,
+                          0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                          csb_v1_fmtowns_portrait_decode_planar(mini_portraits.source_bytes[0],
+                              CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait_pixels,
+                              sizeof(portrait_pixels)) &&
+                          pixels[28u * 640u + 22u] == portrait_pixels[0] &&
+                          pixels[300u * 640u + 10u] == 0xaau,
+                      "F31J F7032/F7033 draw ASCII name and native top portrait");
+                memset(roster_party.Champions[0].Title, 0, sizeof(roster_party.Champions[0].Title));
+                roster_party.Champions[0].Title[0] = 'B';
+                if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+                CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_fields(
+                          &utility_handoff, &utility_font, &roster_party, 0u, pixels,
+                          CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                          pixels[180u * 640u + 30u] == 1u &&
+                          pixels[300u * 640u + 10u] == 0xaau,
+                      "F31J F7038 draws native name/title fields without changing other areas");
+                roster_party.Champions[0].Name[0] = (char)0x82;
+                roster_party.Champions[0].Name[1] = (char)0xa0;
+                roster_party.Champions[0].Name[2] = 0;
+                CHECK(csb_v1_fmtowns_utility_draw_japanese_editor_roster(
+                          &utility_handoff, &utility_font, &roster_party, &mini_portraits,
+                          0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                      "F31J F0952 roster accepts a complete native Shift-JIS glyph");
+                roster_party.Champions[0].Name[1] = 0;
+                CHECK(!csb_v1_fmtowns_utility_draw_japanese_editor_roster(
+                          &utility_handoff, &utility_font, &roster_party, &mini_portraits,
+                          0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                      "F31J roster rejects incomplete multibyte names");
+                roster_party.Champions[0].Name[0] = 'A';
+                {
+                    uint8_t color = 0u;
+                    CHECK(pixels && csb_v1_fmtowns_utility_render_japanese_editor(
+                              &utility_handoff, &utility_menu, &utility_font,
+                              &roster_party, &mini_portraits, 0u, 3u, 0, 1u, 1,
+                              pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                              pixels[174u * 640u + 44u] == 15u &&
+                              csb_v1_fmtowns_utility_palette_color(3u, &color) &&
+                              color == 2u &&
+                              !csb_v1_fmtowns_utility_palette_color(16u, &color),
+                          "F31J complete editor composes the cursor and source palette");
+                    CHECK(!csb_v1_fmtowns_utility_render_japanese_editor(
+                              &utility_handoff, &utility_menu, &utility_font,
+                              &roster_party, &mini_portraits, 0u, 16u, 0, 1u, 1,
+                              pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                          "F31J complete editor rejects an invalid palette selection");
+                    memcpy(roster_party.Champions[0].Name, "ABCDEFG", 8u);
+                    memcpy(roster_party.Champions[0].Title, "ABCDEFGHIJKLMNOPQRS", 20u);
+                    CHECK(csb_v1_fmtowns_utility_draw_japanese_editor_fields(
+                              &utility_handoff, &utility_font, &roster_party, 0u,
+                              pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                          "F31J F7038 accepts the native seven- and nineteen-byte limits");
+                    memset(roster_party.Champions[0].Name, 'A', 8u);
+                    CHECK(!csb_v1_fmtowns_utility_draw_japanese_editor_fields(
+                              &utility_handoff, &utility_font, &roster_party, 0u,
+                              pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                          "F31J F7038 rejects an unterminated eight-byte name");
+                }
+            }
+            if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(csb_v1_fmtowns_portrait_decode_planar(mini_portraits.source_bytes[0],
+                      CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait_pixels,
+                      sizeof(portrait_pixels)) &&
+                      pixels && csb_v1_fmtowns_utility_draw_japanese_selected_portrait(
+                      &utility_handoff, &mini_portraits, 0u, pixels,
+                      CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                      pixels[120u * 640u + 314u] == portrait_pixels[0] &&
+                      pixels[120u * 640u + 320u] == portrait_pixels[1] &&
+                      pixels[300u * 640u + 10u] == 0xaau &&
+                      !csb_v1_fmtowns_utility_draw_japanese_selected_portrait(
+                          &utility_handoff, &mini_portraits, 4u, pixels,
+                          CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS),
+                  "F31J F7040/F7031 draw the selected native portrait and zoom");
+            if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
+                      &utility_handoff, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                      pixels[88u * 640u + 574u] == 15u &&
+                      pixels[102u * 640u + 572u] == 12u &&
+                      pixels[130u * 640u + 320u] == 3u &&
+                      pixels[300u * 640u + 10u] == 0xaau,
+                  "F31J F7042 initial panels use native swatches and preserve other pixels");
+            if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
+                      &utility_handoff, &utility_menu, pixels,
+                      CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                      pixels[358u * 640u + 4u] == 0u &&
+                      pixels[365u * 640u + 10u] == 2u &&
+                      pixels[300u * 640u + 10u] == 0xaau,
+                  "F31J F7042 buttons use native geometry and preserve other pixels");
+            free(pixels);
+        }
+        CHECK(memcmp(utility_menu.label_offsets, expected_offsets,
+                     sizeof(expected_offsets)) == 0 &&
+                  memcmp(utility_menu.source_bytes + 40u, revert, sizeof(revert)) == 0 &&
+                  memcmp(utility_menu.source_bytes + 48u, undo, sizeof(undo)) == 0 &&
+                  memcmp(utility_menu.source_bytes + 56u, quit, sizeof(quit)) == 0,
+              "F31J C06 menu offsets point to complete native labels");
+        CHECK(csb_v1_fmtowns_utility_missing_csb_open(&utility_handoff, &missing) &&
+                  missing.valid && missing.source_fnv1a == (0x44f6fe45u ^ 0xea72c7bdu),
+              "F31J C06 missing CSB and retry labels bind verified UTILJ spans");
+        if (missing.valid && fmtowns_bios_host_current_pc34()) {
+            uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CSB_V1_FmtownsUtilityRenderReceipt drawn;
+            CHECK(pixels && csb_v1_fmtowns_utility_render_japanese_missing_csb(
+                      &utility_handoff, &missing, pixels,
+                      CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
+                      drawn.valid && drawn.pixel_fnv1a != 0u,
+                  "F31J missing CSB retry dialog renders through TBIOS");
+            free(pixels);
+        }
+        {
+            CSB_V1_FmtownsUtilityLoadStatusReceipt status;
+            CHECK(csb_v1_fmtowns_utility_load_status_open(&utility_handoff, &status) &&
+                      status.valid && status.source_fnv1a ==
+                          (0xacf284c3u ^ 0xdd681d54u ^ 0x7405f6dbu),
+                  "F31J C06 loading and damaged messages bind verified UTILJ spans");
+            if (status.valid && fmtowns_bios_host_current_pc34()) {
+                uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+                CSB_V1_FmtownsUtilityRenderReceipt drawn;
+                uint32_t loading_hash = 0u;
+                if (pixels && csb_v1_fmtowns_utility_render_japanese_load_status(
+                        &utility_handoff, &status, 0, pixels,
+                        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn))
+                    loading_hash = drawn.pixel_fnv1a;
+                CHECK(loading_hash && csb_v1_fmtowns_utility_render_japanese_load_status(
+                          &utility_handoff, &status, 1, pixels,
+                          CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
+                          drawn.valid && drawn.pixel_fnv1a != loading_hash &&
+                          pixels[252u * 640u + 160u] == 2u,
+                      "F31J loading and damaged dialogs render distinct native C06 surfaces");
+                if (pixels) {
+                    uint8_t border = pixels[252u * 640u + 160u];
+                    uint8_t outside = pixels[250u * 640u + 160u];
+                    CHECK(csb_v1_fmtowns_utility_render_japanese_load_status(
+                              &utility_handoff, &status, 2, pixels,
+                              CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
+                              pixels[252u * 640u + 160u] == (uint8_t)(border ^ 15u) &&
+                              pixels[250u * 640u + 160u] == outside,
+                          "F31J F7074 inverts only the selected OK box");
+                }
+                free(pixels);
+            }
+            status.valid = 0;
+            CHECK(!csb_v1_fmtowns_utility_render_japanese_load_status(
+                      &utility_handoff, &status, 1, NULL, 0u, NULL),
+                  "F31J load status rejects unbound output");
+        }
+        missing.valid = 0;
+        CHECK(!csb_v1_fmtowns_utility_render_japanese_missing_csb(
+                  &utility_handoff, &missing, NULL, 0u, NULL),
+              "F31J missing CSB rejects unbound output");
+    }
     memset(&utility_game_source, 0, sizeof(utility_game_source));
     if (language == CSB_FMTOWNS_SWITCH_ENGLISH) {
         CHECK(csb_v1_fmtowns_utility_game_source_open(
@@ -5032,17 +5330,6 @@ int main(void)
                   utility_game_source.ok[1] == 0xc5u,
               "F31J C06 binds its own authenticated Shift-JIS source and save-medium strings");
     }
-    memset(&utility_font, 0, sizeof(utility_font));
-    CHECK(csb_v1_fmtowns_utility_font_open(
-              (const CSB_V1_BootProfile *)view.csbBootProfile,
-              language, &utility_font) && utility_font.valid &&
-              utility_font.source_size ==
-                  CSB_V1_FMTOWNS_UTILITY_INTERFACE_FONT_BYTES &&
-              utility_font.source_fnv1a == 0x8c36f65bu &&
-              utility_font.source_file_offset ==
-                  (language == CSB_FMTOWNS_SWITCH_ENGLISH ? 0x150d8u :
-                                                           0x15140u),
-          "C06 interface font is read from the selected retail utility image");
     memset(&utility_portrait_catalog, 0, sizeof(utility_portrait_catalog));
     CHECK(csb_v1_fmtowns_utility_portrait_catalog_open(
               (const CSB_V1_BootProfile *)view.csbBootProfile, language,
@@ -5349,6 +5636,34 @@ int main(void)
                   utility_frame[63u * 320u + 77u] == 2u &&
                   utility_frame[106u * 320u + 165u] == 0u,
               "F31E C06 file-picker raster uses the real font, arrows and list geometry");
+        {
+            /* F7070 centers each G7070 line using six pixels per character.
+             * F7338 draws five glyph columns, six rows, at baseline - 4.
+             * The arrow bitmap overlaps the first three columns of line 1. */
+            static const char *const lines[] = {"PLEASE SELECT", "A PORTRAIT"};
+            static const int left[] = {163, 172};
+            static const int top[] = {62, 75};
+            size_t line, character, row, column, checked = 0u;
+            int matches = 1;
+            for (line = 0u; line < 2u; ++line) {
+                for (character = 0u; lines[line][character]; ++character) {
+                    unsigned int glyph = (unsigned char)lines[line][character] - 0x20u;
+                    for (row = 0u; row < 6u; ++row) {
+                        uint8_t bits = utility_font.source_bytes[row * 70u + glyph];
+                        for (column = 0u; column < 5u; ++column) {
+                            size_t x = (size_t)left[line] + character * 6u + column;
+                            size_t y = (size_t)top[line] + row;
+                            uint8_t expected = (bits & (0x10u >> column)) ? 15u : 12u;
+                            if (line == 0u && x <= 165u) continue;
+                            if (utility_frame[y * 320u + x] != expected) matches = 0;
+                            ++checked;
+                        }
+                    }
+                }
+            }
+            CHECK(matches && checked > 600u,
+                  "F31E file-picker title uses native centered lines and colors");
+        }
         memset(&utility_render, 0, sizeof(utility_render));
         memset(utility_frame, 0, sizeof(utility_frame));
         CHECK(csb_v1_fmtowns_utility_render_initial(
@@ -5361,8 +5676,23 @@ int main(void)
                   utility_frame[186u * 320u + 2u] == 0u &&
                   utility_frame[188u * 320u + 4u] == 2u &&
                   utility_frame[43u * 320u + 286u] == 0u &&
-                  utility_frame[51u * 320u + 286u] == 1u,
+                  utility_frame[51u * 320u + 286u] == 12u,
               "F31E C06 initial editor frame uses only verified source pixels");
+        {
+            /* CEDT006.C G2274 is shared by F31E and F31J.  F7036
+             * uses the selected source color for its border. */
+            static const uint8_t colors[16] = {
+                0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
+            };
+            int matches = csb_v1_fmtowns_utility_render_editor(
+                &utility_handoff, &utility_menu, &utility_font, &mini_party,
+                &mini_portraits, 0u, 3u, -1, 0u, 0, utility_frame,
+                sizeof(utility_frame), &utility_render);
+            for (unsigned int i = 0; matches && i < 16; ++i)
+                if (utility_frame[(43u + i * 8u) * 320u + 286u] != colors[i])
+                    matches = 0;
+            CHECK(matches, "F31E C06 swatches use the native G2274 colors");
+        }
         {
             CSB_V1_PartyState multi_champion_party = mini_party;
             uint8_t selected_portrait[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
@@ -5416,6 +5746,55 @@ int main(void)
         CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsUtilityBound &&
                   !view.csbFmtownsSwitchBound && !view.csbState.startup_entrance_active,
               "F31E Utility opens its verified C06 game-source chooser");
+        /* Exercise F7044/F7046 over the admitted original MINI portrait.
+         * This isolated editor fixture does not create an A: save medium. */
+        {
+            M11_GameViewState *saved = malloc(sizeof(*saved));
+            uint8_t decoded[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+            CHECK(saved != NULL, "allocate F31E source palette input fixture");
+            if (saved) {
+                size_t sample = 0u;
+                *saved = view;
+                view.csbFmtownsUtilityGameSourceDialogActive = 0;
+                view.csbFmtownsUtilityParty = mini_party;
+                view.csbFmtownsUtilityPortraitReceipt = mini_portraits;
+                view.csbFmtownsUtilitySelectedChampion = 0u;
+                CHECK(csb_v1_fmtowns_portrait_decode_planar(
+                          mini_portraits.source_bytes[0],
+                          CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                          decoded, sizeof(decoded)), "F31E source palette portrait decodes");
+                while (sample < sizeof(decoded) && decoded[sample] == 2u) ++sample;
+                if (sample < sizeof(decoded)) {
+                    int x = 157 + (int)(sample % 32u) * 3;
+                    int y = 60 + (int)(sample / 32u) * 3;
+                    result = M11_GameView_HandlePointerButton(
+                        &view, 290, 67, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              view.csbFmtownsUtilitySelectedColor == 3u,
+                          "F31E source palette selects ordinal three");
+                    result = M11_GameView_HandlePointerButton(
+                        &view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              csb_v1_fmtowns_portrait_decode_planar(
+                                  view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                                  CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                                  decoded, sizeof(decoded)) && decoded[sample] == 2u,
+                          "F31E F7044 writes G2274 color rather than ordinal");
+                    view.csbFmtownsUtilityPortraitReceipt = mini_portraits;
+                    result = M11_GameView_HandlePointerButton(
+                        &view, x, y, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              csb_v1_fmtowns_portrait_decode_planar(
+                                  view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                                  CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                                  decoded, sizeof(decoded)) && decoded[sample] == 2u,
+                          "F31E F7046 fills with G2274 color rather than ordinal");
+                } else CHECK(0, "F31E source palette has a different original pixel");
+                view = *saved;
+                free(saved);
+            }
+        }
+
         memset(framebuffer, 0, sizeof(framebuffer));
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(memcmp(framebuffer, view.csbFmtownsSwitchPixels,
@@ -5728,7 +6107,7 @@ int main(void)
                   framebuffer[68u * 320u + 287u] == 15u,
               "F31E C06 palette selection redraws the original selected swatch");
         /* CEDT006.C F7046 is the source C06 right-button path. Choose an
-         * actual MINI.DAT pixel that is not colour 3, rather than arranging a
+         * actual MINI.DAT pixel that is not G2274[3], rather than arranging a
          * fixture pattern, then prove the active native portrait changes. */
         memcpy(utility_portrait_before,
                view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
@@ -5738,7 +6117,7 @@ int main(void)
                   portrait_pixels, sizeof(portrait_pixels)),
               "F31E C06 flood-fill source portrait decodes from actual MINI.DAT");
         for (tick = 0u; tick < sizeof(portrait_pixels); ++tick) {
-            if (portrait_pixels[tick] != 3u) {
+            if (portrait_pixels[tick] != 2u) {
                 utility_fill_x = (int)(tick % 32u);
                 utility_fill_y = (int)(tick / 32u);
                 break;
@@ -5754,6 +6133,11 @@ int main(void)
                          utility_portrait_before,
                          sizeof(utility_portrait_before)) != 0,
               "F31E C06 right-click flood fill updates a connected real MINI.DAT area");
+        /* F7050's Undo invokes F7040 after forcing a reselection.
+         * Start in the title field to distinguish its cursor from F7027's
+         * end-of-name cursor. */
+        (void)M11_GameView_HandlePointerButton(
+            &view, 16, 104, DM1_V1_MOUSE_MASK_LEFT_PC34);
         result = M11_GameView_HandlePointerButton(
             &view, 230, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
@@ -5762,13 +6146,18 @@ int main(void)
                          utility_portrait_before,
                          sizeof(utility_portrait_before)) == 0,
               "F31E C06 Undo restores the source-format flood-fill backup");
+        CHECK(view.csbFmtownsUtilityEditField == 0 &&
+                  view.csbFmtownsUtilityEditCharacterIndex ==
+                      strlen(view.csbFmtownsUtilityParty.Champions[0].Name) &&
+                  view.csbFmtownsUtilityTextCursorVisible,
+              "F31E C06 Undo reselects the end of the champion name");
         result = M11_GameView_HandlePointerButton(
             &view, 157, 60, DM1_V1_MOUSE_MASK_LEFT_PC34);
         memset(framebuffer, 0, sizeof(framebuffer));
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilityPortraitModified[0] != 0u &&
-                  framebuffer[60u * 320u + 157u] == 3u,
+                  framebuffer[60u * 320u + 157u] == 2u,
               "F31E C06 draw maps the selected source colour into MINI portrait bytes");
         result = M11_GameView_HandlePointerButton(
             &view, 230, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
@@ -5783,6 +6172,8 @@ int main(void)
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilityPortraitModified[0] != 0u,
               "F31E C06 Undo keeps its source-style toggle backup");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 16, 104, DM1_V1_MOUSE_MASK_LEFT_PC34);
         result = M11_GameView_HandlePointerButton(
             &view, 160, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
@@ -5791,6 +6182,39 @@ int main(void)
                          view.csbFmtownsUtilityOriginalPortraits[0],
                          CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES) == 0,
               "F31E C06 Revert restores the original MINI portrait payload");
+        CHECK(view.csbFmtownsUtilityEditField == 0 &&
+                  view.csbFmtownsUtilityEditCharacterIndex ==
+                      strlen(view.csbFmtownsUtilityParty.Champions[0].Name),
+              "F31E C06 modified Revert reselects the end of the champion name");
+        /* F7050 snapshots F7037 before F7046, including a same-colour
+         * right-click. The second click replaces the earlier undo. */
+        result = M11_GameView_HandlePointerButton(
+            &view, 157 + utility_fill_x * 3, 60 + utility_fill_y * 3,
+            DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        if (result == M11_GAME_INPUT_REDRAW) {
+            uint8_t filled[CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES];
+            memcpy(filled, view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                   sizeof(filled));
+            result = M11_GameView_HandlePointerButton(
+                &view, 157 + utility_fill_x * 3, 60 + utility_fill_y * 3,
+                DM1_V1_MOUSE_MASK_RIGHT_PC34);
+            CHECK(result == M11_GAME_INPUT_REDRAW &&
+                      view.csbFmtownsUtilityUndoModified &&
+                      memcmp(view.csbFmtownsUtilityUndoPortrait, filled,
+                             sizeof(filled)) == 0,
+                  "F31E C06 same-colour fill replaces the undo snapshot");
+            result = M11_GameView_HandlePointerButton(
+                &view, 230, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            CHECK(result == M11_GAME_INPUT_REDRAW &&
+                      view.csbFmtownsUtilityPortraitModified[0] &&
+                      memcmp(view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                             filled, sizeof(filled)) == 0,
+                  "F31E C06 Undo after same-colour fill retains the filled portrait");
+            (void)M11_GameView_HandlePointerButton(
+                &view, 160, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        } else {
+            CHECK(0, "F31E C06 prepares a filled portrait for same-colour undo");
+        }
         result = M11_GameView_HandlePointerButton(
             &view, 300, 8, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
@@ -5859,12 +6283,106 @@ int main(void)
         }
         CHECK(tick == sizeof(framebuffer),
               "F31J C06 presentation maps the ROM-bound 640x400 chooser to M11");
+        {
+            M11_GameViewState *saved = malloc(sizeof(*saved));
+            CHECK(saved != NULL, "Allocate isolated F31J editor input fixture");
+            if (saved) {
+                uint8_t decoded[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+                *saved = view;
+                /* Exercise the live input handlers on a copy of the admitted
+                 * MINI party and portraits. No original save is written. */
+                view.csbFmtownsUtilityGameSourceDialogActive = 0;
+                view.csbFmtownsUtilityJapaneseEditorActive = 1;
+                view.csbFmtownsUtilityParty = mini_party;
+                view.csbFmtownsUtilityPortraitReceipt = mini_portraits;
+                view.csbFmtownsUtilitySelectedChampion = 0u;
+                view.csbFmtownsUtilityEditField = 0;
+                view.csbFmtownsUtilityTextCursorVisible = 1;
+                memset(view.csbFmtownsUtilityParty.Champions[0].Name, 0,
+                       sizeof(view.csbFmtownsUtilityParty.Champions[0].Name));
+                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "\x82\xa0" "A", 3u);
+                result = M11_GameView_HandlePointerButton(
+                    &view, 580, 134, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          view.csbFmtownsUtilitySelectedColor == 3u,
+                      "F31J editor selects the native doubled-coordinate swatch");
+                result = M11_GameView_HandlePointerButton(
+                    &view, 314, 120, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          csb_v1_fmtowns_portrait_decode_planar(
+                              view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                              CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, decoded, sizeof(decoded)) &&
+                          decoded[0] == 2u,
+                      "F31J portrait input uses the source swatch mapping");
+                result = M11_GameView_HandlePointerMove(&view, 320, 120);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          csb_v1_fmtowns_portrait_decode_planar(
+                              view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
+                              CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, decoded, sizeof(decoded)) &&
+                          decoded[1] == 2u &&
+                          memcmp(view.csbFmtownsUtilityUndoPortrait, mini_portraits.source_bytes[0],
+                                 sizeof(view.csbFmtownsUtilityUndoPortrait)) == 0,
+                      "F31J F7045 held motion paints without replacing the stroke undo");
+                CHECK(M11_GameView_HandlePointerMove(&view, 321, 121) == M11_GAME_INPUT_IGNORED,
+                      "F31J F7045 ignores motion within the same source pixel");
+                (void)M11_GameView_HandlePointerButtonRelease(
+                    &view, 320, 120, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(!view.csbFmtownsUtilityStrokeActive &&
+                          M11_GameView_HandlePointerMove(&view, 326, 120) == M11_GAME_INPUT_IGNORED,
+                      "F31J F7045 stops painting after release");
+                (void)M11_GameView_HandlePointerButton(
+                    &view, 314, 120, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                (void)M11_GameView_HandlePointerMove(&view, 0, 0);
+                CHECK(!view.csbFmtownsUtilityStrokeActive &&
+                          M11_GameView_HandlePointerMove(&view, 326, 120) == M11_GAME_INPUT_IGNORED,
+                      "F31J F7045 ends the stroke when the pointer leaves the zoom box");
+                view.csbFmtownsUtilityEditCharacterIndex = 3u;
+                (void)M11_GameView_HandleCsbFmtownsUtilityTextKey(
+                    &view, M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_LEFT);
+                result = M11_GameView_HandleCsbFmtownsUtilityTextKey(
+                    &view, M11_CSB_FMTOWNS_UTILITY_TEXT_KEY_BACKSPACE);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          strcmp(view.csbFmtownsUtilityParty.Champions[0].Name, "A") == 0 &&
+                          view.csbFmtownsUtilityEditCharacterIndex == 0u,
+                      "F31J text input preserves complete Shift-JIS glyphs");
+                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "ABCDEFG", 8u);
+                view.csbFmtownsUtilityEditCharacterIndex = 2u;
+                result = M11_GameView_ConsumeCsbFmtownsUtilityTextInput(&view, "X");
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          strcmp(view.csbFmtownsUtilityParty.Champions[0].Name, "ABXCDEF") == 0 &&
+                          view.csbFmtownsUtilityEditCharacterIndex == 3u,
+                      "F31J F7041 inserts at the seven-byte limit and discards the tail");
+                memcpy(view.csbFmtownsUtilityParty.Champions[0].Title,
+                       "ABCDEFGHIJKLMNOPQRS", 20u);
+                view.csbFmtownsUtilityEditField = 1;
+                view.csbFmtownsUtilityEditCharacterIndex = 18u;
+                result = M11_GameView_ConsumeCsbFmtownsUtilityTextInput(&view, "X");
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          strcmp(view.csbFmtownsUtilityParty.Champions[0].Title,
+                                 "ABCDEFGHIJKLMNOPQRX") == 0,
+                      "F31J F7041 inserts at the nineteen-byte title limit");
+                view = *saved;
+                free(saved);
+            }
+        }
+        /* This fixture has no CSBGAME slot. Select a path beneath a
+         * nonexistent directory without creating or changing any save. */
+        CHECK(test_set_env("FIRESTAFF_QUICKSAVE_PATH",
+                           "firestaff-no-such-fixture-dir/CSBGAME.DAT"),
+              "F31J C06 missing-save fixture selects an isolated absent path");
         result = M11_GameView_HandlePointerButton(
             &view, 320, 204, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  !view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilityCsbDialogStage == 1,
+              "F31J C06 displays the native retry dialog for an absent CSB save");
+        result = M11_GameView_HandlePointerButton(
+            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilityGameSourceDialogActive &&
-                  strcmp(view.lastOutcome, "CSB SAVE MEDIA REQUIRED") == 0,
-              "F31J C06 rejects a CSB choice until an authentic saved-game medium is admitted");
+                  view.csbFmtownsUtilityCsbDialogStage == 0,
+              "F31J C06 cancel returns from the retry dialog");
+        (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
         result = M11_GameView_HandlePointerButton(
             &view, 320, 252, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
@@ -5892,6 +6410,18 @@ int main(void)
               view.csbState.startup_entrance_active &&
               !view.csbState.startup_title_active,
           "Game click opens only the verified language-owned entrance owner");
+    /* REDRAW can also mean a modal click was handled without binding Game.
+     * The remaining probes require the verified entrance and runtime
+     * session. Never draw or dereference a failed handoff. */
+    if (result != M11_GAME_INPUT_REDRAW || !view.csbBootProfile ||
+        !view.csbFmtownsGameHandoffReceipt.valid ||
+        !view.csbFmtownsGameHandoffReceipt.executable_verified ||
+        !view.csbStartupRuntimeAssetSession ||
+        !view.csbState.startup_entrance_active ||
+        view.csbState.startup_title_active) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     CHECK(csb_v1_fmtowns_game_entrance_music_track(
               &view.csbFmtownsGameHandoffReceipt, &entrance_music_track) &&
               entrance_music_track ==
@@ -5933,6 +6463,7 @@ int main(void)
               view.csbFmtownsEntrancePaletteRgb6[8][2] !=
                   view.csbFmtownsSwitchReceipt.palette[8].blue6,
           "F31 Game replaces SWITCHTW C26 with source C28_ENTRANCE_CSB");
+    entrance_top = language == CSB_FMTOWNS_SWITCH_JAPANESE ? 28 : 30;
     live_frame_nonblack = 0;
     memset(framebuffer, 0, sizeof(framebuffer));
     f31_draw_source_frame(&view, framebuffer, 320, 200);
@@ -5961,10 +6492,27 @@ int main(void)
                   closed_surface.raster.entrance_composited &&
                   closed_surface.raster.door_composited &&
                   closed_surface.raster.source_surface_count == 3 &&
-                  closed_surface.raster.pixels &&
-                  memcmp(framebuffer, closed_surface.raster.pixels,
-                         sizeof(framebuffer)) == 0,
-              "F31 Game handoff composites authenticated C004 with C002/C003 closed doors");
+                  closed_surface.raster.pixels,
+              "F31 Game handoff retains authenticated entrance source surfaces");
+        if (closed_surface.frame.left_door_surface &&
+            closed_surface.frame.right_door_surface) {
+            const CSB_V1_StartupRuntimeSurface_PC34 *left =
+                closed_surface.frame.left_door_surface;
+            const CSB_V1_StartupRuntimeSurface_PC34 *right =
+                closed_surface.frame.right_door_surface;
+            int matches = left->pixels && right->pixels;
+            for (int y = 0; matches && y < 161; ++y)
+                for (int x = 0; x < 232; ++x) {
+                    unsigned char expected = x < 104
+                        ? left->pixels[y * 105 + x]
+                        : right->pixels[y * 128 + x - 104];
+                    if (framebuffer[(entrance_top + y) * 320 + x] != expected) {
+                        matches = 0;
+                        break;
+                    }
+                }
+            CHECK(matches, "F31 closed C430/C431 use native C427 origin and right overlap");
+        } else CHECK(0, "F31 closed door source surfaces");
         csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(
             &closed_surface);
     }
@@ -5975,22 +6523,81 @@ int main(void)
                      view.csbFmtownsEntrancePaletteRgb6,
                      sizeof(view.csbFmtownsEntrancePaletteRgb6)) == 0,
           "F31 C004 raster is presented through C28_ENTRANCE_CSB, not SWITCHTW's red C26 palette");
+    /* A direct --game session ends at the game boundary. The host consumes
+     * RETURN_TO_MENU by exiting instead of opening the launcher. */
+    view.directCliLaunch = 1;
+    result = M11_GameView_HandlePointerButton(&view, 250, 110,
+                                              DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(result == M11_GAME_INPUT_RETURN_TO_MENU &&
+              view.csbState.startup_entrance_active && !view.csbFmtownsSwitchBound,
+          "F31 C216 ends a direct game without entering SWITCHTW");
+    view.directCliLaunch = 0;
+    /* COMMAND.C C434/C216 ends CHTWE/CHTWJ. The retail AUTOEXEC.BAT
+     * returns an interactive session to the selected SWITCHTW loop. */
+    result = M11_GameView_HandlePointerButton(&view, 250, 110,
+                                              DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
+              view.csbFmtownsSwitchVblanksRemaining == 60u &&
+              !view.csbState.startup_entrance_active &&
+              view.csbState.startup_title_active && !view.csbStartupRuntimeAssetSession,
+          "F31 C216 returns to the native SWITCHTW loop");
+    for (tick = 0u; tick < 80u && view.csbFmtownsSwitchVblanksRemaining; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    result = M11_GameView_HandlePointerButton(&view, 52, 110,
+                                              DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(result == M11_GAME_INPUT_REDRAW && view.csbState.startup_entrance_active &&
+              view.csbStartupRuntimeAssetSession && !view.csbFmtownsSwitchBound,
+          "F31 Game can reenter after quitting to SWITCHTW");
     /* CHTWE/CHTWJ reaches the native C004 Entrance page without the PC
      * TITLE.C session.  Its C407 box is nevertheless the original C200
      * primary-mouse command (COMMAND.C:342; layout-696 (244,45) 55x14).
      * Exercise the real F31E/F31J Game handoff through that visible box,
      * rather than using a host-only keyboard shortcut. */
+    /* F0814 arms the fade after the switch sound without resetting the
+     * source CDDA volume, even if a previous fade was interrupted. */
+    view.csbFmtownsCddaFadeInitialized = 1;
+    view.csbFmtownsCddaFade.volume = 73;
+    view.csbFmtownsCddaFade.active = 0;
     result = M11_GameView_HandlePointerButton(&view, 250, 50,
                                               DM1_V1_MOUSE_MASK_LEFT_PC34);
     CHECK(result == M11_GAME_INPUT_REDRAW &&
               view.csbState.startup_entrance_opening_active,
           "F31 Game C407 pointer command enters the source-owned Prison transition");
+    CHECK(view.csbFmtownsCddaFade.active && view.csbFmtownsCddaFade.volume == 73,
+          "F31 Enter arms F0814 without resetting the source CDDA volume");
+    view.csbFmtownsCddaFade.volume = 100;
     for (tick = 0u; tick < 240u && view.csbState.startup_entrance_active;
          ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         if (view.csbState.startup_entrance_opening_active &&
             view.csbFmtownsEntranceFinalFrame) {
+            /* F0797 precedes F0435. At the final opening frame the entire
+             * C432 aperture is visible, including the floor and ceiling. */
+            if (!final_unobstructed_frame_seen) {
+                CSB_V1_BootProfile *profile =
+                    (CSB_V1_BootProfile *)view.csbBootProfile;
+                CSB_V1_DungeonData *dungeon = profile
+                    ? profile->runtime.dungeon_handle : NULL;
+                int level = profile ? profile->runtime.current_level : -1;
+                unsigned char *reference = malloc(sizeof(framebuffer));
+                int matches = 0;
+                if (dungeon && level >= 0 && level < dungeon->level_count &&
+                    reference) {
+                    int saved_set = dungeon->map_floor_set[level];
+                    dungeon->map_floor_set[level] = 0;
+                    memset(reference, 0, sizeof(framebuffer));
+                    f31_draw_source_frame(&view, reference, 320, 200);
+                    dungeon->map_floor_set[level] = 1;
+                    memset(framebuffer, 0, sizeof(framebuffer));
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
+                    matches = memcmp(reference, framebuffer,
+                                     sizeof(framebuffer)) == 0;
+                    dungeon->map_floor_set[level] = saved_set;
+                }
+                free(reference);
+                CHECK(matches, "F31 F0797 entrance retains startup floor set zero independent of campaign map");
+            }
             const CSB_V1_StartupRuntimeAssetSession_PC34 *session =
                 (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
                     view.csbStartupRuntimeAssetSession;
@@ -5998,8 +6605,8 @@ int main(void)
                 const uint8_t *entrance = session->surfaces.surfaces[
                     CSB_V1_STARTUP_RUNTIME_SURFACE_ENTRANCE_SCREEN_PC34].pixels;
                 if (entrance &&
-                    memcmp(framebuffer + 30 * 320 + 229,
-                           entrance + 30 * 320 + 229, 3) == 0)
+                    memcmp(framebuffer + entrance_top * 320 + 229,
+                           entrance + entrance_top * 320 + 229, 3) == 0)
                     final_unobstructed_frame_seen = 1;
             }
         }
@@ -6012,11 +6619,11 @@ int main(void)
                 session ? &session->surfaces.surfaces[
                     CSB_V1_STARTUP_RUNTIME_SURFACE_OPENING_LEFT_PC34] : NULL;
             int matches = left && left->pixels && left->width >= 40 && left->height >= 161;
-            /* Outside C432, compare the live F31 strip with C002 at the
+            /* Compare the live F31 strip with C002 at the
              * source offset 2 * M075_BITMAP_BYTE_COUNT(2, 4). */
             for (int y = 0; matches && y < 161; ++y)
                 for (int x = 0; x < 32; ++x)
-                    if ((framebuffer[(30 + y) * 320 + x] & 15u) !=
+                    if ((framebuffer[(entrance_top + y) * 320 + x] & 15u) !=
                         (left->pixels[y * left->width + x + 8] & 15u)) {
                         matches = 0;
                         break;
@@ -6049,8 +6656,8 @@ int main(void)
             int x;
             for (row = 0; c004 && c004->pixels && row < 136; ++row) {
                 for (x = 96; x < 128; ++x) {
-                    if (framebuffer[(size_t)(33 + row) * 320u + (size_t)x] !=
-                        c004->pixels[(size_t)(33 + row) * 320u + (size_t)x]) {
+                    if (framebuffer[(size_t)(entrance_top + 3 + row) * 320u + (size_t)x] !=
+                        c004->pixels[(size_t)(entrance_top + 3 + row) * 320u + (size_t)x]) {
                         entrance_micro_viewport_seen = 1;
                         break;
                     }
@@ -7772,17 +8379,21 @@ int main(void)
                         memset(native->Name, 0, sizeof(native->Name));
                         native->Name[0] = (char)0xb9;
                         native->Name[1] = 'A';
-                        rom[0x3d800u + 0xb9u * 16u] = 0x80u;
-                        rom[0x3d800u + (unsigned)'A' * 16u] = 0x40u;
+                        /* Rows 8 and 9 survive the source's clipped
+                         * C222 and C155 measurements respectively. */
+                        for (int row = 8; row <= 9; ++row) {
+                            rom[0x3d800u + 0xb9u * 16u + row] = 0x80u;
+                            rom[0x3d800u + (unsigned)'A' * 16u + row] = 0x40u;
+                        }
                         CHECK(fmtowns_tbios_shim_load_rom_pc34(rom, 8192u * 32u),
                               "F31J synthetic ANK ROM binds");
                         f31_draw_source_frame(&view, framebuffer, 320, 200);
                         {
                             int x = 235 + 14 * caster;
-                            CHECK(framebuffer[48 * 320 + x] == 0 &&
-                                  framebuffer[48 * 320 + x + 1] == 4 &&
-                                  framebuffer[48 * 320 + x + 8] == 4 &&
-                                  framebuffer[48 * 320 + x + 9] == 0,
+                            CHECK(framebuffer[50 * 320 + x] == 0 &&
+                                  framebuffer[50 * 320 + x + 1] == 4 &&
+                                  framebuffer[50 * 320 + x + 8] == 4 &&
+                                  framebuffer[50 * 320 + x + 9] == 0,
                                   "F31J F0393 reads native high-byte and ASCII ANK name");
                             {
                                 int sx, sy;
@@ -7790,11 +8401,11 @@ int main(void)
                                     live_profile->fmtowns_layout696_bytes,
                                     live_profile->fmtowns_layout696_size, 0,
                                     caster, &sx, &sy);
-                                CHECK(resolved && sy >= 11 &&
-                                      framebuffer[(sy - 11) * 320 + sx] != 1 &&
-                                      framebuffer[(sy - 11) * 320 + sx + 1] == 1 &&
-                                      framebuffer[(sy - 11) * 320 + sx + 8] == 1 &&
-                                      framebuffer[(sy - 11) * 320 + sx + 9] != 1,
+                                CHECK(resolved && sy == 1 &&
+                                      framebuffer[(sy - 1) * 320 + sx] != 1 &&
+                                      framebuffer[(sy - 1) * 320 + sx + 1] == 1 &&
+                                      framebuffer[(sy - 1) * 320 + sx + 8] == 1 &&
+                                      framebuffer[(sy - 1) * 320 + sx + 9] != 1,
                                       "F31J F0292 reads native high-byte and ASCII ANK name");
                             }
                         }
@@ -7812,7 +8423,7 @@ int main(void)
                                 for (int gx = 0; gx < 16; ++gx) {
                                     int expected = (pattern[gy * 2 + gx / 8] &
                                                     (0x80u >> (gx & 7))) ? 0 : 4;
-                                    if (framebuffer[(48 + gy) * 320 + x + gx] != expected)
+                                    if (framebuffer[(42 + gy) * 320 + x + gx] != expected)
                                         ++bad;
                                 }
                             CHECK(bad == 0, "F31J F0393 uses embedded GAME JIS 7423");
@@ -7821,6 +8432,9 @@ int main(void)
                         fmtowns_bios_host_unbind_pc34();
                         (void)fmtowns_tbios_shim_load_rom_pc34(NULL, 0u);
                         free(rom);
+                        /* Restore the source frame before the next panel
+                         * snapshot. The last draw used the synthetic name. */
+                        f31_draw_source_frame(&view, framebuffer, 320, 200);
                     }
                 }
 
@@ -8641,7 +9255,57 @@ int main(void)
             check_f31j_message_geometry(&view);
             {
                 const int eye_y = (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33) + 13;
+                /* F0706 checks the physical button at consumption. F0022
+                 * then waits eight VSYNCs even when LEFT is released early. */
+                const struct M11_Dm1CurrentMouseProvider saved_mouse = view.dm1CurrentMouse;
+                const uint32_t saved_phase = view.csbFmtownsCreditsVblankPhase;
+                int left = 0;
+                const struct M11_Dm1CurrentMouseProvider mouse = {f31_test_current_mouse, &left};
+                M11_GameView_BindDm1CurrentMouse(&view, &mouse);
                 CHECK(M11_GameView_HandlePointerButton(
+                          &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                          M11_GAME_INPUT_IGNORED && !view.dm1EyeDelayPending &&
+                          !view.v1EyePressActive && !view.dm1SourcePointerHidden,
+                      "F31 C071 rejects a button released before F0706");
+                left = 2;
+                view.csbFmtownsCreditsVblankPhase = 0;
+                CHECK(M11_GameView_HandlePointerButton(
+                          &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                          M11_GAME_INPUT_REDRAW && view.dm1EyeDelayPending &&
+                          view.dm1EyeDelayRemaining == 8 && !view.v1EyePressActive &&
+                          view.dm1SourcePointerHidden,
+                      "F31 C071 hides the pointer before the eight-VBlank wait");
+                (void)M11_GameView_TickSessionTimerMs(&view, 116);
+                CHECK(view.dm1EyeDelayPending && view.dm1EyeDelayRemaining == 2 &&
+                          !view.v1EyePressActive,
+                      "F31 C071 waits through six video VBlanks");
+                (void)M11_GameView_TickSessionTimerMs(&view, 16);
+                CHECK(view.dm1EyeDelayPending && view.dm1EyeDelayRemaining == 1 &&
+                          !view.v1EyePressActive,
+                      "F31 C071 does not draw at the seventh VBlank");
+                (void)M11_GameView_TickSessionTimerMs(&view, 2);
+                CHECK(!view.dm1EyeDelayPending && view.v1EyePressActive &&
+                          view.v1ChampionStatsPanelActive,
+                      "F31 C071 draws at the eighth video VBlank");
+                (void)M11_GameView_HandlePointerButtonRelease(
+                    &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(!view.v1EyePressActive && !view.dm1SourcePointerHidden,
+                      "F31 C071 releases the panel and pointer");
+                view.csbFmtownsCreditsVblankPhase = 0;
+                (void)M11_GameView_HandlePointerButton(
+                    &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                left = 0;
+                (void)M11_GameView_HandlePointerButtonRelease(
+                    &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(view.dm1EyeDelayPending && !view.v1EyePressActive,
+                      "F31 C071 queues a release during the VBlank wait");
+                (void)M11_GameView_TickSessionTimerMs(&view, 134);
+                CHECK(!view.dm1EyeDelayPending && !view.v1EyePressActive &&
+                          !view.dm1SourcePointerHidden && view.inventoryPanelActive,
+                      "F31 C071 completes then restores after an early release");
+                M11_GameView_BindDm1CurrentMouse(&view, &saved_mouse);
+                view.csbFmtownsCreditsVblankPhase = saved_phase;
+                CHECK(f31_test_press_eye(
                           &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                           M11_GAME_INPUT_REDRAW && view.v1EyePressActive &&
                           view.v1ChampionStatsPanelActive,

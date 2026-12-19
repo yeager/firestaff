@@ -113,6 +113,15 @@ int dm2_v1_calc_player_attack_damage_receipt(
         return 0;
     }
 
+    /* SKULLWIN/c_hero.cpp:2611-2617 rejects undestroyable creatures;
+     * lines 2648-2656 require WIELD argl1 bit 15 for nonmaterial targets. */
+    if (request->creature_defense == 0xff ||
+        ((request->creature_ai_flags & 0x0020u) != 0u &&
+         ((uint16_t)request->power_random & 0x8000u) == 0u)) {
+        receipt->miss = 1;
+        return 1;
+    }
+
     {
         /* SKWINSPX v5/skhero.cpp:273-281 reads the five-bit random roll
          * into the *defense* side of the comparison.  The old host formula

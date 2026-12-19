@@ -93,8 +93,8 @@ int csb_v1_fmtowns_cd_extract_file_alloc(
     uint8_t **out_data,
     size_t *out_size);
 
-/* Extract a file from the BIN image by its entry.
- * Reads from raw 2352-byte sectors, extracting the 2048-byte user data.
+/* Extract a file from the image by its entry.
+ * Reads 2048-byte cooked sectors or the user data in 2352-byte raw sectors.
  * Returns 0 on success, -1 on error. */
 int csb_v1_fmtowns_cd_extract(const uint8_t *bin_data, size_t bin_size,
                                const CSB_V1_FmtownsCdFile *entry,

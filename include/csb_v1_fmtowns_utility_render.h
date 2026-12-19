@@ -126,6 +126,93 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
     uint8_t *indexed_pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
+/* F7271 clears the statistics area, then F7040 draws the four base
+ * skill levels. Call F7039 vitals afterward. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_skills(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_FmtownsUtilitySkillLabelsReceipt *labels,
+    const CSB_V1_PartyState *party, uint16_t selected_index,
+    uint8_t *pixels, size_t pixel_capacity);
+
+/* F7039's health, stamina and mana lines. F7271 clears the statistics
+ * area separately before the caller draws skill levels and these lines. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_vitals(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_FmtownsUtilityVitalsReceipt *labels,
+    const CSB_V1_PartyState *party, uint16_t selected_index,
+    uint8_t *pixels, size_t pixel_capacity);
+
+/* F7038 draws the selected champion's name/title editing fields and
+ * underscores. Cursor drawing remains owned by F7027. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_fields(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_PartyState *party, uint16_t selected_index,
+    uint8_t *pixels, size_t pixel_capacity);
+
+/* F7032/F7033 top-row portraits and native names. Japanese names use
+ * F0952/TBIOS glyphs; ASCII names use the C06 interface font. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    uint16_t selected_index, uint8_t *pixels, size_t pixel_capacity);
+
+/* Compose the F7042 editor from admitted source data. No file writes
+ * or host controls are performed by this renderer. */
+int csb_v1_fmtowns_utility_render_japanese_editor(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityMenuReceipt *menu,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_PartyState *party,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    uint16_t selected_champion, uint8_t selected_color,
+    int edit_field, uint8_t character_index, int cursor_visible,
+    uint8_t *pixels, size_t pixel_capacity);
+
+/* G2274 maps palette selection indices to native 4-bit pixel colors. */
+int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color);
+/* F7043 uses the logical C06 mouse coordinates, including box edges. */
+int csb_v1_fmtowns_utility_palette_index_at(int x, int y, uint8_t *out_index);
+
+/* Draw the selected portrait's mirror, small image and 3x zoom as
+ * F7040/F7031 do. The caller retains ownership of the editor surface. */
+int csb_v1_fmtowns_utility_draw_japanese_selected_portrait(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    uint16_t selected_index, uint8_t *pixels, size_t pixel_capacity);
+
+/* Draw F7042's empty zoom/palette panels and initial selected swatch.
+ * This leaves portraits, text and the rest of the surface untouched. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    uint8_t *pixels, size_t pixel_capacity);
+
+/* Draw only F7042's six Japanese editor buttons onto an existing C06
+ * surface. This does not initialize the editor or draw party data. */
+int csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityMenuReceipt *menu,
+    uint8_t *pixels, size_t pixel_capacity);
+
+/* F7051 draws G7071 while reading, then G7082 with OK on invalid data.
+ * damaged is 0 for loading, 1 for the error, or 2 for inverted OK. */
+int csb_v1_fmtowns_utility_render_japanese_load_status(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityLoadStatusReceipt *status, int damaged,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
+
+/* F7243 file-not-found retry/cancel dialog, rendered with F31J TBIOS glyphs. */
+int csb_v1_fmtowns_utility_render_japanese_missing_csb(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityMissingCsbReceipt *missing,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
+
 /* After the CSB branch C06 waits for its selected native game-save medium in
  * drive A:.  This is intentionally a distinct modal: it must not fall
  * through to the retail CD's MINI.DAT bootstrap as though it were a save. */

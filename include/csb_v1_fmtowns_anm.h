@@ -63,7 +63,8 @@ typedef enum {
     CSB_FMTOWNS_ANM_CHUNK_NE = 9,  /* loop end */
     CSB_FMTOWNS_ANM_CHUNK_TD = 10, /* CD track table entry */
     CSB_FMTOWNS_ANM_CHUNK_TR = 11, /* play CD track table entry */
-    CSB_FMTOWNS_ANM_CHUNK_SO = 12  /* play SD-indexed PCM record */
+    CSB_FMTOWNS_ANM_CHUNK_SO = 12, /* play SD-indexed PCM record */
+    CSB_FMTOWNS_ANM_CHUNK_MI = 13  /* fade CDDA */
 } CSB_V1_FmtownsAnmChunkType;
 
 typedef struct {
@@ -133,6 +134,12 @@ typedef struct {
     uint32_t pixel_fnv1a;
 } CSB_V1_FmtownsAnmFrameReceipt;
 
+/* F2262 source CDDA volume and fade latch, independent of F2275. */
+typedef struct {
+    int volume;
+    int active;
+} CSB_V1_FmtownsCddaFade;
+
 /* Stateful F2275 interpreter. The caller supplies and retains the indexed
  * 320x200 work surface, matching the original animation player's retained
  * bitmap. It deliberately exposes Timer-A units rather than a guessed host
@@ -158,6 +165,7 @@ typedef struct {
     int finished;
     int break_allowed;
     int cdda_track_pending;
+    CSB_V1_FmtownsCddaFade cdda_fade;
     uint32_t pending_pcm_source_offset;
     uint16_t pending_pcm_source_bytes;
     uint32_t pending_pcm_source_fnv1a;
@@ -191,6 +199,8 @@ int csb_v1_fmtowns_anm_decode_frame(const uint8_t *data, size_t size,
  * source data. pixels must remain allocated between calls. */
 int csb_v1_fmtowns_anm_playback_init(const uint8_t *data, size_t size,
                                      CSB_V1_FmtownsAnmPlayback *out);
+/* Advance the source F2262 music fade by one Timer-A tick. */
+int csb_v1_fmtowns_cdda_fade_tick(CSB_V1_FmtownsCddaFade *fade);
 int csb_v1_fmtowns_anm_playback_step(CSB_V1_FmtownsAnmPlayback *playback,
                                      uint8_t *pixels,
                                      size_t pixel_capacity,

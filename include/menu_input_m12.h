@@ -64,8 +64,8 @@ typedef enum {
     M12_MENU_INPUT_NEXUS_POINTER_DOWN_RIGHT,
     /* Desktop-only reverse leader selection for Nexus. */
     M12_MENU_INPUT_NEXUS_CYCLE_CHAMPION_PREVIOUS,
-    /* Native Amiga A35M entrance Ctrl+Q. */
-    M12_MENU_INPUT_CSB_AMIGA_ENTRANCE_QUIT
+    /* Native CSB entrance Ctrl+Q. */
+    M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT
 } M12_MenuInput;
 
 #endif

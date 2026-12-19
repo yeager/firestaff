@@ -71,3 +71,28 @@ Prison/Resume state. The next capture route must establish the original
 control's input semantics rather than retrying the same pointer hold. These
 artifacts remain private; this is a negative routing receipt, not a Firestaff
 gameplay-parity claim.
+
+## Paired Atari ST 2.1 English Entrance, 2026-12-19
+
+An isolated Xvfb session paired Hatari 2.6.1 (STE, TOS 1.62) with
+Firestaff at 682d7bd7e2 using the same authenticated ST 2.1 campaign.
+Both captured the static Prison/Resume Entrance at 640x400, with no crop or
+rescaling after capture. Private images remain outside Git.
+
+- Hatari SHA-256 `5cd79c00946900baae52279b141b896b99ae353bf32fc1fff5f061bd57fc276f`
+- Firestaff SHA-256 `d4ca46acbc4ba2db9c9a0e9c7fb7abb54d10b5663181baf6d23def04a2d0f2f2`
+- Raw RGB matched 16,240 of 256,000 pixels. Mapping each Firestaff source
+  color to its most frequent Hatari counterpart matched 255,960 pixels.
+  The remaining 40 pixels lie near the pointer in the upper right.
+- Hatari's [ST/STE RGB conversion](https://github.com/hatari/hatari/blob/v2.6.1/src/screen.c#L150-L165)
+  expands ST channel levels to 0, 34, ..., 238. The CSB Atari presentation
+  conversion now follows that mapping.
+
+This pair covers the static Entrance only. Dungeon viewport, HUD and
+interactive states remain unpaired.
+
+A post-change Firestaff capture at 606b3ea069 matched 255,960 of 256,000
+raw RGB pixels. Its SHA-256 is
+`9ead7ccdfff06432c321d0aced6d0f769f1690ca683e092953c5a7431d8f3aa9`.
+The 40 differences are in x=638–639, y=4–29 at the upper-right edge.
+Their cause remains unconfirmed. The private image is retained outside Git.

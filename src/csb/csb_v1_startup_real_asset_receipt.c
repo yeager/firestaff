@@ -160,9 +160,6 @@ int csb_v1_startup_real_receipt_from_profile_fields(
     }
     csb_v1_startup_real_receipt_init(receipt);
     receipt->max_depth = max_depth;
-    csb_v1_startup_real_copy(receipt->asset_root,
-                             sizeof(receipt->asset_root),
-                             asset_root);
     if (!assets_verified || !graphics_verified || !dungeon_verified ||
         !graphics_path || graphics_path[0] == '\0' ||
         !dungeon_path || dungeon_path[0] == '\0' ||
@@ -170,6 +167,18 @@ int csb_v1_startup_real_receipt_from_profile_fields(
         !dungeon_md5 || dungeon_md5[0] == '\0') {
         return 0;
     }
+    /* A receipt must identify the complete verified paths and hashes. A
+     * truncated field would describe a different package at handoff. */
+    if ((asset_root && strlen(asset_root) >= sizeof(receipt->asset_root)) ||
+        strlen(graphics_path) >= sizeof(receipt->graphics_path) ||
+        strlen(dungeon_path) >= sizeof(receipt->dungeon_path) ||
+        strlen(graphics_md5) >= sizeof(receipt->graphics_md5) ||
+        strlen(dungeon_md5) >= sizeof(receipt->dungeon_md5)) {
+        return 0;
+    }
+    csb_v1_startup_real_copy(receipt->asset_root,
+                             sizeof(receipt->asset_root),
+                             asset_root);
     csb_v1_startup_real_copy(receipt->graphics_path,
                              sizeof(receipt->graphics_path),
                              graphics_path);
@@ -206,6 +215,7 @@ int csb_v1_startup_real_scan_and_receipt(
     CSB_V1_BootProfile profile;
     struct stat st;
     int scan_rc;
+    int result = CSB_V1_STARTUP_REAL_OK;
     uint64_t graphics_size = 0u;
     uint64_t dungeon_size = 0u;
 
@@ -227,41 +237,49 @@ int csb_v1_startup_real_scan_and_receipt(
                              sizeof(receipt->asset_root),
                              profile.asset_root);
     if (scan_rc != 0 && !profile.assets_verified) {
-        return CSB_V1_STARTUP_REAL_OK;
+        goto cleanup;
     }
     if (!profile.assets_verified || !profile.graphics_verified ||
         !profile.dungeon_verified || profile.graphics_path[0] == '\0' ||
         profile.dungeon_path[0] == '\0' || profile.graphics_md5[0] == '\0' ||
         profile.dungeon_md5[0] == '\0') {
-        return CSB_V1_STARTUP_REAL_ERR_BOOT_SCAN;
+        result = CSB_V1_STARTUP_REAL_ERR_BOOT_SCAN;
+        goto cleanup;
     }
     if (!csb_v1_startup_real_path_size(profile.graphics_path,
                                        &graphics_size) ||
         !csb_v1_startup_real_path_size(profile.dungeon_path,
                                        &dungeon_size)) {
-        return CSB_V1_STARTUP_REAL_ERR_BOOT_SCAN;
+        result = CSB_V1_STARTUP_REAL_ERR_BOOT_SCAN;
+        goto cleanup;
     }
 
-    (void)csb_v1_startup_real_receipt_from_profile_fields(
-        profile.asset_root,
-        profile.graphics_path,
-        profile.dungeon_path,
-        profile.graphics_md5,
-        profile.dungeon_md5,
-        graphics_size,
-        dungeon_size,
-        profile.variant_id,
-        profile.graphics_kind,
-        max_depth,
-        profile.assets_verified,
-        profile.graphics_verified,
-        profile.dungeon_verified,
-        receipt);
+    if (!csb_v1_startup_real_receipt_from_profile_fields(
+            profile.asset_root,
+            profile.graphics_path,
+            profile.dungeon_path,
+            profile.graphics_md5,
+            profile.dungeon_md5,
+            graphics_size,
+            dungeon_size,
+            profile.variant_id,
+            profile.graphics_kind,
+            max_depth,
+            profile.assets_verified,
+            profile.graphics_verified,
+            profile.dungeon_verified,
+            receipt)) {
+        result = CSB_V1_STARTUP_REAL_ERR_BOOT_SCAN;
+    }
     /* ReDMCSB ENTRANCE.C F0806 lines 409-441 selects the CSB media path
      * before LOADSAVE.C F0435 loads map 0. This receipt packages that
      * hash-verified startup capture so M11/probes do not infer it from
      * filenames or loose launcher state. */
-    return CSB_V1_STARTUP_REAL_OK;
+cleanup:
+    /* The receipt owns copies of the metadata. Scanning can also load native
+     * media into the temporary profile, including on partial failure. */
+    csb_v1_boot_cleanup(&profile);
+    return result;
 }
 
 int csb_v1_startup_real_receipt_recompute_hash(

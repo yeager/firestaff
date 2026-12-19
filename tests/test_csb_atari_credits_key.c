@@ -13,8 +13,12 @@ int main(void)
     view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view->csbBootProfile = profile;
     view->csbState.startup_entrance_credits_active = 1;
-    for (int edition = 0; edition < 2; ++edition) {
-        profile->variant_id = edition ? CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_ST20_EN;
+    /* F0442 checks the keyboard buffer, including keys without a menu
+     * binding. Fresh repeat events also enter through the early route. */
+    const int editions[] = { CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA };
+    for (size_t edition = 0; edition < sizeof(editions) / sizeof(editions[0]); ++edition) {
+        profile->variant_id = editions[edition];
         for (int repeat = 0; repeat < 2; ++repeat) {
             input = M12_MENU_INPUT_NONE;
             if (!m11_csb_startup_credits_keydown(view, repeat, &input) ||
@@ -24,7 +28,27 @@ int main(void)
         if (m11_csb_startup_credits_keydown(view, 0, &input)) ++failures;
         view->csbState.startup_entrance_credits_active = 1;
     }
-    printf("Atari credits keyboard failures %d\n", failures);
+    /* Amiga drops repeats. C200 binds main Return, not keypad Enter.
+     * The credits page still accepts a fresh keypad Enter. */
+    const int amiga[] = { CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI };
+    view->csbState.startup_entrance_active = 1;
+    for (size_t edition = 0; edition < sizeof(amiga) / sizeof(amiga[0]); ++edition) {
+        profile->variant_id = amiga[edition];
+        view->csbState.startup_entrance_credits_active = 0;
+        if (m11_csb_amiga_entrance_ignored_keydown(view, 0, 0) ||
+            !m11_csb_amiga_entrance_ignored_keydown(view, 1, 0) ||
+            !m11_csb_amiga_entrance_ignored_keydown(view, 0, 1)) ++failures;
+        view->csbState.startup_entrance_credits_active = 1;
+        if (m11_csb_amiga_entrance_ignored_keydown(view, 0, 1) ||
+            !m11_csb_amiga_entrance_ignored_keydown(view, 1, 1)) ++failures;
+    }
+    profile->variant_id = CSB_V1_VARIANT_ST20_EN;
+    if (m11_csb_amiga_entrance_ignored_keydown(view, 1, 1)) ++failures;
+    profile->variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    view->csbState.startup_entrance_active = 0;
+    if (m11_csb_amiga_entrance_ignored_keydown(view, 1, 1)) ++failures;
+    printf("CSB credits keyboard failures %d\n", failures);
     free(profile); free(view);
     return failures != 0;
 }

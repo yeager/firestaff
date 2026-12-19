@@ -69,6 +69,13 @@ int main(void) {
     assert(ml > 0);
     assert(ml % 10 == 0);
 
+    /* A strength aura contributes a bounded random bonus to get_max_load. */
+    hero.ench_aura = 3; /* strength: aura type - 2 */
+    hero.ench_power = 100;
+    int16_t ml_aura_low = dm2_v1_hero_get_max_load_raw(&hero, 0);
+    int16_t ml_aura_high = dm2_v1_hero_get_max_load_raw(&hero, 39);
+    assert(ml_aura_high > ml_aura_low);
+
     /* 2c1d_0e23: stamina cost from weight */
     assert(dm2_v1_hero_2c1d_0e23(0) == 1);
     assert(dm2_v1_hero_2c1d_0e23(4) == 2);
@@ -185,6 +192,14 @@ int main(void) {
     assert(hero.handcooldown[1] > 0);
     assert(hero.handcooldown[2] > 0);
 
+    /* get_player_weight adds the held object only for the event hero. */
+    dm2_v1_party_hero_init(&hero);
+    hero.curHP = 20;
+    assert(dm2_v1_hero_get_player_weight_raw(&hero, 30, 1, 7) == 37);
+    assert(dm2_v1_hero_get_player_weight_raw(&hero, 30, 0, 7) == 30);
+    hero.curHP = 0;
+    assert(dm2_v1_hero_get_player_weight_raw(&hero, 30, 1, 7) == 0);
+
     /* adjust_hand_cooldown: savegames1_b04 reduces delay */
     dm2_v1_party_hero_init(&hero);
     dm2_v1_hero_adjust_hand_cooldown(&hero, 0, 40, 0);
@@ -198,15 +213,25 @@ int main(void) {
     hero.ability[DM2_ABILITY_DEXTERITY][DM2_CUR] = 50;
     hero.ability[DM2_ABILITY_DEXTERITY][DM2_MAX] = 60;
     int16_t dex_result = dm2_v1_hero_use_dexterity_attribute_raw(
-        &hero, 30, 500, 0, 3, 3, 3);
+        &hero, 30, 500, 0, 0, 3, 3, 3);
     assert(dex_result >= 1 && dex_result <= 100);
 
     /* use_dexterity_attribute: sleep flag halves */
     int16_t dex_awake = dm2_v1_hero_use_dexterity_attribute_raw(
-        &hero, 30, 500, 0, 0, 0, 0);
+        &hero, 30, 500, 0, 0, 0, 0, 0);
     int16_t dex_sleep = dm2_v1_hero_use_dexterity_attribute_raw(
-        &hero, 30, 500, 1, 0, 0, 0);
+        &hero, 30, 500, 1, 0, 0, 0, 0);
     assert(dex_sleep <= dex_awake);
+
+    /* A dexterity aura draws independently for the adjusted ability before
+     * the three source use-attribute draws. */
+    hero.ench_aura = 4; /* dexterity: aura type - 2 */
+    hero.ench_power = 100;
+    int16_t dex_aura_low = dm2_v1_hero_use_dexterity_attribute_raw(
+        &hero, 0, 500, 0, 0, 0, 0, 0);
+    int16_t dex_aura_high = dm2_v1_hero_use_dexterity_attribute_raw(
+        &hero, 0, 500, 0, 49, 0, 0, 0);
+    assert(dex_aura_high > dex_aura_low);
 
     /* timproc_3a15_1da8: ornate animator toggle */
     assert(dm2_v1_timproc_3a15_1da8(0, 0) == 1);

@@ -24077,6 +24077,22 @@ endif()
         TIMEOUT 180
     )
 
+    add_executable(test_csb_atari_st_rest_hatch
+        tests/test_csb_atari_st_rest_hatch.c
+    )
+    add_test(
+        NAME csb_atari_st_rest_hatch
+        COMMAND test_csb_atari_st_rest_hatch
+    )
+
+    add_executable(test_csb_fmtowns_game_clock
+        tests/test_csb_fmtowns_game_clock.c
+    )
+    add_test(
+        NAME csb_fmtowns_game_clock
+        COMMAND test_csb_fmtowns_game_clock
+    )
+
     add_executable(test_csb_v1_m11_startup_vblank_cadence
         tests/test_csb_v1_m11_startup_vblank_cadence.c
     )
@@ -62449,6 +62465,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_portrait.c")
             "FIRESTAFF_CSB_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE=en")
 endif()
 
+add_executable(test_csb_fmtowns_story_input tests/test_csb_fmtowns_story_input.c)
+target_include_directories(test_csb_fmtowns_story_input PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/engine)
+add_test(NAME csb_fmtowns_story_input COMMAND test_csb_fmtowns_story_input)
+set_tests_properties(csb_fmtowns_story_input PROPERTIES LABELS "tier2;csb;fmtowns;startup;data_free")
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_anm.c")
     add_executable(test_csb_v1_fmtowns_anm
         tests/test_csb_v1_fmtowns_anm.c
@@ -62555,6 +62578,14 @@ if(BUILD_TESTING)
     endif()
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_entrance_layout.c")
+    add_executable(test_csb_fmtowns_entrance_layout
+        tests/test_csb_fmtowns_entrance_layout.c)
+    target_include_directories(test_csb_fmtowns_entrance_layout PRIVATE include)
+    target_link_libraries(test_csb_fmtowns_entrance_layout PRIVATE firestaff_m10)
+    add_test(NAME csb_fmtowns_entrance_layout COMMAND test_csb_fmtowns_entrance_layout)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_switch.c")
     add_executable(test_csb_v1_fmtowns_switch
         tests/test_csb_v1_fmtowns_switch.c
@@ -62567,6 +62598,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_switch.c")
         target_compile_options(test_csb_v1_fmtowns_switch PRIVATE -std=gnu11 -Wall -Wextra -Werror -pedantic -O2)
     endif()
     add_test(NAME csb_v1_fmtowns_switch COMMAND test_csb_v1_fmtowns_switch)
+    add_test(NAME csb_v1_fmtowns_switch_input
+             COMMAND test_csb_v1_fmtowns_switch --input-only)
+    set_tests_properties(csb_v1_fmtowns_switch_input PROPERTIES
+        LABELS "csb;fmtowns;input;synthetic")
     set_tests_properties(csb_v1_fmtowns_switch PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "csb;fmtowns;real_data;in-memory"
         ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
@@ -62784,6 +62819,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_cd.c")
     endif()
     add_test(NAME csb_v1_fmtowns_cd COMMAND test_csb_v1_fmtowns_cd)
     add_test(NAME csb_v1_fmtowns_cdda_file_range COMMAND test_csb_v1_fmtowns_cd --file-range-only)
+    add_test(NAME csb_v1_fmtowns_cd_sector_formats COMMAND test_csb_v1_fmtowns_cd --sector-formats-only)
     set_tests_properties(csb_v1_fmtowns_cdda_file_range PROPERTIES LABELS "csb;fmtowns;cdda" TIMEOUT 10)
     set_tests_properties(csb_v1_fmtowns_cd PROPERTIES
         SKIP_RETURN_CODE 77
@@ -76429,6 +76465,15 @@ if(BUILD_TESTING)
     target_include_directories(test_csb_f31_entrance_clock PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_csb_f31_entrance_clock PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
     add_test(NAME csb_f31_entrance_clock COMMAND test_csb_f31_entrance_clock)
+    add_executable(test_csb_f31_utility_keys tests/test_csb_f31_utility_keys.c)
+    target_include_directories(test_csb_f31_utility_keys PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_f31_utility_keys PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_f31_utility_keys COMMAND test_csb_f31_utility_keys)
+    add_executable(test_csb_f31_utility_palette tests/test_csb_f31_utility_palette.c)
+    target_compile_definitions(test_csb_f31_utility_palette PRIVATE FIRESTAFF_TEST_M11_INPUT=1)
+    target_include_directories(test_csb_f31_utility_palette PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_f31_utility_palette PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_f31_utility_palette COMMAND test_csb_f31_utility_palette)
 endif()
 
 if(BUILD_TESTING)
@@ -76446,6 +76491,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_wall_knock_m11.
         firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
     add_test(NAME csb_v1_fmtowns_wall_knock_m11
         COMMAND test_csb_v1_fmtowns_wall_knock_m11)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_csb_dialog_version tests/test_csb_dialog_version.c)
+    target_include_directories(test_csb_dialog_version PRIVATE include)
+    target_link_libraries(test_csb_dialog_version PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_dialog_version COMMAND test_csb_dialog_version)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_foreground_590a.c")
