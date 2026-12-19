@@ -52256,6 +52256,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                         menu_input = NEXUS_V1_RETAIL_TITLE_MENU_INPUT_UP;
                     } else if (input == M12_MENU_INPUT_RIGHT) {
                         menu_input = NEXUS_V1_RETAIL_TITLE_MENU_INPUT_RIGHT;
+                    } else if (input == M12_MENU_INPUT_LEFT) {
+                        menu_input = NEXUS_V1_RETAIL_TITLE_MENU_INPUT_LEFT;
                     } else if (input == M12_MENU_INPUT_BACK) {
                         menu_input = NEXUS_V1_RETAIL_TITLE_MENU_INPUT_BACK;
                     } else if (input == M12_MENU_INPUT_ACCEPT ||

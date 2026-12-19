@@ -91,6 +91,7 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_reduce(
             return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_CONFIGURATION_CLOSED;
         }
         if (input != NEXUS_V1_RETAIL_TITLE_MENU_INPUT_ACCEPT &&
+            input != NEXUS_V1_RETAIL_TITLE_MENU_INPUT_LEFT &&
             input != NEXUS_V1_RETAIL_TITLE_MENU_INPUT_RIGHT) {
             return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
         }
@@ -100,6 +101,29 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_reduce(
                 return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_CONFIGURATION_CLOSED;
             }
             return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED;
+        }
+        /* Directional input selects the corresponding visible option.
+         * Accept retains the existing toggle behavior. */
+        if (input == NEXUS_V1_RETAIL_TITLE_MENU_INPUT_LEFT ||
+            input == NEXUS_V1_RETAIL_TITLE_MENU_INPUT_RIGHT) {
+            int right = input == NEXUS_V1_RETAIL_TITLE_MENU_INPUT_RIGHT;
+            int *setting = NULL;
+            int value = right;
+            switch (state->configuration_row) {
+            case NEXUS_V1_RETAIL_CONFIGURATION_MUSIC:
+                setting = &state->music_enabled; value = !right; break;
+            case NEXUS_V1_RETAIL_CONFIGURATION_SOUND:
+                setting = &state->stereo_enabled; break;
+            case NEXUS_V1_RETAIL_CONFIGURATION_LEVEL:
+                setting = &state->easy_level_enabled; break;
+            case NEXUS_V1_RETAIL_CONFIGURATION_MONSTER_GAUGE:
+                setting = &state->monster_gauge_enabled; value = !right; break;
+            default: break;
+            }
+            if (!setting) return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_INVALID;
+            if (*setting == value) return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED;
+            *setting = value;
+            return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_CONFIGURATION_CHANGED;
         }
         switch (state->configuration_row) {
         case NEXUS_V1_RETAIL_CONFIGURATION_MUSIC:

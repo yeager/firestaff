@@ -807,6 +807,17 @@ int main(void)
                     fprintf(stderr, "FAIL: retain authentic Configuration selections\n");
                     ++failures;
                 }
+                if (input_kind == 0) {
+                    (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_UP);
+                    (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_UP);
+                    (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_UP);
+                    (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_LEFT);
+                    if (!live_state.nexusState.retail_title_menu.music_enabled || !engine->audio.music_enabled) {
+                        fprintf(stderr, "FAIL: keyboard selects Music On\n");
+                        ++failures;
+                    }
+                    (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_RIGHT);
+                }
                 (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_BACK);
                 (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_UP);
                 (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_UP);

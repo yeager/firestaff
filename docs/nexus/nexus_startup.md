@@ -3754,6 +3754,12 @@ initial projection with the captured title state.
 
 ### Capturing Configuration setting writes
 
+The host Configuration controls select the visible left and right options
+with the corresponding keyboard directions. Repeated direction input is
+idempotent. The reducer tests compare these selections with pointer clicks on
+the source-bound option rectangles. The host input mapping still needs a
+paired Saturn controller trace for independent timing verification.
+
 Use the Ymir fork with bounded SH-2 memory tracing and an isolated profile
 containing the authentic IPL. Prepare and verify a save state with the
 Configuration page open and Music selected. The slot and input below are
