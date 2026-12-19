@@ -76905,6 +76905,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_cold_game_grid_projection PROPERTIES
         LABELS "nexus;scene;projection;vdp1;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_clock
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_clock.py)
+    set_tests_properties(nexus_cold_game_clock PROPERTIES
+        LABELS "nexus;saturn;clock;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_test(NAME nexus_cold_game_grid_real
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_grid_real.py

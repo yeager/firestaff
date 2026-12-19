@@ -3907,3 +3907,16 @@ The bounded write trace reports 2,218 rows and zero drops. Its selected
 window contains clock increments, but no champion records or clock reset.
 The saved Work RAM has party count zero. This confirms the initial view and
 leaves party initialization and the normal-mode stat clock handoff unverified.
+
+A second replay of slot 7 runs 2,200 frames. The retained write trace
+contains one increment of the elapsed clock at 06080958 per frame, from
+the call at 06010D7C. The party count is zero, so the party-stat branch
+at 060366F8 is skipped. The accumulator and countdown remain zero. This
+checks the empty-party startup state and does not establish timing after
+champions are selected.
+
+The replay is retained on TRV2 in
+`ymir-cold-clock-replay-20261219/dumps` under the scratch directory above.
+Run `ctest -R nexus_cold_game_clock` with
+`FIRESTAFF_NEXUS_COLD_CLOCK_DUMP_DIR` pointing to that directory and
+`FIRESTAFF_NEXUS_DATA_DIR` pointing to the retail corpus.
