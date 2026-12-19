@@ -1,7 +1,10 @@
 #include "theron_v1_syscard_ad_trans.h"
 #include "theron_v1_syscard_cd_context.h"
+#include "theron_v1_track02.h"
+#include "theron_v1_dungeon_handoff.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Instruction-boundary fixture for the authenticated $36BC call. The live
@@ -115,4 +118,44 @@ static void run(void)
     }
     assert(c.pc==0x36bf && c.a==4);
 }
-int main(void) { test_outer_context(); run(); puts("AD_TRANS source boundaries passed"); }
+static void reset_caller(const char *path,const char *md5,bool jp)
+{
+    FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long length=ftell(f); assert(length>0 && !fseek(f,0,SEEK_SET));
+    uint8_t *raw=malloc((size_t)length); assert(raw);
+    assert(fread(raw,1,(size_t)length,f)==(size_t)length && fgetc(f)==EOF);
+    assert(!fclose(f) && theron_v1_track02_raw_bytes_match_md5(raw,(size_t)length,md5));
+    size_t pos=((jp ? 224u : 225u)+2u)*2352u+16u+0x39u;
+    assert(pos+3u<=(size_t)length);
+    TheronV1SceneColdMappedBus b; setup(&b);
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    memcpy(b.mpr,mpr,sizeof mpr);
+    memcpy(ram+0x1839,raw+pos,3); free(raw);
+    ram[0x1fc]=0x3b; ram[0x1fd]=0x38;
+    ram[0xf8]=0x10; ram[0xff]=0;
+    TheronV1ColdCpu c={.pc=0xe033,.sp=0xfb,.a=0x68,.x=3,.y=0x0f};
+    TheronV1ColdCpu before=c; unsigned n=0;
+    ram[0x183a]^=1;
+    assert(theron_v1_syscard_ad_trans_step(&b,&c,&n)==THERON_AD_TRANS_INVALID &&
+        !memcmp(&c,&before,sizeof c));
+    ram[0x183a]^=1;
+    for (unsigned i=0;i<1000 && c.pc!=0xe900;i++)
+        assert(theron_v1_syscard_ad_trans_step(&b,&c,&n)==THERON_AD_TRANS_STEP);
+    assert(c.pc==0xe900 && ram[0x24c]==8 && ram[0x250]==0x10);
+    /* A busy controller returns directly to the same original caller. */
+    c=before; io[11]=1;
+    for (unsigned i=0;i<8;i++) {
+        TheronV1AdTransResult r=theron_v1_syscard_ad_trans_step(&b,&c,&n);
+        if (r==THERON_AD_TRANS_RETURN) break;
+        assert(r==THERON_AD_TRANS_STEP);
+    }
+    assert(c.pc==0x383c && c.sp==0xfd && c.a==4);
+}
+int main(void) {
+    test_outer_context(); run();
+    const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
+    const char *us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
+    if (jp) reset_caller(jp,THERON_TRACK02_MD5_JP_BIN,true);
+    if (us) reset_caller(us,THERON_TRACK02_MD5_US_BIN,false);
+    puts("AD_TRANS source boundaries passed");
+}

@@ -100,6 +100,30 @@ static bool scan_event(void *context,TheronV1HostScanEvent event,unsigned line,i
     return true;
 }
 
+/* Firmware uses the standard pad until the game handoff, even when a
+ * mouse was requested. Consume each key make only on the matching port
+ * nibble, just as the live game pad does. */
+static uint8_t sample_power_keys(void *context,uint8_t held)
+{
+    TheronV1NativeFrontend *s=context;
+    if (!s || s->bridge) return held;
+    TheronV1ScenePhysicalPad *p=theron_v1_native_power_on_pad(&s->power);
+    if (!p) return held;
+    bool buttons=!(p->select&1u);
+    uint8_t value=(uint8_t)(held|s->key_pending);
+    s->key_pending&=(uint8_t)~(buttons ? 0x0fu : 0xf0u);
+    return value;
+}
+
+static bool bind_power_keys(TheronV1NativeFrontend *s)
+{
+    TheronV1ScenePhysicalPad *p=s ? theron_v1_native_power_on_pad(&s->power) : NULL;
+    if (!p) return false;
+    p->sample_held=sample_power_keys;
+    p->sample_context=s;
+    return true;
+}
+
 TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFrontendConfig *c)
 {
     if (!c || !c->track02 || !c->track19 || !c->md5_02 || !c->md5_19 ||
@@ -176,6 +200,7 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
         !theron_v1_scene_cold_bus_track_backup(&s->power.bus,
             s->committed_backup,sizeof s->committed_backup) ||
         !theron_v1_native_power_on_attach_timer(&s->power,&s->timer) ||
+        !bind_power_keys(s) ||
         !theron_v1_native_power_machine_bind(&s->machine,&s->power) ||
         (c->direct_start && !theron_v1_native_power_machine_enable_direct_start(&s->machine)))
         goto fail;
@@ -225,7 +250,7 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
 
 bool theron_v1_native_frontend_key_press(TheronV1NativeFrontend *s,uint8_t bits)
 {
-    if (!s || !s->bridge || s->mouse || s->failed || !bits) return false;
+    if (!s || (s->bridge && s->mouse) || s->failed || !bits) return false;
     /* Match the held-pad policy when a complete tap occurs between reads.
      * Pointer events retain their order even if SDL has already pumped a
      * subsequent release. */
@@ -714,6 +739,9 @@ TheronV1NativeFrontendResult theron_v1_native_frontend_step(
         }
         if (s->mouse && !theron_v1_native_power_on_enable_mouse(&s->power))
             return failed(s);
+        /* A firmware make cannot become a game command after handoff.
+         * The host continues to publish keys that remain physically held. */
+        s->key_pending=0;
         s->bridge=theron_v1_native_boot_bridge_open_power(&s->machine,&s->profile);
         if (s->bridge && s->debug_loaded_trace &&
             !theron_v1_native_boot_bridge_set_trace(s->bridge,true)) return failed(s);

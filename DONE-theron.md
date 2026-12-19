@@ -15408,3 +15408,16 @@ from the overlay used to construct the reset caller fixture.
 The native standard-pad path now maps the default gamepad Start and Back
 bindings to Run and Select. Explicit remaps and mouse-clock input retain
 their existing behavior.
+
+The native stage-three entry now executes the actual sector loaded at
+$3800, including its self-modifying store and both alternating transfers.
+The following CD identification probe checks the original System Card
+bytes and live caller frame before returning to $381A. Focused JP/US tests
+cover the normal and alternate CD signatures.
+The following System Card initialization now executes through $3821 and
+the first $E033 transfer call. The native transfer owner checks the new
+original caller frame.
+
+Firmware startup now retains short keyboard taps until the matching
+standard-pad nibble is read. Unconsumed firmware taps are cleared at the
+game handoff.

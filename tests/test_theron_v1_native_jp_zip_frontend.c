@@ -264,6 +264,34 @@ static void check_focus_loss(void)
     assert(s.power.pad.held==THERON_PAD_LEFT && !s.key_pending);
 }
 
+/* Host-only firmware input state. A complete key tap before the game
+ * handoff must be visible to the firmware's actual standard-pad reads. */
+static void check_power_key_taps(void)
+{
+    TheronV1NativeFrontend s={0};
+    s.power.bound=true;
+    s.mouse=true; /* The firmware still owns a standard pad. */
+    assert(bind_power_keys(&s));
+    uint8_t value=0;
+    assert(theron_v1_native_frontend_key_make(&s,1,THERON_PAD_RUN));
+    theron_v1_native_frontend_key_release(&s,1);
+    assert(theron_v1_native_frontend_key_make(&s,2,THERON_PAD_UP));
+    theron_v1_native_frontend_key_release(&s,2);
+    assert(theron_v1_scene_physical_pad_read(&s.power.pad,0x1ff000,&value));
+    assert(value==0x37 && s.key_pending==THERON_PAD_UP);
+    s.power.pad.select=1;
+    assert(theron_v1_scene_physical_pad_read(&s.power.pad,0x1ff000,&value));
+    assert(value==0x3e && !s.key_pending);
+    assert(theron_v1_scene_physical_pad_read(&s.power.pad,0x1ff000,&value));
+    assert(value==0x3f);
+    assert(theron_v1_native_frontend_key_make(&s,3,THERON_PAD_SELECT));
+    assert(theron_v1_native_frontend_pad(&s,0,false));
+    assert(!s.key_pending);
+    s.power.pad.select=0;
+    assert(theron_v1_scene_physical_pad_read(&s.power.pad,0x1ff000,&value));
+    assert(value==0x3f);
+}
+
 /* Button II + direction is the original game's turn chord. Exercise
  * ordered host edges, including complete clicks between pad reads. */
 static void check_direction_chords(void)
@@ -377,6 +405,7 @@ int main(int argc,char **argv)
     check_debug_snapshot();
     check_direction_chords();
     check_focus_loss();
+    check_power_key_taps();
     check_short_pointer_click();
     check_pointer_motion_leave();
     check_keyboard_turn_overlap();

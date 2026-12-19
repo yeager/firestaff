@@ -13,7 +13,7 @@
 typedef struct {
     uint8_t mask,ad,fader;
     unsigned fades,video_writes,clear_writes;
-    bool check_clear,capture_video;
+    bool check_clear,capture_video,alternate_cd_signature,capture_ad_init;
     unsigned captured,vce_writes;
     uint32_t ports[128];
     uint8_t values[128];
@@ -21,7 +21,11 @@ typedef struct {
 static bool read_io(void *ctx,uint32_t a,uint8_t *v)
 {
     StopIo *io=ctx;
-    if (a==0x1ff802u) *v=io->mask;
+    if (a==0x1ff8c5u && io->alternate_cd_signature) *v=0;
+    else if (a==0x1ff8c5u || a==0x1ff8c1u) *v=0xaa;
+    else if (a==0x1ff8c6u || a==0x1ff8c2u) *v=0x55;
+    else if (a==0x1ff8c7u || a==0x1ff8c3u) *v=3;
+    else if (a==0x1ff802u) *v=io->mask;
     else if (a==0x1ff80du) *v=io->ad;
     else return false;
     return true;
@@ -29,7 +33,14 @@ static bool read_io(void *ctx,uint32_t a,uint8_t *v)
 static bool write_io(void *ctx,uint32_t a,uint8_t v)
 {
     StopIo *io=ctx;
-    if (io->capture_video && a==0x1fe400u) {
+    if (io->capture_ad_init) {
+        assert(io->captured<128);
+        io->ports[io->captured]=a;
+        io->values[io->captured++]=v;
+        if (a==0x1ff802u) io->mask=v;
+        if (a==0x1ff80du) io->ad=v;
+    }
+    else if (io->capture_video && a==0x1fe400u) {
         ++io->vce_writes;
     }
     else if (io->capture_video && a>=0x1fe000u && a<=0x1fe003u) {
@@ -409,6 +420,131 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
     }
     assert(c.sp==0xfd && ram[0xf8]==1 && ram[0xff]==1 &&
         ram[0xfa]==0 && ram[0xfb]==0x38 && ram[0x1fe]==0x92 && ram[0x1ff]==0x40);
+
+    /* $40AB jumps into the first sector of the second CD read. These
+     * bytes come from the original Track 02 sector, not the $1EF800 overlay. */
+    size_t startup_sector=jp ? 226u : 227u;
+    size_t startup_pos=startup_sector*2352u+16u;
+    assert(startup_pos+2048u<=size);
+    memcpy(ram+0x1800,raw+startup_pos,2048);
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    c=(TheronV1ColdCpu){.pc=0x3800,.sp=0xff,.p=1,.a=0,.x=0x0f,.y=1};
+    before=c;
+    ram[0x1800]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1800]^=1u;
+    bus.mpr[3]=0x82;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); bus.mpr[3]=0x81;
+    const uint16_t startup_pc[]={0x3803,0x3804,0x3806,0x3807,0x3808,0x3809,0x3810,0x3817};
+    const unsigned startup_clocks[]={5,3,2,2,3,3,17+6*0xdc,17+6*0x10fe};
+    for (unsigned i=0;i<sizeof startup_pc/sizeof *startup_pc;i++) {
+        if (c.pc==0x3804) {
+            before=c; ram[0x1989]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1989]^=1u;
+        }
+        if (c.pc==0x3809) {
+            before=c; ram[0x1fe]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1u;
+            memset(ram,0xa5,0xdc); memset(ram+0x702,0xa5,0x10fe);
+        }
+        uint8_t a=c.a,x=c.x,y=c.y,p=c.p;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==startup_pc[i] && cycles==startup_clocks[i]);
+        if (i>=6) assert(c.a==a && c.x==x && c.y==y && c.p==p && c.sp==0xfd);
+    }
+    assert(c.sp==0xfd && c.a==0 && c.x==0xff && c.y==0x0f && c.p==0x81 &&
+        ram[0x1989]==1 && ram[0x1ff]==0x0f && ram[0x1fe]==0);
+    for (unsigned i=0;i<0xdc;i++) assert(ram[i]==ram[0x1985+(i&1u)]);
+    for (unsigned i=0;i<0x10fe;i++) assert(ram[0x702+i]==ram[0x1985+(i&1u)]);
+    assert(ram[0x1fd]==0x0f && ram[0x1fc]==0 && ram[0x1fb]==0xff);
+
+    /* Continue the actual loaded stage-three prefix into its CD probe. */
+    {
+    static const uint16_t pcs[]={0x3817,0xe0de,0xfe92,0xfe95,0xfe97,0xfe99,
+        0xfe9c,0xfe9e,0xfea0,0xfea3,0xfeba,0xfebd,0xfebe,0x381a,0x381c,0x381e};
+    static const unsigned clocks[]={7,4,5,2,2,5,2,2,5,4,5,2,7,2,4,7};
+    assert(c.pc==0x3817 && c.sp==0xfd && bus.mpr[4]==0x69);
+    TheronV1ColdCpu start=c;
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        assert(c.pc==pcs[i]);
+        if (c.pc==0xfe92) {
+            before=c; ram[0x1fc]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fc]^=1u;
+        }
+        if (have_rom && c.pc==0xe0de) {
+            before=c; system_rom[0x1e92]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); system_rom[0x1e92]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==clocks[i]);
+    }
+    assert(c.pc==0xe030 && c.sp==0xfb && c.a==0x68 && c.x==3 &&
+        !(c.p&1u) && ram[0]==0x68 && ram[0x1fc]==0x20 &&
+        ram[0x1fd]==0x38 && ram[0x1fe]==0 && ram[0x1ff]==0x0f);
+    /* The alternate CD signature takes $FEA5 and the SAX sequence. */
+    io.alternate_cd_signature=true; c=start;
+    static const uint16_t alternate[]={0x3817,0xe0de,0xfe92,0xfe95,0xfe97,
+        0xfea5,0xfea8,0xfeaa,0xfeac,0xfeaf,0xfeb1,0xfeb3,0xfeb6,0xfeb7,
+        0xfeb9,0xfeba,0xfebd,0xfebe,0x381a,0x381c,0x381e};
+    for (unsigned i=0;i<sizeof alternate/sizeof *alternate;i++) {
+        assert(c.pc==alternate[i]);
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(c.pc==0xe030 && c.sp==0xfb && c.a==0x68 && c.x==0x83 &&
+        !(c.p&1u) && ram[0]==0x68);
+    io.alternate_cd_signature=false;
+    }
+
+
+    /* The preceding probe executes the actual JSR $E030. */
+    assert(c.pc==0xe030 && c.sp==0xfb);
+    io.mask=0x10; io.ad=0xff; io.captured=0; io.capture_ad_init=true;
+    before=c; ram[0x1fc]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1fc]^=1u;
+    if (have_rom) {
+        system_rom[0x137f]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); system_rom[0x137f]^=1u;
+    }
+    const uint16_t ad_pc[]={0xf37f,0xf381,0xf384,0xf387,0xf38a,0xf38c,0xf38f,0xf392,0x3821};
+    const unsigned ad_cycles[]={4,2,5,5,5,2,7,5,7};
+    for (unsigned i=0;i<sizeof ad_pc/sizeof *ad_pc;i++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==ad_pc[i] && cycles==ad_cycles[i]);
+    }
+    static const uint32_t ad_ports[]={0x1ff80d,0x1ff80d,0x1ff80b,0x1ff802,0x1ff80e};
+    static const uint8_t ad_values[]={0x80,0,0,0x7f,0};
+    assert(c.sp==0xfd && c.a==0x6f && c.x==0x83 && c.y==0x0f &&
+        (c.p&0xc2u)==2u && io.captured==5 && io.mask==0x7f &&
+        !memcmp(io.ports,ad_ports,sizeof ad_ports) &&
+        !memcmp(io.values,ad_values,sizeof ad_values));
+    io.capture_ad_init=false;
+
+    /* Continue the actual E030 return into the first AD_TRANS descriptor. */
+    {
+    static const uint16_t pcs[]={0x3821,0x3823,0x3825,0x3827,0x3829,0x382b,
+        0x382d,0x382f,0x3831,0x3833,0x3835,0x3837,0x3839};
+    static const unsigned clocks[]={4,2,4,2,4,4,2,4,2,4,2,4,7};
+    assert(c.pc==0x3821 && c.sp==0xfd);
+    before=c; ram[0x1836]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); ram[0x1836]^=1u;
+    for (unsigned i=0;i<sizeof pcs/sizeof *pcs;i++) {
+        assert(c.pc==pcs[i]);
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==clocks[i]);
+    }
+    assert(c.pc==0xe033 && c.sp==0xfb && c.a==0x10 &&
+        ram[0xfc]==0 && ram[0xfd]==0 && ram[0xfe]==3 && ram[0xff]==0 &&
+        ram[0xfa]==0 && ram[0xfb]==0 && ram[0xf8]==0x10 &&
+        ram[0x1fc]==0x3b && ram[0x1fd]==0x38 && ram[0x1fe]==0 && ram[0x1ff]==0x0f);
+    }
 
     free(cd); free(ram);
 }

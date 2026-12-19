@@ -44,6 +44,16 @@ static inline bool theron_v1_syscard_ad_outer(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off)
 {
     uint8_t op,lo,hi;
+    /* Stage three's reset caller executes $3839 in main RAM after the
+     * original sector transfer. Its saved A/Y sit below the JSR frame. */
+    if (b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x80 && b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+        b->mpr[5]==0x6a && b->mpr[6]==0x6b && b->mpr[7]==0 &&
+        theron_v1_syscard_ad_frame(b,sp,off,0x383b) &&
+        theron_v1_scene_cold_bus_read(b,0x3839,&op) && op==0x20 &&
+        theron_v1_scene_cold_bus_read(b,0x383a,&lo) && lo==0x33 &&
+        theron_v1_scene_cold_bus_read(b,0x383b,&hi) && hi==0xe0)
+        return true;
     return b && b->mpr[2]==0x80 &&
         ((b->mpr[3]==0x81 && b->mpr[4]==0x79 && b->mpr[5]==0x7a && b->mpr[6]==0x7b) ||
          (theron_v1_syscard_cd_stage_bank(b) && b->mpr[3]!=0x68) ||
