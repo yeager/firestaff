@@ -52,7 +52,9 @@ static void fragment(CSB_AtariMessageArea *a, const uint8_t *font,
     for (size_t i = 0; i < n; ++i) {
         unsigned ch = (unsigned char)s[i];
         for (unsigned y = 0; y < 6; ++y) {
-            for (unsigned x = 0; x < 6; ++x) {
+            /* F0040's 0x07ff word mask replaces five pixels. The
+             * sixth pixel is a spacer and remains untouched. */
+            for (unsigned x = 0; x < 5; ++x) {
                 size_t px = (size_t)a->column * 6u + i * 6u + x;
                 if (px >= 320u || top + (int)y >= (a->scroll_pending ? 7 : 28))
                     continue;

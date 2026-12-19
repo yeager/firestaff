@@ -298,19 +298,23 @@ links beyond eight items. Verify exact source click-zone activation and
 before it conditionally emits a click zone: source cell 0 is eligible after
 the creature occupancy check, while source cell 3 additionally requires
 the selected direction above 1; creature-associated items use a separate
-AI-specification mask. Firestaff currently admits every rendered static
-item in its current/front square hit path. Its `view_slot` is not the
-source cell; use `source_static_object_cell` and source draw-slot direction
-when reproducing this gate. The existing original-media pickup fixtures
-prove Firestaff transactions, not this exact source click-zone admission.
+AI-specification mask. Firestaff now suppresses source-cell-3 static floor
+clicks for relative record directions 0 and 1 while retaining their draw.
+SKProject `c_gui_vp.cpp:4315-4333,3943-3954` proves that a drawn ordinary
+item's 5x5 draw-slot direction equals its relative record direction. The
+original-media DOS/Mac fixtures cover source cell 3 with both blocked and
+accepted directions, plus source-cell-0 pickup. The creature occupancy gate,
+creature-associated AI mask, other source cells and editions, and exact
+zone activation across them remain open.
 For DOS DB10 `0x2831` on map 9 `(1,6)`, a local original-dungeon probe
 found source-gate-compatible adjacent poses `(1,5)` and `(0,6)` to be
 type-0 squares. The existing `(1,7)` facing-north pickup fixture therefore
 cannot simply move to another adjacent pose. A separate original-DOS fixture
 now proves source-cell-0 rendering and pickup at `(1,6)` facing north. The
 source `skip00967` tile gate, creature occupancy gate, other orientations and
-editions, and replacement of the older front-square fixture's source-zone
-claim remain open.
+editions remain open. The older DOS/Mac front-square fixtures now explicitly
+reject their source-blocked directions and use same-square pickup or an
+admitted adjacent pose for the positive transaction.
 The original DOS SKSAVE0 passes the viewport session identity gate and its
 map-19 fixture confirms rendered items and opaque floor clicks. Its decoded
 pool and base dungeon chain differ on that nonactive map, so this test-selected
@@ -4736,3 +4740,34 @@ establish that the relay is player-clickable.
 Find an authentic type-0x32 activation with matching audible-map ownership
 and verify positive queue admission, delayed timer consumption and playback.
 The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
+
+## Floor-item creature admission
+
+SKProject `SKULLWIN/c_gui_vp.cpp:3943-4002` checks a creature before
+publishing an ordinary floor-item click zone. Its
+`DM2_query_1c9a_03cf` call searches up to five positions and uses the
+creature's 5x5 placement and AI specification; the subsequent floating and
+AI flag checks also affect admission. Firestaff already implements the
+spatial query in `dm2_v1_skproject_core.c` and binds its tables and live
+world accessors in `dm2_v1_game_load_world_owner.c`, but the viewport's
+floor-item target path does not yet invoke that owner. A same-square DB4
+presence check would not reproduce the source rule.
+
+The public runtime query currently forwards only to the private GAME_LOAD
+candidate. A temporary probe in the original DOS New Game pickup test called
+it at all eight sites below after starting play; every call returned 0 with
+no spatial steps. The existing startup-profile test does prove the query
+while that private candidate is retained. Before connecting the viewport,
+bind the source search to the live post-commit world owner and verify its
+current map and AI data. Do not interpret an unavailable candidate as an
+empty creature search.
+
+A temporary read-only census of the original DOS New Game dungeon found
+eight squares whose direct record chains contain both DB4 and DB5..DB10:
+map 7 (14,11), map 20 (5,5) and (16,4), map 26 (3,7), map 39 (21,8),
+map 40 (11,9), map 42 (12,3), and map 43 (7,8). These are fixture candidates,
+not evidence that any click is blocked: the spatial search can select a
+neighbor and the AI flags are not yet classified. Build a saved-pose fixture
+that reaches one candidate, capture query result and AI conditions, then
+compare opaque item click and hand/chain postconditions. Keep the existing
+DOS and Macintosh positive pickup fixtures as baseline checks.

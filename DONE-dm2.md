@@ -1874,3 +1874,22 @@ then verifies a GDAT item blit, an accepted same-square click, transfer to
 the leader hand, removal from the original chain and stale-click rejection.
 This establishes that selected pose and item. Source `skip00967` admission,
 creature occupancy, other orientations and editions remain unverified.
+
+## DM2 DOS and Macintosh front-floor click direction (2026-12-19)
+
+SKProject `SKULLWIN/c_gui_vp.cpp:4315-4333,3943-4002` draws each ordinary
+static item whose relative record direction matches the selected 5x5 slot,
+but admits a source-cell-3 click zone only for directions 2 and 3. Firestaff
+now applies that gate after rendering, leaving the opaque pixels and source
+material path intact. Creature-associated items use a separate AI mask and
+are outside this static-item gate.
+
+Original DOS and Macintosh map-9 fixtures verify that DB10 `0x2831` cannot
+be clicked from `(1,7)` facing north, then pick it up from its own square.
+They retain hand and original-chain postconditions; placement is exercised
+from the original adjacent pose. The Macintosh linked-chain fixture verifies
+that the old map-10 `(4,8)` facing-south click cannot reach tail `0xe813`,
+then picks it from passable `(3,9)` facing east and checks the middle-chain
+cut. The DOS large-pile water fixture still passes from its admitted east
+pose. These tests do not establish the creature occupancy gate, every pile
+pixel overlap, natural navigation or all editions.

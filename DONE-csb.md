@@ -1,3 +1,92 @@
+## CSB empty portrait disks and Atari spell rows (2026-12-19)
+
+F31's file picker now permits an empty portrait disk so New Disk and Cancel
+remain available. The picker and the M11 pointer handoff passed focused
+synthetic checks on trv2. Atari F0394 now copies the C011 text-bearing rows
+over C009 before drawing the live spell symbols. A full-screen synthetic
+pixel test passed on trv2, and the original Atari graphics were checked
+locally. Full interactive capture comparison remains open.
+
+## CSB F31 source box geometry (2026-12-19)
+
+F7030 paints strips outside its line box. Both F31 renderers now preserve
+the line, and the Japanese source chooser uses G2260's bounds and F7034's
+baseline. Synthetic full-raster tests passed on trv2. Local UTILE/UTILJ,
+portrait and font probes passed for the picker and Japanese source chooser.
+Full-screen original runtime comparisons remain open.
+
+## CSB startup edition pairing (2026-12-19)
+
+The scanner now selects the first complete graphics/dungeon edition pair.
+It rejects mixed F31/Amiga files and continues to later complete editions.
+The boot smoke and simulated loose/container cases passed on trv2. A local
+probe also passed mixed, matching and later-match cases with original media.
+The native F0268 priority regression passed for all ten CSB variants.
+
+## CSB F31 file-picker frame and arrow bounds (2026-12-19)
+
+F7072 applies a negative width to G2256 before F7030 draws the picker.
+F7330 copies G2284's 19 columns from the 32-pixel IMG2 source stride.
+Local probes using the original UTILE/UTILJ resources and font verified
+the frame samples and raster output for both languages. Focused raster,
+scroll and BIOS-gating tests passed on trv2. Full-screen comparison against
+an original runtime capture remains open.
+
+## CSB Amiga dungeon probe paths (2026-12-19)
+
+The original-media probe now accepts plain paths and archive member paths.
+A local Amiga 3.3 file passed the header and dungeon checks, with two maps
+available in that file. A synthetic plain-path test passed on trv2.
+
+## CSB F31J portrait picker and Atari armour descriptions (2026-12-19)
+
+The Japanese F31J picker now renders on the native 640x400 surface and
+uses its own G2285 button bounds. The Atari F0342 armour description reads
+the source Broken bit 13. Focused picker raster, input, and Atari description
+checks passed on trv2. The integrated engine and test objects compiled and
+linked there. The original-media handoff test skipped without media.
+
+Local UTILJ disassembly confirms F7196 assigns G7070 to the file-list
+title and F7082 passes that title to F7070 at the source coordinates.
+A small local raster probe used verified UTILJ resources, a compatible
+font ROM and an original CMP portrait with a constructed handoff. It
+produced raster FNV-1a `af799af5`. Full application startup and comparison
+with an original screen capture remain unverified.
+
+## CSB Atari door-button palette (2026-12-19)
+
+F0110's D3 palette now maps source color 15 to 2, matching G0198.
+The focused projection test also checks D2 and the unmodified D1 path.
+
+## CSB light palette source order (2026-12-19)
+
+F0337 sorts four torch values before consuming the first five entries.
+The fifth may be any remaining value. The focused eight-slot regression
+fails on the previous implementation and passes on trv2.
+
+## CSB boundary walls and Atari message glyphs (2026-12-19)
+
+F0151 now allows directional wall ornaments beside edge pits as well as
+corridors. Atari F0040 message glyphs leave the sixth spacer pixel intact.
+Both focused regressions passed on trv2. An original Amiga 3.3 map probe
+checked 438 boundary positions across three language files without failures.
+Those maps contained no boundary pits, so the pit case is covered by the
+synthetic element matrix.
+
+## CSB F31J editor buttons (2026-12-19)
+
+The six Japanese editor buttons now use F7030's exterior frame geometry.
+A synthetic full-screen raster check and BIOS gating check passed on trv2.
+Original-media handoff remains unverified for this change.
+
+## CSB fake-wall footprints and F31J palette (2026-12-19)
+
+F0172 routes open fake walls through corridor ornament and sensor handling.
+Footprints require the open and allowance bits. The F31J editor uses the
+outward F7030/F7036 palette rims and restores the previous swatch border.
+Focused boot, layout and synthetic palette raster checks passed on trv2.
+The Japanese original-media handoff was not run for this change.
+
 ## CSB native side fluxcages over pits (2026-12-19)
 
 F0125/F0126 draw a floor pit before F0115 draws its field. F0224 permits

@@ -1,5 +1,29 @@
 # Unreleased development notes
 
+- Allow CSB F31 to switch to an empty portrait disk and correct Atari spell-area background rows.
+
+- Correct CSB FM Towns utility frame strips and Japanese chooser geometry.
+
+- Match CSB startup graphics and dungeon files by edition.
+
+- Correct CSB FM Towns file-picker frame and arrow copy bounds.
+
+- Allow plain file paths in the CSB Amiga dungeon probe.
+
+- Complete CSB F31J portrait picker rendering and input geometry.
+
+- Correct CSB Atari armour broken-state descriptions.
+
+- Correct CSB Atari distant door-button palette color 15.
+
+- Match CSB F0337 torch palette selection to the source ordering.
+
+- Correct CSB map-edge pit ornament flags and Atari message glyph spacing.
+
+- Correct CSB F31J editor button frame geometry.
+
+- Correct CSB fake-wall floor presentation and F31J editor palette rims.
+
 - Render CSB native side fluxcages over floor pits in source order.
 
 - Correct CSB Atari animation waits to use the source VBlank deadline.
@@ -60,6 +84,7 @@
 
 - Verify DM2 DOS New Game food pickup and consumption with an original visible floor item at a test-selected pose.
 - Render and pick up an original DM2 DOS floor item from the party's own square.
+- Match DM2 floor pickup directions in the square ahead while keeping blocked items visible.
 - Mark DM2 DOS hero status for redraw after eating food or drinking charged water.
 - Request the source DM2 DOS consumption sound after successful food and charged-water mouth actions.
 - Pass the source DM2 push/pull failed-lift delay, priority and volume to the sound queue.

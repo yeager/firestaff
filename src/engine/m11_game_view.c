@@ -6522,7 +6522,7 @@ static int m11_csb_atari_st_draw_statistics(
     return 1;
 }
 
-static int m11_csb_atari_st_object_name(
+int m11_csb_atari_st_object_name(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint16_t thing, int icon, uint8_t *pixels)
 {
@@ -6601,7 +6601,8 @@ static int m11_csb_atari_st_object_name(
         int count = 0;
         size_t used = 0;
         if (type == THING_TYPE_WEAPON && (flags & 0x0200u)) attributes[count++] = "POISONED";
-        if ((type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR) && (flags & 0x4000u)) attributes[count++] = "BROKEN";
+        if ((type == THING_TYPE_WEAPON && (flags & 0x4000u)) ||
+            (type == THING_TYPE_ARMOUR && (flags & 0x2000u))) attributes[count++] = "BROKEN";
         if ((type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR) && (flags & 0x0100u)) attributes[count++] = "CURSED";
         /* F0342:1412-1413 uses the G0237 AllowedSlots mouth bit for
          * ordinary junk. F0336 renders its CONSUMABLE attribute. */
@@ -7051,8 +7052,8 @@ static void m11_csb_atari_st_spell_cell(
 static int m11_csb_atari_st_draw_spell_area(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile, uint8_t *pixels)
 {
-    const uint8_t *lines = NULL;
-    int width = 0, height = 0;
+    const uint8_t *lines = NULL, *strip = NULL;
+    int width = 0, height = 0, strip_width = 0, strip_height = 0;
     int caster;
     const CSB_V1_Champion *champion;
     if (!state || !profile || !pixels) return 0;
@@ -7065,14 +7066,19 @@ static int m11_csb_atari_st_draw_spell_area(
         return 1;
     }
     champion = &profile->runtime.party_state.Champions[caster];
-    /* CASTER.C F0394: Atari ST blits C009 to C013 before F0393,
-     * F0397 and F0398. C011's 96x36 three-row bitmap belongs to
-     * the older PC path and differs from the native Atari background. */
+    /* CASTER.C F0394 blits C009 to C013, then copies the two
+     * text-bearing rows from the C011 bitmap built by F0392. */
     if (champion->SymbolStep > 3u ||
         !m11_csb_csbwin_hud_source_resolver(state, 9u, &lines, &width, &height) ||
-        !lines || width != 96 || height != 33) return 0;
+        !lines || width != 96 || height != 33 ||
+        !m11_csb_csbwin_hud_source_resolver(state, 11u, &strip,
+                                           &strip_width, &strip_height) ||
+        !strip || strip_width != 96 || strip_height != 36) return 0;
     for (int y = 0; y < 33; ++y)
         memcpy(pixels + (42 + y) * 320 + 224, lines + y * 96, 96u);
+    if (!csb_v1_atari_hud_copy_spell_strip_rows(
+            pixels, 320u * 200u, strip, 96u * 36u,
+            strip_width, strip_height)) return 0;
     for (int y = 42; y <= 49; ++y)
         memset(pixels + y * 320 + 233, 0, 87u);
     /* F0006 inverts the Atari screen's third bitplane (color bit 2). */
@@ -21046,6 +21052,14 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
     if (!state || !state->csbFmtownsUtilityBound) return 0;
     if (state->csbFmtownsUtilityJapaneseActive) {
         if (state->csbFmtownsUtilityJapaneseEditorActive) {
+            if (state->csbFmtownsUtilityFilePickerActive)
+                return state->csbFmtownsUtilityJapanesePixels &&
+                    csb_v1_fmtowns_utility_render_japanese_file_picker(
+                        &state->csbFmtownsUtilityHandoffReceipt,
+                        &state->csbFmtownsUtilityFontReceipt,
+                        &state->csbFmtownsUtilityFilePicker,
+                        state->csbFmtownsUtilityJapanesePixels,
+                        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
             int drawn = state->csbFmtownsUtilityJapanesePixels &&
                 csb_v1_fmtowns_utility_render_japanese_editor(
                     &state->csbFmtownsUtilityHandoffReceipt,
@@ -21964,6 +21978,25 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     if (state->csbFmtownsUtilityJapaneseEditorActive &&
         (state->csbFmtownsUtilitySaveDialogActive ||
          state->csbFmtownsUtilityLoadDialogActive)) {
+        /* G2261 F31J choice 2 opens F7082 for a champion portrait.
+         * The save side uses a separate write transaction. */
+        if (state->csbFmtownsUtilityLoadDialogActive &&
+            (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            x >= 165 && x <= 237 && y >= 101 && y <= 118) {
+            if (!state->csbFmtownsUtilityPortraitCatalog.valid ||
+                !csb_v1_fmtowns_utility_file_picker_open(
+                    &state->csbFmtownsUtilityPortraitCatalog, 0u,
+                    &state->csbFmtownsUtilityFilePicker))
+                return M11_GAME_INPUT_IGNORED;
+            state->csbFmtownsUtilityLoadDialogActive = 0;
+            state->csbFmtownsUtilityFilePickerActive = 1;
+            if (!m11_csb_redraw_fmtowns_utility(state)) {
+                state->csbFmtownsUtilityFilePickerActive = 0;
+                state->csbFmtownsUtilityLoadDialogActive = 1;
+                return M11_GAME_INPUT_IGNORED;
+            }
+            return M11_GAME_INPUT_REDRAW;
+        }
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
             x >= 123 && x <= 196 && y >= 126 && y <= 143) {
             /* F7001/F7004 return without a file operation on choice 3.
@@ -22234,10 +22267,10 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             if (!csb_v1_fmtowns_utility_portrait_medium_catalog_open(
                     &state->csbFmtownsUtilitySaveMappingReceipt,
                     state->csbFmtownsUtilityMenuReceipt.language,
-                    &portrait_medium) || portrait_medium.entry_count == 0u ||
+                    &portrait_medium) ||
                 !csb_v1_fmtowns_utility_file_picker_open(
                     &portrait_medium, 0u, &picker)) {
-                m11_set_status(state, "CSB FM TOWNS", "PORTRAIT DISK EMPTY");
+                m11_set_status(state, "CSB FM TOWNS", "PORTRAIT DISK UNAVAILABLE");
                 return M11_GAME_INPUT_IGNORED;
             }
             state->csbFmtownsUtilityPortraitCatalog = portrait_medium;
@@ -46910,6 +46943,9 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
             state->csbFmtownsUtilityTextCursorVblanksRemaining = 30u;
             state->csbFmtownsUtilityCsbDialogStage = 0;
             state->csbFmtownsUtilityJapaneseEditorActive = 1;
+            (void)csb_v1_fmtowns_utility_portrait_catalog_open(
+                profile, CSB_FMTOWNS_SWITCH_JAPANESE,
+                &state->csbFmtownsUtilityPortraitCatalog);
             if (!m11_csb_redraw_fmtowns_utility(state)) {
                 state->csbFmtownsUtilityJapaneseEditorActive = 0;
                 state->csbFmtownsUtilityGameSourceDialogActive = 1;

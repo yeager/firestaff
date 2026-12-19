@@ -40,6 +40,8 @@ static int exercise_mac_retail_source_item(
     DM2_V1_RuntimeViewportClickReceipt hit;
     DM2_V1_BootExpandedRectReceipt rect7, zone[4];
     int click_x = -1, click_y = -1, place_x = -1, place_y = -1;
+    int same_square_pickup =
+        (((((unsigned)source_object >> 14) - (unsigned)dir) & 3u) <= 1u);
     uint16_t placed;
     int record_type = -1;
     const uint8_t *record = dm2_v1_dungeon_get_thing_record(
@@ -51,6 +53,26 @@ static int exercise_mac_retail_source_item(
     dm2_v1_runtime_set_position(map, pose_x, pose_y, dir);
     memset(frame, 0, 320u * 200u);
     M11_GameView_Draw(state, frame, 320, 200);
+    if (same_square_pickup) {
+        /* SKProject c_gui_vp.cpp:3961-4002 draws a direction-0/1 front
+         * item without a clickable zone. Fetch it from source cell 0. */
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1 &&
+                    (uint16_t)hit.object_id == source_object)
+                    return 0;
+        if (dm2_v1_dungeon_get_square_type(dungeon, map, item_x, item_y) != 1)
+            return 0;
+        dm2_v1_runtime_set_position(
+            map, item_x, item_y, (int)((unsigned)source_object >> 14));
+        state->dm2State.party_x = item_x;
+        state->dm2State.party_y = item_y;
+        state->dm2State.party_dir =
+            (int)((unsigned)source_object >> 14);
+        memset(frame, 0, 320u * 200u);
+        M11_GameView_Draw(state, frame, 320, 200);
+    }
     for (int y = 40; y < 176 && click_x < 0; ++y)
         for (int x = 0; x < 224; ++x) {
             memset(&hit, 0, sizeof(hit));
@@ -67,6 +89,12 @@ static int exercise_mac_retail_source_item(
         dm2_v1_runtime_get_leader_hand_object() != source_object ||
         source_tile_has_item(dungeon, map, item_x, item_y, source_object))
         return 0;
+    if (same_square_pickup) {
+        dm2_v1_runtime_set_position(map, pose_x, pose_y, dir);
+        state->dm2State.party_x = pose_x;
+        state->dm2State.party_y = pose_y;
+        state->dm2State.party_dir = dir;
+    }
     memset(frame, 0, 320u * 200u);
     M11_GameView_Draw(state, frame, 320, 200);
     if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 7u, &rect7) ||
@@ -216,8 +244,19 @@ int main(void)
     dm2_v1_runtime_set_position(10, 4, 8, 2);
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(&state, frame, 320, 200);
-    /* The linked tail has an exposed opaque pixel after all five draws. */
-    for (int y = 40; y < 176 && click_x < 0; ++y) {
+    for (int y = 40; y < 176; ++y)
+        for (int x = 0; x < 224; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1 &&
+                (uint16_t)hit.object_id == (uint16_t)chain[4])
+                goto fail;
+    /* Original map-10 (3,9) is floor. Facing east gives the tail record
+     * relative direction 2, which SKProject admits at source cell 3. */
+    if (dm2_v1_dungeon_get_square_type(dungeon, 10, 3, 9) != 1) goto fail;
+    dm2_v1_runtime_set_position(10, 3, 9, 1);
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(&state, frame, 320, 200);
+    for (int y = 40; y < 176 && click_x < 0; ++y)
         for (int x = 0; x < 224; ++x) {
             memset(&hit, 0, sizeof(hit));
             if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
@@ -228,7 +267,6 @@ int main(void)
                 break;
             }
         }
-    }
     if (click_x < 0)
         fprintf(stderr, "linked frame has %d rendered items\n",
                 dm2_v1_runtime_last_asset_item_count());
@@ -248,7 +286,7 @@ int main(void)
     if (dm2_v1_runtime_route_viewport_click(click_x, click_y, &hit) &&
         hit.accepted && (uint16_t)hit.object_id == (uint16_t)picked)
         goto fail;
-    printf("Mac retail linked pickup: %04x from map 10 (4,9) at %d,%d\n",
+    printf("Mac retail linked pickup: %04x from map 10 (4,9), pose (3,9), click %d,%d\n",
            picked, click_x, click_y);
     M11_GameView_Shutdown(&state);
     return 0;

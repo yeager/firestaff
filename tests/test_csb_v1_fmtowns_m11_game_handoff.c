@@ -5257,7 +5257,8 @@ int main(void)
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
                       &utility_handoff, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
-                      pixels[88u * 640u + 574u] == 15u &&
+                      pixels[84u * 640u + 570u] == 15u &&
+                      pixels[88u * 640u + 574u] == 0u &&
                       pixels[102u * 640u + 572u] == 12u &&
                       pixels[130u * 640u + 320u] == 3u &&
                       pixels[300u * 640u + 10u] == 0xaau,
@@ -5266,8 +5267,9 @@ int main(void)
             CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
                       &utility_handoff, &utility_menu, pixels,
                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
+                      pixels[354u * 640u + 0u] == 2u &&
                       pixels[358u * 640u + 4u] == 0u &&
-                      pixels[365u * 640u + 10u] == 2u &&
+                      pixels[365u * 640u + 10u] == 0u &&
                       pixels[300u * 640u + 10u] == 0xaau,
                   "F31J F7042 buttons use native geometry and preserve other pixels");
             free(pixels);
@@ -5366,9 +5368,9 @@ int main(void)
                     : csb_v1_fmtowns_utility_render_game_save_medium_dialog(
                         &utility_handoff, &utility_game_source, &utility_font,
                         utility_frame, sizeof(utility_frame), &utility_render);
-                int matches = rendered && utility_frame[44u * 320u + 58u] == 15u &&
-                    utility_frame[80u * 320u + 60u] == 15u &&
-                    utility_frame[47u * 320u + 61u] == 12u;
+                int matches = rendered && utility_frame[48u * 320u + 62u] == 15u &&
+                    utility_frame[80u * 320u + 62u] == 15u &&
+                    utility_frame[50u * 320u + 64u] == 12u;
                 int x = 159 - (int)(strlen(titles[mode]) * 6u) / 2;
                 if (rendered) {
                     unsigned ch = (unsigned char)titles[mode][0];
@@ -5463,6 +5465,110 @@ int main(void)
                   picker_command == CSB_V1_FMTOWNS_FILE_PICKER_CANCEL &&
                   picker_index == -1,
               "F31 C06 F7084 preserves the source cancel command");
+    }
+    {
+        /* G2285 has separate F31E and F31J button boxes. Exercise input
+         * geometry without modifying the authenticated portrait bytes. */
+        CSB_V1_FmtownsSwitchLanguage saved_language = utility_portrait_catalog.language;
+        CSB_V1_FmtownsUtilityFilePicker zones;
+        static const int boxes[2][2][4] = {
+            {{165,237,106,114}, {165,237,126,134}},
+            {{157,247,101,118}, {157,247,126,143}}
+        };
+        int variant, button, corner;
+        for (variant = 0; variant < 2; ++variant) {
+            utility_portrait_catalog.language = variant
+                ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH;
+            CHECK(csb_v1_fmtowns_utility_file_picker_open(
+                      &utility_portrait_catalog, 0u, &zones),
+                  "F31 G2285 opens the picker for each language");
+            for (button = 0; button < 2; ++button) {
+                const int *box = boxes[variant][button];
+                for (corner = 0; corner < 4; ++corner) {
+                    int command = 0, index = -1;
+                    CHECK(csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, corner & 1 ? box[1] : box[0],
+                              corner & 2 ? box[3] : box[2], &command, &index) &&
+                              command == (button ? CSB_V1_FMTOWNS_FILE_PICKER_CANCEL
+                                                 : CSB_V1_FMTOWNS_FILE_PICKER_NEW_DISK) &&
+                              index == -1,
+                          "F31 G2285 admits all four button corners");
+                }
+                {
+                    int command, index;
+                    CHECK(!csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, box[0] - 1, box[2], &command, &index) &&
+                          !csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, box[1] + 1, box[3], &command, &index) &&
+                          !csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, box[0], box[2] - 1, &command, &index) &&
+                          !csb_v1_fmtowns_utility_file_picker_input(
+                              &zones, box[1], box[3] + 1, &command, &index),
+                          "F31 G2285 rejects points outside each button");
+                }
+            }
+        }
+        utility_portrait_catalog.language = saved_language;
+    }
+    if (language == CSB_FMTOWNS_SWITCH_JAPANESE &&
+        fmtowns_bios_host_current_pc34()) {
+        CSB_V1_FmtownsUtilityFilePicker picker;
+        CSB_V1_FmtownsUtilityRenderReceipt first = {0}, scrolled = {0};
+        uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+        int command = 0, index = -1;
+        CHECK(pixels && csb_v1_fmtowns_utility_file_picker_open(
+                  &utility_portrait_catalog, 0u, &picker) &&
+              csb_v1_fmtowns_utility_render_japanese_file_picker(
+                  &utility_handoff, &utility_font, &picker, pixels,
+                  CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &first) &&
+              first.valid && first.pixel_fnv1a != 0u &&
+              pixels[96u * 640u + 124u] == 15u &&
+              pixels[299u * 640u + 511u] == 15u &&
+              pixels[96u * 640u + 123u] == 0u &&
+              pixels[299u * 640u + 512u] == 0u &&
+              /* F7030 fills G2256 in line color before painting the
+               * exterior strips, including all four corners. */
+              pixels[160u * 640u + 127u] == 15u &&
+              pixels[160u * 640u + 128u] == 12u &&
+              pixels[160u * 640u + 507u] == 12u &&
+              pixels[160u * 640u + 508u] == 15u &&
+              pixels[99u * 640u + 200u] == 15u &&
+              pixels[100u * 640u + 200u] == 12u &&
+              pixels[295u * 640u + 200u] == 12u &&
+              pixels[296u * 640u + 200u] == 15u &&
+              pixels[102u * 640u + 130u] == 12u,
+              "F31J original portrait picker renders through the native font host");
+        CHECK(pixels && first.valid && csb_v1_fmtowns_utility_file_picker_input(
+                  &picker, 140, 120, &command, &index) &&
+              command == CSB_V1_FMTOWNS_FILE_PICKER_DOWN &&
+              csb_v1_fmtowns_utility_render_japanese_file_picker(
+                  &utility_handoff, &utility_font, &picker, pixels,
+                  CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &scrolled) &&
+              scrolled.file_picker_first_index == 1u &&
+              scrolled.pixel_fnv1a != first.pixel_fnv1a,
+              "F31J original portrait picker redraws the scrolled list");
+        free(pixels);
+    }
+    {
+        CSB_V1_FmtownsUtilityPortraitCatalog *empty = calloc(1u, sizeof(*empty));
+        CSB_V1_FmtownsUtilityFilePicker picker;
+        int command = 0, index = -1;
+        CHECK(empty != NULL, "F31 empty portrait catalog fixture allocated");
+        if (empty) {
+            empty->valid = 1;
+            empty->language = language;
+            CHECK(csb_v1_fmtowns_utility_file_picker_open(empty, 0u, &picker) &&
+                  !csb_v1_fmtowns_utility_file_picker_input(
+                      &picker, 80, 63, &command, &index) &&
+                  csb_v1_fmtowns_utility_file_picker_input(
+                      &picker, 180, 110, &command, &index) &&
+                  command == CSB_V1_FMTOWNS_FILE_PICKER_NEW_DISK &&
+                  csb_v1_fmtowns_utility_file_picker_input(
+                      &picker, 180, 130, &command, &index) &&
+                  command == CSB_V1_FMTOWNS_FILE_PICKER_CANCEL,
+                  "F31 empty file list retains New Disk and Cancel");
+            free(empty);
+        }
     }
     memset(&utility_portrait_selector, 0, sizeof(utility_portrait_selector));
     CHECK(csb_v1_fmtowns_utility_portrait_selector_open(
@@ -5923,17 +6029,25 @@ int main(void)
                   utility_render.valid && utility_render.file_picker_first_index == 1u &&
                   utility_render.file_picker_selected_index == 0u &&
                   utility_frame[63u * 320u + 77u] == 0u &&
-                  utility_frame[106u * 320u + 165u] == 2u,
+                  utility_frame[106u * 320u + 165u] == 0u,
               "F31E C06 file-picker raster uses the real font, arrows and list geometry");
-        CHECK(utility_frame[44u * 320u + 58u] == 15u &&
-                  utility_frame[44u * 320u + 259u] == 15u &&
-                  utility_frame[153u * 320u + 58u] == 15u &&
-                  utility_frame[153u * 320u + 259u] == 15u &&
-                  utility_frame[46u * 320u + 100u] == 15u &&
-                  utility_frame[151u * 320u + 100u] == 15u &&
-                  utility_frame[80u * 320u + 60u] == 15u &&
-                  utility_frame[80u * 320u + 257u] == 15u &&
-                  utility_frame[47u * 320u + 61u] == 12u &&
+        CHECK(utility_frame[48u * 320u + 62u] == 15u &&
+                  utility_frame[48u * 320u + 255u] == 15u &&
+                  utility_frame[149u * 320u + 62u] == 15u &&
+                  utility_frame[149u * 320u + 255u] == 15u &&
+                  utility_frame[50u * 320u + 100u] == 15u &&
+                  utility_frame[147u * 320u + 100u] == 15u &&
+                  utility_frame[80u * 320u + 62u] == 15u &&
+                  utility_frame[80u * 320u + 255u] == 15u &&
+                  utility_frame[80u * 320u + 63u] == 15u &&
+                  utility_frame[80u * 320u + 64u] == 12u &&
+                  utility_frame[80u * 320u + 253u] == 12u &&
+                  utility_frame[80u * 320u + 254u] == 15u &&
+                  utility_frame[49u * 320u + 100u] == 15u &&
+                  utility_frame[50u * 320u + 100u] == 12u &&
+                  utility_frame[147u * 320u + 100u] == 12u &&
+                  utility_frame[148u * 320u + 100u] == 15u &&
+                  utility_frame[50u * 320u + 64u] == 12u &&
                   utility_frame[104u * 320u + 163u] == 2u &&
                   utility_frame[116u * 320u + 239u] == 2u &&
                   utility_frame[107u * 320u + 166u] == 0u,
@@ -5941,7 +6055,7 @@ int main(void)
         {
             /* F7070 centers each G7070 line using six pixels per character.
              * F7338 draws five glyph columns, six rows, at baseline - 4.
-             * The arrow bitmap overlaps the first three columns of line 1. */
+             * The arrow bitmap is confined to G2284, left of the title. */
             static const char *const lines[] = {"PLEASE SELECT", "A PORTRAIT"};
             static const int left[] = {163, 172};
             static const int top[] = {62, 75};
@@ -5956,7 +6070,6 @@ int main(void)
                             size_t x = (size_t)left[line] + character * 6u + column;
                             size_t y = (size_t)top[line] + row;
                             uint8_t expected = (bits & (0x10u >> column)) ? 15u : 12u;
-                            if (line == 0u && x <= 165u) continue;
                             if (utility_frame[y * 320u + x] != expected) matches = 0;
                             ++checked;
                         }
@@ -5976,10 +6089,10 @@ int main(void)
                   utility_render.pixel_fnv1a != 0u &&
                   utility_frame[9u * 320u + 6u] == 9u &&
                   utility_frame[184u * 320u + 0u] == 2u &&
-                  utility_frame[186u * 320u + 2u] == 2u &&
+                  utility_frame[186u * 320u + 2u] == 0u &&
                   utility_frame[188u * 320u + 4u] == 0u &&
                   utility_frame[42u * 320u + 285u] == 15u &&
-                  utility_frame[43u * 320u + 286u] == 15u &&
+                  utility_frame[43u * 320u + 286u] == 0u &&
                   utility_frame[44u * 320u + 287u] == 0u &&
                   utility_frame[51u * 320u + 286u] == 12u,
               "F31E C06 initial editor frame uses only verified source pixels");

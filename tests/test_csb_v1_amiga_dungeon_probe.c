@@ -23,7 +23,7 @@ static void test_compressed_header(const char *path, const char *media_name)
     size_t size = 0u;
     uint8_t *dat = NULL;
 
-    if (!asset_read_virtual_path_alloc(path, &dat, &size)) dat = NULL;
+    if (!asset_read_path_alloc(path, &dat, &size)) dat = NULL;
     if (!dat) {
         fprintf(stderr, "FAIL: cannot read configured %s Dungeon.DAT: %s\n",
                 media_name, path);

@@ -101,6 +101,26 @@ int csb_v1_atari_hud_draw_bar_graphs(
     return 1;
 }
 
+int csb_v1_atari_hud_copy_spell_strip_rows(
+    uint8_t *framebuffer, size_t framebuffer_size,
+    const uint8_t *strip, size_t strip_size, int width, int height)
+{
+    /* ReDMCSB CASTER.C F0394: 8112 and 10032 are the starts of
+     * screen rows 50 and 62 at x=224 in the 160-byte planar screen.
+     * Each loop increments both pointers before copying 11 lines. */
+    if (!framebuffer || framebuffer_size < SCREEN_WIDTH * SCREEN_HEIGHT ||
+        !strip || width != 96 || height != 36 || strip_size < 96u * 36u)
+        return 0;
+    for (unsigned row = 1u; row <= 2u; ++row) {
+        for (unsigned line = 1u; line < 12u; ++line) {
+            unsigned y = 38u + row * 12u + line;
+            memcpy(framebuffer + y * SCREEN_WIDTH + 224u,
+                   strip + (row * 12u + line) * 96u, 96u);
+        }
+    }
+    return 1;
+}
+
 int csb_v1_atari_hud_highlight_spell_tabs(
     uint8_t *framebuffer, size_t framebuffer_size, int caster,
     unsigned living_champion_mask)
