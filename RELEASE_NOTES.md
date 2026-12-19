@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB FM Towns D3 front-stair placement.
+
 - Correct CSB FM Towns file-picker dialog and button borders.
 
 - Move CSB Amiga caster-tab highlighting with the selected champion.

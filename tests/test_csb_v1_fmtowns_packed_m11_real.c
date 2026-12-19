@@ -408,8 +408,8 @@ static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
 }
 
 
-/* F0676/F0677 use the same wall-set stair bitmap for both sides, with
- * F0105 mirroring on the right. C800/C801 and C813/C814 anchor it. */
+/* F0676/F0677 and F0116..F0118 select the D3 stair bitmap and
+ * C800..C804/C813..C817 anchors. */
 static int resolve_f31_stairs(void *user_data, int graphic, int zone,
                              int width, int height, int *x, int *y)
 {
@@ -472,14 +472,15 @@ static int check_fmtowns_front_stairs(M11_GameViewState *view,
     csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
     for (int depth = 1; depth <= 3; ++depth)
     for (int down = 0; down < 2; ++down)
-    for (int side = -1; side <= 1; ++side) {
-        if (depth == 3 && side == 0) continue;
+    for (int side = depth == 3 ? -2 : -1;
+         side <= (depth == 3 ? 2 : 1); ++side) {
         int right = side > 0;
         int level = -1, px = 0, py = 0, dir = 0, sx = 0, sy = 0;
-        int offset_index = depth == 3 ? 0 :
+        int offset_index = depth == 3 ? (side == 0 ? 1 : 0) :
             depth == 2 ? (side == 0 ? 3 : 2) : (side == 0 ? 5 : 4);
         int graphic = 108 + (down ? 7 : 0) + offset_index;
-        int zone = (depth == 3 ? 800 + right :
+        int zone = (depth == 3 ? (side == -2 ? 800 : side == 2 ? 801 :
+                                  803 + side) :
                     depth == 2 ? 806 + side : 809 + side) + down * 13;
         const M11_AssetSlot *bitmap = M11_AssetLoader_Load(&view->assetLoader, graphic);
         int x = 0, y = 0;
@@ -495,7 +496,7 @@ static int check_fmtowns_front_stairs(M11_GameViewState *view,
                                 int rx, ry;
                                 if (csb_v1_dungeon_get_square_type(d, l, qx, qy) != 1 ||
                                     csb_v1_dungeon_f0150_get_relative_location_pc34(
-                                      direction, depth, depth == 3 ? side * 2 : side, xx, yy, &rx, &ry) ||
+                                      direction, depth, side, xx, yy, &rx, &ry) ||
                                     rx != qx || ry != qy) continue;
                                 { int nx, ny;
                                   if (csb_v1_dungeon_f0150_get_relative_location_pc34(

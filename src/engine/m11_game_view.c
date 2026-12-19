@@ -14449,15 +14449,18 @@ static int m11_csb_fmtowns_floor_pit_geometry(
             profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
             0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
     }
-    if (zone_index == 800 || zone_index == 801 ||
-        zone_index == 813 || zone_index == 814) {
+    /* F0116..F0118 use C802..C804/C815..C817 for the visible
+     * D3 front stairs, alongside F0676/F0677's C800/C801 and C813/C814. */
+    if ((zone_index >= 800 && zone_index <= 804) ||
+        (zone_index >= 813 && zone_index <= 817)) {
         const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
         int level = profile->runtime.current_level;
         int wall_set, expected;
         if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
         wall_set = dungeon->map_wall_set[level];
         if (wall_set < 0 || wall_set >= 4) return 0;
-        expected = 108 + wall_set * 40 + (zone_index < 813 ? 0 : 7);
+        expected = 108 + wall_set * 40 + (zone_index < 813 ? 0 : 7) +
+            (zone_index == 803 || zone_index == 816 ? 1 : 0);
         if (graphic_index != expected) return 0;
         return csb_v1_media720_f0635_stairs_front_d3_origin(
             profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,

@@ -4757,3 +4757,10 @@ has not been compared with an original capture.
 F7072/F7030 now use the expanded dialog and inclusive border strips.
 Four synthetic raster cases passed on trv2. The original-media handoff
 assertions have been updated and still require an interactive media run.
+
+## CSB FM Towns D3 front stairs (2026-12-19)
+
+The front-stair geometry now accepts C802–C804 and C815–C817 and selects
+the matching native graphics. Both endian layout variants passed focused
+synthetic checks on trv2. Local CDATA/CJDATA geometry agrees with the
+source. Full original-media rendering remains unverified.
