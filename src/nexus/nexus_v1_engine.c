@@ -5097,6 +5097,7 @@ int nexus_v1_load_level(Nexus_V1_Engine *engine, int level) {
                  name);
     }
 
+    nexus_v1_gameplay_session_clear(engine);
     nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     nexus_v1_invalidate_dgn_material_plan(engine);
     free(engine->current_level_dgn_data);

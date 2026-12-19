@@ -2444,6 +2444,42 @@ int main(int argc, char **argv)
                                                                 if (!nexus_viewport_source_scene_ready(&viewport)) return 183;
                                                                 puts("PASS retail start and continuous movement through owned viewport");
                                                             }
+                                                            {
+                                                                const char *path = getenv("FIRESTAFF_NEXUS_GRID_LEVEL01");
+                                                                const char *slash = path ? strrchr(path, '/') : NULL;
+                                                                uint8_t *current = malloc((size_t)level_size);
+                                                                uint8_t *identity = malloc((size_t)level_size);
+                                                                Nexus_V1_GameplaySession *previous = engine->gameplay_session;
+                                                                if (!slash || !current || !identity ||
+                                                                    (size_t)(slash - path) >= sizeof(engine->data_dir))
+                                                                    return 190;
+                                                                memcpy(current, level_data, (size_t)level_size);
+                                                                memcpy(identity, level_data, (size_t)level_size);
+                                                                engine->current_level_dgn_data = current;
+                                                                engine->current_level_dgn_identity_data = identity;
+                                                                engine->source = NEXUS_SRC_EXTRACTED;
+                                                                /* A file cannot serve as the source directory. */
+                                                                snprintf(engine->data_dir, sizeof(engine->data_dir), "%s", path);
+                                                                if (!previous || nexus_v1_load_level(engine, 2) == 0 ||
+                                                                    engine->gameplay_session != previous ||
+                                                                    viewport.source_scene == NULL) return 191;
+                                                                memcpy(engine->data_dir, path, (size_t)(slash - path));
+                                                                engine->data_dir[slash - path] = 0;
+                                                                engine->game.game_started = 1;
+                                                                {
+                                                                int result = nexus_v1_load_level(engine, 2);
+                                                                if (result != 0 ||
+                                                                    engine->gameplay_session || viewport.source_scene ||
+                                                                    viewport.source_scene_status != NEXUS_VIEWPORT_SCENE_RETIRED ||
+                                                                    engine->game.current_level != 2) {
+                                                                    fprintf(stderr, "Level reload: result=%d session=%p viewport=%p status=%d level=%d\n",
+                                                                        result, (void *)engine->gameplay_session,
+                                                                        (void *)viewport.source_scene, viewport.source_scene_status,
+                                                                        engine->game.current_level);
+                                                                    return 192;
+                                                                }
+                                                                }
+                                                            }
                                                             nexus_v1_gameplay_session_clear(engine);
                                                             if (viewport.source_scene || engine->gameplay_session)
                                                                 return 170;
@@ -2456,6 +2492,9 @@ int main(int argc, char **argv)
                                                                 return 172;
                                                             puts("PASS owned gameplay session replacement and retirement");
                                                             engine->viewport = NULL;
+                                                            /* The fixture borrows the outer test's DM.BIN. */
+                                                            engine->saturn_motion_dm = NULL;
+                                                            nexus_v1_shutdown(engine);
                                                         }
                                                         nexus_v1_gameplay_workspace_destroy(owned);
                                                         free(engine);
