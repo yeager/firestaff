@@ -3500,6 +3500,58 @@ int main(int argc, char **argv)
                                             menu.source_display_only = 1;
                                             menu.title_cg = title_cg;
                                             menu.title_cg_size = (size_t)title_cg_size;
+                                            {
+                                                Nexus_V1_TitleMenuPublication publication;
+                                                Nexus_V1_TitleSceneMenuInput previous = menu;
+                                                static uint8_t published_ram[0x100000];
+                                                unsigned id = 0, matches = 0;
+                                                const uint8_t *packet = video + 0x1560U;
+                                                size_t k;
+                                                for (k = 0; k < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++k) {
+                                                    unsigned candidate = 0x336U + (unsigned)k;
+                                                    const uint8_t *d = ram + 0x4be44U + candidate * 10U;
+                                                    if (!memcmp(d, packet + 8U, 4U) &&
+                                                        !memcmp(d + 4U, packet + 4U, 4U)) {
+                                                        id = candidate;
+                                                        ++matches;
+                                                    }
+                                                }
+                                                if (matches != 1 || id == current_layout[0].sprite_id)
+                                                    return 193;
+                                                /* Reconstruct only the marker index from the uniquely
+                                                 * matched displayed command. This is a test fixture. */
+                                                memcpy(published_ram, ram, sizeof(published_ram));
+                                                published_ram[0x82d10U] = 0;
+                                                published_ram[0x82d11U] = (uint8_t)(id - 0x336U);
+                                                nexus_v1_title_menu_publication_init(&publication);
+                                                if (!nexus_v1_title_menu_publication_capture(&publication,
+                                                        dm, (size_t)dm_size, published_ram,
+                                                        sizeof(published_ram), 1) ||
+                                                    !nexus_v1_title_menu_publication_publish(&publication) ||
+                                                    !nexus_v1_title_menu_publication_capture(&publication,
+                                                        dm, (size_t)dm_size, ram, 0x100000U, 1)) return 194;
+                                                menu.layout = NULL;
+                                                menu.count = 0;
+                                                menu.descriptors = NULL;
+                                                menu.descriptor_size = 0;
+                                                menu.descriptors_verified = 0;
+                                                menu.vram_bus = NULL;
+                                                menu.vram_size = 0;
+                                                menu.publication = &publication;
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    !nexus_v1_live_title_scene_render_menu(&pipeline_frame,
+                                                        &scene, &work, &camera, camera.origin_translation,
+                                                        camera.angles, 0, 0, dm, (size_t)dm_size, parent,
+                                                        parent, live_nodes, 128, &live_camera, &live_window,
+                                                        &menu, &live_receipt) ||
+                                                    memcmp(pipeline_frame.rgba, reference_frame.rgba,
+                                                        sizeof(pipeline_frame.rgba)) ||
+                                                    memcmp(work.surface->words, reference.words,
+                                                        sizeof(reference.words))) return 195;
+                                                printf("Published source title: 71680/71680 RGBA and VDP1 words match\n");
+                                                menu = previous;
+                                            }
                                             menu.layout = current_layout;
                                             if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
                                                     queue_tails, 512, queue_links, queued_faces, 8192) ||
