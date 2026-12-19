@@ -16,6 +16,8 @@
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_texture_resources.h"
+#include "nexus_v1_scene_pool_layout.h"
+#include "nexus_v1_engine.h"
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_depth_bucket.h"
@@ -1000,25 +1002,22 @@ int main(int argc, char **argv)
     memcpy(header+4, ram+0x49b06, 2);
     memcpy(header+8, ram+0x49b0a, 2);
     {
-        /* Reconstruct the title pool header from retained words. This tests
-         * initialization and a retail bank load with the captured title pool.
-         * The original low bits of the rounded second word are unavailable. */
-        uint8_t pool_header[12] = {0};
-        unsigned a = ((unsigned)ram[0x9520c] << 8) | ram[0x9520d];
+        /* Resolve the original title caller's header and load the retail bank
+         * using its initialized pool. The captured pool remains the reference. */
+        const uint8_t *pool_header;
+        size_t pool_header_size;
         Nexus_V1_SceneTextureResources *fresh;
         Nexus_V1_SceneBankCandidateState candidates = {0};
         Nexus_V1_SceneVdp1Bank bank;
         Nexus_V1_SceneVdp1RasterState raster = {0};
         const Nexus_V1_GridTextureFlags *flags;
         const Nexus_V1_LoaderBases *loaded_bases;
-        if (a < 4u) return 190;
-        a -= 4u;
-        pool_header[0] = (uint8_t)(a >> 8);
-        pool_header[1] = (uint8_t)a;
-        memcpy(pool_header + 2, ram + 0x95210, 2);
-        memcpy(pool_header + 4, ram + 0x95214, 2);
+        if (!nexus_v1_dgn_bytes_match_canonical_md5(dm, dm_size,
+                nexus_v1_known_file_md5("DM.BIN")) ||
+            !nexus_v1_scene_title_pool_header(dm, (size_t)dm_size, 1,
+                &pool_header, &pool_header_size)) return 190;
         fresh = nexus_v1_scene_texture_resources_create_from_pool(vram, sizeof(vram),
-            pool_header, sizeof(pool_header));
+            pool_header, pool_header_size);
         if (!fresh || !nexus_v1_scene_texture_resources_load(fresh, dgn,
                 (size_t)dgn_size, 1, header, sizeof(header)) ||
             !nexus_v1_scene_texture_resources_bind(fresh, &candidates, &bank,
