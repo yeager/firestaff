@@ -229,6 +229,54 @@ static bool run(const char *path,const char *md5,const char *bram,unsigned timed
             CHECK(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(dest+i),&value));
             CHECK(value==original[32u+i]);
         }
+        /* Exercise the timed panel write with bytes from the original
+         * record, then restore its last byte. The reference file is read
+         * only and the modified backup exists only on this test bus. */
+        CHECK(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,0x81));
+        CHECK(theron_v1_scene_cold_bus_set_mpr(&host.bus,4,0x69));
+        CHECK(theron_v1_scene_cold_bus_set_mpr(&host.bus,5,0x6a));
+        CHECK(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));
+        unsigned name=jp ? 0x7c74u : 0x7c72u;
+        unsigned data=jp ? 0x7e4bu : 0x7e49u;
+        for (unsigned i=0;i<12u;i++)
+            CHECK(theron_v1_scene_cold_bus_write(&host.bus,(uint16_t)(name+i),original[20u+i]));
+        uint8_t last=original[32u+0x198u], other=last;
+        for (unsigned i=0;i<sizeof original && other==last;i++) other=original[i];
+        CHECK(other!=last);
+        for (unsigned pass=0;pass<2u;pass++) {
+            uint8_t value=pass ? last : other;
+            CHECK(theron_v1_scene_cold_bus_write(&host.bus,(uint16_t)data,value));
+            const uint8_t zp[]={jp ? 0x74 : 0x72,0x7c,
+                jp ? 0x4b : 0x49,0x7e,1,0,0x98,1};
+            memcpy(main+0xf8,zp,sizeof zp);
+            host.cpu=(TheronV1ColdCpu){0xe051,1,0,0,0,0xf3};
+            const uint16_t frames[]={jp ? 0x7e0d : 0x7e0b,0x432a,0x856d,
+                                     0x42bc,0x429c,0x4d60};
+            for (unsigned i=0;i<sizeof frames/sizeof frames[0];i++) {
+                main[0x100u|(uint8_t)(host.cpu.sp+1u+2u*i)]=(uint8_t)frames[i];
+                main[0x100u|(uint8_t)(host.cpu.sp+2u+2u*i)]=(uint8_t)(frames[i]>>8);
+            }
+            stage.bm_read=(TheronV1BmReadEmpty){0};
+            stage.bm_active=false; stage.service_wait=true;
+            coord=(TheronV1NativeBmCoordinator){0}; q=(Probe){0};
+            CHECK(theron_v1_native_bm_begin(&coord,&stage,false,THERON_CPU_CLOCK_HIGH));
+            result=THERON_NATIVE_BM_STEP; steps=0;
+            while ((result==THERON_NATIVE_BM_STEP || result==THERON_NATIVE_BM_FRAME) && steps++<200000) {
+                if (result==THERON_NATIVE_BM_FRAME)
+                    CHECK(theron_v1_host_audio_clock_next_frame(&bridge));
+                result=theron_v1_native_bm_step(&coord,idle,speed,&q,20);
+            }
+            CHECK(result==THERON_NATIVE_BM_WAIT && !stage.bm_read.signature_unwind);
+            CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_HIGH);
+            CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_LOW);
+            CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_LOW);
+            CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_RETURNED);
+            CHECK(host.cpu.a==0 && host.cpu.pc==(jp ? 0x7e0eu : 0x7e0cu));
+            CHECK(backup[32u+0x198u]==value);
+            for (unsigned i=0;i<sizeof backup;i++)
+                if (i!=18u && i!=19u && i!=32u+0x198u) CHECK(backup[i]==original[i]);
+        }
+        CHECK(!memcmp(backup,original,sizeof backup));
         printf("PASS: timed native BM_READ original %s %s\n",
             jp ? "JP" : "US", md5);
         free(vdc); ok=true; goto done;

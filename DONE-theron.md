@@ -15307,3 +15307,7 @@ World-mode pointer input now rejects direct clicks while the source cursor
 is hidden or outside its steerable region. Original JP and US direction
 tables pass the source-vector checks. The timed native BM_READ regression
 also checks the first record against private populated JP and US BRAM.
+
+Held world pointer buttons retain the source press until physical release.
+The timed BRAM test writes and restores an original record byte and checks
+the complete backup image. Original JP and US tests cover both operations.
