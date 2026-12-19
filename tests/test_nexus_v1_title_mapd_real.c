@@ -356,7 +356,10 @@ int main(void)
         }
         check(title_frame.palette[1] != 0U && title_frame.palette[15] != 0U,
               "native title renderer uses the real MAPD BGR555 palette");
-        for (map = 0; map < 16; ++map) {
+        check(title.decoded_map_palette[0] == 0x83e0U &&
+              title_frame.palette[0] == UINT32_C(0xff000000),
+              "transparent NBG1 dots retain the black standalone underlay");
+        for (map = 1; map < 16; ++map) {
             uint16_t word = title.decoded_map_palette[map];
             uint32_t expected = 0xff000000U | ((uint32_t)(word & 31U) << 19U) |
                 ((uint32_t)((word >> 5U) & 31U) << 11U) |

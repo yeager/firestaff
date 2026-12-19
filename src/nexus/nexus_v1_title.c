@@ -659,7 +659,10 @@ void nexus_render_title(const Nexus_TitleScreen *title,
     if (!nexus_title_screen_surface_ready(title)) {
         return;
     }
-    for (map = 0; map < 16; ++map) {
+    /* NBG1 dot zero is transparent. The standalone indexed title has a
+     * black underlay, while the source CRAM word remains in the decoded map. */
+    palette[0] = UINT32_C(0xff000000);
+    for (map = 1; map < 16; ++map) {
         palette[map] = nexus_title_bgr555_to_rgba(
             title->decoded_map_palette[map]);
     }

@@ -1118,3 +1118,7 @@ other bytes and rejects overlapping buffers. The optional
 `FIRESTAFF_NEXUS_YMIR_MAPD_COMPOSITION_DIR` test compares plane N and its
 palette against the pinned Ymir frame 891 memory images. The helper does not
 establish layer placement or the display timing.
+
+The standalone indexed title uses black for transparent NBG1 dots. The
+original CRAM word remains available in the decoded palette for composition
+with other layers. Nonzero dots use the VDP2 RGB555 channel expansion.
