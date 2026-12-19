@@ -54,3 +54,6 @@ The focused regression also verifies suppression for unknown visible entries.
 Dot-clock changes before the first visible line and before active drawing
 are accepted. Later changes retain the previous complete frame until a
 per-line projection is available.
+
+The VBlank interrupt line is capped at 261. DMA remains in active-display
+mode until the configured VDW interval ends, including tall displays.

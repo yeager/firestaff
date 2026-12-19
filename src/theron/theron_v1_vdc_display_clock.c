@@ -169,11 +169,12 @@ int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,uint8_t contro
         clock->irq_asserted=true;
     }
     if (event>=0) {
-        /* VDW latches burst mode. An in-progress DMA is cancelled when
-         * display fetching starts; an unstarted request remains pending. */
-        if (clock->scan.display_counter==clock->scan.vblank_counter) {
+        /* VBlankFL is capped at 261 by PCE Fast, independently of
+         * the VDW interval. A tall VDW can still be fetching after
+         * that interrupt. DMA becomes free only after VDW ends. */
+        if (clock->scan.display_counter==
+            clock->scan.display_start_counter+clock->scan.display_height)
             clock->dma_burst=true;
-        }
         /* RCRCount advances at line end. The next comparison belongs
          * to the next line's start, using the then-live registers. */
         if (clock->raster_count_valid) ++clock->raster_count;

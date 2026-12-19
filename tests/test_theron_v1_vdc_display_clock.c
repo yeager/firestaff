@@ -5,6 +5,33 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* PCE Fast caps VBlankFL at 261 but keeps drawing through VDW.
+ * A request made in that overlap must not run as blanking DMA. */
+static void tall_display_dma(void)
+{
+    static Theron_V1_VdcDevice vdc;
+    TheronV1VdcDisplayClock clock={0};
+    theron_v1_vdc_device_init(&vdc);
+    vdc.ports.registers[5]=0x80;
+    vdc.ports.registers[12]=0x0302;
+    vdc.ports.registers[13]=299;
+    vdc.ports.registers[14]=8;
+    assert(theron_v1_vdc_display_frame_begin(&clock,&vdc));
+    assert(clock.scan.vblank_counter==261);
+    for (unsigned line=0;line<261;line++) {
+        assert(theron_v1_vdc_display_line_begin(&clock)>=0);
+        assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+    }
+    assert(!clock.dma_burst && clock.scan.display_counter==261);
+    assert(theron_v1_vdc_display_line_begin(&clock)&THERON_V1_SCAN_VBLANK);
+    assert(theron_v1_vdc_display_vblank_sample(&clock));
+    assert(theron_v1_vdc_display_vblank_commit(&clock));
+    theron_v1_vdc_dma_begin(&vdc.dma);
+    assert(theron_v1_vdc_display_dma_advance(&clock,100,0));
+    assert(vdc.dma.running && !vdc.dma.started && !clock.dma_burst);
+    assert(theron_v1_vdc_display_line_end(&clock,0)>=0);
+}
+
 static int begin_line(TheronV1VdcDisplayClock *clock)
 {
     int event=theron_v1_vdc_display_line_begin(clock);
@@ -50,6 +77,7 @@ static void overflow_case(Theron_V1_VdcDevice *vdc, unsigned count,
 
 int main(void)
 {
+    tall_display_dma();
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc),*other=calloc(1,sizeof *other);
     assert(vdc && other);
     theron_v1_vdc_device_init(vdc);
