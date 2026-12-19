@@ -1,4 +1,4 @@
-static int m11_csb_map_random(const CSB_V1_DungeonData *d, int map,
+static int m11_csb_map_random(const M11_CsbMagicMap *r, const CSB_V1_DungeonData *d, int map,
                               int x, int y, int count)
 {
     uint32_t a, b, value;
@@ -6,8 +6,8 @@ static int m11_csb_map_random(const CSB_V1_DungeonData *d, int map,
     a = (uint16_t)(2000 + x * 32 + y);
     b = (uint16_t)(3000 + (map << 6) +
         d->level_widths[map] + d->level_heights[map]);
-    value = (((a * 31417u) >> 1) + b * 11u + d->ornament_random_seed) >> 2;
-    value %= 30u;
+    value = csb_v1_f0169_native_index((uint16_t)a, (uint16_t)b,
+        d->ornament_random_seed, r->amiga_int16);
     return value < (unsigned)count ? (int)value + 1 : 0;
 }
 
@@ -42,7 +42,7 @@ static int m11_csb_map_square(void *ctx, int16_t x, int16_t y, int16_t dir,
         for (i = 0; i < 4; ++i) {
             int yy = (y + 1) * (((dir + i) & 3) + 1);
             if (!is_fake && (sq & masks[dir][i]))
-                out->wallOrnamentOrdinals[i] = (int16_t)m11_csb_map_random(d, r->map, x, yy, count);
+                out->wallOrnamentOrdinals[i] = (int16_t)m11_csb_map_random(r, d, r->map, x, yy, count);
             /* F0171 suppresses randomly generated alcoves on map edges.
              * F0151 still supplies the appropriate inward-facing wall flag. */
             if (out->wallOrnamentOrdinals[i] &&
@@ -76,7 +76,7 @@ static int m11_csb_map_square(void *ctx, int16_t x, int16_t y, int16_t dir,
          * F0170's corridor floor ornament selection. */
         if (type == 1 || (type == 6 && (sq & 4))) {
             out->floorOrnamentOrdinalWithFootprints = (int16_t)m11_csb_map_random(
-                d, r->map, x, y, (sq & 8) ? d->map_random_floor_ornament_count[r->map] : 0);
+                r, d, r->map, x, y, (sq & 8) ? d->map_random_floor_ornament_count[r->map] : 0);
             allow_footprints = 1;
         } else if (type == 2) {
             if (!(sq & 8)) { out->element = 1; allow_footprints = 1; }

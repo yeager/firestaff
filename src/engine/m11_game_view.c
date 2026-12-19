@@ -138,6 +138,7 @@ enum {
 #include "csb_v1_f0797_startend_entrance_micro_dungeon_pc34_compat.h"
 #include "csb_v1_utility_flow_pc34_compat.h"
 #include "csb_v1_viewport_pc34_compat.h"
+#include "csb_v1_f0169_native.h"
 #include "csb_v2_runtime.h"
 #include "csb_v2_smooth_movement.h"
 #include "dm2_v1_boot.h"
@@ -28706,8 +28707,15 @@ static int m11_compute_floor_ornament_ordinal(
          * Ref: ReDMCSB F0170 call from F0172 */
         value2 = (unsigned int)(3000 + (mapIndex << 6) +
                                 (int)map->width + (int)map->height);
-        idx = (int)((((((unsigned int)(2000 + (mapX * 32) + mapY)) * 31417u) >> 1) +
-                     (value2 * 11u) + ornSeed) >> 2) % 30;
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+            idx = (int)csb_v1_f0169_native_index(
+                (uint16_t)(2000 + mapX * 32 + mapY), (uint16_t)value2,
+                ornSeed, 1);
+        } else {
+            idx = (int)((((((unsigned int)(2000 + (mapX * 32) + mapY)) * 31417u) >> 1) +
+                         (value2 * 11u) + ornSeed) >> 2) % 30;
+        }
         if (idx < randomFloorOrnCount) {
             ordinal = idx + 1; /* 1-based */
         }

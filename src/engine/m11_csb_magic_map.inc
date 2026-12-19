@@ -9,6 +9,7 @@ typedef struct M11_CsbMagicMap {
     const M11_AssetSlot *icons, *panel;
     unsigned char *fb;
     int width, height, map, origin_x, origin_y, grid_x, grid_y;
+    int amiga_int16;
     int tile_x, tile_y;
     CSB_MagicMapRandom *random;
     const unsigned char *layout;
@@ -245,6 +246,7 @@ static int m11_draw_csb_fmtowns_magic_map(const M11_GameViewState *state,
     champion = &boot->runtime.party_state.Champions[index];
     memset(&ctx, 0, sizeof(ctx));
     ctx.view = state; ctx.runtime = &boot->runtime;
+    ctx.amiga_int16 = m11_csb_is_amiga_profile(boot);
     ctx.dungeon = boot->runtime.dungeon_handle;
     ctx.layout = m11_csb_is_amiga_profile(boot) ? state->csbAmigaLayout696 :
         boot->fmtowns_layout696_bytes;

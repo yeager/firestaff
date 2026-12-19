@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB Amiga and F31 magic-map ornament arithmetic to their source compilers.
+
 - Restore the CSB Atari food and water panel and source-tick test expectations.
 
 - Correct CSB FM Towns Swoosh palette entries.

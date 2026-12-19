@@ -5003,3 +5003,13 @@ rectangles. The Atari route now draws these native assets and source
 bar colors. The focused bar test and integrated M11 compilation passed
 on trv2. Matching original raster comparison remains open. The stair
 input regression now expects movement locks to age on source ticks.
+
+## CSB Amiga and F31 ornament arithmetic (2026-12-19)
+
+DUNGEON.C F0169 uses platform C integer arithmetic. The Amiga Aztec C
+build selects 16-bit integers by default, while the F31 HCD386P build
+promotes unsigned shorts to 32-bit integers. The magic-map and Amiga
+floor paths now model the respective widths. Independent arithmetic
+vectors and the production map callback passed on trv2. This is a
+compiler-semantics model. Original machine-code and complete viewport
+parity remain unverified.
