@@ -49,13 +49,28 @@ void theron_v1_scene_physical_pad_disable_mouse(TheronV1ScenePhysicalPad *p)
 {
     if (!p || !p->mouse_clock) return;
     theron_v1_pce_mouse_port_init(&p->mouse);
-    p->mouse_clock=NULL; p->mouse_clock_context=NULL; p->held=0;
+    p->mouse_clock=NULL; p->mouse_clock_context=NULL; p->held=0; p->mouse_pending=0;
 }
 bool theron_v1_scene_physical_pad_mouse_update(TheronV1ScenePhysicalPad *p,
     int16_t dx,int16_t dy,uint8_t buttons)
 {
     if (!p || !p->mouse_clock) return false;
     theron_v1_pce_mouse_port_update(&p->mouse,dx,dy,buttons);
+    return true;
+}
+bool theron_v1_scene_physical_pad_mouse_button(TheronV1ScenePhysicalPad *p,
+    uint8_t bit,bool down,bool focused)
+{
+    if (!p || !p->mouse_clock || (bit!=1u && bit!=2u)) return false;
+    if (!focused) {
+        p->mouse_pending=0;
+        p->mouse.buttons=0;
+    } else if (down) {
+        p->mouse.buttons|=bit;
+        p->mouse_pending|=bit;
+    } else {
+        p->mouse.buttons&=(uint8_t)~bit;
+    }
     return true;
 }
 bool theron_v1_scene_physical_pad_read(void *context,uint32_t address,uint8_t *value)
@@ -70,7 +85,12 @@ bool theron_v1_scene_physical_pad_read(void *context,uint32_t address,uint8_t *v
             *value=p->read_index<5u ? 0x3f : 0x30; return true;
         }
         if (p->mouse_clock) {
-            *value=(uint8_t)(0x30u|theron_v1_pce_mouse_port_read(&p->mouse));
+            TheronV1PceMousePort sample=p->mouse;
+            if (!sample.sel) {
+                sample.buttons|=p->mouse_pending;
+                p->mouse_pending=0;
+            }
+            *value=(uint8_t)(0x30u|theron_v1_pce_mouse_port_read(&sample));
             return true;
         }
         uint8_t held=p->sample_held ? p->sample_held(p->sample_context,p->held) : p->held;

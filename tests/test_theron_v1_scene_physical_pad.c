@@ -86,5 +86,41 @@ int main(void)
     --time;
     assert(!theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
     assert(p.select==3 && p.mouse.clr);
+    /* A complete host click can occur between guest reads. Only the
+     * mouse button nibble consumes its make. Motion and other tap ports
+     * must leave it untouched. */
+    TheronV1ScenePhysicalPad mouse;
+    theron_v1_scene_physical_pad_bind(&mouse,0,NULL,NULL,NULL);
+    time=60002;
+    assert(theron_v1_scene_physical_pad_enable_mouse(&mouse,mouse_time,&time));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,true,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,false,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,true,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,false,true));
+    assert(theron_v1_scene_physical_pad_mouse_update(&mouse,8,-9,0));
+    assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,3));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v));
+    assert(mouse.mouse_pending==3);
+    assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,0));
+    mouse.read_index=1;
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    assert(mouse.mouse_pending==3);
+    mouse.read_index=0;
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3c);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    /* Held buttons remain asserted after the pending make is consumed. */
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,true,true));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3d);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3d);
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,false,true));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,true,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,2,false,false));
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    assert(!theron_v1_scene_physical_pad_mouse_button(&mouse,4,true,true));
+    assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,true,true));
+    theron_v1_scene_physical_pad_disable_mouse(&mouse);
+    assert(!mouse.mouse_pending);
+    assert(!theron_v1_scene_physical_pad_mouse_button(&mouse,1,true,true));
     return 0;
 }

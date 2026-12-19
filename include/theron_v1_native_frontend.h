@@ -89,6 +89,9 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *,int x,int y,
  * Returns false when this session does not own standard-pad pointer input. */
 bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *,int x,int y,
     bool right,bool down,bool focused);
+/* Returns false for the standard-pad configuration. */
+bool theron_v1_native_frontend_mouse_button(TheronV1NativeFrontend *,
+    bool right,bool down,bool focused);
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *,int16_t dx,int16_t dy,
     uint8_t buttons,bool focused);
 /* Mix scheduled stereo into an existing interleaved S16 host buffer. */

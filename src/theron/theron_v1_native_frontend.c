@@ -202,7 +202,7 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
         theron_v1_host_pointer_pad_release(&s->pointer);
         if (p && p->mouse_clock)
-            (void)theron_v1_scene_physical_pad_mouse_update(p,0,0,0);
+            (void)theron_v1_scene_physical_pad_mouse_button(p,1u,false,false);
     }
     if (p && !s->bridge && s->machine.direct_start_phase==1) {
         if (!focused) held=0;
@@ -393,6 +393,16 @@ bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,in
     return true;
 }
 
+bool theron_v1_native_frontend_mouse_button(TheronV1NativeFrontend *s,
+    bool right,bool down,bool focused)
+{
+    if (!s || !s->mouse || s->failed) return false;
+    if (!s->bridge) return true;
+    TheronV1ScenePhysicalPad *p=pad(s);
+    return p && theron_v1_scene_physical_pad_mouse_button(p,right?2u:1u,
+        down,focused);
+}
+
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *s,int16_t dx,int16_t dy,
     uint8_t buttons,bool focused)
 {
@@ -401,6 +411,8 @@ bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *s,int16_t dx,int16_
     /* Firmware starts with a standard pad. Attach the selected mouse at
      * the live game handoff, after the physical Run has been accepted. */
     if (!s->bridge) return true;
+    if (!focused && p->mouse_clock)
+        (void)theron_v1_scene_physical_pad_mouse_button(p,1u,false,false);
     return theron_v1_scene_physical_pad_mouse_update(p,
         focused ? dx : 0,focused ? dy : 0,focused ? buttons : 0);
 }

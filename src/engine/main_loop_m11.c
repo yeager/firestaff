@@ -13259,9 +13259,11 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
     }
     if (port->mouse_clock) {
         if (!SDL_GetMouseFocus() || (view->theronNativeFrontend &&
-            SDL_GetMouseFocus()!=M11_Render_GetWindow()))
+            SDL_GetMouseFocus()!=M11_Render_GetWindow())) {
+            (void)theron_v1_scene_physical_pad_mouse_button(port,1u,false,false);
             return theron_v1_scene_physical_pad_mouse_update(port,0,0,
                 theron_v1_host_mouse_buttons(held,false,false));
+        }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         float dx=0,dy=0;
         unsigned buttons=SDL_GetRelativeMouseState(&dx,&dy);
@@ -14105,6 +14107,9 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             SDL_Window *window=M11_Render_GetWindow();
             /* Events from another SDL window cannot target this game. */
             if (!window || ev.button.windowID!=SDL_GetWindowID(window)) continue;
+            bool focused=SDL_GetMouseFocus()==window && SDL_GetKeyboardFocus()==window;
+            if (theron_v1_native_frontend_mouse_button(M11_GameView_TheronNative(gameView),
+                ev.button.button==SDL_BUTTON_RIGHT,native_button_down,focused)) continue;
             if (m11_theron_native_pointer_button(gameView,(int)ev.button.x,(int)ev.button.y,
                 ev.button.button==SDL_BUTTON_RIGHT,native_button_down)) continue;
         }
