@@ -1633,3 +1633,43 @@ postcondition leaves charge and repeat state unchanged. French DOS and other
 platforms, plus full class-by-class bar coverage, remain open. Source references:
 SKProject `SKWINDOS/dm2byf.cpp:716-812`, `dm2byb.cpp:883-898`, and
 `c_rect.cpp:640-682`.
+
+## DM2 DOS push/pull delayed transaction fixture (2026-12-19)
+
+An authentic DOS SKSAVE0 fixture with an in-memory party pose exercises the
+retail C080 creature hit and GDAT arrow click. Arrow 1 moves the party and DB4
+body after eight runtime ticks and reduces eligible heroes' stamina. Five
+other arrow previews are blocked in this map pose without moving the party or
+body or changing stamina. A separate pending transaction is cancelled when
+the party pose changes before reentry; the DB4 body remains in place after 16
+ticks. Eleven authentic-media tests and the data-free pending-state test pass.
+The pointer positions for bottom sectors were corrected from offscreen y=200
+to onscreen y=160. A second in-memory party pose beside the same authentic
+DB4 body verifies pull arrows 3 and 4: each moves the body into the party's
+old tile, steps the party to the source direction, and lowers eligible hero
+stamina after eight ticks. The fixture does not establish a campaign route,
+command-4 pull success, exact source countdown, RNG parity or complete
+record-chain integrity.
+An additional authentic-save test selects pull arrow 2 in that pose. After
+16 ticks, the blocked party step has left party position, facing and both
+body cells unchanged, while eligible heroes have paid lift stamina. This
+matches SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905`.
+Another isolated SKSAVE0 fixture lowers hero stamina in memory and fixes the
+test RNG seed to 4. The arrow-1 lift fails immediately, leaving party pose
+and DB4 cells unchanged and charging the source five-point stamina cost to
+each eligible living hero, clamped to zero. The unchanged-save baseline test
+still verifies the successful arrow-1 move. This fixture does not establish
+an unchanged-retail-seed failure rate or full RNG parity.
+
+## DM2 DOS WIELD positive-hit fixture (2026-12-19)
+
+A separate SKSAVE1 test keeps the original archive and baseline miss test
+unchanged. It activates an authentic map-25 DB4 through the source moverec
+candidate owner and strengthens hero 3 only in memory. The retail WIELD
+command then applies two damage to the CAII accumulator; a source-scheduled
+think tick transfers it to DB4 HP (1000 to 998). Two live hero skill entries
+gain 18 XP each (aggregate index 0 and learned index 5), matching the source
+combat-window and map-scale rules. This verifies the bound positive-hit,
+pending-damage, HP and XP paths for the fixture. It does not verify natural
+CAII activation, unchanged retail RNG,
+level-up behavior, or the combat UI.

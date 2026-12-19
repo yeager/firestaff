@@ -125,6 +125,23 @@ int16_t dm2_v1_hero_get_max_load_raw(DM2_V1_Hero *hero, int16_t rand16_value) {
     return (int16_t)(s - (s % 10));
 }
 
+/* SKProject SKWINDOS/dm2bya.cpp::SKW_GET_PLAYER_ABILITY (2863-2875)
+ * subtracts two from b102 on the first current-ability query while its
+ * enchantment is active. SKW_MAX_LOAD (2897-2907) makes that query before
+ * stamina adjustment. Preserve the query result, then publish the byte
+ * mutation so a second load query does not repeat the random bonus. */
+int16_t dm2_v1_hero_get_max_load_dos_raw(DM2_V1_Hero *hero,
+                                           int16_t rand16_value)
+{
+    int16_t load;
+    if (!hero) return 0;
+    load = dm2_v1_hero_get_max_load_raw(hero, rand16_value);
+    if (hero->ench_power != 0 && hero->ench_aura >= 3 &&
+        hero->ench_aura <= 6)
+        hero->ench_aura = (int8_t)(hero->ench_aura - 2);
+    return load;
+}
+
 /* skproject c_hero::use_luck (c_hero.cpp:136)
  * Deterministic: caller provides RNG values. */
 int dm2_v1_hero_use_luck_raw(

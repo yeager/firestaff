@@ -636,6 +636,11 @@ int dm2_v1_runtime_route_viewport_click(
 int dm2_v1_runtime_arm_push_pull_target(int target_index);
 int dm2_v1_runtime_update_push_pull_pointer(int screen_x, int screen_y);
 int dm2_v1_runtime_push_pull_active(void);
+int dm2_v1_runtime_push_pull_has_selected_arrow(void);
+int dm2_v1_runtime_push_pull_selected_arrow(void);
+/* Commit the currently armed DM2 PC push/pull arrow as a source-ordered
+ * lift, party move, creature relocation and squad turn transaction. */
+int dm2_v1_runtime_commit_push_pull(void);
 void dm2_v1_runtime_cancel_push_pull(void);
 
 int dm2_v1_runtime_press_door_button(int target_index);
@@ -1916,6 +1921,10 @@ int dm2_v1_runtime_get_source_hero_timer_state(uint8_t champion,
                                                int16_t *out_cur_hp);
 int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state);
+/* Read one live c_hero::skill entry for combat XP postconditions. Skill IDs
+ * 0..19 map to source skill[5][4] without rounding to display levels. */
+int dm2_v1_runtime_get_source_hero_skill_exp(
+    uint8_t champion, uint8_t skill_id, int32_t *out_exp);
 /* Read the most recent committed DB4 movement, or 0 when no creature has
  * moved in this session. Sequence increases once per committed movement. */
 int dm2_v1_runtime_last_creature_movement_receipt(

@@ -20231,6 +20231,52 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"
         LABELS "dm2;dos;fr;new-game;input;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-arrow 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;resume;real-media;in-memory;skip-safe")
+    foreach(pull_arrow IN ITEMS 3 4)
+        add_test(NAME dm2_v1_dos_m11_pull_arrow_${pull_arrow}_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                --push-pull-real-media-pull-arrow ${pull_arrow})
+        set_tests_properties(dm2_v1_dos_m11_pull_arrow_${pull_arrow}_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+            LABELS "dm2;dos;push-pull;pull;arrow-${pull_arrow};resume;real-media;in-memory;skip-safe")
+    endforeach()
+    add_test(NAME dm2_v1_dos_m11_pull_blocked_move_arrow_2_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-blocked-move-arrow 2)
+    set_tests_properties(dm2_v1_dos_m11_pull_blocked_move_arrow_2_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;pull;blocked-move;arrow-2;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_failed_lift_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-failed-lift 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_failed_lift_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;failed-lift;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_stale_pose_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-stale-pose 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_stale_pose_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;stale-pose;resume;real-media;in-memory;skip-safe")
+    foreach(push_pull_arrow IN ITEMS 0 2 3 4 5)
+        add_test(NAME dm2_v1_dos_m11_push_pull_blocked_arrow_${push_pull_arrow}_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                --push-pull-real-media-blocked-arrow ${push_pull_arrow})
+        set_tests_properties(dm2_v1_dos_m11_push_pull_blocked_arrow_${push_pull_arrow}_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+            LABELS "dm2;dos;push-pull;blocked-destination;arrow-${push_pull_arrow};resume;real-media;in-memory;skip-safe")
+    endforeach()
 
     add_executable(test_dm2_amiga_m12_real_media
         tests/test_dm2_amiga_m12_real_media.c
@@ -60899,6 +60945,16 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_party.c"
     )
 endif()
 
+if(BUILD_TESTING)
+    add_executable(test_dm2_v1_push_pull_pending
+        tests/test_dm2_v1_push_pull_pending.c
+        src/dm2/dm2_v1_push_pull_pending.c)
+    target_include_directories(test_dm2_v1_push_pull_pending PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME dm2_v1_push_pull_pending
+        COMMAND test_dm2_v1_push_pull_pending)
+endif()
+
 # DM2 misc tables (skproject dm2data.cpp remaining const tables)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_misc_tables.c"
         AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_misc_tables.c")
@@ -66569,6 +66625,24 @@ set_tests_properties(test_dm2_v1_dos_sksave1_wield_drop_real_media PROPERTIES
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
     LABELS "tier2;dm2;dos;resume;wield;creature;real-media;native;trace-required;fail-closed")
+
+add_executable(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media
+    tests/test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media.c)
+target_include_directories(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PRIVATE
+    firestaff_dm2)
+if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media
+    COMMAND test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media)
+set_tests_properties(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+    LABELS "tier2;dm2;dos;resume;wield;creature;real-media;in-memory;strengthened-fixture")
 
 add_executable(test_dm2_v1_dos_sksave_archive_resume_real_media
     tests/test_dm2_v1_dos_sksave_archive_resume_real_media.c)

@@ -88,6 +88,18 @@ int main(void) {
     int16_t ml_aura_high = dm2_v1_hero_get_max_load_raw(&hero, 39);
     assert(ml_aura_high > ml_aura_low);
 
+    /* DOS b102 mutates on the first ability query. The second MAX_LOAD
+     * call then uses ordinary strength; other active aura types mutate too. */
+    hero.ench_aura = 3;
+    /* ((100 * 50) >> 7) + 1 = 40; roll 39 adds 43 strength.
+     * DOS MAX_LOAD rounds (8 * 93 + 100 + 9) down to 850. */
+    assert(dm2_v1_hero_get_max_load_dos_raw(&hero, 39) == 850);
+    assert(hero.ench_aura == 1);
+    assert(dm2_v1_hero_get_max_load_dos_raw(&hero, 39) == 500);
+    hero.ench_aura = 4;
+    assert(dm2_v1_hero_get_max_load_dos_raw(&hero, 39) == 500);
+    assert(hero.ench_aura == 2);
+
     /* 2c1d_0e23: stamina cost from weight */
     assert(dm2_v1_hero_2c1d_0e23(0) == 1);
     assert(dm2_v1_hero_2c1d_0e23(4) == 2);

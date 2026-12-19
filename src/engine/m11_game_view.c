@@ -54935,8 +54935,19 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     state->pointerY = y;
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_push_pull_active()) {
-        return dm2_v1_runtime_update_push_pull_pointer(x, y)
-            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        DM2_V1_BootProfile *profile =
+            (DM2_V1_BootProfile *)state->dm2BootProfile;
+        int changed = dm2_v1_runtime_update_push_pull_pointer(x, y);
+        for (int arrow = 0; profile && arrow < 6; ++arrow) {
+            DM2_V1_InterfaceRect rect;
+            if (dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, (uint16_t)(40 + arrow), 29, 23, &rect) &&
+                m11_point_in_rect(x, y, rect.x, rect.y,
+                                  rect.w, rect.h))
+                return changed ? M11_GAME_INPUT_REDRAW
+                               : M11_GAME_INPUT_IGNORED;
+        }
+        return changed ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
     if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal)
         return M11_GAME_INPUT_REDRAW;
@@ -57471,6 +57482,27 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                           M11_VIEWPORT_W,
                           M11_VIEWPORT_H)) {
         if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
+            if (dm2_v1_runtime_push_pull_active()) {
+                DM2_V1_BootProfile *profile =
+                    (DM2_V1_BootProfile *)state->dm2BootProfile;
+                for (int arrow = 0; profile && arrow < 6; ++arrow) {
+                    DM2_V1_InterfaceRect rect;
+                    if (dm2_v1_boot_query_blit_rect_for_dimensions(
+                            profile, (uint16_t)(40 + arrow), 29, 23, &rect) &&
+                        m11_point_in_rect(x, y, rect.x, rect.y,
+                                          rect.w, rect.h)) {
+                        if (!dm2_v1_runtime_commit_push_pull())
+                            dm2_v1_runtime_cancel_push_pull();
+                        m11_sync_dm2_state_from_runtime(state);
+                        return M11_GAME_INPUT_REDRAW;
+                    }
+                }
+                dm2_v1_runtime_cancel_push_pull();
+                return M11_GAME_INPUT_REDRAW;
+            }
+            /* A click may arrive without a preceding motion event (touch,
+             * automation, or a fast press). Resolve the source arrow from
+             * this press before C080 commits the selected push/pull mode. */
             DM2_V1_BootProfile *profile =
                 (DM2_V1_BootProfile *)state->dm2BootProfile;
             DM2_V1_DungeonInputOwner input_owner;
@@ -57905,6 +57937,30 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
+    /* Once the source C080 center hit has armed push/pull, the six retail
+     * movement-arrow rectangles own the next click. Resolve them before the
+     * ordinary PC MOUSE_INPUT route can turn the same coordinates into a
+     * party strafe/step. */
+    if (state && state->active &&
+        state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_push_pull_active()) {
+        DM2_V1_BootProfile *profile =
+            (DM2_V1_BootProfile *)state->dm2BootProfile;
+        for (int arrow = 0; profile && arrow < 6; ++arrow) {
+            DM2_V1_InterfaceRect rect;
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, (uint16_t)(40 + arrow), 29, 23, &rect) ||
+                !m11_point_in_rect(x, y, rect.x, rect.y,
+                                   rect.w, rect.h))
+                continue;
+            if (!dm2_v1_runtime_commit_push_pull())
+                dm2_v1_runtime_cancel_push_pull();
+            m11_sync_dm2_state_from_runtime(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        dm2_v1_runtime_cancel_push_pull();
+        return M11_GAME_INPUT_REDRAW;
+    }
     if(state && (state->graphicsPopupActive||state->dialogOverlayActive))
         return m11_handle_pointer_button_unchecked(state,x,y,buttonMask);
     if(m11_dm1_english_input_identity(state) && m11_dm1_terminal_input_owned(state)){
@@ -63151,12 +63207,12 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         return M11_GAME_INPUT_IGNORED;
     }
 
-    /* Once the source center-hit arms push/pull, the next viewport click is
-     * owned by that mode. Until its complete PERFORM_MOVE owner is bound,
-     * consume the click and clear the transient preview instead of allowing
-     * a floor-item or wall handler to claim it. */
+    /* Once a source center-hit arms push/pull, its next viewport click owns
+     * the selected arrow and commits the source lift/move/record transaction. */
     if (dm2_v1_runtime_push_pull_active()) {
+        (void)dm2_v1_runtime_commit_push_pull();
         dm2_v1_runtime_cancel_push_pull();
+        m11_sync_dm2_state_from_runtime(state);
         return M11_GAME_INPUT_REDRAW;
     }
 
