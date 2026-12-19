@@ -1565,3 +1565,11 @@ $CF57 frames at the same stack depth. The sprite row path continues
 through $C525 and checks the bank restored at $C1F4. The latest strict
 JP/US replays reach $D3FF in bank $6C. Dungeon interaction and game-driven
 save/reload remain unverified.
+
+The $5034/$5039 reference call returns to $CC32/$CC45 with the
+$69 saved bank on the caller stack. The native bridge checks that
+frame while executing the reference continuation and sprite far
+calls. The original JP/US strict replays reach $CC95/$CCA8. The
+focused suite passes 63 startup tests and 16 input, BRAM and bridge
+tests. Interactive dungeon entry and game-driven save/reload remain
+unverified.

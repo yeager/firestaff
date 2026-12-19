@@ -38,6 +38,8 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     bool target_second=pair(b,c->core.sp,nested_depth,s->jp?0xcc14u:0xcc27u);
     bool target_third=pair(b,c->core.sp,nested_depth,s->jp?0xcc1cu:0xcc2fu);
     bool sprite=pair(b,c->core.sp,nested_depth,s->jp?0x5dd7u:0x5dd9u);
+    bool sprite_child=pair(b,c->core.sp,nested_depth,s->jp?0x49ffu:0x4a05u) ||
+                      pair(b,c->core.sp,nested_depth,s->jp?0x4a05u:0x4a0bu);
     bool object_first=pair(b,c->core.sp,nested_depth,0xcf31u);
     bool object_inner=pair(b,c->core.sp,nested_depth,s->jp?0x5da1u:0x5da3u);
     bool object_last=pair(b,c->core.sp,nested_depth,s->jp?0xd699u:0xd6acu);
@@ -49,7 +51,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     bool nested=object || target_first || target_second || target_third || pair(b,c->core.sp,nested_depth,nested_first) ||
         pair(b,c->core.sp,nested_depth,nested_second) || scene_first || scene_second;
     uint8_t nested_bank=object_5d50?0x6au:object_cf57?0x6au:object_lookup?0x6au:object_tail?0x6eu:object_first?0x6au:(target_second || target_third)?0x6bu:target_first?0x6du:deep?0x6eu:scene_first?0x6du:0x6cu;
-    if(mpr[6]!=(off<=3?(sprite?0x6bu:deep?nested_bank:nested?nested_bank:play?0x6au:0x6du):saved))
+    if(mpr[6]!=(off<=3?(sprite?0x69u:deep?nested_bank:nested?nested_bank:play?0x6au:0x6du):saved))
         return THERON_START_FRET_INVALID;
     for(unsigned i=0;i<sizeof code;++i)
         if(s->wrapper[0x45u+i]!=code[i] || b->peek(b->context,(uint16_t)(base+i))!=code[i])
@@ -58,7 +60,14 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     unsigned depth=off<=2 ? 2u : 1u;
     if(off<=2 && b->peek(b->context,stack(sp,1))!=saved)
         return THERON_START_FRET_INVALID;
-    if (sprite) {
+    if (sprite_child) {
+        if (saved!=0x69u ||
+            !startup_sprite_pair(b,0xe8u,1u,s->jp?0x4621u:0x4627u) ||
+            !startup_sprite_byte(b,0xe8u,3u,0x6bu) ||
+            !startup_sprite_pair(b,0xe8u,4u,s->jp?0x5dd7u:0x5dd9u) ||
+            !startup_sprite_parent(b,s->jp,0xe8u,6u))
+            return THERON_START_FRET_INVALID;
+    } else if (sprite) {
         if (saved!=0x6bu || !startup_sprite_parent(b,s->jp,sp,depth+2u))
             return THERON_START_FRET_INVALID;
     } else if (object_5d50) {

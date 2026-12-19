@@ -52,7 +52,9 @@ static void run(const char *path,const char *md5,bool jp)
  assert(rd(&bus,0x21e9)==(jp?0x21:0x27) && rd(&bus,0x21ea)==0x46 &&
         rd(&bus,0x21eb)==0x6b && rd(&bus,0x21ec)==(jp?0xd7:0xd9) &&
         rd(&bus,0x21ed)==0x5d);
- /* Test-only callee RTS, preserving the real far frame. */
+ /* The callee maps MPR6 from $6B to $69 before returning.
+  * Simulate its RTS while preserving the real adjusted far frame. */
+ bus.mpr[6]=0x69;
  cpu.core.sp=0xea; cpu.core.pc=jp?0x4622:0x4628;
  TheronV1StartupFarReturn q=THERON_START_FRET_STEP;
  for(unsigned i=0;i<5 && q==THERON_START_FRET_STEP;i++)

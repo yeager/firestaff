@@ -1,0 +1,81 @@
+#include "theron_v1_dungeon_handoff.h"
+#include "theron_v1_scene_media_internal.h"
+#include "../src/theron/theron_v1_native_boot_bridge.c"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static bool irq_sample(void *ctx,uint8_t p,TheronV1CpuIrqSample *s)
+{ (void)ctx; *s=(TheronV1CpuIrqSample){p,0,0}; return true; }
+static bool io_read(void *ctx,uint32_t a,uint8_t *v)
+{ (void)ctx; if(a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
+static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static void run(const char *path,const char *md5,bool jp)
+{
+ FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+ long len=ftell(f); assert(len>0 && !fseek(f,0,SEEK_SET));
+ uint8_t *raw=malloc((size_t)len),*ram=calloc(1,8192),*cd=calloc(1,262144);
+ assert(raw && ram && cd && fread(raw,1,(size_t)len,f)==(size_t)len); fclose(f);
+ assert(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,md5));
+ for(unsigned i=0;i<32u;i++)
+  assert(scene_media_copy_user(raw,(size_t)len,md5,(jp?0x81800u:0x82000u)+8192u*i,cd+8192u*i,8192));
+ TheronV1NativeBootBridge b={0}; TheronV1SceneColdHost *h=&b.stage.runtime.host;
+ uint8_t backup[2048]={0},mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,0x6a,0};
+ TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,io_read,NULL,NULL};
+ assert(theron_v1_scene_cold_bus_bind(&h->bus,&storage,mpr,false)); h->bound=true;
+ Theron_V1_VdcDevice vdc={0}; TheronV1VdcDisplayClock display={0};
+ TheronV1VcePalettePorts vce={0}; TheronV1AdpcmSchedule adpcm={0};
+ TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge audio={0}; uint8_t control=0;
+ theron_v1_vdc_device_init(&vdc); theron_v1_vce_palette_init(&vce);
+ assert(theron_v1_vdc_display_frame_begin(&display,&vdc));
+ assert(theron_v1_adpcm_schedule_init(&adpcm,44100));
+ assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+ assert(theron_v1_host_audio_clock_bind(&audio,&line,&adpcm));
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio; b.stage.stage2.bound=true;
+ assert(theron_v1_native_game_timed_bind(&b.game,&b.stage.stage2,irq_sample,NULL,0));
+ assert(theron_v1_native_scene_reference_read(raw,(size_t)len,md5,&b.game.scene_reference));
+ assert(theron_v1_native_scene_tile_helper_read(raw,(size_t)len,md5,&b.game.scene_tile_helper));
+ assert(theron_v1_native_scene_tile_lookup_read(raw,(size_t)len,md5,&b.game.scene_lookup));
+ b.game.scene_reference_enabled=true; b.game.scene_chain_enabled=true;
+ b.phase=BOOT_LOADED; b.startup_play_far=true; b.startup_far_source.jp=jp;
+ b.speed=THERON_CPU_CLOCK_HIGH;
+ const uint8_t frame[]={jp?0x31:0x44,0xcc,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+ memcpy(ram+0x1f5,frame,sizeof frame);
+ ram[0]=0x68; ram[0x34]=0; ram[0x35]=0x60; ram[0x2a]=0; ram[0x2b]=0x60;
+ ram[0x2c]=8; ram[0x2d]=45; ram[0x2e]=46; ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0x5034:0x5039,.sp=0xf4};
+ assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ assert(b.startup_scene_active && b.startup_scene_game.scene_phase==36);
+ unsigned steps=0; bool returned=false;
+ while(steps++<50000) {
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r!=THERON_BOOT_BRIDGE_STEP) {fprintf(stderr,"reference r%d pc%04x step%u\n",r,h->cpu.pc,steps); abort();}
+  if(!b.startup_scene_active) {returned=true; break;}
+ }
+ assert(returned && h->cpu.pc==(jp?0xcc32:0xcc45) && h->cpu.sp==0xf6);
+ /* Supply a source-defined facing case, leaving the real reference return intact. */
+ ram[0x36]=0; ram[0x37]=0x13; ram[0xb8]=0;
+ bool type=false,facing=false,after=false;
+ for(unsigned k=0;k<200;k++) {
+  uint16_t pc=h->cpu.pc;
+  if(pc==(jp?0x510c:0x5111)) {type=true; assert(h->cpu.sp==0xf4);}
+  if(pc==(jp?0x5104:0x5109)) {facing=true; assert(h->cpu.sp==0xf4);}
+  if(facing && pc==(jp?0xcc4eu:0xcc61u)) {after=true; break;}
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r!=THERON_BOOT_BRIDGE_STEP) {fprintf(stderr,"tail r%d pc%04x step%u\n",r,h->cpu.pc,k); abort();}
+ }
+ assert(type && facing && after);
+ /* Crossed saved-MPR frame must not be accepted by the public bridge. */
+ b.remaining=0; b.boundary=false; h->cpu.pc=jp?0xcc32:0xcc45; h->cpu.sp=0xf6;
+ ram[0x1fb]=0x6a;
+ assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ free(raw); free(ram); free(cd);
+}
+int main(void)
+{
+ const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
+ if(!jp || !us) return 77;
+ run(jp,THERON_TRACK02_MD5_JP_BIN,true); run(us,THERON_TRACK02_MD5_US_BIN,false);
+ puts("PASS: public bridge reference and facing"); return 0;
+}

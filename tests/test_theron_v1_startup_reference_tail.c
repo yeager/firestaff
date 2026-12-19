@@ -1,0 +1,74 @@
+#include "theron_v1_startup_cde0.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define C(x) do { if(!(x)) { fprintf(stderr,"line %d: %s pc=%04x sp=%02x\n", \
+ __LINE__,#x,cpu.pc,cpu.sp); return false; } } while(0)
+static void w(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
+{ ram[0x100u|(uint8_t)(sp+off)]=(uint8_t)v;
+ ram[0x100u|(uint8_t)(sp+off+1u)]=(uint8_t)(v>>8); }
+static bool run(const char *path,bool jp)
+{
+ TheronV1ColdCpu cpu={0}; unsigned n=0;
+ uint8_t ram[8192]={0},cd[262144]={0},backup[2048]={0};
+ FILE *f=fopen(path,"rb"); C(f);
+ for(unsigned bank=0;bank<3;bank+=2) for(unsigned i=0;i<8192;i++) {
+  size_t o=(jp?0x81800u:0x82000u)+bank*8192u+i;
+  C(!fseek(f,(long)(o/2048u*2352u+16u+o%2048u),SEEK_SET));
+  int v=fgetc(f); C(v!=EOF); cd[bank*8192u+i]=(uint8_t)v;
+ }
+ fclose(f);
+ uint8_t mpr[]={0xff,0xf8,0x68,0x75,0x72,0x87,0x6a,0};
+ TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,sizeof cd,backup,sizeof backup,
+  NULL,0,NULL,NULL,NULL};
+ TheronV1SceneColdMappedBus bus;
+ C(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+ w(ram,0xf6,1,jp?0x4577:0x457d); w(ram,0xf6,3,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; w(ram,0xf6,6,jp?0x4204:0x4207); w(ram,0xf6,8,0x403f);
+ uint16_t base=jp?0xcc32:0xcc45, type=jp?0x510c:0x5111, facing=jp?0x5104:0x5109;
+ cpu=(TheronV1ColdCpu){.pc=base,.sp=0xf6,.p=0};
+ for(unsigned i=0;i<35;i++) {
+  unsigned a=2u*8192u+(base&8191u)+i; cd[a]^=1;
+  C(!theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+ }
+ for(unsigned i=0;i<8;i++) {
+  unsigned a=(facing&8191u)+i; cd[a]^=1;
+  C(!theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+ }
+ for(unsigned i=0;i<7;i++) {
+  unsigned a=(type&8191u)+i; cd[a]^=1;
+  C(!theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp)); cd[a]^=1;
+ }
+ for(unsigned i=1;i<=9;i++) {
+  unsigned a=0x100u|(uint8_t)(0xf6u+i); ram[a]^=1;
+  C(!theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp)); ram[a]^=1;
+ }
+ for(unsigned mode=0;mode<4;mode++) {
+  cpu=(TheronV1ColdCpu){.pc=base,.sp=0xf6,.p=0};
+  ram[0x36]=mode==0?0xfe:0; ram[0x37]=mode==0?0xff:mode==1?0x0c:0x10;
+  ram[0xb8]=mode==3?1:0;
+  unsigned steps=0;
+  while(cpu.pc!=base+0x68u && cpu.pc!=base+0x63u &&
+        cpu.pc!=(jp?0x53efu:0x53f1u) && steps++<40) {
+   if(cpu.pc==facing) {
+    ram[0x1f5]^=1; C(!theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp)); ram[0x1f5]^=1;
+   }
+   if(cpu.pc==type) {
+    ram[0x1f5]^=1; C(!theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp)); ram[0x1f5]^=1;
+   }
+   C(theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp) && n);
+  }
+  C(steps<40 && ram[0xb9]==0x0d);
+  if(mode==0) C(cpu.pc==base+0x68u && cpu.sp==0xf6);
+  if(mode==1) C(cpu.pc==base+0x63u && cpu.sp==0xf6);
+  if(mode==2) C(cpu.pc==(jp?0x53ef:0x53f1) && cpu.sp==0xf4 && ram[0xb7]==4);
+  if(mode==3) C(cpu.pc==base+0x63u && cpu.sp==0xf6 && ram[0xb7]==4);
+ }
+ return true;
+}
+int main(void)
+{
+ const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
+ if(!jp || !us) return 77;
+ return run(jp,true)&&run(us,false)?0:1;
+}

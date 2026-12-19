@@ -15527,3 +15527,15 @@ The sprite row owner continues through $C525 and validates the saved bank
 at $C1F4. The focused original-track startup suite passes 57 tests and
 the input and BRAM suite passes 13. Strict JP/US replays reach $D3FF
 without entering the dungeon.
+
+## 2026-12-19 — scene reference and sprite bridge
+
+The native bridge now executes the $50AF/$50B4 helper, the
+$5034/$5039 reference call, and the $CC32/$CC45 caller continuation.
+The reference frame retains the observed $69 saved bank. Public bridge
+tests exercise both sprite far calls, VDC transfer and returns using
+authenticated JP/US data, including corrupted-frame rejection.
+
+The focused suite passes 63 startup tests and 16 input, BRAM and
+bridge tests. Strict original replays reach $CC95/$CCA8. Dungeon entry
+and game-driven interaction and save/reload remain unverified.

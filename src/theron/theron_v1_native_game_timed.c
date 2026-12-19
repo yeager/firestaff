@@ -1938,7 +1938,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 g->scene_phase=37;
             else if (r==THERON_NATIVE_REFERENCE_RETURN) {
                 bool jp=g->scene_reference.entry_pc==0x5034u;
-                if (cpu->pc==(jp?0xcbcbu:0xcbdeu)) g->scene_phase=0;
+                if (cpu->pc==(jp?0xcbcbu:0xcbdeu) ||
+                    cpu->pc==(jp?0xcc32u:0xcc45u)) g->scene_phase=0;
                 else {
                     if (cpu->pc!=g->scene_tile_helper.entry_pc+15u) goto fault;
                     g->scene_phase=34;

@@ -23,7 +23,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned extra,bool j
  unsigned d=4u+extra;
  return eq(b,st(sp,d),0x6b) &&
   eq(b,st(sp,d+1),jp?0x21:0x27) && eq(b,st(sp,d+2),0x46) &&
-  eq(b,st(sp,d+3),0x6b) && eq(b,st(sp,d+4),jp?0xd5:0xd7) &&
+  eq(b,st(sp,d+3),0x6b) && eq(b,st(sp,d+4),jp?0xd7:0xd9) &&
   eq(b,st(sp,d+5),0x5d) &&
   eq(b,st(sp,d+6),jp?0xd6:0xe4) && eq(b,st(sp,d+7),0xcc) &&
   eq(b,st(sp,d+8),jp?0x77:0x7d) && eq(b,st(sp,d+9),0x45) &&

@@ -49910,6 +49910,48 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_d304_far COMMAND test_theron_v1_startup_d304_far)
     set_tests_properties(theron_v1_startup_d304_far PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(test_theron_v1_startup_sprite_child tests/test_theron_v1_startup_sprite_child.c)
+    target_link_libraries(test_theron_v1_startup_sprite_child PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_sprite_child PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_sprite_child COMMAND test_theron_v1_startup_sprite_child)
+    set_tests_properties(theron_v1_startup_sprite_child PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_sprite_vdc tests/test_theron_v1_startup_sprite_vdc.c)
+    target_link_libraries(test_theron_v1_startup_sprite_vdc PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_sprite_vdc PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_sprite_vdc COMMAND test_theron_v1_startup_sprite_vdc)
+    set_tests_properties(theron_v1_startup_sprite_vdc PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_sprite_tail tests/test_theron_v1_startup_sprite_tail.c)
+    target_link_libraries(test_theron_v1_startup_sprite_tail PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_sprite_tail PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_sprite_tail COMMAND test_theron_v1_startup_sprite_tail)
+    set_tests_properties(theron_v1_startup_sprite_tail PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_reference_tail tests/test_theron_v1_startup_reference_tail.c)
+    target_link_libraries(test_theron_v1_startup_reference_tail PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_reference_tail PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_reference_tail COMMAND test_theron_v1_startup_reference_tail)
+    set_tests_properties(theron_v1_startup_reference_tail PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_reference_route tests/test_theron_v1_startup_reference_route.c)
+    target_link_libraries(test_theron_v1_startup_reference_route PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_reference_route PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_reference_route COMMAND test_theron_v1_startup_reference_route)
+    set_tests_properties(theron_v1_startup_reference_route PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_startup_object_route tests/test_theron_v1_startup_object_route.c)
+    target_link_libraries(test_theron_v1_startup_object_route PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_object_route PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_startup_object_route COMMAND test_theron_v1_startup_object_route)
+    set_tests_properties(theron_v1_startup_object_route PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+
     add_executable(test_theron_v1_startup_object tests/test_theron_v1_startup_object.c)
     target_link_libraries(test_theron_v1_startup_object PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_startup_object PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
@@ -72750,6 +72792,26 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_idle_stage_${region} PROPERTIES
             ENVIRONMENT "FIRESTAFF_THERON_VERIFY_IDLE_STAGE=1"
             LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
+    endforeach()
+    add_executable(test_theron_v1_native_sprite_bridge tests/test_theron_v1_native_sprite_bridge.c)
+    target_link_libraries(test_theron_v1_native_sprite_bridge PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_sprite_bridge PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_sprite_bridge PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    foreach(region IN ITEMS jp us)
+        if(region STREQUAL "us")
+            set(handoff_kind handoff-us)
+        else()
+            set(handoff_kind handoff)
+        endif()
+        add_test(NAME theron_v1_native_sprite_bridge_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_sprite_bridge>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_sprite_bridge_${region} PROPERTIES
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     endforeach()
     add_executable(test_theron_v1_native_boot_bridge tests/test_theron_v1_native_boot_bridge.c)
     add_executable(test_theron_v1_native_stage_reentry tests/test_theron_v1_native_stage_reentry.c)

@@ -136,8 +136,38 @@ bool theron_v1_startup_cde0_caller_step(TheronV1SceneColdMappedBus *b,
   0xa6,0xda,0xca,0x20,(uint8_t)trampoline,(uint8_t)(trampoline>>8),jp?0x77:0x85,0x6c,0xa6,0x40};
  for (unsigned i=0;i<sizeof code;i++)
   if (!byte(b,(uint16_t)(base+i),code[i])) return false;
+ /* After the third far return the caller restores X/Y, computes the
+  * two-bit slot, and reaches the source-owned $50AF/$50B4 call. */
+ const uint8_t tail[]={0xa6,0x40,0xa4,0x41,0xa5,0x3f,0x18,0x69,0x02,
+  0x29,0x03,0x85,0xb8,0xa5,0x3f,0x20,jp?0xaf:0xb4,0x50,
+  0x20,jp?0x34:0x39,0x50};
+ if ((uint16_t)(cpu->pc-base)>=20u)
+  for (unsigned i=0;i<sizeof tail;i++)
+   if (!byte(b,(uint16_t)(base+20u+i),tail[i])) return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
+ uint8_t v;
  switch ((uint16_t)(c.pc-base)) {
+ case 20: if (!rd(b,0x2040,&c.x)) return false;
+  nz(&c,c.x); c.pc+=2; n=4; break;
+ case 22: if (!rd(b,0x2041,&c.y)) return false;
+  nz(&c,c.y); c.pc+=2; n=4; break;
+ case 24: case 33: if (!rd(b,0x203f,&c.a)) return false;
+  nz(&c,c.a); c.pc+=2; n=4; break;
+ case 26: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+ case 27: {
+  unsigned sum=(unsigned)c.a+2u+(c.p&1u); v=(uint8_t)sum;
+  c.p=(uint8_t)((c.p&~0x41u)|(sum>255u)|
+      ((~(c.a^2u)&(c.a^v)&0x80u)?0x40u:0u));
+  c.a=v; nz(&c,c.a); c.pc+=2; n=2; break;
+ }
+ case 29: c.a&=3u; nz(&c,c.a); c.pc+=2; n=2; break;
+ case 31: if (!wr(b,0x20b8,c.a)) return false; c.pc+=2; n=4; break;
+ case 35: case 38: {
+  bool reference=(uint16_t)(c.pc-base)==38u;
+  uint16_t raw=(uint16_t)(c.pc+2u);
+  if (!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+  c.pc=reference?(jp?0x5034u:0x5039u):(jp?0x50afu:0x50b4u); n=7; break;
+ }
  case 5: c.pc=(uint16_t)(c.pc+2u+0x0du); n=4; break;
  case 12:
   if (!rd(b,0x20da,&c.x)) return false;
@@ -146,4 +176,149 @@ bool theron_v1_startup_cde0_caller_step(TheronV1SceneColdMappedBus *b,
  default: return false;
  }
  *cpu=c; *cycles=n; return true;
+}
+
+/* $50AF/$50B4 offsets the live X/Y coordinates by the direction table.
+ * This foreground caller is distinct from the record-list pointer helpers
+ * occupying the same logical addresses in another mapping. */
+bool theron_v1_startup_cde0_neighbor_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+     b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+     b->mpr[6]!=0x6a || b->mpr[7]!=0 || cpu->sp!=0xf4 ||
+     !byte(b,0x4036,jp?0x4a:0x50) ||
+     !word(b,stack(cpu->sp,1),jp?0xcc2e:0xcc41) ||
+     !word(b,stack(cpu->sp,3),jp?0x4577:0x457d) ||
+     !word(b,stack(cpu->sp,5),jp?0x4621:0x4627) ||
+     !byte(b,stack(cpu->sp,7),0x69) ||
+     !word(b,stack(cpu->sp,8),jp?0x4204:0x4207) ||
+     !word(b,stack(cpu->sp,10),0x403f)) return false;
+ uint16_t base=jp?0x50afu:0x50b4u, table=jp?0x5084u:0x5089u;
+ uint32_t hash=UINT32_C(2166136261); uint8_t v;
+ for (unsigned i=0;i<24;i++) {
+  if (!rd(b,(uint16_t)(base+i),&v)) return false;
+  hash=(hash^v)*UINT32_C(16777619);
+ }
+ if (hash!=(jp?UINT32_C(0x136d016c):UINT32_C(0x092277ce))) return false;
+ hash=UINT32_C(2166136261);
+ for (unsigned i=0;i<8;i++) {
+  if (!rd(b,(uint16_t)(table+i),&v)) return false;
+  hash=(hash^v)*UINT32_C(16777619);
+ }
+ if (hash!=UINT32_C(0xa3f9d185)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch ((uint16_t)(c.pc-base)) {
+ case 0: if (!wr(b,0x2032,c.x)) return false; c.pc+=2; n=4; break;
+ case 2: if (!wr(b,0x2033,c.y)) return false; c.pc+=2; n=4; break;
+ case 4: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+ case 5: case 14:
+  if (c.y>=4 || !rd(b,(uint16_t)(table+(c.pc==base+14u?4u:0u)+c.y),&c.a))
+   return false;
+  nz(&c,c.a); c.pc+=3; n=5; break;
+ case 8: case 17: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+ case 9: case 18: {
+  bool second=(uint16_t)(c.pc-base)==18u;
+  if (!rd(b,second?0x2033:0x2032,&v)) return false;
+  unsigned sum=(unsigned)c.a+v+(c.p&1u); uint8_t out=(uint8_t)sum;
+  c.p=(uint8_t)((c.p&~0x41u)|(sum>255u)|
+      ((~(c.a^v)&(c.a^out)&0x80u)?0x40u:0u));
+  c.a=out; nz(&c,c.a); c.pc+=2; n=4; break;
+ }
+ case 11: case 20:
+  if (!wr(b,(uint16_t)(0x2032u+((uint16_t)(c.pc-base)==20u)),c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 13: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+ case 22: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+ case 23: if (!rts(b,&c)) return false; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
+/* The $CC2F/$CC42 reference call returns with the play far frame live. */
+static bool reference_tail_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
+    unsigned off,bool jp)
+{
+ return word(b,stack(sp,off+1u),jp?0x4577:0x457d) &&
+  word(b,stack(sp,off+3u),jp?0x4621:0x4627) &&
+  byte(b,stack(sp,off+5u),0x69) &&
+  word(b,stack(sp,off+6u),jp?0x4204:0x4207) &&
+  word(b,stack(sp,off+8u),0x403f);
+}
+bool theron_v1_startup_reference_tail_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+  b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+  b->mpr[6]!=0x6a || b->mpr[7]!=0 || !byte(b,0x4036,jp?0x4a:0x50))
+  return false;
+ uint16_t base=jp?0xcc32u:0xcc45u, type=jp?0x510cu:0x5111u;
+ uint16_t facing=jp?0x5104u:0x5109u;
+ const uint8_t code[]={0xa9,0x0d,0x85,0xb9,0xa5,0x36,0xc9,0xfe,
+  0xd0,0x04,0xa5,0x37,0xc9,0xff,0xf0,0x58,0x20,(uint8_t)type,
+  (uint8_t)(type>>8),0xc9,0x04,0x90,0x4c,0x85,0xb7,0x20,
+  (uint8_t)facing,(uint8_t)(facing>>8),0xc5,0xb8,0xd0,0x43,0x20,jp?0xef:0xf1,0x53};
+ const uint8_t facing_code[]={0xa5,0x37,0x2a,0x2a,0x2a,0x29,0x03,0x60};
+ const uint8_t type_code[]={0xa5,0x37,0x29,0x3c,0x4a,0x4a,0x60};
+ for(unsigned i=0;i<sizeof code;i++) if(!byte(b,(uint16_t)(base+i),code[i])) return false;
+ for(unsigned i=0;i<sizeof type_code;i++)
+  if(!byte(b,(uint16_t)(type+i),type_code[i])) return false;
+ for(unsigned i=0;i<sizeof facing_code;i++)
+  if(!byte(b,(uint16_t)(facing+i),facing_code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v;
+ if(c.pc>=facing && c.pc<facing+sizeof facing_code) {
+  if(c.sp!=0xf4 || !word(b,stack(c.sp,1u),(uint16_t)(base+27u)) ||
+   !reference_tail_frame(b,c.sp,2u,jp)) return false;
+  switch((unsigned)(c.pc-facing)) {
+  case 0: if(!rd(b,0x2037,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
+  case 2: case 3: case 4: {
+   uint8_t carry=c.p&1u;
+   c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a=(uint8_t)((c.a<<1)|carry);
+   nz(&c,c.a); ++c.pc; n=2; break;
+  }
+  case 5: c.a&=3u; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 7: if(!rts(b,&c)) return false; n=7; break;
+  default: return false;
+  }
+ } else if(c.pc>=type && c.pc<type+sizeof type_code) {
+  if(c.sp!=0xf4 || !word(b,stack(c.sp,1u),(uint16_t)(base+18u)) ||
+   !reference_tail_frame(b,c.sp,2u,jp)) return false;
+  switch((unsigned)(c.pc-type)) {
+  case 0: if(!rd(b,0x2037,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
+  case 2: c.a&=0x3c; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 4: case 5: c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1;
+   nz(&c,c.a); ++c.pc; n=2; break;
+  case 6: if(!rts(b,&c)) return false; n=7; break;
+  default: return false;
+  }
+ } else {
+  if(c.sp!=0xf6 || !reference_tail_frame(b,c.sp,0,jp)) return false;
+  switch((uint16_t)(c.pc-base)) {
+  case 0: c.a=0x0d; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 2: if(!wr(b,0x20b9,c.a)) return false; c.pc+=2; n=4; break;
+  case 4: case 10:
+   if(!rd(b,(uint16_t)(c.pc-base==4?0x2036:0x2037),&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  case 6: case 12: case 19: cmp(&c,code[(uint16_t)(c.pc-base)+1u]);
+   c.pc+=2; n=2; break;
+  case 8: case 14: case 21: {
+   unsigned off=(uint16_t)(c.pc-base);
+   bool take=off==8?!(c.p&2u):off==14?!!(c.p&2u):!(c.p&1u);
+   c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)code[off+1u]:0));
+   n=take?4:2; break;
+  }
+  case 16: if(!jsr(b,&c,type)) return false; n=7; break;
+  case 23: if(!wr(b,0x20b7,c.a)) return false; c.pc+=2; n=4; break;
+  case 25: if(!jsr(b,&c,facing)) return false; n=7; break;
+  case 28: if(!rd(b,0x20b8,&v)) return false; cmp(&c,v); c.pc+=2; n=4; break;
+  case 30: {
+   bool take=!(c.p&2u);
+   c.pc=(uint16_t)(c.pc+2u+(take?0x43u:0u)); n=take?4:2; break;
+  }
+  case 32: if(!jsr(b,&c,jp?0x53efu:0x53f1u)) return false; n=7; break;
+  default: return false;
+  }
+ }
+ (void)v; *cpu=c; *cycles=n; return true;
 }

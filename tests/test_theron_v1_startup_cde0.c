@@ -80,9 +80,40 @@ static bool run(const char *path,const char *md5,bool jp)
  CHECK(theron_v1_startup_cde0_caller_step(&bus,&cpu,&cycles,jp) && cpu.x==3 && cycles==4);
  CHECK(theron_v1_startup_cde0_caller_step(&bus,&cpu,&cycles,jp) && cpu.x==2 &&
        cpu.pc==(jp?0xcc18:0xcc2b) && cycles==2);
+ /* The third far return resumes the foreground coordinate calculation.
+  * Follow its actual JSR into the bank-$68 direction helper. */
+ for(unsigned dir=0;dir<4;dir++) {
+  cpu=(TheronV1ColdCpu){jp?0xcc1d:0xcc30,0,0,0,0,0xf6};
+  ram[0x40]=0x10; ram[0x41]=0x20; ram[0x3f]=(uint8_t)dir;
+  static const unsigned tail_cycles[]={4,4,4,2,2,2,4,4,7};
+  for(unsigned i=0;i<sizeof tail_cycles/sizeof tail_cycles[0];i++)
+   CHECK(theron_v1_startup_cde0_caller_step(&bus,&cpu,&cycles,jp) &&
+         cycles==tail_cycles[i]);
+  CHECK(cpu.pc==(jp?0x50af:0x50b4) && cpu.sp==0xf4 &&
+        ram[0xb8]==((dir+2u)&3u));
+  ram[0x1f5]^=1;
+  CHECK(!theron_v1_startup_cde0_neighbor_step(&bus,&cpu,&cycles,jp));
+  ram[0x1f5]^=1;
+  unsigned at=((jp?0x50afu:0x50b4u)&8191u);
+  cd[at]^=1;
+  CHECK(!theron_v1_startup_cde0_neighbor_step(&bus,&cpu,&cycles,jp));
+  cd[at]^=1;
+  static const unsigned child_cycles[]={4,4,2,5,2,4,4,2,5,2,4,4,2,7};
+  for(unsigned i=0;i<sizeof child_cycles/sizeof child_cycles[0];i++)
+   CHECK(theron_v1_startup_cde0_neighbor_step(&bus,&cpu,&cycles,jp) &&
+         cycles==child_cycles[i]);
+  static const uint8_t dx[]={0,1,0,255},dy[]={255,0,1,0};
+  CHECK(cpu.pc==(jp?0xcc2f:0xcc42) && cpu.sp==0xf6 &&
+        cpu.x==(uint8_t)(0x10+dx[dir]) && cpu.y==(uint8_t)(0x20+dy[dir]));
+  /* The following real JSR uses the shared scene-reference owner. */
+  CHECK(theron_v1_startup_cde0_caller_step(&bus,&cpu,&cycles,jp) &&
+        cycles==7 && cpu.pc==(jp?0x5034:0x5039) && cpu.sp==0xf4);
+  CHECK(ram[0x1f5]==(jp?0x31:0x44) && ram[0x1f6]==0xcc);
+ }
  ok=true;
 done:
- if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
+ if(f) fclose(f);
+ free(raw); free(ram); free(cd); return ok;
 }
 int main(void)
 {

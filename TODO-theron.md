@@ -3818,3 +3818,10 @@ The strict JP and US cold replays now reach $D3FF in bank $6C after
 the $CF57 call. The bridge still needs to route the rest of the object
 geometry instructions. Continue to dungeon entry and verify live keyboard
 and mouse movement and game-driven save/reload.
+
+## 2026-12-19 — continue the scene reference branch
+
+Strict original JP/US replays reach $CC95/$CCA8 with MPR6=$6A and
+the saved $69 caller frame. Continue the $5179/$517E call and its
+following scene path. Dungeon entry, live keyboard and mouse movement,
+and game-driven save/reload remain unverified.
