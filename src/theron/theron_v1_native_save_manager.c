@@ -47,6 +47,40 @@ static uint8_t operation(uint16_t pc)
         return 0xc9u;
     case 0xde3a: case 0xde91: case 0xdea2: case 0xded1:
         return 0x90u;
+    case 0xdf07:
+        return 0xaau;
+    case 0xdf03:
+        return 0xa8u;
+    case 0xdefe: case 0xdeff:
+        return 0x0au;
+    case 0xdf00:
+        return 0x18u;
+    case 0xdf01: case 0xdf05:
+        return 0x69u;
+    case 0xdf04:
+        return 0x62u;
+    case 0xde35: case 0xde3c: case 0xdf0b:
+        return 0x4cu;
+    case 0xdf10:
+        return 0x64u;
+    case 0xdf12:
+        return 0x86u;
+    case 0xdf14:
+        return 0x84u;
+    case 0xde30:
+        return 0xa0u;
+    case 0xde32: case 0xdefb: case 0xdf08:
+        return 0xadu;
+    case 0xdf16: case 0xdf1a: case 0xdf1e: case 0xdf22:
+        return 0xa9u;
+    case 0xdf18: case 0xdf1c: case 0xdf20: case 0xdf24:
+        return 0x85u;
+    case 0xdf26:
+        return 0x20u;
+    case 0xdf0f:
+        return 0x48u;
+    case 0xdf29:
+        return 0x68u;
     case 0xde3f:
         return 0xaau;
     case 0xde40:
@@ -96,6 +130,8 @@ static uint8_t operation(uint16_t pc)
     case 0xde9b: case 0xde9c: case 0xde9d: case 0xde9e: case 0xdeca: case 0xdecb:
     case 0xdecc: case 0xdecd:
         return 0xc8u;
+    case 0xde2e:
+        return 0xa2u;
     default: return 0;
     }
 }
@@ -109,6 +145,8 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
         b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
         !operation(cpu->pc) ||
         !fingerprint(b,0xde21,0xdau,0xda9bdf29u) ||
+        !fingerprint(b,0xdefb,0x13,0x30791019u) ||
+        !fingerprint(b,0xdf0f,0x1e,0xeae3f836u) ||
         !fingerprint(b,0xde0b,6,0xda135a06u) ||
         !fingerprint(b,0xddf8,8,0x5192da64u))
         return THERON_SAVE_MANAGER_INVALID;
@@ -129,6 +167,7 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
     case 0x9d: /* STA absolute,X */
     case 0x9c: /* STZ absolute */
     case 0x0d: /* ORA absolute */
+    case 0x4c: /* JMP */
     case 0x20: /* JSR */
         R(pc+1u,lo); R(pc+2u,hi); a=(uint16_t)(lo|((uint16_t)hi<<8)); break;
     default: break;
@@ -152,8 +191,15 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
     case 0x9d: W((uint16_t)(a+c.x),c.a); c.pc+=3; n=5; break;
     case 0x9c: W(a,0); c.pc+=3; n=5; break;
     case 0x0d: R(a,v); c.a|=v; nz(&c,c.a); c.pc+=3; n=5; break;
-    case 0x85:
-        R(pc+1u,lo); W(0x2000u|lo,c.a); c.pc+=2; n=4; break;
+    case 0x85: case 0x64: case 0x86: case 0x84:
+        R(pc+1u,lo);
+        W(0x2000u|lo,op==0x85 ? c.a : op==0x86 ? c.x : op==0x84 ? c.y : 0);
+        c.pc+=2; n=4; break;
+    case 0x4c: c.pc=a; n=4; break;
+    case 0x0a:
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a=(uint8_t)(c.a<<1);
+        nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x62: c.a=0; ++c.pc; n=2; break; /* CLA preserves flags */
     case 0xa9: case 0xa2: case 0xa0:
         R(pc+1u,v);
         if (op==0xa9) c.a=v; else if (op==0xa2) c.x=v; else c.y=v;
@@ -162,8 +208,6 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
     case 0xc9: case 0xe0:
         R(pc+1u,v); cmp(&c,op==0xc9 ? c.a : c.x,v); c.pc+=2; n=2; break;
     case 0xf0: case 0x90: {
-        if ((pc==0xde2c && c.x!=0) || (pc==0xde3a && (c.p&1u)))
-            return THERON_SAVE_MANAGER_BOUNDARY;
         R(pc+1u,v);
         bool taken=op==0xf0 ? (c.p&2u)!=0 : (c.p&1u)==0;
         c.pc=(uint16_t)(pc+2u+(taken ? (int8_t)v : 0)); n=taken ? 4 : 2;
@@ -176,9 +220,9 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
         ++c.pc; n=3; break;
     case 0x68: {
         uint8_t ordinal,mask;
-        if (!rd(b,0xdf0e,&ordinal) || ordinal>5 ||
+        if (pc==0xde73 && (!rd(b,0xdf0e,&ordinal) || ordinal>5 ||
             !rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&mask) ||
-            mask!=(uint8_t)(1u<<ordinal)) return THERON_SAVE_MANAGER_INVALID;
+            mask!=(uint8_t)(1u<<ordinal))) return THERON_SAVE_MANAGER_INVALID;
         if (!pop(b,&c,&c.a)) return THERON_SAVE_MANAGER_INVALID;
         nz(&c,c.a); ++c.pc; n=4; break;
     }
