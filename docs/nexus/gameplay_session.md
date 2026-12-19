@@ -20,6 +20,13 @@ matrices and projection options. The installer derives the texture bank and
 renderer globals from the verified level and work RAM. The caller establishes
 that the profile and seed belong to the same scene. Failure preserves the
 previous session.
+`nexus_v1_launcher_start_retail_new_game_from_capture` starts the authenticated
+first level and installs the supplied matching capture profile after the
+source-owned player pose is bound. Its receipt distinguishes a valid start,
+scene installation and a rendered viewport. An installation failure retains
+the validated start for retry and preserves any existing scene. Capture
+inputs must remain valid across level loading and must belong to that level.
+The ordinary menu route still requires a native producer for this profile.
 The VRAM seed and level header are copied during installation. The viewport
 binds the current party and recalculates the camera and light direction each
 frame.

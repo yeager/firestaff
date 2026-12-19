@@ -2,6 +2,7 @@
 #include "nexus_v1_game_scene.h"
 #include "nexus_v1_gameplay_workspace.h"
 #include "nexus_v1_gameplay_session.h"
+#include "nexus_v1_launcher.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_movement.h"
 #include "nexus_v1_mechanics.h"
@@ -585,6 +586,7 @@ static int insert_probe(Nexus_V1_SceneVdp1WordSurface *surface, void *context)
 int main(int argc, char **argv)
 {
     int scene_update_tested = 0, moved_scene_update_tested = 0, display_update_tested = 0;
+    int launcher_capture_tested = 0;
     const char *retail_directory = getenv("FIRESTAFF_NEXUS_RETAIL_DIRECTORY");
     if (retail_directory && *retail_directory && !retail_extended_meshes(retail_directory))
         return 96;
@@ -2648,6 +2650,45 @@ int main(int argc, char **argv)
                                                                                 work_ram, (size_t)bytes) ||
                                                                             memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
                                                                             return 251;
+                                                                        {
+                                                                            const char *directory = getenv("FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR");
+                                                                            if (directory && *directory) {
+                                                                                Nexus_V1_LauncherGameplayCaptureReceipt receipt;
+                                                                                Nexus_V1_HudSceneInput native_hud = *profile.hud;
+                                                                                Nexus_V1_Engine *native;
+                                                                                Nexus_V1_ViewportSceneBinding *native_scene;
+                                                                                Nexus_V1_SceneCamera native_camera;
+                                                                                native_hud.ui = NULL;
+                                                                                native_hud.marker = NULL;
+                                                                                profile.hud = &native_hud;
+                                                                                if (nexus_v1_launcher_init(directory) != 0 ||
+                                                                                    !(native = nexus_v1_launcher_get_engine()) ||
+                                                                                    nexus_v1_champion_recruit(&native->champions, 0) < 0 ||
+                                                                                    !nexus_v1_launcher_start_retail_new_game_from_capture(
+                                                                                        &profile, &seed, work_ram, (size_t)bytes, &receipt) ||
+                                                                                    !receipt.start_ready || !receipt.scene_installed ||
+                                                                                    !receipt.viewport_ready || !native->game.saturn_live_pose_bound)
+                                                                                    return 252;
+                                                                                native_scene = native->viewport->source_scene;
+                                                                                work_ram[0x4be44u + (size_t)state.material_base * 10u] ^= 1u;
+                                                                                if (nexus_v1_launcher_start_retail_new_game_from_capture(
+                                                                                        &profile, &seed, work_ram, (size_t)bytes, &receipt) ||
+                                                                                    !receipt.start_ready || receipt.scene_installed ||
+                                                                                    native->viewport->source_scene != native_scene ||
+                                                                                    !nexus_viewport_source_scene_ready(native->viewport)) return 256;
+                                                                                work_ram[0x4be44u + (size_t)state.material_base * 10u] ^= 1u;
+                                                                                native_camera = native_scene->camera;
+                                                                                if (nexus_mechanics_push_command(native->mechanics, NEXUS_CMD_FORWARD) != 0)
+                                                                                    return 253;
+                                                                                nexus_v1_tick(native);
+                                                                                if (!nexus_viewport_source_scene_ready(native->viewport) ||
+                                                                                    !memcmp(&native_camera, &native_scene->camera, sizeof(native_camera)))
+                                                                                    return 254;
+                                                                                nexus_v1_launcher_shutdown();
+                                                                                profile.hud = binding.hud;
+                                                                                launcher_capture_tested = 1;
+                                                                            }
+                                                                        }
                                                                     }
                                                                     if (!viewport.source_scene || viewport.source_scene->light)
                                                                         return 199;
@@ -4439,6 +4480,7 @@ int main(int argc, char **argv)
     if (getenv("FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR") && !scene_update_tested) return 238;
     if (getenv("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM") && !moved_scene_update_tested) return 239;
     if (getenv("FIRESTAFF_NEXUS_SCENE_DISPLAY_CAPTURE_DIR") && !display_update_tested) return 247;
+    if (getenv("FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR") && !launcher_capture_tested) return 255;
     nexus_v1_scene_texture_resources_destroy(texture_resources);
     free(ram); free(dgn); free(dm);
     printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);

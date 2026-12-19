@@ -362,6 +362,30 @@ Nexus_V1_Engine *nexus_v1_launcher_get_engine(void) {
     return &s_engine;
 }
 
+int nexus_v1_launcher_start_retail_new_game_from_capture(
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram,
+    size_t size, Nexus_V1_LauncherGameplayCaptureReceipt *receipt)
+{
+    Nexus_V1_LauncherGameplayCaptureReceipt result = {0};
+    if (!receipt) return 0;
+    *receipt = result;
+    if (!profile || !profile->display || !profile->raster || !profile->packet ||
+        !profile->hud || !profile->camera_parent || !profile->scene_parent ||
+        !seed || !seed->scene_state_verified || !ram || size != 0x100000u) return 0;
+    result.start_ready = nexus_v1_launcher_start_retail_new_game(&result.start);
+    if (result.start_ready) {
+        result.scene_installed = nexus_v1_gameplay_session_install_capture(
+            &s_engine, profile, seed, ram, size);
+        if (result.scene_installed) {
+            nexus_v1_launcher_refresh_session_view(&s_engine);
+            result.viewport_ready = nexus_viewport_source_scene_ready(s_engine.viewport);
+        }
+    }
+    *receipt = result;
+    return result.viewport_ready;
+}
+
 int nexus_v1_launcher_startup_structure3_capture_intake(
     const char *manifest_text, size_t manifest_size,
     const Nexus_V1_DgnStructure3CaptureImport *capture,

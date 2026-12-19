@@ -24,6 +24,7 @@
  */
 
 #include "nexus_v1_engine.h"
+#include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_lev_corpus_discovery.h"
 #include "nexus_v1_multi_level_capture_campaign_launcher.h"
 #include "nexus_v1_owner_material_capture_admission.h"
@@ -68,6 +69,19 @@ int nexus_v1_launcher_load_level(int level);
  * entry whose heading has an evidence-backed Firestaff direction. */
 int nexus_v1_launcher_start_retail_new_game(
     Nexus_V1_DungeonStartReceipt *out_receipt);
+
+typedef struct {
+    Nexus_V1_DungeonStartReceipt start;
+    int start_ready, scene_installed, viewport_ready;
+} Nexus_V1_LauncherGameplayCaptureReceipt;
+
+/* Start the retail dungeon and install a matching verified scene. A failed
+ * scene installation retains the validated start so the caller can retry.
+ * The caller establishes the capture's level and frame ownership. */
+int nexus_v1_launcher_start_retail_new_game_from_capture(
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high,
+    size_t size, Nexus_V1_LauncherGameplayCaptureReceipt *receipt);
 
 typedef struct {
     int valid;

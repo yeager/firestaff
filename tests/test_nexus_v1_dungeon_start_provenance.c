@@ -115,6 +115,18 @@ static int verify_retail_launcher_start(const char *directory, const char *level
             surface->source_bytes_fnv1a64 = hash;
         }
     }
+    {
+        Nexus_V1_LauncherGameplayCaptureReceipt capture;
+        Nexus_V1_GameplayCaptureProfile profile = {0};
+        Nexus_V1_GameplaySessionSeed seed = {0};
+        Nexus_V1_Engine *engine = nexus_v1_launcher_get_engine();
+        if (nexus_v1_launcher_start_retail_new_game_from_capture(
+                &profile, &seed, NULL, 0, &capture) || capture.start_ready ||
+            capture.scene_installed || capture.viewport_ready || engine->level_loaded) {
+            nexus_v1_launcher_shutdown();
+            return 0;
+        }
+    }
     nexus_v1_launcher_get_engine()->game.tick_count = 27;
     ok = nexus_v1_launcher_start_retail_new_game(&first) &&
          nexus_v1_launcher_get_engine()->game.tick_count == 0 &&
