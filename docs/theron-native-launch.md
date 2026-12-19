@@ -1381,8 +1381,12 @@ The same diagnostic option enables a 64-entry history of attempted loaded
 source instructions. Entries include the CPU registers, memory mapping and
 IRQ ownership. The history is returned oldest first and includes the failed
 attempt when the loaded executor rejects an instruction. Other owners are
-not recorded. Tracing is disabled by default and does not read the guest bus.
+not recorded. Tracing is disabled by default and does not read the guest bus. The
+`--debug` native frontend also enables this history and prints it on a stop.
+Turning debugging off clears the history.
 
 The pointer fallback test covers clicks outside the supported cursor region,
 held-button re-entry, short clicks, focus changes and button chords.
-Full in-game mouse behavior remains subject to live gameplay verification.
+The selected display and toggle tests also cover the alternate regional
+caller frames. Full in-game mouse behavior remains subject to live gameplay
+verification.

@@ -54,8 +54,9 @@ struct TheronV1NativeFrontend {
     int pointer_x,pointer_y;
     bool pointer_left,pointer_right;
     uint8_t pointer_pending;
-    /* Physical key identities distinguish aliases such as A and Left. */
-    struct { unsigned key; uint8_t bits; } direction_keys[32];
+    /* Physical key identities distinguish aliases and preserve the order
+     * of overlapping direction and Button II makes and breaks. */
+    struct { unsigned key; uint8_t bits; } key_controls[32];
 };
 
 static bool frontend_read(void *context,uint32_t address,uint8_t *value)
@@ -200,7 +201,7 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
      * unconsumed makes and pointer edges at the loss event itself. */
     if (s && !focused) {
         s->key_pending=0;
-        memset(s->direction_keys,0,sizeof s->direction_keys);
+        memset(s->key_controls,0,sizeof s->key_controls);
         s->pointer_pending=0;
         s->pointer_seen=false;
         s->pointer_left=false;
@@ -233,16 +234,23 @@ bool theron_v1_native_frontend_key_press(TheronV1NativeFrontend *s,uint8_t bits)
 bool theron_v1_native_frontend_key_make(TheronV1NativeFrontend *s,unsigned key,uint8_t bits)
 {
     if (!theron_v1_native_frontend_key_press(s,bits)) return false;
-    if (bits&0xf0u) {
-        unsigned free_slot=32;
-        for (unsigned i=0;i<32;i++) {
-            if (s->direction_keys[i].bits && s->direction_keys[i].key==key) return true;
-            if (!s->direction_keys[i].bits && free_slot==32) free_slot=i;
-        }
-        if (free_slot<32) {
-            s->direction_keys[free_slot].key=key;
-            s->direction_keys[free_slot].bits=bits;
-        }
+    unsigned free_slot=32;
+    uint8_t held=0;
+    for (unsigned i=0;i<32;i++) {
+        if (s->key_controls[i].bits && s->key_controls[i].key==key) return true;
+        if (!s->key_controls[i].bits && free_slot==32) free_slot=i;
+        held|=s->key_controls[i].bits;
+    }
+    /* The source interprets II plus a direction as a turn. A complete
+     * overlap can occur between two physical port reads, after the first
+     * key's make was already consumed. Latch both bits at the second make. */
+    if ((bits&THERON_PAD_II) && (held&0xf0u))
+        s->key_pending|=(uint8_t)(THERON_PAD_II|(held&0xf0u));
+    if ((bits&0xf0u) && (held&THERON_PAD_II))
+        s->key_pending|=(uint8_t)((bits&0xf0u)|THERON_PAD_II);
+    if (free_slot<32) {
+        s->key_controls[free_slot].key=key;
+        s->key_controls[free_slot].bits=bits;
     }
     return true;
 }
@@ -251,8 +259,8 @@ void theron_v1_native_frontend_key_release(TheronV1NativeFrontend *s,unsigned ke
 {
     if (!s) return;
     for (unsigned i=0;i<32;i++)
-        if (s->direction_keys[i].bits && s->direction_keys[i].key==key)
-            s->direction_keys[i].bits=0;
+        if (s->key_controls[i].bits && s->key_controls[i].key==key)
+            s->key_controls[i].bits=0;
 }
 
 /* Match the bounded source cursor region used by the pointer adapter.
@@ -439,7 +447,7 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
          (right && (!s->pointer_seen || !s->pointer_right)))) {
         TheronV1ScenePhysicalPad *port=pad(s);
         uint8_t directions=port ? (uint8_t)(port->held&0xf0u) : 0;
-        for (unsigned i=0;i<32;i++) directions|=s->direction_keys[i].bits;
+        for (unsigned i=0;i<32;i++) directions|=s->key_controls[i].bits&0xf0u;
         if (directions&0xf0u)
             s->key_pending|=theron_v1_host_native_direction_chord(
                 directions,left,right,true);
@@ -544,7 +552,7 @@ TheronV1NativeFrontendResult theron_v1_native_frontend_step(
             return failed(s);
         s->bridge=theron_v1_native_boot_bridge_open_power(&s->machine,&s->profile);
         if (s->bridge && s->debug_loaded_trace &&
-            !theron_v1_native_boot_bridge_enable_trace(s->bridge)) return failed(s);
+            !theron_v1_native_boot_bridge_set_trace(s->bridge,true)) return failed(s);
         if (!s->bridge || !theron_v1_native_boot_bridge_enable_game_sources(
                 s->bridge,s->source,s->source_size,s->profile.graphics_md5))
             return failed(s);
@@ -640,6 +648,15 @@ bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,
     out->failed=out->failed || s->failed;
     if (s->boundary) out->vector=s->vector;
     return available;
+}
+
+bool theron_v1_native_frontend_set_debug_trace(TheronV1NativeFrontend *s,bool enabled)
+{
+    if (!s) return false;
+    if (s->debug_loaded_trace==enabled) return true;
+    if (s->bridge && !theron_v1_native_boot_bridge_set_trace(s->bridge,enabled)) return false;
+    s->debug_loaded_trace=enabled;
+    return true;
 }
 
 size_t theron_v1_native_frontend_debug_trace(const TheronV1NativeFrontend *s,

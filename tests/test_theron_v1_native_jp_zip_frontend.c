@@ -289,7 +289,44 @@ static void check_direction_chords(void)
     s.bridge=NULL; s.power.bound=true;
     assert(theron_v1_native_frontend_pad(&s,0,false));
     assert(!s.key_pending && !s.pointer_pending && !s.pointer_seen);
-    for (unsigned i=0;i<32;i++) assert(!s.direction_keys[i].bits);
+    for (unsigned i=0;i<32;i++) assert(!s.key_controls[i].bits);
+}
+
+/* Button II and a direction can overlap entirely between source reads.
+ * The first make may already have been consumed before the second make. */
+static void check_keyboard_turn_overlap(void)
+{
+    TheronV1NativeFrontend s={0};
+    s.bridge=(TheronV1NativeBootBridge *)&s;
+    assert(theron_v1_native_frontend_key_make(&s,10,THERON_PAD_II));
+    s.key_pending=0; /* The source already read the first make. */
+    assert(theron_v1_native_frontend_key_make(&s,11,THERON_PAD_LEFT));
+    theron_v1_native_frontend_key_release(&s,10);
+    theron_v1_native_frontend_key_release(&s,11);
+    assert(s.key_pending==(THERON_PAD_II|THERON_PAD_LEFT));
+    TheronV1SceneJoypadIrq irq={0};
+    (void)theron_v1_host_pad_latch(&irq,s.key_pending);
+    assert(irq.input_28b8==(THERON_PAD_II|THERON_PAD_LEFT));
+    memset(&s,0,sizeof s); s.bridge=(TheronV1NativeBootBridge *)&s;
+    assert(theron_v1_native_frontend_key_make(&s,11,THERON_PAD_LEFT));
+    s.key_pending=0;
+    assert(theron_v1_native_frontend_key_make(&s,10,THERON_PAD_II));
+    theron_v1_native_frontend_key_release(&s,11);
+    theron_v1_native_frontend_key_release(&s,10);
+    assert(s.key_pending==(THERON_PAD_II|THERON_PAD_LEFT));
+    memset(&s,0,sizeof s); s.bridge=(TheronV1NativeBootBridge *)&s;
+    assert(theron_v1_native_frontend_key_make(&s,10,THERON_PAD_II));
+    s.key_pending=0;
+    theron_v1_native_frontend_key_release(&s,10);
+    assert(theron_v1_native_frontend_key_make(&s,11,THERON_PAD_LEFT));
+    assert(s.key_pending==THERON_PAD_LEFT);
+    theron_v1_native_frontend_key_release(&s,11);
+    assert(theron_v1_native_frontend_key_make(&s,12,THERON_PAD_RIGHT));
+    assert(theron_v1_native_frontend_key_make(&s,13,THERON_PAD_RIGHT));
+    theron_v1_native_frontend_key_release(&s,12);
+    s.key_pending=0;
+    assert(theron_v1_native_frontend_key_make(&s,10,THERON_PAD_II));
+    assert(s.key_pending==(THERON_PAD_II|THERON_PAD_RIGHT));
 }
 
 static void check_debug_snapshot(void)
@@ -323,6 +360,7 @@ int main(int argc,char **argv)
     check_direction_chords();
     check_focus_loss();
     check_short_pointer_click();
+    check_keyboard_turn_overlap();
     check_pointer_target_bounds();
     check_pointer_without_cursor();
     check_pointer_button_latch();

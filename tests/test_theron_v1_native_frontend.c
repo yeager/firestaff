@@ -518,6 +518,12 @@ int main(int argc,char **argv)
     TheronV1NativeTraceEntry empty_trace={.cpu.pc=0xffff};
     assert(!theron_v1_native_frontend_debug_trace(s,&empty_trace,1));
     assert(empty_trace.cpu.pc==0xffff);
+    assert(!theron_v1_native_frontend_set_debug_trace(NULL,true));
+    assert(theron_v1_native_frontend_set_debug_trace(s,false));
+    assert(theron_v1_native_frontend_set_debug_trace(s,true));
+    assert(theron_v1_native_frontend_set_debug_trace(s,c.debug_loaded_trace));
+    assert(!theron_v1_native_frontend_debug_trace(s,&empty_trace,1));
+    assert(empty_trace.cpu.pc==0xffff);
 
     check_live_snapshot(s,&c.storage);
     free(subchannel);
@@ -1809,6 +1815,18 @@ int main(int argc,char **argv)
                                 "a=%02x x=%02x y=%02x mpr3=%02x mpr6=%02x irq=%u\n",
                                 i,e->cpu.pc,e->cpu.sp,e->cpu.p,e->cpu.a,e->cpu.x,e->cpu.y,
                                 e->mpr[3],e->mpr[6],e->irq);
+                        }
+                        if (n) {
+                            TheronV1NativeTraceEntry last;
+                            assert(n<=THERON_NATIVE_LOADED_TRACE_MAX);
+                            assert(theron_v1_native_frontend_debug_trace(s,&last,1)==1);
+                            assert(last.cpu.pc==history[n-1].cpu.pc &&
+                                last.cpu.sp==history[n-1].cpu.sp &&
+                                !memcmp(last.mpr,history[n-1].mpr,sizeof last.mpr));
+                            assert(theron_v1_native_frontend_set_debug_trace(s,false));
+                            assert(!theron_v1_native_frontend_debug_trace(s,&last,1));
+                            assert(theron_v1_native_frontend_set_debug_trace(s,true));
+                            assert(!theron_v1_native_frontend_debug_trace(s,&last,1));
                         }
                     }
                 }

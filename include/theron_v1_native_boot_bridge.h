@@ -18,7 +18,7 @@ typedef struct {
  * Tracing is disabled unless explicitly enabled before stepping. */
 size_t theron_v1_native_boot_bridge_trace(const TheronV1NativeBootBridge *,
     TheronV1NativeTraceEntry *,size_t);
-bool theron_v1_native_boot_bridge_enable_trace(TheronV1NativeBootBridge *);
+bool theron_v1_native_boot_bridge_set_trace(TheronV1NativeBootBridge *,bool enabled);
 
 /* Read-only architectural snapshot. Phase names describe the current owner,
  * including an IRQ borrowing that owner's CPU. Validity is explicit so a

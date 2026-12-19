@@ -110,6 +110,8 @@ uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);
  * when non-null. No bus reads or clock advances are performed. */
 bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *,
     TheronV1NativeSnapshot *);
+/* Enable or disable loaded-source tracing. Enabling starts a new history. */
+bool theron_v1_native_frontend_set_debug_trace(TheronV1NativeFrontend *,bool);
 /* Read the opt-in loaded-source trace without touching the guest bus. */
 size_t theron_v1_native_frontend_debug_trace(const TheronV1NativeFrontend *,
     TheronV1NativeTraceEntry *,size_t);

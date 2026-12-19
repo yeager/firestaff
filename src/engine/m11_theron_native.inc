@@ -385,6 +385,17 @@ static void m11_theron_native_debug_stop(const TheronV1NativeFrontend *session)
         for (size_t i=0;i<sizeof stack;i++) fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);
     }
     fputc('\n',stderr);
+    TheronV1NativeTraceEntry history[THERON_NATIVE_LOADED_TRACE_MAX];
+    size_t count=theron_v1_native_frontend_debug_trace(session,history,
+        THERON_NATIVE_LOADED_TRACE_MAX);
+    for (size_t i=0;i<count;i++) {
+        const TheronV1NativeTraceEntry *e=&history[i];
+        fprintf(stderr,"firestaff: theron-native-trace %zu PC=%04x SP=%02x P=%02x "
+            "A=%02x X=%02x Y=%02x MPR3=%02x MPR6=%02x IRQ=%u\n",
+            i,(unsigned)e->cpu.pc,(unsigned)e->cpu.sp,(unsigned)e->cpu.p,
+            (unsigned)e->cpu.a,(unsigned)e->cpu.x,(unsigned)e->cpu.y,
+            (unsigned)e->mpr[3],(unsigned)e->mpr[6],(unsigned)e->irq);
+    }
 }
 
 bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
@@ -409,6 +420,8 @@ bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
     }
     if (!m11_theron_native_clock_update(&o->clock,now,paused)) return false;
     theron_v1_native_frontend_debug_input(o->session,v->debugMovementTraceEnabled);
+    if (!theron_v1_native_frontend_set_debug_trace(o->session,v->debugMovementTraceEnabled!=0))
+        fprintf(stderr,"Theron: loaded trace unavailable\n");
     if (o->frame_waiting) {
         if (now-o->clock.epoch_ns<o->deadline_ns) return false;
         if (!theron_v1_native_frontend_next_frame(o->session)) { o->stopped=true; return true; }

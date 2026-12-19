@@ -149,6 +149,24 @@ static void run(const char *path,const char *md5,bool jp)
         assert(step(&b,&display)>0);
     assert(display.pc==(jp ? 0x51b6 : 0x5180) && display.sp==0xe0);
     assert(step(&b,&display)==7 && display.pc==(jp ? 0x5d0e : 0x5c8c));
+    /* The second display call has its own return above the saved descriptor.
+     * Exercise both the expired and non-expired toggle count. */
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fd1,2));
+    TheronV1ColdCpu toggle={.pc=jp ? 0x51b6 : 0x5180,.sp=0xe0};
+    assert(step(&b,&toggle)==7 && toggle.pc==(jp ? 0x5d0e : 0x5c8c));
+    assert(step(&b,&toggle)==7 && toggle.pc==(jp ? 0x5c88 : 0x5c06));
+    assert(step(&b,&toggle)==7 && !(toggle.p&2));
+    assert(step(&b,&toggle)==2);
+    assert(step(&b,&toggle)==7 && toggle.pc==(jp ? 0x5d11 : 0x5c8f));
+    assert(step(&b,&toggle)==2 && toggle.pc==(jp ? 0x5d13 : 0x5c91));
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fd1,1));
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fd2,0));
+    toggle=(TheronV1ColdCpu){.pc=jp ? 0x51b6 : 0x5180,.sp=0xe0};
+    assert(step(&b,&toggle)==7); assert(step(&b,&toggle)==7);
+    for (unsigned i=0;i<16 && toggle.pc!=(jp ? 0x5ca7 : 0x5c25);i++)
+        assert(step(&b,&toggle)>0);
+    assert(toggle.pc==(jp ? 0x5ca7 : 0x5c25));
+    assert(step(&b,&toggle)==2 && toggle.a==0xf0);
     for (unsigned i=0;i<256;i++) ram[0x100u+i]=stack_copy[i];
     c=initial; ram[0x1e3]^=1; unsigned n;
     assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);

@@ -48,20 +48,24 @@ struct TheronV1NativeBootBridge {
     bool ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
     TheronV1NativeTraceEntry *trace;
     unsigned trace_head,trace_count;
+    bool trace_enabled;
     char track_md5[33];
 };
 
-bool theron_v1_native_boot_bridge_enable_trace(TheronV1NativeBootBridge *b)
+bool theron_v1_native_boot_bridge_set_trace(TheronV1NativeBootBridge *b,bool enabled)
 {
     if (!b) return false;
-    if (!b->trace) b->trace=calloc(THERON_NATIVE_LOADED_TRACE_MAX,sizeof *b->trace);
-    return b->trace!=NULL;
+    if (enabled==b->trace_enabled) return true;
+    if (enabled && !b->trace) b->trace=calloc(THERON_NATIVE_LOADED_TRACE_MAX,sizeof *b->trace);
+    if (enabled && !b->trace) return false;
+    b->trace_head=0; b->trace_count=0; b->trace_enabled=enabled;
+    return true;
 }
 
 size_t theron_v1_native_boot_bridge_trace(const TheronV1NativeBootBridge *b,
     TheronV1NativeTraceEntry *out,size_t capacity)
 {
-    if (!b || !b->trace || !out || !capacity) return 0;
+    if (!b || !b->trace_enabled || !out || !capacity) return 0;
     size_t count=b->trace_count<capacity ? b->trace_count : capacity;
     for (size_t i=0;i<count;i++) {
         unsigned index=(b->trace_head+THERON_NATIVE_LOADED_TRACE_MAX-(unsigned)count+(unsigned)i)
@@ -73,7 +77,7 @@ size_t theron_v1_native_boot_bridge_trace(const TheronV1NativeBootBridge *b,
 
 static void trace_loaded(TheronV1NativeBootBridge *b,const TheronV1SceneColdHost *h)
 {
-    if (!b->trace) return;
+    if (!b->trace_enabled) return;
     TheronV1NativeTraceEntry *entry=&b->trace[b->trace_head];
     entry->cpu=h->cpu;
     memcpy(entry->mpr,h->bus.mpr,sizeof entry->mpr);
