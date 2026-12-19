@@ -10262,7 +10262,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                 expect_true(view.csbState.startup_entrance_active &&
                                 view.csbAtariStTitleEntranceFadePhase ==
                                     M11_CSB_ST_FADE_IN &&
-                                view.csbAtariStTitleEntranceFadeStep == (int)(tick + 1u),
+                                view.csbAtariStTitleEntranceFadeStep == tick + 1u,
                             "Atari ST retains the entrance fade until its final VBlank");
             }
         }
