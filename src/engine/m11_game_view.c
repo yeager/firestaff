@@ -86273,8 +86273,8 @@ static void m11_nexus_startup_exec_boot_title_frame(
             command->title_frame);
     } else if (nexus_title_full_boot_start_ready(
                    context->state->nexusState.title_frame)) {
-        /* Japanese and English prompts have source-bound NBG0 and Start
-         * sprite data. Other regions retain the existing title route. */
+        /* Regional prompts use their authenticated NBG0 and Start sprite
+         * data. Unsupported sources retain the existing title route. */
         (void)nexus_v1_retail_title_prompt_render(
             (const Nexus_TitleScreen*)context->state->nexusTitleScreen, &nexusFb);
     }
