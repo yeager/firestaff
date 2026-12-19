@@ -3576,6 +3576,10 @@ frame-by-frame Configuration parity remains to be established.
 `nexus_v1_title_initial_projection_from_dm` reads the initial projection root
 word from authenticated DM.BIN. The captured title state confirms this initial
 value for the tested session. Runtime writes can supersede it.
+`nexus_v1_title_initial_pose_pointers` resolves the initial pose, angle target,
+source slot and height pointer from the authenticated zero-index setup path.
+The caller establishes that setup ran. Source-object contents remain owned by
+the initializer and its caller.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first
@@ -3592,7 +3596,10 @@ outcomes against a pinned capture. The replacement argument is an explicit
 seed. The external call and historical execution
 remain outside this verification.
 The separate [Ymir write witness](../../parity-evidence/verification/nexus_title_camera_pose_ymir_20261219/README.md)
-observes the title pose caller writing the camera over eight frames.
+observes the title pose caller writing the camera over eight frames. It also
+records the source-object read and the earlier title setup store of its
+pointer. The bounded setup verifier covers the zero-index allocator path and
+the initial pointer stores. The caller's angle remains an explicit input.
 
 The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
 and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.

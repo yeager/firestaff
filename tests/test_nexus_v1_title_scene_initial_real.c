@@ -25,6 +25,7 @@ int main(int argc, char **argv)
     uint64_t hash = UINT64_C(1469598103934665603);
     Nexus_V1_TitleSceneInitialConstants result, saved;
     Nexus_V1_TitleInitialProjection projection, previous, static_projection;
+    Nexus_V1_TitleInitialPosePointers pointers, saved_pointers;
     const char *dm_path = argc == 3 ? argv[1] : getenv("FIRESTAFF_NEXUS_JAPANESE_DM_BIN");
     const char *ram_path = argc == 3 ? argv[2] : getenv("FIRESTAFF_NEXUS_TITLE_WORK_RAM");
     if (!dm_path || !ram_path) return 77;
@@ -48,6 +49,12 @@ int main(int argc, char **argv)
         hash ^= ram[i]; hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x351444e068527d47)) return 10;
+    if (!nexus_v1_title_initial_pose_pointers(dm,555144,&pointers) ||
+        pointers.source != longword(ram + 0x64568) ||
+        pointers.pose != longword(ram + 0x6455c) ||
+        pointers.angle_target != longword(ram + 0x64560) ||
+        pointers.height != longword(ram + 0x64564)) return 12;
+    saved_pointers = pointers;
     root_word = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
     if (!nexus_v1_title_initial_projection(dm,555144,root_word,&projection) ||
         projection.depth_min != -0x140000 || projection.depth_max != -0x1999 ||
@@ -69,6 +76,8 @@ int main(int argc, char **argv)
     dm[0x87450] ^= 1;
     if (nexus_v1_title_scene_initial_constants(dm,555144,&result) ||
         nexus_v1_title_scene_initial_constants(dm,555143,&result) ||
+        nexus_v1_title_initial_pose_pointers(dm,555144,&pointers) ||
+        memcmp(&saved_pointers,&pointers,sizeof(pointers)) ||
         memcmp(&saved,&result,sizeof(result))) return 6;
     free(ram); free(dm);
     puts("PASS: authenticated title initial constants and SH-2 literal references");

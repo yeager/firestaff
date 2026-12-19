@@ -20,6 +20,24 @@ static int initial_dm_verified(const uint8_t *dm, size_t size)
     return hash == UINT64_C(0x8d82bb551f4c5b67);
 }
 
+int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
+    Nexus_V1_TitleInitialPosePointers *output)
+{
+    Nexus_V1_TitleInitialPosePointers result;
+    uint16_t slot_offset;
+    if (!output || !initial_dm_verified(dm, size)) return 0;
+    /* 06018898 reads the terminal offset at 06018918. The zero-index
+     * branch adds the table base at 06018920. 0601f5a4 loads the pose
+     * pointer from 0601f6c8. The height pointer is source + 40. */
+    slot_offset = (uint16_t)(((unsigned)dm[0x8918] << 8) | dm[0x8919]);
+    result.source = (uint32_t)initial_long(dm + 0x8920) + slot_offset;
+    result.pose = (uint32_t)initial_long(dm + 0xf6c8);
+    result.angle_target = result.pose;
+    result.height = result.source + 40u;
+    *output = result;
+    return 1;
+}
+
 int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
     uint16_t root_word, Nexus_V1_TitleInitialProjection *output)
 {

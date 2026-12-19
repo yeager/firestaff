@@ -36,6 +36,16 @@ the write-trace options. The source instructions at `06010cf8..06010d2e`
 copy source words at offsets 16 and 6 into the pose destinations. In this
 capture the destinations alias. The third camera angle remains in the pose.
 
+A third capture watches `06064568` from boot. Its complete 18-row trace
+records the title setup store at `0601f5a0` on frame 6884, writing
+`060746c0`. The source setup uses the zero-index allocator path. The
+captured work-RAM SHA-256 is
+`523f222550b1f25d079147a36b93c4077645b05231fd8b67a53d0ccadcb798d8`.
+Use `--pointer-work-ram <wram-hi.bin>` to check the stored pointer.
+`scripts/verify_nexus_title_setup_sh2.py <DM.BIN> <wram-hi.bin>` checks
+the bounded setup instructions. The caller's angle is supplied from the
+capture. External calls remain outside the instruction verifier.
+
 The capture used a separate Ymir profile with the Japanese IPL and retail
 disc, and the following scheduled input. Set `YMIR`, `PROFILE` and `CUE`
 to the corresponding local paths. Preserve the resulting dump before another
@@ -53,6 +63,6 @@ capture. Frame indices can vary with startup timing.
   --trace-sh2-writes-frame-range 8030:8045 --trace-sh2-writes-max-rows 30000
 ```
 
-These captures establish the observed camera setter call and pose-source read.
-They do not establish the complete scene state producer or full title
-composition.
+These captures establish the observed camera setter call, pose-source read
+and title pointer store. They do not establish the complete scene state
+producer or full title composition.

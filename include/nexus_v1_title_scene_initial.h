@@ -14,6 +14,16 @@ typedef struct {
     uint32_t mode;
 } Nexus_V1_TitleInitialProjection;
 
+typedef struct {
+    uint32_t pose, angle_target, source, height;
+} Nexus_V1_TitleInitialPosePointers;
+
+/* Resolve the zero-index title setup's initial global pointers from DM.BIN.
+ * The caller establishes that the setup ran. This does not initialize the
+ * source object's fields or establish its current ownership. */
+int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
+    Nexus_V1_TitleInitialPosePointers *output);
+
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.
  * The caller must establish its ownership. Failure leaves output unchanged. */
