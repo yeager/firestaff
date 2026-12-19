@@ -216,7 +216,9 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         Theron_V1PceBramReceipt receipt;
         if (!o->backup_exists || theron_v1_pce_bram_classify(o->backup,
                 THERON_NATIVE_BRAM_BYTES,&receipt)!=THERON_V1_PCE_BRAM_READY ||
-            !receipt.save_body_layout_proven || !receipt.save_body_campaign_valid ||
+            !receipt.save_record_layout_proven || !receipt.selected_slot_layout_proven ||
+            !receipt.save_body_layout_proven ||
+            (!receipt.save_body_campaign_valid && receipt.serialized_campaign_byte!=0u) ||
             !receipt.save_slot_tail_unconsumed_padding) {
             fprintf(stderr,"Theron: invalid native backup RAM supplied with --save\n");
             goto fail;

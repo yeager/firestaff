@@ -1202,3 +1202,12 @@ When the authenticated JP raw Track 02 is selected alongside its original
 CUE package, the native loader can use the independently authenticated ISO
 projection to locate the CUE. The CD resolver checks the normalized data
 sectors against the selected raw track before accepting the pairing.
+
+The selector-11 nested service retains the source caller and saved item
+pointer while executing the transfer helpers. Its focused original-media
+test covers the mapped service path. Live dungeon movement remains
+unverified.
+
+An explicit `--save` may select a structurally valid empty Theron backup
+RAM directory. The game determines whether a campaign can be continued.
+Malformed directories are rejected and the supplied file is left unchanged.

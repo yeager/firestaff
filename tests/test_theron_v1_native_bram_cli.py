@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify explicit native BRAM paths using a private copy of a real save."""
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -37,6 +38,26 @@ def main():
         if run.returncode or "theron-native-session active=1" not in run.stdout:
             print(run.stdout[-8000:], file=sys.stderr)
             return 1
+        # The original JP empty directory is valid physical BRAM even
+        # though it has no restorable campaign. The game owns Continue.
+        if region == "jp":
+            empty = Path(os.environ.get(
+                "FIRESTAFF_THERON_JP_EMPTY_BRAM",
+                str(Path(os.environ.get("MEDNAFEN_SAV_DIR", str(Path.home() / ".mednafen/sav"))) /
+                    "Dungeon Master - Theron's Quest (Japan).0daf24b401cbe8c84e88114eab6a3625.sav")))
+            if empty.is_file():
+                empty_bytes = empty.read_bytes()
+                if hashlib.md5(empty_bytes).hexdigest() != "dbdedb0ec809227b289c2bc5b18b9c9d":
+                    print("Unauthenticated empty JP BRAM", file=sys.stderr)
+                    return 1
+                selected = home / "empty.bram"
+                selected.write_bytes(empty_bytes)
+                command[command.index("--save") + 1] = str(selected)
+                run = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, timeout=30, check=False)
+                if run.returncode or "theron-native-session active=1" not in run.stdout:
+                    print(run.stdout[-8000:], file=sys.stderr)
+                    return 1
         # A damaged copy must be rejected and left untouched.
         bad = home / "invalid.bram"
         damaged = bytearray(original)

@@ -1087,6 +1087,18 @@ static void check_stage_3561(FILE *f,bool jp)
     free(cd);
 }
 
+static bool selector11_vdc_read(void *context,uint32_t physical,uint8_t *value)
+{
+    if (physical<0x1fe000u || physical>0x1fe003u) return false;
+    *value=((uint8_t *)context)[physical-0x1fe000u];
+    return true;
+}
+static bool selector11_vdc_write(void *context,uint32_t physical,uint8_t value)
+{
+    if (physical<0x1fe000u || physical>0x1fe003u) return false;
+    ((uint8_t *)context)[physical-0x1fe000u]=value;
+    return true;
+}
 /* Original selector bytes, with a constructed IRQ call stack and item data.
  * This checks the alternate caller and rejects corrupt source/frame state. */
 static void check_selector11(FILE *f)
@@ -1094,10 +1106,10 @@ static void check_selector11(FILE *f)
     uint8_t ram[8192]={0},backup[2048]={0};
     uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
     unsigned bank80=(0x80-0x68)*8192, bank69=(0x69-0x68)*8192;
-    unsigned u=1226u*2048u+326u+(0x5800u-0x5946u);
-    for (unsigned i=0;i<0x1a0u;i++,u++) {
+    unsigned u=1226u*2048u+326u+(0x5200u-0x5946u);
+    for (unsigned i=0;i<0x7a0u;i++,u++) {
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
-        assert(fread(cd+bank80+0x1800+i,1,1,f)==1);
+        assert(fread(cd+bank80+0x1200+i,1,1,f)==1);
     }
     assert(cd[bank80+0x1946]==0x44 && cd[bank80+0x1947]==0xd9);
     const uint8_t caller[]={0x20,0x29,0x57,0x4c,0xf9,0x40};
@@ -1109,9 +1121,12 @@ static void check_selector11(FILE *f)
         0xbc,0x42,0x9c,0x42,0x60,0x80,0x00};
     memcpy(ram+0x1f2,stack,sizeof stack);
     ram[0x18]=0xec; ram[0x19]=0x79;
+    /* A writable destination for the constructed service transfer. */
+    cd[bank80+0xfd5]=0; cd[bank80+0xfd6]=0x70;
     for (unsigned i=0;i<16;i++) cd[0x19ec+i]=(uint8_t)(0x20+i);
+    uint8_t vdc[4]={0};
     TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
-        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+        backup,sizeof backup,NULL,0,selector11_vdc_read,selector11_vdc_write,vdc};
     uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
@@ -1146,6 +1161,18 @@ static void check_selector11(FILE *f)
         cd[bank80+0xf92]==0x25 && cd[bank80+0xf8a]==0x26 &&
         cd[bank80+0xf89]==0x27 && cd[bank80+0xf8f]==0x28 &&
         cd[bank80+0xf96]==0x29 && cd[bank80+0xf9a]==0x2a && cd[bank80+0xf9b]==0x2b);
+    steps=0;
+    while(cpu.pc!=0x5318 && steps++<30000) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"selector11 service failed at %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+            abort();
+        }
+        assert(cycles);
+    }
+    assert(cpu.pc==0x5318 && steps<30000);
+    /* The next pointer helper is a separate source boundary. */
     free(cd);
 }
 

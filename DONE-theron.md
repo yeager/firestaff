@@ -15242,3 +15242,12 @@ code and reject corrupted caller frames. The full cold replay remains open.
 The US $590A foreground wrapper now executes the $54DB call and its
 conditional return. The original-media test covers both carry branches
 and rejects corrupted source and caller state.
+
+The selector-11 service now preserves its regional caller and saved item
+pointer through the nested transfer helpers. Original-media tests exercise
+the JP mapped path and the paired foreground wrapper. A live cold replay is
+still required to establish the next boundary.
+
+Explicit native BRAM selection accepts the authenticated empty JP directory
+while retaining structural checks for populated records. The JP empty and
+US populated CLI tests passed on trv2, including malformed-file rejection.
