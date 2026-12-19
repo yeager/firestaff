@@ -12611,6 +12611,108 @@ static TheronV1LoadedEntryResult loaded_record_selected_index_tail(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
+/* Continue the selected record after its display toggle. The saved
+ * descriptor bytes remain on the stack across the delay calls. */
+static bool loaded_selected_delay_parent(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned depth,bool jp)
+{
+    return dir_frame(b,sp,depth,jp ? 0x5131 : 0x50fc) &&
+        dir_frame(b,sp,depth+2u,jp ? 0x5117 : 0x50e5) &&
+        dir_frame(b,sp,depth+4u,jp ? 0x50b0 : 0x5090) &&
+        dir_frame(b,sp,depth+6u,jp ? 0x5075 : 0x5068) &&
+        loaded_loop_record_parent(b,sp,depth+8u,jp);
+}
+static TheronV1LoadedEntryResult loaded_record_selected_delay_tail(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    uint16_t base=jp ? 0x514d : 0x5117;
+    uint8_t code[]={0xad,0xde,0x4f,0xd0,0x04,0x44,0x5f,0x80,0x08,
+        0xa9,0,0x20,0x66,0x4f,0x3a,0xd0,0xfa,0x68,0x8d,0x8e,0x4f,
+        0x68,0x8d,0x8d,0x4f};
+    code[10]=jp ? 0x14 : 0x1a;
+    if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[3]!=0x68 || !loaded_cd_code_matches(b,base,code,sizeof code))
+        return THERON_LOADED_ENTRY_INVALID;
+    unsigned off=(uint16_t)(cpu->pc-base);
+    unsigned saved=off<18u ? 2u : off<22u ? 1u : 0u;
+    if (!loaded_selected_delay_parent(b,cpu->sp,saved,jp))
+        return THERON_LOADED_ENTRY_INVALID;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(off) {
+    case 0: G(R(0x4fde,&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 3: c.pc+=(c.p&2u) ? 2u : 6u; n=(c.p&2u) ? 2 : 4; break;
+    case 5: {
+        uint16_t ret=(uint16_t)(c.pc+1u);
+        G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=jp ? 0x51b3 : 0x517d; n=8; break;
+    }
+    case 7: c.pc=base+17u; n=4; break;
+    case 9: c.a=code[10]; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 11: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=0x4f66; n=7; break;
+    }
+    case 14: --c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 15: c.pc=(uint16_t)((c.p&2u) ? base+17u : base+11u);
+        n=(c.p&2u) ? 2 : 4; break;
+    case 17: case 21: G(dir_pop(b,&c,&c.a)); nz(&c,c.a); ++c.pc; n=4; break;
+    case 18: case 22: G(W(off==18u ? 0x4f8e : 0x4f8d,c.a)); c.pc+=3; n=5; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef W
+#undef R
+#undef G
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+/* Execute the source delay one instruction at a time so IRQ sampling and
+ * the caller's saved registers remain owned by the timed coordinator. */
+static TheronV1LoadedEntryResult loaded_record_selected_delay(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    static const uint8_t code[]={0x48,0xda,0x5a,0xa9,0x03,0x82,0xc2,0x88,
+        0xd0,0xfd,0xca,0xd0,0xf9,0x3a,0xd0,0xf5,0x7a,0xfa,0x68,0x60};
+    if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[3]!=0x68 || !loaded_cd_code_matches(b,0x4f66,code,sizeof code))
+        return THERON_LOADED_ENTRY_INVALID;
+    unsigned off=(uint16_t)(cpu->pc-0x4f66u);
+    unsigned saved=off==0u || off==19u ? 0u : off==1u || off==18u ? 1u :
+        off==2u || off==17u ? 2u : 3u;
+    if (!dir_frame(b,cpu->sp,saved,jp ? 0x515a : 0x5124) ||
+        !loaded_selected_delay_parent(b,cpu->sp,saved+4u,jp))
+        return THERON_LOADED_ENTRY_INVALID;
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    uint8_t lo,hi;
+    switch(off) {
+    case 0: case 1: case 2:
+        G(push(b,&c,off==0u ? c.a : off==1u ? c.x : c.y)); ++c.pc; n=3; break;
+    case 3: c.a=3; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 5: c.x=0; ++c.pc; n=2; break;
+    case 6: c.y=0; ++c.pc; n=2; break;
+    case 7: --c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 10: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 13: --c.a; nz(&c,c.a); ++c.pc; n=2; break;
+    case 8: case 11: case 14:
+        if (c.p&2u) { c.pc+=2; n=2; }
+        else { c.pc=(uint16_t)(0x4f66u+(off==8u ? 7u : off==11u ? 6u : 5u)); n=4; }
+        break;
+    case 16: case 17: case 18:
+        G(dir_pop(b,&c,off==16u ? &c.y : off==17u ? &c.x : &c.a));
+        nz(&c,off==16u ? c.y : off==17u ? c.x : c.a); ++c.pc; n=4; break;
+    case 19: G(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef G
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 /* Resume the selected-record caller after its counter update. */
 static TheronV1LoadedEntryResult loaded_record_selected_return(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
@@ -17425,6 +17527,24 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             loaded_loop_outer(b,cpu->sp,1,jp ? 0x5729 : 0x56af) ||
             loaded_loop_outer(b,cpu->sp,2,jp ? 0x5729 : 0x56af)))
             return loaded_loop_next_list(b,cpu,cycles,jp);
+    }
+    if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
+        bool jp=cpu->pc>=0x514du && cpu->pc<=0x5165u;
+        bool us=cpu->pc>=0x5117u && cpu->pc<=0x512fu;
+        if ((jp || us) &&
+            (dir_frame(b,cpu->sp,2,jp ? 0x5131 : 0x50fc) ||
+             dir_frame(b,cpu->sp,1,jp ? 0x5131 : 0x50fc) ||
+             dir_frame(b,cpu->sp,0,jp ? 0x5131 : 0x50fc)))
+            return loaded_record_selected_delay_tail(b,cpu,cycles,jp);
+        if (cpu->pc>=0x4f66u && cpu->pc<=0x4f79u) {
+            unsigned off=(uint16_t)(cpu->pc-0x4f66u);
+            unsigned saved=off==0u || off==19u ? 0u : off==1u || off==18u ? 1u :
+                off==2u || off==17u ? 2u : 3u;
+            jp=dir_frame(b,cpu->sp,saved,0x515a);
+            us=dir_frame(b,cpu->sp,saved,0x5124);
+            if ((jp || us) && loaded_selected_delay_parent(b,cpu->sp,saved+4u,jp))
+                return loaded_record_selected_delay(b,cpu,cycles,jp);
+        }
     }
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68) {
         bool jp=(cpu->pc==0x5130u || (cpu->pc>=0x5141u && cpu->pc<=0x514cu) ||

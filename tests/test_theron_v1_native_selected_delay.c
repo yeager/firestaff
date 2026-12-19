@@ -1,0 +1,108 @@
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "theron_v1_dungeon_handoff.h"
+#include "theron_v1_native_loaded_entry.h"
+
+static void frame(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
+{
+    ram[0x100u+(uint8_t)(sp+off+1u)]=(uint8_t)v;
+    ram[0x100u+(uint8_t)(sp+off+2u)]=(uint8_t)(v>>8);
+}
+static unsigned step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
+{
+    unsigned n=0;
+    uint16_t pc=c->pc;
+    TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(b,c,&n);
+    if (r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"pc=%04x sp=%02x result=%d\n",pc,c->sp,r);
+    assert(r==THERON_LOADED_ENTRY_STEP);
+    return n;
+}
+static void run(const char *path,const char *md5,bool jp)
+{
+    FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long len=ftell(f); assert(len>0 && !fseek(f,0,SEEK_SET));
+    uint8_t *track=malloc((size_t)len); assert(track);
+    assert(fread(track,1,(size_t)len,f)==(size_t)len); fclose(f);
+    assert(theron_v1_track02_raw_bytes_match_md5(track,(size_t)len,md5));
+    uint8_t *ram=calloc(8192,1),*cd=calloc(262144,1),backup[2048]={0};
+    assert(ram && cd);
+    size_t base=jp ? 0x25f800u : 0x260000u;
+    for (unsigned i=0;i<8192;i++) {
+        size_t user=base+0x4000u+i,raw=user/2048u*2352u+16u+user%2048u;
+        assert(raw<(size_t)len); cd[(0x80u-0x68u)*8192u+i]=track[raw];
+    }
+    TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
+        .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus b;
+    assert(theron_v1_scene_cold_bus_bind(&b,&storage,mpr,false));
+    /* Explicit caller frame with the original code and constructed saved bytes. */
+    TheronV1ColdCpu initial={.pc=jp ? 0x514d : 0x5117,.sp=0xe0,.a=0x42,.x=0x73,.y=0x18,.p=1};
+    ram[0x1e1]=0x34; ram[0x1e2]=0x12;
+    frame(ram,initial.sp,2,jp ? 0x5131 : 0x50fc);
+    frame(ram,initial.sp,4,jp ? 0x5117 : 0x50e5);
+    frame(ram,initial.sp,6,jp ? 0x50b0 : 0x5090);
+    frame(ram,initial.sp,8,jp ? 0x5075 : 0x5068);
+    frame(ram,initial.sp,10,jp ? 0x5971 : 0x58f7);
+    frame(ram,initial.sp,12,jp ? 0x5949 : 0x58cf);
+    frame(ram,initial.sp,16,jp ? 0x575a : 0x56e0);
+    frame(ram,initial.sp,18,0x3a79); frame(ram,initial.sp,20,0x4315);
+    frame(ram,initial.sp,22,0x42bc); frame(ram,initial.sp,24,0x429c); frame(ram,initial.sp,26,0x4d60);
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fde,0));
+    TheronV1ColdCpu c=initial;
+    assert(step(&b,&c)==5 && (c.p&2));
+    assert(step(&b,&c)==2 && c.pc==(jp ? 0x5152 : 0x511c));
+    assert(step(&b,&c)==8 && c.pc==(jp ? 0x51b3 : 0x517d) && c.sp==0xde);
+    assert(ram[0x1df]==(uint8_t)(jp ? 0x53 : 0x1d));
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fde,1));
+    c=initial;
+    assert(step(&b,&c)==5 && !(c.p&2));
+    assert(step(&b,&c)==4 && c.pc==(jp ? 0x5156 : 0x5120));
+    assert(step(&b,&c)==2 && c.a==(jp ? 0x14 : 0x1a));
+    assert(step(&b,&c)==7 && c.pc==0x4f66);
+    uint8_t saved_a=c.a;
+    assert(step(&b,&c)==3); assert(step(&b,&c)==3); assert(step(&b,&c)==3);
+    assert(step(&b,&c)==2 && c.a==3);
+    assert(step(&b,&c)==2 && c.x==0); assert(step(&b,&c)==2 && c.y==0);
+    assert(step(&b,&c)==2 && c.y==255);
+    assert(step(&b,&c)==4 && c.pc==0x4f6d);
+    /* Bound the loop test at authentic instruction boundaries, with explicit CPU state. */
+    c.pc=0x4f70; c.x=1; c.y=0; c.a=1;
+    assert(step(&b,&c)==2 && c.x==0);
+    assert(step(&b,&c)==2 && c.pc==0x4f73);
+    assert(step(&b,&c)==2 && c.a==0);
+    assert(step(&b,&c)==2 && c.pc==0x4f76);
+    assert(step(&b,&c)==4 && c.y==0x18);
+    assert(step(&b,&c)==4 && c.x==0x73);
+    assert(step(&b,&c)==4 && c.a==saved_a);
+    assert(step(&b,&c)==7 && c.pc==(jp ? 0x515b : 0x5125));
+    assert(step(&b,&c)==2 && c.a==(uint8_t)(saved_a-1));
+    assert(step(&b,&c)==4 && c.pc==(jp ? 0x5158 : 0x5122));
+    c.pc=jp ? 0x515b : 0x5125; c.a=1;
+    assert(step(&b,&c)==2 && (c.p&2));
+    assert(step(&b,&c)==2 && c.pc==(jp ? 0x515e : 0x5128));
+    assert(step(&b,&c)==4 && c.a==0x34);
+    assert(step(&b,&c)==5);
+    assert(step(&b,&c)==4 && c.a==0x12);
+    assert(step(&b,&c)==5 && c.pc==(jp ? 0x5166 : 0x5130) && c.sp==initial.sp+2);
+    uint8_t v;
+    assert(theron_v1_scene_cold_bus_read(&b,0x4f8e,&v) && v==0x34);
+    assert(theron_v1_scene_cold_bus_read(&b,0x4f8d,&v) && v==0x12);
+    c=initial; ram[0x1e3]^=1; unsigned n;
+    assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1e3]^=1;
+    cd[(0x80u-0x68u)*8192u+(0x4f66u&0x1fffu)]^=1;
+    c=initial; c.pc=jp ? 0x5158 : 0x5122; c.p=0;
+    assert(step(&b,&c)==7 && c.pc==0x4f66);
+    assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+    free(track);free(ram);free(cd);
+}
+int main(void)
+{
+    const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
+    if (!jp || !us) return 77;
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",true);
+    run(us,"f23601102138f87c33025877767ebf76",false);
+    puts("PASS: original JP/US selected delay branches, register stack and source guards");
+}

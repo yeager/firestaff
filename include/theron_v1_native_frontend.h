@@ -110,8 +110,9 @@ uint16_t theron_v1_native_frontend_vector(const TheronV1NativeFrontend *);
  * when non-null. No bus reads or clock advances are performed. */
 bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *,
     TheronV1NativeSnapshot *);
-/* Copy up to 16 live stack bytes after SP for debugger diagnostics. Only
- * mapped main RAM is read. Failure leaves the output unchanged. */
+enum { THERON_NATIVE_DEBUG_STACK_MAX = 64 };
+/* Copy live stack bytes after SP for debugger diagnostics. Only mapped main
+ * RAM is read. Failure leaves the output unchanged. */
 bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *,
     uint8_t *bytes,size_t count);
 /* Borrow the last complete active raster before display projection.

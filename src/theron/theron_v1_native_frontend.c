@@ -605,13 +605,13 @@ bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,
 bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *s,
     uint8_t *bytes,size_t count)
 {
-    if (!s || !s->bridge || !bytes || !count || count>16u) return false;
+    if (!s || !s->bridge || !bytes || !count || count>THERON_NATIVE_DEBUG_STACK_MAX) return false;
     TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(s->bridge);
     if (!stage) return false;
     TheronV1SceneColdHost *host=&stage->runtime.host;
     if (!host->bound || !host->bus.bound || host->bus.mpr[1]<0xf8u ||
         host->bus.mpr[1]>0xfbu) return false;
-    uint8_t copy[16];
+    uint8_t copy[THERON_NATIVE_DEBUG_STACK_MAX];
     for (size_t i=0;i<count;i++) {
         uint16_t address=(uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u+i));
         if (!theron_v1_scene_cold_bus_read(&host->bus,address,&copy[i])) return false;

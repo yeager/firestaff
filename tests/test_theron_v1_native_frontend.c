@@ -99,13 +99,13 @@ static void check_live_snapshot(const TheronV1NativeFrontend *s,
     assert(snap.phase_valid && snap.cpu_valid && snap.cpu.pc==pc);
     assert(theron_v1_native_frontend_pc(s)==pc);
     assert(theron_v1_native_frontend_master(s)==master);
-    uint8_t bytes[17]; memset(bytes,0xa5,sizeof bytes);
+    uint8_t bytes[THERON_NATIVE_DEBUG_STACK_MAX+1]; memset(bytes,0xa5,sizeof bytes);
     assert(!theron_v1_native_frontend_debug_stack(s,bytes,0));
     assert(!theron_v1_native_frontend_debug_stack(s,bytes,sizeof bytes));
     assert(bytes[0]==0xa5);
-    if (theron_v1_native_frontend_debug_stack(s,bytes,16)) {
+    if (theron_v1_native_frontend_debug_stack(s,bytes,THERON_NATIVE_DEBUG_STACK_MAX)) {
         assert(snap.mpr[1]>=0xf8u && snap.mpr[1]<=0xfbu);
-        for (unsigned i=0;i<16;i++)
+        for (unsigned i=0;i<THERON_NATIVE_DEBUG_STACK_MAX;i++)
             assert(bytes[i]==storage->main_ram[0x100u+(uint8_t)(snap.cpu.sp+1u+i)]);
     }
     assert(theron_v1_native_frontend_master(s)==master);
@@ -1784,7 +1784,7 @@ int main(int argc,char **argv)
             if (result==THERON_FRONTEND_BOUNDARY || result==THERON_FRONTEND_ERROR) {
                 if (diagnostics) {
                     TheronV1NativeSnapshot stopped={0};
-                    uint8_t stack[16];
+                    uint8_t stack[32];
                     if (theron_v1_native_frontend_snapshot(s,&stopped) && stopped.cpu_valid) {
                         fprintf(stderr,"WORLD stopped frame=%u result=%d pc=%04x "
                             "sp=%02x p=%02x mpr3=%02x mpr6=%02x stack=",
