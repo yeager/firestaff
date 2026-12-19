@@ -1984,6 +1984,33 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 return THERON_BOOT_BRIDGE_STEP;
             }
         }
+        /* The reference exit calls a second inline gateway. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[6]==0x6au &&
+            theron_v1_native_game_command_reference_exit_frame(
+                &h->bus,b->startup_far_source.jp)) {
+            bool jp=b->startup_far_source.jp;
+            uint16_t helper=jp?0x453au:0x4540u, restore=jp?0x4578u:0x457eu;
+            uint16_t next=jp?0xcd43u:0xcd56u;
+            bool in_helper=h->cpu.pc>=helper && h->cpu.pc<restore;
+            bool in_exit=(h->cpu.sp==0xf2u && h->cpu.pc>=next && h->cpu.pc<=next+15u) ||
+                (h->cpu.sp==0xf4u && h->cpu.pc==(jp?0xcd3fu:0xcd52u)) ||
+                (h->cpu.sp==0xf2u && h->cpu.pc>=(jp?0xcd8cu:0xcd9fu) &&
+                 h->cpu.pc<=(jp?0xcd9eu:0xcdb1u));
+            if (in_helper || in_exit) {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                bool ok=in_helper ?
+                    theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,jp,&cycles) :
+                    theron_v1_startup_reference_exit_step(&h->bus,&h->cpu,&cycles,jp);
+                if (!ok || !cycles) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
         /* Selected scene draw retains its JSR frame while the inline
          * copy gateway runs. The following draw service is a handoff. */
         if (b->phase==BOOT_LOADED && b->startup_play_far &&
@@ -2578,7 +2605,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && b->startup_play_far && !b->startup_target_far &&
-            h->bus.mpr[6]==0x6au && h->bus.mpr[2]==0x68u && h->cpu.sp==0xf4u &&
+            h->bus.mpr[6]==0x6au && h->bus.mpr[2]==0x68u &&
+            (h->cpu.sp==0xf4u ||
+             (h->cpu.sp==0xf0u &&
+              theron_v1_native_game_command_reference_exit_frame(&h->bus,b->startup_far_source.jp))) &&
             h->cpu.pc>=(b->startup_far_source.jp?0x50afu:0x50b4u) &&
             h->cpu.pc<=(b->startup_far_source.jp?0x50c6u:0x50cbu)) {
             unsigned cycles=0;

@@ -1040,12 +1040,14 @@ static void check(const char *path,const char *md5)
             line.master.elapsed_master==before+66u);
         assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
         host.cpu=(TheronV1ColdCpu){0xc1fc,3,7,9,4,0xf0};
-        ram[0xb4]=3; ram[0xb5]=3; ram[0x40]=2; ram[0x41]=3;
+        /* JP natural motion receipt observed 02/03 -> 01/03 with
+         * staged bytes 01/03. Other CPU fields are test fixtures. */
+        ram[0xb4]=1; ram[0xb5]=3; ram[0x40]=2; ram[0x41]=3;
         assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
             &vector)==THERON_NATIVE_GAME_TIMED_STEP);
         assert(host.cpu.pc==0xc203 && host.cpu.sp==0xf0 && host.cpu.a==3 &&
             host.cpu.x==7 && host.cpu.y==9 && host.cpu.p==4 &&
-            ram[0x40]==3 && ram[0x41]==3 && ram[0x1f0]==9 &&
+            ram[0x40]==1 && ram[0x41]==3 && ram[0x1f0]==9 &&
             ram[0x1ef]==3 && ram[0x1ee]==7 &&
             line.master.elapsed_master==before+153u);
         assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));

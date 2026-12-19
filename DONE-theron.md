@@ -15649,3 +15649,13 @@ without changing the destination suffix. These tests use authentic payload
 data with test-only directory fixtures. The focused startup, input,
 lifecycle and write suites pass. A live progressed save and reload remain
 unverified.
+
+## 2026-12-19 — reference index and natural motion receipts
+
+The selected gateway and neighbor index have original JP/US frame tests.
+Strict replays reach $CDA1/$CDB4 after the index return. The focused
+73 startup, 19 other, two System Card, native direction and tooling tests
+pass. Private original JP traces show one changed TII destination with
+same-frame host and both port reads. The exact guest branch and a
+progressed save remain unproven. The optional observers and verifiers
+retain original source hashes and keep media and traces private.

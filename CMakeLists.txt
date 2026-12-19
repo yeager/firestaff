@@ -75815,6 +75815,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_native_replay_receipt COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_replay_receipt.py")
     set_tests_properties(theron_native_replay_receipt PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_motion_receipt COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_motion_receipt.py")
+    set_tests_properties(theron_motion_receipt PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_motion_input COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_motion_input.py")
+    set_tests_properties(theron_motion_input PROPERTIES LABELS "theron;tooling")
     add_test(NAME theron_v1_scene_live_pose_trace COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_live_pose_trace.py")
     set_tests_properties(theron_v1_scene_live_pose_trace PROPERTIES

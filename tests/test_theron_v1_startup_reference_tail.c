@@ -1,4 +1,6 @@
 #include "theron_v1_startup_cde0.h"
+#include "theron_v1_native_startup_index.h"
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_native_scene_tile_helper.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +85,78 @@ static bool run(const char *path,bool jp)
   cpu.pc=(uint16_t)(raw+1u); cpu.sp=0xf6;
   C(theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp) && n==7 &&
     cpu.pc==0x4578u+(jp?0u:6u) && cpu.sp==0xf8);
+ }
+ /* The nonzero exit's nested inline gateway saves a real trampoline
+  * frame, returns to the inline STA, then evaluates the source branch. */
+ {
+  uint16_t exit_pc=jp?0xcc9au:0xccadu, entry=jp?0xcd3fu:0xcd52u;
+  uint16_t helper=jp?0x453au:0x4540u, next=jp?0xcd43u:0xcd56u;
+  ram[jp?0xefb:0xefc]=1; ram[0xda]=2;
+  cpu=(TheronV1ColdCpu){.pc=exit_pc,.sp=0xf6};
+  unsigned count=0;
+  while(cpu.pc!=entry && count++<8u)
+   C(theron_v1_startup_reference_tail_step(&bus,&cpu,&n,jp) && n);
+  C(cpu.pc==entry && cpu.sp==0xf4);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) &&
+    n==7 && cpu.pc==helper && cpu.sp==0xf2);
+  ram[0x1f5]^=1;
+  C(!theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&n)); ram[0x1f5]^=1;
+  count=0;
+  while(cpu.pc!=next && count++<60u)
+   C(theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&n) && n);
+  C(cpu.pc==next && cpu.sp==0xf2 && cpu.a==0xa0);
+  count=0;
+  while(cpu.pc!=next+73u && count++<12u)
+   C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n);
+  C(cpu.pc==(jp?0xcd8cu:0xcd9fu) && cpu.sp==0xf2 && ram[0xbb]==0xa0);
+  /* Real nonzero branch: nested neighbor, then return to the index JSR.
+   * Keep the outer frame from the preceding gateway intact. */
+  ram[0x3f]=1; ram[0x40]=0x20; ram[0x41]=0x30;
+  uint16_t neighbor=jp?0x50af:0x50b4, start=cpu.pc;
+  uint16_t ret=(uint16_t)(start+12u);
+  unsigned source=2u*8192u+(start&8191u);
+  cd[source]^=1; C(!theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp)); cd[source]^=1;
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==5);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==4);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==4);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==4);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==7 &&
+    cpu.pc==neighbor && cpu.sp==0xf0);
+  C(ram[0x1f1]==(uint8_t)(ret-1u) && ram[0x1f2]==(uint8_t)((ret-1u)>>8));
+  ram[0x1f3]^=1; C(!theron_v1_startup_cde0_neighbor_step(&bus,&cpu,&n,jp)); ram[0x1f3]^=1;
+  unsigned hops=0;
+  while(cpu.pc!=ret && hops++<32u)
+   C(theron_v1_startup_cde0_neighbor_step(&bus,&cpu,&n,jp) && n);
+  C(hops<32u && cpu.pc==ret && cpu.sp==0xf2);
+  C(ram[0x32]==0x21 && ram[0x33]==0x30);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==4);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==4);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==4);
+  C(cpu.pc==(jp?0xcd9eu:0xcdb1u) && cpu.sp==0xf2);
+  /* Execute the real index JSR and retain its nested frame. */
+  uint16_t index=jp?0x5b8du:0x5b8fu, call=cpu.pc;
+  uint8_t expected=(uint8_t)(cpu.x+(unsigned)cpu.a*4u);
+  unsigned callbyte=2u*8192u+(call&8191u);
+  cd[callbyte+1u]^=1;
+  C(!theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp)); cd[callbyte+1u]^=1;
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==7 &&
+    cpu.pc==index && cpu.sp==0xf0u);
+  for(unsigned i=1;i<=13;i++) {
+   unsigned a=0x100u|(uint8_t)(cpu.sp+i); ram[a]^=1;
+   C(!theron_v1_native_startup_index_step(&bus,&cpu,&n,jp)); ram[a]^=1;
+  }
+  for(unsigned i=0;i<10;i++) {
+   unsigned a=index&8191u; cd[a+i]^=1;
+   C(!theron_v1_native_startup_index_step(&bus,&cpu,&n,jp)); cd[a+i]^=1;
+  }
+  unsigned ticks=0,steps=0;
+  while(cpu.pc!=call+3u && steps++<8u) {
+   C(theron_v1_native_startup_index_step(&bus,&cpu,&n,jp)); ticks+=n;
+  }
+  C(steps==8u && ticks==25u && cpu.pc==call+3u && cpu.sp==0xf2u);
+  C(cpu.a==expected && cpu.y==expected);
+
+
  }
  /* Selected reference: real pointer entry, its inline BSR and the
   * sentinel path. The builder owns the non-sentinel nested instructions. */

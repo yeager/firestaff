@@ -3902,3 +3902,11 @@ Continue the callee and its selected return frame. The System Card tests
 cover JP-sized creation and prefix readback with authentic payloads.
 Bind the live game file-manager caller and verify a progressed save and
 reload.
+
+## 2026-12-19 — continue after the selected index return
+
+Strict original replays reach $CDA1/$CDB4 after the neighbor index
+returns. Continue the caller and scene initialization. The natural motion
+receipt establishes same-frame input compatibility for one position copy;
+the exact guest branch, native dungeon play and game-driven save and
+reload still require verification.

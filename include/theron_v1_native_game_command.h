@@ -23,6 +23,9 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *,
  * This remains live while the gateway saves and restores its context. */
 bool theron_v1_native_game_command_reference_gateway_frame(
     TheronV1SceneColdMappedBus *,bool jp);
+/* Frame retained by the reference exit's $CD3F/$CD52 inline gateway. */
+bool theron_v1_native_game_command_reference_exit_frame(
+    TheronV1SceneColdMappedBus *,bool jp);
 /* Reverse the selected-reference $453A/$4540 saved RAM context after
  * the target returns to $4578/$457E. The caller clocks each instruction. */
 bool theron_v1_native_game_command_reference_restore_step(

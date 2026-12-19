@@ -51,6 +51,17 @@ bool theron_v1_native_startup_index_step(TheronV1SceneColdMappedBus *b,
             !rd(b,0x21fbu,&v) || v!=0x69u ||
             !word(b,0x21fcu,jp?0x4204u:0x4207u) ||
             !word(b,0x21feu,0x403fu)) return false;
+    } else if (b->mpr[6]==0x6au && ret==(jp?0xcda0u:0xcdb3u)) {
+        uint16_t call=jp?0xcd9eu:0xcdb1u,base=jp?0x5b8du:0x5b8fu;
+        if (cpu->sp!=0xf0u || !rd(b,call,&v) || v!=0x20u ||
+            !word(b,(uint16_t)(call+1u),base) ||
+            !word(b,0x21f3u,jp?0x4577u:0x457du) ||
+            !word(b,0x21f5u,jp?0xcca9u:0xccbcu) ||
+            !word(b,0x21f7u,jp?0x4577u:0x457du) ||
+            !word(b,0x21f9u,jp?0x4621u:0x4627u) ||
+            !rd(b,0x21fbu,&v) || v!=0x69u ||
+            !word(b,0x21fcu,jp?0x4204u:0x4207u) ||
+            !word(b,0x21feu,0x403fu)) return false;
     } else if (selected) {
         uint16_t call=(uint16_t)(ret-2u),base=jp?0x5b8du:0x5b8fu;
         if (cpu->sp!=0xf0u || !rd(b,call,&v) || v!=0x20u ||

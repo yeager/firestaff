@@ -1,0 +1,86 @@
+--- a/src/pce_fast/huc6280.cpp
++++ b/src/pce_fast/huc6280.cpp
+@@ -22,0 +23,67 @@
++
++
++// Optional, read-only instruction-boundary observations. All RAM reads below
++// require known mappings. This is a targeted observer, not a CPU write census.
++bool TheronObserveBRAMHash(uint32 *out);
++static void TheronObserveMotion(unsigned pc, const uint8 *ram, uint8 sp)
++{
++ static const char *path = getenv("FIRESTAFF_THERON_MOTION_RECEIPT");
++ static FILE *out;
++ static bool failed, pending_move, pending_bram;
++ static unsigned count, bram_return;
++ static uint8 bram_sp;
++ static uint32 before_hash;
++ static uint8 last_command[2][8];
++ static bool have_command[2];
++ if(!path || !*path || failed || count >= 65536 ||
++    HuCPU.MPR[1] != 0xf8 || !ram) return;
++ pc &= 0xffff;
++ bool move_before = pc == 0xc1fc && HuCPU.MPR[6] == 0x6e &&
++                    HuCPU.FastMap[0x6e] &&
++                    !memcmp(HuCPU.FastMap[0x6e]+0x1fc, "\x73\xb4\x20\x40\x20\x02\x00", 7);
++ bool move_after = pc == 0xc203 && HuCPU.MPR[6] == 0x6e &&
++                   pending_move && !HuCPU.in_block_move;
++ bool command = (pc == 0xd334 || pc == 0xd349) && HuCPU.MPR[6] == 0x6d;
++ bool save_begin = pc == 0xe051 && HuCPU.MPR[7] == 0 &&
++                   HuCPU.FastMap[0] && !memcmp(HuCPU.FastMap[0]+0x51,"\x4c\x55\xf9",3);
++ bool save_end = pending_bram && pc == bram_return && sp == (uint8)(bram_sp+2);
++ if(!move_before && !move_after && !command && !save_begin && !save_end) return;
++ if(!out) {
++  out = fopen(path,"wx");
++  if(!out) { failed=true; fputs("THERON_MOTION_RECEIPT open failed\n",stderr); return; }
++  fputs("source=mednafen-1.32.1-pce-fast-motion-receipt-v1\n",out);
++ }
++ if(move_before) pending_move=true;
++ if(move_after) pending_move=false;
++ const char *kind = move_before ? "tii_before" : move_after ? "tii_after" :
++                    command ? (pc == 0xd334 ? "command_read" : "command_write") :
++                    save_begin ? "bram_begin" : "bram_return";
++ uint8 state[8]={ram[0x31],ram[0x3f],ram[0x40],ram[0x41],
++                 ram[0xb4],ram[0xb5],ram[0x228],ram[0x905]};
++ if(command) {
++  unsigned n = pc == 0xd334 ? 0 : 1;
++  if(have_command[n] && !memcmp(last_command[n],state,sizeof(state))) return;
++  memcpy(last_command[n],state,sizeof(state)); have_command[n]=true;
++ }
++ uint32 hash=0; bool has_hash=false;
++ if(save_begin) {
++  has_hash=TheronObserveBRAMHash(&hash);
++  if(has_hash) {
++   bram_sp=sp;
++   bram_return=(ram[0x100|((sp+1)&255)] |
++                (ram[0x100|((sp+2)&255)]<<8)) + 1;
++   bram_return &= 0xffff;
++   pending_bram=true; before_hash=hash;
++  }
++ }
++ if(save_end) { has_hash=TheronObserveBRAMHash(&hash); pending_bram=false; }
++ fprintf(out,"event=%s seq=%u pc=%04x sp=%02x level=%02x direction=%02x x=%02x y=%02x staged_x=%02x staged_y=%02x pad=%02x pending=%02x mpr=",
++         kind,count++,pc,(unsigned)sp,(unsigned)state[0],(unsigned)state[1],
++         (unsigned)state[2],(unsigned)state[3],(unsigned)state[4],(unsigned)state[5],
++         (unsigned)state[6],(unsigned)state[7]);
++ for(unsigned i=0;i<8;i++) fprintf(out,"%02x",(unsigned)HuCPU.MPR[i]);
++ if(has_hash) fprintf(out," bram_fnv=%08x",(unsigned)hash);
++ if(save_end && has_hash) fprintf(out," before_fnv=%08x",(unsigned)before_hash);
++ fputc('\n',out); fflush(out);
++ if(count == 65536) { fputs("truncated=1\n",out); fflush(out); }
++}
+@@ -682,0 +750 @@
++	  TheronObserveMotion(GetRealPC(), HU_Page1, HU_S);
+--- a/src/pce_fast/huc.cpp
++++ b/src/pce_fast/huc.cpp
+@@ -48,0 +49,11 @@
++// Read-only research receipt. Avoid the guest's BRAM enable latch.
++bool TheronObserveBRAMHash(uint32 *out)
++{
++ if(!out || !PCE_IsCD || IsPopulous) return false;
++ uint32 hash = 2166136261U;
++ for(unsigned i=0;i<sizeof(SaveRAM);i++) hash = (hash ^ SaveRAM[i])*16777619U;
++ *out = hash;
++ return true;
++}
++
++

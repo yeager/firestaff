@@ -1681,3 +1681,10 @@ records the normal controller inputs and the limits of the reference evidence.
 The source-bound $CC9A/$CCAD branch now reaches the inline gateway at
 $CD3F/$CD52 in strict original JP/US replays. The gateway callee and its
 selected return frame remain the next live boundary.
+
+The selected $CD3F/$CD52 gateway and neighbor path now reach the index
+routine and return to $CDA1/$CDB4 in strict original JP/US replays.
+The next caller remains open. The [natural motion input receipt](source-lock/theron-natural-motion-input-20261219.md)
+records one changed position transfer with same-frame host and controller
+port observations. The exact guest branch and native gameplay remain
+unverified.
