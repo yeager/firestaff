@@ -4784,3 +4784,9 @@ Physical presentation timing remains unverified.
 F7034 buttons now share the native F7030 border-strip implementation.
 Twelve synthetic button geometries passed on trv2. Original-media
 handoff assertions remain to be run with matching media.
+
+## CSB F31 D0C door-frame regression coverage (2026-12-19)
+
+Original CDATA/CJDATA confirms C728/C736 and the C041 source dimensions.
+The shared viewport test now checks the F31 layer order and transparent
+hole over its source frame. The focused source-lock suite passed on trv2.
