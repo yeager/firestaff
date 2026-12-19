@@ -2183,6 +2183,13 @@ int dm2_v1_dungeon_materialize_g1_map5_text_runtime(
     const DM2_V1_DungeonData *d,
     DM2_V1_G1Map5TextRuntimeReceipt *out);
 
+/* Decode a bounded packed dunTextData string using SKW_QUERY_MESSAGE_TEXT's
+ * three five-bit codes per word and the source 0x1d292c/0x1d282c expansions.
+ * Returns zero for missing, truncated, or unknown text. */
+int dm2_v1_dungeon_decode_text(
+    const DM2_V1_DungeonData *d, uint16_t text_index,
+    char *out_text, size_t out_capacity);
+
 /* Decode only visible, direct map-5 TextMode==0 dunTextData messages using
  * skproject SKWIN/SkWinCore.cpp QUERY_MESSAGE_TEXT.  The input must be the
  * committed map-5 receipt; unknown phrase-bank escapes fail closed per

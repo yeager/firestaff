@@ -1331,6 +1331,248 @@ done:
     return 0;
 }
 
+static int dos_scroll_linebreak(const char *text, int *position,
+                                int max_width, char out_line[200])
+{
+    int pos, width = 0, output = 0, last_space = -1;
+    int output_at_space = 0;
+    if (!text || !position || !out_line || max_width <= 0 || *position < 0)
+        return 0;
+    pos = *position;
+    out_line[0] = '\0';
+    for (;;) {
+        unsigned char ch = (unsigned char)text[pos];
+        if (ch == '\0' || ch == '\n') break;
+        if (ch == ' ') {
+            last_space = pos;
+            output_at_space = output;
+        }
+        if (width + 6 > max_width) {
+            if (last_space >= 0) {
+                *position = last_space + 1;
+                out_line[output_at_space] = '\0';
+                return output_at_space == 0 ? 0 : output_at_space * 6 - 1;
+            }
+            if (output == 0) return 0;
+            *position = pos;
+            return width;
+        }
+        if (width == 0) width = -1;
+        width += 6;
+        out_line[output++] = (char)ch;
+        ++pos;
+        out_line[output] = '\0';
+    }
+    *position = pos;
+    return width;
+}
+
+static int dos_scroll_text_pixels_check(
+    const uint8_t *framebuffer, const uint8_t *font, const uint8_t *palette,
+    const DM2_V1_InterfaceRect *text_rect, int center_x, int first_y,
+    const char *text, int *out_checked, int *out_mismatches)
+{
+    int position = 0, checked = 0, mismatches = 0;
+    if (out_checked) *out_checked = 0;
+    if (out_mismatches) *out_mismatches = 0;
+    if (!framebuffer || !font || !palette || !text_rect || !text ||
+        text_rect->w <= 0 || text_rect->h <= 0) return 0;
+    while (text[position]) {
+        char line[200];
+        int previous_position = position;
+        int width = dos_scroll_linebreak(
+            text, &position, text_rect->w, line);
+        size_t length = strlen(line);
+        int start_x = center_x - width / 2;
+        for (size_t i = 0u; i < length; ++i) {
+            unsigned ch = (unsigned char)line[i];
+            if (ch >= 128u) return 0;
+            for (int row = 0; row < 5; ++row) {
+                uint8_t bits = font[row * 128 + ch];
+                for (int col = 0; col < 5; ++col) {
+                    int px = start_x + (int)i * 6 + col;
+                    int py = first_y - 4 + row;
+                    if (!(bits & (0x10u >> col)) || px < 0 ||
+                        px >= M11_FB_WIDTH || py < 0 ||
+                        py >= M11_FB_HEIGHT) continue;
+                    ++checked;
+                    if (framebuffer[(size_t)py * M11_FB_WIDTH +
+                                    (size_t)px] != palette[0])
+                        ++mismatches;
+                }
+            }
+        }
+        first_y += 7;
+        if (text[position] == '\n') ++position;
+        else if (!text[position]) break;
+        if (position == previous_position) return 0;
+    }
+    if (out_checked) *out_checked = checked;
+    if (out_mismatches) *out_mismatches = mismatches;
+    return checked != 0 && mismatches == 0;
+}
+
+static int dos_inventory_scroll_survey_check(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile,
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer,
+    uint32_t expected_scroll, uint32_t restore_hand)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *runtime_loader = NULL;
+    DM2_V1_RuntimeScrollSurveySource source;
+    DM2_V1_GdatRaw4BlitPlacement eye;
+    DM2_V1_InterfaceRect text_anchor, text_rect;
+    DM2_V1_InterfaceRect text_anchor_rect;
+    DM2_V1_BootExpandedRectReceipt text_rect_raw4;
+    DM2_V1_InterfacePalette palette;
+    DM2_ImageFormat eye_format = DM2_IMG_FMT_UNKNOWN;
+    const uint8_t *font = NULL;
+    uint8_t *eye_pixels = NULL;
+    uint32_t font_hash = 0u;
+    int eye_width = 0, eye_height = 0, pressed = 0, ok = 0;
+    int checked = 0, mismatches = 0;
+    int first_y, line_count = 0;
+    int scanned = 0, resolvable = 0;
+    int phase = 0;
+    int16_t eye_x, eye_y;
+    uint16_t selected = 0u;
+
+    memset(&source, 0, sizeof(source));
+    memset(&eye, 0, sizeof(eye));
+    memset(&text_anchor, 0, sizeof(text_anchor));
+    memset(&text_rect, 0, sizeof(text_rect));
+    memset(&text_anchor_rect, 0, sizeof(text_anchor_rect));
+    memset(&text_rect_raw4, 0, sizeof(text_rect_raw4));
+    if (!view || !profile || !loader || !framebuffer) goto done;
+    if (!dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &runtime_loader) || !dungeon || !pools ||
+        runtime_loader != loader || pools->pools[2].record_count <= 0) {
+        fputs("DM2 scroll setup failed: no live record/dungeon context\n",
+              stderr);
+        goto done;
+    }
+    if (!dm2_v1_boot_interface_font_table(profile, &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_interface_palette(profile, &palette)) {
+        fputs("DM2 scroll setup failed: DOS font or palette unavailable\n",
+              stderr);
+        goto done;
+    }
+    if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 0x230u, 1, 1, &text_anchor_rect) ||
+        !dm2_v1_boot_query_expanded_rect_receipt(
+            profile, 0x1eeu, &text_rect_raw4) || !text_rect_raw4.valid) {
+        fputs("DM2 scroll setup failed: RAW4 scroll text rect unavailable\n",
+              stderr);
+        goto done;
+    }
+    text_anchor.x = text_anchor_rect.x;
+    text_anchor.y = text_anchor_rect.y;
+    text_rect = text_rect_raw4.rect;
+    phase = 1;
+    eye_pixels = dm2_v1_asset_load_image_field(
+        loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x21,
+        &eye_width, &eye_height, &eye_format);
+    if (!eye_pixels ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, 0x222u, eye_width, eye_height, &eye)) goto done;
+    if (eye_width <= 0 || eye_height <= 0 ||
+        eye_format == DM2_IMG_FMT_UNKNOWN) goto done;
+    phase = 2;
+    dm2_v1_asset_free_pixels(eye_pixels);
+    eye_pixels = NULL;
+    eye_x = (int16_t)(eye.destination.x + 1);
+    eye_y = (int16_t)(eye.destination.y + 1);
+
+    if (expected_scroll != 0u && expected_scroll != 0xffffu) {
+        if (dm2_v1_record_handle_pool((int16_t)expected_scroll) != 2 ||
+            dm2_v1_runtime_set_leader_hand_object(expected_scroll) != 0 ||
+            !dm2_v1_runtime_get_leader_hand_scroll_survey_source(&source))
+            goto done;
+        selected = (uint16_t)expected_scroll;
+    } else {
+        phase = 3;
+        for (int index = 0; index < pools->pools[2].record_count; ++index) {
+            uint16_t handle = (uint16_t)(0x0800u | (uint16_t)index);
+            int set_result;
+            if (!dm2_v1_record_pool_address(pools, (int16_t)handle)) continue;
+            set_result = dm2_v1_runtime_set_leader_hand_object(handle);
+            if (set_result != 0) continue;
+            ++scanned;
+            memset(&source, 0, sizeof(source));
+            if (dm2_v1_runtime_get_leader_hand_scroll_survey_source(&source)) {
+                ++resolvable;
+                selected = handle;
+                break;
+            }
+        }
+    }
+    if (selected == 0u || !source.valid || source.source_record != selected ||
+        (source.text_source > 1u) || source.text[0] == '\0') goto done;
+    phase = 4;
+
+    if (M11_GameView_HandlePointerButton(
+            view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW || !view->dm2State.inventoryEyeHeld)
+        goto done;
+    pressed = 1;
+    memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    phase = 5;
+    if (dm2_v1_runtime_get_leader_hand_object() != selected) goto done;
+
+    for (size_t i = 0u; source.text[i]; ++i)
+        if (source.text[i] == '\n') ++line_count;
+    if (source.text[strlen(source.text) - 1u] != '\n') ++line_count;
+    else if (strlen(source.text) > 1u &&
+             source.text[strlen(source.text) - 2u] == '\n') --line_count;
+    if (line_count <= 0 || text_anchor.x < 0 || text_anchor.y < 0 ||
+        text_anchor.x >= M11_FB_WIDTH || text_anchor.y >= M11_FB_HEIGHT ||
+        text_rect.w <= 0 || text_rect.h <= 0) {
+        fprintf(stderr,
+                "DM2 scroll geometry invalid: lines=%d anchor=%d,%d rect=%dx%d text=%zu\n",
+                line_count, text_anchor.x, text_anchor.y,
+                text_rect.w, text_rect.h, strlen(source.text));
+        goto done;
+    }
+    first_y = text_anchor.y - (((7 * line_count - 1 - 1) >> 1) - 6);
+    if (!dos_scroll_text_pixels_check(
+            framebuffer, font, palette.palette16, &text_rect,
+            text_anchor.x, first_y, source.text, &checked, &mismatches)) {
+        fprintf(stderr,
+                "DM2 scroll survey text pixels failed: record=%04x source=%u index=%u lines=%d checked=%d mismatches=%d\n",
+                selected, source.text_source, source.text_index, line_count,
+                checked, mismatches);
+        goto done;
+    }
+    phase = 6;
+    if (M11_GameView_HandlePointerButtonRelease(
+            view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW || view->dm2State.inventoryEyeHeld)
+        goto done;
+    pressed = 0;
+    ok = 1;
+    printf("PASS: authentic DM2 DOS DB7 scroll %04x text source %u index %u drew %d source-font pixels\n",
+           selected, source.text_source, source.text_index, checked);
+
+done:
+    if (!ok)
+        fprintf(stderr,
+                "DM2 scroll diagnostic: phase=%d pool2=%d scanned=%d resolved=%d selected=%04x valid=%u text-source=%u index=%u msglen=%zu pressed=%d\n",
+                phase,
+                pools ? pools->pools[2].record_count : -1, scanned,
+                resolvable, selected, source.valid, source.text_source,
+                source.text_index, strlen(source.text), pressed);
+    dm2_v1_asset_free_pixels(eye_pixels);
+    if (pressed)
+        (void)M11_GameView_HandlePointerButtonRelease(
+            view, eye_x, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if (restore_hand <= 0xffffu)
+        (void)dm2_v1_runtime_set_leader_hand_object(restore_hand);
+    return ok;
+}
+
 static int dos_inventory_item_click_roundtrip(
     M11_GameViewState *view, DM2_V1_BootProfile *profile,
     uint8_t *framebuffer)
@@ -1350,6 +1592,13 @@ static int dos_inventory_item_click_roundtrip(
     champion = dm2_v1_runtime_get_inventory_eye_champion_index();
     if (champion < 0 || champion >= 4) {
         fputs("DM2 DOS CHARSHEET shortcut did not select source inventory owner\n",
+              stderr);
+        return 0;
+    }
+    held_before = dm2_v1_runtime_get_leader_hand_object();
+    if (!dos_inventory_scroll_survey_check(
+            view, profile, loader, framebuffer, 0u, held_before)) {
+        fputs("DM2 DOS authentic DB7 scroll survey did not render source text\n",
               stderr);
         return 0;
     }
@@ -1432,8 +1681,15 @@ static int dos_inventory_item_click_roundtrip(
                 return 0;
             }
         }
-        if (!dos_inventory_item_survey_check(
-                view, profile, loader, framebuffer, item)) {
+        if (dm2_v1_record_handle_pool((int16_t)item) == 2) {
+            if (!dos_inventory_scroll_survey_check(
+                    view, profile, loader, framebuffer, item, held_before)) {
+                fputs("DM2 DOS held scroll did not match source text pixels\n",
+                      stderr);
+                return 0;
+            }
+        } else if (!dos_inventory_item_survey_check(
+                       view, profile, loader, framebuffer, item)) {
             fputs("DM2 DOS item survey did not match source text or preserve the held record\n",
                   stderr);
             return 0;

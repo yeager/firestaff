@@ -33,9 +33,10 @@ press/release, pixel checks for GDAT frame `0x19`, name and weight, and item
 ownership roundtrip, alongside the existing new-game/resume checks. Direct
 GDAT text and SKProject helper tests also pass. This verifies the named-item
 name, weight and selected animation frame on the tested save, not every
-rendered item frame or the full survey. Champion-name bones, container
-contents, scroll text and item stat bars remain open; French DOS and other
-platform routes also remain unverified. References:
+rendered item frame or the full survey. Champion-name bones and container
+contents remain open. The narrower DOS-English scroll-text and item-stat-bar
+paths are documented below; French DOS and other platform routes remain
+unverified. References:
 SKWINDOS/dm2bya.cpp:1995-2058 SKW_24a5_1532 and
 SKWINDOS/dm2byf.cpp:716-810 SKW_DRAW_ITEM_SURVEY,
 SKWINDOS/dm2byb.cpp:948-965
@@ -4414,6 +4415,15 @@ minion’s source 5x5 position. Retail comparison during movement remains open.
 Scout-map clicks now use the last rendered destination marker state for
 vertical redirects. Original-media interaction verification remains open.
 
+2026-12-18 DB7 scroll survey follow-up: the DOS-English production eye path
+now resolves the held DB7 record's W2 text selector, decodes dungeon phrase
+text or loads GDAT scroll text, and draws both source scroll images plus
+wrapped, vertically centered source-font lines. The authentic real-media
+test found a runtime DB7 record and verified source-font pixels after
+opening the eye. A coordinate mismatch in the first attempt was fixed by
+matching SKProject's 1x1 QUERY_BLIT_RECT anchor for rect 0x230; rect 0x1ee
+still uses its expanded RAW4 text width. Runtime FORMAT_SKSTR substitutions,
+unverified GDAT-text mode, localized text and non-DOS variants remain open.
 2026-12-18 DM2 DOS item survey follow-up: the live eye-held query now resolves
 charge bars for chargeable DB5/6/10 items and class stat bars for DB5/6/8 from
 their source DB fields. The real-media survey test requires the supplied held
