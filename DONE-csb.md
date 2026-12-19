@@ -14,6 +14,10 @@ linked there. The original-media handoff test skipped without media.
 
 Local UTILJ disassembly confirms F7196 assigns G7070 to the file-list
 title and F7082 passes that title to F7070 at the source coordinates.
+A small local raster probe used verified UTILJ resources, a compatible
+font ROM and an original CMP portrait with a constructed handoff. It
+produced raster FNV-1a `af799af5`. Full application startup and comparison
+with an original screen capture remain unverified.
 
 ## CSB Atari door-button palette (2026-12-19)
 
