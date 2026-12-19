@@ -2589,6 +2589,11 @@ int nexus_v1_dgn_bind_structure2_animated_floor_sources(
 int nexus_v1_item_ibs_parse_verified(const uint8_t *data, int size,
                                      int source_hash_verified,
                                      Nexus_V1_ItemIbsBank *out_bank);
+/* Composite the retail Start-pause sprite into an indexed native frame.
+ * The palette is updated only when all sprite colours can be represented
+ * without changing any existing frame pixel's colour. */
+int nexus_v1_pause_composite_indexed(const Nexus_V1_ItemIbsBank *bank,
+    uint8_t *frame, int width, int height, uint8_t rgb8[256][3]);
 /* Binds direct Structure1Fa item IDs to their authenticated ITEM.IBS regular
  * image/palette pair and the owning DGN mesh command.  It never substitutes a
  * special floor image with an inventory icon. */

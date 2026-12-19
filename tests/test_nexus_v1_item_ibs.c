@@ -1,4 +1,5 @@
 #include "nexus_v1_item_ibs.h"
+#include "nexus_v1_dungeon.h"
 #include "asset_find_by_hash.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,6 +46,57 @@ static int test_synthetic(void) {
     return 0;
 }
 
+static int test_retail_pause(const uint8_t *data, int size) {
+    Nexus_V1_ItemIbsBank *bank = calloc(1, sizeof(*bank));
+    uint8_t frame[320 * 224], palette[256][3], before[256][3];
+    int i, x, y, ok = 0;
+    if (!bank) return 1;
+    if (nexus_v1_item_ibs_parse_verified(data, size, 1, bank) != 0 ||
+        bank->floor_images[4].image_offset != 0x1458U ||
+        memcmp(bank->floor_images[4].packed_4bpp_texels, data + 0xbc58, 612) != 0)
+        goto done;
+    for (i = 0; i < 256; ++i) {
+        palette[i][0] = (uint8_t)i;
+        palette[i][1] = palette[i][2] = 1;
+    }
+    memcpy(before, palette, sizeof(before));
+    for (i = 0; i < (int)sizeof(frame); ++i) frame[i] = (uint8_t)i;
+    if (nexus_v1_pause_composite_indexed(bank, frame, 320, 224, palette) ||
+        memcmp(before, palette, sizeof(before)) != 0)
+        goto done;
+    for (i = 0; i < (int)sizeof(frame); ++i)
+        if (frame[i] != (uint8_t)i) goto done;
+    memset(frame, 0, sizeof(frame));
+    if (!nexus_v1_pause_composite_indexed(bank, frame, 320, 224, palette))
+        goto done;
+    for (y = 0; y < 224; ++y) {
+        for (x = 0; x < 320; ++x) {
+            uint8_t nibble = 0;
+            if (x >= 124 && x < 196 && y >= 96 && y < 113) {
+                int pixel = (y - 96) * 72 + x - 124;
+                uint8_t packed = data[0xbc58 + pixel / 2];
+                nibble = (pixel & 1) ? packed & 15 : packed >> 4;
+            }
+            if (!nibble) {
+                if (frame[y * 320 + x] != 0) goto done;
+            } else {
+                uint16_t value = (uint16_t)((data[0xbc38 + 2 * nibble] << 8) |
+                                            data[0xbc39 + 2 * nibble]);
+                const uint8_t *rgb = palette[frame[y * 320 + x]];
+                if (rgb[0] != ((value & 31) << 3) ||
+                    rgb[1] != (((value >> 5) & 31) << 3) ||
+                    rgb[2] != (((value >> 10) & 31) << 3))
+                    goto done;
+            }
+        }
+    }
+    ok = 1;
+done:
+    free(bank);
+    printf("  %s retail pause sprite\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 static int test_real_decode(void) {
     const char *data_dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
     const char *home = getenv("HOME");
@@ -81,6 +133,11 @@ static int test_real_decode(void) {
 
     if (size != 100352) {
         printf("  FAIL unexpected file size %d (expected 100352)\n", size);
+        free(data);
+        return 1;
+    }
+
+    if (test_retail_pause(data, size)) {
         free(data);
         return 1;
     }

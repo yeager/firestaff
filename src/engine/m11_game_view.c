@@ -51927,8 +51927,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         return M11_GAME_INPUT_IGNORED;
     }
 
-    /* Ymir evidence shows the retail Nexus Start button entering PAUSE; the
-     * retail resume input is unverified. Space is Firestaff's host ACTION key;
+    /* Ymir verifies Start toggles retail PAUSE. Space is Firestaff's host ACTION key;
      * handle it before the generic pause guard so the same key can resume the
      * host session. In hand-pointer mode an unpaused action selects the pad.
      * Keep pause independent from focus loss and timer pausing. */
@@ -100204,11 +100203,22 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                  * this framebuffer remains source pixels or no-draw. */
             }
         } else if (state->nexusEngine) {
+            int rendered;
             directDraw = 1;
-            if (!m11_draw_nexus_dgn_host_plan(state,
-                                               framebuffer,
-                                               framebufferWidth,
-                                               framebufferHeight) &&
+            rendered = m11_draw_nexus_dgn_host_plan(state, framebuffer,
+                                                     framebufferWidth,
+                                                     framebufferHeight);
+            if (rendered &&
+                (state->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) &&
+                state->nexusEngine->item_ibs_runtime_source.source_bound) {
+                uint8_t rgb8[256][3];
+                if (M11_Render_CopyIndexedPaletteRgb8(rgb8) &&
+                    nexus_v1_pause_composite_indexed(
+                        &state->nexusEngine->item_ibs_bank, framebuffer,
+                        framebufferWidth, framebufferHeight, rgb8))
+                    (void)M11_Render_SetIndexedPaletteRgb8(rgb8);
+            }
+            if (!rendered &&
                 !state->nexusState.startup_suppress_fallback_visuals) {
                 /* A blocked Saturn material route must remain a no-draw
                  * result. Human-readable diagnostics live in receipts/logs,
