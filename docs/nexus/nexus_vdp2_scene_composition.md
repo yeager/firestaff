@@ -232,3 +232,13 @@ matches and seven direct-color matches. Structure3 face ownership matches
 Run `ctest -R nexus_cold_game_vdp1_sources` with
 `FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR` pointing to the replay's `dumps` directory
 and `FIRESTAFF_NEXUS_DATA_DIR` pointing to the authentic extracted corpus.
+
+The cold-boot replay also reconstructs the VDP1 framebuffer using the
+captured command chain and retail image/palette bytes. All 71,680 RGB555
+pixels and opacity bits match the captured framebuffer. The source-bound
+primitive adapter additionally matches 108 eligible face draws. The replay
+uses captured command geometry and does not establish native command
+generation or complete source ownership. Run
+`ctest -R nexus_v1_cold_game_vdp1_replay` with
+`FIRESTAFF_NEXUS_COLD_GAME_DISPLAY_DIR` pointing to the replay's dump
+directory and `FIRESTAFF_NEXUS_DATA_DIR` pointing to the authentic corpus.

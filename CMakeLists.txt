@@ -48391,6 +48391,23 @@ set_tests_properties(nexus_v1_vdp1_frame1605_dgn_stepper_real PROPERTIES
     SKIP_RETURN_CODE 77
     LABELS "nexus;saturn;vdp1;ymir;frame1605;dgn;real-data;capture-only;skip-safe")
 
+add_executable(test_nexus_v1_cold_game_vdp1_replay
+    tests/test_nexus_v1_vdp1_frame1605_dgn_stepper_real.c
+    src/nexus/nexus_v1_vdp1_ymir_stepper_capture.c
+    src/shared/firestaff_x68k_media_classify.c
+    src/shared/firestaff_x68k_media_receipt.c)
+target_compile_definitions(test_nexus_v1_cold_game_vdp1_replay PRIVATE NEXUS_COLD_GAME_PROFILE)
+target_include_directories(test_nexus_v1_cold_game_vdp1_replay PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_cold_game_vdp1_replay PRIVATE firestaff_nexus)
+if(NOT MSVC)
+    target_compile_options(test_nexus_v1_cold_game_vdp1_replay PRIVATE
+        -std=c99 -Wall -Wextra -pedantic -O2)
+endif()
+add_test(NAME nexus_v1_cold_game_vdp1_replay COMMAND test_nexus_v1_cold_game_vdp1_replay)
+set_tests_properties(nexus_v1_cold_game_vdp1_replay PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;saturn;vdp1;ymir;real-data;capture-only;skip-safe")
+
 add_executable(test_nexus_v1_title_mapd_tibg_admission
     tests/test_nexus_v1_title_mapd_tibg_admission.c)
 target_sources(test_nexus_v1_title_mapd_tibg_admission PRIVATE
