@@ -4745,10 +4745,11 @@ The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
 
 The live ordinary-item gate now follows SKProject
 `SKULLWIN/c_gui_vp.cpp:3943-4002` for source cells 0 and 3. The original DOS
-New Game test proves one grounded block and one floating admission at
-test-selected same-square poses; see DONE-dm2.md. It does not prove natural
-navigation, saved games, every AI flag/5x5 position, front-square creature
-overlap, creature-associated item zones, or non-DOS editions. The runtime
+New Game test proves one grounded block and one floating admission from
+test-selected same-square and adjacent-floor poses; see DONE-dm2.md. It does
+not prove natural navigation, saved games, every AI flag/5x5 position,
+other front-square creature overlaps, creature-associated item zones, or
+non-DOS editions. The runtime
 query mutates the source CAII timer word through 5x5-position lookup, so
 render order and repeated-frame postconditions also need coverage.
 

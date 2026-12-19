@@ -1916,6 +1916,13 @@ AI W10 `0x6606` includes the floating bit. Its earlier map-9 same-square
 pickup and hand/chain postconditions still pass. The DOS, French DOS and
 Macintosh floor pickup fixtures and DOS large-pile fixture also pass.
 
+Both sites also have passable adjacent floor poses that put the item in
+source cell 3 with an admitted record direction. From map 7 `(14,10)` facing
+south, the test finds a draw trace for `0x2402` but no click target on its
+square. From map 26 `(2,7)` facing east, it finds a draw trace and an opaque
+click target for `0x1495`. This extends the two creature cases across the
+front-square projection without proving arbitrary front-square overlaps.
+
 This verifies two test-selected original DOS poses and the cited source
 rule. It does not establish natural traversal, every AI exception or
 platform, or complete viewport interaction parity.
