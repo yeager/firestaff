@@ -33,7 +33,13 @@ static int apply_probe(int argc, char **argv)
     memcpy(composer.actions, bytes + 1, 4);
     mana = (int32_t)strtol(argv[8], NULL, 10);
     attributes = (uint32_t)strtoul(argv[9], NULL, 10);
-    if (strcmp(argv[1], "--undo") == 0) {
+    if (strcmp(argv[1], "--select") == 0) {
+        result = nexus_v1_magic_composer_select(&composer,
+            (unsigned)strtoul(argv[4], NULL, 10), dm, (size_t)size,
+            (uint16_t)strtoul(argv[5], NULL, 10),
+            (uint16_t)strtoul(argv[6], NULL, 10), atoi(argv[7]), &mana,
+            &attributes, &cost);
+    } else if (strcmp(argv[1], "--undo") == 0) {
         result = nexus_v1_magic_composer_undo(&composer, dm, (size_t)size,
             (uint16_t)strtoul(argv[5], NULL, 10),
             (uint16_t)strtoul(argv[6], NULL, 10), atoi(argv[7]), &mana,
@@ -66,22 +72,7 @@ int main(int argc, char **argv)
         printf("%d %u\n", result, selection);
         return 0;
     }
-    if (argc > 1 && (strcmp(argv[1], "--apply") == 0 || strcmp(argv[1], "--undo") == 0)) return apply_probe(argc, argv);
-    if (argc == 3 && strcmp(argv[1], "--clear") == 0) {
-        if (strlen(argv[2]) != 10) return 2;
-        for (size_t i = 0; i < sizeof(bytes); ++i) {
-            unsigned value;
-            if (sscanf(argv[2] + i * 2, "%2x", &value) != 1) return 2;
-            bytes[i] = (unsigned char)value;
-        }
-        composer.cursor = bytes[0];
-        memcpy(composer.actions, bytes + 1, 4);
-        result = nexus_v1_magic_composer_clear(&composer);
-        printf("%d %02x", result, composer.cursor);
-        for (size_t i = 0; i < 4; ++i) printf("%02x", composer.actions[i]);
-        putchar('\n');
-        return 0;
-    }
+    if (argc > 1 && (strcmp(argv[1], "--apply") == 0 || strcmp(argv[1], "--undo") == 0 || strcmp(argv[1], "--select") == 0)) return apply_probe(argc, argv);
     if (argc != 4 || strlen(argv[1]) != 10) return 2;
     for (size_t i = 0; i < sizeof(bytes); ++i) {
         unsigned value;

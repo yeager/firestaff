@@ -131,3 +131,24 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_clear(
     composer->cursor = 0;
     return NEXUS_MAGIC_COMPOSER_CLEARED;
 }
+
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_select(
+    Nexus_V1_MagicComposer *composer, unsigned selection,
+    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
+    uint16_t row_condition, int resource_bypass, int32_t *mana,
+    uint32_t *attributes, int32_t *cost)
+{
+    Nexus_V1_MagicComposerResult result;
+    if (!composer || !dm || dm_size < 0x36afcu || !mana || !attributes ||
+        !cost || selection > 7)
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    if (selection < 6)
+        return nexus_v1_magic_composer_apply(composer, selection, dm, dm_size,
+            mode_flags, row_condition, resource_bypass, mana, attributes, cost);
+    if (selection == 7)
+        return nexus_v1_magic_composer_undo(composer, dm, dm_size, mode_flags,
+            row_condition, resource_bypass, mana, attributes, cost);
+    result = nexus_v1_magic_composer_clear(composer);
+    if (result == NEXUS_MAGIC_COMPOSER_CLEARED) *cost = 0;
+    return result;
+}

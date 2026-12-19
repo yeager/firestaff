@@ -31,10 +31,10 @@ def main():
         return 77
     checked(Path(dm), "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124")
 
-    def apply(state, operation):
+    def apply(state, operation, selection=0):
         row, mana, flags, condition, mode = state
         output = subprocess.check_output(
-            [sys.argv[1], operation, dm, row, "0", str(mode), str(condition),
+            [sys.argv[1], operation, dm, row, str(selection), str(mode), str(condition),
              "0", str(mana), str(flags)], text=True).split()
         result, row, mana, flags, cost = output
         return int(result), (row, int(mana), int(flags), condition, mode), int(cost)
@@ -71,7 +71,7 @@ def main():
             result, state, _ = apply(state, "--apply")
             if result not in (1, 2):
                 raise SystemExit("Append failed")
-        result, state, _ = apply(state, "--undo")
+        result, state, _ = apply(state, "--select", 7)
         if result != 3 or state[:2] != actual or state[1] != int(refunds[0]["value"], 16):
             raise SystemExit(f"Undo differs from Ymir: {name}")
         if int(clears[0]["address"], 16) != 0x06000000 + base + 0x3e + min(count - 1, 3):

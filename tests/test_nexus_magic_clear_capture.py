@@ -60,9 +60,10 @@ def main():
             if int(out[0]) not in (1, 2):
                 raise SystemExit("Append failed")
             row, mana, flags = out[1], int(out[2]), int(out[3])
-        result, cleared = subprocess.check_output(
-            [sys.argv[1], "--clear", row], text=True).split()
-        if result != "4" or cleared != actual or mana != actual_mana:
+        result, cleared, remaining, _, cost = subprocess.check_output(
+            [sys.argv[1], "--select", dm, row, "6", str(mode), str(condition),
+             "0", str(mana), str(flags)], text=True).split()
+        if result != "4" or cleared != actual or int(remaining) != actual_mana or cost != "0":
             raise SystemExit(f"Clear differs from Ymir: {count}")
     print("PASS: clearing one, two and four entries matches Ymir without a refund")
     return 0

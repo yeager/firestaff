@@ -60,4 +60,12 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_undo(
 Nexus_V1_MagicComposerResult nexus_v1_magic_composer_clear(
     Nexus_V1_MagicComposer *composer);
 
+/* Dispatch an observed ring selection. Empty-state Left has a separate
+ * restore route and is reported as EMPTY for the caller to handle. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_select(
+    Nexus_V1_MagicComposer *composer, unsigned selection,
+    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
+    uint16_t row_condition, int resource_bypass, int32_t *mana,
+    uint32_t *attributes, int32_t *cost);
+
 #endif

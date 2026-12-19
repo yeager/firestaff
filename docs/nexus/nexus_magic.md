@@ -78,5 +78,10 @@ empty-composer route remains caller-owned. Set
 `FIRESTAFF_NEXUS_MAGIC_CLEAR_EVIDENCE` to the clear capture directory and
 run `nexus_magic_clear_capture` with the retail DM.BIN variable above.
 
+The source-bound `nexus_v1_magic_composer_select` dispatches the six
+entries, occupied-buffer clear and undo from the observed ring indices.
+Empty-buffer Left requires a separate restore route and is reported to the
+caller. The helper does not publish the menu or dispatch a spell.
+
 Keep the diagnostic source-study file out of gameplay. Do not substitute DM1
 tables or synthetic item/spell data for missing retail joins.
