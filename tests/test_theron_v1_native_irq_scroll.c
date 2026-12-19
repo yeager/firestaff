@@ -1391,6 +1391,48 @@ static void check_selector11(FILE *f)
     free(cd);
 }
 
+/* Run the US single-byte terminator scan from the authentic mapped caller.
+ * The controlled data exercises a nonempty scan without changing source. */
+static void check_post11_us(FILE *f)
+{
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned bank80=(0x80-0x68)*8192;
+    static const struct { unsigned addr,len; } ranges[]={
+        {0x51d2,39},{0x507e,7},{0x4297,12},{0x466e,6}
+    };
+    for(unsigned j=0;j<sizeof ranges/sizeof ranges[0];j++) {
+        unsigned u=0x260000u+ranges[j].addr;
+        for(unsigned i=0;i<ranges[j].len;i++,u++) {
+            assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+            assert(fread(cd+bank80+ranges[j].addr-0x4000+i,1,1,f)==1);
+        }
+    }
+    const uint8_t stack[]={0xee,0x58,0xcf,0x58,0x79,0xec,0xe0,0x56,
+        0x79,0x3a,0x70,0x46,0xbc,0x42,0x9c,0x42,0x60,0x80};
+    memcpy(ram+0x1ee,stack,sizeof stack);
+    cd[bank80+0xf91]=1;
+    cd[bank80+0xf9a]=0; cd[bank80+0xf9b]=0x70;
+    cd[bank80+0xfd9]=0; cd[bank80+0xfda]=0;
+    cd[0x1001]=0;
+    uint8_t ports[4]={0};
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,selector11_vdc_read,selector11_vdc_write,ports};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x68,0x69,0x6a,0x6b,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1ColdCpu cpu={.pc=0x51d2,.sp=0xed};
+    unsigned cycles=0,steps=0;
+    while(cpu.pc!=0x58ef && steps++<100) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"US scan failed %04x sp=%02x step=%u\n",pc,cpu.sp,steps);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+    }
+    assert(cpu.pc==0x58ef && ram[0]==2 && ram[1]==0x70 && cpu.sp==0xef);
+    free(cd);
+}
+
 static void check_track_identity(const char *path,const char *md5)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -1413,6 +1455,7 @@ static void check(const char *path,unsigned sector)
     check_stage_3561(f,sector==0x4d0);
     check_stage_3530_3545_3558(f,sector==0x4d0);
     if (sector==0x4d0) check_selector11(f);
+    if (sector==0x4d1) check_post11_us(f);
     check_sprite(f,sector);
     check_alt(f,sector);
     check_palette(f,sector);
