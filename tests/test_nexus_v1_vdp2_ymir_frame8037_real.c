@@ -297,7 +297,7 @@ int main(int argc, char **argv)
             if (vram.data[(pixel / FRAME_WIDTH) * 512U + pixel % FRAME_WIDTH]) break;
         if (pixel == FRAME_PIXELS) { free(words); free(scene); goto done; }
         {
-            unsigned index;
+            unsigned index, priority_index;
             uint8_t nbg = vram.data[(pixel / FRAME_WIDTH) * 512U + pixel % FRAME_WIDTH];
             uint16_t bitmap = (uint16_t)((cram.data[nbg * 2U] << 8U) | cram.data[nbg * 2U + 1U]);
             uint16_t sprite = (uint16_t)((cram.data[2] << 8U) | cram.data[3]);
@@ -308,6 +308,23 @@ int main(int argc, char **argv)
                 if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
                     scene->rgba[pixel] != expected_sprite_over_bitmap(sprite, bitmap, ratio)) {
                     fprintf(stderr, "sprite bitmap blend mismatch for ratio %u\n", index);
+                    free(words); free(scene); goto done;
+                }
+            }
+            for (priority_index = 0; priority_index < 8; ++priority_index) {
+                size_t offset = 0xf0U + 2U * (priority_index / 2U);
+                unsigned byte = priority_index % 2U ? 0U : 1U;
+                unsigned priority = registers.data[offset + byte] & 7U;
+                unsigned bitmap_ratio = 31U - (registers.data[0x109U] & 31U);
+                uint32_t expected;
+                words->words[pixel] = (uint16_t)((priority_index << 12U) | 1U);
+                if (priority >= 4U)
+                    expected = expected_sprite_over_bitmap(sprite, bitmap, priority == 5U ? 31U : 32U);
+                else
+                    expected = expected_sprite_over_bitmap(bitmap, priority ? sprite : 0U, bitmap_ratio);
+                if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                    scene->rgba[pixel] != expected) {
+                    fprintf(stderr, "sprite priority mismatch for index %u\n", priority_index);
                     free(words); free(scene); goto done;
                 }
             }

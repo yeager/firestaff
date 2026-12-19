@@ -205,8 +205,7 @@ int nexus_v1_vdp2_scene_compose_title(
         for (x = 0; x < NEXUS_FB_W; ++x) {
             uint16_t sprite = input->display->words[y * NEXUS_FB_W + x];
             if (sprite && !(sprite & 0x8000U)) {
-                if (((sprite >> 12U) & 7U) != 5U ||
-                    (sprite & 0x03ffU) == 0x03feU) return 0;
+                if ((sprite & 0x03ffU) == 0x03feU) return 0;
             }
         }
     }
@@ -217,17 +216,28 @@ int nexus_v1_vdp2_scene_compose_title(
             uint16_t sprite = input->display->words[p];
             uint8_t nbg = input->vram[y * 512U + x];
             if (sprite && !(sprite & 0x8000U)) {
+                unsigned priority_index = (sprite >> 12U) & 7U;
+                unsigned priority_word = REG(0xf0U + 2U * (priority_index / 2U));
+                unsigned priority = (priority_word >> (8U * (priority_index & 1U))) & 7U;
                 uint16_t color = bus_word(input->cram + (sprite & 0x03ffU) * 2U);
                 unsigned index = (sprite >> 10U) & 3U;
                 unsigned ratio_word = REG(0x100U + 2U * (index / 2U));
                 unsigned sprite_ratio = 31U - ((ratio_word >> (8U * (index & 1U))) & 31U);
-                /* Type 6 priority index 5 resolves to priority 5, above
-                 * NBG0's priority 4. Color calculation uses the second
-                 * screen's unblended color, including NBG0 when present. */
-                back = nbg ? rgb555(bus_word(input->cram + (size_t)nbg * 2U)) :
-                             UINT32_C(0xff000000);
-                output->rgba[p] = blend(color, back, sprite_ratio);
-                ++result.palette_pixels;
+                /* Sprite priority wins ties. SPCTL selects color calculation
+                 * only at priority 5 in this fixed title profile. */
+                if (priority && (!nbg || priority >= 4U)) {
+                    back = nbg ? rgb555(bus_word(input->cram + (size_t)nbg * 2U)) :
+                                 UINT32_C(0xff000000);
+                    output->rgba[p] = priority == 5U ? blend(color, back, sprite_ratio) : rgb555(color);
+                    ++result.palette_pixels;
+                    continue;
+                }
+                back = priority ? rgb555(color) : UINT32_C(0xff000000);
+                if (nbg) {
+                    output->rgba[p] = blend(bus_word(input->cram + (size_t)nbg * 2U), back, ratio);
+                    ++result.nbg0_pixels;
+                } else output->rgba[p] = back;
+                ++result.direct_pixels;
             } else {
                 back = (sprite & 0x8000U) && sprite != 0x8000U ? rgb555(sprite) : UINT32_C(0xff000000);
                 if (nbg) {

@@ -3630,14 +3630,15 @@ composition against the scene and sprite stages. The prompt comparison
 verifies stage integration. It does not establish independent prompt parity.
 No live title session is created automatically from game assets alone.
 
-The bounded title VDP2 compositor also accepts type-6 palette sprites with
-priority index 5 over the NBG0 bitmap. It reads the sprite color calculation
-selector from bits 10–11 and blends against the unmodified second-screen
-color, as in Ymir's composition shader. Normal-shadow pixels and other
-priority indices remain unsupported. The frame-8037 regression compares the
-original frame with both Ymir passes and exercises all four selectors on
-modified inputs derived from the captured bitmap. Those modified pixels are
-test cases and have no independent emulator frame reference.
+The bounded title VDP2 compositor resolves type-6 sprite priorities through
+the priority registers. Sprites win ties with NBG0. Priority 5 uses the sprite
+color calculation selector in bits 10–11 and blends against the unmodified
+second-screen color. Other priorities use the corresponding opaque or NBG0
+color calculation path. Normal-shadow pixels remain unsupported. The frame-8037
+regression compares the original frame with both Ymir passes and exercises
+all eight priority indices and four color selectors on modified inputs derived
+from the captured bitmap. Those modified pixels have no independent emulator
+frame reference.
 
 `nexus_v1_title_scene_state_decode` reads the verified title root, camera,
 lighting, projection, clipping, depth and material fields from active work

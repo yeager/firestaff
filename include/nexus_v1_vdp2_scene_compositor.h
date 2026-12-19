@@ -43,9 +43,9 @@ int nexus_v1_vdp2_scene_registers_match_shadow(const uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, const uint8_t *registers, size_t registers_size);
 
 /* Compose the bounded 320x224 title profile with NBG0 bitmap and type-6
- * sprites. Palette sprites at priority index 5 may overlap NBG0 and use
- * any of the four color calculation selectors. Reject unsupported registers,
- * priority indices and normal-shadow pixels.
+ * sprites. Sprite priority comes from the priority registers. Priority 5
+ * uses the selected color calculation ratio. Reject unsupported registers
+ * and normal-shadow pixels.
  * The caller supplies live display state and establishes source ownership.
  * Output is unchanged on failure. No presentation permission is implied. */
 int nexus_v1_vdp2_scene_compose_title(
