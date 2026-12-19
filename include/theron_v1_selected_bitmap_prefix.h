@@ -1,0 +1,20 @@
+#ifndef THERON_V1_SELECTED_BITMAP_PREFIX_H
+#define THERON_V1_SELECTED_BITMAP_PREFIX_H
+#include "theron_v1_scene_cold_host.h"
+
+typedef struct {
+    uint8_t surface[10], helper[34];
+    uint32_t tag;
+    bool jp;
+} TheronV1SelectedBitmapSource;
+
+/* Authenticate the selected scene's $B920/$B9A3 inline rectangle entry
+ * and the $5981/$5983 argument trampoline. */
+bool theron_v1_selected_bitmap_read(const uint8_t *,size_t,const char *,
+    TheronV1SelectedBitmapSource *);
+/* One instruction, including the complete TII. Starts at $B920/$B9A3
+ * with the selected nested far frame, ends before $B92A/$B9AD.
+ * The caller owns clock advancement and IRQ arbitration after each step. */
+bool theron_v1_selected_bitmap_step(const TheronV1SelectedBitmapSource *,
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
+#endif

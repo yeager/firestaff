@@ -1888,3 +1888,11 @@ The JP resident serializer uses its own authenticated Track 02 code and
 regional addresses. Both editions pass the bounded serializer test, with
 US captured RAM supplying controlled input values. This does not establish
 a live JP save or reload.
+
+## Selected bitmap handoff
+
+The $4927/$492D child and selected $C7F5/$C803 mapper execute with
+individual clocks and the live nested stack. The $B920/$B9A3 bitmap
+prefix and its inline helper likewise use instruction timing. Original JP
+and US tests cover the nested frame and bitmap handoff. The bitmap body
+after $B92A/$B9AD remains open.

@@ -50080,6 +50080,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_object COMMAND test_theron_v1_startup_object)
     set_tests_properties(theron_v1_startup_object PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(test_theron_v1_selected_bitmap_prefix tests/test_theron_v1_selected_bitmap_prefix.c)
+    target_link_libraries(test_theron_v1_selected_bitmap_prefix PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_selected_bitmap_prefix PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_selected_bitmap_prefix COMMAND test_theron_v1_selected_bitmap_prefix)
+    set_tests_properties(theron_v1_selected_bitmap_prefix PROPERTIES SKIP_RETURN_CODE 77)
+
     add_executable(test_theron_v1_startup_sprite_target tests/test_theron_v1_startup_sprite_target.c)
     target_link_libraries(test_theron_v1_startup_sprite_target PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_startup_sprite_target PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")

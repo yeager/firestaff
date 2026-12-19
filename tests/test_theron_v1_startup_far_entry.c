@@ -3,6 +3,7 @@
 #include "theron_v1_startup_bat_return.h"
 #include "theron_v1_startup_after_bat.h"
 #include "theron_v1_startup_far_entry.h"
+#include "theron_v1_startup_c7_prefix.h"
 #include "theron_v1_startup_far_return.h"
 #include "theron_v1_scene_media_internal.h"
 #include <assert.h>
@@ -465,6 +466,70 @@ static void check(const char *path,const char *md5,bool jp)
             assert(rr!=THERON_START_FRET_INVALID);
         } while(rr==THERON_START_FRET_STEP);
         assert(cpu.core.pc==caller+5u && cpu.core.sp==0xeb && mpr[6]==0x6b);
+    }
+    /* Selected $6B:C7C6 -> $68:4927 -> $6B:C7F5, with the
+     * adjusted inline return and both reverse trampoline frames. */
+    {
+        TheronV1StartupC7PrefixSource prefix={0};
+        assert(theron_v1_startup_c7_prefix_read(raw,(size_t)len,md5,&prefix));
+        uint16_t caller=jp?0x4927u:0x492du, child=jp?0xc7f5u:0xc803u;
+        uint16_t map=jp?0x44fbu:0x4501u;
+        assert(scene_media_copy_user(raw,(size_t)len,md5,base+(caller&8191u),memory+caller,5));
+        memcpy(memory+caller+5u,prefix.caller,sizeof prefix.caller);
+        memcpy(memory+child,prefix.child,sizeof prefix.child);
+        memcpy(memory+map,prefix.mapper,sizeof prefix.mapper);
+        const uint8_t frame[]={jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+            jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+            jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+            jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+        for(unsigned pass=0;pass<2;pass++) {
+            memcpy(memory+0x21e7,frame,sizeof frame);
+            cpu=(TheronV1SystemIrq1Cpu){.core={.pc=caller,.sp=0xe6,.p=3},.a=1,.x=0,.y=2};
+            mpr[2]=0x68; mpr[3]=0x74; mpr[5]=0x70; mpr[6]=0x6b;
+            entry=(TheronV1StartupFarEntry){0}; write_count=0; memory[0x4036]=jp?0x4a:0x50;
+            far_steps=0;
+            do {
+                route=theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus);
+                assert(route!=THERON_START_FAR_INVALID && ++far_steps<50);
+            } while(route==THERON_START_FAR_STEP);
+            assert(route==THERON_START_FAR_CALLEE && cpu.core.pc==child &&
+                cpu.core.sp==0xe1 && mpr[6]==0x6b);
+            if (!pass) {
+                unsigned cycles=0,steps=0;
+                TheronV1StartupC7PrefixResult pr;
+                do {
+                    pr=theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&cycles);
+                    if(pr==THERON_START_C7_INVALID) fprintf(stderr,"C7 prefix rejected pc=%04x sp=%02x step=%u\n",cpu.core.pc,cpu.core.sp,steps);
+                    assert(pr!=THERON_START_C7_INVALID && cycles && ++steps<30);
+                } while(pr==THERON_START_C7_STEP);
+                assert(pr==THERON_START_C7_BITMAP && cpu.core.pc==(jp?0xb920:0xb9a3) &&
+                    cpu.core.sp==0xdf && cpu.a==8 && cpu.y==8 && mpr[5]==0x70);
+                assert(memory[0x21e0]==(jp?0x00:0x0e) && memory[0x21e1]==0xc8);
+                assert(memory[0x2007]==8);
+            } else {
+                ++cpu.core.sp; uint16_t lo=memory[0x2100u|cpu.core.sp];
+                ++cpu.core.sp; uint16_t hi=memory[0x2100u|cpu.core.sp];
+                cpu.core.pc=(uint16_t)((lo|(hi<<8u))+1u);
+                do {
+                    rr=theron_v1_startup_far_return_step(&far,0x6b,&cpu,mpr,&bus);
+                    if(rr==THERON_START_FRET_INVALID) {
+                        fprintf(stderr,"child return reject pc=%04x sp=%02x mpr6=%02x stack=",cpu.core.pc,cpu.core.sp,mpr[6]);
+                        for(unsigned k=1;k<=25;k++) fprintf(stderr,"%02x ",memory[0x2100u|(uint8_t)(cpu.core.sp+k)]);
+                        fprintf(stderr,"\n");
+                    }
+                    assert(rr!=THERON_START_FRET_INVALID);
+                } while(rr==THERON_START_FRET_STEP);
+                assert(cpu.core.pc==caller+5u && cpu.core.sp==0xe6);
+                unsigned cycles=0,steps=0;
+                TheronV1StartupC7PrefixResult pr;
+                do {
+                    pr=theron_v1_startup_c7_prefix_step(&prefix,&bus,&cpu,mpr,&cycles);
+                    if(pr==THERON_START_C7_FAR_BOUNDARY) break;
+                    assert(pr==THERON_START_C7_STEP && cycles && ++steps<20);
+                } while(1);
+                assert(cpu.core.pc==caller+12u && cpu.core.sp==0xe6 && mpr[5]==0x70);
+            }
+        }
     }
     /* The selected slot's inline gateway has a saved Y and the
      * reference-exit frame below the caller. */

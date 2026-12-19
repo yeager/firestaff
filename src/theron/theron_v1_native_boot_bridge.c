@@ -25,6 +25,7 @@
 #include "theron_v1_startup_object.h"
 #include "theron_v1_startup_49b4.h"
 #include "theron_v1_startup_sprite_target.h"
+#include "theron_v1_selected_bitmap_prefix.h"
 #include "theron_v1_startup_sprite_clip_frame.h"
 #include "theron_v1_native_startup_ddb3.h"
 #include "theron_v1_native_startup_digits.h"
@@ -48,6 +49,7 @@
 #include "theron_v1_track02.h"
 #include "theron_v1_native_irq_history.h"
 #include "theron_v1_startup_far_entry.h"
+#include "theron_v1_startup_c7_prefix.h"
 #include "theron_v1_startup_far_return.h"
 #include "theron_v1_native_startup_bat.h"
 #include "theron_v1_startup_after_bat.h"
@@ -63,6 +65,8 @@ enum { BOOT_GAME, BOOT_STARTUP, BOOT_COLORS, BOOT_BM, BOOT_BM_WAIT,
 struct TheronV1NativeBootBridge {
     TheronV1NativePowerOn *power;
     TheronV1StartupFarSource startup_far_source;
+    TheronV1SelectedBitmapSource startup_bitmap_source;
+    TheronV1StartupC7PrefixSource startup_c7_source;
     TheronV1StartupBatCallSource startup_bat_source;
     TheronV1StartupAfterBatSource startup_after_source;
     TheronV1StartupWaitSource startup_wait_source;
@@ -78,7 +82,7 @@ struct TheronV1NativeBootBridge {
     uint8_t startup_saved_mpr6;
     unsigned startup_phase;
     bool startup_ready,startup_scene_far,startup_play_far,startup_nested_far,startup_finish_far,startup_game_far,startup_deep_far,startup_target_far;
-    bool startup_reference_far, startup_c7_far;
+    bool startup_reference_far, startup_c7_far, startup_c7_child_far, startup_c7_prefix_active;
     bool startup_sprite_child_far;
     bool startup_object_far,startup_object_inner_far,startup_object_deep_far,startup_object_lookup_far,startup_sprite_far;
     uint16_t startup_sprite_resume_target;
@@ -589,13 +593,17 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_joypad_source_read(track,n,md5,&joy) ||
         !theron_v1_native_game_direction_source(track,n,md5,&direction)) return false;
     TheronV1StartupFarSource startup_far={0};
+    TheronV1SelectedBitmapSource startup_bitmap={0};
+    TheronV1StartupC7PrefixSource startup_c7={0};
     TheronV1StartupBatCallSource startup_bat={0};
     TheronV1StartupAfterBatSource startup_after={0};
     TheronV1StartupWaitSource startup_wait={0};
     TheronV1StartupClearSource startup_clear={0};
     TheronV1StartupMapperSource startup_mapper={0};
     TheronV1NativeStartupBoundsSource startup_bounds={0};
-    if (!theron_v1_startup_far_source_read(track,n,md5,&startup_far) ||
+    if (!theron_v1_startup_c7_prefix_read(track,n,md5,&startup_c7) ||
+        !theron_v1_selected_bitmap_read(track,n,md5,&startup_bitmap) ||
+        !theron_v1_startup_far_source_read(track,n,md5,&startup_far) ||
         !theron_v1_startup_bat_call_read(track,n,md5,&startup_bat) ||
         !theron_v1_startup_after_bat_read(track,n,md5,&startup_after) ||
         !theron_v1_startup_wait_source_read(track,n,md5,&startup_wait) ||
@@ -634,6 +642,8 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     b->game=game;
     b->ram_irq_source=ram_irq_source;
     b->startup_far_source=startup_far;
+    b->startup_bitmap_source=startup_bitmap;
+    b->startup_c7_source=startup_c7;
     b->startup_bat_source=startup_bat;
     b->startup_after_source=startup_after;
     b->startup_wait_source=startup_wait;
@@ -715,7 +725,7 @@ static bool begin_loaded_tia(TheronV1NativeBootBridge *b)
  * clock as the rest of the loaded game. Never sample an IRQ while debt remains. */
 enum { START_IDLE, START_FAR, START_BAT, START_WAIT, START_RESTORE,
        START_AFTER, START_CLEAR, START_MAPPER, START_CLEAR_TAIL, START_POST, START_SCENE_RTS,
-       START_SPRITE_RETURN, START_SCENE_REFRESH, START_FINISH_CLEAR, START_FINISH_RETURN, START_GAME_ENTRY, START_GAME_TARGET, START_GAME_HW };
+       START_SPRITE_RETURN, START_SCENE_REFRESH, START_FINISH_CLEAR, START_FINISH_RETURN, START_GAME_ENTRY, START_GAME_TARGET, START_GAME_HW, START_C7_PREFIX };
 typedef struct { TheronV1SceneColdMappedBus *bus; bool failed; } StartupBus;
 static uint8_t startup_read(void *ctx,uint16_t address)
 {
@@ -942,6 +952,13 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
              h->cpu.pc==(b->startup_far_source.jp?0xcc18u:0xcc2bu))) {
             b->startup_target_far=true;
             b->startup_phase=START_FAR;
+        } else if (b->startup_c7_prefix_active) {
+            b->startup_phase=START_C7_PREFIX;
+        } else if (b->startup_c7_far && !b->startup_c7_child_far &&
+            h->bus.mpr[6]==0x6bu &&
+            h->cpu.pc==(b->startup_far_source.jp?0x4927u:0x492du)) {
+            b->startup_c7_child_far=true;
+            b->startup_phase=START_FAR;
         } else if (b->startup_nested_far && !b->startup_c7_far &&
             h->bus.mpr[6]==0x6bu &&
             h->cpu.pc==(b->startup_far_source.jp?0xc7e5u:0xc7f3u)) {
@@ -1022,6 +1039,16 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
     TheronV1SystemIrq1Cpu c=startup_cpu(h->cpu);
     uint8_t previous=h->cpu.p; unsigned cycles=0;
     switch (b->startup_phase) {
+    case START_C7_PREFIX: {
+        TheronV1StartupC7PrefixResult r=theron_v1_startup_c7_prefix_step(
+            &b->startup_c7_source,&io,&c,h->bus.mpr,&cycles);
+        if (r==THERON_START_C7_INVALID || r==THERON_START_C7_FAR_BOUNDARY) goto invalid;
+        if (r==THERON_START_C7_BITMAP ||
+            c.core.pc==(b->startup_far_source.jp?0x4933u:0x4939u)) {
+            b->startup_c7_prefix_active=false; b->startup_phase=START_IDLE;
+        }
+        break;
+    }
     case START_FAR: {
         cycles=theron_v1_startup_far_entry_cycles_p(c.core.pc,b->startup_far_source.jp,c.core.p);
         TheronV1StartupFarResult r=theron_v1_startup_far_entry_step(
@@ -1062,6 +1089,10 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 b->startup_phase=START_IDLE;
             else if (b->startup_object_inner_far && b->startup_play_far && c.core.pc==0xd2edu)
                 b->startup_phase=START_IDLE;
+            else if (b->startup_c7_child_far &&
+                c.core.pc==(b->startup_far_source.jp?0xc7f5u:0xc803u)) {
+                b->startup_c7_prefix_active=true; b->startup_phase=START_IDLE;
+            }
             else if (b->startup_c7_far && c.core.pc==(b->startup_far_source.jp?0x4927u:0x492du))
                 b->startup_phase=START_IDLE;
             else if (b->startup_nested_far &&
@@ -1130,7 +1161,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             &c,h->bus.mpr,&io);
         if (r==THERON_START_FRET_INVALID) goto invalid;
         if (r==THERON_START_FRET_CALLER) {
-            if (b->startup_c7_far &&
+            if (b->startup_c7_child_far &&
+                c.core.pc==(b->startup_far_source.jp?0x492cu:0x4932u)) {
+                b->startup_c7_child_far=false;
+                b->startup_c7_prefix_active=true; b->startup_phase=START_IDLE;
+            } else if (b->startup_c7_far &&
                 c.core.pc==(b->startup_far_source.jp?0xc7eau:0xc7f8u)) {
                 b->startup_c7_far=false; b->startup_phase=START_IDLE;
             } else if (b->startup_object_lookup_far && c.core.pc==0xd763u) {
@@ -2616,6 +2651,23 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_scene_game.previous_p=b->previous;
             b->startup_scene_sp=h->cpu.sp;
             b->startup_scene_active=true;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* Each selected bitmap instruction drains its own clocks before
+         * the next IRQ arbitration. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
+            ((h->cpu.pc>=(b->startup_far_source.jp?0xb920u:0xb9a3u) &&
+              h->cpu.pc<=(b->startup_far_source.jp?0xb927u:0xb9aau)) ||
+             (h->cpu.pc>=(b->startup_far_source.jp?0x5981u:0x5983u) &&
+              h->cpu.pc<=(b->startup_far_source.jp?0x59a1u:0x59a3u)))) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_selected_bitmap_step(&b->startup_bitmap_source,
+                    &h->bus,&h->cpu,&cycles) || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED &&

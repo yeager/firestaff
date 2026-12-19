@@ -36,6 +36,29 @@ static void check_region(const char *path,const char *md5,bool jp)
         b.startup_phase==START_FAR && host.cpu.pc==(jp?0x45dd:0x45e3) &&
         host.cpu.sp==0xf0 && b.remaining==21u);
     assert(ram[0x1f1]==(jp?0x09:0x1c) && ram[0x1f2]==0xce);
+    /* The selected C7 body makes a second, nonzero far call from $68.
+     * Exercise bridge ownership through the nested mapper and bitmap JSR. */
+    memset(&b,0,sizeof b); memset(ram,0,8192);
+    assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
+    assert(theron_v1_startup_c7_prefix_read(raw,(size_t)len,md5,&b.startup_c7_source));
+    const uint8_t nested[]={jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+        jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+        jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+        jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+    memcpy(ram+0x1e7,nested,sizeof nested); ram[0]=0x68;
+    host.bus.mpr[2]=0x68; host.bus.mpr[3]=0x74; host.bus.mpr[5]=0x70; host.bus.mpr[6]=0x6b;
+    host.cpu=(TheronV1ColdCpu){.pc=jp?0x4927:0x492d,.sp=0xe6,.p=3,.a=1,.x=0,.y=2};
+    b.stage.stage2.host=&host; b.startup_ready=true; b.startup_play_far=true;
+    b.startup_nested_far=true; b.startup_c7_far=true; b.speed=THERON_CPU_CLOCK_HIGH;
+    unsigned steps=0;
+    do {
+        b.remaining=0;
+        assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
+        assert(++steps<100);
+    } while(host.cpu.pc!=(jp?0xb920:0xb9a3));
+    assert(b.startup_c7_child_far && !b.startup_c7_prefix_active &&
+        host.cpu.sp==0xdf && host.cpu.a==8 && host.cpu.y==8 && host.bus.mpr[5]==0x70);
+    assert(ram[0x1e0]==(jp?0x00:0x0e) && ram[0x1e1]==0xc8);
     free(raw); free(cd); free(ram);
 }
 int main(void)

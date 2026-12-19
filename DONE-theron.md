@@ -15860,3 +15860,8 @@ are simulated in the focused serializer test.
 
 The source-qualified wrapper and return cover the selected $C7E5/$C7F3
 call. Its $4927/$492D callee remains a separate owner.
+
+## Selected bitmap handoff
+
+Original JP and US tests cover the selected $4927/$492D and $C7F5/$C803
+paths through the timed bitmap prefix and its nested frame.
