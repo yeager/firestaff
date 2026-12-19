@@ -3857,3 +3857,10 @@ Strict original JP/US replays reach $5D9D/$5D9F from the selected
 $D663/$D676 routine. Continue the nested far call and subsequent scene
 initialization. Verify native dungeon entry, live keyboard and mouse
 movement, and game-driven save/reload.
+
+## 2026-12-19 — continue the selected direction reader
+
+Strict original JP/US replays reach $51C5/$51CA from the selected
+$54AB/$54AD direction routine. Continue the reader and remaining scene
+initialization. Verify native dungeon entry, live keyboard and mouse
+movement, and game-driven save/reload.

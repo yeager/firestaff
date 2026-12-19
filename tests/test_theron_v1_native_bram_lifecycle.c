@@ -5,6 +5,7 @@
 #include "theron_v1_native_bram_file.h"
 #include "theron_v1_syscard_bm_write.h"
 #include "theron_v1_jp_original_disc.h"
+#include "theron_v1_cd_toc.h"
 #include "theron_v1_track19_inventory.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
@@ -34,7 +35,8 @@ static unsigned char *load(const char *p,size_t *n) {
 static bool rd(void *c,uint32_t a,uint8_t *v) { (void)c;(void)a; *v=0; return true; }
 static bool wr(void *c,uint32_t a,uint8_t v) { (void)c;(void)a;(void)v; return true; }
 int main(int argc,char **argv) {
- assert(argc==6);
+ assert(argc==6 || (argc==7 && !strcmp(argv[6],"us")));
+ bool us=argc==7;
  size_t n2,n19,ncue; unsigned char *t2=load(argv[1],&n2),*t19=load(argv[2],&n19),*cue=load(argv[3],&ncue);
  unsigned char *m=calloc(1,8192),*cd=calloc(1,262144),bram[2048],orig[2048],target[2048],snap[2048];
  bool exists=false,empty=false;
@@ -47,13 +49,19 @@ int main(int argc,char **argv) {
  assert(theron_v1_native_bram_game_valid(target) && memcmp(target,orig,2048));
  assert(theron_v1_native_bram_store(argv[5],orig));
  assert(theron_v1_native_bram_load(argv[5],bram,&exists) && exists);
- TheronV1CdMedia *m2=theron_v1_cd_media_open(t2,n2,THERON_TRACK02_MD5_JP_ISO);
- TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(t19,n19,THERON_V1_TRACK19_JP_REV1_RAW_MD5);
- TheronV1CdToc toc; assert(m2 && m19 && theron_v1_jp_original_toc(cue,ncue,m2,m19,&toc));
+ const char *id2=us ? THERON_TRACK02_MD5_US_ISO : THERON_TRACK02_MD5_JP_ISO;
+ const char *id19=us ? "51b40a17b92a30339957ba564aa0015c" : THERON_V1_TRACK19_JP_REV1_RAW_MD5;
+ TheronV1CdMedia *m2=theron_v1_cd_media_open(t2,n2,id2);
+ TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(t19,n19,id19);
+ TheronV1CdToc toc;
+ assert(m2 && m19 && theron_v1_cd_media_region(m2)==(us ? 2u : 1u) &&
+     theron_v1_cd_media_region(m19)==(us ? 2u : 1u));
+ assert(us ? theron_v1_cd_toc_resolve_us_clonecd_bytes(cue,ncue,&toc) :
+     theron_v1_jp_original_toc(cue,ncue,m2,m19,&toc));
  theron_v1_cd_media_close(m2);theron_v1_cd_media_close(m19);
  Theron_V1_Viewport vp={0};vp.initialized=1;vp.fb.data=malloc(1);vp.fb.w=vp.fb.h=vp.fb.stride=1;
  TheronV1NativeFrontendConfig c={.track02=t2,.track19=t19,.size02=n2,.size19=n19,
- .md5_02=THERON_TRACK02_MD5_JP_ISO,.md5_19=THERON_V1_TRACK19_JP_REV1_RAW_MD5,.toc=&toc,
+ .md5_02=id2,.md5_19=id19,.toc=&toc,
  .storage={m,8192,cd,262144,bram,2048,NULL,0,rd,wr,NULL},.viewport=&vp,.audio_rate=44100,.direct_start=true};
  TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
  TheronV1SceneColdMappedBus *bus=&s->power.bus;

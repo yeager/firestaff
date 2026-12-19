@@ -1,4 +1,5 @@
 #include "theron_v1_native_game_command.h"
+#include "theron_v1_startup_cf91.h"
 #include "theron_v1_startup_object.h"
 #include "theron_v1_startup_cf3a.h"
 #include "theron_v1_scene_media_internal.h"
@@ -218,11 +219,14 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             if (lo!=(uint8_t)(caller+2u) || !bytes(b,caller,call,sizeof call))
                 return false;
         } else if (b->mpr[6]==0x6eu) {
+            bool cf91=c.sp==0xebu && lo==0x93u && hi==0xcfu &&
+                theron_v1_startup_cf91_frame(b,jp) &&
+                bytes(b,0xcf91u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x06},4);
             bool visibility=lo==0x63u && hi==0xc7u &&
                 bytes(b,0xc761u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x16,0x86},5);
             bool direction=lo==0x3du && hi==0xd7u &&
                 bytes(b,0xd73bu,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x02,0x5a},5);
-            if (!visibility && !direction && (lo!=0x43u || hi!=0xc1u ||
+            if (!cf91 && !visibility && !direction && (lo!=0x43u || hi!=0xc1u ||
                 !bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5)))
                 return false;
         } else if (lo!=0x89u || hi!=0xcdu) return false;
@@ -291,7 +295,10 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
                      (const uint8_t[]){jp?0x77:0x7d,0x45},2) &&
                theron_v1_startup_5d50_frame(b,c.sp,4u,jp))) :
             b->mpr[6]==0x6eu ?
-            !((lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u) ||
+            !((lo==0x94u && hi==0xcfu && c.sp==0xe9u &&
+                word(b,0x21ecu,jp?0x4577u:0x457du) &&
+                theron_v1_startup_cf91_frame(b,jp)) ||
+              (lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u) ||
               (lo==0x3eu && hi==0xd7u)) :
             !((lo==0x05u && hi==0xcfu) || (lo==0x8au && hi==0xcdu) ||
               (lo==(jp?0x70u:0xa2u) && hi==(jp?0xdau:0xdbu))))) return false;

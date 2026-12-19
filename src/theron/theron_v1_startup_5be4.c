@@ -57,6 +57,24 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
  if(!selected && (b->mpr[3]!=0x6b || b->mpr[6]!=0x6b)) return false;
  uint16_t base=jp?0x5bc6:0x5bc8,
   callsite=selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
+ /* The selected wrapper jumps to the shared slot return, retaining
+  * the scene's JSR frame. Do not admit the unrelated slot callers. */
+ uint16_t tail=jp?0x5c70:0x5c72;
+ if(selected && (cpu->pc==tail || cpu->pc==tail+2u)) {
+  if(cpu->sp!=0xf0u || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
+   !frame(b,cpu->sp,2,jp) ||
+   !eq(b,callsite,0x20) || !eq(b,callsite+1,jp?0xe4:0xe6) || !eq(b,callsite+2,0x5b) ||
+   !eq(b,tail,0xa5) || !eq(b,tail+1,0x8a) || !eq(b,tail+2,0x60)) return false;
+  TheronV1ColdCpu c=*cpu;
+  if(c.pc==tail) {
+   if(!rd(b,0x208a,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; *cycles=4;
+  } else {
+   if(!ret(b,&c)) return false;
+   *cycles=7;
+  }
+  *cpu=c; return true;
+ }
  static const uint8_t code_jp[]={
   0xa5,0x36,0xc9,0xff,0xd0,0x04,0xa5,0x37,0xc9,0xff,0xf0,0x0f,
   0x20,0xef,0x53,0xc9,0xff,0xf0,0x08,0x20,0x34,0x54,0xa0,0x00,
@@ -134,4 +152,34 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
   }
  }
  *cpu=c; *cycles=n; return true;
+}
+
+/* The selected scene's $5BE4 lookup calls the same decode/project
+ * routines as the older slot path, with a different outer far frame. */
+bool theron_v1_startup_5be4_child_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c,bool jp)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) || c->sp!=0xec ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[6]!=0x6a || b->mpr[7]!=0 ||
+    !eq(b,0x4036,jp?0x4a:0x50)) return false;
+ bool decode=c->pc==(jp?0x53ef:0x53f1);
+ bool project=c->pc==(jp?0x5434:0x5436);
+ if(!decode && !project) return false;
+ uint16_t sub=jp?0x5bc6:0x5bc8, wrapper=jp?0x5be4:0x5be6;
+ uint16_t scene=jp?0xd81e:0xd831;
+ uint16_t callsite=(uint16_t)(sub+(decode?12u:19u));
+ uint16_t target=decode?(jp?0x53ef:0x53f1):(jp?0x5434:0x5436);
+ return eq(b,callsite,0x20) && eq(b,callsite+1,(uint8_t)target) &&
+  eq(b,callsite+2,(uint8_t)(target>>8)) &&
+  eq(b,wrapper,0x20) && eq(b,wrapper+1,(uint8_t)sub) && eq(b,wrapper+2,0x5b) &&
+  eq(b,scene,0x20) && eq(b,scene+1,(uint8_t)wrapper) && eq(b,scene+2,0x5b) &&
+  sw(b,c->sp,1,(uint16_t)(callsite+2u)) &&
+  sw(b,c->sp,3,(uint16_t)(wrapper+2u)) &&
+  sw(b,c->sp,5,(uint16_t)(scene+2u)) &&
+  sw(b,c->sp,7,jp?0x4577:0x457d) &&
+  sw(b,c->sp,9,jp?0xcc94:0xcca7) &&
+  sw(b,c->sp,11,jp?0x4577:0x457d) &&
+  sw(b,c->sp,13,jp?0x4621:0x4627) && eq(b,st(c->sp,15),0x69) &&
+  sw(b,c->sp,16,jp?0x4204:0x4207) && sw(b,c->sp,18,0x403f);
 }

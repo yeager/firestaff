@@ -49,15 +49,30 @@ static inline bool startup_object_parent(const TheronV1HostCpuIrqBus *b,
         startup_object_pair(b,sp,n+10u,jp?0x4204u:0x4207u) &&
         startup_object_pair(b,sp,n+12u,0x403fu);
 }
-/* $D304 is called with saved X above the first inline-copy return.
- * The $D2ED target itself has a saved-X parent in $D676/$D689. */
+/* The selected $D663/$D676 frame below the saved X. */
+static inline bool startup_object_selected_parent(const TheronV1HostCpuIrqBus *b,
+    bool jp,uint8_t sp,unsigned n)
+{
+    uint16_t t=jp?0x4577u:0x457du, o=jp?0x4621u:0x4627u;
+    return startup_object_pair(b,sp,n,jp?0xd81du:0xd830u) &&
+        startup_object_pair(b,sp,n+2u,t) &&
+        startup_object_pair(b,sp,n+4u,jp?0xcc94u:0xcca7u) &&
+        startup_object_pair(b,sp,n+6u,t) &&
+        startup_object_pair(b,sp,n+8u,o) &&
+        startup_object_byte(b,sp,n+10u)==0x69u &&
+        startup_object_pair(b,sp,n+11u,jp?0x4204u:0x4207u) &&
+        startup_object_pair(b,sp,n+13u,0x403fu);
+}
+/* $D304 is called with saved X above the first inline-copy return. */
 static inline bool startup_object_direction_parent(const TheronV1HostCpuIrqBus *b,
     bool jp,uint8_t sp,unsigned n)
 {
-    return startup_object_pair(b,sp,n,jp?0x4621u:0x4627u) &&
-        startup_object_byte(b,sp,n+2u)==0x6au &&
-        startup_object_pair(b,sp,n+3u,jp?0xd699u:0xd6acu) &&
-        startup_object_parent(b,jp,sp,n+5u,2u);
+    if (!startup_object_pair(b,sp,n,jp?0x4621u:0x4627u) ||
+        startup_object_byte(b,sp,n+2u)!=0x6au ||
+        !startup_object_pair(b,sp,n+3u,jp?0xd699u:0xd6acu)) return false;
+    if (startup_object_pair(b,sp,n+5u,jp?0xd81du:0xd830u))
+        return startup_object_selected_parent(b,jp,sp,n+5u);
+    return startup_object_parent(b,jp,sp,n+5u,2u);
 }
 /* $D75E follows the pointer transfer with Y saved above the
  * $453A inline return and the $D304 far frame. */

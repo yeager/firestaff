@@ -1606,3 +1606,13 @@ the nested $5D9D/$5D9F call with its source caller frame. The focused suite
 passes 70 startup tests and 19 other tests. Strict original JP/US replays
 reach the nested call. Dungeon entry and game-driven save/reload remain
 unverified.
+
+The selected scene now executes its $D839/$D84C far call, the
+$D663/$D676 nested object call and the $54AB/$54AD direction lookup.
+The source-bound bridge checks the selected caller frames and routes
+the $5BE4/$5BE6 return path. The focused suite passes 73 startup
+tests and 19 other tests. Strict original JP/US replays reach
+$51C5/$51CA. The BRAM lifecycle test uses the authentic JP menu-only
+reference and progressed US reference with controlled guest writes.
+Dungeon entry, live movement and game-driven save/reload remain
+unverified.

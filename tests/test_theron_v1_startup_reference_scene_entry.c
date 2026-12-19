@@ -220,6 +220,20 @@ static bool run(const char *path,const char *md5,bool jp)
   CHECK(ram[0x1f1]==(uint8_t)(base+96u) &&
         ram[0x1f2]==(uint8_t)((base+96u)>>8));
  }
+ /* Resume after the inline $CF91 gateway returns. */
+ for(unsigned stage=0;stage<4;stage++) {
+  ram[0xbb]=(uint8_t)stage; ram[0xba]=0x34;
+  c=(TheronV1ColdCpu){(uint16_t)(base+99u),0,0,0,0x01,0xf2};
+  for(unsigned k=0;k<16;k++) {
+   if(!theron_v1_startup_reference_scene_entry_pc(c.pc,jp)) break;
+   if(!theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp)) { fprintf(stderr,"stage %u pc %04x sp %02x\n",stage,c.pc,c.sp); CHECK(false); }
+  }
+  if(stage==1) {
+   CHECK(c.pc==(jp?0x5ba3u:0x5ba5u) && c.sp==0xf0 && c.a==0x80 && c.x==0x34);
+  } else {
+   CHECK(c.pc==(uint16_t)(base+(stage>=2?196u:146u)) && c.sp==0xf2);
+  }
+ }
  ok=true;
 done:
  if(f) fclose(f);

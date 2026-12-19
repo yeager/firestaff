@@ -19,6 +19,14 @@ static void parent(uint8_t sp,bool jp,unsigned kind)
 {
  unsigned n=1;
  uint16_t tramp=jp?0x4577:0x457d, outer=jp?0x4621:0x4627;
+ if(kind==7) {
+  byte(sp,n,0x12); ++n;
+  word(sp,n,jp?0xd81d:0xd830); n+=2;
+  word(sp,n,tramp); n+=2; word(sp,n,jp?0xcc94:0xcca7); n+=2;
+  word(sp,n,tramp); n+=2; word(sp,n,outer); n+=2;
+  byte(sp,n,0x69); word(sp,n+1,jp?0x4204:0x4207); word(sp,n+3,0x403f);
+  return;
+ }
  if(kind==5) { word(sp,n,0xcf6c); n+=2; word(sp,n,tramp); n+=2; }
  else if(kind==0 || kind==3) { word(sp,n,tramp); n+=2; }
  else {
@@ -50,13 +58,13 @@ static bool run(const char *path,const char *md5,bool jp,unsigned kind)
        mem+caller,5));
  TheronV1HostCpuIrqBus bus={.peek=peek,.read=peek,.write=write_byte};
  uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,(kind==0 || kind==3 || kind==5)?0x6d:0x6a,0};
- uint8_t sp=kind==5?0xedu:(kind==0 || kind==3)?0xef:kind==1?0xe8:kind==4?0xe8:0xe9;
+ uint8_t sp=kind==7?0xefu:kind==5?0xedu:(kind==0 || kind==3)?0xef:kind==1?0xe8:kind==4?0xe8:0xe9;
  parent(sp,jp,kind);
  TheronV1SystemIrq1Cpu cpu={.core={.pc=caller,.sp=sp,.p=0},.a=0x34,.x=0x12,.y=0x56};
  TheronV1StartupFarEntry state={0};
- mem[0x2100u|(uint8_t)(sp+1u)]^=1;
+ mem[0x2100u|(uint8_t)(sp+(kind==7?2u:1u))]^=1;
  CHECK(theron_v1_startup_far_entry_step(&source,&state,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
- mem[0x2100u|(uint8_t)(sp+1u)]^=1;
+ mem[0x2100u|(uint8_t)(sp+(kind==7?2u:1u))]^=1;
  mem[caller]^=1;
  CHECK(theron_v1_startup_far_entry_step(&source,&state,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
  mem[caller]^=1;
@@ -90,7 +98,7 @@ int main(void)
  const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
  const char *us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
  if(!jp || !us) return 77;
- for(unsigned k=0;k<7;k++)
+ for(unsigned k=0;k<8;k++)
   if(!run(jp,THERON_TRACK02_MD5_JP_BIN,true,k) ||
      !run(us,THERON_TRACK02_MD5_US_BIN,false,k)) return 1;
  puts("PASS: authentic JP/US nested startup far calls and returns"); return 0;

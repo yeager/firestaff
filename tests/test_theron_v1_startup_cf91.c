@@ -1,0 +1,107 @@
+#include "theron_v1_startup_cf91.h"
+#include "theron_v1_track02.h"
+#include "theron_v1_dungeon_handoff.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define C(x) do { if (!(x)) { fprintf(stderr,"line %d %s pc=%04x sp=%02x\n",__LINE__,#x,cpu.pc,cpu.sp); goto done; } } while (0)
+static void word(uint8_t *ram,unsigned offset,uint16_t v)
+{ ram[offset]=(uint8_t)v; ram[offset+1]=(uint8_t)(v>>8); }
+static bool run(const char *path,const char *md5,bool jp)
+{
+    bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *track=NULL,*ram=NULL,*cd=NULL;
+    uint8_t backup[2048]={0}; TheronV1ColdCpu cpu={0};
+    C(f && !fseek(f,0,SEEK_END)); long size=ftell(f);
+    C(size>0 && !fseek(f,0,SEEK_SET)); track=malloc((size_t)size);
+    ram=calloc(1,8192); cd=calloc(1,262144);
+    C(track && ram && cd && fread(track,1,(size_t)size,f)==(size_t)size);
+    fclose(f); f=NULL;
+    C(theron_v1_track02_raw_bytes_match_md5(track,(size_t)size,md5));
+    size_t base=jp?0x81800u:0x82000u;
+    for (unsigned i=0;i<8u*8192u;i++) {
+        size_t off=base+i, physical=off/2048u*2352u+16u+off%2048u;
+        C(physical<(size_t)size); cd[i]=track[physical];
+    }
+    uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,0x6e,0};
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
+    TheronV1SceneColdMappedBus bus;
+    C(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    /* Only the ABI frame and input registers are constructed. All executable
+     * bytes come from the authenticated regional Track 02. */
+    ram[0x36]=jp?0x4a:0x50;
+    word(ram,0x1ee,jp?0x4577:0x457d); ram[0x1f0]=0x69;
+    word(ram,0x1f1,jp?0x4621:0x4627); word(ram,0x1f3,jp?0x4577:0x457d);
+    word(ram,0x1f5,jp?0xcc94:0xcca7); word(ram,0x1f7,jp?0x4577:0x457d);
+    word(ram,0x1f9,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+    word(ram,0x1fc,jp?0x4204:0x4207); word(ram,0x1fe,0x403f);
+    ram[0x8a]=0x34; ram[0x8b]=0x12; ram[0x37]=0x2c;
+    cpu=(TheronV1ColdCpu){0xcf91,0x55,0x66,0x77,0,0xed};
+    unsigned cycles=0;
+    cd[6u*8192u+0xf94u]^=1;
+    C(!theron_v1_startup_cf91_step(&bus,&cpu,jp,&cycles));
+    cd[6u*8192u+0xf94u]^=1; ram[0x1f0]^=1;
+    C(!theron_v1_startup_cf91_step(&bus,&cpu,jp,&cycles)); ram[0x1f0]^=1;
+    unsigned steps=0;
+    while (cpu.pc!=0xcfa6u && steps++<100u) {
+        C(theron_v1_startup_cf91_step(&bus,&cpu,jp,&cycles) && cycles);
+        if (cpu.pc==0xcf95u) C(cpu.sp==0xebu && cpu.a==0x55 && cpu.x==0x66 && cpu.y==0x77);
+    }
+    C(cpu.pc==0xcfa6 && cpu.sp==0xeb && cpu.a==0x0b && cpu.x==0x66 && cpu.y==0x77);
+    C(ram[0xb9]==0x34 && ram[0xb8]==0x12 && ram[0xb6]==0);
+    C(ram[0xba]==0x55 && ram[0xbb]==0x66);
+    /* Exercise the classifier with authentic instructions and controlled
+     * type/parameter values. No callee is simulated. */
+    const uint8_t types[]={0,4,5,5,6,6,7};
+    const uint8_t params[]={0,0,0,12,12,13,0};
+    for (unsigned i=0;i<sizeof types;i++) {
+        cpu=(TheronV1ColdCpu){0xcfa6,types[i],0x66,0x77,0,0xeb};
+        ram[0xba]=params[i];
+        unsigned count=0,total=0;
+        while (cpu.pc!=0xcfba && cpu.pc!=0xcfc8 && count++<20u) {
+            C(theron_v1_startup_cf91_classify_step(&bus,&cpu,jp,&cycles) && cycles);
+            total+=cycles;
+        }
+        bool in_range=(types[i]==5 || types[i]==6) && params[i]<13;
+        C(cpu.pc==(in_range?0xcfba:0xcfc8));
+        C(cpu.sp==0xeb && cpu.x==0x66 && cpu.y==0x77 && ram[0xb7]==types[i]);
+        C(total==(types[i]!=5 && types[i]!=6 ? 14u :
+            (types[i]==5 ? 22u : 24u)+(in_range?0u:2u)));
+    }
+    cpu=(TheronV1ColdCpu){0xcfa6,5,0,0,0,0xeb};
+    cd[6u*8192u+0xfa6u]^=1;
+    C(!theron_v1_startup_cf91_classify_step(&bus,&cpu,jp,&cycles));
+    cd[6u*8192u+0xfa6u]^=1;
+    ram[0x1ec]^=1;
+    C(!theron_v1_startup_cf91_classify_step(&bus,&cpu,jp,&cycles));
+    ram[0x1ec]^=1;
+    cpu=(TheronV1ColdCpu){0xcfba,0x55,0x66,0x77,0,0xeb};
+    unsigned builder=jp?0x5142u:0x5147u, type=jp?0x510cu:0x5111u;
+    unsigned count2=0;
+    while (cpu.pc!=builder+6u && count2++<20u)
+        C(theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==builder+6u && cpu.sp==0xe9 && cpu.x==0x0b && cpu.a==12);
+    C(ram[0x1ea]==0xbc && ram[0x1eb]==0xcf);
+    C(!theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles));
+    cpu=(TheronV1ColdCpu){0xcfbd,0x55,0x66,0x77,0,0xeb};
+    C(theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles) && cycles==7);
+    C(cpu.pc==(jp?0x52c3u:0x52c8u) && cpu.sp==0xe9);
+    C(ram[0x1ea]==0xbf && ram[0x1eb]==0xcf);
+    C(theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles) && cycles==2);
+    C(cpu.pc==(jp?0x52c5u:0x52cau) && cpu.a==3);
+    C(!theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles));
+    cpu=(TheronV1ColdCpu){0xcfba,0,0,0,0,0xeb};
+    cd[(jp?0x1142u:0x1147u)]^=1;
+    C(!theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles));
+    cd[(jp?0x1142u:0x1147u)]^=1;
+    (void)type;
+    ok=true;
+done:
+    if(f) fclose(f); free(track); free(ram); free(cd); return ok;
+}
+int main(void)
+{
+    const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
+    if (!jp || !us) return 77;
+    if (!run(jp,THERON_TRACK02_MD5_JP_BIN,true) || !run(us,THERON_TRACK02_MD5_US_BIN,false)) return 1;
+    puts("PASS authentic JP/US $6E:$CF91 inline helper and type prefix"); return 0;
+}

@@ -15582,3 +15582,14 @@ the $5D9D/$5D9F call and validates its nested caller frame. The focused
 original-media suite passes 70 startup tests and 19 other tests. Strict
 JP/US replays reach the nested far call. Dungeon entry and game-driven
 save/reload remain unverified.
+
+## 2026-12-19 — selected far calls and direction lookup
+
+The bridge executes the selected $D839/$D84C far gateway, the
+$D663/$D676 nested call and the selected direction lookup through
+$54AB/$54AD. It validates the original stack frames and supports the
+selected $5BE4/$5BE6 return path. The focused suite passes 73 startup
+tests and 19 other tests. Strict original JP/US replays reach
+$51C5/$51CA. The BRAM lifecycle test passes with the original JP
+menu-only reference and the progressed US reference. Native dungeon
+entry and game-driven save/reload remain unverified.

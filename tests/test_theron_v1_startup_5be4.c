@@ -1,4 +1,6 @@
 #include "theron_v1_startup_5be4.h"
+#include "theron_v1_startup_reference_scene_entry.h"
+#include "theron_v1_native_scene_tile_helper.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
 #include <stdio.h>
@@ -103,6 +105,71 @@ static bool run(const char *path,const char *md5,bool jp)
  while(cpu.pc!=(jp?0x5c70:0x5c72) && count++<30)
   CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
  CHECK(count<30 && cpu.sp==0xf0 && ram[0x8a]==3);
+ /* The selected JMP tail retains the scene frame through LDA/RTS. */
+ TheronV1ColdCpu tail_cpu=cpu;
+ for(unsigned i=1;i<=15;i++) {
+  unsigned a=0x100u|(uint8_t)(cpu.sp+i); ram[a]^=1;
+  CHECK(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp) && cpu.pc==tail_cpu.pc);
+  ram[a]^=1;
+ }
+ unsigned tail=(jp?0x1c70u:0x1c72u);
+ for(unsigned i=0;i<3;i++) {
+  cd[tail+i]^=1;
+  CHECK(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
+  cd[tail+i]^=1;
+ }
+ CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp) &&
+  cpu.pc==(jp?0x5c72:0x5c74) && cpu.a==3 && cycles==4 && cpu.sp==0xf0);
+ CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp) &&
+  cpu.pc==(jp?0xd821:0xd834) && cpu.sp==0xf2 && cycles==7);
+ /* Continue the actual selected RTS into the scene until its next far JSR. */
+ ram[0xb7]=0x42; ram[0xdb]=0x42; ram[0xbb]=0x23; ram[0xba]=0x34;
+ unsigned resume_steps=0;
+ while(cpu.pc!=(jp?0x45dd:0x45e3) && resume_steps++<20) {
+  CHECK(theron_v1_startup_reference_scene_entry_step(&bus,&cpu,&cycles,jp));
+  CHECK(cycles);
+ }
+ CHECK(resume_steps<20 && cpu.sp==0xf0 && cycles==7);
+ CHECK(ram[0xb9]==3 && ram[0xb8]==1 && ram[0x8a]==3 && ram[0x8b]==1);
+ CHECK(ram[0x1f1]==(uint8_t)(jp?0xd83b:0xd84e) &&
+       ram[0x1f2]==(uint8_t)((jp?0xd83bu:0xd84eu)>>8));
+ word(ram,0xf0,1,jp?0xd820:0xd833);
+
+
+ /* Execute both nested calls using the source tile executor. */
+ TheronV1NativeSceneTileHelperSource tile;
+ CHECK(theron_v1_native_scene_tile_helper_read(raw,(size_t)len,md5,&tile));
+ cpu=(TheronV1ColdCpu){pc,0,0,0,0,0xf0};
+ ram[0x36]=1; ram[0x37]=0x1c; ram[0x14]=0x40; ram[0x15]=0x22;
+ ram[0x240]=0x37; count=0;
+ while(cpu.pc!=(jp?0x53ef:0x53f1) && count++<30)
+  CHECK(theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
+ CHECK(count<30 && cpu.sp==0xec && theron_v1_startup_5be4_child_frame(&bus,&cpu,jp));
+ for(unsigned i=1;i<=19;i++) {
+  unsigned a=0x100u|(uint8_t)(cpu.sp+i); ram[a]^=1;
+  CHECK(!theron_v1_startup_5be4_child_frame(&bus,&cpu,jp)); ram[a]^=1;
+ }
+ count=0;
+ while(cpu.pc!=(jp?0x5bd5:0x5bd7) && count++<80) {
+  TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&cycles);
+  CHECK(r!=THERON_NATIVE_TILE_HELPER_INVALID && cycles);
+ }
+ CHECK(count<80 && cpu.sp==0xee);
+ count=0;
+ while(cpu.pc!=(jp?0x5434:0x5436) && count++<10) {
+  if(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp)) {
+   fprintf(stderr,"jp=%d pc=%04x sp=%02x mpr3=%02x a=%02x\n",jp,cpu.pc,cpu.sp,bus.mpr[3],cpu.a); CHECK(false);
+  }
+ }
+ CHECK(count<10 && cpu.sp==0xec && theron_v1_startup_5be4_child_frame(&bus,&cpu,jp));
+ /* The project helper maps System Card bank $0D before its
+  * first table read. This media-only fixture stops at that read. */
+ count=0;
+ while(cpu.pc!=(jp?0x543a:0x543c) && count++<40) {
+  TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&cycles);
+  CHECK(r!=THERON_NATIVE_TILE_HELPER_INVALID && cycles);
+ }
+ CHECK(count<40 && cpu.sp==0xec && bus.mpr[3]==0x0d);
  bus.mpr[3]=0x67;
  CHECK(!theron_v1_startup_5be4_step(&bus,&cpu,&cycles,jp));
  ok=true;

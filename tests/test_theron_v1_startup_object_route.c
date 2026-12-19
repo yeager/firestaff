@@ -72,6 +72,34 @@ static bool run(const char *path,const char *md5,bool jp)
  ram[0x1e4]^=1u; b.boundary=false;
  h->cpu.pc=0xd400;
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ /* The selected $5D9D/$5D9F first far call is nested in $D663/$D676.
+  * It must bypass the legacy object-inner interceptor. */
+ C(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
+ memset(ram,0,8192);
+ ram[0]=0x68; /* The far wrapper's mapper base. */
+ h->bus.mpr[6]=0x6a;
+ w(ram,0xee,1,jp?0xd665:0xd678);
+ w(ram,0xee,3,jp?0xd81d:0xd830);
+ w(ram,0xee,5,jp?0x4577:0x457d);
+ w(ram,0xee,7,jp?0xcc94:0xcca7);
+ w(ram,0xee,9,jp?0x4577:0x457d);
+ w(ram,0xee,11,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69;
+ w(ram,0xee,14,jp?0x4204:0x4207);
+ w(ram,0xee,16,0x403f);
+ b.startup_ready=true; b.startup_phase=START_IDLE;
+ b.startup_play_far=true; b.startup_object_far=false;
+ b.startup_nested_far=false; b.startup_target_far=false;
+ b.remaining=0; b.boundary=false;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0x5d9d:0x5d9f,.sp=0xee};
+ TheronV1BootBridgeResult routed=THERON_BOOT_BRIDGE_ERROR;
+ C(step_startup_scene(&b,&routed));
+ if (routed!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"selected route result=%d nested=%d inner=%d phase=%u pc=%04x sp=%02x ticks=%llu\n",
+  routed,b.startup_nested_far,b.startup_object_inner_far,b.startup_phase,
+  h->cpu.pc,h->cpu.sp,(unsigned long long)b.remaining);
+ C(routed==THERON_BOOT_BRIDGE_STEP && b.startup_nested_far &&
+   !b.startup_object_inner_far && b.startup_phase==START_FAR &&
+   h->cpu.pc==(jp?0x45dd:0x45e3) && h->cpu.sp==0xec && b.remaining==21);
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }
