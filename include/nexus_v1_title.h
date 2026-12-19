@@ -86,6 +86,8 @@ typedef struct {
     uint8_t *retail_menu_nbg0_bitmap;
     /* Optional caller-owned live scene binding. Detach before destroying it. */
     struct Nexus_V1_TitleHostBinding *scene_binding;
+    /* Optional session owned and released by the title. */
+    struct Nexus_V1_TitleSession *owned_scene_session;
     /* Owned authenticated TITLE.CG member for the source display upload. */
     uint8_t *retail_title_cg;
     size_t retail_title_cg_size;

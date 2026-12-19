@@ -7,6 +7,7 @@
 #include "nexus_v1_mechanics.h"
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_title_host_binding.h"
+#include "nexus_v1_title_session.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_saturn_position.h"
@@ -3702,6 +3703,47 @@ int main(int argc, char **argv)
                                                             memcmp(actual, expected, sizeof(actual)) ||
                                                             !nexus_v1_title_host_bind(&host_title, NULL))
                                                             return 201;
+                                                        {
+                                                            static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
+                                                            Nexus_TitleScreen owned = host_title;
+                                                            Nexus_V1_GameplayWorkspaceCapacity limits =
+                                                                {8192, 8192, 8192, 512, 128};
+                                                            struct Nexus_V1_TitleSession *previous;
+                                                            owned.retail_menu_source_bytes = title;
+                                                            owned.retail_menu_source_size = (size_t)title_size;
+                                                            owned.retail_menu_nbg0_bitmap = bitmap;
+                                                            owned.retail_title_cg = title_cg;
+                                                            owned.retail_title_cg_size = (size_t)title_cg_size;
+                                                            if (!nexus_v1_title_nbg0_build_bitmap(title,
+                                                                    (size_t)title_size, bitmap, sizeof(bitmap)) ||
+                                                                !nexus_v1_title_session_install(&owned, &scene,
+                                                                    ram, 0x100000U, 1, dm, (size_t)dm_size,
+                                                                    parent, parent, &menu, &state, limits))
+                                                                return 214;
+                                                            previous = owned.owned_scene_session;
+                                                            if (!previous || !owned.scene_binding ||
+                                                                owned.scene_binding->scene->work_ram_high == ram ||
+                                                                nexus_v1_title_session_install(&owned, &scene,
+                                                                    ram, 0x100000U, 0, dm, (size_t)dm_size,
+                                                                    parent, parent, &menu, &state, limits) ||
+                                                                owned.owned_scene_session != previous ||
+                                                                !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                    &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                memcmp(actual, expected, sizeof(actual)))
+                                                                return 215;
+                                                            if (!nexus_v1_title_session_install(&owned, &scene,
+                                                                    ram, 0x100000U, 1, dm, (size_t)dm_size,
+                                                                    parent, parent, &menu, &state, limits) ||
+                                                                !owned.owned_scene_session ||
+                                                                !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                    &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                memcmp(actual, expected, sizeof(actual)))
+                                                                return 216;
+                                                            nexus_v1_title_session_clear(&owned);
+                                                            if (owned.owned_scene_session || owned.scene_binding)
+                                                                return 217;
+                                                            puts("Owned title session matches the captured menu");
+                                                        }
                                                         {
                                                             const char *path = getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM");
                                                             if (path && *path) {

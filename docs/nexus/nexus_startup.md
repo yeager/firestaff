@@ -3785,3 +3785,20 @@ For persistence, change the setting in an isolated profile, exit cleanly,
 and compare its configured backup image against the control. Cold boot the
 same profile without loading a state and verify the setting and read path.
 SH-2 write traces do not establish backup-bus ownership or setting encoding.
+
+### Owned title render session
+
+`nexus_v1_title_session_install` prepares a title-owned workspace, copies the
+verified high work RAM and parent transforms, binds the source scene, and
+validates a native menu render before publishing the session. Validation
+preserves the initial camera and publication so the first displayed frame
+uses the same pose. Failed installation leaves the existing session intact.
+The title releases its session in `nexus_title_free`, or it can be detached
+with `nexus_v1_title_session_clear`.
+
+The scene's source assets and display resources, DM.BIN, and menu assets remain
+borrowed and must outlive the session. The caller must establish the authentic
+RAM boundary and supply the matching scene and menu. This interface does not
+yet acquire or advance the loader state automatically. The real-data title
+scene test checks the session against the authenticated Ymir composition and
+checks that rejected installation preserves the active binding.
