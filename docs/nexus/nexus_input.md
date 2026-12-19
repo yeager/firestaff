@@ -350,6 +350,13 @@ notification calls still require separate handling. Run
 `python3 scripts/verify_nexus_slot_dirty_flags.py <DM.BIN> <native-library>`
 to check the pinned instructions and native flag projection.
 
+`scripts/verify_nexus_inventory_pair_sh2.py` executes the bounded retail
+handler instructions against the same captured pairs and compares the
+result and helper order with the native model. It accepts `<DM.BIN>`,
+`<wram-hi.bin>`, `<wram-lo.bin>` and `<native-library>`. The helper bodies
+are stubbed. The 49 combinations are hypothetical and exclude slot 7,
+resource accounting and actual mouse-event delivery.
+
 The hash-pinned Japanese retail `DM.BIN` disassembly now traces this poller in
 more detail. Relative mouse deltas update the cursor coordinates; a matched
 `0x2e` descriptor row queues event 46, which is consumed before the current
