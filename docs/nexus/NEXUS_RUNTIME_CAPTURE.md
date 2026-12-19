@@ -1689,6 +1689,18 @@ python3 scripts/analyze_nexus_vdp2_bitmap_source.py \
   --data-dir /Volumes/Extern-disk/FirestaffUserData/data/nexus
 ```
 
+## VDP1 clip state
+
+The command-sequence receipt records the effective system and user clip
+rectangles at each command. Skipped commands leave the state unchanged.
+Replay consumes the state at each draw, and an unverified system clip keeps
+production permission closed. A captured initial system clip can seed a
+trace before its first system-clip command.
+
+The focused sequence check was compared with all 178 command records in
+Ymir's authenticated new-game-control frame 1. This verifies state tracking
+for that capture. Full VDP1 raster and gameplay parity remain open.
+
 ## Source references
 
 The byte-format baseline is the [DMWeb Nexus file-format documentation](http://dmweb.free.fr/community/documentation/dungeon-master-nexus/file-formats/),

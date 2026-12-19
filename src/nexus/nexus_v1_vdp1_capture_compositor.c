@@ -740,7 +740,11 @@ int nexus_v1_vdp1_capture_composite_mode1_sequence(
         receipt.written_pixels += command_receipt.written_pixels;
         receipt.transparent_pixels += command_receipt.transparent_pixels;
         receipt.end_code_pixels += command_receipt.end_code_pixels;
-        if (command_receipt.written_pixels > 0 && !command_receipt.renderer_permitted)
+        if (command_receipt.written_pixels > 0 &&
+            (!command_receipt.renderer_permitted ||
+             (input->commands[i].system_clip_state_verified &&
+              (input->commands[i].system_clip_x >= NEXUS_FB_W ||
+               input->commands[i].system_clip_y >= NEXUS_FB_H))))
             renderer_accurate = 0;
         receipt.transparent_noop_commands +=
             command_receipt.transparent_noop_verified;
@@ -830,8 +834,7 @@ int nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             command.screen_origin_x != input->command_origin_x[i] ||
             command.screen_origin_y != input->command_origin_y[i] ||
             !command.system_clip_state_verified ||
-            command.system_clip_x != input->system_clip_x ||
-            command.system_clip_y != input->system_clip_y ||
+            command.system_clip_x < 0 || command.system_clip_y < 0 ||
             !command.original_saturn_capture_verified ||
             !command.command || command.command_size !=
                 NEXUS_V1_VDP1_COMMAND_BYTES ||
@@ -942,6 +945,8 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
     if (!framebuffer || !input || !input->vdp1_vram ||
         input->vdp1_vram_size != (int)NEXUS_V1_VDP1_VRAM_BYTES ||
         !input->original_saturn_capture_verified || !input->resolve_material ||
+        (input->system_clip_state_present &&
+         (input->system_clip_x > 0x1fffU || input->system_clip_y > 0x1fffU)) ||
         !(input->trace_commands ?
           (input->trace_complete_verified && input->trace_offsets &&
            nexus_v1_vdp1_command_sequence_trace(input->trace_commands,
@@ -963,6 +968,24 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
         return 0;
     }
 
+    /* A trace can begin after the last system-clip command. A captured
+     * register value supplies the initial state until the trace changes it. */
+    if (input->trace_commands && input->system_clip_state_present) {
+        for (i = 0; i < receipt.command_sequence.command_count; ++i) {
+            Nexus_V1_Vdp1CommandClipState *clip =
+                &receipt.command_sequence.command_clips[i];
+            if (clip->system_verified) break;
+            clip->system_verified = 1;
+            clip->system_x = (uint16_t)input->system_clip_x;
+            clip->system_y = (uint16_t)input->system_clip_y;
+        }
+        if (!receipt.command_sequence.system_clip_state_verified) {
+            receipt.command_sequence.system_clip_state_verified = 1;
+            receipt.command_sequence.system_clip_x = input->system_clip_x;
+            receipt.command_sequence.system_clip_y = input->system_clip_y;
+        }
+    }
+
     for (i = 0; i < receipt.command_sequence.command_count; ++i) {
         uint32_t offset = receipt.command_sequence.command_byte_offsets[i];
         uint32_t palette_offset;
@@ -972,6 +995,10 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
             input->vdp1_vram + offset;
         Nexus_V1_Vdp1CaptureCompositeInput *resolved;
 
+        if (read_le16(command) & 0xc000U) {
+            if (input->mode1_only_capture) ++receipt.skipped_non_draw_commands;
+            continue;
+        }
         if (nexus_v1_vdp1_texture_command_parse(
                 command, NEXUS_V1_VDP1_COMMAND_BYTES, &parsed) != 0) {
             if (input->mode1_only_capture) {
@@ -1058,11 +1085,25 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
         command_origin_y[receipt.draw_commands_resolved - 1] =
             receipt.command_sequence.command_origin_y[i];
         command_origin_verified[receipt.draw_commands_resolved - 1] = 1U;
-        resolved->system_clip_state_verified = input->system_clip_state_present;
-        resolved->system_clip_x = input->system_clip_state_present
-            ? (int)input->system_clip_x : 0;
-        resolved->system_clip_y = input->system_clip_state_present
-            ? (int)input->system_clip_y : 0;
+        {
+            const Nexus_V1_Vdp1CommandClipState *clip =
+                &receipt.command_sequence.command_clips[i];
+            resolved->system_clip_state_verified = clip->system_verified;
+            resolved->system_clip_x = clip->system_x;
+            resolved->system_clip_y = clip->system_y;
+            resolved->user_clip_state_verified = clip->user_verified;
+            resolved->user_clip_x0 = clip->user_x0;
+            resolved->user_clip_y0 = clip->user_y0;
+            resolved->user_clip_x1 = clip->user_x1;
+            resolved->user_clip_y1 = clip->user_y1;
+            if (!clip->system_verified) {
+                receipt.system_clip_state_missing = 1;
+                if (!input->mode1_only_capture) {
+                    *out_receipt = receipt;
+                    return 0;
+                }
+            }
+        }
     }
     if ((input->mode1_only_capture &&
          receipt.draw_commands_seen + receipt.skipped_non_draw_commands !=
@@ -1082,15 +1123,12 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
     replay_input.system_clip_state_verified =
         input->system_clip_state_present ||
         receipt.command_sequence.system_clip_state_verified;
-    replay_input.system_clip_x = input->system_clip_state_present
-        ? (int)input->system_clip_x
-        : (int)receipt.command_sequence.system_clip_x;
-    replay_input.system_clip_y = input->system_clip_state_present
-        ? (int)input->system_clip_y
-        : (int)receipt.command_sequence.system_clip_y;
-    receipt.system_clip_state_verified = input->system_clip_state_present;
-    receipt.system_clip_x = (int)input->system_clip_x;
-    receipt.system_clip_y = (int)input->system_clip_y;
+    replay_input.system_clip_x = (int)receipt.command_sequence.system_clip_x;
+    replay_input.system_clip_y = (int)receipt.command_sequence.system_clip_y;
+    receipt.system_clip_state_verified =
+        receipt.command_sequence.system_clip_state_verified;
+    receipt.system_clip_x = replay_input.system_clip_x;
+    receipt.system_clip_y = replay_input.system_clip_y;
     replay_input.local_coordinate_state_verified =
         receipt.command_sequence.local_coordinate_count > 0;
     replay_input.display_origin_state_verified =

@@ -19,6 +19,51 @@ static int signed_13(uint16_t value)
     return (value & 0x1000U) != 0U ? (int)value - 0x2000 : (int)value;
 }
 
+static void update_clip(Nexus_V1_Vdp1CommandClipState *clip, const uint8_t *record)
+{
+    uint16_t control = read_le16(record);
+    unsigned type = control & 15u;
+    if (control & 0xc000u) return;
+    if (type == 8u) {
+        clip->user_x0 = read_le16(record + 12u) & 0x1fffu;
+        clip->user_y0 = read_le16(record + 14u) & 0x1fffu;
+        clip->user_x1 = read_le16(record + 20u) & 0x1fffu;
+        clip->user_y1 = read_le16(record + 22u) & 0x1fffu;
+        clip->user_verified = 1;
+    } else if (type == 9u) {
+        clip->system_x = read_le16(record + 20u) & 0x1fffu;
+        clip->system_y = read_le16(record + 22u) & 0x1fffu;
+        clip->system_verified = 1;
+    }
+}
+
+static void publish_final_clip(Nexus_V1_Vdp1CommandSequenceReceipt *r,
+    const Nexus_V1_Vdp1CommandClipState *clip)
+{
+    r->system_clip_state_verified = clip->system_verified;
+    r->system_clip_x = clip->system_x; r->system_clip_y = clip->system_y;
+    r->user_clip_x0 = clip->user_x0; r->user_clip_y0 = clip->user_y0;
+    r->user_clip_x1 = clip->user_x1; r->user_clip_y1 = clip->user_y1;
+}
+
+static int first_draw_clip_score(const uint8_t *vram, const uint32_t *offsets,
+                                 int count, int initial_system_clip)
+{
+    Nexus_V1_Vdp1CommandClipState clip = {0};
+    int i;
+    clip.system_verified = (uint8_t)(initial_system_clip != 0);
+    for (i = 0; i < count; ++i) {
+        const uint8_t *record = vram + offsets[i];
+        uint16_t control = read_le16(record);
+        if (control & 0x8000u) break;
+        if (control & 0x4000u) continue;
+        update_clip(&clip, record);
+        if ((control & 15u) <= 7u)
+            return 2 * clip.system_verified + clip.user_verified;
+    }
+    return 0;
+}
+
 static int contains_offset(const uint32_t *offsets, int count, uint32_t target)
 {
     int i;
@@ -116,6 +161,7 @@ int nexus_v1_vdp1_command_sequence_frame(
     int best_locals = 0;
     int best_score_draws = -1;
     int best_score_length = 0;
+    int best_clip_score = -1;
     uint32_t copr;
     uint32_t start;
 
@@ -148,6 +194,7 @@ int nexus_v1_vdp1_command_sequence_frame(
         int locals;
         int has_copr;
         int score_length;
+        int clip_score;
 
         if (!follow_candidate(input->vdp1_vram, input->vdp1_vram_size,
                               start, copr, candidate, &count, &draws,
@@ -156,8 +203,11 @@ int nexus_v1_vdp1_command_sequence_frame(
             (user_clips + system_clips <= 0 &&
              !input->system_clip_state_present) || locals <= 0) continue;
         score_length = -count;
+        clip_score = first_draw_clip_score(input->vdp1_vram, candidate, count,
+                                           input->system_clip_state_present);
         if (draws > best_score_draws ||
-            (draws == best_score_draws && score_length > -best_score_length)) {
+            (draws == best_score_draws && (clip_score > best_clip_score ||
+             (clip_score == best_clip_score && score_length > -best_score_length)))) {
             memcpy(best, candidate, (size_t)count * sizeof(*best));
             best_count = count;
             best_draws = draws;
@@ -166,6 +216,7 @@ int nexus_v1_vdp1_command_sequence_frame(
             best_locals = locals;
             best_score_draws = draws;
             best_score_length = count;
+            best_clip_score = clip_score;
         }
     }
     if (best_count <= 0) {
@@ -202,8 +253,16 @@ int nexus_v1_vdp1_command_sequence_frame(
         int origin_x = 0;
         int origin_y = 0;
         int origin_verified = 0;
+        Nexus_V1_Vdp1CommandClipState clip = {0};
+        if (input->system_clip_state_present) {
+            clip.system_verified = 1;
+            clip.system_x = (uint16_t)input->system_clip_x;
+            clip.system_y = (uint16_t)input->system_clip_y;
+        }
         for (i = 0; i < best_count; ++i) {
             const uint8_t *record = input->vdp1_vram + best[i];
+            update_clip(&clip, record);
+            receipt.command_clips[i] = clip;
             if ((read_le16(record) & 0x000fU) == 10U &&
                 !(read_le16(record) & 0xc000U)) {
                 origin_x = signed_13(read_le16(record + 12U));
@@ -219,17 +278,7 @@ int nexus_v1_vdp1_command_sequence_frame(
             receipt.command_origin_y[i] = origin_y;
             receipt.command_origin_verified[i] = (uint8_t)origin_verified;
         }
-        for (i = 0; i < best_count; ++i) {
-            const uint8_t *record = input->vdp1_vram + best[i];
-            if ((read_le16(record) & 0x000fU) == 8U &&
-                !(read_le16(record) & 0xc000U)) {
-                receipt.user_clip_x0 = read_le16(record + 12U) & 0x1fffU;
-                receipt.user_clip_y0 = read_le16(record + 14U) & 0x1fffU;
-                receipt.user_clip_x1 = read_le16(record + 20U) & 0x1fffU;
-                receipt.user_clip_y1 = read_le16(record + 22U) & 0x1fffU;
-                break;
-            }
-        }
+        publish_final_clip(&receipt, &clip);
     }
     receipt.valid = receipt.complete && receipt.display_origin_verified;
     *out_receipt = receipt;
@@ -241,6 +290,7 @@ int nexus_v1_vdp1_command_sequence_trace(
     Nexus_V1_Vdp1CommandSequenceReceipt *out)
 {
     Nexus_V1_Vdp1CommandSequenceReceipt r;
+    Nexus_V1_Vdp1CommandClipState clip = {0};
     uint32_t return_address = 0;
     int has_return = 0, origin_x = 0, origin_y = 0, have_origin = 0, i;
     if (!out) return 0;
@@ -256,6 +306,8 @@ int nexus_v1_vdp1_command_sequence_trace(
         uint32_t next;
         if (!valid_offset(offsets[i], NEXUS_V1_VDP1_VRAM_BYTES)) { *out = r; return 0; }
         r.command_byte_offsets[i] = offsets[i];
+        update_clip(&clip, p);
+        r.command_clips[i] = clip;
         if (!(control & 0xc000U)) {
             if (type <= 7U) ++r.draw_count;
             else if (type == 8U) ++r.user_clip_count;
@@ -293,6 +345,7 @@ int nexus_v1_vdp1_command_sequence_trace(
         if (i + 1 >= count || offsets[i + 1] != next) { *out = r; return 0; }
     }
     r.start_byte_offset = offsets[0]; r.end_byte_offset = offsets[count - 1];
+    publish_final_clip(&r, &clip);
     r.command_count = count; r.command_order_verified = 1;
     r.complete = r.end_record_verified; r.valid = r.complete && r.display_origin_verified;
     *out = r; return r.valid;

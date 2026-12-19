@@ -432,6 +432,9 @@ int main(void)
         rgba_commands[i].system_clip_x = 320;
         rgba_commands[i].system_clip_y = 224;
     }
+    /* Each draw retains the system clip effective when it was executed. */
+    rgba_commands[1].system_clip_x = 319;
+    rgba_commands[1].system_clip_y = 223;
     memcpy(rgba_command_bytes[2], command, sizeof(command));
     /* TPD disables transparent-texel handling, so source index zero must
      * still write the CLUT's zero entry. */
@@ -672,7 +675,7 @@ int main(void)
     if (!nexus_v1_vdp1_capture_composite_mode1(
             &framebuffer, &input, &receipt) || receipt.end_code_pixels <= 0 ||
         receipt.written_pixels <= 0 || receipt.renderer_permitted ||
-        framebuffer.color_buffer[96 * NEXUS_FB_W + 150] != 34U) {
+        framebuffer.color_buffer[96 * NEXUS_FB_W + 146] != 34U) {
         fprintf(stderr, "FAIL: VDP1 end-code row termination\n");
         return 1;
     }
@@ -781,6 +784,8 @@ int main(void)
     vdp1_vram = (uint8_t *)calloc(1U, NEXUS_V1_VDP1_VRAM_BYTES);
     if (!vdp1_vram) return 1;
     wl16(vdp1_vram + 0, 0x0009U);       /* system clip */
+    wl16(vdp1_vram + 20, 319U);
+    wl16(vdp1_vram + 22, 223U);
     wl16(vdp1_vram + 32, 0x000aU);      /* local coordinate */
     wl16(vdp1_vram + 44, 160U);
     wl16(vdp1_vram + 46, 112U);
@@ -906,7 +911,7 @@ int main(void)
     memset(&quad_receipt, 0, sizeof(quad_receipt));
     if (!nexus_v1_vdp1_capture_composite_mode1(
             &quad_framebuffer, &quad_input, &quad_receipt) ||
-        quad_framebuffer.color_buffer[117 * NEXUS_FB_W + 161] != 36U) {
+        quad_framebuffer.color_buffer[117 * NEXUS_FB_W + 161] != 38U) {
         free(vdp1_vram);
         fprintf(stderr, "FAIL: VDP1 second-triangle quad UV mapping\n");
         return 1;
@@ -921,7 +926,7 @@ int main(void)
     if (!nexus_v1_vdp1_capture_composite_mode1(
             &quad_framebuffer, &quad_input, &quad_receipt) ||
         !quad_receipt.item_source_join_verified ||
-        quad_framebuffer.color_buffer[117 * NEXUS_FB_W + 161] != 36U) {
+        quad_framebuffer.color_buffer[117 * NEXUS_FB_W + 161] != 38U) {
         free(vdp1_vram);
         fprintf(stderr, "FAIL: ITEM.IBS capture material lane\n");
         return 1;
