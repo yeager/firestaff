@@ -117,6 +117,25 @@ int main(void)
     (void)M11_GameView_TickSessionTimerMs(s, 1u);
     if (s->csbFmtownsUtilityAckVblanksRemaining != 0u ||
         s->csbFmtownsUtilityCsbDialogStage != 5) ++failures;
+    /* F2257 polls the CD device even while the entrance owns the screen.
+     * Host elapsed time owns the track position, independently of idle ticks. */
+    s->csbState.startup_entrance_active = 1;
+    s->csbFmtownsCddaPlaying = 1;
+    s->csbFmtownsCddaPaused = 0;
+    s->csbFmtownsCddaSourceMsRemaining = 48000u;
+    (void)M11_GameView_TickSessionTimerMs(s, 1000u);
+    if (s->csbFmtownsCddaSourceMsRemaining != 47000u) ++failures;
+    s->pauseReasons = M11_GAME_PAUSE_REASON_FOCUS;
+    (void)M11_GameView_TickSessionTimerMs(s, 5000u);
+    if (s->csbFmtownsCddaSourceMsRemaining != 47000u) ++failures;
+    s->pauseReasons = 0;
+    s->csbFmtownsCddaPaused = 1;
+    (void)M11_GameView_TickSessionTimerMs(s, 5000u);
+    if (s->csbFmtownsCddaSourceMsRemaining != 47000u) ++failures;
+    s->csbFmtownsCddaPaused = 0;
+    (void)M11_GameView_TickSessionTimerMs(s, 47001u);
+    if (s->csbFmtownsCddaPlaying || s->csbFmtownsCddaSourceMsRemaining)
+        ++failures;
     fprintf(stderr, "F31 entrance clock failures: %d\n", failures);
     free(p); free(s);
     return failures ? 1 : 0;

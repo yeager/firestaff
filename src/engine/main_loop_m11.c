@@ -7237,7 +7237,6 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                         amigaAudioInitialized = 1;
                         (void)M11_ApplyIntroAudioPreferences(&amigaAudio,
                                                               menuState);
-                        audioStartedAt = m11_intro_active_ticks();
                         if (!M11_Audio_PlayAmigaDmaPcmAtPaulaVolume(
                                 &amigaAudio, amigaAssets.sample,
                                 (int)sizeof(amigaAssets.sample),
@@ -7249,6 +7248,9 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                             amigaAudioInitialized = 0;
                         }
                     }
+                    /* Start the nominal fallback clock after PCM conversion
+                     * and enqueue, not before the host prepares the stream. */
+                    audioStartedAt = m11_intro_active_ticks();
                     amigaComplete = 1;
                     /* F0904 writes ColorTable entries in sequence. Only a
                      * -1 record calls LoadRGB4 and waits for PAL WaitTOF.
@@ -7290,13 +7292,24 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                             sourceVblanks += event->parameter;
                         }
                     }
-                    if (amigaComplete && amigaAudioInitialized) {
+                    /* F0910 sends ADCMD_FINISH with SYNCCYCLE and
+                     * WaitIOs both channels. Keep the nominal duration when
+                     * the device accepted the sound, and also wait for queued
+                     * audio when the device is slower than the source clock.
+                     * Bound the drain if the device stops consuming data. */
+                    while (amigaComplete && amigaAudioInitialized) {
                         const Uint64 elapsed = m11_intro_active_ticks() -
                                                audioStartedAt;
-                        if (elapsed < soundDurationMs &&
-                            m11_delay_ms_with_intro_event_pump(
-                                (unsigned int)(soundDurationMs - elapsed))) {
+                        const int queued = M11_Audio_IsAvailable(&amigaAudio) &&
+                            amigaAudio.queuedSampleCount > 0;
+                        if (elapsed >= soundDurationMs &&
+                            (!queued || M11_Audio_SfxDrained(&amigaAudio) ||
+                             elapsed >= soundDurationMs + 2000u)) {
+                            break;
+                        }
+                        if (m11_delay_ms_with_intro_event_pump(5u)) {
                             amigaComplete = 0;
+                            break;
                         }
                     }
                 }
