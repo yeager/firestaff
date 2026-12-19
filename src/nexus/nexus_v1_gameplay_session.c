@@ -122,6 +122,8 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1, state.shading.table_base,
             seed->vram, seed->vram_size)) return 0;
     binding = *source;
+    binding.dm = dm;
+    binding.dm_size = dm_size;
     scene = *source->scene;
     candidates = *scene.candidates;
     candidates.bounds = state.bounds;
@@ -297,7 +299,7 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     }
     session->hud = hud;
     session->hud.scene = &session->display;
-    session->marker = *source->hud->marker;
+    session->marker = *hud.marker;
     session->hud.marker = &session->marker;
     session->hud.workspace = NULL;
     session->binding = *source;

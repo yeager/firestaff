@@ -50,6 +50,9 @@ not necessarily reproduce the original allocation order.
 The caller still establishes the same-scene ownership of the work RAM,
 allocator seed and display resources. The helper does not establish that
 ownership from a memory image alone.
+When DM.BIN is supplied by the engine cache, the installed binding retains
+that resolved reference. When HUD resources are resolved from the engine,
+the session copies the resolved leader marker and retains the engine UI.
 The supplied VDP2 register snapshot must match the work RAM's shadow-controlled
 registers. Hardware-only register values remain independently supplied.
 

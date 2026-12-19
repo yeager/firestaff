@@ -2373,6 +2373,35 @@ int main(int argc, char **argv)
                                                             if (!nexus_v1_gameplay_session_install(engine, &binding, &seed))
                                                                 return 167;
                                                             {
+                                                                Nexus_V1_HudSceneInput automatic = hud;
+                                                                const char *separator = strrchr(stabg_path, '/');
+                                                                size_t directory_size;
+                                                                if (!separator || (directory_size = (size_t)(separator - stabg_path)) >=
+                                                                    sizeof(engine->data_dir)) return 216;
+                                                                memcpy(engine->data_dir, stabg_path, directory_size);
+                                                                engine->data_dir[directory_size] = 0;
+                                                                engine->source = NEXUS_SRC_EXTRACTED;
+                                                                engine->initialized = 1;
+                                                                engine->ui = ui; /* Borrow the authenticated fixture UI. */
+                                                                engine->hud_leader_marker_attempted = 1;
+                                                                engine->hud_leader_marker = marker;
+                                                                automatic.ui = NULL;
+                                                                automatic.marker = NULL;
+                                                                binding.hud = &automatic;
+                                                                if (!nexus_v1_gameplay_session_install(engine, &binding, &seed) ||
+                                                                    !viewport.source_scene->hud->marker ||
+                                                                    !viewport.source_scene->hud->marker->valid ||
+                                                                    viewport.source_scene->hud->ui != &engine->ui)
+                                                                    return 217;
+                                                                binding.hud = &hud;
+                                                                if (!nexus_v1_gameplay_session_install(engine, &binding, &seed))
+                                                                    return 218;
+                                                                memset(&engine->ui, 0, sizeof(engine->ui));
+                                                                engine->source = NEXUS_SRC_NONE;
+                                                                engine->initialized = 0;
+                                                                engine->data_dir[0] = 0;
+                                                            }
+                                                            {
                                                                 const char *root = getenv("FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR");
                                                                 if (root && *root) {
                                                                     char path[4096];
@@ -2493,11 +2522,18 @@ int main(int argc, char **argv)
                                                                     bound_scene.scale_x = bound_scene.scale_y = 0;
                                                                     bound_scene.dividend_x = bound_scene.dividend_y = 0;
                                                                     bound_scene.shading = NULL;
+                                                                    binding.dm = NULL;
+                                                                    binding.dm_size = 0;
                                                                     if (!nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes))
                                                                         return 197;
                                                                     if (!viewport.source_scene || viewport.source_scene->light)
                                                                         return 199;
+                                                                    if (viewport.source_scene->dm != dm ||
+                                                                        viewport.source_scene->dm_size != (size_t)dm_size)
+                                                                        return 215;
+                                                                    binding.dm = dm;
+                                                                    binding.dm_size = (size_t)dm_size;
                                                                     if (viewport.source_scene->scene->depth_min != state.depth_min ||
                                                                         viewport.source_scene->scene->depth_max != state.depth_max ||
                                                                         viewport.source_scene->scene->scale_x != state.scale_x ||
