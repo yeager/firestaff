@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Activate DM2 DOS wall creature generators through the live creature and timer state.
+
 - Extend native Theron inventory pointer targeting and verified CD audio ranges. Full dungeon play remains under verification.
 - Match the CSB FM Towns Japanese food and water shadow offset to its source.
 

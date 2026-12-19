@@ -1673,3 +1673,15 @@ combat-window and map-scale rules. This verifies the bound positive-hit,
 pending-damage, HP and XP paths for the fixture. It does not verify natural
 CAII activation, unchanged retail RNG,
 level-up behavior, or the combat UI.
+
+## DM2 DOS wall creature generator (2026-12-19)
+
+DOS `SKWINDOS/dm2bya.cpp:5925-5943` dispatches wall DB3 type `0x2e` to
+`SKW_ALLOC_NEW_CREATURE`; the floor branch with the same type instead moves
+the party. The live DOS wall-mecha transaction now uses the existing DB4,
+CAII, timer, RNG and sound owners. An authentic SKSAVE0 session fixture selects
+map 1 in memory and activates its original actuator at `(14,7)` through a
+source `0x04` timer. A nonzero action leaves `(8,6)` empty; action zero creates
+a type-42 DB4 there, with HP in the DOS source range, a CAII slot, and W8 set
+to the actuator's animation override. The retail save and dungeon data remain
+unchanged. This does not prove natural activation or floor-branch parity.

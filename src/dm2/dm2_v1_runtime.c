@@ -11990,6 +11990,21 @@ static void dm2_runtime_creature_killer_attack(
     }
 }
 
+typedef struct {
+    DM2_V1_RuntimeState *runtime;
+    int map;
+    int spx_v4;
+    int failed;
+} DM2_RuntimeFloorCreatureGeneratorContext;
+
+static int16_t dm2_runtime_floor_generator_allocate(
+    void *context, uint16_t creature_type, uint16_t health_multiplier,
+    uint16_t direction, uint16_t x, uint16_t y);
+static int dm2_runtime_floor_generator_noise(
+    void *context, int map, int x, int y, uint32_t game_tick);
+static int dm2_runtime_wall_generator_noise(
+    void *context, int map, int x, int y, uint32_t game_tick);
+
 static int dm2_runtime_actuate_wall_mecha_timer(
     void *user, const DM2_V1_SourceTimer *timer, uint16_t source_index,
     DM2_V1_ProceedTimersReceipt *receipt)
@@ -12009,6 +12024,8 @@ static int dm2_runtime_actuate_wall_mecha_timer(
     DM2_V1_Party party_backup;
     uint32_t inventory_backup[4][30];
     DM2_RuntimeShooterNoiseContext shooter_noise_ctx;
+    DM2_RuntimeFloorCreatureGeneratorContext generator_ctx;
+    DM2_V1_CreatureGeneratorCallbacks generator_cb;
     DM2_V1_DropRng rng_backup;
     DM2_V1_GameState *game;
     uint8_t *raw_backup = NULL;
@@ -12096,7 +12113,15 @@ static int dm2_runtime_actuate_wall_mecha_timer(
     memset(&event, 0, sizeof(event));
     dm2_runtime_prepare_resurrect_callbacks(rt, &resurrect_cb,
                                              &resurrect_ctx);
-    (void)dm2_v1_actuate_wall_mecha_with_rng_and_revive(
+    memset(&generator_ctx, 0, sizeof(generator_ctx));
+    memset(&generator_cb, 0, sizeof(generator_cb));
+    generator_ctx.runtime = rt;
+    generator_ctx.map = map;
+    generator_ctx.spx_v4 = 0;
+    generator_cb.context = &generator_ctx;
+    generator_cb.allocate = dm2_runtime_floor_generator_allocate;
+    generator_cb.queue_teleport_noise = dm2_runtime_wall_generator_noise;
+    (void)dm2_v1_actuate_wall_mecha_with_generator(
         &rt->record_pools, (DM2_V1_DungeonData *)rt->boot->dungeon_data,
         rt->caii_ready ? &rt->caii : NULL,
         dm2_v1_boot_asset_loader(rt->boot), &rt->timer_queue,
@@ -12108,9 +12133,13 @@ static int dm2_runtime_actuate_wall_mecha_timer(
         dm2_runtime_queue_shooter_noise, &shooter_noise_ctx,
         &rt->session_rng,
         dm2_runtime_revive_champion, &resurrect_ctx,
+        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+         rt->boot->platform == DM2_PLATFORM_PC_FR ||
+         rt->boot->platform == DM2_PLATFORM_PC_JEWEL)
+            ? &generator_cb : NULL,
         &event);
     if (!event.valid || event.fail_closed != 0 ||
-        creature_killer_ctx.failed) {
+        creature_killer_ctx.failed || generator_ctx.failed) {
         goto wall_mecha_reject;
     }
     if (event.ornate_light_check_requested && game &&
@@ -12157,18 +12186,6 @@ wall_mecha_reject:
     free(caii_backup);
     return 0;
 }
-
-typedef struct {
-    DM2_V1_RuntimeState *runtime;
-    int map;
-    int failed;
-} DM2_RuntimeFloorCreatureGeneratorContext;
-
-static int16_t dm2_runtime_floor_generator_allocate(
-    void *context, uint16_t creature_type, uint16_t health_multiplier,
-    uint16_t direction, uint16_t x, uint16_t y);
-static int dm2_runtime_floor_generator_noise(
-    void *context, int map, int x, int y, uint32_t game_tick);
 
 static int dm2_runtime_actuate_floor_mecha_timer(
     void *user, const DM2_V1_SourceTimer *timer, uint16_t source_index,
@@ -12278,6 +12295,7 @@ static int dm2_runtime_actuate_floor_mecha_timer(
                                              &resurrect_ctx);
     generator_ctx.runtime = rt;
     generator_ctx.map = map;
+    generator_ctx.spx_v4 = 1;
     generator_ctx.failed = 0;
     generator_cb.context = &generator_ctx;
     generator_cb.allocate = dm2_runtime_floor_generator_allocate;
@@ -31261,8 +31279,9 @@ static int16_t dm2_runtime_floor_generator_allocate(
     memset(&allocation, 0, sizeof(allocation));
     allocation.runtime = generator->runtime;
     allocation.map = generator->map;
-    /* This callback owns the SPX v4 ACTUATE_FLOOR_MECHA source route. */
-    allocation.spx_v4 = 1;
+    /* The wall DOS and floor SPX v4 owners share DB4/CAII publication,
+     * while ALLOC_NEW_CREATURE keeps their HP formulas distinct. */
+    allocation.spx_v4 = generator->spx_v4;
     creature = dm2_runtime_alloc_new_creature(
         &allocation, creature_type, health_multiplier, direction, x, y);
     if (creature == DM2_V1_RECORD_HANDLE_NULL) return creature;
@@ -31306,7 +31325,7 @@ static int16_t dm2_runtime_floor_generator_allocate(
         &generator->runtime->record_pools, &generator->runtime->caii,
         asset_loader, ai, &generator->runtime->session_rng, creature, adj,
         &animation, generator->map,
-        source ? source->source_party_map : generator->map,
+        generator->runtime->dungeon_level,
         0, 0, 0, (int16_t)x, (int16_t)y,
         (unsigned long)generator->runtime->tick_count, &something);
     if (result < 0 || !something.valid) {
@@ -31354,6 +31373,27 @@ static int dm2_runtime_floor_generator_noise(
      * normal map-gate/missing-sample cases as best-effort source audio. */
     return dm2_v1_sound_queue_noise_gen1(
         &rt->sound_queue, 0x03, 0x00, 0x02, 0x61, 0x80,
+        (int16_t)x, (int16_t)y, 1, &env, &sound);
+}
+
+/* SKWINDOS/dm2bya.cpp:5940-5941 queues the wall-generator sound after
+ * the allocation attempt, including the source no-free-slot case. */
+static int dm2_runtime_wall_generator_noise(
+    void *context, int map, int x, int y, uint32_t game_tick)
+{
+    DM2_RuntimeFloorCreatureGeneratorContext *generator =
+        (DM2_RuntimeFloorCreatureGeneratorContext *)context;
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_SoundQueueEnv env;
+    DM2_V1_SoundQueueReceipt sound;
+    if (!generator || !(rt = generator->runtime) || map != generator->map ||
+        !rt->sound_queue_ready) return 0;
+    env = rt->sound_env;
+    env.current_map = (int16_t)map;
+    env.gametick = (int32_t)game_tick;
+    memset(&sound, 0, sizeof(sound));
+    return dm2_v1_sound_queue_noise_gen1(
+        &rt->sound_queue, 0x03, 0x89, 0x61, 0x00, 0x80,
         (int16_t)x, (int16_t)y, 1, &env, &sound);
 }
 

@@ -540,6 +540,23 @@ int dm2_v1_actuate_wall_mecha_with_rng_and_revive(
                               void *revive_ctx,
                               DM2_V1_ActuatorEventReceipt *receipt);
 
+/* DOS wall 0x2e allocates through the live DB4/CAII owner. A NULL generator
+ * retains the fail-closed adapter used by source-only callers. */
+int dm2_v1_actuate_wall_mecha_with_generator(
+    DM2_V1_RecordPoolSet *pool_set, DM2_V1_DungeonData *dungeon,
+    DM2_V1_CaiiArray *caii, const DM2_V1_AssetLoader *asset_loader,
+    DM2_V1_SourceTimerQueue *queue, int map, int x, int y,
+    int action_type, int direction, uint32_t game_tick,
+    DM2_V1_GlobVarState *global_state,
+    const DM2_V1_CreatureKillerCallbacks *creature_killer_cb,
+    DM2_V1_GetOrnateAnimLenFn get_ornate_anim_len, void *ornate_ctx,
+    DM2_V1_QueueOrnateActivationSoundFn queue_ornate_sound,
+    void *ornate_sound_ctx, DM2_V1_QueueShooterNoiseFn queue_shooter_noise,
+    void *shooter_sound_ctx, DM2_V1_DropRng *rng,
+    DM2_V1_ReviveChampionFn revive_champion, void *revive_ctx,
+    const DM2_V1_CreatureGeneratorCallbacks *creature_generator_cb,
+    DM2_V1_ActuatorEventReceipt *receipt);
+
 /* Full ACTUATE_FLOOR_MECHA dispatch.
  * Source: skevent.cpp:2072-2232 ACTUATE_FLOOR_MECHA */
 int dm2_v1_actuate_floor_mecha(DM2_V1_RecordPoolSet *pool_set,

@@ -4631,16 +4631,20 @@ other platform variants, and every chargeable/stat-bearing class still need
 coverage. References: SKProject SKWINDOS/dm2byf.cpp:716-812,
 dm2byb.cpp:883-898 and c_rect.cpp:640-682.
 
-2026-12-19 actuator 0x2e edition split: DOS `SKWINDOS/dm2bya.cpp:6187-6207`
-and SPX v5 `SKWINSPX/src/v5/sktimprc.cpp:3122-3160` decode a floor
-actuator's word 4/6, timer coordinates, party direction and current map, then
-call `R_3BF83`/`DM2_map_3BF83` to move and rotate the party. DOS
+2026-12-19 actuator 0x2e tile split: DOS `SKWINDOS/dm2bya.cpp:5925-5943`
+uses wall 0x2e to allocate a creature; SPX v4
+`SKWINSPX/src/v4/skevent.cpp:1439-1460` has the corresponding wall-generator
+branch. DOS `dm2bya.cpp:6187-6211` and SPX v5
+`SKWINSPX/src/v5/sktimprc.cpp:3122-3160` instead decode floor 0x2e to move
+and rotate the party through `R_3BF83`/`DM2_map_3BF83`. DOS
 `dm2bya.cpp:3399-3435` confirms the party record, cross-map load and squad
-rotation. SPX v4 `SKWINSPX/src/v4/skevent.cpp:1439-1460` instead treats 0x2e
-as a creature generator. Firestaff currently labels 0x2e a creature generator
-and fails closed in its wall-mecha adapter, while its floor-mecha adapter has
-no DOS/v5 party-move branch. An original DOS DUNGEON.DAT record-graph survey
-found many 0x2e records across the campaign; this establishes record presence,
-not activation or destination correctness. Add an edition-specific timer/floor
-owner that uses the live party move/map-load path, then verify an authentic
-trigger and post-transition pose. Preserve the v4 interpretation separately.
+rotation. Firestaff now binds the DOS wall generator to the live DB4/CAII
+owner. An original DOS DUNGEON.DAT record-graph survey found many 0x2e
+records across the campaign, all on wall tiles. A separate SKSAVE0 fixture
+selects map 1 and proves the original wall actuator at (14,7) creates a
+type-42 creature at (8,6), with source HP range, CAII slot and W8 animation
+override. Its nonzero action does not spawn. This proves a forced timer and
+postconditions, not natural activation or all generator variants. The floor
+party-move branch remains open for an authentic trigger or a source-shaped
+fixture; do not infer that the wall records exercise it. Other platform
+runtime bindings and source parity remain open.
