@@ -3,6 +3,7 @@
 import argparse
 import collections
 import csv
+from pathlib import Path
 
 
 def main():
@@ -10,6 +11,8 @@ def main():
     parser.add_argument("queue")
     parser.add_argument("trace")
     parser.add_argument("--frame", type=int, required=True)
+    parser.add_argument("--vdp1-vram", type=Path,
+                        help="compare the eight Gouraud table bytes at each address")
     parser.add_argument("--require-matches", type=int, default=0)
     parser.add_argument("--require-ordered", type=int, default=0)
     parser.add_argument("--require-shading", type=int, default=0)
@@ -18,6 +21,17 @@ def main():
     parser.add_argument("--details", action="store_true",
                         help="report unmatched commands with source ownership")
     args = parser.parse_args()
+    vram = args.vdp1_vram.read_bytes() if args.vdp1_vram else None
+    if vram is not None and len(vram) != 0x80000:
+        parser.error("VDP1 VRAM must contain 0x80000 bytes")
+
+    def shade(address):
+        if vram is None:
+            return address
+        offset = address * 8
+        if offset < 0 or offset + 8 > len(vram):
+            parser.error("Gouraud table address exceeds VDP1 VRAM")
+        return vram[offset:offset + 8]
     with open(args.queue, newline="") as f:
         rows = list(csv.DictReader(f))
     source_order = [
@@ -25,11 +39,11 @@ def main():
          *(int(row[f"{axis}{i}"]) for i in range(4) for axis in ("x", "y")))
         for row in rows]
     source_shading = collections.Counter(
-        (*key, int(row["gouraud"])) for key, row in zip(source_order, rows)
+        (*key, shade(int(row["gouraud"]))) for key, row in zip(source_order, rows)
         if "gouraud" in row)
     source_packets = collections.Counter(
         (*key, int(row["control"]) & 0x0fff, int(row["pmod"]),
-         int(row["colour"]), int(row["gouraud"]))
+         int(row["colour"]), shade(int(row["gouraud"])))
         for key, row in zip(source_order, rows)
         if all(field in row for field in ("control", "pmod", "colour", "gouraud")))
     captured_order = []
@@ -44,10 +58,10 @@ def main():
                    *(int(row[f"word{i}"], 0) for i in range(6, 14)))
             captured_order.append(key)
             captured_indices.append(int(row["index"], 0))
-            captured_shading[(*key, int(row["word14"], 0))] += 1
+            captured_shading[(*key, shade(int(row["word14"], 0)))] += 1
             captured_packets[(*key, int(row["word0"], 0) & 0x0fff,
                               int(row["word2"], 0), int(row["word3"], 0),
-                              int(row["word14"], 0))] += 1
+                              shade(int(row["word14"], 0)))] += 1
     source, captured = map(collections.Counter, (source_order, captured_order))
     matches = sum((source & captured).values())
     # Longest common subsequence also accounts for duplicate commands.

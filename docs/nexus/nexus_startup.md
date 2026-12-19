@@ -2005,6 +2005,19 @@ contains the dump. Its DGN join reports 121 informative textured draws,
 images and CLUTs. The numeric correlation still leaves active cell selection
 and projection unproven.
 
+The separate `nexus_menu_scene_packets_real` test projects the scene from
+the authenticated frame-8050 RAM and retail data. All 132 distorted sprites
+match texture source, size, corners, control, draw mode and colour. Their
+eight-byte Gouraud table entries also match when read from captured VRAM.
+The source and captured table addresses differ by 0x1870 in this capture.
+The longest common command subsequence is 124 of 132. Draw ordering, other
+command types and final composition remain open.
+
+Set `FIRESTAFF_NEXUS_MENU_CAPTURE_DIR` to the extracted dumps and
+`FIRESTAFF_NEXUS_MENU_RETAIL_DIR` to the directory containing `LEV00.DGN`
+and `DM.BIN` when running the CTest. The test verifies input hashes and
+skips when these paths are not configured.
+
 With the retained high work RAM, all 121 generated face selectors match a
 unique 11×11 window at x=27, z=26. The 16 candidate cells also match the
 captured texture descriptors, and their inferred colour base agrees with
