@@ -5035,3 +5035,11 @@ SWSH.C F2255 passes its sound bytes to TOWNSIO.C F0060. The Swoosh
 path now shares the ANM sign-magnitude conversion. The synthetic FTL
 palette, audio and VBlank test passed on trv2. Physical playback remains
 unverified.
+
+## CSB F31 animation palette bounds (2026-12-19)
+
+The animation inspection parser now rejects palette indices outside the
+16-entry table, matching the frame decoder's bounds. A regression covers
+indices 15, 16 and 255. The focused test passed on trv2, and the local
+TITLE, STORY and ENDING original-media probes passed. Interactive playback
+was not measured in this check.
