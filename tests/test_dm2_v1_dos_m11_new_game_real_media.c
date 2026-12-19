@@ -35,7 +35,8 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
                                          int expect_blocked,
                                          int stale_pose,
                                          int pull_fixture,
-                                         int expect_move_blocked)
+                                         int expect_move_blocked,
+                                         int failed_lift_fixture)
 {
     DM2_V1_BootProfile *profile;
     DM2_V1_BootStartupLaunch launch;
@@ -104,13 +105,17 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
         return 0;
     }
     party_count = candidate->party.heros_in_party;
+    /* A separate in-memory seed reaches the nonzero RAND16 admission path
+     * in SKProject skmove.cpp:805-905 while retaining the saved DB4 world. */
+    if (failed_lift_fixture) candidate->source_random_seed = 4u;
     for (int h = 0; h < party_count; ++h) {
         DM2_V1_Hero *hero = &candidate->party.hero[h];
         hero->ability[DM2_ABILITY_STRENGTH][0] = 0;
         hero->eability[DM2_ABILITY_STRENGTH] = 0;
         hero->ench_power = 0;
         hero->ench_aura = 0;
-        hero->curStamina = hero->maxStamina;
+        hero->curStamina = failed_lift_fixture
+            ? hero->maxStamina / 16 + 1 : hero->maxStamina;
         max_stamina[h] = hero->maxStamina;
     }
     if (!dm2_v1_boot_commit_sksave_resume_session(profile)) {
@@ -343,6 +348,43 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
                                           &creature_destination)) {
         fputs("push/pull outcome cells unavailable\n", stderr);
         return 0;
+    }
+    if (failed_lift_fixture) {
+        int unclamped_hero_count = 0;
+        if (creature_after != creature_before ||
+            creature_destination != destination_before ||
+            dm2_v1_runtime_get_party_x() != party_start_x ||
+            dm2_v1_runtime_get_party_y() != party_start_y ||
+            dm2_v1_runtime_get_party_dir() != fixture_dir ||
+            dm2_v1_runtime_push_pull_active()) {
+            fputs("FAIL: failed lift changed party or body state\n", stderr);
+            return 0;
+        }
+        for (int h = 0; h < party_count; ++h) {
+            DM2_V1_RuntimeSourceHeroStateReceipt after;
+            if (!dm2_v1_runtime_get_source_hero_state((uint8_t)h, &after))
+                return 0;
+            if (before[h].cur_hp > 0 &&
+                before[h].cur_stamina > max_stamina[h] / 16) {
+                if (before[h].cur_stamina > 5) ++unclamped_hero_count;
+                int expected_stamina = before[h].cur_stamina > 5
+                    ? before[h].cur_stamina - 5 : 0;
+                if (after.cur_stamina != expected_stamina) {
+                    fprintf(stderr, "FAIL: failed lift hero %d stamina %d -> %d\n",
+                            h, before[h].cur_stamina, after.cur_stamina);
+                    return 0;
+                }
+            } else if (after.cur_stamina != before[h].cur_stamina) {
+                fprintf(stderr, "FAIL: failed lift changed gated hero %d stamina\n", h);
+                return 0;
+            }
+        }
+        if (unclamped_hero_count == 0) {
+            fputs("FAIL: failed-lift fixture has no unclamped stamina witness\n", stderr);
+            return 0;
+        }
+        puts("PASS: authentic SKSAVE0 failed lift keeps party and DB4 body in place and charges five stamina per eligible hero, clamped at zero");
+        return 1;
     }
     if (stale_pose) {
         if (creature_after != creature_before ||
@@ -3687,9 +3729,12 @@ int main(int argc, char **argv)
          (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-pull-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-blocked-move-arrow") == 0 ||
+          strcmp(argv[1], "--push-pull-real-media-failed-lift") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-stale-pose") == 0))) {
         int push_pull_arrow = 1;
+        int failed_lift_fixture = argc == 3 &&
+            strcmp(argv[1], "--push-pull-real-media-failed-lift") == 0;
         int expect_move_blocked = argc == 3 &&
             strcmp(argv[1], "--push-pull-real-media-blocked-move-arrow") == 0;
         int pull_fixture = argc == 3 &&
@@ -3702,7 +3747,7 @@ int main(int argc, char **argv)
             strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0;
         if (!(argc == 3 &&
               (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
-               pull_fixture || arrow_argument ||
+               pull_fixture || failed_lift_fixture || arrow_argument ||
                push_pull_stale_pose)) &&
             !(argc == 2 &&
               strcmp(argv[1], "--push-pull-real-media-only") == 0))
@@ -3722,7 +3767,7 @@ int main(int argc, char **argv)
         int push_pull_ok = dos_push_pull_real_media_check(
             &view, archive, framebuffer, push_pull_arrow,
             push_pull_expect_blocked, push_pull_stale_pose, pull_fixture,
-            expect_move_blocked);
+            expect_move_blocked, failed_lift_fixture);
         fprintf(stderr, "push/pull test mode returned %d\n", push_pull_ok);
         M11_GameView_Shutdown(&view);
         return push_pull_ok ? 0 : 1;

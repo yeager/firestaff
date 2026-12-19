@@ -40,8 +40,11 @@ both move the body into the party's old cell and step the party after eight
 ticks. Pull arrow 2 is selected and charges lift stamina, but its party step
 is blocked: party pose and body cells remain unchanged after 16 ticks, as
 SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905` prescribe.
-Command 4 pull success and deterministic failed-lift cases remain
-open. References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
+An isolated SKSAVE0 fixture with low in-memory stamina and seed 4 verifies a
+failed lift: the party and body stay put and each eligible hero pays the
+source five-point cost, clamped to zero. Command 4 pull success, unmodified
+retail RNG outcomes, and complete record-chain integrity remain open.
+References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 
 2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now

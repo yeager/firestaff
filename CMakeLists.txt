@@ -20254,6 +20254,13 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;push-pull;pull;blocked-move;arrow-2;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_failed_lift_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-failed-lift 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_failed_lift_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;failed-lift;resume;real-media;in-memory;skip-safe")
     add_test(NAME dm2_v1_dos_m11_push_pull_stale_pose_real_media
         COMMAND test_dm2_v1_dos_m11_new_game_real_media
             --push-pull-real-media-stale-pose 1)
