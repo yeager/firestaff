@@ -2205,6 +2205,17 @@ int main(int argc, char **argv)
                                                                     viewport.source_scene != installed)
                                                                     return 173;
                                                                 {
+                                                                    uint8_t invalid_registers[0x120] = {0};
+                                                                    Nexus_V1_Vdp2SceneInput invalid_display = *bound_scene.display;
+                                                                    invalid_display.registers = invalid_registers;
+                                                                    invalid_display.registers_size = sizeof(invalid_registers);
+                                                                    invalid_scene = bound_scene;
+                                                                    invalid_scene.display = &invalid_display;
+                                                                    invalid.scene = &invalid_scene;
+                                                                    if (nexus_v1_gameplay_session_install(engine, &invalid, &seed) ||
+                                                                        viewport.source_scene != installed) return 188;
+                                                                }
+                                                                {
                                                                     uint8_t *different = malloc((size_t)level_size);
                                                                     if (!different) return 179;
                                                                     memcpy(different, level_data, (size_t)level_size);

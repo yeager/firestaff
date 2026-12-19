@@ -44,6 +44,7 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplaySessionSeed *seed)
 {
     Nexus_V1_GameplaySession *session, *previous;
+    Nexus_Viewport *probe = NULL;
     const Nexus_V1_GridTextureFlags *flags;
     const Nexus_V1_LoaderBases *bases;
     if (!engine || !engine->viewport || !source || !source->scene || !seed ||
@@ -120,12 +121,21 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     session->binding.frame = nexus_v1_gameplay_workspace_frame(session->workspace);
     session->binding.transforms = nexus_v1_gameplay_workspace_nodes(session->workspace,
         &session->binding.transform_capacity);
+    /* Render into the new session before replacing a working viewport. */
+    probe = calloc(1, sizeof(*probe));
+    if (!probe || !nexus_viewport_bind_gameplay_scene(probe, &session->binding))
+        goto fail;
+    nexus_viewport_render(probe, engine);
+    if (!nexus_viewport_source_scene_ready(probe)) goto fail;
+    free(probe);
+    probe = NULL;
     if (!nexus_viewport_bind_gameplay_scene(engine->viewport, &session->binding)) goto fail;
     previous = engine->gameplay_session;
     engine->gameplay_session = session;
     session_destroy(previous);
     return 1;
 fail:
+    free(probe);
     session_destroy(session);
     return 0;
 }

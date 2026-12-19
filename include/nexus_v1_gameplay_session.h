@@ -19,7 +19,8 @@ typedef struct {
 
 /* Install a source-bound scene on the engine viewport. The scene template
  * must reference the engine's authenticated current level. Failure preserves
- * the previous session and viewport binding. Workspace and texture resources
+ * the previous session and viewport binding. The first frame is rendered before
+ * publication. Workspace and texture resources
  * are owned by the engine until clear, level replacement or shutdown. */
 int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
