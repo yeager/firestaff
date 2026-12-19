@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari animation waits to use the source VBlank deadline.
+
 - Match CSB F31E dialog frames and centered title baselines to F7072/F7070.
 
 - Correct CSB FM Towns English utility-button borders.

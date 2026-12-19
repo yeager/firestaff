@@ -4803,3 +4803,9 @@ F7072 uses the expanded G2256 frame and F7070 centers each title line
 at G7031/G7032 with a 13-pixel step. The game-source, save-medium, save
 and load dialogs now follow that layout. Synthetic raster checks passed
 on trv2. The original-media assertions compiled but have not run.
+
+## CSB Atari animation VBlank deadlines (2026-12-19)
+
+ANIM.C F1798 opcode 9 clears the wait baseline to zero. Trace and replay
+now use the absolute VBlank deadline for opcode 11. Synthetic trace, replay
+and fade checks passed on trv2. Original-media playback remains unverified.
