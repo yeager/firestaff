@@ -2,8 +2,10 @@
 """Run the native Theron cold-input replays with private original media."""
 
 import argparse
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -15,6 +17,25 @@ def cold_plan(move):
     if move:
         events.append("up@4400:60")
     return ",".join(events)
+
+
+def replay_receipt(log):
+    """Extract the last native probe and replay receipts without changing them."""
+    probe = re.compile(r"WORLD probe=script frames=(\d+) result=(\d+) pc=([0-9a-fA-F]+)")
+    replay = re.compile(r"WORLD replay reads=(\d+) mismatches=(\d+) "
+                        r"observed=([0-9a-fA-F]+) required=([0-9a-fA-F]+)")
+    receipt = {}
+    with log.open(encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            match = probe.search(line)
+            if match:
+                receipt["probe"] = {"frames": int(match[1]), "result": int(match[2]),
+                                    "pc": match[3].upper()}
+            match = replay.search(line)
+            if match:
+                receipt["replay"] = {"reads": int(match[1]), "mismatches": int(match[2]),
+                                     "observed": match[3], "required": match[4]}
+    return receipt
 
 
 def main():
@@ -47,10 +68,12 @@ def main():
             cases.append((region, "replay"))
     args.output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     logs = [args.output_dir / f"{region}-{mode}.log" for region, mode in cases]
-    if any(path.exists() for path in logs):
+    summary = args.output_dir / "summary.json"
+    if summary.exists() or any(path.exists() for path in logs):
         parser.error("output logs already exist; choose a fresh directory")
 
     failed = False
+    results = []
     for (region, mode), log in zip(cases, logs):
         env = {key: value for key, value in os.environ.items()
                if not key.startswith("FIRESTAFF_THERON_WORLD_")}
@@ -73,8 +96,17 @@ def main():
             except subprocess.TimeoutExpired:
                 output.write("\nReplay timed out.\n")
                 status = 124
-        print(f"{region} {mode}: exit={status} log={log}", flush=True)
+        receipt = replay_receipt(log)
+        results.append({"region": region, "mode": mode, "exit": status,
+                        "log": log.name, **receipt})
+        probe = receipt.get("probe", {})
+        print(f"{region} {mode}: exit={status} frames={probe.get('frames', '?')} "
+              f"pc={probe.get('pc', '?')} log={log}", flush=True)
         failed |= status != 0
+    descriptor = os.open(summary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        json.dump(results, output, indent=2)
+        output.write("\n")
     return int(failed)
 
 

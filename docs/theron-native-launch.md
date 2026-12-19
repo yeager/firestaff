@@ -1335,8 +1335,8 @@ To run the paired JP control and movement checks and the US replay in
 sequence, use `scripts/verify_theron_native_replay.py`. Set
 `FIRESTAFF_THERON_JP_ZIP`, `FIRESTAFF_THERON_US_ZIP` and
 `FIRESTAFF_THERON_SYSCARD3_RAW` to the original files first. The runner
-keeps separate private logs and returns failure if any replay fails or
-times out.
+keeps separate private logs and a private `summary.json` with the last
+probe and replay receipts. It returns failure if any replay fails or times out.
 
 ```sh
 python3 scripts/verify_theron_native_replay.py \
