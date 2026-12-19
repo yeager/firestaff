@@ -83,7 +83,8 @@ static bool dispatch(TheronV1CdDrive *d)
         return settle(d);
     }
     if (d->command[0]==0u) {
-        for (unsigned i=1;i<6;i++) if (d->command[i]) goto unsupported;
+        /* PCE TEST UNIT READY ignores the remaining CDB bytes when
+         * a medium is bound. Mednafen DoTESTUNITREADY returns GOOD. */
         d->phase=THERON_CD_STATUS; d->db=0; d->req=true;
         return true;
     }

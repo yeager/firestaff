@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron inventory pointer targeting and verified CD audio ranges. Full dungeon play remains under verification.
+
 - Draw the native Atari CSB pressed-eye indicator.
 
 - Route CSB Amiga entrance cues through the native stereo audio path.

@@ -66,6 +66,12 @@ int main(int argc,char **argv) {
     assert(!theron_v1_cd_drive_bind(&d,m,&bad));
     uint8_t out[2048];
     assert(!theron_v1_cd_media_read_sector(m,theron_v1_cd_media_sector_count(m),out));
+    /* PCE TEST UNIT READY ignores the remaining CDB bytes with media present. */
+    const uint8_t ready[][6]={{0,0,0,0,0,0},{0,1,2,3,4,0xff}};
+    for (unsigned i=0;i<sizeof ready/sizeof ready[0];i++) {
+        command(&d,ready[i],6);
+        finish(&d);
+    }
     uint8_t dir[10]={0xde,0,0,0,0,0,0,0,0,0};
     wr(&d,2,0x60);
     command(&d,dir,10);

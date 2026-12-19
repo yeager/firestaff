@@ -15287,3 +15287,18 @@ Native scanout projects the active raster into the reference display
 rectangle and records border colors per line. Pointer mapping rejects
 border positions. The projection test and regional frontend tests passed
 on trv2. Private exports retain the original active raster.
+
+## 2026-12-19 — source callers and native input checks
+
+Original-media tests cover the resumed selector-11 caller through its
+indexed services and setup suffix. Direct JP and US CLI boot receipts passed.
+The strict replay still stops before the movement interval.
+
+Inventory pointer steering reads the live mapped table for modes $0F and
+$10 and retains the originating mode for pending clicks. Original JP and US
+table and latch tests passed. Full SDL inventory interaction remains open.
+
+The CD-DA owner accepts ranges across already verified audio tracks.
+Original JP and US tests check second-track PCM and reject data or missing
+tracks. CD directory defaults and TEST UNIT READY follow the PCE reference
+for the tested commands.
