@@ -9723,12 +9723,12 @@ static int m11_csb_atari_st_draw_wall_ornament(
                   visible_span.destination_offset + x] = color;
         }
     }
-    /* ReDMCSB DUNVIEW.C F0107:3724/4168 replaces G0291[C05] with this
-     * G0205 destination rectangle. F0376/F0377 use inclusive byte bounds. */
-    m11_csb_atari_c05_set_zone(
-        (int)source_x, (int)(source_x + target_width - 1u),
-        (int)source_y, (int)(source_y + target_height - 1u));
-    if (view_index == 12u) {
+    /* F0107 copies G0205 to G0291[C05] and updates the facing flags
+     * only inside its D1 branch. D2/D3 ornaments leave C05 untouched. */
+    if (csb_v1_atari_media009_wall_updates_click_zone(view_index)) {
+        m11_csb_atari_c05_set_zone(
+            (int)source_x, (int)(source_x + target_width - 1u),
+            (int)source_y, (int)(source_y + target_height - 1u));
         s_m11_csb_atari_facing_alcove = is_alcove;
         s_m11_csb_atari_facing_vi_altar =
             is_alcove && global_ordinal == csb_atari_st_g0192_alcove[1];

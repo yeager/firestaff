@@ -23,6 +23,10 @@ int main(void)
             r.bitmap_increment != expected[i][1] ||
             r.flip_horizontal != expected[i][2]) return 1;
     }
+    for (unsigned i=0; i<16; ++i) {
+        if (csb_v1_atari_media009_wall_updates_click_zone(i) !=
+            (i >= 10 && i <= 12)) return 4;
+    }
     for (unsigned i=10; i<=12; ++i) {
         CSB_V1_AtariWallOrnamentRoute r =
             csb_v1_atari_media009_wall_ornament_route(i, 1);

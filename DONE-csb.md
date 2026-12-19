@@ -4976,3 +4976,9 @@ idle wait. The scheduler now uses 260 ms at normal speed. The focused
 cadence test passed on trv2. F0172 also routes open fake walls through
 the corridor floor-ornament selection for the magic map; the isolated
 production callback probe passed. Interactive rendering remains unverified.
+
+## CSB Atari wall interaction zones (2026-12-19)
+
+DUNVIEW.C F0107 updates C05 and the facing flags in the D1 branch only.
+The Atari route now preserves those values for D2/D3 ornaments. The
+synthetic route test and integrated M11 compilation passed on trv2.
