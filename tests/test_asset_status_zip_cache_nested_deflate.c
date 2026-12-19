@@ -104,7 +104,11 @@ static int make_isolated_home(char* out, size_t outSize) {
     }
     return FSP_CreateDirectoryRecursive(out);
 #else
-    char templatePath[] = "/tmp/firestaff-zip-nested-deflate-XXXXXX";
+    const char* scratch = getenv("FIRESTAFF_TEST_SCRATCH_ROOT");
+    char templatePath[M12_ASSET_DATA_DIR_CAPACITY];
+    if (!scratch || !scratch[0]) scratch = ".";
+    int length = snprintf(templatePath, sizeof(templatePath), "%s/firestaff-zip-nested-deflate-XXXXXX", scratch);
+    if (length < 0 || (size_t)length >= sizeof(templatePath)) return 0;
     char* made = mkdtemp(templatePath);
     if (!made) {
         return 0;

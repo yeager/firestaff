@@ -2506,6 +2506,24 @@ static void m12_publish_dm2_pc_dos_required_files(M12_AssetStatus* status,
     if (!separator) return;
     archiveLength = (size_t)(separator - version->matchedPath);
     if (archiveLength == 0U) return;
+    /* Publish canonical member locators only when both belong to this
+     * archive and their bytes authenticate. Generic scans can also find
+     * renamed members or an incomplete archive. Preserve those receipts. */
+    {
+        char graphics[ASSET_PATH_MAX], dungeon[ASSET_PATH_MAX];
+        char graphicsMd5[33], dungeonMd5[33];
+        int ng = snprintf(graphics, sizeof(graphics), "%.*s::data/graphics.dat",
+                           (int)archiveLength, version->matchedPath);
+        int nd = snprintf(dungeon, sizeof(dungeon), "%.*s::data/dungeon.dat",
+                           (int)archiveLength, version->matchedPath);
+        if (ng < 0 || (size_t)ng >= sizeof(graphics) ||
+            nd < 0 || (size_t)nd >= sizeof(dungeon) ||
+            !m12_path_md5_hex(graphics, graphicsMd5) ||
+            strcmp(graphicsMd5, version->matchedMd5) != 0 ||
+            !m12_path_md5_hex(dungeon, dungeonMd5) ||
+            strcmp(dungeonMd5, "6caccd7875009e82fe2e28e7f6d6adc0") != 0)
+            return;
+    }
     for (i = 0U; i < status->requiredFileCounts[gameIndex]; ++i) {
         M12_AssetRequiredFileStatus* required =
             &status->requiredFiles[gameIndex][i];

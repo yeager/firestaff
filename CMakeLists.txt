@@ -29750,7 +29750,7 @@ endif()
         src/theron/theron_v1_dungeon_handoff.c
     )
     target_link_libraries(test_asset_status_zip_cache_nested_deflate PRIVATE
-        firestaff_v2
+        firestaff_v2 firestaff_theron
     )
     target_include_directories(test_asset_status_zip_cache_nested_deflate PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -29804,7 +29804,7 @@ endif()
         src/theron/theron_v1_dungeon_handoff.c
     )
     target_link_libraries(test_asset_status_zip_cache_materialization PRIVATE
-        firestaff_v2
+        firestaff_v2 firestaff_theron
     )
     target_include_directories(test_asset_status_zip_cache_materialization PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -29854,7 +29854,7 @@ endif()
         src/theron/theron_v1_dungeon_handoff.c
     )
     target_link_libraries(test_dm1_pc34_archive_media_receipt PRIVATE
-        firestaff_v2
+        firestaff_v2 firestaff_theron
     )
     target_include_directories(test_dm1_pc34_archive_media_receipt PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -29907,7 +29907,7 @@ endif()
         src/theron/theron_v1_dungeon_handoff.c
     )
     target_link_libraries(test_asset_status_dm1_zip_required_materialization PRIVATE
-        firestaff_v2
+        firestaff_v2 firestaff_theron
     )
     target_include_directories(test_asset_status_dm1_zip_required_materialization PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -30099,7 +30099,7 @@ endif()
         src/theron/theron_v1_dungeon_handoff.c
     )
     target_link_libraries(test_asset_status_nexus_bpk_trailer_metadata PRIVATE
-        firestaff_v2
+        firestaff_v2 firestaff_theron
     )
     target_include_directories(test_asset_status_nexus_bpk_trailer_metadata PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -30148,7 +30148,7 @@ endif()
         src/theron/theron_v1_dungeon_handoff.c
     )
     target_link_libraries(test_nexus_v1_availability_profile_gate PRIVATE
-        firestaff_v2
+        firestaff_v2 firestaff_theron
     )
     target_include_directories(test_nexus_v1_availability_profile_gate PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -47296,7 +47296,7 @@ if(BUILD_TESTING)
         src/theron/theron_v1_track02_us_roster_receipt.c
         src/theron/theron_v1_dungeon_handoff.c
     )
-    target_link_libraries(test_firestaff_data_validator_hash_scan PRIVATE firestaff_v2)
+    target_link_libraries(test_firestaff_data_validator_hash_scan PRIVATE firestaff_v2 firestaff_theron)
     target_include_directories(test_firestaff_data_validator_hash_scan PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     )
@@ -47347,7 +47347,7 @@ if(BUILD_TESTING)
         src/theron/theron_v1_track02_us_roster_receipt.c
         src/theron/theron_v1_dungeon_handoff.c
     )
-    target_link_libraries(test_firestaff_asset_pipeline_hash_scan PRIVATE firestaff_v2)
+    target_link_libraries(test_firestaff_asset_pipeline_hash_scan PRIVATE firestaff_v2 firestaff_theron)
     target_include_directories(test_firestaff_asset_pipeline_hash_scan PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     )
