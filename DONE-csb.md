@@ -12,6 +12,9 @@ the source Broken bit 13. Focused picker raster, input, and Atari description
 checks passed on trv2. The integrated engine and test objects compiled and
 linked there. The original-media handoff test skipped without media.
 
+Local UTILJ disassembly confirms F7196 assigns G7070 to the file-list
+title and F7082 passes that title to F7070 at the source coordinates.
+
 ## CSB Atari door-button palette (2026-12-19)
 
 F0110's D3 palette now maps source color 15 to 2, matching G0198.
