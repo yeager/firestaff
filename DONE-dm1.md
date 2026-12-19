@@ -5,6 +5,16 @@ study includes both swords and the four armour pieces listed for creature
 18. Blender 5.0.1 reimported the GLB with the same 20 meshes, hierarchy
 and pivots as the editable scene. Animation and engine integration remain open.
 
+## Modern DM1 Giant Scorpion animation study (2026-12-19)
+
+The Astra-authored scorpion now has a separate 49-frame stalking, tail-raise,
+sting and recovery animation. Blender reopens the scene with 36 animated
+articulation pivots and 108 transform curves. The GLB packages these as one
+2.04-second clip with 36 synchronized channels. Source pivots, renders and
+export are in
+[`assets-v2/creatures/modern3d/giant-scorpion-blender`](assets-v2/creatures/modern3d/giant-scorpion-blender/README.md).
+Attack contact, joint cleanup and runtime integration remain open.
+
 ## Modern DM1 Giant Wasp study (2026-12-19)
 
 The [Giant Wasp](assets-v2/creatures/modern3d/giant-wasp-blender/README.md)
