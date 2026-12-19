@@ -91,3 +91,11 @@ coordinate writes at $41F6/$41FA used X=Y=0. The resulting transfer
 copied `00,00` to $2040/$2041. The source of the table contents and
 the map identity still require verification. The imported-state
 coordinates above cannot be attributed to this cold run.
+
+The cold run loaded the 114-byte table into bank $74 at frame 3269
+through SysCard $EA9C. Its contents match the original JP Track 02
+ISO span at $2A291, SHA-256
+`30fd48219520053e4588aecc357bd211a6c3a3f3cb217dfb40c41544426431db`.
+The PCE Fast CD drive reported LBA 3822 for the matching sector with
+the current CUE. This establishes the CD transfer provenance. The
+selected map identity remains unproven.
