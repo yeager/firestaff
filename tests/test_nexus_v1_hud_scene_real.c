@@ -336,7 +336,10 @@ int main(void)
         if (!clean) goto done;
         memcpy(clean, vram, 0x80000U);
         clean_scene.vram = clean;
-        /* Remove the second captured panel with the observed blank margin. */
+        /* The empty retail slots have zero NBG0 pixels. Remove the
+         * second group's bitmap along with its NBG2 panel. */
+        for (row = 18; row < 42; ++row)
+            memset(clean + row * 512U + 81U, 0, 14U);
         for (row = 0; row < 6; ++row) for (col = 9; col < 17; ++col)
             memcpy(clean + 0x60000U + (row * 64U + col) * 4U, vram + 0x60000U, 4);
         reference.scene = &clean_scene;
@@ -351,6 +354,19 @@ int main(void)
             memcmp(frame, baseline, sizeof(*frame))) {
             free(clean); goto done;
         }
+        /* An unknown bitmap pixel must not be erased as a captured bar. */
+        clean[20U * 512U + 81U] = 0x7fU;
+        {
+            Nexus_V1_Vdp2SceneInput invalid_scene = scene;
+            invalid_scene.vram = clean;
+            changed.scene = &invalid_scene;
+            memset(frame, 0x55, sizeof(*frame));
+            if (nexus_v1_hud_scene_compose(frame, &changed, &receipt) ||
+                frame->rgba[0] != UINT32_C(0x55555555)) {
+                free(clean); goto done;
+            }
+        }
+        memcpy(clean, vram, 0x80000U);
         /* Reject a nontransparent margin rather than erasing other graphics. */
         clean_scene.vram = vram;
         clean[0x64000U] = 1;
@@ -363,6 +379,38 @@ int main(void)
                 frame->rgba[0] != UINT32_C(0x55555555)) {
                 free(clean); goto done;
             }
+        }
+        free(clean);
+        if (!nexus_v1_hud_scene_compose(baseline, &hud, &receipt)) goto done;
+    }
+    {
+        /* Removing the last party member clears both captured bitmap groups
+         * and both NBG2 panels. Compare with an independently cleared copy. */
+        Nexus_V1_ChampionPool pool = {0};
+        Nexus_V1_HudSceneInput changed = hud, reference = hud;
+        Nexus_V1_Vdp2SceneInput clean_scene = scene;
+        uint8_t *clean = malloc(0x80000U);
+        if (!clean) goto done;
+        memcpy(clean, vram, 0x80000U);
+        clean_scene.vram = clean;
+        for (unsigned y = 18; y < 42; ++y)
+            for (unsigned slot = 0; slot < 2; ++slot)
+                memset(clean + y * 512U + 17U + slot * 64U, 0, 14U);
+        for (unsigned row = 0; row < 6; ++row)
+            for (unsigned col = 1; col < 17; ++col)
+                memcpy(clean + 0x60000U + (row * 64U + col) * 4U,
+                    vram + 0x60000U, 4);
+        reference.scene = &clean_scene;
+        reference.party_count = 0;
+        reference.leader_slot = -1;
+        pool.champion_count = 1;
+        pool.leader_index = -1;
+        changed.display_panels_present = 1;
+        if (!nexus_v1_hud_scene_bind_party(&changed, &pool) ||
+            !nexus_v1_hud_scene_compose(frame, &changed, &receipt) ||
+            !nexus_v1_hud_scene_compose(baseline, &reference, &receipt) ||
+            memcmp(frame, baseline, sizeof(*frame))) {
+            free(clean); goto done;
         }
         free(clean);
         if (!nexus_v1_hud_scene_compose(baseline, &hud, &receipt)) goto done;

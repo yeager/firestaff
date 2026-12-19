@@ -308,3 +308,10 @@ fixed-point increments as the bitmap, including per-line state. A real-data
 regression shifts captured pixels and compares both static and scanline
 composition with the original pixels restored in VRAM. Other bitmap layouts
 remain unbound.
+
+When a captured party loses a slot, the HUD removes the corresponding NBG0
+stat group alongside the NBG2 panel. It accepts the observed full and
+frame-300 top-edge patterns, or an already empty group, with matching STABG
+palette entries. Unknown pixels reject the composition before publication.
+The retail regression compares the result with an independently cleared
+capture and checks rejection of an unexpected bitmap pixel.

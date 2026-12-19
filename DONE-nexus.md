@@ -1049,3 +1049,7 @@ unchanged output for rejected titles and successful rendering of real maps.
 Ymir debug gameplay handoff through keyboard and mouse, checking source-scene
 readiness and camera movement after New Game. Live scene production remains
 open.
+
+2026-12-19: Removing a captured party slot now clears its verified NBG0
+stat group as well as its NBG2 panel. Retail HUD tests cover removal and
+reject unknown bitmap pixels. Partial stat rendering remains unverified.

@@ -231,6 +231,52 @@ static int clear_captured_slots(const Nexus_V1_HudSceneInput *input, uint8_t *vr
     return 1;
 }
 
+/* Captured NBG0 bars occupy the same slots as the NBG2 panels. Remove
+ * only complete, source-bound bar groups. The two observed top-edge
+ * profiles share their interiors and transparent gaps. */
+static int clear_captured_stat_slots(const Nexus_V1_HudSceneInput *input,
+    uint8_t *vram, const uint8_t *cram)
+{
+    const Nexus_UI_Surface *surface;
+    size_t slot;
+    if (input->replaced_panel_count <= input->party_count) return 1;
+    if (!input->ui || input->replaced_panel_count > 4U ||
+        !input->scene->registers || input->scene->registers_size < 0x120U)
+        return 0;
+    {
+        const uint8_t *r = input->scene->registers;
+        if (!(r[0x21] & 1U) || (r[0x29] & 0x3cU) != 0x10U ||
+            (r[0x2d] & 7U) || (r[0x3d] & 7U) || (r[0xe5] & 7U)) return 0;
+    }
+    surface = &input->ui->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
+    for (slot = input->party_count; slot < input->replaced_panel_count; ++slot) {
+        unsigned base = (unsigned)(slot + 1U) * 16U;
+        int full = 1, alternate = 1, empty = 1;
+        for (unsigned j = 1; j <= 3; j += 2)
+            if ((((unsigned)cram[(base + j) * 2U] << 8U) |
+                 cram[(base + j) * 2U + 1U]) !=
+                surface->source_palette_bgr555[base + j]) return 0;
+        for (unsigned y = 0; y < 24; ++y) for (unsigned x = 0; x < 14; ++x) {
+            unsigned column = x / 5U, inside = x % 5U;
+            uint8_t expected = inside < 4U ? (uint8_t)(base + (y < column ? 1U : 3U)) : 0U;
+            uint8_t other = expected;
+            uint8_t actual = vram[(18U + y) * 512U + 17U + slot * 64U + x];
+            if (inside < 4U && y == 0U && column == 1U) other = (uint8_t)(base + 3U);
+            if (inside < 4U && y == 2U && column == 2U) other = (uint8_t)(base + 1U);
+            if (actual != expected) full = 0;
+            if (actual != other) alternate = 0;
+            if (actual) empty = 0;
+        }
+        if (!full && !alternate && !empty) return 0;
+    }
+    for (slot = input->party_count; slot < input->replaced_panel_count; ++slot)
+        for (unsigned y = 0; y < 24; ++y)
+            memset(vram + (18U + y) * 512U + 17U + slot * 64U, 0, 14U);
+    return 1;
+}
+
 static int prepare_hud(const Nexus_V1_HudSceneInput *input,
     Nexus_V1_StabgNbg2Panels *panels, uint8_t *vram, uint8_t *cram)
 {
@@ -248,6 +294,7 @@ static int prepare_hud(const Nexus_V1_HudSceneInput *input,
         return 0;
     memcpy(vram, input->scene->vram, 0x80000U);
     memcpy(cram, input->scene->cram, 4096U);
+    if (!clear_captured_stat_slots(input, vram, cram)) return 0;
     if (input->display_panels_present) return 1;
     if (input->party_count == 0) return clear_captured_slots(input, vram);
     return clear_captured_slots(input, vram) &&
