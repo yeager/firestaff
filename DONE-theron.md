@@ -15684,3 +15684,16 @@ target. The focused Debug and natural motion receipt tests pass.
 
 The $6E:$CA9A target and gateway return have original-track frame tests.
 Strict JP/US replays reach $CAA2. Native dungeon entry remains unverified.
+
+
+## 2026-12-19 — continue the selected tile builder
+
+The selected slot path now executes the source-bound comparisons, pointer
+reader and tile builder with the direct or nested caller frame. Strict
+original JP and US replays reach $CACA after the builder returns. The
+subsequent slot continuation remains unverified. The bridge tests cover
+both frames and reject crossed frames.
+
+The regional map test also verifies the original column pointer lists
+for all seven dungeons in each region. The pointers confirm the stored
+dimensions are counts and the source columns use the recorded height.

@@ -1702,3 +1702,16 @@ target body remains the next live boundary.
 The selected $6E:$CA9A target now executes its source-bound prefix in
 strict original JP/US replays, reaching $CAA2 after the gateway return.
 The later branches and their callees remain open.
+
+
+## 2026-12-19 — continue the selected tile builder
+
+The selected slot path now executes the source-bound comparisons, pointer
+reader and tile builder with the direct or nested caller frame. Strict
+original JP and US replays reach $CACA after the builder returns. The
+subsequent slot continuation remains unverified. The bridge tests cover
+both frames and reject crossed frames.
+
+The regional map test also verifies the original column pointer lists
+for all seven dungeons in each region. The pointers confirm the stored
+dimensions are counts and the source columns use the recorded height.

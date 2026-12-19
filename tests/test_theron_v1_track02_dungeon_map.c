@@ -149,15 +149,38 @@ static void assert_dungeon_matches_raw_source(
     assert(raw_range_fits(map_abs, 0u, ud_size));
     assert(map_abs >= data->thing_list_offset);
     assert(data->thing_list_size == map_abs - data->thing_list_offset);
+    /* The original $50C7/$50CC reads a 16-bit column pointer from
+     * ($2A),Y, then adds the row. These authenticated pointer lists
+     * independently establish the stored dimensions as counts. In
+     * particular, Akutuba map 0 has five pointers spaced seven bytes
+     * apart, and the next map begins after 35 bytes. */
+    static const size_t pointer_offsets[2][7] = {
+        {0x2a26du, 0x6a53bu, 0xaab21u, 0xea46eu, 0x12ac5du, 0x16a1a0u, 0x1aa980u},
+        {0x29a99u, 0x69f58u, 0xaa3c6u, 0xe9c9au, 0x12a4ecu, 0x1699ccu, 0x1aa192u}
+    };
+    static const uint16_t logical_starts[2][7] = {
+        {0x6ad7u, 0x6de9u, 0x737du, 0x6ca8u, 0x74b5u, 0x6a20u, 0x71ecu},
+        {0x6b03u, 0x7006u, 0x7422u, 0x6cd4u, 0x7544u, 0x6a4cu, 0x71feu}
+    };
+    const unsigned int region =
+        variant == THERON_TRACK02_VARIANT_JP_BIN ? 1u : 0u;
+    size_t pointer_cursor = user_data_base + pointer_offsets[region][dungeon];
+    unsigned int logical = logical_starts[region][dungeon];
+    assert(raw_range_fits(pointer_cursor, 2u * total_columns, ud_size));
     p = ud + map_abs;
     for (unsigned int map = 0u; map < map_count; ++map) {
         const unsigned int width = (unsigned int)xdims[map];
         const unsigned int height = (unsigned int)ydims[map];
         assert(raw_range_fits((size_t)(p - ud), width * height, ud_size));
         for (unsigned int x = 0u; x < width; ++x) {
+            const unsigned int column = read_u16le(ud + pointer_cursor);
+            assert(column == logical + x * height);
+            pointer_cursor += 2u;
             for (unsigned int y = 0u; y < height; ++y)
-                assert(data->maps[map].tiles[x][y] == p[x * height + y]);
+                assert(data->maps[map].tiles[x][y] ==
+                       p[(column - logical) + y]);
         }
+        logical += width * height;
         p += width * height;
     }
 }

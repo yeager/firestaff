@@ -3926,3 +3926,10 @@ Native dungeon play and a progressed save and reload remain open.
 
 Strict original JP/US replays reach $CAA2 in the selected slot target.
 Continue its branches and callees with the selected caller frame.
+
+
+## 2026-12-19 — continue after the selected tile builder
+
+Strict original JP and US replays reach $CACA. Continue the selected
+slot after the builder returns, then verify native dungeon entry,
+keyboard and mouse movement, and a game-driven save and reload.

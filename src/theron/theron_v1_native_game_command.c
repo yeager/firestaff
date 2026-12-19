@@ -197,6 +197,51 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) ||
     !theron_v1_native_game_command_slot_frame(b,jp)) return false;
+ /* The alternate slot path calls the original pointer reader. Its
+  * nonempty branch hands off to the existing tile builder. */
+ uint16_t pointer=jp?0x5179u:0x517eu;
+ if(cpu->pc>=pointer && cpu->pc<=pointer+24u) {
+  if(cpu->sp!=0xe4u || !word(b,0x21e5u,0xcbfbu) ||
+     !word(b,0x21e9u,jp?0x4577u:0x457du)) return false;
+  uint32_t ph=UINT32_C(2166136261); uint8_t v;
+  for(unsigned i=0;i<25u;i++) {
+   if(!rd(b,(uint16_t)(pointer+i),&v)) return false;
+   ph=(ph^v)*UINT32_C(16777619);
+  }
+  if(ph!=UINT32_C(0xf324c6ab)) return false;
+  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+  switch(c.pc-pointer) {
+  case 0: case 6:
+   if(!rd(b,c.pc==pointer?0x2036u:0x2037u,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  case 2: case 8: cmp(&c,c.a,c.pc==pointer+2u?0xfeu:0xffu); c.pc+=2; n=2; break;
+  case 4: case 10: {
+   bool take=c.pc==pointer+4u?!(c.p&2u):!!(c.p&2u);
+   c.pc=(uint16_t)(c.pc+2u+(take?(c.pc==pointer+4u?4u:12u):0u));
+   n=take?4:2; break;
+  }
+  case 12: {
+   uint16_t raw=(uint16_t)(pointer+13u);
+   if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+   c.pc=jp?0x5142u:0x5147u; n=8; break;
+  }
+  case 14: c.y=0; ++c.pc; n=2; break;
+  case 15: case 20:
+   if(!rd(b,0x203au,&lo) || !rd(b,0x203bu,&hi) ||
+      !rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=7; break;
+  case 17: case 22:
+   if(!wr(b,c.pc==pointer+17u?0x2036u:0x2037u,c.a)) return false;
+   c.pc+=2; n=4; break;
+  case 19: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+  case 24:
+   if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+      (unsigned)(lo|((unsigned)hi<<8))!=0xcbfbu) return false;
+   c.pc=0xcbfcu; n=7; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  uint32_t hash=UINT32_C(2166136261); uint8_t v,lo,hi;
  for(unsigned i=0;i<48;i++) {
   if(!rd(b,(uint16_t)(0xca9au+i),&v)) return false;
@@ -204,8 +249,81 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
  }
  if(hash!=(jp?UINT32_C(0x546d9eaf):UINT32_C(0x54fd7d8c))) return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
+ if(c.pc==0xcbebu || c.pc==0xcbf2u || c.pc==0xcbf9u) {
+  if(c.sp!=0xe6u || !word(b,0x21e9u,jp?0x4577u:0x457du)) return false;
+  uint32_t bh=UINT32_C(2166136261);
+  for(unsigned i=0;i<17u;i++) {
+   if(!rd(b,(uint16_t)(0xcbebu+i),&v)) return false;
+   bh=(bh^v)*UINT32_C(16777619);
+  }
+  if(bh!=(jp?UINT32_C(0x53025342):UINT32_C(0x62fa1dad))) return false;
+  if(c.pc==0xcbf9u) {
+   if(!push(b,&c,0xcbu) || !push(b,&c,0xfbu)) return false;
+   c.pc=pointer; n=7;
+  } else {
+   uint16_t src=c.pc==0xcbebu?0x2036u:0x2038u;
+   uint16_t dst=c.pc==0xcbebu?0x20b5u:0x2036u;
+   uint8_t x,a,y;
+   if(!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x)) return false;
+   for(unsigned i=0;i<2u;i++)
+    if(!rd(b,(uint16_t)(src+i),&v) || !wr(b,(uint16_t)(dst+i),v)) return false;
+   if(!pop(b,&c,&x) || !pop(b,&c,&a) || !pop(b,&c,&y)) return false;
+   c.x=x; c.a=a; c.y=y; c.pc+=7; n=29;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
+ /* Resume the slot comparison after the original pointer reader.
+  * The alternative exits are the sentinel handler, the pointer loop,
+  * and the tile builder. */
+ if(cpu->pc>=0xcbfcu && cpu->pc<=0xcc39u) {
+  if(cpu->sp!=0xe6u || !word(b,0x21e9u,jp?0x4577u:0x457du)) return false;
+  uint32_t hash=UINT32_C(2166136261); uint8_t v;
+  for(unsigned i=0;i<64u;i++) {
+   if(!rd(b,(uint16_t)(0xcbfcu+i),&v)) return false;
+   hash=(hash^v)*UINT32_C(16777619);
+  }
+  if(hash!=(jp?UINT32_C(0xe4635efa):UINT32_C(0x0856cbb3))) return false;
+  switch(c.pc) {
+  case 0xcbfc: case 0xcc02: case 0xcc0a: case 0xcc10:
+  case 0xcc16: case 0xcc1c:
+   if(!rd(b,c.pc==0xcc02u || c.pc==0xcc10u || c.pc==0xcc1cu?0x2037u:0x2036u,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  case 0xcbfe: case 0xcc06:
+   if(!rd(b,c.pc==0xcbfeu?0x20b5u:0x20b6u,&v)) return false;
+   cmp(&c,c.a,v); c.pc+=2; n=4; break;
+  case 0xcc04: c.a&=0x3fu; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0xcc0c: case 0xcc12: case 0xcc18: case 0xcc1e:
+   cmp(&c,c.a,c.pc==0xcc0cu?0xfeu:0xffu); c.pc+=2; n=2; break;
+  case 0xcc00: case 0xcc08: case 0xcc0e: case 0xcc14:
+  case 0xcc1a: case 0xcc20: {
+   bool equal=c.pc==0xcc08u || c.pc==0xcc14u || c.pc==0xcc20u;
+   bool take=equal?!!(c.p&2u):!(c.p&2u);
+   uint16_t dest=c.pc==0xcc00u?0xcc0au:c.pc==0xcc08u?0xcc2bu:
+       c.pc==0xcc0eu?0xcc14u: c.pc==0xcc1au?0xcc20u:0xcc70u;
+   c.pc=take?dest:(uint16_t)(c.pc+2u); n=take?4:2; break;
+  }
+  case 0xcc22: case 0xcc2b: case 0xcc32: {
+   uint16_t src=c.pc==0xcc32u?0x2038u:0x2036u;
+   uint16_t dst=c.pc==0xcc22u?0x2038u:c.pc==0xcc2bu?0x20b3u:0x2036u;
+   uint8_t x,a,y;
+   if(!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x)) return false;
+   for(unsigned i=0;i<2u;i++)
+    if(!rd(b,(uint16_t)(src+i),&v) || !wr(b,(uint16_t)(dst+i),v)) return false;
+   if(!pop(b,&c,&x) || !pop(b,&c,&a) || !pop(b,&c,&y)) return false;
+   c.x=x; c.a=a; c.y=y; c.pc+=7; n=29; break;
+  }
+  case 0xcc29: c.pc=0xcbf9u; n=4; break;
+  case 0xcc39:
+   if(!push(b,&c,0xccu) || !push(b,&c,0x3bu)) return false;
+   c.pc=jp?0x5142u:0x5147u; n=7; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  unsigned sp=c.pc<=0xca9eu?0xeau:c.pc<=0xcaa7u?
-     (c.pc<=0xcaa4u?0xe8u:0xe7u):0xe6u;
+     (c.pc<=0xcaa4u?0xe8u:0xe7u):
+     c.pc>=0xcc80u && c.pc<=0xcc86u?
+       (c.pc==0xcc80u?0xe6u:c.pc<=0xcc83u?0xe7u:0xe8u):0xe6u;
  if(c.sp!=sp) return false;
  if(c.pc>=0xcaa2u &&
     (!word(b,0x21e9u,jp?0x4577u:0x457du))) return false;
@@ -237,6 +355,27 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
  case 0xcabf: if(!wr(b,0x2037u,c.a)) return false; c.pc+=2; n=4; break;
  case 0xcac1: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
  case 0xcac4: c.pc=0xcbebu; n=4; break;
+ case 0xcac7:
+  /* Original JSR to the tile builder; the callee is a separate owner. */
+  if(!push(b,&c,0xcau) || !push(b,&c,0xc9u)) return false;
+  c.pc=jp?0x5142u:0x5147u; n=7; break;
+ case 0xcc80: case 0xcc81: case 0xcc83: case 0xcc84: case 0xcc86: {
+  const uint8_t restore[]={0x68,0x85,0x37,0x68,0x85,0x36,0x60};
+  if(!bytes(b,0xcc80u,restore,sizeof restore)) return false;
+  if(c.pc==0xcc80u || c.pc==0xcc83u) {
+   if(!pop(b,&c,&c.a)) return false;
+   nz(&c,c.a); ++c.pc; n=4;
+  } else if(c.pc==0xcc81u || c.pc==0xcc84u) {
+   if(!wr(b,c.pc==0xcc81u?0x2037u:0x2036u,c.a)) return false;
+   c.pc+=2; n=4;
+  } else {
+   uint8_t low,high;
+   if(!pop(b,&c,&low) || !pop(b,&c,&high)) return false;
+   if((unsigned)(low|((unsigned)high<<8))!=(jp?0x4577u:0x457du)) return false;
+   c.pc=(uint16_t)((low|((unsigned)high<<8))+1u); n=7;
+  }
+  break;
+ }
  default: return false;
  }
  (void)v; (void)lo; (void)hi;

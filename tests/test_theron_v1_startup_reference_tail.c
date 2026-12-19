@@ -232,6 +232,77 @@ static bool run(const char *path,bool jp)
     C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n);
    C(count<32 && cpu.sp==0xe6);
    if(mode!=1) C(ram[0xba]==cpu.x && ram[0xbb]==cpu.y && ram[0x37]==5);
+   if(mode==0) {
+    C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n==7);
+    C(cpu.pc==(jp?0x5142u:0x5147u) && cpu.sp==0xe4 &&
+      ram[0x1e5]==0xc9 && ram[0x1e6]==0xca);
+   } else if(mode==2) {
+    TheronV1ColdCpu at_cb=cpu;
+    uint8_t cb_stack[32]; memcpy(cb_stack,ram+0x1e0,sizeof cb_stack);
+    for(unsigned sentinel=0;sentinel<2;sentinel++) {
+     cpu=at_cb; memcpy(ram+0x1e0,cb_stack,sizeof cb_stack);
+     ram[0x36]=0x12; ram[0x37]=0x05;
+     ram[0x38]=sentinel?0xfe:0x12; ram[0x39]=sentinel?0xff:0x05;
+     for(unsigned i=0;i<17;i++) {
+      unsigned a=6u*8192u+(0xcbebu&8191u)+i; cd[a]^=1;
+      C(!theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n)); cd[a]^=1;
+     }
+     C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n==29);
+     C(cpu.pc==0xcbf2u && cpu.sp==0xe6u && ram[0xb5]==0x12 && ram[0xb6]==0x05);
+     C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n==29);
+     C(cpu.pc==0xcbf9u && ram[0x36]==ram[0x38] && ram[0x37]==ram[0x39]);
+     C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n==7);
+     uint16_t pointer=jp?0x5179u:0x517eu;
+     C(cpu.pc==pointer && cpu.sp==0xe4u);
+     for(unsigned i=0;i<25;i++) {
+      unsigned a=(pointer&8191u)+i; cd[a]^=1;
+      C(!theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n)); cd[a]^=1;
+     }
+     ram[0x1e5]^=1;
+     C(!theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n)); ram[0x1e5]^=1;
+     unsigned count=0;
+     while(cpu.pc!=0xcbfcu && cpu.pc!=(jp?0x5142u:0x5147u) && count++<8u)
+      C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n);
+     C(count<8u);
+     if(sentinel) C(cpu.pc==0xcbfcu && cpu.sp==0xe6u);
+     else C(cpu.pc==(jp?0x5142u:0x5147u) && cpu.sp==0xe2u);
+    }
+   } else if(mode==1) {
+    uint8_t high=ram[0x1e7],low=ram[0x1e8];
+    for(unsigned i=0;i<7;i++) {
+     unsigned a=6u*8192u+(0xcc80u&8191u)+i; cd[a]^=1;
+     C(!theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n)); cd[a]^=1;
+    }
+    unsigned count=0;
+    while(cpu.pc!=(jp?0x4578u:0x457eu) && count++<8u)
+     C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n);
+    C(count==5u && cpu.sp==0xeau && ram[0x37]==high && ram[0x36]==low);
+   }
+  }
+  /* Compare the pointer against the saved slot. Exercise equality,
+   * both sentinel values, and the loop back to the pointer reader. */
+  for(unsigned mode=0;mode<5;mode++) {
+   memcpy(ram+0x1e0,stack_copy,sizeof stack_copy);
+   cpu=(TheronV1ColdCpu){.pc=0xcbfc,.sp=0xe6,.a=0x5a,.x=0x24,.y=0x20};
+   ram[0x36]=mode==1?0xfe:mode==2?0xff:0x12;
+   ram[0x37]=mode==1 || mode==2?0xff:mode==0?0xc5:0x05;
+   ram[0xb5]=mode==0?0x12:0x34; ram[0xb6]=0x05;
+   if(mode==0) for(unsigned i=0;i<64;i++) {
+    unsigned a=6u*8192u+(0xcbfcu&8191u)+i; cd[a]^=1;
+    C(!theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n)); cd[a]^=1;
+   }
+   uint16_t endpoint=mode==0?0xcc2bu:mode==1 || mode==2?0xcc70u:0xcbf9u;
+   unsigned count=0;
+   while(cpu.pc!=endpoint && count++<32u)
+    C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n);
+   C(count<32 && cpu.sp==0xe6u);
+   if(mode==0) {
+    C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n==29);
+    C(ram[0xb3]==0x12 && ram[0xb4]==0xc5);
+    C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n==29);
+    C(theron_v1_native_game_command_slot_step(&bus,&cpu,jp,&n) && n==7);
+    C(cpu.pc==(jp?0x5142u:0x5147u) && cpu.sp==0xe4u);
+   }
   }
   cpu=after; memcpy(ram+0x1e0,stack_copy,sizeof stack_copy);
   /* Supply the target RTS to test trampoline restoration with the saved frame. */

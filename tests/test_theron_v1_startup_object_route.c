@@ -43,7 +43,7 @@ static bool run(const char *path,const char *md5,bool jp)
  fclose(f); f=NULL;
  C(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,md5));
  size_t base=jp?0x81800u:0x82000u;
- for (unsigned i=0;i<7u*8192u;i++) {
+ for (unsigned i=0;i<32u*8192u;i++) {
   size_t o=base+i, physical=o/2048u*2352u+16u+o%2048u;
   C(physical<(size_t)len); cd[i]=raw[physical];
  }
@@ -231,6 +231,92 @@ static bool run(const char *path,const char *md5,bool jp)
  b.remaining=0;
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
  C(h->cpu.pc==0xd2f9 && h->cpu.sp==0xe5);
+ /* The selected slot's inline gateway returns to $CAA2 with the
+  * saved outer frame. Resume through the public bridge, not the
+  * instruction helper alone. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ uint8_t slot_mpr[]={0xff,0xf8,0x68,0x75,0x69,0x6a,0x6e,0};
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,slot_mpr,false));
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_phase=START_IDLE;
+ b.startup_play_far=true; b.startup_deep_far=true;
+ b.startup_far_source.jp=jp; b.speed=THERON_CPU_CLOCK_HIGH;
+ w(ram,0xe8,1,jp?0x4577:0x457d);
+ w(ram,0xea,1,jp?0x4621:0x4627); ram[0x1ed]=0x6a;
+ w(ram,0xea,4,jp?0x5d8f:0x5d91); w(ram,0xea,6,jp?0xcdbc:0xcdcf);
+ ram[0x1f2]=0x42; w(ram,0xea,9,jp?0x4577:0x457d);
+ w(ram,0xea,11,jp?0xcca9:0xccbc); w(ram,0xea,13,jp?0x4577:0x457d);
+ w(ram,0xea,15,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ w(ram,0xea,18,jp?0x4204:0x4207); w(ram,0xea,20,0x403f);
+ for(unsigned mode=0;mode<3;mode++) {
+  ram[0x36]=mode==1?0xfe:0x12; ram[0x37]=mode==1?0xff:0x05;
+  h->cpu=(TheronV1ColdCpu){.pc=0xcaa2,.sp=0xe8,.x=mode==2?0x80:0x24,.y=0x20};
+  b.remaining=0;
+  unsigned count=0; uint16_t endpoint=mode==1?0xcc80:mode==2?0xcbeb:0xcac7;
+  while(h->cpu.pc!=endpoint && count++<32u) {
+   TheronV1BootBridgeResult q=theron_v1_native_boot_bridge_step(&b,32);
+   if(q!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"slot route jp=%d mode=%u result=%d pc=%04x sp=%02x p=%02x mpr6=%02x deep=%d boundary=%d\n",jp,mode,q,h->cpu.pc,h->cpu.sp,h->cpu.p,h->bus.mpr[6],b.startup_deep_far,b.boundary);
+   C(q==THERON_BOOT_BRIDGE_STEP);
+   C(b.remaining>0); b.remaining=0;
+  }
+  C(count<32u && h->cpu.sp==0xe6);
+ }
+ /* A crossed saved caller or changed source cannot resume the prefix. */
+ h->cpu=(TheronV1ColdCpu){.pc=0xcaa2,.sp=0xe8};
+ ram[0x1eb]^=1;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ C(h->cpu.pc==0xcaa2 && h->cpu.sp==0xe8);
+ ram[0x1eb]^=1; b.boundary=false; b.remaining=0;
+ cd[6u*8192u+(0xca9au&8191u)]^=1;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ cd[6u*8192u+(0xca9au&8191u)]^=1;
+ /* Selected slot builder uses the existing source tile owner. The
+  * direct and pointer-nested calls have different authentic frames. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,slot_mpr,false));
+ C(theron_v1_native_scene_tile_helper_read(raw,(size_t)len,md5,&b.game.scene_tile_helper));
+ b.game.scene_scan_enabled=true; b.game.scene_reference_enabled=true;
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_phase=START_IDLE;
+ b.startup_play_far=true; b.startup_deep_far=true;
+ b.startup_far_source.jp=jp; b.speed=THERON_CPU_CLOCK_HIGH;
+ ram[0]=0x68; ram[0x36]=0x12; ram[0x37]=0x05;
+ w(ram,0xea,1,jp?0x4621:0x4627); ram[0x1ed]=0x6a;
+ w(ram,0xea,4,jp?0x5d8f:0x5d91); w(ram,0xea,6,jp?0xcdbc:0xcdcf);
+ ram[0x1f2]=0x42; w(ram,0xea,9,jp?0x4577:0x457d);
+ w(ram,0xea,11,jp?0xcca9:0xccbc); w(ram,0xea,13,jp?0x4577:0x457d);
+ w(ram,0xea,15,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ w(ram,0xea,18,jp?0x4204:0x4207); w(ram,0xea,20,0x403f);
+ w(ram,0xe4,1,0xcac9); w(ram,0xe4,3,0x0512);
+ w(ram,0xe4,5,jp?0x4577:0x457d);
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0x5142:0x5147,.sp=0xe4,.a=0x24,.x=0x24,.y=0x20};
+ ram[0x1e5]^=1;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1e5]^=1; b.boundary=false; b.remaining=0;
+ unsigned builder_steps=0;
+ while(h->cpu.pc!=0xcacau && builder_steps++<1000u) {
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"builder jp=%d step=%u pc=%04x sp=%02x result=%d active=%d\n",
+    jp,builder_steps,h->cpu.pc,h->cpu.sp,r,b.startup_slot_builder_active);
+  C(r==THERON_BOOT_BRIDGE_STEP && b.remaining>0);
+  b.remaining=0;
+ }
+ C(builder_steps<1000u && h->cpu.sp==0xe6u && !b.startup_slot_builder_active);
+ /* The pointer's BSR reaches the same builder with one additional frame. */
+ w(ram,0xe2,1,jp?0x5186:0x518b); w(ram,0xe2,3,0xcbfb);
+ w(ram,0xe2,5,0x0512); w(ram,0xe2,7,jp?0x4577:0x457d);
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0x5142:0x5147,.sp=0xe2,.a=0x24,.x=0x24,.y=0x20};
+ ram[0x1e5]^=1;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1e5]^=1; b.boundary=false; b.remaining=0;
+ builder_steps=0;
+ while(h->cpu.pc!=(jp?0x5187u:0x518cu) && builder_steps++<1000u) {
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP && b.remaining>0);
+  b.remaining=0;
+ }
+ C(builder_steps<1000u && h->cpu.sp==0xe4u && !b.startup_slot_builder_active);
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }
