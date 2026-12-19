@@ -437,6 +437,26 @@ static bool address(const TheronV1CdToc *toc,const uint8_t cmd[10],uint32_t *lba
     if (!t || t>toc->count) return false;
     *lba=toc->tracks[t-1u].start_lba; return true;
 }
+/* SET AUDIO STOP POSITION can extend beyond the initial track. Admit
+ * only complete ranges whose audio tracks are already bound and verified.
+ * Data tracks and missing companions remain outside this bounded owner. */
+static bool bound_audio_range(const TheronV1NativeCdda *c,const TheronV1CdToc *toc,
+    uint32_t start,uint32_t end)
+{
+    if (end<=start || toc->count>19u) return false;
+    bool found=false;
+    for (unsigned i=0;i<toc->count;i++) {
+        uint32_t lba=toc->tracks[i].start_lba;
+        if (lba<start || lba>=end) continue;
+        if (lba==start) found=true;
+        if (toc->tracks[i].control&4u) return false;
+        bool bound=c->extra[i]!=NULL;
+        for (unsigned j=0;j<2u;j++)
+            if (c->audio[j] && c->start[j]==lba) bound=true;
+        if (!bound) return false;
+    }
+    return found;
+}
 bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *toc,
     uint64_t tick,const uint8_t cmd[10],uint8_t *status,bool *completed)
 {
@@ -473,8 +493,7 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
                 e.tick=tick; e.mode=THERON_CDDA_STOPPED; e.end=lba;
                 if (!event(c,e)) return false;
             } else {
-                if (lba!=e.end || lba<=e.start)
-                    return false;
+                if (!bound_audio_range(c,toc,e.start,lba)) return false;
                 c->play_mode=mode;
                 if (!seek(c,tick,e.start,lba,THERON_CDDA_SEEK_PLAY)) return false;
             }

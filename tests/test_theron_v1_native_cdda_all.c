@@ -50,6 +50,42 @@ static void check_tracks(TheronV1NativeCdda *c,const TheronV1CdToc *toc)
         tick+=1000u;
     }
 }
+/* Ares AudioSetStopPosition sets an independent end LBA. Exercise a
+ * verified second audio track using original JP/US bytes. */
+static void check_range(TheronV1NativeCdda *c,const TheronV1CdToc *toc)
+{
+    uint8_t start[10]={0xd8,0,0x13,0,0,0,0,0,0,0x80};
+    uint8_t end[10]={0xd9,3,0x15,0,0,0,0,0,0,0x80};
+    uint8_t status; bool done;
+    uint64_t tick=UINT64_C(1000000000000);
+    assert(theron_v1_native_cdda_command(c,toc,tick,start,&status,&done));
+    assert(done && !status);
+    assert(theron_v1_native_cdda_command(c,toc,tick,end,&status,&done));
+    assert(done && !status && c->live.end==toc->tracks[14].start_lba);
+    uint64_t sector=c->live.sector+toc->tracks[13].start_lba-toc->tracks[12].start_lba;
+    tick=sector_tick(sector)+5000u;
+    assert(theron_v1_native_cdda_advance(c,tick,&done) && !done);
+    int16_t l,r; theron_v1_native_cdda_sample(c,tick,&l,&r);
+    uint64_t sample=tick*16093u/(UINT64_C(37500)*209u);
+    uint64_t offset=sample-c->live.sector*588u;
+    uint32_t lba=c->live.start+(uint32_t)(offset/588u);
+    assert(lba>=toc->tracks[13].start_lba && lba<toc->tracks[14].start_lba);
+    assert(c->extra[13]);
+    size_t pos=(size_t)(lba-c->extra_base[13])*2352u+(size_t)(offset%588u)*4u;
+    assert(pos+4u<=c->extra_bytes[13]);
+    const uint8_t *p=c->extra[13]+pos;
+    assert(l==(int16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8)));
+    assert(r==(int16_t)((uint16_t)p[2]|((uint16_t)p[3]<<8)));
+    /* Missing audio and data-track crossings cannot be played. */
+    tick++;
+    assert(theron_v1_native_cdda_command(c,toc,tick,start,&status,&done));
+    const uint8_t *saved=c->extra[13]; c->extra[13]=NULL;
+    assert(!theron_v1_native_cdda_command(c,toc,tick,end,&status,&done));
+    c->extra[13]=saved;
+    start[2]=0x01; end[2]=0x03;
+    assert(theron_v1_native_cdda_command(c,toc,tick,start,&status,&done));
+    assert(!theron_v1_native_cdda_command(c,toc,tick,end,&status,&done));
+}
 static void run_us(const char *path)
 {
     TheronV1NativeZip z={0};
@@ -63,6 +99,7 @@ static void run_us(const char *path)
     assert(theron_v1_native_cdda_bind_us_clonecd_bytes(&c,&d,&dma,z.ccd,z.ccd_size,z.img,z.img_size));
     assert(c.audio_borrowed && c.audio[0]==z.img+(size_t)c.start[0]*2352u);
     check_tracks(&c,&z.toc);
+    check_range(&c,&z.toc);
     theron_v1_native_cdda_close(&c);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m);
     theron_v1_native_zip_close(&z);
@@ -81,6 +118,7 @@ static void run_jp(const char *path)
     assert(theron_v1_native_cdda_enable_jp_zip(&c,path));
     assert(!theron_v1_native_cdda_enable_jp_zip(&c,path));
     check_tracks(&c,&z.toc);
+    check_range(&c,&z.toc);
     theron_v1_native_cdda_close(&c);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m);
     theron_v1_native_jp_zip_close(&z);
