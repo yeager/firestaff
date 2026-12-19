@@ -4771,3 +4771,10 @@ The Japanese utility buttons use the native F7030 strips, scaled to 2×2
 physical pixels. A synthetic full-raster comparison passed on trv2.
 The updated original-media handoff assertions compiled but were not run
 with original media.
+
+## CSB Atari entrance-door bounds (2026-12-19)
+
+F0438 draws each source box before moving its edges. The Atari entrance
+now uses the corresponding first-frame widths and subsequent positions.
+The focused geometry test and integrated engine build passed on trv2.
+Physical presentation timing remains unverified.

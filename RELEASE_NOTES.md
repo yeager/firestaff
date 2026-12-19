@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari entrance-door bounds for each opening frame.
+
 - Correct CSB F31J utility-button borders.
 
 - Restore CSB FM Towns D3 front-stair placement.
