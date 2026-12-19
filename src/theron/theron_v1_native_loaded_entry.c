@@ -16353,26 +16353,34 @@ static TheronV1LoadedEntryResult loaded_stage_panel_write(
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
         b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
-        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
-        !dir_frame(b,cpu->sp,0,0x432a) ||
-        !dir_frame(b,cpu->sp,4,0x42bc) || !dir_frame(b,cpu->sp,6,0x429c) ||
-        !theron_v1_native_stage_root_frame(b,cpu->sp,4))
+        b->mpr[6]!=0x6b || b->mpr[7]!=0)
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t v;
     if (!theron_v1_scene_cold_bus_read(b,0x7c80,&v)) return THERON_LOADED_ENTRY_INVALID;
     bool jp=v==0xad;
-    uint16_t base=jp ? 0x7de5 : 0x7de3;
+    bool directory=cpu->pc>=(jp ? 0x7d52u : 0x7d50u) &&
+        cpu->pc<=(jp ? 0x7d75u : 0x7d73u);
+    uint16_t base=directory ? (jp ? 0x7d52 : 0x7d50) : (jp ? 0x7de5 : 0x7de3);
+    if (directory) {
+        if (!dir_frame(b,cpu->sp,0,jp ? 0x7d1c : 0x7d1a) ||
+            !dir_frame(b,cpu->sp,2,jp ? 0x7c87 : 0x7c85) ||
+            !loaded_panel_directory_caller(b,cpu->sp,4,jp))
+            return THERON_LOADED_ENTRY_INVALID;
+    } else if (!dir_frame(b,cpu->sp,0,0x432a) ||
+        !dir_frame(b,cpu->sp,4,0x42bc) || !dir_frame(b,cpu->sp,6,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,4))
+        return THERON_LOADED_ENTRY_INVALID;
     uint8_t code[]={0xad,0x8c,0x27,0x8d,jp ? 0x4b : 0x49,0x7e,
         0xa9,jp ? 0x74 : 0x72,0x85,0xf8,0xa9,0x7c,0x85,0xf9,
         0xa9,jp ? 0x4b : 0x49,0x85,0xfa,0xa9,0x7e,0x85,0xfb,
-        0xa9,0x01,0x85,0xfc,0xa9,0x00,0x85,0xfd,
-        0xa9,0x98,0x85,0xfe,0xa9,0x01,0x85,0xff,
+        0xa9,directory ? 0x99 : 0x01,0x85,0xfc,0xa9,directory ? 0x01 : 0x00,0x85,0xfd,
+        0xa9,directory ? 0x00 : 0x98,0x85,0xfe,0xa9,directory ? 0x00 : 0x01,0x85,0xff,
         0x20,0x51,0xe0,0x60};
-    for (unsigned i=0;i<sizeof code;i++)
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+i),&v) || v!=code[i])
+    for (unsigned i=directory ? 6u : 0u;i<sizeof code;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+i-(directory ? 6u : 0u)),&v) || v!=code[i])
             return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
-    unsigned off=(uint16_t)(c.pc-base),n;
+    unsigned off=(uint16_t)(c.pc-base)+(directory ? 6u : 0u),n;
     if (off==0) {
         if (!theron_v1_scene_cold_bus_read(b,0x278c,&c.a)) return THERON_LOADED_ENTRY_INVALID;
         nz(&c,c.a); c.pc+=3; n=5;
@@ -16395,8 +16403,9 @@ static TheronV1LoadedEntryResult loaded_stage_panel_write(
         uint8_t lo,hi;
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
-            lo!=0x2a || hi!=0x43) return THERON_LOADED_ENTRY_INVALID;
-        c.sp+=2u; c.pc=0x432b; n=7;
+            lo!=(directory ? (jp ? 0x1c : 0x1a) : 0x2a) ||
+            hi!=(directory ? 0x7d : 0x43)) return THERON_LOADED_ENTRY_INVALID;
+        c.sp+=2u; c.pc=directory ? (jp ? 0x7d1d : 0x7d1b) : 0x432b; n=7;
     } else return THERON_LOADED_ENTRY_INVALID;
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
@@ -21930,6 +21939,12 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             return theron_v1_native_joy_call_step(b,cpu,cycles) ?
                 THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     }
+    /* The missing-name initializer calls the same writer at $7D50/$7D52.
+     * Its two caller frames distinguish it from the slot-copy routine. */
+    if (cpu && b && b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
+        cpu->pc>=0x7d50u && cpu->pc<=0x7d75u &&
+        (dir_frame(b,cpu->sp,0,0x7d1a) || dir_frame(b,cpu->sp,0,0x7d1c)))
+        return loaded_stage_panel_write(b,cpu,cycles);
     if (cpu && b && b->mpr[3]==0x81 && b->mpr[4]==0x69 &&
         cpu->pc>=0x7de3u && cpu->pc<=0x7e0fu && dir_frame(b,cpu->sp,0,0x432a))
         return loaded_stage_panel_write(b,cpu,cycles);
