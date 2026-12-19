@@ -4723,3 +4723,10 @@ F31 side-door horizontal halves now use the source shifts and destinations.
 The shared viewport uses native C718..C734 origins for F31 frames and draws
 both D3 side-frame halves. Focused tests cover the 15 frame origins and both
 side-door orientations. Original CDATA/CJDATA graphics dimensions match.
+
+## Amiga leader-hand label, 2026-12-19
+
+The native C017 label now follows F0034/F0035, including padding, empty-hand
+clearing and the eye-held clear. Original A33 C696 confirms the 233,33 origin;
+F0645 measures five pixels high before the F0644 baseline adjustment. The
+focused hand-label test passes on trv2.

@@ -15839,6 +15839,53 @@ int m11_csb_draw_amiga_scroll_panel(
 }
 
 /* F0342 ordinary junk, potions, compasses, waterskins and champion bones. */
+/* OBJECT.C F0034/F0035 print and clear the screen-owned C017 field.
+ * PANEL.C F0352 clears it while the eye is held, and F0353 restores it. */
+int m11_csb_draw_amiga_leader_hand_name(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    CSB_V1_F31HandNameGeometry zone;
+    const char *name;
+    char bones_name[32];
+    uint16_t thing;
+    int icon;
+    if (!state || !profile || !fb || width < 320 || height < 200 ||
+        !m11_csb_is_amiga_profile(profile) || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != 695u ||
+        !csb_v1_media720_f31_hand_name_geometry(state->csbAmigaLayout696,
+            state->csbAmigaLayout696Size, 1, &zone)) return 0;
+    m11_fill_rect(fb, width, height, zone.x, zone.clear_y,
+                  zone.clear_width, zone.clear_height, 0u);
+    if (state->v1EyePressActive) return 1;
+    thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+    if (thing == THING_NONE || thing == THING_ENDOFLIST) return 1;
+    if (!profile->runtime.object_name_table_valid ||
+        (icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing)) < 0 ||
+        icon >= CSB_V1_OBJECT_NAME_COUNT) return 0;
+    name = profile->runtime.object_names[icon];
+    if (icon == 147) {
+        int size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            profile->runtime.dungeon_handle, thing, NULL, NULL, &size);
+        if (!record || size < 4 || !profile->runtime.party_state_valid) return 0;
+        const char *champion = profile->runtime.party_state.Champions[(record[3] >> 6) & 3].Name;
+        int n = profile->amiga_language_index == 1u
+            ? snprintf(bones_name, sizeof(bones_name), "%s%.*s", name, 8, champion)
+            : snprintf(bones_name, sizeof(bones_name), "%.*s%s", 8, champion, name);
+        if (n <= 0 || (size_t)n >= sizeof(bones_name)) return 0;
+        name = bones_name;
+    }
+    /* F0768 pads to C014 (14) characters. Keep the final cell inside C017. */
+    for (int i = 0; i < 14 && i * 6 + 6 <= zone.clear_width; ++i) {
+        unsigned char ch = *name ? (unsigned char)*name++ : ' ';
+        (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+            zone.x + 6 * i, zone.clear_y, ch, 4u, 0, 1);
+    }
+    return 1;
+}
+
 int m11_csb_draw_amiga_object_description(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint8_t *fb, int width, int height)
@@ -16511,6 +16558,8 @@ static int m11_csb_present_amiga_runtime_surface(
     if (state->originalFontAvailable)
         (void)m11_csb_draw_amiga_message_area(&state->originalFont,
             &profile->runtime, framebuffer, framebuffer_width, framebuffer_height);
+    (void)m11_csb_draw_amiga_leader_hand_name(
+        state, profile, framebuffer, framebuffer_width, framebuffer_height);
     /* ReDMCSB DRAWVIEW.C F0565 and EXEC.C F0508 switch the
      * middle palette at scanlines 31/170. The top and bottom retain
      * G0347 (initialized from G0021[0]); inventory uses G0347 throughout.

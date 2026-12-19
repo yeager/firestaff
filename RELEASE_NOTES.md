@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the CSB Amiga leader-hand name label.
+
 - Use native F31 door-frame and panel geometry and opening offsets.
 
 - Restore CSB Amiga consumable junk descriptions.

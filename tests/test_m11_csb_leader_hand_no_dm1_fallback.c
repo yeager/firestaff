@@ -768,6 +768,8 @@ done:
  * C505/C506 and the C556 weight line. */
 extern int m11_csb_draw_amiga_object_description(M11_GameViewState *,
     const CSB_V1_BootProfile *, unsigned char *, int, int) __attribute__((weak));
+extern int m11_csb_draw_amiga_leader_hand_name(const M11_GameViewState *,
+    const CSB_V1_BootProfile *, unsigned char *, int, int) __attribute__((weak));
 static void check_amiga_object_description(void)
 {
     M11_GameViewState *view = calloc(1, sizeof(*view));
@@ -1068,6 +1070,48 @@ static void check_amiga_object_description(void)
     memset(frame, 0xee, sizeof(frame));
     check(!m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
           frame[85*320+80] == 0xee, "description requires the eye");
+    /* F0034/F0035 and F0352/F0353 own the independent C017 screen label. */
+    {
+        unsigned char hand_layout[44] = {0};
+        scroll_be16(hand_layout, 0xfc0d); scroll_be16(hand_layout+2, 2);
+        scroll_be16(hand_layout+4, 1); scroll_be16(hand_layout+6, 2);
+        scroll_be16(hand_layout+8, 16); scroll_be16(hand_layout+10, 17);
+        scroll_be16(hand_layout+12, 9); scroll_be16(hand_layout+14, 0);
+        scroll_be16(hand_layout+16, 320); scroll_be16(hand_layout+18, 200);
+        scroll_be16(hand_layout+20, 1); scroll_be16(hand_layout+22, 1);
+        scroll_be16(hand_layout+28, 9); scroll_be16(hand_layout+30, 2);
+        scroll_be16(hand_layout+32, 87); scroll_be16(hand_layout+34, 6);
+        scroll_be16(hand_layout+36, 1); scroll_be16(hand_layout+38, 16);
+        scroll_be16(hand_layout+40, 233); scroll_be16(hand_layout+42, 33);
+        view->csbAmigaLayout696 = hand_layout;
+        view->csbAmigaLayout696Size = sizeof(hand_layout);
+        profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        profile->runtime.party_state.LeaderHandThing = thing;
+        view->leaderHandThing = thing;
+        for (unsigned subtype = 0; subtype <= 52; ++subtype) {
+            write_u16(raw+34, subtype);
+            icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
+            if (icon > 9 && icon != 147) break;
+        }
+        if (icon > 9 && icon != 147) strcpy(profile->runtime.object_names[icon], "ROPE");
+        memset(frame, 0xee, sizeof(frame));
+        check(m11_csb_draw_amiga_leader_hand_name && icon > 9 && icon != 147 &&
+              m11_csb_draw_amiga_leader_hand_name(view, profile, frame, 320, 200) &&
+              frame[33*320+233] == 4 && frame[33*320+241] == 4 &&
+              frame[33*320+316] == 0, "F0034 native hand name and trailing spaces");
+        view->v1EyePressActive = 1;
+        memset(frame, 0xee, sizeof(frame));
+        check(m11_csb_draw_amiga_leader_hand_name(view, profile, frame, 320, 200) &&
+              frame[33*320+233] == 0 && frame[33*320+319] == 0,
+              "F0352 clears hand name while eye is pressed");
+        view->v1EyePressActive = 0;
+        profile->runtime.party_state.LeaderHandThing = THING_NONE;
+        view->leaderHandThing = THING_NONE;
+        view->leaderHandObjectPresent = 0;
+        memset(frame, 0xee, sizeof(frame));
+        check(m11_csb_draw_amiga_leader_hand_name(view, profile, frame, 320, 200) &&
+              frame[33*320+233] == 0, "F0035 empty hand clears C017");
+    }
     M11_AssetLoader_Shutdown(&view->assetLoader);
 done:
     free(view); free(profile);

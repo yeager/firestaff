@@ -2620,7 +2620,7 @@ msgstr "JUEGO CONGELADO"
 #: src/engine/m11_game_view.c:101735 src/engine/m11_game_view.c:101737
 #: src/engine/m11_game_view.c:101785 src/engine/m11_game_view.c:101809
 #: src/engine/m11_game_view.c:101816 src/engine/m11_game_view.c:101834
-#: src/engine/m11_game_view.c:101838
+#: src/engine/m11_game_view.c:101838 src/engine/m11_game_view.c:101887
 msgid "RESTART THIS GAME"
 msgstr "REINICIAR ESTA PARTIDA"
 
@@ -2787,6 +2787,6 @@ msgstr "REINICIAR ESTA PARTIDA"
 #: src/engine/m11_game_view.c:101736 src/engine/m11_game_view.c:101738
 #: src/engine/m11_game_view.c:101786 src/engine/m11_game_view.c:101810
 #: src/engine/m11_game_view.c:101817 src/engine/m11_game_view.c:101835
-#: src/engine/m11_game_view.c:101839
+#: src/engine/m11_game_view.c:101839 src/engine/m11_game_view.c:101888
 msgid "QUIT GAME"
 msgstr "SALIR DEL JUEGO"
