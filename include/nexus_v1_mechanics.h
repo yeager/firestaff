@@ -28,6 +28,14 @@
 #define NEXUS_MOVE_OK 0
 #endif
 
+typedef enum {
+    NEXUS_SATURN_TRAVEL_IDLE = 0,
+    NEXUS_SATURN_TRAVEL_UNAVAILABLE,
+    NEXUS_SATURN_TRAVEL_COLLISION,
+    NEXUS_SATURN_TRAVEL_EVENT_BLOCKED,
+    NEXUS_SATURN_TRAVEL_MOVED
+} Nexus_SaturnTravelStatus;
+
 /* Integrated game state for mechanics — full party + input state */
 struct Nexus_MechanicsState {
     /* Movement */
@@ -86,6 +94,10 @@ struct Nexus_MechanicsState {
     int fire_shield_ticks;
     /* Saturn turn speed accumulator, reset on non-turn input ticks. */
     int32_t saturn_turn_speed;
+    /* Last continuous travel attempt. Coordinates describe the candidate
+     * destination when status is EVENT_BLOCKED or MOVED. */
+    Nexus_SaturnTravelStatus saturn_travel_status;
+    int saturn_travel_x, saturn_travel_y, saturn_travel_square;
 };
 
 /* True only after a Saturn action-dispatch trace binds combat/spell command

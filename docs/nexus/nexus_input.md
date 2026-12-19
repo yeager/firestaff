@@ -619,3 +619,15 @@ This checkpoint does not establish game-side mouse consumption.
 
 Run `python3 scripts/verify_nexus_ymir_mouse_hotplug.py <capture-directory>`
 against `nexus/ymir_hotplug_20261218` on the external evidence disk.
+
+### Continuous travel diagnostics
+
+The mechanics state records the last continuous travel result as unavailable,
+collision, event-blocked or moved. Event-blocked results include the candidate
+cell and its projected square type. With `--debug`, a newly blocked destination
+is reported once until the result or destination changes. Special-square
+events remain unimplemented for the retail movement owner.
+
+The retail LEV01 regression compares all four movement commands at a fractional
+heading. It also checks the event guard using authenticated collision geometry
+with a test-only projected square type.

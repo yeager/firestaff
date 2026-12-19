@@ -1030,3 +1030,8 @@ event boundary. The explicit retail-media test also passes across LEV01–LEV15.
 2026-12-19: The Nexus host CD transport now clears its playing flag when
 paused. The runtime receipt test covers repeated pause, failed and successful
 resume, and mute after resume. This does not establish retail CDDA playback.
+
+2026-12-19: Continuous movement exposes its last result and reports newly
+blocked special-square destinations in debug mode. The authentic LEV01
+regression checks the guard with a test-only square projection. Retail
+special-square event dispatch remains open.
