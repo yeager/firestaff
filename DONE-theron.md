@@ -15354,3 +15354,9 @@ The native CD_SEEK tail now executes the $EDEB status branch and delegates
 nested calls to the existing System Card owners. Original-track tests cover
 normal, $C8, and failed-status paths. The original System Card bytes and
 provenance checks passed on trv2.
+
+The synced JP cold replay passed the CD_SEEK status tail and reached $402F
+at frame 3163. Native recovery tests now cover the error classifier and
+register restoration before retry. The nested REQUEST SENSE path remains
+an explicit boundary until its continuation is connected. Debug history
+includes System Card instruction owners.

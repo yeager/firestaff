@@ -115,13 +115,21 @@ static void run(const char *path,const char *md5,size_t base)
     for (unsigned i=0;i<2048 && r==THERON_CD_SEEK_STEP;i++)
         r=theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles);
     assert(r==THERON_CD_SEEK_HANDOFF && c.pc==0x402f && c.sp==0xfb && phase==0);
-    /* A failed status executes the real JSR to the error classifier. */
+    /* A failed status runs the real reset and classifier, then restores
+     * registers before retrying the original command. */
     ram[0x29b]=1; c=(TheronV1ColdCpu){.pc=0xedeb,.a=0,.sp=0xf9}; phase=6;
     r=THERON_CD_SEEK_STEP;
-    for (unsigned i=0;i<5000 && r==THERON_CD_SEEK_STEP;i++)
+    for (unsigned i=0;i<5000 && c.pc!=0xedd1 && r==THERON_CD_SEEK_STEP;i++)
         r=theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles);
-    assert(r==THERON_CD_SEEK_HANDOFF && c.pc==0xe20b && c.sp==0xf7 &&
-        ram[0x1f8]==0xfb && ram[0x1f9]==0xed && cycles==7);
+    assert(r==THERON_CD_SEEK_STEP && c.pc==0xedd1 && c.sp==0xf9 &&
+        phase==12 && ram[0x29b]==0);
+    /* An error requiring REQUEST SENSE stops before the nested exchange. */
+    c=(TheronV1ColdCpu){.pc=0xe20b,.a=2,.sp=0xf7}; phase=10;
+    ram[0x1f8]=0xfb; ram[0x1f9]=0xed;
+    r=THERON_CD_SEEK_STEP;
+    for (unsigned i=0;i<16 && r==THERON_CD_SEEK_STEP;i++)
+        r=theron_v1_syscard_cd_seek_transport_step(&bus,&c,&phase,&cycles);
+    assert(r==THERON_CD_SEEK_HANDOFF && c.pc==0xe213 && c.sp==0xf7);
     free(raw); free(ram); free(cd);
 }
 int main(void)

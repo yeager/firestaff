@@ -39,7 +39,7 @@ bool theron_v1_syscard_cd_seek_context(TheronV1SceneColdMappedBus *b,
 {
     return b && b->bound && (raw==0xedd0u || raw==0xedd3u ||
         raw==0xeddbu || raw==0xede2u || raw==0xedeau ||
-        raw==0xedf1u || raw==0xedf4u) &&
+        raw==0xedf1u || raw==0xedf4u || raw==0xedfbu || raw==0xee01u) &&
         frame(b,sp,off,raw) && outer(b,sp,off+2u);
 }
 static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
@@ -139,7 +139,7 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_step(
 TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *phase,unsigned *cycles)
 {
-    if (!b || !b->bound || !c || !phase || !cycles || *phase<1 || *phase>9)
+    if (!b || !b->bound || !c || !phase || !cycles || *phase<1 || *phase>12)
         return THERON_CD_SEEK_INVALID;
     unsigned p=*phase, n=0;
     for (unsigned transitions=0;transitions<8;transitions++) {
@@ -178,7 +178,7 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
                 n=7;
                 if (c->pc==0xedef) p=7;
                 else if (c->pc==0xedf2) p=8;
-                else { *c=t; *phase=0; *cycles=n; return THERON_CD_SEEK_HANDOFF; }
+                else p=10;
                 break;
             case 0xedf7: t.pc=(t.p&2u) ? 0xedfe : 0xedf9; n=(t.p&2u) ? 4 : 2; break;
             case 0xedfc: t.pc=(t.p&1u) ? 0xedfe : 0xedff; n=(t.p&1u) ? 2 : 4; break;
@@ -186,8 +186,8 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
                 if (!rts(b,&t)) return THERON_CD_SEEK_INVALID;
                 n=7; *c=t; *phase=0; *cycles=n; return THERON_CD_SEEK_HANDOFF;
             case 0xedff:
-                /* Retry cleanup is not yet owned by this seek fragment. */
-                *phase=p; *cycles=0; return THERON_CD_SEEK_HANDOFF;
+                if (!call(b,&t,0xf318)) return THERON_CD_SEEK_INVALID;
+                p=10; n=7; break;
             default: return THERON_CD_SEEK_INVALID;
             }
             *c=t;
@@ -199,10 +199,44 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
             if (r!=THERON_CD_FINISH_STEP && r!=THERON_CD_FINISH_RETURN)
                 return THERON_CD_SEEK_INVALID;
             if ((p==7 && c->pc==0xedf2u) || (p==8 && c->pc==0xedf5u)) p=6;
-        } else if (p==9) {
+        } else if (p==9 || p==10) {
+            /* $E20B can request another sense exchange. Its nested $E900
+             * remains an explicit boundary until that exchange is owned. */
+            if (p==10 && c->pc==0xe213u) {
+                if (!theron_v1_syscard_cd_seek_context(b,c->sp,0,0xedfb))
+                    return THERON_CD_SEEK_INVALID;
+                *phase=p; *cycles=0; return THERON_CD_SEEK_HANDOFF;
+            }
             TheronV1CdRecoveryResult r=theron_v1_syscard_cd_recovery_step(b,c,&n);
             if (r!=THERON_CD_RECOVERY_STEP) return THERON_CD_SEEK_INVALID;
-            if (c->pc==0xedf5u) p=6;
+            if (c->pc==0xedf5u || c->pc==0xedfcu) p=6;
+            else if (c->pc==0xee02u) p=11;
+        } else if (p==11) {
+            /* Retry after restoring the registers saved at $EDFF. */
+            if (!outer(b,c->sp,0)) return THERON_CD_SEEK_INVALID;
+            TheronV1ColdCpu t=*c;
+            uint8_t v;
+            switch (t.pc) {
+            case 0xee02:
+                if (!rd(b,0x227c,&t.a)) return THERON_CD_SEEK_INVALID;
+                nz(&t,t.a); t.pc=0xee05; n=5; break;
+            case 0xee05:
+                t.p=(uint8_t)((t.p&~1u)|(t.a>=0x10 ? 1u : 0u));
+                nz(&t,(uint8_t)(t.a-0x10)); t.pc=0xee07; n=2; break;
+            case 0xee07: t.pc=(t.p&1u) ? 0xee09 : 0xedd1; n=(t.p&1u) ? 2 : 4; break;
+            case 0xee09: t.a=1; nz(&t,t.a); t.pc=0xee0b; n=2; break;
+            case 0xee0b:
+                v=t.a; if (!wr(b,0x2273,v)) return THERON_CD_SEEK_INVALID;
+                t.pc=0xee0e; n=5; break;
+            case 0xee0e: t.pc=0xedd1; n=4; break;
+            default: return THERON_CD_SEEK_INVALID;
+            }
+            *c=t;
+            if (c->pc==0xedd1u) p=12;
+        } else if (p==12) {
+            TheronV1CdSeekResult r=theron_v1_syscard_cd_seek_step(b,c,&n);
+            if (r==THERON_CD_SEEK_HANDOFF) p=1;
+            else if (r!=THERON_CD_SEEK_STEP) return THERON_CD_SEEK_INVALID;
         } else {
             TheronV1CdFinishResult r=theron_v1_syscard_cd_finish_step(b,c,&n);
             if (r==THERON_CD_FINISH_BOUNDARY) {

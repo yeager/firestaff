@@ -80,7 +80,8 @@ static bool pause_error(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
  * Preserve the original recovery caller beneath the $E220 frame. */
 static bool sense_caller(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
-    return pause_error(b,sp,off) ||
+    return theron_v1_syscard_cd_seek_context(b,sp,off,0xedfb) ||
+        pause_error(b,sp,off) ||
         ((frame(b,sp,off,0x68,0xec) || frame(b,sp,off,0xed,0xec)) &&
          outer(b,sp,off+2u));
 }
@@ -125,12 +126,14 @@ TheronV1CdRecoveryResult theron_v1_syscard_cd_recovery_step(
         valid=frame(b,cpu->sp,0,0xcf,0xe9) && status(b,cpu->sp,2);
     else if (pc>=0xe9cau && pc<=0xe9d2u) valid=status(b,cpu->sp,0);
     else if (pc>=0xe20bu && pc<=0xe266u)
-        valid=pause_error(b,cpu->sp,0) ||
+        valid=theron_v1_syscard_cd_seek_context(b,cpu->sp,0,0xedfb) ||
+            pause_error(b,cpu->sp,0) ||
             ((frame(b,cpu->sp,0,0x68,0xec) || frame(b,cpu->sp,0,0xed,0xec)) &&
              outer(b,cpu->sp,2));
     else if (pc>=0xf318u && pc<=0xf326u) {
         unsigned off=pc==0xf318u ? 0u : pc==0xf319u || pc==0xf325u ? 1u : pc==0xf326u ? 0u : 2u;
-        valid=(frame(b,cpu->sp,off,0xf3,0xec) && outer(b,cpu->sp,off+2u)) ||
+        valid=theron_v1_syscard_cd_seek_context(b,cpu->sp,off,0xee01) ||
+            (frame(b,cpu->sp,off,0xf3,0xec) && outer(b,cpu->sp,off+2u)) ||
             (frame(b,cpu->sp,off,0xed,0xef) && theron_v1_syscard_cdda_pause_context(b,cpu->sp,off+2u));
     } else valid=outer(b,cpu->sp,0);
     if (!valid) return THERON_CD_RECOVERY_INVALID;

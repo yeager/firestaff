@@ -13,9 +13,9 @@ TheronV1CdSeekResult theron_v1_syscard_cd_seek_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
 /* The transport uses the same source-owned CD instruction steps as other
  * commands. phase belongs to the caller, initialized to 1 after HANDOFF.
- * HANDOFF stops after the seek tail's RTS or JSR $E20B, or before an
- * unsupported recovery boundary. Each STEP executes one instruction and
- * reports its cycles. */
+ * HANDOFF stops after the seek tail's RTS or before a nested REQUEST
+ * SENSE exchange. Each STEP executes one instruction and reports its
+ * cycles. Retry cleanup and command preparation retain their live frames. */
 TheronV1CdSeekResult theron_v1_syscard_cd_seek_transport_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *phase,unsigned *cycles);
 /* Check an actual $EDDB/$EDE2 child frame and its complete live caller. */
