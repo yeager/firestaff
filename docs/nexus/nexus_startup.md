@@ -3484,6 +3484,13 @@ the free-list head and writes its null link and block count into VDP1 VRAM.
 `nexus_v1_scene_pool_initialize` performs the bounded VRAM write.
 The caller still owns the active header and reserved VRAM state.
 
+`nexus_v1_scene_texture_resources_create_from_pool` initializes a private
+copy of VRAM and derives the palette address from the same layout. A test
+loads the retail LEV00 texture bank using the reconstructed title pool header
+and checks the resulting palette base and descriptor count. The caller must
+establish the active header and reserved VRAM before using this path.
+Gameplay installation still uses the verified captured allocator state.
+
 The pinned title work-RAM snapshot verifies all seven pool words, four
 pointers and the free head. The verifier reconstructs the header from the
 retained words. The low two bits of the rounded second word are unavailable.
