@@ -124,6 +124,8 @@ image receipts remain outside the repository.
 The native foreground continuation now checks the saved stream pointer
 and regional return chain before entering the System Card input poll at
 $E063. The JP and US source-backed tests cover the call, the first poll
-step, and rejection of a crossed outer frame. Separate tests cover the
+step, the regional return, and rejection of a crossed outer frame. The
+record continuation checks the JP comparison and retry branch and both
+regional service call frames. Separate tests cover the
 display toggle, graphics return, and scale handoff. These checks do not
 yet establish a playable dungeon or movement parity.
