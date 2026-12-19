@@ -283,7 +283,8 @@ static uint8_t sample_pointer_pad_at(TheronV1NativeFrontend *s,uint8_t held,
         return held;
     }
     return theron_v1_host_pointer_pad_sample(&s->pointer,cursor,
-        s->viewport->fb.w,s->viewport->fb.h,held);
+        s->viewport->native_projection.width ? s->viewport->native_projection.active_width : s->viewport->fb.w,
+        s->viewport->native_projection.width ? s->viewport->native_projection.active_height : s->viewport->fb.h,held);
 }
 
 /* Deliver a short host click after the source cursor arrives. Consume it
@@ -339,6 +340,16 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     bool left,bool right,bool focused)
 {
     if (!s) return;
+    /* The host supplies coordinates normalized over the presented image.
+     * Convert back to the active raster before the pad adapter steers. */
+    if (s->viewport && s->viewport->native_projection.width &&
+        x>=0 && x<320 && y>=0 && y<200) {
+        const Theron_V1_Viewport *v=s->viewport;
+        if (!theron_v1_host_pointer_unproject(x,y,v->native_projection.width,
+            v->native_projection.height,v->native_projection.x,v->native_projection.y,
+            v->native_projection.active_width,v->native_projection.active_height,&x,&y))
+            x=y=-1;
+    }
     if (!focused || !s->bridge || s->mouse || x<0 || y<0 || x>=320 || y>=200) {
         theron_v1_host_pointer_pad_release(&s->pointer);
         s->pointer_seen=false; s->pointer_pending=0;
@@ -520,6 +531,7 @@ bool theron_v1_native_frontend_next_frame(TheronV1NativeFrontend *s)
             .background_y=&s->display.background_y_offset,.staging_rgba=s->pixels,
             .stride=1024,.capacity=1024u*512u,
             .width=((s->vdc.ports.registers[0x0b]&0x7fu)+1u)*8u,
+            .project_display=true,
             .height=(s->vdc.ports.registers[0x0d]&0x1ffu)+1u
         };
         if (!theron_v1_native_boot_bridge_scanout_begin(s->bridge,&scan)) {
@@ -584,6 +596,19 @@ bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *s,
         if (!theron_v1_scene_cold_bus_read(&host->bus,address,&copy[i])) return false;
     }
     memcpy(bytes,copy,count);
+    return true;
+}
+
+bool theron_v1_native_frontend_debug_active_raster(const TheronV1NativeFrontend *s,
+    const uint32_t **pixels,size_t *stride,unsigned *width,unsigned *height)
+{
+    if (!s || !s->pixels || !s->viewport || !pixels || !stride || !width || !height ||
+        !s->viewport->native_vdc_frame_current || !s->viewport->native_projection.width)
+        return false;
+    int w=s->viewport->native_projection.active_width;
+    int h=s->viewport->native_projection.active_height;
+    if (w<=0 || w>1024 || h<=0 || h>512) return false;
+    *pixels=s->pixels; *stride=1024u; *width=(unsigned)w; *height=(unsigned)h;
     return true;
 }
 

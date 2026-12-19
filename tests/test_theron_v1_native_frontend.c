@@ -1269,13 +1269,16 @@ int main(int argc,char **argv)
                 return 1;
             } else assert(result==THERON_FRONTEND_STEP || result==THERON_FRONTEND_AUDIO);
         }
-        assert(frames==target && vp.native_vdc_frame_ready && vp.fb.w==256 && vp.fb.h==240);
+        const uint32_t *raster=NULL;
+        size_t raster_stride=0;
+        unsigned raster_width=0,raster_height=0;
+        assert(frames==target && theron_v1_native_frontend_debug_active_raster(s,
+            &raster,&raster_stride,&raster_width,&raster_height));
+        assert(raster_width==256 && raster_height==240 && raster_stride>=raster_width);
         FILE *out=fopen(title_path,"wbx"); assert(out);
-        assert(fprintf(out,"P6\n%d %d\n255\n",vp.fb.w,vp.fb.h)>0);
-        for (int y=0;y<vp.fb.h;y++) for (int x=0;x<vp.fb.w;x++) {
-            unsigned index=vp.fb.data[(size_t)y*vp.fb.stride+x];
-            assert(index<vp.host_palette_source_count);
-            uint32_t color=vp.palette.entries[vp.host_palette_source_indices[index]].rgba;
+        assert(fprintf(out,"P6\n%u %u\n255\n",raster_width,raster_height)>0);
+        for (unsigned y=0;y<raster_height;y++) for (unsigned x=0;x<raster_width;x++) {
+            uint32_t color=raster[(size_t)y*raster_stride+x];
             uint8_t rgb[3]={(uint8_t)(color>>16),(uint8_t)(color>>8),(uint8_t)color};
             assert(fwrite(rgb,1,3,out)==3);
         }
@@ -3351,6 +3354,15 @@ panel_continue:
                     for (int y=0;y<vp.fb.h;y++) for (int x=0;x<vp.fb.w;x++)
                         assert(vp.fb.data[(size_t)y*vp.fb.stride+x]<
                             vp.host_palette_source_count);
+                    if (vp.native_vdc_frame_current) {
+                        const uint32_t *raster=NULL;
+                        size_t stride=0;
+                        unsigned width=0,height=0;
+                        assert(theron_v1_native_frontend_debug_active_raster(s,
+                            &raster,&stride,&width,&height));
+                        assert(raster && width>0 && width<=stride && height>0 && height<=512);
+                        assert(vp.fb.h==232 && vp.native_projection.width==vp.fb.w);
+                    }
                     ready_frames++;
                 }
                 assert(theron_v1_native_frontend_mouse(s,1,-1,0,true));

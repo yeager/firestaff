@@ -57,6 +57,8 @@ typedef struct {
     uint32_t *staging_rgba;
     size_t stride, capacity;
     unsigned width, height;
+    /* Publish the PCE Fast display rectangle including overscan. */
+    bool project_display;
 } TheronV1HostScanout;
 
 /* Sample VDC/VCE before forwarding each active LINE_STARTED event. Publish

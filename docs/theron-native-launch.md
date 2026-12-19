@@ -1243,3 +1243,13 @@ $551A. Live dungeon movement remains unverified.
 The selector-11 test follows the nested VDC tail and row advance through
 $5649 and rejects a corrupted callback. The live replay still stops before
 dungeon play.
+
+Native presentation projects the active raster into the PCE Fast display
+rectangle and samples the border color per scanline. Pointer coordinates
+are mapped back into the active raster and border input is rejected.
+A changing dot clock suppresses the current frame until a stable scanout is available.
+Private frame exports continue to use the unprojected active raster.
+
+The indexed host currently accepts up to 256 distinct colors per frame.
+The checked authentic reference captures contained at most 33 colors.
+A larger palette is rejected rather than quantized.

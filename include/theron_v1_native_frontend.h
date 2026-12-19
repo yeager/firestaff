@@ -111,6 +111,11 @@ bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *,
  * mapped main RAM is read. Failure leaves the output unchanged. */
 bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *,
     uint8_t *bytes,size_t count);
+/* Borrow the last complete active raster before display projection.
+ * The pixels remain valid until the next frame is advanced or the owner closes.
+ * Returns false when the latest scanout was suppressed or unavailable. */
+bool theron_v1_native_frontend_debug_active_raster(const TheronV1NativeFrontend *,
+    const uint32_t **pixels,size_t *stride,unsigned *width,unsigned *height);
 /* Live logical CPU address, including after a boundary or failed step. */
 uint16_t theron_v1_native_frontend_pc(const TheronV1NativeFrontend *);
 void theron_v1_native_frontend_close(TheronV1NativeFrontend *);

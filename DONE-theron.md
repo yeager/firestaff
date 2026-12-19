@@ -15282,3 +15282,8 @@ tail and row advance to $5649. It also rejects a corrupted RAM callback.
 
 Repeated selector callbacks now account for the saved accumulator in the
 foreground stack. The original-media test follows the repeat through $561F.
+
+Native scanout projects the active raster into the reference display
+rectangle and records border colors per line. Pointer mapping rejects
+border positions. The projection test and regional frontend tests passed
+on trv2. Private exports retain the original active raster.

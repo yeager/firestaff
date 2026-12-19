@@ -13,6 +13,10 @@ typedef struct {
     void *context;
     TheronV1VceScanFrame frame;
     uint16_t timing[5];
+    /* Visible physical lines 18..249, and active row origins. */
+    uint32_t border[232];
+    int projection_x, projection_y, projection_width;
+    unsigned projection_dot;
     uint8_t active_control;
     bool started, active, failed, in_callback, suppressed;
     uint64_t first_line, lines;
