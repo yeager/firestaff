@@ -608,6 +608,7 @@ static int run_data_scan(const char* dataDir, int verbose) {
     if (verbose) {
         M12_AssetStatusScanOptions scanOptions;
         memset(&scanOptions, 0, sizeof(scanOptions));
+        scanOptions.scanAllGames = 1;
         scanOptions.progressFn = verbose_scan_progress;
         if (dataDir && dataDir[0] != '\0') {
             scanOptions.honorRequestedDataDir = 1;
@@ -621,6 +622,7 @@ static int run_data_scan(const char* dataDir, int verbose) {
         M12_AssetStatusScanOptions scanOptions;
         memset(&scanOptions, 0, sizeof(scanOptions));
         scanOptions.honorRequestedDataDir = 1;
+        scanOptions.scanAllGames = 1;
         /* Archive-backed original media can take a while to inspect.  Emit
          * and flush the same immediate acknowledgement as verbose mode so
          * --scan-data never looks hung before its final availability report. */
