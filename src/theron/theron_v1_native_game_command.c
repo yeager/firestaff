@@ -82,7 +82,7 @@ bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint
         pc==0xcd9du || pc==0xcd9eu || pc==0xcda0u || pc==0xcda2u ||
         pc==0xcda3u || pc==0xcda5u || pc==0xcda7u || pc==0xcda8u ||
         pc==0xcdaau || pc==0xcdabu)))) ||
-        (b->mpr[6]==0x6eu && (pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
+        (b->mpr[6]==0x6eu && (pc==0xcadau || pc==0xcadcu || pc==0xcadeu || pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
         (b->mpr[2]==0x68u && (pc==0x5332u || pc==0x5337u))));
 }
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -197,6 +197,20 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) ||
     !theron_v1_native_game_command_slot_frame(b,jp)) return false;
+ /* Direct selected-slot ground lookup after the square routine. */
+ if(cpu->pc==0xcadau || cpu->pc==0xcadcu || cpu->pc==0xcadeu) {
+  const uint8_t code[]={0x86,0xb5,0x84,0xb6,0x20,jp?0x4b:0x50,0x50};
+  if(cpu->sp!=0xe6u || !bytes(b,0xcadau,code,sizeof code)) return false;
+  TheronV1ColdCpu c=*cpu; unsigned n;
+  if(c.pc==0xcadau || c.pc==0xcadcu) {
+   if(!wr(b,c.pc==0xcadau?0x20b5u:0x20b6u,c.pc==0xcadau?c.x:c.y)) return false;
+   c.pc+=2u; n=4;
+  } else {
+   if(!push(b,&c,0xcau) || !push(b,&c,0xe0u)) return false;
+   c.pc=jp?0x504bu:0x5050u; n=7;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  /* The alternate slot path calls the original pointer reader. Its
   * nonempty branch hands off to the existing tile builder. */
  uint16_t pointer=jp?0x5179u:0x517eu;
@@ -660,6 +674,8 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
         !theron_v1_native_game_command_owns(b,cpu->pc)) return false;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
+    if (c.pc==0xcadau || c.pc==0xcadcu || c.pc==0xcadeu)
+        return theron_v1_native_game_command_slot_step(b,cpu,jp,cycles);
     if (c.pc==0xd395u || c.pc==0xcd87u) {
         const uint8_t far[]={0x20,jp?0x3a:0x40,0x45};
         /* Leave the inline far descriptor for the actual trampoline. */

@@ -15737,3 +15737,13 @@ debug regression checks both rejection cases and the JP launch.
 
 The [regional blank-create verifier](scripts/verify_theron_regional_blank_create.py)
 checks the original JP and US file-manager overlays and operands.
+
+
+## 2026-12-19 — bind selected ground lookup and square calls
+
+The selected $CACA path now borrows the timed ground lookup and returns
+through the authenticated $CAD9 gateway frame. The alternate $CC3C
+path preserves its mapper and nested builder frames. The $CADA square
+call reuses the scene-reference owner and restores the selected slot
+frame. Strict original JP and US replays reach $CAE1. The next mapper
+call and later gameplay remain separate verification boundaries.

@@ -433,6 +433,46 @@ static bool run(const char *path,bool jp)
    C(cpu.sp==0xf6 && cpu.pc==(uint16_t)(ram[0x8a]|((unsigned)ram[0x8b]<<8)));
   }
  }
+ /* Full selected-slot loop falls through to the projector. The JSR
+  * owns its own frame; model only the completed child return here. */
+ {
+  uint16_t at=jp?0xcdc8u:0xcddbu;
+  cpu=(TheronV1ColdCpu){.pc=at,.sp=0xf2};
+  w(ram,0xf2,1,jp?0x4577:0x457d);
+  w(ram,0xf2,3,jp?0xcca9:0xccbc);
+  w(ram,0xf2,5,jp?0x4577:0x457d);
+  w(ram,0xf2,7,jp?0x4621:0x4627);
+  ram[0x1fb]=0x69; w(ram,0xf2,10,jp?0x4204:0x4207);
+  w(ram,0xf2,12,0x403f);
+  ram[0x32]=0x12; ram[0x33]=0x34;
+  unsigned a=2u*8192u+(at&8191u);
+  for(unsigned i=0;i<22;i++) {
+   cd[a+i]^=1; C(!theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp)); cd[a+i]^=1;
+  }
+  for(unsigned i=1;i<=13;i++) {
+   unsigned q=0x100u|(uint8_t)(0xf2u+i); ram[q]^=1;
+   C(!theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp)); ram[q]^=1;
+  }
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==4 && cpu.x==0x12);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==4 && cpu.y==0x34);
+  C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==7 &&
+    cpu.pc==(jp?0x5034u:0x5039u) && cpu.sp==0xf0);
+  C(ram[0x1f1]==(uint8_t)(at+6u) && ram[0x1f2]==(uint8_t)((at+6u)>>8));
+  for(unsigned mode=0;mode<3;mode++) {
+   cpu.pc=at+7u; cpu.sp=0xf2;
+   ram[0x36]=mode==0?0:0xfe; ram[0x37]=mode==1?0xff:0;
+   unsigned steps=0;
+   while(cpu.pc!=at+19u && cpu.pc!=at+44u && steps++<8u)
+    C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n);
+   C(steps<8u);
+   if(mode==1) C(cpu.pc==at+44u && cpu.sp==0xf2);
+   else {
+    C(cpu.pc==at+19u);
+    C(theron_v1_startup_reference_exit_step(&bus,&cpu,&n,jp) && n==7 &&
+      cpu.pc==(jp?0x510cu:0x5111u) && cpu.sp==0xf0);
+   }
+  }
+ }
  return true;
 }
 int main(void)

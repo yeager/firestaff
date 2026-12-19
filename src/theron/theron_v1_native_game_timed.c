@@ -1915,8 +1915,44 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             break;
         }
         case 36: {
+            /* The selected slot calls the square routine directly. Its
+             * return belongs to $CAD7, not the reference entry's caller. */
+            bool square_return=g->scene_command_square_active &&
+                cpu->pc==g->scene_reference.square_pc+99u;
+            bool jp=g->scene_reference.entry_pc==0x5034u;
+            if (square_return) {
+                uint8_t lo,hi;
+                if (cpu->sp!=0xe2u ||
+                    !theron_v1_native_game_command_slot_frame(bus,jp) ||
+                    !theron_v1_scene_cold_bus_read(bus,0x21e3u,&lo) ||
+                    !theron_v1_scene_cold_bus_read(bus,0x21e4u,&hi) ||
+                    lo!=(jp?0x77u:0x7du) || hi!=0x45u ||
+                    !theron_v1_scene_cold_bus_read(bus,0x21e5u,&lo) ||
+                    !theron_v1_scene_cold_bus_read(bus,0x21e6u,&hi) ||
+                    lo!=0xd9u || hi!=0xcau) goto fault;
+            }
+            bool ground_return=g->scene_command_ground_active &&
+                cpu->pc==g->scene_reference.entry_pc+53u;
+            if (ground_return) {
+                uint8_t lo,hi;
+                if (cpu->sp!=0xe4u ||
+                    !theron_v1_native_game_command_slot_frame(bus,jp) ||
+                    !theron_v1_scene_cold_bus_read(bus,0x21e5u,&lo) ||
+                    !theron_v1_scene_cold_bus_read(bus,0x21e6u,&hi) ||
+                    lo!=0xe0u || hi!=0xcau) goto fault;
+            }
             TheronV1NativeSceneReferenceResult r=theron_v1_native_scene_reference_step(
                 &g->scene_reference,bus,cpu,&cycles);
+            if (ground_return) {
+                if(r!=THERON_NATIVE_REFERENCE_STEP || cpu->pc!=0xcae1u || cpu->sp!=0xe6u)
+                    goto fault;
+                g->scene_command_ground_active=false;
+                g->scene_phase=0;
+                break;
+            }
+            if (square_return &&
+                (r!=THERON_NATIVE_REFERENCE_STEP ||
+                 cpu->pc!=(jp?0x4578u:0x457eu) || cpu->sp!=0xe4u)) goto fault;
             if (r==THERON_NATIVE_REFERENCE_INVALID) goto fault;
             if (r==THERON_NATIVE_REFERENCE_STEP && cpu->pc>=g->scene_tile_helper.entry_pc &&
                 cpu->pc<g->scene_tile_helper.entry_pc+sizeof g->scene_tile_helper.entry) {
@@ -1952,8 +1988,15 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
             if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
             if (cpu->pc<g->scene_tile_helper.trampoline_pc ||
-                cpu->pc>=g->scene_tile_helper.trampoline_pc+sizeof g->scene_tile_helper.trampoline)
-                g->scene_phase=36;
+                cpu->pc>=g->scene_tile_helper.trampoline_pc+sizeof g->scene_tile_helper.trampoline) {
+                if (g->scene_command_square_active && cpu->pc==0xcadau) {
+                    if (cpu->sp!=0xe6u ||
+                        !theron_v1_native_game_command_slot_frame(bus,
+                            g->scene_reference.entry_pc==0x5034u)) goto fault;
+                    g->scene_command_square_active=false;
+                    g->scene_phase=0;
+                } else g->scene_phase=36;
+            }
             break;
         }
         case 38: {
@@ -2077,10 +2120,25 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         unsigned cycles=0;
         uint16_t at=cpu->pc;
         if (at==0xcd87u && t->host->bus.mpr[2]!=0x68u) goto fault;
+        if ((at==0xcadau || at==0xcadcu || at==0xcadeu) &&
+            (!g->scene_chain_enabled || !g->scene_reference_enabled ||
+             cpu->sp!=0xe6u || !theron_v1_native_game_command_slot_frame(
+                &t->host->bus,g->direction_source.jp))) goto fault;
+        if (at==0xcad7u && (!g->scene_chain_enabled || !g->scene_reference_enabled ||
+            cpu->sp!=0xe6u || !theron_v1_native_game_command_slot_frame(
+                &t->host->bus,g->direction_source.jp))) goto fault;
         if (!theron_v1_native_game_command_step(&t->host->bus,cpu,
                 g->direction_source.jp,&cycles) || !cycles || cycles>29u)
             goto fault;
+        if (at==0xcadeu) {
+            g->scene_command_ground_active=true;
+            g->scene_phase=36;
+        }
         if (at==0xcd87u) g->command_helper_active=true;
+        if (at==0xcad7u) {
+            g->scene_command_square_active=true;
+            g->scene_phase=36;
+        }
         g->previous_p=previous;
         t->pending_master=cycles*ratio;
         TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);

@@ -573,6 +573,40 @@ bool theron_v1_startup_reference_exit_step(TheronV1SceneColdMappedBus *b,
   *cpu=c; *cycles=n; return true;
  }
  if(cpu->sp!=0xf2u || !word(b,0x21f3u,jp?0x4577u:0x457du)) return false;
+ /* A full selected-slot scan falls through the BCC into the ordinary
+  * reference projector. Its JSR has the same target as the equal-type
+  * path, but the live caller frame and return address are different. */
+ uint16_t full=jp?0xcdc8u:0xcddbu;
+ if (cpu->pc>=full && cpu->pc<=full+19u) {
+  const uint8_t code[]={0xa6,0x32,0xa4,0x33,0x20,jp?0x34:0x39,0x50,
+   0xa5,0x36,0xc9,0xfe,0xd0,0x04,0xa5,0x37,0xc9,0xff,0xf0,0x19,
+   0x20,jp?0x0c:0x11,0x51};
+  for(unsigned i=0;i<sizeof code;i++)
+   if(!byte(b,(uint16_t)(full+i),code[i])) return false;
+  TheronV1ColdCpu c=*cpu; unsigned n;
+  switch((unsigned)(c.pc-full)) {
+  case 0: if(!rd(b,0x2032,&c.x)) return false;
+   nz(&c,c.x); c.pc+=2; n=4; break;
+  case 2: if(!rd(b,0x2033,&c.y)) return false;
+   nz(&c,c.y); c.pc+=2; n=4; break;
+  case 4: if(!jsr(b,&c,jp?0x5034u:0x5039u)) return false;
+   n=7; break;
+  case 7: case 13:
+   if(!rd(b,(uint16_t)(0x2000u|code[(unsigned)(c.pc-full)+1u]),&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  case 9: case 15: cmp(&c,code[(unsigned)(c.pc-full)+1u]); c.pc+=2; n=2; break;
+  case 11: case 17: {
+   unsigned off=(unsigned)(c.pc-full);
+   bool take=off==11?!(c.p&2u):!!(c.p&2u);
+   c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)code[off+1u]:0));
+   n=take?4:2; break;
+  }
+  case 19: if(!jsr(b,&c,jp?0x510cu:0x5111u)) return false;
+   n=7; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  /* Nonzero reference exits offset the coordinates, then call the
   * shared index routine. The latter remains a separate owner. */
  uint16_t neighbor=jp?0xcd8cu:0xcd9fu;

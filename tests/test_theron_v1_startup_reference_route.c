@@ -156,6 +156,69 @@ static void run(const char *path,const char *md5,bool jp)
  b.remaining=0; b.boundary=false; h->cpu.pc=jp?0xcc32:0xcc45; h->cpu.sp=0xf6;
  ram[0x1fb]=0x6a;
  assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ /* Direct selected slot calls the square routine from $CAD7.
+  * The callee borrows the scene owner and returns to $CADA. */
+ for(unsigned mode=0;mode<2u;mode++) {
+ memset(ram,0,8192);
+ h->bus.mpr[3]=0x69; h->bus.mpr[6]=0x6e;
+ b.startup_deep_far=true; b.startup_nested_far=false;
+ b.startup_scene_active=false; b.startup_scene_irq=false;
+ b.boundary=false; b.remaining=0;
+ b.game.scene_phase=0; b.game.scene_prelude_active=false;
+ b.game.scene_prelude_call=false; b.game.scene_prelude_remaining=0;
+ b.game.scene_command_square_active=false;
+ ram[0]=0x68; ram[0x2a]=0; ram[0x2b]=0x60; ram[0x2c]=8;
+ ram[0x2d]=45; ram[0x2e]=46; ram[0x34]=0; ram[0x35]=0x60;
+ const uint8_t outer[]={jp?0x21:0x27,0x46,0x6a,jp?0x8f:0x91,0x5d,
+     jp?0xbc:0xcf,0xcd,0x42,jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
+     jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+ memcpy(ram+0x1eb,outer,sizeof outer);
+ ram[0x1e9]=jp?0x77:0x7d; ram[0x1ea]=0x45;
+ h->cpu=(TheronV1ColdCpu){.pc=0xcad7,.sp=0xe6,.x=mode?0xff:0,.y=mode?0xff:0};
+ assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ assert(h->cpu.pc==(jp?0x4fc2:0x4fc7) && h->cpu.sp==0xe4);
+ /* The caller return and the saved gateway must both be intact. */
+ const unsigned bad[]={0x1e5,0x1e6,0x1eb,0x1f3,0x1fb,0x1fe};
+ for(unsigned i=0;i<sizeof bad/sizeof bad[0];i++) {
+  b.remaining=0; b.boundary=false; ram[bad[i]]^=1;
+  assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+  ram[bad[i]]^=1;
+ }
+ b.boundary=false; b.remaining=0;
+ assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ assert(b.startup_scene_active && b.startup_scene_game.scene_command_square_active);
+ bool square_returned=false,visited_lookup=false,visited_trampoline=false;
+ for(unsigned i=0;i<50000;i++) {
+  uint16_t pc=h->cpu.pc;
+  if(pc==(jp?0x50c7:0x50cc)) visited_lookup=true;
+  if(pc==(jp?0x453a:0x4540)) visited_trampoline=true;
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r==THERON_BOOT_BRIDGE_FRAME) { assert(theron_v1_native_boot_bridge_next_frame(&b)); continue; }
+  if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"square jp=%d pc=%04x sp=%02x r=%d\n",
+      jp,h->cpu.pc,h->cpu.sp,r);
+  assert(r==THERON_BOOT_BRIDGE_STEP);
+  if(!b.startup_scene_active) { square_returned=true; break; }
+ }
+ assert(square_returned && visited_lookup==!mode && visited_trampoline &&
+     h->cpu.pc==0xcada && h->cpu.sp==0xe6);
+ if(mode) assert(h->cpu.x==0xff && h->cpu.y==0xff);
+ /* The direct ground call enters the middle of the original reference
+  * routine, then returns to $CAE1 rather than unwinding the square. */
+ bool ground_returned=false,visited_ground=false,visited_mapper=false;
+ for(unsigned i=0;i<5000;i++) {
+  uint16_t pc=h->cpu.pc;
+  if(pc==(jp?0x504bu:0x5050u)) visited_ground=true;
+  if(pc==(jp?0x44e7u:0x44edu)) visited_mapper=true;
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r==THERON_BOOT_BRIDGE_FRAME) { assert(theron_v1_native_boot_bridge_next_frame(&b)); continue; }
+  if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"ground jp=%d pc=%04x sp=%02x r=%d\n",
+       jp,h->cpu.pc,h->cpu.sp,r);
+  assert(r==THERON_BOOT_BRIDGE_STEP);
+  if(!b.startup_scene_active && h->cpu.pc==0xcae1u) { ground_returned=true; break; }
+ }
+ assert(ground_returned && visited_ground && visited_mapper && h->cpu.sp==0xe6u);
+
+ }
  free(raw); free(ram); free(cd);
 }
 int main(void)

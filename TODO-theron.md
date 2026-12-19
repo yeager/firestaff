@@ -3940,3 +3940,10 @@ keyboard and mouse movement, and a game-driven save and reload.
 Strict original JP and US replays reach $4FC2/$4FC7 from $CACA. Bind
 the existing ground lookup owner to this caller and verify the return.
 Native dungeon play and game-driven save and reload remain open.
+
+
+## 2026-12-19 — continue the selected mapper
+
+Strict original JP and US replays reach $CAE1 after the selected square
+call. Continue the mapper and slot loop, then verify native dungeon
+entry, live controls and a game-driven save and reload.

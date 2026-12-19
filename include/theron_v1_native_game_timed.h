@@ -67,7 +67,8 @@ typedef struct {
     TheronV1NativeGameMap map;
     TheronV1NativeGameDirection direction;
     TheronV1NativeGameDirectionSource direction_source;
-    bool direction_enabled,command_helper_active;
+    bool direction_enabled,command_helper_active,scene_command_square_active,
+        scene_command_ground_active;
     TheronV1NativeSceneMainSource scene_main_source;
     TheronV1NativeMainInitSource scene_init_source;
     TheronV1NativeMainInit scene_init;
