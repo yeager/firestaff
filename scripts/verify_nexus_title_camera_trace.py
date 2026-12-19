@@ -40,6 +40,7 @@ def main():
     parser.add_argument("--pointer-work-ram", type=Path)
     parser.add_argument("--angle-work-ram", type=Path)
     parser.add_argument("--mode-work-ram", type=Path)
+    parser.add_argument("--entry-work-ram", type=Path)
     args = parser.parse_args()
     receipt = dict(line.split("=", 1) for line in
                    (args.evidence / "sh2-memory-write-trace-bundle.txt").read_text().splitlines())
@@ -173,6 +174,33 @@ def main():
         mode_ram = args.mode_work_ram.read_bytes()
         require(len(mode_ram) == 0x100000 and hashlib.sha256(mode_ram).hexdigest() == ANGLE_MODE_RAM_HASH and
                 int.from_bytes(mode_ram[0x64546:0x64548], "big") == 0x8000, "Mode work RAM mismatch")
+    entry_data = (args.evidence / "sh2-mode-state-read.csv").read_bytes()
+    registers_data = (args.evidence / "sh2-mode-state-registers.csv").read_bytes()
+    require(hashlib.sha256(entry_data).hexdigest() ==
+            "c9b97eda42a6d49cd3dda0a9d3da6a1f50d9c25efb449029b56040d5b3977057" and
+            hashlib.sha256(registers_data).hexdigest() ==
+            "aab99eb0357cc42a0119b3c0e0d582ecf06414b50aa47264b51074b3a8ee9e83",
+            "Entry trace identity mismatch")
+    entry = list(csv.DictReader(io.StringIO(entry_data.decode("ascii"))))
+    registers = list(csv.DictReader(io.StringIO(registers_data.decode("ascii"))))
+    entry_receipt = dict(line.split("=", 1) for line in
+                         (args.evidence / "sh2-mode-state-read-bundle.txt").read_text().splitlines())
+    require(entry_receipt["bundle_complete"] == entry_receipt["trace_file_complete"] ==
+            entry_receipt["register_snapshot_file_complete"] == "1" and
+            entry_receipt["master_dropped"] == entry_receipt["slave_dropped"] == "0" and
+            entry_receipt["trace_rows"] == entry_receipt["register_snapshot_rows"] == "1" and
+            len(entry) == len(registers) == 1, "Invalid entry receipt")
+    for row in (entry[0], registers[0]):
+        require(row["sh2"] == "master" and row["vdp1_frame"] == "6884" and row["origin"] == "cpu" and
+                int(row["instruction_pc"], 0) == 0x0601100e and
+                int(row["address"], 0) == 0x0604be2c and int(row["width"]) == 4,
+                "Unexpected entry read")
+    require(int(registers[0]["r2"], 0) == 0x0604be2c, "Unexpected entry register")
+    if args.entry_work_ram:
+        entry_ram = args.entry_work_ram.read_bytes()
+        require(len(entry_ram) == 0x100000 and hashlib.sha256(entry_ram).hexdigest() ==
+                "bd54f62e57055e59794a4f6772edf47398aba72d04800a910c220ebaa8b52d52" and
+                int.from_bytes(entry_ram[0x4be2c:0x4be30], "big") == 1, "Entry work RAM mismatch")
     print("PASS: 64 title camera writes, eight frames, no dropped rows")
 
 

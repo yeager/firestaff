@@ -3599,7 +3599,13 @@ The separate [Ymir write witness](../../parity-evidence/verification/nexus_title
 observes the title pose caller writing the camera over eight frames. It also
 records the source-object read and the earlier title setup store of its
 pointer. The bounded setup verifier covers the zero-index allocator path and
-the initial pointer stores. The caller's angle remains an explicit input.
+the initial pointer stores. A further Ymir capture observes the initial
+state read at `0601100E` and the angle store at `060110FC` on frame 6884.
+The source branch selects mode 3 for state 2 and mode 0 otherwise.
+`nexus_v1_title_host_initial_pose` checks the completed zero-mode setup
+against the retail pointers and angle before applying the pose. Its caller
+supplies the state from the initial branch and establishes snapshot timing.
+Other modes and the live startup state producer remain unimplemented.
 
 The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
 and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.

@@ -70,6 +70,15 @@ writer replaces the value. The real-data test uses `FIRESTAFF_NEXUS_JAPANESE_DM_
 separate first-frame capture with SHA-256
 `16456fb8c017a6005dfd46eb7604983ddc08f9cf9d08218a5c761e8e09d7ae38`.
 
+A same-input capture records one master read at `0601100E` from
+`0604BE2C` on frame 6884. The register snapshot confirms the address in
+R2. Its final work-RAM SHA-256 is
+`bd54f62e57055e59794a4f6772edf47398aba72d04800a910c220ebaa8b52d52`
+and the final state word is 1. The trace does not record the loaded value
+at the instant of the read. Use `--entry-work-ram <wram-hi.bin>` to verify
+the final snapshot. A separate bounded write trace records the angle store
+on the same frame.
+
 The capture used a separate Ymir profile with the Japanese IPL and retail
 disc, and the following scheduled input. Set `YMIR`, `PROFILE` and `CUE`
 to the corresponding local paths. Preserve the resulting dump before another

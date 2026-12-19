@@ -25,6 +25,9 @@ def main():
     if (hashlib.sha256(dm).hexdigest() != DM_HASH or
         hashlib.sha256(ram).hexdigest() not in RAM_HASHES or len(ram) != 0x100000):
         raise ValueError("Input identity mismatch")
+    if dm[0x100c:0x101c] != bytes.fromhex("d205602288028f024f26a001e403e400") or \
+            int.from_bytes(dm[0x1024:0x1028], "big") != 0x0604be2c:
+        raise ValueError("Initial mode branch differs")
     for start, end in ((0x060110ac,0x06011100),(0x06021092,0x0602109a)):
         if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
             raise ValueError(f"Code differs at {start:08x}")
@@ -58,6 +61,7 @@ def main():
                 raise ValueError("Caller angle argument mismatch")
             print("PASS: mode 0 stores 8000 at 06064546; caller passes signed 8000 to 0601F584")
     print("PASS: modes 1/2/3 bypass the literal store before their respective boundaries")
+    print("PASS: initial branch selects mode 3 for state 2 and mode 0 otherwise")
     print("Mode is an explicit input; external call effects and historical execution are unverified.")
 
 if __name__ == "__main__":
