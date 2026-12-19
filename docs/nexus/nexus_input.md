@@ -325,6 +325,20 @@ Event 44 has a hash-verified source-side slot-pair path, but its runtime
 held-item effects and Firestaff state mapping are not verified. Production
 inventory and equipment clicks remain disabled until those joins are captured.
 
+`nexus_v1_inventory_pair_transaction` models the ordinary-slot branch after
+the staged pair has been obtained. It preserves the slot's second word on
+clear and reports the native helper calls in execution order. The caller must
+provide the metadata byte and slot mask and implement the helpers' resource
+accounting and held-item effects. Slot 7 and UI context ownership remain outside
+this model. The model is not connected to production clicks.
+
+The focused test includes hypothetical swaps using observed retail values from
+the Ymir `stat-bars-20261218` capture. The high- and low-WRAM SHA-256 hashes are
+`8028c4bda7b150ee75212c7c11965029df1a89c411f498f7a354dfded748c44f`
+and `b163c66f0768718cdfe54e85b87525523a2c30235eab1a4194910ea4ee7c20e3`.
+The capture supplies item pairs and compatibility values. It does not record
+the hypothetical swaps or establish a champion-to-context mapping.
+
 The hash-pinned Japanese retail `DM.BIN` disassembly now traces this poller in
 more detail. Relative mouse deltas update the cursor coordinates; a matched
 `0x2e` descriptor row queues event 46, which is consumed before the current
