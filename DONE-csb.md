@@ -1,3 +1,45 @@
+## CSB Amiga ENDA palette presentation (2026-12-19)
+
+ENDA palette changes now become visible with the next frame swap. Sound
+events remain in source order. The original-media runtime regression passed
+426 frames over 5,408 VBlanks with three sound events.
+
+## CSB A35M language selection (2026-12-19)
+
+The French and English click zones now select the source-defined A35M
+language entries. A focused probe compared the production handler against
+source-parsed zones across 512,000 coordinate, button and state cases.
+The focused A35M original-media handoff passed 408 checks with no failures
+using the corrected selector and expander on an existing linked baseline.
+Two unrelated fixture checks were skipped.
+
+## CSB Amiga F0466 expansion (2026-12-19)
+
+The CSB title and language selector now use the shared F0466 expander.
+Previous-row copies emit the trailing low-nibble pixel, transparent runs
+retain the existing bitmap, and output is clipped at the bitmap boundary.
+The existing strict DM1 entry point is unchanged.
+
+Executing the original 68000 routine and comparing indexed output gave zero
+differences across 32 TITL frames, 287 ENDA frames and both A31M/A35M APPB
+images. A31M matched the normalized FS-UAE capture at 63,920 of 64,000
+pixels. The 80 differing pixels were in the cursor area. The comparison used
+the production raster and palette functions in a small probe, without SDL or
+HiDPI presentation. Focused original-media tests passed.
+
+## CSB native eye release and FM Towns picker ownership (2026-12-19)
+
+Atari ST retains the C202 eye-release blit until the inventory is rebuilt,
+and clears it at a new session handoff. A combined original-media run passed
+the C203/C202 and session-reset checks with 5,494 passes, 9 pre-existing
+failures and 1 skip in launcher mode 0. The test linked refreshed M11 and
+test objects against existing libraries.
+
+The F31E NEW DISK picker now references the catalogue owned by the view.
+An original-ISO test reached and passed the ownership and CANCEL checks.
+The full F31E handoff still reports 13 other failures, including a CDDA
+check without CUE/IMG media. Full interactive parity remains unverified.
+
 ## CSB Atari pressed-eye indicator (2026-12-19)
 
 The native HUD now blits C203 while the eye is held, using the original
@@ -4408,4 +4450,149 @@ title. A source-font raster probe failed before the change and passed
 afterward. The original-media F31E run reached the new title assertion
 without failure. The wider F31E/F31J handoffs still report 13 and 3 failures
 respectively, including CDDA without CUE/IMG media. Full interactive parity
+remains unverified.
+
+## Native CSB startup and presentation, 2026-12-19
+
+- Corrected the Amiga C007 viewport origin to `(0,33)` using four original
+  editions. A31M and A33M handoffs passed 444 checks each, and the A35 original
+  smoke passed 409 handoff checks.
+- Corrected Amiga title timing and startup mouse ownership, Atari frozen-page
+  composition and source-driven startup smoke inputs, and F31 utility display
+  and text-session ownership. Original FM Towns English and Japanese CLI smoke
+  tests passed. Full visual and runtime parity remains open.
+- Restore the Amiga C015 message area on live frames. The original-font
+  pixel probe matched all 64,000 pixels and the linked A33 handoff passed.
+
+## CSB Amiga entrance keyboard ownership (2026-12-19)
+
+ReDMCSB `COMMAND.C` G2195 binds entrance C200 to main Return on
+A31/A35. The host now suppresses Space and keypad Enter before they
+enter the host input mapping. Fresh keys still dismiss the credits page.
+The focused keyboard test covers all four Amiga variants and repeat events.
+
+## CSB FM Towns English frozen message (2026-12-19)
+
+ReDMCSB `COMMAND.C` F0380 and `TEXT.C` F0649/F0645 center the
+65-by-5 measurement in C006. The renderer now passes the resulting
+bottom coordinate to the six-row text raster. The pixel oracle has been
+updated. The focused CSB startup and presentation selection passed 19 tests
+on trv2. The F31 target linked successfully there, but its original-media
+pixel check was skipped because matching media was unavailable.
+
+## CSB native statistics rank spacing (2026-12-19)
+
+The Atari and FM Towns game programs store NUL-terminated rank names,
+whereas the FM Towns utility programs store padded fields. Game statistics
+now use the source's single separator. The formatter test covers all rank
+and skill combinations, checked against the original FM Towns executables.
+
+## CSB native candidate panel mouse ownership (2026-12-19)
+
+ReDMCSB `COMMAND.C` F0359/G0457 admits the primary button for
+C160–C162. The Amiga and Atari candidate panel now consumes secondary
+clicks without forwarding them to the shared input route. The source
+geometry was checked against the A33 layout and Atari table. Original-media
+handoff assertions cover the secondary-click case and still need execution
+with matching media.
+
+## CSB Atari viewport palette table (2026-12-19)
+
+The Atari C232 palette begins at byte 1278. The previous offset skipped
+the first color and crossed into the next table at each row boundary. All
+96 words from original GRAPHICS.DAT match ReDMCSB `DATA.C` G0021 after
+the correction. A scripted viewport capture no longer contains the 8,906
+pixels of the erroneous blue color. A matched Hatari gameplay frame was
+unavailable, so this does not establish full pixel parity.
+
+## CSB Amiga champion status subzones (2026-12-19)
+
+ReDMCSB `CLIKCHAM.C` F0367 and `COMMAND.C` G0455 distinguish
+the name row, hand boxes and gaps within a status tile. The Amiga
+route now uses those bounds, retaining the selected-inventory exception.
+The updated handoff target linked on trv2. Its original-media assertions
+remain unexecuted there because the matching media was unavailable.
+
+## CSB FM Towns palette ownership and inventory input (2026-12-19)
+
+ReDMCSB `DRAWVIEW.C` F0694 writes palette entries by index. LIGHT3
+repeats index 0x18 and leaves 0x17 unchanged. CSB now retains the
+dungeon registers per session and updates them at source-frame and
+inventory transitions, independently of host presentation. The focused
+transition test covers separate sessions and skipped presentations.
+
+`PANEL.C` also switches the secondary input table while inventory is
+open. F31 movement controls no longer receive clicks through that panel.
+The original-media handoff assertion is present but still requires a
+matching-media run.
+
+## CSB FM Towns palette replacements and secondary clicks (2026-12-19)
+
+The native F0093 replacements for palette registers 9 and 10 now apply
+when F0097 selects the source palette. C0 selects the unmodified C08 row
+and C2 leaves the registers unchanged. The focused transition test covers
+these paths.
+
+The F31 top-row pointer route leaves secondary clicks outside the
+G0447 status boxes to G0448/G0449. Original-media handoff tests cover
+opening and closing inventory from the formation-icon area.
+
+## CSB Atari inventory ownership (2026-12-19)
+
+ReDMCSB S20/S21 G0447 and G0448 have no secondary-button entries.
+Movement-mode right-clicks are ignored, while G0449 C011 closes an open
+inventory anywhere on the screen. The Amiga and FM Towns routes retain
+their source-defined per-champion right-button entries. The original-media
+handoff test covers status, icon-grid and viewport clicks.
+
+## CSB FM Towns animation music setting (2026-12-19)
+
+ReDMCSB MUSIC.C F0719 gates CD playback on the pending music setting.
+Animation track requests now respect the active music setting, including
+requests in the original STORY and ENDING animations. The source loop
+applies a pending music-off setting through F0743, so two toggles before
+the next update do not pause the device. The original ANM parser test
+passed 1,773 checks. The integrated M11 handoff still needs a matching-media run.
+
+## CSB Amiga inventory pointer bounds (2026-12-19)
+
+For CSB A31/A33/A35, G0448 C083 and G0449 C011 use C002_SCREEN.
+Unclaimed primary status boxes now pass secondary clicks to the shared
+leader-inventory or close route, including the top-row seams. The
+original-media handoff test covers opening and closing from a seam.
+
+## CSB Amiga edition-specific viewport palette (2026-12-19)
+
+ReDMCSB DUNVIEW.C G0219 selects no replacement for creature type 14
+on A33M/A35E/A35M. A31 and F31 retain the original selector. The A33M
+distinction is bound to the verified KAOS program because it shares
+the A31M graphics family. If that program cannot be verified, the
+A31M-compatible selector remains in use.
+
+Focused tests cover all 27 selectors at both depths and the order in
+which map entries retain palette ownership. The integrated boot and
+presentation paths require a consistent rebuild after the profile change.
+
+## CSB Atari stair ceiling order (2026-12-19)
+
+ReDMCSB DUNVIEW.C F0119–F0127 reach F0112 on different stair
+branches. Atari now follows those branches and draws the ceiling pass
+after the stair and floor ornament where the source does so.
+Eighty directional cases passed in the focused source test. Matched
+original-frame pixel verification remains open.
+
+## CSB FM Towns switch menu composition (2026-12-19)
+
+SWITCH.C F2279 registers button bounds. F2280 draws the selected button
+after a hit. The switch page now starts with the original page bitmap and
+draws only the selected language button during its 60-VBlank wait.
+A directed resource probe matched the changed pixels to the selected
+button bounds. Full interactive verification remains open.
+
+## CSB Atari near stairs and FM Towns rest ownership (2026-12-19)
+
+Atari D0L/D0R use the source C18 stair drawing paths and the respective
+ceiling-pit passes. The focused layout test passed on trv2. F31 closes the
+active inventory before entering rest. The isolated English and Japanese original-media handoffs retain 17 and 5
+failures versus 18 and 6 on the production baseline. Full interactive parity
 remains unverified.

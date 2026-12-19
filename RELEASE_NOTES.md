@@ -1,6 +1,60 @@
 # Unreleased development notes
 
 - Extend native Theron inventory pointer targeting and verified CD audio ranges. Full dungeon play remains under verification.
+- Match the CSB FM Towns Japanese food and water shadow offset to its source.
+
+- Correct CSB Atari near-stair composition and close the CSB FM Towns inventory before resting.
+
+- Match CSB FM Towns switch-menu button drawing to the original.
+
+- Correct CSB Atari stair and ceiling-pit draw order.
+
+- Match CSB Amiga viewport palette ownership to the verified edition.
+
+- Honor the music setting for CSB FM Towns animation CD requests.
+- Correct CSB Amiga inventory right-click handling over the icon grid.
+
+- Match CSB Atari movement and inventory right-clicks to their native input tables.
+
+- Apply CSB FM Towns palette replacements at source-frame transitions.
+- Preserve native CSB FM Towns inventory right-clicks over formation icons.
+
+- Preserve CSB FM Towns palette registers across source frames and block movement clicks behind the inventory.
+
+- Respect the native Amiga CSB champion name and hand click zones.
+
+- Correct the CSB Atari viewport palette table offset.
+
+- Ignore secondary clicks on the CSB Amiga and Atari candidate panel.
+
+- Match CSB game statistics to the native unpadded rank names.
+
+- Align the CSB FM Towns English frozen message with the native text baseline.
+
+- Restrict CSB Amiga entrance keyboard acceptance to the native Return key.
+
+- Restore native CSB Amiga runtime message rows over the composed screen.
+- Place the CSB Amiga viewport at its native screen origin.
+- Synchronize CSB Amiga and Atari smoke-test input with native startup states.
+- Present the native CSB FM Towns Japanese file-choice dialogs.
+- Register the existing CSB startup contract and host-surface release tests.
+- Keep SDL text input active while the CSB FM Towns utility owns a name field.
+- Ignore unsupported middle-button input during CSB Amiga startup.
+- Count the first VBlank in CSB Amiga title playback.
+- Match the CSB FM Towns utility picker list background and filename baseline.
+- Preserve the native CSB FM Towns CMP header when saving a renamed portrait.
+- Skip empty rows in the CSB FM Towns portrait picker.
+- Present the final CSB Amiga title delta for its source-defined duration.
+
+- Present CSB Amiga ENDA palettes with their next screen swap.
+
+- Correct the CSB A35M French and English language-selection zones.
+
+- Correct CSB Amiga title, ending and language-selector F0466 expansion.
+
+- Retain the native Atari CSB eye-release image and reset it on new sessions.
+- Preserve the CSB FM Towns NEW DISK picker catalogue after returning to the view.
+- Sample held mouse buttons after the Atari CSB credits fade.
 
 - Draw the native Atari CSB pressed-eye indicator.
 
@@ -204,16 +258,13 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.430...v3.0.431
 
 - `DM2 DOS`: Restore French moneybox input, resumed party-hand ownership and source slot text. Retail tests cover transfer ordering and rejected deposits.
 
-
 ## User-facing changes
 
 - `DM2 DOS`: Restore source door material admission and physical button input. Verify the pressed and released images with original English and French media.
 
 - `DM2 DOS`: Add viewport floor-item pickup and placement through the source runtime.
 
-
 - `DM2 DOS`: Restore spell-panel input routing for rune entry, removal and casting. Original English DOS media verifies mana and rejected casts.
-
 
 - `DM2 DOS`: Restore source-owned HUD leader selection through the formation and event queue. A retail save verifies the leader change.
 
@@ -8308,7 +8359,6 @@ direct-launches without the menu.
 - 02220c53 feat: DM1 V1 F0316/F0317 scent add/delete compat stub for V2 path (MOV-06)
 - fb43647c feat: DM1 V1 F0284_CHAMPION_SetPartyDirection cell-rotation invariants (MOV-05)
 - b94f4c17 test: DM1 V1 DUN-01 F0150/F0701 step-delta source-lock pin (Group 8)
-
 
 # Firestaff v2.7.24
 

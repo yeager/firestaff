@@ -234,33 +234,40 @@ int csb_v1_fmtowns_switch_compose_page(
     CSB_V1_FmtownsSwitchLanguage language, uint8_t *out_pixels,
     size_t out_pixel_capacity)
 {
-    uint8_t button_pixels[62u * 40u];
     CSB_V1_FmtownsItemDecodeReceipt page;
-    size_t index;
-    if (!receipt || !receipt->valid || !out_pixels ||
-        out_pixel_capacity < CSB_FMTOWNS_SWITCH_PIXELS ||
+    /* SWITCH.C main expands the page with F2280. F2279 only registers
+     * button bounds. The button bitmaps are drawn after a hit. */
+    return csb_v1_fmtowns_switch_decode_page(executable, executable_size,
+        receipt, language, out_pixels, out_pixel_capacity, &page);
+}
+
+int csb_v1_fmtowns_switch_draw_button(
+    const uint8_t *executable, size_t executable_size,
+    const CSB_V1_FmtownsSwitchReceipt *receipt,
+    CSB_V1_FmtownsSwitchLanguage language, unsigned index,
+    uint8_t *pixels, size_t pixel_capacity)
+{
+    uint8_t button_pixels[62u * 40u];
+    const CSB_V1_FmtownsSwitchButton *button;
+    CSB_V1_FmtownsItemDecodeReceipt decoded;
+    size_t row;
+    if (!receipt || !receipt->valid || !pixels ||
+        pixel_capacity < CSB_FMTOWNS_SWITCH_PIXELS ||
+        index >= CSB_FMTOWNS_SWITCH_BUTTON_COUNT ||
         (language != CSB_FMTOWNS_SWITCH_JAPANESE &&
-         language != CSB_FMTOWNS_SWITCH_ENGLISH) ||
-        !csb_v1_fmtowns_switch_decode_page(executable, executable_size,
-                                            receipt, language, out_pixels,
-                                            out_pixel_capacity, &page))
-        return 0;
-    for (index = 0u; index < CSB_FMTOWNS_SWITCH_BUTTON_COUNT; ++index) {
-        const CSB_V1_FmtownsSwitchButton *button = index == 3u
-            ? &receipt->language_buttons[language] : &receipt->buttons[index];
-        size_t row;
-        CSB_V1_FmtownsItemDecodeReceipt decoded;
-        if ((size_t)button->width * button->height > sizeof(button_pixels) ||
-            !decode_resource(executable, executable_size, button->source_offset,
-                             button->source_byte_count, button->width,
-                             button->height, button_pixels,
-                             sizeof(button_pixels), &decoded))
-            return 0;
-        for (row = 0u; row < button->height; ++row) {
-            memcpy(out_pixels + ((size_t)button->y + row) *
-                                 CSB_FMTOWNS_SWITCH_WIDTH + button->x,
-                   button_pixels + row * button->width, button->width);
-        }
+         language != CSB_FMTOWNS_SWITCH_ENGLISH)) return 0;
+    button = index == 3u ? &receipt->language_buttons[language]
+                         : &receipt->buttons[index];
+    if (!button->width || !button->height ||
+        (uint32_t)button->x + button->width > CSB_FMTOWNS_SWITCH_WIDTH ||
+        (uint32_t)button->y + button->height > CSB_FMTOWNS_SWITCH_HEIGHT ||
+        (size_t)button->width * button->height > sizeof(button_pixels) ||
+        !decode_resource(executable, executable_size, button->source_offset,
+                         button->source_byte_count, button->width, button->height,
+                         button_pixels, sizeof(button_pixels), &decoded)) return 0;
+    for (row = 0u; row < button->height; ++row) {
+        memcpy(pixels + ((size_t)button->y + row) * CSB_FMTOWNS_SWITCH_WIDTH + button->x,
+               button_pixels + row * button->width, button->width);
     }
     return 1;
 }

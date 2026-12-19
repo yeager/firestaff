@@ -361,6 +361,7 @@ int csb_v1_fmtowns_anm_playback_init(const uint8_t *data, size_t size,
     out->height = height;
     out->valid = 1;
     out->cdda_fade.volume = 100;
+    out->cdda_enabled = 1;
     return 0;
 }
 
@@ -486,8 +487,10 @@ int csb_v1_fmtowns_anm_playback_step(CSB_V1_FmtownsAnmPlayback *playback,
             playback->pending_cdda_track =
                 playback->cdda_track_table[attributes - 1u];
             playback->cdda_track_pending = 1;
-            playback->cdda_fade.volume = 100;
-            playback->cdda_fade.active = 0;
+            if (playback->cdda_enabled) {
+                playback->cdda_fade.volume = 100;
+                playback->cdda_fade.active = 0;
+            }
             playback->offset = next;
             break;
         case CSB_FMTOWNS_ANM_CHUNK_MI:

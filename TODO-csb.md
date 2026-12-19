@@ -3090,3 +3090,21 @@ ReDMCSB `ENTRANCE.C` F0442, `BASE.C` F0022 and F0693/VSYNC.
 The source does not establish that VSYNC and Timer A are the same clock.
 Compare the precise video cadence with a matching hardware or emulator trace
 before claiming cycle-exact timing.
+
+## Native presentation follow-up, 2026-12-19
+
+- Complete matched-state original captures for Amiga and Atari viewport/HUD
+  composition and verify physical high-DPI presentation.
+- The Atari STX full CLI campaign still has a later runtime assertion failure.
+  The source-correct startup, recruitment, door and stair route reaches that point.
+- F31J file-choice dialogs support display and cancellation. File transfers and
+  savegame work remain deferred.
+
+## CSB Amiga message scrolling
+
+The C015 final row positions match the source, but `TEXT.C` F0045/F0046
+wait for `SCRLTASK.C` F0563 to scroll one pixel per VBlank before the
+next message. The current runtime publishes final rows directly and may
+roll back staged receipts. A source-ordered event and wait mechanism is
+needed to reproduce overlapping message requests without advancing gameplay
+too early. The final-row pixel check does not verify this animation.

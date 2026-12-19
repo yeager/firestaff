@@ -105,6 +105,20 @@ static void check_real_layout(const char *path)
     if (!path || !path[0]) return;
     CHECK(csb_v1_csbwin_layout_0232_read_graphics_dat(path, &layout));
     if (!layout.valid) return;
+    /* DATA.C G0021 Atari ST tables. Check every color, including each
+     * row boundary, against the independently documented source. */
+    static const uint16_t atari_palettes[6][16] = {
+        {0x000, 0x333, 0x444, 0x310, 0x066, 0x420, 0x040, 0x060, 0x700, 0x750, 0x643, 0x770, 0x222, 0x555, 0x007, 0x777},
+        {0x000, 0x222, 0x333, 0x310, 0x066, 0x410, 0x030, 0x050, 0x600, 0x640, 0x532, 0x760, 0x111, 0x444, 0x006, 0x666},
+        {0x000, 0x111, 0x222, 0x210, 0x066, 0x310, 0x020, 0x040, 0x500, 0x530, 0x421, 0x750, 0x000, 0x333, 0x005, 0x555},
+        {0x000, 0x000, 0x111, 0x100, 0x066, 0x210, 0x010, 0x030, 0x400, 0x420, 0x310, 0x640, 0x000, 0x222, 0x004, 0x444},
+        {0x000, 0x000, 0x000, 0x000, 0x066, 0x100, 0x000, 0x020, 0x300, 0x310, 0x200, 0x530, 0x000, 0x111, 0x003, 0x333},
+        {0x000, 0x000, 0x000, 0x000, 0x066, 0x000, 0x000, 0x010, 0x200, 0x200, 0x100, 0x320, 0x000, 0x000, 0x002, 0x222},
+    };
+    for (index = 0; index < 6u; ++index) {
+        CHECK(memcmp(layout.viewport_palettes[index], atari_palettes[index],
+                     sizeof(atari_palettes[index])) == 0);
+    }
     for (index = 0; index < 4u; ++index) {
         CHECK(csb_v1_csbwin_layout_0232_rect_is_screen_valid(
             &layout.party_direction[index]));
@@ -1300,6 +1314,71 @@ static void check_viewport_door_plans(
     CHECK(!csb_v1_csbwin_viewport_door_is_facing(0x80u, -1));
 }
 
+static void check_atari_stair_ceiling_pass(void)
+{
+    /* F0119/F0120/F0122/F0123 reach F0112 for both stair
+     * orientations. F0121/F0124 omit C18, F0125/F0126 return
+     * for C18, and F0127 calls F0112 after the switch. */
+    static const struct {
+        CSB_V1_CSBWinViewportWall wall;
+        int front;
+        int side;
+    } cases[] = {
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F3,   0, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1, 1, 1 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F2,   1, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1, 1, 1 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1, 1, 1 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F1,   1, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1, 1, 1 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1, 1, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F0,   1, 1 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1, 0, 0 }
+    };
+    size_t i;
+    int direction;
+    for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        for (direction = 0; direction < 4; ++direction) {
+            uint8_t side = (uint8_t)(0x60u | ((direction & 1) << 3));
+            uint8_t front = (uint8_t)(side ^ 8u);
+            CHECK(csb_v1_csbwin_atari_stair_has_ceiling_pit_pass(
+                cases[i].wall, side, direction) == cases[i].side);
+            CHECK(csb_v1_csbwin_atari_stair_has_ceiling_pit_pass(
+                cases[i].wall, front, direction) == cases[i].front);
+        }
+    }
+}
+
+static void check_atari_near_stair_material(
+    const CSB_V1_CSBWinViewportLayout022e *layout)
+{
+    static const CSB_V1_CSBWinViewportWall walls[] = {
+        CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1,
+        CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1
+    };
+    size_t i;
+    int direction, up;
+    /* F0125/F0126 draw C18 only; C19 has no case. */
+    for (i = 0u; i < sizeof(walls) / sizeof(walls[0]); ++i) {
+        for (direction = 0; direction < 4; ++direction) {
+            for (up = 0; up < 2; ++up) {
+                uint16_t graphic;
+                int mirrored;
+                const CSB_V1_CSBWinViewportProjectionRectangle *projection;
+                uint8_t side = (uint8_t)(0x60u | ((direction & 1) << 3) |
+                                         (up << 2));
+                CHECK(!csb_v1_csbwin_atari_stair_material(walls[i],
+                    (uint8_t)(side ^ 8u), direction, 0u, &graphic,
+                    &mirrored, layout, &projection));
+                CHECK(csb_v1_csbwin_atari_stair_material(walls[i], side,
+                    direction, 0u, &graphic, &mirrored, layout, &projection));
+                CHECK(graphic == 107u && mirrored == (int)i &&
+                    projection == &layout->stair_edge_rectangles[1u - i]);
+            }
+        }
+    }
+}
+
 static void check_atari_floor_pit_material_plan(void)
 {
     static const struct {
@@ -1821,6 +1900,8 @@ int main(void)
         CHECK(!csb_v1_csbwin_viewport_build_f0128_material_plan(
             16u, 2u, &decoded_layout, &material_plan));
         check_viewport_door_plans(&decoded_layout);
+        check_atari_stair_ceiling_pass();
+        check_atari_near_stair_material(&decoded_layout);
         check_atari_floor_pit_material_plan();
         check_wall_projection_blit(&decoded_layout);
         viewport_layout[CSB_V1_CSBWIN_LAYOUT_022E_WALL_RECTANGLE_OFFSET + 4u] = 0u;
@@ -1854,8 +1935,8 @@ int main(void)
     }
     put_be16(graphic, 914u + 8u * 6u, 12);
     put_be16(graphic, 914u + 8u * 6u + 2u, 24);
-    put_be16(graphic, 1280u, 0x0123);
-    put_be16(graphic, 1280u + 2u * 16u + 30u, 0x0765);
+    put_be16(graphic, 1278u, 0x0123);
+    put_be16(graphic, 1278u + 2u * 16u + 30u, 0x0765);
     put_be16(graphic, 1534u, 1);
     put_be16(graphic, 1534u + 138u, 562);
 

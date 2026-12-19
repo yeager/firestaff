@@ -89,6 +89,15 @@ static void test_f31_music_fade(void) {
            !playback.cdda_fade.active && playback.cdda_fade.volume == 100 &&
            !csb_v1_fmtowns_cdda_fade_tick(&playback.cdda_fade),
            "F31 F2258 cancels an earlier MI when a new track starts");
+    ASSERT(csb_v1_fmtowns_anm_playback_init(cancel, sizeof(cancel), &playback) == 0,
+           "F31 muted fade fixture initializes");
+    playback.cdda_enabled = 0;
+    ASSERT(csb_v1_fmtowns_anm_playback_step(&playback, pixels, sizeof(pixels),
+                                          &frame) == 0 &&
+           playback.cdda_fade.active && playback.cdda_fade.volume == 100 &&
+           csb_v1_fmtowns_cdda_fade_tick(&playback.cdda_fade) &&
+           playback.cdda_fade.volume == 99,
+           "F31 muted F0719 leaves the preceding MI fade armed");
 }
 
 static void test_f31_native_palette(void) {

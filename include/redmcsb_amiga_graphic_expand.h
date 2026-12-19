@@ -12,4 +12,11 @@ int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
                                  uint16_t *out_width,
                                  uint16_t *out_height);
 
+/* Apply an F0466 stream to the existing bitmap. Transparent commands retain
+ * its pixels. Returns the number of source bytes consumed when requested. */
+int redmcsb_amiga_graphic_apply(const uint8_t *stream, size_t stream_size,
+                               uint8_t *indexed_pixels, size_t pixel_capacity,
+                               uint16_t *out_width, uint16_t *out_height,
+                               size_t *consumed);
+
 #endif

@@ -3047,6 +3047,37 @@ int csb_v1_fmtowns_utility_vitals_open(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_japanese_file_dialog_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11718u,
+            out_receipt->save_title, sizeof(out_receipt->save_title)) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x116e8u,
+            out_receipt->load_title, sizeof(out_receipt->load_title)) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x116a0u,
+            out_receipt->choices, sizeof(out_receipt->choices)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->save_title,
+            sizeof(out_receipt->save_title)) != 0xabdb4812u ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->load_title,
+            sizeof(out_receipt->load_title)) != 0x6840eebeu ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->choices,
+            sizeof(out_receipt->choices)) != 0x77ae539au) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->valid = 1;
+    out_receipt->source_fnv1a = 0xabdb4812u ^ 0x6840eebeu ^ 0x77ae539au;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_load_status_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt)
@@ -3510,14 +3541,15 @@ int csb_v1_fmtowns_utility_portrait_selector_load(
         return 0;
     return csb_v1_fmtowns_utility_load_portrait(
         selector->catalog, selector->selected_index, party,
-        selected_champion, portraits);
+        selected_champion, portraits, NULL);
 }
 
 int csb_v1_fmtowns_utility_load_portrait(
     const CSB_V1_FmtownsUtilityPortraitCatalog *catalog,
     uint16_t catalog_index, CSB_V1_PartyState *party,
     uint16_t selected_champion,
-    CSB_V1_FmtownsStartupPortraitReceipt *portraits)
+    CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    CSB_V1_FmtownsUtilityCmpHeader *out_header)
 {
     const CSB_V1_FmtownsUtilityPortraitCatalogEntry *entry;
     unsigned char source[CSB_FMTOWNS_PORTRAIT_FILE_SIZE];
@@ -3553,6 +3585,10 @@ int csb_v1_fmtowns_utility_load_portrait(
     if (source_size != CSB_FMTOWNS_PORTRAIT_FILE_SIZE ||
         source_fnv1a == 0u || source_fnv1a != entry->source_fnv1a) return 0;
 
+    if (out_header) {
+        memcpy(out_header->bytes, source, sizeof(out_header->bytes));
+        out_header->valid = 1;
+    }
     champion = &party->Champions[selected_champion];
     memset(champion->Name, 0, sizeof(champion->Name));
     memcpy(champion->Name, entry->portrait.name,
@@ -3762,9 +3798,29 @@ int csb_v1_fmtowns_utility_portrait_medium_catalog_open(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_cmp_header_init(
+    uint16_t platform, uint16_t dungeon_id,
+    CSB_V1_FmtownsUtilityCmpHeader *out_header)
+{
+    if (!out_header) return 0;
+    memset(out_header, 0, sizeof(*out_header));
+    /* F7077 sets Magic, DungeonID, Platform, cmp_ui_6 and cmp_ui_8.
+     * F7000 writes these words in big-endian order for F31. */
+    out_header->bytes[0] = 0x91u;
+    out_header->bytes[1] = 0xa7u;
+    out_header->bytes[2] = (uint8_t)(dungeon_id >> 8);
+    out_header->bytes[3] = (uint8_t)dungeon_id;
+    out_header->bytes[4] = (uint8_t)(platform >> 8);
+    out_header->bytes[5] = (uint8_t)platform;
+    out_header->bytes[7] = 1u;
+    out_header->bytes[9] = 1u;
+    out_header->valid = 1;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_save_selected_portrait(
     const CSB_V1_FmtownsUtilitySaveMappingReceipt *mapping,
-    const CSB_V1_FmtownsUtilityPortraitCatalog *catalog,
+    const CSB_V1_FmtownsUtilityCmpHeader *header,
     const CSB_V1_PartyState *party,
     const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
     uint16_t selected_champion, char *out_path, size_t out_path_size)
@@ -3777,13 +3833,15 @@ int csb_v1_fmtowns_utility_save_selected_portrait(
     char temporary[FSP_PATH_MAX];
     size_t name_length = 0u;
     size_t index;
-    const CSB_V1_FmtownsUtilityPortraitCatalogEntry *template_entry = NULL;
     FILE *file;
 
     if (out_path && out_path_size != 0u) out_path[0] = '\0';
     if (!mapping || !mapping->valid ||
         strcmp(mapping->template_bytes, "2:\\#CHAMP_NAME#.CMP") != 0 ||
-        !catalog || !catalog->valid || !party || !portraits || !portraits->valid ||
+        !header || !header->valid || header->bytes[0] != 0x91u ||
+        header->bytes[1] != 0xa7u || header->bytes[6] != 0u ||
+        header->bytes[7] != 1u || (header->bytes[8] & 0x80u) ||
+        !party || !portraits || !portraits->valid ||
         selected_champion >= (uint16_t)party->ChampionCount ||
         selected_champion >= CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT ||
         !csb_v1_fmtowns_utility_portrait_medium_path(
@@ -3791,20 +3849,9 @@ int csb_v1_fmtowns_utility_save_selected_portrait(
         !FSP_CreateDirectoryRecursive(directory)) return 0;
 
     champion = &party->Champions[selected_champion];
-    /* G2246_CMPData starts from a real CMP selected by C06.  Preserve that
-     * source record's opaque 44-byte identity header instead of inventing
-     * platform/dungeon words for a new host file. */
-    for (index = 0u; index < catalog->entry_count; ++index) {
-        const CSB_V1_FmtownsUtilityPortraitCatalogEntry *entry =
-            &catalog->entries[index];
-        if (entry->portrait.valid &&
-            strncmp(entry->portrait.name, champion->Name,
-                    CSB_V1_MAX_NAME_LEN) == 0) {
-            template_entry = entry;
-            break;
-        }
-    }
-    if (!template_entry) return 0;
+    /* F7001 checks the live name for emptiness. F7000 does not require
+     * it to match a filename or an entry on the current disk. */
+    if (!champion->Name[0]) return 0;
     /* F7000 admits only A-Z from the first eight CMP name bytes and falls
      * back to PORTRAIT when none survive.  Do not use a host filename or
      * preserve punctuation that the original file operation discards. */
@@ -3823,16 +3870,10 @@ int csb_v1_fmtowns_utility_save_selected_portrait(
                  destination) < 0 || strlen(temporary) >= sizeof(temporary))
         return 0;
 
-    if (template_entry->source_bytes) {
-        if (template_entry->source_bytes_size != sizeof(record)) return 0;
-        memcpy(record, template_entry->source_bytes, sizeof(record));
-    } else if (!csb_v1_fmtowns_game_read_span(template_entry->source_path, 0u,
-                                               record, sizeof(record)) ||
-               !csb_v1_fmtowns_portrait_probe(record, sizeof(record))) {
-        return 0;
-    }
-    /* F7000 writes 508 bytes after replacing its live name, title and planar
-     * portrait payload.  The copied source header stays byte-exact. */
+    memset(record, 0, sizeof(record));
+    memcpy(record, header->bytes, sizeof(header->bytes));
+    /* F7000 writes the shared CMP header with the live name, title and
+     * planar portrait, even when the name has been edited. */
     memcpy(record + 16u, champion->Name, CSB_FMTOWNS_PORTRAIT_NAME_LEN);
     memcpy(record + 24u, champion->Title, CSB_FMTOWNS_PORTRAIT_TITLE_LEN);
     memcpy(record + CSB_FMTOWNS_PORTRAIT_HEADER_SIZE,

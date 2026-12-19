@@ -61,7 +61,9 @@ typedef enum {
     /* ReDMCSB DUNVIEW.C:G2025/F0695 version-3 table used by the Amiga
      * and FM Towns ports.  It shares the decoded indexed values with the
      * Atari table, but remains a separate source-family selection. */
-    CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695 = 2
+    CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695 = 2,
+    /* A33/A35 G0219 omits the colour-10 selector for type 14. */
+    CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35 = 3
 } CSB_V1_F0093PaletteProfilePc34;
 
 /* Returns 1 only when the loaded map and Graphic 558 receipt are bounded and

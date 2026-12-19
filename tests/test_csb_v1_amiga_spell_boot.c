@@ -31,7 +31,10 @@ int main(void)
         csb_v1_boot_profile_init(&p);
         ok = csb_v1_boot_scan_assets(&p, path) == 0 &&
              p.variant_id == variants[i] && p.assets_verified &&
-             csb_v1_boot_enter_game(&p) == 0;
+             csb_v1_boot_enter_game(&p) == 0 &&
+             /* A31M and A33M share a variant ID. Only the authenticated
+              * A33M KAOS program selects the alternate palette table. */
+             p.amiga_a33_program_verified == (i == 2u);
         spell = csb_v1_magic_spell_lookup_pc34(&p.atari_magic_spell_table, runes);
         /* SYMBOL.C F0399 uses the selected row, then the first
          * symbol's multiplier for nonzero steps, with integer truncation. */

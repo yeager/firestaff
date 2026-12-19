@@ -121,6 +121,64 @@ int main(void)
                      "Amiga/FM Towns F0695 D3 uses its source table for final map owner");
     }
 
+    {
+        /* ReDMCSB DUNVIEW.C G0220 MEDIA746 (Amiga) and G2025
+         * MEDIA712 (F31) have these 13 D2/D3 pairs. Atari's
+         * indexed values agree after decoding its x10 selectors.
+         * Check defaults (including index 12) and every selector
+         * reachable through G0219, including the A33/A35 exception. */
+        static const uint8_t expected[13][2] = {
+            {9,9},{0,0},{10,10},{9,0},{9,10},{10,0},{9,0},
+            {10,9},{10,5},{5,3},{10,10},{12,0},{10,5}
+        };
+        static const uint8_t selectors[27] = {
+            0x01,0x20,0x00,0x31,0x34,0x34,0x00,0x00,0x00,
+            0x00,0x00,0x00,0x00,0x20,0x30,0x78,0x65,0x00,
+            0x00,0xA9,0x65,0xA9,0xCB,0x00,0xCB,0xCB,0xCB
+        };
+        static const CSB_V1_F0093PaletteProfilePc34 profiles[] = {
+            CSB_V1_F0093_PALETTE_PROFILE_ATARI_ST,
+            CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695,
+            CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35
+        };
+        unsigned p, depth, creature;
+        for (p = 0; p < sizeof(profiles)/sizeof(profiles[0]); ++p) {
+            for (depth = 0; depth < 2; ++depth) {
+                for (creature = 0; creature < 27; ++creature) {
+                    uint8_t palette[16] = {0};
+                    uint8_t selector = selectors[creature];
+                    uint8_t lo, hi, want9, want10;
+                    if (creature == 14u &&
+                        profiles[p] == CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35)
+                        selector = 0u;
+                    lo = selector & 15u;
+                    hi = selector >> 4;
+                    want9 = expected[lo ? lo - 1u : 8u][depth];
+                    want10 = expected[hi ? hi - 1u : 12u][depth];
+                    map.creatureTypeCount = 1u;
+                    map.allowedCreatureTypes[0] = (uint8_t)creature;
+                    ok &= expect(csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
+                                     &map, depth ? 2 : 1, profiles[p], palette) &&
+                                     palette[9] == want9 && palette[10] == want10,
+                                 "native F0093 selector and default bounds");
+                }
+            }
+        }
+    }
+
+    {
+        uint8_t palette[16] = {0};
+        /* A33/A35 type 14 has no replacement. It must leave an earlier
+         * map owner's slot intact instead of claiming colour 10. */
+        map.creatureTypeCount = 2u;
+        map.allowedCreatureTypes[0] = 19u;
+        map.allowedCreatureTypes[1] = 14u;
+        ok &= expect(csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
+                         &map, 2, CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35,
+                         palette) && palette[9] == 5u && palette[10] == 3u,
+                     "A33/A35 type 14 preserves earlier map owner");
+    }
+
     aspects[3].replacement_color_set_indices = 0xF1u;
     map.allowedCreatureTypes[0] = 3u;
     ok &= expect(!csb_v1_f0093_build_replacement_palette_receipt_pc34(

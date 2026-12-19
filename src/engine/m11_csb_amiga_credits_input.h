@@ -5,15 +5,62 @@
 #include "csb_v1_boot.h"
 #include "m11_csb_atari_st_fade.h"
 
-/* ReDMCSB INPUT.C F0543:528-542 rejects IEQUALIFIER_REPEAT and
- * preserves the raw key in the high byte. COMMAND.C G2195:557 binds
- * C200 to 0x4400, the main Return key. The keypad Enter is unbound.
- * F0442 credits instead accept any fresh key. */
-static inline int m11_csb_amiga_entrance_ignored_keydown(
-    const M11_GameViewState *view, int repeat, int keypad_enter)
+/* USIO2.C:308-325 emits button events for the Amiga's left and
+ * right buttons only. Do not reinterpret a host middle click as left
+ * during CSB startup. */
+static inline int m11_csb_amiga_startup_ignores_middle(
+    const M11_GameViewState *view)
 {
     const CSB_V1_BootProfile *profile;
-    if ((!repeat && !keypad_enter) || !view || !view->active ||
+    if (!view || !view->active || view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        (!view->csbState.startup_title_active &&
+         !view->csbState.startup_entrance_active) ||
+        !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* F0442 reads the current Atari mouse status after the credits fade.
+ * A press held across the fade is still input, even without another DOWN. */
+static inline int m11_csb_atari_st_credits_waiting_for_mouse(
+    const M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile;
+    return view && view->active && view->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        view->csbState.startup_entrance_active &&
+        view->csbState.startup_entrance_credits_active &&
+        view->csbEntranceCreditsFadePhase == M11_CSB_ST_FADE_NONE &&
+        view->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_NONE &&
+        (profile = (const CSB_V1_BootProfile *)view->csbBootProfile) &&
+        (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         profile->variant_id == CSB_V1_VARIANT_ST21_EN);
+}
+
+static inline M11_GameInputResult m11_csb_atari_st_credits_sample_mouse(
+    M11_GameViewState *view, int buttons)
+{
+    if (!m11_csb_atari_st_credits_waiting_for_mouse(view) ||
+        !(buttons & (DM1_V1_MOUSE_MASK_LEFT_PC34 | DM1_V1_MOUSE_MASK_RIGHT_PC34)))
+        return M11_GAME_INPUT_IGNORED;
+    return M11_GameView_HandlePointerButton(view, 0, 0, buttons);
+}
+
+/* ReDMCSB INPUT.C F0543:528-542 rejects IEQUALIFIER_REPEAT and
+ * preserves the raw key in the high byte. COMMAND.C G2195:557 binds
+ * C200 to 0x4400, the main Return key. Keypad Enter and Space are unbound.
+ * F0442 credits instead accept any fresh key. */
+static inline int m11_csb_amiga_entrance_ignored_keydown(
+    const M11_GameViewState *view, int repeat, int keypad_enter, int space)
+{
+    const CSB_V1_BootProfile *profile;
+    if ((!repeat && !keypad_enter && !space) || !view || !view->active ||
         view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
         !view->csbState.startup_entrance_active ||
         !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
@@ -22,7 +69,7 @@ static inline int m11_csb_amiga_entrance_ignored_keydown(
     case CSB_V1_VARIANT_AMIGA31_MULTI:
     case CSB_V1_VARIANT_AMIGA35_EN:
     case CSB_V1_VARIANT_AMIGA35_MULTI:
-        return repeat || (keypad_enter &&
+        return repeat || ((keypad_enter || space) &&
             !view->csbState.startup_entrance_credits_active);
     default:
         return 0;

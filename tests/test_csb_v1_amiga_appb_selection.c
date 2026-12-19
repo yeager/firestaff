@@ -50,7 +50,7 @@ int main(void)
     }
     if (receipt.width != 320u || receipt.height != 200u ||
         receipt.rgb4[1][2] != 5u || receipt.rgb4[8][0] != 15u ||
-        hash == UINT64_C(1469598103934665603)) {
+        hash != UINT64_C(0x85fd37b1e68676b9)) {
         fputs("FAIL: APPB selection receipt is incomplete\n", stderr);
         free(pixels);
         free(bytes);
@@ -83,7 +83,7 @@ int main(void)
     if (receipt.width != 320u || receipt.height != 200u ||
         receipt.rgb4[0][0] != 7u || receipt.rgb4[0][1] != 1u ||
         receipt.rgb4[0][2] != 7u ||
-        hash != UINT64_C(0x8039bb203b9dfd26)) {
+        hash != UINT64_C(0xa27f52d5731b435c)) {
         fputs("FAIL: A35M APPB selection receipt is incomplete\n", stderr);
         free(pixels);
         free(bytes);

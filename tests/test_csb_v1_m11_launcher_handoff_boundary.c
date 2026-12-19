@@ -272,7 +272,7 @@ static int provide_original_amiga_f0104_pit_geometry(
     accepted = amiga_a31_c696_pit_position(
         probe->graphics_data, probe->graphics_size, zone_index,
         bitmap_width, bitmap_height, out_x, out_y, &screen_x, &screen_y) &&
-        screen_x == 48 && screen_y == 33;
+        screen_x == 0 && screen_y == 33;
     if (accepted) ++probe->geometry_accepted;
     return accepted;
 }
@@ -361,14 +361,15 @@ static int amiga_a31_c696_pit_position(const uint8_t *graphics,
             layout, layout_size, zone_index, bitmap_width, bitmap_height,
             &actual_x, &actual_y)) return 0;
     /* Independent COORD.C F0635 anchor oracle for C696's left, right and
-     * center zone types. The runtime composes the viewport at screen (48,33). */
+     * center zone types. C007 is the screen origin of the viewport. */
     if (type == 11u) *out_x = x;
     else if (type == 12u) *out_x = x + 223 - (bitmap_width - 1);
     else *out_x = x + 112 - ((bitmap_width + 1) >> 1);
     *out_y = y;
     if (actual_x != *out_x || actual_y != *out_y) return 0;
-    /* C003's viewport is presented at this M11 origin. */
-    *out_screen_x = 48;
+    /* C007 is type 1, parent C003, at (0,33). DRAWVIEW.C F0097
+     * blits G0296 to that zone. */
+    *out_screen_x = 0;
     *out_screen_y = 33;
     return 1;
 }
@@ -630,6 +631,30 @@ static void expect_amiga_c013_source_frame(M11_GameViewState *view,
     const M11_AssetSlot *c013;
     unsigned short queried_width = 0u;
     unsigned short queried_height = 0u;
+    {
+        const uint8_t *graphics = view->assetLoader.csbAmigaData;
+        const size_t size = view->assetLoader.csbAmigaDataSize > 0
+            ? (size_t)view->assetLoader.csbAmigaDataSize : 0u;
+        const CSB_V1_BootProfile *profile = view->csbBootProfile;
+        CSB_V1_AmigaGraphicsItem item;
+        uint16_t type = 0, parent = 0;
+        int16_t source_x = -1, source_y = -1;
+        int x = -1, y = -1;
+        int valid = graphics && profile &&
+            csb_v1_amiga_graphics_item(graphics, size, 696u, &item) &&
+            item.compressedByteCount == item.decompressedByteCount &&
+            (size_t)item.dataOffset <= size &&
+            (size_t)item.decompressedByteCount <= size - item.dataOffset &&
+            amiga_layout_record(graphics + item.dataOffset,
+                item.decompressedByteCount, 7u, &type, &parent,
+                &source_x, &source_y) &&
+            type == 1u && parent == 3u && source_x == 0 && source_y == 33;
+        if (profile) csb_v1_boot_viewport_origin_pc34(profile, &x, &y);
+        /* COORD.C F0635 and DRAWVIEW.C F0097 use C007 for the
+         * screen blit. Its rightmost pixel is x=223, before the C013 HUD. */
+        expect_true(valid && x == source_x && y == source_y,
+                    "Amiga native viewport is presented at original C696 C007");
+    }
 
     memset(framebuffer, 0xff, sizeof(framebuffer));
     M11_GameView_Draw(view, framebuffer, 320, 200);
@@ -652,7 +677,7 @@ static void expect_amiga_c013_source_frame(M11_GameViewState *view,
                      * records must therefore occupy the live 224x136
                      * aperture; the old blank-page assertion only proved
                      * that the native game had no dungeon surface. */
-                    count_nonzero_region(framebuffer, 320, 48, 33,
+                    count_nonzero_region(framebuffer, 320, 0, 33,
                                          224, 136) > 0,
                 label);
     expect_amiga_dungeon_palette(
@@ -1792,7 +1817,7 @@ static void expect_amiga_f0115_live_group_render(M11_GameViewState *view,
                 }
                 anchor_x = placement->sprite_x + placement->sprite_w / 2;
                 anchor_y = placement->sprite_y + placement->sprite_h;
-                expected_left[index] = 48 + anchor_x - (int)sprite->width / 2;
+                expected_left[index] = anchor_x - (int)sprite->width / 2;
                 /* sprite_y is already in screen coordinates. */
                 expected_top[index] = anchor_y - (int)sprite->height;
                 expected_right[index] = expected_left[index] +
@@ -2394,7 +2419,7 @@ static void expect_amiga_native_d1c_mirror(M11_GameViewState *view,
                 if (screen_y < 0 || screen_y >= 200) continue;
                 for (column = 0; column < scaled_width && column < 224;
                      ++column) {
-                    const int screen_x = 48 + viewport_x + column;
+                    const int screen_x = viewport_x + column;
                     const size_t offset = (size_t)screen_y * 320u +
                                           (size_t)screen_x;
                     if (screen_x >= 0 && screen_x < 320 &&
@@ -2503,8 +2528,8 @@ static void expect_amiga_native_footprints(M11_GameViewState *view,
             for (int x = 0; x < 320; ++x) {
                 const size_t offset = (size_t)y * 320u + (size_t)x;
                 if (before[offset] == after[offset]) continue;
-                if (x >= 48 + origin_x &&
-                    x < 48 + origin_x + (int)asset->width &&
+                if (x >= origin_x &&
+                    x < origin_x + (int)asset->width &&
                     y >= 33 + origin_y &&
                     y < 33 + origin_y + (int)asset->height) {
                     ++changed_in_zone;
@@ -3776,6 +3801,27 @@ static void expect_amiga_inventory_pointer_transactions(M11_GameViewState *view)
     *saved_view = *view;
     *saved_runtime = profile->runtime;
     memcpy(saved_raw, dungeon->raw_data, (size_t)dungeon->raw_size);
+    /* MEDIA720 G0448 C083 and G0449 C011 use C002_SCREEN.
+     * The primary C151..C154 boxes still take precedence. */
+    view->inventoryPanelActive = 0;
+    view->candidateMirrorPanelActive = 0;
+    view->candidateMirrorRenameActive = 0;
+    expect_true(M11_GameView_HandlePointerButton(
+                    view, 67, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                    M11_GAME_INPUT_REDRAW && view->inventoryPanelActive,
+                "Amiga movement right-click in the status seam opens leader inventory");
+    expect_true(M11_GameView_HandlePointerButton(
+                    view, 67, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                    M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive,
+                "Amiga inventory right-click in the status seam closes it");
+    expect_true(M11_GameView_HandlePointerButton(
+                    view, 50, 12, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    M11_GAME_INPUT_REDRAW && view->inventoryPanelActive,
+                "Amiga native status bar opens inventory");
+    expect_true(M11_GameView_HandlePointerButton(
+                    view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                    M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive,
+                "Amiga inventory right-click on the icon grid closes it");
     /* 0..29: inventory closed chest. 30..37: actual chest slots.
      * 38..39: C514 and C516, overlapping C101 with chest open. */
     for (int test = 0; test < (chest == THING_NONE ? 30 : 40); ++test) {
@@ -3962,6 +4008,9 @@ static void expect_amiga_native_action_icons(M11_GameViewState *view)
     expect_true(bad == 0, "Amiga F0386 uses native action icon palette and disabled hatch");
 }
 
+extern int m11_csb_clear_amiga_candidate_controls(
+    const uint8_t *, size_t, uint8_t *, int, int);
+
 /* F0291/F0355: compare the native inventory framebuffer with original assets. */
 static void expect_amiga_native_inventory_slots(M11_GameViewState *view)
 {
@@ -4016,6 +4065,27 @@ static void expect_amiga_native_inventory_slots(M11_GameViewState *view)
                     !csb_v1_media720_amiga_inventory_button_command(bytes, length, 184, 2) &&
                     !csb_v1_media720_amiga_inventory_button_command(bytes, length, 220, 2),
                     "Amiga G0449 resolves C562/C564/C566 without a C568 music command");
+        {
+            unsigned int mismatches = 0;
+            memset(frame, 7, 320u * 200u);
+            expect_true(m11_csb_clear_amiga_candidate_controls(bytes, length,
+                            frame, 320, 200),
+                        "Amiga F0355 candidate controls resolve from original C696");
+            /* F0734 fills C562/C564/C566 with C12 in G0296.
+             * C003 starts at screen (0,33); all other pixels survive. */
+            for (int y = 0; y < 200; ++y) {
+                for (int x = 0; x < 320; ++x) {
+                    int in_controls = y >= 35 && y < 46 &&
+                        ((x >= 173 && x < 184) ||
+                         (x >= 187 && x < 206) ||
+                         (x >= 209 && x < 220));
+                    if (frame[y * 320 + x] != (in_controls ? 12 : 7))
+                        ++mismatches;
+                }
+            }
+            expect_true(!mismatches,
+                        "Amiga F0355 clears only candidate C562/C564/C566 pixels");
+        }
     }
     saved = profile->runtime.party_state.Champions[0];
     inventory = view->inventoryPanelActive;
@@ -4394,6 +4464,11 @@ static void expect_atari_first_mirror_from_fresh_start(
                     profile->runtime.party_state.Champions[0].Name[0] != '\0',
                 "Atari source portrait click selects the authentic C127 champion");
     expect_true(M11_GameView_HandlePointerButton(
+                    view, 130, 115, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                    M11_GAME_INPUT_IGNORED && view->candidateMirrorPanelActive &&
+                    profile->runtime.party_state.ChampionCount == 1,
+                "Atari C160 ignores secondary mouse input");
+    expect_true(M11_GameView_HandlePointerButton(
                     view, 130, 115, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW && !view->candidateMirrorPanelActive &&
                     view->world.party.championCount == 1 &&
@@ -4483,6 +4558,36 @@ static void expect_atari_first_mirror_from_fresh_start(
                         view->world.party.activeChampionIndex == 0 &&
                         profile->runtime.party_state.LeaderIndex == 0,
                     "Atari F2 selects second inventory while first remains leader");
+        /* COMMAND.C G0447/G0448 omit secondary entries for S20/S21.
+         * G0449 C011 closes C017 anywhere on the screen. */
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 100, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive,
+                    "Atari right-click closes the selected inventory");
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 100, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_IGNORED && !view->inventoryPanelActive &&
+                        profile->runtime.party_state.LeaderIndex == 0,
+                    "Atari movement status has no right-click command");
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_IGNORED && !view->inventoryPanelActive,
+                    "Atari movement icon grid ignores right-click");
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 100, 80, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_IGNORED && !view->inventoryPanelActive,
+                    "Atari movement viewport ignores right-click");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_2_INVENTORY);
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive,
+                    "Atari C011 closes inventory from the icon grid");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_2_INVENTORY);
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 100, 80, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive,
+                    "Atari C011 closes inventory from the viewport");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_2_INVENTORY);
     }
 }
 
@@ -4676,6 +4781,18 @@ static void expect_native_live_mirror_and_command_handoff(
                     "C161 commits renamed native candidate and clears G0299/G0423");
         return;
     }
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        const int count = profile->runtime.party_state.ChampionCount;
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 130, 115, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_IGNORED &&
+                    view->candidateMirrorPanelActive &&
+                    profile->runtime.party_state.ChampionCount == count,
+                    "Amiga C160 ignores secondary mouse input");
+    }
     initial_direction = profile->runtime.party_dir;
     /* A31/A35 does not merely share the C026 atlas: its native C040 page
      * reaches COMMAND.C's zone-resolved G0457 route.  Exercise the actual
@@ -4698,6 +4815,29 @@ static void expect_native_live_mirror_and_command_handoff(
                     profile->runtime.party_state.ChampionCount == 1 &&
                     profile->runtime.party_state.LeaderIndex == 0,
                 label);
+    if ((profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
+        !view->inventoryPanelActive && !view->candidateMirrorPanelActive &&
+        view->dm1InventoryChampionOrdinal == 0) {
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 20, 8, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        M11_GAME_INPUT_IGNORED,
+                    "Amiga G0455 leaves the status tile gap inert");
+        if (profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE &&
+            profile->runtime.party_state.LeaderHandThing == THING_NONE) {
+            expect_true(M11_GameView_HandlePointerButton(
+                            view, 10, 15, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                            M11_GAME_INPUT_IGNORED &&
+                        view->world.party.activeChampionIndex == 0,
+                        "Amiga G0455 empty hand does not select the champion");
+        }
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 20, 3, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        M11_GAME_INPUT_REDRAW,
+                    "Amiga G0455 selects the champion through the name row");
+    }
     if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
@@ -8018,7 +8158,7 @@ static void expect_atari_native_pressed_eye(M11_GameViewState *view)
     CSB_V1_CSBWinInventoryIconMaterial0232 eye;
     unsigned char frame[320 * 200];
     const M11_AssetSlot *atlas;
-    int old_active, old_ordinal, old_eye, bad = 0;
+    int old_active, old_ordinal, old_eye, old_eye_icon, bad = 0;
     if (!profile || !profile->runtime.party_state_valid ||
         profile->runtime.party_state.ChampionCount < 1 ||
         !csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path, &layout) ||
@@ -8029,6 +8169,7 @@ static void expect_atari_native_pressed_eye(M11_GameViewState *view)
     old_active = view->inventoryPanelActive;
     old_ordinal = view->dm1InventoryChampionOrdinal;
     old_eye = view->v1EyePressActive;
+    old_eye_icon = view->dm1EyeLookingIcon;
     view->inventoryPanelActive = 1;
     view->dm1InventoryChampionOrdinal = 1;
     view->v1EyePressActive = 1;
@@ -8046,9 +8187,74 @@ static void expect_atari_native_pressed_eye(M11_GameViewState *view)
                     ++bad;
     }
     expect_true(bad == 0, "Atari F0352 paints the opaque native C203 eye");
+    /* F0353 retains C202 over C017 until F0355 expands a new page. */
+    view->v1EyePressActive = 0;
+    view->dm1EyeLookingIcon = 2;
+    bad = 0;
+    if (!csb_v1_csbwin_layout_0232_build_inventory_icon_material(
+            &layout, 0u, 202u, &eye)) {
+        ++bad;
+    } else {
+        M11_GameView_Draw(view, frame, 320, 200);
+        atlas = M11_AssetLoader_Load(&view->assetLoader, eye.graphic_index);
+        if (!atlas || !atlas->loaded || !atlas->pixels ||
+            eye.source_x + 16 > atlas->width || eye.source_y + 16 > atlas->height) {
+            ++bad;
+        } else {
+            for (int y = 0; y < 16; ++y)
+                for (int x = 0; x < 16; ++x)
+                    if (frame[(33 + 13 + y) * 320 + 12 + x] !=
+                        atlas->pixels[(eye.source_y + y) * atlas->width + eye.source_x + x])
+                        ++bad;
+        }
+    }
+    expect_true(bad == 0, "Atari F0353 retains the native C202 eye after release");
     view->inventoryPanelActive = old_active;
     view->dm1InventoryChampionOrdinal = old_ordinal;
     view->v1EyePressActive = old_eye;
+    view->dm1EyeLookingIcon = old_eye_icon;
+}
+
+/* COMMAND.C C147 prints at viewport (81,69); TEXT.C F0040
+ * starts four pixels above the baseline. Check the original font raster,
+ * black viewport, and replay of the frozen page on a host repaint. */
+static void expect_atari_native_frozen_page(M11_GameViewState *view)
+{
+    static const char text[] = "GAME FROZEN";
+    unsigned char frame[320 * 200], replay[320 * 200];
+    int bad = 0, ink = 0;
+    if (!view || !view->originalFontAvailable || view->csbGameFrozen ||
+        M11_Font_ResolvedGraphicIndex(&view->originalFont) !=
+            M11_FONT_GRAPHIC_INDEX_LEGACY) {
+        expect_true(0, "Atari C147 has its original font and active game");
+        return;
+    }
+    (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+    memset(frame, 0xee, sizeof(frame));
+    M11_GameView_Draw(view, frame, 320, 200);
+    for (int y = 33; y < 169; ++y) {
+        for (int x = 0; x < 224; ++x) {
+            unsigned char expected = 0;
+            if (y >= 98 && y < 104 && x >= 81 && x < 81 + 6 * 11) {
+                int col = x - 81;
+                int ch = (unsigned char)text[col / 6];
+                if (M11_Font_GetPixel(&view->originalFont,
+                        ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col % 6,
+                        y - 98)) {
+                    expected = 4;
+                    ++ink;
+                }
+            }
+            if (frame[y * 320 + x] != expected) ++bad;
+        }
+    }
+    expect_true(view->csbGameFrozen && ink > 0 && bad == 0,
+        "Atari C147 clears the viewport and prints the native cyan GAME FROZEN");
+    memset(replay, 0xee, sizeof(replay));
+    M11_GameView_Draw(view, replay, 320, 200);
+    expect_true(memcmp(frame, replay, sizeof(frame)) == 0,
+        "Atari frozen page is unchanged by a host repaint");
+    (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
 }
 
 /* CHAMDRAW.C F0292 draws the load label at viewport (104,132)
@@ -9796,6 +10002,9 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                                  selected_version->versionId) > 0,
                     "M12 binds the available Atari ST version into its launch intent");
         M11_GameView_Init(&view);
+        /* A reused host view must not carry the previous Atari F0353
+         * release blit into a newly admitted source session. */
+        view.dm1EyeLookingIcon = 2;
         if (requested == M12_PRESENTATION_V20_FILTERED)
             view.debugMovementTraceEnabled = 1;
         if (!M11_GameView_OpenSelectedMenuEntry(&view, &menu)) {
@@ -9807,6 +10016,8 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             M12_StartupMenu_Destroy(&menu);
             continue;
         }
+        expect_true(view.dm1EyeLookingIcon == 0,
+                    "Atari CSB session handoff clears the prior eye release blit");
         {
             const CSB_V1_BootProfile *profile =
                 (const CSB_V1_BootProfile *)view.csbBootProfile;
@@ -10074,6 +10285,8 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                 6, 23, 9, 23, 10, 0, 0x284au, db10_chain,
                 sizeof(db10_chain) / sizeof(db10_chain[0]), 10, 179, 41);
         }
+        if (requested == M12_PRESENTATION_V1_ORIGINAL)
+            expect_atari_native_frozen_page(&view);
         M11_GameView_Shutdown(&view);
         M12_StartupMenu_Destroy(&menu);
     }
@@ -10270,18 +10483,41 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         expect_true(exact_rgb4,
                     "A31M TITL.DAT RGB4 registers reach host pixels without VGA quantization");
     }
-    /* The native title has one VBlank clock owner. The first M11 idle call
-     * arms the clock; two further 20 ms scheduler ticks yield one 50 Hz
-     * VBlank, rather than scaling source animation by the 55 ms gameplay
-     * interval or advancing an inherited PC34 receipt as well. */
+    /* ANIM.C F1204 presents EN before F1227 waits for its duration.
+     * The first 20 ms idle is therefore the first elapsed PAL VBlank. */
     expect_true(M11_GameView_AdvanceIdleTick(&view) == M11_GAME_INPUT_REDRAW &&
                 M11_GameView_AdvanceIdleTick(&view) == M11_GAME_INPUT_REDRAW &&
                 M11_GameView_AdvanceIdleTick(&view) == M11_GAME_INPUT_REDRAW &&
                 view.csbAmigaTitlClockStarted &&
-                view.csbAmigaTitlVbl == 2u &&
+                view.csbAmigaTitlVbl == 3u &&
                 view.csbAmigaTitlVblRemainder == 0u &&
                 view.csbAmigaTitlAppliedDeltaCount == 0u,
                 "A31M TITL.DAT advances at one 50 Hz VBlank cadence");
+    while (view.csbState.startup_title_active &&
+           view.csbAmigaTitlVbl < 125u)
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    expect_true(view.csbAmigaTitlVbl == 125u &&
+                view.csbAmigaTitlAppliedDeltaCount == 0u,
+                "A31M TITL retains EN before its 126th VBL");
+    (void)M11_GameView_AdvanceIdleTick(&view);
+    expect_true(view.csbAmigaTitlVbl == 126u &&
+                view.csbAmigaTitlAppliedDeltaCount == 1u,
+                "A31M TITL presents the first DL at VBL 126");
+    /* The final DL is displayed from VBL 324 through 605. Its
+     * source-backed pixel at 48535 changes from 0 to 1 on this step. */
+    while (view.csbState.startup_title_active &&
+           view.csbAmigaTitlVbl < 323u) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    expect_true(view.csbAmigaTitlVbl == 323u &&
+                view.csbAmigaTitlAppliedDeltaCount == 30u &&
+                view.csbAmigaTitlPixels[48535u] == 0u,
+                "A31M TITL keeps the penultimate frame through VBL 323");
+    (void)M11_GameView_AdvanceIdleTick(&view);
+    expect_true(view.csbAmigaTitlVbl == 324u &&
+                view.csbAmigaTitlAppliedDeltaCount == 31u &&
+                view.csbAmigaTitlPixels[48535u] == 1u,
+                "A31M TITL presents the final DL at VBL 324");
     while (view.csbState.startup_title_active &&
            view.csbAmigaTitlVbl < 606u) {
         (void)M11_GameView_AdvanceIdleTick(&view);
@@ -10607,7 +10843,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
         }
     }
     expect_true(M11_GameView_HandlePointerButton(
-                    &view, 154, 147, DM1_V1_MOUSE_MASK_LEFT_PC34 |
+                    &view, 138, 70, DM1_V1_MOUSE_MASK_LEFT_PC34 |
                                    DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                     M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
                 "A35M APPB ignores simultaneous left/right buttons");
@@ -10633,11 +10869,11 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
         }
     }
     expect_true(M11_GameView_HandlePointerButtonRelease(
-                    &view, 154, 147, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    &view, 138, 70, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
                 "A35M APPB ignores release without a preceding press");
     expect_true(M11_GameView_HandlePointerButton(
-                    &view, 154, 147, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    &view, 138, 70, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW &&
                 !view.csbState.startup_title_active &&
                 !view.csbAmigaAppbSelectionActive &&
@@ -10739,7 +10975,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
             int y;
             unsigned int language_index;
         } language_choices[] = {
-            { 138, 70, 1u }, /* FNCH */
+            { 154, 147, 1u }, /* FNCH */
             { 210, 102, 2u } /* GRMN */
         };
         size_t language_choice;

@@ -206,6 +206,12 @@ int csb_v1_fmtowns_utility_render_japanese_load_status(
     uint8_t *pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
 
+/* Overlay F7001/F7004's native dialog on an already rendered editor. */
+int csb_v1_fmtowns_utility_render_japanese_file_dialog(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt *dialog,
+    int save, uint8_t *pixels, size_t pixel_capacity);
+
 /* F7243 file-not-found retry/cancel dialog, rendered with F31J TBIOS glyphs. */
 int csb_v1_fmtowns_utility_render_japanese_missing_csb(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,

@@ -128,7 +128,7 @@ menu_output=$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --width 320 --height 200 --menu --game csb --platform amiga \
     --data-dir "$zip" --debug \
-    --script 'enter,enter,enter,wait:1000,click:138:70,click:250:50,wait:100,up' \
+    --script 'wait-scan-complete,wait20,enter,wait20,enter,wait20,enter,wait:1000,click:138:70,wait-csb-entrance,click:250:50,wait-game-runtime,up,wait20' \
     --duration 30000 2>&1) || {
         printf '%s\n' "$menu_output" >&2
         exit 1
@@ -175,7 +175,7 @@ auto_menu_output=$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
     XDG_CONFIG_HOME="$auto_home" APPDATA="$auto_home" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --width 320 --height 200 --menu --game csb --data-dir "$zip" --debug \
-    --script 'enter,enter,enter,wait:1000,click:138:70,click:250:50,wait:100,up' \
+    --script 'wait-scan-complete,wait20,enter,wait20,enter,wait20,enter,wait:1000,click:138:70,wait-csb-entrance,click:250:50,wait-game-runtime,up,wait20' \
     --duration 30000 2>&1) || {
         printf '%s\n' "$auto_menu_output" >&2
         exit 1

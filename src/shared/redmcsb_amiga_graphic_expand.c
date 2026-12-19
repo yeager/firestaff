@@ -7,11 +7,10 @@ static uint16_t read_be16(const uint8_t *bytes) {
     return (uint16_t)(((uint16_t)bytes[0] << 8) | bytes[1]);
 }
 
-int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
-                                 uint8_t *indexed_pixels,
-                                 size_t pixel_capacity,
-                                 uint16_t *out_width,
-                                 uint16_t *out_height) {
+static int expand_graphic(const uint8_t *stream, size_t stream_size,
+                          uint8_t *indexed_pixels, size_t pixel_capacity,
+                          uint16_t *out_width, uint16_t *out_height,
+                          int apply, size_t *consumed) {
     size_t source = 0u;
     size_t pixel = 0u;
     size_t visible_total;
@@ -21,6 +20,7 @@ int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
     uint16_t width;
     uint16_t height;
 
+    if (consumed) *consumed = 0u;
     if (out_width) *out_width = 0u;
     if (out_height) *out_height = 0u;
     if (!stream || !indexed_pixels) return 0;
@@ -52,6 +52,11 @@ int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
     }
     padded_pixels = (uint8_t *)calloc(padded_total, 1u);
     if (!padded_pixels) return 0;
+    if (apply) {
+        for (size_t row = 0u; row < height; ++row)
+            memcpy(padded_pixels + row * padded_width,
+                   indexed_pixels + row * (size_t)width, width);
+    }
     /* F0466 rounds only the destination row stride. The command cursor uses
      * the unrounded width; row transitions advance by the padded stride. */
     while (pixel < visible_total) {
@@ -84,7 +89,10 @@ int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
                 low = stream[source++];
                 count = (high << 8u) + low + 1u;
             }
-            if (count > visible_total - pixel) goto fail;
+            if (count > visible_total - pixel) {
+                if (!apply) goto fail;
+                count = visible_total - pixel;
+            }
             pixel += count;
             continue;
         }
@@ -98,23 +106,26 @@ int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
                 count = (count - 1u) * 256u + (size_t)stream[source++] + 1u;
             }
         }
-        if (count == 0u || count > visible_total - pixel) goto fail;
+        if (count == 0u) goto fail;
+        if (count > visible_total - pixel && !apply) goto fail;
+        size_t draw_count = count > visible_total - pixel
+            ? visible_total - pixel : count;
         if ((command & 0x80u) == 0u || (command & 0x10u) == 0u) {
-            while (count-- != 0u) {
+            while (draw_count-- != 0u) {
                 size_t destination = (pixel / (size_t)width) * padded_width +
                                     pixel % (size_t)width;
                 padded_pixels[destination] = color;
                 ++pixel;
             }
         } else if ((command & 0x20u) == 0u) {
-            if ((count & 1u) != 0u) {
+            if ((count & 1u) != 0u && draw_count != 0u) {
                 size_t destination = (pixel / (size_t)width) * padded_width +
                                      pixel % (size_t)width;
                 padded_pixels[destination] = color;
                 ++pixel;
-                --count;
+                --draw_count;
             }
-            while (count != 0u) {
+            while (draw_count != 0u) {
                 uint8_t packed;
                 if (source >= stream_size) goto fail;
                 packed = stream[source++];
@@ -122,15 +133,18 @@ int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
                                      pixel % (size_t)width;
                 padded_pixels[destination] = (uint8_t)(packed >> 4u);
                 ++pixel;
-                destination = (pixel / (size_t)width) * padded_width +
-                              pixel % (size_t)width;
-                padded_pixels[destination] = (uint8_t)(packed & 0x0fu);
-                ++pixel;
-                count -= 2u;
+                --draw_count;
+                if (draw_count != 0u) {
+                    destination = (pixel / (size_t)width) * padded_width +
+                                  pixel % (size_t)width;
+                    padded_pixels[destination] = (uint8_t)(packed & 0x0fu);
+                    ++pixel;
+                    --draw_count;
+                }
             }
         } else {
             if (pixel < (size_t)width) goto fail;
-            while (count-- != 0u) {
+            while (draw_count-- != 0u) {
                 size_t destination = (pixel / (size_t)width) * padded_width +
                                      pixel % (size_t)width;
                 padded_pixels[destination] =
@@ -141,10 +155,13 @@ int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
              * previous-line run. Both copy paths (10DE2 and 10E0A) then call
              * F10EF2 once with d2 still holding the command's low nibble,
              * followed by F10E3E. That emits one additional color pixel. */
-            if (pixel >= visible_total) goto fail;
-            padded_pixels[(pixel / (size_t)width) * padded_width +
-                          pixel % (size_t)width] = color;
-            ++pixel;
+            if (pixel >= visible_total) {
+                if (!apply) goto fail;
+            } else {
+                padded_pixels[(pixel / (size_t)width) * padded_width +
+                              pixel % (size_t)width] = color;
+                ++pixel;
+            }
         }
     }
     for (size_t row = 0u; row < height; ++row) {
@@ -152,6 +169,7 @@ int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
                padded_pixels + row * padded_width, (size_t)width);
     }
     free(padded_pixels);
+    if (consumed) *consumed = source;
     if (out_width) *out_width = width;
     if (out_height) *out_height = height;
     return 1;
@@ -159,6 +177,23 @@ int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
 fail:
     free(padded_pixels);
     return 0;
+}
+
+int redmcsb_amiga_graphic_expand(const uint8_t *stream, size_t stream_size,
+                                 uint8_t *indexed_pixels, size_t pixel_capacity,
+                                 uint16_t *out_width, uint16_t *out_height) {
+    return expand_graphic(stream, stream_size, indexed_pixels, pixel_capacity,
+                          out_width, out_height, 0, NULL);
+}
+
+/* F0466 leaves transparent advances unchanged on the existing bitmap.
+ * The bounded CSB caller also permits a run clipped at the bitmap end. */
+int redmcsb_amiga_graphic_apply(const uint8_t *stream, size_t stream_size,
+                               uint8_t *indexed_pixels, size_t pixel_capacity,
+                               uint16_t *out_width, uint16_t *out_height,
+                               size_t *consumed) {
+    return expand_graphic(stream, stream_size, indexed_pixels, pixel_capacity,
+                          out_width, out_height, 1, consumed);
 }
 
 int dm1_v1_amiga36_graphic_expand(const uint8_t *stream, size_t stream_size,

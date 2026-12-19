@@ -1136,6 +1136,42 @@ static void check_atari_message_area(void)
     free(runtime);
 }
 
+extern int m11_csb_draw_amiga_message_area(const M11_FontState *,
+    const CSB_V1_RuntimeProfile *, uint8_t *, int, int);
+
+static void check_amiga_message_area(void)
+{
+    M11_FontState font;
+    CSB_V1_RuntimeProfile *runtime = calloc(1, sizeof(*runtime));
+    uint8_t pixels[320 * 200];
+    check(runtime != NULL, "allocate Amiga message runtime");
+    if (!runtime) return;
+    memset(&font, 0, sizeof(font));
+    font.loaded = 1;
+    font.graphicIndex = 695;
+    font.bitmap['A'] = 0x10;
+    memset(pixels, 7, sizeof(pixels));
+    runtime->game_time = 100;
+    runtime->csb_party_text_rows_receipt.valid = 1;
+    runtime->csb_party_text_rows_receipt.source_game_time = 100;
+    strcpy(runtime->csb_party_text_rows_receipt.rows[3], "AA");
+    strcpy(runtime->csb_party_text_rows_receipt.rows[2], "A");
+    runtime->csb_party_text_row_colors[3] = 15;
+    runtime->csb_party_text_row_colors[2] = 9;
+    runtime->csb_party_text_row_game_times[3] = 100;
+    runtime->csb_party_text_row_game_times[2] = 30;
+    check(m11_csb_draw_amiga_message_area(&font, runtime, pixels, 320, 200),
+          "Amiga native C015 message admission");
+    check(pixels[194 * 320] == 15 && pixels[194 * 320 + 6] == 15 &&
+          pixels[194 * 320 + 1] == 0 && pixels[187 * 320] == 0 &&
+          pixels[172 * 320] == 7 && pixels[199 * 320 + 319] == 0,
+          "Amiga F0046 baselines, independent expiration and C015 bounds");
+    font.graphicIndex = M11_FONT_GRAPHIC_INDEX_LEGACY;
+    check(!m11_csb_draw_amiga_message_area(&font, runtime, pixels, 320, 200),
+          "Amiga C015 rejects non-native font");
+    free(runtime);
+}
+
 extern int csb_v1_runtime_format_atari_message_rows_pc34(
     const char *, char [4][128]) __attribute__((weak));
 
@@ -1184,6 +1220,7 @@ int main(void)
 {
     check_atari_message_wrap();
     check_atari_message_area();
+    check_amiga_message_area();
     check_csb_message_cell_stride();
     check_atari_inventory_movement_arrows();
     check_amiga_inventory_movement_arrows();

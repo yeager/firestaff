@@ -1447,7 +1447,7 @@ int main(void)
         {
             for (int i = 0; i < 2; ++i) {
                 check(csb_v1_media720_f0344_food_water_bar(
-                          &layout, i, 512, &bar) &&
+                          &layout, i, 512, 2, &bar) &&
                       bar.x == layout.bar_x[i] && bar.y == layout.bar_y[i] &&
                       bar.shadow_x == bar.x + 2 &&
                       bar.shadow_y == bar.y + 2 &&
@@ -1456,14 +1456,19 @@ int main(void)
                       "F31 F0344 shadow shifts left and top");
             }
         }
+        check(csb_v1_media720_f0344_food_water_bar(&layout, 0, 512, 1, &bar) &&
+              bar.shadow_x == bar.x + 1 && bar.shadow_y == bar.y + 1 &&
+              bar.width == 30 && bar.height == 4 &&
+              !csb_v1_media720_f0344_food_water_bar(&layout, 0, 512, 0, &bar),
+              "F31J F0344 uses its one-pixel G2097 offset");
         check(!csb_v1_media720_f0344_food_water_bar(
-                  &layout, 0, -1024, &bar) &&
+                  &layout, 0, -1024, 2, &bar) &&
               csb_v1_media720_f0344_food_water_bar(
-                  &layout, 1, -513, &bar) && bar.color == 8 &&
+                  &layout, 1, -513, 2, &bar) && bar.color == 8 &&
               csb_v1_media720_f0344_food_water_bar(
-                  &layout, 0, -512, &bar) && bar.color == 11 &&
+                  &layout, 0, -512, 2, &bar) && bar.color == 11 &&
               !csb_v1_media720_f0344_food_water_bar(
-                  &layout, 2, 0, &bar),
+                  &layout, 2, 0, 2, &bar),
               "F31 F0344 empty bars, warning colors and invalid index");
     }
     {

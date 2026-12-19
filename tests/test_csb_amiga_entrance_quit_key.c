@@ -46,6 +46,24 @@ int main(void) {
     view.active = 1;
     view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view.csbBootProfile = &profile;
+    /* USIO2.C only reports left and right mouse buttons. */
+    profile.variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    view.csbState.startup_title_active = 1;
+    CHECK(m11_csb_amiga_startup_ignores_middle(&view));
+    profile.variant_id = CSB_V1_VARIANT_AMIGA31_MULTI;
+    CHECK(m11_csb_amiga_startup_ignores_middle(&view));
+    view.csbState.startup_title_active = 0;
+    view.csbState.startup_entrance_active = 1;
+    profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+    CHECK(m11_csb_amiga_startup_ignores_middle(&view));
+    profile.variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
+    CHECK(m11_csb_amiga_startup_ignores_middle(&view));
+    profile.variant_id = CSB_V1_VARIANT_ST20_EN;
+    CHECK(!m11_csb_amiga_startup_ignores_middle(&view));
+    profile.variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
+    view.csbState.startup_entrance_active = 0;
+    CHECK(!m11_csb_amiga_startup_ignores_middle(&view));
+    CHECK(!m11_csb_amiga_startup_ignores_middle(NULL));
     view.csbState.startup_entrance_active = 1;
     profile.variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
     CHECK(m11_csb_entrance_quit_keydown(&view,1,1,0,&input));

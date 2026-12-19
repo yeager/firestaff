@@ -36,6 +36,7 @@
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_fmtowns_dynamenu.h"
 #include "dm1_v1_input_command_queue_pc34_compat.h"
+#include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_inventory_consumables_pc34_compat.h"
 #include "fs_portable_compat.h"
 #include "firestaff_po_loader.h"
@@ -71,7 +72,9 @@ static M11_GameInputResult f31_test_press_eye(M11_GameViewState *view,
     return result;
 }
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include <direct.h>
+#else
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -2638,6 +2641,9 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
     }
 }
 
+static int f31_panel_child_zone(const CSB_V1_BootProfile *bp, unsigned zone,
+                                int w, int h, int *x, int *y);
+
 /* F0342:1250-1269 prints BURNT OUT before attributes for an
  * exhausted torch. Use a real native record and restore it afterward. */
 static void check_f31_english_burnt_torch(M11_GameViewState *view)
@@ -2669,7 +2675,11 @@ static void check_f31_english_burnt_torch(M11_GameViewState *view)
         uint8_t lo = record[2], hi = record[3];
         unsigned char frame[320 * 200];
         const char *label = "(BURNT OUT)";
-        int wrong = 0, pixels = 0;
+        int wrong = 0, pixels = 0, text_x, zone_y;
+        if (!f31_panel_child_zone(bp, 556u, 1, 1, &text_x, &zone_y)) {
+            CHECK(0, "F31 F0342 resolves the original C556 text origin");
+            return;
+        }
         record[3] = (uint8_t)(hi & ~0x7fu); /* clear charge and attributes */
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
@@ -2688,7 +2698,9 @@ static void check_f31_english_burnt_torch(M11_GameViewState *view)
                         (unsigned char)label[c] * M11_FONT_CHAR_CELL_WIDTH +
                         M11_FONT_X_OFFSET + col, row) ? 13 : 12;
                     ++pixels;
-                    if (frame[(vy + 55 + row) * 320 + vx + 108 + 6*c + col] != expected)
+                    /* F0342 sets the F31E baseline to 87. F0644 writes
+                     * the six-row glyph starting four pixels above it. */
+                    if (frame[(vy + 87 - 4 + row) * 320 + vx + text_x + 6*c + col] != expected)
                         ++wrong;
                 }
         CHECK(pixels > 0 && !wrong, "F31 F0342 prints the native burnt-out torch line");
@@ -3729,11 +3741,11 @@ static void check_f31_recent_skill_highlight(M11_GameViewState *view)
             if (px < 0 || px >= 320 || py < 0 || py >= 200 ||
                 frame[py * 320 + px] != (bit ? (pass ? 13u : 7u) : 12u)) ++wrong;
         }
-        /* G0428 has 11 padded characters plus the F0351 separator.
-         * The skill begins at column 12, even for the short NEOPHYTE. */
+        /* F0351 concatenates the NUL-terminated G0428 rank, one space,
+         * and G0417. NEOPHYTE has eight characters, so F starts at 9. */
         for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
             int bit = M11_Font_GetPixel(&view->originalFont, 'F' * 8 + 3 + x, y);
-            int px = vx + sx + 12 * 6 + x, py = vy + sy - 4 + y;
+            int px = vx + sx + 9 * 6 + x, py = vy + sy - 4 + y;
             if (px < 0 || px >= 320 || py < 0 || py >= 200 ||
                 frame[py * 320 + px] != (bit ? (pass ? 13u : 7u) : 12u)) ++wrong;
         }
@@ -4303,10 +4315,13 @@ int main(void)
           "TITLE.ANM returns into the original ready SWITCHTW page");
     {
         uint8_t *previous = malloc(CSB_FMTOWNS_SWITCH_PIXELS);
-        CHECK(previous != NULL, "allocate previous SWITCHTW page");
-        if (previous) {
+        uint8_t *expected = malloc(CSB_FMTOWNS_SWITCH_PIXELS);
+        CSB_V1_FmtownsSwitchLanguage previous_language = view.csbFmtownsSwitchLanguage;
+        CHECK(previous != NULL && expected != NULL, "allocate previous SWITCHTW page");
+        if (previous && expected) {
             memcpy(previous, view.csbFmtownsSwitchPixels,
                    CSB_FMTOWNS_SWITCH_PIXELS);
+            memcpy(expected, previous, CSB_FMTOWNS_SWITCH_PIXELS);
             CHECK(M11_GameView_HandlePointerButton(
                       &view, 52, 155, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW &&
@@ -4314,8 +4329,32 @@ int main(void)
                   "language button starts the source VBlank wait");
             memset(framebuffer, 0, sizeof(framebuffer));
             f31_draw_source_frame(&view, framebuffer, 320, 200);
-            CHECK(memcmp(framebuffer, previous, CSB_FMTOWNS_SWITCH_PIXELS) == 0,
-                  "SWITCHTW retains the previous page during the wait");
+            /* SWITCH.C F2280 draws the hit language bitmap before the
+             * next iteration's sixty VBlanks. The rest of the page stays. */
+            {
+                const CSB_V1_FmtownsSwitchButton *button =
+                    &view.csbFmtownsSwitchReceipt.language_buttons[previous_language];
+                size_t pixel;
+                int outside_unchanged = 1;
+                for (pixel = 0u; pixel < CSB_FMTOWNS_SWITCH_PIXELS; ++pixel) {
+                    size_t x = pixel % CSB_FMTOWNS_SWITCH_WIDTH;
+                    size_t y = pixel / CSB_FMTOWNS_SWITCH_WIDTH;
+                    if ((x < button->x || x >= (size_t)button->x + button->width ||
+                         y < button->y || y >= (size_t)button->y + button->height) &&
+                        framebuffer[pixel] != previous[pixel]) {
+                        outside_unchanged = 0;
+                        break;
+                    }
+                }
+                CHECK(outside_unchanged,
+                      "SWITCHTW retains the previous page outside the hit button during the wait");
+                CHECK(csb_v1_fmtowns_switch_draw_button(
+                          view.csbFmtownsSwitchBytes, view.csbFmtownsSwitchByteCount,
+                          &view.csbFmtownsSwitchReceipt, previous_language, 3u,
+                          expected, CSB_FMTOWNS_SWITCH_PIXELS) &&
+                          memcmp(framebuffer, expected, CSB_FMTOWNS_SWITCH_PIXELS) == 0,
+                      "SWITCHTW shows the source hit bitmap during the wait");
+            }
             for (tick = 0u; tick < 64u &&
                                view.csbFmtownsSwitchVblanksRemaining != 0u;
                  ++tick)
@@ -4333,8 +4372,9 @@ int main(void)
             CHECK(memcmp(view.csbFmtownsSwitchPixels, previous,
                          CSB_FMTOWNS_SWITCH_PIXELS) == 0,
                   "SWITCHTW restores the original language page");
-            free(previous);
         }
+        free(previous);
+        free(expected);
     }
     memset(&switch_input, 0, sizeof(switch_input));
     CHECK(csb_v1_fmtowns_switch_route_click(
@@ -4398,12 +4438,34 @@ int main(void)
          * Force the active ANM to EOF after binding it, then use the real
          * idle handoff. Pausing must preserve the stream and source position. */
         static const uint8_t pcm[4096] = {0};
-        int bound = M11_GameView_HandlePointerButton(
+        int music_before = view.dm1MusicOn;
+        int bound;
+        /* MUSIC.C F0719 does not start CDDA for an ANM TR while the
+         * pending music setting is off. STORY contains two such requests. */
+        (void)M11_Audio_StopCdda(&view.audioState);
+        view.csbFmtownsCddaPlaying = 0;
+        view.csbFmtownsCddaPaused = 0;
+        view.csbFmtownsCddaSourceTicksRemaining = 0u;
+        (void)M11_GameView_SetMusicEnabled(&view, 0);
+        bound = M11_GameView_HandlePointerButton(
             &view, (int)(story_button->x + story_button->width / 2u),
             (int)(story_button->y + story_button->height / 2u),
             DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
             view.csbFmtownsTitleBound && view.csbFmtownsStoryActive &&
             !view.csbFmtownsSwitchBound;
+        int saw_track = 0;
+        for (tick = 0u; bound && tick < 12000u && view.csbFmtownsTitleBound;
+             ++tick) {
+            if (view.csbFmtownsTitleFrameReceipt.cdda_track_requested) {
+                saw_track = 1;
+                break;
+            }
+            (void)M11_GameView_AdvanceIdleTick(&view);
+        }
+        CHECK(saw_track && !view.csbFmtownsCddaPlaying &&
+                  !view.audioState.cddaPlaying,
+              "F31 F0719 does not start a Story CDDA track with music off");
+        (void)M11_GameView_SetMusicEnabled(&view, music_before);
         int played = bound && M11_Audio_PlayCdda(&view.audioState, pcm,
                                                  sizeof(pcm), 1);
         CHECK(played, "F31 Story completion opens synthetic CDDA transport");
@@ -5396,6 +5458,105 @@ int main(void)
               "F31 C06 selector load revalidates the selected authentic CMP");
     }
 #ifndef _WIN32
+    /* Exercise NEW DISK independently of the physical CMP-copy fixture.
+     * Packed F31 media exposes portrait bytes through virtual source paths. */
+    if (language == CSB_FMTOWNS_SWITCH_ENGLISH && utility_portrait_catalog.valid &&
+        mini_party.ChampionCount > 0) {
+        char root[] = "firestaff-csb-picker-XXXXXX";
+        char saved_path[FSP_PATH_MAX] = {0}, saved_dir[FSP_PATH_MAX];
+        char firestaff_dir[FSP_PATH_MAX], previous_home[FSP_PATH_MAX];
+        const char *home = getenv("HOME");
+        CSB_V1_FmtownsUtilityPortraitCatalog saved_catalog;
+        CSB_V1_FmtownsUtilityCmpHeader cmp_header;
+        csb_v1_fmtowns_utility_cmp_header_init(
+            direct_handoff.startup_mini_header_platform,
+            direct_handoff.startup_mini_header_dungeon_id, &cmp_header);
+        snprintf(previous_home, sizeof(previous_home), "%s", home ? home : "");
+        if (mkdtemp(root)) {
+            FSP_SetEnv("HOME", root, 1);
+            memset(&saved_catalog, 0, sizeof(saved_catalog));
+            if (csb_v1_fmtowns_utility_save_selected_portrait(
+                    &utility_save_mapping, &cmp_header,
+                    &mini_party, &mini_portraits, 0u, saved_path, sizeof(saved_path)) &&
+                csb_v1_fmtowns_utility_portrait_medium_catalog_open(
+                    &utility_save_mapping, language, &saved_catalog) &&
+                saved_catalog.entry_count == 1u) {
+                /* F7082/F7197 replace the file list when NEW DISK selects
+                 * the portrait medium. The picker must retain the view-owned
+                 * catalogue after the handler returns. */
+                M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+                CHECK(saved_view != NULL, "allocate C06 picker ownership fixture");
+                if (saved_view) {
+                    M11_GameInputResult disk_result;
+                    *saved_view = view;
+                    view.active = 1;
+                    view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+                    view.graphicsPopupActive = 0;
+                    view.dialogOverlayActive = 0;
+                    view.csbState.startup_title_active = 1;
+                    view.csbState.startup_entrance_active = 0;
+                    view.csbFmtownsUtilityBound = 1;
+                    view.csbFmtownsUtilityJapaneseActive = 0;
+                    view.csbFmtownsUtilityCsbDialogStage = 0;
+                    view.csbFmtownsUtilityGameSourceDialogActive = 0;
+                    view.csbFmtownsUtilityGameSaveMediumDialogActive = 0;
+                    view.csbFmtownsUtilitySaveDialogActive = 0;
+                    view.csbFmtownsUtilityLoadDialogActive = 0;
+                    view.csbFmtownsUtilityFilePickerActive = 1;
+                    view.csbFmtownsUtilitySaveMappingReceipt = utility_save_mapping;
+                    view.csbFmtownsUtilityHandoffReceipt = utility_handoff;
+                    view.csbFmtownsUtilityFontReceipt = utility_font;
+                    view.csbFmtownsUtilityMenuReceipt.language = language;
+                    view.csbFmtownsUtilityPortraitCatalog = saved_catalog;
+                    if (csb_v1_fmtowns_utility_file_picker_open(
+                            &view.csbFmtownsUtilityPortraitCatalog, 0u,
+                            &view.csbFmtownsUtilityFilePicker)) {
+                        disk_result = M11_GameView_HandlePointerButton(
+                            &view, 200, 110, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(disk_result == M11_GAME_INPUT_REDRAW &&
+                                  view.csbFmtownsUtilityFilePickerActive &&
+                                  view.csbFmtownsUtilityFilePicker.catalog ==
+                                      &view.csbFmtownsUtilityPortraitCatalog,
+                              "C06 NEW DISK binds the picker to the view-owned catalogue");
+                        if (view.csbFmtownsUtilityFilePicker.catalog ==
+                            &view.csbFmtownsUtilityPortraitCatalog) {
+                            int command = 0, index = -1;
+                            /* CEDT008.C F7084 retries clicks below the last
+                             * filename. A one-file NEW DISK has eight empty
+                             * rows, none of which may select a CMP. */
+                            CHECK(!csb_v1_fmtowns_utility_file_picker_input(
+                                      &view.csbFmtownsUtilityFilePicker,
+                                      80, 71, &command, &index) &&
+                                      command == 0 && index == -1 &&
+                                      view.csbFmtownsUtilityFilePicker.selected_index == 0u,
+                                  "C06 NEW DISK ignores an empty file-list row");
+                            CHECK(M11_GameView_HandlePointerButton(
+                                      &view, 80, 71, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                                      M11_GAME_INPUT_REDRAW &&
+                                      view.csbFmtownsUtilityFilePickerActive,
+                                  "C06 empty row keeps the picker open");
+                            CHECK(csb_v1_fmtowns_utility_file_picker_input(
+                                      &view.csbFmtownsUtilityFilePicker,
+                                      200, 130, &command, &index) &&
+                                      command == CSB_V1_FMTOWNS_FILE_PICKER_CANCEL,
+                                  "C06 NEW DISK catalogue remains usable for CANCEL");
+                        }
+                    } else CHECK(0, "open C06 picker ownership fixture");
+                    view = *saved_view;
+                    free(saved_view);
+                }
+            } else CHECK(0, "prepare authentic C06 portrait medium");
+            if (previous_home[0]) FSP_SetEnv("HOME", previous_home, 1);
+            else FSP_UnsetEnv("HOME");
+            if (FSP_ParentDir(saved_dir, sizeof(saved_dir), saved_path) &&
+                FSP_ParentDir(firestaff_dir, sizeof(firestaff_dir), saved_dir)) {
+                remove(saved_path);
+                rmdir(saved_dir);
+                rmdir(firestaff_dir);
+            }
+            rmdir(root);
+        } else CHECK(0, "create private C06 portrait medium");
+    }
     if (language == CSB_FMTOWNS_SWITCH_ENGLISH &&
         utility_portrait_catalog.valid && utility_portrait_catalog.entry_count > 0u) {
         char temporary_dir[] = "firestaff-csb-cmp-save-XXXXXX";
@@ -5459,7 +5620,7 @@ int main(void)
                     CHECK(load_read &&
                               csb_v1_fmtowns_utility_load_portrait(
                                   &copied_catalog, (uint16_t)load_index,
-                                  &loaded_party, 0u, &loaded_portraits) &&
+                                  &loaded_party, 0u, &loaded_portraits, NULL) &&
                               strcmp(loaded_party.Champions[0].Name,
                                      copied_catalog.entries[load_index].portrait.name) == 0 &&
                               strcmp(loaded_party.Champions[0].Title,
@@ -5514,10 +5675,19 @@ int main(void)
                     int restore_home;
                     snprintf(previous_home, sizeof(previous_home), "%s",
                              home ? home : "");
+                    CSB_V1_FmtownsUtilityCmpHeader cmp_header;
+                    CSB_V1_PartyState header_party = copied_party;
+                    CSB_V1_FmtownsStartupPortraitReceipt header_portraits = copied_portraits;
+                    memset(&cmp_header, 0, sizeof(cmp_header));
+                    CHECK(csb_v1_fmtowns_utility_load_portrait(
+                              &copied_catalog, (uint16_t)entry_index, &header_party,
+                              0u, &header_portraits, &cmp_header) &&
+                              cmp_header.valid && memcmp(cmp_header.bytes, before, 16u) == 0,
+                          "F7002 retains the loaded CMP header independently of its name");
                     FSP_SetEnv("HOME", temporary_dir, 1);
                     CHECK(csb_v1_fmtowns_utility_save_selected_portrait(
                               &utility_save_mapping,
-                              &copied_catalog, &copied_party, &copied_portraits,
+                              &cmp_header, &copied_party, &copied_portraits,
                               0u, saved_path, sizeof(saved_path)),
                           "F7000 writes the selected CMP to the mapped portrait medium");
                     saved_file = fopen(saved_path, "rb");
@@ -5537,6 +5707,31 @@ int main(void)
                                      CSB_FMTOWNS_PORTRAIT_DATA_SIZE) == 0,
                           "F7000 preserves source header and writes live selected CMP fields");
                     {
+                        char renamed_path[FSP_PATH_MAX] = {0};
+                        uint8_t renamed_record[CSB_FMTOWNS_PORTRAIT_FILE_SIZE];
+                        FILE *renamed_file;
+                        int renamed_read;
+                        CSB_V1_PartyState renamed = copied_party;
+                        memset(renamed.Champions[0].Name, 0,
+                               sizeof(renamed.Champions[0].Name));
+                        memcpy(renamed.Champions[0].Name, "NEWNAME", 7u);
+                        CHECK(csb_v1_fmtowns_utility_save_selected_portrait(
+                                  &utility_save_mapping, &cmp_header, &renamed,
+                                  &copied_portraits, 0u, renamed_path, sizeof(renamed_path)),
+                              "F7000 saves a renamed champion without a matching catalog entry");
+                        renamed_file = fopen(renamed_path, "rb");
+                        renamed_read = renamed_file &&
+                            fread(renamed_record, 1u, sizeof(renamed_record),
+                                  renamed_file) == sizeof(renamed_record);
+                        if (renamed_file) fclose(renamed_file);
+                        CHECK(renamed_read &&
+                                  memcmp(renamed_record, before, 16u) == 0 &&
+                                  memcmp(renamed_record + 16u, "NEWNAME", 7u) == 0 &&
+                                  strstr(renamed_path, "NEWNAME.CMP") != NULL,
+                              "F7000 retains the loaded header and uses the edited name");
+                        if (renamed_path[0]) remove(renamed_path);
+                    }
+                    {
                         CSB_V1_FmtownsUtilityPortraitCatalog saved_catalog;
                         memset(&saved_catalog, 0, sizeof(saved_catalog));
                         CHECK(csb_v1_fmtowns_utility_portrait_medium_catalog_open(
@@ -5545,6 +5740,7 @@ int main(void)
                                   strcmp(saved_catalog.entries[0].source_path,
                                          saved_path) == 0,
                               "C06 NEW DISK reopens the mapped portrait medium");
+
                     }
                     restore_home = previous_home[0] != '\0'
                         ? FSP_SetEnv("HOME", previous_home, 1)
@@ -5626,6 +5822,39 @@ int main(void)
           "C06 retains its source-owned C09_ICON six-bit palette");
 
     if (language == CSB_FMTOWNS_SWITCH_ENGLISH) {
+        {
+            CSB_V1_FmtownsUtilityFilePicker fresh_picker;
+            /* F7083 calls F7080 without a pending F7084 inversion. The
+             * list bitmap is cleared to black and blitted without transparency. */
+            CHECK(csb_v1_fmtowns_utility_file_picker_open(
+                      &utility_portrait_catalog, 0u, &fresh_picker) &&
+                      csb_v1_fmtowns_utility_render_file_picker(
+                          &utility_handoff, &utility_font, &fresh_picker,
+                          utility_frame, sizeof(utility_frame), &utility_render) &&
+                      utility_frame[63u * 320u + 77u] == 0u &&
+                      utility_frame[64u * 320u + 90u] == 0u &&
+                      utility_frame[62u * 320u + 76u] == 0u,
+                  "F31E F7083 draws the initial list without a selected-row inversion");
+            {
+                /* F7080: bitmap origin (77,63), G7050=3, G7051=6;
+                 * F7338 writes five glyph columns starting at baseline-4. */
+                unsigned char ch = (unsigned char)
+                    utility_portrait_catalog.entries[0].filename[0];
+                size_t r, c;
+                int matches = ch >= 32u && ch < 102u;
+                if (matches) {
+                    for (r = 0u; r < 6u; ++r) {
+                        uint8_t bits = utility_font.source_bytes[r * 70u + ch - 32u];
+                        for (c = 0u; c < 5u; ++c) {
+                            uint8_t expected = (bits & (0x10u >> c)) ? 15u : 0u;
+                            if (utility_frame[(65u + r) * 320u + 80u + c] != expected)
+                                matches = 0;
+                        }
+                    }
+                }
+                CHECK(matches, "F31E F7080 first filename uses the native bitmap baseline");
+            }
+        }
         memset(&utility_render, 0, sizeof(utility_render));
         memset(utility_frame, 0, sizeof(utility_frame));
         CHECK(csb_v1_fmtowns_utility_render_file_picker(
@@ -5633,7 +5862,7 @@ int main(void)
                   utility_frame, sizeof(utility_frame), &utility_render) &&
                   utility_render.valid && utility_render.file_picker_first_index == 1u &&
                   utility_render.file_picker_selected_index == 0u &&
-                  utility_frame[63u * 320u + 77u] == 2u &&
+                  utility_frame[63u * 320u + 77u] == 0u &&
                   utility_frame[106u * 320u + 165u] == 0u,
               "F31E C06 file-picker raster uses the real font, arrows and list geometry");
         {
@@ -5842,28 +6071,73 @@ int main(void)
                 free(saved);
             }
         }
-        result = M11_GameView_HandlePointerButton(
-            &view, 160, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
-        CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  view.csbFmtownsUtilityGameSaveMediumDialogActive &&
-                  !M11_GameView_CsbFmtownsUtilityTextInputActive(&view),
-              "F31E C06 CSB choice waits for the separate A: save medium");
-        result = M11_GameView_HandlePointerButton(
-            &view, 112, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
-        CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  view.csbFmtownsUtilityGameSaveMediumDialogActive &&
-                  strcmp(view.lastOutcome, "GAME SAVE DISK REQUIRED") == 0,
-              "F31E C06 rejects the CD MINI.DAT when no A: game-save medium exists");
-        result = M11_GameView_HandlePointerButton(
-            &view, 200, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
-        CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  view.csbFmtownsUtilityGameSourceDialogActive,
-              "F31E C06 save-medium cancel returns to the source chooser");
-        result = M11_GameView_HandlePointerButton(
-            &view, 160, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
-        CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
-                  !view.csbFmtownsUtilityBound,
-              "F31E C06 source-dialog cancel returns through AUTOEXEC to SWITCHTW");
+        {
+            /* The user's default CSBGAME.DAT may exist. This case specifically
+             * exercises the missing A: medium and must never select it. */
+            const char *prior_path = getenv("FIRESTAFF_QUICKSAVE_PATH");
+            char *saved_path = NULL;
+            char directory[] = "firestaff-csb-missing-XXXXXX";
+            char missing_path[sizeof(directory) + sizeof("/CSBGAME.DAT")];
+            int directory_created = 0;
+            int path_ready = 1;
+#ifdef _WIN32
+            if (_mktemp_s(directory, sizeof(directory)) == 0 &&
+                _mkdir(directory) == 0)
+                directory_created = 1;
+#else
+            directory_created = mkdtemp(directory) != NULL;
+#endif
+            if (directory_created) {
+                int written = snprintf(missing_path, sizeof(missing_path),
+                                       "%s/CSBGAME.DAT", directory);
+                path_ready = written > 0 && (size_t)written < sizeof(missing_path);
+            } else {
+                path_ready = 0;
+            }
+            if (prior_path) {
+                saved_path = malloc(strlen(prior_path) + 1u);
+                if (saved_path) strcpy(saved_path, prior_path);
+                else path_ready = 0;
+            }
+            path_ready = path_ready && test_set_env(
+                "FIRESTAFF_QUICKSAVE_PATH",
+                missing_path);
+            CHECK(path_ready, "F31E C06 selects an isolated missing game medium");
+            if (path_ready) {
+                result = M11_GameView_HandlePointerButton(
+                    &view, 160, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          view.csbFmtownsUtilityGameSaveMediumDialogActive &&
+                          !M11_GameView_CsbFmtownsUtilityTextInputActive(&view),
+                      "F31E C06 CSB choice waits for the separate A: save medium");
+                result = M11_GameView_HandlePointerButton(
+                    &view, 112, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          view.csbFmtownsUtilityGameSaveMediumDialogActive &&
+                          strcmp(view.lastOutcome, "GAME SAVE DISK REQUIRED") == 0,
+                      "F31E C06 rejects the CD MINI.DAT when no A: game-save medium exists");
+                result = M11_GameView_HandlePointerButton(
+                    &view, 200, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          view.csbFmtownsUtilityGameSourceDialogActive,
+                      "F31E C06 save-medium cancel returns to the source chooser");
+                result = M11_GameView_HandlePointerButton(
+                    &view, 160, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
+                          !view.csbFmtownsUtilityBound,
+                      "F31E C06 source-dialog cancel returns through AUTOEXEC to SWITCHTW");
+            }
+            if (path_ready)
+                (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", saved_path);
+            free(saved_path);
+            if (directory_created) {
+#ifdef _WIN32
+                CHECK(_rmdir(directory) == 0, "remove private C06 fixture directory");
+#else
+                CHECK(rmdir(directory) == 0, "remove private C06 fixture directory");
+#endif
+            }
+        }
         for (tick = 0u; tick < 80u && view.csbFmtownsSwitchVblanksRemaining != 0u;
              ++tick) {
             (void)M11_GameView_AdvanceIdleTick(&view);
@@ -6301,6 +6575,35 @@ int main(void)
                 memset(view.csbFmtownsUtilityParty.Champions[0].Name, 0,
                        sizeof(view.csbFmtownsUtilityParty.Champions[0].Name));
                 memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "\x82\xa0" "A", 3u);
+                {
+                    CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt dialog;
+                    CHECK(csb_v1_fmtowns_utility_japanese_file_dialog_open(
+                              &view.csbFmtownsUtilityHandoffReceipt, &dialog) &&
+                          dialog.valid && dialog.choices[4] == '\n' &&
+                          dialog.choices[11] == '\n',
+                          "F31J C06 file dialogs bind the original G7064 labels");
+                    result = M11_GameView_HandlePointerButton(
+                        &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              view.csbFmtownsUtilitySaveDialogActive &&
+                              !M11_GameView_CsbFmtownsUtilityTextInputActive(&view),
+                          "F31J F7001 owns the native save dialog");
+                    result = M11_GameView_HandlePointerButton(
+                        &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              !view.csbFmtownsUtilitySaveDialogActive,
+                          "F31J F7001 cancel returns to the editor");
+                    result = M11_GameView_HandlePointerButton(
+                        &view, 100, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              view.csbFmtownsUtilityLoadDialogActive,
+                          "F31J F7004 owns the native load dialog");
+                    result = M11_GameView_HandlePointerButton(
+                        &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              !view.csbFmtownsUtilityLoadDialogActive,
+                          "F31J F7004 cancel returns to the editor");
+                }
                 result = M11_GameView_HandlePointerButton(
                     &view, 580, 134, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 CHECK(result == M11_GAME_INPUT_REDRAW &&
@@ -6744,6 +7047,9 @@ int main(void)
             runtime->party_state.MagicalLightAmount = 0;
             csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
             memset(framebuffer, 0, sizeof(framebuffer));
+            f31_draw_next_source_frame(&view, framebuffer, 320, 200);
+            /* The source-pixel helper strips the host UI bank outside C007.
+             * Inspect the actual presentation for the DAC-bank assertion. */
             M11_GameView_Draw(&view, framebuffer, 320, 200);
             CHECK(M11_GameView_GetDungeonPaletteIndex(&view) == 5 &&
                       M11_Render_CopyIndexedPaletteRgb6(presented_palette) &&
@@ -6760,7 +7066,7 @@ int main(void)
             dungeon->map_experience_multiplier[map] = old_difficulty;
             runtime->party_state.MagicalLightAmount = old_light;
             memset(framebuffer, 0, sizeof(framebuffer));
-            f31_draw_source_frame(&view, framebuffer, 320, 200);
+            f31_draw_next_source_frame(&view, framebuffer, 320, 200);
         } else {
             CHECK(0, "F31 native dungeon is available for palette testing");
         }
@@ -6798,6 +7104,10 @@ int main(void)
             int color;
             for (color = 0; color < 16; ++color)
                 memcpy(expected[color], view.csbFmtownsDungeonPaletteRgb6[level][color], 3u);
+            /* F0694 never writes 0x17 in LIGHT3. Its value belongs to
+             * the preceding source palette, not the LIGHT3 entry at slot 7. */
+            if (level == 3)
+                memcpy(expected[7], view.csbFmtownsDungeonRegistersRgb6[7], 3u);
             /* F0695 changes slots 9 and 10 using the current map's ordered
              * creature owners before F0097 publishes the dungeon row. */
             if (map_valid)
@@ -7284,7 +7594,9 @@ int main(void)
          * MINI.DAT/GRAPHICS.DAT pair, without adding a test object or
          * manufacturing a viewport state. */
         memset(framebuffer, 0, sizeof(framebuffer));
-        f31_draw_source_frame(&view, framebuffer, 320, 200);
+        /* The two direct input calls update the source state. Capture the
+         * following F0002/F0128 frame before inspecting its draw receipts. */
+        f31_draw_next_source_frame(&view, framebuffer, 320, 200);
         CHECK(f31_has_native_runtime_group_sprite(&view),
               "F31 F0115 draws the adjacent retail Prison group with a native sprite");
         CHECK(f31_visible_group_sprite_matches_img2(&view),
@@ -7420,19 +7732,71 @@ int main(void)
                       "F31 F0231 commits the source hit, strength and conditional damage draws to BASE.C F0027");
             }
         }
-        CHECK(live_profile &&
-                  M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) ==
+        /* F0380 dispatch does not imply F0366 moved the party. Select an
+         * empty corridor from the original map before testing F0128. */
+        static const struct {
+            int depth, lateral;
+            M12_MenuInput input, reverse;
+        } steps[] = {
+            { 1, 0, M12_MENU_INPUT_UP, M12_MENU_INPUT_DOWN },
+            { 0, 1, M12_MENU_INPUT_STRAFE_RIGHT, M12_MENU_INPUT_STRAFE_LEFT },
+            { 0, -1, M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_RIGHT },
+            { -1, 0, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_UP }
+        };
+        const CSB_V1_DungeonData *dungeon =
+            live_profile ? live_profile->runtime.dungeon_handle : NULL;
+        int choice = -1;
+        int16_t destination_x = -1, destination_y = -1;
+        int original_x = live_profile ? live_profile->runtime.party_x : -1;
+        int original_y = live_profile ? live_profile->runtime.party_y : -1;
+        int level = live_profile ? live_profile->runtime.current_level : -1;
+        uint32_t before_hash = 0u;
+        if (dungeon && live_profile) {
+            for (size_t n = 0; n < sizeof(steps) / sizeof(steps[0]); ++n) {
+                int16_t x, y;
+                if (dm1_viewport_3d_resolve_relative_map_xy(
+                        live_profile->runtime.party_dir, steps[n].depth,
+                        steps[n].lateral, original_x, original_y, &x, &y) &&
+                    csb_v1_dungeon_get_square_type(dungeon, level, x, y) ==
+                        DM1_SQUARE_CORRIDOR &&
+                    csb_v1_dungeon_get_first_thing(dungeon, level, x, y) < 0) {
+                    choice = (int)n;
+                    destination_x = x;
+                    destination_y = y;
+                    break;
+                }
+            }
+        }
+        CHECK(choice >= 0, "F31 original map has an empty adjacent corridor");
+        if (choice >= 0) {
+            f31_draw_next_source_frame(&view, framebuffer, 320, 200);
+            before_hash = f31_viewport_fnv1a(framebuffer, language);
+            CHECK(M11_GameView_HandleInput(&view, steps[choice].input) ==
                       M11_GAME_INPUT_REDRAW &&
-                  live_profile->runtime.last_input_dispatch.dequeued &&
-                  live_profile->runtime.last_input_dispatch.dispatchedMove,
-              "F31 live viewport routes C003 through the dungeon command queue");
-        memset(framebuffer, 0, sizeof(framebuffer));
-        f31_draw_source_frame(&view, framebuffer, 320, 200);
-        CHECK(live_viewport_hash != 0u &&
-                  f31_viewport_fnv1a(framebuffer, language) != live_viewport_hash &&
-                  view.csbState.runtime_viewport_source_session_ready &&
-                  view.csbState.runtime_viewport_pixel_hash != 0u,
-              "F31 F0128 redraws its source-owned aperture after live movement input");
+                      live_profile->runtime.last_input_dispatch.dequeued &&
+                      live_profile->runtime.last_input_dispatch.dispatchedMove &&
+                      live_profile->runtime.current_level == level &&
+                      live_profile->runtime.party_x == destination_x &&
+                      live_profile->runtime.party_y == destination_y,
+                  "F31 source corridor input moves the party through C003..C006");
+            f31_draw_next_source_frame(&view, framebuffer, 320, 200);
+            CHECK(before_hash != 0u &&
+                      f31_viewport_fnv1a(framebuffer, language) != before_hash &&
+                      f31_viewport_fnv1a(framebuffer, language) ==
+                          view.csbState.runtime_viewport_pixel_hash &&
+                      view.csbState.runtime_viewport_source_session_ready,
+                  "F31 F0128 redraws the source aperture after a verified step");
+            for (int wait = 0; wait < 32 &&
+                 (view.world.disabledMovementTicks ||
+                  view.world.projectileDisabledMovementTicks); ++wait)
+                (void)M11_GameView_AdvanceIdleTick(&view);
+            CHECK(M11_GameView_HandleInput(&view, steps[choice].reverse) ==
+                      M11_GAME_INPUT_REDRAW &&
+                      live_profile->runtime.current_level == level &&
+                      live_profile->runtime.party_x == original_x &&
+                      live_profile->runtime.party_y == original_y,
+                  "F31 returns through the same corridor before later fixtures");
+        }
         f31_wait_native_c11(&view);
         {
             const int jp = language == CSB_FMTOWNS_SWITCH_JAPANESE;
@@ -7601,9 +7965,17 @@ int main(void)
                 view.csbFmtownsCddaPaused = 0;
                 (void)M11_GameView_SetMusicEnabled(&view, 1);
                 (void)M11_GameView_SetMusicEnabled(&view, 0);
+                CHECK(!view.csbFmtownsCddaPaused && !view.audioState.cddaPaused,
+                      "F31 C141 leaves CDDA unchanged before F0743");
+                (void)M11_GameView_SetMusicEnabled(&view, 1);
+                (void)M11_GameView_AdvanceIdleTick(&view);
+                CHECK(!view.csbFmtownsCddaPaused && !view.audioState.cddaPaused,
+                      "F31 two C141 toggles before F0743 do not pause CDDA");
+                (void)M11_GameView_SetMusicEnabled(&view, 0);
+                (void)M11_GameView_AdvanceIdleTick(&view);
                 (void)M11_GameView_SetMusicEnabled(&view, 1);
                 CHECK(view.csbFmtownsCddaPaused && view.audioState.cddaPaused,
-                      "F31 C141 enable does not invoke F0738 CD resume");
+                      "F31 F0743 pauses CDDA and C141 enable does not resume");
                 (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_FREEZE_TOGGLE);
                 CHECK(view.csbGameFrozen && view.csbFmtownsCddaPaused &&
                           view.audioState.cddaPaused,
@@ -7652,10 +8024,12 @@ int main(void)
                 const char *label = "GAME FROZEN";
                 for (int y = 0; y < 136; ++y) for (int x = 0; x < 224; ++x) {
                     int expected = 0;
-                    if (y >= 66 && y < 72 && x >= 79 && x < 145) {
+                    /* F0645 measures 65x5; C006 centers at (112,68).
+                     * F0649 passes bottom 69 to F0644, which writes six rows from 65. */
+                    if (y >= 65 && y < 71 && x >= 79 && x < 145) {
                         int c = (x - 79) / 6, col = (x - 79) % 6;
                         expected = M11_Font_GetPixel(&view.originalFont,
-                            (unsigned char)label[c] * 8 + 3 + col, y - 66) ? 4 : 0;
+                            (unsigned char)label[c] * 8 + 3 + col, y - 65) ? 4 : 0;
                     }
                     int actual = frozen[(vy + y) * 320 + x];
                     if (actual != expected) ++errors;
@@ -8091,6 +8465,42 @@ int main(void)
                               live_profile->runtime.party_y == beforeY &&
                               live_profile->runtime.current_level == beforeLevel,
                           "F31 right-arrow rotation preserves source party position");
+                }
+            }
+            /* PANEL.C:2445 installs G0449 instead of G0448 while the
+             * inventory is open. An arrow click must not rotate the party
+             * through the obscured movement input list. */
+            if (live_profile && !view.inventoryPanelActive) {
+                int direction = live_profile->runtime.party_dir;
+                M11_GameView_ToggleInventoryPanel(&view);
+                CHECK(view.inventoryPanelActive,
+                      "F31 inventory owns secondary mouse input");
+                if (view.inventoryPanelActive) {
+                    M11_GameInputResult result = M11_GameView_HandlePointerButton(
+                        &view, 248, pointerY, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_IGNORED &&
+                              live_profile->runtime.party_dir == direction,
+                          "F31 inventory does not dispatch G0448 movement");
+                    M11_GameView_ToggleInventoryPanel(&view);
+                }
+            }
+            /* G0447 has no right-button formation-icon entry.
+             * G0448 C083 opens the leader's inventory anywhere on
+             * screen; G0449 C011 closes it on the next right click. */
+            if (live_profile && !view.inventoryPanelActive) {
+                int leader = live_profile->runtime.leader_index;
+                M11_GameInputResult opened = M11_GameView_HandlePointerButton(
+                    &view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                CHECK(leader >= 0 && opened == M11_GAME_INPUT_REDRAW &&
+                          view.inventoryPanelActive &&
+                          view.dm1InventoryChampionOrdinal == leader + 1,
+                      "F31 right-click on the icon grid opens the leader inventory");
+                if (view.inventoryPanelActive) {
+                    M11_GameInputResult closed = M11_GameView_HandlePointerButton(
+                        &view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                    CHECK(closed == M11_GAME_INPUT_REDRAW &&
+                              !view.inventoryPanelActive,
+                          "F31 right-click on the icon grid closes inventory");
                 }
             }
             free(graphics);
@@ -9119,9 +9529,21 @@ int main(void)
     if (!user_save_path || !user_save_path[0]) {
         CSB_V1_RuntimeProfile *runtime =
             &((CSB_V1_BootProfile *)view.csbBootProfile)->runtime;
-        CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_REST_TOGGLE) ==
-                  M11_GAME_INPUT_REDRAW && view.resting,
-              "F31 C145 enters resting state");
+        const CSB_V1_BootProfile *boot = view.csbBootProfile;
+        int vx = 0, vy = 0;
+        csb_v1_boot_viewport_origin_pc34(boot, &vx, &vy);
+        if (view.inventoryPanelActive) (void)M11_GameView_ToggleInventoryPanel(&view);
+        CHECK(M11_GameView_HandlePointerButton(&view, 50, 10,
+                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                  view.inventoryPanelActive && view.dm1InventoryChampionOrdinal == 1,
+              "F31 C187 opens the first champion inventory for C145");
+        /* C696 C564 is (190,2), 11x11 in C003. F0380 C145 closes
+         * inventory through F0355(C04) before entering the rest list. */
+        CHECK(M11_GameView_HandlePointerButton(&view, vx + 190, vy + 2,
+                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                  view.resting && !view.inventoryPanelActive &&
+                  view.dm1InventoryChampionOrdinal == 0 && !view.v1FoodWaterPanelActive,
+              "F31 C145 closes the native inventory owner before resting");
         (void)M11_GameView_AdvanceIdleTick(&view);
         CHECK(runtime->csbwin_party_sleeping && view.resting,
               "F31 resting reaches the native tick");

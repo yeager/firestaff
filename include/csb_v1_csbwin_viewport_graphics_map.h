@@ -458,6 +458,11 @@ int csb_v1_csbwin_atari_stair_material(
     const CSB_V1_CSBWinViewportLayout022e *layout,
     const CSB_V1_CSBWinViewportProjectionRectangle **out_projection);
 
+/* ReDMCSB DUNVIEW.C F0119-F0127 only invoke F0112 on the stair
+ * branches that reach the ceiling-pit pass. */
+int csb_v1_csbwin_atari_stair_has_ceiling_pit_pass(
+    CSB_V1_CSBWinViewportWall wall, uint8_t raw_square, int party_direction);
+
 /* MEDIA009 F0110 draws D1C directly and shrinks the other three lanes. */
 int csb_v1_csbwin_atari_door_button_blit(
     unsigned lane, const uint8_t *source, uint16_t source_width,

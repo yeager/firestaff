@@ -151,7 +151,7 @@ typedef struct CSB_V1_F31FoodWaterBar {
 } CSB_V1_F31FoodWaterBar;
 int csb_v1_media720_f0344_food_water_bar(
     const CSB_V1_F31FoodWaterLayout *layout, int bar, int amount,
-    CSB_V1_F31FoodWaterBar *out);
+    int shadow_offset, CSB_V1_F31FoodWaterBar *out);
 
 /* A zero width and height for label 2 means C032 is not requested. */
 int csb_v1_media720_f0345_food_water_layout(
@@ -385,6 +385,9 @@ int csb_v1_fmtowns_f0346_candidate_rectangles(
 
 /* Amiga G0449 C562/C564/C566, in C003 viewport coordinates.
  * C568 is not an Amiga command. */
+int csb_v1_media720_amiga_inventory_button_rectangles(
+    const uint8_t *layout, size_t size,
+    CSB_V1_F31InventorySlotRectangle out_rectangles[3]);
 int csb_v1_media720_amiga_inventory_button_command(
     const uint8_t *layout, size_t size, int x, int y);
 

@@ -114,8 +114,8 @@ int csb_v1_fmtowns_switch_decode_page(const uint8_t *executable,
                                       size_t out_pixel_capacity,
                                       CSB_V1_FmtownsItemDecodeReceipt *out);
 
-/* Expands the complete source-owned switch page: the language page followed
- * by its four F2279 button bitmaps. No host-drawn text or replacement art is
+/* Expands the source-owned switch page. F2279 registers the button bounds
+ * without drawing their bitmaps. No host-drawn text or replacement art is
  * accepted here. */
 int csb_v1_fmtowns_switch_compose_page(const uint8_t *executable,
                                        size_t executable_size,
@@ -123,6 +123,14 @@ int csb_v1_fmtowns_switch_compose_page(const uint8_t *executable,
                                        CSB_V1_FmtownsSwitchLanguage language,
                                        uint8_t *out_pixels,
                                        size_t out_pixel_capacity);
+
+/* F2280 draws only the button hit by the user. The unselected page is
+ * composed separately; F2279 does not draw the registered button images. */
+int csb_v1_fmtowns_switch_draw_button(
+    const uint8_t *executable, size_t executable_size,
+    const CSB_V1_FmtownsSwitchReceipt *receipt,
+    CSB_V1_FmtownsSwitchLanguage language, unsigned index,
+    uint8_t *pixels, size_t pixel_capacity);
 
 /* ReDMCSB SWITCH.C main() sends buttons 1..3 through exit(), while button
  * four restarts the loop in the other language. AUTOEXEC.BAT maps exits

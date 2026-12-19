@@ -1911,6 +1911,9 @@ typedef struct M11_GameViewState {
     uint8_t csbFmtownsEntrancePaletteRgb6[16][3];
     int csbFmtownsEntrancePaletteValid;
     uint8_t csbFmtownsDungeonPaletteRgb6[6][16][3];
+    /* F31 G8183 dungeon registers belong to the game session. LIGHT3
+     * omits register 0x17, so its value survives source palette changes. */
+    uint8_t csbFmtownsDungeonRegistersRgb6[16][3];
     int csbFmtownsDungeonPalettesValid;
     CSB_V1_FmtownsSwitchLanguage csbFmtownsSwitchLanguage;
     CSB_V1_FmtownsSwitchLanguage csbFmtownsSwitchReturnLanguage;
@@ -1933,6 +1936,7 @@ typedef struct M11_GameViewState {
     CSB_V1_FmtownsUtilityFontReceipt csbFmtownsUtilityFontReceipt;
     CSB_V1_PartyState csbFmtownsUtilityParty;
     CSB_V1_FmtownsStartupPortraitReceipt csbFmtownsUtilityPortraitReceipt;
+    CSB_V1_FmtownsUtilityCmpHeader csbFmtownsUtilityCmpHeader;
     CSB_V1_FmtownsUtilityPortraitCatalog csbFmtownsUtilityPortraitCatalog;
     uint8_t csbFmtownsUtilityOriginalPortraits
         [CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT]

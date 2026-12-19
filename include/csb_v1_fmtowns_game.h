@@ -397,6 +397,15 @@ typedef struct {
     uint32_t source_fnv1a;
 } CSB_V1_FmtownsUtilityLoadStatusReceipt;
 
+/* F7001/F7004's F31J dialog text and G7064 button labels. */
+typedef struct {
+    int valid;
+    uint8_t save_title[38];
+    uint8_t load_title[46];
+    uint8_t choices[18];
+    uint32_t source_fnv1a;
+} CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt;
+
 typedef struct CSB_V1_FmtownsUtilityGameSourceReceipt {
     int valid;
     CSB_V1_FmtownsSwitchLanguage language;
@@ -637,6 +646,10 @@ int csb_v1_fmtowns_utility_load_status_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
 
+int csb_v1_fmtowns_utility_japanese_file_dialog_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt *out_receipt);
+
 int csb_v1_fmtowns_utility_missing_csb_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityMissingCsbReceipt *out_receipt);
@@ -699,6 +712,18 @@ int csb_v1_fmtowns_utility_save_portraits(
     const CSB_V1_PartyState *party,
     const CSB_V1_FmtownsStartupPortraitReceipt *portraits);
 
+/* CEDTINC9.C F7077 initializes the shared CMP header from the source
+ * game. F7002 replaces it when a portrait is read. It survives name edits
+ * and is independent of the currently displayed portrait catalogue. */
+typedef struct CSB_V1_FmtownsUtilityCmpHeader {
+    int valid;
+    uint8_t bytes[16];
+} CSB_V1_FmtownsUtilityCmpHeader;
+
+int csb_v1_fmtowns_utility_cmp_header_init(
+    uint16_t platform, uint16_t dungeon_id,
+    CSB_V1_FmtownsUtilityCmpHeader *out_header);
+
 /* F7000_SavePortrait / CEDTDATA.C M747_FILE_ID_SAVE_CMP writes precisely
  * one selected champion to the dynamic portrait medium, named
  * `2:\\#CHAMP_NAME#.CMP` by the original file table.  Firestaff maps that
@@ -707,7 +732,7 @@ int csb_v1_fmtowns_utility_save_portraits(
  * files are never overwritten. */
 int csb_v1_fmtowns_utility_save_selected_portrait(
     const CSB_V1_FmtownsUtilitySaveMappingReceipt *mapping,
-    const CSB_V1_FmtownsUtilityPortraitCatalog *catalog,
+    const CSB_V1_FmtownsUtilityCmpHeader *header,
     const CSB_V1_PartyState *party,
     const CSB_V1_FmtownsStartupPortraitReceipt *portraits,
     uint16_t selected_champion, char *out_path, size_t out_path_size);
@@ -720,7 +745,8 @@ int csb_v1_fmtowns_utility_load_portrait(
     const CSB_V1_FmtownsUtilityPortraitCatalog *catalog,
     uint16_t catalog_index, CSB_V1_PartyState *party,
     uint16_t selected_champion,
-    CSB_V1_FmtownsStartupPortraitReceipt *portraits);
+    CSB_V1_FmtownsStartupPortraitReceipt *portraits,
+    CSB_V1_FmtownsUtilityCmpHeader *out_header);
 
 /* Decode the original C06 mouse target in its 320x200 source coordinate
  * space. ReDMCSB CEDTDATA.C lines 128-165 defines these F31E/F31J boxes,

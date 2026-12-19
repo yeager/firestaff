@@ -36,6 +36,32 @@ static int check_clipped_literal(void)
     return ok;
 }
 
+/* F0466 copy-from-previous-row emits the low-nibble colour after
+ * the copied run. Transparent A? advances retain the existing DL bitmap.
+ * ReDMCSB EXPAND.C F0466, copy paths 10DE2/10E0A and F10EF2. */
+static int check_copy_and_transparency(void)
+{
+    static const uint8_t stream[] = {
+        0x01, 0x40, 0x00, 0xc8, /* 320 x 200 */
+        0x01, 0x02, 0xc3, 0x01, 0x3d, /* first row: 1, 2, then 318 x 3 */
+        0xba, 0x02,             /* copy 3 pixels, then colour 10 */
+        0xa1,                   /* leave 2 pixels unchanged */
+        0xc4, 0xf8, 0xb9        /* fill remaining 63674 pixels */
+    };
+    uint8_t *pixels = (uint8_t *)malloc(64000u);
+    int ok;
+    if (!pixels) return 0;
+    memset(pixels, 7, 64000u);
+    ok = csb_v1_amiga_grf1_apply_delta(stream, sizeof(stream), pixels,
+                                      64000u, NULL) &&
+         pixels[320] == 1u && pixels[321] == 2u &&
+         pixels[322] == 3u && pixels[323] == 10u &&
+         pixels[324] == 7u && pixels[325] == 7u &&
+         pixels[326] == 4u && pixels[63999] == 4u;
+    free(pixels);
+    return ok;
+}
+
 int main(void)
 {
     const char *path = getenv("FIRESTAFF_CSB_AMIGA_TITL");
@@ -46,12 +72,15 @@ int main(void)
     CSB_V1_AmigaTitlSchedule schedule;
     uint8_t *data;
     uint8_t *pixels;
-    uint8_t *before_final_delta;
     size_t size;
     uint16_t delta_index;
     uint64_t frame_hash = UINT64_C(1469598103934665603);
     size_t pixel_index;
 
+    if (!check_copy_and_transparency()) {
+        fputs("FAIL: F0466 previous-row copy or transparent pixels\n", stderr);
+        return 1;
+    }
     if (!check_clipped_literal()) {
         fputs("FAIL: F0466 clipped literal order or destination boundary\n", stderr);
         return 1;
@@ -69,7 +98,8 @@ int main(void)
               stderr);
         return 1;
     }
-    if (!asset_read_virtual_path_alloc(path, &data, &size) ||
+    if (!(strstr(path, "::") ? asset_read_virtual_path_alloc(path, &data, &size)
+                             : asset_read_path_alloc(path, &data, &size)) ||
         csb_v1_amiga_titl_dat_decode(data, size, &schedule) != 0 ||
         csb_v1_amiga_titl_dat_decode_palette(data, size, &palette) != 0) {
         free(data);
@@ -98,7 +128,7 @@ int main(void)
             data, size, pixels, 320u * 200u, &frame) ||
         frame.width != 320u || frame.height != 200u ||
         frame.decoded_pixel_count != 320u * 200u ||
-        frame.source_bytes_consumed != 254u ||
+        frame.source_bytes_consumed != 247u ||
         pixels[89u * 320u + 186u] != 7u) {
         free(pixels);
         free(data);
@@ -107,11 +137,9 @@ int main(void)
                 frame.source_bytes_consumed, frame.decoded_pixel_count);
         return 1;
     }
-    /* The first thirty DL records have complete source-backed command streams.
-     * The final record's source read continues beyond the on-disk FTL item and
-     * deliberately remains fail-closed until that allocation boundary is
-     * independently proven. ReDMCSB ANIM.C F1205 / EXPAND.C F0466. */
-    for (delta_index = 0u; delta_index < 30u; ++delta_index) {
+    /* F1205 expands all 31 DL records against the previous frame. F0466
+     * consumes through the record boundary where required, within the file. */
+    for (delta_index = 0u; delta_index < 31u; ++delta_index) {
         if (!csb_v1_amiga_titl_dat_apply_delta(
                 data, size, delta_index, pixels, 320u * 200u, &delta) ||
             delta.width != 320u || delta.height != 200u ||
@@ -127,32 +155,14 @@ int main(void)
         frame_hash ^= pixels[pixel_index];
         frame_hash *= UINT64_C(1099511628211);
     }
-    if (pixels[0] != 12u || pixels[28666u] != 11u ||
-        pixels[100u * 320u + 160u] != 1u ||
-        frame_hash != UINT64_C(0xeed602e590f79a0e)) {
+    if (pixels[0] != 12u || pixels[28666u] != 1u ||
+        pixels[100u * 320u + 160u] != 9u ||
+        frame_hash != UINT64_C(0x52a7cf9f546fa842)) {
         free(pixels);
         free(data);
         fputs("FAIL: unexpected real Amiga TITL.DAT DL pixels\n", stderr);
         return 1;
     }
-    before_final_delta = (uint8_t *)malloc(320u * 200u);
-    if (!before_final_delta) {
-        free(pixels);
-        free(data);
-        fputs("FAIL: cannot reserve final DL comparison frame\n", stderr);
-        return 1;
-    }
-    memcpy(before_final_delta, pixels, 320u * 200u);
-    if (csb_v1_amiga_titl_dat_apply_delta(
-            data, size, 30u, pixels, 320u * 200u, &delta) ||
-        memcmp(before_final_delta, pixels, 320u * 200u) != 0) {
-        free(before_final_delta);
-        free(pixels);
-        free(data);
-        fputs("FAIL: incomplete final Amiga TITL.DAT DL was not fail-closed\n", stderr);
-        return 1;
-    }
-    free(before_final_delta);
     free(pixels);
     free(data);
     puts("ok: real Amiga TITL.DAT has 32 title frames over 606 VBL");

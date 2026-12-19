@@ -98,6 +98,31 @@ int main(void)
                 s->csbState.startup_entrance_credits_remaining_ticks != 0)
                 ++failures;
         }
+        /* G0588 is a level, not a new mouse-down event. A held press
+         * survives F0436, while a press released during the fade does not. */
+        for (int held = 0; held < 2; ++held) {
+            (void)M11_GameView_HandlePointerButton(s, 250, 190, 2);
+            if (m11_csb_atari_st_credits_sample_mouse(s, 2) !=
+                M11_GAME_INPUT_IGNORED) ++failures;
+            for (int i = 0; i < 16; ++i)
+                (void)M11_GameView_AdvanceIdleTick(s);
+            if (!m11_csb_atari_st_credits_waiting_for_mouse(s)) ++failures;
+            if (held) {
+                if (m11_csb_atari_st_credits_sample_mouse(s, 2) !=
+                    M11_GAME_INPUT_REDRAW ||
+                    s->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_OUT)
+                    ++failures;
+            } else {
+                if (m11_csb_atari_st_credits_sample_mouse(s, 0) !=
+                    M11_GAME_INPUT_IGNORED ||
+                    s->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)
+                    ++failures;
+                (void)M11_GameView_HandlePointerButton(s, 0, 0, 1);
+            }
+            for (int i = 0; i < 16; ++i)
+                (void)M11_GameView_AdvanceIdleTick(s);
+            if (s->csbState.startup_entrance_credits_active) ++failures;
+        }
         M11_AssetLoader_Shutdown(&s->assetLoader);
     }
     fprintf(stderr, "Atari credits fade failures %d\n", failures);

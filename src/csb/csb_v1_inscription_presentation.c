@@ -725,12 +725,14 @@ int csb_v1_fmtowns_f0346_candidate_rectangles(
 /* COMMAND.C:413-415, G0449 on Amiga. C696 contains type-1
  * children of C561/C563/C565. C568/C141 is excluded by the source
  * MEDIA505 guard on A31/A35. C003 is the viewport coordinate space. */
-int csb_v1_media720_amiga_inventory_button_command(
-    const uint8_t *layout, size_t size, int x, int y)
+int csb_v1_media720_amiga_inventory_button_rectangles(
+    const uint8_t *layout, size_t size,
+    CSB_V1_F31InventorySlotRectangle out_rectangles[3])
 {
     static const int zones[3] = { 562, 564, 566 };
-    static const int commands[3] = { 140, 145, 11 };
+    CSB_V1_F31InventorySlotRectangle rects[3];
     int i;
+    if (!out_rectangles) return 0;
     for (i = 0; i < 3; ++i) {
         CSB_V1_LayoutRecordView zone, parent;
         if (!layout_record(layout, size, 1, (uint16_t)zones[i], &zone) ||
@@ -741,8 +743,25 @@ int csb_v1_media720_amiga_inventory_button_command(
             zone.data1 < 0 || zone.data2 < 0 ||
             zone.data1 + parent.data1 > 224 ||
             zone.data2 + parent.data2 > 136) return 0;
-        if (x >= zone.data1 && x < zone.data1 + parent.data1 &&
-            y >= zone.data2 && y < zone.data2 + parent.data2)
+        rects[i].x = zone.data1;
+        rects[i].y = zone.data2;
+        rects[i].width = parent.data1;
+        rects[i].height = parent.data2;
+    }
+    memcpy(out_rectangles, rects, sizeof(rects));
+    return 1;
+}
+
+int csb_v1_media720_amiga_inventory_button_command(
+    const uint8_t *layout, size_t size, int x, int y)
+{
+    static const int commands[3] = { 140, 145, 11 };
+    CSB_V1_F31InventorySlotRectangle rects[3];
+    if (!csb_v1_media720_amiga_inventory_button_rectangles(layout, size, rects))
+        return 0;
+    for (int i = 0; i < 3; ++i) {
+        if (x >= rects[i].x && x < rects[i].x + rects[i].width &&
+            y >= rects[i].y && y < rects[i].y + rects[i].height)
             return commands[i];
     }
     return 0;
@@ -999,11 +1018,12 @@ int csb_v1_media720_f0354_portrait_origin(
 
 int csb_v1_media720_f0344_food_water_bar(
     const CSB_V1_F31FoodWaterLayout *layout, int bar, int amount,
-    CSB_V1_F31FoodWaterBar *out)
+    int shadow_offset, CSB_V1_F31FoodWaterBar *out)
 {
     int percent, width;
     if (!layout || !out || bar < 0 || bar > 1 || layout->bar_width <= 0 ||
-        layout->bar_width > 224 || layout->bar_height <= 0) return 0;
+        layout->bar_width > 224 || layout->bar_height <= 0 ||
+        (shadow_offset != 1 && shadow_offset != 2)) return 0;
     if (amount < -1024) amount = -1024;
     if (amount > 2048) amount = 2048;
     /* PANEL.C F0344:1541-1557 uses F0637's proportional zone.
@@ -1016,9 +1036,9 @@ int csb_v1_media720_f0344_food_water_bar(
     out->y = layout->bar_y[bar];
     out->width = width;
     out->height = layout->bar_height;
-    /* COORD.C G2097 is 2 for F31E/F31J and Amiga. */
-    out->shadow_x = out->x + 2;
-    out->shadow_y = out->y + 2;
+    /* COORD.C G2097:1797-1803 is 1 for F31J and 2 for F31E/Amiga. */
+    out->shadow_x = out->x + shadow_offset;
+    out->shadow_y = out->y + shadow_offset;
     out->color = amount < -512 ? 8 : amount < 0 ? 11 : bar == 0 ? 5 : 14;
     return 1;
 }

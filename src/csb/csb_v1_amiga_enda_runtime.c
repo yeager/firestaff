@@ -19,6 +19,13 @@ static int csb_v1_amiga_enda_runtime_apply_palette(
         event->payload_offset > size ||
         (size_t)event->byte_count > size - event->payload_offset ||
         event->byte_count < 2u) return 0;
+    /* F1181/F1206 update the pending colour registers. F1227 makes
+     * them visible with the next EN/DL screen swap after its VBlank wait. */
+    if (!runtime->palette_pending) {
+        memcpy(runtime->pending_palette_rgb4, runtime->palette_rgb4,
+               sizeof(runtime->palette_rgb4));
+        runtime->palette_pending = 1;
+    }
     payload = data + event->payload_offset;
     color_count = csb_v1_amiga_enda_runtime_u16be(payload);
     if (color_count > 16u ||
@@ -29,12 +36,21 @@ static int csb_v1_amiga_enda_runtime_apply_palette(
         const uint8_t *color = payload + 2u + (size_t)index * 4u;
         if (color[0] >= 16u || color[1] >= 16u || color[2] >= 16u ||
             color[3] >= 16u) return 0;
-        runtime->palette_rgb4[color[0]][0] = color[1];
-        runtime->palette_rgb4[color[0]][1] = color[2];
-        runtime->palette_rgb4[color[0]][2] = color[3];
+        runtime->pending_palette_rgb4[color[0]][0] = color[1];
+        runtime->pending_palette_rgb4[color[0]][1] = color[2];
+        runtime->pending_palette_rgb4[color[0]][2] = color[3];
     }
     ++runtime->palette_event_count;
     return 1;
+}
+
+static void csb_v1_amiga_enda_runtime_present_palette(
+    CSB_V1_AmigaEndaRuntime *runtime)
+{
+    if (!runtime->palette_pending) return;
+    memcpy(runtime->palette_rgb4, runtime->pending_palette_rgb4,
+           sizeof(runtime->palette_rgb4));
+    runtime->palette_pending = 0;
 }
 
 /* The authentic ENDA SO records immediately follow displayed frames.
@@ -111,6 +127,7 @@ int csb_v1_amiga_enda_runtime_advance(
                 frame.decoded_pixel_count != sizeof(runtime->pixels)) {
                 return -1;
             }
+            csb_v1_amiga_enda_runtime_present_palette(runtime);
             ++runtime->base_frame_count;
             if (!csb_v1_amiga_enda_runtime_dispatch_adjacent_sound(
                     runtime, play_sound, sound_context)) return -1;
@@ -128,6 +145,7 @@ int csb_v1_amiga_enda_runtime_advance(
                 frame.decoded_pixel_count != sizeof(runtime->pixels)) {
                 return -1;
             }
+            csb_v1_amiga_enda_runtime_present_palette(runtime);
             ++runtime->delta_frame_count;
             if (!csb_v1_amiga_enda_runtime_dispatch_adjacent_sound(
                     runtime, play_sound, sound_context)) return -1;

@@ -1902,6 +1902,12 @@ static M11_GameInputResult m11_current_mouse_HandlePointerMove(M11_GameViewState
 static M11_GameInputResult m11_current_mouse_AdvanceIdleTick(M11_GameViewState *view)
 {
     m11_bind_current_dm1_mouse(view);
+    if (m11_csb_atari_st_credits_waiting_for_mouse(view)) {
+        SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
+        int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |
+                             ((buttons & SDL_BUTTON_LMASK) ? DM1_V1_MOUSE_MASK_LEFT_PC34 : 0);
+        (void)m11_csb_atari_st_credits_sample_mouse(view, source_buttons);
+    }
     return M11_GameView_AdvanceIdleTick(view);
 }
 static M11_GameInputResult m11_current_mouse_PollDm1SourceCommands(M11_GameViewState *view)
@@ -2828,27 +2834,25 @@ static void m11_apply_persisted_window_size(M11_PhaseA_Options* opts) {
     }
 }
 
-static void m11_sync_startup_text_input(const M12_StartupMenuState* menuState,
-                                        int launcherOwnsInput,
-                                        int* hostTextInputActive) {
+static void m11_sync_host_text_input(const M12_StartupMenuState* menuState,
+                                      int launcherOwnsInput,
+                                      int csbUtilityOwnsInput,
+                                      int* hostTextInputActive) {
     M12_StartupTextInputHostReceipt receipt;
     int active;
     if (!hostTextInputActive) {
         return;
     }
     active = *hostTextInputActive;
-    if (!launcherOwnsInput) {
-        if (active) {
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-            (void)SDL_StopTextInput(M11_Render_GetWindow());
-#else
-            SDL_StopTextInput();
-#endif
-            *hostTextInputActive = 0;
-        }
-        return;
-    }
-    if (!M12_StartupMenu_TextInputHostReceipt(menuState, active, &receipt)) {
+    memset(&receipt, 0, sizeof(receipt));
+    if (csbUtilityOwnsInput) {
+        /* F7028/F7041 own text while the native CSB editor field is active.
+         * SDL3 requires an explicit start, and leaving the launcher can stop
+         * SDL2 text events as well. Keep one host session across owners. */
+        receipt.startTextInput = !active;
+    } else if (!launcherOwnsInput) {
+        receipt.stopTextInput = active;
+    } else if (!M12_StartupMenu_TextInputHostReceipt(menuState, active, &receipt)) {
         return;
     }
     if (receipt.startTextInput) {
@@ -14670,6 +14674,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             (ev.button.button == SDL_BUTTON_LEFT ||
              ev.button.button == SDL_BUTTON_MIDDLE ||
              ev.button.button == SDL_BUTTON_RIGHT)) {
+            if (ev.button.button == SDL_BUTTON_MIDDLE &&
+                m11_csb_amiga_startup_ignores_middle(gameView)) continue;
             if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
                 if (gameView->nexusState.title_active ||
                     gameView->nexusState.startup_save_select_active ||
@@ -14883,7 +14889,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             if (M11_GameView_CsbFmtownsAnimationKeydown(gameView))
                 return M12_MENU_INPUT_NONE;
             if (m11_csb_amiga_entrance_ignored_keydown(gameView,
-                    ev.key.repeat, ev.key.key == SDLK_KP_ENTER))
+                    ev.key.repeat, ev.key.key == SDLK_KP_ENTER,
+                    ev.key.key == SDLK_SPACE))
                 return M12_MENU_INPUT_NONE;
             {
                 M12_MenuInput quitInput;
@@ -15497,6 +15504,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             (ev.button.button == SDL_BUTTON_LEFT ||
              ev.button.button == SDL_BUTTON_MIDDLE ||
              ev.button.button == SDL_BUTTON_RIGHT)) {
+            if (ev.button.button == SDL_BUTTON_MIDDLE &&
+                m11_csb_amiga_startup_ignores_middle(gameView)) continue;
             if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
                 if (gameView->nexusState.title_active ||
                     gameView->nexusState.startup_save_select_active ||
@@ -15705,7 +15714,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             if (M11_GameView_CsbFmtownsAnimationKeydown(gameView))
                 return M12_MENU_INPUT_NONE;
             if (m11_csb_amiga_entrance_ignored_keydown(gameView,
-                    ev.key.repeat, ev.key.keysym.sym == SDLK_KP_ENTER))
+                    ev.key.repeat, ev.key.keysym.sym == SDLK_KP_ENTER,
+                    ev.key.keysym.sym == SDLK_SPACE))
                 return M12_MENU_INPUT_NONE;
             {
                 M12_MenuInput quitInput;
@@ -17669,9 +17679,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             g_m11_debug_motion.pendingInputPollCounter =
                 g_m11_debug_polled_at_counter;
         }
-        m11_sync_startup_text_input(&menuState,
-                                    useModern && !gameView.active,
-                                    &startupTextInputActive);
+        m11_sync_host_text_input(&menuState, useModern && !gameView.active,
+                                 M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView),
+                                 &startupTextInputActive);
         if (quitRequested) {
             break;
         }
@@ -17975,9 +17985,9 @@ native_end_return_to_menu:
                             useModern, o->debug, &quitRequested);
                         if (quitRequested) break;
                     }
-                    m11_sync_startup_text_input(&menuState,
-                                                useModern && !gameView.active,
-                                                &startupTextInputActive);
+                    m11_sync_host_text_input(&menuState, useModern && !gameView.active,
+                        M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView),
+                        &startupTextInputActive);
                     if (menuState.shouldExit) {
                         break;
                     }
@@ -18405,7 +18415,7 @@ native_end_return_to_menu:
         runRc = 3;
     }
 cleanup:
-    m11_sync_startup_text_input(&menuState, 0, &startupTextInputActive);
+    m11_sync_host_text_input(&menuState, 0, 0, &startupTextInputActive);
     M12_StartupMenu_Destroy(&menuState);
     m11_write_autotest_screenshot(getenv("FIRESTAFF_AUTOTEST_SCREENSHOT_DIR"));
     m11_write_autotest_presented_screenshot(getenv("FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR"));

@@ -11,14 +11,13 @@ runtime_screenshot_dir=""
 hud_screenshot_dir=""
 direct_exit_log=""
 
-# Feed captured debug output directly to grep. A grep -q pipeline can
-# terminate its reader early and make printf fail with SIGPIPE under pipefail.
+# This POSIX shell uses grep's exit status for the pipeline. Avoid
+# here-documents for captured output because some /bin/sh implementations
+# spill them to the system temporary directory even with TMPDIR set.
 output_matches() {
     output_match_text=$1
     shift
-    grep "$@" <<EOF
-$output_match_text
-EOF
+    printf '%s\n' "$output_match_text" | grep "$@"
 }
 
 cleanup() {
@@ -61,15 +60,16 @@ case "$title_output" in
         ;;
 esac
 
-# ANIMATE.SCR's final handoff presents F0441's C004 entrance. The first
-# boot-probe Enter fast-forwards the title, and the second selects C200.
-# A normal launch waits for the title's source VBlanks before this selection.
+# The boot probe may fast-forward ANIMATE.SCR with Enter. S20/S21
+# F0441 has no keyboard C200 binding. COMMAND.C G0445 selects it with
+# the left button in (244..298,45..58). At 960x600, (813,156)
+# maps to source (271,52). Normal launches wait for the source title.
 mkdir -p "$scratch_root"
 runtime_screenshot_dir="$(mktemp -d "$scratch_root/firestaff-csb-atari-runtime.XXXXXX")"
 runtime_output="$(FIRESTAFF_AUTOTEST_SCREENSHOT_DIR="$runtime_screenshot_dir" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --boot-probe --boot-probe-frames 180 --script 'enter,enter' \
+    --width 960 --height 600 --boot-probe --boot-probe-frames 180 --script 'enter,click:813:156' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 2>&1)" || {
     printf '%s\n' "$runtime_output" >&2
     exit 1
@@ -134,7 +134,7 @@ PY
 
 movement_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --boot-probe --boot-probe-frames 180 --script 'enter,enter,up' \
+    --width 960 --height 600 --boot-probe --boot-probe-frames 180 --script 'enter,click:813:156,up' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0 2>&1)" || {
     printf '%s\n' "$movement_output" >&2
     exit 1
@@ -161,9 +161,9 @@ esac
 # handoff, so a generic two-second fallback can never pass this regression.
 if [ -n "$archive_data_root" ] && [ -d "$archive_data_root" ]; then
     data_root_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
-        --debug --game csb --platform atari \
+        --debug --width 960 --height 600 --game csb --platform atari \
         --data-dir "$archive_data_root" \
-        --boot-probe --boot-probe-frames 2 --script 'wait:2036,enter,wait:200' \
+        --boot-probe --boot-probe-frames 2 --script 'wait:2036,wait:16,click:813:156,wait:200' \
         --boot-probe-expect-runtime --duration 0 2>&1)" || {
         printf '%s\n' "$data_root_output" >&2
         exit 1
@@ -225,7 +225,7 @@ probe_runtime_input() {
     expected_party=$2
     input_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --game csb --platform atari-st --data-dir "$media_path" \
-        --boot-probe --boot-probe-frames 180 --script "enter,enter,$input" \
+        --width 960 --height 600 --boot-probe --boot-probe-frames 180 --script "enter,click:813:156,$input" \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
         printf '%s\n' "$input_output" >&2
@@ -257,10 +257,10 @@ probe_runtime_input action       9,0,2
 # Keep the authenticated first-champion route in the production CLI loop.
 # Explicit wait:32 tokens advance host loop frames between commands, including
 # after title acceptance; no pose or save state is injected by the test.
-atari_two_champion_route='enter,enter,wait:200,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,right,wait:32,right,wait:32,click:320:164,wait:32,click:260:230,wait:32,strafe-left,wait:32,right,wait:32,up,wait:32,up,wait:32,right,wait:32,up,wait:32,left,wait:32,click:320:164,wait:32,click:260:230'
+atari_two_champion_route='enter,wait:16,click:813:156,wait:200,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,right,wait:32,right,wait:32,click:336:246,wait:32,click:393:342,wait:32,strafe-left,wait:32,right,wait:32,up,wait:32,up,wait:32,right,wait:32,up,wait:32,left,wait:32,click:336:246,wait:32,click:393:342'
 if [ -e "$archive_path" ]; then
     champion_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
-        --debug --width 640 --height 400 --game csb --platform atari-st --data-dir "$archive_path" \
+        --debug --width 960 --height 600 --game csb --platform atari-st --data-dir "$archive_path" \
         --boot-probe --boot-probe-frames 2 \
         --script "$atari_two_champion_route,key:f1,key:f2" \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
@@ -291,7 +291,7 @@ if [ -e "$archive_path" ]; then
     hud_screenshot_dir="$(mktemp -d "$scratch_root/firestaff-csb-atari-hud.XXXXXX")"
     hud_output="$(FIRESTAFF_AUTOTEST_SCREENSHOT_DIR="$hud_screenshot_dir" \
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
-        --debug --width 640 --height 400 --game csb --platform atari-st --data-dir "$archive_path" \
+        --debug --width 960 --height 600 --game csb --platform atari-st --data-dir "$archive_path" \
         --boot-probe --boot-probe-frames 2 \
         --script "$atari_two_champion_route" \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
@@ -402,7 +402,12 @@ PY
     # Continue a fresh original campaign through the retail button door and
     # stairs using ordinary CLI input. The source map starts the party at
     # (9,0), places the first two C127 mirrors on the route, and has a button
-    # door at (18,6) before the map-1 stair at (19,7). Let the real map-1
+    # door at (18,6) before the map-1 stair at (19,7). From (11,9),
+    # the route crosses the imaginary wall at (15,6) to (17,6), east.
+    # ReDMCSB DUNVIEW.C F0110 G0208 D1C is x=160..175, y=44..52
+    # in the viewport. The screen adds 33 to Y; 504:243 maps to (168,81)
+    # at 960x600. CLIKVIEW.C F0377 tests this source-owned zone.
+    # Let the real map-1
     # groups act after the transition so debug proves movement and damage
     # from authentic C04/C37 records rather than a controlled test pose.
     # F0231 can legitimately miss. Reopen champion 0's action menu after
@@ -413,16 +418,16 @@ PY
         punch_retries="$punch_retries,wait:32,click:486:206,wait:32,click:552:182"
     done
     campaign_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
-        --debug --width 640 --height 400 --game csb --platform atari-st \
+        --debug --width 960 --height 600 --game csb --platform atari-st \
         --data-dir "$archive_path" --boot-probe --boot-probe-frames 2 \
-        --script "$atari_two_champion_route,wait:32,strafe-left,wait:32,down,wait:32,down,wait:32,strafe-left,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-right,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,click:432:162,wait:64,up,wait:32,up,wait:32,strafe-right,click:486:206,wait:32,click:552:182,wait:32,wait:500$punch_retries" \
+        --script "$atari_two_champion_route,wait:32,strafe-left,wait:32,down,wait:32,down,wait:32,strafe-left,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-right,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,click:504:243,wait:64,up,wait:32,up,wait:32,strafe-right,click:486:206,wait:32,click:552:182,wait:32,wait:500$punch_retries" \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
         printf '%s\n' "$campaign_output" >&2
         exit 1
     }
     output_matches "$campaign_output" -F \
-        'input=pointer-click point=216,81 result=1 last-ui-action="CSB" last-ui-outcome="DOOR SWITCH"' \
+        'input=pointer-click point=168,81 result=1 last-ui-action="CSB" last-ui-outcome="DOOR SWITCH"' \
         >/dev/null || {
         echo "FAIL: authentic Atari campaign did not activate the source button door" >&2
         printf '%s\n' "$campaign_output" >&2
@@ -518,7 +523,7 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
 for mode in v1 v21; do
     case "$mode" in v1) expected_mode=0;; v21) expected_mode=2;; esac
     mode_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
-        --game csb --platform atari-st --data-dir "$media_path" --script 'enter,enter' \
+        --width 960 --height 600 --game csb --platform atari-st --data-dir "$media_path" --script 'enter,click:813:156' \
         --presentation-mode "$mode" --boot-probe --boot-probe-frames 180 \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
@@ -575,7 +580,7 @@ direct_exit_log="$(mktemp "$scratch_root/firestaff-csb-atari-direct-exit.XXXXXX"
 if ! SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90s \
     "$firestaff_cli" --debug --width 960 --height 600 \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --script 'wait-csb-entrance,enter,wait-game-runtime,back,enter' \
+    --script 'wait-csb-entrance,click:813:156,wait-game-runtime,back,enter' \
     --duration 120000 >"$direct_exit_log" 2>&1; then
     cat "$direct_exit_log" >&2
     echo "FAIL: direct CSB Atari ST did not exit after Return to Menu" >&2
