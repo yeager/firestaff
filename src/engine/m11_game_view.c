@@ -45954,12 +45954,10 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         M11_Audio_MixNexusSfx(&state->audioState,
                                &state->nexusEngine->audio);
         if (state->nexusEngine->mechanics) {
-            state->nexusEngine->game.party_x =
-                state->nexusEngine->mechanics->party_x;
-            state->nexusEngine->game.party_y =
-                state->nexusEngine->mechanics->party_y;
-            state->nexusEngine->game.party_dir =
-                state->nexusEngine->mechanics->party_dir;
+            const Nexus_MechanicsState *mechanics = state->nexusEngine->mechanics;
+            nexus_v1_sync_dgn_runtime_pose(state->nexusEngine,
+                mechanics->map_index, mechanics->party_x, mechanics->party_y,
+                mechanics->party_dir);
         }
         if (nexus_v1_action_semantics_proven()) {
             (void)nexus_v1_light_runtime_tick(&state->nexusLightRuntime, 1);
@@ -50964,12 +50962,10 @@ static M11_GameInputResult m11_nexus_apply_movement_input(
     }
     nexus_v1_tick(state->nexusEngine);
     if (state->nexusEngine->mechanics) {
-        state->nexusEngine->game.party_x =
-            state->nexusEngine->mechanics->party_x;
-        state->nexusEngine->game.party_y =
-            state->nexusEngine->mechanics->party_y;
-        state->nexusEngine->game.party_dir =
-            state->nexusEngine->mechanics->party_dir;
+        const Nexus_MechanicsState *mechanics = state->nexusEngine->mechanics;
+        nexus_v1_sync_dgn_runtime_pose(state->nexusEngine,
+            mechanics->map_index, mechanics->party_x, mechanics->party_y,
+            mechanics->party_dir);
     }
     state->nexusState.tick_count = state->nexusEngine->game.tick_count;
     state->nexusState.level_loaded = state->nexusEngine->level_loaded;
