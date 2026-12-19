@@ -1876,6 +1876,22 @@ static void check_foreground_record_chain(FILE *f,bool jp)
         assert(cycles);
     }
     assert(cpu.pc==(jp ? 0x5076 : 0x5069) && cpu.sp==0xe2 && cd[base+0xf97]==1);
+    /* The failed first comparison falls through to two BSRs. The
+     * second tests the pointer and returns to the regional branch. */
+    ram[0xf8]=0;
+    cpu=(TheronV1ColdCpu){.pc=jp ? 0x5078 : 0x506b,.sp=0xe2,.p=1};
+    for (unsigned k=0;k<32 && cpu.pc!=(jp ? 0x5080 : 0x5073);k++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles);
+    }
+    assert(cpu.pc==(jp ? 0x5080 : 0x5073) && cpu.sp==0xe2 && (cpu.p&1));
+    cpu=(TheronV1ColdCpu){.pc=jp ? 0x507e : 0x5071,.sp=0xe2,.p=0};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x5085 : 0x5078) && cycles==4);
+    ram[0x1e3]^=1;
+    cpu=(TheronV1ColdCpu){.pc=jp ? 0x5078 : 0x506b,.sp=0xe2,.p=1};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    ram[0x1e3]^=1;
     for (unsigned k=0;k<sizeof selected;k++)
         ram[0x100u|(uint8_t)(0xdfu+k)]=selected[k];
     cd[base+0xf97]=1;
