@@ -2,6 +2,7 @@
  * m11_game_view.c after the palette helper. */
 #include "m11_theron_native.h"
 #include "m11_theron_native_clock.h"
+#include "theron_native_relative_mouse.h"
 #include "theron_v1_cd_toc.h"
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_native_zip.h"
@@ -31,6 +32,8 @@ typedef struct {
     uint64_t backup_changed_ns, backup_attempt_ns;
     bool backup_exists, backup_ready;
     SDL_AudioStream *stream;
+    TheronNativeRelativeMouse relative_mouse;
+    bool relative_mouse_warned;
     int stream_volume;
     bool stream_volume_set;
     M11TheronNativeClock clock;
@@ -89,6 +92,7 @@ static uint8_t *m11_theron_native_project_clonecd(const char *img,uint32_t first
 static void m11_theron_native_close(M11_TheronNativeOwner *o)
 {
     if (!o) return;
+    (void)theron_native_relative_mouse_update(&o->relative_mouse,NULL);
     m11_theron_native_save(o,true);
     if (o->backup_lock) fclose(o->backup_lock);
     if (o->stream) SDL_DestroyAudioStream(o->stream);
@@ -441,7 +445,23 @@ static void m11_theron_native_debug_stop(const TheronV1NativeFrontend *session)
 bool M11_GameView_TheronNativeAdvance(M11_GameViewState *v)
 {
     M11_TheronNativeOwner *o=m11_theron_native_owner(v);
-    if (!o || o->stopped) return false;
+    if (!o) return false;
+    /* Capture only the explicitly selected physical mouse. Release while
+     * host overlays or another window own input, and when the session stops. */
+    TheronV1ScenePhysicalPad *port=theron_v1_native_frontend_port(o->session);
+    SDL_Window *window=M11_Render_GetWindow();
+    bool capture=!o->stopped && v->active && !v->pauseReasons &&
+        !v->gameWon && !v->dialogOverlayActive && !v->mapOverlayActive &&
+        !v->inventoryPanelActive && !v->graphicsPopupActive &&
+        port && port->mouse_clock && window && SDL_GetKeyboardFocus()==window;
+    bool relative_ok=theron_native_relative_mouse_update(&o->relative_mouse,
+        capture ? window : NULL);
+    if (!relative_ok && !o->relative_mouse_warned) {
+        fprintf(stderr,"Theron: relative mouse mode unavailable: %s\n",SDL_GetError());
+        o->relative_mouse_warned=true;
+    }
+    if (relative_ok) o->relative_mouse_warned=false;
+    if (o->stopped) return false;
     uint64_t now=SDL_GetTicksNS();
     /* The native stream is independently owned. Apply the same host master
      * volume (including mute) used by M11's other playback streams. */
