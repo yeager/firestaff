@@ -1917,5 +1917,7 @@ mapped program and live sector descriptor. The timed CD owner can return to
 the regional serializer after the transfer. Focused tests cover admission and
 corrupted state. The timed CD coordinator is also tested against original JP and US media.
 Controlled serializer entry reads four sectors and verifies the complete
-8 KiB destination before the regional return. A complete game-driven save
-and reload still requires interactive verification.
+8 KiB destination before the regional return. A public boot bridge test
+also checks the loaded-to-CD handoff and return with controlled serializer
+entry. A complete game-driven save and reload still requires interactive
+verification.

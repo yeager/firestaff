@@ -3,6 +3,7 @@
 #include "theron_v1_native_game_timed.h"
 #include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_native_cd_coordinator.h"
+#include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_native_save_manager.h"
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_boot_pointer.h"
@@ -262,6 +263,81 @@ static void verify_save_read(TheronV1ColdStage2Timed *t,TheronV1CdMedia *media,
     }
     assert(!"save CD read did not return");
 }
+/* Start the public bridge normally and wait for its real CD_EXEC handoff.
+ * Only then install a controlled CPU entry into the authentic serializer.
+ * This tests dispatch and return ownership, without claiming UI reachability. */
+static void verify_public_save_read(TheronV1NativeBootBridge *bridge,
+    TheronV1CdMedia *media,bool jp)
+{
+    TheronV1NativeSnapshot snap;
+    TheronV1NativeColdStage2 *stage=theron_v1_native_boot_bridge_stage(bridge);
+    assert(stage);
+    TheronV1ColdStage2Timed *t=&stage->stage2;
+    TheronV1SceneColdHost *h=&stage->runtime.host;
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    bool loaded=false;
+    for (unsigned i=0;i<20000000;i++) {
+        assert(theron_v1_native_boot_bridge_snapshot(bridge,&snap));
+        if (snap.phase==THERON_NATIVE_PHASE_LOADED) { loaded=true; break; }
+        TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(bridge,32);
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else if (r!=THERON_BOOT_BRIDGE_STEP) {
+            fprintf(stderr,"boot bridge result=%d phase=%d pc=%04x\n",r,snap.phase,snap.cpu.pc);
+            abort();
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (t->audio->audio->pending)
+            assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(loaded && snap.cpu.pc==0x4000);
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6d,0};
+    memcpy(b->mpr,mpr,sizeof mpr);
+    uint8_t sector[2048],actual;
+    for (unsigned k=0;k<4;k++) {
+        assert(theron_v1_cd_media_read_sector(media,55u+k,sector));
+        for (unsigned j=0;j<2048;j++)
+            assert(theron_v1_scene_cold_bus_write(b,(uint16_t)(0xc000u+k*2048u+j),sector[j]));
+    }
+    assert(theron_v1_scene_cold_bus_write(b,0x267c,0x86));
+    assert(theron_v1_scene_cold_bus_write(b,jp ? 0x2dfc : 0x2dfd,1));
+    assert(theron_v1_scene_cold_bus_write(b,0x20f9,0));
+    unsigned delta=jp ? 0x1b2u : 0u;
+    h->cpu=(TheronV1ColdCpu){.pc=(uint16_t)(0xde21u-delta),.sp=0xff,.p=4};
+    bool cd=false,returned=false;
+    for (unsigned i=0;i<10000000;i++) {
+        TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(bridge,32);
+        assert(theron_v1_native_boot_bridge_snapshot(bridge,&snap));
+        if (snap.phase==THERON_NATIVE_PHASE_CD) cd=true;
+        if (cd && snap.phase==THERON_NATIVE_PHASE_LOADED &&
+            snap.cpu.pc==(uint16_t)(0xdf29u-delta)) {
+            assert(snap.cpu.sp==0xfe);
+            for (unsigned k=0;k<4;k++) {
+                assert(theron_v1_cd_media_read_sector(media,0x3c3u+k,sector));
+                for (unsigned j=0;j<2048;j++) {
+                    assert(theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4000u+2048u*k+j),&actual));
+                    assert(actual==sector[j]);
+                }
+            }
+        }
+        if (cd && snap.phase==THERON_NATIVE_PHASE_LOADED &&
+            snap.cpu.pc==(uint16_t)(0xdf2au-delta)) {
+            assert(snap.cpu.sp==0xff);
+            returned=true;
+            fprintf(stderr,"public save CD returned %s after %u steps\n",jp ? "JP" : "US",i);
+            break;
+        }
+        if (r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_native_boot_bridge_next_frame(bridge));
+        else if (r!=THERON_BOOT_BRIDGE_STEP) {
+            fprintf(stderr,"save bridge r=%d phase=%d pc=%04x sp=%02x\n",
+                r,snap.phase,snap.cpu.pc,snap.cpu.sp);
+            abort();
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (t->audio->audio->pending)
+            assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(cd && returned);
+}
 /* IRQ entry pushes P with B clear. All other restored state remains strict. */
 static void test_irq_resume_status(void)
 {
@@ -320,6 +396,18 @@ int main(int argc,char **argv)
     assert(theron_v1_native_power_on_bind(power,&storage,&drive,&display,&vce,
         &control,&audio,scan,NULL));
     assert(theron_v1_host_physical_pad_publish(&power->pad,8,true));
+    if (getenv("FIRESTAFF_THERON_VERIFY_PUBLIC_SAVE_CD")) {
+        bool jp=strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)==0;
+        TheronV1NativeGameEntryIo io={jp ? 0x57 : 0x58,jp ? 0x57 : 0x58,{8,0,0,0,0}};
+        TheronV1NativeBootBridge *bridge=theron_v1_native_boot_bridge_open(
+            power,profile,&io,jp ? 306u : 18u,0);
+        assert(bridge);
+        verify_public_save_read(bridge,m2,jp);
+        theron_v1_native_boot_bridge_close(bridge);
+        theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+        free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);
+        return 0;
+    }
     TheronV1ColdMemoryValidity *valid=malloc(sizeof *valid); assert(valid);
     assert(!theron_v1_native_game_abi_power_init(power,valid,profile,1365,0));
     assert(!theron_v1_native_game_abi_power_init(power,valid,profile,0,8));
