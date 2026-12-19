@@ -31,4 +31,10 @@ int nexus_v1_title_nbg0_build_bitmap(const uint8_t *title_bin, size_t title_size
 int nexus_v1_title_nbg0_build_palette(const uint8_t *title_bin, size_t title_size,
                                       uint8_t *palette, size_t palette_size);
 
+/* Reproduce the Japanese DM.BIN initialization of the 224-word back table
+ * at VRAM 0x7f000. Other VRAM remains unchanged. This represents the
+ * initialized endpoint and does not model the timing of the writes. */
+int nexus_v1_title_build_back_table(const uint8_t *dm, size_t dm_size,
+                                    uint8_t *vram, size_t vram_size);
+
 #endif

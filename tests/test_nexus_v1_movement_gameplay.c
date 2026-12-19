@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>
+#include <limits.h>
 
 static int g_fail = 0;
 static int g_count = 0;
@@ -13,6 +14,11 @@ static void expect(int cond, const char *msg) {
 }
 
 static void test_input_queue_push_pop(void) {
+    expect(nexus_movement_stamina_cost(INT_MAX, 1) == INT_MAX,
+           "extreme stamina cost saturates");
+    expect(nexus_movement_stamina_cost(INT_MAX, INT_MAX) == 3 &&
+           nexus_movement_stamina_cost(INT_MIN, INT_MAX) == 2,
+           "extreme load thresholds remain defined");
     Nexus_InputQueue q;
     nexus_input_queue_init(&q);
     expect(nexus_input_queue_count(&q) == 0, "queue starts empty");

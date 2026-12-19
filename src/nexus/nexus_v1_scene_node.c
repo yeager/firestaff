@@ -168,9 +168,10 @@ int nexus_v1_scene_node_dsp_inputs(const Nexus_V1_SceneNode *node,
     return 1;
 }
 
-int nexus_v1_scene_node_transform(const Nexus_V1_SceneNode *node,
+static int node_transform(const Nexus_V1_SceneNode *node,
                                   const uint8_t *dm_bin, size_t size,
-                                  const int32_t parent[12], int32_t output[12])
+                                  const int32_t parent[12], int32_t output[12],
+                                  int cpu_trig)
 {
     static const int32_t identity[12] = {65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0};
     int32_t local[12], current[12], next[12];
@@ -189,7 +190,8 @@ int nexus_v1_scene_node_transform(const Nexus_V1_SceneNode *node,
         int32_t cosine, sine;
         size_t j;
         if (op < 4 || op > 6 || (seen & (1u << op)) ||
-            !nexus_v1_sh2_dsp_trig(dm_bin, size, node->rotations[i].angle, &cosine, &sine))
+            !(cpu_trig ? nexus_v1_sh2_trig(dm_bin, size, node->rotations[i].angle, &cosine, &sine) :
+                nexus_v1_sh2_dsp_trig(dm_bin, size, node->rotations[i].angle, &cosine, &sine)))
             return 0;
         seen |= 1u << op;
         a = (op - 4 + 1) % 3;
@@ -204,6 +206,18 @@ int nexus_v1_scene_node_transform(const Nexus_V1_SceneNode *node,
     }
     for (i = 0; i < 12; ++i) output[i] = current[i];
     return 1;
+}
+
+int nexus_v1_scene_node_transform(const Nexus_V1_SceneNode *node,
+    const uint8_t *dm_bin, size_t size, const int32_t parent[12], int32_t output[12])
+{
+    return node_transform(node, dm_bin, size, parent, output, 0);
+}
+
+int nexus_v1_scene_node_transform_sh2(const Nexus_V1_SceneNode *node,
+    const uint8_t *dm_bin, size_t size, const int32_t parent[12], int32_t output[12])
+{
+    return node_transform(node, dm_bin, size, parent, output, 1);
 }
 
 int nexus_v1_scene_node_transforms(const uint8_t *memory, size_t memory_size,

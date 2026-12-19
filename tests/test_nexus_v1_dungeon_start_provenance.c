@@ -1,12 +1,18 @@
 #include "nexus_v1_game.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_scene_resources.h"
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_movement.h"
 #include "nexus_v1_mechanics.h"
+#include "nexus_v1_world.h"
+#include "nexus_v1_save.h"
+#include "nexus_v1_champions.h"
 #include "asset_find_by_hash.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_game_scene.h"
+#include "nexus_v1_viewport.h"
 #include "nexus_v1_flat_grid_geometry.h"
+#include "nexus_v1_startup_menu.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,6 +70,9 @@ static int verify_retail_headings(const uint8_t *dm_bin, size_t dm_bin_size)
 static int verify_retail_start_scene(const char *level_path,
     const uint8_t *dm_bin, size_t dm_bin_size,
     const Nexus_V1_DungeonStartReceipt *receipt);
+static uint8_t saved_test_placement[16];
+static uint16_t saved_test_heading;
+static int32_t saved_test_turn_speed;
 
 static int verify_retail_launcher_start(const char *directory, const char *level_path,
     const uint8_t *dm_bin, size_t dm_bin_size)
@@ -74,6 +83,16 @@ static int verify_retail_launcher_start(const char *directory, const char *level
     int ok;
     if (!nexus_v1_game_retail_new_game_placement(dm_bin, dm_bin_size, expected) ||
         nexus_v1_launcher_init(directory) != 0) return 0;
+    {
+        Nexus_V1_Engine *engine = nexus_v1_launcher_get_engine();
+        size_t size = 0, cached_size = 0;
+        const uint8_t *source = nexus_v1_engine_scene_dm(engine, &size);
+        if (!source || size != dm_bin_size || memcmp(source, dm_bin, size) ||
+            nexus_v1_engine_scene_dm(engine, &cached_size) != source || cached_size != size) {
+            nexus_v1_launcher_shutdown();
+            return 0;
+        }
+    }
     nexus_v1_launcher_get_engine()->game.tick_count = 27;
     ok = nexus_v1_launcher_start_retail_new_game(&first) &&
          nexus_v1_launcher_get_engine()->game.tick_count == 0 &&
@@ -81,6 +100,12 @@ static int verify_retail_launcher_start(const char *directory, const char *level
          first.saturn_initial_placement_bound &&
          nexus_v1_launcher_get_engine()->game.saturn_live_pose_bound &&
          nexus_v1_launcher_get_engine()->game.saturn_live_heading == 0x8000 &&
+         nexus_v1_launcher_get_engine()->game.needs_redraw &&
+         nexus_v1_launcher_get_engine()->viewport &&
+         (nexus_v1_launcher_get_engine()->viewport->source_scene ||
+          (nexus_v1_launcher_get_engine()->viewport->last_dgn_render_receipt.attempted &&
+           nexus_v1_launcher_get_engine()->viewport->last_dgn_render_receipt.party_x == first.party_x &&
+           nexus_v1_launcher_get_engine()->viewport->last_dgn_render_receipt.party_y == first.party_y)) &&
          nexus_v1_grid_center_position(nexus_v1_launcher_get_engine()->current_level_dgn_data,
              (size_t)nexus_v1_launcher_get_engine()->current_level_dgn_size,
              (uint32_t)first.party_x, (uint32_t)first.party_y, 0xe666, center) &&
@@ -92,6 +117,98 @@ static int verify_retail_launcher_start(const char *directory, const char *level
          retry.saturn_initial_placement_bound &&
          !memcmp(retry.saturn_initial_placement, expected, sizeof(expected)) &&
          verify_retail_start_scene(level_path, dm_bin, dm_bin_size, &first);
+    if (ok && getenv("FIRESTAFF_NEXUS_SAVE_TEST_PATH")) {
+        Nexus_V1_LauncherResumeReceipt resumed;
+        Nexus_V1_Engine *engine = nexus_v1_launcher_get_engine();
+        uint8_t changed[16];
+        const char *path = getenv("FIRESTAFF_NEXUS_SAVE_TEST_PATH");
+        engine->mechanics->saturn_turn_speed = 0x100000;
+        engine->mechanics->move_cooldown_ticks = 17;
+        engine->mechanics->spell_power = 3;
+        engine->mechanics->game_over = 1;
+        ok = nexus_v1_saturn_move_scaled_placement(expected, 16, 64, 64,
+                dm_bin, dm_bin_size, 0x8000, 0x400, changed, 16) >= 0 &&
+            memcmp(changed, expected, 16) != 0 &&
+            nexus_v1_game_bind_saturn_pose_from_level(&engine->game,
+                engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
+                changed, 16, 0xe666, 0x8000) &&
+            nexus_v1_launcher_resume_from_save_path(path, NULL, &resumed) &&
+            resumed.engine && resumed.engine->game.saturn_live_pose_bound &&
+            resumed.host_receipt.mode_update.set_title_active &&
+            !resumed.host_receipt.mode_update.title_active &&
+            resumed.host_receipt.mode_update.set_save_select_active &&
+            !resumed.host_receipt.mode_update.save_select_active &&
+            resumed.host_receipt.mode_update.set_champion_select_active &&
+            !resumed.host_receipt.mode_update.champion_select_active &&
+            saved_test_turn_speed > 0x0a0000 &&
+            resumed.engine->mechanics->saturn_turn_speed == saved_test_turn_speed &&
+            resumed.engine->mechanics->move_cooldown_ticks == 0 &&
+            resumed.engine->mechanics->spell_power == -1 &&
+            !resumed.engine->mechanics->game_over &&
+            !memcmp(resumed.engine->game.saturn_live_placement, saved_test_placement, 16) &&
+            resumed.engine->game.saturn_live_heading == saved_test_heading &&
+            memcmp(saved_test_placement, expected, 16) != 0 && saved_test_heading != 0x8000;
+        if (ok) {
+            Nexus_V1_SaturnTurnMotion expected_turn = {{saved_test_heading, 0}, saved_test_turn_speed};
+            Nexus_V1_SaturnTurnMotion resumed_turn = {{saved_test_heading, 0},
+                resumed.engine->mechanics->saturn_turn_speed};
+            ok = nexus_v1_saturn_turn_input(&expected_turn, 1, 0x3000, 1, 1) == 1 &&
+                 nexus_v1_saturn_turn_input(&resumed_turn, 1, 0x3000, 1, 1) == 1 &&
+                 expected_turn.turn.angle == resumed_turn.turn.angle &&
+                 expected_turn.speed_accumulator == resumed_turn.speed_accumulator;
+        }
+        if (ok) {
+            char legacy_path[1024];
+            int n = snprintf(legacy_path, sizeof(legacy_path), "%s.legacy", path);
+            Nexus_V1_World *legacy = calloc(1, sizeof(*legacy));
+            FILE *existing = n > 0 && (size_t)n < sizeof(legacy_path) ?
+                fopen(legacy_path, "rb") : NULL;
+            if (existing) fclose(existing);
+            ok = legacy && n > 0 && (size_t)n < sizeof(legacy_path) && !existing;
+            if (ok) {
+                nexus_v1_world_init(legacy);
+                nexus_v1_party_place(legacy, engine->game.current_level,
+                    engine->game.party_x, engine->game.party_y, engine->game.party_dir);
+                ok = nexus_v1_save_full_to_path(legacy_path, engine->game.current_level,
+                    engine->game.party_x, engine->game.party_y, engine->game.party_dir,
+                    0, 0, &engine->champions, legacy) == NEXUS_SAVE_OK;
+                if (ok) {
+                    ok = !nexus_v1_launcher_resume_from_save_path(legacy_path, NULL, &resumed) &&
+                        engine->game.saturn_live_pose_bound &&
+                        !memcmp(engine->game.saturn_live_placement, saved_test_placement, 16);
+                    remove(legacy_path);
+                }
+                if (ok) {
+                    int x, y, found = 0;
+                    uint8_t wall[16];
+                    for (y = 0; y < 64 && !found; ++y)
+                        for (x = 0; x < 64; ++x)
+                            if (!nexus_v1_level_move_allowed(&engine->current_level, x, y, x, y)) {
+                                found = 1;
+                                break;
+                            }
+                    if (found) --y;
+                    memcpy(wall, expected, 16);
+                    wall[0] = 0; wall[1] = (uint8_t)x;
+                    wall[2] = 0; wall[3] = (uint8_t)y;
+                    nexus_v1_party_place(legacy, engine->game.current_level, x, y,
+                        engine->game.party_dir);
+                    ok = found && nexus_v1_world_bind_saturn_pose(legacy, wall, 16,
+                        engine->game.saturn_live_height, engine->game.saturn_live_heading) &&
+                        nexus_v1_save_full_to_path(legacy_path, engine->game.current_level,
+                            x, y, engine->game.party_dir, 0, 0, &engine->champions,
+                            legacy) == NEXUS_SAVE_OK;
+                    if (ok) {
+                        ok = !nexus_v1_launcher_resume_from_save_path(legacy_path, NULL, &resumed) &&
+                            engine->game.saturn_live_pose_bound &&
+                            !memcmp(engine->game.saturn_live_placement, saved_test_placement, 16);
+                        remove(legacy_path);
+                    }
+                }
+            }
+            free(legacy);
+        }
+    }
     nexus_v1_launcher_shutdown();
     return ok;
 }
@@ -124,6 +241,7 @@ static int verify_retail_start_scene(const char *level_path,
     const Nexus_V1_DungeonStartReceipt *receipt)
 {
     static Nexus_V1_TitleSceneTransform actual[128], expected[128];
+    static int save_test_done;
     static const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
     const uint16_t angles[3] = {0, 0x8000, 0};
     Nexus_V1_SceneCamera previous = {0}, a, b;
@@ -182,6 +300,369 @@ static int verify_retail_start_scene(const char *level_path,
                 &b, &wb, actual, 128, &nb) || nb != na ||
             memcmp(&a, &b, sizeof(a)) || memcmp(&wa, &wb, sizeof(wa)) ||
             memcmp(actual, expected, na * sizeof(*actual))) goto done;
+        {
+            unsigned i;
+            /* The live pose and native saves share the same heading quadrant. */
+            for (i = 0; i < 64; ++i) {
+                uint16_t heading = (uint16_t)(i * 1024U + 0x2000U);
+                int dir = (int)(((uint16_t)(0x8000U - heading + 0x2000U)) >> 14);
+                Nexus_V1_GameState candidate = moved, before;
+                nexus_v1_game_sync_pose(&candidate, candidate.current_level,
+                    candidate.party_x, candidate.party_y, dir);
+                if (!nexus_v1_game_bind_saturn_pose(&candidate, receipt->saturn_initial_placement,
+                        16, center[1], heading)) goto done;
+                nexus_v1_game_sync_pose(&candidate, candidate.current_level,
+                    candidate.party_x, candidate.party_y, (dir + 1) & 3);
+                before = candidate;
+                if (nexus_v1_game_bind_saturn_pose(&candidate, receipt->saturn_initial_placement,
+                        16, center[1], heading) || memcmp(&candidate, &before, sizeof(candidate)))
+                    goto done;
+            }
+        }
+        {
+            static Nexus_V1_Level source_level;
+            const uint16_t retained[5] = {0xffff, 0xffff, 0xffff, 0xffff, 0xffff};
+            unsigned direction;
+            int clear = 0, retries = 0;
+            {
+                Nexus_V1_World *saved = calloc(1, sizeof(*saved));
+                Nexus_V1_World *restored = calloc(1, sizeof(*restored));
+                uint8_t *bytes = NULL;
+                size_t length = 0;
+                int ok = saved && restored;
+                if (ok) {
+                    nexus_v1_world_init(saved);
+                    nexus_v1_party_place(saved, moved.current_level, moved.party_x,
+                        moved.party_y, moved.party_dir);
+                    ok = nexus_v1_world_bind_game_saturn_pose(saved, &moved);
+                    saved->saturn_turn_speed = 0x0a6000;
+                }
+                if (ok) {
+                    /* Corrupt only the offsets of the authentic placement.
+                     * The upper endpoint changes cells, as does the value
+                     * immediately below the inclusive lower endpoint. */
+                    static const uint32_t offsets[] = {
+                        0x00280000U, 0xffd7ffffU, 0x0027ffffU, 0xffd80000U
+                    };
+                    unsigned axis, i;
+                    for (axis = 0; axis < 2 && ok; ++axis) {
+                        for (i = 0; i < 4 && ok; ++i) {
+                            Nexus_V1_GameState candidate = moved, before = moved;
+                            uint8_t placement[16];
+                            uint32_t value = offsets[i];
+                            unsigned pos = 8 + axis * 4;
+                            memcpy(placement, moved.saturn_live_placement, 16);
+                            placement[pos] = (uint8_t)(value >> 24);
+                            placement[pos + 1] = (uint8_t)(value >> 16);
+                            placement[pos + 2] = (uint8_t)(value >> 8);
+                            placement[pos + 3] = (uint8_t)value;
+                            if (i < 2) {
+                                ok = !nexus_v1_game_bind_saturn_pose(&candidate,
+                                    placement, 16, moved.saturn_live_height,
+                                    moved.saturn_live_heading) &&
+                                    !memcmp(&candidate, &before, sizeof(candidate)) &&
+                                    !nexus_v1_world_bind_saturn_pose(saved, placement,
+                                        16, moved.saturn_live_height, moved.saturn_live_heading) &&
+                                    !memcmp(saved->saturn_placement, moved.saturn_live_placement, 16) &&
+                                    saved->saturn_turn_speed == 0x0a6000;
+                            } else {
+                                ok = nexus_v1_game_bind_saturn_pose(&candidate, placement,
+                                    16, moved.saturn_live_height, moved.saturn_live_heading) &&
+                                    nexus_v1_world_bind_saturn_pose(saved, placement,
+                                        16, moved.saturn_live_height, moved.saturn_live_heading);
+                                ok = ok && nexus_v1_world_bind_game_saturn_pose(saved, &moved);
+                                saved->saturn_turn_speed = 0x0a6000;
+                            }
+                        }
+                    }
+                    ok = ok && nexus_v1_world_bind_game_saturn_pose(saved, &moved);
+                    saved->saturn_turn_speed = 0x0a6000;
+                }
+                if (ok && !save_test_done && getenv("FIRESTAFF_NEXUS_SAVE_TEST_PATH")) {
+                    const char *path = getenv("FIRESTAFF_NEXUS_SAVE_TEST_PATH");
+                    Nexus_V1_GameState save_game = moved;
+                    uint8_t placement[16];
+                    Nexus_V1_ChampionPool *pool = malloc(sizeof(*pool));
+                    Nexus_V1_ChampionPool *loaded_pool = malloc(sizeof(*loaded_pool));
+                    Nexus_V1_Engine *session = calloc(1, sizeof(*session));
+                    Nexus_MechanicsState mechanics;
+                    Nexus_V1_SaveHeader header;
+                    const char *roster_path = getenv("NEXUS_V1_RLOWFIX");
+                    size_t roster_size = 0;
+                    uint8_t *roster = roster_path ? read_file(roster_path, &roster_size) : NULL;
+                    FILE *existing = fopen(path, "rb");
+                    if (existing) { fclose(existing); ok = 0; }
+                    if (!pool || !loaded_pool || !roster || !session) ok = 0;
+                    if (ok) {
+                        memset(pool, 0, sizeof(*pool));
+                        memset(loaded_pool, 0, sizeof(*loaded_pool));
+                        nexus_v1_world_init(restored);
+                        ok = nexus_v1_saturn_move_scaled_placement(moved.saturn_live_placement,
+                            16, 64, 64, dm_bin, dm_bin_size, 0x8000, 0x400,
+                            placement, 16) >= 0 &&
+                            nexus_v1_game_bind_saturn_pose_from_level(&save_game, level, size,
+                                placement, 16, 0xe666, 0x8389) &&
+                            nexus_v1_champions_init_from_rlowfix(pool, roster, roster_size);
+                        if (ok) {
+                            session->source = NEXUS_SRC_EXTRACTED;
+                            session->level_loaded = 1;
+                            session->game = save_game;
+                            session->champions = *pool;
+                            nexus_mechanics_init(&mechanics, save_game.party_x,
+                                save_game.party_y, save_game.party_dir);
+                            mechanics.map_index = save_game.current_level;
+                            {
+                                Nexus_V1_SaturnTurnMotion turn = {{save_game.saturn_live_heading, 0}, 0x0a0000};
+                                ok = nexus_v1_saturn_turn_input(&turn, 1, 0x3000, 1, 1) == 1 &&
+                                     nexus_v1_saturn_turn_input(&turn, 1, 0x3000, 1, 1) == 1;
+                                mechanics.saturn_turn_speed = turn.speed_accumulator;
+                            }
+                            session->mechanics = &mechanics;
+                            mechanics.pending_teleport = 1;
+                            ok = ok && nexus_v1_save_movement_session_to_path(path, session) == NEXUS_SAVE_ERR_WRITE;
+                            mechanics.pending_teleport = 0;
+                        }
+                        ok = ok && nexus_v1_save_movement_session_to_path(path, session) == NEXUS_SAVE_OK &&
+                            nexus_v1_load_full_from_path(path, &header, loaded_pool, restored,
+                                NULL, 0) == NEXUS_SAVE_OK && restored->saturn_pose_bound &&
+                            restored->saturn_height == save_game.saturn_live_height &&
+                            restored->saturn_heading == save_game.saturn_live_heading &&
+                            !memcmp(restored->saturn_placement, save_game.saturn_live_placement, 16);
+                        if (ok) {
+                            memcpy(saved_test_placement, save_game.saturn_live_placement, 16);
+                            saved_test_heading = save_game.saturn_live_heading;
+                            saved_test_turn_speed = mechanics.saturn_turn_speed;
+                        }
+                    }
+                    free(roster);
+                    free(session);
+                    free(loaded_pool);
+                    free(pool);
+                    if (ok) save_test_done = 1;
+                }
+                if (ok) {
+                    length = nexus_v1_world_serialize_size(saved);
+                    bytes = malloc(length);
+                    ok = bytes && nexus_v1_world_serialize(saved, bytes, length) == length &&
+                        nexus_v1_world_deserialize(restored, bytes, length) == 0 &&
+                        restored->saturn_pose_bound &&
+                        restored->saturn_height == moved.saturn_live_height &&
+                        restored->saturn_heading == moved.saturn_live_heading &&
+                        restored->saturn_turn_speed == saved->saturn_turn_speed &&
+                        !memcmp(restored->saturn_placement, moved.saturn_live_placement, 16) &&
+                        nexus_v1_world_hash(saved) == nexus_v1_world_hash(restored) &&
+                        nexus_v1_world_deserialize(restored, bytes, length - 1) != 0;
+                }
+                if (ok) {
+                    /* Version 2 ends before the optional pose record. */
+                    bytes[4] = 2;
+                    ok = nexus_v1_world_deserialize(restored, bytes, length - 32) == 0 &&
+                        !restored->saturn_pose_bound;
+                }
+                if (ok) {
+                    bytes[4] = 3;
+                    ok = nexus_v1_world_deserialize(restored, bytes, length - 4) == 0 &&
+                        restored->saturn_pose_bound && restored->saturn_turn_speed == 0;
+                    bytes[length - 32] = 2;
+                    ok = ok && nexus_v1_world_deserialize(restored, bytes, length - 4) != 0;
+                }
+                if (ok) {
+                    bytes[4] = 4;
+                    bytes[length - 32] = 1;
+                    bytes[length - 4] = 1;
+                    ok = nexus_v1_world_deserialize(restored, bytes, length) != 0;
+                    bytes[length - 4] = 0xff;
+                    ok = ok && nexus_v1_world_deserialize(restored, bytes, length) != 0;
+                    bytes[length - 4] = 0;
+                    bytes[length - 32] = 0;
+                    ok = ok && nexus_v1_world_deserialize(restored, bytes, length) != 0;
+                }
+                if (ok) {
+                    nexus_v1_party_place(saved, moved.current_level, moved.party_x,
+                        moved.party_y, (moved.party_dir + 1) & 3);
+                    ok = !saved->saturn_pose_bound &&
+                        !nexus_v1_world_bind_game_saturn_pose(saved, &moved);
+                }
+                free(bytes);
+                free(restored);
+                free(saved);
+                if (!ok) goto done;
+            }
+            if (nexus_v1_level_load(&source_level, level, (int)size, 1)) goto done;
+            for (direction = 0; direction < 64; ++direction) {
+                Nexus_V1_GameState walk = moved, before = moved;
+                Nexus_V1_SaturnLevelProbes probes;
+                uint8_t expected_pose[16];
+                uint32_t response = 0xffffffffU;
+                uint16_t angle = (uint16_t)(direction * 1024U);
+                int expected_status, status;
+                if (!nexus_v1_level_saturn_collision_probes(&source_level,
+                        moved.saturn_live_placement, 16, dm_bin, dm_bin_size,
+                        angle, 0x400, 0x9000, &probes) ||
+                    nexus_v1_saturn_move_scaled_placement(moved.saturn_live_placement,
+                        16, 64, 64, dm_bin, dm_bin_size, angle, 0x400,
+                        expected_pose, 16) < 0) goto done;
+                expected_status = nexus_v1_saturn_collision_probe_mask(probes.hits, 5) ? 0 : 1;
+                status = nexus_v1_game_advance_saturn_pose(&walk, &source_level,
+                    level, size, dm_bin, dm_bin_size, angle, 0x400, 0x400, 1,
+                    0x9000, 0xe666, retained, 0xffff, &response);
+                if (status != expected_status ||
+                    (status == 0 && memcmp(&walk, &before, sizeof(walk))) ||
+                    (status == 1 && (!walk.saturn_live_pose_bound ||
+                     memcmp(walk.saturn_live_placement, expected_pose, 16)))) goto done;
+                if (direction == 0) {
+                    ++retries;
+                    /* Use the verified Ymir response and actor header to test
+                     * retry composition with this retail level's placement. */
+                    const uint32_t captured_response = 0x3a;
+                    static const uint8_t header[20] = {
+                        2,0,0,0,2,0,0,0,0,0,0xfd,0xc0,0,0,0,0x24,
+                        0x31,0xe3,0,0
+                    };
+                    Nexus_V1_SaturnCollisionRetryCall call;
+                    Nexus_V1_GameState retry = moved, direct = moved;
+                    uint8_t actor[56] = {0};
+                    uint32_t actual = 0, expected = 0;
+                    int a, b;
+                    memcpy(actor, header, sizeof(header));
+                    memcpy(actor + 40, moved.saturn_live_placement, 16);
+                    if (!nexus_v1_saturn_collision_retry_call(captured_response, actor,
+                            sizeof(actor), 0x400, &call)) goto done;
+                    a = nexus_v1_game_retry_saturn_pose(&retry, &source_level,
+                        level, size, dm_bin, dm_bin_size, captured_response, actor,
+                        sizeof(actor), 0x400, 0xe666, retained, 0xffff, &actual);
+                    b = nexus_v1_game_advance_saturn_pose(&direct, &source_level,
+                        level, size, dm_bin, dm_bin_size, call.angle, call.scale,
+                        call.scale, 1, call.probe_scale, 0xe666, retained, 0xffff,
+                        &expected);
+                    if (a != b || actual != expected ||
+                        memcmp(&retry, &direct, sizeof(retry))) goto done;
+                    actor[40] ^= 1;
+                    before = retry;
+                    if (nexus_v1_game_retry_saturn_pose(&retry, &source_level,
+                            level, size, dm_bin, dm_bin_size, captured_response, actor,
+                            sizeof(actor), 0x400, 0xe666, retained, 0xffff,
+                            &actual) != -1 || memcmp(&retry, &before, sizeof(retry)))
+                        goto done;
+                }
+                clear += status == 1;
+                before = walk;
+                response = 0xffffffffU;
+                if (nexus_v1_game_advance_saturn_pose(&walk, &source_level,
+                        level, size, dm_bin, 0, angle, 0x400, 0x400, 1, 0x9000,
+                        0xe666, retained, 0xffff, &response) != -1 ||
+                    memcmp(&walk, &before, sizeof(walk)) || response != 0xffffffffU) goto done;
+            }
+            if (!clear || !retries) {
+                fprintf(stderr, "Nexus start probes: %d clear, %d retries\n", clear, retries);
+                goto done;
+            }
+            {
+                Nexus_V1_GameState walk = moved;
+                uint8_t expected_pose[16];
+                unsigned tick;
+                memcpy(expected_pose, walk.saturn_live_placement, 16);
+                for (tick = 0; tick < 30; ++tick) {
+                    Nexus_V1_SaturnTravelStep travel;
+                    uint32_t response;
+                    if (nexus_v1_saturn_travel_placement(expected_pose, 16,
+                            64, 64, dm_bin, dm_bin_size, angles[1], 0x400, 0x400,
+                            1, expected_pose, 16, &travel) < 0 ||
+                        nexus_v1_game_advance_saturn_pose(&walk, &source_level, level,
+                            size, dm_bin, dm_bin_size, angles[1], 0x400, 0x400, 1,
+                            0x9000, 0xe666, retained, 0xffff, &response) != 1 ||
+                        memcmp(walk.saturn_live_placement, expected_pose, 16)) goto done;
+                }
+            }
+            {
+                Nexus_V1_Engine *runtime = calloc(1, sizeof(*runtime));
+                Nexus_MechanicsState mechanics;
+                uint8_t expected_pose[16];
+                unsigned tick;
+                int valid = runtime != NULL;
+                char *separator;
+                if (!runtime) goto done;
+                runtime->source = NEXUS_SRC_EXTRACTED;
+                if (strlen(level_path) >= sizeof(runtime->data_dir)) {
+                    free(runtime);
+                    goto done;
+                }
+                strcpy(runtime->data_dir, level_path);
+                separator = strrchr(runtime->data_dir, '/');
+                if (!separator) { free(runtime); goto done; }
+                *separator = '\0';
+                runtime->level_loaded = 1;
+                runtime->current_level = source_level;
+                runtime->current_level_dgn_data = level;
+                runtime->current_level_dgn_size = (int)size;
+                runtime->game = moved;
+                nexus_mechanics_init(&mechanics, moved.party_x, moved.party_y, moved.party_dir);
+                mechanics.map_index = 1;
+                memcpy(expected_pose, moved.saturn_live_placement, 16);
+                for (tick = 0; tick < 30 && valid; ++tick) {
+                    Nexus_V1_SaturnTravelStep travel;
+                    valid = nexus_v1_saturn_travel_placement(expected_pose, 16, 64, 64,
+                        dm_bin, dm_bin_size, angles[1], 0x400, 0x400, 1,
+                        expected_pose, 16, &travel) >= 0 &&
+                        nexus_mechanics_push_command(&mechanics, NEXUS_CMD_FORWARD) == 0 &&
+                        nexus_mechanics_tick(&mechanics, runtime) &&
+                        runtime->saturn_motion_dm_checked && runtime->saturn_motion_dm &&
+                        runtime->saturn_motion_dm_size == (int)dm_bin_size &&
+                        runtime->game.saturn_live_pose_bound &&
+                        !memcmp(runtime->game.saturn_live_placement, expected_pose, 16) &&
+                        mechanics.party_x == runtime->game.party_x &&
+                        mechanics.party_y == runtime->game.party_y;
+                }
+                if (valid) {
+                    Nexus_V1_SaturnTurnMotion turn = {{0x8000, 0}, 0x0a0000};
+                    for (tick = 0; tick < 8 && valid; ++tick) {
+                        valid = nexus_v1_saturn_turn_input(&turn, 0, 0x3000, 1, 1) == 1 &&
+                            nexus_mechanics_push_command(&mechanics, NEXUS_CMD_TURN_LEFT) == 0 &&
+                            nexus_mechanics_tick(&mechanics, runtime) &&
+                            runtime->game.saturn_live_pose_bound &&
+                            runtime->game.saturn_live_heading == turn.turn.angle &&
+                            mechanics.saturn_turn_speed == turn.speed_accumulator;
+                    }
+                    valid = valid && runtime->game.saturn_live_heading == 0x8389 &&
+                        !nexus_mechanics_tick(&mechanics, runtime) &&
+                        mechanics.saturn_turn_speed == 0x0a0000;
+                    turn.speed_accumulator = 0x0a0000;
+                    for (tick = 0; tick < 100 && valid; ++tick) {
+                        int direction;
+                        valid = nexus_v1_saturn_turn_input(&turn, 1, 0x3000, 1, 1) == 1 &&
+                            nexus_mechanics_push_command(&mechanics, NEXUS_CMD_TURN_RIGHT) == 0 &&
+                            nexus_mechanics_tick(&mechanics, runtime) &&
+                            runtime->game.saturn_live_heading == turn.turn.angle &&
+                            runtime->game.saturn_live_pose_bound;
+                        direction = ((uint16_t)(0x8000U - turn.turn.angle + 0x2000U)) >> 14;
+                        valid = valid && mechanics.party_dir == direction &&
+                            runtime->game.party_dir == direction;
+                    }
+                    if (valid) {
+                        int dir = (mechanics.party_dir + 1) & 3;
+                        static const int commands[] = {NEXUS_CMD_TURN_LEFT,
+                            NEXUS_CMD_TURN_RIGHT, NEXUS_CMD_FORWARD,
+                            NEXUS_CMD_BACKWARD, NEXUS_CMD_STRAFE_LEFT,
+                            NEXUS_CMD_STRAFE_RIGHT};
+                        size_t i;
+                        nexus_v1_game_sync_pose(&runtime->game, mechanics.map_index,
+                            mechanics.party_x, mechanics.party_y, dir);
+                        mechanics.party_dir = dir;
+                        valid = !runtime->game.saturn_live_pose_bound &&
+                            runtime->game.saturn_live_pose_required;
+                        for (i = 0; i < sizeof(commands) / sizeof(commands[0]) && valid; ++i)
+                            valid = nexus_mechanics_push_command(&mechanics, commands[i]) == 0 &&
+                                !nexus_mechanics_tick(&mechanics, runtime) &&
+                                mechanics.party_dir == dir && runtime->game.party_dir == dir &&
+                                mechanics.party_x == runtime->game.party_x &&
+                                mechanics.party_y == runtime->game.party_y;
+                    }
+                }
+                free(runtime->saturn_motion_dm);
+                free(runtime);
+                if (!valid) goto done;
+            }
+        }
         nexus_v1_game_sync_pose(&moved, 1, game.party_x, game.party_y, game.party_dir);
         if (!moved.saturn_live_pose_bound ||
             nexus_v1_game_bind_saturn_pose(&moved, receipt->saturn_initial_placement,
@@ -231,7 +712,8 @@ static int verify_retail_start_scene(const char *level_path,
                 matches = (live_angles[1] & 0x3fffU) != 0 &&
                     nexus_v1_saturn_placement_position(pose, 16, center[1], position);
                 nexus_v1_game_sync_pose(&live, 1, (int)((unsigned)pose[0] << 8 | pose[1]),
-                    (int)((unsigned)pose[2] << 8 | pose[3]), NEXUS_DIR_NORTH);
+                    (int)((unsigned)pose[2] << 8 | pose[3]),
+                    (int)(((uint16_t)(0x8000U - live_angles[1] + 0x2000U)) >> 14));
                 matches = matches && nexus_v1_game_bind_saturn_pose_from_level(&live,
                     level, size, pose, 16, 0xe666, live_angles[1]) &&
                     live.saturn_live_height == center[1] &&
@@ -604,6 +1086,16 @@ int main(int argc, char **argv)
     Nexus_V1_GameState state;
     Nexus_V1_Engine engine;
     Nexus_V1_Level level;
+    Nexus_V1_StartupHostReceipt failed_resume;
+
+    if (!nexus_v1_startup_resume_status_host_receipt(
+            NEXUS_V1_STARTUP_RESUME_STATUS_FAILED, &failed_resume) ||
+        failed_resume.mode_update.set_title_active ||
+        failed_resume.mode_update.set_save_select_active ||
+        failed_resume.mode_update.set_champion_select_active) {
+        fprintf(stderr, "FAIL: failed resume changed startup mode\n");
+        return 1;
+    }
 
     if (argc == 4 && !strcmp(argv[1], "--probe-stream"))
         return verify_probe_stream(argv[2], argv[3]);

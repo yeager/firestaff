@@ -7,6 +7,30 @@ static uint16_t bus_word(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
 }
 
+int nexus_v1_vdp2_scene_registers_from_shadow(
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    uint8_t *registers, size_t registers_size)
+{
+    uint8_t staged[0x120];
+    if (!ram || ram_size != 0x100000U || !scene_verified || !registers ||
+        registers_size < sizeof(staged) ||
+        ram[0x95274] != 0x25U || ram[0x95275] != 0xf8U ||
+        ram[0x95276] != 0 || ram[0x95277] != 0 ||
+        ram[0x9740c] != 0x25U || ram[0x9740d] != 0xf8U ||
+        ram[0x9740e] != 0 || ram[0x9740f] != 0xe0U ||
+        ram[0x97418] != 0x25U || ram[0x97419] != 0xf8U ||
+        ram[0x9741a] != 1U || ram[0x9741b] != 0) return 0;
+    memcpy(staged, registers, sizeof(staged));
+    /* SH-2 060855f0..06085624 transfers the first register bank.
+     * 06085770..060857f0 transfers the second bank. */
+    memcpy(staged, ram + 0x95278U, 0x04U);
+    memcpy(staged + 0x0eU, ram + 0x95286U, 0xd2U);
+    memcpy(staged + 0xe0U, ram + 0x96164U, 0x1eU);
+    memcpy(staged + 0x100U, ram + 0x96182U, 0x20U);
+    memcpy(registers, staged, sizeof(staged));
+    return 1;
+}
+
 static uint32_t rgb555(uint16_t word)
 {
     return UINT32_C(0xff000000) | ((uint32_t)(word & 31U) << 19U) |

@@ -5,6 +5,8 @@
 #include "nexus_v1_rasterizer.h"
 #include "nexus_v1_dungeon.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_game_scene.h"
+#include "nexus_v1_scene_light.h"
 #include "nexus_v1_vdp1_capture_compositor.h"
 #include "nexus_v1_vdp2_capture_compositor.h"
 #include "nexus_v1_vdp2_tilemap_capture_compositor.h"
@@ -161,8 +163,37 @@ typedef struct {
     int max_post_grid_0x30_ref;
 } Nexus_V1_DgnViewportHostRouteReceipt;
 
+/* All referenced storage remains owned by the caller and must outlive the
+ * binding. Display, texture and HUD state must describe the active scene.
+ * The frame and camera are published only after a successful render. */
+typedef struct {
+    const Nexus_V1_TitleSceneRenderInput *scene;
+    Nexus_V1_TitleSceneRenderWorkspace *workspace;
+    /* Optional canonical DM.BIN. NULL and zero size use the engine cache. */
+    const uint8_t *dm;
+    size_t dm_size;
+    const int32_t *camera_parent, *scene_parent;
+    uint32_t radius;
+    int32_t vertical_offset, height_offset;
+    int16_t vertical_step;
+    uint16_t tilt[3];
+    Nexus_V1_TitleSceneTransform *transforms;
+    size_t transform_capacity;
+    Nexus_V1_SceneCamera camera;
+    Nexus_V1_SceneWindow window;
+    Nexus_V1_Vdp2SceneFrame *frame;
+    const Nexus_V1_HudSceneInput *hud;
+    /* Optional live source light override. NULL uses the retail gameplay
+     * light with the current player heading. */
+    const Nexus_V1_SceneLight *light;
+    Nexus_V1_GameplaySceneRenderReceipt scene_receipt;
+    Nexus_V1_HudSceneReceipt hud_receipt;
+} Nexus_V1_ViewportSceneBinding;
+
 typedef struct Nexus_Viewport {
     Nexus_Framebuffer fb;
+    Nexus_V1_ViewportSceneBinding *source_scene;
+    int source_scene_frame_valid;
     Nexus_Camera cam;
     int render_wireframe;  /* debug mode */
     const Nexus_V1_Engine *material_engine;
@@ -230,6 +261,16 @@ typedef struct {
 } Nexus_V1_Vdp12CaptureCompositionReceipt;
 
 void nexus_viewport_init(Nexus_Viewport *vp);
+
+/* Bind an independently source-owned gameplay scene. Passing NULL unbinds it.
+ * A bound scene that fails to render remains unavailable for presentation.
+ * The caller must refresh display resources when the active scene changes. */
+int nexus_viewport_bind_gameplay_scene(Nexus_Viewport *vp,
+    Nexus_V1_ViewportSceneBinding *binding);
+/* Retire the bound level before its source storage is freed. The viewport
+ * remains on the source route until the caller binds the replacement. */
+void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp);
+int nexus_viewport_source_scene_ready(const Nexus_Viewport *vp);
 
 /* Render one frame */
 void nexus_viewport_render(Nexus_Viewport *vp, Nexus_V1_Engine *engine);

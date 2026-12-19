@@ -239,6 +239,19 @@ Nexus_SaveResult nexus_v1_save_full(Nexus_V1_SaveManager *mgr, uint8_t slot,
                                      const void *champion_pool,
                                      const void *world);
 
+struct Nexus_V1_GameState;
+struct Nexus_V1_World;
+/* Save a live game with its matching world snapshot and continuous pose.
+ * The supplied world is left unchanged. */
+Nexus_SaveResult nexus_v1_save_game_to_path(const char *path,
+    const struct Nexus_V1_GameState *game, const void *champion_pool,
+    const struct Nexus_V1_World *world, uint64_t state_hash);
+struct Nexus_V1_Engine;
+/* Save the current movement-only retail session. Reject pending actions and
+ * sessions whose world action state is not represented by this format. */
+Nexus_SaveResult nexus_v1_save_movement_session_to_path(const char *path,
+    const struct Nexus_V1_Engine *engine);
+
 /* High-level load: read and deserialize from a slot.
  * Automatically handles champion pool and world state deserialization.
  * champion_pool and world must be allocated by caller.

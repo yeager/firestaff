@@ -1,9 +1,11 @@
 
 #include "nexus_v1_champions.h"
+#include "nexus_v1_res.h"
 #include "nexus_v1_saturn_leader.h"
 #include "nexus_v1_inventory.h"
 #include <string.h>
 #include <stdio.h>
+#include <limits.h>
 
 /* Maximum load — DM.BIN 0x029ECC.
  * Base: (strength << 3) + 100 (SHLL2+SHLL at 0x029ED8-0x029EDA, ADD #100).
@@ -170,7 +172,7 @@ void nexus_v1_champions_init(Nexus_V1_ChampionPool *pool) {
 /* DMWeb DMNDataFileDecoder.vbs: DecodeRES/PLRD reads 20 records.  Each
  * record is 6 TABL character indices, three BE16 values (health, stamina,
  * mana), twelve attribute bytes, and twenty BE16 equipment values. */
-int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *pool,
+int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *out_pool,
                                          const uint8_t *source,
                                          size_t source_size) {
     /* Historical labels are retained below only as an audit reference. */
@@ -196,34 +198,22 @@ int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *pool,
         "\xe3\x83\xad\xe3\x83\xbc"
     };
 #endif
-    size_t plrd = 0U;
-    size_t tabl = 0U;
-    int tabl_found = 0;
+    Nexus_V1_ResDecodeResult resources;
+    Nexus_V1_ChampionPool candidate;
+    Nexus_V1_ChampionPool *pool = &candidate;
+    const Nexus_V1_ResEntry *plrd_entry, *tabl_entry;
+    size_t plrd, tabl;
     int i;
-    if (!pool || !source || source_size < 8U ||
-        memcmp(source, "RES*", 4U) != 0) return 0;
-    for (i = 0; (size_t)i + 8U + 216U * 2U <= source_size; ++i) {
-        if (memcmp(source + i, "TABL", 4U) == 0) {
-            tabl_found = 1;
-            tabl = (size_t)i;
-            /* The first literal can occur in the RES directory.  Accept
-             * only the complete DMWeb 216-entry table. */
-            /* Keep scanning: the RES directory may contain a short literal
-             * before the actual TABL payload; the later complete resource is
-             * the source table used by PLRD. */
-        }
-    }
-    if (!tabl_found) return 0;
-    for (i = 0; (size_t)i + 8U + NEXUS_NEXUS_PLRD_CHAMPION_COUNT * 64U + 4U <=
-                source_size; ++i) {
-        if (memcmp(source + i, "PLRD", 4U) == 0 &&
-            memcmp(source + i + 8U + NEXUS_NEXUS_PLRD_CHAMPION_COUNT * 64U,
-                   "CRET", 4U) == 0) {
-            plrd = (size_t)i + 8U;
-            break;
-        }
-    }
-    if (!plrd) return 0;
+    if (!out_pool || !source || source_size > INT_MAX ||
+        !nexus_v1_res_decode(source, (int)source_size, &resources) ||
+        !(plrd_entry = nexus_v1_res_find(&resources, "PLRD", 0)) ||
+        !(tabl_entry = nexus_v1_res_find(&resources, "TABL", 0)) ||
+        plrd_entry->size < 8U + NEXUS_NEXUS_PLRD_CHAMPION_COUNT * 64U ||
+        tabl_entry->size < 8U + 216U * 2U ||
+        memcmp(source + plrd_entry->offset, "PLRD", 4U) != 0 ||
+        memcmp(source + tabl_entry->offset, "TABL", 4U) != 0) return 0;
+    plrd = (size_t)plrd_entry->offset + 8U;
+    tabl = tabl_entry->offset;
     memset(pool, 0, sizeof(*pool));
     for (i = 0; i < NEXUS_NEXUS_PLRD_CHAMPION_COUNT; ++i) {
         const uint8_t *r = source + plrd + (size_t)i * 64U;
@@ -297,6 +287,7 @@ int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *pool,
     }
     pool->champion_count = NEXUS_NEXUS_PLRD_CHAMPION_COUNT;
     pool->party_count = 0; pool->leader_index = -1;
+    *out_pool = candidate;
     return 1;
 }
 
@@ -566,11 +557,14 @@ static const uint8_t *rd32(const uint8_t *p, uint32_t *out) {
  * wizard_level, food, water, alive, portrait_index, load, max_load,
  * wounds, attributes, gold. */
 static size_t champion_blob_size(void) {
-    return 32 + 64 + (26 * 4) + 30 + (NEXUS_SLOT_COUNT * 4);
+    return 32 + 64 + (26 * 4) + 30 + (NEXUS_SLOT_COUNT * 4) + 6 + 6 * 2 + 4 * 4;
 }
 
 size_t nexus_v1_champion_pool_serialize_size(const Nexus_V1_ChampionPool *pool) {
-    if (!pool) return 0;
+    if (!pool || pool->champion_count < 0 ||
+        pool->champion_count > NEXUS_MAX_CHAMPIONS ||
+        pool->party_count < 0 || pool->party_count > NEXUS_MAX_PARTY)
+        return 0;
     /* Header: magic(4) + version(4) + champion_count(4) + party_count(4)
      *         + leader_index(4) + leader_index_24(4) = 24 bytes
      * (version is stored as uint32_t by the serialize path; see the
@@ -588,7 +582,7 @@ size_t nexus_v1_champion_pool_serialize(const Nexus_V1_ChampionPool *pool,
 
     if (!pool || !buf) return 0;
     size_t needed = nexus_v1_champion_pool_serialize_size(pool);
-    if (bufsize < needed) return 0;
+    if (!needed || bufsize < needed) return 0;
 
     /* Pool header */
     p = wr32(p, NEXUS_CHAMPION_POOL_SAVE_MAGIC);
@@ -644,6 +638,16 @@ size_t nexus_v1_champion_pool_serialize(const Nexus_V1_ChampionPool *pool,
         /* equipment slots(9×4) */
         for (j = 0; j < NEXUS_SLOT_COUNT; j++)
             p = wr32(p, (uint32_t)c->slots[j]);
+        /* Preserve the source-backed PLRD references used by the HUD. */
+        for (j = 0; j < 6; j++) *p++ = c->name_tabl_index[j];
+        for (j = 0; j < 6; j++) {
+            *p++ = (uint8_t)(c->name_tabl_code[j] >> 8);
+            *p++ = (uint8_t)c->name_tabl_code[j];
+        }
+        p = wr32(p, (uint32_t)c->luck);
+        p = wr32(p, (uint32_t)c->portrait_type);
+        p = wr32(p, (uint32_t)c->roster_row_available);
+        p = wr32(p, (uint32_t)c->direction);
     }
 
     /* Party slots (always 4 entries, -1 = empty) */
@@ -672,7 +676,7 @@ int nexus_v1_champion_pool_deserialize(Nexus_V1_ChampionPool *pool,
     p = rd32(p, &magic);
     p = rd32(p, &version);
     if (magic != NEXUS_CHAMPION_POOL_SAVE_MAGIC) return -2;
-    if (version != NEXUS_CHAMPION_POOL_SAVE_VERSION) return -3;
+    if (version != 1 && version != NEXUS_CHAMPION_POOL_SAVE_VERSION) return -3;
 
     /* Pool header */
     p = rd32(p, (uint32_t *)&pool->champion_count);
@@ -680,12 +684,13 @@ int nexus_v1_champion_pool_deserialize(Nexus_V1_ChampionPool *pool,
     p = rd32(p, (uint32_t *)&pool->leader_index);
     { uint32_t li24; p = rd32(p, &li24); (void)li24; } /* skip leader_index_24 */
 
-    if (pool->champion_count > NEXUS_MAX_CHAMPIONS) pool->champion_count = NEXUS_MAX_CHAMPIONS;
-    if (pool->party_count > NEXUS_MAX_PARTY) pool->party_count = NEXUS_MAX_PARTY;
+    if (pool->champion_count < 0 || pool->champion_count > NEXUS_MAX_CHAMPIONS ||
+        pool->party_count < 0 || pool->party_count > NEXUS_MAX_PARTY) return -1;
 
     {
         const uint8_t *end = (const uint8_t *)buf + bufsize;
         size_t per_champion = 32 + 64 + 26 * 4 + 30 + NEXUS_SLOT_COUNT * 4;
+        if (version >= 2) per_champion += 6 + 6 * 2 + 4 * 4;
         size_t needed = 24 + (size_t)pool->champion_count * per_champion +
                         NEXUS_MAX_PARTY * 4;
         if (needed > bufsize) return -1;
@@ -736,6 +741,23 @@ int nexus_v1_champion_pool_deserialize(Nexus_V1_ChampionPool *pool,
         /* equipment slots(9×4) */
         for (j = 0; j < NEXUS_SLOT_COUNT; j++)
             p = rd32(p, (uint32_t *)&c->slots[j]);
+        memset(c->name_tabl_index, 0, sizeof(c->name_tabl_index));
+        memset(c->name_tabl_code, 0, sizeof(c->name_tabl_code));
+        c->luck = 0;
+        c->portrait_type = -1;
+        c->roster_row_available = 0;
+        c->direction = 0;
+        if (version >= 2) {
+            for (j = 0; j < 6; j++) c->name_tabl_index[j] = *p++;
+            for (j = 0; j < 6; j++) {
+                c->name_tabl_code[j] = (uint16_t)((uint16_t)p[0] << 8 | p[1]);
+                p += 2;
+            }
+            p = rd32(p, (uint32_t *)&c->luck);
+            p = rd32(p, (uint32_t *)&c->portrait_type);
+            p = rd32(p, (uint32_t *)&c->roster_row_available);
+            p = rd32(p, (uint32_t *)&c->direction);
+        }
     }
 
     /* Party slots */

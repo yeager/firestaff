@@ -1,5 +1,6 @@
 #include "nexus_v1_mechanics.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_scene_resources.h"
 #include "nexus_v1_movement.h"
 #include "nexus_v1_squares.h"
 #include "nexus_v1_creatures.h"
@@ -19,6 +20,8 @@
 #include "nexus_v1_encumbrance.h"
 #include "nexus_v1_throw.h"
 #include "nexus_v1_save.h"
+#include "nexus_v1_flat_grid_geometry.h"
+#include "nexus_v1_saturn_position.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -73,6 +76,53 @@ static int mechanics_action_owner_available(const Nexus_V1_Engine *engine)
 #define WATER_DRAIN_TICKS  60
 #define NEXUS_MAX_LEVEL    (NEXUS_MAX_LEVELS - 1)
 
+/* The captured clear movement path advances by 0x400 and uses a 0x9000
+ * collision probe scale. The host command supplies one input tick. */
+static int mechanics_saturn_travel(Nexus_MechanicsState *st,
+                                    Nexus_V1_Engine *engine, int command)
+{
+    Nexus_V1_GameState next;
+    const uint16_t retained[5] = {0xffffU, 0xffffU, 0xffffU, 0xffffU, 0xffffU};
+    uint32_t response;
+    uint16_t angle;
+    int32_t terrain, offset;
+    int64_t difference;
+    if (!st || !engine || !engine->game.saturn_live_pose_bound ||
+        !engine->current_level_dgn_data || engine->current_level_dgn_size <= 0 ||
+        engine->game.current_level != st->map_index ||
+        engine->game.party_x != st->party_x || engine->game.party_y != st->party_y ||
+        engine->game.party_dir != st->party_dir) return 0;
+    {
+        size_t dm_size;
+        if (!nexus_v1_engine_scene_dm(engine, &dm_size)) return 0;
+    }
+    if (!engine->saturn_motion_dm ||
+        !nexus_v1_grid_placement_height(engine->current_level_dgn_data,
+            (size_t)engine->current_level_dgn_size, engine->game.saturn_live_placement,
+            16, &terrain)) return 0;
+    difference = (int64_t)engine->game.saturn_live_height - terrain;
+    if (difference < INT32_MIN || difference > INT32_MAX) return 0;
+    offset = (int32_t)difference;
+    angle = engine->game.saturn_live_heading;
+    if (command == NEXUS_CMD_BACKWARD) angle = (uint16_t)(angle + 0x8000U);
+    else if (command == NEXUS_CMD_STRAFE_RIGHT) angle = (uint16_t)(angle - 0x4000U);
+    else if (command == NEXUS_CMD_STRAFE_LEFT) angle = (uint16_t)(angle + 0x4000U);
+    next = engine->game;
+    if (nexus_v1_game_advance_saturn_pose(&next, &engine->current_level,
+            engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
+            engine->saturn_motion_dm, (size_t)engine->saturn_motion_dm_size,
+            angle, 0x400, 0x400, 1, 0x9000, offset, retained, 0xffffU, &response) != 1)
+        return 0;
+    /* Crossing special squares requires their separate event owner. */
+    if ((next.party_x != st->party_x || next.party_y != st->party_y) &&
+        nexus_v1_level_get_square(&engine->current_level, next.party_x, next.party_y) !=
+            NEXUS_SQUARE_FLOOR) return 0;
+    engine->game = next;
+    st->party_x = next.party_x;
+    st->party_y = next.party_y;
+    return 1;
+}
+
 void nexus_mechanics_init(Nexus_MechanicsState *st,
                             int start_x, int start_y, int start_dir) {
     if (!st) return;
@@ -95,6 +145,7 @@ void nexus_mechanics_init(Nexus_MechanicsState *st,
     st->pending_level_change = -1;
     st->pending_teleport = 0;
     st->move_cooldown_ticks = 0;
+    st->saturn_turn_speed = 0x0a0000;
     st->total_ticks = 0;
     st->food_drain_timer = FOOD_DRAIN_TICKS;
     st->water_drain_timer = WATER_DRAIN_TICKS;
@@ -675,6 +726,19 @@ int nexus_mechanics_tick(Nexus_MechanicsState *st, Nexus_V1_Engine *engine) {
         cmd = NEXUS_CMD_NONE;
     }
 
+    /* A continuous pose invalidated by a level or direction change cannot
+     * fall back to the cardinal compatibility turn. Rendering and movement
+     * both require a newly bound source pose in this state. */
+    if (engine->source != NEXUS_SRC_NONE && engine->game.saturn_live_pose_required &&
+        !engine->game.saturn_live_pose_bound &&
+        (cmd == NEXUS_CMD_FORWARD || cmd == NEXUS_CMD_BACKWARD ||
+         cmd == NEXUS_CMD_TURN_LEFT || cmd == NEXUS_CMD_TURN_RIGHT ||
+         cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT))
+        cmd = NEXUS_CMD_NONE;
+
+    if (cmd != NEXUS_CMD_TURN_LEFT && cmd != NEXUS_CMD_TURN_RIGHT)
+        st->saturn_turn_speed = 0x0a0000;
+
     if (!saturn_actions && cmd == NEXUS_CMD_NONE) return 0;
     st->total_ticks++;
 
@@ -682,8 +746,28 @@ int nexus_mechanics_tick(Nexus_MechanicsState *st, Nexus_V1_Engine *engine) {
     if (cmd != 0) {
         if (cmd == NEXUS_CMD_TURN_LEFT || cmd == NEXUS_CMD_TURN_RIGHT) {
             int turn_right = (cmd == NEXUS_CMD_TURN_RIGHT) ? 1 : 0;
-            nexus_turn(&st->party_dir, turn_right);
-            needs_redraw = 1;
+            if (engine->source != NEXUS_SRC_NONE && engine->game.saturn_live_pose_bound) {
+                Nexus_V1_GameState next = engine->game;
+                Nexus_V1_SaturnTurnMotion motion = {
+                    {engine->game.saturn_live_heading, 0}, st->saturn_turn_speed
+                };
+                int direction;
+                if (!motion.speed_accumulator) motion.speed_accumulator = 0x0a0000;
+                if (nexus_v1_saturn_turn_input(&motion, turn_right, 0x3000, 1, 1) != 1)
+                    return needs_redraw;
+                direction = ((uint16_t)(0x8000U - motion.turn.angle + 0x2000U)) >> 14;
+                nexus_v1_game_sync_pose(&next, st->map_index, st->party_x, st->party_y, direction);
+                if (nexus_v1_game_bind_saturn_pose(&next, engine->game.saturn_live_placement,
+                        16, engine->game.saturn_live_height, motion.turn.angle)) {
+                    engine->game = next;
+                    st->party_dir = direction;
+                    st->saturn_turn_speed = motion.speed_accumulator;
+                    needs_redraw = 1;
+                }
+            } else {
+                nexus_turn(&st->party_dir, turn_right);
+                needs_redraw = 1;
+            }
         } else if (cmd == NEXUS_CMD_USE_ITEM) {
             /* Use the selected inventory item on the party leader.
              * Source: DM1 COMMAND.C item-use dispatch; CLIKMENU.C action menu. */
@@ -908,6 +992,10 @@ int nexus_mechanics_tick(Nexus_MechanicsState *st, Nexus_V1_Engine *engine) {
                                     NULL, st->party_x, st->party_y, st->party_dir);
                 needs_redraw = 1;
             }
+        } else if (engine->source != NEXUS_SRC_NONE && engine->game.saturn_live_pose_required &&
+                   (cmd == NEXUS_CMD_FORWARD || cmd == NEXUS_CMD_BACKWARD ||
+                    cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT)) {
+            needs_redraw |= mechanics_saturn_travel(st, engine, cmd);
         } else if (cmd == NEXUS_CMD_FORWARD || cmd == NEXUS_CMD_BACKWARD ||
                    cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT) {
             /* Step movement */

@@ -1,10 +1,12 @@
 #include "nexus_v1_world.h"
 #include "nexus_v1_squares.h"
 #include "nexus_v1_game.h"
+#include "nexus_v1_saturn_position.h"
 #include <string.h>
 #include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <limits.h>
 
 /* ── Save result codes (matches nexus_v1_save.h) ─────────────────────── */
 typedef enum {
@@ -49,6 +51,16 @@ uint64_t nexus_v1_world_hash(Nexus_V1_World *world) {
     h = fnv64(h, (uint64_t)world->party_y);
     h = fnv64(h, (uint64_t)world->party_dir);
     h = fnv64(h, (uint64_t)world->party_foot_step);
+    if (world->saturn_pose_bound) {
+        h = fnv64(h, UINT64_C(0x53415455524e));
+        for (i = 0; i < 16; ++i) h = fnv64(h, world->saturn_placement[i]);
+        h = fnv64(h, (uint32_t)world->saturn_height);
+        h = fnv64(h, world->saturn_heading);
+        if (world->saturn_turn_speed) {
+            h = fnv64(h, UINT64_C(0x5455524e53504545));
+            h = fnv64(h, (uint32_t)world->saturn_turn_speed);
+        }
+    }
 
     h = fnv64(h, NEXUS_HASH_SEED_OBJECT);
     h = fnv64(h, (uint64_t)world->object_count);
@@ -139,6 +151,8 @@ void nexus_v1_world_reset(Nexus_V1_World *world) {
     world->timer_count  = 0;
     world->world_tick   = 0;
     world->transition_pending = 0;
+    world->saturn_pose_bound = 0;
+    world->saturn_turn_speed = 0;
     world->state_hash = FNV64_OFFSET;
 }
 
@@ -149,10 +163,57 @@ void nexus_v1_world_reset(Nexus_V1_World *world) {
 void nexus_v1_party_place(Nexus_V1_World *world,
                            int level, int x, int y, int dir) {
     if (!world) return;
+    if (level != world->party_level || x != world->party_x || y != world->party_y ||
+        (dir >= 0 && dir != world->party_dir)) {
+        world->saturn_pose_bound = 0;
+        world->saturn_turn_speed = 0;
+    }
     world->party_level = level;
     world->party_x     = x;
     world->party_y     = y;
     if (dir >= 0) world->party_dir = dir;
+}
+
+static int world_saturn_pose_normalize(const Nexus_V1_World *world,
+    const uint8_t *placement, size_t size, uint16_t heading, uint8_t normalized[16])
+{
+    unsigned direction = ((uint16_t)(0x8000U - heading + 0x2000U)) >> 14;
+    if (!world || !placement || size < 16 ||
+        world->party_level < NEXUS_V1_FIRST_PLAYABLE_LEVEL ||
+        world->party_level >= NEXUS_MAX_LEVELS || world->party_x < 0 ||
+        world->party_x >= NEXUS_MAX_MAP_SIZE || world->party_y < 0 ||
+        world->party_y >= NEXUS_MAX_MAP_SIZE || world->party_dir != (int)direction ||
+        (((unsigned)placement[0] << 8) | placement[1]) != (unsigned)world->party_x ||
+        (((unsigned)placement[2] << 8) | placement[3]) != (unsigned)world->party_y ||
+        nexus_v1_saturn_normalize_placement(placement, size, NEXUS_MAX_MAP_SIZE,
+            NEXUS_MAX_MAP_SIZE, normalized, 16) != 0) return 0;
+    return 1;
+}
+
+int nexus_v1_world_bind_saturn_pose(Nexus_V1_World *world,
+    const uint8_t *placement, size_t size, int32_t height, uint16_t heading)
+{
+    uint8_t normalized[16];
+    if (!world_saturn_pose_normalize(world, placement, size, heading, normalized))
+        return 0;
+    memcpy(world->saturn_placement, normalized, sizeof(normalized));
+    world->saturn_height = height;
+    world->saturn_heading = heading;
+    world->saturn_pose_bound = 1;
+    world->saturn_turn_speed = 0;
+    return 1;
+}
+
+int nexus_v1_world_bind_game_saturn_pose(Nexus_V1_World *world,
+    const Nexus_V1_GameState *game)
+{
+    if (!world || !game || !game->saturn_live_pose_bound ||
+        game->saturn_live_level != game->current_level ||
+        game->saturn_live_direction != game->party_dir ||
+        world->party_level != game->current_level || world->party_x != game->party_x ||
+        world->party_y != game->party_y || world->party_dir != game->party_dir) return 0;
+    return nexus_v1_world_bind_saturn_pose(world, game->saturn_live_placement, 16,
+        game->saturn_live_height, game->saturn_live_heading);
 }
 
 /* ------------------------------------------------------------------ */
@@ -165,15 +226,26 @@ void nexus_v1_party_place(Nexus_V1_World *world,
 static int next_object_id = 1;
 
 int nexus_v1_object_place(Nexus_V1_World *world, const Nexus_V1_Object *obj) {
+    int i, candidate;
     if (!world || !obj) return -1;
     if (world->object_count >= NEXUS_MAX_OBJECTS) return -1;
+
+    /* A restored world may contain IDs from a previous process. Avoid both
+     * collisions and signed overflow when the counter wraps. */
+    for (;;) {
+        if (next_object_id >= INT_MAX) next_object_id = 1;
+        candidate = next_object_id++;
+        for (i = 0; i < world->object_count; i++)
+            if (world->objects[i].id == candidate) break;
+        if (i == world->object_count) break;
+    }
 
     Nexus_V1_Object *dst = &world->objects[world->object_count++];
     *dst = *obj;
     /* Deriving the id from object_count collides with a surviving object's
      * id after nexus_v1_object_remove() swaps the last slot down. Use a
      * monotonically increasing counter instead, matching next_timer_id. */
-    dst->id = next_object_id++;
+    dst->id = candidate;
     return dst->id;
 }
 
@@ -285,12 +357,20 @@ static int next_timer_id = 1;
 int nexus_v1_timer_add(Nexus_V1_World *world, Nexus_TimerKind kind,
                         int level, int ticks, int interval,
                         void *userdata) {
-    int i;
+    int i, j, candidate;
     if (!world) return -1;
     for (i = 0; i < NEXUS_MAX_TIMERS; i++) {
         if (!(world->timers[i].flags & NEXUS_TIMER_F_ACTIVE)) {
             Nexus_V1_Timer *t = &world->timers[i];
-            t->id              = next_timer_id++;
+            for (;;) {
+                if (next_timer_id >= INT_MAX) next_timer_id = 1;
+                candidate = next_timer_id++;
+                for (j = 0; j < NEXUS_MAX_TIMERS; ++j)
+                    if ((world->timers[j].flags & NEXUS_TIMER_F_ACTIVE) &&
+                        world->timers[j].id == candidate) break;
+                if (j == NEXUS_MAX_TIMERS) break;
+            }
+            t->id              = candidate;
             t->kind            = kind;
             t->level           = level;
             t->remaining_ticks = ticks;
@@ -498,14 +578,33 @@ static int rd_has_bytes(const uint8_t *p, const uint8_t *end, size_t n) {
     return p <= end && (size_t)(end - p) >= n;
 }
 
+/* The movement route starts at 0x0a0000 and adds 0x3000 per turn
+ * until the source speed calculation saturates. */
+static int world_saturn_turn_speed_valid(int32_t speed)
+{
+    return speed == 0 || (speed >= 0x0a0000 && speed <= 0x112000 &&
+        (speed - 0x0a0000) % 0x3000 == 0);
+}
+
 size_t nexus_v1_world_serialize_size(const Nexus_V1_World *world) {
+    uint8_t normalized[16];
+    if (!world || world->object_count < 0 ||
+        world->object_count > NEXUS_MAX_OBJECTS || world->event_count < 0 ||
+        world->event_count > NEXUS_MAX_EVENTS ||
+        !world_saturn_turn_speed_valid(world->saturn_turn_speed) ||
+        (world->saturn_turn_speed && !world->saturn_pose_bound) ||
+        (world->saturn_pose_bound &&
+         (!world_saturn_pose_normalize(world, world->saturn_placement, 16,
+              world->saturn_heading, normalized) ||
+          memcmp(normalized, world->saturn_placement, 16))))
+        return 0;
     /* Fixed header: magic(4)+ver(2)+pad(2)+all scalars.
      * The header includes object_count; the object section that follows
      * does NOT carry its own count prefix — the count is read once from
      * the header by both serialize and deserialize. */
     size_t n = 4 + 2 + 2 + 4*6;
     /* Objects — no separate count prefix here. */
-    n += world->object_count * (1+1+4+4+4+4+4+4);
+    n += world->object_count * (4+1+1+4+4+4+4+4+4);
     /* Events — prefixed with event_count (4 bytes). */
     n += 4 + world->event_count * (4+4+4+4+4+4+4+4);
     /* Active timers — prefixed with active_timer_count (4 bytes). */
@@ -516,7 +615,7 @@ size_t nexus_v1_world_serialize_size(const Nexus_V1_World *world) {
         n += 4 + tc * (4+4+4+4+4+4);
     }
     /* world_tick + transition + hash */
-    n += 8 + 4 + 4 + 4 + 4 + 8;
+    n += 8 + 4 + 4 + 4 + 4 + 8 + 28 + 4;
     return n;
 }
 
@@ -525,7 +624,7 @@ size_t nexus_v1_world_serialize(const Nexus_V1_World *world,
                                  void *buf, size_t bufsize) {
     uint8_t *p = (uint8_t *)buf;
     size_t needed = nexus_v1_world_serialize_size(world);
-    if (!world || !buf || bufsize < needed) return 0;
+    if (!world || !buf || !needed || bufsize < needed) return 0;
 
     p = wr32(p, NEXUS_WORLD_SAVE_MAGIC);
     p = wr16(p, NEXUS_WORLD_SAVE_VERSION);
@@ -541,6 +640,7 @@ size_t nexus_v1_world_serialize(const Nexus_V1_World *world,
         int i;
         for (i = 0; i < world->object_count; i++) {
             const Nexus_V1_Object *o = &world->objects[i];
+            p = wr32(p, (uint32_t)o->id);
             p = wr8(p, o->type);
             p = wr8(p, o->state);
             p = wr32(p, (uint32_t)o->x);
@@ -588,6 +688,18 @@ size_t nexus_v1_world_serialize(const Nexus_V1_World *world,
     p = wr32(p, (uint32_t)world->transition_x);
     p = wr32(p, (uint32_t)world->transition_y);
     p = wr64(p, world->state_hash);
+    p = wr32(p, world->saturn_pose_bound ? 1U : 0U);
+    if (world->saturn_pose_bound) {
+        memcpy(p, world->saturn_placement, 16);
+        p += 16;
+        p = wr32(p, (uint32_t)world->saturn_height);
+        p = wr16(p, world->saturn_heading);
+        p = wr16(p, 0);
+    } else {
+        memset(p, 0, 24);
+        p += 24;
+    }
+    p = wr32(p, (uint32_t)world->saturn_turn_speed);
     return (size_t)(p - (uint8_t *)buf);
 }
 
@@ -605,7 +717,10 @@ int nexus_v1_world_deserialize(Nexus_V1_World *world,
     p = rd32(p, &magic);
     if (magic != NEXUS_WORLD_SAVE_MAGIC) return NEXUS_SAVE_ERR_MAGIC;
     p = rd16(p, &version);
-    if (version != NEXUS_WORLD_SAVE_VERSION) return NEXUS_SAVE_ERR_VERSION;
+    /* Version 1 omitted object IDs. Linked objects cannot be restored safely
+     * from that representation. Empty version 1 worlds remain readable. */
+    if (version != 1 && version != 2 && version != 3 && version != NEXUS_WORLD_SAVE_VERSION)
+        return NEXUS_SAVE_ERR_VERSION;
     p = rd16(p, &pad16);
 
 #define REQUIRE_WORLD_BYTES(n) do { \
@@ -621,11 +736,21 @@ int nexus_v1_world_deserialize(Nexus_V1_World *world,
     p = rd32(p, &v32); world->object_count = (int)v32;
     if (world->object_count < 0 || world->object_count > NEXUS_MAX_OBJECTS)
         return NEXUS_SAVE_ERR_SIZE;
+    if (version == 1 && world->object_count != 0) return NEXUS_SAVE_ERR_VERSION;
     {
         int i;
         for (i = 0; i < world->object_count; i++) {
             Nexus_V1_Object *o = &world->objects[i];
-            REQUIRE_WORLD_BYTES(1+1+4+4+4+4+4+4);
+            REQUIRE_WORLD_BYTES(4+1+1+4+4+4+4+4+4);
+            p = rd32(p, &v32);
+            if (v32 == 0 || v32 >= INT_MAX) return NEXUS_SAVE_ERR_SIZE;
+            o->id = (int)v32;
+            {
+                int j;
+                for (j = 0; j < i; j++)
+                    if (world->objects[j].id == o->id)
+                        return NEXUS_SAVE_ERR_SIZE;
+            }
             p = rd8(p, &o->type);
             p = rd8(p, &o->state);
             p = rd32(p, &v32); o->x         = (int)v32;
@@ -675,13 +800,6 @@ int nexus_v1_world_deserialize(Nexus_V1_World *world,
         }
         /* Clear remainder slots */
         for (; i < NEXUS_MAX_TIMERS; i++) world->timers[i].flags &= ~NEXUS_TIMER_F_ACTIVE;
-        {
-            int max_id = 0, j;
-            for (j = 0; j < tc; j++) {
-                if (world->timers[j].id > max_id) max_id = world->timers[j].id;
-            }
-            if (max_id >= next_timer_id) next_timer_id = max_id + 1;
-        }
     }
     REQUIRE_WORLD_BYTES(8+4+4+4+4+8);
     p = rd64(p, &world->world_tick);
@@ -690,6 +808,46 @@ int nexus_v1_world_deserialize(Nexus_V1_World *world,
     p = rd32(p, &v32); world->transition_x = (int)v32;
     p = rd32(p, &v32); world->transition_y = (int)v32;
     p = rd64(p, &world->state_hash);
+    world->saturn_pose_bound = 0;
+    world->saturn_turn_speed = 0;
+    if (version >= 3) {
+        uint32_t bound, height;
+        uint16_t heading, reserved;
+        uint8_t placement[16];
+        REQUIRE_WORLD_BYTES(28);
+        p = rd32(p, &bound);
+        memcpy(placement, p, 16);
+        p += 16;
+        p = rd32(p, &height);
+        p = rd16(p, &heading);
+        p = rd16(p, &reserved);
+        if (bound > 1 || reserved ||
+            (bound && !nexus_v1_world_bind_saturn_pose(world, placement, 16,
+                height <= INT32_MAX ? (int32_t)height :
+                    (int32_t)((int64_t)height - INT64_C(4294967296)), heading)))
+            return NEXUS_SAVE_ERR_SIZE;
+        if (bound && memcmp(placement, world->saturn_placement, 16))
+            return NEXUS_SAVE_ERR_SIZE;
+    }
+    if (version >= 4) {
+        REQUIRE_WORLD_BYTES(4);
+        p = rd32(p, &v32);
+        if (v32 > INT32_MAX || !world_saturn_turn_speed_valid((int32_t)v32) ||
+            (v32 && !world->saturn_pose_bound)) return NEXUS_SAVE_ERR_SIZE;
+        world->saturn_turn_speed = (int32_t)v32;
+    }
+    {
+        int i;
+        for (i = 0; i < world->object_count; i++)
+            if (world->objects[i].id < INT_MAX &&
+                world->objects[i].id >= next_object_id)
+                next_object_id = world->objects[i].id + 1;
+        for (i = 0; i < NEXUS_MAX_TIMERS; i++)
+            if ((world->timers[i].flags & NEXUS_TIMER_F_ACTIVE) &&
+                world->timers[i].id < INT_MAX &&
+                world->timers[i].id >= next_timer_id)
+                next_timer_id = world->timers[i].id + 1;
+    }
 #undef REQUIRE_WORLD_BYTES
     return NEXUS_SAVE_OK;
 }

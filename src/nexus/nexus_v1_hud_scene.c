@@ -4,6 +4,36 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct {
+    Nexus_V1_Vdp2YmirNbg0RowState nbg0[NEXUS_FB_H], nbg1[NEXUS_FB_H];
+    Nexus_V1_Vdp2Nbg2LineState nbg2[NEXUS_FB_H];
+} HudScanlines;
+
+struct Nexus_V1_HudSceneWorkspace {
+    Nexus_V1_StabgNbg2Panels panels;
+    Nexus_V1_SceneVdp1WordSurface display;
+    Nexus_V1_Vdp2SceneFrame frame;
+    HudScanlines lines;
+    Nexus_V1_Vdp2GameplayWorkspace *vdp2;
+    uint8_t vram[0x80000U], cram[4096U];
+};
+
+Nexus_V1_HudSceneWorkspace *nexus_v1_hud_scene_workspace_create(void)
+{
+    Nexus_V1_HudSceneWorkspace *workspace = malloc(sizeof(*workspace));
+    if (!workspace) return NULL;
+    workspace->vdp2 = nexus_v1_vdp2_gameplay_workspace_create();
+    if (!workspace->vdp2) { free(workspace); return NULL; }
+    return workspace;
+}
+
+void nexus_v1_hud_scene_workspace_destroy(Nexus_V1_HudSceneWorkspace *workspace)
+{
+    if (!workspace) return;
+    nexus_v1_vdp2_gameplay_workspace_destroy(workspace->vdp2);
+    free(workspace);
+}
+
 static unsigned register_word(const uint8_t *p)
 {
     return ((unsigned)p[0] << 8U) | p[1];
@@ -63,12 +93,14 @@ static int draw_marker(Nexus_V1_SceneVdp1WordSurface *display,
 int nexus_v1_hud_scene_draw_marker(Nexus_V1_SceneVdp1WordSurface *display,
     const Nexus_V1_HudSceneInput *input, Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
 {
-    Nexus_V1_StabgNbg2Panels *panels = malloc(sizeof(*panels));
-    uint8_t *vram = malloc(0x80000U), *cram = malloc(4096U);
-    int ok = display && receipt && panels && vram && cram &&
-        prepare_hud(input, panels, vram, cram) &&
-        draw_marker(display, input, cram, receipt);
-    free(cram); free(vram); free(panels);
+    Nexus_V1_HudSceneWorkspace *ws;
+    int owned, ok;
+    if (!display || !input || !receipt) return 0;
+    owned = input->workspace == NULL;
+    ws = owned ? nexus_v1_hud_scene_workspace_create() : input->workspace;
+    ok = ws && prepare_hud(input, &ws->panels, ws->vram, ws->cram) &&
+        draw_marker(display, input, ws->cram, receipt);
+    if (owned) nexus_v1_hud_scene_workspace_destroy(ws);
     return ok;
 }
 
@@ -76,57 +108,50 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt,
     const Nexus_V1_Vdp1YmirCaptureReceipt *drawn_marker)
 {
-    struct Scanlines {
-        Nexus_V1_Vdp2YmirNbg0RowState nbg0[NEXUS_FB_H], nbg1[NEXUS_FB_H];
-        Nexus_V1_Vdp2Nbg2LineState nbg2[NEXUS_FB_H];
-    } *lines = NULL;
-    Nexus_V1_StabgNbg2Panels *panels = NULL;
-    Nexus_V1_SceneVdp1WordSurface *display = NULL;
-    Nexus_V1_Vdp2SceneFrame *frame = NULL;
-    uint8_t *vram = NULL, *cram = NULL;
+    Nexus_V1_HudSceneWorkspace *ws;
     Nexus_V1_Vdp2SceneInput scene;
     Nexus_V1_HudSceneReceipt result;
-    int ok = 0;
+    int owned, ok = 0;
     if (!output || !input || !input->scene || !input->scene->display || !receipt ||
         (drawn_marker && !drawn_marker->valid)) return 0;
-    panels = malloc(sizeof(*panels)); display = malloc(sizeof(*display));
-    frame = malloc(sizeof(*frame)); vram = malloc(0x80000U); cram = malloc(4096U);
-    if (!panels || !display || !frame || !vram || !cram ||
-        !prepare_hud(input, panels, vram, cram)) goto done;
-    *display = *input->scene->display;
+    owned = input->workspace == NULL;
+    ws = owned ? nexus_v1_hud_scene_workspace_create() : input->workspace;
+    if (!ws || !prepare_hud(input, &ws->panels, ws->vram, ws->cram)) goto done;
+    ws->display = *input->scene->display;
     memset(&result, 0, sizeof(result));
     if (drawn_marker) result.marker = *drawn_marker;
-    else if (!draw_marker(display, input, cram, &result.marker)) goto done;
+    else if (!draw_marker(&ws->display, input, ws->cram, &result.marker)) goto done;
     scene = *input->scene;
-    scene.display = display; scene.vram = vram; scene.cram = cram;
+    scene.display = &ws->display; scene.vram = ws->vram; scene.cram = ws->cram;
     if (input->line_registers || input->line_register_stride ||
         input->line_register_count || input->line_registers_verified) {
         if (!input->line_registers_verified || input->nbg0_rows || input->nbg0_row_count ||
             input->nbg0_rows_verified || input->nbg1_rows || input->nbg1_row_count ||
             input->nbg2_lines || input->nbg2_line_count) goto done;
-        lines = malloc(sizeof(*lines));
-        if (!lines || !nexus_v1_vdp2_scene_build_gameplay_scanlines(
-                lines->nbg0, lines->nbg1, lines->nbg2, NEXUS_FB_H,
+        if (!nexus_v1_vdp2_scene_build_gameplay_scanlines(
+                ws->lines.nbg0, ws->lines.nbg1, ws->lines.nbg2, NEXUS_FB_H,
                 scene.registers, scene.registers_size, input->line_registers,
                 input->line_register_stride, input->line_register_count) ||
-            !nexus_v1_vdp2_scene_compose_gameplay_scanlines(frame, &scene,
-                lines->nbg0, NEXUS_FB_H, lines->nbg1, NEXUS_FB_H,
-                lines->nbg2, NEXUS_FB_H, 1, &result.composition)) goto done;
+            !nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene,
+                ws->lines.nbg0, NEXUS_FB_H, ws->lines.nbg1, NEXUS_FB_H,
+                ws->lines.nbg2, NEXUS_FB_H, 1, ws->vdp2, &result.composition)) goto done;
     } else if (input->nbg1_rows || input->nbg1_row_count || input->nbg2_lines || input->nbg2_line_count) {
-        if (!nexus_v1_vdp2_scene_compose_gameplay_scanlines(frame, &scene,
+        if (!nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene,
                 input->nbg0_rows, input->nbg0_row_count, input->nbg1_rows,
                 input->nbg1_row_count, input->nbg2_lines, input->nbg2_line_count,
-                input->nbg0_rows_verified, &result.composition)) goto done;
+                input->nbg0_rows_verified, ws->vdp2, &result.composition)) goto done;
     } else if (input->nbg0_rows || input->nbg0_row_count || input->nbg0_rows_verified) {
-        if (!nexus_v1_vdp2_scene_compose_gameplay_rows(frame, &scene, input->nbg0_rows,
-                input->nbg0_row_count, input->nbg0_rows_verified, &result.composition))
+        if (!nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene, input->nbg0_rows,
+                input->nbg0_row_count, NULL, 0, NULL, 0, input->nbg0_rows_verified,
+                ws->vdp2, &result.composition))
             goto done;
-    } else if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &scene, &result.composition))
+    } else if (!nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene,
+            NULL, 0, NULL, 0, NULL, 0, 0, ws->vdp2, &result.composition))
         goto done;
-    *output = *frame; *receipt = result;
+    *output = ws->frame; *receipt = result;
     ok = 1;
 done:
-    free(lines); free(cram); free(vram); free(frame); free(display); free(panels);
+    if (owned) nexus_v1_hud_scene_workspace_destroy(ws);
     return ok;
 }
 

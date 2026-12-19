@@ -157,20 +157,22 @@ int nexus_v1_champion_cycle_leader_previous(Nexus_V1_ChampionPool *pool);
  * Serializes the champion pool (up to 24 storage slots + party + leader state)
  * into a flat binary buffer. Unpacked from buffer on load.
  *
- * Layout (little-endian):
- *   magic(4) + version(2) + champion_count(4) + party_count(4)
+ * Layout (big-endian):
+ *   magic(4) + version(4) + champion_count(4) + party_count(4)
  *   + leader_index(4) + leader_index_24(4)
  *   + [champion_count × champion blob]
  *   + [4 × party slot (4 bytes each)]
  *
- * Champion blob: name_ascii(32) + name_jp(64) + 26 int fields(26×4)
+ * Version 2 champion blob: name_ascii(32) + name_jp(64) + 26 int fields(26×4)
  *                 + inventory(30) + slots(NEXUS_SLOT_COUNT×4)
+ *                 + PLRD name indices(6) + TABL codes(6×2)
+ *                 + luck, portrait type, row availability and direction(4×4).
  *
  * Source-lock: ReDMCSB LOADSAVE.C F0433/F0434 (DM1 save/load structure),
  *              CHAMPION.C F0309 (champion save format). */
 
 #define NEXUS_CHAMPION_POOL_SAVE_MAGIC  0x4348504EU  /* 'CHPN' */
-#define NEXUS_CHAMPION_POOL_SAVE_VERSION 1
+#define NEXUS_CHAMPION_POOL_SAVE_VERSION 2
 
 /* Returns minimum buffer size needed for serialization. */
 size_t nexus_v1_champion_pool_serialize_size(const Nexus_V1_ChampionPool *pool);
