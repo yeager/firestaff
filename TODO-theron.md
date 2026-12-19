@@ -4037,3 +4037,23 @@ interactive saving and reloading.
 The selected scene outline returns to $494B/$4951. Continue the following
 mapper change and sprite call through their source-owned descriptor path,
 then establish the native dungeon input and game-driven save and reload.
+
+## Continue selected sprite and command returns
+
+Complete the selected sprite's post-clip return to the C7 caller and continue
+from that caller. The command tile lookup returns to $C242, whose continuation
+still needs source-backed execution. Verify the complete path with live native
+controls and a game-driven save and reload.
+
+The command continuation now reaches $C258 or the $C332/$C446 branches.
+Continue their source-owned callees and verify a live dungeon movement.
+The selected row setup stops at $48A8/$48AE pending its callee.
+
+Continue the selected $C7EA/$C7F8 caller after its sprite return. The row
+setup reaches the mapped $B920/$B9A3 callee. Both paths still need a native
+runtime handoff and a playable dungeon verification.
+
+Continue the bitmap body after $B927/$B9AA for the row and selected C7
+frames. Continue the selected ground mapper at $48A8/$48AE and the command
+after $C29B/$C44F/$C45F/$C14E.
+Strict native replays still stop before live dungeon movement.

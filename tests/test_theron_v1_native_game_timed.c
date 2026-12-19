@@ -1,3 +1,4 @@
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_system_irq1_dispatch.h"
 #include "theron_v1_scene_a097.h"
 #include "theron_v1_native_bm_coordinator.h"
@@ -807,6 +808,7 @@ int main(int argc,char **argv)
     project(&host->bus,t2,n2,jp,iso,0x68,helper.map3_pc,sizeof helper.map3,2);
     project(&host->bus,t2,n2,jp,iso,0x68,helper.type_pc,sizeof helper.type,2);
     project(&host->bus,t2,n2,jp,iso,0x68,helper.product_pc,sizeof helper.product,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,jp?0x5372u:0x5374u,31,2);
     compares=0; bool draw_call=false,trampoline=false,helper_call=false;
     for(unsigned i=0;i<20000;i++) {
         uint16_t vector=0;
@@ -943,6 +945,298 @@ int main(int argc,char **argv)
             uint8_t value;
             assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(0x2300u-i),&value));
             assert(value==i+1u);
+        }
+    }
+    /* Controlled entry at the original command's tile JSR. The gate
+     * and lookup run through the timed dispatcher, not a direct helper.
+     * The out-of-bounds case skips lookup; the in-bounds case exercises
+     * the nested mapper and the distinct $C241 return frame. */
+    {
+        host->bus.mpr[2]=0x68;
+        host->bus.mpr[3]=0x68;
+        host->bus.mpr[6]=0x6e;
+        project(&host->bus,t2,n2,jp,iso,0x68,0x4000,8192,2);
+        project(&host->bus,t2,n2,jp,iso,0x74,0x6000,8192,3);
+        project(&host->bus,t2,n2,jp,iso,0x75,0x6000,8192,3);
+        project(&host->bus,t2,n2,jp,iso,0x82,0x8000,8192,4);
+        project(&host->bus,t2,n2,jp,iso,0x6e,0xc23f,59,6);
+        project(&host->bus,t2,n2,jp,iso,0x6e,0xc27a,3,6);
+        project(&host->bus,t2,n2,jp,iso,0x6e,0xc27d,33,6);
+        project(&host->bus,t2,n2,jp,iso,0x6e,0xc44c,3,6);
+        project(&host->bus,t2,n2,jp,iso,0x6e,0xc48b,3,6);
+        project(&host->bus,t2,n2,jp,iso,0x6e,0xc446,6,6);
+        for (unsigned scenario=0;scenario<19;scenario++) {
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000u,0));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x20b4u,0x10));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x20b5u,0));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x20b9u,0));
+            for (unsigned j=0;j<256;j++)
+                assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2200u+j),0));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x202du,0x40));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x202eu,0x40));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x202cu,0x68));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x202au,0x00));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x202bu,0x22));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x2033u,0x00));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x2220u,0x00));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x2221u,0x00));
+            host->cpu=(TheronV1ColdCpu){.pc=0xc23f,.sp=0xe0,.p=4,
+                .x=scenario==0 ? 0xff : 0x10,.y=0};
+            assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&samples,host->cpu.p));
+            game.direction_enabled=true;
+            game.direction_source.jp=jp;
+            game.scene_chain_enabled=true;
+            game.scene_gate=tile_gate;
+            game.scene_lookup=lookup;
+            game.scene_reference=reference;
+            game.scene_tile_helper=helper;
+            game.scene_reference_enabled=true;
+            uint16_t vector=0;
+            bool lookup_seen=false,finished=false,builder_seen=false;
+            uint64_t classification_start=0,type_start=0,post_type_start=0;
+            uint64_t next_start=0;
+            uint8_t expected_attr=0;
+            uint8_t expected_type=0;
+            bool type_seen=false;
+            for (unsigned i=0;i<1000;i++) {
+                TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+                    &game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                if (r==THERON_NATIVE_GAME_TIMED_FRAME) {
+                    assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                } else if (scenario==2 && game.scene_phase==64) {
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,
+                        (uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u)),0));
+                    assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                        10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                    finished=true; break;
+                } else {
+                    if (r!=THERON_NATIVE_GAME_TIMED_STEP) {
+                        uint8_t lo=0,hi=0;
+                        bool l=theron_v1_scene_cold_bus_read(&host->bus,0x2014,&lo);
+                        bool h=theron_v1_scene_cold_bus_read(&host->bus,0x2015,&hi);
+                        fprintf(stderr,"command tile scenario=%u pc=%04x phase=%u result=%d sp=%02x p=%02x y=%02x ptr=%d:%02x %d:%02x mpr3=%02x\n",
+                            scenario,host->cpu.pc,game.scene_phase,r,host->cpu.sp,host->cpu.p,host->cpu.y,l,lo,h,hi,host->bus.mpr[3]);
+                    }
+                    assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+                }
+                if (game.scene_phase==65) lookup_seen=true;
+                if (host->cpu.pc==0xc242 && game.scene_phase==66) {
+                    assert(host->cpu.sp==0xe0);
+                    assert(lookup_seen==(scenario!=0));
+                    if (scenario==5) {
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,0xc242,0xea));
+                        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                            10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,0xc242,0xaa));
+                        finished=true; break;
+                    }
+                    classification_start=timed->audio->line->master.elapsed_master;
+                    /* Inject the three possible classifications at the
+                     * actual gate return, keeping the live return frame. */
+                    host->cpu.a=scenario==3 ? 0xa0 :
+                        (scenario==4 || scenario>=6) ? 0xa8 : 0;
+                }
+                if (scenario==6 && game.scene_phase==67 &&
+                    host->cpu.pc==(jp?0x502fu:0x5034u)) {
+                    uint16_t pc=host->cpu.pc;
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,pc,0xea));
+                    assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                        10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,pc,0x44));
+                    finished=true; break;
+                }
+                if (scenario==7 && game.scene_phase==36 &&
+                    host->cpu.pc==reference.entry_pc) {
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,
+                        (uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+3u)),0));
+                    assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                        10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                    finished=true; break;
+                }
+                if (host->cpu.pc==0xc258 && game.scene_phase==67) {
+                    assert((scenario==4 || scenario>=6) && host->cpu.sp==0xe0);
+                    assert(timed->audio->line->master.elapsed_master-classification_start==26u*3u);
+                }
+                if (game.scene_phase==42 && host->cpu.pc==helper.builder_pc) {
+                    builder_seen=true;
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,0x201a,0));
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,0x201b,0));
+                    if (scenario==8) {
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,host->cpu.pc,0xea));
+                        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                            10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,host->cpu.pc,0x20));
+                        finished=true; break;
+                    }
+                }
+                if (scenario==9 && game.scene_phase==42 &&
+                    host->cpu.pc==helper.builder_pc+54u) {
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,
+                        (uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u)),0));
+                    assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                        10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                    finished=true; break;
+                }
+                if (game.scene_phase==68 && host->cpu.pc==0xc25bu)
+                    type_start=timed->audio->line->master.elapsed_master;
+                if (game.scene_phase==68 && host->cpu.pc==(jp?0x5391u:0x5393u)) {
+                    uint8_t lo,hi,v;
+                    type_seen=true;
+                    assert(theron_v1_scene_cold_bus_read(&host->bus,0x203a,&lo));
+                    assert(theron_v1_scene_cold_bus_read(&host->bus,0x203b,&hi));
+                    if (!theron_v1_scene_cold_bus_read(&host->bus,
+                        (uint16_t)((lo|((unsigned)hi<<8))+3u),&v)) {
+                        fprintf(stderr,"type ptr=%02x%02x mpr3=%02x mpr4=%02x sp=%02x\n",
+                            hi,lo,host->bus.mpr[3],host->bus.mpr[4],host->cpu.sp);
+                        abort();
+                    }
+                    expected_type=(uint8_t)((v>>5)&3u);
+                    if (scenario==10) {
+                        uint16_t pc=host->cpu.pc;
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,pc,0xea));
+                        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                            10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,pc,0xa0));
+                        finished=true; break;
+                    }
+                    if (scenario==11) {
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,
+                            (uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u)),0));
+                        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                            10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                        finished=true; break;
+                    }
+                }
+                if (game.scene_phase==69 && host->cpu.pc==0xc260u) {
+                    assert(type_seen && host->cpu.a==expected_type && host->cpu.y==3);
+                    assert(timed->audio->line->master.elapsed_master-type_start==39u*3u);
+                    post_type_start=timed->audio->line->master.elapsed_master;
+                    if (scenario==16) {
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,0xc260,0xea));
+                        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                            10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,0xc260,0xc9));
+                        finished=true; break;
+                    }
+                    /* Controlled type, mode and mask exercise every source branch. */
+                    host->cpu.a=scenario==12 || scenario==13 || scenario==14 ? 1 :
+                        scenario==15 ? 2 : 0;
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,0x20ad,
+                        scenario==12 ? 0 : 4));
+                    assert(theron_v1_scene_cold_bus_write(&host->bus,0x20b3,
+                        scenario==13 ? 0 : scenario==14 ? 1 : scenario==15 ? 2 : 3));
+                }
+                if (game.scene_phase==70 &&
+                    (host->cpu.pc==0xc446u || host->cpu.pc==0xc27au)) {
+                    next_start=timed->audio->line->master.elapsed_master;
+                    if (scenario==3)
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20ad,0));
+                    if (scenario!=3) {
+                        unsigned cycles=scenario==12 ? 16u : scenario==13 ? 32u :
+                            scenario==14 ? 30u : scenario==15 ? 22u : 16u;
+                        assert(timed->audio->line->master.elapsed_master-post_type_start==cycles*3u);
+                    }
+                }
+                if (game.scene_phase==70 && host->cpu.pc==(jp?0x53a4u:0x53a6u)) {
+                    uint8_t lo,hi;
+                    assert(theron_v1_scene_cold_bus_read(&host->bus,0x203a,&lo));
+                    assert(theron_v1_scene_cold_bus_read(&host->bus,0x203b,&hi));
+                    assert(theron_v1_scene_cold_bus_read(&host->bus,
+                        (uint16_t)((lo|((unsigned)hi<<8))+5u),&expected_attr));
+                    if (scenario==17 || scenario==18) {
+                        uint16_t pc=host->cpu.pc;
+                        if (scenario==17) assert(theron_v1_scene_cold_bus_write(&host->bus,pc,0xea));
+                        else assert(theron_v1_scene_cold_bus_write(&host->bus,
+                            (uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u)),0));
+                        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                            10000,&vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+                        if (scenario==17) assert(theron_v1_scene_cold_bus_write(&host->bus,pc,0xa0));
+                        finished=true; break;
+                    }
+                }
+                if ((game.scene_phase==0 || game.scene_phase==71) && (host->cpu.pc==0xc332 ||
+                    host->cpu.pc==0xc44c || host->cpu.pc==0xc48b || host->cpu.pc==0xc27d)) {
+                    assert(host->cpu.sp==0xe0);
+                    if (scenario<3) {
+                        unsigned cycles=scenario==3 ? 20u : 12u;
+                        assert(timed->audio->line->master.elapsed_master-classification_start==cycles*3u);
+                    }
+                    assert(host->cpu.pc==((scenario==3 || scenario==12) ? 0xc48b :
+                        scenario==13 ? 0xc44c :
+                        (scenario==4 || scenario==14 || scenario==15) ? 0xc27d : 0xc332));
+                    if (scenario==3 || scenario==12 || scenario==13)
+                        assert(timed->audio->line->master.elapsed_master-next_start==
+                            (scenario==13 ? 8u : 10u)*3u);
+                    if (scenario==4 || scenario==14 || scenario==15) {
+                        assert(host->cpu.a==expected_attr && host->cpu.y==5);
+                        assert(timed->audio->line->master.elapsed_master-next_start==23u*3u);
+                    }
+                    if (scenario==4 || scenario>=12) {
+                        uint8_t lo,hi;
+                        assert(builder_seen && type_seen && (game.scene_command_reference_active == (game.scene_phase==71)));
+
+                        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21df,&lo));
+                        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21e0,&hi));
+                        assert(lo==(scenario==4 || scenario==14 || scenario==15 ? 0x7c : 0x5f)
+                            && hi==0xc2);
+                    }
+                    if (game.scene_phase==71) {
+                        uint16_t entry=host->cpu.pc;
+                        if (entry==0xc44cu)
+                            assert(theron_v1_scene_cold_bus_write(&host->bus,0x20a4,
+                                scenario==13 ? 1u : 0u));
+                        /* Corrupt authenticated instruction bytes before execution.
+                         * The command owner must reject without changing the CPU. */
+                        uint8_t opcode;
+                        assert(theron_v1_scene_cold_bus_read(&host->bus,entry,&opcode));
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,entry,0xea));
+                        TheronV1ColdCpu probe=host->cpu;
+                        unsigned probe_cycles=0;
+                        assert(!theron_v1_native_game_command_step(&host->bus,&probe,jp,&probe_cycles));
+                        assert(probe.pc==entry);
+                        assert(theron_v1_scene_cold_bus_write(&host->bus,entry,opcode));
+                        if (entry==0xc44cu) {
+                            for (unsigned bit=0;bit<2;bit++) {
+                                assert(theron_v1_scene_cold_bus_write(&host->bus,0x20a4,(uint8_t)bit));
+                                probe=host->cpu; probe_cycles=0;
+                                assert(theron_v1_native_game_command_step(&host->bus,&probe,jp,&probe_cycles));
+                                assert(probe.pc==(bit?0xc45fu:0xc44fu) && probe_cycles==(bit?8u:6u));
+                            }
+                            assert(theron_v1_scene_cold_bus_write(&host->bus,0x20a4,1));
+                        }
+                        uint64_t before=timed->audio->line->master.elapsed_master;
+                        unsigned steps=0;
+                        while (game.scene_phase==71 && steps++<100u) {
+                            if (entry==0xc27du && host->cpu.pc==(jp?0x5378u:0x537au)) {
+                                uint16_t stack=(uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u));
+                                uint8_t saved;
+                                assert(theron_v1_scene_cold_bus_read(&host->bus,stack,&saved));
+                                assert(theron_v1_scene_cold_bus_write(&host->bus,stack,0));
+                                probe=host->cpu;
+                                assert(!theron_v1_native_game_command_step(&host->bus,&probe,jp,&probe_cycles));
+                                assert(theron_v1_scene_cold_bus_write(&host->bus,stack,saved));
+                            }
+                            TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+                                &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                            if (r!=THERON_NATIVE_GAME_TIMED_STEP) fprintf(stderr,
+                                "post entry=%04x pc=%04x phase=%u result=%d step=%u\n",
+                                entry,host->cpu.pc,game.scene_phase,r,steps);
+                            assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+                        }
+                        assert(steps<100u && game.scene_phase==0 &&
+                            !game.scene_command_reference_active);
+                        assert(host->cpu.pc==(entry==0xc27du ? 0xc29bu :
+                            entry==0xc44cu ? 0xc45fu : 0xc14eu));
+                        assert(timed->audio->line->master.elapsed_master>before);
+                        assert(host->cpu.sp==(entry==0xc48bu ? 0xdeu : 0xe0u));
+                    }
+                    finished=true; break;
+                }
+            }
+            assert(finished);
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+            while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
         }
     }
     /* Exercise the alternate game RTI and the System Card RTI with

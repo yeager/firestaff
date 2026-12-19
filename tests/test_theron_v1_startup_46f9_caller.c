@@ -2,12 +2,73 @@
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
 #include <stdio.h>
+#include <assert.h>
+#include <string.h>
 #include <stdlib.h>
 #define CHECK(x) do { if(!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); goto done; } } while(0)
 static void word(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
 {
  ram[0x100u|(uint8_t)(sp+off)]=(uint8_t)v;
  ram[0x100u|(uint8_t)(sp+off+1u)]=(uint8_t)(v>>8);
+}
+static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static void bitmap(TheronV1SceneColdMappedBus *bus,uint8_t *ram,uint8_t *cd,bool jp,bool direct)
+{
+ Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+ TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+ TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0}; uint8_t control=0;
+ theron_v1_vdc_device_init(vdc);
+ assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+ assert(theron_v1_adpcm_schedule_init(&audio,44100));
+ assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+ assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+ bus->mpr[3]=0x6b; bus->mpr[5]=0x70; bus->mpr[6]=0x6b;
+ uint8_t sp=direct?0xe9:0xea;
+ if(direct) {
+  word(ram,sp,1,jp?0xc800:0xc80e);
+  word(ram,sp,3,jp?0x4577:0x457d); word(ram,sp,5,jp?0x4621:0x4627);
+  ram[0x1f0]=0x6a; word(ram,sp,8,jp?0xce0b:0xce1e);
+  word(ram,sp,10,jp?0x4577:0x457d); word(ram,sp,12,jp?0xcca9:0xccbc);
+  word(ram,sp,14,jp?0x4577:0x457d); word(ram,sp,16,jp?0x4621:0x4627);
+  ram[0x1fb]=0x69; word(ram,sp,19,jp?0x4204:0x4207); word(ram,sp,21,0x403f);
+ } else {
+  word(ram,sp,1,jp?0x4c50:0x4c56); ram[0x1ed]=0x83;
+  word(ram,sp,4,jp?0xcd0a:0xcd18);
+ }
+ TheronV1ColdCpu cpu={jp?0xb920:0xb9a3,0x53,0x86,0x91,3,sp};
+ TheronV1NativeLoadedTia tia={0}; unsigned cycles=0;
+ assert(theron_v1_startup_row_bitmap_owns(bus,&cpu,jp));
+ for(unsigned i=1;i<=(direct?22u:5u);i++) {
+  if(!direct && i==3) continue;
+  unsigned a=0x100u|((sp+i)&255u); ram[a]^=1;
+  assert(!theron_v1_startup_row_bitmap_begin(&tia,bus,&cpu,jp,3)); ram[a]^=1;
+ }
+ for(unsigned i=0;i<10;i++) {
+  unsigned a=8u*8192u+(cpu.pc&8191u)+i; cd[a]^=1;
+  assert(!theron_v1_startup_row_bitmap_begin(&tia,bus,&cpu,jp,3)); cd[a]^=1;
+ }
+ uint8_t expected[21]; memcpy(expected,ram+0xa7,sizeof expected);
+ assert(theron_v1_startup_row_bitmap_begin(&tia,bus,&cpu,jp,3));
+ TheronV1NativeTiaResult r;
+ do { r=theron_v1_native_loaded_tia_step(&tia,bus,&cpu,&clock,1000); }
+ while(r==THERON_NATIVE_TIA_STEP);
+ assert(r==THERON_NATIVE_TIA_DONE && !tia.active && cpu.sp==sp);
+ assert(line.master.elapsed_master==(17u+6u*21u)*3u);
+ assert(cpu.pc==(jp?0xb927:0xb9aa) && cpu.a==0x53 && cpu.x==0x86 && cpu.y==0x91 && cpu.p==3);
+ assert(!memcmp(expected,ram+(jp?0xf2c:0xf09),sizeof expected));
+ ram[1]=0x12; ram[2]=0x34;
+ unsigned count=0;
+ while(cpu.pc!=(jp?0xb92a:0xb9ad) && count++<40) {
+  unsigned a=cpu.pc>=0x8000 ? 8u*8192u+(cpu.pc&8191u) : (cpu.pc&8191u);
+  cd[a]^=1; assert(!theron_v1_startup_46f9_caller_step(bus,&cpu,&cycles,jp)); cd[a]^=1;
+  assert(theron_v1_startup_row_bitmap_owns(bus,&cpu,jp));
+  assert(theron_v1_startup_46f9_caller_step(bus,&cpu,&cycles,jp) && cycles);
+ }
+ assert(count<40 && cpu.sp==sp && ram[1]==(direct?(jp?0x00:0x0e):(jp?0x50:0x56)) && ram[2]==(direct?0xc8:0x4c));
+ assert(ram[3]==(jp?0x2a:0xad) && ram[4]==0xb9);
+ assert(ram[0x100u|((sp+2u)&255u)]==0x34 && ram[0x100u|((sp+1u)&255u)]==0x12);
+ free(vdc);
 }
 static bool run(const char *path,const char *md5,bool jp)
 {
@@ -20,7 +81,7 @@ static bool run(const char *path,const char *md5,bool jp)
  fclose(f); f=NULL;
  CHECK(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,md5));
  size_t base=jp?0x81800u:0x82000u;
- for(unsigned i=0;i<5u*8192u;i++) {
+ for(unsigned i=0;i<9u*8192u;i++) {
   size_t off=base+i,physical=(off/2048u)*2352u+16u+off%2048u;
   CHECK(physical<(size_t)len); cd[i]=raw[physical];
  }
@@ -57,6 +118,82 @@ static bool run(const char *path,const char *md5,bool jp)
  cpu.pc=pc+24; cpu.sp=0xef; cpu.a=0x44; ram[0x36]=0; ram[0x14]=0; ram[0x15]=0x22; ram[0x202]=1;
  for(unsigned i=0;i<20 && cpu.pc!=(jp?0x5dd3:0x5dd5);i++) CHECK(theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp));
  CHECK(cpu.pc==(jp?0x5dd3:0x5dd5) && cpu.sp==0xed && ram[0xb9]==0x44);
+ /* Return from the selected sprite, then exercise all row conditions. */
+ for(unsigned mode=0;mode<4;mode++) {
+  cpu=(TheronV1ColdCpu){jp?0xccd7:0xcce5,0,3,0,0,0xef};
+  ram[0xbb]=4; ram[0xdf9]=mode==0?1:0; ram[0xdfa]=mode==1?1:0;
+  if(mode==0) ram[0xdf9]=1;
+  else if(mode==1) ram[0xdfa]=1;
+  else if(mode==2) ram[(jp?0x973:0x974)+4]=0x80;
+  else ram[(jp?0x973:0x974)+4]=0x01;
+  /* US $2DFA is also the first JP flag. */
+  ram[jp?0xdf9:0xdfa]=mode==0?1:0;
+  ram[jp?0xdfa:0xdfb]=mode==1?1:0;
+  ram[0xb8]=0; ram[0x926]=0;
+  for(unsigned i=0;i<16;i++) {
+   unsigned a=0x100u|(uint8_t)(0xf0u+i); ram[a]^=1;
+   CHECK(!theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp)); ram[a]^=1;
+  }
+  unsigned steps=0; uint8_t expected_first,expected_second;
+  CHECK(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0xcd0e:0xcd1c)+4),&expected_first));
+  CHECK(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0xcd12:0xcd20)+4),&expected_second));
+  while(cpu.pc!=(jp?0x4c3c:0x4c42) && steps++<30) {
+   unsigned a=3u*8192u+(cpu.pc&8191u);
+   cd[a]^=1; CHECK(!theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp)); cd[a]^=1;
+   CHECK(theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp) && cycles>0);
+  }
+  CHECK(steps<30 && cpu.sp==0xed && cycles==7 && ram[0x926]==1);
+  CHECK(ram[jp?0xe3du:0xe3eu]==expected_first);
+  CHECK(ram[jp?0xebdu:0xebeu]==(uint8_t)(expected_second+0x0e));
+  CHECK(ram[0xb8]==(mode!=3?2:0));
+  CHECK(ram[0x1ee]==(jp?0x0a:0x18) && ram[0x1ef]==0xcd);
+ }
+ /* The row JSR retains the selected sprite caller and saves X. */
+ bus.mpr[6]=0x6b; bus.mpr[3]=0x6b;
+ word(ram,0xed,1,jp?0xcd0a:0xcd18);
+ for(unsigned i=0;i<256;i++) {
+  cpu=(TheronV1ColdCpu){jp?0x4c3c:0x4c42,(uint8_t)i,(uint8_t)(255u-i),0x55,0,0xed};
+  uint8_t first,second,actual;
+  CHECK(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0x4c5c:0x4c62)+cpu.a),&first));
+  CHECK(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0x4c58:0x4c5e)+cpu.x),&second));
+  if(i==0) {
+   for(unsigned a=0x1ee;a<=0x1ff;a++) {
+    ram[a]^=1; CHECK(!theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp)); ram[a]^=1;
+   }
+   for(unsigned a=0;a<3;a++) {
+    unsigned code=3u*8192u+((jp?0xcd08u:0xcd16u)&8191u)+a;
+    cd[code]^=1; CHECK(!theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp)); cd[code]^=1;
+   }
+  }
+  unsigned n=0;
+  while(cpu.pc!=(jp?0x48a8:0x48ae) && n++<12) {
+   unsigned off=(cpu.pc&8191u);
+   cd[off]^=1; CHECK(!theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp)); cd[off]^=1;
+   CHECK(theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp) && cycles>0);
+  }
+  CHECK(n==9 && cpu.sp==0xea && cycles==7 && ram[0x1ed]==(uint8_t)(255u-i));
+  CHECK(theron_v1_scene_cold_bus_read(&bus,jp?0x4c51:0x4c57,&actual) && actual==first);
+  CHECK(theron_v1_scene_cold_bus_read(&bus,jp?0x4c52:0x4c58,&actual) && actual==second);
+  CHECK(ram[7]==9 && ram[0x1eb]==(jp?0x50:0x56) && ram[0x1ec]==0x4c);
+  ram[0]=0x68;
+  unsigned mapped=0,steps=0;
+  while(cpu.pc!=(jp?0xb920:0xb9a3) && steps++<20) {
+   unsigned off=cpu.pc&8191u;
+   cd[off]^=1; CHECK(!theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp)); cd[off]^=1;
+   uint16_t at=cpu.pc;
+   CHECK(theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp) && cycles>0);
+   if(at==(jp?0x4500:0x4506)) { CHECK(bus.mpr[5]==0x70); mapped++; }
+  }
+  CHECK(steps<20 && mapped==1 && cpu.sp==0xea && cpu.a==8 &&
+   cpu.x==(uint8_t)(255u-i) && cpu.y==(uint8_t)i && bus.mpr[5]==0x70 && cycles==4);
+  bus.mpr[5]=0x6a;
+  ram[0x1ed]^=1;
+  cpu.pc=(jp?0x4c3cu:0x4c42u)+1u; cpu.sp=0xec;
+  CHECK(!theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,jp)); ram[0x1ed]^=1;
+ }
+ /* Both actual caller shapes share the bank-$70 TII/inline helper. */
+ bitmap(&bus,ram,cd,jp,false);
+ bitmap(&bus,ram,cd,jp,true);
  ok=true;
 done:
  if(f) fclose(f); free(raw); free(ram); free(cd); return ok;

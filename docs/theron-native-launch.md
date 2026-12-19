@@ -1968,3 +1968,47 @@ stack before executing the outline.
 The outline's final RAM transfer runs on the shared device clock for 143 CPU
 cycles. Interrupt arbitration resumes after the transfer completes, including
 when the transfer crosses a host frame.
+
+The selected C7 sprite caller uses a separate stack-qualified route through
+its inline helper and descriptor. Its alternating transfer runs on the shared
+clock. The scene command's tile query also retains its own return frame while
+using the existing tile gate and lookup owners.
+
+The selected row setup retains its outer frame while modifying the two
+instruction operands. The command continuation after the tile query preserves
+its return frame and selects the next source branch.
+
+The pcrecomp BIN-to-ISO converter was also checked against the original JP
+and US Track 02 images. Both projected payloads matched their registered
+regional hashes after the respective pregaps.
+
+The row and selected C7 bitmap callers use distinct stack frames for the
+same mapped initializer. Their shared transfer and inline helper are dispatched
+before the older bitmap caller when the frame matches. The selected C7
+post-sprite branch and command reference wrapper retain their original return
+frames through their next calls.
+
+The selected ground call preserves its enclosing C7 frame through the
+$46D2/$46D8 handoff. The command's indexed type reader and classification
+are covered through $C27A and $C446. Interactive dungeon entry and save
+and reload still require a successful native replay.
+
+The attribute reader and mode check continue through $C27D and
+$C44C/$C48B with regional source and return-frame validation.
+
+The selected ground callee returns to $C72B/$C739. The row callback's
+reverse trampoline uses its own selected-frame guard before continuing
+through the timed row owner.
+
+## Dungeon format reference
+
+The [Theron's Quest Dungeon Format study](https://dmbuilder.sphenxmusics.fr/files/Theron%27s%20Quest%20Format.pdf)
+by Sphenx lists US dungeon offsets and the regional text differences. Its
+published US Track 19 MD5 matches the locally verified original image
+(`51b40a17b92a30339957ba564aa0015c`). The native loader keeps separate JP
+offsets and validates the original regional data. The study's unresolved
+decoration fields remain subject to source verification.
+
+The selected ground band reaches $48A8/$48AE with the original inline
+descriptor and caller frame. The bridge retains ownership of the inline
+helper across its instruction steps and rejects altered source bytes.

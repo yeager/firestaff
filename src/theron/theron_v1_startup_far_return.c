@@ -64,7 +64,16 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     bool nested=object || selected_slot || selected_next || selected_zero || selected_c7_child || selected_cde || target_first || target_second || target_third || pair(b,c->core.sp,nested_depth,nested_first) ||
         pair(b,c->core.sp,nested_depth,nested_second) || scene_first || scene_second;
     uint8_t nested_bank=object_5d50?0x6au:object_cf57?0x6au:object_lookup?0x6au:object_tail?0x6eu:object_first?0x6au:(selected_cde || target_second || target_third || selected_next || selected_zero || selected_c7_child)?0x6bu:(target_first || selected_slot)?0x6du:deep?0x6eu:scene_first?0x6du:0x6cu;
-    if(mpr[6]!=(off<=3?(reference?0x6eu:selected_direction?0x6cu:sprite?0x69u:slot_child?0x6eu:deep?nested_bank:nested?nested_bank:play?0x6au:0x6du):saved))
+    /* The selected sprite remaps MPR6 to $69 before its inline RTS.
+     * Its enclosing $4622/$4628 wrapper still restores the saved $6B.
+     * Admit that bank only for the selected caller's live RTS and frame. */
+    bool selected_sprite_return=selected_zero && saved==0x6bu &&
+        mpr[6]==0x69u && off<=3u &&
+        c->core.sp==(off<=2u?0xe8u:0xe9u) &&
+        b->peek(b->context,s->jp?0x4957u:0x495du)==0x60u &&
+        theron_v1_startup_selected_c7_frame(b,c->core.sp,nested_depth+1u,s->jp);
+    if(!selected_sprite_return &&
+       mpr[6]!=(off<=3?(reference?0x6eu:selected_direction?0x6cu:sprite?0x69u:slot_child?0x6eu:deep?nested_bank:nested?nested_bank:play?0x6au:0x6du):saved))
         return THERON_START_FRET_INVALID;
     for(unsigned i=0;i<sizeof code;++i)
         if(s->wrapper[0x45u+i]!=code[i] || b->peek(b->context,(uint16_t)(base+i))!=code[i])

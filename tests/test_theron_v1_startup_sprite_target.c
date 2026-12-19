@@ -352,15 +352,64 @@ static bool run(const char *path,const char *md5,bool jp)
    for(unsigned a=0x1e2;a<=0x1e4;a++) {
     ram[a]^=1; CHECK(!theron_v1_startup_sprite_row_frame(&bus,&cpu,jp,bank)); ram[a]^=1;
    }
+   /* Selected C7 startup retains a different outer frame from the
+    * reference mapper. Execute the real row callback and reverse
+    * trampoline with the live selected-frame shape. */
+   {
+    memcpy(ram,row_ram,sizeof row_ram); memcpy(cd+8192,row_code,sizeof row_code);
+    memcpy(bus.mpr,row_mpr,sizeof row_mpr); cpu=row_start;
+    const uint8_t selected[]={
+     jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+     jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+     jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+     jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+    memcpy(ram+0x1e7,selected,sizeof selected);
+    ram[0xc4]=1;
+    unsigned steps=0; bool restored=false;
+    while(cpu.pc!=0xc52eu && steps++<2000) {
+     CHECK(theron_v1_startup_sprite_row_frame(&bus,&cpu,jp,bank));
+     if(cpu.pc==(jp?0x4622u:0x4628u)) {
+      CHECK(theron_v1_startup_sprite_row_restore(&bus,&cpu,jp,bank));
+      restored=true;
+      for(unsigned a=0x1e7;a<=0x1ff;a++) {
+       ram[a]^=1; CHECK(!theron_v1_startup_sprite_row_restore(&bus,&cpu,jp,bank)); ram[a]^=1;
+      }
+     }
+     TheronV1NativeRowCallResult r=theron_v1_native_scene_row_call_step(&row,&bus,&cpu,&cycles);
+     CHECK(r==THERON_NATIVE_ROW_CALL_STEP || r==THERON_NATIVE_ROW_CALL_RETURN);
+    }
+    CHECK(steps<2000 && restored && cpu.pc==0xc52e && cpu.sp==0xdf && bus.mpr[6]==0x69);
+    CHECK(theron_v1_native_scene_row_resume_step(&resume,&bus,&cpu,&cycles)==THERON_NATIVE_ROW_RESUME_STEP &&
+     cpu.pc==0xc530 && cycles==4);
+   }
+   for(unsigned selected_frame=0;selected_frame<2;selected_frame++)
    for(unsigned mode=0;mode<2;mode++) {
    memcpy(ram,row_ram,sizeof row_ram); memcpy(cd+8192,row_code,sizeof row_code);
    memcpy(bus.mpr,row_mpr,sizeof row_mpr); cpu=row_start;
+   if(selected_frame) {
+    const uint8_t selected[]={
+     jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+     jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+     jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+     jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+    memcpy(ram+0x1e7,selected,sizeof selected);
+    ram[1]=jp?0x52u:0x58u; ram[2]=0x49u;
+   }
    ram[0xc4]=1; n=0; phase=11;
-   bool saw_return=false,saw_skip=false,saw_row=false;
+   bool saw_return=false,saw_skip=false,saw_row=false,saw_row_restore=false;
    while(phase && n++<3000) {
     CHECK(phase>=15 ? theron_v1_startup_sprite_post_frame(&bus,&cpu,jp) :
      theron_v1_startup_sprite_row_frame(&bus,&cpu,jp,bank));
     if(phase==11) {
+     if(cpu.pc==(jp?0x4622u:0x4628u)) {
+      CHECK(theron_v1_startup_sprite_row_restore(&bus,&cpu,jp,bank));
+      saw_row_restore=true;
+      for(unsigned a=0x1dd;a<=0x1df;a++) {
+       ram[a]^=1; CHECK(!theron_v1_startup_sprite_row_restore(&bus,&cpu,jp,bank)); ram[a]^=1;
+      }
+      bus.mpr[6]^=1; CHECK(!theron_v1_startup_sprite_row_restore(&bus,&cpu,jp,bank)); bus.mpr[6]^=1;
+      cpu.pc++; CHECK(!theron_v1_startup_sprite_row_restore(&bus,&cpu,jp,bank)); cpu.pc--;
+     }
      TheronV1NativeRowCallResult r=theron_v1_native_scene_row_call_step(&row,&bus,&cpu,&cycles);
      CHECK(r!=THERON_NATIVE_ROW_CALL_INVALID && cycles>0);
      if(r==THERON_NATIVE_ROW_CALL_RETURN) { CHECK(cpu.pc==0xc52e && cpu.sp==0xdf); saw_return=true; phase=12; }
@@ -391,7 +440,8 @@ static bool run(const char *path,const char *md5,bool jp)
      }
     } else if(phase==16) {
      uint8_t extent=ram[0x72b];
-     uint16_t target=(uint16_t)((jp?0x49e3u:0x49e9u)+extent);
+     uint16_t target=(uint16_t)((selected_frame ?
+      (jp?0x4952u:0x4958u) : (jp?0x49e3u:0x49e9u))+extent);
      CHECK(theron_v1_startup_sprite_resume_frame(&bus,&cpu,jp,target));
      TheronV1NativeSceneFarCallResult r=theron_v1_native_scene_far_call_step(&far,&bus,&cpu,&cycles);
      CHECK(r!=THERON_NATIVE_FAR_INVALID && cycles>0);
@@ -404,10 +454,11 @@ static bool run(const char *path,const char *md5,bool jp)
      else if(r==THERON_NATIVE_ROW_RESUME_ROW) { CHECK(cpu.pc==0xc518); saw_row=true; phase=0; }
     }
    }
-   CHECK(phase==0 && n<3000 && saw_return && saw_skip && saw_row==!mode);
-   CHECK(mode ? cpu.pc==(uint16_t)((jp?0x49e3u:0x49e9u)+ram[0x72b]) :
+   CHECK(phase==0 && n<3000 && saw_row_restore && saw_return && saw_skip && saw_row==!mode);
+   CHECK(mode ? cpu.pc==(uint16_t)((selected_frame ?
+    (jp?0x4952u:0x4958u) : (jp?0x49e3u:0x49e9u))+ram[0x72b]) :
     cpu.pc==0xc518);
-   if(mode) {
+   if(mode && !selected_frame) {
     uint16_t base=jp?0x49e8u:0x49eeu;
     CHECK(cpu.pc==base && cpu.sp==0xe6 && ram[0x72b]==5);
     unsigned off=base&8191u;

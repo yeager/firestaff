@@ -4,6 +4,21 @@
 #include "theron_v1_syscard_vblank_wait.h"
 #include "theron_v1_cold_startup_colors.h"
 
+/* The command's JSR and its short wrapper leave different raw return
+ * words from the scene helper's ordinary reference caller. */
+static bool command_reference_stack(TheronV1SceneColdMappedBus *b,uint8_t sp,
+    uint16_t top,bool nested)
+{
+    uint8_t lo,hi;
+    if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),&lo) ||
+        !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+2u)),&hi) ||
+        (uint16_t)(lo|((unsigned)hi<<8))!=top) return false;
+    return !nested ||
+        (theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+3u)),&lo) &&
+         theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+4u)),&hi) &&
+         lo==0x5au && hi==0xc2u);
+}
+
 bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *g,
     TheronV1ColdStage2Timed *t,TheronV1NativeGameIrqSample sample,void *context,uint8_t p)
 {
@@ -1739,8 +1754,19 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             break;
         }
         case 42: {
+            bool command_builder=g->scene_command_reference_active;
+            if (command_builder &&
+                (bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
+                 ((cpu->pc==g->scene_tile_helper.builder_pc ||
+                   cpu->pc==g->scene_tile_helper.builder_pc+54u) &&
+                  !command_reference_stack(bus,cpu->sp,0xc25au,false)))) goto fault;
             TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
+            if (command_builder && r==THERON_NATIVE_TILE_HELPER_BUILDER_RETURN) {
+                if (cpu->pc!=0xc25bu) goto fault;
+                g->scene_phase=68;
+                break;
+            }
             if (r==THERON_NATIVE_TILE_HELPER_INVALID || r==THERON_NATIVE_TILE_HELPER_CALL ||
                 r==THERON_NATIVE_TILE_HELPER_GATE) goto fault;
             if (r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL &&
@@ -1976,6 +2002,14 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         case 36: {
             /* The selected slot calls the square routine directly. Its
              * return belongs to $CAD7, not the reference entry's caller. */
+            if (g->scene_command_reference_active) {
+                uint16_t entry=g->scene_reference.entry_pc;
+                uint16_t wrapper=g->direction_source.jp ? 0x502fu : 0x5034u;
+                if (bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
+                    ((cpu->pc==entry || cpu->pc==entry+6u) &&
+                     !command_reference_stack(bus,cpu->sp,(uint16_t)(wrapper+1u),true)))
+                    goto fault;
+            }
             bool square_return=g->scene_command_square_active &&
                 cpu->pc==g->scene_reference.square_pc+99u;
             bool jp=g->scene_reference.entry_pc==0x5034u;
@@ -2033,6 +2067,12 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 g->scene_phase=37;
             else if (r==THERON_NATIVE_REFERENCE_RETURN) {
                 bool jp=g->scene_reference.entry_pc==0x5034u;
+                if (g->scene_command_reference_active) {
+                    if (cpu->pc!=(jp?0x5031u:0x5036u) ||
+                        !command_reference_stack(bus,cpu->sp,0xc25au,false)) goto fault;
+                    g->scene_phase=67;
+                    break;
+                }
                 if (cpu->pc==(jp?0xcdcfu:0xcde2u)) {
                     if (cpu->sp!=0xf2u ||
                         !theron_v1_native_game_command_reference_exit_frame(bus,jp)) goto fault;
@@ -2107,6 +2147,129 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                     g->scene_command_lookup_active=false;
                     g->scene_phase=0;
                 } else g->scene_phase=36;
+            }
+            break;
+        }
+        /* $C23F calls the same tile gate as the scene helper, but has
+         * its own return frame. Keep this continuation separate from
+         * phases 40/41, whose caller resumes the sprite helper. */
+        case 64: {
+            if (bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu)
+                goto fault;
+            uint8_t lo,hi;
+            uint16_t gate=g->scene_gate.gate_pc;
+            if (cpu->pc==gate || cpu->pc==gate+12u || cpu->pc==gate+15u ||
+                cpu->pc==gate+18u) {
+                if (!theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+1u)),&lo) ||
+                    !theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+2u)),&hi) ||
+                    lo!=0x41u || hi!=0xc2u) goto fault;
+            }
+            TheronV1NativeSceneTileGateResult r=theron_v1_native_scene_tile_gate_step(
+                &g->scene_gate,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_GATE_INVALID) goto fault;
+            if (r==THERON_NATIVE_TILE_GATE_LOOKUP) g->scene_phase=65;
+            if (r==THERON_NATIVE_TILE_GATE_RETURN) {
+                if (cpu->pc!=0xc242u) goto fault;
+                g->scene_phase=66;
+            }
+            break;
+        }
+        case 65: {
+            if (bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu)
+                goto fault;
+            TheronV1NativeSceneTileLookupResult r=theron_v1_native_scene_tile_lookup_step(
+                &g->scene_lookup,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_LOOKUP_INVALID) goto fault;
+            if (r==THERON_NATIVE_TILE_LOOKUP_RETURN) {
+                if (cpu->pc!=(uint16_t)(g->scene_gate.gate_pc+12u)) goto fault;
+                g->scene_phase=64;
+            }
+            break;
+        }
+        /* The caller classifies the returned tile before dispatching.
+         * Stop before the next JSR or either external jump target. */
+        case 66:
+            if (bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
+                !theron_v1_native_game_command_step(bus,cpu,g->direction_source.jp,&cycles))
+                goto fault;
+            if (cpu->pc==0xc258u) {
+                if (!g->scene_reference_enabled) goto fault;
+                g->scene_command_reference_active=true;
+                g->scene_phase=67;
+            } else if (cpu->pc==0xc332u) g->scene_phase=0;
+            else if (cpu->pc==0xc446u) {
+                g->scene_command_reference_active=true;
+                g->scene_phase=70;
+            }
+            break;
+        /* After the builder, $C25B saves its bank and calls the
+         * descriptor-type reader. Its JSR frame is distinct from the
+         * scene helper's type callers. */
+        case 68: {
+            bool jp=g->direction_source.jp;
+            uint16_t type_pc=jp ? 0x5391u : 0x5393u;
+            if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||
+                bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu) goto fault;
+            bool in_type=cpu->pc>=type_pc && cpu->pc<type_pc+12u;
+            if (in_type && !command_reference_stack(bus,cpu->sp,0xc25fu,false))
+                goto fault;
+            if (!theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
+            if (in_type && cpu->pc==0xc260u) g->scene_phase=69; else if (!(cpu->pc==0xc25du ||
+                (cpu->pc>=type_pc && cpu->pc<type_pc+12u))) goto fault;
+            break;
+        }
+        /* The attribute reader is called only on the accepted tile path;
+         * the alternate exit tests the current mode first. */
+        case 70: {
+            bool jp=g->direction_source.jp;
+            uint16_t attr=jp ? 0x53a4u : 0x53a6u;
+            if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||
+                bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu) goto fault;
+            bool in_attr=cpu->pc>=attr && cpu->pc<=attr+4u;
+            if (in_attr && !command_reference_stack(bus,cpu->sp,0xc27cu,false)) goto fault;
+            if (!theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
+            if ((in_attr && cpu->pc==0xc27du) || cpu->pc==0xc44cu || cpu->pc==0xc48bu) {
+                g->scene_phase=71;
+            } else if (!(cpu->pc==0xc448u || cpu->pc==0xc44au ||
+                (cpu->pc>=attr && cpu->pc<=attr+4u))) goto fault;
+            break;
+        }
+        /* Coordinate decode and alternate command exits. Stop before the
+         * next unowned call/block, leaving its real stack intact. */
+        case 71: {
+            bool jp=g->direction_source.jp;
+            if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||
+                bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
+                !theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
+            if (cpu->pc==0xc29bu || cpu->pc==0xc44fu || cpu->pc==0xc45fu ||
+                cpu->pc==0xc14eu) {
+                g->scene_command_reference_active=false;
+                g->scene_phase=0;
+            }
+            break;
+        }
+        case 69:
+            if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||
+                bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
+                !theron_v1_native_game_command_step(bus,cpu,g->direction_source.jp,&cycles))
+                goto fault;
+            if (cpu->pc==0xc27au || cpu->pc==0xc446u) g->scene_phase=70;
+            break;
+        case 67: {
+            bool jp=g->direction_source.jp;
+            uint16_t wrapper=jp ? 0x502fu : 0x5034u;
+            if (!g->scene_command_reference_active ||
+                bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu)
+                goto fault;
+            if (cpu->pc==0xc258u) {
+                if (!theron_v1_native_game_command_step(bus,cpu,jp,&cycles) ||
+                    cpu->pc!=wrapper) goto fault;
+            } else {
+                if (!command_reference_stack(bus,cpu->sp,0xc25au,false) ||
+                    !theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
+                if (cpu->pc==g->scene_reference.entry_pc) g->scene_phase=36;
+                else if (cpu->pc==g->scene_tile_helper.builder_pc)
+                    g->scene_phase=42; else goto fault;
             }
             break;
         }
@@ -2216,6 +2379,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint8_t previous=cpu->p;
         unsigned cycles=0;
         uint16_t at=cpu->pc;
+        /* This block is entered only after the qualified tile return. */
+        if (at>=0xc242u && at<=0xc258u) goto fault;
+        if (at==0xc23fu && (!g->scene_chain_enabled ||
+            t->host->bus.mpr[1]!=0xf8u || t->host->bus.mpr[2]!=0x68u ||
+            t->host->bus.mpr[6]!=0x6eu ||
+            g->scene_gate.gate_pc!=(g->direction_source.jp?0x50f1u:0x50f6u)))
+            goto fault;
         if (at==0xcd87u && t->host->bus.mpr[2]!=0x68u) goto fault;
         if ((at==0xcadau || at==0xcadcu || at==0xcadeu ||
              (at>=0xcae1u && at<0xcb46u) || (at>=0xcbaau && at<0xcbdfu) ||
@@ -2242,6 +2412,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (at==0xcadeu) {
             g->scene_command_ground_active=true;
             g->scene_phase=36;
+        }
+        if (at==0xc23fu) {
+            if (cpu->pc!=g->scene_gate.gate_pc) goto fault;
+            g->scene_phase=64;
         }
         if (at==0xcd87u) g->command_helper_active=true;
         if (at==0xcad7u) {

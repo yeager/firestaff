@@ -418,6 +418,86 @@ static bool run(const char *path,const char *md5,bool jp)
    !b.startup_c7_prefix_active && b.startup_phase==START_IDLE &&
    b.startup_scene_sp==0xe6 && b.startup_scene_game.scene_main_active &&
    h->cpu.pc==(jp?0xba56:0xbad9) && h->cpu.sp==0xe4 && b.remaining==21);
+ /* The selected C7 inline helper shares its address with the bitmap
+  * helper. The public bridge must retain the selected caller's frame. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,
+   (uint8_t[]){0xff,0xf8,0x68,0x74,0x75,0x70,0x6b,0},false));
+ C(theron_v1_startup_c7_prefix_read(raw,(size_t)len,md5,&b.startup_c7_source));
+ memcpy(ram+0x1e7,c7frame,sizeof c7frame);
+ w(ram,0xe2,1,jp?0xba55:0xbad8);
+ w(ram,0xe2,3,jp?0x4935:0x493b);
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_play_far=true;
+ b.startup_c7_prefix_active=true; b.startup_far_source.jp=jp;
+ b.speed=THERON_CPU_CLOCK_HIGH;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0x5981:0x5983,.sp=0xe2};
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ C(h->cpu.pc==(jp?0x5982:0x5984) && h->cpu.sp==0xe3 &&
+   h->cpu.x==(jp?0x55:0xd8) && b.remaining==12);
+ /* The selected sprite shares the clip continuation with the older
+  * startup path, while retaining its own selected far frame. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,
+   (uint8_t[]){0xff,0xf8,0x68,0x69,0x75,0x70,0x69,0},false));
+ C(theron_v1_native_scene_far_call_read(raw,(size_t)len,md5,&b.game.scene_far));
+ memcpy(ram+0x1e7,c7frame,sizeof c7frame);
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_play_far=true;
+ b.startup_c7_far=true; b.startup_c7_sprite_active=true;
+ b.startup_sprite_clip_phase=3; b.startup_far_source.jp=jp;
+ b.speed=THERON_CPU_CLOCK_HIGH;
+ h->cpu=(TheronV1ColdCpu){.pc=0xc1e5,.sp=0xe4,.p=2};
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ C(h->cpu.pc==0xc1f7 && h->cpu.sp==0xe4 && b.remaining==12);
+ /* The selected C7 bitmap shares the older bitmap's instruction PCs.
+  * Its qualified JSR must be dispatched before the generic bitmap owner. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,
+   (uint8_t[]){0xff,0xf8,0x68,0x6b,0x75,0x70,0x6b,0},false));
+ cd[0x36]=jp?0x4a:0x50;
+ w(ram,0xe9,1,jp?0xc800:0xc80e); w(ram,0xe9,3,jp?0x4577:0x457d);
+ w(ram,0xe9,5,jp?0x4621:0x4627); ram[0x1f0]=0x6a;
+ w(ram,0xe9,8,jp?0xce0b:0xce1e); w(ram,0xe9,10,jp?0x4577:0x457d);
+ w(ram,0xe9,12,jp?0xcca9:0xccbc); w(ram,0xe9,14,jp?0x4577:0x457d);
+ w(ram,0xe9,16,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ w(ram,0xe9,19,jp?0x4204:0x4207); w(ram,0xe9,21,0x403f);
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_play_far=true;
+ b.startup_far_source.jp=jp; b.speed=THERON_CPU_CLOCK_HIGH;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0xb927:0xb9aa,.sp=0xe9};
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ C(h->cpu.pc==(jp?0x5981:0x5983) && h->cpu.sp==0xe7 && b.remaining==21);
+ /* The selected ground helper must report the step as handled after each
+  * instruction, keeping the startup owner through its inline transfer. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,
+   (uint8_t[]){0xff,0xf8,0x68,0x6b,0x75,0x70,0x6b,0},false));
+ cd[0x36]=jp?0x4a:0x50;
+ w(ram,0xe7,1,jp?0xc712:0xc720); w(ram,0xe7,3,jp?0xc810:0xc81e);
+ w(ram,0xe7,5,jp?0x4577:0x457d); w(ram,0xe7,7,jp?0x4621:0x4627);
+ ram[0x1f0]=0x6a; w(ram,0xe7,10,jp?0xce0b:0xce1e);
+ w(ram,0xe7,12,jp?0x4577:0x457d); w(ram,0xe7,14,jp?0xcca9:0xccbc);
+ w(ram,0xe7,16,jp?0x4577:0x457d); w(ram,0xe7,18,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; w(ram,0xe7,21,jp?0x4204:0x4207); w(ram,0xe7,23,0x403f);
+ b.stage.stage2.host=h; b.startup_ready=true; b.startup_phase=START_C7_PREFIX;
+ b.startup_c7_prefix_active=true; b.startup_far_source.jp=jp;
+ b.speed=THERON_CPU_CLOCK_HIGH;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0x453a:0x4540,.sp=0xe7};
+ for(unsigned i=0;i<2;i++) {
+  routed=THERON_BOOT_BRIDGE_ERROR;
+  C(step_startup_scene(&b,&routed) && routed==THERON_BOOT_BRIDGE_STEP);
+  C(h->cpu.pc==(jp?0x453cu:0x4542u)+2u*i && b.remaining==12);
+  b.remaining=0;
+ }
+ cd[(jp?0x453eu:0x4544u)&0x1fffu]^=1u;
+ routed=THERON_BOOT_BRIDGE_ERROR;
+ C(step_startup_scene(&b,&routed) && routed==THERON_BOOT_BRIDGE_BOUNDARY);
+ cd[(jp?0x453eu:0x4544u)&0x1fffu]^=1u;
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

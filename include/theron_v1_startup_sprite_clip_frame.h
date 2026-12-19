@@ -22,6 +22,24 @@ static inline bool theron_v1_startup_sprite_clip_frame(
 static inline bool theron_v1_startup_sprite_clip_parent_from(
     TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,unsigned first)
 {
+ /* The selected C7 sprite retains its direct $4950/$4956 caller
+  * instead of the reference mapper's $49E1/$49E7 frame. */
+ uint8_t discriminator;
+ if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|
+      (uint8_t)(c->sp+11u)),&discriminator)) return false;
+ if (discriminator==0xc7u) {
+  const uint8_t selected[]={
+   jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+   jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+   jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+   jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+  uint8_t v;
+  for(unsigned i=first>6u?first:6u;i<6u+sizeof selected;i++) {
+   if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|
+       (uint8_t)(c->sp+1u+i)),&v) || v!=selected[i-6u]) return false;
+  }
+  return true;
+ }
  const uint8_t expected[]={
   0xa7,0xc3,0xe4,0xc1,0,0,0,0x6b,
   jp?0x21:0x27,0x46,0x6b,jp?0xd7:0xd9,0x5d,
@@ -80,7 +98,11 @@ static inline bool theron_v1_startup_sprite_resume_frame(
     TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,uint16_t target)
 {
  if(!theron_v1_startup_sprite_post_frame(b,c,jp)) return false;
- uint16_t base=jp?0x59a3u:0x59a5u, caller=jp?0x49e1u:0x49e7u;
+ uint8_t discriminator;
+ if(!theron_v1_scene_cold_bus_read(b,0x21ebu,&discriminator)) return false;
+ bool selected=discriminator==0xc7u;
+ uint16_t base=jp?0x59a3u:0x59a5u;
+ uint16_t caller=selected?(jp?0x4950u:0x4956u):(jp?0x49e1u:0x49e7u);
  unsigned off=(uint16_t)(c->pc-base);
  if(!(off==0u || off==1u || off==3u || off==5u || off==7u ||
       off==9u || off==11u || off==13u || off==14u ||
@@ -140,6 +162,22 @@ static inline bool theron_v1_startup_sprite_row_frame(
     theron_v1_scene_cold_bus_read(b,0x21e2,&lo) && lo==0xf3u &&
     theron_v1_scene_cold_bus_read(b,0x21e3,&hi) && hi==0xc1u &&
     theron_v1_scene_cold_bus_read(b,0x21e4,&bank) && bank==saved;
+}
+
+/* Row callbacks use the same reverse trampoline as startup far calls,
+ * but retain their own $C52D return above the sprite frame. */
+static inline bool theron_v1_startup_sprite_row_restore(
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,uint8_t saved)
+{
+ if (!c || c->pc!=(jp?0x4622u:0x4628u) || c->sp!=0xdcu ||
+     !theron_v1_startup_sprite_row_frame(b,c,jp,saved) || b->mpr[6]!=0x6du)
+  return false;
+ uint8_t v;
+ const uint8_t frame[]={0x69,0x2d,0xc5};
+ for (unsigned i=0;i<sizeof frame;i++)
+  if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|
+      (uint8_t)(c->sp+1u+i)),&v) || v!=frame[i]) return false;
+ return true;
 }
 
 /* After the last bitmap RTS, PLA restores the bank saved by $C1F0.

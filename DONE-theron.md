@@ -15919,3 +15919,38 @@ caching results.
 The scene-main outline's final 21-byte RAM transfer now uses the timed
 transfer owner. Focused original-media tests cover both clock speeds,
 frame crossings, deferred interrupt sampling and corrupted source code.
+
+The selected C7 sprite path has original-media coverage through the clip
+finish. The command tile gate and lookup accept the command's live return
+frame with focused JP and US tests. A bridge regression test covers the
+shared inline helper's dispatch priority.
+
+The selected row setup now executes through the writable instruction and
+its next JSR. The command continuation after the tile query has focused
+coverage for all three classifications in both regions.
+
+The selected sprite return now restores its enclosing far-call bank. Focused
+original-media tests cover the natural rejection and the alternate drawing
+branch, including selected stack corruption. The next C7 continuation remains
+under development.
+
+The selected C7 sprite return now resumes the caller's two source branches.
+The row setup and the C7 bitmap call share a clocked transfer with separately
+validated stack frames. The command's selected reference wrapper reaches its
+existing tile builder and returns to the command caller.
+
+The selected C7 ground call now retains its enclosing frame through the
+regional helper and reaches $46D2/$46D8. The command's indexed type reader
+and subsequent classification have focused original-media coverage through
+the $C27A/$C446 handoffs.
+
+The command's attribute reader returns to $C27D, and the $C446 mode check
+reaches $C44C/$C48B. Focused JP/US tests verify source and return frames.
+
+The selected C7 ground call now executes through $C72B/$C739. The row
+callback's reverse trampoline retains its selected sprite frame, with
+focused original-media tests for the return and corrupted stack bytes.
+
+The selected ground band now reaches $48A8/$48AE for the bounded source
+branches. The startup bridge reports each inline-helper instruction as
+handled and rejects corrupted source instructions.

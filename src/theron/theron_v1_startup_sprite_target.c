@@ -18,8 +18,25 @@ static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
 static bool code(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *p,unsigned n)
 { for(unsigned i=0;i<n;i++) if(!eq(b,(uint16_t)(a+i),p[i])) return false; return true; }
+/* The direct selected-C7 call retains the far trampoline at $E7.
+ * The saved pointer at $E5/$E6 is data. */
+static bool selected_frame(TheronV1SceneColdMappedBus *b,bool jp)
+{
+ const uint8_t expected[]={
+  jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
+  jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+  jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+  jp?0x21:0x27,0x46,0x69,jp?4:7,0x42,0x3f,0x40};
+ static const uint8_t call[]={0x20,0xdf,0xc1};
+ if(!code(b,jp?0x4950u:0x4956u,call,sizeof call) ||
+    !eq(b,0x4036u,jp?0x4a:0x50)) return false;
+ for(unsigned i=0;i<sizeof expected;i++)
+  if(!eq(b,st(0xe4,3u+i),expected[i])) return false;
+ return true;
+}
 static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned extra,bool jp)
 {
+ if ((uint8_t)(sp+extra)==0xe4u && selected_frame(b,jp)) return true;
  unsigned d=4u+extra;
  return eq(b,st(sp,d),0x6b) &&
   eq(b,st(sp,d+1),jp?0x21:0x27) && eq(b,st(sp,d+2),0x46) &&
@@ -51,7 +68,9 @@ static bool outline(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
  static const uint8_t bytes[]={0xfa,0x7a,0xe8,0xd0,0x01,0xc8,0x86,0x03,
   0x84,0x04,0xa6,0x01,0xa4,0x02,0x68,0x85,0x01,0x68,0x85,0x02,
   0x5a,0xda,0xa0,0x01,0xb1,0x01,0xaa,0xc8,0xb1,0x01,0xa8,0x6c,0x03,0x20};
- uint16_t base=jp?0x5981:0x5983, caller=jp?0x49e1:0x49e7;
+ uint16_t base=jp?0x5981:0x5983;
+ bool selected=selected_frame(b,jp);
+ uint16_t caller=selected?(jp?0x4950:0x4956):(jp?0x49e1:0x49e7);
  unsigned off=(uint16_t)(c->pc-base), n=0;
  uint8_t sp=off==0?0xe2:off==1?0xe3:
   (off>=15 && off<=17)?0xe5:
@@ -108,7 +127,7 @@ static bool clip_entry(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
     unsigned *cycles,bool jp)
 {
  static const uint8_t tail[]={0x62,0x20,0x20,0x00,0x20,0x00,0xc2};
- uint16_t caller=jp?0x49e3:0x49e9;
+ uint16_t caller=selected_frame(b,jp)?(jp?0x4952:0x4958):(jp?0x49e3:0x49e9);
  if(b->mpr[6]!=0x69 || c->sp!=0xe2 || !frame(b,0xe4,0,jp) ||
     !eq(b,st(c->sp,1),0xe4) || !eq(b,st(c->sp,2),0xc1) ||
     !eq(b,0x2001,caller&255u) || !eq(b,0x2002,caller>>8) ||
@@ -147,7 +166,8 @@ static bool descriptor(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
  uint16_t m0=jp?0x44e7:0x44ed, m1=(uint16_t)(m0+10u);
  if(b->mpr[6]!=0x69 || !frame(b,0xe4,0,jp) ||
     !eq(b,st(0xe0,1),0xa7) || !eq(b,st(0xe0,2),0xc3) ||
-    !eq(b,0x2001,(uint8_t)(jp?0xe3:0xe9)) || !eq(b,0x2002,0x49) ||
+    !eq(b,0x2001,selected_frame(b,jp)?(jp?0x52:0x58):(jp?0xe3:0xe9)) ||
+    !eq(b,0x2002,0x49) ||
     !eq(b,0x2003,0xe2) || !eq(b,0x2004,0xc1) ||
     !code(b,0xc200,expected,sizeof expected) || !code(b,m0,maps,sizeof maps))
   return false;
@@ -240,6 +260,33 @@ bool theron_v1_startup_sprite_target_step(TheronV1SceneColdMappedBus *b,
  if((cpu->pc>=0xc200u && cpu->pc<0xc247u) ||
     (cpu->pc>=m0 && cpu->pc<=m0+19u))
   return descriptor(b,cpu,cycles,jp);
+ /* The selected-C7 call reaches the same sprite routines with a
+  * different, fully checked outer frame and a live MPR3. */
+ if(b->mpr[6]==0x69u && b->mpr[5]==0x70u &&
+    b->mpr[3]>=0x68u && b->mpr[3]<=0x87u && selected_frame(b,jp)) {
+  TheronV1ColdCpu c=*cpu; unsigned n=0;
+  if(c.pc==0xc1dfu || c.pc==0xc1e2u) {
+   if(c.sp!=0xe4u || !code(b,0xc1dfu,jp?entry_jp:entry_us,sizeof entry_jp)) return false;
+   if(c.pc==0xc1dfu) {
+    if(!eq(b,st(c.sp,1),jp?0x52:0x58) || !eq(b,st(c.sp,2),0x49) ||
+       !jsr(b,&c,jp?0x5981:0x5983)) return false;
+   } else {
+    if(!eq(b,0x2001,jp?0x52:0x58) || !eq(b,0x2002,0x49) ||
+       !eq(b,0x2003,0xe2) || !eq(b,0x2004,0xc1) ||
+       !jsr(b,&c,0xc39e)) return false;
+   }
+   *cpu=c; *cycles=7; return true;
+  }
+  if(c.pc>= (jp?0x5981u:0x5983u) && c.pc<(jp?0x59a3u:0x59a5u))
+   return outline(b,cpu,cycles,jp);
+  if(c.pc==0xc39eu || c.pc==0xc3a5u)
+   return clip_entry(b,cpu,cycles,jp);
+  if((c.pc>=0xc200u && c.pc<0xc247u) ||
+     (c.pc>=(jp?0x44e7u:0x44edu) && c.pc<=(jp?0x44fbu:0x4501u)))
+   return descriptor(b,cpu,cycles,jp);
+  (void)n;
+  return false;
+ }
  if(b->mpr[3]!=0x75) return false;
  uint16_t mapper=jp?0x4505:0x450b, caller=jp?0x49de:0x49e4;
  static const uint8_t callmap_jp[]={0x20,0x05,0x45,0x20,0xdf,0xc1};
@@ -348,4 +395,42 @@ bool theron_v1_startup_sprite_suffix_step(TheronV1SceneColdMappedBus *b,
  default: return false;
  }
  *cpu=c; *cycles=n; return true;
+}
+
+bool theron_v1_startup_c7_sprite_transfer_begin(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,unsigned ratio)
+{
+ static const uint8_t tail[]={0x62,0x20,0x20,0x00,0x20,0x00,0xc2};
+ if(!t || t->active || !b || !b->bound || !c || (ratio!=3 && ratio!=12) ||
+    c->pc!=0xc39eu || c->sp!=0xe2u || (c->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[5]!=0x70 || b->mpr[6]!=0x69 || b->mpr[7]!=0 ||
+    !selected_frame(b,jp) || !eq(b,0x21e3,0xe4) || !eq(b,0x21e4,0xc1) ||
+    !eq(b,0x2001,jp?0x52:0x58) || !eq(b,0x2002,0x49) ||
+    !eq(b,0x2003,0xe2) || !eq(b,0x2004,0xc1) ||
+    !eq(b,0xc39e,0xf3) || !code(b,0xc3a1,tail,sizeof tail)) return false;
+ uint8_t lo,hi;
+ if(!rd(b,0xc39f,&lo) || !rd(b,0xc3a0,&hi)) return false;
+ *t=(TheronV1NativeLoadedTia){.src=(uint16_t)(lo|((unsigned)hi<<8)),
+    .dst=0x2062u,.mode=1u,.len=32u,.ratio=ratio,.left=17u*ratio,
+    .cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+
+/* $4957/$495D is the RTS following the five-byte selected sprite
+ * descriptor. The far wrapper's return and saved MPR6 remain live. */
+bool theron_v1_startup_c7_sprite_return_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    cpu->pc!=(jp?0x4957u:0x495du) || cpu->sp!=0xe6u ||
+    !theron_v1_startup_sprite_post_frame(b,cpu,jp) ||
+    !selected_frame(b,jp) || !eq(b,cpu->pc,0x60u)) return false;
+ uint8_t lo,hi;
+ if(!rd(b,st(cpu->sp,1),&lo) || !rd(b,st(cpu->sp,2),&hi) ||
+    lo!=(jp?0x21u:0x27u) || hi!=0x46u) return false;
+ cpu->sp=(uint8_t)(cpu->sp+2u);
+ cpu->pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+ *cycles=7; return true;
 }
