@@ -4,6 +4,7 @@
 #include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_movement.h"
+#include "nexus_v1_mechanics.h"
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_saturn_position.h"
@@ -2218,6 +2219,9 @@ int main(int argc, char **argv)
                                                                     0xffff, 0xffff, 0xffff, 0xffff, 0xffff};
                                                                 uint32_t response;
                                                                 Nexus_V1_SceneCamera before;
+                                                                Nexus_V1_GameState start_game, expected_move;
+                                                                Nexus_MechanicsState mechanics;
+                                                                uint16_t heading;
                                                                 if (!nexus_v1_game_parse_retail_start_entry(dm,
                                                                         (size_t)dm_size, 1, &start) ||
                                                                     !nexus_v1_game_retail_new_game_placement(dm,
@@ -2233,6 +2237,7 @@ int main(int argc, char **argv)
                                                                 nexus_viewport_render(&viewport, engine);
                                                                 if (!nexus_viewport_source_scene_ready(&viewport)) return 176;
                                                                 before = viewport.source_scene->camera;
+                                                                start_game = engine->game;
                                                                 if (nexus_v1_game_advance_saturn_pose(&engine->game,
                                                                         &engine->current_level, level_data, (size_t)level_size,
                                                                         dm, (size_t)dm_size, engine->game.saturn_live_heading,
@@ -2240,10 +2245,35 @@ int main(int argc, char **argv)
                                                                         NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET,
                                                                         retained, 0xffff, &response) != 1)
                                                                     return 177;
+                                                                expected_move = engine->game;
+                                                                engine->game = start_game;
+                                                                engine->source = NEXUS_SRC_EXTRACTED;
+                                                                nexus_mechanics_init(&mechanics, start.x, start.y,
+                                                                    start.party_dir);
+                                                                mechanics.map_index = start.level;
+                                                                if (nexus_mechanics_push_command(&mechanics, NEXUS_CMD_FORWARD) != 0 ||
+                                                                    !nexus_mechanics_tick(&mechanics, engine) ||
+                                                                    !engine->game.saturn_live_pose_bound ||
+                                                                    memcmp(engine->game.saturn_live_placement,
+                                                                        expected_move.saturn_live_placement, 16) ||
+                                                                    engine->game.saturn_live_heading != expected_move.saturn_live_heading)
+                                                                    return 181;
+                                                                nexus_v1_sync_dgn_runtime_pose(engine, mechanics.map_index,
+                                                                    mechanics.party_x, mechanics.party_y, mechanics.party_dir);
                                                                 nexus_viewport_render(&viewport, engine);
                                                                 if (!nexus_viewport_source_scene_ready(&viewport) ||
                                                                     !memcmp(&before, &viewport.source_scene->camera, sizeof(before)))
                                                                     return 178;
+                                                                heading = engine->game.saturn_live_heading;
+                                                                if (nexus_mechanics_push_command(&mechanics, NEXUS_CMD_TURN_RIGHT) != 0 ||
+                                                                    !nexus_mechanics_tick(&mechanics, engine) ||
+                                                                    !engine->game.saturn_live_pose_bound ||
+                                                                    engine->game.saturn_live_heading == heading)
+                                                                    return 182;
+                                                                nexus_v1_sync_dgn_runtime_pose(engine, mechanics.map_index,
+                                                                    mechanics.party_x, mechanics.party_y, mechanics.party_dir);
+                                                                nexus_viewport_render(&viewport, engine);
+                                                                if (!nexus_viewport_source_scene_ready(&viewport)) return 183;
                                                                 puts("PASS retail start and continuous movement through owned viewport");
                                                             }
                                                             nexus_v1_gameplay_session_clear(engine);
