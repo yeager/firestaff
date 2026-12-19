@@ -1,3 +1,9 @@
+## CSB light palette source order (2026-12-19)
+
+F0337 sorts four torch values before consuming the first five entries.
+The fifth may be any remaining value. The focused eight-slot regression
+fails on the previous implementation and passes on trv2.
+
 ## CSB boundary walls and Atari message glyphs (2026-12-19)
 
 F0151 now allows directional wall ornaments beside edge pits as well as

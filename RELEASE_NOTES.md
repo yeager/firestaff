@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB F0337 torch palette selection to the source ordering.
+
 - Correct CSB map-edge pit ornament flags and Atari message glyph spacing.
 
 - Correct CSB F31J editor button frame geometry.
