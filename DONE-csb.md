@@ -4658,3 +4658,11 @@ The framebuffer handoff test checks all rows of the cleared region.
 
 F31 D2 door ornaments now use ReDMCSB G0201 color mapping. The focused
 regression checks all 16 source colors and transparency.
+
+## Wall-ornament face routing, 2026-12-19
+
+The shared viewport now resolves source global ornament IDs before selecting
+G0194 coordinates and G0192 alcove types. Native geometry owns its coordinate
+sets, including set 8. An authoritative face result no longer falls back to
+a square-wide ornament for empty or readable faces. The phase-3 framebuffer
+test covers these cases and the legacy ordinal contract.

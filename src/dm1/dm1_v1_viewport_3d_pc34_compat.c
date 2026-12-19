@@ -30,6 +30,7 @@
 #include "firestaff/dm1/v1/G0176_pc34_compat.h"
 #include "firestaff/dm1/v1/G0177_pc34_compat.h"
 #include "firestaff/dm1/v1/G0178_pc34_compat.h"
+#include "firestaff/dm1/v1/G0192_pc34_compat.h"
 #include "firestaff/dm1/v1/G0204_pc34_compat.h"
 #include "dm1_v1_floor_ornament_pc34_compat.h"
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
@@ -158,6 +159,18 @@ static void dm1_viewport_3d_notify_door_front_transaction(
     state->door_front_transaction_callback(
         state->door_front_transaction_user_data, map_x, map_y,
         button_view_index);
+}
+
+static int viewport_wall_aspect_is_alcove(int global_index)
+{
+    /* ReDMCSB DUNVIEW.C:834,2672-2682 maps G0192 globals to
+     * G0267 local indices. The aspect callback has already resolved the
+     * local index, so compare against G0192 directly. */
+    int i;
+    for (i = 0; i < dm1_v1_g0192_size_pc34(); ++i) {
+        if (global_index == dm1_v1_g0192_get_pc34(i)) return 1;
+    }
+    return 0;
 }
 
 static void dm1_viewport_3d_draw_wall_ornament_f0107(
@@ -5148,6 +5161,8 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
     DM1_V1_WallOrnamentOrdinalResultPc34 result;
     int coord_set;
     DM1_WallOrnamentRenderPlanPc34 plan;
+    DM1_WallOrnamentHostMaterialReceiptPc34 material;
+    int has_plan;
 
     if (!state || !state->graphic_provider_callback ||
         (!state->wall_aspect_callback &&
@@ -5166,21 +5181,25 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
             state->viewport_pixels, state->viewport_stride,
             DM1_VIEWPORT_WIDTH, DM1_VIEWPORT_HEIGHT);
     }
-    if (ordinal < 0 && state->wall_ornament_ordinal_callback) {
+    /* An aspect callback owns the face, including readable text (-1) and
+     * an empty face (0). The legacy square-wide provider must not override it. */
+    if (!state->wall_aspect_callback && state->wall_ornament_ordinal_callback) {
         ordinal = state->wall_ornament_ordinal_callback(
             state->wall_ornament_ordinal_user_data, map_x, map_y);
         inscription_line_count = 0;
     }
-    if (ordinal < 0) return;
+    if (ordinal <= 0) return;
 
-    coord_set = dm1_v1_wall_ornament_coord_set_index_pc34(ordinal);
+    coord_set = dm1_v1_wall_ornament_coord_set_index_pc34(ordinal - 1);
 
     memset(&input, 0, sizeof(input));
     input.wall_ornament_ordinal = ordinal;
     input.view_wall_index = view_wall_index;
     input.coordinate_set = coord_set;
     input.native_bitmap_index = -1;
-    input.is_alcove = dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(ordinal) != 0;
+    input.is_alcove = state->wall_aspect_callback
+        ? viewport_wall_aspect_is_alcove(ordinal - 1)
+        : dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(ordinal) != 0;
 
     if (!dm1_v1_viewport_wall_ornament_resolve_f0107_pc34(&input, &result)) {
         return;
@@ -5206,9 +5225,18 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
                 inscription_line_count - 1);
             if (max_height <= 0) return;
         }
-    if (dm1_v1_wall_ornament_render_plan_pc34(
+    if (state->wall_ornament_geometry_callback) {
+        /* Native F31/A31 layouts include coordinate set 8. The PC G0205
+         * planner cannot represent it, so defer geometry to the owner. */
+        has_plan = dm1_v1_wall_ornament_native_material_pc34(
+            result.wall_ornament_index, plan_view_wall_index, &material);
+        if (has_plan) plan = material.plan;
+    } else {
+        has_plan = dm1_v1_wall_ornament_render_plan_pc34(
             result.wall_ornament_index, plan_view_wall_index,
-            max_height, &plan) && plan.graphicIndex >= 0) {
+            max_height, &plan);
+    }
+    if (has_plan && plan.graphicIndex >= 0) {
         if (state->wall_ornament_palette_callback) {
             unsigned char palette_map[16];
             if (state->wall_ornament_palette_callback(
@@ -5223,9 +5251,6 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
         if (state->graphic_provider_callback(
                 state->graphic_provider_user_data,
                 plan.graphicIndex, &pixels, &gfx_w, &gfx_h) && pixels) {
-            if (plan.width <= 0 || plan.height <= 0 || plan.srcX < 0 ||
-                plan.srcY < 0 || plan.srcX >= gfx_w || plan.srcY >= gfx_h ||
-                state->viewport_stride < DM1_VIEWPORT_WIDTH) return;
             if (state->wall_ornament_geometry_callback) {
                 int source_x = 0, source_y = 0;
                 int scale_x32 = 0, scale_y32 = 0;
@@ -5262,6 +5287,9 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
                 plan.width = scaled_width;
                 plan.height = scaled_height;
             }
+            if (plan.width <= 0 || plan.height <= 0 || plan.srcX < 0 ||
+                plan.srcY < 0 || plan.srcX >= gfx_w || plan.srcY >= gfx_h ||
+                state->viewport_stride < DM1_VIEWPORT_WIDTH) return;
             (void)(state->wall_ornament_redmcsb_sampling
                 ? dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34
                 : dm1_v1_viewport_3d_blit_wall_ornament_pc34)(

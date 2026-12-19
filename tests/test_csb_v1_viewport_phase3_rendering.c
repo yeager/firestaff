@@ -7,6 +7,7 @@
 #include "csb_v1_viewport_d3l2_d3r2_f0115_thing_pass_pc34_compat.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_viewport_wall_ornament_ordinal_provider_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 
 #include <stdio.h>
@@ -10938,6 +10939,7 @@ static void test_f31_scaled_bitmap_sampling(void)
 
 typedef struct AlcoveDispatchFixture {
     int view, calls, pixel, map_x, map_y;
+    int ordinal, geometry_set, legacy_calls;
 } AlcoveDispatchFixture;
 
 static int alcove_fixture_wall(void *user, int x, int y, int view, int *lines)
@@ -10945,7 +10947,15 @@ static int alcove_fixture_wall(void *user, int x, int y, int view, int *lines)
     AlcoveDispatchFixture *f = user;
     (void)x; (void)y;
     *lines = 0;
-    return view == f->view ? 1 : -1;
+    return view == f->view ? f->ordinal : -1;
+}
+
+static int alcove_fixture_legacy(void *user, int x, int y)
+{
+    AlcoveDispatchFixture *f = user;
+    (void)x; (void)y;
+    ++f->legacy_calls;
+    return 2;
 }
 
 static int alcove_fixture_graphic(void *user, int graphic,
@@ -10961,7 +10971,8 @@ static int alcove_fixture_geometry(void *user, int set, int view,
     int width, int height, int max_height, int *sx, int *sy,
     int *scale_x, int *scale_y, int *x, int *y)
 {
-    (void)user; (void)set; (void)view; (void)width; (void)height;
+    if (user) ((AlcoveDispatchFixture *)user)->geometry_set = set;
+    (void)view; (void)width; (void)height;
     (void)max_height;
     *sx = *sy = 0; *scale_x = *scale_y = 32; *x = 100; *y = 40;
     return 1;
@@ -10996,7 +11007,10 @@ static void test_csb_native_alcove_dispatch(void)
     cfg.dungeon_aspect_grid = aspects;
     for (unsigned i = 0; i < sizeof(views) / sizeof(views[0]); ++i) {
         AlcoveDispatchFixture f = {0};
-        f.view = views[i]; cfg.wall_aspect_user_data = &f;
+        /* Aspect ordinals are global index + 1, so 2 selects G0192[0]. */
+        f.view = views[i]; f.ordinal = 2; f.geometry_set = -1;
+        cfg.wall_aspect_user_data = &f;
+        cfg.wall_ornament_geometry_user_data = &f;
         cfg.alcove_objects_user_data = &f;
         memset(screen, 0x55, sizeof(screen));
         csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
@@ -11007,6 +11021,58 @@ static void test_csb_native_alcove_dispatch(void)
             check_int("alcove.dispatch.map_y", f.map_y, my[i]);
         }
     }
+    {
+        AlcoveDispatchFixture f = {0};
+        f.view = DM1_V1_VIEW_WALL_D1C_FRONT_PC34;
+        f.geometry_set = -1;
+        cfg.wall_aspect_user_data = &f;
+        cfg.wall_ornament_geometry_user_data = &f;
+        cfg.wall_ornament_ordinal_callback = alcove_fixture_legacy;
+        cfg.wall_ornament_ordinal_user_data = &f;
+        f.ordinal = -1; /* Readable D1C inscription owns the face. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.readable.no.legacy", f.legacy_calls, 0);
+        check_int("aspect.readable.no.geometry", f.geometry_set, -1);
+        f.ordinal = 0; /* Explicitly empty face. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.empty.no.legacy", f.legacy_calls, 0);
+        check_int("aspect.empty.no.geometry", f.geometry_set, -1);
+        f.ordinal = 1; /* Global 0 uses G0194 set 7 and is not an alcove. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.global0.set", f.geometry_set, 7);
+        check_int("aspect.global0.no.alcove", f.calls, 0);
+        f.ordinal = 2; /* Global 1 uses set 1 and is an alcove. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.global1.set", f.geometry_set, 1);
+        check_int("aspect.global1.alcove", f.calls, 1);
+        f.calls = 0;
+        f.ordinal = 8; /* Global 7 selects native G0194 coordinate set 8. */
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("aspect.global.native.set8", f.geometry_set, 8);
+        check_int("aspect.global.no.alcove", f.calls, 0);
+        check_int("aspect.native.no.legacy", f.legacy_calls, 0);
+    }
+}
+
+static void test_dm1_legacy_wall_ordinal_contract(void)
+{
+    unsigned short first = (unsigned short)(THING_TYPE_SENSOR << 10);
+    struct DungeonSensor_Compat sensor = {0};
+    struct DungeonThings_Compat things = {0};
+    DM1_V1_WallOrnamentOrdinalProviderPc34 provider = {0};
+    sensor.next = THING_ENDOFLIST;
+    sensor.ornamentOrdinal = 3;
+    things.squareFirstThings = &first;
+    things.squareFirstThingCount = 1;
+    things.sensors = &sensor;
+    things.sensorCount = 1;
+    provider.things = &things;
+    provider.mapWidth = provider.mapHeight = 1;
+    check_int("dm1.legacy.ordinal", dm1_v1_viewport_wall_ornament_ordinal_resolve_pc34(
+        &provider, 0, 0), 3);
+    sensor.ornamentOrdinal = 0;
+    check_int("dm1.legacy.empty", dm1_v1_viewport_wall_ornament_ordinal_resolve_pc34(
+        &provider, 0, 0), -1);
 }
 
 static void test_csb_native_alcove_click_bounds(void)
@@ -11208,6 +11274,7 @@ int main(void)
     test_csb_native_alcove_click_bounds();
     test_csb_native_alcove_plan();
     test_csb_native_alcove_dispatch();
+    test_dm1_legacy_wall_ordinal_contract();
     test_csb_f0115_amiga_object_palette();
     test_csb_f0115_projectile_blit_contracts();
     test_csb_creature_visibility_zone_contracts();
