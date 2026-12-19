@@ -953,6 +953,8 @@ static void check_amiga_object_description(void)
             profile->runtime.party_state.ChampionCount = 1;
             profile->runtime.party_state.Champions[0].SkillExperienceValid = 1;
             profile->runtime.party_state.Champions[0].SkillExperience[2] = 500;
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_NECK] = THING_NONE;
             view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
             view->world.party.championCount = 1;
             view->world.party.champions[0].present = 1;
