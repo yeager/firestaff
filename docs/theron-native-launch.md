@@ -1883,3 +1883,8 @@ The $DEFB continuation and live gameplay invocation remain open.
 The selected $C7E5/$C7F3 zero-selector call now retains MPR6 and
 enters $68:$4927/$492D with the reverse trampoline on the stack.
 Original JP/US far-entry tests cover the selected frame and restoration.
+
+The JP resident serializer uses its own authenticated Track 02 code and
+regional addresses. Both editions pass the bounded serializer test, with
+US captured RAM supplying controlled input values. This does not establish
+a live JP save or reload.

@@ -142,13 +142,19 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
     if (cycles) *cycles=0;
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]<0x68 ||
-        b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
-        !operation(cpu->pc) ||
-        !fingerprint(b,0xde21,0xdau,0xda9bdf29u) ||
-        !fingerprint(b,0xdefb,0x13,0x30791019u) ||
-        !fingerprint(b,0xdf0f,0x1e,0xeae3f836u) ||
-        !fingerprint(b,0xde0b,6,0xda135a06u) ||
-        !fingerprint(b,0xddf8,8,0x5192da64u))
+        b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
+        return THERON_SAVE_MANAGER_INVALID;
+    /* The JP and US resident programs share control flow. Their code and
+     * scratch addresses differ, so qualify each original image separately. */
+    bool jp=cpu->pc>=0xdc6fu && cpu->pc<=0xdd77u;
+    unsigned delta=jp ? 0x1b2u : 0u;
+    uint16_t source_pc=(uint16_t)(cpu->pc+delta);
+    if (!operation(source_pc) ||
+        !fingerprint(b,(uint16_t)(0xde21u-delta),0xdau,jp ? 0xfee3c918u : 0xda9bdf29u) ||
+        !fingerprint(b,(uint16_t)(0xdefbu-delta),0x13,jp ? 0x6c7602d5u : 0x30791019u) ||
+        !fingerprint(b,(uint16_t)(0xdf0fu-delta),0x1e,0xeae3f836u) ||
+        !fingerprint(b,(uint16_t)(0xde0bu-delta),6,0xda135a06u) ||
+        !fingerprint(b,(uint16_t)(0xddf8u-delta),8,0x5192da64u))
         return THERON_SAVE_MANAGER_INVALID;
     TheronV1ColdCpu c=*cpu;
     uint16_t pc=c.pc,a=0;
@@ -156,7 +162,7 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
     unsigned n=0;
 #define R(addr,dst) do { if (!rd(b,(uint16_t)(addr),&(dst))) return THERON_SAVE_MANAGER_INVALID; } while (0)
 #define W(addr,val) do { if (!wr(b,(uint16_t)(addr),(uint8_t)(val))) return THERON_SAVE_MANAGER_INVALID; } while (0)
-    op=operation(pc);
+    op=operation(source_pc);
     switch(op) {
     case 0xad: /* LDA absolute */
     case 0xae: /* LDX absolute */
@@ -172,10 +178,10 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
         R(pc+1u,lo); R(pc+2u,hi); a=(uint16_t)(lo|((uint16_t)hi<<8)); break;
     default: break;
     }
-    if ((op==0xbd && (pc!=0xde40 || c.x>5)) ||
-        (op==0x9d && ((pc==0xde7f || pc==0xde85) ? c.x>=6 :
-            pc==0xde98 ? c.x>=7 : c.x>=20)) ||
-        (op==0xb9 && ((pc==0xde5f || pc==0xde64 || pc==0xdeee || pc==0xdef3) ?
+    if ((op==0xbd && (source_pc!=0xde40 || c.x>5)) ||
+        (op==0x9d && ((source_pc==0xde7f || source_pc==0xde85) ? c.x>=6 :
+            source_pc==0xde98 ? c.x>=7 : c.x>=20)) ||
+        (op==0xb9 && ((source_pc==0xde5f || source_pc==0xde64 || source_pc==0xdeee || source_pc==0xdef3) ?
             (c.y<1 || c.y>3) : c.y>76)))
         return THERON_SAVE_MANAGER_BOUNDARY;
     switch(op) {
@@ -220,7 +226,7 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
         ++c.pc; n=3; break;
     case 0x68: {
         uint8_t ordinal,mask;
-        if (pc==0xde73 && (!rd(b,0xdf0e,&ordinal) || ordinal>5 ||
+        if (source_pc==0xde73 && (!rd(b,(uint16_t)(0xdf0eu-delta),&ordinal) || ordinal>5 ||
             !rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&mask) ||
             mask!=(uint8_t)(1u<<ordinal))) return THERON_SAVE_MANAGER_INVALID;
         if (!pop(b,&c,&c.a)) return THERON_SAVE_MANAGER_INVALID;

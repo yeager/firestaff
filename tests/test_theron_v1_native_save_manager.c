@@ -8,6 +8,21 @@ static void load(const char *p,uint8_t *b,size_t n)
 {
     FILE *f=fopen(p,"rb"); assert(f && fread(b,1,n,f)==n && fgetc(f)==EOF); fclose(f);
 }
+/* JP is read from the original raw Track 02. US uses the captured
+ * resident page. Both are authenticated before execution. */
+static void load_page(const char *path,bool jp)
+{
+    uint8_t *page=cd+5u*8192u;
+    if (!jp) load(path,page,8192);
+    else {
+        FILE *f=fopen(path,"rb"); assert(f);
+        for(unsigned sector=0;sector<4;sector++) {
+            long at=(long)(0x8b800u/2048u+sector)*2352L+16L;
+            assert(!fseek(f,at,SEEK_SET) && fread(page+sector*2048u,1,2048,f)==2048);
+        }
+        fclose(f);
+    }
+}
 static uint32_t fnv(const uint8_t *p,size_t n)
 { uint32_t h=2166136261u; while(n--) h=(h^*p++)*16777619u; return h; }
 /* The BIOS call is an explicit boundary. Return only the authentic JSR
@@ -32,21 +47,22 @@ static unsigned expected_cycles(uint8_t op,uint16_t pc,uint16_t next)
     default: return 2;
     }
 }
-static void run(const char *page,const char *memory,unsigned ordinal,unsigned slot,bool failed)
+static void run(const char *page,const char *memory,unsigned ordinal,unsigned slot,bool failed,bool jp)
 {
-    load(page,cd+5u*8192u,8192); load(memory,initial,8192);
-    assert(fnv(cd+5u*8192u,8192)==0xdaf6d922u);
+    load_page(page,jp); load(memory,initial,8192);
+    assert(fnv(cd+5u*8192u,8192)==(jp ? 0xe90b6a21u : 0xdaf6d922u));
     assert(fnv(initial,8192)==0xe56c4c43u);
     memcpy(ram,initial,sizeof ram);
     /* Vary only the bounded source inputs for the original branches. */
-    ram[0x67c]=(uint8_t)ordinal; ram[0xdfd]=0; cd[0x2b8]=(uint8_t)slot;
+    ram[0x67c]=(uint8_t)ordinal; ram[jp?0xdfc:0xdfd]=0; cd[jp?0x2b5:0x2b8]=(uint8_t)slot;
     uint8_t before[8192]; memcpy(before,ram,sizeof before);
     TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=sizeof ram,
         .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup};
     uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,0x6d,0};
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
-    TheronV1ColdCpu cpu={.pc=0xde21,.sp=0xff};
+    unsigned delta=jp ? 0x1b2u : 0u;
+    TheronV1ColdCpu cpu={.pc=(uint16_t)(0xde21u-delta),.sp=0xff};
     unsigned calls=0,steps=0,total=0;
     for (;steps<3000;steps++) {
         unsigned n=0; uint16_t pc=cpu.pc;
@@ -60,32 +76,32 @@ static void run(const char *page,const char *memory,unsigned ordinal,unsigned sl
         if (r==THERON_SAVE_MANAGER_CALL) {
             assert(n==7);
             unsigned offset=(slot-1u)*0x88u;
-            if (calls<2) assert(ram[0xf8]==0xff && ram[0xf9]==0xdd &&
+            if (calls<2) assert(ram[0xf8]==(jp?0x4d:0xff) && ram[0xf9]==(jp?0xdc:0xdd) &&
                 ram[0xfa]==0x7c && ram[0xfb]==0x26 && ram[0xfc]==0x86 &&
                 ram[0xfd]==0 && ram[0xfe]==(uint8_t)offset &&
                 ram[0xff]==(uint8_t)(offset>>8));
             if (calls++==0) {
-                assert(pc==0xde69 && cpu.pc==0xe04e);
-                return_call(&cpu,0xde6b,failed ? 1 : 0);
+                assert(pc+delta==0xde69 && cpu.pc==0xe04e);
+                return_call(&cpu,(uint16_t)(0xde6bu-delta),failed ? 1 : 0);
             } else if (calls==2) {
-                assert(pc==0xdef8 && cpu.pc==0xe051 && cpu.sp==0xfd);
+                assert(pc+delta==0xdef8 && cpu.pc==0xe051 && cpu.sp==0xfd);
                 assert(ram[0x67c]==(uint8_t)((failed ? 0u : ordinal)|(1u<<ordinal)));
                 for(unsigned i=0;i<6;i++) {
                     unsigned j=i/2u*16u;
-                    assert(ram[0x67d+i]==before[(i&1u ? 0x984u : 0x980u)+j]);
+                    assert(ram[0x67d+i]==before[(i&1u ? 0x984u : 0x980u)+j-(jp?1u:0u)]);
                 }
-                for(unsigned i=0;i<7;i++) assert(ram[0x683+i]==before[0xa10u+4u*i]);
+                for(unsigned i=0;i<7;i++) assert(ram[0x683+i]==before[0xa10u+4u*i-(jp?1u:0u)]);
                 const unsigned base[]={0xa2c,0xa7c,0xacc,0xb1c,0xb6c,0xbbc};
                 for(unsigned col=0;col<6;col++) for(unsigned i=0;i<20;i++)
-                    assert(ram[0x68a+20u*col+i]==before[base[col]+4u*i]);
-                return_call(&cpu,0xdefa,0);
+                    assert(ram[0x68a+20u*col+i]==before[base[col]+4u*i-(jp?1u:0u)]);
+                return_call(&cpu,(uint16_t)(0xdefau-delta),0);
             } else {
-                assert(calls==3 && pc==0xdf26 && cpu.pc==0xe009 && cpu.sp==0xfc);
+                assert(calls==3 && pc+delta==0xdf26 && cpu.pc==0xe009 && cpu.sp==0xfc);
                 assert(ram[0xf8]==4 && ram[0xfa]==0 && ram[0xfb]==0x40 &&
                     ram[0xfc]==0 && ram[0xfd]==3 && ram[0xfe]==(uint8_t)(0xc7+4u*ordinal) && ram[0xff]==1);
-                return_call(&cpu,0xdf28,0);
+                return_call(&cpu,(uint16_t)(0xdf28u-delta),0);
                 assert(theron_v1_native_save_manager_step(&bus,&cpu,&n)==THERON_SAVE_MANAGER_STEP);
-                assert(n==4 && cpu.pc==0xdf2a && cpu.sp==0xff && cpu.a==ordinal);
+                assert(n==4 && cpu.pc+delta==0xdf2a && cpu.sp==0xff && cpu.a==ordinal);
                 assert(theron_v1_native_save_manager_step(&bus,&cpu,&n)==THERON_SAVE_MANAGER_INVALID && !n);
                 assert(total>1000); return;
             }
@@ -121,16 +137,17 @@ static void reject(const char *page,const char *memory)
     assert(theron_v1_native_save_manager_step(&b,&c,&n)==THERON_SAVE_MANAGER_INVALID);
 }
 /* The special and nonzero-selector paths skip the two BM calls. */
-static void special(const char *page,const char *memory,uint8_t old,uint8_t selector)
+static void special(const char *page,const char *memory,uint8_t old,uint8_t selector,bool jp)
 {
-    load(page,cd+5u*8192u,8192); load(memory,ram,8192);
-    ram[0x67c]=old; ram[0xdfd]=selector;
+    load_page(page,jp); load(memory,ram,8192);
+    ram[0x67c]=old; ram[jp?0xdfc:0xdfd]=selector;
     TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=sizeof ram,
         .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup};
     uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,0x6d,0};
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
-    TheronV1ColdCpu c={.pc=0xde21,.sp=0xff};
+    unsigned delta=jp ? 0x1b2u : 0u;
+    TheronV1ColdCpu c={.pc=(uint16_t)(0xde21u-delta),.sp=0xff};
     for(unsigned i=0;i<80;i++) {
         unsigned n=0; uint16_t pc=c.pc;
         TheronV1SaveManagerResult r=theron_v1_native_save_manager_step(&bus,&c,&n);
@@ -141,12 +158,12 @@ static void special(const char *page,const char *memory,uint8_t old,uint8_t sele
             unsigned sum=4u*value;
             uint8_t lo=(uint8_t)(sum+0xc7u),hi=(uint8_t)(3u+(((uint8_t)sum+0xc7u)>>8));
             if(selector) { lo=0xc3; hi=3; }
-            assert(pc==0xdf26 && c.pc==0xe009 && c.sp==0xfc);
+            assert(pc+delta==0xdf26 && c.pc==0xe009 && c.sp==0xfc);
             assert(ram[0xf8]==4 && ram[0xfa]==0 && ram[0xfb]==0x40 &&
                 ram[0xfc]==0 && ram[0xfd]==hi && ram[0xfe]==lo && ram[0xff]==1);
-            return_call(&c,0xdf28,0);
+            return_call(&c,(uint16_t)(0xdf28u-delta),0);
             assert(theron_v1_native_save_manager_step(&bus,&c,&n)==THERON_SAVE_MANAGER_STEP);
-            assert(n==4 && c.pc==0xdf2a && c.sp==0xff && c.a==value && ram[0x67c]==old);
+            assert(n==4 && c.pc+delta==0xdf2a && c.sp==0xff && c.a==value && ram[0x67c]==old);
             return;
         }
     }
@@ -156,11 +173,18 @@ int main(void)
 {
     const char *p=getenv("FIRESTAFF_THERON_SAVE_MANAGER_PAGE");
     const char *m=getenv("FIRESTAFF_THERON_AKUTUBA_MAIN_RAM");
-    if (!p || !m) return 77;
-    for(unsigned o=0;o<6;o++) for(unsigned s=1;s<=3;s++)
-        for(unsigned f=0;f<2;f++) run(p,m,o,s,f!=0);
-    special(p,m,6,0); special(p,m,0x7f,0); special(p,m,0x86,0);
-    special(p,m,0x86,1); special(p,m,0xff,0xff);
+    const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
+    if (!p || !m || !jp) return 77;
+    /* The original US RAM capture supplies controlled input values for
+     * both regional code paths. JP addresses come from its own track. */
+    for(unsigned region=0;region<2;region++) {
+        const char *page=region ? jp : p;
+        for(unsigned o=0;o<6;o++) for(unsigned slot=1;slot<=3;slot++)
+            for(unsigned f=0;f<2;f++) run(page,m,o,slot,f!=0,region!=0);
+        special(page,m,6,0,region!=0); special(page,m,0x7f,0,region!=0);
+        special(page,m,0x86,0,region!=0); special(page,m,0x86,1,region!=0);
+        special(page,m,0xff,0xff,region!=0);
+    }
     reject(p,m);
     puts("DMS-SG.001 original serializer paths and boundaries passed"); return 0;
 }
