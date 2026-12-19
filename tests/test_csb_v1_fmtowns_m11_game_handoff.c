@@ -5309,7 +5309,12 @@ int main(void)
                           &utility_handoff, &status, 1, pixels,
                           CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
                           drawn.valid && drawn.pixel_fnv1a != loading_hash &&
-                          pixels[252u * 640u + 160u] == 2u,
+                          pixels[252u * 640u + 160u] == 2u &&
+                          pixels[248u * 640u + 156u] == 2u &&
+                          pixels[248u * 640u + 479u] == 2u &&
+                          pixels[291u * 640u + 156u] == 2u &&
+                          pixels[291u * 640u + 479u] == 2u &&
+                          pixels[254u * 640u + 162u] == 0u,
                       "F31J loading and damaged dialogs render distinct native C06 surfaces");
                 if (pixels) {
                     uint8_t border = pixels[252u * 640u + 160u];
@@ -5349,6 +5354,36 @@ int main(void)
                          "PLEASE PUT THE GAME SAVE\nDISK IN %DEVICE%", 41u) == 0 &&
                   memcmp(utility_game_source.ok, "OK", 3u) == 0,
               "F31E C06 source chooser and A: prompt retain their exact UTILE P3 bytes");
+        {
+            static const char *titles[2] = {
+                "LOAD WHICH SAVED GAME?", "PLEASE PUT THE GAME SAVE"
+            };
+            for (int mode = 0; mode < 2; ++mode) {
+                int rendered = mode == 0
+                    ? csb_v1_fmtowns_utility_render_game_source_dialog(
+                        &utility_handoff, &utility_game_source, &utility_font,
+                        utility_frame, sizeof(utility_frame), &utility_render)
+                    : csb_v1_fmtowns_utility_render_game_save_medium_dialog(
+                        &utility_handoff, &utility_game_source, &utility_font,
+                        utility_frame, sizeof(utility_frame), &utility_render);
+                int matches = rendered && utility_frame[44u * 320u + 58u] == 15u &&
+                    utility_frame[80u * 320u + 60u] == 15u &&
+                    utility_frame[47u * 320u + 61u] == 12u;
+                int x = 159 - (int)(strlen(titles[mode]) * 6u) / 2;
+                if (rendered) {
+                    unsigned ch = (unsigned char)titles[mode][0];
+                    for (int row = 0; row < 6; ++row) {
+                        uint8_t bits = utility_font.source_bytes[row * 70u + ch - 32u];
+                        for (int col = 0; col < 5; ++col) {
+                            uint8_t expected = bits & (0x10u >> col) ? 15u : 12u;
+                            if (utility_frame[(65u + row) * 320u + x + col] != expected)
+                                matches = 0;
+                        }
+                    }
+                }
+                CHECK(matches, "F31E F7072 frame and centered F7070 title");
+            }
+        }
     } else {
         const int game_source_open = csb_v1_fmtowns_utility_game_source_open(
             (const CSB_V1_BootProfile *)view.csbBootProfile,
@@ -5940,14 +5975,16 @@ int main(void)
                   utility_render.rendered_champion_count == 1u &&
                   utility_render.pixel_fnv1a != 0u &&
                   utility_frame[9u * 320u + 6u] == 9u &&
-                  utility_frame[186u * 320u + 2u] == 0u &&
-                  utility_frame[188u * 320u + 4u] == 2u &&
-                  utility_frame[43u * 320u + 286u] == 0u &&
+                  utility_frame[184u * 320u + 0u] == 2u &&
+                  utility_frame[186u * 320u + 2u] == 2u &&
+                  utility_frame[188u * 320u + 4u] == 0u &&
+                  utility_frame[42u * 320u + 285u] == 15u &&
+                  utility_frame[43u * 320u + 286u] == 15u &&
+                  utility_frame[44u * 320u + 287u] == 0u &&
                   utility_frame[51u * 320u + 286u] == 12u,
               "F31E C06 initial editor frame uses only verified source pixels");
         {
-            /* CEDT006.C G2274 is shared by F31E and F31J.  F7036
-             * uses the selected source color for its border. */
+            /* F7036 uses the source color inside the white selection rim. */
             static const uint8_t colors[16] = {
                 0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
             };
@@ -5956,8 +5993,11 @@ int main(void)
                 &mini_portraits, 0u, 3u, -1, 0u, 0, utility_frame,
                 sizeof(utility_frame), &utility_render);
             for (unsigned int i = 0; matches && i < 16; ++i)
-                if (utility_frame[(43u + i * 8u) * 320u + 286u] != colors[i])
+                if (utility_frame[(44u + i * 8u) * 320u + 287u] != colors[i])
                     matches = 0;
+            if (matches && (utility_frame[66u * 320u + 285u] != 15u ||
+                            utility_frame[74u * 320u + 304u] != 15u))
+                matches = 0;
             CHECK(matches, "F31E C06 swatches use the native G2274 colors");
         }
         {

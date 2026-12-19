@@ -68,6 +68,21 @@ static void filled_box(C06_Box box, int width, uint8_t fill_color,
     fill(inner, fill_color, pixels);
 }
 
+/* F7030 fills the supplied box with the line color, then paints four
+ * inclusive strips around its expanded bounds with the fill color. */
+static void source_filled_box(C06_Box box, int width, uint8_t fill_color,
+                              uint8_t line_color, uint8_t *pixels)
+{
+    C06_Box outer = {box.left - width, box.right + width,
+                     box.top - width, box.bottom + width};
+    fill(box, line_color, pixels);
+    if (width <= 0) return;
+    fill((C06_Box){outer.left, box.left, outer.top, outer.bottom}, fill_color, pixels);
+    fill((C06_Box){box.right, outer.right, outer.top, outer.bottom}, fill_color, pixels);
+    fill((C06_Box){outer.left, outer.right, outer.top, box.top}, fill_color, pixels);
+    fill((C06_Box){outer.left, outer.right, box.bottom, outer.bottom}, fill_color, pixels);
+}
+
 /* ReDMCSB CEDT030.C F7338: six 5-bit rows separated by 0x46 (=70) bytes. */
 static void text(const CSB_V1_FmtownsUtilityFontReceipt *font, int x, int y,
                  uint8_t foreground, uint8_t background,
@@ -113,9 +128,34 @@ static void button(C06_Box box, const uint8_t *label, size_t label_max,
 {
     size_t chars = 0u;
     while (chars < label_max && label[chars] != 0u) ++chars;
-    filled_box(box, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    source_filled_box(box, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
     text(font, (box.left + box.right) / 2 - (int)(chars * 6u) / 2,
          box.bottom - 2, C15_WHITE, C00_BLACK, label, chars, pixels);
+}
+
+/* F7072 calls F7030(G2256, -2, white, darkest gray). F7070 centers
+ * each line at G7031 and advances by F7342's 13-pixel line height. */
+static void c06_dialog_frame(uint8_t *pixels)
+{
+    source_filled_box((C06_Box){60, 257, 46, 151}, 2, C15_WHITE, 12, pixels);
+}
+
+static void c06_dialog_title(const CSB_V1_FmtownsUtilityFontReceipt *font,
+                             const uint8_t *title, size_t capacity,
+                             uint8_t *pixels)
+{
+    size_t start = 0u;
+    int baseline = 69;
+    while (start < capacity && title[start]) {
+        size_t end = start;
+        while (end < capacity && title[end] && title[end] != '\n') ++end;
+        if (end > start)
+            text(font, 159 - (int)((end - start) * 6u) / 2, baseline,
+                 C15_WHITE, 12, title + start, end - start, pixels);
+        if (end == capacity || !title[end]) break;
+        start = end + 1u;
+        baseline += 13;
+    }
 }
 
 static int c06_dialog_base(const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
@@ -130,8 +170,7 @@ static int c06_dialog_base(const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
         handoff->language != CSB_FMTOWNS_SWITCH_ENGLISH ||
         font->language != CSB_FMTOWNS_SWITCH_ENGLISH) return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_SCREEN_PIXELS);
-    filled_box((C06_Box){62, 255, 48, 149}, 2, C01_DARK_GRAY, C00_BLACK,
-               pixels);
+    c06_dialog_frame(pixels);
     return 1;
 }
 
@@ -160,6 +199,21 @@ static void c06_japanese_box(C06_Box box, int width, uint8_t fill_color,
     inner.top = box.top + width;
     inner.bottom = box.bottom - width;
     c06_japanese_fill(inner, fill_color, pixels);
+}
+
+/* F7030 draws the supplied box in the line color, then adds four
+ * inclusive strips around it. F31J presents each source pixel as 2x2. */
+static void c06_japanese_source_box(C06_Box box, int width, uint8_t fill_color,
+                                    uint8_t line_color, uint8_t *pixels)
+{
+    C06_Box outer = {box.left - width, box.right + width,
+                     box.top - width, box.bottom + width};
+    c06_japanese_fill(box, line_color, pixels);
+    if (width <= 0) return;
+    c06_japanese_fill((C06_Box){outer.left, box.left + 1, outer.top, outer.bottom}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){box.right - 1, outer.right, outer.top, outer.bottom}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){outer.left, outer.right, outer.top, box.top + 1}, fill_color, pixels);
+    c06_japanese_fill((C06_Box){outer.left, outer.right, box.bottom - 1, outer.bottom}, fill_color, pixels);
 }
 
 /* F7342/F0952 use 8x16 ANK for single bytes and 16x16 for SJIS pairs.
@@ -221,7 +275,7 @@ static int c06_japanese_button(C06_Box box, const uint8_t *sjis,
             width += 32;
         } else width += 16;
     }
-    c06_japanese_box(box, 4, C00_BLACK, C02_LIGHT_GRAY, pixels);
+    c06_japanese_source_box(box, 4, C02_LIGHT_GRAY, C00_BLACK, pixels);
     return c06_japanese_text((box.left + box.right + 1 - width) / 2 - 2,
                              box.top + 6, C15_WHITE, C00_BLACK,
                              sjis, byte_count, pixels);
@@ -631,6 +685,20 @@ static const uint8_t c06_source_palette[16] = {
     0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
 };
 
+static void c06_draw_palette(uint8_t selected, uint8_t *pixels)
+{
+    unsigned int index;
+    source_filled_box((C06_Box){284, 305, 41, 171}, 2,
+                      C02_LIGHT_GRAY, C00_BLACK, pixels);
+    for (index = 0u; index < 16u; ++index)
+        fill((C06_Box){286, 303, 43 + (int)index * 8,
+                       49 + (int)index * 8}, c06_source_palette[index], pixels);
+    /* F7036 puts white outside the selected source-color swatch. */
+    source_filled_box((C06_Box){286, 303, 43 + (int)selected * 8,
+                               49 + (int)selected * 8}, 1,
+                      C15_WHITE, c06_source_palette[selected], pixels);
+}
+
 int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color)
 {
     if (!out_color || index >= 16u) return 0;
@@ -910,8 +978,7 @@ int csb_v1_fmtowns_utility_render_game_source_dialog(
         game_source->language != CSB_FMTOWNS_SWITCH_ENGLISH ||
         game_source->variant_id != handoff->variant_id)
         return 0;
-    text(font, 95, 70, C15_WHITE, C01_DARK_GRAY, game_source->title,
-         sizeof(game_source->title), pixels);
+    c06_dialog_title(font, game_source->title, sizeof(game_source->title), pixels);
     button((C06_Box){80, 237, 88, 96}, game_source->choices, 14u, font, pixels);
     button((C06_Box){80, 237, 108, 116}, game_source->choices + 15u, 18u,
            font, pixels);
@@ -946,12 +1013,16 @@ int csb_v1_fmtowns_utility_render_game_save_medium_dialog(
         return 0;
     /* %DEVICE% is filled by C06's selected F31 drive name. This route is
      * fixed to its source A: medium, not a host path or generated label. */
-    text(font, 85, 76, C15_WHITE, C01_DARK_GRAY, game_source->save_prompt,
-         24u, pixels);
-    text(font, 106, 86, C15_WHITE, C01_DARK_GRAY,
-         game_source->save_prompt + 25u, 8u, pixels);
-    text(font, 160, 86, C15_WHITE, C01_DARK_GRAY,
-         (const uint8_t *)"A:", 2u, pixels);
+    {
+        uint8_t prompt[36u];
+        if (memcmp(game_source->save_prompt + 33u, "%DEVICE%", 8u) != 0)
+            return 0;
+        memcpy(prompt, game_source->save_prompt, 33u);
+        prompt[33] = 'A';
+        prompt[34] = ':';
+        prompt[35] = 0u;
+        c06_dialog_title(font, prompt, sizeof(prompt), pixels);
+    }
     button((C06_Box){80, 148, 128, 136}, game_source->ok,
            sizeof(game_source->ok), font, pixels);
     button((C06_Box){165, 237, 128, 136}, game_source->choices + 34u, 6u,
@@ -1023,30 +1094,6 @@ static void picker_display_name(const char *filename, size_t capacity,
         display[i] = (uint8_t)(ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch);
     }
     display[i] = 0u;
-}
-
-/* F7030 fills the supplied box with the line color, then paints four
- * inclusive strips around its expanded bounds with the fill color. */
-static void picker_filled_box(C06_Box box, int width, uint8_t fill_color,
-                              uint8_t line_color, uint8_t *pixels)
-{
-    C06_Box outer = {box.left - width, box.right + width,
-                     box.top - width, box.bottom + width};
-    fill(box, line_color, pixels);
-    if (width <= 0) return;
-    fill((C06_Box){outer.left, box.left, outer.top, outer.bottom}, fill_color, pixels);
-    fill((C06_Box){box.right, outer.right, outer.top, outer.bottom}, fill_color, pixels);
-    fill((C06_Box){outer.left, outer.right, outer.top, box.top}, fill_color, pixels);
-    fill((C06_Box){outer.left, outer.right, box.bottom, outer.bottom}, fill_color, pixels);
-}
-
-static void picker_button(C06_Box box, const uint8_t *label, size_t length,
-                          const CSB_V1_FmtownsUtilityFontReceipt *font,
-                          uint8_t *pixels)
-{
-    picker_filled_box(box, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
-    text(font, (box.left + box.right) / 2 - (int)(length * 6u) / 2,
-         box.bottom - 2, C15_WHITE, C00_BLACK, label, length, pixels);
 }
 
 int csb_v1_fmtowns_utility_file_picker_open(
@@ -1157,16 +1204,16 @@ int csb_v1_fmtowns_utility_render_file_picker(
      * F7082 then draws G7070 via F7070.
      * This English title is split at the newline, centered at G7033, with
      * F7342's 13-pixel baseline step (CEDTDATA.C, CEDTINC4.C). */
-    picker_filled_box((C06_Box){60, 257, 46, 151}, 2, C15_WHITE, 12, pixels);
+    source_filled_box((C06_Box){60, 257, 46, 151}, 2, C15_WHITE, 12, pixels);
     text(font, 202 - (int)((sizeof(title_first) - 1u) * 6u) / 2,
          66, C15_WHITE, 12, title_first, sizeof(title_first), pixels);
     text(font, 202 - (int)((sizeof(title_second) - 1u) * 6u) / 2,
          79, C15_WHITE, 12, title_second, sizeof(title_second), pixels);
-    picker_filled_box((C06_Box){77, 129, 63, 135}, 1, C02_LIGHT_GRAY, C00_BLACK, pixels);
+    source_filled_box((C06_Box){77, 129, 63, 135}, 1, C02_LIGHT_GRAY, C00_BLACK, pixels);
     blit(arrows, 32, 75, 134, 62, C01_DARK_GRAY, pixels);
-    picker_button((C06_Box){165, 237, 106, 114}, new_disk, sizeof(new_disk) - 1u,
+    button((C06_Box){165, 237, 106, 114}, new_disk, sizeof(new_disk) - 1u,
                   font, pixels);
-    picker_button((C06_Box){165, 237, 126, 134}, cancel, sizeof(cancel) - 1u,
+    button((C06_Box){165, 237, 126, 134}, cancel, sizeof(cancel) - 1u,
                   font, pixels);
     /* F7080 clears its list bitmap and blits it without transparency over
      * the interior of F7030's box. */
@@ -1268,7 +1315,6 @@ int csb_v1_fmtowns_utility_render_editor(
         button(boxes[index], label, max_bytes, font, pixels);
     }
     filled_box((C06_Box){157, 252, 60, 146}, 3, C03_DARK_BROWN, C00_BLACK, pixels);
-    filled_box((C06_Box){284, 305, 41, 171}, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
     for (index = 0u; index < champion_count; ++index) {
         if (!csb_v1_fmtowns_portrait_decode_planar(portraits->source_bytes[index],
                                                    CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
@@ -1299,16 +1345,7 @@ int csb_v1_fmtowns_utility_render_editor(
                             60 + (int)y * 3, 62 + (int)y * 3}, color, pixels);
         }
     }
-    /* Draw every swatch on a full redraw, including color zero when another
-     * swatch is selected. F7036 restores the previous swatch before selecting. */
-    for (index = 0u; index < 16u; ++index)
-        fill((C06_Box){286, 303, 43 + (int)index * 8,
-                       49 + (int)index * 8}, c06_source_palette[index], pixels);
-    /* CEDT006.C F7035/F7036: the selected swatch gets the source colour as
-     * its line and white as its two-pass inner box. */
-    filled_box((C06_Box){286, 303, 43 + (int)selected_color_index * 8,
-                         49 + (int)selected_color_index * 8}, 1,
-               C15_WHITE, c06_source_palette[selected_color_index], pixels);
+    c06_draw_palette(selected_color_index, pixels);
     /* CEDT006.C F7038/F7027: source text fields and the one-pixel cursor.
      * The font and underscores are native F31 bytes, not host widgets. */
     for (index = 0u; index < 2u; ++index) {
@@ -1376,9 +1413,7 @@ int csb_v1_fmtowns_utility_render_save_dialog(
     uint8_t *pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
 {
-    static const uint8_t line1[] = "YOU MAY SAVE EITHER";
-    static const uint8_t line2[] = "THE WHOLE GAME OR THE";
-    static const uint8_t line3[] = "SELECTED CHAMPION'S PORTRAIT";
+    static const uint8_t title[] = "YOU MAY SAVE EITHER\nTHE WHOLE GAME OR THE\nSELECTED CHAMPION'S PORTRAIT";
     static const uint8_t game[] = "GAME";
     static const uint8_t portrait[] = "PORTRAIT";
     static const uint8_t cancel[] = "CANCEL";
@@ -1391,11 +1426,8 @@ int csb_v1_fmtowns_utility_render_save_dialog(
     /* CEDT001.C F7001 calls F7072 with G2254/G2261.  The dialog's text and
      * three labels are the original F31E CEDTDATA strings, rendered with
      * the verified F31 font; its button rectangles are G2261 exactly. */
-    filled_box((C06_Box){62, 255, 48, 149}, 2, C01_DARK_GRAY, C00_BLACK,
-               pixels);
-    text(font, 76, 63, C15_WHITE, C01_DARK_GRAY, line1, sizeof(line1), pixels);
-    text(font, 70, 71, C15_WHITE, C01_DARK_GRAY, line2, sizeof(line2), pixels);
-    text(font, 64, 79, C15_WHITE, C01_DARK_GRAY, line3, sizeof(line3), pixels);
+    c06_dialog_frame(pixels);
+    c06_dialog_title(font, title, sizeof(title), pixels);
     button((C06_Box){80, 148, 108, 116}, game, sizeof(game), font, pixels);
     button((C06_Box){165, 237, 108, 116}, portrait, sizeof(portrait), font,
            pixels);
@@ -1418,9 +1450,7 @@ int csb_v1_fmtowns_utility_render_load_dialog(
     uint8_t *pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
 {
-    static const uint8_t line1[] = "YOU MAY LOAD EITHER";
-    static const uint8_t line2[] = "A SAVED GAME OR";
-    static const uint8_t line3[] = "A CHAMPION PORTRAIT";
+    static const uint8_t title[] = "YOU MAY LOAD EITHER\nA SAVED GAME OR\nA CHAMPION PORTRAIT";
     static const uint8_t game[] = "GAME";
     static const uint8_t portrait[] = "PORTRAIT";
     static const uint8_t cancel[] = "CANCEL";
@@ -1432,11 +1462,8 @@ int csb_v1_fmtowns_utility_render_load_dialog(
             selected_color_index, -1, 0u, 0, pixels, pixel_capacity, &receipt)) return 0;
     /* CEDT001.C F7004 calls F7072 with G2254/G2261.  Its only difference
      * from F7001 is G7068's three original F31E text lines. */
-    filled_box((C06_Box){62, 255, 48, 149}, 2, C01_DARK_GRAY, C00_BLACK,
-               pixels);
-    text(font, 76, 63, C15_WHITE, C01_DARK_GRAY, line1, sizeof(line1), pixels);
-    text(font, 79, 71, C15_WHITE, C01_DARK_GRAY, line2, sizeof(line2), pixels);
-    text(font, 76, 79, C15_WHITE, C01_DARK_GRAY, line3, sizeof(line3), pixels);
+    c06_dialog_frame(pixels);
+    c06_dialog_title(font, title, sizeof(title), pixels);
     button((C06_Box){80, 148, 108, 116}, game, sizeof(game), font, pixels);
     button((C06_Box){165, 237, 108, 116}, portrait, sizeof(portrait), font,
            pixels);

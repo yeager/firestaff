@@ -152,7 +152,7 @@ static int d0c_thieves_eye_graphic_provider(
     }
     if (graphic_index == 41 && fixture->provide_hole && fixture->hole_pixels) {
         *out_pixels = fixture->hole_pixels;
-        *out_width = 64;
+        *out_width = 96;
         *out_height = 95;
         return 1;
     }
@@ -1357,7 +1357,7 @@ static void test_d0c_thieves_eye_uses_source_temporary_composition(void)
 {
     uint8_t viewport[DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT];
     uint8_t door_pixels[32 * 123];
-    uint8_t hole_pixels[64 * 95];
+    uint8_t hole_pixels[96 * 95];
     uint8_t grid[8 * 8];
     D0CThievesEyeGraphicProviderFixture provider;
     DM1_Viewport3DState state;
@@ -1391,6 +1391,18 @@ static void test_d0c_thieves_eye_uses_source_temporary_composition(void)
     check_int("d0c_thieves_eye.source_frame", viewport[96], 0x31);
     check_int("d0c_thieves_eye.source_hole", viewport[19 * DM1_VIEWPORT_WIDTH + 96], 0x42);
     check_int("d0c_thieves_eye.c09_transparent", viewport[19 * DM1_VIEWPORT_WIDTH + 97], 0x5a);
+
+    /* F31 C728/C736 have the same frame and hole anchors, but the
+     * source frame is composed after the D0 side squares. */
+    memset(viewport, 0x5a, sizeof(viewport));
+    state.fmtowns_background_parity = true;
+    /* The transparent hole preserves the source frame, not the earlier
+     * side-square raster underneath the F31 frame. */
+    door_pixels[19 * 32 + 1] = 0x32;
+    dm1_viewport_3d_draw_frame(&state, 0, 4, 4);
+    check_int("f31_d0c_thieves_eye.source_frame", viewport[96], 0x31);
+    check_int("f31_d0c_thieves_eye.source_hole", viewport[19 * DM1_VIEWPORT_WIDTH + 96], 0x42);
+    check_int("f31_d0c_thieves_eye.c09_transparent", viewport[19 * DM1_VIEWPORT_WIDTH + 97], 0x32);
 
     memset(viewport, 0x5a, sizeof(viewport));
     provider.provide_hole = 0;

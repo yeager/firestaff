@@ -10934,29 +10934,21 @@ static int m11_csb_present_atari_st_entrance(
     if (step < 0) step = 0;
     if (step > 32) step = 32;
     {
-        /* ENTRANCE.C F0438 decrements the left box's right edge
-         * and increments the right box's left edge by four pixels
-         * before composing each Atari frame. */
-        const int offset = step * 4;
-        /* DATA.C G0010/G0011 are the closed-screen zones. F0438
-         * instead starts from G0007/G0008 (0..100 and 109..231)
-         * and shrinks those zones before each opening composite. */
-        const int left_visible = (step ? 101 : 105) - offset;
-        const int right_visible = (step ? 123 : 127) - offset;
-        const int right_x = (step ? 109 : 105) + offset;
-        if (left_visible > 0) {
+        const M11_CsbAtariEntranceDoors doors =
+            m11_csb_atari_st_entrance_doors(step);
+        if (doors.left_width > 0) {
             for (int row = 0; row < 161; ++row) {
                 memcpy(framebuffer + (size_t)(30 + row) * framebuffer_width,
-                       left + (size_t)row * left_width + offset,
-                       (size_t)left_visible);
+                       left + (size_t)row * left_width + doors.left_source_x,
+                       (size_t)doors.left_width);
             }
         }
-        if (right_visible > 0) {
+        if (doors.right_width > 0) {
             for (int row = 0; row < 161; ++row) {
                 memcpy(framebuffer + (size_t)(30 + row) * framebuffer_width +
-                           (size_t)right_x,
+                           (size_t)doors.right_x,
                        right + (size_t)row * right_width,
-                       (size_t)right_visible);
+                       (size_t)doors.right_width);
             }
         }
     }

@@ -4603,6 +4603,45 @@ static void csb_v1_viewport_draw_native_fluxcage_square(
         /* F0127 must not paint foreground things over a side field.
          * Mode 2 admits only the empty visible teleporter verified by
          * csb_v1_viewport_side_flux_before_party_teleporter. */
+        /* F0125/F0126 draw the floor pit, then F0112 and F0115.
+         * A fluxcage on a pit is valid (F0224 rejects only walls and
+         * stairs). Admit this late pass only when no intervening things
+         * or fields can change the source composition order. */
+        if (square >= 0 && ((square >> 5) & 7) == 2 &&
+            foreground >= 0 && ((foreground >> 5) & 7) == 1 &&
+            !(foreground & 0x10) && (square & 0x10)) {
+            int ox, oy, other, ax, ay, above;
+            csb_v1_viewport_runtime_map_from_relative(
+                party_dir, party_x, party_y, 0, -side, &ox, &oy);
+            other = csb_v1_dungeon_get_raw_square(
+                dungeon, runtime->current_level, ox, oy);
+            if (other < 0 || ((other >> 5) & 7) != 1 || (other & 0x10) ||
+                cfg->post_teleport_projectile_handoff_count) return;
+            if (cfg->runtime_projectiles) {
+                for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+                    if (cfg->runtime_projectiles->entries[i].reserved3 &&
+                        cfg->runtime_projectiles->entries[i].slotIndex >= 0) return;
+            }
+            for (i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+                const struct ExplosionInstance_Compat *entry =
+                    &cfg->runtime_explosions->entries[i];
+                if (entry->reserved0 && entry->slotIndex >= 0 &&
+                    (entry->explosionType != C050_EXPLOSION_FLUXCAGE ||
+                     entry->mapIndex != runtime->current_level ||
+                     entry->mapX != map_x || entry->mapY != map_y)) return;
+            }
+            for (i = 0; i < 3; ++i) {
+                ax = i == 0 ? party_x : i == 1 ? ox : map_x;
+                ay = i == 0 ? party_y : i == 1 ? oy : map_y;
+                above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+                    dungeon, runtime->current_level, -1, &ax, &ay);
+                if (above >= 0) {
+                    int ceiling = csb_v1_dungeon_get_raw_square(dungeon, above, ax, ay);
+                    if (ceiling >= 0 && ((ceiling >> 5) & 7) == 2 &&
+                        (ceiling & 0x08)) return;
+                }
+            }
+        } else
         if (foreground < 0 || (!allow_foreground && (foreground & 0x10)) ||
             (((foreground >> 5) & 7) != 1 &&
              !(allow_foreground == 2 && ((foreground >> 5) & 7) == 5 &&

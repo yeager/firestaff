@@ -1,5 +1,17 @@
 # Unreleased development notes
 
+- Render CSB native side fluxcages over floor pits in source order.
+
+- Correct CSB Atari animation waits to use the source VBlank deadline.
+
+- Match CSB F31E dialog frames and centered title baselines to F7072/F7070.
+
+- Correct CSB FM Towns English utility-button borders.
+
+- Correct CSB Atari entrance-door bounds for each opening frame.
+
+- Correct CSB F31J utility-button borders.
+
 - Restore CSB FM Towns D3 front-stair placement.
 
 - Correct CSB FM Towns file-picker dialog and button borders.
