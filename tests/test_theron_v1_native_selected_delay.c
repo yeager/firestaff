@@ -315,6 +315,40 @@ static void run(const char *path,const char *md5,bool jp)
         assert(step(&b,&wait)>0);
     assert(wait.pc==(jp ? 0x5ce6 : 0x5c64));
     for (unsigned i=0;i<8;i++) assert(step(&b,&wait)>0);
+    /* Selector-11 retains its saved stream pointer between the indexed
+     * service and the mapped stage caller. Follow the actual source path
+     * through the callback, VDC setup, upload and row stride. */
+    TheronV1ColdCpu resumed={.pc=jp ? 0x54b3 : 0x5439,.sp=0xd0,.p=0};
+    frame(ram,resumed.sp,0,jp ? 0x5567 : 0x54ed);
+    frame(ram,resumed.sp,2,jp ? 0x5982 : 0x5908);
+    frame(ram,resumed.sp,4,jp ? 0x5949 : 0x58cf);
+    frame(ram,resumed.sp,6,0x1234);
+    frame(ram,resumed.sp,8,jp ? 0x575a : 0x56e0);
+    frame(ram,resumed.sp,12,0x4315);
+    frame(ram,resumed.sp,14,0x42bc);
+    frame(ram,resumed.sp,16,0x429c);
+    frame(ram,resumed.sp,18,0x4d60);
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fb8,2));
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fbb,0));
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fbc,0x4f));
+    assert(theron_v1_scene_cold_bus_write(&b,0x4f03,1));
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fd4,1));
+    assert(theron_v1_scene_cold_bus_write(&b,0x4f9c,1));
+    TheronV1ColdCpu good=resumed;
+    unsigned bad;
+    ram[0x1d3]^=1;
+    assert(theron_v1_native_loaded_entry_step(&b,&resumed,&bad)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1d3]^=1;
+    bool saw_callback=false,saw_upload=false,saw_stride=false;
+    for (unsigned i=0;i<5000000 && resumed.pc!=(jp ? 0x5568 : 0x54ee);i++) {
+        saw_callback |= resumed.pc==0x4f7a;
+        saw_upload |= resumed.pc==(jp ? 0x53d8 : 0x535e);
+        saw_stride |= resumed.pc==(jp ? 0x5251 : 0x5213);
+        assert(step(&b,&resumed)>0);
+    }
+    assert(resumed.pc==(jp ? 0x5568 : 0x54ee) && resumed.sp==(uint8_t)(good.sp+2u));
+    assert(saw_callback && saw_upload && saw_stride);
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fb8,2));
     /* World-choice stream: the two saved X/Y bytes precede the
      * choice caller. This is the live $550C stack layout. */
     TheronV1ColdCpu world={.pc=jp ? 0x550c : 0x5492,.sp=0xe5};
