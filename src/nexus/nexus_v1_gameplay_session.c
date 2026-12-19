@@ -17,6 +17,7 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_SceneShadeState shading;
     Nexus_V1_SceneLight light;
     int32_t camera_parent[12], scene_parent[12];
+    uint8_t *remap;
     Nexus_V1_GameplayWorkspace *workspace;
     Nexus_V1_SceneTextureResources *textures;
 };
@@ -26,6 +27,7 @@ static void session_destroy(Nexus_V1_GameplaySession *session)
     if (!session) return;
     nexus_v1_gameplay_workspace_destroy(session->workspace);
     nexus_v1_scene_texture_resources_destroy(session->textures);
+    free(session->remap);
     free(session);
 }
 
@@ -87,6 +89,12 @@ int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
             1, seed->level_header, seed->level_header_size)) goto fail;
     session->scene = *source->scene;
     session->candidates = *source->scene->candidates;
+    if (session->candidates.remap_size) {
+        if (!session->candidates.remap ||
+            !(session->remap = malloc(session->candidates.remap_size))) goto fail;
+        memcpy(session->remap, session->candidates.remap, session->candidates.remap_size);
+    }
+    session->candidates.remap = session->remap;
     session->bank = *source->scene->bank;
     session->raster = *source->scene->raster;
     if (!nexus_v1_scene_texture_resources_bind(session->textures,

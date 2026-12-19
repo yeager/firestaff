@@ -2308,6 +2308,25 @@ int main(int argc, char **argv)
                                                                 Nexus_V1_ViewportSceneBinding *installed =
                                                                     viewport.source_scene;
                                                                 Nexus_V1_ViewportSceneBinding invalid = binding;
+                                                                const Nexus_V1_SceneBankCandidateState *owned_candidates =
+                                                                    installed->scene->candidates;
+                                                                const Nexus_V1_SceneBankCandidateState *original =
+                                                                    binding.scene->candidates;
+                                                                if (!original->remap || !original->remap_size ||
+                                                                    owned_candidates->remap == original->remap ||
+                                                                    owned_candidates->remap_size != original->remap_size ||
+                                                                    memcmp(owned_candidates->remap, original->remap,
+                                                                        original->remap_size)) return 188;
+                                                                {
+                                                                    Nexus_V1_SceneBankCandidateState missing = *original;
+                                                                    Nexus_V1_TitleSceneRenderInput bad_scene = bound_scene;
+                                                                    missing.remap = NULL;
+                                                                    bad_scene.candidates = &missing;
+                                                                    invalid.scene = &bad_scene;
+                                                                    if (nexus_v1_gameplay_session_install(engine, &invalid, &seed) ||
+                                                                        viewport.source_scene != installed) return 189;
+                                                                    invalid = binding;
+                                                                }
                                                                 Nexus_V1_TitleSceneRenderInput invalid_scene = bound_scene;
                                                                 invalid_scene.packet = NULL;
                                                                 invalid.scene = &invalid_scene;

@@ -3,7 +3,8 @@
 The native viewport can render a source-bound scene through an engine-owned
 session. The session owns its texture allocations, projection and raster
 workspace, frame, transforms, and copies of the camera matrices and scene
-settings, display descriptor, command state, and HUD marker. Installation checks
+settings, display descriptor, command state, HUD marker, and material remap
+bytes. Installation checks
 the current level's source receipt and byte identity. The first frame is
 rendered before publication. A failed installation leaves the existing session
 in place.
