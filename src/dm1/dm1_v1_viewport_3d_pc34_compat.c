@@ -1794,11 +1794,13 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state)
     ceiling_width = ceiling_height = 0;
     floor_width = floor_height = 0;
 
-    /* Clear viewport black area: lines 0..36 (37 lines).
-     * ReDMCSB F0098 Amiga: F0008_MAIN_ClearBytes for each bitplane.
-     * PC34: F0008_MAIN_ClearBytes(ViewportBlackArea, BlackAreaByteCount). */
+    /* ReDMCSB STARTUP2.C:579 points G0086 at row 29. DUNVIEW.C
+     * F0098 clears its 37-row band before copying ceiling and floor.
+     * Keep the existing origin for other viewport owners. */
+    const int black_y = state->csb_native_door_floor_ornaments
+        ? DM1_VIEWPORT_CEILING_H : 0;
     for (int y = 0; y < DM1_VIEWPORT_BLACK_AREA_H; y++) {
-        memset(vp + y * stride, 0, (size_t)DM1_VIEWPORT_WIDTH);
+        memset(vp + (black_y + y) * stride, 0, (size_t)DM1_VIEWPORT_WIDTH);
     }
 
     if (state->graphic_provider_callback &&

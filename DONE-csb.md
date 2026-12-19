@@ -5062,3 +5062,10 @@ F2255 starts the swoosh after 20 VBlanks. F1374's delay-plus-one waits
 place the ten palette updates at VBlanks 20, 21, 22, 24, 26, 29, 32, 35,
 38 and 40. The final wait ends at 41. The focused synthetic test passed
 on trv2. Physical presentation and audio timing remain unmeasured.
+
+## CSB F0098 viewport black band (2026-12-19)
+
+The CSB viewport now clears the 37-row black band beginning at row 29,
+matching STARTUP2.C:579 and DUNVIEW.C:2979. The focused renderer test
+checked every pixel and stride padding on trv2. Physical display comparison
+remains open.
