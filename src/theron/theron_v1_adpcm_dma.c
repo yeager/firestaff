@@ -178,9 +178,11 @@ bool theron_v1_adpcm_dma_sync(TheronV1AdpcmDma *d,TheronV1CdDrive *cd,uint64_t n
         if (!d->playing) d->sample_due=0;
     }
     if (d->dma_ack_pending && !cd->ack_pending) {
-        /* SCSI clears DMA when ACK completes into a control phase. */
+        /* PCE Fast pcecd.cpp PCECD_Run clears only bit 0 when
+         * ACK releases into a control phase. Bit 1 remains latched
+         * until software writes $180B. */
         if (cd->phase==THERON_CD_STATUS || cd->phase==THERON_CD_MESSAGE)
-            *d->enabled&=(uint8_t)~3u;
+            *d->enabled&=(uint8_t)~1u;
         d->dma_ack_pending=false;
     }
     if (d->write_pending && d->write_due<=now) {

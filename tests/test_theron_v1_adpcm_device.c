@@ -97,8 +97,27 @@ static void test_dma_unknown_prefetch(void)
     assert(theron_v1_adpcm_read(&dev,0,&value,1) && value==0x52);
 }
 
+/* PCE Fast PCECD_Run clears D0 at the control-phase ACK edge.
+ * D1, used by System Card AD_TRANS, stays set until a register write. */
+static void test_dma_ack_enable_latch(void)
+{
+    static Theron_V1_AdpcmDevice dev;
+    static TheronV1AdpcmDma dma;
+    TheronV1CdDrive cd={.bound=true,.phase=THERON_CD_STATUS};
+    const uint8_t before[]={0,1,2,3,0x82};
+    const uint8_t after[] ={0,0,2,2,0x82};
+    for (unsigned i=0;i<sizeof before;i++) {
+        uint8_t enabled=before[i];
+        theron_v1_adpcm_init(&dev);
+        assert(theron_v1_adpcm_dma_bind(&dma,&dev,&enabled,44100));
+        dma.dma_ack_pending=true;
+        assert(theron_v1_adpcm_dma_sync(&dma,&cd,0));
+        assert(!dma.dma_ack_pending && enabled==after[i]);
+    }
+}
 int main(void)
 {
+    test_dma_ack_enable_latch();
     test_dma_unknown_prefetch();
     test_buffer_and_clock();
     test_saturation();

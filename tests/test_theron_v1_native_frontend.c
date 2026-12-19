@@ -1823,8 +1823,9 @@ int main(int argc,char **argv)
                         fputc('\n',stderr);
                         uint8_t irq_mask,irq_status;
                         if (theron_v1_native_frontend_debug_cd_irq(s,&irq_mask,&irq_status))
-                            fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x\n",
-                                irq_mask,irq_status,ram[0xf2]);
+                            fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x "
+                                "service=%02x,%02x,%02x\n",irq_mask,irq_status,ram[0xf2],
+                                ram[0x29e],ram[0x29f],ram[0x2a0]);
                         world_probe_code_window(&stopped,ram,cd);
                         TheronV1NativeTraceEntry history[THERON_NATIVE_LOADED_TRACE_MAX];
                         size_t n=theron_v1_native_frontend_debug_trace(s,history,

@@ -267,6 +267,8 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
     static const uint8_t prefix[]={0x8f,0xf5,0xfa,0x48,0xda,0x5a,0x44,0x04,
         0x7a,0xfa,0x68,0x40,0xad,0x02,0x18,0x2d,0x03,0x18,0x05,0xf2,
         0x85,0xf2,0x2f,0xf2,0x64};
+    static const uint8_t half[]={0xa9,0x04,0x1c,0x02,0x18,0xa9,0x04,
+        0x14,0xf2,0x58,0xad,0x9e,0x22,0x0d,0x9f,0x22,0x0d,0xa0,0x22,0xf0,0x4f};
     static const uint8_t data[]={0x6f,0xf2,0x0f,0xa9,0x40,0x1c,0x02,0x18,
         0xa9,0x40,0x14,0xf2,0x58,0xa9,0x02,0x8d,0x0b,0x18};
     static const uint8_t end[]={0x4f,0xf2,0x12};
@@ -275,6 +277,7 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
     if (!rom) return true;
     return b->storage.rom_size>=0x2000u &&
         !memcmp(rom+0x736,prefix,sizeof prefix) &&
+        !memcmp(rom+0x74f,half,sizeof half) &&
         !memcmp(rom+0x7b3,data,sizeof data) &&
         !memcmp(rom+0x82d,end,sizeof end) &&
         !memcmp(rom+0x842,sub,sizeof sub) && rom[0x866]==0x60;
@@ -343,8 +346,22 @@ int theron_v1_native_irq2_step_live(TheronV1SceneColdMappedBus *b,
         if (!R(0x20f2,&v)) return -1;
         c.pc=(v&bit) ? (uint16_t)(c.pc+3) : taken; n=(v&bit) ? 6 : 8; break;
     }
-    case 0xe74f: case 0xe7c8: case 0xe830: case 0xe845:
-        return 2; /* timer, transfer-end, ADPCM, and subchannel services */
+    case 0xe74f: case 0xe754: c.a=4; live_nz(&c,c.a);
+        c.pc+=2; n=2; break;
+    case 0xe751: if (!live_trb(b,&c,0x1802)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xe756: if (!live_trb(b,&c,0x20f2)) return -1;
+        c.pc+=2; n=6; break;
+    case 0xe758: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+    case 0xe759: case 0xe75c: case 0xe75f:
+        if (!R(c.pc==0xe759 ? 0x229e : c.pc==0xe75c ? 0x229f : 0x22a0,&v))
+            return -1;
+        if (c.pc==0xe759) c.a=v; else c.a|=v;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xe762:
+        c.pc=(c.p&2u) ? 0xe7b3 : 0xe764; n=(c.p&2u) ? 4 : 2; break;
+    case 0xe764: case 0xe7c8: case 0xe830: case 0xe845:
+        return 2; /* nonempty half, transfer-end, ADPCM end, subchannel services */
     case 0xe7b6: c.a=0x40; live_nz(&c,c.a); c.pc+=2; n=2; break;
     case 0xe7b8: if (!live_trb(b,&c,0x1802)) return -1;
         c.pc+=3; n=7; break;

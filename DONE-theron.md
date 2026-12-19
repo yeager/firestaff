@@ -15452,3 +15452,8 @@ status, a single status read, DMA control, stack restoration, and rejection
 of other service branches. Those other IRQ2 services remain boundaries.
 Completed mouse clicks retain their target across a subsequent window leave
 until the source reads the pad. Keyboard focus loss still cancels them.
+
+The IRQ2 half-reached path now clears the corresponding mask and latch bit,
+checks the three-byte counter and returns when it is zero. A nonzero
+counter remains an explicit service boundary. CD control-phase ACK clears
+only DMA bit 0, preserving bit 1 until software writes the register.

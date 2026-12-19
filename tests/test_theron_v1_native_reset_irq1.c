@@ -52,7 +52,7 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
         TheronV1ColdCpu before=cpu;
         TheronV1NativeResetIrqEntry e={0};
         if (system_rom) {
-            const unsigned offsets[]={0x736,0x748,0x7b3,0x82d,0x842,0x866};
+            const unsigned offsets[]={0x736,0x748,0x74f,0x7b3,0x82d,0x842,0x866};
             for (unsigned j=0;j<sizeof offsets/sizeof *offsets;j++) {
                 rom[offsets[j]]^=1u;
                 assert(!theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
@@ -84,24 +84,40 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
             io.dma==(service ? 2 : 0));
         assert(ram[0xf2]==(service ? 2 : 0));
     }
-    /* Unsupported service bits stop at the live branch without acknowledging
-     * a device or fabricating a return. */
-    io=(Irq2Io){.mask=4,.status=4};
-    ram[0xf2]=0;
-    TheronV1ColdCpu cpu={.pc=0x1234,.sp=0xee,.p=0xc0};
-    TheronV1NativeResetIrqEntry e={0};
-    assert(theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
-        THERON_CPU_CLOCK_HIGH,sample,&e,200));
-    for (unsigned steps=0;;steps++) {
-        assert(steps<80);
-        if (owner->line.between_frames)
-            assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
-        int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
-            THERON_CPU_CLOCK_HIGH,&e,200);
-        assert(r>=0 && r!=1);
-        if (r==2) break;
+    /* The half-reached service clears its mask and latch bit. A nonzero
+     * counter hands off to the unowned service at E764. */
+    for (unsigned nonzero=0;nonzero<2;nonzero++) {
+        io=(Irq2Io){.mask=4,.status=4};
+        ram[0xf2]=2; ram[0x29e]=(uint8_t)nonzero;
+        ram[0x29f]=0; ram[0x2a0]=0;
+        TheronV1ColdCpu cpu={.pc=0x1234,.sp=0xee,.a=0x83,.x=0x56,.y=0x21,.p=0xc0};
+        TheronV1ColdCpu before=cpu;
+        TheronV1NativeResetIrqEntry e={0};
+        assert(theron_v1_native_irq2_enter_live(&bus,&cpu,&owner->audio,
+            THERON_CPU_CLOCK_HIGH,sample,&e,200));
+        bool seen_cli=false, seen_branch=false;
+        for (unsigned steps=0;;steps++) {
+            assert(steps<80);
+            if (owner->line.between_frames)
+                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+            uint16_t pc=cpu.pc;
+            int r=theron_v1_native_irq2_step_live(&bus,&cpu,&owner->audio,
+                THERON_CPU_CLOCK_HIGH,&e,200);
+            assert(r>=0);
+            if (pc==0xe758) { assert(!(cpu.p&4)); seen_cli=true; }
+            if (pc==0xe762) {
+                assert(cpu.pc==(nonzero ? 0xe764 : 0xe7b3)); seen_branch=true;
+            }
+            if (nonzero && r==2) { assert(cpu.pc==0xe764); break; }
+            assert(r!=2);
+            if (r==1) {
+                assert(!nonzero && cpu.pc==before.pc && cpu.sp==before.sp &&
+                    cpu.a==before.a && cpu.x==before.x && cpu.y==before.y && cpu.p==before.p);
+                break;
+            }
+        }
+        assert(seen_cli && seen_branch && io.mask==0 && io.status_reads==1 && ram[0xf2]==2);
     }
-    assert(cpu.pc==0xe74f && !e.completed && io.mask==4 && io.status_reads==1);
 }
 static bool scan(void *c,TheronV1HostScanEvent e,unsigned l,int f)
 { (void)c; (void)e; (void)l; (void)f; return true; }
