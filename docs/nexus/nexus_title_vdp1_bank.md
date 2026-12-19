@@ -257,3 +257,7 @@ frame 5 while the live work-RAM clock identifies frame 6. Matching the two
 displayed marker packets to their descriptors yields 71,680 equal composed
 pixels in the source-only comparison. The capture establishes this particular
 join, and does not establish a fixed frame delay.
+The full title regression now renders through the public publication API,
+compares all VDP1 words and composes both images with the same VDP2 renderer.
+Its test fixture reconstructs the marker index from the matching displayed
+command; the remaining work-RAM bytes come from the pinned capture.
