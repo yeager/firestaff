@@ -197,6 +197,28 @@ int main(void)
         dm2_v1_runtime_get_leader_hand_object() != 0x1400u) goto done;
     for (int i = 1; i < 8; ++i)
         if (slots[i] != 0xffffu) goto done;
+    {
+        DM2_V1_ClickItemSlotReceipt click;
+        if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
+            dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0)
+            goto done;
+        memset(&click, 0, sizeof(click));
+        stage = 5;
+        if (!dm2_v1_runtime_click_item_slot(38, &click) ||
+            dm2_v1_runtime_get_leader_hand_object() != 0x1400u ||
+            !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+            slots[0] != 0xffffu) goto done;
+        stage = 6;
+        if (!dm2_v1_runtime_click_item_slot(38, &click) ||
+            dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+            slots[0] != 0x1400u) goto done;
+        if (dm2_v1_runtime_click_item_slot(46, &click) ||
+            dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+            slots[0] != 0x1400u) goto done;
+        stage = 7;
+    }
     if (!dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
         owner != 0x2400u) goto done;
     for (int i = 0; i < 8; ++i)
@@ -206,7 +228,7 @@ int main(void)
         dm2_v1_runtime_get_open_chest(&owner, slots) ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
         owner != 0x2400u || slots[0] != 0x1400u ||
-        dm2_v1_runtime_get_leader_hand_object() != 0x1400u) goto done;
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto done;
     if (dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2401u) != 0 ||
         dm2_v1_runtime_get_active_hand_chest(&owner, slots)) goto done;
     ok = 1;

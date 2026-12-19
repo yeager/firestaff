@@ -4281,7 +4281,9 @@ in-memory nine-child fixture pass. The production PC DOS runtime now opens
 the equipped chest for its accepted HUD frame and closes it when that panel
 is no longer selected. The viewport draws source GDAT category 0x14 field
 0x10 at RAW4 0x5c and child icons at 0xe5..0xec; the authentic test compares
-background and first-child pixels. Slot clicks, complete panel composition,
+background and first-child pixels. PC DOS source slot indices 38..45 now
+reach the open chest through the screen hitboxes; the authentic test withdraws
+and replaces its child through slot 38. Complete panel composition,
 save/reload and non-DOS behavior remain open. Chest gameplay stays PARTIAL.
 
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:

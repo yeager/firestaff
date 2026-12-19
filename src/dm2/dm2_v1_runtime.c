@@ -26147,9 +26147,10 @@ static int16_t dm2_runtime_click_slot_item(void *context, int hero, int slot)
 
 static int16_t dm2_runtime_click_slot_hand_container(void *context, int slot)
 {
-    (void)context;
-    (void)slot;
-    return -1;
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    if (!ctx || !ctx->runtime || !ctx->runtime->open_chest_valid ||
+        slot < 0 || slot >= 8) return -1;
+    return (int16_t)ctx->runtime->open_chest_slots[slot];
 }
 
 static int16_t dm2_runtime_click_slot_held_item(void *context)
@@ -26232,8 +26233,17 @@ static void dm2_runtime_click_slot_remove_possession(
     DM2_RuntimeClickItemSlotContext *ctx = context;
     uint16_t item;
     if (!ctx || !ctx->runtime || hero < 0 || hero >=
-        ctx->runtime->source_party.heros_in_party || slot < 0 || slot >= 30) {
+        ctx->runtime->source_party.heros_in_party || slot < 0 || slot >= 38) {
         if (ctx) ctx->failed = 1;
+        return;
+    }
+    if (slot >= 30) {
+        if (!ctx->runtime->open_chest_valid ||
+            hero != ctx->runtime->source_party.curacthero - 1) {
+            ctx->failed = 1;
+            return;
+        }
+        ctx->runtime->open_chest_slots[slot - 30] = 0xffffu;
         return;
     }
     item = (uint16_t)ctx->runtime->source_party.hero[hero].item[slot];
@@ -26271,8 +26281,16 @@ static void dm2_runtime_click_slot_equip_item(
     DM2_RuntimeClickItemSlotContext *ctx = context;
     DM2_V1_RuntimeState *rt;
     if (!ctx || !(rt = ctx->runtime) || hero < 0 || hero >=
-        rt->source_party.heros_in_party || slot < 0 || slot >= 30 || item < 0) {
+        rt->source_party.heros_in_party || slot < 0 || slot >= 38 || item < 0) {
         if (ctx) ctx->failed = 1;
+        return;
+    }
+    if (slot >= 30) {
+        if (!rt->open_chest_valid || hero != rt->source_party.curacthero - 1) {
+            ctx->failed = 1;
+            return;
+        }
+        rt->open_chest_slots[slot - 30] = (uint16_t)item;
         return;
     }
     if (dm2_v1_runtime_set_champion_inventory_object(
@@ -26322,6 +26340,7 @@ int dm2_v1_runtime_click_item_slot(
     DM2_V1_SessionState session_before;
     uint32_t inventory_before[4][30];
     uint32_t hand_before;
+    uint16_t chest_slots_before[8];
     int16_t redraw_before;
     DM2_V1_GdatSceneLightM11Receipt scene_light_before;
     DM2_V1_CLightM11Receipt c_light_before;
@@ -26329,7 +26348,7 @@ int dm2_v1_runtime_click_item_slot(
     if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
     if (!rt->boot || !rt->source_party_valid || !rt->session_snapshot_valid ||
         !rt->record_pools_valid || !rt->record_pools.valid ||
-        source_slot_index < 0 || source_slot_index >= 38 ||
+        source_slot_index < 0 || source_slot_index >= 46 ||
         rt->source_party.heros_in_party == 0u ||
         rt->source_party.heros_in_party > DM2_MAX_HEROES) return 0;
 
@@ -26363,6 +26382,7 @@ int dm2_v1_runtime_click_item_slot(
     memcpy(inventory_before, rt->champion_inventory_objects,
            sizeof(inventory_before));
     hand_before = rt->leader_hand_object;
+    memcpy(chest_slots_before, rt->open_chest_slots, sizeof(chest_slots_before));
     redraw_before = rt->source_v1e0b6c;
     scene_light_before = rt->gdat_scene_light_receipt;
     c_light_before = rt->c_light_receipt;
@@ -26380,6 +26400,7 @@ int dm2_v1_runtime_click_item_slot(
         memcpy(rt->champion_inventory_objects, inventory_before,
                sizeof(inventory_before));
         rt->leader_hand_object = hand_before;
+        memcpy(rt->open_chest_slots, chest_slots_before, sizeof(chest_slots_before));
         rt->source_v1e0b6c = redraw_before;
         rt->gdat_scene_light_receipt = scene_light_before;
         rt->c_light_receipt = c_light_before;

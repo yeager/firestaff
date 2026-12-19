@@ -2029,5 +2029,8 @@ right-panel background and detached child icons. The original-media test
 compares background and first-child pixels with GDAT at RAW4 0x5c and 0xe5.
 The viewport receipt requires consumed chest materials before accepting a
 frame. The existing original-media moneybox regression also passes after the
-shared blitter change. Chest slot clicks, full panel equivalence, save/reload,
-other editions and byte-for-byte record-pool equivalence remain unverified.
+shared blitter change. Source slot indices 38..45 now map to PC DOS chest
+hitboxes and detached slots; the original-media fixture withdraws and replaces
+its child via slot 38, and rejects index 46 without changing that slot or the
+cursor. Full panel equivalence, save/reload, other editions and byte-for-byte
+record-pool equivalence remain unverified.
