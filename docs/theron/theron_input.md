@@ -19,6 +19,9 @@ supply Run to the source. The current native start sequence has been tested
 on original JP and US media through the banked startup handoffs. Full
 dungeon play remains under development.
 
+The [native replay guide](native_replay.md) describes the source fingerprint
+check and the original-media cold-start tests.
+
 Earlier host-managed SDL runs are recorded in the [US run
 receipt](../source-lock/theron-native-sdl-input-real-media-20261101.md),
 [JP item transaction evidence](../source-lock/theron-native-jp-sdl-item-transaction-20261202.md)
