@@ -60,6 +60,24 @@ static uint32_t blend(uint16_t top, uint32_t below, unsigned ratio)
     return result;
 }
 
+static uint32_t title_color_offset(uint32_t color, const uint8_t *registers, unsigned layer_bit)
+{
+    unsigned channel, base;
+    uint32_t result = UINT32_C(0xff000000);
+    if (!(bus_word(registers + 0x110U) & (1U << layer_bit))) return color;
+    base = (bus_word(registers + 0x112U) & (1U << layer_bit)) ? 0x11aU : 0x114U;
+    for (channel = 0; channel < 3U; ++channel) {
+        unsigned raw = bus_word(registers + base + channel * 2U) & 0x1ffU;
+        unsigned shift = 16U - channel * 8U;
+        int value = (int)((color >> shift) & 255U) +
+            ((raw & 0x100U) ? (int)raw - 512 : (int)raw);
+        if (value < 0) value = 0;
+        if (value > 255) value = 255;
+        result |= (uint32_t)value << shift;
+    }
+    return result;
+}
+
 int nexus_v1_vdp2_scene_build_normal_rows(
     Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t capacity,
     const uint8_t *line_registers, size_t register_stride, size_t line_count,
@@ -199,15 +217,9 @@ int nexus_v1_vdp2_scene_compose_title(
         REG(0x70) || REG(0x72) || REG(0x74) || REG(0x76) ||
         REG(0x78) != 1U || REG(0x7a) || REG(0x7c) != 1U || REG(0x7e) ||
         REG(0xac) != 0x8003U || REG(0xae) != 0xf800U) return 0;
-    /* Preflight every pixel so a rejected combination leaves output intact. */
+    /* Preflight the back screen so a rejected state leaves output intact. */
     for (y = 0; y < NEXUS_FB_H; ++y) {
         if (bus_word(input->vram + 0x7f000U + y * 2U) != 0U) return 0;
-        for (x = 0; x < NEXUS_FB_W; ++x) {
-            uint16_t sprite = input->display->words[y * NEXUS_FB_W + x];
-            if (sprite && !(sprite & 0x8000U)) {
-                if ((sprite & 0x03ffU) == 0x03feU) return 0;
-            }
-        }
     }
     ratio = 31U - (REG(0x108) & 31U);
     for (y = 0; y < NEXUS_FB_H; ++y) {
@@ -215,6 +227,15 @@ int nexus_v1_vdp2_scene_compose_title(
             size_t p = y * NEXUS_FB_W + x;
             uint16_t sprite = input->display->words[p];
             uint8_t nbg = input->vram[y * 512U + x];
+            unsigned layer_bit = 5U, shadow_priority = 0U;
+            int shadow = 0;
+            uint32_t composed;
+            if (sprite && !(sprite & 0x8000U) && (sprite & 0x03ffU) == 0x03feU) {
+                unsigned index = (sprite >> 12U) & 7U;
+                shadow_priority = (REG(0xf0U + 2U * (index / 2U)) >> (8U * (index & 1U))) & 7U;
+                shadow = 1;
+                sprite = 0;
+            }
             if (sprite && !(sprite & 0x8000U)) {
                 unsigned priority_index = (sprite >> 12U) & 7U;
                 unsigned priority_word = REG(0xf0U + 2U * (priority_index / 2U));
@@ -228,24 +249,34 @@ int nexus_v1_vdp2_scene_compose_title(
                 if (priority && (!nbg || priority >= 4U)) {
                     back = nbg ? rgb555(bus_word(input->cram + (size_t)nbg * 2U)) :
                                  UINT32_C(0xff000000);
-                    output->rgba[p] = priority == 5U ? blend(color, back, sprite_ratio) : rgb555(color);
+                    composed = priority == 5U ? blend(color, back, sprite_ratio) : rgb555(color);
+                    layer_bit = 6U;
                     ++result.palette_pixels;
-                    continue;
+                } else {
+                    back = priority ? rgb555(color) : UINT32_C(0xff000000);
+                    if (nbg) {
+                        composed = blend(bus_word(input->cram + (size_t)nbg * 2U), back, ratio);
+                        layer_bit = 0U;
+                        ++result.nbg0_pixels;
+                    } else composed = back;
+                    ++result.direct_pixels;
                 }
-                back = priority ? rgb555(color) : UINT32_C(0xff000000);
-                if (nbg) {
-                    output->rgba[p] = blend(bus_word(input->cram + (size_t)nbg * 2U), back, ratio);
-                    ++result.nbg0_pixels;
-                } else output->rgba[p] = back;
-                ++result.direct_pixels;
             } else {
                 back = (sprite & 0x8000U) && sprite != 0x8000U ? rgb555(sprite) : UINT32_C(0xff000000);
                 if (nbg) {
-                    output->rgba[p] = blend(bus_word(input->cram + (size_t)nbg * 2U), back, ratio);
+                    composed = blend(bus_word(input->cram + (size_t)nbg * 2U), back, ratio);
+                    layer_bit = 0U;
                     ++result.nbg0_pixels;
-                } else output->rgba[p] = back;
+                } else {
+                    composed = back;
+                    if ((sprite & 0x8000U) && sprite != 0x8000U) layer_bit = 6U;
+                }
                 ++result.direct_pixels;
             }
+            if (shadow && shadow_priority >= (nbg ? 4U : 0U) &&
+                (REG(0xe2U) & (1U << layer_bit)))
+                composed = UINT32_C(0xff000000) | ((composed >> 1U) & UINT32_C(0x007f7f7f));
+            output->rgba[p] = title_color_offset(composed, r, layer_bit);
         }
     }
 #undef REG

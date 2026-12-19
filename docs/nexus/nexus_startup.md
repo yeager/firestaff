@@ -3634,9 +3634,10 @@ The bounded title VDP2 compositor resolves type-6 sprite priorities through
 the priority registers. Sprites win ties with NBG0. Priority 5 uses the sprite
 color calculation selector in bits 10–11 and blends against the unmodified
 second-screen color. Other priorities use the corresponding opaque or NBG0
-color calculation path. Normal-shadow pixels remain unsupported. The frame-8037
+color calculation path. Normal shadows use SDCTL and sprite priority, and
+the selected signed color offsets are applied after composition. The frame-8037
 regression compares the original frame with both Ymir passes and exercises
-all eight priority indices and four color selectors on modified inputs derived
+all eight priority indices, four color selectors, shadows and signed offsets on modified inputs derived
 from the captured bitmap. Those modified pixels have no independent emulator
 frame reference.
 

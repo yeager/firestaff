@@ -329,14 +329,49 @@ int main(int argc, char **argv)
                 }
             }
         }
-        /* A shadow sprite remains unsupported and must leave output intact. */
-        words->words[pixel] = 0x53feU;
-        memset(scene, 0x5a, sizeof(*scene));
-        if (nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
-            scene_receipt.valid || scene->rgba[0] != UINT32_C(0x5a5a5a5a) ||
-            scene->rgba[FRAME_PIXELS - 1U] != UINT32_C(0x5a5a5a5a)) {
-            fprintf(stderr, "unsupported palette overlap modified output\n");
-            free(words); free(scene); goto done;
+        {
+            uint8_t regs[REGISTER_BYTES];
+            uint32_t base, expected;
+            unsigned channel;
+            memcpy(regs, registers.data, sizeof(regs));
+            scene_input.registers = regs;
+            regs[0x110] = regs[0x111] = 0;
+            regs[0xe2] = regs[0xe3] = 0;
+            words->words[pixel] = 0;
+            if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt)) {
+                free(words); free(scene); goto done;
+            }
+            base = scene->rgba[pixel];
+            regs[0xe3] = 1U;
+            words->words[pixel] = 0x53feU;
+            expected = UINT32_C(0xff000000) | ((base >> 1U) & UINT32_C(0x007f7f7f));
+            if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                scene->rgba[pixel] != expected) { free(words); free(scene); goto done; }
+            words->words[pixel] = 0x03feU;
+            if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                scene->rgba[pixel] != base) { free(words); free(scene); goto done; }
+            words->words[pixel] = 0;
+            regs[0x111] = regs[0x113] = 1U; /* Select offset B for NBG0. */
+            regs[0x11a] = 1U; regs[0x11b] = 0xffU; /* Red -1. */
+            regs[0x11c] = 0; regs[0x11d] = 127U;
+            regs[0x11e] = 1U; regs[0x11f] = 0U; /* Blue -256. */
+            expected = UINT32_C(0xff000000);
+            for (channel = 0; channel < 3U; ++channel) {
+                unsigned shift = 16U - channel * 8U;
+                int value = (int)((base >> shift) & 255U) + (channel == 0 ? -1 : channel == 1 ? 127 : -256);
+                if (value < 0) value = 0;
+                if (value > 255) value = 255;
+                expected |= (uint32_t)value << shift;
+            }
+            if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                scene->rgba[pixel] != expected) { free(words); free(scene); goto done; }
+            regs[0xe0] ^= 1U;
+            memset(scene, 0x5a, sizeof(*scene));
+            if (nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                scene_receipt.valid || scene->rgba[0] != UINT32_C(0x5a5a5a5a) ||
+                scene->rgba[FRAME_PIXELS - 1U] != UINT32_C(0x5a5a5a5a)) {
+                free(words); free(scene); goto done;
+            }
         }
         printf("PASS: source scene compositor matches %u title pixels\n", FRAME_PIXELS);
         free(words); free(scene);
