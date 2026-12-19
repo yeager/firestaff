@@ -194,8 +194,8 @@ void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)
     session_destroy(session);
 }
 
-int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
-    const uint8_t *ram, size_t size, int verified)
+static int gameplay_session_update(Nexus_V1_Engine *engine,
+    const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display)
 {
     Nexus_V1_GameplaySession *s;
     Nexus_V1_GameplaySceneState state;
@@ -213,8 +213,13 @@ int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
         memcmp(engine->current_level_dgn_data, engine->current_level_dgn_identity_data,
                (size_t)s->scene.dgn_size) || size != 0x100000u ||
         !nexus_v1_gameplay_scene_state_decode(ram, size, verified, &state) ||
-        !nexus_v1_vdp2_scene_registers_match_shadow(ram, size, verified, s->display.registers,
-            s->display.registers_size) ||
+        (display && (!display->display_state_verified || !display->vram || !display->cram ||
+            !display->registers || display->vram_size != sizeof(s->display_vram) ||
+            display->cram_size != sizeof(s->display_cram) ||
+            display->registers_size < sizeof(s->display_registers))) ||
+        !nexus_v1_vdp2_scene_registers_match_shadow(ram, size, verified,
+            display ? display->registers : s->display.registers,
+            display ? display->registers_size : s->display.registers_size) ||
         state.palette_base != s->bank.palette_vram_base ||
         state.palette_index_base != s->palette_index_base ||
         state.material_base != s->bank.first || state.descriptor_count != s->bank.count ||
@@ -245,6 +250,11 @@ int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
         free(remap);
         return 0;
     }
+    if (display) {
+        memmove(s->display_vram, display->vram, sizeof(s->display_vram));
+        memmove(s->display_cram, display->cram, sizeof(s->display_cram));
+        memmove(s->display_registers, display->registers, sizeof(s->display_registers));
+    }
     free(s->remap);
     s->remap = remap;
     s->candidates.remap = remap;
@@ -265,6 +275,18 @@ int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
     s->binding.tilt[2] = state.camera.angles[2];
     s->binding.light = gameplay_light ? NULL : &s->light;
     return 1;
+}
+
+int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
+    const uint8_t *ram, size_t size, int verified)
+{
+    return gameplay_session_update(engine, ram, size, verified, NULL);
+}
+
+int nexus_v1_gameplay_session_update_from_capture(Nexus_V1_Engine *engine,
+    const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display)
+{
+    return display && gameplay_session_update(engine, ram, size, verified, display);
 }
 
 static int gameplay_session_install(Nexus_V1_Engine *engine,

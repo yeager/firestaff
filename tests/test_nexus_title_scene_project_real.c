@@ -584,7 +584,7 @@ static int insert_probe(Nexus_V1_SceneVdp1WordSurface *surface, void *context)
 
 int main(int argc, char **argv)
 {
-    int scene_update_tested = 0, moved_scene_update_tested = 0;
+    int scene_update_tested = 0, moved_scene_update_tested = 0, display_update_tested = 0;
     const char *retail_directory = getenv("FIRESTAFF_NEXUS_RETAIL_DIRECTORY");
     if (retail_directory && *retail_directory && !retail_extended_meshes(retail_directory))
         return 96;
@@ -2685,12 +2685,32 @@ int main(int argc, char **argv)
                                                                             if (next_path && *next_path) {
                                                                                 int next_size = 0;
                                                                                 uint8_t *next = load(next_path, &next_size);
+                                                                                uint8_t *next_display_parts[3] = {NULL, NULL, NULL};
+                                                                                const char *separator = strrchr(next_path, '/');
+                                                                                Nexus_V1_Vdp2SceneInput next_display = captured_display;
+                                                                                if (!separator) return 240;
+                                                                                for (part = 0; part < 3; ++part) {
+                                                                                    n = snprintf(path, sizeof(path), "%.*s/%s",
+                                                                                        (int)(separator - next_path), next_path,
+                                                                                        display_names[part]);
+                                                                                    if (n < 0 || (size_t)n >= sizeof(path) ||
+                                                                                        !(next_display_parts[part] = load(path, &part_size)) ||
+                                                                                        part_size != display_sizes[part]) return 241;
+                                                                                }
+                                                                                next_display.vram = next_display_parts[0];
+                                                                                next_display.cram = next_display_parts[1];
+                                                                                next_display.registers = next_display_parts[2];
+                                                                                next_display_parts[2][0x20] ^= 1u;
+                                                                                if (nexus_v1_gameplay_session_update_from_capture(
+                                                                                        engine, next, (size_t)next_size, 1, &next_display)) return 242;
+                                                                                next_display_parts[2][0x20] ^= 1u;
                                                                                 if (!next || next_size != 0x100000 ||
                                                                                     !memcmp(work_ram + 0x747a8u, next + 0x747a8u, 0x8000u) ||
-                                                                                    !nexus_v1_gameplay_session_update_from_work_ram(
-                                                                                        engine, next, (size_t)next_size, 1) ||
+                                                                                    !nexus_v1_gameplay_session_update_from_capture(
+                                                                                        engine, next, (size_t)next_size, 1, &next_display) ||
                                                                                     memcmp(installed->scene->candidates->remap,
                                                                                         next + 0x747a8u, 0x8000u)) return 235;
+                                                                                for (part = 0; part < 3; ++part) free(next_display_parts[part]);
                                                                                 free(next);
                                                                                 nexus_viewport_render(&viewport, engine);
                                                                                 if (!nexus_viewport_source_scene_ready(&viewport) ||
@@ -2699,6 +2719,37 @@ int main(int argc, char **argv)
                                                                                 puts("Retail moved scene remap refreshed and rendered");
                                                                                 moved_scene_update_tested = 1;
                                                                             }
+                                                                        }
+                                                                    }
+                                                                    {
+                                                                        const char *display_root = getenv("FIRESTAFF_NEXUS_SCENE_DISPLAY_CAPTURE_DIR");
+                                                                        if (display_root && *display_root) {
+                                                                            uint8_t *parts[4] = {NULL, NULL, NULL, NULL};
+                                                                            const char *names[4] = {"wram-hi.bin", "vdp2-vram.bin", "vdp2-cram.bin", "vdp2-registers.bin"};
+                                                                            const int sizes[4] = {0x100000, 0x80000, 4096, 512};
+                                                                            Nexus_V1_Vdp2SceneInput updated = captured_display;
+                                                                            for (part = 0; part < 4; ++part) {
+                                                                                n = snprintf(path, sizeof(path), "%s/%s", display_root, names[part]);
+                                                                                if (n < 0 || (size_t)n >= sizeof(path) ||
+                                                                                    !(parts[part] = load(path, &part_size)) || part_size != sizes[part]) return 243;
+                                                                            }
+                                                                            updated.vram = parts[1]; updated.cram = parts[2]; updated.registers = parts[3];
+                                                                            if (!memcmp(parts[1], display_parts[0], 0x80000) ||
+                                                                                !memcmp(parts[2], display_parts[1], 4096) ||
+                                                                                !nexus_v1_gameplay_session_update_from_capture(
+                                                                                    engine, parts[0], 0x100000, 1, &updated)) return 244;
+                                                                            {
+                                                                                const Nexus_V1_Vdp2SceneInput *owned = viewport.source_scene->scene->display;
+                                                                                if (owned->vram == parts[1] || owned->cram == parts[2] ||
+                                                                                    memcmp(owned->vram, parts[1], 0x80000) ||
+                                                                                    memcmp(owned->cram, parts[2], 4096)) return 245;
+                                                                            }
+                                                                            for (part = 0; part < 4; ++part) free(parts[part]);
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                !nexus_v1_gameplay_session_update_from_capture(
+                                                                                    engine, work_ram, (size_t)bytes, 1, &captured_display)) return 246;
+                                                                            display_update_tested = 1;
                                                                         }
                                                                     }
                                                                     free(captured_vram);
@@ -4345,6 +4396,7 @@ int main(int argc, char **argv)
         *getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM") && !loader_pose_verified) return 214;
     if (getenv("FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR") && !scene_update_tested) return 238;
     if (getenv("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM") && !moved_scene_update_tested) return 239;
+    if (getenv("FIRESTAFF_NEXUS_SCENE_DISPLAY_CAPTURE_DIR") && !display_update_tested) return 247;
     nexus_v1_scene_texture_resources_destroy(texture_resources);
     free(ram); free(dgn); free(dm);
     printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);

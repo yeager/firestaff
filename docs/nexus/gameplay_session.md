@@ -58,6 +58,10 @@ The caller must retain the matching display and texture resources. The live
 game state continues to supply the player pose. A successful update invalidates
 the previous frame until the viewport renders again. A rejected update leaves
 the session unchanged.
+`nexus_v1_gameplay_session_update_from_capture` additionally copies VDP2
+VRAM, CRAM and registers from a caller-verified matching frame. The VDP1 base
+surface remains owned by the session. The work RAM shadow is checked against
+the supplied registers before any state is published.
 When DM.BIN is supplied by the engine cache, the installed binding retains
 that resolved reference. When HUD resources are resolved from the engine,
 the session copies the resolved leader marker and retains the engine UI.
@@ -70,6 +74,8 @@ With `FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM` set to the pinned moved-up snapshot,
 it also checks that the remap changes and the refreshed scene renders.
 The integration case requires the frame-300 display fixture and the Japanese
 MENU.BPK and STABG.BIN fixture paths used by the HUD tests.
+`FIRESTAFF_NEXUS_SCENE_DISPLAY_CAPTURE_DIR` enables an additional pinned
+statistics-screen capture with changed VDP2 memory and palette.
 It checks installation from captured VDP1 VRAM, rejection of mismatched
 descriptors, free-list heads, texture bytes, Gouraud tables and palettes, and rendering after
 the input RAM is released. The test uses the matching captured VDP2 VRAM,
