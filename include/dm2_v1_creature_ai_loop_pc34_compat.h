@@ -62,7 +62,8 @@ typedef struct {
     int action_08f5_result;      /* DM2_14cd_08f5 return value */
     int final_command;           /* slot byte 0x1a at exit */
     int fail_closed_reason;      /* 0=none, 1=no_slot, 2=no_aidef,
-                                    3=go_there_unbound, 4=xact_unbound */
+                                    3=go_there_unbound, 4=xact_unbound,
+                                    5=merchant_action_dispatch_unbound */
     char source_evidence[256];
 } DM2_V1_CreatureStrategyReceipt;
 

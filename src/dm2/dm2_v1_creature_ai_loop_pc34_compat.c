@@ -222,6 +222,18 @@ int dm2_v1_creature_strategy_select(
     rc.is_static = is_static;
 
     if (is_static) {
+        /* SKproject c_ai.cpp: merchant mode 31 resolves through
+         * table1d6190[31] -> p1d4be8. Its 0x40 flag jumps to L_fin, where
+         * DM2_14cd_0684 selects an action table before the XACT loop. The
+         * XACT callback below represents only DECIDE_NEXT_XACT +
+         * PROCEED_XACT, so it cannot safely replace that missing dispatch.
+         * Leave b_1a untouched and fail closed instead of inventing idle. */
+        if (w1 == 31u) {
+            rc.fail_closed_reason = 5;
+            *receipt = rc;
+            return 0;
+        }
+
         /* c_ai.cpp:5010-5101: static creature — random simple behaviors.
          * The full logic involves RAND(), waypoint computation, and tile
          * validation.  Fail-closed: the static path is receipted but the

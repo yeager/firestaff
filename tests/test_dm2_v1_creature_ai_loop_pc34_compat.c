@@ -111,11 +111,10 @@ static void build_loader(void)
                    0x05, 9);
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURES, TYPE_DYN,
                    0x01, 0x0d);
-    /* table1d607e[4] = { 0xe8, 0x00, 0x00, 0x00 }: byte0 & 0x40 != 0, so
-     * this row selects the static-creature branch of
-     * dm2_v1_creature_strategy_select (c_ai.cpp:4772). */
+    /* table1d607e[31] = { 0x60, 0x00, 0x00, 0x00 }: merchant mode 31 has
+     * 0x40 set and enters L_fin through table1d6190[31] -> p1d4be8. */
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURES, TYPE_STA,
-                   0x01, 0x04);
+                   0x01, 0x1f);
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURE_AI, 5, 0, 0x00);
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURE_AI, 5, 4, 40);
     set_word_entry(&g_entries[n++], DM2_GDAT_CATEGORY_CREATURE_AI, 5, 9, 0x05);
@@ -331,16 +330,24 @@ static void test_strategy_select_static_creature(void)
 
     build_loader();
     build_pools(&set, &caii, TYPE_STA, 0);
+    g_xact_called = 0;
     dm2_v1_creature_strategy_receipt_init(&rc);
 
     ret = dm2_v1_creature_strategy_select(
         &set, &caii, rec_handle(0), TYPE_STA,
-        5, 5, 100, NULL, NULL, NULL, NULL, &rc);
+        5, 5, 100, NULL, NULL, test_xact_cb, NULL, &rc);
 
-    CHECK(ret == 1, "strategy static: should succeed");
-    CHECK(rc.valid == 1, "strategy static: receipt valid");
+    CHECK(ret == 0, "strategy merchant mode 31: fail closed");
+    CHECK(rc.valid == 0, "strategy merchant mode 31: no false success");
     CHECK(rc.is_static == 1, "strategy static: should be static");
-    CHECK(rc.final_command == 0, "strategy static: command=0");
+    CHECK(rc.fail_closed_reason == 5,
+          "strategy merchant mode 31: action dispatch unbound");
+    CHECK(caii.slots[0x1a] == 0xff,
+          "strategy merchant mode 31: does not invent idle command");
+    CHECK(rc.xact_loop_entered == 0,
+          "strategy merchant mode 31: incomplete callback does not enter loop");
+    CHECK(g_xact_called == 0,
+          "strategy merchant mode 31: XACT callback not called without dispatch");
 
     free_pools(&set, &caii);
 }

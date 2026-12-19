@@ -118,10 +118,12 @@ does not treat mode flag `0x40` as an idle/static creature. For mode index 31,
 the merchant's selected `p1d4be8` table is neither special pointer
 `u1d439d` nor `u1d4396`; with flag `0x40`, the source jumps to `L_fin`, runs
 `DM2_14cd_0684`, then enters the `DECIDE_NEXT_XACT`/`PROCEED_XACT` loop.
-Firestaff `dm2_v1_creature_strategy_select()` currently recognizes that flag
-as `is_static` and writes command zero without entering the loop. This is a
-confirmed production parity gap, and explains why adding XACT 82 alone would
-not restore merchant trading. The remaining port must connect the selected
+Firestaff `dm2_v1_creature_strategy_select()` recognizes that flag as
+`is_static`. It previously wrote command zero without entering the loop; a
+focused correction now rejects merchant mode 31 with fail-closed reason 5
+before changing CAII byte `0x1a`. The existing XACT callback does not include
+the required preceding action-table selection, so it is intentionally not
+called. The remaining port must connect the selected
 mode's behavior table, action-table selection, path/target callbacks, and XACT
 loop against the live creature record and CAII slot; the selected XACT opcode
 still depends on that source state and has not been proved. References:
