@@ -41,7 +41,7 @@ int nexus_v1_scene_texture_bank_load(const uint8_t *dgn, size_t size,
         encoding = read_word(dgn+p+2);
         width = read_word(dgn+p+6);
         height = read_word(dgn+p+8);
-        if (!width || (width&7u) || width>504u || !height || height>255u ||
+        if (!width || width>504u || !height || height>255u ||
             (encoding!=8u && encoding!=40u)) goto done;
         bytes = (size_t)width*height;
         bytes = encoding==8u ? bytes/2u : bytes*2u;

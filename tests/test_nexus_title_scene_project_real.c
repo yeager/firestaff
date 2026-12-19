@@ -60,6 +60,103 @@ static uint8_t *load(const char *path, int *size)
     return data;
 }
 
+static uint32_t longword(const uint8_t *p);
+
+/* Exercise allocator retirement across the retail level corpus. The seed
+ * comes from the title capture and is a pipeline fixture for this test. */
+static int verify_texture_level_cycle(const char *level01_path, const uint8_t *loaded_vram,
+    uint32_t loaded_head, const uint8_t *descriptors, size_t descriptor_bytes,
+    uint16_t descriptor_count, uint32_t palette, const uint8_t header[10])
+{
+    static uint8_t seed[0x80000], first_descriptors[0x800 * 10];
+    Nexus_V1_SceneTextureResources *resources = NULL;
+    Nexus_V1_SceneBankCandidateState candidates = {0};
+    Nexus_V1_SceneVdp1Bank bank;
+    Nexus_V1_SceneVdp1RasterState raster = {0};
+    const Nexus_V1_GridTextureFlags *flags;
+    const Nexus_V1_LoaderBases *bases;
+    const char *slash = strrchr(level01_path, '/');
+    uint32_t head = loaded_head;
+    size_t prefix, first_size = 0;
+    int step, ok = 0;
+    if (!slash) return 0;
+    prefix = (size_t)(slash - level01_path + 1);
+    if (prefix > 4000) return 0;
+    memcpy(seed, loaded_vram, sizeof(seed));
+    if (!nexus_v1_scene_texture_bank_release(seed, sizeof(seed), &head,
+            descriptors, descriptor_bytes, descriptor_count)) return 0;
+    resources = nexus_v1_scene_texture_resources_create(seed, sizeof(seed), head, palette);
+    if (!resources) return 0;
+    for (step = 1; step <= 16; ++step) {
+        int level = step == 16 ? 1 : step, size = 0, matched, loaded, bound;
+        char name[16], path[4096];
+        uint8_t *dgn;
+        const char *md5;
+        snprintf(name, sizeof(name), "LEV%02d.DGN", level);
+        memcpy(path, level01_path, prefix);
+        snprintf(path + prefix, sizeof(path) - prefix, "%s", name);
+        dgn = load(path, &size);
+        md5 = nexus_v1_known_file_md5(name);
+        matched = dgn && md5 && nexus_v1_dgn_bytes_match_canonical_md5(dgn, size, md5);
+        loaded = matched && nexus_v1_scene_texture_resources_load(resources, dgn, (size_t)size, 1, header, 10);
+        bound = loaded && nexus_v1_scene_texture_resources_bind(resources, &candidates, &bank,
+                &raster, &flags, &bases);
+        if (!bound ||
+            !bank.count || bank.count > 0x800 || flags->descriptor_count != bank.count ||
+            bases->descriptor_count != bank.count) {
+            Nexus_V1_SceneTextureResources *fresh =
+                nexus_v1_scene_texture_resources_create(seed, sizeof(seed), head, palette);
+            int fresh_loaded = fresh && dgn &&
+                nexus_v1_scene_texture_resources_load(fresh, dgn, (size_t)size, 1, header, 10);
+            fprintf(stderr, "Texture cycle failed at %s (step %d, hash %d, load %d, bind %d)\n",
+                name, step, matched, loaded, bound);
+            fprintf(stderr, "Fresh title-seeded load: %d\n", fresh_loaded);
+            nexus_v1_scene_texture_resources_destroy(fresh);
+            free(dgn);
+            goto done;
+        }
+        if (level == 5) {
+            size_t section = (size_t)(((unsigned)dgn[0x14] << 8) | dgn[0x15]) * 2048u;
+            size_t source = section + 92u * 20u;
+            const uint8_t *descriptor;
+            size_t image, relative;
+            if (bank.count <= 92 || source + 20u > (size_t)size) {
+                free(dgn);
+                goto done;
+            }
+            descriptor = bank.descriptors + 92u * 10u;
+            image = (size_t)(((unsigned)descriptor[0] << 8) | descriptor[1]) * 8u;
+            relative = longword(dgn + source + 12);
+            if (dgn[source + 6] != 0 || dgn[source + 7] != 6 ||
+                dgn[source + 8] != 0 || dgn[source + 9] != 18 ||
+                descriptor[2] != 0 || descriptor[3] != 0xd2 ||
+                image > bank.vram_size || 54u > bank.vram_size - image ||
+                relative > (size_t)size - section ||
+                54u > (size_t)size - section - relative ||
+                memcmp(bank.vram_bus + image, dgn + section + relative, 54u)) {
+                fprintf(stderr, "LEV05 descriptor 92 differs from SH-2 upload layout\n");
+                free(dgn);
+                goto done;
+            }
+        }
+        free(dgn);
+        if (step == 1) {
+            first_size = (size_t)bank.count * 10u;
+            memcpy(first_descriptors, bank.descriptors, first_size);
+        } else if (step == 16 &&
+            (first_size != (size_t)bank.count * 10u ||
+             memcmp(first_descriptors, bank.descriptors, first_size))) {
+            fprintf(stderr, "LEV01 texture descriptors changed after level cycle\n");
+            goto done;
+        }
+    }
+    puts("PASS retail texture resource cycle through LEV01–LEV15 and back to LEV01");
+    ok = 1;
+done:
+    nexus_v1_scene_texture_resources_destroy(resources);
+    return ok;
+}
+
 static uint32_t longword(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
@@ -902,6 +999,12 @@ int main(int argc, char **argv)
         bases.descriptor_count != 82 || bases.palette_count != 80 ||
         memcmp(descriptors, ram + 0x4be44 + (size_t)bases.material_base * 10u,
                sizeof(descriptors))) return 19;
+    {
+        const char *level01 = getenv("FIRESTAFF_NEXUS_TEXTURE_CYCLE_LEVEL01");
+        if (level01 && *level01 && !verify_texture_level_cycle(level01, vram, head,
+                descriptors, sizeof(descriptors), bases.descriptor_count, palette, header))
+            return 189;
+    }
     {
         Nexus_V1_SceneBankCandidateState candidates = {0};
         Nexus_V1_SceneVdp1Bank bank;

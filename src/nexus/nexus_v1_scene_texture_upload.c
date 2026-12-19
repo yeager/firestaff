@@ -44,7 +44,7 @@ int nexus_v1_scene_texture_upload(const uint8_t *dgn, size_t size,
     palette_id = word(dgn + cursor + 4u);
     width = word(dgn + cursor + 6u);
     height = word(dgn + cursor + 8u);
-    if (!width || (width & 7u) || width > 504u || !height || height > 255u ||
+    if (!width || width > 504u || !height || height > 255u ||
         (encoding != 8u && encoding != 40u) ||
         (encoding == 40u && palette_id != 0u)) return 0;
     image_bytes = (size_t)width * height;
@@ -76,7 +76,10 @@ int nexus_v1_scene_texture_upload(const uint8_t *dgn, size_t size,
     /* 06083314 stores source/8, packed dimensions, encoding, palette slot,
      * and the allocation size in 32-byte blocks. 0608b7ae copies bus bytes. */
     put(result, (uint16_t)(image_offset / 8u));
-    put(result + 2, (uint16_t)(((width / 8u) << 8) | height));
+    /* SH-2 060833ee..060833f6 stores width * 32 + height, including
+     * the low width bits in the reserved size bits. LEV05 descriptor 92
+     * has width 6 and is still allocated and uploaded. */
+    put(result + 2, (uint16_t)(width * 32u + height));
     put(result + 4, encoding);
     put(result + 6, slot);
     put(result + 8, (uint16_t)((image_bytes + 31u) / 32u));
