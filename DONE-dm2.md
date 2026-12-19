@@ -1926,3 +1926,22 @@ front-square projection without proving arbitrary front-square overlaps.
 This verifies two test-selected original DOS poses and the cited source
 rule. It does not establish natural traversal, every AI exception or
 platform, or complete viewport interaction parity.
+
+## DM2 startup timer verification (2026-12-19)
+
+The DOS original-media M11 startup-profile gate now runs on Linux's default
+stack: its two large view instances use static test storage. Four compound
+timer assertions previously treated `handler_rejected_count` as if it
+belonged to the timer under test, although that field counts all rejected
+handlers in the same source tick. `DM2_V1_ProceedTimersReceipt` now records
+dispatched and rejected counts by timer type. The altar chain-cut and
+ENCH_POWER hero postconditions remain in place; tick-generator and LIGHT
+must each show their own successful dispatch. The source-shaped tick
+generator fixture now uses DB3 index 2 because the ornate animator fixture
+rewrites index 0 before its tick. A mixed door-rejection/LIGHT-dispatch unit
+case verifies that the per-type counters separate outcomes.
+
+The startup-profile, proceed-timers and timer-dispatch-wiring tests pass
+locally with the original DOS archive where applicable. These corrections
+strengthen the test evidence; they do not prove every timer variant or
+natural gameplay activation.

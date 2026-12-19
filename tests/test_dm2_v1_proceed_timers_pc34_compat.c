@@ -220,6 +220,11 @@ int main(void)
     (void)dm2_v1_proceed_timers(&queue, 3, &dispatcher, &receipt);
     CHECK(receipt.handler_rejected_count == 1, "rejection counted");
     CHECK(receipt.dispatched_count == 1, "later timer still dispatched");
+    CHECK(receipt.type_rejected_tally[DM2_V1_TIMER_STEP_DOOR] == 1 &&
+          receipt.type_dispatched_tally[DM2_V1_TIMER_STEP_DOOR] == 0 &&
+          receipt.type_dispatched_tally[DM2_V1_TIMER_LIGHT] == 1 &&
+          receipt.type_rejected_tally[DM2_V1_TIMER_LIGHT] == 0,
+          "per-type outcomes distinguish the rejected door from accepted light");
 
     /* ── 0x04 actuator tile subdispatch ─────────────────────────── */
     {

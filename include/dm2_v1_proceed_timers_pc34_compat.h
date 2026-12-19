@@ -102,6 +102,8 @@ struct DM2_V1_ProceedTimersReceipt {
     int map_switches;             /* DM2_CHANGE_CURRENT_MAP_TO per pop */
     int last_map;
     int type_tally[DM2_V1_TIMER_TYPE_MATRIX_SIZE];
+    int type_dispatched_tally[DM2_V1_TIMER_TYPE_MATRIX_SIZE];
+    int type_rejected_tally[DM2_V1_TIMER_TYPE_MATRIX_SIZE];
     int actuator_tile_tally[DM2_V1_TIMER_ACTUATOR_TILE_CLASSES];
     int actuator_tile_unbound_tally[DM2_V1_TIMER_ACTUATOR_TILE_CLASSES];
 };

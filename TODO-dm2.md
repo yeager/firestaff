@@ -4757,6 +4757,4 @@ A read-only census found six additional mixed DB4/item squares: map 20
 `(5,5)` and `(16,4)`, map 39 `(21,8)`, map 40 `(11,9)`, map 42 `(12,3)`,
 and map 43 `(7,8)`. A temporary private-candidate query found a creature
 on the first step at all six; their item visibility and click outcomes
-remain untested. The large startup-profile test also has a separate Linux
-8 MiB stack exhaustion. With 16 MiB it reaches four existing timer/record
-postcondition failures; investigate those independently.
+remain untested.
