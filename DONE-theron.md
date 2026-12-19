@@ -15666,3 +15666,10 @@ The selected slot loop and index return have original-track frame tests.
 After merging current main, the Debug build and focused tests pass.
 Strict original JP/US replays reach $5D8B/$5D8D. Native dungeon entry,
 live movement and progressed save/reload remain unverified.
+
+## 2026-12-19 — native motion receipt comparison
+
+An optional original-media test compares the native pad adapter and bounded
+$C1FC transfer with a private natural JP receipt. It passes with the
+original track and same-frame host/port observations. The intervening
+guest branches and native dungeon movement remain unverified.

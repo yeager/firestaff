@@ -41,3 +41,10 @@ python3 scripts/verify_theron_motion_receipt.py "$TRACE" --require-move --requir
 python3 scripts/verify_theron_motion_input.py "$TRACE" --require-same-frame
 FIRESTAFF_THERON_MOTION_TRACE="$TRACE" python3 tests/test_theron_motion_input.py
 ```
+
+The optional `theron_v1_native_motion_receipt` CTest compares the captured
+host and port values with the native pad adapter and executes the native
+$C1FC transfer using the original JP code and observed coordinates. Set
+`FIRESTAFF_THERON_TRACK02_JP_ISO` and `FIRESTAFF_THERON_MOTION_TRACE` when
+running the test. The test checks the two bounded adapters independently.
+It does not establish the intervening guest input-to-coordinate branches.
