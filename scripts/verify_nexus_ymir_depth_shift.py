@@ -4,6 +4,7 @@
 import argparse
 import csv
 import hashlib
+import os
 from pathlib import Path
 import struct
 
@@ -21,8 +22,13 @@ def signed_word(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
+    parser.add_argument("directory", nargs="?", type=Path,
+                        default=os.environ.get("FIRESTAFF_NEXUS_DEPTH_SHIFT_EVIDENCE"))
     directory = parser.parse_args().directory
+    if not directory:
+        print("SKIP: depth-shift capture directory unavailable")
+        return 77
+    directory = Path(directory)
     for name, digest in HASHES.items():
         if hashlib.sha256((directory / name).read_bytes()).hexdigest() != digest:
             raise SystemExit(f"Capture identity mismatch: {name}")
@@ -60,7 +66,8 @@ def main():
         if calculated != observed:
             raise SystemExit(f"Shift mismatch in frame {frame}: {calculated} != {observed}")
     print("PASS: five captured SH-2 depth shifts match")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
