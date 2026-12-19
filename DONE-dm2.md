@@ -2032,5 +2032,7 @@ frame. The existing original-media moneybox regression also passes after the
 shared blitter change. Source slot indices 38..45 now map to PC DOS chest
 hitboxes and detached slots; the original-media fixture withdraws and replaces
 its child via slot 38, and rejects index 46 without changing that slot or the
-cursor. Full panel equivalence, save/reload, other editions and byte-for-byte
+cursor. A separate original-media M11 pointer test withdraws and replaces
+that child by clicking RAW4 0xe5 and checks the closed chain. Full panel
+equivalence, save/reload, other editions and byte-for-byte
 record-pool equivalence remain unverified.
