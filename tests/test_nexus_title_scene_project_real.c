@@ -2182,10 +2182,18 @@ int main(int argc, char **argv)
                                                                     viewport.source_scene == installed)
                                                                     return 171;
                                                             }
-                                                            nexus_viewport_render(&viewport, engine);
-                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
-                                                                memcmp(viewport.source_scene->frame, &pipeline_frame,
-                                                                    sizeof(pipeline_frame))) return 169;
+                                                            {
+                                                                int marker_valid = marker.valid;
+                                                                uint16_t packet_link = ps.link;
+                                                                marker.valid = 0;
+                                                                ps.link ^= 0xffffU;
+                                                                nexus_viewport_render(&viewport, engine);
+                                                                marker.valid = marker_valid;
+                                                                ps.link = packet_link;
+                                                                if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                    memcmp(viewport.source_scene->frame, &pipeline_frame,
+                                                                        sizeof(pipeline_frame))) return 169;
+                                                            }
                                                             nexus_v1_gameplay_session_clear(engine);
                                                             if (viewport.source_scene || engine->gameplay_session)
                                                                 return 170;
