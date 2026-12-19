@@ -76931,6 +76931,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             $<TARGET_FILE:test_nexus_cold_game_launcher>)
     set_tests_properties(nexus_cold_game_dash PROPERTIES
         LABELS "nexus;movement;hud;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_fast_turn
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_fast_turn.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher>)
+    set_tests_properties(nexus_cold_game_fast_turn PROPERTIES
+        LABELS "nexus;movement;camera;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     foreach(direction left right backward strafe-left strafe-right)
         if(direction MATCHES "^strafe-")
             string(REPLACE "-" "_" input_test "nexus_cold_game_${direction}")

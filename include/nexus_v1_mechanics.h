@@ -97,6 +97,8 @@ struct Nexus_MechanicsState {
     /* Retail double presses are measured in 60 Hz video frames. */
     uint32_t saturn_last_press_frame;
     int saturn_last_press_command, saturn_has_press, saturn_dash;
+    int saturn_quarter_request, saturn_quarter_active;
+    int16_t saturn_quarter_remaining, saturn_quarter_rate;
     /* Last continuous travel attempt. Coordinates describe the candidate
      * destination when status is EVENT_BLOCKED or MOVED. */
     Nexus_SaturnTravelStatus saturn_travel_status;

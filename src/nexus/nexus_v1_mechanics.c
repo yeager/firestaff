@@ -195,8 +195,11 @@ int nexus_mechanics_saturn_press(Nexus_MechanicsState *st, int command, uint32_t
     st->saturn_has_press = 1;
     st->saturn_last_press_command = command;
     st->saturn_last_press_frame = frame;
+    st->saturn_quarter_request = 0;
     if (repeated && command == NEXUS_CMD_FORWARD) st->saturn_dash = 1;
     if (repeated && command == NEXUS_CMD_BACKWARD) st->saturn_dash = 0;
+    if (repeated && (command == NEXUS_CMD_TURN_LEFT || command == NEXUS_CMD_TURN_RIGHT))
+        st->saturn_quarter_request = command;
     return repeated;
 }
 
@@ -777,10 +780,41 @@ int nexus_mechanics_tick(Nexus_MechanicsState *st, Nexus_V1_Engine *engine) {
          cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT))
         cmd = NEXUS_CMD_NONE;
 
+    /* A retail double-tap completes the quadrant even after key release.
+     * Start only when the matching command reaches the input dispatcher. */
+    if (engine->game.saturn_live_pose_bound && st->saturn_quarter_request == cmd && cmd) {
+        Nexus_V1_SaturnTurnState turn;
+        if (nexus_v1_saturn_quarter_turn(&turn, engine->game.saturn_live_heading,
+                cmd == NEXUS_CMD_TURN_RIGHT, &st->saturn_quarter_rate)) {
+            st->saturn_quarter_remaining = turn.remaining;
+            st->saturn_quarter_active = 1;
+        }
+        st->saturn_quarter_request = 0;
+    }
+    if (st->saturn_quarter_active && engine->game.saturn_live_pose_bound) {
+        Nexus_V1_SaturnTurnState turn = {
+            engine->game.saturn_live_heading, st->saturn_quarter_remaining
+        };
+        Nexus_V1_GameState next = engine->game;
+        int direction;
+        if (!nexus_v1_saturn_turn_step(&turn, st->saturn_quarter_rate, 1)) return 0;
+        direction = ((uint16_t)(0x8000U - turn.angle + 0x2000U)) >> 14;
+        nexus_v1_game_sync_pose(&next, st->map_index, st->party_x, st->party_y, direction);
+        if (!nexus_v1_game_bind_saturn_pose(&next, engine->game.saturn_live_placement,
+                16, engine->game.saturn_live_height, turn.angle)) return 0;
+        engine->game = next;
+        st->party_dir = direction;
+        st->saturn_quarter_remaining = turn.remaining;
+        st->saturn_quarter_active = turn.remaining != 0;
+        if (cmd == NEXUS_CMD_TURN_LEFT || cmd == NEXUS_CMD_TURN_RIGHT)
+            cmd = NEXUS_CMD_NONE;
+        needs_redraw = 1;
+    }
+
     if (cmd != NEXUS_CMD_TURN_LEFT && cmd != NEXUS_CMD_TURN_RIGHT)
         st->saturn_turn_speed = 0x0a0000;
 
-    if (!saturn_actions && cmd == NEXUS_CMD_NONE) return 0;
+    if (!saturn_actions && cmd == NEXUS_CMD_NONE) return needs_redraw;
     st->total_ticks++;
 
     /* Dispatch command */

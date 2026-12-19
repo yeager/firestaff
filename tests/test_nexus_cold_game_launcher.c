@@ -131,6 +131,7 @@ int main(void)
         int command = NEXUS_CMD_FORWARD;
         int view = 0;
         int dash = 0;
+        int fast_turn = 0;
         int steps = count ? atoi(count) : 1;
         if (input && !strcmp(input, "backward")) command = NEXUS_CMD_BACKWARD;
         else if (input && !strcmp(input, "left")) command = NEXUS_CMD_TURN_LEFT;
@@ -140,6 +141,11 @@ int main(void)
         else if (input && !strcmp(input, "view-up")) view = -1;
         else if (input && !strcmp(input, "view-down")) view = 1;
         else if (input && !strcmp(input, "dash")) dash = 1;
+        else if (input && !strcmp(input, "fast-left")) {
+            command = NEXUS_CMD_TURN_LEFT; fast_turn = 1;
+        } else if (input && !strcmp(input, "fast-right")) {
+            command = NEXUS_CMD_TURN_RIGHT; fast_turn = 1;
+        }
         else if (input && strcmp(input, "forward")) goto done;
         if (steps < 1 || steps > 89) goto done;
         for (int step = 0; step < steps; ++step) {
@@ -148,13 +154,18 @@ int main(void)
                 if (nexus_mechanics_saturn_press(engine->mechanics, NEXUS_CMD_FORWARD,
                         step == 0 ? 0u : 4u) != (step == 2)) goto done;
             }
+            if (fast_turn && (step == 0 || step == 2)) {
+                if (nexus_mechanics_saturn_press(engine->mechanics, command,
+                        step == 0 ? 0u : 4u) != (step == 2)) goto done;
+            }
             if (view) {
                 if (nexus_viewport_step_gameplay_view(engine->viewport, view) < 0) goto done;
-            } else if (nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
+            } else if ((!fast_turn || step <= 2) &&
+                       nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
             nexus_v1_tick(engine);
             if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
             if (!memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before)) &&
-                !view && !((command == NEXUS_CMD_BACKWARD || command == NEXUS_CMD_STRAFE_LEFT ||
+                !view && !fast_turn && !((command == NEXUS_CMD_BACKWARD || command == NEXUS_CMD_STRAFE_LEFT ||
                    command == NEXUS_CMD_STRAFE_RIGHT) &&
                   engine->mechanics->saturn_travel_status == NEXUS_SATURN_TRAVEL_COLLISION)) goto done;
         }
