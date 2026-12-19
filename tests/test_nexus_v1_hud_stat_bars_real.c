@@ -43,13 +43,12 @@ int main(void)
     nexus_ui_manager_init(&ui); initialized = 1;
     if (nexus_ui_load_stabg(&ui, stabg, 53744, NULL) <= 0) goto done;
     if (!nexus_v1_champions_init_from_rlowfix(&pool, rlowfix, 74980)) goto done;
-    /* Select real PLRD rows with three nonzero maxima. Liveness is supplied
-     * as the test's runtime presentation state; PLRD does not encode it. */
+    /* Select real PLRD rows with three nonzero maxima. PLRD does not encode
+     * runtime liveness, so retain the loader's source-row availability. */
     for (slot = 0, row = 0; row < pool.champion_count && slot < 4; ++row) {
         Nexus_V1_Champion *c = &pool.champions[row];
         if (c->max_health <= 0 || c->max_stamina <= 0 || c->max_mana <= 0) continue;
         pool.party[slot++] = row;
-        c->alive = 1;
     }
     if (slot != 4) goto done;
     pool.party_count = slot;
@@ -67,6 +66,9 @@ int main(void)
     pool.champions[pool.party[1]].health = 0;
     if (nexus_v1_hud_composite_full_stat_bars(&ui, bars, &pool, rgba,
             320U * 224U * 4U) != 3 || rgba[(18U * 320U + 81U) * 4U + 3U]) goto done;
+    pool.party[1] = pool.party[0];
+    if (nexus_v1_hud_composite_full_stat_bars(&ui, bars, &pool, rgba,
+            320U * 224U * 4U) != 0) goto done;
     puts("PASS: four retail full-stat raster hashes and partial-group guard");
     result = 0;
 done:

@@ -26,8 +26,12 @@ int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
         if (r->action != NEXUS_PANEL_ACTION_STAT_BAR || r->param != -slot - 1 ||
             r->x1 != 17 + slot * 64 || r->x2 != 31 + slot * 64 ||
             r->y1 != 18 || r->y2 != 42 || index < 0 ||
-            index >= pool->champion_count || !pool->champions[index].alive)
+            index >= pool->champion_count ||
+            (!pool->champions[index].roster_row_available &&
+             !pool->champions[index].alive))
             return 0;
+        for (bar = 0; bar < slot; ++bar)
+            if (pool->party[bar] == index) return 0;
     }
     for (slot = 0; slot < pool->party_count; ++slot) {
         const Nexus_V1_Champion *c = &pool->champions[pool->party[slot]];
