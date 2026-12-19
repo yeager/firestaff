@@ -1456,6 +1456,18 @@ SKWINDOS
 `skchamp.cpp:1359+`, `skuievnt.cpp:855`; SPX v5 `skgdtqdb.cpp:1040-1044`,
 `skhero.cpp:3064+`, `uiinput.cpp:407`.
 
+2026-12-19 DOS water mouth follow-up: the M11 event-70 path now supports the
+source charged-water branch. Original DOS English map 0 has a charged DB10
+record (`a8be`, class 21/1) whose DBSPEC field 0 carries the drink flag.
+The original-media test cuts that source record from its original floor chain
+into the in-memory hand and checks that its floor owner is gone. It proves
+water gain, three charges spent, retained hand ownership,
+and exhausted-charge rejection. It does not prove natural pickup from tile
+(0,0), saved-game water availability, source noise/HUD dirty flags, or other
+edition routes. The New Game food branch still requires a saved-game-ready
+flag and remains unproven for edible items picked up during a new game.
+Potions and other non-food item-use branches remain open.
+
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's
 `DRAW_FLYING_ITEM` rectangle query. It preserves generic `QUERY_BLIT_RECT`,

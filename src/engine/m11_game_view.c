@@ -57000,7 +57000,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     (int16_t)x, (int16_t)y, buttonMask,
                     NULL, NULL, &route) && route.accepted &&
                 route.event_index == 70u) {
-                if (!dm2_v1_runtime_consume_food_from_leader_hand())
+                if (!dm2_v1_runtime_consume_food_from_leader_hand() &&
+                    !dm2_v1_runtime_drink_water_from_leader_hand())
                     return M11_GAME_INPUT_IGNORED;
                 m11_sync_dm2_state_from_runtime(state);
                 return M11_GAME_INPUT_REDRAW;
@@ -57167,7 +57168,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     (int16_t)x, (int16_t)y, buttonMask,
                     NULL, NULL, &route) && route.accepted &&
                 route.event_index == 70u) {
-                if (!dm2_v1_runtime_consume_food_from_leader_hand())
+                if (!dm2_v1_runtime_consume_food_from_leader_hand() &&
+                    !dm2_v1_runtime_drink_water_from_leader_hand())
                     return M11_GAME_INPUT_IGNORED;
                 m11_sync_dm2_state_from_runtime(state);
                 return M11_GAME_INPUT_REDRAW;

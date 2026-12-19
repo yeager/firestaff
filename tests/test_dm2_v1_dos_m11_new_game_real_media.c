@@ -577,6 +577,10 @@ typedef struct {
     int map0_food_x;
     int map0_food_y;
     int map0_food_delta;
+    uint16_t map0_water_object;
+    uint16_t map0_water_charge;
+    int map0_water_x;
+    int map0_water_y;
 } DM2_DosFoodFloorScan;
 
 typedef struct {
@@ -596,18 +600,34 @@ static int dos_scan_food_floor_thing(
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
     DM2_V1_GdatWordQueryReceipt food;
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    uint16_t field = 0u;
     (void)index;
-    if (!scan || !scan->loader || !scan->pools || !record || record_size < 2 ||
+    if (!scan || !scan->loader || !scan->pools || !record || record_size < 4 ||
         type < 5 || type > 10 ||
         !dm2_v1_skproject_query_cls1_from_record_ex(
             thing, scan->pools, &cls1, &cls1_receipt) ||
         !dm2_v1_skproject_query_cls2_from_record(
             thing, scan->pools, &cls2, &cls2_receipt) ||
-        !cls1_receipt.valid || !cls2_receipt.valid ||
-        !dm2_v1_query_gdat_food_value_from_record_receipt(
-            scan->loader, cls1, cls2, &food) || !food.accepted ||
-        (int16_t)food.value == 0)
+        !cls1_receipt.valid || !cls2_receipt.valid)
         return 0;
+    if (level == 0 && !scan->map0_water_object &&
+        dm2_v1_query_gdat_entry_data_index(
+            scan->loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE,
+            0, &field) && (field & 1u)) {
+        uint16_t w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+        DM2_V1_SkprojectItemChargeReceipt charge;
+        uint16_t amount = dm2_v1_skproject_add_item_charge(
+            thing, &w2, 0, &charge);
+        if (charge.valid && amount > 0) {
+            scan->map0_water_object = thing;
+            scan->map0_water_charge = amount;
+            scan->map0_water_x = x;
+            scan->map0_water_y = y;
+        }
+    }
+    if (!dm2_v1_query_gdat_food_value_from_record_receipt(
+            scan->loader, cls1, cls2, &food) || !food.accepted ||
+        (int16_t)food.value == 0) return 0;
     ++scan->edible_count;
     if (level == 0 && !scan->map0_food_object) {
         scan->map0_food_object = thing;
@@ -654,6 +674,168 @@ static int dos_scan_food_on_source_floors(
                scan.map0_food_object, scan.map0_food_delta);
     if (out_scan) *out_scan = scan;
     return scan.edible_count;
+}
+
+typedef struct {
+    uint16_t object;
+    int matches;
+} DM2_DosFloorOwnerCheck;
+
+static int dos_count_water_floor_owner(
+    void *context, uint16_t thing, int type, int index,
+    const uint8_t *record, int record_size, int level, int x, int y)
+{
+    DM2_DosFloorOwnerCheck *check = context;
+    (void)type;
+    (void)index;
+    (void)record;
+    (void)record_size;
+    (void)level;
+    (void)x;
+    (void)y;
+    if (check && thing == check->object) ++check->matches;
+    return 0;
+}
+
+/* Move a charged original record from its map chain into the in-memory hand.
+ * This isolates event-70 effects; it does not establish visible pickup parity. */
+static int dos_new_game_water_mouth_input(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile,
+    const DM2_DosFoodFloorScan *scan)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_RuntimeSourceHeroStateReceipt before = {0}, after = {0};
+    DM2_V1_DungeonInputOwner owner;
+    DM2_V1_SkprojectItemChargeReceipt charge;
+    DM2_V1_SkprojectCutRecordReceipt cut;
+    DM2_DosFloorOwnerCheck floor_owner;
+    DM2_V1_DungeonData *mutable_dungeon;
+    DM2_V1_RecordPoolSet *mutable_pools;
+    uint16_t w2;
+    uint16_t raw_head;
+    int16_t pool_head;
+    const uint8_t *record = NULL;
+    int hero, hand, x = -1, y = -1, expected_water;
+    M11_GameInputResult result;
+
+    if (!view || !profile || !scan || !scan->map0_water_object ||
+        scan->map0_water_charge < 2u ||
+        !dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &loader) || !pools || !dungeon ||
+        !(record = dm2_v1_record_pool_address(
+            pools, (int16_t)scan->map0_water_object)) ||
+        !dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) ||
+        !dos_find_source_event_point(&owner, 70u, &x, &y)) return 0;
+    hero = dm2_v1_runtime_get_active_champion_index();
+    hand = dm2_v1_runtime_get_active_hand();
+    if (hero < 0 || (hand != 0 && hand != 1)) {
+        for (int h = 0; h < dm2_v1_runtime_get_champion_count(); ++h) {
+            if (dm2_v1_runtime_activate_action_hand(h, 0) ||
+                dm2_v1_runtime_activate_action_hand(h, 1)) {
+                hero = h;
+                hand = dm2_v1_runtime_get_active_hand();
+                break;
+            }
+        }
+    }
+    if (hero < 0 || hand < 0 || hand > 1 ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &before) ||
+        before.cur_hp <= 0 ||
+        (dm2_v1_runtime_get_leader_hand_object() != 0u &&
+         dm2_v1_runtime_get_leader_hand_object() != 0xffffu)) {
+        fprintf(stderr, "water hand setup: hero=%d hand=%d hp=%d\n",
+                hero, hand, before.cur_hp);
+        return 0;
+    }
+    mutable_dungeon = (DM2_V1_DungeonData *)(uintptr_t)dungeon;
+    mutable_pools = (DM2_V1_RecordPoolSet *)(uintptr_t)pools;
+    raw_head = (uint16_t)dm2_v1_dungeon_get_first_thing(
+        dungeon, 0, scan->map0_water_x, scan->map0_water_y);
+    pool_head = (int16_t)raw_head;
+    memset(&cut, 0, sizeof(cut));
+    if (!dm2_v1_record_pool_cut_from_list(
+            mutable_pools, &pool_head, (int16_t)scan->map0_water_object) ||
+        !dm2_v1_skproject_cut_record_from(
+            mutable_dungeon, scan->map0_water_object, &raw_head,
+            -1, -1, -1, &cut) || !cut.valid ||
+        (uint16_t)pool_head != raw_head ||
+        dm2_v1_dungeon_set_first_thing(
+            mutable_dungeon, 0, scan->map0_water_x,
+            scan->map0_water_y, raw_head) != 0) return 0;
+    /* CUT_RECORD_FROM detaches the raw record. Match the runtime pickup's
+     * pool link, then verify the source square no longer owns the handle. */
+    {
+        uint8_t *held = dm2_v1_record_pool_address_mut(
+            mutable_pools, (int16_t)scan->map0_water_object);
+        if (!held) return 0;
+        held[0] = 0xfeu;
+        held[1] = 0xffu;
+    }
+    memset(&floor_owner, 0, sizeof(floor_owner));
+    floor_owner.object = scan->map0_water_object;
+    if (dm2_v1_dungeon_walk_square_things(
+            dungeon, 0, scan->map0_water_x, scan->map0_water_y, 256,
+            dos_count_water_floor_owner, &floor_owner) < 0 ||
+        floor_owner.matches != 0 ||
+        dm2_v1_runtime_set_leader_hand_object(
+            scan->map0_water_object) != 0) return 0;
+    w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+    if (dm2_v1_skproject_add_item_charge(
+            scan->map0_water_object, &w2, 0, &charge) !=
+        scan->map0_water_charge || !charge.valid) return 0;
+    if (!view->inventoryPanelActive && M11_GameView_HandleInput(
+            view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+        M11_GAME_INPUT_REDRAW) return 0;
+    result = M11_GameView_HandlePointerButton(
+        view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    record = dm2_v1_record_pool_address(
+        pools, (int16_t)scan->map0_water_object);
+    if (!record || !dm2_v1_runtime_get_source_hero_state(
+            (uint8_t)hero, &after)) return 0;
+    w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+    expected_water = before.water + 0x320;
+    if (expected_water > 0x800) expected_water = 0x800;
+    if (result != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() !=
+            scan->map0_water_object ||
+        dm2_v1_skproject_add_item_charge(
+            scan->map0_water_object, &w2, 0, &charge) + 1u !=
+            scan->map0_water_charge || !charge.valid ||
+        after.water != expected_water || after.food != before.food) {
+        fprintf(stderr, "water event: result=%d hand=%04x charge=%u before=%d after=%d expected=%d\n",
+                result, (unsigned)dm2_v1_runtime_get_leader_hand_object(),
+                charge.new_charge, before.water, after.water, expected_water);
+        return 0;
+    }
+    for (uint16_t remaining = scan->map0_water_charge - 2u;;
+         --remaining) {
+        result = M11_GameView_HandlePointerButton(
+            view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        record = dm2_v1_record_pool_address(
+            pools, (int16_t)scan->map0_water_object);
+        if (!record) return 0;
+        w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+        if (result != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_skproject_add_item_charge(
+                scan->map0_water_object, &w2, 0, &charge) != remaining ||
+            !charge.valid ||
+            dm2_v1_runtime_get_leader_hand_object() !=
+                scan->map0_water_object) return 0;
+        if (remaining == 0u) break;
+    }
+    if (!dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &before) ||
+        M11_GameView_HandlePointerButton(
+            view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_IGNORED ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) ||
+        after.water != before.water ||
+        dm2_v1_runtime_get_leader_hand_object() !=
+            scan->map0_water_object) return 0;
+    printf("PASS: authentic DM2 DOS water item %04x keeps hand, exhausts charges, raises water\n",
+           scan->map0_water_object);
+    return 1;
 }
 
 static int dos_count_edible_inventory_items(
@@ -4352,6 +4534,12 @@ int main(int argc, char **argv)
         }
         if (!dos_resume_food_consume_input(&view, profile)) {
             fputs("FAIL: new-game DM2 DOS mouth event rejected active-hand food\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_new_game_water_mouth_input(&view, profile, &floor_scan)) {
+            fputs("FAIL: new-game DM2 DOS mouth event rejected staged source water\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;
