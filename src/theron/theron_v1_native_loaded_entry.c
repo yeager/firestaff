@@ -1,6 +1,7 @@
 #include <string.h>
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_stage_display_setup.h"
+#include "theron_v1_native_stage_display_apply.h"
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_startup_transfer.h"
 #include "theron_v1_native_joy_call.h"
@@ -2868,6 +2869,8 @@ static TheronV1LoadedEntryResult loaded_loop_record_cross(
     }
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+static bool loaded_item_post11_frame(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned depth,bool jp);
 /* Test the live work pointer and preserve the source call and retry flags. */
 static TheronV1LoadedEntryResult loaded_loop_record_test(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
@@ -2883,10 +2886,12 @@ static TheronV1LoadedEntryResult loaded_loop_record_test(
     const uint8_t *code=jp ? jp_code : us_code;
     bool in_caller=cpu->pc>=caller && cpu->pc<=caller+5u;
     unsigned depth=in_caller ? 0u : 2u;
+    bool foreground=dir_frame(b,cpu->sp,depth,jp ? 0x5971 : 0x58f7);
     if ((!in_caller && !dir_frame(b,cpu->sp,0,(uint16_t)(caller+2u))) ||
-        !dir_frame(b,cpu->sp,depth,jp ? 0x58d4 : 0x585a) ||
-        !dir_frame(b,cpu->sp,depth+4u,jp ? 0x575a : 0x56e0) ||
-        !loaded_loop_outer(b,cpu->sp,depth+8u,jp ? 0x5729 : 0x56af))
+        (foreground ? !loaded_item_post11_frame(b,cpu->sp,depth+2u,jp) :
+         (!dir_frame(b,cpu->sp,depth,jp ? 0x58d4 : 0x585a) ||
+          !dir_frame(b,cpu->sp,depth+4u,jp ? 0x575a : 0x56e0) ||
+          !loaded_loop_outer(b,cpu->sp,depth+8u,jp ? 0x5729 : 0x56af))))
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t v;
     for (unsigned i=0;i<len;i++)
@@ -16237,6 +16242,12 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             return r==THERON_STAGE_DISPLAY_SETUP_INVALID ?
                 THERON_LOADED_ENTRY_INVALID : THERON_LOADED_ENTRY_STEP;
         }
+        if (theron_v1_native_stage_display_apply_owns(b,cpu,jp)) {
+            TheronV1NativeStageDisplayApplyResult r=
+                theron_v1_native_stage_display_apply_mapped_step(jp,b,cpu,cycles);
+            return r==THERON_STAGE_DISPLAY_APPLY_INVALID ?
+                THERON_LOADED_ENTRY_INVALID : THERON_LOADED_ENTRY_STEP;
+        }
     }
     if (loaded_foreground_service_owns(b,cpu))
         return loaded_foreground_service_step(b,cpu,cycles);
@@ -18071,6 +18082,17 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         if (caller || direct || sub)
             return loaded_item_post11_marker(b,cpu,cycles,caller ? cpu->pc==0x5969u :
                 direct ? cpu->pc>=0x5989u : cpu->pc>=0x508bu);
+    }
+    if (cpu && b && b->mpr[3]==0x68) {
+        bool jp=((cpu->pc>=0x5025u && cpu->pc<=0x502au &&
+                  dir_frame(b,cpu->sp,0,0x5971)) ||
+                 (cpu->pc>=0x50b7u && cpu->pc<=0x50cbu &&
+                  dir_frame(b,cpu->sp,0,0x5027) && dir_frame(b,cpu->sp,2,0x5971)));
+        bool us=((cpu->pc>=0x501eu && cpu->pc<=0x5023u &&
+                  dir_frame(b,cpu->sp,0,0x58f7)) ||
+                 (cpu->pc>=0x5097u && cpu->pc<=0x50a5u &&
+                  dir_frame(b,cpu->sp,0,0x5020) && dir_frame(b,cpu->sp,2,0x58f7)));
+        if (jp || us) return loaded_loop_record_test(b,cpu,cycles,jp);
     }
     if (cpu && b && b->mpr[3]==0x68) {
         bool jp=(cpu->pc==0x596fu || (cpu->pc>=0x4ffbu && cpu->pc<=0x5023u)) &&

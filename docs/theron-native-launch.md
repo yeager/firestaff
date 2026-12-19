@@ -1279,6 +1279,10 @@ The subsequent display setup at $51CE (JP) or $5198 (US) executes its
 two bounded helpers and preserves the source call frames and cycle counts
 before handing control to $51B3 or $517D. The original-media test also
 exercises this path through the native loaded-entry dispatcher.
+The selector's record test also accepts the foreground caller at $5025
+(JP) or $501E (US). The next stage copies four live display bytes and
+clears $4FD1 before entering $5D0E (JP) or $5C8C (US). Tests verify the
+original code windows, stack frames and cycle counts for both regions.
 
 Pausing the native view or opening the graphics popup freezes the host
 deadline clock. Resuming preserves the remaining frame time without

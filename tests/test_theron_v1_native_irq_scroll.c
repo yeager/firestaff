@@ -1398,7 +1398,7 @@ static void check_selector11(FILE *f)
     }
     assert(cpu.pc==0x596c && ram[0]==6 && ram[1]==0x70 && cd[bank80+0xfde]==0x96);
     unsigned setup=1226u*2048u+326u+(0x4fdfu-0x5946u);
-    for(unsigned i=0;i<0x46u;i++,setup++) {
+    for(unsigned i=0;i<0x4eu;i++,setup++) {
         assert(!fseek(f,(long)(setup/2048u)*2352+16+setup%2048u,SEEK_SET));
         assert(fread(cd+bank80+0xfdf+i,1,1,f)==1);
     }
@@ -1414,6 +1414,24 @@ static void check_selector11(FILE *f)
     }
     assert(cpu.pc==0x5025 && ram[0xf8]==0x46 && ram[0xf9]==0x35 && cd[bank80+0xf9f]==1 &&
         cd[bank80+0xfa0]==0x34 && cd[bank80+0xfa1]==0x12);
+    unsigned testcode=1226u*2048u+326u+(0x50b7u-0x5946u);
+    for(unsigned k=0;k<21u;k++,testcode++) {
+        assert(!fseek(f,(long)(testcode/2048u)*2352+16+testcode%2048u,SEEK_SET));
+        assert(fread(cd+bank80+0x10b7+k,1,1,f)==1);
+    }
+    ram[0xf8]=0x4f; ram[0xf9]=0x81; steps=0;
+    while(cpu.pc!=0x51ce && steps++<30) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP) {
+            fprintf(stderr,"JP pointer test failed %04x sp=%02x stack=",pc,cpu.sp);
+            for(unsigned k=1;k<=18;k++) fprintf(stderr,"%02x ",ram[0x100u+(uint8_t)(cpu.sp+k)]);
+            fputc('\n',stderr);
+        }
+        assert(r==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==0x51ce && ram[0x100u+(uint8_t)(cpu.sp+1u)]==0xc5 &&
+        ram[0x100u+(uint8_t)(cpu.sp+2u)]==0x50);
     /* $58EF is also the JP nested handler's JSR, with a different frame
      * from the US selector-11 marker call. */
     const uint8_t nested[]={0x79,0xec,0x5d,0x58,0,0,0,0,0x5a,0x57,
@@ -1434,7 +1452,7 @@ static void check_post11_us(FILE *f)
     uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
     unsigned bank80=(0x80-0x68)*8192;
     static const struct { unsigned addr,len; } ranges[]={
-        {0x51d2,39},{0x507e,7},{0x4297,12},{0x466e,6},{0x590f,13},{0x58ef,9},{0x54af,22},{0x4fdf,5},{0x4ff5,41}
+        {0x51d2,39},{0x507e,7},{0x4297,12},{0x466e,6},{0x590f,13},{0x58ef,9},{0x54af,22},{0x4fdf,5},{0x4ff5,49}
     };
     for(unsigned j=0;j<sizeof ranges/sizeof ranges[0];j++) {
         unsigned u=0x260000u+ranges[j].addr;
@@ -1485,6 +1503,28 @@ static void check_post11_us(FILE *f)
     }
     assert(cpu.pc==0x4ff5 && cd[bank80+0xf9f]==1 &&
         cd[bank80+0xfa0]==0x34 && cd[bank80+0xfa1]==0x12);
+    unsigned u=0x260000u+0x5097u;
+    for(unsigned k=0;k<15u;k++,u++) {
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(cd+bank80+0x1097+k,1,1,f)==1);
+    }
+    steps=0;
+    while(cpu.pc!=0x501e && steps++<200) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"US setup failed %04x\n",pc);
+        assert(r==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==0x501e && ram[0xf8]==0x57);
+    ram[0xf8]=4; steps=0;
+    while(cpu.pc!=0x5198 && steps++<30) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"US pointer test failed %04x\n",pc);
+        assert(r==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==0x5198 && ram[0x100u+(uint8_t)(cpu.sp+1u)]==0x9f &&
+        ram[0x100u+(uint8_t)(cpu.sp+2u)]==0x50);
     free(cd);
 }
 
