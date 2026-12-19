@@ -136,13 +136,17 @@ def valid_receipt(receipt, mode):
     except (TypeError, ValueError):
         return False
     # FRAME is the native frontend result at the requested stopping frame.
-    minimum_frame = 4490 if mode == "replay" else 4500
+    # Fixed cold plan: 19 startup events followed by II (bit 19)
+    # and, for move/replay, UP (bit 20). Do not trust a receipt to
+    # choose its own required mask or stopping frame.
+    expected_required = 0x00080000 if mode == "control" else 0x00180000
+    expected_frame = 4490 if mode == "replay" else 4500
     if (mode not in ("control", "move", "replay")
             or probe.get("result") != 1 or not isinstance(probe.get("frames"), int)
-            or probe["frames"] < minimum_frame
+            or probe["frames"] != expected_frame
             or not isinstance(replay.get("reads"), int) or replay["reads"] <= 0
             or replay.get("mismatches") != 0
-            or not 0 < required <= 0xffffffff or not 0 <= observed <= 0xffffffff
+            or required != expected_required or not 0 <= observed <= 0xffffffff
             or observed & required != required):
         return False
     if mode == "replay":

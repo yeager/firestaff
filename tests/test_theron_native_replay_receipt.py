@@ -109,8 +109,8 @@ class ReceiptTests(unittest.TestCase):
             "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1,
                       "position_changes": 1 if mode == "move" else 0,
                       "bank_qualified_boundaries": "111111"},
-            "replay": {"reads": 8, "mismatches": 0, "observed": "00000007",
-                       "required": "00000003"},
+            "replay": {"reads": 8, "mismatches": 0, "observed": "00180000",
+                       "required": "00080000" if mode == "control" else "00180000"},
             "motion": {"mode": mode, "matched": True},
         }
 
@@ -130,6 +130,18 @@ class ReceiptTests(unittest.TestCase):
             self.assertFalse(replay.valid_receipt(receipt, "move"))
         receipt = self.receipt("move")
         receipt["motion"]["matched"] = False
+        self.assertFalse(replay.valid_receipt(receipt, "move"))
+
+    def test_receipt_cannot_reduce_the_fixed_plan_mask(self):
+        for mode in ("control", "move", "replay"):
+            receipt = self.receipt(mode)
+            receipt["replay"].update(required="00000001", observed="00000001")
+            self.assertFalse(replay.valid_receipt(receipt, mode))
+            receipt = self.receipt(mode)
+            receipt["probe"]["frames"] += 1
+            self.assertFalse(replay.valid_receipt(receipt, mode))
+        receipt = self.receipt("move")
+        receipt["replay"].update(required="00080000", observed="00080000")
         self.assertFalse(replay.valid_receipt(receipt, "move"))
 
     def test_motion_requires_all_bank_qualified_boundaries(self):
