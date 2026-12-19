@@ -1292,3 +1292,20 @@ Pausing the native view or opening the graphics popup freezes the host
 deadline clock. Resuming preserves the remaining frame time without
 running accumulated frames in a burst. The native audio stream pauses
 and resumes with the frame clock.
+
+## Independent track projection check
+
+The optional pcrecomp check uses its `tools/assets/bin2iso.js` converter
+against the original Track 02 BINs. The known JP and US projections retain
+224 and 225 leading pregap sectors respectively. The verifier checks the
+original BIN hashes and the canonical ISO hashes after those sectors.
+It creates temporary files and removes them after verification.
+
+```sh
+python3 scripts/verify_theron_pcrecomp_projection.py \
+  --pcrecomp /path/to/pcrecomp \
+  --jp /path/to/TQJP02.bin --us /path/to/TQUS02.bin
+```
+
+Node.js and a [pcrecomp checkout](https://github.com/yeager/pcrecomp) are
+required for this optional check. The native runtime has no pcrecomp dependency.

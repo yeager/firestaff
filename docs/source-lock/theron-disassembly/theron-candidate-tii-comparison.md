@@ -113,3 +113,10 @@ SP=$ED, $2A/$2B=$9D/$5B and $29/$33=$60/$60. The nine-frame difference
 remains to be explained. This comparison does not establish later
 gameplay timing or movement parity. The original and native receipts
 remain private.
+
+The cold JP reference also demonstrated movement with II+UP. Compared
+with an otherwise identical II-only run, the source copied `03,03` to
+$2040/$2041 at frame 4400 instead of retaining `02,03`. The subsequent
+$C490/$C4A0 pose copy and frame-4450 raster differed. Native movement
+parity for this input sequence remains unverified. The private trace and
+image receipts remain outside the repository.
