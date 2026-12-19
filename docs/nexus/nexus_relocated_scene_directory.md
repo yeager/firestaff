@@ -744,3 +744,13 @@ node's transform. The all-level test checks the generated face indices,
 texture selectors and flags against the retail cell data. Exact frame
 parity is established for the LEV01 New Game capture only. Other levels and
 camera positions still require independent capture comparisons.
+
+## Cold-boot terrain window
+
+The cold-boot WRAM contains the generated 11 by 11 ground window at
+(24,42). The native terrain generator matches all 484 vertices, 121 face
+indices and normals. Material flags and selectors also match all 121 rows
+using the captured texture state. The test verifies the WRAM and LEV01 hashes
+before comparison. It does not establish which generated faces produced
+individual VDP1 commands. Run `ctest -R nexus_cold_game_grid_real` with
+`FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR` and `FIRESTAFF_NEXUS_DATA_DIR` set.
