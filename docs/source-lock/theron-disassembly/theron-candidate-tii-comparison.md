@@ -76,3 +76,10 @@ transfer wrote `00,00` before the restore and is therefore not the
 producer of the restored value. The physical source and map consumer
 have yet to be established.
 The earlier producer and active map remain unproven.
+
+The captured instruction sequence reads `6B18` from $6A9F/$6AA0 with
+MPR3=$74. The subsequent path adds $33 to the low byte, then loads
+the coordinates at $40/$41 into X/Y before $461F and saves them at
+$B6/$B7. In this capture X/Y were `02,03`. Neither $2A/$2B nor $40/$41
+was written between the loaded state and the first $C1FC. Their earlier
+ownership and the active map identity remain unproven.
