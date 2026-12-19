@@ -15,6 +15,8 @@
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_gameplay_capture_source.h"
+#include "nexus_v1_title_capture_source.h"
+#include <stdlib.h>
 #include <string.h>
 
 /* Loading a level precedes installation of the final Saturn pose. Publish
@@ -9451,6 +9453,19 @@ int nexus_v1_launcher_boot_level0_startup_with_debug(
 
     if (title) {
         title_loaded = nexus_title_load(title, engine) == 0 && title->loaded;
+    }
+    if (debug_enabled && title_loaded) {
+        const char *capture_dir = getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR");
+        if (capture_dir && *capture_dir &&
+            !nexus_v1_title_capture_install(title, engine, capture_dir)) {
+            fprintf(stderr, "Nexus launcher: title capture could not be verified or installed\n");
+            nexus_title_free(title);
+            (void)nexus_v1_startup_boot_status_host_receipt(
+                NEXUS_V1_STARTUP_BOOT_STATUS_ASSET_ERROR,
+                &out_receipt->startup_receipt.host_receipt);
+            nexus_v1_launcher_shutdown();
+            return 0;
+        }
     }
 
     memset(&facts, 0, sizeof(facts));

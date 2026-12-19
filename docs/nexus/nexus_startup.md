@@ -3819,8 +3819,8 @@ It requires the verified active RAM, matching VDP1 VRAM, scene and menu raster
 state, VDP2 display state, renderer controls and parent transforms. The title
 continues to own its loaded menu assets. The real-data test checks the resulting
 menu against Ymir and renders after temporarily changing the caller's source
-buffers. The launcher still needs a source-backed producer for the active
-hardware and loader state before it can call this entry point automatically.
+buffers. The debug launcher can install the pinned title capture described below.
+A native producer for the changing hardware and loader state remains open.
 
 ### VDP1 raster geometry from command prefixes
 
@@ -3855,3 +3855,22 @@ published. A rejected update preserves the previous session. The real-data
 test compares an update from the Ymir camera capture to the first-frame capture
 with a fresh installation from that first-frame capture. Earlier captures
 without the required menu descriptors are rejected.
+
+### Debug title capture
+
+Set `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR` to a directory containing the pinned
+Japanese `wram-hi.bin` and `vdp1-vram.bin`, and launch with `--debug`.
+The RAM is from the title camera evidence and the VRAM is from the verified
+title texture evidence. The loader checks both identities and the title
+session validates the texture and shading joins before publishing the scene.
+An invalid configured capture rejects startup. Normal launches do not read it.
+
+The debug session reconstructs title layers from retail assets and supports
+the native menu, selection marker, configuration and prompt. The source
+camera is held at the captured pose. Automatic camera animation and native
+loader timing remain unimplemented.
+
+The real-data title scene test compares the installed capture source against
+the existing source-rendered reference across the complete RGBA frame.
+The M11 integration test exercises the menu, configuration, pointer selection
+and New Game when this directory is configured.

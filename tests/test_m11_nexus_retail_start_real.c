@@ -2,6 +2,8 @@
 #include "nexus_v1_champions.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_title.h"
+#include "nexus_v1_retail_title_menu_renderer.h"
+#include "nexus_v1_title_capture_source.h"
 #include "nexus_v1_viewport.h"
 
 #include <stdio.h>
@@ -20,6 +22,7 @@ int main(void)
     const char *directory = getenv("FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR");
     const char *capture = getenv("FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR");
     unsigned heading;
+    int click_x = -1, click_y = -1;
     int frame;
     if (!directory || !*directory || !capture || !*capture) return 77;
     spec.title = "Dungeon Master Nexus";
@@ -34,6 +37,13 @@ int main(void)
     for (frame = 0; frame < 10000 &&
          !nexus_title_full_boot_start_ready(view.nexusState.title_frame); ++frame)
         M11_GameView_AdvanceIdleTick(&view);
+    if (getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR") &&
+        !nexus_v1_title_render_boot_rgba(view.nexusTitleScreen,
+            view.nexusState.title_frame, pixels, sizeof(pixels))) {
+        fprintf(stderr, "Nexus source title prompt failed\n");
+        M11_GameView_Shutdown(&view);
+        return 13;
+    }
     if (!nexus_title_full_boot_start_ready(view.nexusState.title_frame) ||
         M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACTION) != M11_GAME_INPUT_REDRAW ||
         !view.nexusState.retail_title_menu.menu_active ||
@@ -42,7 +52,70 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 2;
     }
-    if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACTION) != M11_GAME_INPUT_REDRAW ||
+    if (getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) {
+        static unsigned char previous[sizeof(pixels)];
+        Nexus_TitleScreen *title = view.nexusTitleScreen;
+        struct Nexus_V1_TitleSession *session = title ? title->owned_scene_session : NULL;
+        if (!title || !title->owned_scene_session ||
+            nexus_v1_title_capture_install(title, view.nexusEngine, "/nonexistent-nexus-capture") ||
+            title->owned_scene_session != session ||
+            !nexus_v1_retail_title_menu_render_native_rgba(title,
+                &view.nexusState.retail_title_menu, 0, pixels, sizeof(pixels))) {
+            fprintf(stderr, "Nexus source title menu failed\n");
+            M11_GameView_Shutdown(&view);
+            return 9;
+        }
+        memcpy(previous, pixels, sizeof(previous));
+        if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) != M11_GAME_INPUT_REDRAW ||
+            !nexus_v1_retail_title_menu_render_native_rgba(title,
+                &view.nexusState.retail_title_menu, 0, pixels, sizeof(pixels)) ||
+            !memcmp(previous, pixels, sizeof(previous)) ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) != M11_GAME_INPUT_REDRAW ||
+            view.nexusState.retail_title_menu.selection != NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME) {
+            fprintf(stderr, "Nexus source title menu selection failed\n");
+            M11_GameView_Shutdown(&view);
+            return 10;
+        }
+        if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACTION) != M11_GAME_INPUT_REDRAW ||
+            !view.nexusState.retail_title_menu.configuration_active ||
+            !nexus_v1_retail_title_menu_render_native_rgba(title,
+                &view.nexusState.retail_title_menu, 0, pixels, sizeof(pixels)) ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) != M11_GAME_INPUT_REDRAW ||
+            view.nexusState.retail_title_menu.configuration_active ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) != M11_GAME_INPUT_REDRAW) {
+            fprintf(stderr, "Nexus source configuration menu failed\n");
+            M11_GameView_Shutdown(&view);
+            return 12;
+        }
+        if (title->retail_menu_layout_valid) {
+            size_t i;
+            for (i = 0; i < NEXUS_V1_TITLE_MENU_SPRITE_COUNT; ++i) {
+                const Nexus_V1_TitleMenuLayoutSprite *sprite =
+                    &title->retail_menu_layout[NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME][i];
+                Nexus_V1_RetailTitleMenuState probe = view.nexusState.retail_title_menu;
+                Nexus_V1_RetailTitleMenuResult result =
+                    nexus_v1_retail_title_menu_select_layout_pointer(&probe,
+                        title->retail_menu_layout[NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME],
+                        NEXUS_V1_TITLE_MENU_SPRITE_COUNT, sprite->x + 1, sprite->y + 1);
+                if ((result == NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED ||
+                     result == NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED) &&
+                    probe.selection == NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME) {
+                    click_x = sprite->x + 1; click_y = sprite->y + 1;
+                    break;
+                }
+            }
+        }
+        if (click_x < 0) {
+            fprintf(stderr, "Nexus source New Game hit target unavailable\n");
+            M11_GameView_Shutdown(&view);
+            return 11;
+        }
+    }
+    if ((click_x >= 0 ? M11_GameView_HandlePointer(&view, click_x, click_y, 1) :
+         M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACTION)) != M11_GAME_INPUT_REDRAW ||
         view.nexusState.title_active || !view.nexusEngine ||
         !view.nexusEngine->viewport ||
         !nexus_viewport_source_scene_ready(view.nexusEngine->viewport)) {

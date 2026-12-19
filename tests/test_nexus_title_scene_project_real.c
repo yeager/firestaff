@@ -10,6 +10,7 @@
 #include "nexus_v1_title_scene_render.h"
 #include "nexus_v1_title_host_binding.h"
 #include "nexus_v1_title_session.h"
+#include "nexus_v1_title_capture_source.h"
 #include "nexus_v1_title_texture_restore.h"
 #include "nexus_v1_vdp1_raster_state.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
@@ -4401,6 +4402,18 @@ int main(int argc, char **argv)
                                                                                 &owned, &state, 0, actual, sizeof(actual)) ||
                                                                             memcmp(actual, expected, sizeof(actual)))
                                                                             return 232;
+                                                                        {
+                                                                            const char *capture_dir =
+                                                                                getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR");
+                                                                            if (capture_dir && *capture_dir &&
+                                                                                (!nexus_v1_title_capture_install(
+                                                                                    &owned, engine, capture_dir) ||
+                                                                                 !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                                    &owned, &state, 0, actual,
+                                                                                    sizeof(actual)) ||
+                                                                                 memcmp(actual, expected, sizeof(actual))))
+                                                                                return 233;
+                                                                        }
                                                                         nexus_v1_title_session_clear(&owned);
                                                                         free(engine->saturn_motion_dm);
                                                                         free(engine);
