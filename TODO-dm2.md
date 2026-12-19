@@ -1062,29 +1062,28 @@ RAND/RANDDIR draws in the source combat bridge. `--debug` now reports the
 poison adjustment and calculated skill-XP amount. At the time of this
 2026-11-01 review, the runtime did not apply the receipt through
 `dm2_v1_adjust_skills`; the live WIELD XP adjustment was subsequently
-implemented and is documented in the 2026-12-18 combat audit. Successful
-original-media XP and level-up behavior remain unverified.
+implemented and is documented in the 2026-12-18 combat audit. A strengthened
+SKSAVE1 original-media fixture now verifies one positive hit, while unmodified
+retail XP and level-up behavior remain unverified.
 Skproject's `ddat.v1d26a4` starts at `0xffffff38`, is restored from save field
 `l_16`, and is advanced by creature AI paths; its combat-window halving and
 doubling affect skill IDs 4-11. Firestaff now restores the experience-window
 tick from GAME_LOAD, advances it in the bound creature attack paths, reads the
 map descriptor's XP scale, and calls `dm2_v1_adjust_skills` from the live WIELD
-epilogue with session RNG and mutable hero skills. These owners are implemented,
-but no authentic successful WIELD hit has established creature HP, XP, level-up
-RNG, or UI postconditions. Keep combat XP parity open until that test passes.
+epilogue with session RNG and mutable hero skills. These owners are implemented.
+The separate strengthened fixture checks CAII pending damage, the next
+source-scheduled think tick's DB4 HP transfer, and before/after raw hero skill
+XP. It does not establish an unmodified retail input/RNG trace, natural CAII
+activation, level-up RNG, or UI postconditions. Keep full combat XP parity open.
 
-2026-12-19 local diagnostic: a separate temporary SKSAVE1 fixture strengthened
-hero abilities and skills in memory, leaving the baseline miss test and retail
-archive untouched. It reached positive WIELD damage and reported skill XP
-application, but the CAII attack did not accept HP. A survey of 205 DB4
-materials found no active CAII slot immediately after SKSAVE1 resume. A
-separate read-only survey of all four DOS save slots found no active,
-damageable CAII owner at resume (SKSAVE3 has two active high-defense records).
-Scheduling and advancing selected creatures yielded only a high-defense
-active target. This diagnostic does not establish an HP or XP postcondition.
-Find a live,
-damageable CAII owner and compare DB4 HP plus the hero's actual skill value
-before and after the same admitted attack.
+2026-12-19 CAII activation boundary: a read-only survey of all four DOS save
+slots found no active, damageable CAII owner immediately after resume; SKSAVE1
+has 205 DB4 materials with no active slot, and SKSAVE3 has two active
+high-defense records. Scheduling a think timer alone does not allocate CAII.
+The positive-hit fixture explicitly invokes the source moverec activation on
+the authentic map-25 DB4 record in the retained in-memory candidate, and
+strengthens only hero 3 before commit. Find an unmodified campaign route to
+the same activation and compare its RNG, level-up and UI postconditions.
 
 Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,

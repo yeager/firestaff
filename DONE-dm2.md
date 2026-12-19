@@ -1645,3 +1645,16 @@ the party pose changes before reentry; the DB4 body remains in place after 16
 ticks. Seven authentic-media tests and the data-free pending-state test pass.
 The fixture does not establish a campaign route, command 4–6 success, exact
 source countdown, RNG parity or complete record-chain integrity.
+
+## DM2 DOS WIELD positive-hit fixture (2026-12-19)
+
+A separate SKSAVE1 test keeps the original archive and baseline miss test
+unchanged. It activates an authentic map-25 DB4 through the source moverec
+candidate owner and strengthens hero 3 only in memory. The retail WIELD
+command then applies two damage to the CAII accumulator; a source-scheduled
+think tick transfers it to DB4 HP (1000 to 998). Two live hero skill entries
+gain 18 XP each (aggregate index 0 and learned index 5), matching the source
+combat-window and map-scale rules. This verifies the bound positive-hit,
+pending-damage, HP and XP paths for the fixture. It does not verify natural
+CAII activation, unchanged retail RNG,
+level-up behavior, or the combat UI.

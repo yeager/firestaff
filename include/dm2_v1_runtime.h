@@ -1921,6 +1921,10 @@ int dm2_v1_runtime_get_source_hero_timer_state(uint8_t champion,
                                                int16_t *out_cur_hp);
 int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state);
+/* Read one live c_hero::skill entry for combat XP postconditions. Skill IDs
+ * 0..19 map to source skill[5][4] without rounding to display levels. */
+int dm2_v1_runtime_get_source_hero_skill_exp(
+    uint8_t champion, uint8_t skill_id, int32_t *out_exp);
 /* Read the most recent committed DB4 movement, or 0 when no creature has
  * moved in this session. Sequence increases once per committed movement. */
 int dm2_v1_runtime_last_creature_movement_receipt(

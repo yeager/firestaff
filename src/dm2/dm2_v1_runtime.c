@@ -28579,6 +28579,20 @@ int dm2_v1_runtime_get_source_hero_state(
     return 1;
 }
 
+/* SKProject SKULLWIN/c_hero.cpp::DM2_ADJUST_SKILLS (1228-1237) writes
+ * c_hero::skill at the learned index and its aggregate class index. */
+int dm2_v1_runtime_get_source_hero_skill_exp(
+    uint8_t champion, uint8_t skill_id, int32_t *out_exp)
+{
+    if (!out_exp || champion >= DM2_MAX_HEROES || skill_id >= 20u ||
+        !g_dm2_runtime.source_party_valid ||
+        champion >= (uint8_t)g_dm2_runtime.source_party.heros_in_party)
+        return 0;
+    *out_exp = g_dm2_runtime.source_party.hero[champion]
+        .skill[skill_id / 4u][skill_id % 4u];
+    return 1;
+}
+
 int dm2_v1_runtime_get_inventory_skill_panel(
     DM2_V1_RuntimeInventorySkillPanel *out_panel)
 {
