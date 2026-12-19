@@ -95,6 +95,19 @@ damage_variance:
     return (int16_t)(uint16_t)damage;
 }
 
+int16_t dm2_v1_combat_attack_apply_ai_damage_shift(
+    int16_t damage, uint16_t ai_w24, int16_t argw4,
+    DM2_V1_DropRng *rng)
+{
+    uint16_t shift;
+    /* SKULLWIN/c_hero.cpp:428-437 tests AI byte@0x19 (w24 bit 12),
+     * skips for argw4==1 (CMDSTR field 16), then shifts damage by 1 or 2. */
+    if (!rng || (ai_w24 & 0x1000u) == 0u || argw4 == 1)
+        return damage;
+    shift = (uint16_t)(dm2_v1_drops_randbit(rng) + 1u);
+    return (int16_t)((uint16_t)damage >> shift);
+}
+
 int dm2_v1_combat_attack_creature_source(
     const DM2_V1_CalcAttackDamageRequest *request,
     DM2_V1_RecordPoolSet *pool_set,
@@ -154,6 +167,10 @@ int dm2_v1_combat_attack_creature_source(
     }
     if (epilogue && !epilogue(epilogue_context, &resolved, &damage, rng))
         return 0;
+    damage.final_damage = dm2_v1_combat_attack_apply_ai_damage_shift(
+        damage.final_damage,
+        (uint16_t)resolved.creature_poison_resist,
+        resolved.damage_type, rng);
     if (out_damage) *out_damage = damage;
     return dm2_v1_caii_attack_creature(
         pool_set, dungeon, caii, queue, rng, map_id, game_tick,
