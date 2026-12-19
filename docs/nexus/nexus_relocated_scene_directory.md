@@ -782,3 +782,8 @@ regression. All inputs are hash checked.
 The cold-boot queue test also verifies the loaded LEV01 texture bank against
 all 122 retail images and 119 palettes. The verifier accepts `--cold-boot`
 to select the pinned cold-boot hashes.
+
+The same test runs the native texture loader after resetting its pool from
+the captured layout. It checks all 122 descriptors and 119 palettes and
+repeats the release/reload cycle. The reserved VRAM and pool layout still
+come from the capture.

@@ -40,7 +40,7 @@ def main():
     reference = os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_REFERENCE_DIR")
     data = os.environ.get("FIRESTAFF_NEXUS_DATA_DIR")
     cold = os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR")
-    if not all((reference, data, cold)) or len(sys.argv) != 2:
+    if not all((reference, data, cold)) or len(sys.argv) != 3:
         print("SKIP: cold-boot scene and reference evidence are required")
         return 77
     reference, data, cold = map(Path, (reference, data, cold))
@@ -57,7 +57,7 @@ def main():
             raise ValueError(f"Unexpected evidence hash: {path}")
     verifier = Path(__file__).resolve().parents[1] / "scripts/verify_nexus_new_game_texture_bank.py"
     subprocess.run([sys.executable, "-B", str(verifier), str(cold), str(data / "LEV01.DGN"),
-                    "--cold-boot"], check=True)
+                    "--cold-boot", "--replay", sys.argv[2]], check=True)
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         temp = Path(temp)
         packets = []
