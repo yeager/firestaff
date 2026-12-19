@@ -204,11 +204,9 @@ int nexus_v1_vdp2_scene_compose_title(
         if (bus_word(input->vram + 0x7f000U + y * 2U) != 0U) return 0;
         for (x = 0; x < NEXUS_FB_W; ++x) {
             uint16_t sprite = input->display->words[y * NEXUS_FB_W + x];
-            uint8_t nbg = input->vram[y * 512U + x];
             if (sprite && !(sprite & 0x8000U)) {
                 if (((sprite >> 12U) & 7U) != 5U ||
-                    ((sprite >> 10U) & 3U) != 0U ||
-                    (sprite & 0x03ffU) == 0x03feU || nbg != 0U) return 0;
+                    (sprite & 0x03ffU) == 0x03feU) return 0;
             }
         }
     }
@@ -220,7 +218,15 @@ int nexus_v1_vdp2_scene_compose_title(
             uint8_t nbg = input->vram[y * 512U + x];
             if (sprite && !(sprite & 0x8000U)) {
                 uint16_t color = bus_word(input->cram + (sprite & 0x03ffU) * 2U);
-                output->rgba[p] = blend(color, 0, 31U - (REG(0x100) & 31U));
+                unsigned index = (sprite >> 10U) & 3U;
+                unsigned ratio_word = REG(0x100U + 2U * (index / 2U));
+                unsigned sprite_ratio = 31U - ((ratio_word >> (8U * (index & 1U))) & 31U);
+                /* Type 6 priority index 5 resolves to priority 5, above
+                 * NBG0's priority 4. Color calculation uses the second
+                 * screen's unblended color, including NBG0 when present. */
+                back = nbg ? rgb555(bus_word(input->cram + (size_t)nbg * 2U)) :
+                             UINT32_C(0xff000000);
+                output->rgba[p] = blend(color, back, sprite_ratio);
                 ++result.palette_pixels;
             } else {
                 back = (sprite & 0x8000U) && sprite != 0x8000U ? rgb555(sprite) : UINT32_C(0xff000000);

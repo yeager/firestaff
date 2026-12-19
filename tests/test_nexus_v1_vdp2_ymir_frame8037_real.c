@@ -16,6 +16,20 @@
 #define REGISTER_BYTES 512U
 #define RGBX_BYTES (FRAME_PIXELS * 4U)
 
+/* Ymir expands RGB555 by shifting each channel by three before blending. */
+static uint32_t expected_sprite_over_bitmap(uint16_t sprite, uint16_t bitmap,
+                                            unsigned ratio)
+{
+    uint32_t result = UINT32_C(0xff000000);
+    unsigned channel;
+    for (channel = 0; channel < 3; ++channel) {
+        unsigned top = ((sprite >> (channel * 5U)) & 31U) << 3U;
+        unsigned below = ((bitmap >> (channel * 5U)) & 31U) << 3U;
+        result |= ((top * ratio + below * (32U - ratio)) / 32U) << (16U - channel * 8U);
+    }
+    return result;
+}
+
 typedef struct { uint8_t *data; size_t size; } Blob;
 
 static Blob read_file(const char *path)
@@ -277,12 +291,29 @@ int main(int argc, char **argv)
             }
             printf("PASS: retail TITLE.BIN NBG0 bitmap and palette with captured VDP1 matches Ymir\n");
         }
-        /* An unsupported late palette/overlay combination must leave the
-         * complete output unchanged. Use an actual NBG0-covered position. */
+        /* Exercise each type-6 color calculation selector over a real bitmap
+         * pixel. The modified command is a test input, not a captured pixel. */
         for (pixel = 0; pixel < FRAME_PIXELS; ++pixel)
             if (vram.data[(pixel / FRAME_WIDTH) * 512U + pixel % FRAME_WIDTH]) break;
         if (pixel == FRAME_PIXELS) { free(words); free(scene); goto done; }
-        words->words[pixel] = 0x5001U;
+        {
+            unsigned index;
+            uint8_t nbg = vram.data[(pixel / FRAME_WIDTH) * 512U + pixel % FRAME_WIDTH];
+            uint16_t bitmap = (uint16_t)((cram.data[nbg * 2U] << 8U) | cram.data[nbg * 2U + 1U]);
+            uint16_t sprite = (uint16_t)((cram.data[2] << 8U) | cram.data[3]);
+            for (index = 0; index < 4; ++index) {
+                size_t offset = 0x100U + 2U * (index / 2U);
+                unsigned ratio = 31U - (registers.data[offset + (index % 2U ? 0U : 1U)] & 31U);
+                words->words[pixel] = (uint16_t)(0x5001U | (index << 10U));
+                if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                    scene->rgba[pixel] != expected_sprite_over_bitmap(sprite, bitmap, ratio)) {
+                    fprintf(stderr, "sprite bitmap blend mismatch for ratio %u\n", index);
+                    free(words); free(scene); goto done;
+                }
+            }
+        }
+        /* A shadow sprite remains unsupported and must leave output intact. */
+        words->words[pixel] = 0x53feU;
         memset(scene, 0x5a, sizeof(*scene));
         if (nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
             scene_receipt.valid || scene->rgba[0] != UINT32_C(0x5a5a5a5a) ||
