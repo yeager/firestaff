@@ -102,11 +102,26 @@ int main(void)
     assert(theron_v1_host_vce_bus_bind(&state,mpr,&pal,&control,&under,&bus));
     exercise(&bus,NULL,&pal,&control,mpr);
     mpr[0]=0xff;
-    assert(bus.read(bus.context,0x400)==0x31);
-    assert(bus.peek(bus.context,0x402)==0x32);
-    bus.write(bus.context,0x406,0); assert(mem.address==0x406);
-    bus.write(bus.context,0x408,0); assert(mem.address==0x408);
+    /* PCE Fast VCE_Read/Write decode A&7 throughout the $0400-$07FF
+       physical I/O range. The write-only ports read as $FF. */
+    for (unsigned mirror=0x400;mirror<0x800;mirror+=8) {
+        uint16_t a=(uint16_t)mirror;
+        unsigned reads=mem.reads,peeks=mem.peeks,writes=mem.writes;
+        assert(bus.read(bus.context,a)==0xff && bus.peek(bus.context,a+2)==0xff);
+        assert(bus.read(bus.context,a+6)==0xff && bus.peek(bus.context,a+7)==0xff);
+        bus.write(bus.context,a,0x84);
+        bus.write(bus.context,a+6,0x99); bus.write(bus.context,a+7,0x99);
+        assert(control==0x84 && mem.reads==reads && mem.peeks==peeks && mem.writes==writes);
+        bus.write(bus.context,a+2,0xff); bus.write(bus.context,a+3,1);
+        bus.write(bus.context,a+4,0xa5); bus.write(bus.context,a+5,1);
+        assert(pal.colors[511]==0x1a5 && pal.address==0);
+        bus.write(bus.context,a+2,0xff); bus.write(bus.context,a+3,1);
+        assert(bus.peek(bus.context,a+4)==0xa5 && pal.address==511);
+        assert(bus.read(bus.context,a+5)==0xff && pal.address==0);
+    }
     bus.write(bus.context,0x3ff,0); assert(mem.address==0x3ff);
+    bus.write(bus.context,0x800,0); assert(mem.address==0x800);
+    assert(bus.read(bus.context,0x800)==0x31 && bus.peek(bus.context,0x800)==0x32);
     bus.advance(bus.context,7); assert(mem.cycles==7);
     assert(bus.last_cycle(bus.context,0x42).previous_p==0x42 && mem.samples==1);
     int jp=region(getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),THERON_TRACK02_MD5_JP_BIN,8102640u);
