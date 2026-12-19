@@ -185,6 +185,29 @@ static void test_null_safety(void)
     printf("  PASS: null_safety\n");
 }
 
+static void test_dos_floor_party_move_decode(void)
+{
+    uint8_t record[8] = {0};
+    DM2_V1_ActuatorEventReceipt receipt;
+    uint16_t w6 = (uint16_t)((19u << 6) | (23u << 11));
+    record[2] = DM2_ACTU_CREATURE_GENERATOR;
+    record[6] = (uint8_t)w6;
+    record[7] = (uint8_t)(w6 >> 8);
+    memset(&receipt, 0, sizeof(receipt));
+    dm2_actu_set_w4(record, (uint16_t)(2u << 11));
+    assert(dm2_v1_decode_dos_floor_party_move(NULL, record, 4, 5, &receipt));
+    assert(receipt.floor_party_move_invoked == 1);
+    assert(receipt.floor_party_move_x == 4 && receipt.floor_party_move_y == 5);
+    assert(receipt.floor_party_move_direction == 2);
+    assert(receipt.floor_party_move_relative == 1);
+    dm2_actu_set_w4(record, (uint16_t)(0x24u | (3u << 11)));
+    assert(dm2_v1_decode_dos_floor_party_move(NULL, record, 4, 5, &receipt));
+    assert(receipt.floor_party_move_invoked == 2);
+    assert(receipt.floor_party_move_x == 19 && receipt.floor_party_move_y == 23);
+    assert(receipt.floor_party_move_direction == 3);
+    assert(receipt.floor_party_move_relative == 0);
+}
+
 /* The generic generator used to manufacture a DB4 record with a fixed
  * health multiplier/base HP and a tick-derived direction.  A real actuator
  * record does not own those values; until the complete ALLOC_NEW_CREATURE
@@ -466,6 +489,7 @@ int main(void)
     test_activate_tick_generator();
     test_activate_relay1();
     test_null_safety();
+    test_dos_floor_party_move_decode();
     test_creature_generator_fails_closed();
     test_shooter_fails_closed_without_db14_owner();
     test_handle_helpers();

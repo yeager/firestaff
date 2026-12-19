@@ -1697,6 +1697,20 @@ and continuation fields. The authenticated SKSAVE0 fixture checks the relay
 and tick-generator records before dispatch; original data is untouched.
 The player's natural trigger remains unverified.
 
+## DM2 DOS floor party-move actuator (2026-12-19)
+
+DOS `SKWINDOS/dm2bya.cpp:6187-6211` decodes floor DB3 type `0x2e` to
+`R_3BF83`, using the timer tile or W6 coordinates and an absolute or
+party-relative W4 facing. Firestaff now separates this floor dispatch from
+wall `0x2e` creature generation. A source-shaped in-memory change to the
+single-DB3 floor tile on original DOS map 22 `(3,3)` verifies a forced
+type-`0x04` timer moves the party within the map, sets its facing and rotates
+one source hero's formation position and absolute direction. A second timer
+with an out-of-bounds destination is rejected without changing that pose or
+formation. The unit test covers both coordinate and facing decode branches.
+The archive is unchanged. Cross-map loading, mixed-actuator order, natural
+activation and other editions remain unverified.
+
 ## DM2 DB8 and DB9 class bitfields (2026-12-19)
 
 `SKULLWIN/c_record.cpp:253-259` truncates the doubled DB8 word to 16 bits

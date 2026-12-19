@@ -2122,6 +2122,25 @@ int dm2_v1_actuate_wall_mecha(DM2_V1_RecordPoolSet *pool_set,
 
 /* ── Floor mecha visitor ───────────────────────────────────────────── */
 
+int dm2_v1_decode_dos_floor_party_move(const DM2_V1_RecordPoolSet *pool_set,
+                                      const uint8_t *record,
+                                      int tile_x, int tile_y,
+                                      DM2_V1_ActuatorEventReceipt *receipt)
+{
+    uint16_t w4;
+    if (!record || !receipt || dm2_actu_type(record) !=
+            DM2_ACTU_CREATURE_GENERATOR) return 0;
+    w4 = dm2_actu_w4(record);
+    receipt->floor_party_move_invoked++;
+    receipt->floor_party_move_x = (w4 & 0x0004u) ?
+        (int)dm2_actu_xcoord(record) : tile_x;
+    receipt->floor_party_move_y = (w4 & 0x0004u) ?
+        (int)dm2_actu_ycoord(record) : tile_y;
+    receipt->floor_party_move_direction = (int)((w4 >> 11) & 3u);
+    receipt->floor_party_move_relative = (w4 & 0x0020u) == 0u;
+    return 1;
+}
+
 static int floor_mecha_visitor(void *context,
                                int16_t handle,
                                const uint8_t *record)
@@ -2154,6 +2173,14 @@ static int floor_mecha_visitor(void *context,
     record_mut = dm2_v1_record_pool_address_mut(ctx->pool_set, handle);
 
     switch (atype) {
+
+    /* DOS dm2bya.cpp:6187-6211: floor 0x2e moves the party. The timer
+     * owner must apply R_3BF83 after this record walk. */
+    case DM2_ACTU_CREATURE_GENERATOR: {
+        (void)dm2_v1_decode_dos_floor_party_move(ctx->pool_set,
+                                                 record, ctx->x, ctx->y, r);
+        break;
+    }
 
     /* ── CONTINUOUS_ORNATE_ANIMATOR (0x2c) skevent.cpp:2117-2119 ── */
     case DM2_ACTU_ORNATE_ANIMATOR: {

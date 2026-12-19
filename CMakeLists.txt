@@ -66862,6 +66862,22 @@ set_tests_properties(dm2_v1_dos_cell0_floor_pickup_real_media PROPERTIES
     SKIP_RETURN_CODE 77
     ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
     LABELS "dm2;dos;viewport;pickup;real-media;in-memory;skip-safe")
+add_executable(test_dm2_v1_dos_floor_party_move_real_media
+    tests/test_dm2_v1_dos_floor_party_move_real_media.c)
+target_include_directories(test_dm2_v1_dos_floor_party_move_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_floor_party_move_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_floor_party_move_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME dm2_v1_dos_floor_party_move_real_media
+    COMMAND test_dm2_v1_dos_floor_party_move_real_media)
+set_tests_properties(dm2_v1_dos_floor_party_move_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    LABELS "dm2;dos;floor;real-media;in-memory;skip-safe")
 add_executable(test_dm2_v1_dos_large_pile_real_media
     tests/test_dm2_v1_dos_large_pile_real_media.c)
 target_include_directories(test_dm2_v1_dos_large_pile_real_media PRIVATE

@@ -339,6 +339,14 @@ typedef struct {
     int counter_invoked;
     int cross_map_invoked;
     int creature_generator_invoked;
+    /* DOS floor 0x2e requests R_3BF83. The caller owns the party move and
+     * resolves the current map and party facing; this is only its decoded
+     * destination and facing operand. */
+    int floor_party_move_invoked;
+    int floor_party_move_x;
+    int floor_party_move_y;
+    int floor_party_move_direction;
+    int floor_party_move_relative;
     int work_timer_invoked;
     int item_generator_invoked;
     int inverse_flag_invoked;
@@ -353,6 +361,12 @@ typedef struct {
     int unknown_type_skipped;
     int fail_closed;
 } DM2_V1_ActuatorEventReceipt;
+
+/* Decode the DOS floor 0x2e operands without moving the party. */
+int dm2_v1_decode_dos_floor_party_move(const DM2_V1_RecordPoolSet *pool_set,
+                                      const uint8_t *record,
+                                      int tile_x, int tile_y,
+                                      DM2_V1_ActuatorEventReceipt *receipt);
 
 /* ── Creature-killer callback interface ──────────────────────────── */
 
