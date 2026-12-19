@@ -194,7 +194,7 @@ if ! FIRESTAFF_DATA="$zip_data_root" FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --scale-mode 0 --width 1920 --height 1080 --menu --game dm2 --platform mac \
     --data-dir "$zip_data_root" \
-    --script 'wait20,click:1645:262,wait20,click:410:679,wait20,click:450:405,wait20,wait:1200,key:enter,click:900:500,wait:20,click:1074:580,wait:30,key:up,wait:30,key:right,wait:30,key:up,wait:30,key:up' \
+    --script 'wait20,click:1348:262,wait20,click:410:679,wait20,click:450:405,wait20,wait:1200,key:enter,click:900:500,wait:20,click:1074:580,wait:30,key:up,wait:30,key:right,wait:30,key:up,wait:30,key:up' \
     --duration 44000 >"$menu_output" 2>&1; then
     cat "$menu_output" >&2
     exit 1

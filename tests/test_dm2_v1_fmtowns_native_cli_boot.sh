@@ -264,7 +264,7 @@ fi
 pointer_output=$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --width 1920 --height 1080 --menu --game dm2 --platform fm-towns --data-dir "$archive" \
-    --script 'wait-scan-complete,wait20,click:1645:262,wait20,click:410:405,wait20,click:450:405,wait20' \
+    --script 'wait-scan-complete,wait20,click:1348:262,wait20,click:410:405,wait20,click:450:405,wait20' \
     --duration 30000 2>&1) || {
     printf '%s\n' "$pointer_output" >&2
     echo 'FAIL: DM2 FM Towns pointer-only menu route did not launch' >&2
