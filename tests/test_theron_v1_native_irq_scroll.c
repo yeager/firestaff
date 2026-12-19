@@ -1728,6 +1728,67 @@ static void check_foreground_record_chain(FILE *f,bool jp)
         assert(cpu.pc==0x5047 && cpu.sp==0xe0);
     }
     cpu=(TheronV1ColdCpu){.pc=jp?0x5025:0x501e,.sp=0xe0,.p=0};
+    /* The coordinate call retains a saved mapper and work registers
+     * above the foreground record frame. These bytes follow the live
+     * $E060 / $5DD5 callers, with the original code loaded above. */
+    const uint8_t coords[]={
+        jp?0xfe:0x8c,0x52,jp?0x7c:0x3e,0x52,0x70,0x40,
+        jp?0x03:0xd1,jp?0x51:0x50,0x85,0x0c,0x7a,0x91,
+        jp?0x5c:0x52,0x50,jp?0x71:0xf7,jp?0x59:0x58,
+        jp?0x49:0xcf,jp?0x59:0x58,0x79,0xec,
+        jp?0x5a:0xe0,jp?0x57:0x56,0x79,0x3a,0x70,0x46,
+        0xbc,0x42,0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    for (unsigned k=0;k<sizeof coords;k++)
+        ram[0x100u|(uint8_t)(0xe0u+k)]=coords[k];
+    cpu=(TheronV1ColdCpu){.pc=jp?0xe060:0x5dd5,.sp=0xdf,.p=0};
+    ram[0xf8]=0x20; ram[0xf9]=0x81;
+    if (jp) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cpu.pc==0xf124 && cycles==4 && cpu.sp==0xdf);
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cpu.pc==0xf1e3 && cycles==7 && cpu.sp==0xdd);
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cpu.pc==0xf1e5 && cycles==4);
+    } else {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cpu.pc==0x5dd6 && cycles==3 && cpu.sp==0xde);
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cpu.pc==0x5dd7 && cycles==3 && cpu.sp==0xdd);
+    }
+    /* Reject a corrupt outer caller while retaining the inner frame. */
+    unsigned corrupt=0x100u|(uint8_t)(0xe0u+24u);
+    ram[corrupt]^=1;
+    cpu=(TheronV1ColdCpu){.pc=jp?0xe060:0x5dd5,.sp=0xdf,.p=0};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp?0xe060:0x5dd5) && cpu.sp==0xdf);
+    ram[corrupt]^=1;
+    memcpy(ram+0x1e1,stack,sizeof stack);
+    cpu.sp=0xe0;
+    /* The row and VDC callbacks retain the same foreground frame.
+     * Exercise both regional call sites with source bytes from Track 02. */
+    const uint8_t row[]={jp?0x8f:0x4a,0x52,jp?0x03:0xd1,jp?0x51:0x50,
+        0x85,0x0c,0x7a,0x91,jp?0x5c:0x52,0x50,
+        jp?0x71:0xf7,jp?0x59:0x58,jp?0x49:0xcf,jp?0x59:0x58,
+        0x79,0xec,jp?0x5a:0xe0,jp?0x57:0x56,0x79,0x3a,0x70,0x46,
+        0xbc,0x42,0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    for (unsigned k=0;k<sizeof row;k++)
+        ram[0x100u|(uint8_t)(0xd0u+k)]=row[k];
+    cpu=(TheronV1ColdCpu){.pc=jp?0x529b:0x524f,.sp=0xcf,.p=0};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp?0x551a:0x54a0) && cpu.sp==0xcd && cycles==7);
+    assert(ram[0x1ce]==(jp?0x9d:0x51) && ram[0x1cf]==(jp?0x52:0x52));
+    cpu=(TheronV1ColdCpu){.pc=jp?0x529e:0x5252,.sp=0xcf,.p=0};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp?0x52a0:0x5600));
+    cpu=(TheronV1ColdCpu){.pc=jp?0x5285:0x5247,.sp=0xd1,.p=0};
+    ram[0x205a&0x1fff]=2;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp?0x5287:0x5249));
+    ram[0x100u|0xe4u]^=1; /* $4670 outer stage return */
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    ram[0x100u|0xe4u]^=1;
+    memcpy(ram+0x1e1,stack,sizeof stack);
+    cpu=(TheronV1ColdCpu){.pc=jp?0x5025:0x501e,.sp=0xe0,.p=0};
     /* A crossed stage return must fail before changing CPU or memory. */
     cpu.pc=jp?0x5025:0x501e;
     ram[0x1e1+10]^=1;
