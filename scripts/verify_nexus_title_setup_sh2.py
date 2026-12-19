@@ -6,8 +6,10 @@ from pathlib import Path
 from verify_nexus_title_camera_sh2 import Machine, BASE, CODE, DM_HASH, signed
 
 RAM_HASHES = {
+    "e457ac2f08d2769e4887a0712036a3368693248c085acd3de8fd1f5e4ea6ae49",
     "16456fb8c017a6005dfd46eb7604983ddc08f9cf9d08218a5c761e8e09d7ae38",
     "523f222550b1f25d079147a36b93c4077645b05231fd8b67a53d0ccadcb798d8",
+    "36df500744412359105c65262da362fd37fa7f7fa053e924a720fcc5ae17bbd4",
 }
 SLOT = 0x060746c0
 

@@ -46,6 +46,27 @@ Use `--pointer-work-ram <wram-hi.bin>` to check the stored pointer.
 the bounded setup instructions. The caller's angle is supplied from the
 capture. External calls remain outside the instruction verifier.
 
+Two additional captures follow the angle back to its producer. On frame 6884,
+the master SH-2 stores `8000` at `06064546` from `060110FC`. The caller
+reads the word at `06021092` and passes it through the initializer, which
+writes the title pose at `060746D0`. The complete watched-write trace has
+seven rows and no dropped rows. Its work-RAM SHA-256 is
+`e457ac2f08d2769e4887a0712036a3368693248c085acd3de8fd1f5e4ea6ae49`.
+Use `--mode-work-ram <wram-hi.bin>` to verify that capture. The retained
+single-row read and pose-write excerpts have separate receipts. The bounded
+instruction verifier accepts the retail DM and a pinned work-RAM capture.
+
+```sh
+python3 -B scripts/verify_nexus_title_angle_sh2.py <DM.BIN> <wram-hi.bin>
+```
+
+The mode-zero production helper reads the literal from authenticated DM data.
+Its caller must establish mode zero and ensure no intervening writer replaces
+the value. The real-data test uses `FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and
+`FIRESTAFF_NEXUS_TITLE_FIRST_FRAME_WORK_RAM`. The latter points to the
+separate first-frame capture with SHA-256
+`16456fb8c017a6005dfd46eb7604983ddc08f9cf9d08218a5c761e8e09d7ae38`.
+
 The capture used a separate Ymir profile with the Japanese IPL and retail
 disc, and the following scheduled input. Set `YMIR`, `PROFILE` and `CUE`
 to the corresponding local paths. Preserve the resulting dump before another
