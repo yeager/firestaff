@@ -589,6 +589,17 @@ allocator reproduces every descriptor. This establishes placement within the
 observed span. The other free nodes and the original initialization sequence
 remain unverified.
 
+`nexus_v1_scene_pool_layout_from_work_ram` checks the initialized pool words
+and four pointer slots against the layout derived by the retail initializer.
+The pinned New Game snapshot gives a free-node reset location of
+`0x25c19f20`. Its live free-list head is a separate value and must not be
+replaced with that reset location when restoring a captured bank.
+`nexus_v1_scene_pool_initialize_from_work_ram` performs the explicit reset
+on caller-owned VRAM. It does not establish when the retail game performed
+the reset or reconstruct intervening allocations. The real-data regression
+checks the layout, rejection without mutation, and allocation and release
+after reset.
+
 With `FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR` pointing to the same dumps,
 `nexus_title_scene_project_real` also compares the native party-derived camera
 with the captured camera block. At the LEV01 start cell the grid height is

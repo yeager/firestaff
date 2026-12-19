@@ -21,10 +21,21 @@ int nexus_v1_scene_title_pool_header(const uint8_t *dm, size_t size,
  * This only computes layout. It does not initialize or attest VRAM. */
 int nexus_v1_scene_pool_layout(const uint8_t *header, size_t size,
     uint32_t base, Nexus_V1_ScenePoolLayout *out);
+/* Decode and cross-check the initialized pool words and pointer slots in
+ * bus-order high work RAM. The caller establishes the snapshot's scene
+ * ownership. free_head is the initial node location, not the live list head.
+ * Failure leaves the output unchanged. */
+int nexus_v1_scene_pool_layout_from_work_ram(const uint8_t *ram, size_t size,
+    int scene_verified, Nexus_V1_ScenePoolLayout *out);
 /* Initialize the free-list node as 06083476..06083492 does. The caller
  * supplies the active header and VDP1 VRAM bus image. Other VRAM bytes are
  * preserved. On failure neither VRAM nor the output head changes. */
 int nexus_v1_scene_pool_initialize(const uint8_t *header, size_t header_size,
     uint8_t *vram, size_t vram_size, uint32_t *head);
+/* Perform the same reset using validated initialized pool slots from work
+ * RAM. This discards the supplied VRAM's free-list history. Other bytes are
+ * preserved. The caller must own the VRAM and establish scene ownership. */
+int nexus_v1_scene_pool_initialize_from_work_ram(const uint8_t *ram, size_t size,
+    int scene_verified, uint8_t *vram, size_t vram_size, uint32_t *head);
 
 #endif

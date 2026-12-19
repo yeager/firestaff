@@ -2549,6 +2549,28 @@ int main(int argc, char **argv)
                                                                             "98e7ab5d34439e0a260f6e68cda8e3ae") ||
                                                                         !nexus_v1_gameplay_scene_state_decode(work_ram,
                                                                             (size_t)bytes, 1, &state)) return 193;
+                                                                    {
+                                                                        Nexus_V1_ScenePoolLayout layout, saved_layout;
+                                                                        if (!nexus_v1_scene_pool_layout_from_work_ram(
+                                                                                work_ram, (size_t)bytes, 1, &layout) ||
+                                                                            layout.words[0] != 0x604 ||
+                                                                            layout.words[2] != 0x60 ||
+                                                                            layout.words[4] != 0xc0 ||
+                                                                            layout.words[6] != 0x3307 ||
+                                                                            layout.pointers[3] != 0x25c18420u ||
+                                                                            layout.free_head != 0x25c19f20u) return 261;
+                                                                        saved_layout = layout;
+                                                                        work_ram[0x95240] ^= 1u;
+                                                                        if (nexus_v1_scene_pool_layout_from_work_ram(
+                                                                                work_ram, (size_t)bytes, 1, &layout) ||
+                                                                            memcmp(&layout, &saved_layout, sizeof(layout))) return 262;
+                                                                        work_ram[0x95240] ^= 1u;
+                                                                        if (nexus_v1_scene_pool_layout_from_work_ram(
+                                                                                work_ram, (size_t)bytes, 0, &layout) ||
+                                                                            nexus_v1_scene_pool_layout_from_work_ram(
+                                                                                work_ram, 0x95247u, 1, &layout) ||
+                                                                            memcmp(&layout, &saved_layout, sizeof(layout))) return 263;
+                                                                    }
                                                                     if (state.bucket_count != 512 || state.depth_shift != 10 ||
                                                                         state.shading.depth_bias != 0x80000 || state.shading.table_base != 0x1814 ||
                                                                         state.depth_min != -0x140000 || state.depth_max != -0x1999 ||
@@ -2583,6 +2605,32 @@ int main(int argc, char **argv)
                                                                         vram_bytes != 0x80000 ||
                                                                         !asset_memory_matches_md5(captured_vram, (size_t)vram_bytes,
                                                                             "b42cf0a224ca5046c023a84fe42c6aaa")) return 202;
+                                                                    {
+                                                                        uint8_t *reset = malloc((size_t)vram_bytes);
+                                                                        uint32_t head = 0, offset = 0;
+                                                                        const size_t node = 0x19f20u;
+                                                                        if (!reset) return 264;
+                                                                        memcpy(reset, captured_vram, (size_t)vram_bytes);
+                                                                        if (nexus_v1_scene_pool_initialize_from_work_ram(
+                                                                                work_ram, (size_t)bytes, 0, reset,
+                                                                                (size_t)vram_bytes, &head) ||
+                                                                            head || memcmp(reset, captured_vram, (size_t)vram_bytes) ||
+                                                                            !nexus_v1_scene_pool_initialize_from_work_ram(
+                                                                                work_ram, (size_t)bytes, 1, reset,
+                                                                                (size_t)vram_bytes, &head) ||
+                                                                            head != 0x25c19f20u || longword(reset + node) ||
+                                                                            reset[node + 4] != 0x33 || reset[node + 5] != 0x07 ||
+                                                                            memcmp(reset, captured_vram, node) ||
+                                                                            memcmp(reset + node + 6, captured_vram + node + 6,
+                                                                                (size_t)vram_bytes - node - 6) ||
+                                                                            !nexus_v1_scene_vram_allocate(reset, (size_t)vram_bytes,
+                                                                                &head, 1, &offset) ||
+                                                                            offset != 0x7ffe0u ||
+                                                                            !nexus_v1_scene_vram_release(reset, (size_t)vram_bytes,
+                                                                                &head, offset, 1) ||
+                                                                            head != 0x25c19f20u) return 265;
+                                                                        free(reset);
+                                                                    }
                                                                     captured_head = longword(work_ram + 0x95248);
                                                                     seed.vram = captured_vram;
                                                                     seed.allocator_head = captured_head;
