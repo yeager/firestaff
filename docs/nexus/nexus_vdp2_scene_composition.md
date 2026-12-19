@@ -224,3 +224,11 @@ Set `FIRESTAFF_NEXUS_COLD_GAME_DISPLAY_DIR` to a directory containing
 The original dump and screenshot are retained in the TRV2 profile described
 in `nexus_startup.md`. The screenshot is from the 60-frame rendered replay
 of slot 7.
+
+The same replay's VDP1 command chain has 151 records and 138 textured
+draws. The retail DGN join matches all 138 image sources, with 131 palette
+matches and seven direct-color matches. Structure3 face ownership matches
+115 draws. Transform, culling and live command generation remain unverified.
+Run `ctest -R nexus_cold_game_vdp1_sources` with
+`FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR` pointing to the replay's `dumps` directory
+and `FIRESTAFF_NEXUS_DATA_DIR` pointing to the authentic extracted corpus.
