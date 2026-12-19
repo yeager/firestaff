@@ -1777,6 +1777,29 @@ static void check_foreground_record_chain(FILE *f,bool jp)
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==(jp?0x551a:0x54a0) && cpu.sp==0xcd && cycles==7);
     assert(ram[0x1ce]==(jp?0x9d:0x51) && ram[0x1cf]==(jp?0x52:0x52));
+    uint8_t ports[4]={0};
+    bus.storage.read_other=selector11_vdc_read;
+    bus.storage.write_other=selector11_vdc_write;
+    bus.storage.other_context=ports;
+    ram[0x0e]=0x12; ram[0x0f]=0x34;
+    ram[0x06]=0x45; ram[0x07]=0x67;
+    ram[0x100u|(uint8_t)(cpu.sp+13u)]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    ram[0x100u|(uint8_t)(cpu.sp+13u)]^=1u;
+    for (unsigned n=0;n<8 && cpu.pc!=(jp ? 0x529e : 0x5252);n++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x529e : 0x5252) && cpu.sp==0xcf &&
+        ports[0]==2 && ports[2]==0x12 && ports[3]==0x34);
+    for (unsigned n=0;n<3 && cpu.pc!=(jp ? 0x567a : 0x5600);n++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x567a : 0x5600) && cpu.sp==0xcd);
+    ram[0x100u|(uint8_t)(cpu.sp+13u)]^=1u;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    ram[0x100u|(uint8_t)(cpu.sp+13u)]^=1u;
+    for (unsigned n=0;n<6 && cpu.pc!=(jp ? 0x52a3 : 0x5255);n++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp ? 0x52a3 : 0x5255) && cpu.sp==0xcf &&
+        ports[2]==0x45 && ports[3]==0x67);
     cpu=(TheronV1ColdCpu){.pc=jp?0x529e:0x5252,.sp=0xcf,.p=0};
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==(jp?0x52a0:0x5600));
@@ -1789,6 +1812,24 @@ static void check_foreground_record_chain(FILE *f,bool jp)
     ram[0x100u|0xe4u]^=1;
     memcpy(ram+0x1e1,stack,sizeof stack);
     cpu=(TheronV1ColdCpu){.pc=jp?0x5025:0x501e,.sp=0xe0,.p=0};
+    /* The foreground call-next sequence has five distinct instruction
+     * timings. The mapped selector frame remains live through the JSR. */
+    const uint8_t call_next_stack[]={jp?0x5b:0xe1,jp?0x55:0x54,
+        jp?0x86:0x0c,jp?0x59:0x59,jp?0x49:0xcf,jp?0x59:0x58,0x79,0xec,
+        jp?0x5a:0xe0,jp?0x57:0x56,0x79,0x3a,0x70,0x46,0xbc,0x42,
+        0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    for (unsigned k=0;k<sizeof call_next_stack;k++)
+        ram[0x100u|(uint8_t)(0xe1u+k)]=call_next_stack[k];
+    cpu=(TheronV1ColdCpu){.pc=jp?0x558c:0x5512,.sp=0xe0,.p=0};
+    const unsigned call_offsets[]={0,3,5,8,10};
+    const unsigned call_cycles[]={5,4,5,4,7};
+    for (unsigned k=0;k<5;k++) {
+        assert(cpu.pc==(jp?0x558c:0x5512)+call_offsets[k]);
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles==call_cycles[k]);
+    }
+    assert(cpu.pc==(jp?0x5685:0x560b) && cpu.sp==0xde);
+    assert(ram[0x1df]==(jp?0x98:0x1e) && ram[0x1e0]==(jp?0x55:0x55));
     /* Geometry enters from the glyph row with the saved mapper and
      * registers between the return frames. */
     const uint8_t geometry[]={jp?0x04:0x8e,jp?0x53:0x52,jp?0x7c:0x3e,0x52,0x70,0x40,
@@ -1805,6 +1846,29 @@ static void check_foreground_record_chain(FILE *f,bool jp)
     assert(cpu.pc==(jp?0x531b:0x52a5) && cpu.a==0x27 && cycles==5);
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
     assert(ram[6]==0x27 && cycles==4);
+    /* The foreground glyph row calls its scale helper through the same
+     * saved record and mapped stage frames. */
+    const uint8_t service[]={jp?0x84:0x46,0x52,jp?0x03:0xd1,jp?0x51:0x50,
+        0x85,0x0c,0x7a,0x91,jp?0x5c:0x52,0x50,jp?0x71:0xf7,jp?0x59:0x58,
+        jp?0x49:0xcf,jp?0x59:0x58,0x79,0xec,jp?0x5a:0xe0,jp?0x57:0x56,
+        0x79,0x3a,0x70,0x46,0xbc,0x42,0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    for (unsigned k=0;k<sizeof service;k++)
+        ram[0x100u|(uint8_t)(0xe4u+k)]=service[k];
+    cpu=(TheronV1ColdCpu){.pc=jp?0x52c6:0x526d,.sp=0xe3,.p=0};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp?0x5237:0x51f9) && cpu.sp==0xe1 && cycles==7);
+    for (unsigned n=0;n<40 && cpu.pc!=(jp?0x52c9:0x5270);n++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles);
+    }
+    assert(cpu.pc==(jp?0x52c9:0x5270) && cpu.sp==0xe3);
+    ram[0x1ee]^=1; /* mapped foreground return */
+    cpu=(TheronV1ColdCpu){.pc=jp?0x52c6:0x526d,.sp=0xe3,.p=0};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp?0x52c6:0x526d) && cpu.sp==0xe3);
+    ram[0x1ee]^=1;
+    for (unsigned k=0;k<sizeof geometry;k++)
+        ram[0x100u|(uint8_t)(0xd0u+k)]=geometry[k];
     /* The mapped caller is verified even when the immediate frame matches. */
     ram[0x100u|0xe8u]^=1;
     cpu=(TheronV1ColdCpu){.pc=jp?0x5318:0x52a2,.sp=0xcf,.p=0};
