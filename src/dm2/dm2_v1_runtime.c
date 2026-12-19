@@ -29754,9 +29754,29 @@ static int dm2_runtime_attack_creature_at(
         int16_t rand16_ability = 0;
         int16_t rand16_strength = 0;
         int16_t rand7_1;
+        int16_t player_weight = hero->weight;
+        int16_t held_item_weight = 0;
         int16_t max_load;
         int16_t rand7_2;
         int16_t rand7_3;
+        if (hero->weight < 0) return 0;
+        if (request.hero_index == rt->source_event_hero_index &&
+            rt->leader_hand_object != 0u &&
+            rt->leader_hand_object != 0xffffu) {
+            DM2_V1_SourceItemWeightReceipt hand_weight;
+            if (rt->leader_hand_object > UINT16_MAX ||
+                !dm2_v1_query_source_item_weight(
+                    (uint16_t)rt->leader_hand_object, &rt->record_pools,
+                    loader, &hand_weight) || !hand_weight.valid ||
+                hand_weight.blocked || hand_weight.final_weight < 0 ||
+                hand_weight.final_weight > INT16_MAX - hero->weight)
+                return 0;
+            held_item_weight = (int16_t)hand_weight.final_weight;
+        }
+        player_weight = dm2_v1_hero_get_player_weight_raw(
+            hero, hero->weight,
+            request.hero_index == rt->source_event_hero_index,
+            held_item_weight);
         if (hero->ench_power != 0 && hero->ench_aura == 4) {
             int16_t power = hero->ench_power > 100
                 ? 100 : hero->ench_power;
@@ -29786,7 +29806,7 @@ static int dm2_runtime_attack_creature_at(
         rand7_2 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
         rand7_3 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
         request.hero_dexterity = dm2_v1_hero_use_dexterity_attribute_raw(
-            hero, hero->weight, max_load, rt->source_sleeping,
+            hero, player_weight, max_load, rt->source_sleeping,
             rand16_ability, rand7_1, rand7_2, rand7_3);
     }
     request.hero_strength = hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR];

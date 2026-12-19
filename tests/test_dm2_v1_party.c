@@ -192,6 +192,14 @@ int main(void) {
     assert(hero.handcooldown[1] > 0);
     assert(hero.handcooldown[2] > 0);
 
+    /* get_player_weight adds the held object only for the event hero. */
+    dm2_v1_party_hero_init(&hero);
+    hero.curHP = 20;
+    assert(dm2_v1_hero_get_player_weight_raw(&hero, 30, 1, 7) == 37);
+    assert(dm2_v1_hero_get_player_weight_raw(&hero, 30, 0, 7) == 30);
+    hero.curHP = 0;
+    assert(dm2_v1_hero_get_player_weight_raw(&hero, 30, 1, 7) == 0);
+
     /* adjust_hand_cooldown: savegames1_b04 reduces delay */
     dm2_v1_party_hero_init(&hero);
     dm2_v1_hero_adjust_hand_cooldown(&hero, 0, 40, 0);

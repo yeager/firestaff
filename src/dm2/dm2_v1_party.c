@@ -288,6 +288,19 @@ void dm2_v1_hero_adjust_hand_cooldown(
     }
 }
 
+/* skproject c_party::get_player_weight (c_hero.cpp:186-194). */
+int16_t dm2_v1_hero_get_player_weight_raw(
+    const DM2_V1_Hero *hero, int16_t carried_weight,
+    int is_event_hero, int16_t held_item_weight)
+{
+    if (!hero || hero->curHP == 0)
+        return 0;
+    if (!is_event_hero)
+        return carried_weight;
+    return (int16_t)((uint16_t)carried_weight +
+                     (uint16_t)held_item_weight);
+}
+
 /* skproject DM2_USE_DEXTERITY_ATTRIBUTE (c_hero.cpp:2026)
  * Deterministic: caller provides RNG values (rand & 0x7 each). */
 int16_t dm2_v1_hero_use_dexterity_attribute_raw(

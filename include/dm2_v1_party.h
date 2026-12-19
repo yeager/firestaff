@@ -177,6 +177,11 @@ void dm2_v1_hero_adjust_hand_cooldown(
     DM2_V1_Hero *hero, int16_t hand_idx, int16_t base_delay,
     int savegames1_b04);
 
+/* c_party::get_player_weight for the live source hero representation. */
+int16_t dm2_v1_hero_get_player_weight_raw(
+    const DM2_V1_Hero *hero, int16_t carried_weight,
+    int is_event_hero, int16_t held_item_weight);
+
 int16_t dm2_v1_hero_use_dexterity_attribute_raw(
     DM2_V1_Hero *hero, int16_t carried_weight, int16_t max_load,
     int sleep_flag, int16_t rand16_ability,
