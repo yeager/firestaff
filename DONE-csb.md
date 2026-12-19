@@ -4790,3 +4790,9 @@ handoff assertions remain to be run with matching media.
 Original CDATA/CJDATA confirms C728/C736 and the C041 source dimensions.
 The shared viewport test now checks the F31 layer order and transparent
 hole over its source frame. The focused source-lock suite passed on trv2.
+
+## CSB F31 side-door CI regression (2026-12-19)
+
+The separate F31 door-ornament test now checks the same source-clipped
+horizontal positions as the viewport phase-three suite. The previously
+failing test passed on trv2 after updating its stale expectations.

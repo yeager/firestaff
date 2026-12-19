@@ -189,7 +189,8 @@ int main(void)
                 b[0].srcY != 37 - state*10 || b[0].dstX != 30 ||
                 b[0].dstY != 29 || b[0].height != state*10+1) ++failures;
             if (csb_v1_viewport_f31_side_door_blits_pc34(0, state, 0, 44, 38, b) != 2 ||
-                b[0].dstX != 52 || b[0].width != state*6+1 ||
+                b[0].srcX != 43-6*state || b[0].dstX != 30 ||
+                b[0].width != state*6+1 || b[1].srcX != 0 ||
                 b[1].dstX != 78-state*6 || b[1].width != state*6-4) ++failures;
         }
     }
@@ -204,8 +205,8 @@ int main(void)
                 b[0].srcY != 37 - state*10 || b[0].height != state*10 + 1 ||
                 b[0].dstX != 150 || b[0].dstY != 29) ++failures;
             if (csb_v1_viewport_f31_side_door_blits_pc34(1, state, 0, 44, 38, b) != 2 ||
-                b[0].srcX != 43 - 6*state || b[0].dstX != 172 ||
-                b[0].width != 6*state + 1 || b[1].srcX != 22 ||
+                b[0].srcX != 43 - 6*state || b[0].dstX != 150 ||
+                b[0].width != 6*state + 1 || b[1].srcX != 0 ||
                 b[1].dstX != 198 - 6*state || b[1].width != 6*state - 4)
                 ++failures;
         }
