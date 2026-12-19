@@ -3726,3 +3726,8 @@ Use the authentic JP archive or original CUE and tracks for CDDA and
 subchannel timing. The legacy projected CUE has different track positions.
 Continue the remaining external drawing targets and verify cold dungeon
 entry and interactive keyboard and mouse movement.
+
+The latest strict JP cold replay passes the CD subchannel and fade sequence
+and reaches the indirect target $61C4 at frame 3160. Trace its source
+ownership and continue the live replay through dungeon entry. Verify the
+world pointer drag against the live native frontend after that handoff.
