@@ -31,7 +31,7 @@ static uint32_t dm2_v1_drops_rand(DM2_V1_DropRng *rng) {
 uint16_t dm2_v1_drops_rand16(DM2_V1_DropRng *rng, uint16_t n) {
     if (!rng) return 0u;
     if (n == 0u) return 0u;
-    return (uint16_t)(dm2_v1_drops_rand(rng) % (uint32_t)n);
+    return (uint16_t)((uint16_t)dm2_v1_drops_rand(rng) % n);
 }
 
 uint16_t dm2_v1_drops_randbit(DM2_V1_DropRng *rng) {

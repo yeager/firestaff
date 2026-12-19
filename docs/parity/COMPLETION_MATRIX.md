@@ -150,7 +150,7 @@ The December 3 authentic JP cold UP run 8 extends the V5 D334 trace through the 
 | `launch_smoke` | 4/10 | Asset scanner/profile coverage and required-file launch gating exist; full runtime launch proof is still active work. |
 | `core_input_movement` | 3/15 | Movement plan/exec chain with door attack, creature push/classification, stair level change, and teleporter resolution implemented; core runtime wiring remains incomplete. |
 | `viewport_ui_render` | 3/20 | HUD/minimap/presentation-adjacent gates exist; V1 renderer parity remains open. |
-| `gameplay_systems` | 13/15 | Door/button, pressure/trigger, projectile, creature collision/death/drop, weather/timer save, world-state/minimap, shop/combat slices, save-adjacent gates, and skproject combat damage pipeline (CALC_PLAYER_ATTACK_DAMAGE, WOUND_PLAYER, ATTACK_PARTY) are covered. |
+| `gameplay_systems` | 13/15 | Door/button, pressure/trigger, projectile, creature collision/death/drop, weather/timer save, world-state/minimap, shop/combat slices, and save-adjacent gates have focused coverage. SKProject combat damage helpers exist, but the active DM2 WIELD path still lacks the low-damage fallback/final roll branches and a verified successful original-media hit. |
 | `audio_timing` | 1/10 | Limited timing/weather seed coverage; no broad DM2 audio/timing parity proof. |
 | `original_overlay_regression` | 0/10 | No DM2 V1 representative original overlay regression proof. |
 

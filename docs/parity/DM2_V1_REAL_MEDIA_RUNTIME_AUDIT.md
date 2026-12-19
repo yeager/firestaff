@@ -63,6 +63,26 @@ luck-stat mutation, resulting creature damage, and XP award are not yet
 verified against original media, so this change does not close the WIELD
 parity row.
 
+The next source comparison also corrected the admitted-attack pre-damage
+rolls: Firestaff now draws `RAND16(strength / 2 + 1)`, subtracts AI
+`ArmorClass + 2 * map_difficulty + (RAND() & 0x1f)`, then adds the next
+`RAND() & 0x1f`. A deterministic receipt vector and the authentic DOS miss
+fixture pass with this order. The source-owned combat bridge now applies the
+raw-damage fallback, final randomization and skill check in source order. The
+bounded random helper now applies `RAND16` to the truncated 16-bit source
+value before its modulus. The runtime now adjusts skill XP, then applies the
+source success/miss stamina cost before the CAII event. Focused helper, drops
+and real-media miss tests pass; the fixture does not exercise a successful-hit
+branch. The final creature-flag damage shift and verified creature HP/XP
+changes remain open.
+
+Undestroyable targets (`Defense == 0xff`) and nonmaterial targets without
+WIELD field 15 set are rejected before the hit and dexterity RNG draws. The
+runtime now queries that variant field before drawing and shares the same
+eligibility predicate with the damage receipt. The helper regression and the
+real-media miss fixture pass; that fixture does not currently exercise either
+early rejection or prove the session RNG state afterward.
+
 ### DOS PC formation pointer actions (2026-11-02)
 
 The live DOS pointer route dispatches SKProject's source formation events
