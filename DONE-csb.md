@@ -2,9 +2,9 @@
 
 The Atari ST presentation now expands native three-bit channels using the
 Hatari ST/STE conversion (0, 34, ..., 238). Focused conversion tests pass.
-A paired static Entrance capture identified palette expansion as the main
-source of raw RGB differences. A post-change capture is needed to verify
-the displayed result; dungeon and HUD parity remain open.
+A paired static Entrance capture matched 255,960 of 256,000 raw RGB pixels
+after the change. The 40 remaining differences are at the upper-right
+edge. Dungeon and HUD parity remain open.
 
 ## CSB FM Towns eye timing and entrance audio (2026-12-19)
 

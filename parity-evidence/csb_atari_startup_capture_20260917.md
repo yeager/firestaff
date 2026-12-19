@@ -86,8 +86,13 @@ rescaling after capture. Private images remain outside Git.
   The remaining 40 pixels lie near the pointer in the upper right.
 - Hatari's [ST/STE RGB conversion](https://github.com/hatari/hatari/blob/v2.6.1/src/screen.c#L150-L165)
   expands ST channel levels to 0, 34, ..., 238. The CSB Atari presentation
-  conversion now follows that mapping. A fresh capture is required to verify
-  the changed output.
+  conversion now follows that mapping.
 
 This pair covers the static Entrance only. Dungeon viewport, HUD and
 interactive states remain unpaired.
+
+A post-change Firestaff capture at 606b3ea069 matched 255,960 of 256,000
+raw RGB pixels. Its SHA-256 is
+`9ead7ccdfff06432c321d0aced6d0f769f1690ca683e092953c5a7431d8f3aa9`.
+The 40 differences are in x=638–639, y=4–29 at the upper-right edge.
+Their cause remains unconfirmed. The private image is retained outside Git.
