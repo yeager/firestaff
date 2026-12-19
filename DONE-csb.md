@@ -4730,3 +4730,10 @@ The native C017 label now follows F0034/F0035, including padding, empty-hand
 clearing and the eye-held clear. Original A33 C696 confirms the 233,33 origin;
 F0645 measures five pixels high before the F0644 baseline adjustment. The
 focused hand-label test passes on trv2.
+
+## CSB FM Towns file-picker names (2026-12-19)
+
+The picker displays uppercase names without non-trailing extensions, following
+ReDMCSB F7193/F7079. Catalog names remain unchanged for file access. Six focused
+name cases passed on trv2, and the renderer and handoff test compiled and linked.
+The full original-media picker raster has not yet been verified.

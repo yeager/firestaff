@@ -1010,6 +1010,21 @@ static int picker_box_contains(int left, int right, int top, int bottom,
     return x >= left && x <= right && y >= top && y <= bottom;
 }
 
+/* ReDMCSB CEDT014.C F7193 removes non-trailing extensions.
+ * CEDTINCF.C F7079 uppercases the displayed name. Keep the catalog
+ * filename intact so it remains usable for file access. */
+static void picker_display_name(const char *filename, size_t capacity,
+                                uint8_t *display)
+{
+    size_t i;
+    for (i = 0u; i + 1u < capacity && filename[i]; ++i) {
+        unsigned char ch = (unsigned char)filename[i];
+        if (ch == '.' && filename[i + 1u]) break;
+        display[i] = (uint8_t)(ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch);
+    }
+    display[i] = 0u;
+}
+
 int csb_v1_fmtowns_utility_file_picker_open(
     const CSB_V1_FmtownsUtilityPortraitCatalog *catalog,
     uint16_t initial_index,
@@ -1135,12 +1150,14 @@ int csb_v1_fmtowns_utility_render_file_picker(
     fill((C06_Box){77, 129, 63, 135}, C00_BLACK, pixels);
     for (row = 0u; row < 9u; ++row) {
         uint16_t index = (uint16_t)(picker->first_index + row);
+        uint8_t display[sizeof(picker->catalog->entries[0].filename)];
         if (index >= picker->catalog->entry_count) break;
         /* F7080 passes G7051 (6) to F7341 in the bitmap whose
          * screen origin is y=63; F7338 places glyphs at baseline-4. */
+        picker_display_name(picker->catalog->entries[index].filename,
+                            sizeof(display), display);
         text(font, 80, 69 + (int)row * 8, C15_WHITE, C00_BLACK,
-             (const uint8_t *)picker->catalog->entries[index].filename,
-             sizeof(picker->catalog->entries[index].filename), pixels);
+             display, sizeof(display), pixels);
     }
     /* F7083/F7080 draw the list without a selected row. F7084 inverts
      * the pressed box transiently and F7085 removes that inversion on

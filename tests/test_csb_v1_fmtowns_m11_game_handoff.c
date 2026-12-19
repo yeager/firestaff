@@ -5841,6 +5841,7 @@ int main(void)
                 unsigned char ch = (unsigned char)
                     utility_portrait_catalog.entries[0].filename[0];
                 size_t r, c;
+                if (ch >= 'a' && ch <= 'z') ch = (unsigned char)(ch - 'a' + 'A');
                 int matches = ch >= 32u && ch < 102u;
                 if (matches) {
                     for (r = 0u; r < 6u; ++r) {
@@ -5853,6 +5854,30 @@ int main(void)
                     }
                 }
                 CHECK(matches, "F31E F7080 first filename uses the native bitmap baseline");
+            }
+            {
+                char saved_name[sizeof(utility_portrait_catalog.entries[0].filename)];
+                uint32_t original_pixels = 0u;
+                memcpy(saved_name, utility_portrait_catalog.entries[0].filename,
+                       sizeof(saved_name));
+                strcpy(utility_portrait_catalog.entries[0].filename, "ALEX.CMP");
+                CHECK(csb_v1_fmtowns_utility_file_picker_open(
+                          &utility_portrait_catalog, 0u, &fresh_picker) &&
+                          csb_v1_fmtowns_utility_render_file_picker(
+                              &utility_handoff, &utility_font, &fresh_picker,
+                              utility_frame, sizeof(utility_frame), &utility_render),
+                      "F7193/F7079 uppercase reference renders");
+                original_pixels = utility_render.pixel_fnv1a;
+                strcpy(utility_portrait_catalog.entries[0].filename, "alex.cmp");
+                CHECK(csb_v1_fmtowns_utility_file_picker_open(
+                          &utility_portrait_catalog, 0u, &fresh_picker) &&
+                          csb_v1_fmtowns_utility_render_file_picker(
+                              &utility_handoff, &utility_font, &fresh_picker,
+                              utility_frame, sizeof(utility_frame), &utility_render) &&
+                          utility_render.pixel_fnv1a == original_pixels,
+                      "F7193/F7079 display names omit extensions and use uppercase");
+                memcpy(utility_portrait_catalog.entries[0].filename, saved_name,
+                       sizeof(saved_name));
             }
         }
         memset(&utility_render, 0, sizeof(utility_render));

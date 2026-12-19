@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB FM Towns file-picker display names to the native uppercase, extension-free form.
+
 - Restore the CSB Amiga leader-hand name label.
 
 - Use native F31 door-frame and panel geometry and opening offsets.
