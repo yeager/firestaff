@@ -4390,6 +4390,9 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
         profile->csb_f31j_message_area.initialized)
         csb_f31j_message_expire(&profile->csb_f31j_message_area,
                                profile->game_time);
+    if (profile->csb_party_text_rows_receipt.atari_bound)
+        csb_atari_message_expire(&profile->csb_party_text_rows_receipt.atari_area,
+                                 profile->game_time);
     if (profile->csb_party_text_rows_receipt.amiga_bound) {
         CSB_V1_RuntimePartyTextRowsReceipt *messages =
             &profile->csb_party_text_rows_receipt;
@@ -5584,6 +5587,24 @@ static void csb_v1_runtime_f31j_print_fragment(
                                    strlen(text) + 1u, color, profile->game_time);
 }
 
+int csb_v1_runtime_bind_atari_message_font(CSB_V1_RuntimeProfile *profile,
+    const uint8_t *font, size_t font_size)
+{
+    if (!profile || !font || font_size != sizeof(profile->csb_atari_message_font) ||
+        (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+         profile->variant_id != CSB_V1_VARIANT_ST21_EN)) return 0;
+    memcpy(profile->csb_atari_message_font, font, font_size);
+    csb_atari_message_init(&profile->csb_party_text_rows_receipt.atari_area);
+    profile->csb_party_text_rows_receipt.atari_bound = 1;
+    return 1;
+}
+
+void csb_v1_runtime_atari_message_vblank(CSB_V1_RuntimeProfile *profile)
+{
+    if (profile && profile->csb_party_text_rows_receipt.atari_bound)
+        csb_atari_message_vblank(&profile->csb_party_text_rows_receipt.atari_area);
+}
+
 int csb_v1_runtime_bind_amiga_message_font(CSB_V1_RuntimeProfile *profile,
     const uint8_t *font, size_t font_size)
 {
@@ -5661,6 +5682,15 @@ static void csb_v1_runtime_publish_party_text_message(
     int row, count;
     csb_v1_runtime_amiga_print_message(profile, message_receipt->text,
                                       message_receipt->source_color);
+    if (rows->atari_bound) {
+        char fragment[sizeof(message_receipt->text) + 1u];
+        fragment[0] = '\n';
+        memcpy(fragment + 1, message_receipt->text, strlen(message_receipt->text) + 1u);
+        if (!csb_atari_message_print(&rows->atari_area, profile->csb_atari_message_font,
+                sizeof(profile->csb_atari_message_font), fragment,
+                message_receipt->source_color, profile->game_time))
+            rows->atari_bound = 0;
+    }
     if (!rows->valid ||
         (uint32_t)(profile->game_time - rows->source_game_time) >= 70u) {
         csb_v1_runtime_clear_legacy_text_rows(rows);
@@ -5895,6 +5925,8 @@ static int csb_v1_runtime_dsa_discard_text(void *user)
     memset(&profile->csb_f31j_message_area, 0, sizeof(profile->csb_f31j_message_area));
     if (profile->csb_party_text_rows_receipt.amiga_bound)
         csb_amiga_message_init(&profile->csb_party_text_rows_receipt.amiga_area);
+    if (profile->csb_party_text_rows_receipt.atari_bound)
+        csb_atari_message_init(&profile->csb_party_text_rows_receipt.atari_area);
     memset(profile->csb_party_text_row_colors, 0,
            sizeof(profile->csb_party_text_row_colors));
     memset(profile->csb_party_text_row_game_times, 0,
@@ -23141,6 +23173,15 @@ static void csb_v1_runtime_level_message_pc34(
         return;
     }
     if (length <= 0 || (size_t)length >= sizeof(line)) return;
+    if (profile->csb_party_text_rows_receipt.atari_bound) {
+        char name[sizeof(champion->Name) + 1u];
+        snprintf(name, sizeof(name), "%.*s", (int)sizeof(champion->Name),
+                 champion->Name);
+        if (!csb_atari_message_level(&profile->csb_party_text_rows_receipt.atari_area,
+                profile->csb_atari_message_font, sizeof(profile->csb_atari_message_font),
+                name, names[base_skill], colors[champion_index], profile->game_time))
+            profile->csb_party_text_rows_receipt.atari_bound = 0;
+    }
     if (profile->csb_party_text_rows_receipt.amiga_bound) {
         char name[sizeof(champion->Name) + 1u];
         snprintf(name, sizeof(name), "%.*s", (int)sizeof(champion->Name),

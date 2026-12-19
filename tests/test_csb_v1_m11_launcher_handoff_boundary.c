@@ -9162,25 +9162,25 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             (85 + y >= 116 && 85 + y <= 127)) continue; /* F0342/F0335 text. */
                         if (c != 8u) {
                             ++material_count;
-                            material_bad += frame[(85 + y) * 320 + 128 + x] != c;
+                            material_bad += frame[(85 + y) * 320 + 80 + x] != c;
                         }
                     }
                 for (int y = 0; y < 27; ++y)
                     for (int x = 0; x < 32; ++x) {
                         unsigned char c = circle->pixels[y * 32 + x];
-                        if (86 + y >= 97 && 86 + y <= 102 && 153 + x >= 182) continue;
-                        if (153 + x >= 159 && 153 + x < 175 &&
+                        if (86 + y >= 97 && 86 + y <= 102 && 105 + x >= 134) continue;
+                        if (105 + x >= 111 && 105 + x < 127 &&
                             86 + y >= 92 && 86 + y < 108) continue;
                         if (c != 12u) {
                             ++material_count;
-                            material_bad += frame[(86 + y) * 320 + 153 + x] != c;
+                            material_bad += frame[(86 + y) * 320 + 105 + x] != c;
                         }
                     }
                 for (int y = 0; y < 16; ++y)
                     for (int x = 0; x < 16; ++x) {
 
                         ++material_count;
-                        material_bad += frame[(92 + y) * 320 + 159 + x] !=
+                        material_bad += frame[(92 + y) * 320 + 111 + x] !=
                             atlas->pixels[(material.source_y + y) * atlas->width + material.source_x + x];
                     }
             }
@@ -9196,7 +9196,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                         unsigned char c = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)expected_text[i] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + x, y) ? 13u : 12u;
-                        weight_bad += frame[(116 + y) * 320 + 156 + i * 6 + x] != c;
+                        weight_bad += frame[(116 + y) * 320 + 108 + i * 6 + x] != c;
                     }
         }
         if (M11_Font_IsLoaded(&view->originalFont) && name[0]) {
@@ -9206,11 +9206,11 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                         (unsigned char)name[0] * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
                     ++glyph_count;
-                    glyph_bad += frame[(97 + y) * 320 + 182 + x] != expected;
+                    glyph_bad += frame[(97 + y) * 320 + 134 + x] != expected;
                     expected = M11_Font_GetPixel(&view->originalFont,
                         (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
-                    weight_bad += frame[(116 + y) * 320 + 156 + x] != expected;
+                    weight_bad += frame[(116 + y) * 320 + 108 + x] != expected;
                 }
         }
         asset = M11_AssetLoader_Load(&view->assetLoader, mode ? 19u : 18u);
@@ -9246,7 +9246,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                     expected = M11_Font_GetPixel(&view->originalFont,
                         (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
                         ? 13u : 12u;
-                    weight_bad += frame[(130 + y) * 320 + 156 + x] != expected;
+                    weight_bad += frame[(130 + y) * 320 + 108 + x] != expected;
                 }
             record[3] = old;
         }
@@ -9279,13 +9279,13 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                             first * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row)
                             ? 13u : 12u;
                         ++samples;
-                        torch_bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                        torch_bad += frame[(116 + row) * 320 + 108 + col] != expected;
                         if (!charged) {
                             expected = M11_Font_GetPixel(&view->originalFont,
                                 (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
                                 M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
                             ++samples;
-                            torch_bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                            torch_bad += frame[(123 + row) * 320 + 108 + col] != expected;
                         }
                     }
             }

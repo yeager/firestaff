@@ -522,9 +522,11 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
 
 for mode in v1 v21; do
     case "$mode" in v1) expected_mode=0;; v21) expected_mode=2;; esac
+    # Keep the same source click in both modes. FIT can center a 640x400
+    # target at 1x while the 320x200 target fills the window at 3x.
     mode_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --width 960 --height 600 --game csb --platform atari-st --data-dir "$media_path" --script 'enter,click:813:156' \
-        --presentation-mode "$mode" --boot-probe --boot-probe-frames 180 \
+        --scale-mode stretch --presentation-mode "$mode" --boot-probe --boot-probe-frames 180 \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
         printf '%s\n' "$mode_output" >&2; exit 1;

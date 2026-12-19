@@ -3107,3 +3107,10 @@ The native C015 raster and 50 Hz scroll now run independently of repaint,
 with source waits accounted for in the host clock. Synchronous waits can
 advance the stored raster before intermediate frames are presented.
 See `parity-evidence/csb-amiga-c015-scroll-20261219.md`.
+
+## CSB Atari C015 scrolling
+
+Compare the native message raster against matched Atari captures. During
+synchronous source waits the stored raster can advance before intermediate
+host frames are presented. Verify timing against other interrupt owners.
+See `parity-evidence/csb-atari-c015-scroll-20261219.md`.

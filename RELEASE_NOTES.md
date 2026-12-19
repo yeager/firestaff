@@ -3,6 +3,9 @@
 - Match source DB8 and DB9 item-class bitfields; original DOS DB8 records with the high flag now retain their source class.
 - Activate DM2 DOS wall creature generators through the live creature and timer state; correct tick-generator W4 bit extraction so the original relay chain can spawn its creature.
 - Activate DM2 DOS wall creature generators through the live creature and timer state.
+- Restore the CSB Atari native message raster and VBlank scrolling.
+- Correct CSB Atari handoff fixture coordinates and wait for entrance fades before scripted clicks.
+
 - Restore source-based CSB Amiga message raster scrolling, row expiry and PAL clock integration.
 - Apply the native CSB Atari D1C eye-window mask before door animation.
 - Correct CSB Amiga launch and inventory test fixtures and verify native message geometry.

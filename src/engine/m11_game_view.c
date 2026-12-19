@@ -7380,6 +7380,14 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
         M11_Font_ResolvedGraphicIndex(font) != M11_FONT_GRAPHIC_INDEX_LEGACY ||
         !runtime || !pixels || width < 320) return 0;
     rows = &runtime->csb_party_text_rows_receipt;
+    if (rows->atari_bound) {
+        for (row = 169; row < 172; ++row)
+            memset(pixels + (size_t)row * width, 0, 320u);
+        for (row = 0; row < 28; ++row)
+            memcpy(pixels + (size_t)(172 + row) * width,
+                   rows->atari_area.screen[row], 320u);
+        return 1;
+    }
     message = &runtime->csbwin_text_message_receipt;
     use_rows = rows->valid && (!message->valid ||
         (uint32_t)(runtime->game_time - rows->source_game_time) <=
@@ -14147,6 +14155,12 @@ static void m11_csb_atari_st_vblank_original_handler(void *context)
     M11_GameViewState *state = (M11_GameViewState *)context;
     if (state == NULL) return;
     ++state->csbAtariStAnimationVbl;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN)
+            csb_v1_runtime_atari_message_vblank(&profile->runtime);
+    }
     /* PANEL.C F0352 waits eight source VBlanks after hiding the pointer.
      * A release received during the wait follows the continuation. */
     m11_csb_advance_eye_vblank(state);
@@ -14173,7 +14187,15 @@ int M11_GameView_AdvanceCsbNativeGameplayVBlankMs(
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
         profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        CSB_V1_RuntimeProfile *runtime =
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+        CSB_V1_RuntimePartyTextRowsReceipt *messages =
+            &runtime->csb_party_text_rows_receipt;
+        int scrolling = messages->atari_bound &&
+            (messages->atari_area.scrolling_lines >= 0 ||
+             messages->atari_area.scroll_pending);
         m11_csb_advance_atari_st_vblank(state, elapsed_ms);
+        return scrolling;
     } else if (m11_csb_is_amiga_profile(profile)) {
         /* Amiga's native PAL video clock continues from TITL into play. */
         uint64_t units = (uint64_t)state->csbAmigaTitlVblRemainder +
@@ -24483,6 +24505,11 @@ static int m11_csb_apply_boot_runtime_receipt(
         state->originalFontAvailable = m11_csb_load_atari_st_m653_font(
             receipt->graphics_path, &state->originalFont);
     }
+    if (state->originalFontAvailable &&
+        (receipt->profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         receipt->profile->variant_id == CSB_V1_VARIANT_ST21_EN))
+        (void)csb_v1_runtime_bind_atari_message_font(&receipt->profile->runtime,
+            state->originalFont.bitmap, sizeof(state->originalFont.bitmap));
     /* A new boot or original-save handoff cannot reuse the previous
      * campaign's source page, even when its pose and clock happen to match. */
     state->csbAtariStSourceViewportValid = 0;

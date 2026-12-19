@@ -44,6 +44,7 @@
 #define FIRESTAFF_CSB_V1_RUNTIME_PC34_COMPAT_H
 #include "csb_v1_f31j_message_area.h"
 #include "csb_v1_amiga_message_area.h"
+#include "csb_v1_atari_message_area.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -141,6 +142,8 @@ typedef struct {
     CSB_AmigaMessageArea amiga_area;
     int amiga_bound;
     uint32_t amiga_waited_vblanks;
+    CSB_AtariMessageArea atari_area;
+    int atari_bound;
 } CSB_V1_RuntimePartyTextRowsReceipt;
 
 /* CSBWin DSA.cpp STKOP_Sound delegates to PlayCustomSound after the complete
@@ -884,12 +887,16 @@ typedef struct {
     CSB_F31JMessageArea csb_f31j_message_area;
     /* Immutable session font. The mutable C015 belongs to the text receipt. */
     uint8_t csb_amiga_message_font[768];
+    uint8_t csb_atari_message_font[768];
 } CSB_V1_RuntimeProfile;
 
 /* Bind the original 1024x6 M653 payload after runtime initialization.
  * Copies exactly 768 bytes. Other editions and incomplete fonts are rejected. */
 int csb_v1_runtime_bind_amiga_message_font(CSB_V1_RuntimeProfile *profile,
     const uint8_t *font, size_t font_size);
+int csb_v1_runtime_bind_atari_message_font(CSB_V1_RuntimeProfile *profile,
+    const uint8_t *font, size_t font_size);
+void csb_v1_runtime_atari_message_vblank(CSB_V1_RuntimeProfile *profile);
 /* Deliver source PAL VBlanks independent of host repaint. */
 void csb_v1_runtime_amiga_message_vblank(CSB_V1_RuntimeProfile *profile,
     int updates_allowed, int viewport_blitting);

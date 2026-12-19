@@ -4603,3 +4603,9 @@ Implemented the source-owned message raster, staged row, expiry and PAL
 clock integration. Data-free tests and original-media handoffs pass for
 A31E, A31M, A33M, A35E and A35M. Timing of intermediate frames during
 multiple synchronous waits remains open in `TODO-csb.md`.
+
+## CSB Atari C015 source raster, 2026-12-19
+
+Implemented native Atari message raster, staged rows, source VBlank scrolling
+and expiration. Bound the original M653 font and added data-free tests.
+Corrected Atari handoff test coordinates to the native viewport origin.
