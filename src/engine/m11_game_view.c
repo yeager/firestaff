@@ -22843,8 +22843,7 @@ int M11_GameView_CsbFmtownsAnimationKeydown(M11_GameViewState *state)
     if (!m11_csb_fmtowns_animation_owns_keydown(state)) return 0;
     /* F2275 checks input after each chunk. While BR1 is absent, do not
      * let host menu mappings act on the still-visible animation. */
-    if (m11_csb_fmtowns_story_keydown_allowed(state))
-        m11_csb_finish_fmtowns_standalone_animation(state);
+    m11_csb_fmtowns_story_queue_key(state);
     return 1;
 }
 
@@ -22863,12 +22862,21 @@ static void m11_csb_advance_fmtowns_title(M11_GameViewState *state,
         if (state->csbFmtownsFrameTimerARemaining > 0u)
             --state->csbFmtownsFrameTimerARemaining;
         if (state->csbFmtownsFrameTimerARemaining != 0u) continue;
+        if (m11_csb_fmtowns_story_key_due(state)) {
+            state->csbFmtownsTitlePlayback.key_pending = 0;
+            m11_csb_finish_fmtowns_standalone_animation(state);
+            break;
+        }
         state->csbFmtownsTitlePlayback.cdda_fade = state->csbFmtownsCddaFade;
         state->csbFmtownsTitlePlayback.cdda_enabled = state->dm1MusicOn;
         step_result = csb_v1_fmtowns_anm_playback_step(
             &state->csbFmtownsTitlePlayback, state->csbFmtownsTitlePixels,
             sizeof(state->csbFmtownsTitlePixels), &next_frame);
         state->csbFmtownsCddaFade = state->csbFmtownsTitlePlayback.cdda_fade;
+        if (step_result == 2 && state->csbFmtownsStoryActive) {
+            m11_csb_finish_fmtowns_standalone_animation(state);
+            break;
+        }
         if (step_result == 1) {
             state->csbFmtownsTitleFrameReceipt = next_frame;
             state->csbFmtownsFrameTimerARemaining = next_frame.timer_a_ticks;

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Honor the current FM Towns Story frame deadline before accepting a skip key.
+
 - Add an original-media regression check for CSB FM Towns CDDA ZIP ranges.
 
 - Bind explicitly selected authentic US Theron CloneCD descriptors to their own IMG and SUB companions.

@@ -5109,3 +5109,11 @@ The optional CTest compares the first and final CUE-selected audio tracks
 against independently streamed ZIP hashes. It passed with the local original
 archive and skips when the archive is unavailable. It exercises the CUE and
 ZIP range APIs without testing physical audio playback.
+
+## CSB FM Towns Story input timing (2026-12-19)
+
+F2275 checks the keyboard buffer after the current chunk finishes and only
+consumes a key once BR1 permits breaking. Story now retains the key through
+the current Timer-A wait and returns to SWITCHTW at the source boundary.
+Focused source and input tests cover queued keys and playback reset. Physical
+FM Towns input timing remains unverified.

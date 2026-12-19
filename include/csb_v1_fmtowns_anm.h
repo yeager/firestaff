@@ -173,6 +173,7 @@ typedef struct {
     int valid;
     int finished;
     int break_allowed;
+    int key_pending; /* F0539 buffer, consumed only after BR1. */
     int cdda_track_pending;
     CSB_V1_FmtownsCddaFade cdda_fade;
     uint32_t pending_pcm_source_offset;
@@ -206,8 +207,9 @@ int csb_v1_fmtowns_anm_decode_frame(const uint8_t *data, size_t size,
                                     CSB_V1_FmtownsAnmFrameReceipt *out);
 
 /* Initialise and advance the original F2275 chunk stream. Step returns 1
- * when it has decoded one EN/DL frame, 0 at end of stream and -1 for malformed
- * source data. pixels must remain allocated between calls. */
+ * when it has decoded one EN/DL frame, 2 when a queued key is consumed after
+ * BR1, 0 at end of stream and -1 for malformed source data. Pixels must remain
+ * allocated between calls. */
 int csb_v1_fmtowns_anm_playback_init(const uint8_t *data, size_t size,
                                      CSB_V1_FmtownsAnmPlayback *out);
 /* Advance the source F2262 music fade by one Timer-A tick. */

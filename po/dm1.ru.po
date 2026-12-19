@@ -2630,6 +2630,7 @@ msgstr "ИГРА ЗАМОРОЖЕНА"
 #: src/engine/m11_game_view.c:102007 src/engine/m11_game_view.c:102002
 #: src/engine/m11_game_view.c:102082 src/engine/m11_game_view.c:102096
 #: src/engine/m11_game_view.c:102107 src/engine/m11_game_view.c:102022
+#: src/engine/m11_game_view.c:102030
 msgid "RESTART THIS GAME"
 msgstr "ПЕРЕЗАПУСТИТЬ ЭТУ ИГРУ"
 
@@ -2806,5 +2807,6 @@ msgstr "ПЕРЕЗАПУСТИТЬ ЭТУ ИГРУ"
 #: src/engine/m11_game_view.c:102008 src/engine/m11_game_view.c:102003
 #: src/engine/m11_game_view.c:102083 src/engine/m11_game_view.c:102097
 #: src/engine/m11_game_view.c:102108 src/engine/m11_game_view.c:102023
+#: src/engine/m11_game_view.c:102031
 msgid "QUIT GAME"
 msgstr "ВЫЙТИ ИЗ ИГРЫ"
