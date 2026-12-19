@@ -342,6 +342,14 @@ Run `python3 scripts/verify_nexus_inventory_pair_capture.py <wram-hi.bin>
 <wram-lo.bin> <native-library>` to check the native model against those
 captured values. The library must export the pair transaction function.
 
+`nexus_v1_inventory_slot_dirty_flags` projects the context flag writes in
+the clear and write helpers. Nonempty slots set `0x0200`, and slot indices
+0 and 1 on clear or release modes 0 and 1 on write also set `0x00100000`.
+The empty sentinel leaves the flags unchanged. Resource accounting and
+notification calls still require separate handling. Run
+`python3 scripts/verify_nexus_slot_dirty_flags.py <DM.BIN> <native-library>`
+to check the pinned instructions and native flag projection.
+
 The hash-pinned Japanese retail `DM.BIN` disassembly now traces this poller in
 more detail. Relative mouse deltas update the cursor coordinates; a matched
 `0x2e` descriptor row queues event 46, which is consumed before the current

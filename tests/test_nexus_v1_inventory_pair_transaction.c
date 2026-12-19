@@ -38,5 +38,9 @@ int main(void)
     assert(nexus_v1_inventory_pair_transaction(4, (Nexus_V1_InventoryPair){94, 0},
                (Nexus_V1_InventoryPair){115, 0}, 0x08, 0x10, &r));
     assert(!r.handled && r.slot.item == 115);
+    assert(nexus_v1_inventory_slot_dirty_flags(0x80000001u, -1, 0) == 0x80000001u);
+    assert(nexus_v1_inventory_slot_dirty_flags(0x80000001u, 94, 0) == 0x80100201u);
+    assert(nexus_v1_inventory_slot_dirty_flags(0x80000001u, 94, 1) == 0x80100201u);
+    assert(nexus_v1_inventory_slot_dirty_flags(0x80000001u, 94, 2) == 0x80000201u);
     return 0;
 }

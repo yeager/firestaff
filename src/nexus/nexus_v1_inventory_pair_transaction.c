@@ -5,6 +5,16 @@ static void effect(Nexus_V1_InventoryPairResult *r, Nexus_V1_InventoryPairEffect
     r->effects[r->effect_count++] = e;
 }
 
+uint32_t nexus_v1_inventory_slot_dirty_flags(uint32_t flags, int16_t item,
+                                              unsigned mode_or_slot)
+{
+    /* SH-2 0603709e and 060371c2 skip the helpers for the -1 sentinel.
+     * The stores at 06037134/4e and 06037264/7e OR these masks. */
+    if (item == -1) return flags;
+    if (mode_or_slot <= 1) flags |= 0x00100000U;
+    return flags | 0x0200U;
+}
+
 int nexus_v1_inventory_pair_transaction(unsigned slot,
     Nexus_V1_InventoryPair staged, Nexus_V1_InventoryPair target,
     uint8_t compatibility, uint32_t mask, Nexus_V1_InventoryPairResult *output)
