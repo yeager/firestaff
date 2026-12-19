@@ -209,6 +209,39 @@ int main(void)
             for (unsigned y = 18; y < 42; ++y)
                 for (unsigned x = 17; x < 31; ++x)
                     if (overlay[y * NEXUS_FB_W + x]) vram[y * 512U + x] = overlay[y * NEXUS_FB_W + x];
+            /* Two different fractional accumulators exercise line boundaries,
+             * repeated source pixels and bitmap wrapping. */
+            if (ok) {
+                Nexus_V1_Vdp2YmirNbg0RowState split[2] = {0};
+                split[0].row_count = 20;
+                split[0].scroll_h_11_8 = 510U << 8U;
+                split[0].scroll_v_11_8 = 250U << 8U;
+                split[0].increment_h_8_8 = 0x180;
+                split[0].increment_v_8_8 = 0x180;
+                split[0].fractional_scroll_x_11_8 = 0x80;
+                split[1].first_output_row = 20;
+                split[1].row_count = NEXUS_FB_H - 20;
+                split[1].scroll_h_11_8 = 9U << 8U;
+                split[1].scroll_v_11_8 = 19U << 8U;
+                split[1].increment_h_8_8 = 0xc0;
+                split[1].increment_v_8_8 = 0x100;
+                split[1].fractional_scroll_y_11_8 = 0x80;
+                ok = nexus_v1_vdp2_scene_compose_gameplay_workspace(reference,
+                    &scene, split, 2, NULL, 0, NULL, 0, 1, vdp2, &composition);
+                for (unsigned y = 18; y < 42; ++y)
+                    for (unsigned x = 17; x < 31; ++x)
+                        if (overlay[y * NEXUS_FB_W + x]) vram[y * 512U + x] = 0;
+                ok = ok && nexus_v1_vdp2_scene_compose_gameplay_workspace(frame,
+                    &scene, split, 2, NULL, 0, NULL, 0, 1, vdp2, &composition) &&
+                    memcmp(frame, reference, sizeof(*frame)) != 0;
+                ok = ok && nexus_v1_vdp2_scene_compose_gameplay_nbg0_overlay(frame,
+                    &scene, split, 2, NULL, 0, NULL, 0, 1, vdp2, overlay, size,
+                    &composition) && !memcmp(frame, reference, sizeof(*frame));
+                for (unsigned y = 18; y < 42; ++y)
+                    for (unsigned x = 17; x < 31; ++x)
+                        if (overlay[y * NEXUS_FB_W + x])
+                            vram[y * 512U + x] = overlay[y * NEXUS_FB_W + x];
+            }
             memcpy(registers + 0x70, saved_regs, sizeof(saved_regs));
         }
         free(reference); free(overlay); nexus_v1_vdp2_gameplay_workspace_destroy(vdp2);

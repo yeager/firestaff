@@ -86,7 +86,16 @@ int main(void)
                 rgba[i * 4 + 2] != (((color >> 10U) & 31U) << 3U) ||
                 rgba[i * 4 + 3] != 255U) goto done;
         }
+        /* Other bitmap sizes and VRAM banks cannot use this source layout. */
         memset(indices, 0x55, 320U * 224U);
+        registers[0x29] ^= 4U;
+        if (nexus_v1_hud_build_full_stat_indices(&ui, bars, &pool, &display,
+                indices, 320U * 224U) || indices[18U * 320U + 17U] != 0x55) goto done;
+        registers[0x29] ^= 4U;
+        registers[0x3d] = 1U;
+        if (nexus_v1_hud_build_full_stat_indices(&ui, bars, &pool, &display,
+                indices, 320U * 224U) || indices[18U * 320U + 17U] != 0x55) goto done;
+        registers[0x3d] = 0U;
         cram[0x22] ^= 1U;
         if (nexus_v1_hud_build_full_stat_indices(&ui, bars, &pool, &display,
                 indices, 320U * 224U) || indices[0] != 0x55 ||
