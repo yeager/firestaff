@@ -781,7 +781,8 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
                 width += 32;
             } else width += 16;
         }
-        c06_japanese_box(b, 4, C02_LIGHT_GRAY, C00_BLACK, pixels);
+        /* F7034 calls F7030 with a two-pixel exterior fill strip. */
+        c06_japanese_source_box(b, 4, C02_LIGHT_GRAY, C00_BLACK, pixels);
         /* F7034 centers F7342's measured text and prints at bottom-2. */
         if (!c06_japanese_text((b.left + b.right - 1 - width) / 2,
                 (boxes[index].bottom - 2 - 14) * 2,

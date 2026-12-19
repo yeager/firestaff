@@ -1,3 +1,9 @@
+## CSB F31J editor buttons (2026-12-19)
+
+The six Japanese editor buttons now use F7030's exterior frame geometry.
+A synthetic full-screen raster check and BIOS gating check passed on trv2.
+Original-media handoff remains unverified for this change.
+
 ## CSB fake-wall footprints and F31J palette (2026-12-19)
 
 F0172 routes open fake walls through corridor ornament and sensor handling.

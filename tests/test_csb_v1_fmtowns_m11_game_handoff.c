@@ -5267,8 +5267,9 @@ int main(void)
             CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
                       &utility_handoff, &utility_menu, pixels,
                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
-                      pixels[358u * 640u + 4u] == 0u &&
-                      pixels[365u * 640u + 10u] == 2u &&
+                      pixels[354u * 640u + 0u] == 2u &&
+                      pixels[358u * 640u + 4u] == 2u &&
+                      pixels[365u * 640u + 10u] == 0u &&
                       pixels[300u * 640u + 10u] == 0xaau,
                   "F31J F7042 buttons use native geometry and preserve other pixels");
             free(pixels);
