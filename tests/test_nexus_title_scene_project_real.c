@@ -3097,6 +3097,12 @@ int main(int argc, char **argv)
                             !dump_queue(getenv("FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV"), &queue, scene.shading) ||
                             !dump_frame(getenv("FIRESTAFF_NEXUS_RETAINED_SCENE_DEBUG_PPM"),
                                         &pipeline_frame)) return 62;
+                        /* Queue-only evidence tests compare packets independently.
+                         * The display regression below is bound to frame 8037. */
+                        if (getenv("FIRESTAFF_NEXUS_RETAINED_QUEUE_ONLY")) {
+                            if (!getenv("FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV")) return 62;
+                            return 0;
+                        }
                         {
                             size_t equal = 0;
                             static Nexus_V1_Vdp2SceneFrame saved;

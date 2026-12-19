@@ -3,6 +3,7 @@
 import argparse
 import collections
 import csv
+from pathlib import Path
 
 
 def main():
@@ -10,14 +11,29 @@ def main():
     parser.add_argument("queue")
     parser.add_argument("trace")
     parser.add_argument("--frame", type=int, required=True)
+    parser.add_argument("--vdp1-vram", type=Path,
+                        help="compare the eight Gouraud table bytes at each address")
     parser.add_argument("--require-matches", type=int, default=0)
     parser.add_argument("--require-ordered", type=int, default=0)
     parser.add_argument("--require-shading", type=int, default=0)
     parser.add_argument("--require-packet", type=int, default=0,
                         help="require matching geometry, shading and VDP1 packet fields")
+    parser.add_argument("--require-bucket-order", action="store_true",
+                        help="require unique matches and no inversions across depth buckets")
     parser.add_argument("--details", action="store_true",
                         help="report unmatched commands with source ownership")
     args = parser.parse_args()
+    vram = args.vdp1_vram.read_bytes() if args.vdp1_vram else None
+    if vram is not None and len(vram) != 0x80000:
+        parser.error("VDP1 VRAM must contain 0x80000 bytes")
+
+    def shade(address):
+        if vram is None:
+            return address
+        offset = address * 8
+        if offset < 0 or offset + 8 > len(vram):
+            parser.error("Gouraud table address exceeds VDP1 VRAM")
+        return vram[offset:offset + 8]
     with open(args.queue, newline="") as f:
         rows = list(csv.DictReader(f))
     source_order = [
@@ -25,11 +41,11 @@ def main():
          *(int(row[f"{axis}{i}"]) for i in range(4) for axis in ("x", "y")))
         for row in rows]
     source_shading = collections.Counter(
-        (*key, int(row["gouraud"])) for key, row in zip(source_order, rows)
+        (*key, shade(int(row["gouraud"]))) for key, row in zip(source_order, rows)
         if "gouraud" in row)
     source_packets = collections.Counter(
         (*key, int(row["control"]) & 0x0fff, int(row["pmod"]),
-         int(row["colour"]), int(row["gouraud"]))
+         int(row["colour"]), shade(int(row["gouraud"])))
         for key, row in zip(source_order, rows)
         if all(field in row for field in ("control", "pmod", "colour", "gouraud")))
     captured_order = []
@@ -44,10 +60,10 @@ def main():
                    *(int(row[f"word{i}"], 0) for i in range(6, 14)))
             captured_order.append(key)
             captured_indices.append(int(row["index"], 0))
-            captured_shading[(*key, int(row["word14"], 0))] += 1
+            captured_shading[(*key, shade(int(row["word14"], 0)))] += 1
             captured_packets[(*key, int(row["word0"], 0) & 0x0fff,
                               int(row["word2"], 0), int(row["word3"], 0),
-                              int(row["word14"], 0))] += 1
+                              shade(int(row["word14"], 0)))] += 1
     source, captured = map(collections.Counter, (source_order, captured_order))
     matches = sum((source & captured).values())
     # Longest common subsequence also accounts for duplicate commands.
@@ -58,6 +74,22 @@ def main():
             lengths[j] = previous[j - 1] + 1 if command == actual else max(previous[j], lengths[j - 1])
     shading = sum((source_shading & captured_shading).values())
     packets = sum((source_packets & captured_packets).values())
+    # Only unique geometry keys establish a command's position unambiguously.
+    positions = {key: i for i, key in enumerate(captured_order) if captured[key] == 1}
+    ranked = [(int(row["bucket"]), positions[key])
+              for key, row in zip(source_order, rows)
+              if source[key] == 1 and key in positions]
+    cross = within = 0
+    for i, (bucket, position) in enumerate(ranked):
+        for other_bucket, other_position in ranked[i + 1:]:
+            if position > other_position:
+                if bucket == other_bucket:
+                    within += 1
+                else:
+                    cross += 1
+    if args.require_bucket_order or args.details:
+        print(f"Unique ordered pairs: {len(ranked)}, cross-bucket inversions: {cross}, "
+              f"within-bucket inversions: {within}")
     print(f"Source: {sum(source.values())}, captured: {sum(captured.values())}, "
           f"exact texture and corner matches: {matches}, ordered matches: {lengths[-1]}, "
           f"Gouraud matches: {shading}, full packet matches: {packets}")
@@ -86,9 +118,12 @@ def main():
                     candidate, row = min(related, key=distance)
                     print(f"  Nearest source: node={row['node']} face={row['face']} "
                           f"corners={candidate[2:]} distance={distance((candidate, row))}")
+    bucket_order_ok = (len(ranked) == len(source_order) == len(captured_order) and
+                       cross == 0 and all(a[0] <= b[0] for a, b in zip(ranked, ranked[1:])))
     return 0 if (matches >= args.require_matches and lengths[-1] >= args.require_ordered
                  and shading >= args.require_shading
-                 and packets >= args.require_packet) else 1
+                 and packets >= args.require_packet
+                 and (not args.require_bucket_order or bucket_order_ok)) else 1
 
 
 if __name__ == "__main__":

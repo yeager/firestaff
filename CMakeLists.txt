@@ -76286,6 +76286,13 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_title_scene_project_real PROPERTIES
         LABELS "nexus;scene;projection;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_menu_scene_packets_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_menu_scene_packets_real.py
+            $<TARGET_FILE:test_nexus_title_scene_project_real>)
+    set_tests_properties(nexus_menu_scene_packets_real PROPERTIES
+        LABELS "nexus;scene;projection;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_executable(probe_nexus_bound_node tests/probe_nexus_bound_node.c)
     target_link_libraries(probe_nexus_bound_node PRIVATE firestaff_nexus)
     target_include_directories(probe_nexus_bound_node PRIVATE

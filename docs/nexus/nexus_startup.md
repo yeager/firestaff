@@ -1996,6 +1996,41 @@ with `scripts/analyze_nexus_vdp1_structure1b_floor_map_join.py`; the
 records the input hashes and output boundaries. Semantic admission remains
 blocked.
 
+The Japanese menu capture at VDP1 frame 8050 repeats all four Y bands and
+the same 16 material IDs. The analyzer authenticates its 178-command list
+and finds the same unique numeric map occurrence at x=30–34, y=26–29.
+The [capture archive](/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-menu-fixed-20261219.tar.gz)
+contains the dump. Its DGN join reports 121 informative textured draws,
+105 with candidate Structure3 owners. The remaining 16 match Structure2
+images and CLUTs. The numeric correlation still leaves active cell selection
+and projection unproven.
+
+The separate `nexus_menu_scene_packets_real` test projects the scene from
+the authenticated frame-8050 RAM and retail data. All 132 distorted sprites
+match texture source, size, corners, control, draw mode and colour. Their
+eight-byte Gouraud table entries also match when read from captured VRAM.
+The source and captured table addresses differ by 0x1870 in this capture.
+The longest common command subsequence is 124 of 132. All 32 inverted
+command pairs share a depth bucket. No pair crosses bucket boundaries.
+Ordering within buckets, other command types and final composition remain open.
+
+Set `FIRESTAFF_NEXUS_MENU_CAPTURE_DIR` to the extracted dumps and
+`FIRESTAFF_NEXUS_MENU_RETAIL_DIR` to the directory containing `LEV00.DGN`
+and `DM.BIN` when running the CTest. The test verifies input hashes and
+skips when these paths are not configured.
+
+With the retained high work RAM, all 121 generated face selectors match a
+unique 11×11 window at x=27, z=26. The 16 candidate cells also match the
+captured texture descriptors, and their inferred colour base agrees with
+the live palette pointer. Establishing which projected face produced each
+draw still requires a geometry and culling comparison.
+
+```sh
+python3 -B scripts/analyze_nexus_vdp1_structure1b_floor_map_join.py \
+  <extracted-dumps> --data-dir <retail-data> --frame 8050 \
+  --work-ram <extracted-dumps>/wram-hi.bin
+```
+
 ## Japanese Configuration scene trace prefix (2026-10-28)
 
 An authentic Japanese retail capture at frame 599 shows the Configuration page
