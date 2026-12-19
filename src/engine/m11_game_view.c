@@ -20892,6 +20892,9 @@ static int m11_csb_fmtowns_utility_flood_fill_portrait(
     return m11_csb_redraw_fmtowns_utility(state);
 }
 
+static void m11_csb_fmtowns_utility_select_name(
+    M11_GameViewState *state, uint16_t champion);
+
 static int m11_csb_fmtowns_utility_revert_portrait(M11_GameViewState *state)
 {
     uint16_t champion;
@@ -20908,6 +20911,9 @@ static int m11_csb_fmtowns_utility_revert_portrait(M11_GameViewState *state)
            state->csbFmtownsUtilityOriginalPortraits[champion],
            CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES);
     state->csbFmtownsUtilityPortraitModified[champion] = 0u;
+    /* F7050 forces F7040 after a modified Revert. F7040 calls F7027
+     * at the end of the name, even if the title was being edited. */
+    m11_csb_fmtowns_utility_select_name(state, champion);
     return m11_csb_redraw_fmtowns_utility(state);
 }
 
@@ -20929,6 +20935,8 @@ static int m11_csb_fmtowns_utility_undo_portrait(M11_GameViewState *state)
     state->csbFmtownsUtilityPortraitModified[champion] =
         (uint8_t)state->csbFmtownsUtilityUndoModified;
     state->csbFmtownsUtilityUndoModified = temporary_modified;
+    /* F7050 likewise forces F7040 after exchanging the undo portrait. */
+    m11_csb_fmtowns_utility_select_name(state, champion);
     return m11_csb_redraw_fmtowns_utility(state);
 }
 

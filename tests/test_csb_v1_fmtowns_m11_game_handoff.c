@@ -6037,6 +6037,11 @@ int main(void)
                          utility_portrait_before,
                          sizeof(utility_portrait_before)) != 0,
               "F31E C06 right-click flood fill updates a connected real MINI.DAT area");
+        /* F7050's Undo invokes F7040 after forcing a reselection.
+         * Start in the title field to distinguish its cursor from F7027's
+         * end-of-name cursor. */
+        (void)M11_GameView_HandlePointerButton(
+            &view, 16, 104, DM1_V1_MOUSE_MASK_LEFT_PC34);
         result = M11_GameView_HandlePointerButton(
             &view, 230, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
@@ -6045,6 +6050,11 @@ int main(void)
                          utility_portrait_before,
                          sizeof(utility_portrait_before)) == 0,
               "F31E C06 Undo restores the source-format flood-fill backup");
+        CHECK(view.csbFmtownsUtilityEditField == 0 &&
+                  view.csbFmtownsUtilityEditCharacterIndex ==
+                      strlen(view.csbFmtownsUtilityParty.Champions[0].Name) &&
+                  view.csbFmtownsUtilityTextCursorVisible,
+              "F31E C06 Undo reselects the end of the champion name");
         result = M11_GameView_HandlePointerButton(
             &view, 157, 60, DM1_V1_MOUSE_MASK_LEFT_PC34);
         memset(framebuffer, 0, sizeof(framebuffer));
@@ -6066,6 +6076,8 @@ int main(void)
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilityPortraitModified[0] != 0u,
               "F31E C06 Undo keeps its source-style toggle backup");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 16, 104, DM1_V1_MOUSE_MASK_LEFT_PC34);
         result = M11_GameView_HandlePointerButton(
             &view, 160, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
@@ -6074,6 +6086,10 @@ int main(void)
                          view.csbFmtownsUtilityOriginalPortraits[0],
                          CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES) == 0,
               "F31E C06 Revert restores the original MINI portrait payload");
+        CHECK(view.csbFmtownsUtilityEditField == 0 &&
+                  view.csbFmtownsUtilityEditCharacterIndex ==
+                      strlen(view.csbFmtownsUtilityParty.Champions[0].Name),
+              "F31E C06 modified Revert reselects the end of the champion name");
         /* F7050 snapshots F7037 before F7046, including a same-colour
          * right-click. The second click replaces the earlier undo. */
         result = M11_GameView_HandlePointerButton(
