@@ -1896,35 +1896,28 @@ static void draw_data_scan_overlay(M12_ModernCanvas* c,
     if (gameTitle[0]) {
         const char* task = M12_StartupMenu_ScanTaskDisplayForLocale(
             languageIndex, progress->currentTask);
-        int titleWidth = 0;
         int titleSize = c->w >= 960 ? 13 : 11;
-        int taskX = contentX;
-        int titleDrawn = 0;
-        if (m11_ttf_measure_string(gameTitle, M11_UIScale_Apply(titleSize),
-                                   &titleWidth) && titleWidth > 0 &&
-            titleWidth < contentW / 2) {
-            titleDrawn = m11_ttf_render_rgba_string(
-                c->rgba, c->w, c->h, contentX, panelY + 39, gameTitle,
-                M11_UIScale_Apply(titleSize), COLOR_TEXT_DIM().r,
-                COLOR_TEXT_DIM().g, COLOR_TEXT_DIM().b);
-        }
-        if (titleDrawn) {
-            taskX = contentX + titleWidth + 14;
-        } else {
-            draw_text(c, contentX, panelY + 40, gameTitle, &detail);
-            taskX = contentX + contentW / 2;
+        int titleW = (contentW - 12) / 2;
+        int taskX = contentX + titleW + 12;
+        int taskW = contentW - titleW - 12;
+        int titleDrawn = draw_ttf_centered_fit(
+            c, contentX + titleW / 2, panelY + 40, gameTitle,
+            titleW, titleSize, COLOR_TEXT_DIM());
+        if (!titleDrawn) {
+            draw_text_centered_fit(c, contentX + titleW / 2,
+                                   panelY + 40, gameTitle, &detail,
+                                   titleW);
         }
         if (task && task[0]) {
-            int taskMaxW = panelX + panelW - 18 - taskX;
-            if (!draw_ttf_centered_fit(c, taskX + taskMaxW / 2,
-                                       panelY + 40, task, taskMaxW,
+            if (!draw_ttf_centered_fit(c, taskX + taskW / 2,
+                                       panelY + 40, task, taskW,
                                        c->w >= 960 ? 12 : 10,
                                        COLOR_TEXT_DIM())) {
                 ModernTextStyle taskStyle = text_style_make(
                     1, COLOR_TEXT_DIM(), 0);
-                draw_text_centered_fit(c, taskX + taskMaxW / 2,
+                draw_text_centered_fit(c, taskX + taskW / 2,
                                        panelY + 40, task, &taskStyle,
-                                       taskMaxW);
+                                       taskW);
             }
         }
     }
