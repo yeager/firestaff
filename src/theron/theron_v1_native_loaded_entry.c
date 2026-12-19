@@ -1730,8 +1730,11 @@ static bool loaded_record_selected_parent(TheronV1SceneColdMappedBus *b,
 {
     if (dir_frame(b,sp,depth,jp ? 0x5087 : 0x507a))
         return loaded_loop_record_parent(b,sp,depth+2u,jp);
+    /* $5088/$50A2 may be called by the earlier $5029/$5032
+     * selector. The foreground parent can retain a saved stream pointer. */
     return dir_frame(b,sp,depth,jp ? 0x50b0 : 0x5090) &&
-        dir_frame(b,sp,depth+2u,jp ? 0x5075 : 0x5068) &&
+        (dir_frame(b,sp,depth+2u,jp ? 0x5075 : 0x5068) ||
+         dir_frame(b,sp,depth+2u,jp ? 0x5032 : 0x502b)) &&
         loaded_loop_record_parent(b,sp,depth+4u,jp);
 }
 /* Finish the last regional pointer test before the work service. */
@@ -12462,18 +12465,7 @@ static TheronV1LoadedEntryResult loaded_record_advance_selected(
          !dir_frame(b,cpu->sp,0,jp ? 0x5087 : 0x507a)) ||
         !loaded_cd_code_matches(b,base,jp ? jc : uc,jp ? sizeof jc : sizeof uc))
         return THERON_LOADED_ENTRY_INVALID;
-    /* The exhausted-count retry and the earlier selected-record call
-     * share this helper, but retain different outer return words. */
-    bool retry=dir_frame(b,cpu->sp,2,jp ? 0x5075 : 0x5068) ||
-        dir_frame(b,cpu->sp,0,jp ? 0x5087 : 0x507a);
-    if (retry) {
-        if (!loaded_loop_record_parent(b,cpu->sp,
-            dir_frame(b,cpu->sp,0,jp ? 0x5087 : 0x507a) ? 2u : 4u,jp))
-            return THERON_LOADED_ENTRY_INVALID;
-    } else if (!dir_frame(b,cpu->sp,2,jp ? 0x5032 : 0x502b) ||
-        !dir_frame(b,cpu->sp,4,jp ? 0x58d4 : 0x585a) ||
-        !dir_frame(b,cpu->sp,8,jp ? 0x575a : 0x56e0) ||
-        !loaded_loop_outer(b,cpu->sp,12,jp ? 0x5729 : 0x56af))
+    if (!loaded_record_selected_parent(b,cpu->sp,0,jp))
         return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
     uint8_t v,lo,hi;
@@ -12651,9 +12643,7 @@ static bool loaded_selected_delay_parent(TheronV1SceneColdMappedBus *b,
 {
     return dir_frame(b,sp,depth,jp ? 0x5131 : 0x50fc) &&
         dir_frame(b,sp,depth+2u,jp ? 0x5117 : 0x50e5) &&
-        dir_frame(b,sp,depth+4u,jp ? 0x50b0 : 0x5090) &&
-        dir_frame(b,sp,depth+6u,jp ? 0x5075 : 0x5068) &&
-        loaded_loop_record_parent(b,sp,depth+8u,jp);
+        loaded_record_selected_parent(b,sp,depth+4u,jp);
 }
 static TheronV1LoadedEntryResult loaded_record_selected_delay_tail(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)

@@ -1365,8 +1365,11 @@ The `theron_v1_native_selected_index` and `theron_v1_native_selected_delay`
 tests cover the selected-record index update, nested delay and saved caller
 frames with original JP and US Track 02 code. The IRQ scroll test also covers
 the retry fallthrough into the next pointer test and record advance. The delay
-test uses bounded CPU vectors for the loop tail. These checks do not establish
-that a cold start reaches the matching branch.
+test executes the full authenticated delay loop and checks its instruction
+and cycle counts. It also checks bounded loop-tail vectors. The
+`theron_v1_native_live_selected` test covers the alternate selected-record
+caller with a saved stream pointer and rejects corrupted caller frames.
+These checks do not establish that a cold start reaches the matching branch.
 
 With `FIRESTAFF_THERON_WORLD_DIAGNOSTICS=1`, a stopped world probe reports up
 to 32 stack bytes and a 24-byte code window from mapped RAM. The diagnostic

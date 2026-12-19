@@ -67,6 +67,19 @@ static void run(const char *path,const char *md5,bool jp)
     assert(step(&b,&c)==2 && c.x==0); assert(step(&b,&c)==2 && c.y==0);
     assert(step(&b,&c)==2 && c.y==255);
     assert(step(&b,&c)==4 && c.pc==0x4f6d);
+    /* Execute the complete delay against the authenticated regional code.
+     * Save the intermediate CPU state for the separate bounded tail checks. */
+    TheronV1ColdCpu partial=c;
+    unsigned instructions=8, elapsed=21;
+    uint16_t returned=jp ? 0x515b : 0x5125;
+    while (c.pc!=returned && instructions<400000) {
+        elapsed+=step(&b,&c);
+        instructions++;
+    }
+    /* CLY runs 768 times and CLX runs three times. */
+    assert(c.pc==returned && instructions==395537 && elapsed==1184302);
+    assert(c.sp==initial.sp && c.a==saved_a && c.x==initial.x && c.y==initial.y);
+    c=partial;
     /* Bound the loop test at authentic instruction boundaries, with explicit CPU state. */
     c.pc=0x4f70; c.x=1; c.y=0; c.a=1;
     assert(step(&b,&c)==2 && c.x==0);
@@ -89,6 +102,33 @@ static void run(const char *path,const char *md5,bool jp)
     uint8_t v;
     assert(theron_v1_scene_cold_bus_read(&b,0x4f8e,&v) && v==0x34);
     assert(theron_v1_scene_cold_bus_read(&b,0x4f8d,&v) && v==0x12);
+    /* The direct retry-work caller has a single return word below
+     * the selected-advance frame, followed by the foreground parent. */
+    frame(ram,initial.sp,6,jp ? 0x5087 : 0x507a);
+    frame(ram,initial.sp,8,jp ? 0x5971 : 0x58f7);
+    frame(ram,initial.sp,10,jp ? 0x5949 : 0x58cf);
+    frame(ram,initial.sp,14,jp ? 0x575a : 0x56e0);
+    frame(ram,initial.sp,16,0x3a79);
+    frame(ram,initial.sp,18,0x4315);
+    frame(ram,initial.sp,20,0x42bc);
+    frame(ram,initial.sp,22,0x429c);
+    frame(ram,initial.sp,24,0x4d60);
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fde,0));
+    c=initial;
+    assert(step(&b,&c)==5 && (c.p&2));
+    assert(step(&b,&c)==2 && c.pc==(jp ? 0x5152 : 0x511c));
+    assert(step(&b,&c)==8 && c.pc==(jp ? 0x51b3 : 0x517d));
+    /* The delay callee retains the same shorter caller below its JSR. */
+    assert(theron_v1_scene_cold_bus_write(&b,0x4fde,1));
+    c=initial;
+    assert(step(&b,&c)==5);
+    assert(step(&b,&c)==4);
+    assert(step(&b,&c)==2);
+    assert(step(&b,&c)==7 && c.pc==0x4f66);
+    assert(step(&b,&c)==3 && c.sp==0xdd);
+    c=initial; ram[0x1e9]^=1; unsigned rejected;
+    assert(theron_v1_native_loaded_entry_step(&b,&c,&rejected)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1e9]^=1;
     c=initial; ram[0x1e3]^=1; unsigned n;
     assert(theron_v1_native_loaded_entry_step(&b,&c,&n)==THERON_LOADED_ENTRY_INVALID);
     ram[0x1e3]^=1;
