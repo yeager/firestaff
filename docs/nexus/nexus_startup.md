@@ -3881,3 +3881,12 @@ The real-data title scene test compares the installed capture source against
 the existing source-rendered reference across the complete RGBA frame.
 The M11 integration test exercises the menu, configuration, pointer selection
 and New Game when this directory is configured.
+
+### Debug gameplay handoff through M11
+
+With `FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR` pointing to the pinned
+`new-game-control` capture and `FIRESTAFF_NEXUS_DATA_DIR` pointing to retail
+media, `nexus_v1_m11_retail_title_menu` exercises the debug launcher through
+both keyboard and mouse New Game input. It checks source-scene readiness
+and camera movement after entering the dungeon. This validates the captured
+first-level handoff. Normal startup still requires a live scene producer.

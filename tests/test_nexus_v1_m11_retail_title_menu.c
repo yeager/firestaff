@@ -399,6 +399,71 @@ static int check_live_retail_menu_draw(M11_GameViewState *state,
     return ok;
 }
 
+/* The pinned Ymir gameplay capture is an explicit debug-only producer.
+ * Exercise the same New Game handoff through both desktop input paths. */
+static int check_debug_gameplay_handoff(const char *data_dir)
+{
+    const char *capture = getenv("FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR");
+    if (!capture || !*capture) return 1;
+    if (!data_dir || !*data_dir) return 0;
+    for (int mouse = 0; mouse < 2; ++mouse) {
+        M11_GameViewState view;
+        Nexus_TitleScreen *title = NULL;
+        Nexus_V1_Engine *engine;
+        M11_GameInputResult result;
+        int ok = 0;
+        if (nexus_v1_launcher_init_with_debug(data_dir, 1) != 0) return 0;
+        engine = nexus_v1_launcher_get_engine();
+        M11_GameView_Init(&view);
+        view.active = 1;
+        view.sourceKind = M11_GAME_SOURCE_NEXUS_DGN;
+        view.nexusEngine = engine;
+        view.nexusState.title_active = 1;
+        view.nexusState.title_frame = nexus_title_boot_start_ready_frames();
+        nexus_v1_retail_title_menu_init(&view.nexusState.retail_title_menu);
+        view.nexusState.retail_title_menu.menu_active = 1;
+        title = calloc(1, sizeof(*title));
+        if (!engine || !title || nexus_title_load(title, engine) != 0) goto cleanup;
+        view.nexusTitleScreen = title;
+        title = NULL; /* The view owns the loaded title. */
+        if (mouse) {
+            result = M11_GameView_HandlePointerButton(&view, 150, 156,
+                DM1_V1_MOUSE_MASK_LEFT_PC34);
+        } else {
+            result = M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT);
+        }
+        if (result != M11_GAME_INPUT_REDRAW || view.nexusState.title_active ||
+            !engine->gameplay_session || !nexus_viewport_source_scene_ready(engine->viewport))
+            goto cleanup;
+        {
+            Nexus_V1_SceneCamera before = engine->viewport->source_scene->camera;
+            view.nexusState.hand_pointer_active = 0;
+            if (mouse) {
+                const Nexus_HitRect *pad;
+                if (engine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT) goto cleanup;
+                pad = &engine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
+                result = M11_GameView_HandlePointerButton(&view,
+                    pad->x1 + (pad->x2 - pad->x1) / 2,
+                    pad->y1 + (pad->y2 - pad->y1) / 4,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34);
+            } else {
+                result = M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP);
+            }
+            if (result != M11_GAME_INPUT_REDRAW ||
+                !nexus_viewport_source_scene_ready(engine->viewport) ||
+                !memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before)))
+                goto cleanup;
+        }
+        ok = 1;
+cleanup:
+        if (title) { nexus_title_free(title); free(title); }
+        M11_GameView_Shutdown(&view);
+        nexus_v1_launcher_shutdown();
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     M11_GameViewState state;
@@ -1095,6 +1160,10 @@ int main(void)
                 nexus_v1_launcher_shutdown();
             }
         }
+    }
+    if (!check_debug_gameplay_handoff(getenv("FIRESTAFF_NEXUS_DATA_DIR"))) {
+        fprintf(stderr, "FAIL: debug capture New Game handoff or movement\n");
+        ++failures;
     }
     if (!check_western_native_menu("FIRESTAFF_NEXUS_ENGLISH_TITLE_DIR",
                                    NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH) ||

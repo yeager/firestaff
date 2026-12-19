@@ -1044,3 +1044,8 @@ winning VDP1 pixels. Partial bars remain capture-gated.
 2026-12-19: The boot title renderer now rejects missing or incomplete
 source surfaces before clearing the framebuffer. The retail MAPD test checks
 unchanged output for rejected titles and successful rendering of real maps.
+
+2026-12-19: The M11 retail title integration test now exercises the pinned
+Ymir debug gameplay handoff through keyboard and mouse, checking source-scene
+readiness and camera movement after New Game. Live scene production remains
+open.
