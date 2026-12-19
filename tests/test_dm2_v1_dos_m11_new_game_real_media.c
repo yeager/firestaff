@@ -4042,6 +4042,96 @@ static int dos_wall_generator_real_media_check(
     return 1;
 }
 
+static int dos_ornate_sound_real_media_check(M11_GameViewState *view,
+                                              const char *archive)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_BootProfile *profile;
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_SourceTimer timer;
+    DM2_V1_RuntimeOrnateSoundReceipt sound;
+    DM2_DosSquareOwnerCheck owner;
+    const uint8_t *record;
+    uint8_t floor_gfx[16];
+    uint16_t gdat_delay = 0xffffu;
+    uint16_t expected_delay;
+    int floor_count, gfx_index, party_x = -1, party_y = -1;
+    char save_path[1024];
+
+    if (!view || !archive ||
+        !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
+        snprintf(save_path, sizeof(save_path), "%s::data/sksave0.dat",
+                 archive) >= (int)sizeof(save_path)) return 0;
+    memset(&launch, 0, sizeof(launch));
+    launch.profile = profile;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path) ||
+        !dm2_v1_boot_commit_sksave_resume_session(profile) ||
+        !dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &loader) || !dungeon || !pools || !loader)
+        return 0;
+    record = dm2_v1_record_pool_address(pools, (int16_t)0x0e88);
+    memset(&owner, 0, sizeof(owner));
+    owner.object = 0x0e88u;
+    if (!record || dm2_actu_type(record) != DM2_ACTU_ORNATE_ANIMATOR_2 ||
+        !dm2_actu_sound_effect(record) || dm2_actu_active_status(record) ||
+        dm2_v1_dungeon_get_square_type(dungeon, 22, 7, 5) != 1 ||
+        dm2_v1_dungeon_walk_square_things(
+            dungeon, 22, 7, 5, 256, dos_count_square_owner, &owner) < 0 ||
+        owner.matches != 1) return 0;
+    floor_count = dm2_v1_dungeon_get_map_floor_gfx_list(
+        dungeon, 22, floor_gfx, (int)sizeof(floor_gfx));
+    gfx_index = (dm2_actu_w4(record) >> 12) & 0x0f;
+    if (floor_count <= 0 || gfx_index <= 0 || gfx_index > floor_count)
+        return 0;
+    (void)dm2_v1_query_gdat_entry_data_index(
+        loader, 0x0au, floor_gfx[gfx_index - 1],
+        DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x88u, &gdat_delay);
+    expected_delay = (uint16_t)(gdat_delay + 1u);
+    for (int x = 0; x < dungeon->level_widths[22] && party_x < 0; ++x)
+        for (int y = 0; y < dungeon->level_heights[22]; ++y)
+            if (dm2_v1_dungeon_get_square_type(dungeon, 22, x, y) == 1) {
+                party_x = x;
+                party_y = y;
+                break;
+            }
+    if (party_x < 0) return 0;
+    /* A test-selected pose loads map-22 graphics without changing SKSAVE0's
+     * source audible-map owner. The positional sound must report that gate. */
+    dm2_v1_runtime_set_position(22, party_x, party_y, 0);
+    memset(&timer, 0, sizeof(timer));
+    timer.ticks_and_map = (22u << 24) |
+        (((uint32_t)dm2_v1_runtime_get_tick_count() + 1u) &
+         DM2_V1_SOURCE_TIMER_TICK_MASK);
+    timer.type = 0x04u;
+    timer.value_a = (int16_t)(7u | (5u << 8));
+    timer.value_b = 0;
+    if (dm2_v1_runtime_enqueue_source_timer(&timer, 0u) !=
+        DM2_V1_SOURCE_TIMER_OK) return 0;
+    dm2_v1_runtime_tick();
+    record = dm2_v1_record_pool_address(pools, (int16_t)0x0e88);
+    memset(&owner, 0, sizeof(owner));
+    owner.object = 0x0e88u;
+    if (!record || !dm2_actu_active_status(record) ||
+        dm2_v1_dungeon_walk_square_things(
+            dungeon, 22, 7, 5, 256, dos_count_square_owner, &owner) < 0 ||
+        owner.matches != 1 ||
+        !dm2_v1_runtime_last_ornate_sound_receipt(&sound) || !sound.valid ||
+        sound.requested_delay != expected_delay ||
+        sound.priority != 0x8cu || sound.volume != 0x80u ||
+        sound.category != 0x0au ||
+        sound.decoration != floor_gfx[gfx_index - 1] ||
+        sound.gfx_index != gfx_index ||
+        sound.gdat_delay_found || sound.gdat_delay_value != 0u ||
+        !sound.rejected_map_gate || sound.queue_valid ||
+        sound.queued_positional || sound.timer_pending ||
+        sound.timer_enqueued || sound.play_requested) return 0;
+    printf("PASS: original DOS map-22 ornate animator requests delay %u; sound map gate rejects test pose\n",
+           (unsigned)expected_delay);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -4138,6 +4228,11 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && strcmp(argv[1], "--wall-generator-real-media-only") == 0) {
         int ok = dos_wall_generator_real_media_check(&view, archive);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--ornate-sound-real-media-only") == 0) {
+        int ok = dos_ornate_sound_real_media_check(&view, archive);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }

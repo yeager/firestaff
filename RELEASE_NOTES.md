@@ -746,6 +746,10 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.426...v3.0.427
 
 ### Changed
 
+- `DOS ornate animator sound`: pass source delay, priority and volume to the
+  sound queue and process accepted timer or playback requests. An original
+  saved-game fixture verifies the request and its map-gate rejection; audible
+  playback remains unverified.
 - `DOS push/pull`: connect the retail creature and movement-arrow clicks to
   source-ordered party and body movement. An authentic saved-game fixture
   verifies one delayed move, five blocked arrows and stale-pose cancellation;

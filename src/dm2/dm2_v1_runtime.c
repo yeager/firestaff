@@ -542,6 +542,7 @@ struct DM2_V1_RuntimeState {
     DM2_V1_SoundQueueEnv sound_env;
     int sound_queue_ready;
     uint32_t mouth_sound_request_count;
+    DM2_V1_RuntimeOrnateSoundReceipt last_ornate_sound;
     /* Ownership transferred from the committed GAME_LOAD candidate. */
     DM2_V1_SoundSsoundEntry *source_sound_entries;
     DM2_V1_GameLoadSoundSampleBinding *source_sound_bindings;
@@ -11798,7 +11799,7 @@ static void dm2_runtime_queue_ornate_activation_sound(
     DM2_V1_SoundQueueReceipt sound;
     uint8_t atype, decoration = 0xffu;
     uint8_t gfx_index;
-    uint16_t sound_row = 0xffffu;
+    uint16_t sound_row = 0u;
     int category, gfx_count;
 
     if (!rt || !record || !rt->boot ||
@@ -11819,12 +11820,20 @@ static void dm2_runtime_queue_ornate_activation_sound(
     if (decoration == 0xffu) return;
 
     if (atype == DM2_ACTU_ORNATE_ANIMATOR_2) {
+        DM2_V1_SoundQueueState sound_before;
+        DM2_V1_SourceTimerQueue timers_before;
+        uint16_t gdat_delay_value;
+        int gdat_delay_found;
+        int queued_result;
         if (!dm2_actu_sound_effect(record) || !rt->sound_queue_ready)
             return;
-        if (dm2_v1_query_gdat_entry_data_index(
-                loader, (uint8_t)category, decoration,
-                DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x88u, &sound_row))
-            ++sound_row;
+        gdat_delay_found = dm2_v1_query_gdat_entry_data_index(
+            loader, (uint8_t)category, decoration,
+            DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x88u, &sound_row);
+        gdat_delay_value = sound_row;
+        /* Missing GDAT entries return zero here; the source adds one to
+         * that result even on a miss (SKWINDOS/dm2bya.cpp:4402). */
+        ++sound_row;
         memset(&env, 0, sizeof(env));
         env.current_map = (int16_t)map;
         env.gate_map_a = rt->sound_env.gate_map_a;
@@ -11833,12 +11842,62 @@ static void dm2_runtime_queue_ornate_activation_sound(
         env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
         env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
         env.gametick = (int32_t)game_tick;
+        sound_before = rt->sound_queue;
+        timers_before = rt->timer_queue;
         memset(&sound, 0, sizeof(sound));
-        (void)dm2_v1_sound_queue_noise_gen2(
+        memset(&rt->last_ornate_sound, 0, sizeof(rt->last_ornate_sound));
+        rt->last_ornate_sound.valid = 1;
+        rt->last_ornate_sound.requested_delay = (int16_t)sound_row;
+        rt->last_ornate_sound.category = (uint8_t)category;
+        rt->last_ornate_sound.decoration = decoration;
+        rt->last_ornate_sound.gfx_index = gfx_index;
+        rt->last_ornate_sound.gdat_delay_found = gdat_delay_found;
+        rt->last_ornate_sound.gdat_delay_value = gdat_delay_value;
+        rt->last_ornate_sound.priority = 0x8cu;
+        rt->last_ornate_sound.volume = 0x80u;
+        /* SKWINDOS/dm2bya.cpp:4402 passes GDAT field 0x88 plus one as
+         * delay. The compatibility wrapper takes priority, volume, delay. */
+        queued_result = dm2_v1_sound_queue_noise_gen2(
             &rt->sound_queue, (int8_t)category, (int8_t)decoration,
             (int8_t)0x88, (int8_t)0xfe, (int16_t)x, (int16_t)y,
-            (int16_t)sound_row, (int16_t)0x8c, (int16_t)0x80,
-            &env, &sound);
+            0x8c, 0x80, (int16_t)sound_row, &env, &sound);
+        rt->last_ornate_sound.rejected_query_miss = sound.rejected_query_miss;
+        rt->last_ornate_sound.rejected_sample_unresolved =
+            sound.rejected_sample_unresolved;
+        rt->last_ornate_sound.rejected_map_gate = sound.rejected_map_gate;
+        if (!queued_result || !sound.valid)
+            return;
+        rt->last_ornate_sound.queue_valid = 1;
+        rt->last_ornate_sound.queued_positional = sound.queued_positional;
+        rt->last_ornate_sound.timer_pending = sound.timer_queue_pending;
+        rt->last_ornate_sound.play_requested = sound.play_sound_requested;
+        if (sound.timer_queue_pending) {
+            DM2_V1_SourceTimer timer;
+            memset(&timer, 0, sizeof(timer));
+            timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
+                ((uint32_t)sound.timer_mticks & DM2_V1_SOURCE_TIMER_TICK_MASK);
+            timer.type = sound.timer_type;
+            timer.actor = sound.timer_actor;
+            timer.value_a = sound.timer_a;
+            if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0u) !=
+                DM2_V1_SOURCE_TIMER_OK) {
+                rt->sound_queue = sound_before;
+                rt->timer_queue = timers_before;
+                rt->last_ornate_sound.queue_valid = 0;
+                rt->last_ornate_sound.queued_positional = 0;
+                rt->last_ornate_sound.timer_pending = 0;
+                rt->last_ornate_sound.play_requested = 0;
+                return;
+            }
+            rt->last_ornate_sound.timer_enqueued = 1;
+        } else if (sound.play_sound_requested &&
+                   sound.queue_index < DM2_V1_SOUND_POSITIONAL_CAP) {
+            DM2_V1_SoundPlayReceipt played;
+            memset(&played, 0, sizeof(played));
+            (void)dm2_v1_sound_queue_play_sound(&rt->sound_queue,
+                &rt->sound_queue.positional[sound.queue_index], 1u, &played);
+            rt->last_ornate_sound.play_processed = played.valid;
+        }
         return;
     }
 
@@ -11908,6 +11967,14 @@ static void dm2_runtime_queue_ornate_activation_sound(
                 (int16_t)0x8c, (int16_t)0x80, 1, &env, &sound);
         }
     }
+}
+
+int dm2_v1_runtime_last_ornate_sound_receipt(
+    DM2_V1_RuntimeOrnateSoundReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    *out_receipt = g_dm2_runtime.last_ornate_sound;
+    return out_receipt->valid;
 }
 
 typedef struct {

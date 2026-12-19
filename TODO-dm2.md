@@ -4704,3 +4704,9 @@ that relay. Determine the player's actual trigger before claiming natural
 activation. The current viewport wall-click path handles switches, buttons,
 keyholes and alcoves but rejects other source types, so it cannot yet
 establish that the relay is player-clickable.
+
+## Ornate animator sound follow-up
+
+Find an authentic type-0x32 activation with matching audible-map ownership
+and verify positive queue admission, delayed timer consumption and playback.
+The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.

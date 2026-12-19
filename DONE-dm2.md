@@ -1815,3 +1815,15 @@ target. The current viewport budget is eight items; this establishes a
 bounded pickup gap, not a working large-pile or natural water route. The
 diagnostic used a temporary test copy under `/dev/shm` and did not change
 original media.
+
+## DM2 DOS ornate animator sound request (2026-12-19)
+
+SKProject `SKWINDOS/dm2bya.cpp:4402` requests the type-0x32 ornament
+sound with GDAT field `0x88` plus one as delay, priority `0x8c` and volume
+`0x80`. The runtime now passes those values in the compatibility queue's
+argument order and handles its delayed timer or immediate playback request.
+An original DOS SKSAVE0 fixture injects a source type-0x04 timer into the
+map-22 `(7,5)` ornament. It verifies activation and the sound request's
+category, decoration, delay, priority and volume. The saved audible-map
+owner rejects this test pose, so this test does not prove queue acceptance,
+timer execution or audible playback.
