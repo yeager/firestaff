@@ -73,6 +73,15 @@ def main():
     initial_parent.restype = None
     identity = M()
     initial_parent(identity)
+    # The camera overlay is relocated from DM.BIN to 06010000 + file offset.
+    # The shared matrix-copy routine remains at 06004000 + file offset.
+    require(dm[0x7a0ac:0x7a0b8] == bytes.fromhex('d62a7ff8d42ad32b430be501') and
+            dm[0x7a158:0x7a15c] == bytes.fromhex('060969d4') and
+            dm[0x7a2e0:0x7a2e4] == bytes.fromhex('0609704c') and
+            dm[0x84916:0x84920] == bytes.fromhex('430b64c3640352f184d2'),
+            'Camera initialization instructions differ')
+    require(ram[0x97724:0x97754] == struct.pack('>12i', *identity),
+            'Captured identity constant differs from the native parent')
     nodes = lib.nexus_v1_scene_node_transforms
     nodes.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32, C.c_void_p, C.c_size_t,
                       C.POINTER(C.c_int32), C.POINTER(Node), C.c_size_t, C.POINTER(C.c_size_t)]
