@@ -4,6 +4,55 @@
 #include <stdlib.h>
 #include <string.h>
 
+int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity)
+{
+    const Nexus_UI_Surface *surface;
+    int slot, bar, x, y, drawn = 0;
+    if (!ui || !rects || !pool || !rgba || capacity < 320U * 224U * 4U ||
+        pool->party_count < 1 || pool->party_count > 4 ||
+        pool->champion_count < 1 || pool->champion_count > NEXUS_MAX_CHAMPIONS)
+        return 0;
+    surface = &ui->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
+    /* DM.BIN action 0x2d places the three-bar group in each slot.
+     * Ymir's NBG0 bitmap binds the 4x24 columns and their stepped top
+     * edges to STABG palette indices 0x11/13 through 0x41/43. */
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        const Nexus_PanelRect *r = &rects[slot * 3 + 2];
+        int index = pool->party[slot];
+        if (r->action != NEXUS_PANEL_ACTION_STAT_BAR || r->param != -slot - 1 ||
+            r->x1 != 17 + slot * 64 || r->x2 != 31 + slot * 64 ||
+            r->y1 != 18 || r->y2 != 42 || index < 0 ||
+            index >= pool->champion_count || !pool->champions[index].alive)
+            return 0;
+    }
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        const Nexus_V1_Champion *c = &pool->champions[pool->party[slot]];
+        const Nexus_PanelRect *r = &rects[slot * 3 + 2];
+        if (c->max_health <= 0 || c->health != c->max_health ||
+            c->max_stamina <= 0 || c->stamina != c->max_stamina ||
+            c->max_mana <= 0 || c->mana != c->max_mana) continue;
+        for (bar = 0; bar < 3; ++bar) {
+            for (y = 0; y < 24; ++y) for (x = 0; x < 4; ++x) {
+                unsigned palette_index = (unsigned)((slot + 1) * 16 +
+                    (y < bar ? 1 : 3));
+                uint16_t color = surface->source_palette_bgr555[palette_index];
+                size_t dst = ((size_t)(r->y1 + y) * 320U +
+                    (size_t)(r->x1 + bar * 5 + x)) * 4U;
+                rgba[dst] = (uint8_t)((color & 31U) << 3U);
+                rgba[dst + 1] = (uint8_t)(((color >> 5U) & 31U) << 3U);
+                rgba[dst + 2] = (uint8_t)(((color >> 10U) & 31U) << 3U);
+                rgba[dst + 3] = 255U;
+            }
+        }
+        ++drawn;
+    }
+    return drawn;
+}
+
 typedef struct {
     Nexus_V1_Vdp2YmirNbg0RowState nbg0[NEXUS_FB_H], nbg1[NEXUS_FB_H];
     Nexus_V1_Vdp2Nbg2LineState nbg2[NEXUS_FB_H];

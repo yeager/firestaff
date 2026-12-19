@@ -5,6 +5,14 @@
 #include "nexus_v1_champions.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_ui_surfaces.h"
+#include "nexus_v1_champion_panel.h"
+
+/* Draw only complete, full stat groups whose retail raster is verified.
+ * The caller supplies the authenticated DM.BIN panel rectangles. Partial
+ * groups remain unchanged until their fill calculation is source-bound. */
+int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity);
 
 typedef struct Nexus_V1_HudSceneWorkspace Nexus_V1_HudSceneWorkspace;
 
