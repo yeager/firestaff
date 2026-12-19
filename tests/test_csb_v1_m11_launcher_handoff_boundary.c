@@ -8215,6 +8215,25 @@ static void expect_atari_native_pressed_eye(M11_GameViewState *view)
     view->dm1EyeLookingIcon = old_eye_icon;
 }
 
+/* C015 is a bottom-left anchor within the C014 message container.
+ * COORD.C F0635/F0638 resolves its 27px height from the parent. */
+static void expect_amiga_native_message_layout(const M11_GameViewState *view)
+{
+    uint16_t type, parent;
+    int16_t x, y;
+    const uint8_t *layout = view->csbAmigaLayout696;
+    size_t size = view->csbAmigaLayout696Size;
+    int container = amiga_layout_record(layout, size, 14u, &type, &parent, &x, &y) &&
+        type == 9u && parent == 2u && x == 320 && y == 27;
+    expect_true(container, "Amiga C014 defines the native message container");
+    int anchor = amiga_layout_record(layout, size, 15u, &type, &parent, &x, &y) &&
+        type == 4u && parent == 14u && x == 0 && y == 199;
+    expect_true(anchor && container && y - 27 + 1 == 173 &&
+                    (y - 27 + 1) + 6 - 1 - 1 - 4 == 173 &&
+                    (y - 27 + 1) + 6 - 1 - 4 == 174,
+                "Amiga F0046 direct and staged glyphs have distinct origins");
+}
+
 /* COMMAND.C C147 clears G0296, prints C006, and calls F0097(C2).
  * The previous palette-switching mode survives both dungeon and inventory
  * freezes. Check the actual font raster and encoded palette bank. */
@@ -10714,6 +10733,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     /* F0355 requires a recruited, living champion. */
     expect_amiga_c017_inventory_source_frame(
         &view, "A31M inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_native_message_layout(&view);
     expect_amiga_native_frozen_page(&view, "A31M");
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
@@ -11021,6 +11041,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     /* F0355 requires a recruited, living champion. */
     expect_amiga_c017_inventory_source_frame(
         &view, "A35M inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_native_message_layout(&view);
     expect_amiga_native_frozen_page(&view, "A35M");
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
@@ -11187,6 +11208,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
     /* F0355 requires a recruited, living champion. */
     expect_amiga_c017_inventory_source_frame(
         &view, "A35E inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_native_message_layout(&view);
     expect_amiga_native_frozen_page(&view, "A35E");
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
@@ -11213,6 +11235,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     const CSB_V1_BootProfile *profile;
     char runtime_dir[M12_ASSET_DATA_DIR_CAPACITY];
     int version_index;
+    M12_LaunchIntent intent;
 
     if (!data_dir || !data_dir[0]) {
         expect_skip("FIRESTAFF_CSB_AMIGA31_EN_DATA_DIR not set");
@@ -11242,7 +11265,24 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     menu.selectedIndex = 1;
     menu.activatedIndex = 1;
     menu.launchRequested = 1;
+    /* AUTO resolves the first matched platform, even if a version row was
+     * assigned. A concrete edition selection also binds its architecture. */
+    menu.gameOptions[1].architectureIndex = M12_ARCH_AUTO;
     menu.gameOptions[1].versionIndex = version_index;
+    {
+        int auto_index = M12_AssetStatus_FindFirstMatchedVersionForArchitecture(
+            &menu.assetStatus, "csb", M12_ARCH_AUTO);
+        intent = M12_StartupMenu_GetLaunchIntent(&menu);
+        expect_true(auto_index >= 0 && intent.valid &&
+                        intent.options.versionIndex == auto_index,
+                    "CSB AUTO selects the first matched edition");
+    }
+    menu.gameOptions[1].architectureIndex = M12_ARCH_AMIGA;
+    intent = M12_StartupMenu_GetLaunchIntent(&menu);
+    expect_true(intent.valid && intent.versionId &&
+                    strcmp(intent.versionId, "amiga31-en") == 0 &&
+                    intent.options.versionIndex == version_index,
+                "A31E explicit Amiga selection owns the launch");
     menu.gameOptions[1].cheatsEnabled = 1;
     menu.gameOptions[1].gameSpeed = 0;
     M11_QolRuntime_SetSpeedMultiplier(200);
@@ -11313,6 +11353,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     /* F0355 requires a recruited, living champion. */
     expect_amiga_c017_inventory_source_frame(
         &view, "A31E inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_native_message_layout(&view);
     expect_amiga_native_frozen_page(&view, "A31E");
     expect_amiga_f0399_rune_mana(&view);
     expect_amiga_spell_inventory_transition(&view);

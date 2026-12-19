@@ -253,6 +253,19 @@ static void check_floor_decoration_source_stride(void)
     }
 }
 
+static void check_atari_door_window_plan(void)
+{
+    CSB_V1_AtariDoorOrnamentPlan plan;
+    memset(&plan, 0xff, sizeof(plan));
+    CHECK(!csb_v1_csbwin_atari_door_window_plan(1, 1u, NULL));
+    CHECK(!csb_v1_csbwin_atari_door_window_plan(0, 1u, &plan));
+    CHECK(!plan.graphic_index && !plan.coordinate_set && !plan.depth);
+    CHECK(!csb_v1_csbwin_atari_door_window_plan(1, 0u, &plan));
+    CHECK(csb_v1_csbwin_atari_door_window_plan(1, 1u, &plan));
+    CHECK(plan.graphic_index == 302u && plan.coordinate_set == 1u &&
+          plan.depth == 0u);
+}
+
 static void check_atari_door_ornaments(const char *graphics_path,
                                       const char *dungeon_path)
 {
@@ -2122,6 +2135,7 @@ int main(void)
     check_real_teleporter_composition(real_graphics_dat);
     check_floor_decoration_source_stride();
     check_real_floor_decorations(real_graphics_dat, real_dungeon_dat);
+    check_atari_door_window_plan();
     check_atari_door_ornaments(real_graphics_dat, real_dungeon_dat);
     check_real_false_wall_material(real_dungeon_dat);
     }

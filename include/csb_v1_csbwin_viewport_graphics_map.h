@@ -54,6 +54,9 @@ int csb_v1_csbwin_atari_door_ornament_plan(
     const CSB_V1_DungeonData *dungeon, int level, uint16_t door_word,
     uint8_t door_state, uint8_t depth, unsigned layer,
     CSB_V1_AtariDoorOrnamentPlan *out_plan);
+/* ReDMCSB DUNVIEW.C F0111 applies the C16 mask only to the D1C door. */
+int csb_v1_csbwin_atari_door_window_plan(
+    int d1_center, unsigned eye_count, CSB_V1_AtariDoorOrnamentPlan *out_plan);
 int csb_v1_csbwin_atari_door_ornament_composite(
     const CSB_V1_AtariDoorOrnamentPlan *plan,
     const uint8_t *source, uint16_t source_width, uint16_t source_height,

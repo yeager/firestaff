@@ -7411,7 +7411,9 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
 }
 
 /* Amiga C696 C014/C015 owns the bottom 320x27 pixels. TEXT.C F0046
- * prints four 6x6 cells on baselines 177,184,191,198, and F0044
+ * passes C015.top + row*7 + 6 - 1 - 1 to F0053 for direct output.
+ * TEXT2.C subtracts four, so the first glyph row starts at 173.
+ * The separate staged-row F0644 path starts one pixel lower. F0044
  * expires each row independently. The native compositor clears the whole
  * screen, so the source rows must be restored on every presentation. */
 int m11_csb_draw_amiga_message_area(const M11_FontState *font,
@@ -7756,12 +7758,12 @@ done:
 static int m11_csb_atari_st_blit_ornamented_door(
     M11_GameViewState *state, const CSB_V1_DungeonData *dungeon, int level,
     CSB_V1_RuntimeProfile *runtime, int animated,
-    uint16_t door_word, uint8_t door_state, uint8_t depth,
+    uint16_t door_word, uint8_t door_state, uint8_t depth, int d1_center,
     uint16_t graphic, const CSB_V1_CSBWinViewportProjectionRectangle *first,
     const CSB_V1_CSBWinViewportProjectionRectangle *second,
     uint8_t *viewport, int viewport_width, int viewport_height)
 {
-    CSB_V1_AtariDoorOrnamentPlan plans[2];
+    CSB_V1_AtariDoorOrnamentPlan plans[3];
     unsigned count = 0u, layer;
     uint16_t width = depth == 0u ? 96u : depth == 1u ? 64u : 48u;
     uint16_t height = depth == 0u ? 88u : depth == 1u ? 61u : 41u;
@@ -7777,6 +7779,9 @@ static int m11_csb_atari_st_blit_ornamented_door(
                 dungeon, level, door_word, door_state, depth, layer,
                 &plans[count])) ++count;
     }
+    if (runtime && csb_v1_csbwin_atari_door_window_plan(
+            d1_center, runtime->party_state.Event73CountThievesEye,
+            &plans[count])) ++count;
     if (!count && !animated) {
         return (!first || m11_csb_blit_atari_st_viewport_graphic(
                     state, graphic, 0, first, viewport,
@@ -10389,6 +10394,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     door_word, door_state,
                     draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 ? 0u :
                     draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 ? 1u : 2u,
+                    draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F1,
                     panel_graphic, panel_first, panel_second, viewport,
                     VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
             /* CSBWin Viewport.cpp's facing-door scripts issue
