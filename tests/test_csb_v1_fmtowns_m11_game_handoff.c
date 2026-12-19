@@ -6427,6 +6427,22 @@ int main(void)
                      view.csbFmtownsEntrancePaletteRgb6,
                      sizeof(view.csbFmtownsEntrancePaletteRgb6)) == 0,
           "F31 C004 raster is presented through C28_ENTRANCE_CSB, not SWITCHTW's red C26 palette");
+    /* COMMAND.C C434/C216 ends CHTWE/CHTWJ. The retail AUTOEXEC.BAT
+     * returns to the selected SWITCHTW loop, not the host launcher. */
+    result = M11_GameView_HandlePointerButton(&view, 250, 110,
+                                              DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
+              view.csbFmtownsSwitchVblanksRemaining == 60u &&
+              !view.csbState.startup_entrance_active &&
+              view.csbState.startup_title_active && !view.csbStartupRuntimeAssetSession,
+          "F31 C216 returns to the native SWITCHTW loop");
+    for (tick = 0u; tick < 80u && view.csbFmtownsSwitchVblanksRemaining; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    result = M11_GameView_HandlePointerButton(&view, 52, 110,
+                                              DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(result == M11_GAME_INPUT_REDRAW && view.csbState.startup_entrance_active &&
+              view.csbStartupRuntimeAssetSession && !view.csbFmtownsSwitchBound,
+          "F31 Game can reenter after quitting to SWITCHTW");
     /* CHTWE/CHTWJ reaches the native C004 Entrance page without the PC
      * TITLE.C session.  Its C407 box is nevertheless the original C200
      * primary-mouse command (COMMAND.C:342; layout-696 (244,45) 55x14).

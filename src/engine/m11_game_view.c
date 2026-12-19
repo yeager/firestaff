@@ -24648,6 +24648,28 @@ static void m11_csb_startup_apply_entrance_action_state_receipt(
     }
 }
 
+static M11_GameInputResult m11_csb_quit_fmtowns_game_entrance(
+    M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    CSB_V1_FmtownsSwitchLanguage language = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA
+        ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH;
+    /* COMMAND.C C216 -> ENDGAME.C F0666 -> STARTUP2.C F0750 exits
+     * CHTWE/CHTWJ. AUTOEXEC.BAT returns to the corresponding SWITCHTW
+     * loop, with its sixty-VBlank startup wait. */
+    if (!m11_csb_bind_fmtowns_switch(state, language)) return M11_GAME_INPUT_IGNORED;
+    m11_csb_pause_fmtowns_title_cdda(state);
+    if (state->csbStartupRuntimeAssetSession) {
+        csb_v1_boot_startup_runtime_asset_session_release_pc34(
+            (CSB_V1_StartupRuntimeAssetSession_PC34 *)state->csbStartupRuntimeAssetSession);
+        free(state->csbStartupRuntimeAssetSession);
+        state->csbStartupRuntimeAssetSession = NULL;
+    }
+    state->csbState.startup_entrance_active = 0;
+    state->csbState.startup_title_active = 1;
+    return M11_GAME_INPUT_REDRAW;
+}
+
 static M11_GameInputResult m11_csb_handle_fmtowns_game_entrance_input(
     M11_GameViewState *state, M12_MenuInput input)
 {
@@ -51800,6 +51822,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             !state->csbState.startup_entrance_opening_active &&
             input == M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT) {
             /* COMMAND.C:559,575,2468 calls F0666 for A35M/F31 C216. */
+            if (m11_csb_is_fmtowns_profile(csb_profile))
+                return m11_csb_quit_fmtowns_game_entrance(state);
             return M11_GAME_INPUT_RETURN_TO_MENU;
         }
         if (m11_csb_is_amiga_profile(csb_profile) &&
@@ -56003,7 +56027,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     return m11_csb_handle_fmtowns_game_entrance_input(
                         state, M12_MENU_INPUT_ACCEPT);
                 if (command == 216)
-                    return M11_GAME_INPUT_RETURN_TO_MENU;
+                    return m11_csb_quit_fmtowns_game_entrance(state);
                 if (command == 203 &&
                     state->csbFmtownsGameHandoffReceipt.credits_palette_verified) {
                     const M11_AssetSlot *credits =
