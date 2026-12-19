@@ -1050,6 +1050,25 @@ static void test_stage_reentry(const uint8_t *raw,size_t size,const char *md5)
         ram[0x1fe]==0x3f && ram[0x1ff]==0x40);
     }
 
+    /* The scene prefix initializes regional RAM before the far call. */
+    {
+    assert(c.pc==0x4190 && c.sp==0xfd);
+    const uint16_t next[]={0x4192,0x4195,0x4197,0x419a,0x419d,0x419f,0x41a2,0x41a4,0x41a7};
+    const unsigned ticks[]={2,5,2,5,5,2,5,2,5};
+    for (unsigned i=0;i<sizeof next/sizeof *next;i++) {
+        if (i==0) {
+            before=c; ram[0x1fe]^=1u;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1fe]^=1u;
+        }
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==next[i] && cycles==ticks[i]);
+    }
+    assert(c.sp==0xfd && ram[jp ? 0xdf8 : 0xdf9]==1 &&
+        ram[jp ? 0xe2c : 0xe2d]==0xff && ram[jp ? 0xe39 : 0xe3a]==0xff &&
+        ram[jp ? 0xe1a : 0xe1b]==0xff && ram[jp ? 0xe1b : 0xe1c]==0xff);
+    }
+
     free(cd); free(ram);
 }
 
