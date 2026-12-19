@@ -5,6 +5,21 @@
 #include "nexus_v1_champions.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_ui_surfaces.h"
+#include "nexus_v1_champion_panel.h"
+
+/* Draw only complete, full stat groups whose retail raster is verified.
+ * The caller supplies the authenticated DM.BIN panel rectangles. Partial
+ * groups remain unchanged until their fill calculation is source-bound. */
+int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity);
+/* Build screen-positioned NBG0 indices for the verified full-bar profile.
+ * Zero leaves the existing NBG0 pixel unchanged. The display palette must
+ * match the source palette for every emitted index. */
+int nexus_v1_hud_build_full_stat_indices(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, const Nexus_V1_Vdp2SceneInput *display,
+    uint8_t *indices, size_t capacity);
 
 typedef struct Nexus_V1_HudSceneWorkspace Nexus_V1_HudSceneWorkspace;
 
@@ -19,6 +34,9 @@ typedef struct {
     size_t party_count;
     int leader_slot;
     uint32_t character_base, name_page_base;
+    /* The verified display already contains the current HUD panels and palette.
+     * Preserve them when composing a captured frame. */
+    int display_panels_present;
     /* The caller owns these VRAM spans and the live VDP1 state. */
     Nexus_V1_HudMarkerDisplayState marker_state;
     /* Draw ordinal in the same increasing sequence as surface owners.
@@ -40,8 +58,18 @@ typedef struct {
     const uint8_t *line_registers;
     size_t line_register_stride, line_register_count;
     int line_registers_verified;
+    /* Optional live party and authenticated stat-bar geometry, borrowed for
+     * this render. The full-bar profile is composed as NBG0. */
+    const Nexus_V1_ChampionPool *stat_pool;
+    const Nexus_PanelRect *stat_rects;
     /* Optional caller-owned scratch. One render at a time per workspace. */
     Nexus_V1_HudSceneWorkspace *workspace;
+    /* Captured slots to remove when a live party change requires rebuilding
+     * the panels. Set by bind_party when it replaces captured panels. */
+    size_t replaced_panel_count;
+    /* The verified gameplay command sequence places the leader marker after
+     * the scene draws. Resolve its ordinal from the current queue size. */
+    int marker_after_scene;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {
@@ -54,6 +82,11 @@ typedef struct {
  * leave the input unchanged. The pool may change between frames. */
 int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
     const Nexus_V1_ChampionPool *pool);
+/* Identify the captured party panels from the display and STABG source.
+ * The display must use the supported unscrolled NBG2 profile. This updates
+ * panel metadata only and retains input->scene. Failure leaves input unchanged. */
+int nexus_v1_hud_scene_bind_capture(Nexus_V1_HudSceneInput *input,
+    const Nexus_V1_Vdp2SceneInput *display);
 
 /* Draw the marker using the palette after the source panel upload.
  * The caller may submit further VDP1 commands to the surface afterwards. */
@@ -66,8 +99,8 @@ int nexus_v1_hud_scene_compose_after_marker(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, const Nexus_V1_Vdp1YmirCaptureReceipt *marker,
     Nexus_V1_HudSceneReceipt *receipt);
 
-/* Upload source panels and draw the source marker before composing the
- * supplied gameplay state. The bounded profile requires an unscrolled
+/* Upload source panels when absent and draw the source marker before composing
+ * the supplied gameplay state. The bounded profile requires an unscrolled
  * 64x64 NBG2 page at the supplied address and CRAM bank zero. The caller
  * binds the live slot selection, display state and memory reservations.
  * The base display must exclude the leader marker and the reserved panel

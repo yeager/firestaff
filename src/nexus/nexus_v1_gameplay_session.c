@@ -26,7 +26,8 @@ static int32_t scene_signed_long(const uint8_t *p)
 
 static int gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
-    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *verified_ram, size_t ram_size);
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *verified_ram,
+    size_t ram_size, int reallocate);
 
 int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     int verified, Nexus_V1_GameplaySceneState *output)
@@ -87,9 +88,10 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     return 1;
 }
 
-int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
+static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
-    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size,
+    int reallocate)
 {
     Nexus_V1_GameplaySceneState state;
     Nexus_V1_ViewportSceneBinding binding;
@@ -122,6 +124,8 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1, state.shading.table_base,
             seed->vram, seed->vram_size)) return 0;
     binding = *source;
+    binding.dm = dm;
+    binding.dm_size = dm_size;
     scene = *source->scene;
     candidates = *scene.candidates;
     candidates.bounds = state.bounds;
@@ -149,7 +153,72 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
             state.light.vector[i] != gameplay_light.vector[i]) gameplay_profile = 0;
     /* The viewport updates the retail gameplay heading as the player turns. */
     binding.light = gameplay_profile ? NULL : &state.light;
-    return gameplay_session_install(engine, &binding, seed, ram, size);
+    return gameplay_session_install(engine, &binding, seed, ram, size, reallocate);
+}
+
+int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
+    const Nexus_V1_ViewportSceneBinding *source,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+{
+    return gameplay_session_install_from_work_ram(engine, source, seed, ram, size, 0);
+}
+
+static int gameplay_session_install_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size,
+    int reallocate)
+{
+    Nexus_V1_TitleSceneRenderInput scene = {0};
+    Nexus_V1_ViewportSceneBinding binding = {0};
+    Nexus_V1_SceneBankCandidateState candidates = {0};
+    Nexus_V1_SceneVdp1Bank bank = {0};
+    if (!engine || !profile || !profile->display || !profile->raster || !profile->packet ||
+        !profile->hud || !profile->camera_parent || !profile->scene_parent ||
+        !engine->level_loaded || !engine->current_level_dgn_data ||
+        !engine->current_level_dgn_identity_data || engine->current_level_dgn_size <= 0 ||
+        !engine->current_level_structure2_source.canonical_hash_verified ||
+        !engine->current_level_structure2_source.materialization_bound ||
+        !engine->current_level_structure2_source.loaded_bytes_bound ||
+        memcmp(engine->current_level_dgn_data, engine->current_level_dgn_identity_data,
+            (size_t)engine->current_level_dgn_size)) return 0;
+    /* Installation replaces the temporary bank views with verified, owned
+     * texture resources before rendering the first frame. */
+    scene.level = &engine->current_level;
+    scene.dgn = engine->current_level_dgn_data;
+    scene.dgn_size = engine->current_level_dgn_size;
+    scene.source_hash_verified = 1;
+    scene.candidates = &candidates;
+    scene.bank = &bank;
+    scene.raster = profile->raster;
+    scene.packet = profile->packet;
+    scene.display = profile->display;
+    scene.backfaces_enabled = profile->backfaces_enabled;
+    scene.depth_mode = profile->depth_mode;
+    scene.descending_buckets = profile->descending_buckets;
+    binding.scene = &scene;
+    binding.hud = profile->hud;
+    binding.camera_parent = profile->camera_parent;
+    binding.scene_parent = profile->scene_parent;
+    binding.radius = profile->radius;
+    binding.vertical_offset = profile->vertical_offset;
+    binding.height_offset = profile->height_offset;
+    binding.vertical_step = profile->vertical_step;
+    return gameplay_session_install_from_work_ram(engine, &binding, seed, ram, size, reallocate);
+}
+
+int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+{
+    return gameplay_session_install_capture(engine, profile, seed, ram, size,
+        profile && profile->reallocate_texture_bank);
+}
+
+int nexus_v1_gameplay_session_install_reallocated_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+{
+    return gameplay_session_install_capture(engine, profile, seed, ram, size, 1);
 }
 
 struct Nexus_V1_GameplaySession {
@@ -167,7 +236,11 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_SceneShadeState shading;
     Nexus_V1_SceneLight light;
     int32_t camera_parent[12], scene_parent[12];
+    uint16_t palette_index_base;
     uint8_t *remap;
+    uint8_t *capture_descriptors;
+    uint8_t *owned_lines;
+    size_t capture_descriptor_size;
     Nexus_V1_GameplayWorkspace *workspace;
     Nexus_V1_SceneTextureResources *textures;
 };
@@ -178,6 +251,8 @@ static void session_destroy(Nexus_V1_GameplaySession *session)
     nexus_v1_gameplay_workspace_destroy(session->workspace);
     nexus_v1_scene_texture_resources_destroy(session->textures);
     free(session->remap);
+    free(session->capture_descriptors);
+    free(session->owned_lines);
     free(session);
 }
 
@@ -191,9 +266,170 @@ void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)
     session_destroy(session);
 }
 
+static int gameplay_session_update(Nexus_V1_Engine *engine,
+    const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display,
+    int replace_lines, const uint8_t *lines, size_t stride, size_t count, int lines_verified)
+{
+    Nexus_V1_GameplaySession *s;
+    Nexus_V1_GameplaySceneState state;
+    Nexus_V1_SceneLight default_light;
+    Nexus_V1_HudSceneInput captured_hud;
+    uint8_t shadow_registers[0x120];
+    uint8_t *remap;
+    uint8_t *owned_lines = NULL;
+    const uint8_t *dm;
+    size_t dm_size, offset, bytes;
+    int gameplay_light = 1;
+    if (!engine || !(s = engine->gameplay_session) || !engine->viewport ||
+        engine->viewport->source_scene != &s->binding ||
+        engine->viewport->source_scene_frame_valid < 0 || !engine->level_loaded ||
+        !engine->current_level_dgn_data || !engine->current_level_dgn_identity_data ||
+        s->scene.dgn != engine->current_level_dgn_data ||
+        s->scene.dgn_size != engine->current_level_dgn_size || s->scene.dgn_size <= 0 ||
+        memcmp(engine->current_level_dgn_data, engine->current_level_dgn_identity_data,
+               (size_t)s->scene.dgn_size) || size != 0x100000u ||
+        !nexus_v1_gameplay_scene_state_decode(ram, size, verified, &state) ||
+        (display && (!display->display_state_verified || !display->vram || !display->cram ||
+            !display->registers || display->vram_size != sizeof(s->display_vram) ||
+            display->cram_size != sizeof(s->display_cram) ||
+            display->registers_size < sizeof(s->display_registers))) ||
+        (display && !nexus_v1_vdp2_scene_registers_match_shadow(ram, size, verified,
+            display->registers, display->registers_size)) ||
+        state.palette_base != s->bank.palette_vram_base ||
+        state.palette_index_base != s->palette_index_base ||
+        state.material_base != s->bank.first || state.descriptor_count != s->bank.count ||
+        state.bucket_count != s->binding.workspace->queue->bucket_count ||
+        !s->bank.descriptors) return 0;
+    if (!replace_lines && (s->scene.gameplay_line_registers || s->scene.gameplay_line_stride ||
+        s->scene.gameplay_line_count || s->scene.gameplay_lines_verified ||
+        s->hud.line_registers || s->hud.line_register_stride || s->hud.line_register_count ||
+        s->hud.line_registers_verified || s->hud.nbg0_rows || s->hud.nbg0_row_count ||
+        s->hud.nbg0_rows_verified || s->hud.nbg1_rows || s->hud.nbg1_row_count ||
+        s->hud.nbg2_lines || s->hud.nbg2_line_count)) return 0;
+    if (replace_lines) {
+        if (!display) return 0;
+        if (lines) {
+            Nexus_V1_Vdp2YmirNbg0RowState row0[NEXUS_FB_H], row1[NEXUS_FB_H];
+            Nexus_V1_Vdp2Nbg2LineState row2[NEXUS_FB_H];
+            size_t y;
+            if (lines_verified != 1 || !nexus_v1_vdp2_scene_build_gameplay_scanlines(
+                    row0, row1, row2, NEXUS_FB_H, display->registers,
+                    display->registers_size, lines, stride, count)) return 0;
+            owned_lines = malloc((size_t)NEXUS_FB_H * 0x120U);
+            if (!owned_lines) return 0;
+            for (y = 0; y < NEXUS_FB_H; ++y)
+                memcpy(owned_lines + y * 0x120U, lines + y * stride, 0x120U);
+        } else if (stride || count || lines_verified) return 0;
+    }
+    if (!display) {
+        memcpy(shadow_registers, s->display_registers, sizeof(shadow_registers));
+        if (!nexus_v1_vdp2_scene_registers_from_shadow(ram, size, verified,
+                shadow_registers, sizeof(shadow_registers))) { free(owned_lines); return 0; }
+    }
+    offset = 0x4be44u + (size_t)state.material_base * 10u;
+    bytes = (size_t)state.descriptor_count * 10u;
+    if (offset > size || bytes > size - offset ||
+        (s->capture_descriptors && bytes != s->capture_descriptor_size) ||
+        memcmp(s->capture_descriptors ? s->capture_descriptors : s->bank.descriptors,
+            ram + offset, bytes)) { free(owned_lines); return 0; }
+    dm = s->binding.dm;
+    dm_size = s->binding.dm_size;
+    if (!dm && !dm_size) dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+    if (!dm || dm_size < 0x3a1a0u || dm_size > INT_MAX ||
+        !nexus_v1_dgn_bytes_match_canonical_md5(dm, (int)dm_size,
+            nexus_v1_known_file_md5("DM.BIN")) ||
+        !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
+            state.shading.table_base, s->bank.vram_bus, s->bank.vram_size)) {
+        free(owned_lines); return 0;
+    }
+    if (display) {
+        captured_hud = s->hud;
+        if (!nexus_v1_hud_scene_bind_capture(&captured_hud, display)) {
+            free(owned_lines); return 0;
+        }
+    }
+    remap = malloc(state.remap_size);
+    if (!remap) { free(owned_lines); return 0; }
+    memcpy(remap, state.remap, state.remap_size);
+    nexus_v1_scene_light_gameplay(state.camera.angles[1], &default_light);
+    for (size_t i = 0; i < 3; ++i)
+        if (state.light.angles[i] != default_light.angles[i] ||
+            state.light.vector[i] != default_light.vector[i]) gameplay_light = 0;
+    /* Rebind before publishing so an invalid binding cannot partially update
+     * the session. Rendering will publish the next frame from the new state. */
+    if (!nexus_viewport_bind_gameplay_scene(engine->viewport, &s->binding)) {
+        free(remap);
+        free(owned_lines);
+        return 0;
+    }
+    if (display) {
+        memmove(s->display_vram, display->vram, sizeof(s->display_vram));
+        memmove(s->display_cram, display->cram, sizeof(s->display_cram));
+        memmove(s->display_registers, display->registers, sizeof(s->display_registers));
+        s->hud = captured_hud;
+    } else memcpy(s->display_registers, shadow_registers, sizeof(shadow_registers));
+    if (replace_lines) {
+        free(s->owned_lines);
+        s->owned_lines = owned_lines;
+        s->scene.gameplay_line_registers = owned_lines;
+        s->scene.gameplay_line_stride = owned_lines ? 0x120U : 0;
+        s->scene.gameplay_line_count = owned_lines ? NEXUS_FB_H : 0;
+        s->scene.gameplay_lines_verified = owned_lines != NULL;
+        s->hud.line_registers = NULL;
+        s->hud.line_register_stride = s->hud.line_register_count = 0;
+        s->hud.line_registers_verified = 0;
+        s->hud.nbg0_rows = s->hud.nbg1_rows = NULL;
+        s->hud.nbg0_row_count = s->hud.nbg1_row_count = 0;
+        s->hud.nbg0_rows_verified = 0;
+        s->hud.nbg2_lines = NULL;
+        s->hud.nbg2_line_count = 0;
+    }
+    free(s->remap);
+    s->remap = remap;
+    s->candidates.remap = remap;
+    s->candidates.remap_size = state.remap_size;
+    s->candidates.bounds = state.bounds;
+    s->scene.near_depth = state.near_depth;
+    s->scene.depth_shift = state.depth_shift;
+    s->scene.depth_min = state.depth_min;
+    s->scene.depth_max = state.depth_max;
+    s->scene.scale_x = state.scale_x;
+    s->scene.scale_y = state.scale_y;
+    s->scene.dividend_x = state.dividend_x;
+    s->scene.dividend_y = state.dividend_y;
+    s->shading = state.shading;
+    s->scene.shading = &s->shading;
+    s->light = state.light;
+    s->binding.tilt[0] = state.camera.angles[0];
+    s->binding.tilt[2] = state.camera.angles[2];
+    s->binding.light = gameplay_light ? NULL : &s->light;
+    return 1;
+}
+
+int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
+    const uint8_t *ram, size_t size, int verified)
+{
+    return gameplay_session_update(engine, ram, size, verified, NULL, 0, NULL, 0, 0, 0);
+}
+
+int nexus_v1_gameplay_session_update_from_capture(Nexus_V1_Engine *engine,
+    const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display)
+{
+    return display && gameplay_session_update(engine, ram, size, verified, display,
+        0, NULL, 0, 0, 0);
+}
+
+int nexus_v1_gameplay_session_update_from_capture_scanlines(Nexus_V1_Engine *engine,
+    const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display,
+    const uint8_t *lines, size_t stride, size_t count, int lines_verified)
+{
+    return gameplay_session_update(engine, ram, size, verified, display, 1,
+        lines, stride, count, lines_verified);
+}
+
 static int gameplay_session_install(Nexus_V1_Engine *engine,
-    const Nexus_V1_ViewportSceneBinding *source,
-    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *verified_ram, size_t ram_size)
+    const Nexus_V1_ViewportSceneBinding *source, const Nexus_V1_GameplaySessionSeed *seed,
+    const uint8_t *verified_ram, size_t ram_size, int reallocate)
 {
     Nexus_V1_GameplaySession *session, *previous;
     Nexus_Viewport *probe = NULL;
@@ -202,6 +438,7 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_LoaderBases *bases;
     if (!engine || !engine->viewport || !source || !source->scene || !seed ||
         !seed->scene_state_verified || !seed->vram || !seed->level_header ||
+        seed->level_header_size < 10u ||
         !source->camera_parent || !source->scene_parent || !source->hud ||
         !source->scene->candidates || !source->scene->bank || !source->scene->raster ||
         !source->scene->packet || !source->scene->display ||
@@ -228,14 +465,21 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     if (!hud.ui && !hud.marker &&
         !nexus_v1_engine_hud_bind_resources(engine, &hud)) return 0;
     if (!hud.ui || !hud.marker || !hud.marker->valid) return 0;
+    if (hud.display_panels_present &&
+        !nexus_v1_hud_scene_bind_capture(&hud, source->scene->display)) return 0;
     session = calloc(1, sizeof(*session));
     if (!session) return 0;
+    session->palette_index_base = scene_word(seed->level_header + 4);
     session->workspace = nexus_v1_gameplay_workspace_create(seed->capacity);
-    session->textures = nexus_v1_scene_texture_resources_create(seed->vram,
-        seed->vram_size, seed->allocator_head, seed->palette_base);
+    session->textures = reallocate
+        ? nexus_v1_scene_texture_resources_create_from_work_ram(seed->vram,
+            seed->vram_size, verified_ram, ram_size, seed->scene_state_verified)
+        : nexus_v1_scene_texture_resources_create(seed->vram,
+            seed->vram_size, seed->allocator_head, seed->palette_base);
     if (!session->workspace || !session->textures) goto fail;
     if (verified_ram) {
         Nexus_V1_GridTextureFlags flags;
+        Nexus_V1_SceneTextureResources *captured = NULL;
         size_t offset, bytes;
         if (ram_size < 0x9524cu ||
             seed->allocator_head != scene_long(verified_ram + 0x95248) ||
@@ -244,10 +488,31 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
         offset = 0x4be44u + (size_t)scene_word(verified_ram + 0x49b0a) * 10u;
         bytes = (size_t)flags.descriptor_count * 10u;
         if (offset > ram_size || bytes > ram_size - offset ||
-            !nexus_v1_scene_texture_resources_restore(session->textures,
+            !(session->capture_descriptors = malloc(bytes))) goto fail;
+        memcpy(session->capture_descriptors, verified_ram + offset, bytes);
+        session->capture_descriptor_size = bytes;
+        if (reallocate) {
+            /* Verify the original bank before replacing its addresses. Future
+             * snapshots are checked against these original descriptors. */
+            captured = nexus_v1_scene_texture_resources_create(seed->vram,
+                seed->vram_size, seed->allocator_head, seed->palette_base);
+            if (!captured || !nexus_v1_scene_texture_resources_restore(captured,
+                    engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
+                    1, seed->level_header, seed->level_header_size,
+                    session->capture_descriptors, bytes)) {
+                nexus_v1_scene_texture_resources_destroy(captured);
+                goto fail;
+            }
+            nexus_v1_scene_texture_resources_destroy(captured);
+            if (!nexus_v1_scene_texture_resources_load(session->textures,
+                    engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
+                    1, seed->level_header, seed->level_header_size)) goto fail;
+        } else {
+            if (!nexus_v1_scene_texture_resources_restore(session->textures,
                 engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
                 1, seed->level_header, seed->level_header_size, verified_ram + offset, bytes))
-            goto fail;
+                goto fail;
+        }
     } else if (!nexus_v1_scene_texture_resources_load(session->textures,
             engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
             1, seed->level_header, seed->level_header_size)) goto fail;
@@ -297,7 +562,7 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     }
     session->hud = hud;
     session->hud.scene = &session->display;
-    session->marker = *source->hud->marker;
+    session->marker = *hud.marker;
     session->hud.marker = &session->marker;
     session->hud.workspace = NULL;
     session->binding = *source;
@@ -337,5 +602,5 @@ fail:
 int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source, const Nexus_V1_GameplaySessionSeed *seed)
 {
-    return gameplay_session_install(engine, source, seed, NULL, 0);
+    return gameplay_session_install(engine, source, seed, NULL, 0, 0);
 }

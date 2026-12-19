@@ -30,8 +30,13 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     size_t i;
     int gameplay_lines = in && (in->gameplay_line_registers ||
         in->gameplay_line_stride || in->gameplay_line_count || in->gameplay_lines_verified);
-    if (gameplay_lines && (!gameplay_receipt || hud || !in->gameplay_lines_verified ||
+    if (gameplay_lines && (!gameplay_receipt || !in->gameplay_lines_verified ||
         !in->gameplay_line_registers || !in->display)) return 0;
+    if (gameplay_lines && hud && (hud->nbg0_rows || hud->nbg0_row_count ||
+        hud->nbg0_rows_verified || hud->nbg1_rows || hud->nbg1_row_count ||
+        hud->nbg2_lines || hud->nbg2_line_count || hud->line_registers ||
+        hud->line_register_stride || hud->line_register_count ||
+        hud->line_registers_verified)) return 0;
     if (in && (in->work_ram_high || in->work_ram_size || in->work_ram_scene_verified)) {
         if (!in->display || !in->display->registers ||
             in->display->registers_size < sizeof(shadow_registers)) return 0;
@@ -59,10 +64,18 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         !ws->projection || !ws->candidates || !ws->queue || ws->queue->count ||
         !ws->surface || !ws->scratch || ws->surface == ws->scratch || !ws->raster ||
         in->display->display == ws->surface || in->display->display == ws->scratch) return 0;
-    if (ws->clear_projection_per_node && (!ws->projection->camera || !ws->projection->screen ||
+    if ((ws->clear_projection_per_node && ws->clear_projection_per_frame) ||
+        (ws->clear_projection_per_frame != 0 && ws->clear_projection_per_frame != 1)) return 0;
+    if ((ws->clear_projection_per_node || ws->clear_projection_per_frame) &&
+        (!ws->projection->camera || !ws->projection->screen ||
         ws->projection->projected_vertex_capacity > SIZE_MAX / sizeof(*ws->projection->camera) ||
         ws->projection->projected_vertex_capacity > SIZE_MAX / sizeof(*ws->projection->screen)))
         return 0;
+    if (ws->clear_projection_per_frame) {
+        size_t n = ws->projection->projected_vertex_capacity;
+        memset(ws->projection->camera, 0, n * sizeof(*ws->projection->camera));
+        memset(ws->projection->screen, 0, n * sizeof(*ws->projection->screen));
+    }
     for (i = 0; i < in->node_count; ++i) {
         size_t vertices, faces, count;
         if (ws->clear_projection_per_node) {
@@ -128,18 +141,23 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     } else {
         *ws->surface = *in->display->display;
     }
-    if (hud) {
+    if (hud && hud->party_count) {
         size_t first = in->raster->command_index;
-        if (hud->marker_command_index == NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER ||
-            hud->marker_command_index < first ||
-            (size_t)hud->marker_command_index - first > ws->queue->count) return 0;
         hud_draw.input = *hud;
+        if (hud->marker_after_scene) {
+            if (first >= NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER ||
+                ws->queue->count >= NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER - first) return 0;
+            hud_draw.input.marker_command_index = (uint16_t)(first + ws->queue->count);
+        }
+        if (hud_draw.input.marker_command_index == NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER ||
+            hud_draw.input.marker_command_index < first ||
+            (size_t)hud_draw.input.marker_command_index - first > ws->queue->count) return 0;
         if (!hud_draw.input.workspace) hud_draw.input.workspace = ws->hud_workspace;
         hud_draw.input.scene = in->display;
         if (!nexus_v1_scene_vdp1_rasterize_queue_insert(ws->surface, ws->scratch,
                 in->dgn, in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,
                 in->ground_selector_base, in->descending_buckets, in->packet, in->shading,
-                in->raster, ws->raster, (size_t)hud->marker_command_index - first,
+                in->raster, ws->raster, (size_t)hud_draw.input.marker_command_index - first,
                 insert_hud_marker, &hud_draw, &result.draws)) return 0;
     } else if (!nexus_v1_scene_vdp1_rasterize_queue_shaded(ws->surface, ws->scratch,
             in->dgn, in->dgn_size, in->source_hash_verified, in->bank, ws->queue, 0,
@@ -181,8 +199,16 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             Nexus_V1_HudSceneReceipt composed;
             if (!bound.workspace) bound.workspace = ws->hud_workspace;
             bound.scene = &display;
-            if (!nexus_v1_hud_scene_compose_after_marker(frame, &bound,
-                    &hud_draw.receipt, &composed)) return 0;
+            if (gameplay_lines) {
+                bound.line_registers = in->gameplay_line_registers;
+                bound.line_register_stride = in->gameplay_line_stride;
+                bound.line_register_count = in->gameplay_line_count;
+                bound.line_registers_verified = in->gameplay_lines_verified;
+            }
+            if (bound.party_count) {
+                if (!nexus_v1_hud_scene_compose_after_marker(frame, &bound,
+                        &hud_draw.receipt, &composed)) return 0;
+            } else if (!nexus_v1_hud_scene_compose(frame, &bound, &composed)) return 0;
             gameplay.composition = composed.composition;
             *hud_receipt = composed;
         } else if (gameplay_lines) {

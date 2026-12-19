@@ -1,0 +1,426 @@
+#include "nexus_v1_title_session.h"
+#include "nexus_v1_title_texture_restore.h"
+#include "nexus_v1_title_scene_state.h"
+#include "nexus_v1_engine.h"
+#include "nexus_v1_scene_resources.h"
+#include <limits.h>
+
+#include <stdlib.h>
+#include <string.h>
+
+struct Nexus_V1_TitleSession {
+    Nexus_V1_TitleHostBinding host;
+    Nexus_V1_TitleSceneBinding scene;
+    Nexus_V1_TitleSceneMenuInput menu;
+    Nexus_V1_SceneVdp1RasterState menu_raster;
+    Nexus_V1_SceneBankCandidateState candidates;
+    Nexus_V1_SceneVdp1Bank bank;
+    Nexus_V1_SceneVdp1RasterState raster;
+    Nexus_V1_SceneVdp1PacketState packet;
+    Nexus_V1_Vdp2SceneInput display;
+    Nexus_V1_SceneVdp1WordSurface display_surface;
+    Nexus_V1_SceneTextureResources *textures;
+    Nexus_V1_Level *owned_level;
+    uint8_t *owned_dgn, *owned_dm;
+    uint8_t display_vram[0x80000], display_cram[0x1000], registers[0x120];
+    Nexus_V1_GameplayWorkspace *workspace;
+    uint8_t *ram;
+    int32_t camera_parent[12], scene_parent[12];
+    int menu_frame_valid, cached_region;
+    Nexus_V1_RetailTitleMenuState cached_menu;
+    Nexus_V1_SceneCamera cached_camera;
+    int32_t cached_position[3], cached_height;
+    uint16_t cached_angles[3];
+    int16_t cached_step;
+    const uint8_t *cached_title_bytes, *cached_cg, *cached_bitmap;
+    size_t cached_title_size, cached_cg_size;
+    uint8_t menu_frame[NEXUS_FB_W * NEXUS_FB_H * 4U];
+};
+
+static int title_menu_matches(const Nexus_V1_RetailTitleMenuState *a,
+                              const Nexus_V1_RetailTitleMenuState *b)
+{
+    /* The marker timer affects the next tick, not the current image. */
+    return a->menu_active == b->menu_active && a->selection == b->selection &&
+        a->configuration_active == b->configuration_active &&
+        a->configuration_row == b->configuration_row &&
+        a->music_enabled == b->music_enabled && a->stereo_enabled == b->stereo_enabled &&
+        a->easy_level_enabled == b->easy_level_enabled &&
+        a->monster_gauge_enabled == b->monster_gauge_enabled &&
+        a->marker_clock.frame == b->marker_clock.frame;
+}
+
+static int title_camera_matches(const Nexus_V1_SceneCamera *a,
+                                const Nexus_V1_SceneCamera *b)
+{
+    return a->order == b->order &&
+        !memcmp(a->first_translation, b->first_translation, sizeof(a->first_translation)) &&
+        !memcmp(a->origin_translation, b->origin_translation, sizeof(a->origin_translation)) &&
+        !memcmp(a->angles, b->angles, sizeof(a->angles));
+}
+
+int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity)
+{
+    struct Nexus_V1_TitleSession *s = title ? title->owned_scene_session : NULL;
+    size_t bytes = (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U;
+    int ok;
+    if (!title || !state || !rgba || capacity < bytes) return 0;
+    if (!s || title->scene_binding != &s->host || !s->host.native_menu) {
+        return state->configuration_active
+            ? nexus_v1_title_host_render_configuration(title, state, rgba, capacity)
+            : nexus_v1_title_host_render_menu(title, state, rgba, capacity);
+    }
+    if (s->menu_frame_valid && title_menu_matches(state, &s->cached_menu) &&
+        title_camera_matches(&s->host.camera, &s->cached_camera) &&
+        !memcmp(s->host.position, s->cached_position, sizeof(s->cached_position)) &&
+        !memcmp(s->host.angles, s->cached_angles, sizeof(s->cached_angles)) &&
+        s->host.height_offset == s->cached_height && s->host.vertical_step == s->cached_step &&
+        title->retail_menu_source_region == s->cached_region &&
+        title->retail_menu_source_bytes == s->cached_title_bytes &&
+        title->retail_menu_source_size == s->cached_title_size &&
+        title->retail_title_cg == s->cached_cg &&
+        title->retail_title_cg_size == s->cached_cg_size &&
+        title->retail_menu_nbg0_bitmap == s->cached_bitmap) {
+        memcpy(rgba, s->menu_frame, bytes);
+        return 1;
+    }
+    s->menu_frame_valid = 0;
+    ok = state->configuration_active
+        ? nexus_v1_title_host_render_configuration(title, state, rgba, capacity)
+        : nexus_v1_title_host_render_menu(title, state, rgba, capacity);
+    if (!ok) return 0;
+    memcpy(s->menu_frame, rgba, bytes);
+    s->cached_menu = *state;
+    s->cached_camera = s->host.camera;
+    memcpy(s->cached_position, s->host.position, sizeof(s->cached_position));
+    memcpy(s->cached_angles, s->host.angles, sizeof(s->cached_angles));
+    s->cached_height = s->host.height_offset;
+    s->cached_step = s->host.vertical_step;
+    s->cached_title_bytes = title->retail_menu_source_bytes;
+    s->cached_title_size = title->retail_menu_source_size;
+    s->cached_cg = title->retail_title_cg;
+    s->cached_cg_size = title->retail_title_cg_size;
+    s->cached_bitmap = title->retail_menu_nbg0_bitmap;
+    s->cached_region = title->retail_menu_source_region;
+    s->menu_frame_valid = 1;
+    return 1;
+}
+
+static void title_session_destroy(struct Nexus_V1_TitleSession *session)
+{
+    if (!session) return;
+    nexus_v1_gameplay_workspace_destroy(session->workspace);
+    nexus_v1_scene_texture_resources_destroy(session->textures);
+    free(session->owned_level);
+    free(session->owned_dgn);
+    free(session->owned_dm);
+    free(session->ram);
+    free(session);
+}
+
+void nexus_v1_title_session_clear(Nexus_TitleScreen *title)
+{
+    struct Nexus_V1_TitleSession *session;
+    if (!title || !(session = title->owned_scene_session)) return;
+    if (title->scene_binding == &session->host) title->scene_binding = NULL;
+    title->owned_scene_session = NULL;
+    title_session_destroy(session);
+}
+
+/* Restore source-owned textures and copy the remaining hardware inputs. */
+static int title_session_copy_scene(struct Nexus_V1_TitleSession *s,
+    const Nexus_V1_TitleSceneRenderInput *source, Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *ram, size_t ram_size, const uint8_t *dm, size_t dm_size)
+{
+    const Nexus_V1_GridTextureFlags *flags;
+    const Nexus_V1_LoaderBases *bases;
+    size_t i;
+    if (!source->bank || !source->raster || !source->packet || !source->display ||
+        !source->candidates || !source->grid_flags || !source->bank->vram_bus ||
+        source->bank->vram_size != 0x80000u || !source->raster->vram_le ||
+        source->raster->vram_size != 0x80000) return 0;
+    for (i = 0; i < 0x80000u; i += 2)
+        if (source->raster->vram_le[i] != source->bank->vram_bus[i + 1] ||
+            source->raster->vram_le[i + 1] != source->bank->vram_bus[i]) return 0;
+    s->textures = nexus_v1_title_texture_restore(source->dgn, (size_t)source->dgn_size,
+        dm, dm_size, ram, ram_size, 1, source->bank->vram_bus, source->bank->vram_size);
+    if (!s->textures) return 0;
+    s->candidates = *source->candidates;
+    s->raster = *source->raster;
+    if (!nexus_v1_scene_texture_resources_bind(s->textures, &s->candidates,
+            &s->bank, &s->raster, &flags, &bases) ||
+        s->bank.first != source->bank->first || s->bank.count != source->bank->count ||
+        s->bank.palette_vram_base != source->bank->palette_vram_base ||
+        memcmp(flags->flags, source->grid_flags, sizeof(flags->flags))) return 0;
+    /* The restored bank and shading tables establish these independently of
+     * the command-derived clipping and display mode. */
+    s->raster.source_palette_active = 1;
+    s->raster.vram_verified = 1;
+    s->packet = *source->packet;
+    s->display = *source->display;
+    if (s->display.display) {
+        memcpy(&s->display_surface, s->display.display, sizeof(s->display_surface));
+        s->display.display = &s->display_surface;
+    }
+    if (s->display.vram) {
+        if (s->display.vram_size != sizeof(s->display_vram)) return 0;
+        memcpy(s->display_vram, s->display.vram, sizeof(s->display_vram));
+        s->display.vram = s->display_vram;
+    }
+    if (s->display.cram) {
+        if (s->display.cram_size != sizeof(s->display_cram)) return 0;
+        memcpy(s->display_cram, s->display.cram, sizeof(s->display_cram));
+        s->display.cram = s->display_cram;
+    }
+    if (s->display.registers) {
+        if (s->display.registers_size < sizeof(s->registers)) return 0;
+        memcpy(s->registers, s->display.registers, sizeof(s->registers));
+        s->display.registers = s->registers;
+        s->display.registers_size = sizeof(s->registers);
+    }
+    *scene = *source;
+    scene->candidates = &s->candidates;
+    scene->bank = &s->bank;
+    scene->raster = &s->raster;
+    scene->packet = &s->packet;
+    scene->display = &s->display;
+    scene->grid_flags = flags->flags;
+    return 1;
+}
+
+int nexus_v1_title_session_install(Nexus_TitleScreen *title,
+    const Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *ram, size_t ram_size, int verified,
+    const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_TitleSceneMenuInput *menu,
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_TitleScreen staged;
+    Nexus_V1_TitleSceneRenderInput owned_scene;
+    Nexus_V1_TitleHostBinding initial_host;
+    uint8_t *frame = NULL;
+    int ok = 0;
+    if (!title || !scene || !ram || ram_size != 0x100000u || !verified ||
+        !dm || !camera_parent || !scene_parent || !menu ||
+        !menu->source_display_only || !state ||
+        (title->scene_binding && (!title->owned_scene_session ||
+            title->scene_binding != &title->owned_scene_session->host))) return 0;
+    session = calloc(1, sizeof(*session));
+    if (!session) return 0;
+    session->ram = malloc(ram_size);
+    session->workspace = nexus_v1_gameplay_workspace_create(capacity);
+    frame = malloc((size_t)NEXUS_FB_W * NEXUS_FB_H * 4u);
+    if (!session->ram || !session->workspace || !frame) goto done;
+    memcpy(session->ram, ram, ram_size);
+    memcpy(session->camera_parent, camera_parent, sizeof(session->camera_parent));
+    memcpy(session->scene_parent, scene_parent, sizeof(session->scene_parent));
+    session->menu = *menu;
+    if (menu->raster) {
+        session->menu_raster = *menu->raster;
+        /* The menu's source sprites do not read Gouraud tables. */
+        session->menu_raster.vram_le = session->raster.vram_le;
+        session->menu_raster.vram_size = session->raster.vram_size;
+        session->menu.raster = &session->menu_raster;
+    }
+    session->menu.publication = NULL;
+    if (!title_session_copy_scene(session, scene, &owned_scene,
+            session->ram, ram_size, dm, dm_size)) goto done;
+    session->host.scene = &owned_scene;
+    session->host.workspace = nexus_v1_gameplay_workspace_render(session->workspace);
+    session->host.workspace->clear_projection_per_node = 0;
+    session->host.workspace->clear_projection_per_frame = 1;
+    session->host.dm = dm;
+    session->host.dm_size = dm_size;
+    session->host.camera_parent = session->camera_parent;
+    session->host.scene_parent = session->scene_parent;
+    session->host.transforms = nexus_v1_gameplay_workspace_nodes(session->workspace,
+        &session->host.transform_capacity);
+    session->host.menu = &session->menu;
+    staged = *title;
+    if (!nexus_v1_title_host_bind_from_work_ram(&staged, &session->host,
+            &session->scene, session->ram, ram_size, verified) ||
+        !nexus_v1_title_host_pose_from_work_ram(&session->host)) goto done;
+    initial_host = session->host;
+    if (!nexus_v1_title_host_render_menu(&staged, state, frame,
+            (size_t)NEXUS_FB_W * NEXUS_FB_H * 4u)) goto done;
+    /* Validation must not consume the first source pose or publication. */
+    session->host = initial_host;
+    nexus_v1_title_session_clear(title);
+    title->owned_scene_session = session;
+    title->scene_binding = &session->host;
+    ok = 1;
+done:
+    free(frame);
+    if (!ok) title_session_destroy(session);
+    return ok;
+}
+
+int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
+    const uint8_t *ram, size_t ram_size, int verified,
+    const Nexus_V1_RetailTitleMenuState *state)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_V1_TitleSceneBinding *prepared = NULL;
+    Nexus_V1_TitleHostBinding host;
+    Nexus_TitleScreen staged;
+    uint8_t *copy = NULL, *frame = NULL, *old;
+    size_t frame_size = (size_t)NEXUS_FB_W * NEXUS_FB_H * 4u;
+    int ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !ram || ram_size != 0x100000u ||
+        !verified || !state) return 0;
+    prepared = malloc(sizeof(*prepared));
+    copy = malloc(ram_size);
+    frame = malloc(frame_size);
+    if (!prepared || !copy || !frame) goto done;
+    memcpy(copy, ram, ram_size);
+    host = session->host;
+    staged = *title;
+    if (!nexus_v1_title_host_bind_from_work_ram(&staged, &host, prepared,
+            copy, ram_size, verified) ||
+        prepared->state.palette_base != session->bank.palette_vram_base ||
+        prepared->state.shading.table_base != session->scene.state.shading.table_base ||
+        prepared->state.root_child != session->scene.state.root_child ||
+        !nexus_v1_title_host_pose_from_work_ram(&host)) goto done;
+    /* Render against a staged host so validation cannot advance the live pose. */
+    {
+        Nexus_V1_TitleHostBinding initial = host;
+        if (!nexus_v1_title_host_render_menu(&staged, state, frame, frame_size)) goto done;
+        host = initial;
+    }
+    old = session->ram;
+    session->ram = copy;
+    copy = NULL;
+    session->scene = *prepared;
+    host.scene = nexus_v1_title_scene_binding_apply(&session->scene);
+    host.verified_scene = &session->scene;
+    session->host = host;
+    session->menu_frame_valid = 0;
+    free(old);
+    ok = 1;
+done:
+    free(frame);
+    free(copy);
+    free(prepared);
+    return ok;
+}
+
+int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    Nexus_V1_TitleSceneState decoded;
+    Nexus_V1_GridTextureFlags flags = {{0}, 0, 0, 0};
+    Nexus_V1_TitleSceneRenderInput scene = {0};
+    Nexus_V1_SceneBankCandidateState candidates = {0};
+    Nexus_V1_SceneVdp1Bank bank;
+    Nexus_V1_SceneVdp1RasterState raster;
+    Nexus_V1_TitleSceneMenuInput menu = {0};
+    Nexus_V1_Level *level = NULL;
+    uint8_t *dgn_copy = NULL, *dm_copy = NULL, *little = NULL;
+    size_t offset, i;
+    const char *hash = nexus_v1_known_file_md5("LEV00.DGN");
+    int ok = 0;
+    if (!title || !dgn || dgn_size > INT_MAX || !hash ||
+        !nexus_v1_dgn_bytes_match_canonical_md5(dgn, (int)dgn_size, hash) ||
+        !nexus_v1_title_scene_state_decode(ram, ram_size, verified, dm, dm_size, &decoded) ||
+        !hardware || !hardware->vdp1_vram || hardware->vdp1_vram_size != 0x80000u ||
+        !title->retail_menu_source_bytes || !title->retail_menu_nbg0_bitmap ||
+        !title->retail_title_cg || !camera_parent || !scene_parent || !state ||
+        !nexus_v1_scene_grid_texture_flags(dgn, dgn_size, &flags) ||
+        flags.descriptor_count != decoded.descriptor_count ||
+        decoded.material_base > 0x7ffu ||
+        decoded.descriptor_count > 0x800u - decoded.material_base) return 0;
+    offset = 0x4be44u + (size_t)decoded.material_base * 10u;
+    if (offset > ram_size || (size_t)decoded.descriptor_count * 10u > ram_size - offset)
+        return 0;
+    level = calloc(1, sizeof(*level));
+    dgn_copy = malloc(dgn_size);
+    dm_copy = malloc(dm_size);
+    little = malloc(0x80000u);
+    if (!level || !dgn_copy || !dm_copy || !little) goto done;
+    memcpy(dgn_copy, dgn, dgn_size);
+    memcpy(dm_copy, dm, dm_size);
+    if (nexus_v1_level_load(level, dgn_copy, (int)dgn_size, 0)) goto done;
+    for (i = 0; i < 0x80000u; i += 2) {
+        little[i] = hardware->vdp1_vram[i + 1];
+        little[i + 1] = hardware->vdp1_vram[i];
+    }
+    bank = (Nexus_V1_SceneVdp1Bank){ram + offset, decoded.descriptor_count,
+        decoded.material_base, decoded.palette_base, hardware->vdp1_vram, 0x80000u};
+    candidates.bank = (Nexus_V1_SceneBankView){ram + offset, decoded.descriptor_count,
+        decoded.material_base, hardware->context_pmod, decoded.palette_base / 8u,
+        hardware->context_mode};
+    candidates.node_override = hardware->node_override;
+    candidates.flat_enabled = hardware->flat_enabled;
+    raster = hardware->raster;
+    raster.vram_le = little;
+    raster.vram_size = 0x80000;
+    scene.level = level;
+    scene.dgn = dgn_copy;
+    scene.dgn_size = (int)dgn_size;
+    scene.source_hash_verified = 1;
+    scene.grid_flags = flags.flags;
+    scene.candidates = &candidates;
+    scene.bank = &bank;
+    scene.raster = &raster;
+    scene.packet = &hardware->packet;
+    scene.display = &hardware->display;
+    scene.backfaces_enabled = hardware->backfaces_enabled;
+    scene.depth_mode = hardware->depth_mode;
+    scene.descending_buckets = hardware->descending_buckets;
+    menu.raster = &hardware->menu_raster;
+    menu.title_bin = title->retail_menu_source_bytes;
+    menu.title_size = title->retail_menu_source_size;
+    menu.title_cg = title->retail_title_cg;
+    menu.title_cg_size = title->retail_title_cg_size;
+    menu.back_table_dm = dm_copy;
+    menu.back_table_dm_size = dm_size;
+    menu.source_nbg0 = menu.source_menu_palettes = menu.source_display_only = 1;
+    if (!nexus_v1_title_session_install(title, &scene, ram, ram_size, verified,
+            dm_copy, dm_size, camera_parent, scene_parent, &menu, state, capacity)) goto done;
+    title->owned_scene_session->owned_level = level;
+    title->owned_scene_session->owned_dgn = dgn_copy;
+    title->owned_scene_session->owned_dm = dm_copy;
+    level = NULL;
+    dgn_copy = dm_copy = NULL;
+    ok = 1;
+done:
+    free(little);
+    free(level);
+    free(dgn_copy);
+    free(dm_copy);
+    return ok;
+}
+
+int nexus_v1_title_session_install_from_engine(Nexus_TitleScreen *title,
+    Nexus_V1_Engine *engine, const uint8_t *ram, size_t ram_size, int verified,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    const uint8_t *dm;
+    uint8_t *dgn;
+    size_t dm_size;
+    int dgn_size = 0, ok;
+    if (!title || !engine || !verified || !ram || ram_size != 0x100000u ||
+        !hardware || !camera_parent || !scene_parent || !state) return 0;
+    dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+    if (!dm) return 0;
+    dgn = nexus_v1_read_file(engine, "LEV00.DGN", &dgn_size);
+    if (!dgn || dgn_size <= 0) { free(dgn); return 0; }
+    ok = nexus_v1_title_session_install_from_source(title, dgn, (size_t)dgn_size,
+        dm, dm_size, ram, ram_size, verified, hardware, camera_parent, scene_parent,
+        state, capacity);
+    free(dgn);
+    return ok;
+}

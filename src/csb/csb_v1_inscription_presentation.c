@@ -1947,6 +1947,15 @@ int csb_v1_fmtowns_media720_floorpit_layout_origin(
     const uint8_t *layout, size_t layout_size, int graphic_index,
     int zone_index, int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
+    /* F31 DUNVIEW.C:6423-6427,6555-6563 draws the D3L/R wall
+     * panels through F0104/F0105 at C705/C706. The native viewport
+     * callback shares this layout resolver with floor/pit material. */
+    if ((graphic_index == 106 && zone_index == 705) ||
+        (graphic_index == 105 && zone_index == 706)) {
+        return csb_v1_media720_f0635_object_origin(
+            layout, layout_size, zone_index, bitmap_width, bitmap_height,
+            0, 0, out_x, out_y);
+    }
     int tuple_valid =
         (graphic_index == 64 && (zone_index == 864 || zone_index == 866)) ||
         (graphic_index == 65 && zone_index == 865) ||

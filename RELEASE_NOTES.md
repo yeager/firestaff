@@ -1,11 +1,40 @@
 # Unreleased development notes
 
+- Correct CSB F31 D0C frame layering and Amiga armour descriptions.
+- Add CSB Atari source-clock tests across display refresh rates.
+
+- Correct CSB F31 ceiling order and Atari animation blit bounds.
+
+- Select the native A33/A35 CSB replacement-palette table.
+
+- Correct D1 side-wall ornament bitmap selection in the shared viewport.
+
+- Restore CSB F31 D3L/R native wall positions and strengthen viewport/entrance CI coverage.
+
+- Correct wall-ornament coordinate and alcove selection for CSB faces.
+
+- Correct the CSB FM Towns D2 door-ornament palette.
+
+- Preserve the DM1 FM Towns HUD when both bar values are zero.
+
+- Clear the full CSB FM Towns caster-panel zone when closed.
+
+- Use native FM Towns ceiling-pit dimensions and anchors.
+- Match SKProject HUD number padding and report missing coin tables.
+
+- Preserve CSB F31J message pixels until the explicit game-loop expiry step.
+
 - Preserve the CSB message expiration sentinel at time wraparound.
 - Reject unknown DM2 HUD source addresses and check the DOS HUD command family against original media.
 
 - Correct CSB Amiga message staging and add an optional original-font check.
 - Align the DM1 D2L and DM2 cryocell compatibility contracts with their references.
 
+- Verify DM2 DOS New Game food pickup and consumption with an original visible floor item at a test-selected pose.
+- Mark DM2 DOS hero status for redraw after eating food or drinking charged water.
+- Request the source DM2 DOS consumption sound after successful food and charged-water mouth actions.
+- Pass the source DM2 push/pull failed-lift delay, priority and volume to the sound queue.
+- Correct DM2 wall and thrown-item sound queue argument order.
 - Let the DM2 DOS inventory mouth drink charged water, retaining the item until its charges run out.
 - Correct CSB Atari message output and expiry timing against ReDMCSB.
 - Restore the inventory viewport in the DM2 wake-up handler.

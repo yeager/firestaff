@@ -287,7 +287,7 @@ int main(void)
      * G0190 belongs to the derived cache, not this native bitmap lookup. */
     {
         static const int expectedOffsets[13] = {
-            0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1
+            0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1
         };
         int view;
         for (view = 0; view < 13; ++view) {
@@ -307,6 +307,16 @@ int main(void)
             snprintf(name, sizeof(name), "plan.source.view%d.derived", view);
             expect_int(name, plan.usesDerivedBitmap, view <= 9);
         }
+        /* F0107 increments the native bitmap for both D1 side walls.
+         * D1R additionally flips it horizontally. */
+        expect_int("plan.d1l_right.native",
+                   dm1_v1_wall_ornament_render_plan_pc34(1, 10, 0, &plan), 1);
+        expect_int("plan.d1l_right.front_bitmap", plan.graphicIndex, 262);
+        expect_int("plan.d1l_right.unflipped", plan.flipHorizontal, 0);
+        expect_int("plan.d1r_left.native",
+                   dm1_v1_wall_ornament_render_plan_pc34(1, 11, 0, &plan), 1);
+        expect_int("plan.d1r_left.front_bitmap", plan.graphicIndex, 262);
+        expect_int("plan.d1r_left.flipped", plan.flipHorizontal, 1);
     }
 
     /* The geometry-free PC admission includes native coordinate set 8,
@@ -319,7 +329,7 @@ int main(void)
         expect_int("native.bad_view", dm1_v1_wall_ornament_native_material_pc34(0, 15, &native), 0);
         for (global = 0; global < 60; ++global) {
             for (view = 0; view < 15; ++view) {
-                static const int front[15] = {0,0,1,1,1,0,0,1,1,1,0,0,1,0,0};
+                static const int front[15] = {0,0,1,1,1,0,0,1,1,1,1,1,1,0,0};
                 int scale = view >= 13 || view <= 4 ? 14 : (view <= 9 ? 21 : 32);
                 expect_int("native.all.ok", dm1_v1_wall_ornament_native_material_pc34(global, view, &native), 1);
                 expect_int("native.all.graphic", native.plan.graphicIndex, 259 + global * 2 + front[view]);

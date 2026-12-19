@@ -9313,3 +9313,12 @@ The PC34 D2L rectangle helper now rejects the flipped variant, matching
 ReDMCSB DUNVIEW.C F0111's D2L/D2R orientation. Focused tests cover both
 profile and automatic selection. This helper has no production caller, so
 the change does not establish live viewport parity.
+
+## FM Towns ceiling pits, 2026-12-19
+
+The F20 renderer uses native bitmap sizes and C862–C870 anchors from
+ReDMCSB COORD.C and DUNVIEW.C. Original GRAPHICS.DAT dimensions and focused
+crop tests cover the changed geometry. The renderer compiles on trv2.
+
+F20 HUD bars now leave the framebuffer unchanged for the 0/0 case, as in
+CHAMDRAW.C F0287. A focused sanitizer test covers the empty values.

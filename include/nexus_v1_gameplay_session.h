@@ -43,6 +43,24 @@ typedef struct {
     Nexus_V1_GameplayWorkspaceCapacity capacity;
 } Nexus_V1_GameplaySessionSeed;
 
+/* Hardware and projection settings for the same verified level snapshot.
+ * Texture descriptors, remapping and projection globals are derived during
+ * installation. The remaining fields describe independently verified state. */
+typedef struct {
+    const Nexus_V1_Vdp2SceneInput *display;
+    const Nexus_V1_SceneVdp1RasterState *raster;
+    const Nexus_V1_SceneVdp1PacketState *packet;
+    const Nexus_V1_HudSceneInput *hud;
+    const int32_t *camera_parent, *scene_parent;
+    uint32_t radius, depth_mode;
+    int32_t vertical_offset, height_offset;
+    int16_t vertical_step;
+    int backfaces_enabled, descending_buckets;
+    /* Rebuild textures from the retail DGN using the verified pool layout.
+     * Zero restores the captured descriptor bank. */
+    int reallocate_texture_bank;
+} Nexus_V1_GameplayCaptureProfile;
+
 /* Install a source-bound scene on the engine viewport. The scene template
  * must reference the engine's authenticated current level. Failure preserves
  * the previous session and viewport binding. The first frame is rendered before
@@ -60,6 +78,44 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
     const Nexus_V1_GameplaySessionSeed *seed,
     const uint8_t *work_ram_high, size_t size);
+
+/* Construct the scene binding from the active authenticated level and a
+ * verified capture profile. The profile's borrowed spans need only remain
+ * valid during this call, except optional HUD scanline arrays and UI assets
+ * as described by the ordinary installation API. */
+int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);
+/* Rebuild the texture bank in a reset pool derived from verified work RAM.
+ * Allocation addresses can differ from the capture. The supplied VRAM
+ * provides reserved display and shading data. Failure preserves the session. */
+int nexus_v1_gameplay_session_install_reallocated_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);
+
+/* Refresh renderer globals and material remapping from a verified snapshot of
+ * the same active level. The level bank and display resources must remain
+ * unchanged. Shadow-controlled VDP2 registers are updated from work RAM.
+ * The live player pose continues to come from the game state.
+ * Failure preserves the installed session. A successful update invalidates
+ * the previous frame until the viewport renders again. */
+int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
+    const uint8_t *work_ram_high, size_t size, int scene_verified);
+/* Refresh the VDP2 memory and registers along with the renderer globals.
+ * The caller verifies that the display and RAM describe the same frame and
+ * that its VDP2 memory contains the current HUD panels and palette.
+ * The session retains its VDP1 base surface and copies the VDP2 data. */
+int nexus_v1_gameplay_session_update_from_capture(Nexus_V1_Engine *engine,
+    const uint8_t *work_ram_high, size_t size, int scene_verified,
+    const Nexus_V1_Vdp2SceneInput *display);
+/* Update a captured frame with same-frame line-start VDP2 registers. The
+ * snapshots are validated and copied into the session. A NULL line pointer
+ * with zero stride, count and verification explicitly selects static display
+ * state. Ordinary updates reject sessions with active line snapshots. */
+int nexus_v1_gameplay_session_update_from_capture_scanlines(Nexus_V1_Engine *engine,
+    const uint8_t *work_ram_high, size_t size, int scene_verified,
+    const Nexus_V1_Vdp2SceneInput *display, const uint8_t *line_registers,
+    size_t stride, size_t count, int lines_verified);
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine);
 
 #endif

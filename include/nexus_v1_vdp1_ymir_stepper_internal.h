@@ -14,6 +14,12 @@ int nexus_v1_vdp1_ymir_rasterize_source_words_distorted(
     const Nexus_V1_Vdp1YmirCaptureInput *input,
     Nexus_V1_Vdp1YmirCaptureReceipt *receipt,
     unsigned int color_mode);
+/* Only for an unpublished queue scratch surface. Failure may modify it. */
+int nexus_v1_vdp1_ymir_rasterize_source_words_scratch(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *input,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt,
+    unsigned int color_mode);
 /* Capture-only replay preserving VDP1 words. The caller authenticates the
  * command and texture spans from the same capture. No source ownership is
  * implied and the receipt remains capture-only. */

@@ -59,6 +59,29 @@ Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_poo
     return resources;
 }
 
+Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_work_ram(
+    const uint8_t *vram, size_t size, const uint8_t *ram, size_t ram_size,
+    int verified)
+{
+    const uint32_t base = UINT32_C(0x25c00000);
+    Nexus_V1_ScenePoolLayout layout;
+    Nexus_V1_SceneTextureResources *resources;
+    uint32_t palette;
+    if (!vram || size != VRAM_BYTES ||
+        !nexus_v1_scene_pool_layout_from_work_ram(ram, ram_size, verified, &layout))
+        return NULL;
+    palette = layout.pointers[3] + (uint32_t)layout.words[3] * 32u;
+    if (palette < base || palette - base >= VRAM_BYTES) return NULL;
+    resources = nexus_v1_scene_texture_resources_create(vram, size, 0, palette - base);
+    if (!resources) return NULL;
+    if (!nexus_v1_scene_pool_initialize_from_work_ram(ram, ram_size, verified,
+            resources->state->bus, sizeof(resources->state->bus), &resources->state->head)) {
+        nexus_v1_scene_texture_resources_destroy(resources);
+        return NULL;
+    }
+    return resources;
+}
+
 void nexus_v1_scene_texture_resources_destroy(Nexus_V1_SceneTextureResources *r)
 {
     if (!r) return;

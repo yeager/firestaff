@@ -39,6 +39,11 @@ when the continuous pose is bound and no input or world transition is pending.
 It is disabled once a retail action owner is enabled, until the associated
 world state can be saved as well. Loading uses the Nexus launcher admission
 path. Existing numbered slots and original Saturn BKR files are untouched.
+The retail title's Continue action can also resume this host quicksave when
+its FNXS header is valid. The launcher checks the complete save and continuous
+pose before resuming. The original Saturn card selection panel and BKR
+loading remain unimplemented, and Continue currently opens the single host
+quicksave directly.
 `nexus_v1_save_movement_session_to_path` validates the matching game and
 mechanics poses and rejects pending input, teleports and level changes before
 writing the snapshot.

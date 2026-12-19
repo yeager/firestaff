@@ -36,4 +36,13 @@ int nexus_v1_stabg_nbg2_upload(const Nexus_V1_StabgNbg2Panels *panels,
     uint8_t *vram, size_t vram_size, uint8_t *cram, size_t cram_size,
     uint32_t name_page_base, unsigned first_column, unsigned first_row);
 
+/* Identify the captured panels at the retail HUD positions. The caller
+ * verifies the NBG2 8x8, two-word, unscrolled profile and page ownership.
+ * Every pixel and used palette entry must match STABG. Empty slots must be
+ * transparent. A completely empty page reports count zero and leader -1.
+ * Outputs remain unchanged on failure. */
+int nexus_v1_stabg_nbg2_detect_panels(const Nexus_UI_Manager *manager,
+    const uint8_t *vram, size_t vram_size, const uint8_t *cram, size_t cram_size,
+    uint32_t name_page_base, size_t *count, int *leader);
+
 #endif

@@ -35,6 +35,41 @@ int nexus_v1_title_present_rgba(
         (mode == NEXUS_V1_TITLE_PRESENTATION_MENU &&
          (!menu || !menu->source_display_only || !menu->publication)) ||
         (mode != NEXUS_V1_TITLE_PRESENTATION_MENU && menu)) return 0;
+    /* A source-only session reconstructs the title layers for the prompt
+     * just as the menu renderer reconstructs them for the menu. */
+    if (mode == NEXUS_V1_TITLE_PRESENTATION_PROMPT && scene && scene->display &&
+        !scene->display->vram) {
+        Nexus_V1_TitleSceneRenderInput bound = *scene;
+        Nexus_V1_Vdp2SceneInput display = *scene->display;
+        uint8_t registers[0x120] = {0};
+        uint8_t *memory = calloc(1, 0x81000U);
+        Nexus_V1_SceneVdp1WordSurface *blank = calloc(1, sizeof(*blank));
+        if (!memory || !blank || !title || !scene->work_ram_scene_verified ||
+            !nexus_v1_title_cg_upload(title->retail_title_cg,
+                title->retail_title_cg_size, memory, 0x80000U) ||
+            !nexus_v1_title_nbg0_build_bitmap(title->retail_menu_source_bytes,
+                title->retail_menu_source_size, memory, 0x80000U) ||
+            !nexus_v1_title_nbg0_build_palette(title->retail_menu_source_bytes,
+                title->retail_menu_source_size, memory + 0x80000U, 0x1000U) ||
+            !nexus_v1_title_build_back_table(dm, dm_size, memory, 0x80000U)) {
+            free(blank);
+            free(memory);
+            return 0;
+        }
+        memset(blank->command_owner, 0xff, sizeof(blank->command_owner));
+        display.display = blank;
+        display.vram = memory; display.vram_size = 0x80000U;
+        display.cram = memory + 0x80000U; display.cram_size = 0x1000U;
+        display.registers = registers; display.registers_size = sizeof(registers);
+        bound.display = &display;
+        ok = nexus_v1_title_present_rgba(mode, title, &bound, workspace,
+            previous_camera, position, angles, height_offset, vertical_step,
+            dm, dm_size, camera_parent, scene_parent, transforms, transform_capacity,
+            camera, window, NULL, rgba, capacity);
+        free(blank);
+        free(memory);
+        return ok;
+    }
     frame = malloc(sizeof(*frame));
     staged = malloc(bytes);
     if (!frame || !staged) goto done;

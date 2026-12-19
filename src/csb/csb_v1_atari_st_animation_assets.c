@@ -170,41 +170,33 @@ static int csb_v1_atari_st_animation_slot_copy_image(
 static int csb_v1_atari_st_animation_blit_transparent(
     const csb_v1_atari_st_animation_slot *source,
     csb_v1_atari_st_animation_slot *destination,
-    const csb_v1_atari_st_animation_slot *source_box, int32_t x, int32_t y)
+    const csb_v1_atari_st_animation_slot *destination_box,
+    int32_t source_x, int32_t source_y)
 {
-    int32_t source_top;
-    int32_t source_bottom;
-    int32_t source_left;
-    int32_t source_right;
     int32_t row;
 
-    if (!source || !destination || !source_box || !source->pixels ||
+    if (!source || !destination || !destination_box || !source->pixels ||
         !destination->pixels ||
         source->width == 0u || source->height == 0u || destination->width == 0u ||
         destination->height == 0u) return 0;
-    source_left = source_box->box_left;
-    source_right = source_box->box_right;
-    source_top = source_box->box_top;
-    source_bottom = source_box->box_bottom;
-    if (source_left < 0) source_left = 0;
-    if (source_top < 0) source_top = 0;
-    if (source_right >= source->width) source_right = source->width - 1;
-    if (source_bottom >= source->height) source_bottom = source->height - 1;
-    if (source_left > source_right || source_top > source_bottom) return 1;
-    for (row = source_top; row <= source_bottom; ++row) {
+    /* ReDMCSB ANIM.C F1798 case 6 passes the destination box from
+     * parameter 4 and the source origin from parameter 3 to BLIT.C F0132. */
+    for (row = destination_box->box_top; row <= destination_box->box_bottom; ++row) {
         int32_t column;
-        const int32_t dst_y = y + (row - source_top);
-        if (dst_y < 0) continue;
-        if (dst_y >= destination->height) break;
-        for (column = source_left; column <= source_right; ++column) {
-            const int32_t dst_x = x + (column - source_left);
-            const uint8_t pixel = source->pixels[(size_t)row * source->width +
-                                                 column];
-            if (dst_x >= 0 && dst_x < destination->width &&
-                (destination->transparent_color < 0 ||
-                 pixel != (uint8_t)destination->transparent_color)) {
-                destination->pixels[(size_t)dst_y * destination->width +
-                                    dst_x] = pixel;
+        const int32_t src_y = source_y + row - destination_box->box_top;
+        if (row < 0 || src_y < 0) continue;
+        if (row >= destination->height || src_y >= source->height) break;
+        for (column = destination_box->box_left;
+             column <= destination_box->box_right; ++column) {
+            const int32_t src_x = source_x + column - destination_box->box_left;
+            uint8_t pixel;
+            if (column < 0 || src_x < 0) continue;
+            if (column >= destination->width || src_x >= source->width) break;
+            pixel = source->pixels[(size_t)src_y * source->width + src_x];
+            if (destination->transparent_color < 0 ||
+                pixel != (uint8_t)destination->transparent_color) {
+                destination->pixels[(size_t)row * destination->width +
+                                    column] = pixel;
             }
         }
     }
@@ -682,17 +674,14 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
                 active_screen_slot = 0u;
             break;
         case 6u:
-            /* F0132_VIDEO_Blit takes the source rectangle from p2 and the
-             * destination origin from p3.  The original script sometimes
-             * supplies a full-screen box for a smaller source; clipping is
-             * therefore part of the source operation, not a replacement
-             * heuristic. */
+            /* F1798 case 6 passes the p3 destination box and p2 source
+             * origin to F0132. */
             if (p[0] >= 256u || p[1] >= 256u || p[2] >= 256u || p[3] >= 256u ||
                 !csb_v1_atari_st_animation_slot_decode_img1(loader,
                     &slots[p[0]]) || !slots[p[1]].pixels ||
                 !csb_v1_atari_st_animation_blit_transparent(&slots[p[0]],
-                    &slots[p[1]], &slots[p[2]], slots[p[3]].box_left,
-                    slots[p[3]].box_top)) goto done;
+                    &slots[p[1]], &slots[p[3]], slots[p[2]].box_left,
+                    slots[p[2]].box_top)) goto done;
             /* ReDMCSB ANIM.C F0466 synchronizes each bitmap copy to VBlank. */
             vbl_count++;
             break;

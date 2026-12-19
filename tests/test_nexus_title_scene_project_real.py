@@ -18,6 +18,17 @@ def main():
     if not all((bundle, lev00, dm, vram)) or len(sys.argv) != 2:
         print("Nexus title scene evidence not configured")
         return 77
+    # The complete retail directory and this capture also supply the title
+    # resources. Exercise the published source composition when available.
+    retail = os.environ.get("FIRESTAFF_NEXUS_RETAIL_DIRECTORY")
+    if retail:
+        title_bin = Path(retail) / "TITLE.BIN"
+        title_cg = Path(retail) / "TITLE.CG"
+        display_vram = Path(bundle) / "vdp1-vram.bin"
+        if all(path.is_file() for path in (title_bin, title_cg, display_vram)):
+            os.environ.setdefault("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN", str(title_bin))
+            os.environ.setdefault("FIRESTAFF_NEXUS_JAPANESE_TITLE_CG", str(title_cg))
+            os.environ.setdefault("FIRESTAFF_NEXUS_YMIR_TITLE_DISPLAY_VRAM", str(display_vram))
     paths = (Path(bundle) / "wram-hi.bin", Path(lev00), Path(dm), Path(vram))
     hashes = (
         "f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39",
@@ -40,6 +51,38 @@ def main():
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected SHA-256: {path}")
     low_ram = os.environ.get("FIRESTAFF_NEXUS_TITLE_LOW_RAM")
+    display_capture = os.environ.get("FIRESTAFF_NEXUS_SCENE_DISPLAY_CAPTURE_DIR")
+    if display_capture:
+        display_hashes = {
+            "wram-hi.bin": "8028c4bda7b150ee75212c7c11965029df1a89c411f498f7a354dfded748c44f",
+            "vdp2-vram.bin": "b5f11a21e340e86bc62876994690c76b5c017ffe95e189b8a0cbebd3b5d334ea",
+            "vdp2-cram.bin": "e7185cd727ece6c38ba3e711b76c180e45b52e1ab5cde2258ab95ce0bd9f42e8",
+            "vdp2-registers.bin": "e853e43bfc7d73d3425c56bf9c5258217c6db63d12859d4cbf587662be0799cd",
+        }
+        for name, expected in display_hashes.items():
+            path = Path(display_capture) / name
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Unexpected scene display SHA-256: {path}")
+    next_scene_ram = os.environ.get("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM")
+    if next_scene_ram and hashlib.sha256(Path(next_scene_ram).read_bytes()).hexdigest() != (
+        "56da81bd326ccf9483a71e8517b2d6ca76a3e7de0079f8a622f6b4893571d535"
+    ):
+        raise ValueError(f"Unexpected moved scene RAM SHA-256: {next_scene_ram}")
+    if next_scene_ram:
+        display_hashes = {
+            "vdp2-vram.bin": "4f80838441586898fc109bcd997adf5202b597cf3542d358e075d40478c51ce7",
+            "vdp2-cram.bin": "3af75bcaa5ef07abadb7f2365df929f71dcfe58cd43c66cb036ad84ef2b48517",
+            "vdp2-registers.bin": "e853e43bfc7d73d3425c56bf9c5258217c6db63d12859d4cbf587662be0799cd",
+        }
+        for name, expected in display_hashes.items():
+            path = Path(next_scene_ram).parent / name
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Unexpected moved scene display SHA-256: {path}")
+    next_ram = os.environ.get("FIRESTAFF_NEXUS_TITLE_NEXT_WORK_RAM")
+    if next_ram and hashlib.sha256(Path(next_ram).read_bytes()).hexdigest() != (
+        "16456fb8c017a6005dfd46eb7604983ddc08f9cf9d08218a5c761e8e09d7ae38"
+    ):
+        raise ValueError(f"Unexpected next title RAM SHA-256: {next_ram}")
     if low_ram and hashlib.sha256(Path(low_ram).read_bytes()).hexdigest() != (
         "61611ac742487770b045559425895b93b01f15632821c7d3cd448ac12bf14dad"
     ):
@@ -49,6 +92,11 @@ def main():
         "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3"
     ):
         raise ValueError(f"Unexpected TITLE.BIN SHA-256: {title}")
+    title_cg = os.environ.get("FIRESTAFF_NEXUS_JAPANESE_TITLE_CG")
+    if title_cg and hashlib.sha256(Path(title_cg).read_bytes()).hexdigest() != (
+        "fda4da4ca1f344c93a4ae8455dcd7d92bcae0510784e5e4fa40e2ffc9e4fb580"
+    ):
+        raise ValueError(f"Unexpected TITLE.CG SHA-256: {title_cg}")
     display_vram = os.environ.get("FIRESTAFF_NEXUS_YMIR_TITLE_DISPLAY_VRAM")
     if display_vram and hashlib.sha256(Path(display_vram).read_bytes()).hexdigest() != (
         "ab689a754073922e123ad1ae49e128423be6cfe9d55c4278d97c07df9620c61c"
@@ -143,6 +191,11 @@ def main():
         env = dict(os.environ, FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV=queue)
         if turn_capture:
             env["FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR"] = turn_capture
+        if trace and bundle:
+            from test_nexus_vdp1_raster_state import read_prefix
+            prefix = Path(directory) / "title-raster-prefix.bin"
+            prefix.write_bytes(read_prefix(bundle, trace))
+            env["FIRESTAFF_NEXUS_TITLE_RASTER_PREFIX"] = str(prefix)
         game_queue = str(Path(directory) / "new-game-queue.csv")
         if new_game:
             packets = []
@@ -169,6 +222,7 @@ def main():
         if trace:
             result = subprocess.run([sys.executable, "-B", str(comparison), queue, trace,
                                      "--frame", "8037", "--require-matches", "132",
+                                     "--require-ordered", "132", "--require-bucket-order",
                                      "--require-shading", "132", "--require-packet", "132"],
                                     check=False)
             if result.returncode:

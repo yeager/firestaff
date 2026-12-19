@@ -70,7 +70,12 @@ static int dm2_money_box_survey_impl(
     }
     if (!input->coin_order || !input->coin_counts || !input->coin_values ||
         !input->money_item_ids) {
-        if (out_receipt) out_receipt->blocked = 1;
+        if (out_receipt) {
+            out_receipt->blocked = 1;
+            out_receipt->moneybox.blocked_missing_coin_tables =
+                !input->coin_order || !input->coin_counts ||
+                !input->money_item_ids;
+        }
         return 0;
     }
     {

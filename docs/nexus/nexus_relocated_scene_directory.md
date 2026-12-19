@@ -396,10 +396,25 @@ markers 1 and 0 for the far and near rejection branches respectively, as
 observed at `0608ed3c..0608ed50`. The current source queue contains 132
 commands and matches all 132 captured texture, corner and Gouraud values.
 
-Ascending bucket traversal with insertion order within buckets gives 124
-ordered matches by longest common subsequence. This measurement supports
-the ascending order for this capture.
-They do not establish complete scene admission or pixel parity.
+The SH-2 divides each mesh's face count by two using integer division.
+Within each ascending depth bucket, first-pass faces precede second-pass
+faces across nodes. The resulting queue matches all 132 captured packets
+in order, with no bucket inversions. This does not establish complete scene
+admission or pixel parity.
+
+The staging evidence can be checked with
+`scripts/verify_nexus_ymir_scene_submission_order.py` using the extracted
+SH-2 read and write bundles, register snapshots, write trace, WRAM and
+the exported queue. The external archive
+`ymir-scene-submission-order-20261219.tar.gz` has SHA-256
+`cd93b287ba35e271a58f3fc2381ce55cc662feb06a82b363c07109f97dadc035`.
+The 160 staging snapshots include 28 incomplete submissions. The 132
+completed submissions match the source, with zero bucket differences.
+
+The ordered scene renderer draws textured commands directly into its
+unpublished scratch surface. It publishes only after the entire queue
+succeeds. Single-command entry points retain their atomic surface update.
+This avoids copying the full VDP1 surface twice for each textured command.
 
 Set `FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV` to an external scratch path to
 export the test queue. Run `scripts/compare_nexus_scene_queue_trace.py QUEUE
@@ -418,12 +433,13 @@ title VDP2 composition. The caller supplies scene ownership and render state.
 The test compares the resulting frame with the independently assembled host
 path and rejects reuse of a populated queue.
 
-The baseline clears the partial projection workspace for each node. A second
-pass retains partial writes across nodes, starting with a cleared frame
-workspace. The retained pass substantially reduces excess commands. Live
-workspace initialization, remaining command differences and display parity
-still require verification. This pipeline is not yet connected to Firestaff
-presentation.
+The baseline clears the partial projection workspace for each node. The
+retained pass clears camera and screen storage once at the frame boundary
+and retains partial writes across nodes. Set `clear_projection_per_frame`
+for this behavior and leave `clear_projection_per_node` disabled. The two
+settings are mutually exclusive. The frame-8037 test starts with dirty storage
+and verifies the retained queue and the complete published title. Live
+initialization and ownership of the scene state still require integration.
 
 `nexus_v1_live_title_scene_render` selects the supported source graph and
 camera from the supplied entity pose before rendering. The real-data test
@@ -442,12 +458,24 @@ caller-bound depth bias and table base. The title test uses the bias at
 Its light vector is read from the captured context at `060968c0`.
 
 For frame 8037, all 132 captured textured commands match the source texture,
-corners and Gouraud table address. The retained queue has 132 commands and 124 ordered
+corners and Gouraud table address. The retained queue has 132 commands and 132 ordered
 matches. The VDP1 comparison reports 69,019 equal nonzero words out of 70,970
 pixels occupied in both buffers, with 710 additional captured pixels and no
 source-only pixels. Differences in raster coverage and ordering remain. The source lighting table
 allocation and live VRAM initialization still need to be bound to the
 runtime. This test uses authenticated captured VRAM for table contents.
+
+The geometry-only comparison omits the menu sprites. With the Japanese
+`TITLE.BIN`, `TITLE.CG` and the frame-8037 display VRAM configured, the
+published source title path also checks all 71,680 VDP1 words and composed
+RGBA pixels. The five menu sprites account for 1,451 owned words. The test
+still uses the captured scene state and verifies the bound source resources.
+When the retail directory contains both title files and the capture contains
+VDP1 VRAM, the real-data test enables this check automatically. Explicit
+title and display environment paths take precedence.
+Set `FIRESTAFF_NEXUS_RETAINED_WORDS`, `FIRESTAFF_NEXUS_RETAINED_OWNERS` or
+`FIRESTAFF_NEXUS_REFERENCE_WORDS` to external scratch paths to export
+big-endian diagnostic word surfaces for the geometry-only comparison.
 
 Use `--require-shading 132` with the queue trace comparison to check the
 Gouraud addresses in addition to the geometry.
@@ -560,6 +588,22 @@ descriptors, initializes a free list for that span, and verifies that the native
 allocator reproduces every descriptor. This establishes placement within the
 observed span. The other free nodes and the original initialization sequence
 remain unverified.
+
+`nexus_v1_scene_pool_layout_from_work_ram` checks the initialized pool words
+and four pointer slots against the layout derived by the retail initializer.
+The pinned New Game snapshot gives a free-node reset location of
+`0x25c19f20`. Its live free-list head is a separate value and must not be
+replaced with that reset location when restoring a captured bank.
+`nexus_v1_scene_pool_initialize_from_work_ram` performs the explicit reset
+on caller-owned VRAM. It does not establish when the retail game performed
+the reset or reconstruct intervening allocations. The real-data regression
+checks the layout, rejection without mutation, and allocation and release
+after reset.
+`nexus_v1_scene_texture_resources_create_from_work_ram` checks the palette
+pointer as well and creates a private reset pool with the derived palette
+base. The retail regression loads the level's textures through this pool.
+This path begins a new allocation history and cannot restore the captured
+descriptor addresses without further evidence.
 
 With `FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR` pointing to the same dumps,
 `nexus_title_scene_project_real` also compares the native party-derived camera

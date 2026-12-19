@@ -1,4 +1,5 @@
 #include "nexus_v1_title.h"
+#include "nexus_v1_title_session.h"
 #include "nexus_v1_title_cg.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_res_corpus_receipt.h"
@@ -488,6 +489,7 @@ void nexus_title_free(Nexus_TitleScreen *title) {
     if (!title) {
         return;
     }
+    nexus_v1_title_session_clear(title);
     for (map = 0; map < NEXUS_V1_TITLE_MAP_COUNT; ++map) {
         free(title->decoded_map_pixels[map]);
         title->decoded_map_pixels[map] = NULL;
@@ -698,7 +700,7 @@ int nexus_render_boot_title_frame(const Nexus_TitleScreen *title,
                                   int boot_frame)
 {
     Nexus_V1_BootFrame boot;
-    if (!fb ||
+    if (!fb || !nexus_title_screen_surface_ready(title) ||
         !nexus_v1_boot_frame(boot_frame, NEXUS_FB_H, &boot) ||
         boot.phase != NEXUS_V1_BOOT_PHASE_TITLE) {
         return 0;

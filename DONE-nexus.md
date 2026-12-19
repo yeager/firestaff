@@ -1008,3 +1008,48 @@ accumulators. The hash-pinned Ymir gameplay frame-0 replay matches all
 71,680 RGB pixels. A diagnostic mid-frame scroll change and invalid row
 coverage are tested separately. Live state ownership and other layers'
 scanline changes remain open.
+
+2026-12-19: Configuration option clicks now use the same two-dimensional
+sprite bounds as the retail renderer. Tests cover each option's horizontal
+and vertical edges. Row selection outside the option sprites remains available.
+
+2026-12-19: Muting Nexus music now stops an active or paused host CD
+transport. Resume respects mute and preserves the paused state on callback
+failure. The runtime receipt test covers these transitions. Retail CDDA
+playback and stereo routing remain unverified.
+
+2026-12-19: Gameplay sessions can update VDP2 captures and owned scanline
+registers together. The real-data scene regression checks equivalent static
+output, rejected inconsistent lines and explicit return to static state.
+
+2026-12-19: The authentic LEV01/DM.BIN movement regression now compares
+forward, backward and both strafe commands at a fractional live heading
+against the source movement owner. The comparison preserves the special-square
+event boundary. The explicit retail-media test also passes across LEV01–LEV15.
+
+2026-12-19: The Nexus host CD transport now clears its playing flag when
+paused. The runtime receipt test covers repeated pause, failed and successful
+resume, and mute after resume. This does not establish retail CDDA playback.
+
+2026-12-19: Continuous movement exposes its last result and reports newly
+blocked special-square destinations in debug mode. The authentic LEV01
+regression checks the guard with a test-only square projection. Retail
+special-square event dispatch remains open.
+
+2026-12-19: The source-bound gameplay HUD inserts verified full stat-bar
+indices before NBG0 priority and color calculation. Real-data tests check
+palette binding, the captured bar interiors and gaps, and preservation of
+winning VDP1 pixels. Partial bars remain capture-gated.
+
+2026-12-19: The boot title renderer now rejects missing or incomplete
+source surfaces before clearing the framebuffer. The retail MAPD test checks
+unchanged output for rejected titles and successful rendering of real maps.
+
+2026-12-19: The M11 retail title integration test now exercises the pinned
+Ymir debug gameplay handoff through keyboard and mouse, checking source-scene
+readiness and camera movement after New Game. Live scene production remains
+open.
+
+2026-12-19: Removing a captured party slot now clears its verified NBG0
+stat group as well as its NBG2 panel. Retail HUD tests cover removal and
+reject unknown bitmap pixels. Partial stat rendering remains unverified.

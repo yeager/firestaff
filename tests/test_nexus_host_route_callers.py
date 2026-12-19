@@ -42,6 +42,7 @@ PRELUDE = r"""
 #define NEXUS_FB_H 3
 #define NEXUS_MAX_LEVELS 16
 #define NEXUS_MAX_PARTY 4
+#define NEXUS_MAX_CHAMPIONS 24
 #define M11_COLOR_BLACK 0
 #define NEXUS_V1_DGN_HOST_ROUTE_MISSING 0
 #define NEXUS_V1_DGN_HOST_ROUTE_READY_RENDERED_MESH 1
@@ -59,10 +60,12 @@ typedef struct {
     Nexus_V1_Champion champions[4];
 } Nexus_V1_ChampionPool;
 typedef struct { int gold_pieces; } TestMechanics;
+typedef struct { int unused; } TestUi;
 typedef struct {
     int level_loaded;
     struct { int party_dir, current_level; } game;
     TestMechanics *mechanics;
+    TestUi ui;
     Nexus_V1_ChampionPool champions;
 } Nexus_V1_Engine;
 typedef struct {
@@ -75,7 +78,21 @@ typedef struct {
 } TestNexusState;
 typedef struct { Nexus_V1_Engine *nexusEngine; TestNexusState nexusState; } M11_GameViewState;
 typedef struct { int unused; } NEXUS_V2_PhaseGateConfig;
-static int api_result, palette_calls;
+static int api_result, palette_calls, panel_calls;
+static int nexus_ui_stabg_party_panel_maps(size_t count, int leader, int *maps, size_t capacity) {
+    size_t i;
+    if (!count || count > capacity || leader < 0 || (size_t)leader >= count) return 0;
+    for (i = 0; i < count; ++i) maps[i] = (int)i + ((int)i == leader ? 1 : 5);
+    return 1;
+}
+static int nexus_ui_stabg_composite_slots_indexed(const TestUi *ui, const int *maps,
+    size_t count, unsigned char *frame, size_t capacity, size_t width, size_t height,
+    uint8_t palette[256][3]) {
+    (void)ui; (void)frame; (void)capacity; (void)width; (void)height; (void)palette;
+    assert(count == 2 && maps[0] == 5 && maps[1] == 2);
+    ++panel_calls;
+    return 1;
+}
 static void nexus_viewport_init(Nexus_Viewport *v) { memset(v, 0, sizeof(*v)); }
 static void nexus_viewport_render(Nexus_Viewport *v, const Nexus_V1_Engine *e) {
     (void)e; memset(v->fb.color_buffer, 7, sizeof(v->fb.color_buffer));
@@ -127,6 +144,12 @@ int main(void) {
     unsigned char frame[12];
     int i;
     engine.level_loaded = 1;
+    engine.champions.party_count = engine.champions.champion_count = 2;
+    engine.champions.party[0] = 0;
+    engine.champions.party[1] = 1;
+    engine.champions.leader_index = 1;
+    engine.champions.champions[0].alive = 1;
+    engine.champions.champions[1].alive = 1;
     state.nexusEngine = &engine;
     state.nexusState.startup_host_execute_dgn_draws = 1;
     state.nexusState.startup_copied_dgn_material_plan_complete = 1;
@@ -145,10 +168,11 @@ int main(void) {
              api_result == 0 ? NEXUS_V1_DGN_HOST_ROUTE_BLOCKED_RASTER :
                                NEXUS_V1_DGN_HOST_ROUTE_READY_RENDERED_MESH));
         memset(frame, 0x55, sizeof(frame));
-        palette_calls = 0;
+        palette_calls = panel_calls = 0;
         assert(m11_draw_nexus_dgn_host_plan(&state, frame, 4, 3) == (api_result == 1));
         for (i = 0; i < 12; ++i) assert(frame[i] == (api_result == 1 ? 7 : 0x55));
         assert(palette_calls == (api_result == 1));
+        assert(panel_calls == (api_result == 1));
     }
     return 0;
 }

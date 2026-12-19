@@ -353,6 +353,7 @@ const char *nexus_v1_dungeon_start_status_name(
     case NEXUS_V1_DUNGEON_START_BLOCKED_COORDINATE: return "blocked-coordinate";
     case NEXUS_V1_DUNGEON_START_BLOCKED_CELL: return "blocked-cell";
     case NEXUS_V1_DUNGEON_START_BLOCKED_DIRECTION: return "blocked-direction";
+    case NEXUS_V1_DUNGEON_START_BLOCKED_SCENE: return "blocked-scene";
     default: return "unknown";
     }
 }

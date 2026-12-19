@@ -24,7 +24,8 @@ int main(void)
         camera, screen, masks, 2, &flags, 1));
     assert(masks[0] == 31 && masks[1] == 4);
     assert(camera[0].x == 65536 && camera[0].z == -65536);
-    assert(camera[1].x == 6 && camera[1].y == 5 && camera[1].z == -10000000);
+    /* The far branch writes the marker and leaves X/Y untouched. */
+    assert(camera[1].x == 6 && camera[1].y == 5 && camera[1].z == 1);
     assert(screen[0][0] == (uint16_t)-256 && screen[1][0] == 13 && screen[1][1] == 14);
     face.vertex_indexes[3] = 2;
     masks[0] = 99;

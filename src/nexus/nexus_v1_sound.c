@@ -1244,17 +1244,21 @@ int nexus_sound_cd_stop(Nexus_SoundEngine *eng) {
 int nexus_sound_cd_pause(Nexus_SoundEngine *eng) {
     if (!eng) return -1;
     if (eng->cd_playing) {
+        eng->cd_playing = 0;
         eng->cd_paused = 1;
         if (eng->cd_stop_callback)
-        eng->cd_stop_callback(eng->cd_callback_userdata);
+            eng->cd_stop_callback(eng->cd_callback_userdata);
     }
     return 0;
 }
 
 int nexus_sound_cd_resume(Nexus_SoundEngine *eng) {
     if (!eng) return -1;
-    if (eng->cd_paused && eng->cd_track_path[0] && eng->cd_play_callback) {
-        eng->cd_play_callback(eng->cd_track_path, eng->cd_callback_userdata);
+    if (eng->music_enabled && eng->cd_paused && eng->cd_track_path[0] &&
+        eng->cd_play_callback) {
+        if (eng->cd_play_callback(eng->cd_track_path, eng->cd_callback_userdata) != 0)
+            return -1;
+        eng->cd_playing = 1;
         eng->cd_paused = 0;
     }
     return 0;
@@ -1266,6 +1270,7 @@ void nexus_sound_music_fade(Nexus_SoundEngine *eng, int fade_out_ms) {
     if (eng->cd_stop_callback)
         eng->cd_stop_callback(eng->cd_callback_userdata);
     eng->cd_playing = 0;
+    eng->cd_paused = 0;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -1290,6 +1295,8 @@ void nexus_sound_set_sfx(Nexus_SoundEngine *eng, int enabled) {
 void nexus_sound_set_music(Nexus_SoundEngine *eng, int enabled) {
     if (!eng) return;
     eng->music_enabled = enabled ? 1 : 0;
+    if (!eng->music_enabled && (eng->cd_playing || eng->cd_paused))
+        (void)nexus_sound_cd_stop(eng);
 }
 
 const char *nexus_sound_event_name(Nexus_SoundEvent event) {

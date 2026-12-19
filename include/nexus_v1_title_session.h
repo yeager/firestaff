@@ -1,0 +1,75 @@
+#ifndef NEXUS_V1_TITLE_SESSION_H
+#define NEXUS_V1_TITLE_SESSION_H
+
+#include "nexus_v1_gameplay_workspace.h"
+#include "nexus_v1_title_host_binding.h"
+
+/* Own the render workspace, decoded binding, pose, menu and a copy of the
+ * admitted work RAM. Hardware bank, raster, packet, display and grid flags
+ * are copied. Source assets, level, DM.BIN and menu assets remain borrowed
+ * and must outlive the session. The title owns the session.
+ * The caller establishes the source boundary and verification of the RAM.
+ * Installation renders the supplied active menu state before publishing.
+ * Failure leaves the previous binding and title unchanged. */
+int nexus_v1_title_session_install(Nexus_TitleScreen *title,
+    const Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_TitleSceneMenuInput *menu,
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity);
+
+/* Hardware facts that are not established by the title work RAM alone.
+ * The caller must bind them to the same verified scene. Raster VRAM pointers
+ * are replaced with the supplied VDP1 bus image during installation. */
+typedef struct {
+    const uint8_t *vdp1_vram;
+    size_t vdp1_vram_size;
+    Nexus_V1_SceneVdp1RasterState raster, menu_raster;
+    Nexus_V1_SceneVdp1PacketState packet;
+    Nexus_V1_Vdp2SceneInput display;
+    uint32_t context_pmod, context_mode, node_override, depth_mode;
+    int flat_enabled, backfaces_enabled, descending_buckets;
+} Nexus_V1_TitleSceneHardware;
+
+/* Load and own the canonical LEV00 and DM.BIN source data, construct the
+ * source scene and native menu, and install it transactionally. The caller
+ * supplies the verified active RAM, matching hardware state and parent
+ * transforms. The title must already own its authenticated menu assets.
+ * Failure leaves the previous session unchanged. */
+int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity);
+
+/* Load the canonical title scene through the engine's active ISO or extracted
+ * file source. The hardware and RAM requirements are the same as above.
+ * The installed session owns its source copies. Failure preserves the title. */
+int nexus_v1_title_session_install_from_engine(Nexus_TitleScreen *title,
+    Nexus_V1_Engine *engine, const uint8_t *ram, size_t ram_size, int scene_verified,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity);
+
+/* Update an owned session at a verified active title RAM boundary. Hardware
+ * and source assets must still describe the same scene. The new RAM is copied
+ * and the supplied menu frame is validated before publication. Failure leaves
+ * the previous session and pose intact. */
+int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    const Nexus_V1_RetailTitleMenuState *state);
+
+/* Render the owned menu, reusing an unchanged frame when possible. The
+ * source assets borrowed by the session must remain immutable. */
+int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity);
+
+/* Detach and destroy only the session owned by this title. */
+void nexus_v1_title_session_clear(Nexus_TitleScreen *title);
+
+#endif

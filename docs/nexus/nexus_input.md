@@ -206,8 +206,35 @@ did not change the captured image. The isolated internal BUP stayed empty, and
 a complete SH-2 write trace over the BUP bus range recorded zero writes during
 the New Game interval. These captures do not identify the save command or
 prove that Start opens a save menu. Firestaff's host pause freezes the session
-tick and host audio until Space is pressed again; it does not reproduce the
-retail `PAUSE` graphic.
+tick and host audio until Space is pressed again.
+
+A separate Japanese retail Ymir debug capture entered pause at frame 1600
+and resumed at frame 1700. The baseline and resumed screenshots were
+byte-identical. The paused image differed only within the rectangle
+from (248,192) to (392,226) in the 640x448 screenshot. The extra VDP1 scaled
+sprite uses source address `0xf050 * 8` and CLUT address `0x3108 * 8`.
+Its 612 packed bytes and 32-byte CLUT match `ITEM.IBS` offsets `0xbc58`
+and `0xbc38` exactly. These are floor descriptor 4 and its palette.
+Reconstructing the sprite with high-nibble-first texels, transparent index
+zero and five-bit channels shifted left three matched all 4,896 screenshot
+pixels in that rectangle against the baseline. The native compositor uses
+the same source and placement. It preserves existing indexed frame colours
+and declines to draw if the palette cannot represent the sprite exactly.
+The native RGBA presentation composites the sprite directly after rendering
+the dungeon and before the hand cursor. It leaves all other pixels unchanged.
+The indexed presentation uses the same source when its viewport is admitted.
+The retail-data regression compares both compositors at every pixel and checks
+that a full indexed palette rejects the draw without changing the frame.
+
+The source `ITEM.IBS` SHA-256 is
+`f72b8a11f648fbbba7bf84e94582eb95127836ca519ae24491ebcfd15de8fcb4`.
+The baseline and resumed PNG SHA-256 is
+`8ede95f1fd777eda69ebcfc91d0268194e501f145306eb1fc2971ed0113a2274`.
+The paused PNG SHA-256 is
+`fa15f54928a6b8886c912cc9a9aed18ca5d52687e6750a3243892d130fde8c7d`.
+The capture used Ymir `--debug --load-state 3 --capture-frames 1800`,
+with `--capture-pad-input 0:a:2` and the Start schedule above.
+Retail media and captures are retained outside Git.
 See the [authentic Ymir input and BUP trace](../../../../firestaff-evidence/nexus/nexus_new_game_save_probe_20261029/README.md).
 
 With either pointer mode, left-click within the authentic Nexus movement-pad
@@ -592,3 +619,15 @@ This checkpoint does not establish game-side mouse consumption.
 
 Run `python3 scripts/verify_nexus_ymir_mouse_hotplug.py <capture-directory>`
 against `nexus/ymir_hotplug_20261218` on the external evidence disk.
+
+### Continuous travel diagnostics
+
+The mechanics state records the last continuous travel result as unavailable,
+collision, event-blocked or moved. Event-blocked results include the candidate
+cell and its projected square type. With `--debug`, a newly blocked destination
+is reported once until the result or destination changes. Special-square
+events remain unimplemented for the retail movement owner.
+
+The retail LEV01 regression compares all four movement commands at a fractional
+heading. It also checks the event guard using authenticated collision geometry
+with a test-only projected square type.

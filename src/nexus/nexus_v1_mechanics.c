@@ -87,7 +87,17 @@ static int mechanics_saturn_travel(Nexus_MechanicsState *st,
     uint16_t angle;
     int32_t terrain, offset;
     int64_t difference;
-    if (!st || !engine || !engine->game.saturn_live_pose_bound ||
+    int status, square;
+    Nexus_SaturnTravelStatus previous_status;
+    int previous_x, previous_y;
+    if (!st) return 0;
+    previous_status = st->saturn_travel_status;
+    previous_x = st->saturn_travel_x;
+    previous_y = st->saturn_travel_y;
+    st->saturn_travel_status = NEXUS_SATURN_TRAVEL_UNAVAILABLE;
+    st->saturn_travel_x = st->saturn_travel_y = -1;
+    st->saturn_travel_square = -1;
+    if (!engine || !engine->game.saturn_live_pose_bound ||
         !engine->current_level_dgn_data || engine->current_level_dgn_size <= 0 ||
         engine->game.current_level != st->map_index ||
         engine->game.party_x != st->party_x || engine->game.party_y != st->party_y ||
@@ -108,15 +118,30 @@ static int mechanics_saturn_travel(Nexus_MechanicsState *st,
     else if (command == NEXUS_CMD_STRAFE_RIGHT) angle = (uint16_t)(angle - 0x4000U);
     else if (command == NEXUS_CMD_STRAFE_LEFT) angle = (uint16_t)(angle + 0x4000U);
     next = engine->game;
-    if (nexus_v1_game_advance_saturn_pose(&next, &engine->current_level,
+    status = nexus_v1_game_advance_saturn_pose(&next, &engine->current_level,
             engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
             engine->saturn_motion_dm, (size_t)engine->saturn_motion_dm_size,
-            angle, 0x400, 0x400, 1, 0x9000, offset, retained, 0xffffU, &response) != 1)
+            angle, 0x400, 0x400, 1, 0x9000, offset, retained, 0xffffU, &response);
+    if (status != 1) {
+        if (status == 0) st->saturn_travel_status = NEXUS_SATURN_TRAVEL_COLLISION;
         return 0;
+    }
+    square = nexus_v1_level_get_square(&engine->current_level, next.party_x, next.party_y);
+    st->saturn_travel_x = next.party_x;
+    st->saturn_travel_y = next.party_y;
+    st->saturn_travel_square = square;
     /* Crossing special squares requires their separate event owner. */
     if ((next.party_x != st->party_x || next.party_y != st->party_y) &&
-        nexus_v1_level_get_square(&engine->current_level, next.party_x, next.party_y) !=
-            NEXUS_SQUARE_FLOOR) return 0;
+        square != NEXUS_SQUARE_FLOOR) {
+        st->saturn_travel_status = NEXUS_SATURN_TRAVEL_EVENT_BLOCKED;
+        if (engine->debug_enabled &&
+            (previous_status != st->saturn_travel_status ||
+             previous_x != st->saturn_travel_x || previous_y != st->saturn_travel_y))
+            printf("Nexus: travel to (%d,%d) square %d awaits event owner\n",
+                   st->saturn_travel_x, st->saturn_travel_y, square);
+        return 0;
+    }
+    st->saturn_travel_status = NEXUS_SATURN_TRAVEL_MOVED;
     engine->game = next;
     st->party_x = next.party_x;
     st->party_y = next.party_y;

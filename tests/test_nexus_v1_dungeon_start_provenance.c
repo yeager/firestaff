@@ -115,6 +115,18 @@ static int verify_retail_launcher_start(const char *directory, const char *level
             surface->source_bytes_fnv1a64 = hash;
         }
     }
+    {
+        Nexus_V1_LauncherGameplayCaptureReceipt capture;
+        Nexus_V1_GameplayCaptureProfile profile = {0};
+        Nexus_V1_GameplaySessionSeed seed = {0};
+        Nexus_V1_Engine *engine = nexus_v1_launcher_get_engine();
+        if (nexus_v1_launcher_start_retail_new_game_from_capture(
+                &profile, &seed, NULL, 0, &capture) || capture.start_ready ||
+            capture.scene_installed || capture.viewport_ready || engine->level_loaded) {
+            nexus_v1_launcher_shutdown();
+            return 0;
+        }
+    }
     nexus_v1_launcher_get_engine()->game.tick_count = 27;
     ok = nexus_v1_launcher_start_retail_new_game(&first) &&
          nexus_v1_launcher_get_engine()->game.tick_count == 0 &&
@@ -662,6 +674,121 @@ static int verify_retail_start_scene(const char *level_path,
                         direction = ((uint16_t)(0x8000U - turn.turn.angle + 0x2000U)) >> 14;
                         valid = valid && mechanics.party_dir == direction &&
                             runtime->game.party_dir == direction;
+                    }
+                    if (valid) {
+                        /* Compare every host travel command at the live,
+                         * fractional heading with the source movement owner.
+                         * Start each command from the same authenticated pose.
+                         * Special squares need their own event owner. */
+                        static const struct {
+                            int command;
+                            unsigned angle_offset;
+                        } moves[] = {
+                            {NEXUS_CMD_FORWARD, 0},
+                            {NEXUS_CMD_BACKWARD, 0x8000},
+                            {NEXUS_CMD_STRAFE_LEFT, 0x4000},
+                            {NEXUS_CMD_STRAFE_RIGHT, 0xc000}
+                        };
+                        const Nexus_V1_GameState origin = runtime->game;
+                        const Nexus_MechanicsState origin_mechanics = mechanics;
+                        size_t i;
+                        valid = (origin.saturn_live_heading & 0x3fffU) != 0;
+                        for (i = 0; i < sizeof(moves) / sizeof(moves[0]) && valid; ++i) {
+                            Nexus_V1_GameState expected = origin;
+                            uint32_t response = 0;
+                            int status;
+                            Nexus_SaturnTravelStatus expected_status;
+                            int angle = (origin.saturn_live_heading +
+                                         moves[i].angle_offset) & 0xffff;
+                            status = nexus_v1_game_advance_saturn_pose(&expected,
+                                &source_level, level, size, dm_bin, dm_bin_size,
+                                (uint16_t)angle, 0x400, 0x400, 1, 0x9000,
+                                0xe666, retained, 0xffff, &response);
+                            if (status < 0) { valid = 0; break; }
+                            expected_status = status ? NEXUS_SATURN_TRAVEL_MOVED :
+                                NEXUS_SATURN_TRAVEL_COLLISION;
+                            if (status && (expected.party_x != origin.party_x ||
+                                expected.party_y != origin.party_y) &&
+                                nexus_v1_level_get_square(&source_level,
+                                    expected.party_x, expected.party_y) != NEXUS_SQUARE_FLOOR)
+                                expected_status = NEXUS_SATURN_TRAVEL_EVENT_BLOCKED;
+                            if (expected_status != NEXUS_SATURN_TRAVEL_MOVED)
+                                expected = origin;
+                            runtime->game = origin;
+                            mechanics = origin_mechanics;
+                            valid = nexus_mechanics_push_command(&mechanics, moves[i].command) == 0;
+                            if (valid) {
+                                (void)nexus_mechanics_tick(&mechanics, runtime);
+                                valid = mechanics.saturn_travel_status == expected_status &&
+                                    !memcmp(runtime->game.saturn_live_placement,
+                                                expected.saturn_live_placement, 16) &&
+                                    runtime->game.saturn_live_heading == origin.saturn_live_heading &&
+                                    runtime->game.saturn_live_height == expected.saturn_live_height &&
+                                    mechanics.party_x == expected.party_x &&
+                                    mechanics.party_y == expected.party_y &&
+                                    mechanics.party_dir == origin.party_dir;
+                            }
+                        }
+                        runtime->game = origin;
+                        mechanics = origin_mechanics;
+                    }
+                    if (valid) {
+                        /* Find a real collision-free cell crossing, then
+                         * substitute only the projected square type to test
+                         * the event guard. The source collision bytes remain
+                         * the authenticated retail level. */
+                        Nexus_V1_GameState origin = runtime->game;
+                        Nexus_MechanicsState saved = mechanics;
+                        unsigned dir;
+                        int found = 0;
+                        for (dir = 0; dir < 4 && !found; ++dir) {
+                            Nexus_V1_GameState walk = origin;
+                            unsigned n;
+                            uint16_t angle = (uint16_t)(origin.saturn_live_heading +
+                                                        dir * 0x4000U);
+                            for (n = 0; n < 128; ++n) {
+                                Nexus_V1_GameState next = walk;
+                                uint32_t response;
+                                int status = nexus_v1_game_advance_saturn_pose(&next,
+                                    &source_level, level, size, dm_bin, dm_bin_size,
+                                    angle, 0x400, 0x400, 1, 0x9000, 0xe666,
+                                    retained, 0xffff, &response);
+                                if (status != 1) break;
+                                if (next.party_x != walk.party_x ||
+                                    next.party_y != walk.party_y) {
+                                    uint8_t *square = &runtime->current_level.squares
+                                        [next.party_y][next.party_x];
+                                    uint8_t original = *square;
+                                    int commands[] = {NEXUS_CMD_FORWARD,
+                                        NEXUS_CMD_STRAFE_LEFT, NEXUS_CMD_BACKWARD,
+                                        NEXUS_CMD_STRAFE_RIGHT};
+                                    *square = NEXUS_SQUARE_STAIRS_UP;
+                                    runtime->game = walk;
+                                    nexus_mechanics_init(&mechanics, walk.party_x,
+                                        walk.party_y, walk.party_dir);
+                                    mechanics.map_index = 1;
+                                    valid = nexus_mechanics_push_command(&mechanics,
+                                        commands[dir]) == 0;
+                                    if (valid) {
+                                        (void)nexus_mechanics_tick(&mechanics, runtime);
+                                        valid = mechanics.saturn_travel_status ==
+                                            NEXUS_SATURN_TRAVEL_EVENT_BLOCKED &&
+                                            mechanics.saturn_travel_x == next.party_x &&
+                                            mechanics.saturn_travel_y == next.party_y &&
+                                            mechanics.saturn_travel_square == NEXUS_SQUARE_STAIRS_UP &&
+                                            !memcmp(runtime->game.saturn_live_placement,
+                                                walk.saturn_live_placement, 16);
+                                    }
+                                    *square = original;
+                                    found = 1;
+                                    break;
+                                }
+                                walk = next;
+                            }
+                        }
+                        valid = valid && found;
+                        runtime->game = origin;
+                        mechanics = saved;
                     }
                     if (valid) {
                         int dir = (mechanics.party_dir + 1) & 3;

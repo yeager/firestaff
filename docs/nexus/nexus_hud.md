@@ -224,3 +224,107 @@ The HUD workspace also owns the VDP2 gameplay compositor scratch, including
 the three decoded background planes, priority planes and VDP1 transfer
 buffer. Static and scanline composition reuse the same storage. Each
 composition rebuilds the planes from the supplied frame state.
+
+### Captured panels and party changes
+
+When a capture already contains panels, the HUD retains the captured image
+while the bound party count and leader remain unchanged. A change rebuilds
+the panels from STABG. Removed slots are cleared using the verified transparent
+pattern in the first NBG2 column. The rebuild rejects a nontransparent margin
+or an overlapping character reservation. The original captured memory remains
+unchanged.
+
+When a gameplay session accepts a display capture, it identifies the captured
+party count and leader from the STABG pixels and their CRAM colors in the
+supported NBG2 page. Empty slots must be transparent. Ambiguous, incomplete
+or mismatched panels are rejected. The captured party can differ from the
+native party. The next render rebuilds the panels for the native selection.
+The frame-300 regression compares removal of a captured second panel against
+a separately cleared reference. The gameplay regression identifies four
+captured panels with leader slot 2 and renders the native party in their place.
+Rebuilt panels use source artwork.
+The native presentation now draws the verified full three-bar group for a
+party slot when all three host values equal their positive maxima. The
+rectangles come from the authenticated DM.BIN action-0x2d table, and the
+colours come from the authenticated STABG palette. Partial groups remain
+unchanged. The retail fill calculation and mapping of individual bars to
+live values still need a controlled trace.
+
+The Japanese Ymir stat-bars capture binds the 14x24 group at
+`(17 + 64 * slot, 18)` to NBG0 bitmap bytes and CRAM. Each group has
+288 opaque pixels in three four-pixel columns. Its stepped top edges use
+palette indices `0x11/13`, `0x21/23`, `0x31/33` and `0x41/43` for
+slots zero through three. The source palette words match CRAM. All 1,152
+opaque pixels also match the screenshot. The capture's VRAM SHA-256 is
+`b5f11a21e340e86bc62876994690c76b5c017ffe95e189b8a0cbebd3b5d334ea`
+and its screenshot SHA-256 is
+`6d44dbe4971c4ad9ec1ed910daf655fd61eb583a625ff087f54b7e4149924345`.
+The real-data `nexus_v1_hud_stat_bars_real` test checks the four
+rectangle fingerprints and the partial-group guard. Set
+`FIRESTAFF_NEXUS_DATA_DIR` to the retail data directory.
+The independent capture check can be rerun with
+`python3 scripts/verify_nexus_hud_stat_bars_capture.py <STABG.BIN> <capture-directory>`.
+The directory must contain the pinned Ymir VRAM and CRAM dumps named
+`vdp2-vram.bin` and `vdp2-cram.bin`. It verifies the source palette,
+all four indexed rectangles and the RGBA fingerprints used by the C test.
+Complete HUD parity remains unverified.
+
+The gameplay profile can set `marker_after_scene` to resolve the leader
+marker ordinal after the current scene queue. This handles changes in the
+number of scene faces as the player moves. The pinned frame-300 trace has
+68 textured scene draws before the marker and no subsequent draws in all
+301 recorded frames. Verify it with
+`python3 scripts/verify_nexus_hud_marker_order.py <vdp1-command-trace.csv>`.
+Other scene profiles may still supply an explicit marker ordinal.
+
+### Updating scanline-bound gameplay sessions
+
+`nexus_v1_gameplay_session_update_from_capture_scanlines` accepts a verified
+same-frame VDP2 capture and line-start register snapshots. It validates the
+supported register profile and copies the snapshots into the session before
+publishing the update. Ordinary updates reject active scanline bindings so a
+new frame cannot silently reuse old line state. Pass a null line pointer and
+zero metadata to the explicit API to select a verified static frame instead.
+The real-data scene test checks static equivalence, snapshot ownership,
+invalid-line rejection and the transition back to static composition.
+
+### Full stat bars in the gameplay priority stack
+
+The source-bound gameplay HUD inserts the verified full-bar indices into NBG0
+before VDP1/VDP2 priority, color calculation and color offsets. It checks the
+active NBG0 profile and compares the used palette entries with the live CRAM
+snapshot. A mismatched palette leaves the captured layer unchanged. The
+indexed host fallback still uses the RGBA full-bar overlay.
+
+The real-data regression compares the bar interiors and gaps with the
+two-panel frame-300 capture. Its top rows differ from the separately verified
+full-bar capture, so the complete raster remains tied to that full-bar
+profile. A priority-stack regression checks that winning VDP1 pixels survive
+an NBG0 change. Partial stat groups remain unverified.
+
+The stat indices describe bitmap coordinates at VRAM zero in the retail
+512x256 NBG0 profile. Composition samples them through the same scroll and
+fixed-point increments as the bitmap, including per-line state. A real-data
+regression shifts captured pixels and compares both static and scanline
+composition with the original pixels restored in VRAM. Other bitmap layouts
+remain unbound.
+
+When a captured party loses a slot, the HUD removes the corresponding NBG0
+stat group alongside the NBG2 panel. It accepts the observed full and
+frame-300 top-edge patterns, or an already empty group, with matching STABG
+palette entries. Unknown pixels reject the composition before publication.
+The retail regression compares the result with an independently cleared
+capture and checks rejection of an unexpected bitmap pixel.
+
+### Independent four-slot HUD capture
+
+The isolated Ymir slot-5 replay produced the same four full-bar raster and
+palette fingerprints in a second capture. Its VRAM SHA-256 is
+`6aa2ce3dcbdaab7de3146aeb51c46ccc9f7e9412d6c0bd093f66b049a2ad2f81`
+and its CRAM SHA-256 is
+`5e658eb12a882827a6c37064dac379d8b56b0f42c1ee819557aa6328c1b7a4d4`.
+The capture is retained on TRV2 in
+`/home/trv2/.codex-scratch/nexus-24h-20261216/ymir-profile-partial-audit-slot5-20261219/dumps`.
+Run the verifier with `--profile slot5` and that directory. The profile
+establishes full bars only. Its complete write trace does not establish a
+controlled decrease in any stat.

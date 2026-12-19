@@ -399,6 +399,71 @@ static int check_live_retail_menu_draw(M11_GameViewState *state,
     return ok;
 }
 
+/* The pinned Ymir gameplay capture is an explicit debug-only producer.
+ * Exercise the same New Game handoff through both desktop input paths. */
+static int check_debug_gameplay_handoff(const char *data_dir)
+{
+    const char *capture = getenv("FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR");
+    if (!capture || !*capture) return 1;
+    if (!data_dir || !*data_dir) return 0;
+    for (int mouse = 0; mouse < 2; ++mouse) {
+        M11_GameViewState view;
+        Nexus_TitleScreen *title = NULL;
+        Nexus_V1_Engine *engine;
+        M11_GameInputResult result;
+        int ok = 0;
+        if (nexus_v1_launcher_init_with_debug(data_dir, 1) != 0) return 0;
+        engine = nexus_v1_launcher_get_engine();
+        M11_GameView_Init(&view);
+        view.active = 1;
+        view.sourceKind = M11_GAME_SOURCE_NEXUS_DGN;
+        view.nexusEngine = engine;
+        view.nexusState.title_active = 1;
+        view.nexusState.title_frame = nexus_title_boot_start_ready_frames();
+        nexus_v1_retail_title_menu_init(&view.nexusState.retail_title_menu);
+        view.nexusState.retail_title_menu.menu_active = 1;
+        title = calloc(1, sizeof(*title));
+        if (!engine || !title || nexus_title_load(title, engine) != 0) goto cleanup;
+        view.nexusTitleScreen = title;
+        title = NULL; /* The view owns the loaded title. */
+        if (mouse) {
+            result = M11_GameView_HandlePointerButton(&view, 150, 156,
+                DM1_V1_MOUSE_MASK_LEFT_PC34);
+        } else {
+            result = M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT);
+        }
+        if (result != M11_GAME_INPUT_REDRAW || view.nexusState.title_active ||
+            !engine->gameplay_session || !nexus_viewport_source_scene_ready(engine->viewport))
+            goto cleanup;
+        {
+            Nexus_V1_SceneCamera before = engine->viewport->source_scene->camera;
+            view.nexusState.hand_pointer_active = 0;
+            if (mouse) {
+                const Nexus_HitRect *pad;
+                if (engine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT) goto cleanup;
+                pad = &engine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
+                result = M11_GameView_HandlePointerButton(&view,
+                    pad->x1 + (pad->x2 - pad->x1) / 2,
+                    pad->y1 + (pad->y2 - pad->y1) / 4,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34);
+            } else {
+                result = M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP);
+            }
+            if (result != M11_GAME_INPUT_REDRAW ||
+                !nexus_viewport_source_scene_ready(engine->viewport) ||
+                !memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before)))
+                goto cleanup;
+        }
+        ok = 1;
+cleanup:
+        if (title) { nexus_title_free(title); free(title); }
+        M11_GameView_Shutdown(&view);
+        nexus_v1_launcher_shutdown();
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     M11_GameViewState state;
@@ -548,6 +613,15 @@ int main(void)
         fprintf(stderr, "FAIL: authentic Continue row responds to mouse\n");
         ++failures;
     }
+    if (M11_GameView_HandleInput(&state, M12_MENU_INPUT_ACCEPT) !=
+            M11_GAME_INPUT_REDRAW ||
+        !state.nexusState.title_active ||
+        !state.nexusState.retail_title_menu.menu_active ||
+        state.nexusState.retail_title_menu.selection !=
+            NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE) {
+        fprintf(stderr, "FAIL: missing quicksave leaves Continue on the title\n");
+        ++failures;
+    }
     /* Continue must activate on every click, including when already selected.
      * With no Saturn save admitted, keyboard Accept and pointer activation
      * both leave the retail menu open. */
@@ -589,15 +663,23 @@ int main(void)
                 ++failures;
             }
             state.nexusState.retail_title_menu.music_enabled = 0;
+            state.nexusState.retail_title_menu.stereo_enabled = 1;
             if (M11_GameView_HandlePointerButton(
                     &state, 185, 83, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
                     M11_GAME_INPUT_REDRAW ||
                 state.nexusState.retail_title_menu.configuration_row !=
                     NEXUS_V1_RETAIL_CONFIGURATION_SOUND ||
                 state.nexusState.retail_title_menu.music_enabled != 0 ||
-                state.nexusState.retail_title_menu.stereo_enabled != 0) {
+                state.nexusState.retail_title_menu.stereo_enabled != 1) {
                 fprintf(stderr,
-                        "FAIL: y=83 selects Sound without changing Music\n");
+                        "FAIL: y=83 selects Sound without changing its value\n");
+                ++failures;
+            }
+            if (M11_GameView_HandlePointerButton(
+                    &state, 185, 95, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                    M11_GAME_INPUT_REDRAW ||
+                state.nexusState.retail_title_menu.stereo_enabled != 0) {
+                fprintf(stderr, "FAIL: clicking the Mono sprite selects Mono\n");
                 ++failures;
             }
             if (M11_GameView_HandlePointerButton(
@@ -1033,6 +1115,55 @@ int main(void)
         } else {
             puts("SKIP: authentic Nexus media unavailable for M11 New Game handoff");
         }
+    }
+    {
+        const char *data_dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
+        const char *save_dir = getenv("FIRESTAFF_NEXUS_CONTINUE_SAVE_DIR");
+        if (data_dir && save_dir && *save_dir) {
+            for (int mouse = 0; mouse < 2; ++mouse) {
+                M11_GameViewState live;
+                Nexus_V1_Engine *engine;
+                M11_GameInputResult result;
+                if (nexus_v1_launcher_init(data_dir) != 0) {
+                    ++failures;
+                    break;
+                }
+                engine = nexus_v1_launcher_get_engine();
+                if (snprintf(engine->save_manager.save_dir,
+                        sizeof(engine->save_manager.save_dir), "%s", save_dir) >=
+                        (int)sizeof(engine->save_manager.save_dir)) {
+                    ++failures;
+                    nexus_v1_launcher_shutdown();
+                    break;
+                }
+                engine->save_manager.initialized = 1;
+                M11_GameView_Init(&live);
+                live.active = 1;
+                live.sourceKind = M11_GAME_SOURCE_NEXUS_DGN;
+                live.nexusEngine = engine;
+                live.nexusState.title_active = 1;
+                live.nexusState.title_frame = nexus_title_boot_start_ready_frames();
+                nexus_v1_retail_title_menu_init(&live.nexusState.retail_title_menu);
+                live.nexusState.retail_title_menu.menu_active = 1;
+                live.nexusState.retail_title_menu.selection =
+                    NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE;
+                result = mouse ? M11_GameView_HandlePointerButton(&live, 150, 168,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) :
+                    M11_GameView_HandleInput(&live, M12_MENU_INPUT_ACCEPT);
+                if (result != M11_GAME_INPUT_REDRAW || live.nexusState.title_active ||
+                    !live.nexusState.level_loaded || !engine->game.saturn_live_pose_bound) {
+                    fprintf(stderr, "FAIL: %s Continue did not resume the native quicksave\n",
+                        mouse ? "mouse" : "keyboard");
+                    ++failures;
+                }
+                M11_GameView_Shutdown(&live);
+                nexus_v1_launcher_shutdown();
+            }
+        }
+    }
+    if (!check_debug_gameplay_handoff(getenv("FIRESTAFF_NEXUS_DATA_DIR"))) {
+        fprintf(stderr, "FAIL: debug capture New Game handoff or movement\n");
+        ++failures;
     }
     if (!check_western_native_menu("FIRESTAFF_NEXUS_ENGLISH_TITLE_DIR",
                                    NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH) ||

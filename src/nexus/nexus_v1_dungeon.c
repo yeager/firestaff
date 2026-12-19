@@ -6715,6 +6715,109 @@ int nexus_v1_item_ibs_parse_verified(const uint8_t *data, int size,
     return 0;
 }
 
+static const Nexus_V1_ItemIbsFloorImage *nexus_v1_pause_image(
+    const Nexus_V1_ItemIbsBank *bank)
+{
+    const Nexus_V1_ItemIbsFloorImage *image = NULL;
+    int index;
+
+    if (!bank || !bank->valid || !bank->source_hash_verified) return NULL;
+    for (index = 0; index < bank->floor_image_count &&
+                    index < NEXUS_V1_ITEM_IBS_FLOOR_IMAGE_COUNT; ++index) {
+        if (bank->floor_images[index].image_id ==
+            NEXUS_V1_ITEM_IBS_REGULAR_IMAGE_COUNT + 4) {
+            image = &bank->floor_images[index];
+            break;
+        }
+    }
+    /* Japanese retail ITEM.IBS descriptor 4 is the 72x17 PAUSE sprite.
+     * The same-run Ymir VDP1 command uses this exact packed span and CLUT,
+     * with local coordinates (-36,-16) relative to (160,112). */
+    if (!image || image->encoding != 8 || image->palette_id != 9 ||
+        image->width != 72 || image->height != 17 || !image->palette_bound ||
+        !image->packed_4bpp_valid || image->packed_4bpp_bytes != 612U)
+        return NULL;
+    return image;
+}
+
+static void nexus_v1_pause_color(uint16_t value, uint8_t rgb[3])
+{
+    rgb[0] = (uint8_t)((value & 31U) << 3);
+    rgb[1] = (uint8_t)(((value >> 5) & 31U) << 3);
+    rgb[2] = (uint8_t)(((value >> 10) & 31U) << 3);
+}
+
+int nexus_v1_pause_composite_rgba(const Nexus_V1_ItemIbsBank *bank,
+    uint8_t *rgba, size_t capacity)
+{
+    const Nexus_V1_ItemIbsFloorImage *image = nexus_v1_pause_image(bank);
+    int x, y;
+    if (!image || !rgba || capacity < 320U * 224U * 4U) return 0;
+    for (y = 0; y < 17; ++y) {
+        for (x = 0; x < 72; ++x) {
+            unsigned int pixel = (unsigned int)(y * 72 + x);
+            uint8_t packed = image->packed_4bpp_texels[pixel / 2U];
+            uint8_t nibble = (pixel & 1U) ? (packed & 15U) : (packed >> 4);
+            uint8_t *dst;
+            if (!nibble) continue;
+            dst = rgba + ((size_t)(y + 96) * 320U + (size_t)(x + 124)) * 4U;
+            nexus_v1_pause_color(image->palette_bgr555[nibble], dst);
+            dst[3] = 255U;
+        }
+    }
+    return 1;
+}
+
+int nexus_v1_pause_composite_indexed(const Nexus_V1_ItemIbsBank *bank,
+    uint8_t *frame, int width, int height, uint8_t rgb8[256][3])
+{
+    const Nexus_V1_ItemIbsFloorImage *image = nexus_v1_pause_image(bank);
+    uint8_t colors[16][3], mapping[16] = {0};
+    uint8_t used[256] = {0}, reserved[256] = {0}, mapped[16] = {0};
+    size_t count, i;
+    int color, index, x, y;
+
+    if (!image || !frame || !rgb8 || width < 320 || height < 224 ||
+        width > 4096 || height > 4096) return 0;
+    for (color = 1; color < 16; ++color) {
+        nexus_v1_pause_color(image->palette_bgr555[color], colors[color]);
+    }
+    count = (size_t)width * (size_t)height;
+    for (i = 0; i < count; ++i) used[frame[i]] = 1;
+    /* Reserve existing exact matches first, including unused entries. */
+    for (color = 1; color < 16; ++color) {
+        for (index = 0; index < 256; ++index) {
+            if (memcmp(rgb8[index], colors[color], 3) == 0) {
+                mapping[color] = (uint8_t)index;
+                reserved[index] = mapped[color] = 1;
+                break;
+            }
+        }
+    }
+    for (color = 1; color < 16; ++color) {
+        if (mapped[color]) continue;
+        for (index = 0; index < 256; ++index)
+            if (!used[index] && !reserved[index]) break;
+        if (index == 256) return 0;
+        mapping[color] = (uint8_t)index;
+        reserved[index] = 1;
+    }
+    for (color = 1; color < 16; ++color)
+        memcpy(rgb8[mapping[color]], colors[color], 3);
+    for (y = 0; y < 17; ++y) {
+        for (x = 0; x < 72; ++x) {
+            unsigned int pixel = (unsigned int)(y * 72 + x);
+            uint8_t packed = image->packed_4bpp_texels[pixel / 2U];
+            uint8_t nibble = (pixel & 1U) ? (packed & 15U) : (packed >> 4);
+            /* VDP1 LUT mode treats source index zero as transparent. */
+            if (nibble)
+                frame[(size_t)(y + 96) * (size_t)width + (size_t)(x + 124)] =
+                    mapping[nibble];
+        }
+    }
+    return 1;
+}
+
 int nexus_v1_dgn_bind_structure1f_item_materials(
     const Nexus_V1_Level *level, const Nexus_V1_ItemIbsBank *bank,
     const Nexus_V1_DgnRenderCommand *commands, int command_count,

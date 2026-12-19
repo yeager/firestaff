@@ -4646,3 +4646,62 @@ an original A33 Graphics.DAT with FIRESTAFF_CSB_AMIGA_GRAPHICS.
 
 The message model preserves the inactive -1 expiration sentinel at game-time
 wraparound. A focused test checks that the row remains visible.
+
+F31J printing and presentation now preserve the bitmap until the game loop
+explicitly invokes F0044. The focused test covers the intervening frame.
+
+## FM Towns closed caster panel, 2026-12-19
+
+F31 clears the full C013 zone when no caster is selected. Original CDATA
+and CJDATA C696 records give a 87x33 region at (233,42) or (233,50).
+The framebuffer handoff test checks all rows of the cleared region.
+
+F31 D2 door ornaments now use ReDMCSB G0201 color mapping. The focused
+regression checks all 16 source colors and transparency.
+
+## Wall-ornament face routing, 2026-12-19
+
+The shared viewport now resolves source global ornament IDs before selecting
+G0194 coordinates and G0192 alcove types. Native geometry owns its coordinate
+sets, including set 8. An authoritative face result no longer falls back to
+a square-wide ornament for empty or readable faces. The phase-3 framebuffer
+test covers these cases and the legacy ordinal contract.
+
+F31 D3L/R wall panels now resolve C705/C706 through the native F0635
+layout. The focused test covers the two graphic/zone pairs and rejects
+swapped pairs. The real-media handoff test also records all 31 door offsets.
+The latter requires original FM Towns media.
+
+The shared wall-ornament renderer now selects the front bitmap for both D1
+side walls and flips the right-side view, matching ReDMCSB F0107. The
+source-table test covers all global ornament IDs and view indices.
+
+## Amiga A33/A35 replacement palette, 2026-12-19
+
+The live F0093 owner builder selects the A33/A35 G0219 table for the
+corresponding variants. Type 14 no longer overrides an earlier owner of
+color 10. PC and A31 retain their source tables. Focused profile tests pass.
+
+## F31 ceiling order and Atari animation blits, 2026-12-19
+
+F31 ceiling pits now follow square order even when the separate thing pass
+cannot be inlined. The viewport test checks overlapping distant and near
+layers. Atari ANIM.C opcode 6 now uses the destination box and source origin
+in source order. The animation test also supports original IMG1 media.
+
+## Atari intro decoder comparison, 2026-12-19
+
+An independent local ReDMCSB-based interpreter matched the complete indexed
+320x200 raster and all 16 palette entries for VBLs 9 through 2642 of the
+original ANIMATE.SCR/DAT after the blit fix. All 17 original images also
+matched independent IMG2 expansion. Original media remains outside Git.
+This comparison does not verify SDL presentation cadence.
+
+F31 CDATA and CJDATA independently confirm C728 placement at (96,0) for
+G086 and C736's source offset for G041. The existing geometry matches both
+originals. The C736 composition was compared pixel by pixel locally.
+
+F31 D0C door-side frames now compose after the D0 side squares, as in
+F0127/F0128. A synthetic overlap regression detects the old ordering.
+The Atari source clock test exercises 50–144 Hz host timestamps and skipped
+frames. It does not measure the actual SDL presentation cadence.

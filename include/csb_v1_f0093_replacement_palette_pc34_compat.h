@@ -75,6 +75,12 @@ int csb_v1_f0093_build_replacement_palette_receipt_pc34(
     const CSB_V1_F0093Graphics558ReceiptPc34 *loaded_graphics,
     CSB_V1_F0093ReplacementPaletteReceiptPc34 *out_receipt);
 
+int csb_v1_f0093_build_replacement_palette_for_profile_pc34(
+    const struct DungeonMapDesc_Compat *loaded_map,
+    const CSB_V1_F0093Graphics558ReceiptPc34 *loaded_graphics,
+    CSB_V1_F0093PaletteProfilePc34 profile,
+    CSB_V1_F0093ReplacementPaletteReceiptPc34 *out_receipt);
+
 /* Apply F0093's final map-ordered owners to a derived D2/D3 creature
  * palette.  It first restores slot 9 from replacement set 8 and slot 10
  * from set 12, exactly as DUNVIEW.C does, so an unowned slot cannot inherit

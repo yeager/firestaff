@@ -4,6 +4,111 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int validate_stat_bars(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool)
+{
+    const Nexus_UI_Surface *surface;
+    int slot, bar;
+    if (!ui || !rects || !pool ||
+        pool->party_count < 1 || pool->party_count > 4 ||
+        pool->champion_count < 1 || pool->champion_count > NEXUS_MAX_CHAMPIONS)
+        return 0;
+    surface = &ui->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
+    /* DM.BIN action 0x2d places the three-bar group in each slot.
+     * Ymir's NBG0 bitmap binds the 4x24 columns and their stepped top
+     * edges to STABG palette indices 0x11/13 through 0x41/43. */
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        const Nexus_PanelRect *r = &rects[slot * 3 + 2];
+        int index = pool->party[slot];
+        if (r->action != NEXUS_PANEL_ACTION_STAT_BAR || r->param != -slot - 1 ||
+            r->x1 != 17 + slot * 64 || r->x2 != 31 + slot * 64 ||
+            r->y1 != 18 || r->y2 != 42 || index < 0 ||
+            index >= pool->champion_count ||
+            (!pool->champions[index].roster_row_available &&
+             !pool->champions[index].alive))
+            return 0;
+        for (bar = 0; bar < slot; ++bar)
+            if (pool->party[bar] == index) return 0;
+    }
+    return 1;
+}
+
+int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity)
+{
+    const Nexus_UI_Surface *surface;
+    int slot, bar, x, y, drawn = 0;
+    if (!rgba || capacity < 320U * 224U * 4U || !validate_stat_bars(ui, rects, pool))
+        return 0;
+    surface = &ui->surfaces[NEXUS_SURFACE_STABG];
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        const Nexus_V1_Champion *c = &pool->champions[pool->party[slot]];
+        const Nexus_PanelRect *r = &rects[slot * 3 + 2];
+        if (c->max_health <= 0 || c->health != c->max_health ||
+            c->max_stamina <= 0 || c->stamina != c->max_stamina ||
+            c->max_mana <= 0 || c->mana != c->max_mana) continue;
+        for (bar = 0; bar < 3; ++bar) {
+            for (y = 0; y < 24; ++y) for (x = 0; x < 4; ++x) {
+                unsigned palette_index = (unsigned)((slot + 1) * 16 +
+                    (y < bar ? 1 : 3));
+                uint16_t color = surface->source_palette_bgr555[palette_index];
+                size_t dst = ((size_t)(r->y1 + y) * 320U +
+                    (size_t)(r->x1 + bar * 5 + x)) * 4U;
+                rgba[dst] = (uint8_t)((color & 31U) << 3U);
+                rgba[dst + 1] = (uint8_t)(((color >> 5U) & 31U) << 3U);
+                rgba[dst + 2] = (uint8_t)(((color >> 10U) & 31U) << 3U);
+                rgba[dst + 3] = 255U;
+            }
+        }
+        ++drawn;
+    }
+    return drawn;
+}
+
+int nexus_v1_hud_build_full_stat_indices(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, const Nexus_V1_Vdp2SceneInput *display,
+    uint8_t *indices, size_t capacity)
+{
+    const Nexus_UI_Surface *surface;
+    int slot, bar, x, y, drawn = 0;
+    if (!indices || capacity < 320U * 224U || !validate_stat_bars(ui, rects, pool) ||
+        !display || !display->display_state_verified || !display->cram ||
+        display->cram_size != 4096U || !display->registers ||
+        display->registers_size < 0x120U ||
+        !(display->registers[0x21] & 1U) ||
+        (display->registers[0x29] & 0x3cU) != 0x10U ||
+        (display->registers[0x2d] & 7U) || (display->registers[0x3d] & 7U) ||
+        (display->registers[0xe5] & 7U))
+        return 0;
+    surface = &ui->surfaces[NEXUS_SURFACE_STABG];
+    /* Check every palette entry before modifying the caller's indices. */
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        unsigned base = (unsigned)(slot + 1) * 16U;
+        for (unsigned j = 1; j <= 3; j += 2)
+            if ((((unsigned)display->cram[(base + j) * 2U] << 8U) |
+                 display->cram[(base + j) * 2U + 1U]) !=
+                surface->source_palette_bgr555[base + j]) return 0;
+    }
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        const Nexus_V1_Champion *c = &pool->champions[pool->party[slot]];
+        const Nexus_PanelRect *r = &rects[slot * 3 + 2];
+        if (c->max_health <= 0 || c->health != c->max_health ||
+            c->max_stamina <= 0 || c->stamina != c->max_stamina ||
+            c->max_mana <= 0 || c->mana != c->max_mana) continue;
+        for (bar = 0; bar < 3; ++bar)
+            for (y = 0; y < 24; ++y) for (x = 0; x < 4; ++x)
+                indices[(size_t)(r->y1 + y) * 320U + (size_t)(r->x1 + bar * 5 + x)] =
+                    (uint8_t)((slot + 1) * 16 + (y < bar ? 1 : 3));
+        ++drawn;
+    }
+    return drawn;
+}
+
 typedef struct {
     Nexus_V1_Vdp2YmirNbg0RowState nbg0[NEXUS_FB_H], nbg1[NEXUS_FB_H];
     Nexus_V1_Vdp2Nbg2LineState nbg2[NEXUS_FB_H];
@@ -16,6 +121,8 @@ struct Nexus_V1_HudSceneWorkspace {
     HudScanlines lines;
     Nexus_V1_Vdp2GameplayWorkspace *vdp2;
     uint8_t vram[0x80000U], cram[4096U];
+    uint8_t stat_indices[NEXUS_FB_W * NEXUS_FB_H];
+    int stat_indices_valid;
 };
 
 Nexus_V1_HudSceneWorkspace *nexus_v1_hud_scene_workspace_create(void)
@@ -39,42 +146,160 @@ static unsigned register_word(const uint8_t *p)
     return ((unsigned)p[0] << 8U) | p[1];
 }
 
+static int hud_display_profile(const Nexus_V1_Vdp2SceneInput *scene, uint32_t page)
+{
+    const uint8_t *r;
+    unsigned map, offset;
+    if (!scene || !scene->display_state_verified || !scene->vram || !scene->cram ||
+        !scene->registers || scene->vram_size != 0x80000U ||
+        scene->cram_size != 4096U || scene->registers_size < 0x120U) return 0;
+    r = scene->registers;
+    if (register_word(r) != 0x8000U || !(register_word(r + 0x20) & 4U) ||
+        (register_word(r + 0x20) & ~7U) || (register_word(r + 0x22) & 4U) ||
+        register_word(r + 0x2a) != 2U || register_word(r + 0x34) != 0U ||
+        (register_word(r + 0x3a) & 0x30U) ||
+        register_word(r + 0x90) || register_word(r + 0x92) ||
+        (register_word(r + 0xfa) & 7U) != 4U ||
+        (register_word(r + 0xe4) & 0x700U)) return 0;
+    map = register_word(r + 0x48) & 0x3fU;
+    offset = (register_word(r + 0x3c) >> 8U) & 7U;
+    return ((((offset << 6U) | map) << 14U) & 0x7ffffU) == page;
+}
+
+int nexus_v1_hud_scene_bind_capture(Nexus_V1_HudSceneInput *input,
+    const Nexus_V1_Vdp2SceneInput *display)
+{
+    size_t count;
+    int leader;
+    if (!input || !input->ui || !hud_display_profile(display, input->name_page_base) ||
+        !nexus_v1_stabg_nbg2_detect_panels(input->ui, display->vram, display->vram_size,
+            display->cram, display->cram_size, input->name_page_base, &count, &leader))
+        return 0;
+    input->party_count = count;
+    input->leader_slot = leader;
+    input->display_panels_present = 1;
+    input->replaced_panel_count = 0;
+    return 1;
+}
+
 int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
     const Nexus_V1_ChampionPool *pool)
 {
-    if (!input || !nexus_v1_champion_party_renderable(pool)) return 0;
+    if (!input || !pool) return 0;
+    /* A newly initialized pool has no recruited champions or leader. */
+    if (pool->party_count == 0) {
+        if (pool->leader_index != -1 || pool->champion_count <= 0 ||
+            pool->champion_count > NEXUS_MAX_CHAMPIONS) return 0;
+    } else if (!nexus_v1_champion_party_renderable(pool)) return 0;
+    if (input->display_panels_present &&
+        (input->party_count != (size_t)pool->party_count ||
+         input->leader_slot != pool->leader_index)) {
+        input->replaced_panel_count = input->party_count;
+        input->display_panels_present = 0;
+    }
     input->party_count = (size_t)pool->party_count;
     input->leader_slot = pool->leader_index;
+    input->stat_pool = pool;
+    return 1;
+}
+
+/* The retail NBG2 page uses the first column as a transparent margin.
+ * Reuse its verified blank pattern for slots removed from a captured party. */
+static int clear_captured_slots(const Nexus_V1_HudSceneInput *input, uint8_t *vram)
+{
+    uint8_t blank[4];
+    uint32_t character, end;
+    size_t row, slot, col;
+    if (input->replaced_panel_count <= input->party_count) return 1;
+    if (input->replaced_panel_count > 4U || (input->name_page_base & 0x3fffU) ||
+        input->name_page_base > 0x80000U - 0x4000U) return 0;
+    memcpy(blank, vram + input->name_page_base, sizeof(blank));
+    if (blank[0] || blank[1] || (blank[2] & 0x80U)) return 0;
+    character = (((uint32_t)blank[2] << 8U) | blank[3]) * 32U;
+    if (character > 0x80000U - 64U) return 0;
+    end = input->character_base + (uint32_t)input->party_count * 48U * 64U;
+    if (end < input->character_base ||
+        (character < end && input->character_base < character + 64U)) return 0;
+    for (col = 0; col < 64U; ++col)
+        if (vram[character + col]) return 0;
+    for (row = 0; row < 6U; ++row)
+        if (memcmp(vram + input->name_page_base + row * 64U * 4U, blank, 4U)) return 0;
+    for (slot = input->party_count; slot < input->replaced_panel_count; ++slot)
+        for (row = 0; row < 6U; ++row) for (col = 0; col < 8U; ++col)
+            memcpy(vram + input->name_page_base +
+                (row * 64U + 1U + slot * 8U + col) * 4U, blank, 4U);
+    return 1;
+}
+
+/* Captured NBG0 bars occupy the same slots as the NBG2 panels. Remove
+ * only complete, source-bound bar groups. The two observed top-edge
+ * profiles share their interiors and transparent gaps. */
+static int clear_captured_stat_slots(const Nexus_V1_HudSceneInput *input,
+    uint8_t *vram, const uint8_t *cram)
+{
+    const Nexus_UI_Surface *surface;
+    size_t slot;
+    if (input->replaced_panel_count <= input->party_count) return 1;
+    if (!input->ui || input->replaced_panel_count > 4U ||
+        !input->scene->registers || input->scene->registers_size < 0x120U)
+        return 0;
+    {
+        const uint8_t *r = input->scene->registers;
+        if (!(r[0x21] & 1U) || (r[0x29] & 0x3cU) != 0x10U ||
+            (r[0x2d] & 7U) || (r[0x3d] & 7U) || (r[0xe5] & 7U)) return 0;
+    }
+    surface = &input->ui->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
+    for (slot = input->party_count; slot < input->replaced_panel_count; ++slot) {
+        unsigned base = (unsigned)(slot + 1U) * 16U;
+        int full = 1, alternate = 1, empty = 1;
+        for (unsigned j = 1; j <= 3; j += 2)
+            if ((((unsigned)cram[(base + j) * 2U] << 8U) |
+                 cram[(base + j) * 2U + 1U]) !=
+                surface->source_palette_bgr555[base + j]) return 0;
+        for (unsigned y = 0; y < 24; ++y) for (unsigned x = 0; x < 14; ++x) {
+            unsigned column = x / 5U, inside = x % 5U;
+            uint8_t expected = inside < 4U ? (uint8_t)(base + (y < column ? 1U : 3U)) : 0U;
+            uint8_t other = expected;
+            uint8_t actual = vram[(18U + y) * 512U + 17U + slot * 64U + x];
+            if (inside < 4U && y == 0U && column == 1U) other = (uint8_t)(base + 3U);
+            if (inside < 4U && y == 2U && column == 2U) other = (uint8_t)(base + 1U);
+            if (actual != expected) full = 0;
+            if (actual != other) alternate = 0;
+            if (actual) empty = 0;
+        }
+        /* The alternate edge was observed in the two-panel capture. */
+        if (!full && !(slot < 2U && alternate) && !empty) return 0;
+    }
+    for (slot = input->party_count; slot < input->replaced_panel_count; ++slot)
+        for (unsigned y = 0; y < 24; ++y)
+            memset(vram + (18U + y) * 512U + 17U + slot * 64U, 0, 14U);
     return 1;
 }
 
 static int prepare_hud(const Nexus_V1_HudSceneInput *input,
     Nexus_V1_StabgNbg2Panels *panels, uint8_t *vram, uint8_t *cram)
 {
-    const uint8_t *r;
-    unsigned map, offset;
     int maps[4];
     if (!input || !panels || !vram || !cram || !input->scene || !input->ui ||
         !input->marker || !input->scene->display_state_verified ||
         !input->scene->display || !input->scene->vram || !input->scene->cram ||
         !input->scene->registers || input->scene->vram_size != 0x80000U ||
         input->scene->cram_size != 4096U || input->scene->registers_size < 0x120U ||
+        !hud_display_profile(input->scene, input->name_page_base) ||
         !input->marker_state.display_state_verified ||
         input->marker_state.cram_palette_base != 0U ||
-        !nexus_ui_stabg_party_panel_maps(input->party_count, input->leader_slot, maps, 4))
-        return 0;
-    r = input->scene->registers;
-    if (register_word(r + 0x2a) != 2U || register_word(r + 0x34) != 0U ||
-        (register_word(r + 0x3a) & 0x30U) ||
-        register_word(r + 0x90) || register_word(r + 0x92) ||
-        (register_word(r + 0xe4) & 0x700U)) return 0;
-    map = register_word(r + 0x48) & 0x3fU;
-    offset = (register_word(r + 0x3c) >> 8U) & 7U;
-    if (((((offset << 6U) | map) << 14U) & 0x7ffffU) != input->name_page_base)
+        (input->party_count == 0 ? input->leader_slot != -1 :
+         !nexus_ui_stabg_party_panel_maps(input->party_count, input->leader_slot, maps, 4)))
         return 0;
     memcpy(vram, input->scene->vram, 0x80000U);
     memcpy(cram, input->scene->cram, 4096U);
-    return nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
+    if (!clear_captured_stat_slots(input, vram, cram)) return 0;
+    if (input->display_panels_present) return 1;
+    if (input->party_count == 0) return clear_captured_slots(input, vram);
+    return clear_captured_slots(input, vram) &&
+        nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
                input->character_base) &&
         nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000U, cram, 4096U,
             input->name_page_base, 1U, 0U);
@@ -104,6 +329,21 @@ int nexus_v1_hud_scene_draw_marker(Nexus_V1_SceneVdp1WordSurface *display,
     return ok;
 }
 
+static int compose_hud_layers(Nexus_V1_Vdp2SceneFrame *output,
+    const Nexus_V1_Vdp2SceneInput *scene,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows0, size_t count0,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows1, size_t count1,
+    const Nexus_V1_Vdp2Nbg2LineState *rows2, size_t count2, int verified,
+    Nexus_V1_HudSceneWorkspace *ws, Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    if (ws->stat_indices_valid)
+        return nexus_v1_vdp2_scene_compose_gameplay_nbg0_overlay(output, scene,
+            rows0, count0, rows1, count1, rows2, count2, verified, ws->vdp2,
+            ws->stat_indices, sizeof(ws->stat_indices), receipt);
+    return nexus_v1_vdp2_scene_compose_gameplay_workspace(output, scene,
+        rows0, count0, rows1, count1, rows2, count2, verified, ws->vdp2, receipt);
+}
+
 static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt,
     const Nexus_V1_Vdp1YmirCaptureReceipt *drawn_marker)
@@ -119,10 +359,16 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     if (!ws || !prepare_hud(input, &ws->panels, ws->vram, ws->cram)) goto done;
     ws->display = *input->scene->display;
     memset(&result, 0, sizeof(result));
-    if (drawn_marker) result.marker = *drawn_marker;
-    else if (!draw_marker(&ws->display, input, ws->cram, &result.marker)) goto done;
+    if (input->party_count) {
+        if (drawn_marker) result.marker = *drawn_marker;
+        else if (!draw_marker(&ws->display, input, ws->cram, &result.marker)) goto done;
+    }
     scene = *input->scene;
     scene.display = &ws->display; scene.vram = ws->vram; scene.cram = ws->cram;
+    memset(ws->stat_indices, 0, sizeof(ws->stat_indices));
+    ws->stat_indices_valid = input->stat_pool && input->stat_rects &&
+        nexus_v1_hud_build_full_stat_indices(input->ui, input->stat_rects,
+            input->stat_pool, &scene, ws->stat_indices, sizeof(ws->stat_indices)) > 0;
     if (input->line_registers || input->line_register_stride ||
         input->line_register_count || input->line_registers_verified) {
         if (!input->line_registers_verified || input->nbg0_rows || input->nbg0_row_count ||
@@ -132,21 +378,21 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
                 ws->lines.nbg0, ws->lines.nbg1, ws->lines.nbg2, NEXUS_FB_H,
                 scene.registers, scene.registers_size, input->line_registers,
                 input->line_register_stride, input->line_register_count) ||
-            !nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene,
+            !compose_hud_layers(&ws->frame, &scene,
                 ws->lines.nbg0, NEXUS_FB_H, ws->lines.nbg1, NEXUS_FB_H,
-                ws->lines.nbg2, NEXUS_FB_H, 1, ws->vdp2, &result.composition)) goto done;
+                ws->lines.nbg2, NEXUS_FB_H, 1, ws, &result.composition)) goto done;
     } else if (input->nbg1_rows || input->nbg1_row_count || input->nbg2_lines || input->nbg2_line_count) {
-        if (!nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene,
+        if (!compose_hud_layers(&ws->frame, &scene,
                 input->nbg0_rows, input->nbg0_row_count, input->nbg1_rows,
                 input->nbg1_row_count, input->nbg2_lines, input->nbg2_line_count,
-                input->nbg0_rows_verified, ws->vdp2, &result.composition)) goto done;
+                input->nbg0_rows_verified, ws, &result.composition)) goto done;
     } else if (input->nbg0_rows || input->nbg0_row_count || input->nbg0_rows_verified) {
-        if (!nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene, input->nbg0_rows,
+        if (!compose_hud_layers(&ws->frame, &scene, input->nbg0_rows,
                 input->nbg0_row_count, NULL, 0, NULL, 0, input->nbg0_rows_verified,
-                ws->vdp2, &result.composition))
+                ws, &result.composition))
             goto done;
-    } else if (!nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene,
-            NULL, 0, NULL, 0, NULL, 0, 0, ws->vdp2, &result.composition))
+    } else if (!compose_hud_layers(&ws->frame, &scene,
+            NULL, 0, NULL, 0, NULL, 0, 0, ws, &result.composition))
         goto done;
     *output = ws->frame; *receipt = result;
     ok = 1;

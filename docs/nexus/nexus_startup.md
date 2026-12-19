@@ -2034,9 +2034,13 @@ the authenticated frame-8050 RAM and retail data. All 132 distorted sprites
 match texture source, size, corners, control, draw mode and colour. Their
 eight-byte Gouraud table entries also match when read from captured VRAM.
 The source and captured table addresses differ by 0x1870 in this capture.
-The longest common command subsequence is 124 of 132. All 32 inverted
-command pairs share a depth bucket. No pair crosses bucket boundaries.
-Ordering within buckets, other command types and final composition remain open.
+The earlier single-pass queue matched 124 of 132 in order, with 32 inverted
+pairs inside buckets. The source now submits the first half of each mesh
+before the second half, retaining that order within each bucket.
+The frame-8037 SH-2 staging trace verifies the split and bucket assignment.
+All 132 packets match in order at frame 8037. The frame-8050 test retains
+its earlier ordering floor until that capture is available for verification.
+Other command types and final composition remain open.
 
 Set `FIRESTAFF_NEXUS_MENU_CAPTURE_DIR` to the extracted dumps and
 `FIRESTAFF_NEXUS_MENU_RETAIL_DIR` to the directory containing `LEV00.DGN`
@@ -3781,3 +3785,108 @@ For persistence, change the setting in an isolated profile, exit cleanly,
 and compare its configured backup image against the control. Cold boot the
 same profile without loading a state and verify the setting and read path.
 SH-2 write traces do not establish backup-bus ownership or setting encoding.
+
+### Owned title render session
+
+`nexus_v1_title_session_install` prepares a title-owned workspace, copies the
+verified high work RAM and parent transforms, binds the source scene, and
+validates a native menu render before publishing the session. Validation
+preserves the initial camera and publication so the first displayed frame
+uses the same pose. Failed installation leaves the existing session intact.
+The title releases its session in `nexus_title_free`, or it can be detached
+with `nexus_v1_title_session_clear`.
+
+The session restores the complete texture bank from the authenticated DGN,
+DM.BIN, active descriptors and VDP1 VRAM. It verifies source uploads and
+the shading tables against the supplied hardware state. The session copies
+the raster, packet and display and owns the restored grid flags.
+The scene's source assets and level, DM.BIN, and menu assets remain borrowed
+and must outlive the session. The caller must establish the authentic
+RAM boundary and supply the matching scene and menu. This interface does not
+yet acquire or advance the loader state automatically. The real-data title
+scene test checks the session against the authenticated Ymir composition and
+checks that rejected installation preserves the active binding.
+
+
+`nexus_v1_title_texture_restore` returns caller-owned texture resources after
+checking the active title state, canonical source identity, descriptor count,
+source uploads, free-list ownership and shading tables. The real-data test
+rejects modified descriptors, texture bytes and shading tables.
+
+`nexus_v1_title_session_install_from_source` loads and owns LEV00.DGN and
+DM.BIN, builds the scene and menu inputs, and installs the validated session.
+It requires the verified active RAM, matching VDP1 VRAM, scene and menu raster
+state, VDP2 display state, renderer controls and parent transforms. The title
+continues to own its loaded menu assets. The real-data test checks the resulting
+menu against Ymir and renders after temporarily changing the caller's source
+buffers. The debug launcher can install the pinned title capture described below.
+A native producer for the changing hardware and loader state remains open.
+
+### VDP1 raster geometry from command prefixes
+
+`nexus_v1_vdp1_raster_state_from_commands` reconstructs local coordinates,
+system and user clipping, and the supported display mode for a contiguous draw
+range. It follows command links in the verified prefix and rejects changes in
+geometry within the requested range. Initial clipping must come from the same
+hardware history when the prefix does not set it. Palette and VRAM ownership
+remain unset until source texture restoration verifies them.
+
+The real-data regression uses the Ymir title frame 8043 prefix and the last
+preceding system-clip command in the complete trace. It checks the resulting
+160,112 origin and 319,223 system clip, and rejects altered links and
+interlaced or incompatible display modes. The bounded decoder uses the
+[VDP1 register definitions](https://www.infochunk.com/saturn/segahtml_en/hard/vdp1/hon/p08_10.htm)
+and [VDP2 register definitions](https://www.infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p16_11.htm).
+
+The source scene regression also renders with the command-derived geometry.
+Its VDP1 words and composed pixels match the existing source-scene rendering
+for the same state. Command ownership indices reflect the traced prefix.
+
+`nexus_v1_title_session_install_from_engine` reads LEV00.DGN through the
+engine's active media source and uses its authenticated DM.BIN cache. It
+installs the same owned session from the verified hardware and RAM inputs.
+The real-data regression exercises the extracted-file route.
+
+`nexus_v1_title_session_update_from_work_ram` stages a verified active title
+snapshot against the installed source and hardware. It requires the same
+palette, shading table and root, and the binding verifies the material
+descriptors. The supplied menu is rendered before the new RAM and pose are
+published. A rejected update preserves the previous session. The real-data
+test compares an update from the Ymir camera capture to the first-frame capture
+with a fresh installation from that first-frame capture. Earlier captures
+without the required menu descriptors are rejected.
+
+### Debug title capture
+
+Set `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR` to a directory containing the pinned
+Japanese `wram-hi.bin` and `vdp1-vram.bin`, and launch with `--debug`.
+The RAM is from the title camera evidence and the VRAM is from the verified
+title texture evidence. The loader checks both identities and the title
+session validates the texture and shading joins before publishing the scene.
+An invalid configured capture rejects startup. Normal launches do not read it.
+
+The debug session reconstructs title layers from retail assets and supports
+the native menu, selection marker, configuration and prompt. The source
+camera is held at the captured pose. Automatic camera animation and native
+loader timing remain unimplemented.
+
+The owned session caches the last native menu or configuration frame while
+the camera, visible settings and marker frame remain unchanged. A successful
+work RAM update invalidates the cache. Borrowed source assets must remain
+immutable for the session's lifetime. The retail M11 integration test compares
+cached output with direct source rendering before and after a RAM update and
+checks that an inactive menu cannot reuse a cached frame.
+
+The real-data title scene test compares the installed capture source against
+the existing source-rendered reference across the complete RGBA frame.
+The M11 integration test exercises the menu, configuration, pointer selection
+and New Game when this directory is configured.
+
+### Debug gameplay handoff through M11
+
+With `FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR` pointing to the pinned
+`new-game-control` capture and `FIRESTAFF_NEXUS_DATA_DIR` pointing to retail
+media, `nexus_v1_m11_retail_title_menu` exercises the debug launcher through
+both keyboard and mouse New Game input. It checks source-scene readiness
+and camera movement after entering the dungeon. This validates the captured
+first-level handoff. Normal startup still requires a live scene producer.

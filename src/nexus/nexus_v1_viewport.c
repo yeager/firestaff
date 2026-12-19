@@ -150,6 +150,8 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
         viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_PARTY_INVALID);
         return;
     }
+    hud.stat_rects = nexus_v1_champion_panel_geometry_ready(engine)
+        ? engine->champion_panel_stat_bars : NULL;
     q = b->workspace->queue;
     if (!q || !nexus_v1_scene_draw_queue_init(q, q->heads, q->tails, q->bucket_count,
             q->links, q->faces, q->capacity)) {

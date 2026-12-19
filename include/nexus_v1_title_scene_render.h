@@ -33,8 +33,8 @@ typedef struct {
     const uint8_t *work_ram_high;
     size_t work_ram_size;
     int work_ram_scene_verified;
-    /* Optional verified line-start snapshots for gameplay without a HUD.
-     * HUD composition receives its snapshots through Nexus_V1_HudSceneInput. */
+    /* Optional verified line-start snapshots for gameplay, including HUD.
+     * HUD-specific row or line inputs must be empty when these are supplied. */
     const uint8_t *gameplay_line_registers;
     size_t gameplay_line_stride, gameplay_line_count;
     int gameplay_lines_verified;
@@ -50,6 +50,9 @@ typedef struct {
     Nexus_V1_SceneVdp1WordSurface *surface, *scratch;
     Nexus_V1_SceneVdp1RasterWorkspace *raster;
     Nexus_V1_HudSceneWorkspace *hud_workspace;
+    /* Clear camera and screen once per frame, retaining partial writes
+     * between nodes. Mutually exclusive with clear_projection_per_node. */
+    int clear_projection_per_frame;
 } Nexus_V1_TitleSceneRenderWorkspace;
 
 typedef struct {

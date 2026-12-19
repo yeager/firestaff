@@ -9,12 +9,13 @@ nexus_v1_retail_configuration_options[NEXUS_V1_CONFIG_OPTION_COUNT] = {
     {175, 134, 24, 13}, {204, 133, 32, 14}
 };
 
-static int configuration_option_contains_x(
-    Nexus_V1_RetailConfigurationOptionId option, int x)
+static int configuration_option_contains_point(
+    Nexus_V1_RetailConfigurationOptionId option, int x, int y)
 {
     const Nexus_V1_RetailConfigurationOption *rect =
         &nexus_v1_retail_configuration_options[option];
-    return x >= rect->x && x < rect->x + rect->width;
+    return x >= rect->x && x < rect->x + rect->width &&
+           y >= rect->y && y < rect->y + rect->height;
 }
 
 void nexus_v1_retail_title_menu_init(Nexus_V1_RetailTitleMenuState *state)
@@ -245,28 +246,28 @@ nexus_v1_retail_title_menu_select_configuration_pointer(
         } \
     } while (0)
     if (row == NEXUS_V1_RETAIL_CONFIGURATION_MUSIC &&
-        configuration_option_contains_x(NEXUS_V1_CONFIG_MUSIC_ON, x)) {
+        configuration_option_contains_point(NEXUS_V1_CONFIG_MUSIC_ON, x, y)) {
         SELECT_VALUE(state->music_enabled, 1);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_MUSIC &&
-               configuration_option_contains_x(NEXUS_V1_CONFIG_MUSIC_OFF, x)) {
+               configuration_option_contains_point(NEXUS_V1_CONFIG_MUSIC_OFF, x, y)) {
         SELECT_VALUE(state->music_enabled, 0);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_SOUND &&
-               configuration_option_contains_x(NEXUS_V1_CONFIG_SOUND_MONO, x)) {
+               configuration_option_contains_point(NEXUS_V1_CONFIG_SOUND_MONO, x, y)) {
         SELECT_VALUE(state->stereo_enabled, 0);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_SOUND &&
-               configuration_option_contains_x(NEXUS_V1_CONFIG_SOUND_STEREO, x)) {
+               configuration_option_contains_point(NEXUS_V1_CONFIG_SOUND_STEREO, x, y)) {
         SELECT_VALUE(state->stereo_enabled, 1);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_LEVEL &&
-               configuration_option_contains_x(NEXUS_V1_CONFIG_LEVEL_NORMAL, x)) {
+               configuration_option_contains_point(NEXUS_V1_CONFIG_LEVEL_NORMAL, x, y)) {
         SELECT_VALUE(state->easy_level_enabled, 0);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_LEVEL &&
-               configuration_option_contains_x(NEXUS_V1_CONFIG_LEVEL_EASY, x)) {
+               configuration_option_contains_point(NEXUS_V1_CONFIG_LEVEL_EASY, x, y)) {
         SELECT_VALUE(state->easy_level_enabled, 1);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_MONSTER_GAUGE &&
-               configuration_option_contains_x(NEXUS_V1_CONFIG_GAUGE_ON, x)) {
+               configuration_option_contains_point(NEXUS_V1_CONFIG_GAUGE_ON, x, y)) {
         SELECT_VALUE(state->monster_gauge_enabled, 1);
     } else if (row == NEXUS_V1_RETAIL_CONFIGURATION_MONSTER_GAUGE &&
-               configuration_option_contains_x(NEXUS_V1_CONFIG_GAUGE_OFF, x)) {
+               configuration_option_contains_point(NEXUS_V1_CONFIG_GAUGE_OFF, x, y)) {
         SELECT_VALUE(state->monster_gauge_enabled, 0);
     }
 #undef SELECT_VALUE

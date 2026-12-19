@@ -13,6 +13,20 @@ The caller supplies the scene, HUD, and VRAM allocator state for the same
 verified scene. The session copies the display surface, VRAM, CRAM, and register
 image at installation. Optional scanline snapshots and HUD assets must remain
 valid for the session's lifetime.
+`nexus_v1_gameplay_session_install_capture` builds the scene binding from the
+engine's authenticated active level and a supplied hardware profile. The
+profile supplies the display, raster and packet state, HUD placement, parent
+matrices and projection options. The installer derives the texture bank and
+renderer globals from the verified level and work RAM. The caller establishes
+that the profile and seed belong to the same scene. Failure preserves the
+previous session.
+`nexus_v1_launcher_start_retail_new_game_from_capture` starts the authenticated
+first level and installs the supplied matching capture profile after the
+source-owned player pose is bound. Its receipt distinguishes a valid start,
+scene installation and a rendered viewport. An installation failure retains
+the validated start for retry and preserves any existing scene. Capture
+inputs must remain valid across level loading and must belong to that level.
+The ordinary menu route still requires a native producer for this profile.
 The VRAM seed and level header are copied during installation. The viewport
 binds the current party and recalculates the camera and light direction each
 frame.
@@ -50,11 +64,38 @@ not necessarily reproduce the original allocation order.
 The caller still establishes the same-scene ownership of the work RAM,
 allocator seed and display resources. The helper does not establish that
 ownership from a memory image alone.
+`nexus_v1_gameplay_session_update_from_work_ram` refreshes an installed
+session's material remap, projection, bounds, shading and light from a
+verified snapshot of the same level. It checks the level identity, descriptor
+bytes, palette bases, display register shadow, queue size and Gouraud tables.
+The caller must retain the matching display and texture resources. The live
+game state continues to supply the player pose. A successful update invalidates
+the previous frame until the viewport renders again. A rejected update leaves
+the session unchanged.
+RAM-only updates materialize the SH-2-controlled VDP2 register shadows into
+the retained register image. Hardware-only registers and display memory stay
+unchanged. Use the capture update when the display memory also changes.
+`nexus_v1_gameplay_session_update_from_capture` additionally copies VDP2
+VRAM, CRAM and registers from a caller-verified matching frame. The VDP1 base
+surface remains owned by the session. The work RAM shadow is checked against
+the supplied registers before any state is published.
+The caller supplies display memory containing the current HUD panels and
+palette. Composition preserves those bytes instead of uploading the static
+STABG panels over them. Subsequent RAM-only updates retain this display.
+When DM.BIN is supplied by the engine cache, the installed binding retains
+that resolved reference. When HUD resources are resolved from the engine,
+the session copies the resolved leader marker and retains the engine UI.
 The supplied VDP2 register snapshot must match the work RAM's shadow-controlled
 registers. Hardware-only register values remain independently supplied.
 
 The optional integration case uses
 `FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
+With `FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM` set to the pinned moved-up snapshot,
+it also checks that the remap changes and the refreshed scene renders.
+The integration case requires the frame-300 display fixture and the Japanese
+MENU.BPK and STABG.BIN fixture paths used by the HUD tests.
+`FIRESTAFF_NEXUS_SCENE_DISPLAY_CAPTURE_DIR` enables an additional pinned
+statistics-screen capture with changed VDP2 memory and palette.
 It checks installation from captured VDP1 VRAM, rejection of mismatched
 descriptors, free-list heads, texture bytes, Gouraud tables and palettes, and rendering after
 the input RAM is released. The test uses the matching captured VDP2 VRAM,
@@ -91,3 +132,80 @@ the texture resources through LEV01 to LEV15 and back to LEV01 using a
 title-capture allocator seed. Set `FIRESTAFF_NEXUS_TEXTURE_CYCLE_LEVEL01`
 to the canonical LEV01.DGN path with the remaining retail levels alongside it
 to enable this test.
+
+When a gameplay scene is already bound, M11's retail New Game handoff renders
+that scene and admits the transition only if its native framebuffer is ready.
+It uses the scene's failure status when rendering fails and keeps the title
+menu available for retry. The native pointer coordinate space uses all 224
+scanlines for a ready scene. Installing the scene still requires the verified
+source inputs described above.
+
+The launcher can register a synchronous gameplay producer with
+`nexus_v1_launcher_set_gameplay_provider` after initialization. The ordinary
+New Game action calls it after the authenticated level and player pose have
+been loaded. The producer supplies the capture profile, allocator seed and
+work RAM for immediate validation and installation. Its returned spans must
+remain valid until the start call returns. A failed producer or installation
+reports `blocked-scene` and retains the validated start for retry. An installed
+session is reused on subsequent start calls. Shutdown unregisters the producer.
+
+The retail integration test exercises rejection, retry and scene rendering
+through the ordinary start entry point using the existing capture fixture.
+No native producer is registered by default. Automatic gameplay admission
+still requires a producer that establishes the live scene's provenance.
+
+`nexus_v1_gameplay_session_install_reallocated_capture` rebuilds the texture
+bank in a private pool reset from validated work-RAM slots. It retains the
+supplied VRAM's reserved shading data and checks the same scene state as
+capture installation. The LEV01 regression compares the resulting native
+frame with the restored-bank frame and verifies rejection of a mismatched
+palette pointer. Both frames agree in this fixture. Allocation addresses and
+history can differ from the captured game. This path still requires the
+verified display, renderer globals and HUD profile.
+Set `reallocate_texture_bank` in the capture profile to select this path
+through the ordinary launcher provider. The default value of zero restores
+the captured bank. The launcher regression exercises both modes and retries
+after a rejected pool pointer.
+The rebuilt path verifies the captured bank before allocating the replacement.
+It retains the original descriptor bytes for subsequent work-RAM checks,
+since the native allocation addresses can differ. The retail regression
+updates and renders a moved snapshot through the rebuilt session and rejects
+an altered source descriptor.
+
+### Debug New Game capture source
+
+Set `FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR` to the external directory containing
+the pinned Japanese New Game control dump, then enable Nexus debugging with
+`--debug`. The directory must contain `wram-hi.bin`, `vdp1-vram.bin`,
+`vdp2-vram.bin`, `vdp2-cram.bin` and `vdp2-registers.bin`. The loader checks
+the exact size and hash of each file. An invalid configured capture blocks
+New Game with `blocked-scene`. The files are read without modification.
+
+The debug source supplies the observed initial LEV01 renderer state. The
+launcher authenticates the loaded level and captured texture bank, rebuilds
+the bank in the validated pool, and renders using the live native party pose.
+The leader marker follows the current scene queue. The original source
+capture remains external to the repository.
+
+This source supports the pinned Japanese LEV01 start only. It retains the
+captured projection and display globals until a verified update is supplied.
+It does not establish full frame parity, live HUD statistics, other levels,
+or an automatic native implementation of the Saturn startup state.
+The retail integration test enables the source with the environment variable,
+starts through the ordinary launcher, moves the player, and checks all four
+party sizes for changes outside the HUD region.
+
+The public M11 launch path also supports the initialized empty party. In this
+case the compositor clears captured panel slots using the verified blank tile
+and omits the leader marker. Recruiting a champion restores the corresponding
+source-backed panel and marker. The real-data `m11_nexus_retail_start_real`
+test exercises title input, New Game, the empty viewport, and keyboard and
+mouse movement after a test-only recruitment. It also cycles the leader
+through all four recruited slots and checks that the resulting pixel changes
+stay within the HUD. Set
+`FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR` to the extracted retail data directory
+and configure the capture and HUD assets as described above.
+
+The empty HUD uses the captured page's blank tile as its background.
+An independent empty-party hardware capture is still needed to verify its
+appearance against the original.

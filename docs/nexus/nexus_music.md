@@ -26,3 +26,22 @@ as audio, or claim playback from a normal emulator screenshot/movie.
 
 See [`NEXUS_STALE_CLAIM_AUDIT.md`](NEXUS_STALE_CLAIM_AUDIT.md) and
 [`NEXUS_STRICT_FIDELITY_INVENTORY.md`](NEXUS_STRICT_FIDELITY_INVENTORY.md).
+
+## Host transport controls
+
+Disabling music stops an active or paused CD transport. A muted transport
+cannot resume, and a failed resume preserves the paused state. The transport
+unit test uses callbacks to verify state transitions without supplying game
+audio. Native CDDA playback and the retail level-to-track mapping remain
+capture-gated. The Configuration stereo setting still needs a source-backed
+channel-routing implementation.
+
+### Host transport pause state
+
+Pausing a playing host transport clears the playing flag and retains the
+paused selection. Repeated pauses do not issue another stop. A successful
+resume restores the playing flag, while a failed resume preserves the paused
+state. The host callback currently restarts playback; seek-position
+preservation and retail CDDA behavior remain unverified.
+The host fade operation also clears the paused state, so a later resume
+cannot restart a retired selection.

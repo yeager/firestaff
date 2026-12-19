@@ -681,7 +681,7 @@ typedef struct {
     int matches;
 } DM2_DosSquareOwnerCheck;
 
-static int dos_count_water_square_owner(
+static int dos_count_square_owner(
     void *context, uint16_t thing, int type, int index,
     const uint8_t *record, int record_size, int level, int x, int y)
 {
@@ -695,6 +695,106 @@ static int dos_count_water_square_owner(
     (void)y;
     if (check && thing == check->object) ++check->matches;
     return 0;
+}
+
+/* A real New Game DB10 food item is visible on map 16 from (4,4) facing
+ * north. Use the viewport's published click target, then event 70. This
+ * checks the complete pickup-to-mouth path at a test-selected source pose. */
+static int dos_new_game_pickup_and_eat(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile,
+    uint8_t *framebuffer)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_GdatWordQueryReceipt food;
+    DM2_V1_RuntimeSourceHeroStateReceipt before, after;
+    DM2_V1_DungeonInputOwner owner;
+    DM2_DosSquareOwnerCheck square_owner;
+    const uint16_t item = 0x2878u;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    int saved_x, saved_y, saved_dir, hero, hand;
+    int click_x = -1, click_y = -1, mouth_x = -1, mouth_y = -1;
+    int expected_food, ok = 0;
+    uint32_t sound_requests_before;
+
+    if (!view || !profile || !framebuffer ||
+        !dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &loader) || !dungeon || !pools || !loader ||
+        dm2_v1_dungeon_get_tile_raw(dungeon, 16, 4, 3) != 48 ||
+        !dm2_v1_dungeon_c_map_is_tile_passage(dungeon, 16, 4, 3) ||
+        !dm2_v1_dungeon_c_map_is_tile_passage(dungeon, 16, 4, 4) ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            item, pools, &cls1, &cls1_receipt) || !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            item, pools, &cls2, &cls2_receipt) || !cls2_receipt.valid ||
+        !dm2_v1_query_gdat_food_value_from_record_receipt(
+            loader, cls1, cls2, &food) || !food.accepted ||
+        (int16_t)food.value != 250 ||
+        !dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) ||
+        !dos_find_source_event_point(&owner, 70u, &mouth_x, &mouth_y))
+        return 0;
+    hero = dm2_v1_runtime_get_active_champion_index();
+    hand = dm2_v1_runtime_get_active_hand();
+    if (hero < 0 || hand < 0 || hand > 1 ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &before) ||
+        before.cur_hp <= 0 ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu) return 0;
+    saved_x = dm2_v1_runtime_get_party_x();
+    saved_y = dm2_v1_runtime_get_party_y();
+    saved_dir = dm2_v1_runtime_get_party_dir();
+    dm2_v1_runtime_set_position(16, 4, 4, 0);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    for (int sy = 40; sy < 176 && click_x < 0; ++sy)
+        for (int sx = 0; sx < 224; ++sx) {
+            DM2_V1_RuntimeViewportClickReceipt hit;
+            if (dm2_v1_runtime_route_viewport_click(sx, sy, &hit) &&
+                hit.target_kind == 1 && hit.object_id == (int)item) {
+                click_x = sx;
+                click_y = sy;
+                break;
+            }
+        }
+    if (click_x < 0 || M11_GameView_HandlePointerButton(
+            view, click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() != item) goto done;
+    memset(&square_owner, 0, sizeof(square_owner));
+    square_owner.object = item;
+    if (dm2_v1_dungeon_walk_square_things(
+            dungeon, 16, 4, 3, 256, dos_count_square_owner,
+            &square_owner) < 0 || square_owner.matches != 0) goto done;
+    if (!view->inventoryPanelActive && M11_GameView_HandleInput(
+            view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW) goto done;
+    expected_food = before.food + (int16_t)food.value;
+    if (expected_food > 0x800) expected_food = 0x800;
+    if (expected_food <= before.food) {
+        fprintf(stderr, "DM2 natural-food fixture is capped: before=%d delta=%d\n",
+                before.food, (int16_t)food.value);
+        goto done;
+    }
+    sound_requests_before = dm2_v1_runtime_mouth_sound_request_count();
+    if (M11_GameView_HandlePointerButton(
+            view, mouth_x, mouth_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) ||
+        after.food != expected_food || after.water != before.water ||
+        (after.heroflag & 0x3800u) != 0x3800u ||
+        dm2_v1_runtime_mouth_sound_request_count() !=
+            sound_requests_before + 1u) goto done;
+    if (M11_GameView_HandleInput(view, M12_MENU_INPUT_BACK) !=
+        M11_GAME_INPUT_REDRAW || view->inventoryPanelActive) goto done;
+    printf("PASS: authentic DM2 DOS New Game food transfers from visible floor target to mouth (%d->%d)\n",
+           before.food, after.food);
+    ok = 1;
+done:
+    dm2_v1_runtime_set_position(0, saved_x, saved_y, saved_dir);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    return ok;
 }
 
 /* Move a charged original wall-square record into the in-memory hand.
@@ -719,6 +819,7 @@ static int dos_new_game_water_mouth_input(
     const uint8_t *record = NULL;
     int hero, hand, x = -1, y = -1, expected_water;
     M11_GameInputResult result;
+    uint32_t sound_requests_before;
 
     if (!view || !profile || !scan || !scan->map0_water_object ||
         scan->map0_water_charge < 2u ||
@@ -777,7 +878,7 @@ static int dos_new_game_water_mouth_input(
     square_owner.object = scan->map0_water_object;
     if (dm2_v1_dungeon_walk_square_things(
             dungeon, 0, scan->map0_water_x, scan->map0_water_y, 256,
-            dos_count_water_square_owner, &square_owner) < 0 ||
+            dos_count_square_owner, &square_owner) < 0 ||
         square_owner.matches != 0 ||
         dm2_v1_runtime_set_leader_hand_object(
             scan->map0_water_object) != 0) return 0;
@@ -788,6 +889,7 @@ static int dos_new_game_water_mouth_input(
     if (!view->inventoryPanelActive && M11_GameView_HandleInput(
             view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
         M11_GAME_INPUT_REDRAW) return 0;
+    sound_requests_before = dm2_v1_runtime_mouth_sound_request_count();
     result = M11_GameView_HandlePointerButton(
         view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
     record = dm2_v1_record_pool_address(
@@ -803,7 +905,10 @@ static int dos_new_game_water_mouth_input(
         dm2_v1_skproject_add_item_charge(
             scan->map0_water_object, &w2, 0, &charge) + 1u !=
             scan->map0_water_charge || !charge.valid ||
-        after.water != expected_water || after.food != before.food) {
+        after.water != expected_water || after.food != before.food ||
+        (after.heroflag & 0x3800u) != 0x3800u ||
+        dm2_v1_runtime_mouth_sound_request_count() !=
+            sound_requests_before + 1u) {
         fprintf(stderr, "water event: result=%d hand=%04x charge=%u before=%d after=%d expected=%d\n",
                 result, (unsigned)dm2_v1_runtime_get_leader_hand_object(),
                 charge.new_charge, before.water, after.water, expected_water);
@@ -4554,6 +4659,12 @@ int main(int argc, char **argv)
         }
         if (!dos_resume_food_consume_input(&view, profile)) {
             fputs("FAIL: new-game DM2 DOS mouth event rejected active-hand food\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_new_game_pickup_and_eat(&view, profile, framebuffer)) {
+            fputs("FAIL: new-game DM2 DOS visible food pickup-to-mouth path\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;

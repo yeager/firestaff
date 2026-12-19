@@ -9085,8 +9085,10 @@ static void dm2_v1_skproject_format_3digit(int16_t value, char out[4])
 {
     if (value < 0) value = 0;
     if (value > 999) value = 999;
-    out[0] = (char)('0' + (value / 100) % 10);
-    out[1] = (char)('0' + (value / 10) % 10);
+    /* SKW_FMT_NUM(..., 3, 1) fills the field with spaces before
+     * writing digits from the right. */
+    out[0] = value < 100 ? ' ' : (char)('0' + (value / 100) % 10);
+    out[1] = value < 10 ? ' ' : (char)('0' + (value / 10) % 10);
     out[2] = (char)('0' + value % 10);
     out[3] = '\0';
 }
@@ -9122,8 +9124,9 @@ int dm2_v1_skproject_draw_cur_max_hms_mode(
         dm2_v1_skproject_format_3digit(current_value, cur);
         dm2_v1_skproject_format_3digit(max_value, max);
     } else {
-        (void)snprintf(cur, sizeof(cur), "%04d", current_value);
-        (void)snprintf(max, sizeof(max), "%04d", max_value);
+        /* SKW_FMT_NUM(value, 4, 1) uses space padding. */
+        (void)snprintf(cur, sizeof(cur), "%4d", current_value);
+        (void)snprintf(max, sizeof(max), "%4d", max_value);
     }
     memcpy(receipt.text, cur, (size_t)digit_width);
     receipt.text[digit_width] = '/';
@@ -9284,8 +9287,10 @@ int dm2_v1_skproject_draw_player_damage(
     receipt.text_button_id = receipt.damage_icon.button_id;
     receipt.foreground_color = 15u;
     receipt.background_color = 8u;
-    dm2_v1_skproject_format_3digit((int16_t)damage_value,
-                                   receipt.damage_text);
+    /* DRAW_PLAYER_DAMAGE uses SKW_FMT_NUM(value, 3, 0), which
+     * returns the digits without padding. */
+    (void)snprintf(receipt.damage_text, sizeof(receipt.damage_text),
+                   "%u", (unsigned)damage_value);
     receipt.valid = 1;
     *out_receipt = receipt;
     return 1;
