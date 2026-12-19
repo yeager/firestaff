@@ -17772,21 +17772,12 @@ if(BUILD_TESTING)
         COMMAND test_nexus_v1_retail_title_menu)
 
     add_executable(test_nexus_v1_startup_title_pointer_contract
-        tests/test_nexus_v1_startup_title_pointer_contract.c
-        src/nexus/nexus_v1_startup_menu.c
-        src/nexus/nexus_v1_startup_layout.c
-        src/nexus/nexus_v1_title_sequence.c
-        src/nexus/nexus_v1_champions.c
-        src/nexus/nexus_v1_saturn_leader.c
-        src/nexus/nexus_v1_inventory.c
-        src/nexus/nexus_v1_save_load.c
-        src/nexus/nexus_v1_world.c
-        src/nexus/nexus_v1_light_runtime.c
-        src/nexus/nexus_v1_light_overflow.c
-    )
+        tests/test_nexus_v1_startup_title_pointer_contract.c)
     target_include_directories(test_nexus_v1_startup_title_pointer_contract PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     )
+    target_link_libraries(test_nexus_v1_startup_title_pointer_contract PRIVATE
+        firestaff_nexus)
     if(NOT MSVC)
         target_compile_options(test_nexus_v1_startup_title_pointer_contract
             PRIVATE -Wall -Wextra -O2)
