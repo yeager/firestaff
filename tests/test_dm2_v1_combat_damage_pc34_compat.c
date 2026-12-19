@@ -77,6 +77,27 @@ static void test_damage_after_raw_source_order(void)
     printf("  PASS: damage_after_raw_source_order\n");
 }
 
+static void test_creature_ai_damage_shift(void)
+{
+    DM2_V1_DropRng rng;
+    dm2_v1_drops_rng_init(&rng);
+    assert(dm2_v1_combat_attack_apply_ai_damage_shift(
+        9, 0x1000u, 0, &rng) == 4);
+    assert(rng.random == 11u);
+    rng.random = 6u;
+    assert(dm2_v1_combat_attack_apply_ai_damage_shift(
+        9, 0x1000u, 0, &rng) == 2);
+    assert(rng.random == 6u * 0xbb40e62du + 11u);
+    rng.random = 11u;
+    assert(dm2_v1_combat_attack_apply_ai_damage_shift(
+        9, 0x1000u, 1, &rng) == 9);
+    assert(rng.random == 11u);
+    assert(dm2_v1_combat_attack_apply_ai_damage_shift(
+        9, 0u, 0, &rng) == 9);
+    assert(rng.random == 11u);
+    printf("  PASS: creature_ai_damage_shift\n");
+}
+
 static void test_calc_damage_null_safety(void)
 {
     DM2_V1_CalcAttackDamageReceipt receipt;
@@ -553,6 +574,7 @@ int main(void)
 {
     printf("test_dm2_v1_combat_damage_pc34_compat:\n");
     test_damage_after_raw_source_order();
+    test_creature_ai_damage_shift();
     test_calc_damage_null_safety();
     test_calc_damage_dead_hero();
     test_calc_damage_no_creature();

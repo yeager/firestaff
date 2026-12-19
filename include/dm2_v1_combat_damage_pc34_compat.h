@@ -170,6 +170,9 @@ int dm2_v1_combat_attack_hit_roll_allowed(
 int16_t dm2_v1_combat_attack_damage_after_raw(
     int16_t raw_damage, int16_t skill_level, DM2_V1_DropRng *rng,
     int *damage_path_entered);
+int16_t dm2_v1_combat_attack_apply_ai_damage_shift(
+    int16_t damage, uint16_t ai_w24, int16_t argw4,
+    DM2_V1_DropRng *rng);
 
 /* Source-owned bridge for the live party→creature route.  Keeping the
  * caller-authored damage receipt and the CAII mutation in this module lets

@@ -73,8 +73,10 @@ bounded random helper now applies `RAND16` to the truncated 16-bit source
 value before its modulus. The runtime now adjusts skill XP, then applies the
 source success/miss stamina cost before the CAII event. Focused helper, drops
 and real-media miss tests pass; the fixture does not exercise a successful-hit
-branch. The final creature-flag damage shift and verified creature HP/XP
-changes remain open.
+branch. The final AI `w24` bit 12 damage shift is now applied after stamina
+and only when CMDSTR field 16 is not 1. Successful original-media damage,
+stamina depletion wounds and resulting creature HP/XP changes still need
+runtime verification.
 
 Undestroyable targets (`Defense == 0xff`) and nonmaterial targets without
 WIELD field 15 set are rejected before the hit and dexterity RNG draws. The
