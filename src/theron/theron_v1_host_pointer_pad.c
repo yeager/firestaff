@@ -47,6 +47,13 @@ bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,
     return true;
 }
 
+uint8_t theron_v1_host_pointer_world_buttons(uint8_t delivered,
+    uint8_t physical_buttons,uint8_t sampled,bool button_read)
+{
+    uint8_t held=physical_buttons&(THERON_PAD_I|THERON_PAD_II);
+    return (uint8_t)(held & (delivered | (button_read ? sampled : 0u)));
+}
+
 void theron_v1_host_pointer_pad_release(TheronV1HostPointerPad *p)
 {
     if (p) *p=(TheronV1HostPointerPad){0};

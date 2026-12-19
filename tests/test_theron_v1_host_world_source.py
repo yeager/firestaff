@@ -43,6 +43,17 @@ def check(path, md5, jp):
         if digest.hexdigest() != md5:
             raise ValueError("original track digest mismatch")
         bank = (0x81800 if jp else 0x82000) + 3 * 8192
+        # $4728/$472E: II plus direction takes the repeat route, while
+        # $474E/$4754 masks ordinary button edges with $0D. The source
+        # calls $CC4D on a changed masked value and saves it at $291D.
+        irq = read_user(f, jp, (0x81800 if jp else 0x82000) +
+                        ((0x4728 if jp else 0x472e) & 8191), 86)
+        expected_irq = ("44d5a6e895aad1b4c1b79df43e311d5781701924d2e2074d21b86f1ea3df8560"
+                        if jp else "a7a58c4ce04d8ff6ec4217d148eb94c1d4fc736aaf1225b3b73c2a56e3d956d2")
+        if (hashlib.sha256(irq).hexdigest() != expected_irq or
+            irq[0x29:0x2b] != bytes((0x29, 0x0d)) or
+            irq[0x4a:0x4d] != bytes((0x20, 0x4d, 0xcc))):
+            raise ValueError("unexpected source button edge dispatch")
         rows = read_user(f, jp, bank + ((0xd616 if jp else 0xd624) & 8191), 16)
         table = read_user(f, jp, bank + ((0xd626 if jp else 0xd634) & 8191), 128)
         # $D26B uses the high input nibble. $D2A0..$D2D5

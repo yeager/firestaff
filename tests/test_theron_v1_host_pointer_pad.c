@@ -1,5 +1,6 @@
 #include "theron_v1_host_pointer_pad.h"
 #include "theron_v1_host_pad_adapter.h"
+#include "theron_v1_scene_joypad_irq_source.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -122,8 +123,34 @@ static void check_bounds(void)
     }
 }
 
+static void check_world_button_hold(void)
+{
+    uint8_t down=theron_v1_host_pointer_world_buttons(0,THERON_PAD_I,
+        THERON_PAD_I,false);
+    assert(!down); /* A direction-nibble read cannot acknowledge I. */
+    down=theron_v1_host_pointer_world_buttons(down,THERON_PAD_I,THERON_PAD_I,true);
+    assert(down==THERON_PAD_I);
+    /* Moving the host pointer while I is held must not issue a direction
+     * nibble in place of I. The original source sees no second edge. */
+    TheronV1SceneSpriteIrq sprites={0};
+    TheronV1SceneJoypadIrq pad={.last_291d=THERON_PAD_I,.input_28b8=down};
+    assert(theron_v1_scene_joypad_begin(&pad,&sprites)==THERON_JOYPAD_POST_READY);
+    assert(theron_v1_scene_joypad_post(&pad,&sprites)==THERON_JOYPAD_DONE);
+    down=theron_v1_host_pointer_world_buttons(down,0,0,false);
+    assert(!down);
+    pad.input_28b8=down;
+    assert(theron_v1_scene_joypad_post(&pad,&sprites)==THERON_JOYPAD_CALL_CC4D);
+    theron_v1_scene_joypad_finish(&pad);
+    down=theron_v1_host_pointer_world_buttons(down,THERON_PAD_I,THERON_PAD_I,true);
+    pad.input_28b8=down;
+    assert(theron_v1_scene_joypad_post(&pad,&sprites)==THERON_JOYPAD_CALL_CC4D);
+    assert(theron_v1_host_pointer_world_buttons(THERON_PAD_II,THERON_PAD_II,0,false)==
+        THERON_PAD_II);
+}
+
 int main(void)
 {
+    check_world_button_hold();
     check_presented_point(); check_cursor(); check_controls(); check_bounds();
     puts("PASS: bounded Theron host pointer to physical pad");
     return 0;

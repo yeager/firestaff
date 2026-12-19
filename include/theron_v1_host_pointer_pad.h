@@ -43,6 +43,13 @@ bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,
     int active_x,int active_y,int active_width,int active_height,
     int *out_x,int *out_y);
 
+/* Preserve a delivered world button until its physical release. The source
+ * uses button edges in $474E..$477A and cannot steer with I held.
+ * Only an actual button-nibble read can acknowledge a new make.
+ */
+uint8_t theron_v1_host_pointer_world_buttons(uint8_t delivered,
+    uint8_t physical_buttons,uint8_t sampled,bool button_read);
+
 /* Call on a real pointer motion or button transition, not every host poll.
  * Coordinates are in the same raster as the presented image. */
 void theron_v1_host_pointer_pad_event(TheronV1HostPointerPad *,int x,int y,

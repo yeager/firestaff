@@ -71,6 +71,9 @@ A click waits for the cursor to reach the target. A press that starts while
 steering is cancelled until release if the cursor leaves that mode. A press
 that begins in a nonsteerable mode supplies physical I or II directly.
 Keyboard and gamepad directions take priority over pointer steering.
+In world mode, once a pointer button reaches the source, it remains held
+until the physical button is released. Moving the pointer during that hold
+does not generate a second source button press.
 The native view has no active twelve-button host panel. Full world interaction
 and gameplay parity remain under development.
 
