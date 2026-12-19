@@ -4059,6 +4059,29 @@ int main(void)
     int utility_fill_y = -1;
 
     {
+        int selected = -1;
+        uint8_t track = 0u;
+        CHECK(!csb_v1_fmtowns_game_non_csb_music_track(
+                  CSB_FMTOWNS_DUNGEON_ID_GAME, &selected, &track) &&
+                  selected == -1 && track == 0u,
+              "F0743 C13 leaves the square selector to G4099");
+        CHECK(csb_v1_fmtowns_game_non_csb_music_track(
+                  CSB_FMTOWNS_DUNGEON_ID_PRISON, &selected, &track) &&
+                  selected == 1 && track == 6u,
+              "F0743 C12 starts physical track 6 once");
+        CHECK(!csb_v1_fmtowns_game_non_csb_music_track(
+                  CSB_FMTOWNS_DUNGEON_ID_PRISON, &selected, &track) &&
+                  selected == 1 && track == 0u,
+              "F0743 does not restart track 6 on subsequent updates");
+        CHECK(!csb_v1_fmtowns_game_non_csb_music_track(
+                  CSB_FMTOWNS_DUNGEON_ID_GAME, &selected, &track) &&
+              !csb_v1_fmtowns_game_non_csb_music_track(
+                  CSB_FMTOWNS_DUNGEON_ID_PRISON, &selected, &track) &&
+                  selected == 1,
+              "F0743 preserves G4098 when re-entering Prison");
+    }
+
+    {
         int final_frame = 0;
         uint16_t remaining = 0;
         CHECK(csb_v1_fmtowns_entrance_frame_tick(30, &final_frame, &remaining) == 0 &&
@@ -4101,7 +4124,7 @@ int main(void)
         expected_utility_initial_eip = 65024u;
     } else {
         fprintf(stderr, "SKIP: unsupported FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE\n");
-        return 77;
+        return failures ? 1 : 77;
     }
     memset(materialized_data_dir, 0, sizeof(materialized_data_dir));
     memset(&asset_status, 0, sizeof(asset_status));
@@ -4114,7 +4137,7 @@ int main(void)
                 sizeof(materialized_data_dir))) {
             fprintf(stderr, "SKIP: verified loose FM Towns %s CD root unavailable\n",
                     version_id);
-            return 77;
+            return failures ? 1 : 77;
         }
         selected_version = M12_AssetStatus_GetVersion(
             &asset_status, "csb",
@@ -4161,7 +4184,7 @@ int main(void)
                 sizeof(materialized_data_dir))) {
             fprintf(stderr, "SKIP: verified FM Towns %s archive unavailable\n",
                     version_id);
-            return 77;
+            return failures ? 1 : 77;
         }
         data_dir = materialized_data_dir;
     }
@@ -4169,7 +4192,7 @@ int main(void)
         puts("SKIP: FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR, "
              "FIRESTAFF_CSB_FMTOWNS_LOOSE_DATA_DIR or "
              "FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR not set");
-        return 77;
+        return failures ? 1 : 77;
     }
     memset(&spec, 0, sizeof(spec));
     spec.gameId = "csb";

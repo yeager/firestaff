@@ -20832,6 +20832,15 @@ static void m11_csb_update_fmtowns_game_music(M11_GameViewState *state)
             state->csbFmtownsCddaPaused = 0;
         }
     }
+    /* F0743 only indexes G4099 for C13. Prison uses F0719(6)
+     * once while G4098 is negative, even if a CD track is playing. */
+    if (state->csbFmtownsGameDungeonId != CSB_FMTOWNS_DUNGEON_ID_GAME) {
+        if (csb_v1_fmtowns_game_non_csb_music_track(
+                state->csbFmtownsGameDungeonId,
+                &state->csbFmtownsGameMusicSelectedTrack, &selected_track))
+            m11_csb_dispatch_fmtowns_cdda_track(state, selected_track);
+        return;
+    }
     if (state->world.party.mapIndex < 0 || state->world.party.mapX < 0 ||
         state->world.party.mapY < 0 ||
         !csb_v1_fmtowns_game_music_track_at(
@@ -23975,6 +23984,7 @@ static int m11_csb_enter_fmtowns_game(M11_GameViewState *state,
         return 0;
     }
     state->csbFmtownsGameHandoffReceipt = handoff;
+    state->csbFmtownsGameDungeonId = handoff.startup_mini_header_dungeon_id;
     /* SWITCHTW exits before CHTWE/CHTWJ enters F0806. ENTRANCE.C:440 then
      * replaces C26_SWITCH with the Game executable's C28_ENTRANCE_CSB.
      * Keeping C26 made C004 predominantly red. */
@@ -45036,6 +45046,9 @@ static int m11_csb_fmtowns_load_user_save_path(M11_GameViewState *state,
         m11_set_status(state, "LOAD", "FM TOWNS SAVE INVALID");
         return 0;
     }
+    state->csbFmtownsGameDungeonId = startup_mini
+        ? state->csbFmtownsGameHandoffReceipt.startup_mini_header_dungeon_id
+        : user_save.dungeon_id;
     csb_v1_fmtowns_game_startup_state_free(&startup_state);
     /* F0435 replaces the native dungeon as well as the party. The M11
      * query world must own a snapshot of that same body, including disabled
@@ -45140,6 +45153,8 @@ int M11_GameView_QuickLoad(M11_GameViewState* state) {
             m11_set_status(state, "LOAD", "FM TOWNS SAVE INVALID");
             return 0;
         }
+        state->csbFmtownsGameDungeonId =
+            state->csbFmtownsGameHandoffReceipt.startup_mini_header_dungeon_id;
         csb_v1_fmtowns_game_startup_state_free(&startup_state);
         if (state->world.dungeon || state->world.things) {
             F0883_WORLD_Free_Compat(&state->world);

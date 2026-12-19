@@ -3949,6 +3949,20 @@ int csb_v1_fmtowns_utility_menu_action_at(
     return 0;
 }
 
+int csb_v1_fmtowns_game_non_csb_music_track(
+    uint16_t dungeon_id, int *selected, uint8_t *out_track)
+{
+    if (out_track) *out_track = 0u;
+    if (!selected || !out_track ||
+        dungeon_id != CSB_FMTOWNS_DUNGEON_ID_PRISON || *selected >= 0)
+        return 0;
+    /* ReDMCSB MUSIC.C F0743:644-647 sets G4098 to 1 before
+     * F0719(6). It does not update G4102 in this branch. */
+    *selected = 1;
+    *out_track = 6u;
+    return 1;
+}
+
 int csb_v1_fmtowns_game_music_track_at(
     const CSB_V1_FmtownsGameHandoffReceipt *receipt,
     uint32_t map_index,

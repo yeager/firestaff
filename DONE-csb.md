@@ -1,3 +1,11 @@
+## CSB F31 dungeon music selection (2026-12-19)
+
+F0743 reads the loaded DungeonID rather than treating every F31 dungeon as
+CSB Game. Prison starts physical track 6 once while the source selector is
+negative. The original MINI header is checked as C13, and native user saves
+admit C12 or C13. The focused selector test and selective M11 object link
+passed on trv2. An original C12 save was not used for this runtime check.
+
 ## CSB stair collision ordering (2026-12-19)
 
 F0366 handles a destination stair before the group collision check.
