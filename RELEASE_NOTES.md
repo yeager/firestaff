@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB fake-wall floor presentation and F31J editor palette rims.
+
 - Render CSB native side fluxcages over floor pits in source order.
 
 - Correct CSB Atari animation waits to use the source VBlank deadline.

@@ -568,6 +568,12 @@ static void check_footprint_window(void)
     CHECK(csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
     map[2u * 5u + 1u] = (uint8_t)(DUNGEON_ELEMENT_STAIRS << 5);
     CHECK(!csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    map[2u * 5u + 1u] = (uint8_t)((DUNGEON_ELEMENT_FAKEWALL << 5) | 0x04u);
+    CHECK(!csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    map[2u * 5u + 1u] |= 0x08u;
+    CHECK(csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    map[2u * 5u + 1u] &= (uint8_t)~0x04u;
+    CHECK(!csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
 }
 
 static void check_real_false_wall_material(const char *dungeon_path)

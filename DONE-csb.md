@@ -1,3 +1,11 @@
+## CSB fake-wall footprints and F31J palette (2026-12-19)
+
+F0172 routes open fake walls through corridor ornament and sensor handling.
+Footprints require the open and allowance bits. The F31J editor uses the
+outward F7030/F7036 palette rims and restores the previous swatch border.
+Focused boot, layout and synthetic palette raster checks passed on trv2.
+The Japanese original-media handoff was not run for this change.
+
 ## CSB native side fluxcages over pits (2026-12-19)
 
 F0125/F0126 draw a floor pit before F0115 draws its field. F0224 permits

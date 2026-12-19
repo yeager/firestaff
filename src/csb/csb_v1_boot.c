@@ -10842,8 +10842,9 @@ int csb_v1_boot_floor_ornament_ordinal_pc34(
     if (raw_square < 0 || raw_square > 0xff) return 0;
     element = (raw_square >> 5) & 0x07;
 
-    /* ReDMCSB DUNGEON.C F0172: open fake walls enter the corridor arm.
-     * Only corridors use F0170. Pits and teleporters reach the sensor scan;
+    /* F0172 open fake walls fall through the corridor case, including
+     * F0170 and the floor sensor scan. Closed fake walls bypass both.
+     * Pits and teleporters reach the sensor scan;
      * stairs take T0172046 and explicitly bypass floor ornaments. */
     if (element == 6 && (raw_square & 0x04) != 0) element = 1;
     if (element != DUNGEON_ELEMENT_CORRIDOR &&
@@ -10929,9 +10930,9 @@ int csb_v1_boot_floor_footprints_visible_pc34(
                                  (raw_square & 0x01) != 0;
             break;
         case DUNGEON_ELEMENT_FAKEWALL:
-            /* Open fake walls fall through the corridor path. Closed fake
-             * walls take the wall path and never reach T0172049_Footprints. */
-            footprints_allowed = (raw_square & 0x04) != 0;
+            /* F0172 reaches T0172049 only for an open fake wall,
+             * and enables footprints when bit 3 is set. */
+            footprints_allowed = (raw_square & 0x0c) == 0x0c;
             break;
         default:
             footprints_allowed = 0;

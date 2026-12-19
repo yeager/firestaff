@@ -682,6 +682,17 @@ static void test_sensor_order(void)
     raw[45] = 0x10; raw[53] = 0;
     CHECK(csb_v1_boot_floor_ornament_ordinal_pc34(&profile, 0, 0) == 0,
           "last zero floor sensor suppresses ornament");
+    raw[53] = 0x10; /* Last sensor requests a floor ornament. */
+    raw[0] = 0xd4; /* Open fake wall, no footprint allowance. */
+    CHECK(csb_v1_boot_floor_ornament_ordinal_pc34(&profile, 0, 0) == 1,
+          "open fake wall uses floor sensors");
+    raw[0] = 0xdc; /* Open fake wall with footprint allowance. */
+    CHECK(csb_v1_boot_floor_ornament_ordinal_pc34(&profile, 0, 0) == 1,
+          "open fake wall with footprint allowance uses floor sensors");
+    raw[0] = 0xd8; /* Closed fake wall. */
+    CHECK(csb_v1_boot_floor_ornament_ordinal_pc34(&profile, 0, 0) == 0,
+          "closed fake wall bypasses floor sensors");
+
 }
 
 /* Optional original bilingual disc test. No media is copied. The selected

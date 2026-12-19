@@ -727,14 +727,14 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
         return 0;
     c06_japanese_box(c06_japanese_scaled_box((C06_Box){157,252,60,146}),
                      6, C03_DARK_BROWN, C00_BLACK, pixels);
-    c06_japanese_box(c06_japanese_scaled_box((C06_Box){284,305,41,171}),
+    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){284,305,41,171}),
                      4, C02_LIGHT_GRAY, C00_BLACK, pixels);
     for (index = 1u; index < 16u; ++index) {
         int y = 43 + (int)index * 8;
         c06_japanese_fill(c06_japanese_scaled_box((C06_Box){286,303,y,y+6}),
                           c06_source_palette[index], pixels);
     }
-    c06_japanese_box(c06_japanese_scaled_box((C06_Box){286,303,43,49}),
+    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){286,303,43,49}),
                      2, C15_WHITE, c06_source_palette[0], pixels);
     return 1;
 }
@@ -825,10 +825,10 @@ int csb_v1_fmtowns_utility_render_japanese_editor(
             selected_champion, pixels, pixel_capacity)) return 0;
     if (selected_color != 0u) {
         /* F7036 restores the old swatch and highlights the selected one. */
-        c06_japanese_fill(c06_japanese_scaled_box((C06_Box){286,303,43,49}),
-                          c06_source_palette[0], pixels);
+        c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){286,303,43,49}),
+                                2, C00_BLACK, c06_source_palette[0], pixels);
         color = c06_source_palette[selected_color];
-        c06_japanese_box(c06_japanese_scaled_box((C06_Box){286,303,
+        c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){286,303,
             43+(int)selected_color*8,49+(int)selected_color*8}), 2,
             C15_WHITE, color, pixels);
     }

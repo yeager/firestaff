@@ -5257,7 +5257,8 @@ int main(void)
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
                       &utility_handoff, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
-                      pixels[88u * 640u + 574u] == 15u &&
+                      pixels[84u * 640u + 570u] == 15u &&
+                      pixels[88u * 640u + 574u] == 0u &&
                       pixels[102u * 640u + 572u] == 12u &&
                       pixels[130u * 640u + 320u] == 3u &&
                       pixels[300u * 640u + 10u] == 0xaau,
