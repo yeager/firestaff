@@ -1,0 +1,15 @@
+#ifndef THERON_V1_STARTUP_CDE0_H
+#define THERON_V1_STARTUP_CDE0_H
+#include "theron_v1_scene_cold_host.h"
+
+/* Bank $6B's $CDE0/$CDEE startup child. Execute one source-qualified
+ * instruction, including the small $5BA3/$5BA5 child. The caller clocks
+ * each instruction and owns IRQ arbitration. The $4526/$452C wait and
+ * the $5D50/$5D52 call are handed to their respective owners. */
+bool theron_v1_startup_cde0_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* Instructions following the $AF02 or $6DE0/$6DEE far return.
+ * Stops before the next far call ($CC18/$CC2B) or its common continuation. */
+bool theron_v1_startup_cde0_caller_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
+#endif

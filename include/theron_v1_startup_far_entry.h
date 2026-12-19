@@ -5,7 +5,7 @@
 typedef struct {
     uint32_t tag;
     bool jp;
-    uint8_t call[5],bat_call[5],scene_call[5],play_call[5],finish_call[5],game_call[5],nested_call[2][5],wrapper[0x4d];
+    uint8_t call[5],bat_call[5],scene_call[5],play_call[5],finish_call[5],game_call[5],sprite_call[5],nested_call[2][5],scene_nested_call[2][5],wrapper[0x4d],deep_call[5],target_call[3][5],object_call[3][5],object_tail_call[5];
 } TheronV1StartupFarSource;
 
 /* Zero initialize per invocation. The bus must observe the supplied MPRs
@@ -31,6 +31,8 @@ bool theron_v1_startup_far_source_read(const uint8_t *,size_t,const char *,
 /* Base CPU cycles for the next source instruction, or zero outside the
  * supported entry. Call before stepping to budget clocks and IRQ sampling. */
 unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp);
+/* Conditional branch timing depends on the live status register. */
+unsigned theron_v1_startup_far_entry_cycles_p(uint16_t pc,bool jp,uint8_t p);
 TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     const TheronV1StartupFarSource *,TheronV1StartupFarEntry *,
     TheronV1SystemIrq1Cpu *,uint8_t mpr[8],const TheronV1HostCpuIrqBus *);

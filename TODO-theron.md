@@ -3792,3 +3792,15 @@ Verify the integrated cold replay through the remaining scene startup and
 interrupts during the borrowed scene owner.
 Dungeon entry, keyboard and mouse movement, and game-driven save/reload
 remain pending end-to-end verification.
+
+## 2026-12-19 — startup scene calculations
+
+The strict original JP and US runs reach the far-return wrapper at
+$4622/$4628 after $D55F and the nested $5D97/$DDB3 call. The regional
+record output loops at $DABB/$DBF6 execute during cold startup. Focused
+original-data tests cover bounds, digit accumulation, index calculation,
+object geometry, sprite target preparation and the startup trampolines.
+The live second-call stack has its own checked frame.
+
+Continue the scene calls through dungeon entry. Verify keyboard and
+mouse movement and game-driven save/reload.

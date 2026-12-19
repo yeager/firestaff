@@ -286,6 +286,38 @@ static void run(const char *path, bool jp)
         assert(c.pc==(jp?0xcbdeu:0xcbf1u) && n==2);
         assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
         assert(c.pc==(jp?0x5179u:0x517eu) && c.sp==0xf4 && n==7);
+        /* After the first scene far return, LDX precedes the second call. */
+        c=(TheronV1ColdCpu){.pc=jp?0xcbebu:0xcbfeu,.sp=0xf6,
+            .a=0x82,.x=3,.y=4,.p=0};
+        ram[0xba]=0x85;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==(jp?0xcbedu:0xcc00u) && c.x==0x85 && c.a==0x82 &&
+            c.y==4 && c.sp==0xf6 && (c.p&0x82u)==0x80u && n==4);
+        /* The second far return reaches the optional $4245/$4248 call,
+         * then either of two inline far-call boundaries. */
+        for(unsigned nonzero=0;nonzero<2;nonzero++)
+            for(unsigned counter=0;counter<2;counter++) {
+                bus.mpr[6]=0x6a;
+                ram[0xefb+(jp?0:1)]=(uint8_t)nonzero;
+                ram[0xba]=0x82; ram[0xda]=(uint8_t)counter;
+                c=(TheronV1ColdCpu){.pc=jp?0xcbf2u:0xcc05u,.sp=0xf6,
+                    .a=0x5a,.x=0x34,.y=0x56,.p=0x80};
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+                assert(n==5 && c.a==nonzero && c.pc==(jp?0xcbf5u:0xcc08u));
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+                assert(n==(nonzero?2u:4u));
+                if(nonzero) {
+                    assert(c.pc==(jp?0xcbf7u:0xcc0au));
+                    /* The separately owned JSR and its RTS return here. */
+                    c.pc=jp?0xcbfau:0xcc0du;
+                } else assert(c.pc==(jp?0xcbfau:0xcc0du));
+                for(unsigned i=0;i<7u+(counter?0u:1u);i++) {
+                    assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+                }
+                assert(c.pc==(counter?(jp?0xcc10u:0xcc23u):(jp?0xcc09u:0xcc1cu)));
+                assert(ram[0xdf9+(jp?0:1)]==0x83 && ram[0xda]==counter+1u);
+                assert(c.x==(counter?0x34:0) && c.sp==0xf6 && c.y==0x56);
+            }
         /* Resume the outer far wrapper after the regional target. */
         bus.mpr[6]=0x6a;
         ram[0x1f9]=jp?0x21:0x27; ram[0x1fa]=0x46; ram[0x1fb]=0x69;
@@ -330,6 +362,256 @@ static void run(const char *path, bool jp)
         assert(c.pc==(jp?0xcbe3:0xcbf6));
         assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
         assert(c.pc==(jp?0x4578:0x457e) && c.sp==0xf8 && n==7);
+        /* First nested far target: the inline-copy helper modifies its
+         * operands in CD RAM. The far trampoline frame stays below it. */
+        {
+        const uint8_t mapping[]={0xff,0xf8,0x68,0x76,0x86,0x87,0x6d,0};
+        memcpy(bus.mpr,mapping,sizeof mapping);
+        ram[0x1f2]=jp?0x21:0x27; ram[0x1f3]=0x46; ram[0x1f4]=0x6a;
+        ram[0x1f5]=jp?0xea:0xfd; ram[0x1f6]=0xcb;
+        ram[0x1f7]=jp?0x77:0x7d; ram[0x1f8]=0x45;
+        ram[0x1f9]=jp?0x21:0x27; ram[0x1fa]=0x46; ram[0x1fb]=0x69;
+        ram[0x1fc]=jp?0x04:0x07; ram[0x1fd]=0x42;
+        ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+        for (unsigned i=0;i<8;i++) ram[0xbb-i]=(uint8_t)(0x40+i);
+        c=(TheronV1ColdCpu){.pc=jp?0xda6d:0xdb9f,.sp=0xf1,.a=0x5a,.p=0};
+        before=c; ram[0x1fc]^=1;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); ram[0x1fc]^=1;
+        steps=0;
+        while (c.pc!=(jp?0xda76:0xdbaa)) {
+            int r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+            if (r!=THERON_LOADED_ENTRY_STEP)
+                fprintf(stderr,"first child %s pc=%04x sp=%02x step=%u\n",
+                    jp?"JP":"US",c.pc,c.sp,steps);
+            assert(r==THERON_LOADED_ENTRY_STEP && n && ++steps<100);
+        }
+        assert(c.sp==0xef && ram[0x876]==0 && ram[0xbb]==0x5a);
+        if (!jp) assert(ram[0xba]==0);
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==(jp?0x512a:0x512f) && c.sp==0xed && n==7);
+        steps=0;
+        while (c.pc!=(jp?0x44e7:0x44ed)) {
+            int r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+            if (r!=THERON_LOADED_ENTRY_STEP)
+                fprintf(stderr,"first type %s pc=%04x sp=%02x step=%u\n",jp?"JP":"US",c.pc,c.sp,steps);
+            assert(r==THERON_LOADED_ENTRY_STEP);
+            assert(n && ++steps<5);
+        }
+        assert(c.sp==0xeb && c.x==2 && c.a==0x0c);
+        ram[0]=0x70;
+        uint8_t saved_p=c.p;
+        steps=0;
+        while (c.pc!=(jp?0x514b:0x5150)) {
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+            assert(n && ++steps<10);
+        }
+        assert(c.sp==0xed && c.a==0x0c && c.p==saved_p && bus.mpr[3]==0x7c);
+        assert(theron_v1_scene_cold_bus_write(&bus,(uint16_t)((jp?0x69e3:0x69b7)+2),0x33));
+        ram[0x36]=0x44; ram[0x37]=0x8b;
+        steps=0;
+        while (c.pc!=(jp?0x59b9:0x59bb)) {
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+            assert(n && ++steps<12);
+        }
+        assert(c.sp==0xea && ram[0x16]==0x33 && ram[0x17]==0 &&
+            ram[0x14]==0x44 && ram[0x15]==3);
+        before=c; ram[0x1eb]^=1;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); ram[0x1eb]^=1;
+        size_t product_code=(jp?0x59b9u:0x59bbu)&8191u;
+        cd[product_code]^=1;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); cd[product_code]^=1;
+        ram[0x14]=3; ram[0x15]=0; ram[0x16]=7; ram[0x17]=0;
+        steps=0;
+        while (c.pc!=(jp?0x5160:0x5165)) {
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+            assert(n && ++steps<3000);
+        }
+        assert(c.sp==0xec && ram[0x1a]==21 && ram[0x1b]==0);
+        c.pc=jp?0x59b9:0x59bb; c.sp=0xea;
+        ram[0x14]=0xff; ram[0x15]=0; ram[0x16]=0xff; ram[0x17]=0;
+        steps=0;
+        while (c.pc!=(jp?0x5160:0x5165)) {
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+            assert(n && ++steps<3000);
+        }
+        assert(c.sp==0xec && ram[0x1a]==1 && ram[0x1b]==0xfe);
+        /* PLX restores the type index; the following indexed reads use
+         * the bank selected by the first mapper. */
+        uint8_t low,high,bank;
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0x69f3:0x69c7)+2),&low));
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0x6a03:0x69d7)+2),&high));
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp?0x6a13:0x69e7)+2),&bank));
+        before=c; ram[0x1ee]^=1;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); ram[0x1ee]^=1;
+        size_t post_code=(jp?0x5160u:0x5165u)&8191u;
+        cd[post_code]^=1;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); cd[post_code]^=1;
+        steps=0;
+        while (c.pc!=(jp?0xda79:0xdbad)) {
+            int r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+            if (r!=THERON_LOADED_ENTRY_STEP)
+                fprintf(stderr,"first project return %s pc=%04x sp=%02x step=%u\n",
+                    jp?"JP":"US",c.pc,c.sp,steps);
+            assert(r==THERON_LOADED_ENTRY_STEP && n && ++steps<30);
+        }
+        unsigned sum=low+1u;
+        assert(c.sp==0xef && c.x==2 && ram[0x3a]==(uint8_t)sum &&
+            ram[0x3b]==(uint8_t)(high+0xfeu+(sum>>8)) && ram[0x3c]==bank &&
+            bus.mpr[3]==(uint8_t)(bank+0x70u));
+        printf("%s first nested startup project return PASS (%u steps)\n",jp?"JP":"US",steps);
+        /* The record test has three outcomes: bit set, the secondary
+         * high bit set, and the empty-record jump. */
+        for (unsigned variant=0;variant<3;variant++) {
+            c.pc=jp?0xda79:0xdbad; c.sp=0xef; c.p=0; c.x=2;
+            ram[0x3a]=0x40; ram[0x3b]=0x20;
+            ram[0x42]=variant==0?1:0; ram[0xbb]=variant==1?0x80:0;
+            unsigned elapsed=0;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+            assert(c.pc==(jp?0x5353:0x5358) && c.sp==0xed && n==7);
+            elapsed+=n;
+            before=c; ram[0x1ee]^=1;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1ee]^=1;
+            uint16_t stop=variant<2?(jp?0xda88:0xdbbb):(jp?0xdadb:0xdc8b);
+            steps=0;
+            while (c.pc!=stop) {
+                int r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+                if (r!=THERON_LOADED_ENTRY_STEP)
+                    fprintf(stderr,"first record test %s pc=%04x sp=%02x step=%u\n",
+                        jp?"JP":"US",c.pc,c.sp,steps);
+                assert(r==THERON_LOADED_ENTRY_STEP && n && ++steps<20);
+                elapsed+=n;
+            }
+            assert(c.sp==0xef && c.y==2 &&
+                elapsed==(unsigned)((jp?0: -2)+(variant==0?31:variant==1?39:41)));
+            if (jp) assert(c.x==0);
+        }
+        /* Regional output formats select three prefixes and unpack
+         * different numbers of bits in the shared index helper. */
+        for (unsigned variant=0;variant<4;variant++) {
+            c=(TheronV1ColdCpu){.pc=jp?0xda88:0xdbbb,.sp=0xef,.p=0,.x=0};
+            ram[0xbb]=(uint8_t)variant; ram[0xba]=0;
+            ram[0x3a]=0x40; ram[0x3b]=0x20; ram[0x42]=0xab; ram[0x43]=0x55;
+            steps=0;
+            while (c.pc!=(jp?0xdaa9:0xdbe2)) {
+                int r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+                if (r!=THERON_LOADED_ENTRY_STEP)
+                    fprintf(stderr,"first output %s pc=%04x sp=%02x step=%u\n",
+                        jp?"JP":"US",c.pc,c.sp,steps);
+                assert(r==THERON_LOADED_ENTRY_STEP && n && ++steps<60);
+            }
+            assert(c.sp==(jp?0xee:0xef) && c.x==(jp?0xb5:0x6a) &&
+                c.y==(jp?0x0a:0x15));
+            if (jp) assert(ram[0x1ef]==(variant==1?1:0));
+            steps=0;
+            while (c.pc!=(jp?0xdabbu:0xdbf6u)) {
+                int r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+                if (r!=THERON_LOADED_ENTRY_STEP)
+                    fprintf(stderr,"first output address %s pc=%04x sp=%02x step=%u\n",
+                        jp?"JP":"US",c.pc,c.sp,steps);
+                assert(r==THERON_LOADED_ENTRY_STEP && n && ++steps<30);
+            }
+            assert(c.sp==0xef && c.a==0x0d && bus.mpr[3]==0x7d);
+            assert(ram[jp?0xb7:0xb4]==(jp?0x8d:0x42) &&
+                ram[jp?0xb8:0xb5]==(jp?0x7c:0x87));
+            assert(jp?c.x==(variant==1?1:0):c.y==0);
+        }
+        /* Exercise the original regional text decoder under the first
+         * child frame, including JP newline/high-bit and all US nibble paths. */
+        for (unsigned variant=0;variant<(jp?1u:3u);variant++) {
+            c=(TheronV1ColdCpu){.pc=jp?0xdabb:0xdbf6,.sp=0xef,.p=0,.x=0,.y=0};
+            ram[jp?0xb7:0xb4]=0x40; ram[jp?0xb8:0xb5]=0x20;
+            ram[0x40]=jp?0x41:0xa8; ram[0x41]=jp?0x0a:0x60;
+            ram[0x42]=0x80; ram[0x43]=0x33; ram[0x44]=0;
+            ram[0xb9]=0x20; ram[0x876]=0;
+            if (!jp) ram[0xb7]=(uint8_t)variant;
+            before=c; ram[0x1f0]^=1;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); ram[0x1f0]^=1;
+            size_t text_code=(jp?0xdabbu:0xdbf6u)&8191u;
+            cd[5u*8192u+text_code]^=1;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c)); cd[5u*8192u+text_code]^=1;
+            steps=0;
+            while (c.pc!=(jp?0xdadbu:0xdc23u)) {
+                int r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+                if (r!=THERON_LOADED_ENTRY_STEP)
+                    fprintf(stderr,"first text %s variant=%u pc=%04x sp=%02x step=%u\n",
+                        jp?"JP":"US",variant,c.pc,c.sp,steps);
+                assert(r==THERON_LOADED_ENTRY_STEP && n && ++steps<100);
+            }
+            assert(c.sp==0xef);
+            if (jp) {
+                assert(c.x==4 && c.y==4 && ram[0x7f3]==0x41 &&
+                    ram[0x7f4]==0x20 && ram[0x7f5]==0x80 &&
+                    ram[0x7f6]==0x33 && ram[0x876]==1);
+            } else if (variant==0) assert(c.a==0x18 && c.y==1 && ram[0xb7]==1);
+            else if (variant==1) assert(c.a==5 && c.y==1 && ram[0xb7]==2 && ram[0xc4]==5);
+            else assert(c.a==0xa8 && c.y==2 && ram[0xb7]==0 && ram[0xb8]==2);
+        }
+        /* The US decoder emits mapped table strings and special characters.
+         * JP enters the existing cleanup directly at DADB. */
+        if (!jp) {
+            static const uint8_t input[]={0x01,0x1a,0x1b,0x1c,0x1f};
+            static const uint8_t output[]={0x42,0x20,0x2e,0x55,0};
+            for (unsigned variant=0;variant<5;variant++) {
+                c=(TheronV1ColdCpu){.pc=0xdc23,.sp=0xef,.a=input[variant],.p=0};
+                ram[0xba]=0; ram[0xb6]=0; ram[0xb9]=0x55; ram[0x876]=0;
+                before=c; ram[0x1f0]^=1;
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+                assert(!memcmp(&c,&before,sizeof c)); ram[0x1f0]^=1;
+                size_t op=5u*8192u+(0xdc23u&8191u);
+                cd[op]^=1;
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+                assert(!memcmp(&c,&before,sizeof c)); cd[op]^=1;
+                steps=0;
+                while (c.pc!=(variant==4?0xdc8bu:0xdbf4u)) {
+                    int r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+                    if (r!=THERON_LOADED_ENTRY_STEP)
+                        fprintf(stderr,"US text output variant=%u pc=%04x step=%u\n",variant,c.pc,steps);
+                    assert(r==THERON_LOADED_ENTRY_STEP && n && ++steps<100);
+                }
+                if (variant!=4) assert(ram[0x7f3]==output[variant] && ram[0xba]==1);
+                if (variant==3) assert(ram[0x876]==1);
+                if (variant==4) {
+                    ram[0xbb]=0; ram[0xba]=0;
+                    while (c.pc!=0x457eu) {
+                        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+                        assert(n && ++steps<120);
+                    }
+                    assert(c.sp==0xf1 && ram[0x7f3]==0x81 && ram[0x7f4]==0x81 && ram[0x876]==1);
+                }
+            }
+            c=(TheronV1ColdCpu){.pc=0xdc23,.sp=0xef,.a=1,.p=0};
+            ram[0xb6]=1; ram[0xba]=0; ram[0xbb]=0;
+            assert(theron_v1_scene_cold_bus_write(&bus,0x7451,0x61));
+            steps=0;
+            while (c.pc!=0xdbf4u) {
+                int r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+                if (r!=THERON_LOADED_ENTRY_STEP)
+                    fprintf(stderr,"US table output pc=%04x step=%u\n",c.pc,steps);
+                assert(r==THERON_LOADED_ENTRY_STEP && n && ++steps<100);
+            }
+            assert(ram[0x7f3]==0x61 && ram[0xba]==1 && ram[0xb6]==0);
+        }
+        c=(TheronV1ColdCpu){.pc=jp?0xdadb:0xdc8b,.sp=0xef,.p=0,.x=0};
+        ram[0xbb]=0; ram[0xba]=0; ram[0xb9]=0x20; ram[0x7f2]=0; ram[0x876]=0;
+        steps=0;
+        while (c.pc!=(jp?0x4578:0x457e)) {
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+            assert(n && ++steps<20);
+        }
+        assert(c.sp==0xf1 && ram[0x7f3]==0x81 && ram[0x7f4]==0x81 && ram[0x876]==1);
+        assert(c.pc==(jp?0x4578:0x457e));
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==(jp?0x457a:0x4580) && n==4);
+
+        }
         free(ram); free(cd);
 }
 int main(void)

@@ -1,4 +1,6 @@
 #include "theron_v1_startup_far_return.h"
+#include "theron_v1_startup_object_frame.h"
+#include "theron_v1_startup_sprite_frame.h"
 static uint16_t stack(uint8_t sp,unsigned n)
 { return (uint16_t)(0x2100u|(uint8_t)(sp+n)); }
 static bool pair(const TheronV1HostCpuIrqBus *b,uint8_t sp,unsigned n,uint16_t v)
@@ -29,9 +31,22 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     unsigned nested_depth=off<=2?2u:1u;
     uint16_t nested_first=s->jp?0xcbb9u:0xcbccu;
     uint16_t nested_second=s->jp?0xcbc3u:0xcbd6u;
-    bool nested=pair(b,c->core.sp,nested_depth,nested_first) ||
-        pair(b,c->core.sp,nested_depth,nested_second);
-    if(mpr[6]!=(off<=3?(nested?0x6cu:play?0x6au:0x6du):saved))
+    bool scene_first=pair(b,c->core.sp,nested_depth,s->jp?0xcbeau:0xcbfdu);
+    bool scene_second=pair(b,c->core.sp,nested_depth,s->jp?0xcbf1u:0xcc04u);
+    bool deep=pair(b,c->core.sp,nested_depth,s->jp?0x5d9bu:0x5d9du);
+    bool target_first=pair(b,c->core.sp,nested_depth,s->jp?0xcc0du:0xcc20u);
+    bool target_second=pair(b,c->core.sp,nested_depth,s->jp?0xcc14u:0xcc27u);
+    bool target_third=pair(b,c->core.sp,nested_depth,s->jp?0xcc1cu:0xcc2fu);
+    bool sprite=pair(b,c->core.sp,nested_depth,s->jp?0x5dd7u:0x5dd9u);
+    bool object_first=pair(b,c->core.sp,nested_depth,0xcf31u);
+    bool object_inner=pair(b,c->core.sp,nested_depth,s->jp?0x5da1u:0x5da3u);
+    bool object_last=pair(b,c->core.sp,nested_depth,s->jp?0xd699u:0xd6acu);
+    bool object_tail=pair(b,c->core.sp,nested_depth,0xd308u);
+    bool object=object_first || object_inner || object_last || object_tail;
+    bool nested=object || target_first || target_second || target_third || pair(b,c->core.sp,nested_depth,nested_first) ||
+        pair(b,c->core.sp,nested_depth,nested_second) || scene_first || scene_second;
+    uint8_t nested_bank=object_tail?0x6eu:object_first?0x6au:(target_second || target_third)?0x6bu:target_first?0x6du:deep?0x6eu:scene_first?0x6du:0x6cu;
+    if(mpr[6]!=(off<=3?(sprite?0x6bu:deep?nested_bank:nested?nested_bank:play?0x6au:0x6du):saved))
         return THERON_START_FRET_INVALID;
     for(unsigned i=0;i<sizeof code;++i)
         if(s->wrapper[0x45u+i]!=code[i] || b->peek(b->context,(uint16_t)(base+i))!=code[i])
@@ -40,7 +55,35 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     unsigned depth=off<=2 ? 2u : 1u;
     if(off<=2 && b->peek(b->context,stack(sp,1))!=saved)
         return THERON_START_FRET_INVALID;
-    if (nested) {
+    if (sprite) {
+        if (saved!=0x6bu || !startup_sprite_parent(b,s->jp,sp,depth+2u))
+            return THERON_START_FRET_INVALID;
+    } else if (object_tail) {
+        if (saved!=0x6cu || !pair(b,sp,nested_depth+3u,s->jp?0x4577u:0x457du) ||
+            !startup_object_direction_parent(b,s->jp,sp,nested_depth+5u))
+            return THERON_START_FRET_INVALID;
+    } else if (object) {
+        unsigned kind=object_first?0u:object_inner?1u:2u;
+        uint8_t expected_saved=kind==0u?0x6du:0x6au;
+        if (saved!=expected_saved ||
+            !startup_object_parent(b,s->jp,sp,depth+2u,kind))
+            return THERON_START_FRET_INVALID;
+    } else if (deep) {
+        uint16_t trampoline=s->jp?0x4577u:0x457du;
+        uint16_t outer=s->jp?0x4621u:0x4627u;
+        uint16_t resumed=s->jp?0x4204u:0x4207u;
+        if (saved!=0x6cu || !pair(b,sp,depth+2u,0xd569u) ||
+            !pair(b,sp,depth+4u,trampoline) ||
+            !pair(b,sp,depth+6u,outer) ||
+            b->peek(b->context,stack(sp,depth+8u))!=0x6au ||
+            !(pair(b,sp,depth+9u,s->jp?0xcbefu:0xcc04u) ||
+              (s->jp && pair(b,sp,depth+9u,0xcbf1u))) ||
+            !pair(b,sp,depth+11u,trampoline) ||
+            !pair(b,sp,depth+13u,outer) ||
+            b->peek(b->context,stack(sp,depth+15u))!=0x69u ||
+            !pair(b,sp,depth+16u,resumed) || !pair(b,sp,depth+18u,0x403fu))
+            return THERON_START_FRET_INVALID;
+    } else if (nested) {
         uint16_t trampoline=s->jp?0x4577u:0x457du;
         uint16_t outer=s->jp?0x4621u:0x4627u;
         uint16_t resumed=s->jp?0x4204u:0x4207u;
@@ -74,4 +117,15 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     default: return THERON_START_FRET_INVALID;
     }
     return THERON_START_FRET_STEP;
+}
+
+bool theron_v1_startup_sprite_resume_step(bool jp,TheronV1SystemIrq1Cpu *c,
+    const TheronV1HostCpuIrqBus *b)
+{
+ if(!c || !b || !b->peek || !b->read ||
+    (c->core.p&0x28u) || c->core.pc!=(jp?0x5dd8u:0x5ddau) ||
+    c->core.sp!=0xedu || b->peek(b->context,c->core.pc)!=0x60u ||
+    !startup_sprite_parent(b,jp,c->core.sp,1u)) return false;
+ uint16_t ret=pull(c,b); ret|=(uint16_t)pull(c,b)<<8u;
+ c->core.pc=(uint16_t)(ret+1u); return true;
 }

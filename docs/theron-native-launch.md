@@ -1540,3 +1540,12 @@ Moving the pointer while dragging retains the original target until release.
 Projected scanout also latches the background Y counter at draw time.
 A BYR write during horizontal lead-in can affect the next sampled row.
 Standalone line scans retain their immediate latch behavior.
+
+The startup scene owners execute bounds updates, the $D55F initializer,
+digit accumulation, index calculation and regional output loops at
+instruction boundaries. Original JP/US track tests cover source and
+stack guards. Strict cold replays execute the JP $DABB and US $DBF6
+output paths and reach $4622/$4628 after the nested $DDB3 call. The
+second scene call has an additional return word, which its source owner
+checks separately. Dungeon entry, keyboard
+and mouse movement, and game-driven save/reload remain unverified end to end.
