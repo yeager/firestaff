@@ -1830,6 +1830,37 @@ static void check_foreground_record_chain(FILE *f,bool jp)
     }
     assert(cpu.pc==(jp?0x5685:0x560b) && cpu.sp==0xde);
     assert(ram[0x1df]==(jp?0x98:0x1e) && ram[0x1e0]==(jp?0x55:0x55));
+    /* The exhausted record count reads the pointer a second time and
+     * compares it through the regional BSR. Exercise both outcomes. */
+    memcpy(ram+0x1e1,stack,sizeof stack);
+    for (unsigned match=0;match<2;match++) {
+        ram[0]=0x20; ram[1]=0x20;
+        ram[0x20]=jp ? (match ? 0x81 : 0x00) : (match ? 0x00 : 0x01);
+        ram[0x21]=match ? 0x97 : 0x00;
+        cpu=(TheronV1ColdCpu){.pc=jp ? 0x506c : 0x505f,.sp=0xe0,.p=0};
+        unsigned next=jp ? 0x506f : 0x5062;
+        for (unsigned n=0;n<12 && cpu.pc!=next;n++) {
+            assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(cpu.pc==next && cpu.sp==0xe0);
+        assert(ram[0xf8]==ram[jp ? 0x21 : 0x20] && (!jp || ram[0xf9]==ram[0x20]));
+        for (unsigned n=0;n<16 && cpu.pc!=next+4u && cpu.pc!=next+5u;n++) {
+            assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(cpu.pc==next+(match ? 4u : 5u) && cpu.sp==0xe0);
+        if (match) {
+            assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cpu.pc==(jp ? 0x5972 : 0x58f8) && cpu.sp==0xe2 && cycles==7);
+        }
+        memcpy(ram+0x1e1,stack,sizeof stack);
+    }
+    cpu=(TheronV1ColdCpu){.pc=jp ? 0x4fdf : 0x4fdf,.sp=0xde,.p=0};
+    ram[0x1df]=jp ? 0x6e : 0x61; ram[0x1e0]=jp ? 0x50 : 0x50;
+    ram[0x1eb]^=1; /* mapped parent return */
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    ram[0x1eb]^=1;
     /* Geometry enters from the glyph row with the saved mapper and
      * registers between the return frames. */
     const uint8_t geometry[]={jp?0x04:0x8e,jp?0x53:0x52,jp?0x7c:0x3e,0x52,0x70,0x40,
