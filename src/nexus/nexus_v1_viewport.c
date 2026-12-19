@@ -47,6 +47,13 @@ void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp)
     memset(&vp->last_dgn_render_receipt, 0, sizeof(vp->last_dgn_render_receipt));
 }
 
+void nexus_viewport_retire_gameplay_scene(Nexus_Viewport *vp)
+{
+    if (!vp) return;
+    nexus_viewport_bind_gameplay_scene(vp, NULL);
+    vp->source_scene_frame_valid = -1;
+}
+
 static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *engine)
 {
     Nexus_V1_ViewportSceneBinding *b = vp->source_scene;
@@ -1015,8 +1022,9 @@ void nexus_viewport_render(Nexus_Viewport *vp, Nexus_V1_Engine *engine) {
     /* A receipt describes this render attempt, including early exits. */
     memset(&vp->last_dgn_render_receipt, 0,
            sizeof(vp->last_dgn_render_receipt));
-    if (vp->source_scene) {
-        viewport_render_bound_gameplay(vp, engine);
+    if (vp->source_scene || vp->source_scene_frame_valid < 0) {
+        if (vp->source_scene) viewport_render_bound_gameplay(vp, engine);
+        else vp->last_dgn_render_receipt.blocked = 1;
         return;
     }
     if (!engine || !engine->level_loaded) return;
@@ -1300,7 +1308,7 @@ void nexus_viewport_to_rgba(const Nexus_Viewport *vp, uint32_t *rgba_out) {
         memcpy(rgba_out, vp->source_scene->frame->rgba, sizeof(vp->source_scene->frame->rgba));
         return;
     }
-    if (vp->source_scene) {
+    if (vp->source_scene || vp->source_scene_frame_valid < 0) {
         memset(rgba_out, 0, NEXUS_FB_W * NEXUS_FB_H * sizeof(*rgba_out));
         return;
     }
@@ -1327,7 +1335,7 @@ int nexus_viewport_compose_native_rgba(const Nexus_Viewport *vp,
 {
     int maps[NEXUS_MAX_PARTY];
     size_t i;
-    if (vp && vp->source_scene)
+    if (vp && (vp->source_scene || vp->source_scene_frame_valid < 0))
         return nexus_viewport_source_scene_ready(vp) &&
             nexus_v1_vdp2_scene_rgba_bytes(vp->source_scene->frame, rgba, capacity);
     if (!vp || !ui || !rgba || capacity < (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U ||

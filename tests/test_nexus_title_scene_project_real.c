@@ -1,6 +1,7 @@
 #include "nexus_v1_title_scene_project.h"
 #include "nexus_v1_game_scene.h"
 #include "nexus_v1_gameplay_workspace.h"
+#include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_movement.h"
 #include "nexus_v1_title_scene_render.h"
@@ -2139,6 +2140,57 @@ int main(int argc, char **argv)
                                                                 if (pixels[pixel]) return 148;
                                                         }
                                                         if (!nexus_viewport_bind_gameplay_scene(&viewport, NULL)) return 144;
+                                                        {
+                                                            static uint8_t seed_vram[0x80000];
+                                                            uint32_t seed_head = head;
+                                                            Nexus_V1_GameplaySessionSeed seed = {
+                                                                seed_vram, header, sizeof(seed_vram),
+                                                                sizeof(header), 0, palette, 1,
+                                                                {CAP, CAP, 8192, 512, 128}
+                                                            };
+                                                            engine->viewport = &viewport;
+                                                            engine->current_level_structure2_source.loaded_bytes_bound = 1;
+                                                            memcpy(seed_vram, vram, sizeof(seed_vram));
+                                                            if (!nexus_v1_scene_texture_bank_release(seed_vram,
+                                                                    sizeof(seed_vram), &seed_head, descriptors,
+                                                                    sizeof(descriptors), bases.descriptor_count))
+                                                                return 165;
+                                                            seed.allocator_head = seed_head;
+                                                            seed.scene_state_verified = 0;
+                                                            if (nexus_v1_gameplay_session_install(engine, &binding, &seed) ||
+                                                                viewport.source_scene || engine->gameplay_session)
+                                                                return 166;
+                                                            seed.scene_state_verified = 1;
+                                                            if (!nexus_v1_gameplay_session_install(engine, &binding, &seed))
+                                                                return 167;
+                                                            {
+                                                                Nexus_V1_ViewportSceneBinding *installed =
+                                                                    viewport.source_scene;
+                                                                seed.level_header_size = 0;
+                                                                if (nexus_v1_gameplay_session_install(engine, &binding, &seed) ||
+                                                                    viewport.source_scene != installed)
+                                                                    return 168;
+                                                                seed.level_header_size = sizeof(header);
+                                                                if (!nexus_v1_gameplay_session_install(engine, installed, &seed) ||
+                                                                    viewport.source_scene == installed)
+                                                                    return 171;
+                                                            }
+                                                            nexus_viewport_render(&viewport, engine);
+                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                memcmp(viewport.source_scene->frame, &pipeline_frame,
+                                                                    sizeof(pipeline_frame))) return 169;
+                                                            nexus_v1_gameplay_session_clear(engine);
+                                                            if (viewport.source_scene || engine->gameplay_session)
+                                                                return 170;
+                                                            nexus_viewport_render(&viewport, engine);
+                                                            if (nexus_viewport_source_scene_ready(&viewport) ||
+                                                                !viewport.last_dgn_render_receipt.blocked ||
+                                                                nexus_viewport_compose_native_rgba(&viewport,
+                                                                    &ui, 2, 0, rgba, sizeof(rgba)))
+                                                                return 172;
+                                                            puts("PASS owned gameplay session replacement and retirement");
+                                                            engine->viewport = NULL;
+                                                        }
                                                         nexus_v1_gameplay_workspace_destroy(owned);
                                                         free(engine);
                                                     }

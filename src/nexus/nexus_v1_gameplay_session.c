@@ -1,0 +1,107 @@
+#include "nexus_v1_gameplay_session.h"
+#include "nexus_v1_scene_texture_resources.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+struct Nexus_V1_GameplaySession {
+    Nexus_V1_ViewportSceneBinding binding;
+    Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_SceneBankCandidateState candidates;
+    Nexus_V1_SceneVdp1Bank bank;
+    Nexus_V1_SceneVdp1RasterState raster;
+    Nexus_V1_HudSceneInput hud;
+    Nexus_V1_SceneLight light;
+    int32_t camera_parent[12], scene_parent[12];
+    Nexus_V1_GameplayWorkspace *workspace;
+    Nexus_V1_SceneTextureResources *textures;
+};
+
+static void session_destroy(Nexus_V1_GameplaySession *session)
+{
+    if (!session) return;
+    nexus_v1_gameplay_workspace_destroy(session->workspace);
+    nexus_v1_scene_texture_resources_destroy(session->textures);
+    free(session);
+}
+
+void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)
+{
+    Nexus_V1_GameplaySession *session;
+    if (!engine || !(session = engine->gameplay_session)) return;
+    if (engine->viewport && engine->viewport->source_scene == &session->binding)
+        nexus_viewport_retire_gameplay_scene(engine->viewport);
+    engine->gameplay_session = NULL;
+    session_destroy(session);
+}
+
+int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
+    const Nexus_V1_ViewportSceneBinding *source,
+    const Nexus_V1_GameplaySessionSeed *seed)
+{
+    Nexus_V1_GameplaySession *session, *previous;
+    const Nexus_V1_GridTextureFlags *flags;
+    const Nexus_V1_LoaderBases *bases;
+    if (!engine || !engine->viewport || !source || !source->scene || !seed ||
+        !seed->scene_state_verified || !seed->vram || !seed->level_header ||
+        !source->camera_parent || !source->scene_parent || !source->hud ||
+        !source->scene->candidates || !source->scene->bank || !source->scene->raster ||
+        !engine->level_loaded || !engine->current_level_dgn_data ||
+        engine->current_level_dgn_size <= 0 ||
+        source->scene->dgn != engine->current_level_dgn_data ||
+        source->scene->dgn_size != engine->current_level_dgn_size ||
+        source->scene->level != &engine->current_level ||
+        !source->scene->source_hash_verified ||
+        !engine->current_level_structure2_source.canonical_hash_verified ||
+        !engine->current_level_structure2_source.materialization_bound ||
+        !engine->current_level_structure2_source.loaded_bytes_bound ||
+        !engine->current_level_dgn_identity_data ||
+        memcmp(engine->current_level_dgn_data, engine->current_level_dgn_identity_data,
+               (size_t)engine->current_level_dgn_size)) return 0;
+    session = calloc(1, sizeof(*session));
+    if (!session) return 0;
+    session->workspace = nexus_v1_gameplay_workspace_create(seed->capacity);
+    session->textures = nexus_v1_scene_texture_resources_create(seed->vram,
+        seed->vram_size, seed->allocator_head, seed->palette_base);
+    if (!session->workspace || !session->textures ||
+        !nexus_v1_scene_texture_resources_load(session->textures,
+            engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
+            1, seed->level_header, seed->level_header_size)) goto fail;
+    session->scene = *source->scene;
+    session->candidates = *source->scene->candidates;
+    session->bank = *source->scene->bank;
+    session->raster = *source->scene->raster;
+    if (!nexus_v1_scene_texture_resources_bind(session->textures,
+            &session->candidates, &session->bank, &session->raster, &flags, &bases))
+        goto fail;
+    session->scene.grid_flags = flags->flags;
+    session->scene.ground_selector_base = bases->material_base;
+    session->scene.candidates = &session->candidates;
+    session->scene.bank = &session->bank;
+    session->scene.raster = &session->raster;
+    session->hud = *source->hud;
+    session->hud.workspace = NULL;
+    session->binding = *source;
+    memcpy(session->camera_parent, source->camera_parent, sizeof(session->camera_parent));
+    memcpy(session->scene_parent, source->scene_parent, sizeof(session->scene_parent));
+    session->binding.camera_parent = session->camera_parent;
+    session->binding.scene_parent = session->scene_parent;
+    if (source->light) {
+        session->light = *source->light;
+        session->binding.light = &session->light;
+    }
+    session->binding.scene = &session->scene;
+    session->binding.hud = &session->hud;
+    session->binding.workspace = nexus_v1_gameplay_workspace_render(session->workspace);
+    session->binding.frame = nexus_v1_gameplay_workspace_frame(session->workspace);
+    session->binding.transforms = nexus_v1_gameplay_workspace_nodes(session->workspace,
+        &session->binding.transform_capacity);
+    if (!nexus_viewport_bind_gameplay_scene(engine->viewport, &session->binding)) goto fail;
+    previous = engine->gameplay_session;
+    engine->gameplay_session = session;
+    session_destroy(previous);
+    return 1;
+fail:
+    session_destroy(session);
+    return 0;
+}

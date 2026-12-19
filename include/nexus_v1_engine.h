@@ -2733,6 +2733,7 @@ struct Nexus_V1_Engine {
     uint8_t *saturn_motion_dm;
     int saturn_motion_dm_size;
     int saturn_motion_dm_checked;
+    struct Nexus_V1_GameplaySession *gameplay_session;
 };
 
 /* ── Engine API ─────────────────────────────────────────────────────── */

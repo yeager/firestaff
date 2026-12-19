@@ -270,6 +270,8 @@ int nexus_viewport_bind_gameplay_scene(Nexus_Viewport *vp,
 /* Retire the bound level before its source storage is freed. The viewport
  * remains on the source route until the caller binds the replacement. */
 void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp);
+/* Detach owned storage while keeping the source route closed until rebind. */
+void nexus_viewport_retire_gameplay_scene(Nexus_Viewport *vp);
 int nexus_viewport_source_scene_ready(const Nexus_Viewport *vp);
 
 /* Render one frame */

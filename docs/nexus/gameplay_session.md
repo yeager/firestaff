@@ -1,0 +1,24 @@
+# Nexus gameplay scene sessions
+
+The native viewport can render a source-bound scene through an engine-owned
+session. The session owns its texture allocations, projection and raster
+workspace, frame, transforms, and copies of the camera matrices and scene
+settings. Installation checks the current level's source receipt and byte
+identity. A failed installation leaves the existing session in place.
+
+The caller supplies the scene, HUD, and VRAM allocator state for the same
+verified scene. Referenced display memory, packet state, shading, HUD assets,
+and optional scanline snapshots must remain valid for the session's lifetime.
+The VRAM seed and level header are copied during installation. The viewport
+binds the current party and recalculates the camera and light direction each
+frame.
+
+Level replacement, failed loads, and shutdown retire owned sessions. The
+viewport stays closed to rendering until another binding is installed.
+
+The integration test exercises installation, replacement, rendering, and
+retirement with retail LEV01 data. Its allocator seed is derived from the
+captured title state as a pipeline fixture. This does not establish a
+verified live LEV01 allocator or display state. A production startup provider
+for those resources is still needed before automatic gameplay binding can be
+enabled.

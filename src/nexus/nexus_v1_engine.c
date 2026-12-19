@@ -7,6 +7,7 @@
 #include "asset_find_by_hash.h"
 #include "nexus_v1_mechanics.h"
 #include "nexus_v1_viewport.h"
+#include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_inventory.h"
 #include "nexus_v1_drops.h"
 #include "nexus_v1_squares.h"
@@ -4116,6 +4117,8 @@ static void nexus_v1_clear_structure3_runtime_source(Nexus_V1_Engine *engine)
 static void nexus_v1_clear_failed_level_load(Nexus_V1_Engine *engine)
 {
     if (!engine) return;
+    nexus_v1_gameplay_session_clear(engine);
+    nexus_v1_gameplay_session_clear(engine);
     nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     nexus_v1_invalidate_dgn_material_plan(engine);
     nexus_v1_free_structure2_surfaces(engine);
@@ -11323,6 +11326,7 @@ void nexus_v1_tick(Nexus_V1_Engine *engine) {
 void nexus_v1_shutdown(Nexus_V1_Engine *engine) {
     int i;
     if (!engine) return;
+    nexus_v1_gameplay_session_clear(engine);
     nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     nexus_v1_clear_structure3_runtime_source(engine);
     free(engine->current_level_dgn_data);
