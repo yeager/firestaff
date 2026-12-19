@@ -16143,12 +16143,10 @@ static void m11_csb_draw_amiga_inventory_values(
  * C009 plus the live font and C221..C264 zones on MEDIA720. C011's
  * three raster lines belong to MEDIA009, not the Amiga branch.
  * Coordinates below match C696 from A31/A33/A35 (screen space). */
-static void m11_csb_draw_amiga_spell_controls(
+void m11_csb_draw_amiga_spell_controls(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     unsigned char *pixels, int width, int height)
 {
-    static const int tab_left[4] = { 233, 280, 294, 308 };
-    static const int tab_width[4] = { 45, 12, 12, 12 };
     const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
     const CSB_V1_Champion *caster;
     int index = runtime->magic_caster_index;
@@ -16157,11 +16155,15 @@ static void m11_csb_draw_amiga_spell_controls(
         index >= runtime->party_state.ChampionCount ||
         index >= CSB_V1_MAX_CHAMPIONS) return;
     caster = &runtime->party_state.Champions[index];
-    /* F0731/F0698 complements the source bitplane in each living tab. */
+    /* F0393 selects one of four C224..C243 zone sets. The wide tab
+     * follows the caster; later tabs begin after its two-pixel gap.
+     * F0731/F0698 complements the source bitplane in each living tab. */
     for (i = 0; i < runtime->party_state.ChampionCount && i < 4; ++i) {
+        int left = i > index ? 280 + 14 * (i - 1) : 233 + 14 * i;
+        int tab_width = i == index ? 45 : 12;
         if (!runtime->party_state.Champions[i].CurrentHealth) continue;
-        for (row = 42; row < 49 + (i == 0 ? 1 : 0); ++row)
-            for (col = tab_left[i]; col < tab_left[i] + tab_width[i]; ++col)
+        for (row = 42; row < 49 + (i == index ? 1 : 0); ++row)
+            for (col = left; col < left + tab_width; ++col)
                 pixels[row * width + col] ^= 4u;
     }
     if (!state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||

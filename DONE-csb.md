@@ -4744,3 +4744,10 @@ D3 side fields now use the native 36×49 G070 mask at x=7 and x=181,
 with the right mask mirrored. ReDMCSB G0188/G2035 and the original
 CDATA dimensions confirm the geometry. The focused viewport suite passed
 6,619 checks on trv2. Interactive raster parity remains unverified.
+
+## CSB Amiga caster-tab highlighting (2026-12-19)
+
+The F0393 highlight follows the selected caster and uses the corresponding
+C224–C243 zones. The focused trv2 test passed all four selections and 15
+health combinations against the A33 zone table. Interactive presentation
+has not been compared with an original capture.

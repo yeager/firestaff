@@ -1117,6 +1117,55 @@ done:
     free(view); free(profile);
 }
 
+extern void m11_csb_draw_amiga_spell_controls(
+    const M11_GameViewState *, const CSB_V1_BootProfile *,
+    unsigned char *, int, int);
+
+static void check_amiga_spell_caster_tabs(void)
+{
+    /* A33 C224..C243, resolved through C222/C223. The wide zone
+     * belongs to the selected caster for each of the four sets. */
+    static const int left[4][4] = {
+        {233, 280, 294, 308}, {233, 247, 294, 308},
+        {233, 247, 261, 308}, {233, 247, 261, 275}
+    };
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    unsigned char frame[320 * 200];
+    if (!view || !profile) {
+        check(0, "allocate native caster tab fixture");
+        free(view); free(profile); return;
+    }
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 4;
+    for (int selected = 0; selected < 4; ++selected) {
+        profile->runtime.magic_caster_index = selected;
+        for (int living = 1; living < 16; ++living) {
+            int matches = 1;
+            for (int i = 0; i < 4; ++i)
+                profile->runtime.party_state.Champions[i].CurrentHealth =
+                    (living & (1 << i)) ? 10 : 0;
+            memset(frame, 10, sizeof(frame));
+            m11_csb_draw_amiga_spell_controls(view, profile, frame, 320, 200);
+            for (int y = 41; y <= 50; ++y) {
+                for (int x = 232; x < 320; ++x) {
+                    int inverted = 0;
+                    for (int i = 0; i < 4; ++i) {
+                        int w = i == selected ? 45 : 12;
+                        int h = i == selected ? 8 : 7;
+                        if ((living & (1 << i)) && x >= left[selected][i] &&
+                            x < left[selected][i] + w && y >= 42 && y < 42 + h)
+                            inverted = 1;
+                    }
+                    if (frame[y * 320 + x] != (inverted ? 14 : 10)) matches = 0;
+                }
+            }
+            check(matches, "F0393 caster tab zones follow selection and health");
+        }
+    }
+    free(view); free(profile);
+}
+
 extern int m11_csb_draw_amiga_active_action_menu(
     const M11_GameViewState *, const CSB_V1_BootProfile *,
     unsigned char *, int, int) __attribute__((weak));
@@ -1444,6 +1493,7 @@ int main(void)
     check_csb_message_cell_stride();
     check_atari_inventory_movement_arrows();
     check_amiga_inventory_movement_arrows();
+    check_amiga_spell_caster_tabs();
     check_amiga_active_action_menu();
     check_amiga_object_description();
     check_amiga_scroll_panel();

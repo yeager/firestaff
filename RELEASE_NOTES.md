@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Move CSB Amiga caster-tab highlighting with the selected champion.
+
 - Correct CSB FM Towns D3 side teleporter-field mask geometry.
 
 - Match CSB FM Towns file-picker display names to the native uppercase, extension-free form.
