@@ -12,7 +12,9 @@ F0280 stages source-cell scrolls, potions, containers and junk in the
 candidate inventory. F0282 unlinks them on confirmation and leaves the
 source chain intact on cancellation. Other object families remain outside
 this implementation. Focused transfer, cancellation and invalid-chain tests
-passed on trv2. Original-media interaction remains unverified.
+passed on trv2. Original Amiga and FM Towns prison media and two local game saves
+contained no supported objects on the inspected mirror-facing cells.
+Non-empty transfers remain synthetic-test coverage only.
 
 ## CSB F31 dungeon music selection (2026-12-19)
 
