@@ -72,6 +72,9 @@ The caller must retain the matching display and texture resources. The live
 game state continues to supply the player pose. A successful update invalidates
 the previous frame until the viewport renders again. A rejected update leaves
 the session unchanged.
+RAM-only updates materialize the SH-2-controlled VDP2 register shadows into
+the retained register image. Hardware-only registers and display memory stay
+unchanged. Use the capture update when the display memory also changes.
 `nexus_v1_gameplay_session_update_from_capture` additionally copies VDP2
 VRAM, CRAM and registers from a caller-verified matching frame. The VDP1 base
 surface remains owned by the session. The work RAM shadow is checked against

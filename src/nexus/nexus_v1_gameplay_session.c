@@ -242,6 +242,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     Nexus_V1_GameplaySession *s;
     Nexus_V1_GameplaySceneState state;
     Nexus_V1_SceneLight default_light;
+    uint8_t shadow_registers[0x120];
     uint8_t *remap;
     const uint8_t *dm;
     size_t dm_size, offset, bytes;
@@ -259,14 +260,18 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
             !display->registers || display->vram_size != sizeof(s->display_vram) ||
             display->cram_size != sizeof(s->display_cram) ||
             display->registers_size < sizeof(s->display_registers))) ||
-        !nexus_v1_vdp2_scene_registers_match_shadow(ram, size, verified,
-            display ? display->registers : s->display.registers,
-            display ? display->registers_size : s->display.registers_size) ||
+        (display && !nexus_v1_vdp2_scene_registers_match_shadow(ram, size, verified,
+            display->registers, display->registers_size)) ||
         state.palette_base != s->bank.palette_vram_base ||
         state.palette_index_base != s->palette_index_base ||
         state.material_base != s->bank.first || state.descriptor_count != s->bank.count ||
         state.bucket_count != s->binding.workspace->queue->bucket_count ||
         !s->bank.descriptors) return 0;
+    if (!display) {
+        memcpy(shadow_registers, s->display_registers, sizeof(shadow_registers));
+        if (!nexus_v1_vdp2_scene_registers_from_shadow(ram, size, verified,
+                shadow_registers, sizeof(shadow_registers))) return 0;
+    }
     offset = 0x4be44u + (size_t)state.material_base * 10u;
     bytes = (size_t)state.descriptor_count * 10u;
     if (offset > size || bytes > size - offset ||
@@ -297,7 +302,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         memmove(s->display_cram, display->cram, sizeof(s->display_cram));
         memmove(s->display_registers, display->registers, sizeof(s->display_registers));
         s->hud.display_panels_present = 1;
-    }
+    } else memcpy(s->display_registers, shadow_registers, sizeof(shadow_registers));
     free(s->remap);
     s->remap = remap;
     s->candidates.remap = remap;

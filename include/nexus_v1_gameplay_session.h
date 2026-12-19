@@ -86,7 +86,8 @@ int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
 
 /* Refresh renderer globals and material remapping from a verified snapshot of
  * the same active level. The level bank and display resources must remain
- * unchanged. The live player pose continues to come from the game state.
+ * unchanged. Shadow-controlled VDP2 registers are updated from work RAM.
+ * The live player pose continues to come from the game state.
  * Failure preserves the installed session. A successful update invalidates
  * the previous frame until the viewport renders again. */
 int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
