@@ -1874,6 +1874,13 @@ typedef struct {
 } DM2_V1_RuntimeItemSurveyBar;
 typedef struct {
     uint8_t valid;
+    uint8_t text_source; /* 0=dunTextData phrase codes, 1=GDAT category 3 */
+    uint16_t source_record;
+    uint16_t text_index;
+    char text[DM2_V1_CMDSTR_TEXT_CAP];
+} DM2_V1_RuntimeScrollSurveySource;
+typedef struct {
+    uint8_t valid;
     uint8_t db_type;
     uint8_t category;
     uint8_t item_type;
@@ -1888,6 +1895,10 @@ typedef struct {
 } DM2_V1_RuntimeItemSurveySource;
 int dm2_v1_runtime_get_leader_hand_item_survey_source(
     DM2_V1_RuntimeItemSurveySource *out_source);
+/* Resolve a live DB7 leader-hand scroll to its DOS QUERY_MESSAGE_TEXT bytes.
+ * Unsupported FORMAT_SKSTR control tokens fail closed. */
+int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
+    DM2_V1_RuntimeScrollSurveySource *out_source);
 /* Dispatch SKProject c_events.cpp::DM2_CLICK_ITEM_SLOT for source table
  * entries 0..37. Entries 0..7 address the other champions' hands; entries
  * 8..37 address the selected hero's 30 CHARSHEET slots. */
