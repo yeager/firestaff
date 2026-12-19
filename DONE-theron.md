@@ -15225,3 +15225,6 @@ and copy services, then enters the regional callback. Paired original-media
 tests cover the nested returns and reject corrupted source or stack data.
 Cold replay reaches the regional callback in both regions. Dungeon play remains
 unverified.
+
+The original ZIP stage, mapped-stream, frontend and CD-DA checks passed on
+trv2. The ZIP scan also passed with each region in its own search directory.

@@ -1,3 +1,10 @@
+## 2026-12-19 — finish the native cold path and play verification
+
+Original JP and US cold replays reach the regional callback after $4653.
+Continue the selector and callback paths with their source-defined caller
+frames. Verify dungeon scanout, movement, keyboard and mouse controls, and
+save and restore through the native frontend on original media.
+
 ## 2026-12-18 — continue the regional service and idle return
 
 Continue after JP $5097 / US $5085 and the idle $4409 handoff.
