@@ -234,9 +234,13 @@ pattern in the first NBG2 column. The rebuild rejects a nontransparent margin
 or an overlapping character reservation. The original captured memory remains
 unchanged.
 
-When a gameplay session accepts a display capture, the caller must ensure its
-panels correspond to the current native party. The session records that party
-for subsequent changes. The frame-300 regression compares removal of a
-captured second panel against a separately cleared reference and checks
-rejection of a nontransparent margin. Rebuilt panels use source artwork.
+When a gameplay session accepts a display capture, it identifies the captured
+party count and leader from the STABG pixels and their CRAM colors in the
+supported NBG2 page. Empty slots must be transparent. Ambiguous, incomplete
+or mismatched panels are rejected. The captured party can differ from the
+native party. The next render rebuilds the panels for the native selection.
+The frame-300 regression compares removal of a captured second panel against
+a separately cleared reference. The gameplay regression identifies four
+captured panels with leader slot 2 and renders the native party in their place.
+Rebuilt panels use source artwork.
 Live stat-bar drawing and complete HUD parity remain unverified.

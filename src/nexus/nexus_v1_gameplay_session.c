@@ -317,10 +317,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
             state.shading.table_base, s->bank.vram_bus, s->bank.vram_size)) return 0;
     if (display) {
         captured_hud = s->hud;
-        captured_hud.display_panels_present = 0;
-        captured_hud.replaced_panel_count = 0;
-        if (!nexus_v1_hud_scene_bind_party(&captured_hud, &engine->champions)) return 0;
-        captured_hud.display_panels_present = 1;
+        if (!nexus_v1_hud_scene_bind_capture(&captured_hud, display)) return 0;
     }
     remap = malloc(state.remap_size);
     if (!remap) return 0;
@@ -413,6 +410,8 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     if (!hud.ui && !hud.marker &&
         !nexus_v1_engine_hud_bind_resources(engine, &hud)) return 0;
     if (!hud.ui || !hud.marker || !hud.marker->valid) return 0;
+    if (hud.display_panels_present &&
+        !nexus_v1_hud_scene_bind_capture(&hud, source->scene->display)) return 0;
     session = calloc(1, sizeof(*session));
     if (!session) return 0;
     session->palette_index_base = scene_word(seed->level_header + 4);

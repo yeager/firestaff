@@ -2,6 +2,63 @@
 
 #include <string.h>
 
+static unsigned stabg_word(const uint8_t *p)
+{
+    return ((unsigned)p[0] << 8U) | p[1];
+}
+
+int nexus_v1_stabg_nbg2_detect_panels(const Nexus_UI_Manager *manager,
+    const uint8_t *vram, size_t vram_size, const uint8_t *cram, size_t cram_size,
+    uint32_t page, size_t *count, int *leader)
+{
+    const Nexus_UI_Surface *surface;
+    size_t slot, x, y, found = 0;
+    int selected = -1, empty_seen = 0;
+    if (!manager || !vram || vram_size != 0x80000U || !cram || cram_size != 4096U ||
+        !count || !leader || (page & 0x3fffU) || page > 0x80000U - 0x4000U) return 0;
+    surface = &manager->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
+    for (slot = 0; slot < 4U; ++slot) {
+        const uint8_t *leader_panel = nexus_ui_stabg_panel_pixels(manager, (int)slot + 1);
+        const uint8_t *other_panel = nexus_ui_stabg_panel_pixels(manager, (int)slot + 5);
+        int matches_leader = 1, matches_other = 1, empty = 1;
+        if (!leader_panel || !other_panel) return 0;
+        for (y = 0; y < 48U; ++y) for (x = 0; x < 64U; ++x) {
+            size_t name = page + ((y / 8U) * 64U + 1U + slot * 8U + x / 8U) * 4U;
+            unsigned attr = stabg_word(vram + name);
+            unsigned address = (stabg_word(vram + name + 2U) & 0x7fffU) * 32U;
+            unsigned py = attr & 0x8000U ? 7U - y % 8U : y % 8U;
+            unsigned px = attr & 0x4000U ? 7U - x % 8U : x % 8U;
+            uint8_t pixel = vram[(address + py * 8U + px) & 0x7ffffU];
+            if (attr & 0x70U) return 0;
+            if (pixel) {
+                unsigned color = surface->source_palette_bgr555[pixel];
+                if (stabg_word(cram + (unsigned)pixel * 2U) != color) {
+                    matches_leader = matches_other = 0;
+                }
+                empty = 0;
+            }
+            if (pixel != leader_panel[y * 64U + x]) matches_leader = 0;
+            if (pixel != other_panel[y * 64U + x]) matches_other = 0;
+        }
+        if (empty) {
+            empty_seen = 1;
+        } else {
+            if (empty_seen || matches_leader == matches_other) return 0;
+            if (matches_leader) {
+                if (selected >= 0) return 0;
+                selected = (int)slot;
+            }
+            ++found;
+        }
+    }
+    if (found && selected < 0) return 0;
+    *count = found;
+    *leader = selected;
+    return 1;
+}
+
 int nexus_v1_stabg_nbg2_build(Nexus_V1_StabgNbg2Panels *output,
     const Nexus_UI_Manager *manager, const int *maps, size_t count,
     uint32_t character_base)

@@ -39,6 +39,42 @@ static unsigned register_word(const uint8_t *p)
     return ((unsigned)p[0] << 8U) | p[1];
 }
 
+static int hud_display_profile(const Nexus_V1_Vdp2SceneInput *scene, uint32_t page)
+{
+    const uint8_t *r;
+    unsigned map, offset;
+    if (!scene || !scene->display_state_verified || !scene->vram || !scene->cram ||
+        !scene->registers || scene->vram_size != 0x80000U ||
+        scene->cram_size != 4096U || scene->registers_size < 0x120U) return 0;
+    r = scene->registers;
+    if (register_word(r) != 0x8000U || !(register_word(r + 0x20) & 4U) ||
+        (register_word(r + 0x20) & ~7U) || (register_word(r + 0x22) & 4U) ||
+        register_word(r + 0x2a) != 2U || register_word(r + 0x34) != 0U ||
+        (register_word(r + 0x3a) & 0x30U) ||
+        register_word(r + 0x90) || register_word(r + 0x92) ||
+        (register_word(r + 0xfa) & 7U) != 4U ||
+        (register_word(r + 0xe4) & 0x700U)) return 0;
+    map = register_word(r + 0x48) & 0x3fU;
+    offset = (register_word(r + 0x3c) >> 8U) & 7U;
+    return ((((offset << 6U) | map) << 14U) & 0x7ffffU) == page;
+}
+
+int nexus_v1_hud_scene_bind_capture(Nexus_V1_HudSceneInput *input,
+    const Nexus_V1_Vdp2SceneInput *display)
+{
+    size_t count;
+    int leader;
+    if (!input || !input->ui || !hud_display_profile(display, input->name_page_base) ||
+        !nexus_v1_stabg_nbg2_detect_panels(input->ui, display->vram, display->vram_size,
+            display->cram, display->cram_size, input->name_page_base, &count, &leader))
+        return 0;
+    input->party_count = count;
+    input->leader_slot = leader;
+    input->display_panels_present = 1;
+    input->replaced_panel_count = 0;
+    return 1;
+}
+
 int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
     const Nexus_V1_ChampionPool *pool)
 {
@@ -85,26 +121,16 @@ static int clear_captured_slots(const Nexus_V1_HudSceneInput *input, uint8_t *vr
 static int prepare_hud(const Nexus_V1_HudSceneInput *input,
     Nexus_V1_StabgNbg2Panels *panels, uint8_t *vram, uint8_t *cram)
 {
-    const uint8_t *r;
-    unsigned map, offset;
     int maps[4];
     if (!input || !panels || !vram || !cram || !input->scene || !input->ui ||
         !input->marker || !input->scene->display_state_verified ||
         !input->scene->display || !input->scene->vram || !input->scene->cram ||
         !input->scene->registers || input->scene->vram_size != 0x80000U ||
         input->scene->cram_size != 4096U || input->scene->registers_size < 0x120U ||
+        !hud_display_profile(input->scene, input->name_page_base) ||
         !input->marker_state.display_state_verified ||
         input->marker_state.cram_palette_base != 0U ||
         !nexus_ui_stabg_party_panel_maps(input->party_count, input->leader_slot, maps, 4))
-        return 0;
-    r = input->scene->registers;
-    if (register_word(r + 0x2a) != 2U || register_word(r + 0x34) != 0U ||
-        (register_word(r + 0x3a) & 0x30U) ||
-        register_word(r + 0x90) || register_word(r + 0x92) ||
-        (register_word(r + 0xe4) & 0x700U)) return 0;
-    map = register_word(r + 0x48) & 0x3fU;
-    offset = (register_word(r + 0x3c) >> 8U) & 7U;
-    if (((((offset << 6U) | map) << 14U) & 0x7ffffU) != input->name_page_base)
         return 0;
     memcpy(vram, input->scene->vram, 0x80000U);
     memcpy(cram, input->scene->cram, 4096U);

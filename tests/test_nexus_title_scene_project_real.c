@@ -2745,6 +2745,16 @@ int main(int argc, char **argv)
                                                                                 work_ram, (size_t)bytes) || viewport.source_scene != installed)
                                                                             return 250;
                                                                         profile.packet = bound_scene.packet;
+                                                                        {
+                                                                            Nexus_V1_HudSceneInput captured_hud = *profile.hud;
+                                                                            captured_hud.display_panels_present = 1;
+                                                                            profile.hud = &captured_hud;
+                                                                            if (!nexus_v1_gameplay_session_install_capture(engine, &profile,
+                                                                                    &seed, work_ram, (size_t)bytes) ||
+                                                                                viewport.source_scene->hud->party_count != 0 ||
+                                                                                viewport.source_scene->hud->leader_slot != -1) return 279;
+                                                                            profile.hud = binding.hud;
+                                                                        }
                                                                         if (!nexus_v1_gameplay_session_install_capture(engine, &profile, &seed,
                                                                                 work_ram, (size_t)bytes) ||
                                                                             memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
@@ -3006,6 +3016,7 @@ int main(int argc, char **argv)
                                                                             {
                                                                                 const Nexus_V1_Vdp2SceneInput *owned = viewport.source_scene->scene->display;
                                                                                 Nexus_V1_HudSceneInput live_hud = *viewport.source_scene->hud;
+                                                                                Nexus_V1_HudSceneInput captured_hud = live_hud;
                                                                                 Nexus_V1_Vdp2SceneInput direct = *owned;
                                                                                 Nexus_V1_Vdp2SceneGameplayReceipt direct_receipt;
                                                                                 Nexus_V1_HudSceneReceipt hud_receipt;
@@ -3015,13 +3026,18 @@ int main(int argc, char **argv)
                                                                                     memcmp(owned->vram, parts[1], 0x80000) ||
                                                                                     memcmp(owned->cram, parts[2], 4096)) return 245;
                                                                                 if (!live_hud.display_panels_present ||
-                                                                                    !nexus_v1_hud_scene_bind_party(&live_hud, &engine->champions)) return 248;
+                                                                                    live_hud.party_count != 4 || live_hud.leader_slot != 2 ||
+                                                                                    !nexus_v1_hud_scene_bind_party(&live_hud, &engine->champions) ||
+                                                                                    live_hud.display_panels_present ||
+                                                                                    live_hud.replaced_panel_count != 4) return 248;
                                                                                 raster_b = *owned->display;
                                                                                 direct.display = &raster_b;
-                                                                                if (!nexus_v1_hud_scene_draw_marker(&raster_b, &live_hud, &marker_receipt) ||
+                                                                                if (!nexus_v1_hud_scene_draw_marker(&raster_b, &captured_hud, &marker_receipt) ||
                                                                                     !nexus_v1_vdp2_scene_compose_gameplay(&direct_frame, &direct, &direct_receipt) ||
+                                                                                    !nexus_v1_hud_scene_compose(&captured_hud_frame, &captured_hud, &hud_receipt) ||
+                                                                                    memcmp(&direct_frame, &captured_hud_frame, sizeof(direct_frame)) ||
                                                                                     !nexus_v1_hud_scene_compose(&captured_hud_frame, &live_hud, &hud_receipt) ||
-                                                                                    memcmp(&direct_frame, &captured_hud_frame, sizeof(direct_frame))) return 249;
+                                                                                    !memcmp(&direct_frame, &captured_hud_frame, sizeof(direct_frame))) return 249;
                                                                             }
                                                                             for (part = 0; part < 4; ++part) free(parts[part]);
                                                                             nexus_viewport_render(&viewport, engine);

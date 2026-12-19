@@ -60,6 +60,11 @@ typedef struct {
  * leave the input unchanged. The pool may change between frames. */
 int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
     const Nexus_V1_ChampionPool *pool);
+/* Identify the captured party panels from the display and STABG source.
+ * The display must use the supported unscrolled NBG2 profile. This updates
+ * panel metadata only and retains input->scene. Failure leaves input unchanged. */
+int nexus_v1_hud_scene_bind_capture(Nexus_V1_HudSceneInput *input,
+    const Nexus_V1_Vdp2SceneInput *display);
 
 /* Draw the marker using the palette after the source panel upload.
  * The caller may submit further VDP1 commands to the surface afterwards. */

@@ -115,6 +115,17 @@ int main(void)
     hud.marker_state.display_state_verified = 1;
     hud.marker_state.sys_clip_h = 319; hud.marker_state.sys_clip_v = 223;
     hud.marker_command_index = 80;
+    {
+        Nexus_V1_HudSceneInput detected = hud, saved;
+        if (!nexus_v1_hud_scene_bind_capture(&detected, &scene) ||
+            detected.party_count != 2 || detected.leader_slot != 0 ||
+            !detected.display_panels_present) goto done;
+        saved = detected;
+        cram[2U * 20U] ^= 1U;
+        if (nexus_v1_hud_scene_bind_capture(&detected, &scene) ||
+            memcmp(&detected, &saved, sizeof(saved))) goto done;
+        cram[2U * 20U] ^= 1U;
+    }
     memset(frame, 0x55, sizeof(*frame));
     hud.name_page_base = 0x40000U;
     if (nexus_v1_hud_scene_compose(frame, &hud, &receipt) || frame->rgba[0] != UINT32_C(0x55555555))
