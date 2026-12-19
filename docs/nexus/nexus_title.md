@@ -1102,3 +1102,36 @@ The layer-output receipt reports complete coverage for both passes.
 The regression checks each pass independently against the pinned RGBX
 reference for both frame 89 and frame 8037. The menu is opened through the
 input reducer before each comparison.
+
+### Retail MAPD admission
+
+The complete 0x8c74-byte MAPD/TIBG block is identical in the verified
+Japanese, English and French TITLE.BIN files. Its SHA-256 is
+`d9339634fc9ca5dff98424332967194826c66d1c5c75d294161c00c558f30cfd`.
+The decoder checks the block fingerprint before publishing decoded maps,
+including the cells and palette. The retail test also rejects changes that
+leave the tile indices in range.
+
+The bounded `nexus_v1_title_mapd_upload` helper copies one verified plane
+to VDP2 VRAM at `0x5c000` and the palette to CRAM at `0x400`. It preserves
+other bytes and rejects overlapping buffers. The optional
+`FIRESTAFF_NEXUS_YMIR_MAPD_COMPOSITION_DIR` test compares plane N and its
+palette against the pinned Ymir frame 891 memory images. The helper does not
+establish layer placement or the display timing.
+
+The standalone indexed title uses black for transparent NBG1 dots. The
+original CRAM word remains available in the decoded palette for composition
+with other layers. Nonzero dots use the VDP2 RGB555 channel expansion.
+The optional frame 891 test compares all 71,680 standalone N-map indices
+and colors with the native VDP2 tile decoder using the pinned Ymir memory
+and registers. This verifies the unscrolled source plane. Per-line priority
+and final scene composition remain separate.
+
+The same test applies each of the five retail MAPD transfers to a private
+copy of the captured VRAM and CRAM, then compares every visible pixel with
+the corresponding standalone title map through the NBG1 decoder. The other
+four planes use the frame 891 display registers and tile bank as a controlled
+comparison. This does not establish their original frame timing or scroll
+state. The test passes with the Japanese, English and French retail files.
+An additional integer-scroll comparison covers the rightmost 192 columns
+of each 512-column source plane. This scroll is a controlled test value.

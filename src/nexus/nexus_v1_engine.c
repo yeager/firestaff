@@ -7,6 +7,7 @@
 #include "asset_find_by_hash.h"
 #include "nexus_v1_mechanics.h"
 #include "nexus_v1_viewport.h"
+#include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_inventory.h"
 #include "nexus_v1_drops.h"
 #include "nexus_v1_squares.h"
@@ -4116,6 +4117,7 @@ static void nexus_v1_clear_structure3_runtime_source(Nexus_V1_Engine *engine)
 static void nexus_v1_clear_failed_level_load(Nexus_V1_Engine *engine)
 {
     if (!engine) return;
+    nexus_v1_gameplay_session_clear(engine);
     nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     nexus_v1_invalidate_dgn_material_plan(engine);
     nexus_v1_free_structure2_surfaces(engine);
@@ -5095,6 +5097,7 @@ int nexus_v1_load_level(Nexus_V1_Engine *engine, int level) {
                  name);
     }
 
+    nexus_v1_gameplay_session_clear(engine);
     nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     nexus_v1_invalidate_dgn_material_plan(engine);
     free(engine->current_level_dgn_data);
@@ -11323,6 +11326,7 @@ void nexus_v1_tick(Nexus_V1_Engine *engine) {
 void nexus_v1_shutdown(Nexus_V1_Engine *engine) {
     int i;
     if (!engine) return;
+    nexus_v1_gameplay_session_clear(engine);
     nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     nexus_v1_clear_structure3_runtime_source(engine);
     free(engine->current_level_dgn_data);
@@ -11570,6 +11574,37 @@ const Nexus_V1_HudLeaderMarker *nexus_v1_engine_hud_leader_marker(
                                              &engine->hud_leader_marker);
     free(data);
     return engine->hud_leader_marker.valid ? &engine->hud_leader_marker : NULL;
+}
+
+int nexus_v1_engine_hud_bind_resources(Nexus_V1_Engine *engine,
+    Nexus_V1_HudSceneInput *hud)
+{
+    Nexus_V1_LevelAuxSourceReceipt source;
+    const Nexus_V1_HudLeaderMarker *marker;
+    const Nexus_UI_Surface *surface;
+    uint8_t *data;
+    int size = 0, map, valid;
+    if (!engine || !engine->initialized || !hud) return 0;
+    memset(&source, 0, sizeof(source));
+    if (nexus_v1_named_asset_source_receipt(engine, "STABG.BIN", &source) != 0 ||
+        !source.canonical_hash_verified) return 0;
+    data = nexus_v1_read_file(engine, "STABG.BIN", &size);
+    surface = &engine->ui.surfaces[NEXUS_SURFACE_STABG];
+    valid = data && size > 0 &&
+        asset_memory_matches_md5(data, (size_t)size, source.canonical_md5) &&
+        surface->data && surface->source_palette_loaded &&
+        surface->source_bytes_size == (uint32_t)size &&
+        surface->source_bytes_fnv1a64 == nexus_v1_ui_source_bytes_fnv1a64(data, size) &&
+        surface->w == 320 && surface->h == 168;
+    free(data);
+    if (!valid) return 0;
+    for (map = 1; map <= 8; ++map)
+        if (!nexus_ui_stabg_panel_pixels(&engine->ui, map)) return 0;
+    marker = nexus_v1_engine_hud_leader_marker(engine);
+    if (!marker) return 0;
+    hud->ui = &engine->ui;
+    hud->marker = marker;
+    return 1;
 }
 
 int nexus_v1_menu_bpk_decode_source_surface(

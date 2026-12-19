@@ -1,4 +1,5 @@
 #include "nexus_v1_vdp1_capture_compositor.h"
+#include "nexus_v1_vdp1_ymir_stepper_capture.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -191,26 +192,6 @@ static uint32_t bgr555_to_rgba(uint16_t word)
         ((uint32_t)expand5(word, 0U) << 16U) |
         ((uint32_t)expand5(word, 5U) << 8U) |
         (uint32_t)expand5(word, 10U);
-}
-
-static uint32_t apply_uniform_gouraud_rgba(uint32_t rgba, uint16_t shade)
-{
-    uint16_t base = (uint16_t)(
-        ((((rgba >> 16U) & 0xffU) >> 3U) & 0x1fU) |
-        (((((rgba >> 8U) & 0xffU) >> 3U) & 0x1fU) << 5U) |
-        ((((rgba & 0xffU) >> 3U) & 0x1fU) << 10U) |
-        UINT16_C(0x8000));
-    uint16_t corrected = 0U;
-    unsigned int shift;
-
-    for (shift = 0U; shift <= 10U; shift += 5U) {
-        int value = (int)((base >> shift) & 0x1fU) +
-            (int)((shade >> shift) & 0x1fU) - 16;
-        if (value < 0) value = 0;
-        if (value > 31) value = 31;
-        corrected |= (uint16_t)((unsigned int)value << shift);
-    }
-    return bgr555_to_rgba(corrected);
 }
 
 static int direct_color_triangle(
@@ -538,6 +519,11 @@ int nexus_v1_vdp1_capture_composite_mode1(
         nexus_v1_vdp1_texture_command_parse(input->command,
             input->command_size, &command) != 0 || !command.texture_command ||
         command.colour_mode != 1U || !command.texture_source_range_valid ||
+        /* A verified all-zero transparent source cannot write pixels,
+         * so its clip rectangle is immaterial to this no-op receipt. */
+        (!input->transparent_capture_noop_verified &&
+         (command.draw_mode & UINT16_C(0x0400)) != 0U &&
+         !input->user_clip_state_verified) ||
         command.texture_byte_count != (uint32_t)input->texture_span_size ||
         (!input->transparent_capture_noop_verified &&
          (input->texture_span_size != source_image_size ||
@@ -648,7 +634,11 @@ int nexus_v1_vdp1_capture_composite_mode1(
         input->capture_allow_zero_pixel_command;
     /* Source-row scanning cannot model VDP1's resampling and direction when
      * an end code is encountered. Keep that result capture-only. */
-    receipt.renderer_permitted = receipt.written_pixels > 0 && !source_has_end_code;
+    receipt.renderer_permitted = receipt.written_pixels > 0 && !source_has_end_code &&
+        /* This indexed preview does not implement these hardware operations.
+         * Their captured pixels remain useful as a diagnostic only. */
+        !(command.control & UINT16_C(0x0030)) &&
+        !(command.draw_mode & UINT16_C(0x9107));
     if (receipt.valid) *framebuffer = *working;
     free(working);
     *out_receipt = receipt;
@@ -740,7 +730,11 @@ int nexus_v1_vdp1_capture_composite_mode1_sequence(
         receipt.written_pixels += command_receipt.written_pixels;
         receipt.transparent_pixels += command_receipt.transparent_pixels;
         receipt.end_code_pixels += command_receipt.end_code_pixels;
-        if (command_receipt.written_pixels > 0 && !command_receipt.renderer_permitted)
+        if (command_receipt.written_pixels > 0 &&
+            (!command_receipt.renderer_permitted ||
+             (input->commands[i].system_clip_state_verified &&
+              (input->commands[i].system_clip_x >= NEXUS_FB_W ||
+               input->commands[i].system_clip_y >= NEXUS_FB_H))))
             renderer_accurate = 0;
         receipt.transparent_noop_commands +=
             command_receipt.transparent_noop_verified;
@@ -798,6 +792,7 @@ int nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
         !input->command_order_verified ||
         !input->local_coordinate_state_verified ||
         !input->end_record_verified || !input->system_clip_state_verified ||
+        !input->single_density_verified ||
         input->system_clip_x < 0 || input->system_clip_y < 0) return 0;
 
     working = (Nexus_V1_Vdp1RgbaCaptureFramebuffer *)malloc(sizeof(*working));
@@ -821,8 +816,6 @@ int nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
         Nexus_V1_Vdp1TextureCommand parsed;
         Nexus_V1_Vdp1CaptureCompositeReceipt command_receipt;
         uint32_t trace_index = input->command_trace_indices[i];
-        size_t pixel;
-        uint16_t gouraud_shade = 0U;
 
         if (!input->command_origin_verified[i] ||
             trace_index >= (uint32_t)input->trace_row_count ||
@@ -830,8 +823,7 @@ int nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             command.screen_origin_x != input->command_origin_x[i] ||
             command.screen_origin_y != input->command_origin_y[i] ||
             !command.system_clip_state_verified ||
-            command.system_clip_x != input->system_clip_x ||
-            command.system_clip_y != input->system_clip_y ||
+            command.system_clip_x < 0 || command.system_clip_y < 0 ||
             !command.original_saturn_capture_verified ||
             !command.command || command.command_size !=
                 NEXUS_V1_VDP1_COMMAND_BYTES ||
@@ -852,18 +844,10 @@ int nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             ++receipt.user_clip_commands_verified;
         if ((parsed.draw_mode & UINT16_C(0x0004)) != 0U) {
             uint32_t table_offset = (uint32_t)parsed.gouraud_table_word << 3U;
-            uint16_t shade[4];
-            int corner;
             if (!input->vdp1_vram_hash_verified || !input->vdp1_vram ||
-                input->vdp1_vram_size < 8 ||
+                input->vdp1_vram_size != NEXUS_V1_VDP1_VRAM_BYTES ||
                 table_offset > (uint32_t)input->vdp1_vram_size - 8U)
                 goto cleanup;
-            for (corner = 0; corner < 4; ++corner)
-                shade[corner] = read_le16(input->vdp1_vram + table_offset +
-                    (uint32_t)corner * 2U);
-            if (shade[0] != shade[1] || shade[0] != shade[2] ||
-                shade[0] != shade[3]) goto cleanup;
-            gouraud_shade = shade[0];
         }
         /* The per-command palette is resolved immediately after drawing, so
          * every command can use slot zero without invalidating older pixels. */
@@ -883,21 +867,61 @@ int nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             receipt.transparent_pixels += command_receipt.transparent_pixels;
             goto cleanup;
         }
-        receipt.source_joins_verified += command_receipt.source_join_verified;
-        receipt.palette_joins_verified += command_receipt.palette_join_verified;
-        receipt.written_pixels += command_receipt.written_pixels;
-        receipt.transparent_pixels += command_receipt.transparent_pixels;
-        for (pixel = 0U; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
-            uint8_t palette_index = command_framebuffer->color_buffer[pixel];
-            if (command_framebuffer->z_buffer[pixel] != 1e30f) {
-                uint32_t rgba = command_framebuffer->palette[palette_index];
-                if ((parsed.draw_mode & UINT16_C(0x0004)) != 0U)
-                    rgba = apply_uniform_gouraud_rgba(rgba, gouraud_shade);
-                working->rgba_buffer[pixel] = rgba;
+        /* The preceding compositor verifies the retail image and CLUT
+         * against the captured spans. Use the shared Ymir scanline stepper
+         * for command rasterization, preserving the existing destination
+         * for VDP1 color calculation. */
+        {
+            Nexus_V1_Vdp1YmirCaptureSurface *surface;
+            Nexus_V1_Vdp1YmirCaptureInput stepper = {0};
+            Nexus_V1_Vdp1YmirCaptureReceipt stepped;
+            surface = (Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*surface));
+            if (!surface) goto cleanup;
+            memcpy(surface->rgba, working->rgba_buffer, sizeof(surface->rgba));
+            memset(surface->command_owner, 0xff, sizeof(surface->command_owner));
+            stepper.command = command.command;
+            stepper.command_size = command.command_size;
+            stepper.texture_bytes = command.item_source_hash_verified
+                ? command.item_image : command.dgn_image;
+            stepper.texture_size = command.texture_span_size;
+            stepper.palette_bytes = command.palette_state;
+            stepper.palette_size = command.palette_state_size;
+            stepper.vdp1_vram = input->vdp1_vram;
+            stepper.vdp1_vram_size = input->vdp1_vram_size;
+            stepper.vdp1_vram_hash_verified = input->vdp1_vram_hash_verified;
+            stepper.command_capture_verified = command.original_saturn_capture_verified;
+            stepper.texture_capture_verified = 1;
+            stepper.local_origin_verified = 1;
+            stepper.local_origin_x = command.screen_origin_x;
+            stepper.local_origin_y = command.screen_origin_y;
+            stepper.system_clip_verified = command.system_clip_state_verified;
+            stepper.sys_clip_h = command.system_clip_x;
+            stepper.sys_clip_v = command.system_clip_y;
+            stepper.user_clip_verified = command.user_clip_state_verified;
+            stepper.user_clip_x0 = command.user_clip_x0;
+            stepper.user_clip_y0 = command.user_clip_y0;
+            stepper.user_clip_x1 = command.user_clip_x1;
+            stepper.user_clip_y1 = command.user_clip_y1;
+            stepper.single_density_verified = input->single_density_verified;
+            stepper.even_odd_coord_select_verified =
+                input->even_odd_coord_select_verified;
+            stepper.even_odd_coord_select = input->even_odd_coord_select;
+            if (!nexus_v1_vdp1_ymir_capture_rasterize_mode1_distorted(
+                    surface, &stepper, &stepped) || !stepped.valid) {
+                free(surface);
+                goto cleanup;
             }
+            memcpy(working->rgba_buffer, surface->rgba, sizeof(surface->rgba));
+            free(surface);
+            ++receipt.source_joins_verified;
+            ++receipt.palette_joins_verified;
+            receipt.written_pixels += stepped.pixels_written;
+            receipt.transparent_pixels += stepped.transparent_texels;
+            receipt.clipped_pixels += stepped.system_or_host_clipped_pixels +
+                stepped.user_clipped_pixels;
+            if ((parsed.draw_mode & UINT16_C(0x0004)) != 0U)
+                ++receipt.gouraud_commands_applied;
         }
-        if ((parsed.draw_mode & UINT16_C(0x0004)) != 0U)
-            ++receipt.gouraud_commands_applied;
     }
     if (receipt.source_joins_verified != input->command_count ||
         receipt.palette_joins_verified != input->command_count) goto cleanup;
@@ -942,6 +966,8 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
     if (!framebuffer || !input || !input->vdp1_vram ||
         input->vdp1_vram_size != (int)NEXUS_V1_VDP1_VRAM_BYTES ||
         !input->original_saturn_capture_verified || !input->resolve_material ||
+        (input->system_clip_state_present &&
+         (input->system_clip_x > 0x1fffU || input->system_clip_y > 0x1fffU)) ||
         !(input->trace_commands ?
           (input->trace_complete_verified && input->trace_offsets &&
            nexus_v1_vdp1_command_sequence_trace(input->trace_commands,
@@ -963,6 +989,24 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
         return 0;
     }
 
+    /* A trace can begin after the last system-clip command. A captured
+     * register value supplies the initial state until the trace changes it. */
+    if (input->trace_commands && input->system_clip_state_present) {
+        for (i = 0; i < receipt.command_sequence.command_count; ++i) {
+            Nexus_V1_Vdp1CommandClipState *clip =
+                &receipt.command_sequence.command_clips[i];
+            if (clip->system_verified) break;
+            clip->system_verified = 1;
+            clip->system_x = (uint16_t)input->system_clip_x;
+            clip->system_y = (uint16_t)input->system_clip_y;
+        }
+        if (!receipt.command_sequence.system_clip_state_verified) {
+            receipt.command_sequence.system_clip_state_verified = 1;
+            receipt.command_sequence.system_clip_x = input->system_clip_x;
+            receipt.command_sequence.system_clip_y = input->system_clip_y;
+        }
+    }
+
     for (i = 0; i < receipt.command_sequence.command_count; ++i) {
         uint32_t offset = receipt.command_sequence.command_byte_offsets[i];
         uint32_t palette_offset;
@@ -972,6 +1016,10 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
             input->vdp1_vram + offset;
         Nexus_V1_Vdp1CaptureCompositeInput *resolved;
 
+        if (read_le16(command) & 0xc000U) {
+            if (input->mode1_only_capture) ++receipt.skipped_non_draw_commands;
+            continue;
+        }
         if (nexus_v1_vdp1_texture_command_parse(
                 command, NEXUS_V1_VDP1_COMMAND_BYTES, &parsed) != 0) {
             if (input->mode1_only_capture) {
@@ -1058,11 +1106,25 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
         command_origin_y[receipt.draw_commands_resolved - 1] =
             receipt.command_sequence.command_origin_y[i];
         command_origin_verified[receipt.draw_commands_resolved - 1] = 1U;
-        resolved->system_clip_state_verified = input->system_clip_state_present;
-        resolved->system_clip_x = input->system_clip_state_present
-            ? (int)input->system_clip_x : 0;
-        resolved->system_clip_y = input->system_clip_state_present
-            ? (int)input->system_clip_y : 0;
+        {
+            const Nexus_V1_Vdp1CommandClipState *clip =
+                &receipt.command_sequence.command_clips[i];
+            resolved->system_clip_state_verified = clip->system_verified;
+            resolved->system_clip_x = clip->system_x;
+            resolved->system_clip_y = clip->system_y;
+            resolved->user_clip_state_verified = clip->user_verified;
+            resolved->user_clip_x0 = clip->user_x0;
+            resolved->user_clip_y0 = clip->user_y0;
+            resolved->user_clip_x1 = clip->user_x1;
+            resolved->user_clip_y1 = clip->user_y1;
+            if (!clip->system_verified) {
+                receipt.system_clip_state_missing = 1;
+                if (!input->mode1_only_capture) {
+                    *out_receipt = receipt;
+                    return 0;
+                }
+            }
+        }
     }
     if ((input->mode1_only_capture &&
          receipt.draw_commands_seen + receipt.skipped_non_draw_commands !=
@@ -1082,15 +1144,12 @@ int nexus_v1_vdp1_capture_replay_vram_sequence(
     replay_input.system_clip_state_verified =
         input->system_clip_state_present ||
         receipt.command_sequence.system_clip_state_verified;
-    replay_input.system_clip_x = input->system_clip_state_present
-        ? (int)input->system_clip_x
-        : (int)receipt.command_sequence.system_clip_x;
-    replay_input.system_clip_y = input->system_clip_state_present
-        ? (int)input->system_clip_y
-        : (int)receipt.command_sequence.system_clip_y;
-    receipt.system_clip_state_verified = input->system_clip_state_present;
-    receipt.system_clip_x = (int)input->system_clip_x;
-    receipt.system_clip_y = (int)input->system_clip_y;
+    replay_input.system_clip_x = (int)receipt.command_sequence.system_clip_x;
+    replay_input.system_clip_y = (int)receipt.command_sequence.system_clip_y;
+    receipt.system_clip_state_verified =
+        receipt.command_sequence.system_clip_state_verified;
+    receipt.system_clip_x = replay_input.system_clip_x;
+    receipt.system_clip_y = replay_input.system_clip_y;
     replay_input.local_coordinate_state_verified =
         receipt.command_sequence.local_coordinate_count > 0;
     replay_input.display_origin_state_verified =
@@ -1295,7 +1354,8 @@ int nexus_v1_vdp1_capture_decode_direct_color_runtime_frame(
         Nexus_V1_Vdp1TextureCommand command;
         uint32_t offset = sequence.command_byte_offsets[i];
 
-        if (nexus_v1_vdp1_texture_command_parse(
+        if ((read_le16(replay_vram + offset) & 0xc000U) ||
+            nexus_v1_vdp1_texture_command_parse(
                 replay_vram + offset,
                 NEXUS_V1_VDP1_COMMAND_BYTES, &command) != 0 ||
             !command.texture_command || command.colour_mode != 5U) continue;
@@ -1309,10 +1369,9 @@ int nexus_v1_vdp1_capture_decode_direct_color_runtime_frame(
         if (!sequence.command_origin_verified[i]) continue;
         input.screen_origin_x = sequence.command_origin_x[i];
         input.screen_origin_y = sequence.command_origin_y[i];
-        input.system_clip_state_verified =
-            frame.vdp1_system_clip_state_present;
-        input.system_clip_x = (int)frame.system_clip_x;
-        input.system_clip_y = (int)frame.system_clip_y;
+        input.system_clip_state_verified = sequence.command_clips[i].system_verified;
+        input.system_clip_x = sequence.command_clips[i].system_x;
+        input.system_clip_y = sequence.command_clips[i].system_y;
         if (nexus_v1_vdp1_capture_decode_direct_color(
                 framebuffer, &input, &direct)) {
             direct.command_byte_offset = offset;
@@ -1393,7 +1452,8 @@ int nexus_v1_vdp1_capture_replay_runtime_frame_mode1_material(
         uint32_t palette_offset;
         const uint8_t *command = replay_vram + offset;
 
-        if (nexus_v1_vdp1_texture_command_parse(
+        if ((read_le16(command) & 0xc000U) ||
+            nexus_v1_vdp1_texture_command_parse(
                 command, NEXUS_V1_VDP1_COMMAND_BYTES, &parsed) != 0 ||
             !parsed.texture_command || parsed.colour_mode != 1U ||
             !parsed.texture_source_range_valid ||
@@ -1415,10 +1475,14 @@ int nexus_v1_vdp1_capture_replay_runtime_frame_mode1_material(
         if (!sequence.command_origin_verified[i]) continue;
         input.screen_origin_x = sequence.command_origin_x[i];
         input.screen_origin_y = sequence.command_origin_y[i];
-        input.system_clip_state_verified =
-            frame.vdp1_system_clip_state_present;
-        input.system_clip_x = (int)frame.system_clip_x;
-        input.system_clip_y = (int)frame.system_clip_y;
+        input.system_clip_state_verified = sequence.command_clips[i].system_verified;
+        input.system_clip_x = sequence.command_clips[i].system_x;
+        input.system_clip_y = sequence.command_clips[i].system_y;
+        input.user_clip_state_verified = sequence.command_clips[i].user_verified;
+        input.user_clip_x0 = sequence.command_clips[i].user_x0;
+        input.user_clip_y0 = sequence.command_clips[i].user_y0;
+        input.user_clip_x1 = sequence.command_clips[i].user_x1;
+        input.user_clip_y1 = sequence.command_clips[i].user_y1;
         if (!nexus_v1_vdp1_capture_composite_mode1(
                 framebuffer, &input, &composite)) continue;
         if (out_frame_receipt) *out_frame_receipt = frame;

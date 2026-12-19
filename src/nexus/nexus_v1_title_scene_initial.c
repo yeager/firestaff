@@ -1,0 +1,91 @@
+#include "nexus_v1_title_scene_initial.h"
+
+#include <limits.h>
+
+static int32_t initial_long(const uint8_t *p)
+{
+    uint32_t v = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+        ((uint32_t)p[2] << 8) | p[3];
+    return v <= INT32_MAX ? (int32_t)v : -1 - (int32_t)(UINT32_MAX - v);
+}
+
+static int initial_dm_verified(const uint8_t *dm, size_t size)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (!dm || size != 555144U) return 0;
+    for (size_t i = 0; i < size; ++i) {
+        hash ^= dm[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash == UINT64_C(0x8d82bb551f4c5b67);
+}
+
+int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
+    Nexus_V1_TitleInitialPosePointers *output)
+{
+    Nexus_V1_TitleInitialPosePointers result;
+    uint16_t slot_offset;
+    if (!output || !initial_dm_verified(dm, size)) return 0;
+    /* 06018898 reads the terminal offset at 06018918. The zero-index
+     * branch adds the table base at 06018920. 0601f5a4 loads the pose
+     * pointer from 0601f6c8. The height pointer is source + 40. */
+    slot_offset = (uint16_t)(((unsigned)dm[0x8918] << 8) | dm[0x8919]);
+    result.source = (uint32_t)initial_long(dm + 0x8920) + slot_offset;
+    result.pose = (uint32_t)initial_long(dm + 0xf6c8);
+    result.angle_target = result.pose;
+    result.height = result.source + 40u;
+    *output = result;
+    return 1;
+}
+
+int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
+    uint16_t root_word, Nexus_V1_TitleInitialProjection *output)
+{
+    Nexus_V1_TitleInitialProjection p;
+    uint16_t max_word;
+    int32_t numerator;
+    if (!output || !root_word || !initial_dm_verified(dm, size)) return 0;
+    /* 060116ba loads the signed depth limit, 060116bc the minimum.
+     * 060896a0 divides the fixed numerator at 06089774 by each axis
+     * dividend supplied by the title caller. Division truncates toward zero. */
+    max_word = (uint16_t)(((unsigned)dm[0x16e2] << 8) | dm[0x16e3]);
+    p.depth_max = max_word <= INT16_MAX ? (int32_t)max_word : (int32_t)max_word - 65536;
+    p.depth_min = initial_long(dm + 0x1768);
+    numerator = initial_long(dm + 0x79774);
+    p.dividend_x = p.dividend_y = root_word;
+    p.scale_x = p.scale_y = numerator / (int32_t)root_word;
+    p.mode = 2; /* MOV #2,R4 in the title caller's JSR delay slot. */
+    *output = p;
+    return 1;
+}
+
+int nexus_v1_title_initial_projection_from_dm(const uint8_t *dm, size_t size,
+    Nexus_V1_TitleInitialProjection *output)
+{
+    uint16_t root_word;
+    if (!initial_dm_verified(dm, size)) return 0;
+    root_word = (uint16_t)(((unsigned)dm[0x39b04] << 8) | dm[0x39b05]);
+    return nexus_v1_title_initial_projection(dm, size, root_word, output);
+}
+
+int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
+    Nexus_V1_TitleSceneInitialConstants *output)
+{
+    Nexus_V1_TitleSceneInitialConstants result;
+    int32_t b[4];
+    if (!output || !initial_dm_verified(dm, size)) return 0;
+    /* DM.BIN is loaded at 06010000. 06010fb8 reads the clip rectangle
+     * at 06097450. 0608a2b2 supplies 06097440 to the light transform.
+     * 0608f2d8 reads the depth-shading literal at 0608f450. */
+    for (size_t i = 0; i < 4; ++i) {
+        b[i] = initial_long(dm + 0x87450 + i*4);
+        if (b[i] < INT16_MIN || b[i] > INT16_MAX) return 0;
+    }
+    result.bounds = (Nexus_V1_SceneClipBounds){
+        (int16_t)b[0], (int16_t)b[1], (int16_t)b[2], (int16_t)b[3]};
+    for (size_t i = 0; i < 3; ++i)
+        result.light_vector[i] = initial_long(dm + 0x87440 + i*4);
+    result.depth_bias = initial_long(dm + 0x7f450);
+    *output = result;
+    return 1;
+}

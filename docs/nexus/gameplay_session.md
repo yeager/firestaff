@@ -1,0 +1,93 @@
+# Nexus gameplay scene sessions
+
+The native viewport can render a source-bound scene through an engine-owned
+session. The session owns its texture allocations, projection and raster
+workspace, frame, transforms, and copies of the camera matrices and scene
+settings, display surface and memory, command state, HUD marker, and material remap
+bytes. Installation checks
+the current level's source receipt and byte identity. The first frame is
+rendered before publication. A failed installation leaves the existing session
+in place.
+
+The caller supplies the scene, HUD, and VRAM allocator state for the same
+verified scene. The session copies the display surface, VRAM, CRAM, and register
+image at installation. Optional scanline snapshots and HUD assets must remain
+valid for the session's lifetime.
+The VRAM seed and level header are copied during installation. The viewport
+binds the current party and recalculates the camera and light direction each
+frame.
+
+When both HUD asset pointers are unset, session installation binds the engine's
+STABG panels and MENU.BPK leader marker. The binding checks the canonical
+STABG source against the loaded surface and requires all eight panel maps.
+The caller still supplies the verified marker display state and VRAM placement.
+The resource pointers remain owned by the engine.
+
+`nexus_v1_gameplay_session_install_from_work_ram` decodes the camera block,
+light, clip bounds, projection scales and depth limits, depth configuration,
+texture bases and material remap
+from caller-verified high work RAM. It checks the level header, descriptor
+count, palette address and queue size against the supplied resources before
+installing the session. The session copies the remap and the decoded state.
+Projection globals at `0x060970ec..0x06097100` are referenced by the SH-2
+projection parameter setup at `06089a0a..06089a22`. The session uses the
+decoded values for both scene and HUD rendering.
+The VDP1 Gouraud table address is checked against the paired pointer and word
+at `0x06095230` and `0x06095234`. Its 32 tables are verified against the
+canonical DM.BIN luminance levels before the session is installed. The depth
+bias follows the SH-2 literal at `0608f450`.
+When the captured light matches the retail gameplay profile, its heading
+follows the player on subsequent frames. Other captured light profiles remain
+explicit overrides.
+The installation also materializes the VDP2 register shadows into session-owned
+storage. The work RAM can be released after installation.
+This entry point restores an already loaded VDP1 bank from the supplied VRAM
+snapshot. It checks the free-list head against work RAM, validates the free
+list and checks every descriptor, image and palette against the retail DGN.
+The ordinary installation entry point instead loads a bank into a pre-load
+allocator seed. A released capture can expose additional free spans and does
+not necessarily reproduce the original allocation order.
+The caller still establishes the same-scene ownership of the work RAM,
+allocator seed and display resources. The helper does not establish that
+ownership from a memory image alone.
+The supplied VDP2 register snapshot must match the work RAM's shadow-controlled
+registers. Hardware-only register values remain independently supplied.
+
+The optional integration case uses
+`FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
+It checks installation from captured VDP1 VRAM, rejection of mismatched
+descriptors, free-list heads, texture bytes, Gouraud tables and palettes, and rendering after
+the input RAM is released. The test uses the matching captured VDP2 VRAM,
+CRAM and registers and rejects a mismatched register snapshot. The test still
+uses a separately constructed VDP1 clear surface and scene configuration, so
+it does not establish full-frame parity.
+
+Level replacement, failed loads, and shutdown retire owned sessions. The
+viewport stays closed to rendering until another binding is installed.
+
+The integration test exercises installation, replacement, rendering, and
+retirement with retail LEV01 data. Its allocator seed is derived from the
+captured title state as a pipeline fixture. This does not establish a
+verified live LEV01 allocator or display state. A production startup provider
+for those resources is still needed before automatic gameplay binding can be
+enabled.
+
+The viewport exposes its latest scene status through
+`source_scene_status`. With engine debug enabled, changes in rendering status
+are written to standard error. The status distinguishes source identity,
+DM.BIN, lighting, party, queue, and scene-render failures. Retail levels without
+a bound gameplay scene report that the verified scene is still required.
+
+The retail texture loader stores the raw size word as `width * 32 + height`
+at SH-2 `060833ee..060833f6`. LEV05 descriptor 92 has a six-pixel source
+width. Its allocation and upload retain the source byte count and raw size
+word. The VDP1 command width decoded from that word is zero. The source-bound
+rasterizer checks the original size word and uses Ymir's one-texel,
+one-row fetch behavior for this encoding. The real-data test
+`nexus_v1_scene_zero_width_real` compares the result with a controlled quad
+using the first retail texel. It requires the canonical LEV05.DGN through
+`FIRESTAFF_NEXUS_DATA_DIR`. The real-data test cycles
+the texture resources through LEV01 to LEV15 and back to LEV01 using a
+title-capture allocator seed. Set `FIRESTAFF_NEXUS_TEXTURE_CYCLE_LEVEL01`
+to the canonical LEV01.DGN path with the remaining retail levels alongside it
+to enable this test.

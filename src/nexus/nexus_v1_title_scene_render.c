@@ -231,6 +231,7 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneRenderInput scene;
     Nexus_V1_Vdp2SceneInput display;
     Nexus_V1_TitleSceneMenuInput bound_menu;
+    Nexus_V1_TitleMenuPublicationSnapshot published;
     uint8_t descriptors[NEXUS_V1_TITLE_MENU_SPRITE_COUNT * 10U];
     uint8_t registers[0x120U] = {0};
     uint8_t *memory = NULL;
@@ -243,12 +244,19 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
         (menu->source_display_only && (!menu->source_nbg0 || !menu->source_menu_palettes ||
             !menu->back_table_dm || !input || !input->work_ram_high ||
             !input->work_ram_scene_verified)) ||
+        (menu->publication && (!menu->source_display_only || menu->layout || menu->count ||
+            menu->descriptors || menu->descriptor_size || menu->descriptors_verified)) ||
         ((!menu->source_nbg0) && (menu->back_table_dm || menu->back_table_dm_size))) return 0;
     if (menu->source_display_only) {
-        if (!nexus_v1_title_menu_descriptors_from_work_ram(menu->layout, menu->count,
+        bound_menu = *menu;
+        if (menu->publication) {
+            if (!nexus_v1_title_menu_publication_display(menu->publication, &published)) return 0;
+            bound_menu.layout = published.layout;
+            bound_menu.count = NEXUS_V1_TITLE_MENU_SPRITE_COUNT;
+            memcpy(descriptors, published.descriptors, sizeof(descriptors));
+        } else if (!nexus_v1_title_menu_descriptors_from_work_ram(menu->layout, menu->count,
                 input->work_ram_high, input->work_ram_size, input->work_ram_scene_verified,
                 descriptors, sizeof(descriptors))) return 0;
-        bound_menu = *menu;
         bound_menu.descriptors = descriptors;
         bound_menu.descriptor_size = sizeof(descriptors);
         bound_menu.descriptors_verified = 1;
@@ -385,7 +393,7 @@ static int render_live_title_scene(Nexus_V1_Vdp2SceneFrame *frame,
     scene.node_count = count;
     scene.window = &next_window;
     if (menu) {
-        if (menu->source_display_only && !menu->layout) {
+        if (menu->source_display_only && !menu->layout && !menu->publication) {
             if (!nexus_v1_title_menu_layout_from_work_ram(dm, dm_size,
                     scene.work_ram_high, scene.work_ram_size, scene.work_ram_scene_verified,
                     live_layout, NEXUS_V1_TITLE_MENU_SPRITE_COUNT)) return 0;

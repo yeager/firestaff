@@ -122,7 +122,7 @@ static uint16_t read_le16(const uint8_t *p);
 
 static int verify_window(const Blob *trace, const Blob *vram,
                         const Blob *dgn, unsigned int *out_mode1,
-                        unsigned int *out_mode5)
+                        unsigned int *out_mode5, int even_odd_coord_select)
 {
     char *copy = (char *)malloc(trace->size + 1U);
     char *line;
@@ -338,6 +338,9 @@ static int verify_window(const Blob *trace, const Blob *vram,
             rgba_sequence_input.local_coordinate_state_verified = 1;
             rgba_sequence_input.end_record_verified = 1;
             rgba_sequence_input.system_clip_state_verified = 1;
+            rgba_sequence_input.single_density_verified = 1;
+            rgba_sequence_input.even_odd_coord_select_verified = 1;
+            rgba_sequence_input.even_odd_coord_select = even_odd_coord_select;
             rgba_sequence_input.system_clip_x = 320;
             rgba_sequence_input.system_clip_y = 224;
             ok = nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
@@ -506,6 +509,7 @@ int main(int argc, char **argv)
     const char *expected_rgb_path;
     const char *reconstructed_vram_path;
     Blob manifest = {0}, trace = {0}, vram = {0}, execution = {0}, dgn = {0};
+    Blob vdp1_registers = {0}, vdp2_registers = {0};
     Blob composition_rgb = {0};
     unsigned int mode1_joined = 0U, mode5_joined = 0U;
     int result = 1;
@@ -546,6 +550,8 @@ int main(int argc, char **argv)
         LOAD(vram, "vdp1-vram-command-trace-reconstructed-le.bin");
     }
     LOAD(execution, "vdp1-command-execution-frame13162.json");
+    LOAD(vdp1_registers, "dumps/vdp1-registers.bin");
+    LOAD(vdp2_registers, "dumps/vdp2-registers.bin");
     if (expected_rgb_path && *expected_rgb_path) {
         composition_rgb = read_blob(expected_rgb_path);
         if (!composition_rgb.data) {
@@ -578,6 +584,16 @@ int main(int argc, char **argv)
             goto done;
         }
     }
+    if (!blob_hash_is(&vdp1_registers,
+            "13fc8537361274b6665fa85257edaa5a64789cde92ba326489a9defc9ae880c8") ||
+        !blob_hash_is(&vdp2_registers,
+            "e69d03094ef856922413e073cb9078015e52849786268d6421c7df00a655965e") ||
+        vdp1_registers.size != 32U || vdp2_registers.size != 512U ||
+        ((((unsigned)vdp1_registers.data[2] << 8) | vdp1_registers.data[3]) & 8U) ||
+        ((((unsigned)vdp2_registers.data[0] << 8) | vdp2_registers.data[1]) & 0xc0U)) {
+        fprintf(stderr, "capture does not establish single-density VDP1 state\n");
+        goto done;
+    }
     if (vram.size != VDP1_VRAM_BYTES) {
         fprintf(stderr, "invalid reconstructed VDP1 VRAM size\n");
         goto done;
@@ -586,7 +602,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "execution receipt does not contain clip/local state and rows 8..40\n");
         goto done;
     }
-    if (!verify_window(&trace, &vram, &dgn, &mode1_joined, &mode5_joined)) {
+    if (!verify_window(&trace, &vram, &dgn, &mode1_joined, &mode5_joined,
+            vdp1_registers.data[3] >> 4 & 1U)) {
         fprintf(stderr, "frame-13162 command window 8..40 failed source checks\n");
         goto done;
     }
@@ -611,6 +628,7 @@ int main(int argc, char **argv)
            "renderer_permitted=false\n", mode1_joined, mode5_joined);
     result = 0;
 done:
+    release_blob(&vdp1_registers); release_blob(&vdp2_registers);
     release_blob(&manifest); release_blob(&trace); release_blob(&vram);
     release_blob(&execution); release_blob(&dgn);
     release_blob(&composition_rgb);

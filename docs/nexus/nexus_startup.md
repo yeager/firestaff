@@ -3463,3 +3463,191 @@ per-frame call sequence and does not establish exact wall-clock timing.
 
 The frame clock regression checks cumulative timing at four speed settings
 and verifies the remainder across successive frames.
+
+### Capture-only Gouraud interpolation
+
+The RGBA capture sequence accepts hash-verified VDP1 Gouraud tables.
+After validating the source image and palette joins, commands use the shared
+Ymir integer scanline stepper and the captured Gouraud table when enabled.
+The caller supplies verified single-density state from VDP1 FBCR and VDP2
+TVMD. Unsupported stepper state is rejected atomically. The sequence
+continues to return `renderer_permitted=0`. Pixel-exact parity for a complete
+scene still requires an independent framebuffer comparison.
+
+### VDP1 scene pool initialization
+
+The retail initializer at SH-2 `060830d4..06083198` derives the pool
+words and four eight-byte-stride pointer slots from the caller's header and
+the VDP1 base at `06095200`. The reset at `06083476..06083492` sets
+the free-list head and writes its null link and block count into VDP1 VRAM.
+`nexus_v1_scene_pool_layout` computes those fields and
+`nexus_v1_scene_pool_initialize` performs the bounded VRAM write.
+The caller still owns the active header and reserved VRAM state.
+
+`nexus_v1_scene_texture_resources_create_from_pool` initializes a private
+copy of VRAM and derives the palette address from the same layout. A test
+loads the retail LEV00 texture bank using the reconstructed title pool header
+and checks the resulting palette base and descriptor count. The caller must
+establish the active header and reserved VRAM before using this path.
+Gameplay installation still uses the verified captured allocator state.
+
+The pinned title work-RAM snapshot verifies all seven pool words, four
+pointers and the free head. The title caller at `0601166e..06011674` passes
+the header at `060494e8` to the initializer at `060830a8`. The verifier uses
+those original bytes. `nexus_v1_scene_title_pool_header` resolves this source
+from an already verified `DM.BIN` and checks the caller instructions and
+literals. The pointer in R4 is transient. `06095204` is initialized
+as a buffer selector and later toggled, so it cannot identify the header.
+This title comparison does not establish a gameplay header owner.
+
+```sh
+python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \
+  <DM.BIN> <title-work-ram-high> <native-library> \
+  --relocated-work-ram <scene-combined-work-ram-high>
+```
+
+The work-RAM SHA-256 is
+`f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39`.
+The relocated-code snapshot SHA-256 is
+`58fe3672bf632710c980f17615672ef265ebd67f388c89769e377e2100d87fda`.
+
+### Command-buffer flush observations
+
+`scripts/verify_nexus_command_flush_capture.py <evidence-root> <native-library>`
+checks the pinned retail instructions and two observed count increments at
+`06083f10..06083f22`. It also checks the buffer-reset stores and 146 executed
+VDP1 jump/call links from a separate capture. The 132 native texture-command
+field checks use inputs normalized from observed stores. The stack link store
+was outside the write trace, so its arithmetic is checked using the captured
+base only. The captures do not establish independent material selection or
+shared command ordering between sessions.
+
+`nexus_v1_scene_flush_plan` projects the bounded command-buffer writes from
+`06083ee4..06083f32`. The verifier also checks its address and count arithmetic
+using the observed counts and the snapshot's buffer globals. Previous command
+control and link values remain caller-supplied. The plan does not submit commands.
+`scripts/verify_nexus_scene_flush_sh2.py` executes the bounded retail SH-2
+instructions and compares all six writes with the native plan. Two cases use
+traced count sums and snapshot globals. One additional case exercises nonzero
+pending counts. Previous control and register values are explicit test inputs.
+`nexus_v1_scene_flush_apply` writes the three VRAM words to a bus-order image
+after checking the prior control word. It leaves the count and stack-link
+stores to the caller and does not submit the command list.
+`scripts/verify_nexus_post_flush_reset.py` checks the next retail routine and
+the observed master-SH-2 count stores from zero through three. Its VDP1 writes
+are derived from code because the trace contains work-RAM writes only.
+
+### Native title presentation
+
+The optional title host binding connects a caller-owned verified scene to the
+native title RGBA entry points. It checks the Japanese level and DM.BIN
+identities and keeps the existing route when no binding is installed. The
+caller owns the scene, pose, menu publication and workspace and must detach
+the binding before freeing them. The title menu uses the published snapshot.
+
+The prompt adapter overlays the Start sprite on the composed title scene.
+The title VDP2 compositor already supplies NBG0. A real-data regression
+checks the host menu against the captured title frame and checks prompt
+composition against the scene and sprite stages. The prompt comparison
+verifies stage integration. It does not establish independent prompt parity.
+No live title session is created automatically from game assets alone.
+
+`nexus_v1_title_scene_state_decode` reads the verified title root, camera,
+lighting, projection, clipping, depth and material fields from active work
+RAM and authentic DM.BIN. It checks the source root and bounded values.
+`nexus_v1_title_scene_binding_prepare` checks the light transform and the
+descriptor bank against that state, then owns copies of the remap and
+descriptors. Call `nexus_v1_title_scene_binding_apply` after moving a binding.
+The host helper `nexus_v1_title_host_bind_from_work_ram` connects this storage
+to the native presentation path. The caller supplies the live pose and
+publication, and keeps borrowed scene resources and work RAM alive. A changed
+scene requires a new preparation. The decoder does not establish that an
+arbitrary RAM image is the active title scene.
+
+With `native_menu` enabled, the host binding stages the reducer's selection
+and marker using the authenticated layout and verified descriptor table.
+It advances the retained publication and camera after a successful render.
+The host renderer does not model a hardware framebuffer swap here. For the
+Japanese source, Configuration uses the verified scene with a blank NBG0 layer
+and the existing Configuration sprite overlay. The integration test checks
+the host and direct presentation paths against each other. Independent
+frame-by-frame Configuration parity remains to be established.
+
+`nexus_v1_title_initial_projection_from_dm` reads the initial projection root
+word from authenticated DM.BIN. The captured title state confirms this initial
+value for the tested session. Runtime writes can supersede it.
+`nexus_v1_title_initial_pose_pointers` resolves the initial pose, angle target,
+source slot and height pointer from the authenticated zero-index setup path.
+The caller establishes that setup ran. Source-object contents remain owned by
+the initializer and its caller.
+`nexus_v1_title_camera_seed` follows the active pose, height and angle-source
+pointers and preserves the previous camera's first translation. It requires
+the two pose destinations to alias and the source to be separate. The first
+two angles come from the source object at offsets 6 and 16. The third is
+retained from the pose. The caller must establish that the supplied work RAM
+belongs to the active title scene.
+`nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
+binding. It rejects the path when the later camera replacement is pending.
+The caller also establishes that the earlier pose path executed. The real-data
+test compares the resulting pose with the captured camera and tests rejection.
+`scripts/verify_nexus_title_camera_sh2.py <DM.BIN> <wram-hi.bin>` executes
+the bounded retail pose and camera setter instructions and checks both gate
+outcomes against a pinned capture. The replacement argument is an explicit
+seed. The external call and historical execution
+remain outside this verification.
+The separate [Ymir write witness](../../parity-evidence/verification/nexus_title_camera_pose_ymir_20261219/README.md)
+observes the title pose caller writing the camera over eight frames. It also
+records the source-object read and the earlier title setup store of its
+pointer. The bounded setup verifier covers the zero-index allocator path and
+the initial pointer stores. A further Ymir capture observes the initial
+state read at `0601100E` and the angle store at `060110FC` on frame 6884.
+The source branch selects mode 3 for state 2 and mode 0 otherwise.
+`nexus_v1_title_host_initial_pose` checks the completed zero-mode setup
+against the retail pointers and angle before applying the pose. Its caller
+supplies the state from the initial branch and establishes snapshot timing.
+Other modes and the live startup state producer remain unimplemented.
+The bounded writer trace identifies `0601160A` storing 1 at `0604BE2C`
+on frame 6826, before the state read on frame 6884. The value comes from
+`06017E30`; its producer remains unverified.
+
+The title loader retains the authenticated `TITLE.CG` member alongside the
+regional `TITLE.BIN`. Both cached and uncached load paths own and release
+their copy. The host menu and Configuration renderers use it when the
+caller has supplied no separate `TITLE.CG` span. The real-data loader test
+accepts `FIRESTAFF_NEXUS_JAPANESE_TITLE_DATA_DIR` pointing to the Japanese
+extracted files.
+
+The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
+and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.
+
+`nexus_v1_title_scene_initial_constants` reads the initial clipping rectangle,
+light vector and depth-bias literal from authenticated DM.BIN.
+`nexus_v1_title_initial_projection` reproduces the title caller's projection
+setup using the runtime root word at `06049b04`. The original code supplies
+the depth limits and scale numerator. Camera, light heading, palette and
+command-buffer state remain runtime-owned. The real-data test compares the
+initial projection with the captured title state.
+
+### Capturing Configuration setting writes
+
+Use the Ymir fork with bounded SH-2 memory tracing and an isolated profile
+containing the authentic IPL. Prepare and verify a save state with the
+Configuration page open and Music selected. The slot and input below are
+examples and must match the prepared state.
+
+```sh
+"$YMIR" --profile "$PROFILE" --disc "$CUE" --debug \
+  --load-state 2 --capture-frames 120 --dump-memory \
+  --capture-pad-input 30:a:2 \
+  --trace-sh2-writes-begin 0x06000000 --trace-sh2-writes-end 0x06100000 \
+  --trace-sh2-writes-frame-range 20:90 --trace-sh2-writes-max-rows 1000000
+```
+
+Repeat with an identical profile copy and state, omitting the input for the
+control. Retain the dumps separately. Check the trace receipt for dropped rows
+and compare CPU and DMA writes. Verify the toggle in a separate screenshot
+capture. Repeat with a read trace narrowed to any candidate address.
+For persistence, change the setting in an isolated profile, exit cleanly,
+and compare its configured backup image against the control. Cold boot the
+same profile without loading a state and verify the setting and read path.
+SH-2 write traces do not establish backup-bus ownership or setting encoding.

@@ -1,0 +1,2 @@
+sh2,vdp1_frame,origin,dma_channel,instruction_pc,caller_return_address,caller_target,address,width
+master,6884,cpu,,0x601100e,0x0,0x0,0x604be2c,4

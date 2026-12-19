@@ -497,6 +497,37 @@ done:
     return ok;
 }
 
+/* Compare only the joined command subset against the authenticated framebuffer.
+ * The other draws are absent, so these lower bounds guard the partial replay
+ * without asserting complete scene parity. */
+static int compare_partial_frame(const Nexus_V1_Vdp1RgbaCaptureFramebuffer *rgba,
+                                 const Blob *fbs)
+{
+    size_t opaque = 0, exact = 0, alpha = 0;
+    int x, y;
+    if (!rgba || !fbs || !fbs->data || fbs->size != 0x80000U) return 0;
+    for (y = 0; y < NEXUS_FB_H; ++y) {
+        for (x = 0; x < NEXUS_FB_W; ++x) {
+            uint32_t pixel = rgba->rgba_buffer[y * NEXUS_FB_W + x];
+            size_t offset = ((size_t)y * 512U + (size_t)x) * 2U;
+            uint16_t expected = (uint16_t)(((unsigned)fbs->data[offset] << 8) |
+                                           fbs->data[offset + 1U]);
+            unsigned actual = ((pixel >> 19) & 31U) |
+                (((pixel >> 11) & 31U) << 5) | (((pixel >> 3) & 31U) << 10);
+            int visible = (pixel >> 24) != 0U;
+            int captured = (expected & 0x8000U) != 0U;
+            if (visible) {
+                ++opaque;
+                if (captured && actual == (expected & 0x7fffU)) ++exact;
+            }
+            if (visible == captured) ++alpha;
+        }
+    }
+    printf("PARTIAL FRAME: opaque=%zu exact_opaque=%zu alpha_matches=%zu/%u\n",
+           opaque, exact, alpha, NEXUS_FB_W * NEXUS_FB_H);
+    return exact >= 69507U && alpha >= 70007U;
+}
+
 static int write_rgba(const char *path,
                       const Nexus_V1_Vdp1RgbaCaptureFramebuffer *framebuffer)
 {
@@ -589,7 +620,7 @@ int main(int argc, char **argv)
     const char *execution_path;
     const char *rgba_path;
     uint8_t sequence_commands[TRACE_ROWS * COMMAND_BYTES];
-    Blob registers = {0};
+    Blob registers = {0}, vdp2_registers = {0};
     Nexus_V1_Vdp1RgbaCaptureFramebuffer *rgba = NULL;
     unsigned int joined = 0U;
     unsigned int transparent_noop_pixels = 0U;
@@ -631,6 +662,7 @@ int main(int argc, char **argv)
     LOAD_CAPTURE(snapshot_vram, "dumps/vdp1-vram.bin");
     LOAD_CAPTURE(fbs, "dumps/vdp1-fbs.bin");
     LOAD_CAPTURE(registers, "dumps/vdp1-registers.bin");
+    LOAD_CAPTURE(vdp2_registers, "dumps/vdp2-registers.bin");
     LOAD_CAPTURE(bundle, "dumps/vdp1-capture-bundle.txt");
     LOAD_CAPTURE(reconstructed_vram,
         "vdp1-vram-command-trace-reconstructed-le.bin");
@@ -653,6 +685,11 @@ int main(int argc, char **argv)
         !blob_hash_is(&registers,
             "13fc8537361274b6665fa85257edaa5a64789cde92ba326489a9defc9ae880c8") ||
         registers.size != 32U ||
+        !blob_hash_is(&vdp2_registers,
+            "e69d03094ef856922413e073cb9078015e52849786268d6421c7df00a655965e") ||
+        vdp2_registers.size != 512U ||
+        (((unsigned)vdp2_registers.data[0] << 8 | vdp2_registers.data[1]) & 0x00c0U) ||
+        (((unsigned)registers.data[2] << 8 | registers.data[3]) & 0x0008U) ||
         !blob_hash_is(&bundle,
             "1a32f6cfa3def2ce1c54f66a94a3b3a9ac75b01ad267edc3033ef8c86b3be982") ||
         !blob_hash_is(&execution,
@@ -855,6 +892,10 @@ int main(int argc, char **argv)
     rgba_input.local_coordinate_state_verified = 1;
     rgba_input.end_record_verified = 1;
     rgba_input.system_clip_state_verified = 1;
+    rgba_input.single_density_verified = 1;
+    rgba_input.even_odd_coord_select_verified = 1;
+    rgba_input.even_odd_coord_select =
+        ((((unsigned)registers.data[2] << 8) | registers.data[3]) >> 4) & 1U;
     rgba_input.system_clip_x = 320;
     rgba_input.system_clip_y = 224;
     memset(&rgba_receipt, 0, sizeof(rgba_receipt));
@@ -868,6 +909,10 @@ int main(int argc, char **argv)
         rgba_receipt.user_clip_commands_verified != (int)DGN_JOIN_ROWS ||
         rgba_receipt.gouraud_commands_unrendered != 0) {
         fprintf(stderr, "capture-only sequence compositor failed closed or returned an incomplete receipt\n");
+        goto done;
+    }
+    if (!compare_partial_frame(rgba, &fbs)) {
+        fprintf(stderr, "partial replay regressed against the captured framebuffer\n");
         goto done;
     }
     if (!write_rgba(rgba_path, rgba) ||
@@ -895,6 +940,7 @@ done:
     release_blob(&reconstructed_vram);
     release_blob(&fbs);
     release_blob(&registers);
+    release_blob(&vdp2_registers);
     release_blob(&snapshot_vram);
     release_blob(&bundle);
     release_blob(&execution);

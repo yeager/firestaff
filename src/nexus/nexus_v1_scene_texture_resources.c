@@ -1,6 +1,8 @@
 #include "nexus_v1_scene_texture_resources.h"
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_texture_bank.h"
+#include "nexus_v1_scene_vram_pool.h"
+#include "nexus_v1_scene_pool_layout.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -35,12 +37,87 @@ Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create(
     return r;
 }
 
+Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_pool(
+    const uint8_t *vram, size_t size, const uint8_t *header, size_t header_size)
+{
+    const uint32_t base = UINT32_C(0x25c00000);
+    Nexus_V1_ScenePoolLayout layout;
+    Nexus_V1_SceneTextureResources *resources;
+    uint32_t palette;
+    if (!vram || size != VRAM_BYTES ||
+        !nexus_v1_scene_pool_layout(header, header_size, base, &layout)) return NULL;
+    /* SH-2 06083156..06083164 stores the palette base at 06095218. */
+    palette = layout.pointers[3] + (uint32_t)layout.words[3] * 32u;
+    if (palette < base || palette - base >= VRAM_BYTES) return NULL;
+    resources = nexus_v1_scene_texture_resources_create(vram, size, 0, palette - base);
+    if (!resources) return NULL;
+    if (!nexus_v1_scene_pool_initialize(header, header_size, resources->state->bus,
+            sizeof(resources->state->bus), &resources->state->head)) {
+        nexus_v1_scene_texture_resources_destroy(resources);
+        return NULL;
+    }
+    return resources;
+}
+
 void nexus_v1_scene_texture_resources_destroy(Nexus_V1_SceneTextureResources *r)
 {
     if (!r) return;
     free(r->state->descriptors);
     free(r->state);
     free(r);
+}
+
+int nexus_v1_scene_texture_resources_restore(Nexus_V1_SceneTextureResources *r,
+    const uint8_t *dgn, size_t size, int verified, const uint8_t *header,
+    size_t header_size, const uint8_t *descriptors, size_t descriptor_size)
+{
+    TextureState *next = NULL, *old;
+    uint8_t *scratch = NULL, decoded[10];
+    Nexus_V1_GridTextureFlags flags = {{0}, 0, 0, 0};
+    Nexus_V1_LoaderBases bases;
+    size_t i;
+    if (!r || !(old = r->state) || !verified || !descriptors ||
+        !nexus_v1_scene_grid_texture_flags(dgn, size, &flags) ||
+        !flags.descriptor_count || descriptor_size != (size_t)flags.descriptor_count * 10u ||
+        !nexus_v1_loader_bases(header, header_size, flags.descriptor_count,
+            flags.allocated_count, &bases)) return 0;
+    next = calloc(1, sizeof(*next));
+    scratch = malloc(VRAM_BYTES);
+    if (!next || !scratch || !(next->descriptors = malloc(descriptor_size))) goto fail;
+    memcpy(next->bus, old->bus, VRAM_BYTES);
+    memcpy(scratch, old->bus, VRAM_BYTES);
+    next->head = old->head;
+    for (i = 0; i < flags.descriptor_count; ++i) {
+        const uint8_t *d = descriptors + i * 10u;
+        uint32_t offset = (uint32_t)(((unsigned)d[0] << 8) | d[1]) * 8u;
+        uint32_t blocks = ((uint32_t)d[8] << 8) | d[9];
+        unsigned encoding = ((unsigned)d[4] << 8) | d[5];
+        uint32_t palette = r->palette_base + ((((uint32_t)d[6] << 8) | d[7]) * 32u);
+        if (!nexus_v1_scene_vram_range_outside_free_list(old->bus, VRAM_BYTES,
+                old->head, offset, blocks * 32u) ||
+            (encoding == 8u && !nexus_v1_scene_vram_range_outside_free_list(old->bus,
+                VRAM_BYTES, old->head, palette, 32u)) ||
+            !nexus_v1_scene_texture_upload(dgn, size, 1, (uint16_t)i, offset,
+                r->palette_base, bases.palette_base, scratch, VRAM_BYTES, decoded) ||
+            memcmp(decoded, d, 10) || memcmp(scratch, old->bus, VRAM_BYTES)) goto fail;
+    }
+    memcpy(next->descriptors, descriptors, descriptor_size);
+    for (i = 0; i < VRAM_BYTES; i += 2) {
+        next->little[i] = next->bus[i + 1];
+        next->little[i + 1] = next->bus[i];
+    }
+    next->flags = flags;
+    next->bases = bases;
+    r->state = next;
+    free(old->descriptors);
+    free(old);
+    free(scratch);
+    return 1;
+fail:
+    if (next) free(next->descriptors);
+    free(next);
+    free(scratch);
+    return 0;
 }
 
 int nexus_v1_scene_texture_resources_load(Nexus_V1_SceneTextureResources *r,

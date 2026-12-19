@@ -84,6 +84,11 @@ typedef struct {
     int retail_menu_layout_valid;
     /* Authenticated regional NBG0 bitmap, in Saturn byte order. */
     uint8_t *retail_menu_nbg0_bitmap;
+    /* Optional caller-owned live scene binding. Detach before destroying it. */
+    struct Nexus_V1_TitleHostBinding *scene_binding;
+    /* Owned authenticated TITLE.CG member for the source display upload. */
+    uint8_t *retail_title_cg;
+    size_t retail_title_cg_size;
 } Nexus_TitleScreen;
 
 enum {
@@ -97,6 +102,12 @@ enum {
  * 8x8 4bpp tiles stored in TITLE.CG.  This is a source-format decoder only;
  * it does not claim a Saturn VDP1/VDP2 presentation rectangle. */
 int nexus_v1_title_bin_is_retail(const uint8_t *data, int size);
+/* Transfer one authenticated MAPD plane and its palette into separate
+ * Saturn bus-order VDP2 VRAM and CRAM images. Other bytes remain unchanged.
+ * The source and destinations must not overlap. This models the observed
+ * transfer endpoint, without selecting a display mode or advancing time. */
+int nexus_v1_title_mapd_upload(const uint8_t *mapd, size_t mapd_size,
+    unsigned plane, uint8_t *vram, size_t vram_size, uint8_t *cram, size_t cram_size);
 int nexus_v1_title_decode_mapd(const uint8_t *mapd, size_t mapd_size,
                                const uint8_t *title_cg,
                                size_t title_cg_bytes,

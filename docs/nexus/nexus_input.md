@@ -325,6 +325,57 @@ Event 44 has a hash-verified source-side slot-pair path, but its runtime
 held-item effects and Firestaff state mapping are not verified. Production
 inventory and equipment clicks remain disabled until those joins are captured.
 
+`nexus_v1_inventory_pair_transaction` models the ordinary-slot branch after
+the staged pair has been obtained. It preserves the slot's second word on
+clear and reports the native helper calls in execution order. The caller must
+provide the metadata byte and slot mask and implement the helpers' resource
+accounting and held-item effects. Slot 7 and UI context ownership remain outside
+this model. The model is not connected to production clicks.
+
+The focused test includes hypothetical swaps using observed retail values from
+the Ymir `stat-bars-20261218` capture. The high- and low-WRAM SHA-256 hashes are
+`8028c4bda7b150ee75212c7c11965029df1a89c411f498f7a354dfded748c44f`
+and `b163c66f0768718cdfe54e85b87525523a2c30235eab1a4194910ea4ee7c20e3`.
+The capture supplies item pairs and compatibility values. It does not record
+the hypothetical swaps or establish a champion-to-context mapping.
+Run `python3 scripts/verify_nexus_inventory_pair_capture.py <wram-hi.bin>
+<wram-lo.bin> <native-library>` to check the native model against those
+captured values. The library must export the pair transaction function.
+
+`nexus_v1_inventory_slot_dirty_flags` projects the context flag writes in
+the clear and write helpers. Nonempty slots set `0x0200`, and slot indices
+0 and 1 also set `0x00100000`.
+The empty sentinel leaves the flags unchanged. Resource accounting and
+notification calls still require separate handling. Run
+`python3 scripts/verify_nexus_slot_dirty_flags.py <DM.BIN> <native-library>`
+to check the pinned instructions and native flag projection.
+
+`nexus_v1_inventory_resource_counts_apply` projects the counter updates in
+`06036f70` for the clear/write multipliers. It accepts the two metadata bytes
+at `0604abc8 + 2*item`, handles categories 0–7 and preserves byte and
+32-bit wrapping. Categories requiring external resource operations are
+rejected without changing the counters. The caller still owns the notification
+and resource operations, and no production inventory mapping is implied.
+`scripts/verify_nexus_inventory_resource_counts_sh2.py` compares the native
+updates with bounded execution of the retail helper using the pinned WRAM
+metadata window. It accepts `<DM.BIN>`, `<wram-hi.bin>` and
+`<native-library>`. The 512 comparisons cover both multipliers and all eight
+supported categories. The notification call is stubbed, and the window does
+not establish the valid item-table length.
+
+`nexus_v1_inventory_slot_project` combines the ordinary-slot transaction with
+the supported clear/write counter and flag updates. It leaves held-item and
+redraw effects to the caller. Slots 0/1 with item 28 and slot 6 with item 161
+require additional counter operations and are rejected when invoked. Unsupported
+metadata also leaves the entire output unchanged.
+
+`scripts/verify_nexus_inventory_pair_sh2.py` executes the bounded retail
+handler instructions against the same captured pairs and compares the
+result and helper order with the native model. It accepts `<DM.BIN>`,
+`<wram-hi.bin>`, `<wram-lo.bin>` and `<native-library>`. The helper bodies
+are stubbed. The 49 combinations are hypothetical and exclude slot 7,
+resource accounting and actual mouse-event delivery.
+
 The hash-pinned Japanese retail `DM.BIN` disassembly now traces this poller in
 more detail. Relative mouse deltas update the cursor coordinates; a matched
 `0x2e` descriptor row queues event 46, which is consumed before the current

@@ -7,6 +7,34 @@
 #include <string.h>
 #include <stdio.h>
 
+const char *nexus_viewport_gameplay_scene_status_name(Nexus_V1_ViewportSceneStatus status)
+{
+    switch (status) {
+    case NEXUS_VIEWPORT_SCENE_UNBOUND: return "unbound";
+    case NEXUS_VIEWPORT_SCENE_WAITING: return "waiting";
+    case NEXUS_VIEWPORT_SCENE_RETIRED: return "retired";
+    case NEXUS_VIEWPORT_SCENE_LEVEL_UNVERIFIED: return "level unverified";
+    case NEXUS_VIEWPORT_SCENE_DM_UNAVAILABLE: return "DM.BIN unavailable";
+    case NEXUS_VIEWPORT_SCENE_LIGHT_INVALID: return "light state invalid";
+    case NEXUS_VIEWPORT_SCENE_PARTY_INVALID: return "party invalid";
+    case NEXUS_VIEWPORT_SCENE_QUEUE_INVALID: return "draw queue invalid";
+    case NEXUS_VIEWPORT_SCENE_RENDER_REJECTED: return "scene render rejected";
+    case NEXUS_VIEWPORT_SCENE_READY: return "ready";
+    case NEXUS_VIEWPORT_SCENE_SOURCE_REQUIRED: return "verified gameplay scene not bound";
+    }
+    return "unknown";
+}
+
+static void viewport_scene_status(Nexus_Viewport *vp, const Nexus_V1_Engine *engine,
+    Nexus_V1_ViewportSceneStatus status)
+{
+    if (vp->source_scene_status == status) return;
+    vp->source_scene_status = status;
+    if (engine && engine->debug_enabled)
+        fprintf(stderr, "Nexus viewport scene: %s\n",
+            nexus_viewport_gameplay_scene_status_name(status));
+}
+
 void nexus_viewport_init(Nexus_Viewport *vp) {
     if (!vp) return;
     memset(vp, 0, sizeof(*vp));
@@ -28,6 +56,7 @@ int nexus_viewport_bind_gameplay_scene(Nexus_Viewport *vp,
         !binding->hud || !binding->workspace->queue)) return 0;
     vp->source_scene = binding;
     vp->source_scene_frame_valid = 0;
+    vp->source_scene_status = binding ? NEXUS_VIEWPORT_SCENE_WAITING : NEXUS_VIEWPORT_SCENE_UNBOUND;
     /* A receipt from the previous route cannot describe the new binding. */
     memset(&vp->last_dgn_render_receipt, 0, sizeof(vp->last_dgn_render_receipt));
     return 1;
@@ -44,7 +73,16 @@ void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp)
     /* A negative value latches retirement until an explicit rebind. Pointer
      * equality alone cannot detect an allocator reusing a freed DGN buffer. */
     vp->source_scene_frame_valid = -1;
+    vp->source_scene_status = NEXUS_VIEWPORT_SCENE_RETIRED;
     memset(&vp->last_dgn_render_receipt, 0, sizeof(vp->last_dgn_render_receipt));
+}
+
+void nexus_viewport_retire_gameplay_scene(Nexus_Viewport *vp)
+{
+    if (!vp) return;
+    nexus_viewport_bind_gameplay_scene(vp, NULL);
+    vp->source_scene_frame_valid = -1;
+    vp->source_scene_status = NEXUS_VIEWPORT_SCENE_RETIRED;
 }
 
 static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *engine)
@@ -68,11 +106,17 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
         !engine->current_level_structure2_source.loaded_bytes_bound ||
         !engine->current_level_dgn_identity_data ||
         memcmp(engine->current_level_dgn_data, engine->current_level_dgn_identity_data,
-               (size_t)engine->current_level_dgn_size)) return;
+               (size_t)engine->current_level_dgn_size)) {
+        viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_LEVEL_UNVERIFIED);
+        return;
+    }
     dm = b->dm;
     dm_size = b->dm_size;
     if (!dm) dm = nexus_v1_engine_scene_dm(engine, &dm_size);
-    if (!dm) return;
+    if (!dm) {
+        viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_DM_UNAVAILABLE);
+        return;
+    }
     scene = *b->scene;
     {
         Nexus_V1_SceneCamera pose = b->camera;
@@ -81,8 +125,10 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
         uint16_t heading;
         if (engine->game.saturn_live_pose_bound)
             heading = engine->game.saturn_live_heading;
-        else if (!nexus_v1_saturn_direction_heading(engine->game.party_dir, &heading))
+        else if (!nexus_v1_saturn_direction_heading(engine->game.party_dir, &heading)) {
+            viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_LIGHT_INVALID);
             return;
+        }
         if (!light) {
             nexus_v1_scene_light_gameplay(heading, &default_light);
             light = &default_light;
@@ -92,21 +138,34 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
         pose.angles[2] = b->tilt[2];
         pose.order = 0;
         if (!nexus_v1_scene_light_direction(light, &pose, dm, dm_size,
-                b->camera_parent, direction)) return;
+                b->camera_parent, direction)) {
+            viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_LIGHT_INVALID);
+            return;
+        }
         scene.direction = direction;
     }
     hud = *b->hud;
     if (b->workspace->hud_workspace) hud.workspace = b->workspace->hud_workspace;
-    if (!nexus_v1_hud_scene_bind_party(&hud, &engine->champions)) return;
+    if (!nexus_v1_hud_scene_bind_party(&hud, &engine->champions)) {
+        viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_PARTY_INVALID);
+        return;
+    }
     q = b->workspace->queue;
     if (!q || !nexus_v1_scene_draw_queue_init(q, q->heads, q->tails, q->bucket_count,
-            q->links, q->faces, q->capacity)) return;
+            q->links, q->faces, q->capacity)) {
+        viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_QUEUE_INVALID);
+        return;
+    }
     if (nexus_v1_game_scene_render_hud(b->frame, &scene, b->workspace, &engine->game,
             engine->game.current_level, b->radius, b->vertical_offset, b->tilt,
             &b->camera, b->height_offset, b->vertical_step, dm, dm_size,
             b->camera_parent, b->scene_parent, b->transforms, b->transform_capacity,
             &b->camera, &b->window, &hud, &b->scene_receipt, &b->hud_receipt))
+    {
         vp->source_scene_frame_valid = 1;
+        viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_READY);
+    }
+    else viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_RENDER_REJECTED);
 }
 
 int nexus_viewport_replay_vdp1_capture(
@@ -1015,11 +1074,14 @@ void nexus_viewport_render(Nexus_Viewport *vp, Nexus_V1_Engine *engine) {
     /* A receipt describes this render attempt, including early exits. */
     memset(&vp->last_dgn_render_receipt, 0,
            sizeof(vp->last_dgn_render_receipt));
-    if (vp->source_scene) {
-        viewport_render_bound_gameplay(vp, engine);
+    if (vp->source_scene || vp->source_scene_frame_valid < 0) {
+        if (vp->source_scene) viewport_render_bound_gameplay(vp, engine);
+        else vp->last_dgn_render_receipt.blocked = 1;
         return;
     }
     if (!engine || !engine->level_loaded) return;
+    if (engine->source != NEXUS_SRC_NONE)
+        viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_SOURCE_REQUIRED);
 
     /* Clear framebuffer */
     nexus_fb_clear(&vp->fb);
@@ -1300,7 +1362,7 @@ void nexus_viewport_to_rgba(const Nexus_Viewport *vp, uint32_t *rgba_out) {
         memcpy(rgba_out, vp->source_scene->frame->rgba, sizeof(vp->source_scene->frame->rgba));
         return;
     }
-    if (vp->source_scene) {
+    if (vp->source_scene || vp->source_scene_frame_valid < 0) {
         memset(rgba_out, 0, NEXUS_FB_W * NEXUS_FB_H * sizeof(*rgba_out));
         return;
     }
@@ -1327,7 +1389,7 @@ int nexus_viewport_compose_native_rgba(const Nexus_Viewport *vp,
 {
     int maps[NEXUS_MAX_PARTY];
     size_t i;
-    if (vp && vp->source_scene)
+    if (vp && (vp->source_scene || vp->source_scene_frame_valid < 0))
         return nexus_viewport_source_scene_ready(vp) &&
             nexus_v1_vdp2_scene_rgba_bytes(vp->source_scene->frame, rgba, capacity);
     if (!vp || !ui || !rgba || capacity < (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U ||

@@ -11,7 +11,7 @@ the test does not claim a source join for those rows.
 A second capture-only regression scans the complete 174-row frame trace and
 resolves 113 executed type-2 mode-1 draws to unique `LEV00.DGN` image and CLUT
 sources. It submits those commands in trace order to Firestaff's RGBA sequence
-compositor and records 145,171 written pixels. The other 49 of the frame's 162
+compositor and records the scanline stepper's pixel writes. The other 49 of the frame's 162
 draw commands remain gaps in that DGN-bound sequence. A separate check binds
 11 of those commands to hash-pinned all-zero 4bpp spans in both the raw and
 trace-reconstructed VDP1 VRAM; all 9,952 source texels are transparent under
@@ -41,7 +41,7 @@ build/test_nexus_v1_vdp1_frame13162_dgn113_replay \
   "$FIRESTAFF_WORKSPACE_DATA_DIR/nexus/LEV00.DGN" \
   tests/fixtures/nexus_v1_vdp1_frame13162_trace.csv \
   parity-evidence/verification/nexus_v1_ymir_coldboot_title_span_visible_capture_20261030/vdp1-command-execution-frame13162.json \
-  /tmp/nexus-frame13162-dgn113.rgba
+  build/nexus-frame13162-dgn113.rgba
 ```
 
 The execution receipt also includes rows 6 and 7, and the test checks those
@@ -69,8 +69,9 @@ vertex corrections along the A-D and B-C edges, then across each scanline
 using integer error steppers. Clipping skips advance those steppers too. A
 two-triangle barycentric approximation therefore cannot establish Ymir pixel
 parity even when the four Gouraud values happen to be uniform. Firestaff's
-source-joined RGBA compositor still uses that approximation and remains
-capture-only. A separate `nexus_v1_vdp1_ymir_stepper_capture` module now ports
+source-joined RGBA sequence now uses the shared integer stepper after validating
+each image and palette join. It requires verified single-density state and
+remains capture-only. A separate `nexus_v1_vdp1_ymir_stepper_capture` module now ports
 Ymir's integer quad, line, texture, and Gouraud stepping for authenticated
 mode-1 distorted sprites. It requires verified command, source, palette,
 VRAM, coordinate, clipping, and single-density state; unsupported states are
@@ -221,10 +222,11 @@ cmake --build build --target test_nexus_v1_vdp1_frame13162_dgn_window
 ctest --test-dir build -R '^nexus_v1_vdp1_frame13162_dgn_window$' --output-on-failure
 ```
 
-The `nexus_v1_vdp1_frame13162_dgn113_replay` RGBA preview verifies its
-source joins and command state, but it does not rasterize rows 8–40 with the
-Ymir stepper or compare that preview to the Ymir framebuffer. Do not use that
-preview as parity evidence. The separate
+The `nexus_v1_vdp1_frame13162_dgn113_replay` RGBA sequence verifies its
+source joins and command state, then rasterizes the 113 joined commands using
+the shared integer stepper. It verifies VDP1 FBCR and VDP2 TVMD before
+admitting the single-density path. Its partial output excludes 49 draw
+commands and cannot establish full-frame parity. The separate
 `nexus_v1_vdp1_ymir_stepper_capture_real` regression does use Ymir's per-pixel
 Gouraud interpolation and matches all RGB555 pixels and opacity bits while
 feeding retail DGN bytes for the 113 joined draws. The eight mode-5 empty masks
@@ -235,3 +237,11 @@ ownership remain unresolved. Both paths keep `renderer_permitted=false`.
 When the local capture files or `LEV00.DGN` are unavailable, CTest reports the
 case as skipped (`77`). No captured VRAM or commercial game data is stored in
 the repository.
+
+On TRV2, the updated frame-13162 window and 113-command replay passed with
+AddressSanitizer and UndefinedBehaviorSanitizer against the hash-pinned capture
+and retail LEV00. The replay reported 182,197 pixel writes. Comparing the partial
+RGBA output with VDP1 framebuffer 0 at 320x224 found 69,507 exact opaque RGB555
+pixels out of 70,970 opaque output pixels and 70,007 matching opacity bits out
+of 71,680. Missing commands and their ordering affect this comparison. It is
+not a full-frame parity result.

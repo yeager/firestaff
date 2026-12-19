@@ -318,7 +318,7 @@ int main(void)
     uint8_t rgba_dgn_palette[3][32];
     uint8_t rgba_zero_texture[32] = {0};
     uint8_t rgba_zero_dgn_image[32] = {0};
-    uint8_t rgba_vdp1_vram[64] = {0};
+    static uint8_t rgba_vdp1_vram[0x80000] = {0};
     uint32_t rgba_trace_indices[3] = {4U, 8U, 9U};
     int rgba_origin_x[3] = {160, 160, 160};
     int rgba_origin_y[3] = {112, 112, 112};
@@ -401,6 +401,36 @@ int main(void)
         fprintf(stderr, "FAIL: authenticated VDP1 capture composite\n");
         return 1;
     }
+    /* A user-clipped command cannot be replayed without its live rectangle. */
+    before_failed_replay = framebuffer;
+    wl16(command + 4, (1U << 3) | 0x0400U);
+    if (nexus_v1_vdp1_capture_composite_mode1(&framebuffer, &input, &receipt) ||
+        memcmp(&before_failed_replay, &framebuffer, sizeof(framebuffer)) != 0) {
+        fprintf(stderr, "FAIL: unverified VDP1 user clip changed framebuffer\n");
+        return 1;
+    }
+    wl16(command + 4, 1U << 3);
+    {
+        static const unsigned modes[] = {1U, 4U, 0x0100U, 0x1000U, 0x8000U};
+        size_t mode;
+        for (mode = 0; mode < sizeof(modes) / sizeof(modes[0]); ++mode) {
+            wl16(command + 4, (1U << 3) | modes[mode]);
+            if (!nexus_v1_vdp1_capture_composite_mode1(
+                    &framebuffer, &input, &receipt) || receipt.renderer_permitted) {
+                fprintf(stderr, "FAIL: unsupported VDP1 operation permitted\n");
+                return 1;
+            }
+        }
+        wl16(command + 4, 1U << 3);
+        wl16(command, 0x1012U);
+        if (!nexus_v1_vdp1_capture_composite_mode1(
+                &framebuffer, &input, &receipt) || receipt.renderer_permitted) {
+            fprintf(stderr, "FAIL: unimplemented VDP1 flip permitted\n");
+            return 1;
+        }
+        wl16(command, 0x1002U);
+        framebuffer = before_failed_replay;
+    }
     /* The RGBA lane resolves each command through its own authenticated
      * palette before drawing the next command. Reusing palette slot zero
      * must not recolor pixels from the earlier command. */
@@ -432,6 +462,9 @@ int main(void)
         rgba_commands[i].system_clip_x = 320;
         rgba_commands[i].system_clip_y = 224;
     }
+    /* Each draw retains the system clip effective when it was executed. */
+    rgba_commands[1].system_clip_x = 319;
+    rgba_commands[1].system_clip_y = 223;
     memcpy(rgba_command_bytes[2], command, sizeof(command));
     /* TPD disables transparent-texel handling, so source index zero must
      * still write the CLUT's zero entry. */
@@ -476,6 +509,7 @@ int main(void)
     rgba_sequence_input.local_coordinate_state_verified = 1;
     rgba_sequence_input.end_record_verified = 1;
     rgba_sequence_input.system_clip_state_verified = 1;
+    rgba_sequence_input.single_density_verified = 1;
     rgba_sequence_input.system_clip_x = 320;
     rgba_sequence_input.system_clip_y = 224;
     memset(&rgba_sequence_receipt, 0, sizeof(rgba_sequence_receipt));
@@ -508,16 +542,45 @@ int main(void)
         fprintf(stderr, "FAIL: command-local palette preservation\n");
         return 1;
     }
-    wl16(rgba_vdp1_vram + 38, 0x7ffeU);
+    wl16(rgba_command_bytes[0] + 4, (1U << 2) | (1U << 3) | 0x1000U);
     if (nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
-            &rgba_framebuffer, &rgba_sequence_input,
-            &rgba_sequence_receipt) || rgba_sequence_receipt.valid ||
-        rgba_framebuffer.rgba_buffer[112 * NEXUS_FB_W + 160] !=
-            UINT32_C(0xff7b7bff)) {
-        fprintf(stderr, "FAIL: non-uniform Gouraud table must reject atomically\n");
+            &rgba_framebuffer, &rgba_sequence_input, &rgba_sequence_receipt)) {
+        fprintf(stderr, "FAIL: unverified shrink coordinate selection accepted\n");
         return 1;
     }
-    wl16(rgba_vdp1_vram + 38, 0x7fffU);
+    rgba_sequence_input.even_odd_coord_select_verified = 1;
+    rgba_sequence_input.even_odd_coord_select = 0;
+    if (!nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
+            &rgba_framebuffer, &rgba_sequence_input, &rgba_sequence_receipt)) {
+        fprintf(stderr, "FAIL: verified shrink coordinate selection rejected\n");
+        return 1;
+    }
+    wl16(rgba_command_bytes[0] + 4, (1U << 2) | (1U << 3));
+    rgba_sequence_input.single_density_verified = 0;
+    if (nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
+            &rgba_framebuffer, &rgba_sequence_input, &rgba_sequence_receipt) ||
+        rgba_sequence_receipt.valid ||
+        rgba_framebuffer.rgba_buffer[112 * NEXUS_FB_W + 160] !=
+            UINT32_C(0xff7b7bff)) {
+        fprintf(stderr, "FAIL: unverified density must reject atomically\n");
+        return 1;
+    }
+    rgba_sequence_input.single_density_verified = 1;
+    wl16(rgba_vdp1_vram + 32, 0x0000U);
+    if (!nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
+            &rgba_framebuffer, &rgba_sequence_input,
+            &rgba_sequence_receipt) || !rgba_sequence_receipt.valid ||
+        rgba_sequence_receipt.renderer_permitted ||
+        rgba_sequence_receipt.gouraud_commands_applied != 3 ||
+        rgba_framebuffer.rgba_buffer[112 * NEXUS_FB_W + 160] ==
+            UINT32_C(0xff7b7bff)) {
+        fprintf(stderr, "FAIL: non-uniform Gouraud capture interpolation\n");
+        return 1;
+    }
+    wl16(rgba_vdp1_vram + 32, 0x7fffU);
+    if (!nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
+            &rgba_framebuffer, &rgba_sequence_input, &rgba_sequence_receipt))
+        return 1;
     rgba_sequence_input.vdp1_vram_hash_verified = 0;
     if (nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             &rgba_framebuffer, &rgba_sequence_input,
@@ -672,7 +735,7 @@ int main(void)
     if (!nexus_v1_vdp1_capture_composite_mode1(
             &framebuffer, &input, &receipt) || receipt.end_code_pixels <= 0 ||
         receipt.written_pixels <= 0 || receipt.renderer_permitted ||
-        framebuffer.color_buffer[96 * NEXUS_FB_W + 150] != 34U) {
+        framebuffer.color_buffer[96 * NEXUS_FB_W + 146] != 34U) {
         fprintf(stderr, "FAIL: VDP1 end-code row termination\n");
         return 1;
     }
@@ -781,6 +844,8 @@ int main(void)
     vdp1_vram = (uint8_t *)calloc(1U, NEXUS_V1_VDP1_VRAM_BYTES);
     if (!vdp1_vram) return 1;
     wl16(vdp1_vram + 0, 0x0009U);       /* system clip */
+    wl16(vdp1_vram + 20, 319U);
+    wl16(vdp1_vram + 22, 223U);
     wl16(vdp1_vram + 32, 0x000aU);      /* local coordinate */
     wl16(vdp1_vram + 44, 160U);
     wl16(vdp1_vram + 46, 112U);
@@ -906,7 +971,7 @@ int main(void)
     memset(&quad_receipt, 0, sizeof(quad_receipt));
     if (!nexus_v1_vdp1_capture_composite_mode1(
             &quad_framebuffer, &quad_input, &quad_receipt) ||
-        quad_framebuffer.color_buffer[117 * NEXUS_FB_W + 161] != 36U) {
+        quad_framebuffer.color_buffer[117 * NEXUS_FB_W + 161] != 38U) {
         free(vdp1_vram);
         fprintf(stderr, "FAIL: VDP1 second-triangle quad UV mapping\n");
         return 1;
@@ -921,7 +986,7 @@ int main(void)
     if (!nexus_v1_vdp1_capture_composite_mode1(
             &quad_framebuffer, &quad_input, &quad_receipt) ||
         !quad_receipt.item_source_join_verified ||
-        quad_framebuffer.color_buffer[117 * NEXUS_FB_W + 161] != 36U) {
+        quad_framebuffer.color_buffer[117 * NEXUS_FB_W + 161] != 38U) {
         free(vdp1_vram);
         fprintf(stderr, "FAIL: ITEM.IBS capture material lane\n");
         return 1;

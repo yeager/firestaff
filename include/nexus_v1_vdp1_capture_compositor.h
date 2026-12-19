@@ -207,6 +207,11 @@ typedef struct {
     int system_clip_state_verified;
     int system_clip_x;
     int system_clip_y;
+    /* VDP2 TVMD and VDP1 FBCR establish the supported scan mode.
+     * FBCR also supplies the high-speed shrink coordinate selection. */
+    int single_density_verified;
+    int even_odd_coord_select_verified;
+    int even_odd_coord_select;
 } Nexus_V1_Vdp1RgbaCaptureSequenceInput;
 
 typedef struct {

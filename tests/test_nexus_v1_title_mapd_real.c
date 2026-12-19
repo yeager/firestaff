@@ -1,5 +1,6 @@
 #include "nexus_v1_title.h"
 #include "nexus_v1_iso_reader.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -222,6 +223,129 @@ int main(void)
         check(title.decoded_map_palette[map] != 0,
               "retail MAPD palette word is populated");
     {
+        static unsigned char vram[0x80000], cram[0x1000];
+        const unsigned char *mapd = title_bin + 0x0e278U;
+        memset(vram, 0x5a, sizeof(vram));
+        memset(cram, 0x5a, sizeof(cram));
+        check(!nexus_v1_title_mapd_upload(mapd, 0x8c74U, 5,
+                  vram, sizeof(vram), cram, sizeof(cram)) &&
+              !nexus_v1_title_mapd_upload(mapd, 0x8c74U, 0,
+                  vram, sizeof(vram) - 1U, cram, sizeof(cram)) &&
+              !nexus_v1_title_mapd_upload(mapd, 0x8c74U, 0,
+                  vram, sizeof(vram), vram + 0x100U, sizeof(cram)) &&
+              vram[0x5c000] == 0x5a && cram[0x400] == 0x5a,
+              "invalid MAPD transfer leaves both destinations unchanged");
+        for (map = 0; map < NEXUS_V1_TITLE_MAP_COUNT; ++map) {
+            check(nexus_v1_title_mapd_upload(mapd, 0x8c74U, (unsigned)map,
+                      vram, sizeof(vram), cram, sizeof(cram)) &&
+                  !memcmp(vram + 0x5c000U, mapd + 0x44U + (size_t)map * 0x1c04U,
+                          NEXUS_V1_TITLE_MAP_CELL_BYTES) &&
+                  !memcmp(cram + 0x400U, mapd + 0x8c54U, 32U) &&
+                  vram[0x5bfff] == 0x5a && vram[0x5dc00] == 0x5a &&
+                  cram[0x3ff] == 0x5a && cram[0x420] == 0x5a,
+                  "retail MAPD plane and palette transfer to observed VDP2 spans");
+        }
+        {
+            const char *capture = getenv("FIRESTAFF_NEXUS_YMIR_MAPD_COMPOSITION_DIR");
+            if (capture && *capture) {
+                size_t vram_size = 0, cram_size = 0, registers_size = 0;
+                unsigned char *reference_vram = read_file(capture,
+                    "mapd-frame891-current-vdp2-vram.bin", &vram_size);
+                unsigned char *reference_cram = read_file(capture, "vdp2-cram.bin", &cram_size);
+                unsigned char *registers = read_file(capture, "vdp2-registers.bin", &registers_size);
+                Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
+                Nexus_Framebuffer *frame = malloc(sizeof(*frame));
+                Nexus_V1_Vdp2SceneInput input = {0};
+                Nexus_V1_Vdp2Nbg1CapturePlaneReceipt receipt;
+                int matches = 0;
+                check(reference_vram && reference_cram && vram_size == sizeof(vram) &&
+                      cram_size == sizeof(cram) &&
+                      nexus_v1_dgn_bytes_match_canonical_md5(reference_vram,
+                          (int)vram_size, "6525b2390b5f845e3a2c7d01f0fd029f") &&
+                      nexus_v1_dgn_bytes_match_canonical_md5(reference_cram,
+                          (int)cram_size, "ff3ad29d230e920a072f9ef358762d77") &&
+                      nexus_v1_title_mapd_upload(mapd, 0x8c74U, 0,
+                          vram, sizeof(vram), cram, sizeof(cram)) &&
+                      !memcmp(vram + 0x5c000U, reference_vram + 0x5c000U,
+                              NEXUS_V1_TITLE_MAP_CELL_BYTES) &&
+                      !memcmp(cram + 0x400U, reference_cram + 0x400U, 32U),
+                      "MAPD transfer matches the pinned Ymir VRAM and CRAM spans");
+                if (reference_vram && reference_cram && registers && plane && frame &&
+                    vram_size == sizeof(vram) && cram_size == sizeof(cram) &&
+                    registers_size == 512U &&
+                    nexus_v1_dgn_bytes_match_canonical_md5(registers, 512,
+                        "7b00dc049b106de6b5fc24edf8532b58")) {
+                    static const int title_frames[NEXUS_V1_TITLE_MAP_COUNT] = {
+                        0, 40, 81, 121, 161
+                    };
+                    size_t x, y;
+                    input.vram = reference_vram; input.vram_size = vram_size;
+                    input.cram = reference_cram; input.cram_size = cram_size;
+                    input.registers = registers; input.registers_size = registers_size;
+                    input.display_state_verified = 1;
+                    for (map = 0; map < NEXUS_V1_TITLE_MAP_COUNT; ++map) {
+                        int plane_matches = 0;
+                        /* Keep the captured display state and tile bank. Apply
+                         * each retail transfer to a private copy of VRAM. */
+                        memcpy(vram, reference_vram, sizeof(vram));
+                        memcpy(cram, reference_cram, sizeof(cram));
+                        input.vram = vram;
+                        input.cram = cram;
+                        if (!nexus_v1_title_mapd_upload(mapd, 0x8c74U,
+                                (unsigned)map, vram, sizeof(vram),
+                                cram, sizeof(cram)) ||
+                            !nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt))
+                            continue;
+                        nexus_fb_init(frame);
+                        nexus_render_title(&title, frame, title_frames[map]);
+                        plane_matches = 1;
+                        for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+                            size_t p = y * NEXUS_FB_W + x;
+                            unsigned index = frame->color_buffer[p];
+                            uint32_t expected = index ? plane->rgba_buffer[p] : UINT32_C(0xff000000);
+                            if (index != plane->index_buffer[p] ||
+                                frame->palette[index] != expected) plane_matches = 0;
+                        }
+                        check(plane_matches, "retail MAPD plane matches native NBG1 decoding");
+                        if (map == 0) matches = plane_matches;
+                        {
+                            uint8_t scroll_registers[512];
+                            int right_matches = 1;
+                            memcpy(scroll_registers, registers, sizeof(scroll_registers));
+                            /* Exercise the remaining 192 columns of the 512-wide
+                             * source using an integer NBG1 horizontal scroll. */
+                            scroll_registers[0x80] = 0;
+                            scroll_registers[0x81] = 192;
+                            input.registers = scroll_registers;
+                            if (!nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt)) {
+                                right_matches = 0;
+                            } else {
+                                for (y = 0; y < NEXUS_FB_H; ++y)
+                                    for (x = 0; x < NEXUS_FB_W; ++x) {
+                                        size_t p = y * NEXUS_FB_W + x;
+                                        unsigned index = title.decoded_map_pixels[map][
+                                            y * NEXUS_V1_TITLE_MAP_WIDTH + x + 192U];
+                                        uint32_t expected = index ? plane->rgba_buffer[p] :
+                                            UINT32_C(0xff000000);
+                                        if (index != plane->index_buffer[p] ||
+                                            frame->palette[index] != expected) right_matches = 0;
+                                    }
+                            }
+                            input.registers = registers;
+                            check(right_matches, "right edge of retail MAPD matches scrolled NBG1");
+                        }
+                    }
+                }
+                check(matches, "standalone N map matches the captured unscrolled NBG1 source");
+                free(frame);
+                free(plane);
+                free(registers);
+                free(reference_vram);
+                free(reference_cram);
+            }
+        }
+    }
+    {
         unsigned char *broken_mapd = (unsigned char *)malloc(0x8c74U);
         check(broken_mapd != NULL, "title MAPD regression buffer allocates");
         if (broken_mapd) {
@@ -235,6 +359,18 @@ int main(void)
                       title.decoded_map_source_bound == 0 &&
                       title.decoded_map_pixels[0] == NULL,
                   "failed title decode clears earlier map allocations and metadata");
+            memcpy(broken_mapd, title_bin + 0x0e278U, 0x8c74U);
+            broken_mapd[0x47U] ^= 1U;
+            check(nexus_v1_title_decode_mapd(
+                      broken_mapd, 0x8c74U, title_cg, cg_size, &title) == 0 &&
+                      !title.decoded_map_source_bound,
+                  "changed but in-range title cell is rejected");
+            memcpy(broken_mapd, title_bin + 0x0e278U, 0x8c74U);
+            broken_mapd[0x8c73U] ^= 1U;
+            check(nexus_v1_title_decode_mapd(
+                      broken_mapd, 0x8c74U, title_cg, cg_size, &title) == 0 &&
+                      !title.decoded_map_source_bound,
+                  "changed title palette is rejected");
             check(nexus_v1_title_decode_mapd(
                       broken_mapd, 4U, title_cg, cg_size, &title) == 0 &&
                       title.decoded_map_count == 0 &&
@@ -297,6 +433,17 @@ int main(void)
         }
         check(title_frame.palette[1] != 0U && title_frame.palette[15] != 0U,
               "native title renderer uses the real MAPD BGR555 palette");
+        check(title.decoded_map_palette[0] == 0x83e0U &&
+              title_frame.palette[0] == UINT32_C(0xff000000),
+              "transparent NBG1 dots retain the black standalone underlay");
+        for (map = 1; map < 16; ++map) {
+            uint16_t word = title.decoded_map_palette[map];
+            uint32_t expected = 0xff000000U | ((uint32_t)(word & 31U) << 19U) |
+                ((uint32_t)((word >> 5U) & 31U) << 11U) |
+                ((uint32_t)((word >> 10U) & 31U) << 3U);
+            check(title_frame.palette[map] == expected,
+                  "title palette uses the VDP2 RGB555 channel expansion");
+        }
     }
     free(title.pixels);
     title.pixels = NULL;

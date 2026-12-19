@@ -31,6 +31,16 @@ int nexus_v1_vdp2_scene_registers_from_shadow(
     return 1;
 }
 
+int nexus_v1_vdp2_scene_registers_match_shadow(const uint8_t *ram, size_t ram_size,
+    int verified, const uint8_t *registers, size_t registers_size)
+{
+    uint8_t expected[0x120];
+    if (!registers || registers_size < sizeof(expected)) return 0;
+    memcpy(expected, registers, sizeof(expected));
+    return nexus_v1_vdp2_scene_registers_from_shadow(ram, ram_size, verified,
+               expected, sizeof(expected)) && !memcmp(expected, registers, sizeof(expected));
+}
+
 static uint32_t rgb555(uint16_t word)
 {
     return UINT32_C(0xff000000) | ((uint32_t)(word & 31U) << 19U) |

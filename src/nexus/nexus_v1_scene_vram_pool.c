@@ -22,6 +22,19 @@ static int valid(const uint8_t *v, uint32_t head)
     return 1;
 }
 
+int nexus_v1_scene_vram_range_outside_free_list(const uint8_t *v, size_t size,
+    uint32_t head, uint32_t offset, uint32_t bytes)
+{
+    if (!v || size != SIZE || !bytes || offset > SIZE || bytes > SIZE - offset ||
+        !valid(v, head)) return 0;
+    while (head) {
+        uint32_t start = head - BASE, length = (uint32_t)r16(v + start + 4) * 32u;
+        if (offset < start + length && start < offset + bytes) return 0;
+        head = r32(v + start);
+    }
+    return 1;
+}
+
 int nexus_v1_scene_vram_allocate(uint8_t *v, size_t size,
     uint32_t *head, uint16_t blocks, uint32_t *offset)
 {

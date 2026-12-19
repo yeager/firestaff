@@ -245,3 +245,19 @@ at 06082d0c and the marker index is the word at 06082d10, as read by the
 menu code. This describes the current command-building state. A displayed
 VDP1 bank can contain an earlier marker index, so the two must be joined
 at the appropriate frame boundary.
+
+`Nexus_V1_TitleMenuPublication` stages a copy of the validated layout and
+descriptors at command build and retains the last published copy until an
+explicit publish. The source-only title renderer accepts this publication
+through `Nexus_V1_TitleSceneMenuInput.publication`. The caller must establish
+the actual VDP1 publication boundary and corresponding scene state. The API
+does not infer an earlier marker by subtracting one or own VRAM and CRAM.
+In the frame-8037 evidence, the displayed command prefixes identify marker
+frame 5 while the live work-RAM clock identifies frame 6. Matching the two
+displayed marker packets to their descriptors yields 71,680 equal composed
+pixels in the source-only comparison. The capture establishes this particular
+join, and does not establish a fixed frame delay.
+The full title regression now renders through the public publication API,
+compares all VDP1 words and composes both images with the same VDP2 renderer.
+Its test fixture reconstructs the marker index from the matching displayed
+command; the remaining work-RAM bytes come from the pinned capture.

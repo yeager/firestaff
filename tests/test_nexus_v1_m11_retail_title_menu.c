@@ -4,6 +4,7 @@
 #include "nexus_v1_movement.h"
 #include "nexus_v1_title.h"
 #include "nexus_v1_title_nbg0_source.h"
+#include "nexus_v1_title_cg.h"
 #include "nexus_v1_title_menu_layout.h"
 #include <stdint.h>
 #include <stdlib.h>
@@ -735,7 +736,9 @@ int main(void)
                     (live_title->retail_menu_source_region ==
                          NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
                      (!live_title->retail_menu_layout_valid ||
-                      !live_title->retail_menu_nbg0_bitmap))) {
+                      !live_title->retail_menu_nbg0_bitmap ||
+                      !nexus_v1_title_cg_is_retail(live_title->retail_title_cg,
+                          live_title->retail_title_cg_size)))) {
                     fprintf(stderr, "Title load result=%d region=%d\n", title_load_result,
                             live_title ? live_title->retail_menu_source_region : -1);
                     if (live_title) nexus_title_free(live_title);
@@ -890,23 +893,31 @@ int main(void)
                         const Nexus_HitRect *pad = &engine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
                         int x0 = pad->x1, y0 = pad->y1;
                         int width = pad->x2 - pad->x1, height = pad->y2 - pad->y1;
-                        int direction = engine->game.party_dir;
+                        /* Saturn turns and travel advance a continuous pose per tick.
+                         * The cardinal cell need not change on the first input. */
+                        uint16_t heading = engine->game.saturn_live_heading;
+                        uint8_t placement[16];
                         int tick;
+                        memcpy(placement, engine->game.saturn_live_placement, sizeof(placement));
                         live_state.nexusState.title_active = 0;
                         live_state.nexusState.startup_save_select_active = 0;
                         live_state.nexusState.champion_select_active = 0;
                         live_state.nexusState.hand_pointer_active = 1;
                         if (M11_GameView_HandlePointerButton(&live_state, x0 + width / 8,
                                 y0 + height / 4, DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-                            engine->game.party_dir != ((direction + 3) & 3)) {
+                            !engine->game.saturn_live_pose_bound ||
+                            (uint16_t)(engine->game.saturn_live_heading - heading) == 0 ||
+                            (uint16_t)(engine->game.saturn_live_heading - heading) >= 0x8000U) {
                             fprintf(stderr, "FAIL: active hand pointer movement pad turn\n");
                             ++failures;
                         }
+                        heading = engine->game.saturn_live_heading;
                         live_state.nexusState.hand_pointer_x = x0 + width * 7 / 8;
                         live_state.nexusState.hand_pointer_y = y0 + height / 4;
                         live_state.nexusState.hand_pointer_position_known = 1;
                         if (M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACTION) != M11_GAME_INPUT_REDRAW ||
-                            engine->game.party_dir != direction) {
+                            !engine->game.saturn_live_pose_bound ||
+                            (uint16_t)(engine->game.saturn_live_heading - heading) <= 0x8000U) {
                             fprintf(stderr, "FAIL: keyboard action on active movement pad\n");
                             ++failures;
                         }
@@ -930,15 +941,20 @@ int main(void)
                                 }
                             }
                             if (found) {
-                                for (turns = 0; turns < 4 && engine->game.party_dir != dir; ++turns) {
+                                uint16_t target = (uint16_t)(0x8000U - (unsigned)dir * 0x4000U);
+                                for (turns = 0; turns < 512; ++turns) {
+                                    uint16_t delta = (uint16_t)(engine->game.saturn_live_heading - target);
+                                    if (delta <= 512U || delta >= 65536U - 512U) break;
                                     if (M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_TURN_RIGHT) != M11_GAME_INPUT_REDRAW)
                                         break;
                                 }
-                                if (engine->game.party_dir != dir ||
+                                memcpy(placement, engine->game.saturn_live_placement, sizeof(placement));
+                                if (turns == 512 ||
                                     M11_GameView_HandlePointerButton(&live_state, x0 + width / 2,
                                         y0 + height / 4, DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-                                    engine->game.party_x != tx || engine->game.party_y != ty) {
-                                    fprintf(stderr, "FAIL: authentic retail movement to adjacent floor\n");
+                                    !engine->game.saturn_live_pose_bound ||
+                                    !memcmp(placement, engine->game.saturn_live_placement, sizeof(placement))) {
+                                    fprintf(stderr, "FAIL: authentic retail continuous movement\n");
                                     ++failures;
                                 }
                             } else {

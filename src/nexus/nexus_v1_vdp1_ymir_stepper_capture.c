@@ -423,10 +423,11 @@ static int rasterize_distorted(
     Nexus_V1_Vdp1YmirCaptureReceipt rec; Nexus_V1_Vdp1TextureCommand cmd;
     Nexus_V1_Vdp1YmirCaptureSurface *tmp=NULL;
     Nexus_V1_SceneVdp1WordSurface *word_tmp=NULL; Point p[4]; Quad q;
-    uint16_t shade[4]={0}; int gouraud,hss,calc,clipmode,userclip,mesh,flip_h,flip_v;
+    uint16_t shade[4]={0}; int gouraud,hss,calc,clipmode,userclip,mesh,flip_h,flip_v,zero_width;
     uint32_t yline; int ok=0;
     memset(&rec,0,sizeof(rec)); rec.capture_only=!native_source; if(!out) return 0; *out=rec;
-    if((!surface && !word_surface)||!in||!in->command||!in->texture_bytes||
+    if((!surface && !word_surface)||!in||(word_surface && in->command_index == UINT16_MAX)||
+       !in->command||!in->texture_bytes||
        (expected_color_mode == 1U && !in->palette_bytes)||
        in->command_size!=NEXUS_V1_VDP1_COMMAND_BYTES||in->texture_size<=0||
        (expected_color_mode == 1U && in->palette_size!=32)||
@@ -447,8 +448,24 @@ static int rasterize_distorted(
        in->sys_clip_v<0||in->sys_clip_v>511||
        nexus_v1_vdp1_texture_command_parse(in->command,in->command_size,&cmd)!=0||
        !cmd.texture_command||cmd.command_type!=2U||cmd.colour_mode!=expected_color_mode||
-       !cmd.texture_source_range_valid||cmd.texture_byte_count!=(uint32_t)in->texture_size||
-       cmd.texture_width==0U||cmd.texture_height==0U) return 0;
+       cmd.texture_height==0U) return 0;
+    /* Ymir VDP1PlotTexturedQuad and VDP1PlotTexturedLine clamp zero
+     * width to one texel and use one texture row. Retail's loader can
+     * produce this encoding for a six-pixel-wide DGN image. */
+    zero_width = native_source && cmd.texture_width == 0U &&
+        cmd.texture_height > 192U &&
+        (expected_color_mode == 1U || expected_color_mode == 5U) &&
+        (uint32_t)in->texture_size ==
+            6U * (cmd.texture_height - 192U) *
+            (expected_color_mode == 5U ? 2U : 1U) /
+            (expected_color_mode == 5U ? 1U : 2U);
+    if (!zero_width && (!cmd.texture_source_range_valid ||
+        cmd.texture_byte_count != (uint32_t)in->texture_size ||
+        cmd.texture_width == 0U)) return 0;
+    if (zero_width) {
+        cmd.texture_width = 1U;
+        cmd.texture_height = 1U;
+    }
     gouraud=(cmd.draw_mode&0x0004U)!=0U; hss=(cmd.draw_mode&0x1000U)!=0U;
     calc=cmd.draw_mode&3U; mesh=(cmd.draw_mode&0x0100U)!=0U;
     clipmode=(cmd.draw_mode&0x0200U)!=0U; userclip=(cmd.draw_mode&0x0400U)!=0U;
@@ -648,7 +665,7 @@ static int rasterize_polygon(
     rec.capture_only = !source_verified;
     if (!out) return 0;
     *out = rec;
-    if ((!surface && !words) || !in || !in->command ||
+    if ((!surface && !words) || !in || (words && in->command_index == UINT16_MAX) || !in->command ||
         in->command_size != NEXUS_V1_VDP1_COMMAND_BYTES ||
         (!source_verified && !in->command_capture_verified) || !in->local_origin_verified ||
         !in->system_clip_verified || !in->single_density_verified ||
@@ -936,7 +953,7 @@ static int rasterize_polyline(
     rec.capture_only = !source_verified;
     if (!out) return 0;
     *out = rec;
-    if ((!surface && !words) || !in || !in->command ||
+    if ((!surface && !words) || !in || (words && in->command_index == UINT16_MAX) || !in->command ||
         in->command_size != NEXUS_V1_VDP1_COMMAND_BYTES ||
         (!source_verified && !in->command_capture_verified) || !in->local_origin_verified ||
         !in->system_clip_verified || !in->single_density_verified ||

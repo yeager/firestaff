@@ -118,6 +118,68 @@ int main(void)
         }
     }
 
+    {
+        uint8_t commands[9U * NEXUS_V1_VDP1_COMMAND_BYTES] = {0};
+        uint32_t offsets[9];
+        Nexus_V1_Vdp1CommandSequenceReceipt traced;
+        int i;
+        for (i = 0; i < 9; ++i) offsets[i] = start + (uint32_t)i * 32U;
+        wl16(commands, 9U);
+        wl16(commands + 20U, 200U);
+        wl16(commands + 22U, 100U);
+        wl16(commands + 32U, 10U);
+        wl16(commands + 64U, 8U);
+        wl16(commands + 76U, 10U);
+        wl16(commands + 78U, 20U);
+        wl16(commands + 84U, 80U);
+        wl16(commands + 86U, 90U);
+        wl16(commands + 96U, 2U);
+        wl16(commands + 128U, 0x4009U);
+        wl16(commands + 148U, 1U);
+        wl16(commands + 160U, 9U);
+        wl16(commands + 180U, 319U);
+        wl16(commands + 182U, 223U);
+        wl16(commands + 192U, 8U);
+        wl16(commands + 204U, 30U);
+        wl16(commands + 206U, 40U);
+        wl16(commands + 212U, 180U);
+        wl16(commands + 214U, 190U);
+        wl16(commands + 224U, 2U);
+        wl16(commands + 256U, 0x8000U);
+        if (!nexus_v1_vdp1_command_sequence_trace(commands, offsets, 9, &traced) ||
+            !traced.command_clips[3].system_verified ||
+            traced.command_clips[3].system_x != 200U ||
+            traced.command_clips[3].system_y != 100U ||
+            !traced.command_clips[3].user_verified ||
+            traced.command_clips[3].user_x0 != 10U ||
+            traced.command_clips[3].user_y1 != 90U ||
+            traced.command_clips[4].system_x != 200U ||
+            traced.command_clips[7].system_x != 319U ||
+            traced.command_clips[7].system_y != 223U ||
+            traced.command_clips[7].user_x0 != 30U ||
+            traced.command_clips[7].user_y1 != 190U ||
+            !traced.system_clip_state_verified || traced.system_clip_x != 319U) {
+            fprintf(stderr, "FAIL: traced VDP1 effective clipping state\n");
+            free(vram); return 1;
+        }
+        if (!vram) return 1;
+        memcpy(vram + start, commands, sizeof(commands));
+        memset(&input, 0, sizeof(input));
+        input.vdp1_vram = vram;
+        input.vdp1_vram_size = NEXUS_V1_VDP1_VRAM_BYTES;
+        input.copr_word = (start + 96U) >> 3U;
+        if (!nexus_v1_vdp1_command_sequence_frame(&input, &receipt) ||
+            receipt.start_byte_offset != start || receipt.command_count != 9 ||
+            memcmp(receipt.command_clips, traced.command_clips,
+                   9U * sizeof(receipt.command_clips[0])) != 0 ||
+            receipt.system_clip_x != traced.system_clip_x ||
+            receipt.user_clip_x0 != traced.user_clip_x0) {
+            fprintf(stderr, "FAIL: frame and trace clipping states differ\n");
+            free(vram); return 1;
+        }
+        memset(vram, 0, NEXUS_V1_VDP1_VRAM_BYTES);
+    }
+
     if (!vram) return 1;
     if (external_path) {
         Nexus_V1_Vdp1CommandSequenceInput external_input;

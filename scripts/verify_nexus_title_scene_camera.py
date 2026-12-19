@@ -68,6 +68,20 @@ def main():
     decode.argtypes = [C.c_void_p, C.c_size_t, C.POINTER(Camera)]
     transform = lib.nexus_v1_scene_camera_transform
     transform.argtypes = [C.POINTER(Camera), C.c_void_p, C.c_size_t, C.POINTER(C.c_int32), C.POINTER(C.c_int32)]
+    initial_parent = lib.nexus_v1_scene_initial_parent
+    initial_parent.argtypes = [C.POINTER(C.c_int32)]
+    initial_parent.restype = None
+    identity = M()
+    initial_parent(identity)
+    # The camera overlay is relocated from DM.BIN to 06010000 + file offset.
+    # The shared matrix-copy routine remains at 06004000 + file offset.
+    require(dm[0x7a0ac:0x7a0b8] == bytes.fromhex('d62a7ff8d42ad32b430be501') and
+            dm[0x7a158:0x7a15c] == bytes.fromhex('060969d4') and
+            dm[0x7a2e0:0x7a2e4] == bytes.fromhex('0609704c') and
+            dm[0x84916:0x84920] == bytes.fromhex('430b64c3640352f184d2'),
+            'Camera initialization instructions differ')
+    require(ram[0x97724:0x97754] == struct.pack('>12i', *identity),
+            'Captured identity constant differs from the native parent')
     nodes = lib.nexus_v1_scene_node_transforms
     nodes.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.c_uint32, C.c_void_p, C.c_size_t,
                       C.POINTER(C.c_int32), C.POINTER(Node), C.c_size_t, C.POINTER(C.c_size_t)]
@@ -98,16 +112,16 @@ def main():
                 values.append([int(w['value'], 0) for w in words])
             pairs.append((addr, *values))
         require(pairs[0][0] == 0x60969d4, 'Unexpected camera DMA address')
+        require(pairs[0][1] == list(identity) and pairs[1][1] == list(identity),
+                'Camera or scene initializer differs from the native identity')
         out = M()
-        require(transform(C.byref(cam), dm, len(dm), M(*pairs[0][1]), out), 'Camera transform failed')
+        require(transform(C.byref(cam), dm, len(dm), identity, out), 'Camera transform failed')
         require([v & 0xffffffff for v in out] == pairs[0][2], 'Camera DMA mismatch')
         ptrs = [r for r in writes if int(r['vdp1_frame']) == frame and r['instruction_pc'] == '0x6089b32']
         require([int(r['value'], 0) << 2 for r in ptrs] == [p[0] for p in pairs[1:]], 'Scene DMA pointer mismatch')
         print(f'Frame {frame}: camera 12/12 words, scene pointers {len(ptrs)}/62')
         if frame == 8037:
             scene_pairs = pairs
-    identity = M(*scene_pairs[1][1])
-    require(list(identity) == [65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0], 'Unexpected parent matrix')
     count = C.c_size_t()
     params = (ram, len(ram), 0x6000000, 0x6049b10, dm, len(dm), identity)
     require(nodes(*params, None, 0, C.byref(count)), 'Scene count failed')

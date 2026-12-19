@@ -13,6 +13,7 @@
 
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_viewport.h"
+#include "nexus_v1_gameplay_session.h"
 #include <string.h>
 
 /* Loading a level precedes installation of the final Saturn pose. Publish
@@ -64,6 +65,7 @@ static void nexus_v1_launcher_clear_failed_level_state(
     if (!engine) {
         return;
     }
+    nexus_v1_gameplay_session_clear(engine);
     nexus_viewport_invalidate_gameplay_scene(engine->viewport);
     free(engine->current_level_dgn_data);
     free(engine->current_level_dgn_identity_data);

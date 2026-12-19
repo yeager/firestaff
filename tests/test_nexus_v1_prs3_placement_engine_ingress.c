@@ -146,6 +146,19 @@ int main(void)
         engine.external_structure1f_placement_frame_sequence ||
         engine.external_structure1f_placement_command_sequence ||
         engine.external_structure1f_placement_descriptor_fnv1a64) return 1;
+    /* A round trip cannot resurrect a continuous pose after a grid-only
+     * movement. The host must supply a new source pose before rendering. */
+    engine.game.saturn_live_pose_bound = 1;
+    engine.game.saturn_live_pose_required = 1;
+    engine.dgn_material_plan.valid = 1;
+    invalidations = engine.dgn_material_plan.invalidation_count;
+    nexus_v1_sync_dgn_runtime_pose(&engine, 4, 2, 2, 3);
+    nexus_v1_sync_dgn_runtime_pose(&engine, 4, 1, 2, 3);
+    if (engine.game.saturn_live_pose_bound ||
+        !engine.game.saturn_live_pose_required ||
+        engine.dgn_material_plan.valid ||
+        engine.dgn_material_plan.invalidation_count != invalidations + 2U)
+        return 1;
     engine.game.current_level = 3;
     engine.current_level_structure2_source.loaded_dgn_fnv1a64 = 0x9999U;
     if (engine.external_prs3_placement_dgn_fnv1a64 ==

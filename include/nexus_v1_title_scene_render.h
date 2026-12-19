@@ -6,6 +6,7 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_hud_scene.h"
 #include "nexus_v1_title_vdp1_bank.h"
+#include "nexus_v1_title_menu_publication.h"
 
 typedef struct {
     const Nexus_V1_TitleSceneTransform *nodes;
@@ -92,6 +93,9 @@ typedef struct {
     /* Optional verified TITLE.CG upload when reconstructing display memory. */
     const uint8_t *title_cg;
     size_t title_cg_size;
+    /* Optional published menu state. In source-only mode this replaces the
+     * live layout and descriptors. Leave those fields and count zero. */
+    const Nexus_V1_TitleMenuPublication *publication;
 } Nexus_V1_TitleSceneMenuInput;
 
 typedef struct {

@@ -1,0 +1,85 @@
+#include "nexus_v1_title_scene_initial.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint32_t longword(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+        ((uint32_t)p[2] << 8) | p[3];
+}
+
+/* Resolve an SH-2 MOV.L @(disp,PC) instruction in the retail binary. */
+static uint32_t literal(const uint8_t *dm, size_t offset)
+{
+    if ((dm[offset] >> 4) != 0xd) return 0;
+    size_t addr = ((offset + 4) & ~(size_t)3) + dm[offset+1] * 4u;
+    return addr + 4 <= 555144 ? longword(dm + addr) : 0;
+}
+
+int main(int argc, char **argv)
+{
+    FILE *f;
+    uint8_t *dm, *ram;
+    uint16_t root_word;
+    uint64_t hash = UINT64_C(1469598103934665603);
+    Nexus_V1_TitleSceneInitialConstants result, saved;
+    Nexus_V1_TitleInitialProjection projection, previous, static_projection;
+    Nexus_V1_TitleInitialPosePointers pointers, saved_pointers;
+    const char *dm_path = argc == 3 ? argv[1] : getenv("FIRESTAFF_NEXUS_JAPANESE_DM_BIN");
+    const char *ram_path = argc == 3 ? argv[2] : getenv("FIRESTAFF_NEXUS_TITLE_WORK_RAM");
+    if (!dm_path || !ram_path) return 77;
+    if (!(f = fopen(dm_path,"rb"))) return 2;
+    dm = malloc(555144);
+    if (!dm || fread(dm,1,555144,f) != 555144 || fgetc(f) != EOF) return 3;
+    fclose(f);
+    if (literal(dm,0x0fb8) != 0x06097450 ||
+        literal(dm,0x7a2b2) != 0x06097440 ||
+        literal(dm,0x7f2d8) != 0x00080000 ||
+        !nexus_v1_title_scene_initial_constants(dm,555144,&result)) return 4;
+    if (result.bounds.left != -160 || result.bounds.right != 160 ||
+        result.bounds.top != -112 || result.bounds.bottom != 112 ||
+        result.light_vector[0] || result.light_vector[1] ||
+        result.light_vector[2] != -65536 || result.depth_bias != 0x80000) return 5;
+    f = fopen(ram_path,"rb");
+    ram = malloc(0x100000);
+    if (!f || !ram || fread(ram,1,0x100000,f) != 0x100000 || fgetc(f) != EOF) return 9;
+    fclose(f);
+    for (size_t i = 0; i < 0x100000; ++i) {
+        hash ^= ram[i]; hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x351444e068527d47)) return 10;
+    if (!nexus_v1_title_initial_pose_pointers(dm,555144,&pointers) ||
+        pointers.source != longword(ram + 0x64568) ||
+        pointers.pose != longword(ram + 0x6455c) ||
+        pointers.angle_target != longword(ram + 0x64560) ||
+        pointers.height != longword(ram + 0x64564)) return 12;
+    saved_pointers = pointers;
+    root_word = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
+    if (!nexus_v1_title_initial_projection(dm,555144,root_word,&projection) ||
+        projection.depth_min != -0x140000 || projection.depth_max != -0x1999 ||
+        projection.scale_x != -0x3e800 || projection.scale_y != -0x3e800 ||
+        projection.dividend_x != 0x100 || projection.dividend_y != 0x100 ||
+        projection.mode != 2) return 7;
+    if (!nexus_v1_title_initial_projection_from_dm(dm,555144,&static_projection) ||
+        static_projection.depth_min != projection.depth_min ||
+        static_projection.depth_max != projection.depth_max ||
+        static_projection.scale_x != projection.scale_x ||
+        static_projection.scale_y != projection.scale_y ||
+        static_projection.dividend_x != projection.dividend_x ||
+        static_projection.dividend_y != projection.dividend_y ||
+        static_projection.mode != projection.mode) return 11;
+    previous = projection;
+    if (nexus_v1_title_initial_projection(dm,555144,0,&projection) ||
+        memcmp(&previous,&projection,sizeof(projection))) return 8;
+    saved = result;
+    dm[0x87450] ^= 1;
+    if (nexus_v1_title_scene_initial_constants(dm,555144,&result) ||
+        nexus_v1_title_scene_initial_constants(dm,555143,&result) ||
+        nexus_v1_title_initial_pose_pointers(dm,555144,&pointers) ||
+        memcmp(&saved_pointers,&pointers,sizeof(pointers)) ||
+        memcmp(&saved,&result,sizeof(result))) return 6;
+    free(ram); free(dm);
+    puts("PASS: authenticated title initial constants and SH-2 literal references");
+    return 0;
+}

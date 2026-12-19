@@ -12,6 +12,11 @@
 #define NEXUS_V1_VDP1_SEQUENCE_MAX_COMMANDS 256
 
 typedef struct {
+    uint16_t system_x, system_y, user_x0, user_y0, user_x1, user_y1;
+    uint8_t system_verified, user_verified;
+} Nexus_V1_Vdp1CommandClipState;
+
+typedef struct {
     const uint8_t *vdp1_vram;
     int vdp1_vram_size;
     /* Raw VDP1 COPR value from the captured state line. */
@@ -53,6 +58,8 @@ typedef struct {
     int command_origin_x[NEXUS_V1_VDP1_SEQUENCE_MAX_COMMANDS];
     int command_origin_y[NEXUS_V1_VDP1_SEQUENCE_MAX_COMMANDS];
     uint8_t command_origin_verified[NEXUS_V1_VDP1_SEQUENCE_MAX_COMMANDS];
+    /* Effective clip state after each command, including skipped commands. */
+    Nexus_V1_Vdp1CommandClipState command_clips[NEXUS_V1_VDP1_SEQUENCE_MAX_COMMANDS];
 } Nexus_V1_Vdp1CommandSequenceReceipt;
 
 /* Returns 1 only for a bounded chain containing the captured COPR cursor,

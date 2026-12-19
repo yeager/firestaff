@@ -18,6 +18,20 @@ static int32_t signed_word(uint32_t value)
     return value <= INT32_MAX ? (int32_t)value : -1 - (int32_t)(UINT32_MAX - value);
 }
 
+void nexus_v1_scene_initial_parent(int32_t output[12])
+{
+    /* SH-2 0608a0ac..0608a0b6 and 0608a26c..0608a280 use
+     * 06088916..06088948 to copy the identity at 06097724.
+     * The destination is selected through the matrix control record. */
+    static const int32_t identity[12] = {
+        65536, 0, 0, 0,
+        0, 65536, 0, 0,
+        0, 0, 65536, 0
+    };
+    size_t i;
+    if (output) for (i = 0; i < 12; ++i) output[i] = identity[i];
+}
+
 int nexus_v1_scene_camera_decode(const uint8_t *bytes, size_t size,
                                  Nexus_V1_SceneCamera *camera)
 {
@@ -42,11 +56,11 @@ int nexus_v1_scene_camera_transform(const Nexus_V1_SceneCamera *camera,
         {0, 1, 2}, {1, 0, 2}, {0, 2, 1},
         {2, 0, 1}, {2, 1, 0}, {1, 2, 0}
     };
-    static const int32_t identity[12] = {65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0};
     Nexus_V1_SceneNode node = {0};
-    int32_t basis[12], matrix[12], translation[12], result[12];
+    int32_t basis[12], matrix[12], translation[12], result[12], identity[12];
     size_t i;
     if (!camera || !parent || !output) return 0;
+    nexus_v1_scene_initial_parent(identity);
     for (i = 0; i < 12; ++i) {
         if (i % 4 == 2 && parent[i] == INT32_MIN) return 0;
         basis[i] = i % 4 == 2 ? -parent[i] : parent[i];

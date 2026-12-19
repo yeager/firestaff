@@ -6,6 +6,11 @@
 #include <limits.h>
 #include <string.h>
 
+static uint16_t shade_colour(uint8_t level)
+{
+    return (uint16_t)(0x8000u | level | (level << 5) | (level << 10));
+}
+
 int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t count,
     int verified, uint16_t base, uint8_t *vram, size_t size)
 {
@@ -16,12 +21,28 @@ int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t count,
     memcpy(source, levels, sizeof(source));
     for (i = 0; i < sizeof(source); ++i) if (source[i] > 31u) return 0;
     for (i = 0; i < sizeof(source); ++i) {
-        uint16_t colour = (uint16_t)(0x8000u | source[i] | (source[i] << 5) |
-                                     (source[i] << 10));
+        uint16_t colour = shade_colour(source[i]);
         for (corner = 0; corner < 4; ++corner) {
             vram[offset++] = (uint8_t)(colour >> 8);
             vram[offset++] = (uint8_t)colour;
         }
+    }
+    return 1;
+}
+
+int nexus_v1_scene_shade_tables_match(const uint8_t *levels, size_t count,
+    int verified, uint16_t base, const uint8_t *vram, size_t size)
+{
+    size_t i, corner, offset = (size_t)base * 8u;
+    if (!levels || count != 32 || !verified || !vram || size != 0x80000u ||
+        offset > size || 256u > size - offset) return 0;
+    for (i = 0; i < count; ++i) {
+        uint16_t colour;
+        if (levels[i] > 31u) return 0;
+        colour = shade_colour(levels[i]);
+        for (corner = 0; corner < 4; ++corner, offset += 2)
+            if (vram[offset] != (uint8_t)(colour >> 8) ||
+                vram[offset + 1] != (uint8_t)colour) return 0;
     }
     return 1;
 }
@@ -74,8 +95,15 @@ static int rasterize(
             source_face, workspace->decoded_pixels, (int)workspace->decoded_capacity,
             palette, 16, &source) ||
         source.texture.width > 504U || source.texture.height > 255U ||
-        source.texture.width != parsed.texture_width ||
-        source.texture.height != parsed.texture_height ||
+        /* The retail loader stores width * 32 + height without rounding.
+         * LEV05 includes a six-pixel width, which decodes as zero H in
+         * CMDSIZE. Preserve the uploaded bytes and the original size word. */
+        (source.texture.width != parsed.texture_width ||
+         source.texture.height != parsed.texture_height
+            ? !(source.texture.width == 6u && parsed.texture_width == 0u &&
+                (uint32_t)source.texture.width * 32u + source.texture.height ==
+                    command->words.size)
+            : 0) ||
         (mode == 1u && !source.texture.indexed4) ||
         (mode == 5u && !source.texture.direct_color_555)) return 0;
     decoded_bytes = (size_t)source.texture.width * source.texture.height *
@@ -298,7 +326,9 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
         !bank || !q || !q->heads || !q->tails || !q->links || !q->faces ||
         !q->bucket_count || q->bucket_count > 32768u || q->count > q->capacity ||
         q->count > 32768u || !packet || !state || !workspace || !receipt ||
-        (descending != 0 && descending != 1) || q->count > 65536u - state->command_index ||
+        /* UINT16_MAX is reserved for pixels without a command owner. */
+        (descending != 0 && descending != 1) ||
+        q->count > (size_t)UINT16_MAX - state->command_index ||
         (insert && (before > q->count || q->count >= 65535u - state->command_index)))
         return 0;
     *scratch = *output;

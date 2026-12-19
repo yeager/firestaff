@@ -1,4 +1,5 @@
 #include "nexus_v1_title.h"
+#include "nexus_v1_title_cg.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_res_corpus_receipt.h"
 #include "nexus_v1_title_sequence.h"
@@ -27,6 +28,38 @@ static uint64_t nexus_title_fnv1a64(const uint8_t *bytes, size_t size)
  * (ending at 0x8c54), followed by sixteen BE16 palette words at 0x8c54.
  * The final palette word therefore ends at 0x8c74. */
 #define NEXUS_TITLE_MAPD_MIN_BYTES 0x8c74U
+
+static int nexus_title_mapd_valid(const uint8_t *mapd, size_t size)
+{
+    return mapd && size >= NEXUS_TITLE_MAPD_MIN_BYTES &&
+        !memcmp(mapd, "MAPD", 4) && !memcmp(mapd + 8U, "TIBG", 4) &&
+        nexus_title_fnv1a64(mapd, NEXUS_TITLE_MAPD_MIN_BYTES) ==
+            UINT64_C(0x480274ce59a8c684);
+}
+
+static int nexus_title_ranges_overlap(const void *a, size_t a_size,
+                                      const void *b, size_t b_size)
+{
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    return x <= y ? y - x < a_size : x - y < b_size;
+}
+
+int nexus_v1_title_mapd_upload(const uint8_t *mapd, size_t mapd_size,
+    unsigned plane, uint8_t *vram, size_t vram_size, uint8_t *cram, size_t cram_size)
+{
+    if (plane >= NEXUS_V1_TITLE_MAP_COUNT || !vram || !cram ||
+        vram_size < 0x80000U || cram_size < 0x1000U ||
+        !nexus_title_mapd_valid(mapd, mapd_size) ||
+        nexus_title_ranges_overlap(mapd, NEXUS_TITLE_MAPD_MIN_BYTES, vram, 0x80000U) ||
+        nexus_title_ranges_overlap(mapd, NEXUS_TITLE_MAPD_MIN_BYTES, cram, 0x1000U) ||
+        nexus_title_ranges_overlap(vram, 0x80000U, cram, 0x1000U)) return 0;
+    /* SH-2 0608b564..0608b568 transfers 3584 words to VDP2 VRAM.
+     * The separate palette transfer writes 16 words at CRAM 0x400. */
+    memcpy(vram + 0x5c000U, mapd + 0x44U + (size_t)plane * 0x1c04U,
+           NEXUS_V1_TITLE_MAP_CELL_BYTES);
+    memcpy(cram + 0x400U, mapd + 0x8c54U, 32U);
+    return 1;
+}
 
 static void nexus_title_clear_decoded_maps(Nexus_TitleScreen *title)
 {
@@ -72,15 +105,13 @@ int nexus_v1_title_decode_mapd(const uint8_t *mapd,
         return 0;
     }
     nexus_title_clear_decoded_maps(title);
-    /* Both retail regions use the catalogued TITLE.CG (MD5
-     * 80fa961fa95d7a0cb57e9a62f48786c8). Bind the actual buffer before
-     * declaring the decoded maps source-bound. */
-    if (!mapd || mapd_size < NEXUS_TITLE_MAPD_MIN_BYTES || !title_cg ||
+    /* Japanese, English and French retail TITLE.BIN share this complete
+     * MAPD/TIBG block. Bind its cells and palette as well as TITLE.CG
+     * (MD5 80fa961fa95d7a0cb57e9a62f48786c8) before admitting the maps. */
+    if (!nexus_title_mapd_valid(mapd, mapd_size) || !title_cg ||
         title_cg_bytes != 167968U ||
         nexus_title_fnv1a64(title_cg, title_cg_bytes) !=
-            UINT64_C(0xe512247083f14d30) ||
-        memcmp(mapd, "MAPD", 4) != 0 ||
-        memcmp(mapd + 8U, "TIBG", 4) != 0) {
+            UINT64_C(0xe512247083f14d30)) {
         return 0;
     }
     for (map = 0; map < NEXUS_V1_TITLE_MAP_COUNT; ++map) {
@@ -366,11 +397,19 @@ int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
             (void)nexus_v1_title_decode_mapd(
                 data + 0x0e278U, (size_t)size - 0x0e278U, cg,
                 cg_size > 0 ? (size_t)cg_size : 0U, title);
+            if (cg_size > 0 && nexus_v1_title_cg_is_retail(cg, (size_t)cg_size)) {
+                title->retail_title_cg = cg;
+                title->retail_title_cg_size = (size_t)cg_size;
+                cg = NULL;
+            }
             free(cg);
         }
         if (!nexus_title_retain_verified_menu_source(
                 title, data, size > 0 ? (size_t)size : 0U)) {
             free(data);
+            free(title->retail_title_cg);
+            title->retail_title_cg = NULL;
+            title->retail_title_cg_size = 0;
         }
         nexus_title_load_menu_layout(title, engine);
         return 0;
@@ -434,6 +473,12 @@ int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
 
     nexus_title_load_menu_layout(title, engine);
     nexus_ui_manager_free(&mgr);
+    if (title->retail_menu_source_bytes &&
+        nexus_v1_title_cg_is_retail(data, (size_t)size)) {
+        title->retail_title_cg = data;
+        title->retail_title_cg_size = (size_t)size;
+        data = NULL;
+    }
     free(data);
     return 0;
 }
@@ -448,6 +493,7 @@ void nexus_title_free(Nexus_TitleScreen *title) {
         title->decoded_map_pixels[map] = NULL;
     }
     free(title->retail_menu_nbg0_bitmap);
+    free(title->retail_title_cg);
     free(title->retail_menu_source_bytes);
     title->retail_menu_source_bytes = NULL;
     title->retail_menu_source_size = 0;
@@ -533,13 +579,10 @@ static int nexus_title_map_for_frame(int frame)
 
 static uint32_t nexus_title_bgr555_to_rgba(uint16_t bgr555)
 {
-    uint32_t red = (uint32_t)(bgr555 & 0x1fU);
-    uint32_t green = (uint32_t)((bgr555 >> 5U) & 0x1fU);
-    uint32_t blue = (uint32_t)((bgr555 >> 10U) & 0x1fU);
-    red = (red << 3U) | (red >> 2U);
-    green = (green << 3U) | (green >> 2U);
-    blue = (blue << 3U) | (blue >> 2U);
-    return UINT32_C(0xff000000) | (red << 16U) | (green << 8U) | blue;
+    /* Match the Ymir VDP2 RGB555 expansion used by the scene compositor. */
+    return UINT32_C(0xff000000) | ((uint32_t)(bgr555 & 0x1fU) << 19U) |
+        ((uint32_t)((bgr555 >> 5U) & 0x1fU) << 11U) |
+        ((uint32_t)((bgr555 >> 10U) & 0x1fU) << 3U);
 }
 
 int nexus_v1_title_build_render_plan(const Nexus_TitleScreen *title,
@@ -632,7 +675,10 @@ void nexus_render_title(const Nexus_TitleScreen *title,
     if (!nexus_title_screen_surface_ready(title)) {
         return;
     }
-    for (map = 0; map < 16; ++map) {
+    /* NBG1 dot zero is transparent. The standalone indexed title has a
+     * black underlay, while the source CRAM word remains in the decoded map. */
+    palette[0] = UINT32_C(0xff000000);
+    for (map = 1; map < 16; ++map) {
         palette[map] = nexus_title_bgr555_to_rgba(
             title->decoded_map_palette[map]);
     }

@@ -1,0 +1,65 @@
+#ifndef NEXUS_V1_GAMEPLAY_SESSION_H
+#define NEXUS_V1_GAMEPLAY_SESSION_H
+
+#include "nexus_v1_gameplay_workspace.h"
+#include "nexus_v1_viewport.h"
+
+typedef struct Nexus_V1_GameplaySession Nexus_V1_GameplaySession;
+
+typedef struct {
+    Nexus_V1_SceneCamera camera;
+    Nexus_V1_SceneLight light;
+    Nexus_V1_SceneShadeState shading;
+    Nexus_V1_SceneClipBounds bounds;
+    int32_t depth_min, depth_max, scale_x, scale_y, dividend_x, dividend_y;
+    int32_t near_depth, depth_shift;
+    uint32_t bucket_count, palette_base;
+    uint16_t palette_index_base, material_base, descriptor_count;
+    const uint8_t *remap;
+    size_t remap_size;
+} Nexus_V1_GameplaySceneState;
+
+/* Decode the retail renderer's state from bus-order high work RAM. The caller
+ * establishes that the bytes belong to the same active scene. The remap view
+ * borrows the supplied RAM. Failure leaves the output unchanged. */
+int nexus_v1_gameplay_scene_state_decode(const uint8_t *work_ram_high,
+    size_t size, int scene_verified, Nexus_V1_GameplaySceneState *output);
+
+/* Bind the engine's authenticated STABG panels and MENU.BPK leader marker.
+ * The caller supplies the remaining display and placement state. The asset
+ * pointers remain owned by the engine. Failure leaves the input unchanged. */
+int nexus_v1_engine_hud_bind_resources(Nexus_V1_Engine *engine,
+    Nexus_V1_HudSceneInput *hud);
+
+/* The caller binds the display, packet, HUD and allocator state to the same
+ * live scene. The display surface, VRAM, CRAM, registers, allocator seed and
+ * header are copied during installation. Optional line snapshots and HUD
+ * resources must outlive the session. */
+typedef struct {
+    const uint8_t *vram, *level_header;
+    size_t vram_size, level_header_size;
+    uint32_t allocator_head, palette_base;
+    int scene_state_verified;
+    Nexus_V1_GameplayWorkspaceCapacity capacity;
+} Nexus_V1_GameplaySessionSeed;
+
+/* Install a source-bound scene on the engine viewport. The scene template
+ * must reference the engine's authenticated current level. Failure preserves
+ * the previous session and viewport binding. The first frame is rendered before
+ * publication. Workspace and texture resources
+ * are owned by the engine until clear, level replacement or shutdown. */
+int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
+    const Nexus_V1_ViewportSceneBinding *source,
+    const Nexus_V1_GameplaySessionSeed *seed);
+/* Derive the camera, light, clipping, depth and material remap from the
+ * verified active work RAM. Other scene and display inputs remain caller-owned.
+ * The supplied seed contains the already loaded VDP1 VRAM and free-list head
+ * from the same capture. Descriptors and source uploads are verified before
+ * publication. The seed must match the decoded palette and level header. */
+int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
+    const Nexus_V1_ViewportSceneBinding *source,
+    const Nexus_V1_GameplaySessionSeed *seed,
+    const uint8_t *work_ram_high, size_t size);
+void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine);
+
+#endif

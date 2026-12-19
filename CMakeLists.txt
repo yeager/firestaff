@@ -797,6 +797,11 @@ target_include_directories(test_nexus_v1_title_cg_upload PRIVATE ${CMAKE_CURRENT
 add_test(NAME nexus_v1_title_cg_upload COMMAND test_nexus_v1_title_cg_upload)
 add_test(NAME nexus_v1_title_cg_upload_retail COMMAND test_nexus_v1_title_cg_upload --retail)
 set_tests_properties(nexus_v1_title_cg_upload_retail PROPERTIES SKIP_RETURN_CODE 77)
+add_executable(test_nexus_v1_title_load_retail tests/test_nexus_v1_title_load_retail.c)
+target_link_libraries(test_nexus_v1_title_load_retail PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_load_retail COMMAND test_nexus_v1_title_load_retail)
+set_tests_properties(nexus_v1_title_load_retail PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
 add_executable(test_nexus_v1_title_nbg0_source
     tests/test_nexus_v1_title_nbg0_source.c
@@ -867,6 +872,54 @@ target_include_directories(test_nexus_v1_title_menu_layout_real PRIVATE ${CMAKE_
 target_link_libraries(test_nexus_v1_title_menu_layout_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_title_menu_layout_real COMMAND test_nexus_v1_title_menu_layout_real)
 set_tests_properties(nexus_v1_title_menu_layout_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+
+add_executable(test_nexus_v1_title_menu_publication
+    tests/test_nexus_v1_title_menu_publication.c)
+target_include_directories(test_nexus_v1_title_menu_publication PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_title_menu_publication PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_menu_publication COMMAND test_nexus_v1_title_menu_publication)
+set_tests_properties(nexus_v1_title_menu_publication PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+
+add_executable(test_nexus_v1_title_presentation tests/test_nexus_v1_title_presentation.c)
+target_link_libraries(test_nexus_v1_title_presentation PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_presentation COMMAND test_nexus_v1_title_presentation)
+set_tests_properties(nexus_v1_title_presentation PROPERTIES LABELS "nexus;title")
+
+add_executable(test_nexus_v1_title_host_binding tests/test_nexus_v1_title_host_binding.c)
+target_link_libraries(test_nexus_v1_title_host_binding PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_host_binding COMMAND test_nexus_v1_title_host_binding)
+set_tests_properties(nexus_v1_title_host_binding PROPERTIES LABELS "nexus;title")
+
+add_executable(test_nexus_v1_title_scene_state_real tests/test_nexus_v1_title_scene_state_real.c)
+target_link_libraries(test_nexus_v1_title_scene_state_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_scene_state_real COMMAND test_nexus_v1_title_scene_state_real)
+set_tests_properties(nexus_v1_title_scene_state_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+
+add_executable(test_nexus_v1_title_scene_binding_real tests/test_nexus_v1_title_scene_binding_real.c)
+target_link_libraries(test_nexus_v1_title_scene_binding_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_scene_binding_real COMMAND test_nexus_v1_title_scene_binding_real)
+set_tests_properties(nexus_v1_title_scene_binding_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+
+add_executable(test_nexus_v1_title_scene_initial_real tests/test_nexus_v1_title_scene_initial_real.c)
+target_link_libraries(test_nexus_v1_title_scene_initial_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_scene_initial_real COMMAND test_nexus_v1_title_scene_initial_real)
+set_tests_properties(nexus_v1_title_scene_initial_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+
+add_executable(test_nexus_v1_title_camera_seed_real tests/test_nexus_v1_title_camera_seed_real.c)
+target_link_libraries(test_nexus_v1_title_camera_seed_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_camera_seed_real COMMAND test_nexus_v1_title_camera_seed_real)
+set_tests_properties(nexus_v1_title_camera_seed_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+
+add_executable(test_nexus_v1_title_initial_angle_real tests/test_nexus_v1_title_initial_angle_real.c)
+target_link_libraries(test_nexus_v1_title_initial_angle_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_initial_angle_real COMMAND test_nexus_v1_title_initial_angle_real)
+set_tests_properties(nexus_v1_title_initial_angle_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
 add_executable(test_nexus_v1_fixed_turn
@@ -1087,6 +1140,38 @@ target_include_directories(test_nexus_v1_shop_prices PRIVATE
 target_link_libraries(test_nexus_v1_shop_prices PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_shop_prices COMMAND test_nexus_v1_shop_prices)
 set_tests_properties(nexus_v1_shop_prices PROPERTIES LABELS "nexus;shop;tier4")
+
+add_executable(test_nexus_v1_scene_flush_plan
+    tests/test_nexus_v1_scene_flush_plan.c)
+target_include_directories(test_nexus_v1_scene_flush_plan PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_scene_flush_plan PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_scene_flush_plan COMMAND test_nexus_v1_scene_flush_plan)
+set_tests_properties(nexus_v1_scene_flush_plan PROPERTIES LABELS "nexus;scene;tier4")
+
+add_executable(test_nexus_v1_inventory_slot_projection
+    tests/test_nexus_v1_inventory_slot_projection.c)
+target_include_directories(test_nexus_v1_inventory_slot_projection PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_inventory_slot_projection PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_inventory_slot_projection COMMAND test_nexus_v1_inventory_slot_projection)
+set_tests_properties(nexus_v1_inventory_slot_projection PROPERTIES LABELS "nexus;input;tier4")
+
+add_executable(test_nexus_v1_inventory_resource_counts
+    tests/test_nexus_v1_inventory_resource_counts.c)
+target_include_directories(test_nexus_v1_inventory_resource_counts PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_inventory_resource_counts PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_inventory_resource_counts COMMAND test_nexus_v1_inventory_resource_counts)
+set_tests_properties(nexus_v1_inventory_resource_counts PROPERTIES LABELS "nexus;input;tier4")
+
+add_executable(test_nexus_v1_inventory_pair_transaction
+    tests/test_nexus_v1_inventory_pair_transaction.c)
+target_include_directories(test_nexus_v1_inventory_pair_transaction PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_inventory_pair_transaction PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_inventory_pair_transaction COMMAND test_nexus_v1_inventory_pair_transaction)
+set_tests_properties(nexus_v1_inventory_pair_transaction PROPERTIES LABELS "nexus;input;tier4")
 
 add_executable(test_nexus_v1_hud_hit_rects
     tests/test_nexus_v1_hud_hit_rects.c
@@ -76071,7 +76156,8 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_scene_load.c
         src/nexus/nexus_v1_scene_texture_bank.c
         src/nexus/nexus_v1_scene_texture_upload.c
-        src/nexus/nexus_v1_scene_vram_pool.c)
+        src/nexus/nexus_v1_scene_vram_pool.c
+        src/nexus/nexus_v1_scene_vram_init.c)
     target_include_directories(test_nexus_scene_texture_bank_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_bank_real
@@ -76079,6 +76165,13 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_texture_upload_real.py
             $<TARGET_FILE:test_nexus_scene_texture_bank_real>)
     set_tests_properties(nexus_scene_texture_bank_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_new_game_texture_bank_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_new_game_texture_bank_real.py
+            $<TARGET_FILE:test_nexus_scene_texture_bank_real>)
+    set_tests_properties(nexus_new_game_texture_bank_real PROPERTIES
         LABELS "nexus;scene;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
 endif()
@@ -76600,6 +76693,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_wall_knock_m11.
         firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
     add_test(NAME csb_v1_fmtowns_wall_knock_m11
         COMMAND test_csb_v1_fmtowns_wall_knock_m11)
+endif()
+
+if(BUILD_TESTING AND TARGET firestaff_nexus)
+    add_executable(test_nexus_v1_scene_zero_width_real
+        tests/test_nexus_v1_scene_zero_width_real.c)
+    target_link_libraries(test_nexus_v1_scene_zero_width_real PRIVATE firestaff_nexus)
+    add_test(NAME nexus_v1_scene_zero_width_real COMMAND test_nexus_v1_scene_zero_width_real)
+    set_tests_properties(nexus_v1_scene_zero_width_real PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND TARGET firestaff_nexus)
+    add_executable(test_nexus_v1_scene_pool_layout
+        tests/test_nexus_v1_scene_pool_layout.c
+        src/nexus/nexus_v1_scene_pool_layout.c
+        src/nexus/nexus_v1_scene_vram_pool.c)
+    target_include_directories(test_nexus_v1_scene_pool_layout PRIVATE include)
+    add_test(NAME nexus_v1_scene_pool_layout COMMAND test_nexus_v1_scene_pool_layout)
 endif()
 
 if(BUILD_TESTING)

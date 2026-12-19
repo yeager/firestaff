@@ -547,6 +547,20 @@ native texture uploader at each captured allocation address. The replay
 compares the generated descriptors, image bytes and indexed palettes with
 the capture. The allocator's preceding free-list history remains unverified.
 
+The New Game native bank test also retires the captured 122 allocations and
+reloads the retail source into the reconstructed free list. It checks the
+uploaded image bytes and a second retirement and reload for deterministic
+descriptors and allocator head. The reconstructed pool exposes free spans that
+were not necessarily available during the original load. Its allocation
+addresses therefore cannot establish the historical New Game allocation order.
+
+The same test checks that all 122 captured allocations are contiguous in
+descending source order. It derives the occupied span from the captured
+descriptors, initializes a free list for that span, and verifies that the native
+allocator reproduces every descriptor. This establishes placement within the
+observed span. The other free nodes and the original initialization sequence
+remain unverified.
+
 With `FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR` pointing to the same dumps,
 `nexus_title_scene_project_real` also compares the native party-derived camera
 with the captured camera block. At the LEV01 start cell the grid height is
@@ -561,6 +575,11 @@ The native VDP1 surface matches all 71,680 visible words in both captured
 framebuffer banks. The remaining packet-order differences do not affect this
 frame's VDP1 words. Full VDP2 display, HUD and dynamic gameplay parity remain
 unverified.
+
+The New Game regression also composes the source-rendered scene and the
+captured VDP1 bank using the same captured VDP2 state. All 71,680 RGB pixels
+agree. This compares two native compositor inputs and does not establish
+an independently captured RGB frame, live display ownership or HUD parity.
 
 The LEV01 start-window test also projects all 121 ground cells and 15
 retail mesh instances, totaling 496 mesh vertices and 310 mesh faces.
