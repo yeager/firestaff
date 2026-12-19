@@ -595,8 +595,8 @@ FM Towns selection remains the English edition.
 Select the region whose original data is installed:
 
 ```bash
-./build/firestaff --game theron --theron-native us --data-dir "$HOME/.firestaff/data"
-./build/firestaff --game theron --theron-native jp --data-dir "$HOME/.firestaff/data"
+./build/firestaff --game theron --theron-native us --data-dir "$HOME/.firestaff/data/theron"
+./build/firestaff --game theron --theron-native jp --data-dir "$HOME/.firestaff/data/theron"
 ```
 
 A matching original CUE can retain Track 01 CD audio and, for JP, the Track 19
@@ -612,6 +612,10 @@ and [data inventory](docs/theron/THERON_REALDATA_INVENTORY.md) for the current
 route requirements. Reference-emulator setup belongs to the
 [capture runbook](docs/theron/THERON_MAC_SDL_MEDNAFEN_LOCAL.md); an emulator is
 not a runtime dependency.
+
+The strict original-media cold replays currently stop during scene startup
+at JP `$CC55` and US `$CC68`. Native dungeon entry, live movement and
+game-driven save and reload still need end-to-end verification.
 
 ### CSB utility and hint modes
 
