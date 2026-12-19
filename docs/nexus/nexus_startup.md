@@ -3606,6 +3606,9 @@ The source branch selects mode 3 for state 2 and mode 0 otherwise.
 against the retail pointers and angle before applying the pose. Its caller
 supplies the state from the initial branch and establishes snapshot timing.
 Other modes and the live startup state producer remain unimplemented.
+The bounded writer trace identifies `0601160A` storing 1 at `0604BE2C`
+on frame 6826, before the state read on frame 6884. The value comes from
+`06017E30`; its producer remains unverified.
 
 The title loader retains the authenticated `TITLE.CG` member alongside the
 regional `TITLE.BIN`. Both cached and uncached load paths own and release

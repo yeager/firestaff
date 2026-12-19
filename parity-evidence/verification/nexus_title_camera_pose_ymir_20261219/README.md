@@ -79,6 +79,14 @@ at the instant of the read. Use `--entry-work-ram <wram-hi.bin>` to verify
 the final snapshot. A separate bounded write trace records the angle store
 on the same frame.
 
+The bounded state-write capture records 28 writes with no dropped rows.
+Its last write is the master long store at `0601160A`, which writes 1 to
+`0604BE2C` on frame 6826. The read on frame 6884 occurs after that write
+within the traced interval. The source calls `06017E30` immediately before
+the store. The function's return-value producer remains unverified.
+Use `--writer-work-ram <wram-hi.bin>` to verify the final snapshot with
+SHA-256 `84f75085d95d00c241b5f7b3c749cf5e261443a7a6474e29241d82c79845d82a`.
+
 The capture used a separate Ymir profile with the Japanese IPL and retail
 disc, and the following scheduled input. Set `YMIR`, `PROFILE` and `CUE`
 to the corresponding local paths. Preserve the resulting dump before another

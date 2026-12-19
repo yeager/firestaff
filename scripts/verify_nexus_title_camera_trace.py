@@ -41,6 +41,7 @@ def main():
     parser.add_argument("--angle-work-ram", type=Path)
     parser.add_argument("--mode-work-ram", type=Path)
     parser.add_argument("--entry-work-ram", type=Path)
+    parser.add_argument("--writer-work-ram", type=Path)
     args = parser.parse_args()
     receipt = dict(line.split("=", 1) for line in
                    (args.evidence / "sh2-memory-write-trace-bundle.txt").read_text().splitlines())
@@ -196,6 +197,30 @@ def main():
                 int(row["address"], 0) == 0x0604be2c and int(row["width"]) == 4,
                 "Unexpected entry read")
     require(int(registers[0]["r2"], 0) == 0x0604be2c, "Unexpected entry register")
+    writer_data = (args.evidence / "sh2-entry-state-write.csv").read_bytes()
+    require(hashlib.sha256(writer_data).hexdigest() ==
+            "6e02cb90ba6bb2afc0948a83345a1c4f0f2a3c243349433136b428bc9899a6ba",
+            "Entry writer identity mismatch")
+    writers = list(csv.DictReader(io.StringIO(writer_data.decode("ascii"))))
+    writer_receipt = dict(line.split("=", 1) for line in
+                          (args.evidence / "sh2-entry-state-write-bundle.txt").read_text().splitlines())
+    require(writer_receipt["bundle_complete"] == writer_receipt["trace_file_complete"] == "1" and
+            writer_receipt["master_dropped"] == writer_receipt["slave_dropped"] == "0" and
+            writer_receipt["trace_rows"] == str(len(writers)) == "28" and
+            writer_receipt["sh2_ram_write_frame_end_exclusive"] == "6890", "Invalid writer receipt")
+    last = writers[-1]
+    require(last["sh2"] == "master" and last["origin"] == "cpu" and
+            last["vdp1_frame"] == "6826" and int(last["instruction_pc"], 0) == 0x0601160a and
+            int(last["address"], 0) == 0x0604be2c and int(last["width"]) == 4 and
+            int(last["value"], 0) == 1, "Unexpected final entry-state writer")
+    for row in writers[:-1]:
+        require(int(row["vdp1_frame"]) <= 6826 and 0x0604be2c <= int(row["address"], 0) <
+                0x0604be30, "Unexpected entry writer ordering or address")
+    if args.writer_work_ram:
+        writer_ram = args.writer_work_ram.read_bytes()
+        require(len(writer_ram) == 0x100000 and hashlib.sha256(writer_ram).hexdigest() ==
+                "84f75085d95d00c241b5f7b3c749cf5e261443a7a6474e29241d82c79845d82a" and
+                int.from_bytes(writer_ram[0x4be2c:0x4be30], "big") == 1, "Writer RAM mismatch")
     if args.entry_work_ram:
         entry_ram = args.entry_work_ram.read_bytes()
         require(len(entry_ram) == 0x100000 and hashlib.sha256(entry_ram).hexdigest() ==

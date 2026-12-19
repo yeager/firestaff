@@ -28,6 +28,10 @@ def main():
     if dm[0x100c:0x101c] != bytes.fromhex("d205602288028f024f26a001e403e400") or \
             int.from_bytes(dm[0x1024:0x1028], "big") != 0x0604be2c:
         raise ValueError("Initial mode branch differs")
+    if dm[0x15fa:0x160c] != bytes.fromhex("d242420b0009d14167f3d6427704d3422102") or \
+            int.from_bytes(dm[0x1704:0x1708], "big") != 0x06017e30 or \
+            int.from_bytes(dm[0x1708:0x170c], "big") != 0x0604be2c:
+        raise ValueError("Initial state writer differs")
     for start, end in ((0x060110ac,0x06011100),(0x06021092,0x0602109a)):
         if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
             raise ValueError(f"Code differs at {start:08x}")
@@ -62,6 +66,7 @@ def main():
             print("PASS: mode 0 stores 8000 at 06064546; caller passes signed 8000 to 0601F584")
     print("PASS: modes 1/2/3 bypass the literal store before their respective boundaries")
     print("PASS: initial branch selects mode 3 for state 2 and mode 0 otherwise")
+    print("PASS: initial state writer stores the return from 06017E30 at 0604BE2C")
     print("Mode is an explicit input; external call effects and historical execution are unverified.")
 
 if __name__ == "__main__":
