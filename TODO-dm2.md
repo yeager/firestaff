@@ -1,3 +1,18 @@
+2026-12-19 DM2 mobile creature goal handoff: the production
+`dm2_runtime_ccm_ai_goal` previously accepted only strategies marked static,
+discarding the source selector's successful mobile `CREATURE_GO_THERE`
+branch even though its callback had already queued the normal
+`MOVE_RECORD_TO` timer and written `WALK_NOW`. Runtime now preserves and
+admits that successful mobile handoff; unsuccessful mobile paths and missing
+XACT callbacks still fail closed. The focused strategy regression verifies
+that the admitted mobile branch keeps command `0x01` and bypasses XACT. The
+authentic Amiga new-game test reported 36 dynamic path admissions, 39 move
+timer queues, 39 timer consumptions and 28 successful moves. That full test
+still exits failing on its separate open-pit and stairs transition checks;
+this evidence closes only the mobile-goal handoff path, not complete Amiga
+movement parity. Source: SKProject `c_ai.cpp::DM2_14cd_09e2` and
+`c_creature.cpp::MOVE_RECORD_TO`.
+
 2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now
 requires a valid source damage-calculation receipt before it classifies the
 attack as a miss. Runtime had returned early on a declined CAII event before

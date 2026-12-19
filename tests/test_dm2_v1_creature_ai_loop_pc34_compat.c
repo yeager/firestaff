@@ -236,6 +236,18 @@ static int test_go_there_cb(void *ctx, uint8_t *slot,
     return 0;
 }
 
+static int test_go_there_admitted_cb(void *ctx, uint8_t *slot,
+                                     uint16_t creature_type,
+                                     int mode, int x, int y, int dir,
+                                     int16_t *parw00, int16_t *parw01)
+{
+    (void)ctx; (void)creature_type; (void)mode; (void)x; (void)y; (void)dir;
+    (void)parw00; (void)parw01;
+    slot[0x1a] = 0x01; /* source WALK_NOW selected and queued */
+    g_go_there_called++;
+    return 1;
+}
+
 static int g_xact_called = 0;
 static int test_xact_cb(void *ctx, uint8_t *slot,
                         uint16_t creature_type,
@@ -383,6 +395,41 @@ static void test_strategy_select_dynamic_xact_loop(void)
     free_pools(&set, &caii);
 }
 
+static void test_strategy_select_mobile_go_there_handoff(void)
+{
+    DM2_V1_RecordPoolSet set;
+    DM2_V1_CaiiArray caii;
+    DM2_V1_CreatureStrategyReceipt rc;
+    int ret;
+
+    build_loader();
+    build_pools(&set, &caii, TYPE_DYN, 0);
+    g_go_there_called = 0;
+    g_xact_called = 0;
+    dm2_v1_creature_strategy_receipt_init(&rc);
+
+    ret = dm2_v1_creature_strategy_select(
+        &set, &caii, rec_handle(0), TYPE_DYN,
+        5, 5, 100, test_go_there_admitted_cb, NULL,
+        test_xact_cb, NULL, &rc);
+
+    CHECK(ret == 1, "strategy mobile handoff: should succeed");
+    CHECK(rc.valid == 1, "strategy mobile handoff: receipt valid");
+    CHECK(rc.is_static == 0, "strategy mobile handoff: mobile branch");
+    CHECK(rc.go_there_result == 1,
+          "strategy mobile handoff: movement admitted");
+    CHECK(rc.final_command == 0x01,
+          "strategy mobile handoff: preserves WALK_NOW");
+    CHECK(rc.xact_loop_entered == 0,
+          "strategy mobile handoff: movement bypasses XACT loop");
+    CHECK(g_go_there_called == 1,
+          "strategy mobile handoff: movement callback called once");
+    CHECK(g_xact_called == 0,
+          "strategy mobile handoff: XACT not called after movement");
+
+    free_pools(&set, &caii);
+}
+
 static void test_strategy_select_no_go_there(void)
 {
     DM2_V1_RecordPoolSet set;
@@ -525,6 +572,7 @@ int main(void)
     test_strategy_select_null_inputs();
     test_strategy_select_static_creature();
     test_strategy_select_dynamic_xact_loop();
+    test_strategy_select_mobile_go_there_handoff();
     test_strategy_select_no_go_there();
     test_ccm_dispatch_null_inputs();
     test_think_creature_main_no_creature();

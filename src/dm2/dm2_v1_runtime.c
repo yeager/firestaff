@@ -9501,10 +9501,16 @@ static int dm2_runtime_ccm_ai_goal(
             goal->record_handle, creature_type, goal->x, goal->y,
             game_tick, dm2_runtime_ccm_go_there, goal, NULL, NULL,
             &strategy) ||
-        !strategy.valid || strategy.is_static != 1 ||
-        strategy.final_command < 0) {
+        !strategy.valid || strategy.final_command < 0 ||
+        (!strategy.is_static && strategy.go_there_result == 0)) {
         return 0;
     }
+    /* A successful mobile go_there callback has already queued the source
+     * MOVE_RECORD_TO timer and selected WALK_NOW in slot[0x1a]. The selector
+     * returns early on that branch; preserve the command it wrote. Static
+     * strategies still return their own command below. */
+    if (!strategy.is_static)
+        return strategy.go_there_result != 0;
     slot[0x1a] = (uint8_t)strategy.final_command;
     return 1;
 }
