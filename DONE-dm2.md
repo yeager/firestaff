@@ -2019,5 +2019,18 @@ The runtime reads a DB9 chest from the selected hero's equipped action hand,
 separately from the cursor preview. An original DOS backup test moves the
 known chest to an action hand in memory, activates it and checks the owner,
 one child and moneybox rejection. The original archive is unchanged. This
-proves owner selection and a read-only chain receipt, not the right-panel
-rendering, detached slots, click transfer or persistence.
+proves owner selection and a read-only chain receipt. Explicit runtime
+open/close APIs now detach at most eight children into slots and reattach
+them after any retained DB9 tail, with record-pool rollback on failure. The
+authentic one-child chain and a nine-child in-memory extension of the DOS
+save pass focused tests; the original archive stays unchanged. The accepted
+PC DOS runtime frame now opens/closes that selected chest and renders its
+right-panel background and detached child icons. The original-media test
+compares background and first-child pixels with GDAT at RAW4 0x5c and 0xe5.
+The viewport receipt requires consumed chest materials before accepting a
+frame. The existing original-media moneybox regression also passes after the
+shared blitter change. Source slot indices 38..45 now map to PC DOS chest
+hitboxes and detached slots; the original-media fixture withdraws and replaces
+its child via slot 38, and rejects index 46 without changing that slot or the
+cursor. Full panel equivalence, save/reload, other editions and byte-for-byte
+record-pool equivalence remain unverified.

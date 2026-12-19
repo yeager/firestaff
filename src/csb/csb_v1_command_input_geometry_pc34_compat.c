@@ -64,11 +64,11 @@ int CSB_V1_CommandInputGeometryFromPointerPc34Compat(
     return 1;
 }
 
-int CSB_V1_AtariMovementFromPointer(
+int CSB_V1_NativeMovementFromPointer(
     int screen_x, int screen_y, int button_mask,
     CSB_V1_CommandInputGeometryResultPc34Compat *out_result)
 {
-    /* ReDMCSB COMMAND.C G0448, S20/S21. The turn boxes extend to
+    /* ReDMCSB COMMAND.C G0448, S20/S21 and F31E. The turn boxes extend to
      * x=261 and x=318, beyond the PC34 arrow rectangles. */
     static const struct {
         int left, right, top, bottom, command, zone;
@@ -143,6 +143,14 @@ int CSB_V1_CommandInputGeometryProcessPointerPc34Compat(
     *out_geometry = geometry;
     *out_bridge = bridge;
     return dispatch;
+}
+
+int CSB_V1_AtariMovementFromPointer(
+    int screen_x, int screen_y, int button_mask,
+    CSB_V1_CommandInputGeometryResultPc34Compat *out_result)
+{
+    return CSB_V1_NativeMovementFromPointer(screen_x, screen_y, button_mask,
+                                           out_result);
 }
 
 int CSB_V1_AtariInventoryControlFromPointer(

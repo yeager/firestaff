@@ -184,6 +184,11 @@ int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color);
 /* F7043 uses the logical C06 mouse coordinates, including box edges. */
 int csb_v1_fmtowns_utility_palette_index_at(int x, int y, uint8_t *out_index);
 
+/* F7045 converts held-pointer coordinates to a portrait pixel. The initial
+ * command is bounded by G2272[4]; subsequent samples use C integer division. */
+int csb_v1_fmtowns_utility_stroke_pixel_at(
+    int x, int y, int *out_pixel_x, int *out_pixel_y);
+
 /* Draw the selected portrait's mirror, small image and 3x zoom as
  * F7040/F7031 do. The caller retains ownership of the editor surface. */
 int csb_v1_fmtowns_utility_draw_japanese_selected_portrait(

@@ -3329,12 +3329,14 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
     const DM2_V1_BootProfile *profile, int x, int y, unsigned button_mask,
     int *out_source_slot)
 {
-    static const uint16_t source_rects[38] = {
+    static const uint16_t source_rects[46] = {
         0x0d1u, 0x0d2u, 0x0d3u, 0x0d4u, 0x0d5u, 0x0d6u, 0x0d7u, 0x0d8u,
         0x1fbu, 0x1fcu, 0x1fdu, 0x1feu, 0x1ffu, 0x200u, 0x201u, 0x202u,
         0x203u, 0x204u, 0x205u, 0x206u, 0x207u, 0x208u, 0x209u, 0x20au,
         0x20bu, 0x20cu, 0x20du, 0x20eu, 0x20fu, 0x210u, 0x211u, 0x212u,
-        0x213u, 0x214u, 0x215u, 0x216u, 0x217u, 0x218u
+        0x213u, 0x214u, 0x215u, 0x216u, 0x217u, 0x218u,
+        0x0e5u, 0x0e6u, 0x0e7u, 0x0e8u,
+        0x0e9u, 0x0eau, 0x0ebu, 0x0ecu
     };
     if (out_source_slot) *out_source_slot = -1;
     if (!profile || !out_source_slot ||
@@ -3344,11 +3346,16 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
     for (int slot = 0; slot < (int)(sizeof(source_rects) / sizeof(source_rects[0]));
          ++slot) {
         DM2_V1_BootExpandedRectReceipt rect;
+        uint16_t chest_owner, chest_slots[8];
+        if (slot >= 38 && !dm2_v1_runtime_get_open_chest(
+                              &chest_owner, chest_slots)) break;
         memset(&rect, 0, sizeof(rect));
         if (!dm2_v1_boot_query_expanded_rect_receipt(
                 profile, source_rects[slot], &rect) || !rect.valid ||
             rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
             rect.rect.h <= 0) continue;
+        /* Chest panel RAW4 expanded origins use doubled screen coordinates. */
+        if (slot >= 38) { rect.rect.x /= 2; rect.rect.y /= 2; }
         if (x >= rect.rect.x && y >= rect.rect.y &&
             x < rect.rect.x + rect.rect.w &&
             y < rect.rect.y + rect.rect.h) {
@@ -22836,8 +22843,7 @@ int M11_GameView_CsbFmtownsAnimationKeydown(M11_GameViewState *state)
     if (!m11_csb_fmtowns_animation_owns_keydown(state)) return 0;
     /* F2275 checks input after each chunk. While BR1 is absent, do not
      * let host menu mappings act on the still-visible animation. */
-    if (m11_csb_fmtowns_story_keydown_allowed(state))
-        m11_csb_finish_fmtowns_standalone_animation(state);
+    m11_csb_fmtowns_story_queue_key(state);
     return 1;
 }
 
@@ -22856,12 +22862,21 @@ static void m11_csb_advance_fmtowns_title(M11_GameViewState *state,
         if (state->csbFmtownsFrameTimerARemaining > 0u)
             --state->csbFmtownsFrameTimerARemaining;
         if (state->csbFmtownsFrameTimerARemaining != 0u) continue;
+        if (m11_csb_fmtowns_story_key_due(state)) {
+            state->csbFmtownsTitlePlayback.key_pending = 0;
+            m11_csb_finish_fmtowns_standalone_animation(state);
+            break;
+        }
         state->csbFmtownsTitlePlayback.cdda_fade = state->csbFmtownsCddaFade;
         state->csbFmtownsTitlePlayback.cdda_enabled = state->dm1MusicOn;
         step_result = csb_v1_fmtowns_anm_playback_step(
             &state->csbFmtownsTitlePlayback, state->csbFmtownsTitlePixels,
             sizeof(state->csbFmtownsTitlePixels), &next_frame);
         state->csbFmtownsCddaFade = state->csbFmtownsTitlePlayback.cdda_fade;
+        if (step_result == 2 && state->csbFmtownsStoryActive) {
+            m11_csb_finish_fmtowns_standalone_animation(state);
+            break;
+        }
         if (step_result == 1) {
             state->csbFmtownsTitleFrameReceipt = next_frame;
             state->csbFmtownsFrameTimerARemaining = next_frame.timer_a_ticks;
@@ -46412,29 +46427,11 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                  * C01, before F0438 opens the doors. Each Amiga PAL
                  * vertical blank is 20 ms. Keep C004 and closed doors
                  * visible throughout this source-owned delay. */
-                if (state->csbState.startup_entrance_opening_step == 0 &&
-                    state->csbState.startup_entrance_opening_delay_ticks > 0) {
-                    if (--state->csbState.startup_entrance_opening_delay_ticks == 0)
-                        state->csbState.startup_entrance_opening_step = 1;
-                    return M11_GAME_INPUT_REDRAW;
-                }
                 enum { CSB_AMIGA_ENTRANCE_RATTLE = 3 }; /* C03_SOUND_DOOR_RATTLE_ENTRANCE */
-                /* ENTRANCE.C F0438 starts C03 immediately and every 40
-                 * vertical blanks while the entrance doors open. */
-                if (m11_csb_amiga_entrance_rattle_due(
-                        state->csbState.startup_entrance_opening_step,
-                        state->csbState.startup_entrance_opening_delay_ticks)) {
-                    m11_csb_emit_amiga_entrance_sound(
-                        state, CSB_AMIGA_ENTRANCE_RATTLE);
-                }
-                int elapsed = state->csbState.startup_entrance_opening_delay_ticks +
-                    20;
-                while (elapsed >= 40 &&
-                       state->csbState.startup_entrance_opening_step < 64) {
-                    elapsed -= 40;
-                    ++state->csbState.startup_entrance_opening_step;
-                }
-                state->csbState.startup_entrance_opening_delay_ticks = elapsed;
+                if (m11_csb_amiga_entrance_tick(
+                        &state->csbState.startup_entrance_opening_step,
+                        &state->csbState.startup_entrance_opening_delay_ticks))
+                    m11_csb_emit_amiga_entrance_sound(state, CSB_AMIGA_ENTRANCE_RATTLE);
                 if (state->csbState.startup_entrance_opening_step >= 64) {
                     state->csbState.startup_entrance_opening_active = 0;
                     state->csbState.startup_entrance_active = 0;
@@ -55097,13 +55094,11 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         int logical_x = x < 0 ? -1 : x / scale;
         int logical_y = y < 0 ? -1 : y / scale;
         int px, py;
-        if (logical_x < 157 || logical_x > 252 ||
-            logical_y < 60 || logical_y > 146) {
+        if (!csb_v1_fmtowns_utility_stroke_pixel_at(
+                logical_x, logical_y, &px, &py)) {
             state->csbFmtownsUtilityStrokeActive = 0;
             return M11_GAME_INPUT_IGNORED;
         }
-        px = (logical_x - 157) / 3;
-        py = (logical_y - 60) / 3;
         if (px == state->csbFmtownsUtilityStrokeX &&
             py == state->csbFmtownsUtilityStrokeY) return M11_GAME_INPUT_IGNORED;
         if (!m11_csb_fmtowns_utility_draw_portrait_pixel(state, px, py, 0)) {
@@ -56887,6 +56882,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             if (!state->inventoryPanelActive &&
                 CSB_V1_AtariMovementFromPointer(x, y, buttonMask, &csb_pointer))
                 return M11_GameView_HandleInput(state, csb_pointer.input);
+        } else if (pointer_profile &&
+                   pointer_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+            /* F31E CDATA C696 gives C068/C069 28x21 boxes, unlike
+             * the 19-pixel-wide PC34 turn rectangles. COMMAND.C G0448
+             * binds these source zones to the same six movement commands
+             * as the ST native geometry. */
+            if (!state->inventoryPanelActive &&
+                CSB_V1_NativeMovementFromPointer(x, y, buttonMask, &csb_pointer))
+                return M11_GameView_HandleInput(state, csb_pointer.input);
         } else {
             /* CJDATA C068..C073 live at y160/180, not the PC y125/147.
              * Let the language-owned route below decide all Japanese arrows. */
@@ -57131,8 +57135,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 !receipt.item_swapped) {
                 return M11_GAME_INPUT_IGNORED;
             }
-            state->inventorySelectedSlot = source_slot >= 8
-                ? source_slot - 8 : source_slot;
+            if (source_slot < 38)
+                state->inventorySelectedSlot = source_slot >= 8
+                    ? source_slot - 8 : source_slot;
             m11_sync_dm2_state_from_runtime(state);
             return M11_GAME_INPUT_REDRAW;
         }

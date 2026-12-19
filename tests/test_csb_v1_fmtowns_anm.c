@@ -325,7 +325,33 @@ static void test_f31_pcm_conversion(void)
     ASSERT(csb_v1_fmtowns_anm_pcm_sample(255) == -127, "F31 PCM negative peak");
 }
 
+static void test_buffered_break(void) {
+    const uint8_t anm[] = {
+        'A','N',0,8,0,0,0,2,0,1,0,4,0,0,
+        'E','N',0,5,0,8,0,2,0,1,0x10,
+        'B','R',0,0,0,1,
+        'D','L',0,5,0,8,0,2,0,1,0x11
+    };
+    CSB_V1_FmtownsAnmPlayback playback;
+    CSB_V1_FmtownsAnmFrameReceipt frame;
+    uint8_t pixels[2] = {0};
+    ASSERT(csb_v1_fmtowns_anm_playback_init(anm, sizeof(anm), &playback) == 0,
+           "buffered break initializes");
+    ASSERT(csb_v1_fmtowns_anm_playback_step(&playback, pixels, sizeof(pixels),
+                                          &frame) == 1, "first frame");
+    playback.key_pending = 1;
+    ASSERT(!playback.break_allowed &&
+           csb_v1_fmtowns_anm_playback_step(&playback, pixels, sizeof(pixels),
+                                           &frame) == 2 &&
+           playback.break_allowed && !playback.key_pending,
+           "F2275 retains a key until BR1 and stops before the next image");
+    ASSERT(csb_v1_fmtowns_anm_playback_init(anm, sizeof(anm), &playback) == 0 &&
+           !playback.key_pending && !playback.break_allowed,
+           "new F2248 playback clears buffered input");
+}
+
 int main(void) {
+    test_buffered_break();
     test_f31_pcm_conversion();
     test_f31_music_fade();
     test_f31_native_palette();

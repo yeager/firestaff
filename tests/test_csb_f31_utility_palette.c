@@ -8,6 +8,23 @@
 int main(void)
 {
     unsigned int failures = 0u;
+    /* F7045 divides signed coordinates before testing portrait bounds. */
+    {
+        static const struct { int x, y, valid, px, py; } cases[] = {
+            {155, 58, 1, 0, 0}, {156, 59, 1, 0, 0},
+            {157, 60, 1, 0, 0}, {159, 62, 1, 0, 0},
+            {160, 63, 1, 1, 1}, {252, 146, 1, 31, 28},
+            {154, 60, 0, 0, 0}, {157, 57, 0, 0, 0},
+            {253, 60, 0, 0, 0}, {157, 147, 0, 0, 0}
+        };
+        for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+            int x = -1, y = -1;
+            int valid = csb_v1_fmtowns_utility_stroke_pixel_at(
+                cases[i].x, cases[i].y, &x, &y);
+            if (valid != cases[i].valid ||
+                (valid && (x != cases[i].px || y != cases[i].py))) ++failures;
+        }
+    }
     for (int y = 40; y <= 172; ++y) {
         for (int x = 283; x <= 306; ++x) {
             uint8_t index = 255u;
@@ -56,6 +73,6 @@ int main(void)
         free(view);
     }
 #endif
-    if (failures) fprintf(stderr, "F7043 palette mismatches: %u\n", failures);
+    if (failures) fprintf(stderr, "F7043/F7045 input mismatches: %u\n", failures);
     return failures ? 1 : 0;
 }

@@ -2594,6 +2594,26 @@ void dm2_v1_viewport_set_moneybox_panel(
     s->dirty = 1;
 }
 
+void dm2_v1_viewport_set_chest_panel(
+    DM2_V1_ViewportState *s, uint16_t object_id, uint8_t container_cls2,
+    const uint8_t categories[8], const uint8_t types[8],
+    const uint8_t fields[8])
+{
+    if (!s) return;
+    s->chest_panel_active = 0;
+    s->chest_panel_draw_hash = 0u;
+    s->chest_panel_draw_count = 0;
+    if (object_id == 0xffffu || container_cls2 == 0xffu ||
+        !categories || !types || !fields) return;
+    memcpy(s->chest_panel_categories, categories, 8);
+    memcpy(s->chest_panel_types, types, 8);
+    memcpy(s->chest_panel_fields, fields, 8);
+    s->chest_panel_object_id = object_id;
+    s->chest_panel_cls2 = container_cls2;
+    s->chest_panel_active = 1;
+    s->dirty = 1;
+}
+
 void dm2_v1_viewport_set_gdat_dialogue_box_host_command(
     DM2_V1_ViewportState *s,
     const DM2_V1_DialogueBoxHostCommand *command,
@@ -12802,6 +12822,17 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
             s->moneybox_panel_draw_hash;
         s->last_frame_composition.moneybox_panel_draw_count =
             s->moneybox_panel_draw_count;
+        s->last_frame_composition.chest_panel_required = s->chest_panel_active;
+        s->last_frame_composition.chest_panel_consumed =
+            !s->chest_panel_active ||
+            (s->chest_panel_draw_hash != 0u &&
+             s->chest_panel_draw_count > 0);
+        s->last_frame_composition.chest_panel_owner =
+            s->chest_panel_active ? s->chest_panel_object_id : 0xffffu;
+        s->last_frame_composition.chest_panel_hash =
+            s->chest_panel_draw_hash;
+        s->last_frame_composition.chest_panel_draw_count =
+            s->chest_panel_draw_count;
         s->last_frame_composition.valid =
             !s->source_materials_required ||
             (s->last_frame_composition.scene_light_owned &&
@@ -12814,9 +12845,12 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
              s->last_frame_composition.hud_status_panel_material_consumed &&
              s->last_frame_composition.hud_status_panel_command_consumed &&
              s->last_frame_composition.moneybox_panel_consumed &&
+             s->last_frame_composition.chest_panel_consumed &&
              (!s->hud_hand_action_source.valid ||
               (s->last_frame_composition.hud_hand_action_command_consumed &&
                s->last_frame_composition.hud_hand_action_command.valid)));
+        if (!s->last_frame_composition.chest_panel_consumed)
+            s->last_frame_composition.valid = 0;
     }
     (void)dm2_v1_viewport_build_m11_frame_receipt(
         s, &s->last_m11_frame_receipt);
@@ -12863,13 +12897,21 @@ static int dm2_v1_render_moneybox_image(
     DM2_ImageFormat format;
     if (!s || !panel_clip || !draw_hash || !s->asset_loader ||
         !(profile = (const DM2_V1_BootProfile *)s->asset_profile) ||
-        !dm2_v1_asset_load_image_local_palette(
-            s->asset_loader, category, index, field,
-            s->active_asset_palette16, &palette_hash) || !palette_hash ||
         !(pixels = dm2_v1_asset_load_image_field(
             s->asset_loader, category, index, field,
             &width, &height, &format)) || width <= 0 || height <= 0)
         return 0;
+    if (!dm2_v1_asset_load_image_local_palette(
+            s->asset_loader, category, index, field,
+            s->active_asset_palette16, &palette_hash) || !palette_hash) {
+        if (format != DM2_IMG_FMT_IMG9) {
+            dm2_v1_asset_free_pixels((uint8_t *)pixels);
+            return 0;
+        }
+        for (int i = 0; i < 16; ++i)
+            s->active_asset_palette16[i] = (uint8_t)i;
+        palette_hash = 1u;
+    }
     if (scatter_count <= 0 || scatter_count > 32 ||
         !dm2_v1_boot_query_blit_rect_details(
             profile, rect_id, width, height, &placement,
@@ -13011,6 +13053,52 @@ void dm2_v1_viewport_render_screen_owned_passes(DM2_V1_ViewportState *s)
     dm2_v1_render_carried_item(s);
     dm2_v1_render_ui_chrome(s);
     dm2_v1_render_moneybox_panel(s);
+    if (s->chest_panel_active && !s->is_outdoor && s->asset_profile &&
+        s->asset_loader) {
+        const DM2_V1_BootProfile *profile =
+            (const DM2_V1_BootProfile *)s->asset_profile;
+        DM2_V1_BootExpandedRectReceipt clip;
+        uint32_t hash = 2166136261u;
+        uint8_t palette[16];
+        uint32_t palette_hash = s->active_asset_palette_hash;
+        int palette_ready = s->active_asset_palette_ready;
+        int count = s->moneybox_panel_draw_count;
+        memset(&clip, 0, sizeof(clip));
+        if (dm2_v1_boot_query_expanded_rect_receipt(profile, 0x5c, &clip) &&
+            clip.valid) {
+            /* DOS RAW4 expanded x/y are doubled relative to dm2screen. */
+            clip.rect.x /= 2;
+            clip.rect.y /= 2;
+            memcpy(palette, s->active_asset_palette16, sizeof(palette));
+            if (dm2_v1_render_moneybox_image(s, DM2_GDAT_CATEGORY_CONTAINERS,
+                    s->chest_panel_cls2, 0x10, 0x5c, &clip.rect, -1,
+                    NULL, 1, &hash)) {
+                (void)dm2_v1_render_moneybox_image(
+                    s, DM2_GDAT_CATEGORY_CONTAINERS,
+                    s->chest_panel_cls2, 0x12, 0xe3, &clip.rect, 10,
+                    NULL, 1, &hash);
+                for (int i = 0; i < 8; ++i)
+                    if (s->chest_panel_categories[i] &&
+                        !dm2_v1_render_moneybox_image(
+                            s, s->chest_panel_categories[i],
+                            s->chest_panel_types[i], s->chest_panel_fields[i],
+                            (uint16_t)(0xe5 + i), &clip.rect, 12,
+                            NULL, 1, &hash)) {
+                            hash = 0u;
+                            break;
+                        }
+                if (hash) {
+                    s->chest_panel_draw_hash = hash;
+                    s->chest_panel_draw_count =
+                        s->moneybox_panel_draw_count - count;
+                }
+            }
+            memcpy(s->active_asset_palette16, palette, sizeof(palette));
+            s->active_asset_palette_hash = palette_hash;
+            s->active_asset_palette_ready = palette_ready;
+            s->moneybox_panel_draw_count = count;
+        }
+    }
     if (!s->is_outdoor) {
         s->last_frame_composition.hud_presentation_stage = 11;
         if (s->source_materials_required &&
@@ -13068,6 +13156,17 @@ void dm2_v1_viewport_render_screen_owned_passes(DM2_V1_ViewportState *s)
             s->moneybox_panel_draw_hash;
         s->last_frame_composition.moneybox_panel_draw_count =
             s->moneybox_panel_draw_count;
+        s->last_frame_composition.chest_panel_required = s->chest_panel_active;
+        s->last_frame_composition.chest_panel_consumed =
+            !s->chest_panel_active ||
+            (s->chest_panel_draw_hash != 0u &&
+             s->chest_panel_draw_count > 0);
+        s->last_frame_composition.chest_panel_owner =
+            s->chest_panel_active ? s->chest_panel_object_id : 0xffffu;
+        s->last_frame_composition.chest_panel_hash =
+            s->chest_panel_draw_hash;
+        s->last_frame_composition.chest_panel_draw_count =
+            s->chest_panel_draw_count;
         s->last_frame_composition.valid =
             !s->source_materials_required ||
             (s->last_frame_composition.scene_light_owned &&
@@ -13080,9 +13179,12 @@ void dm2_v1_viewport_render_screen_owned_passes(DM2_V1_ViewportState *s)
              s->last_frame_composition.hud_status_panel_material_consumed &&
              s->last_frame_composition.hud_status_panel_command_consumed &&
              s->last_frame_composition.moneybox_panel_consumed &&
+             s->last_frame_composition.chest_panel_consumed &&
              (!s->hud_hand_action_source.valid ||
               (s->last_frame_composition.hud_hand_action_command_consumed &&
                s->last_frame_composition.hud_hand_action_command.valid)));
+        if (!s->last_frame_composition.chest_panel_consumed)
+            s->last_frame_composition.valid = 0;
     }
     (void)dm2_v1_viewport_build_m11_frame_receipt(
         s, &s->last_m11_frame_receipt);
@@ -13147,6 +13249,10 @@ static int dm2_v1_viewport_build_m11_frame_receipt(
           c->moneybox_panel_draw_count > 0 &&
           c->moneybox_object_id != 0xffffu &&
           c->moneybox_container_cls2 != 0xffu)) &&
+        (!c->chest_panel_required ||
+         (c->chest_panel_consumed && c->chest_panel_hash != 0u &&
+          c->chest_panel_draw_count > 0 &&
+          c->chest_panel_owner != 0xffffu)) &&
         (!s->hud_hand_action_source.valid ||
          (c->hud_hand_action_command_consumed &&
           c->hud_hand_action_command.valid &&

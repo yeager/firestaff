@@ -43,6 +43,22 @@ int main(void) {
               ((step - 1) % 20 == 0));
         CHECK(!m11_csb_amiga_entrance_rattle_due(step, 20));
     }
+    {
+        int step = 0, debt = 20, cues = 0;
+        static const int cue_ticks[] = {20, 60, 100, 140};
+        static const int cue_steps[] = {1, 21, 41, 61};
+        for (int tick = 1; tick <= 150 && step < 64; ++tick) {
+            if (m11_csb_amiga_entrance_tick(&step, &debt)) {
+                CHECK(cues < 4);
+                if (cues < 4) {
+                    CHECK(tick == cue_ticks[cues]);
+                    CHECK(step == cue_steps[cues]);
+                }
+                ++cues;
+            }
+        }
+        CHECK(cues == 4 && step == 64);
+    }
     view.active = 1;
     view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view.csbBootProfile = &profile;
