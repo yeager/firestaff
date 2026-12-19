@@ -83,6 +83,7 @@
 #include "dm2_v1_item_missile_helpers.h"
 #include "dm2_v1_event_handlers_pc34_compat.h"
 #include "dm2_v1_skill_query_pc34_compat.h"
+#include "dm2_v1_adjust_skills_pc34_compat.h"
 #include "dm2_v1_creature_ops_pc34_compat.h"
 #include "dm2_v1_creature_attacks_party_pc34_compat.h"
 #include "dm2_v1_creature_attacks_player_pc34_compat.h"
@@ -267,6 +268,7 @@ struct DM2_V1_RuntimeState {
     int16_t source_stat_accumulator;
     uint32_t source_last_champion_tick;
     uint32_t source_experience_window_tick;
+    uint16_t source_skill_level_up_flash[DM2_MAX_HEROES][4];
     int16_t source_v1e0b7c;
     int16_t source_v1e0b62;
     /* DRAW_MAJIC_MAP publishes the view used by CLICK_MAGICAL_MAP_AT. */
@@ -9157,6 +9159,9 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
     record = dm2_v1_record_pool_address(&goal->runtime->record_pools,
                                         (int16_t)creature_record);
     if (!dungeon || !record) return 0;
+    /* SKW_1887_09ab updates longv1d26a4 before an admitted party attack. */
+    goal->runtime->source_experience_window_tick =
+        (uint32_t)goal->runtime->tick_count;
     memset(&state, 0, sizeof(state));
     state.hero_idx = hero_idx;
     state.heros_in_party = goal->runtime->source_party.heros_in_party;
@@ -9204,6 +9209,9 @@ static int32_t dm2_runtime_ccm_attack_party(
     if (!dungeon || !record || goal->map != game->current_level) return 0;
     distance = abs(goal->x - game->party_x) + abs(goal->y - game->party_y);
     if (!dm2_v1_creature_attacks_party((int)creature_type, distance)) return 0;
+    /* SKW_CREATURE_ATTACKS_PARTY sets longv1d26a4 on the close-attack path. */
+    goal->runtime->source_experience_window_tick =
+        (uint32_t)goal->runtime->tick_count;
     memset(&state, 0, sizeof(state));
     state.spx_word_0e = (uint16_t)record[0x0e] |
         ((uint16_t)record[0x0f] << 8);
@@ -27799,6 +27807,8 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
     g_dm2_runtime.source_movement_valid = 0;
     g_dm2_runtime.source_v1e0976 = 0;
     g_dm2_runtime.source_sleeping = 0;
+    memset(g_dm2_runtime.source_skill_level_up_flash, 0,
+           sizeof(g_dm2_runtime.source_skill_level_up_flash));
     memset(&g_dm2_runtime.source_party, 0,
            sizeof(g_dm2_runtime.source_party));
     g_dm2_runtime.source_party_valid = 0;
@@ -29483,6 +29493,188 @@ static int dm2_runtime_recalc_dynamic_light(
 /* skengage.cpp/c_hero.cpp: the party attacks the creature occupying the
  * facing square.  This is deliberately called before MOVE_RECORD_TO, so a
  * failed or unverifiable attack can never put the party on a DB4 cell. */
+static DM2_V1_Hero *dm2_runtime_adjust_skills_hero(
+    DM2_V1_RuntimeState *rt, int hero_idx)
+{
+    if (!rt || !rt->source_party_valid || hero_idx < 0 ||
+        hero_idx >= rt->source_party.heros_in_party ||
+        hero_idx >= DM2_MAX_HEROES)
+        return NULL;
+    return &rt->source_party.hero[hero_idx];
+}
+
+static int32_t dm2_runtime_adjust_skills_get_tick(void *ctx)
+{
+    const DM2_V1_RuntimeState *rt = (const DM2_V1_RuntimeState *)ctx;
+    return rt ? (int32_t)rt->tick_count : 0;
+}
+
+static int32_t dm2_runtime_adjust_skills_get_window_tick(void *ctx)
+{
+    const DM2_V1_RuntimeState *rt = (const DM2_V1_RuntimeState *)ctx;
+    return rt ? (int32_t)rt->source_experience_window_tick : 0;
+}
+
+static int16_t dm2_runtime_adjust_skills_get_scale(void *ctx)
+{
+    const DM2_V1_RuntimeState *rt = (const DM2_V1_RuntimeState *)ctx;
+    return rt && rt->c_light_map_descriptor.valid
+        ? (int16_t)rt->c_light_map_descriptor.difficulty : 0;
+}
+
+static int16_t dm2_runtime_adjust_skills_get_level(
+    void *ctx, int hero_idx, int skill_group, int with_bonus)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(rt, hero_idx);
+    DM2_V1_HeroSkills skills;
+    if (!hero || skill_group < 0 || skill_group >= 4) return 1;
+    for (int major = 0; major < 5; ++major) {
+        for (int minor = 0; minor < 4; ++minor) {
+            skills.skill[major * 4 + minor] = hero->skill[major][minor];
+            skills.sbonus[major * 4 + minor] = hero->sbonus[major][minor];
+        }
+    }
+    /* SKW_ADJUST_SKILLS queries the class total with ebxbool=false. */
+    return dm2_v1_query_player_skill_lv(&skills, (int16_t)skill_group,
+                                        with_bonus, 0);
+}
+
+static void dm2_runtime_adjust_skills_add_exp(
+    void *ctx, int hero_idx, int skill_id, int32_t amount)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(rt, hero_idx);
+    if (!hero || skill_id < 0 || skill_id >= DM2_V1_SKILL_ARRAY_SIZE)
+        return;
+    int major = skill_id / 4;
+    int minor = skill_id % 4;
+    hero->skill[major][minor] =
+        (int32_t)((uint32_t)hero->skill[major][minor] + (uint32_t)amount);
+}
+
+static int dm2_runtime_adjust_skills_random_bit(void *ctx)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
+    return rt ? (int)dm2_v1_drops_randbit(&rt->session_rng) : 0;
+}
+
+static int dm2_runtime_adjust_skills_random_dir(void *ctx)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
+    return rt ? (int)dm2_v1_drops_randdir(&rt->session_rng) : 0;
+}
+
+static uint16_t dm2_runtime_adjust_skills_rand16(void *ctx, uint16_t max)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
+    uint16_t draw;
+    if (!rt || max == 0u) return 0u;
+    /* Source DM2_RAND16 applies CUTX16 before modulo; using the shared helper
+     * directly would incorrectly retain the high eight RNG bits. */
+    draw = (uint16_t)dm2_v1_drops_rand24(&rt->session_rng);
+    return (uint16_t)(draw % max);
+}
+
+static int16_t dm2_runtime_adjust_skills_get_max_hp(void *ctx, int hero_idx)
+{
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(ctx, hero_idx);
+    return hero ? hero->maxHP : 0;
+}
+
+static void dm2_runtime_adjust_skills_set_max_hp(
+    void *ctx, int hero_idx, int16_t value)
+{
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(ctx, hero_idx);
+    if (hero) hero->maxHP = value;
+}
+
+static int16_t dm2_runtime_adjust_skills_get_max_stamina(
+    void *ctx, int hero_idx)
+{
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(ctx, hero_idx);
+    return hero ? hero->maxStamina : 0;
+}
+
+static int16_t dm2_runtime_adjust_skills_get_current_stamina(
+    void *ctx, int hero_idx)
+{
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(ctx, hero_idx);
+    return hero ? hero->curStamina : 0;
+}
+
+static void dm2_runtime_adjust_skills_set_max_stamina(
+    void *ctx, int hero_idx, int16_t value)
+{
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(ctx, hero_idx);
+    if (hero) hero->maxStamina = value;
+}
+
+static int16_t dm2_runtime_adjust_skills_get_max_mp(void *ctx, int hero_idx)
+{
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(ctx, hero_idx);
+    return hero ? hero->maxMP : 0;
+}
+
+static void dm2_runtime_adjust_skills_set_max_mp(
+    void *ctx, int hero_idx, int16_t value)
+{
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(ctx, hero_idx);
+    if (hero) hero->maxMP = value;
+}
+
+static void dm2_runtime_adjust_skills_add_ability_max(
+    void *ctx, int hero_idx, int ability, int16_t delta)
+{
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(ctx, hero_idx);
+    if (!hero || ability < 0 || ability >= DM2_NUM_ABILITIES) return;
+    hero->ability[ability][DM2_MAX] = (int8_t)(uint8_t)(
+        (uint8_t)hero->ability[ability][DM2_MAX] + (uint8_t)delta);
+}
+
+static void dm2_runtime_adjust_skills_mark_dirty(void *ctx, int hero_idx)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
+    DM2_V1_Hero *hero = dm2_runtime_adjust_skills_hero(rt, hero_idx);
+    if (!hero) return;
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x3800u);
+    rt->source_v1e0b6c = 1;
+}
+
+static void dm2_runtime_adjust_skills_level_up_hint(
+    void *ctx, int hero_idx, int skill_group)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
+    if (!dm2_runtime_adjust_skills_hero(rt, hero_idx) ||
+        skill_group < 0 || skill_group >= 4)
+        return;
+    if (rt->source_skill_level_up_flash[hero_idx][skill_group] != UINT16_MAX)
+        ++rt->source_skill_level_up_flash[hero_idx][skill_group];
+    rt->source_v1e0b6c = 1;
+}
+
+static const DM2_V1_AdjustSkillsCallbacks dm2_runtime_adjust_skills_callbacks = {
+    dm2_runtime_adjust_skills_get_tick,
+    dm2_runtime_adjust_skills_get_window_tick,
+    dm2_runtime_adjust_skills_get_scale,
+    dm2_runtime_adjust_skills_get_level,
+    NULL,
+    dm2_runtime_adjust_skills_add_exp,
+    dm2_runtime_adjust_skills_random_bit,
+    dm2_runtime_adjust_skills_random_dir,
+    dm2_runtime_adjust_skills_get_max_hp,
+    dm2_runtime_adjust_skills_set_max_hp,
+    dm2_runtime_adjust_skills_get_max_stamina,
+    dm2_runtime_adjust_skills_set_max_stamina,
+    dm2_runtime_adjust_skills_get_max_mp,
+    dm2_runtime_adjust_skills_set_max_mp,
+    dm2_runtime_adjust_skills_add_ability_max,
+    dm2_runtime_adjust_skills_mark_dirty,
+    dm2_runtime_adjust_skills_level_up_hint,
+    dm2_runtime_adjust_skills_rand16,
+    dm2_runtime_adjust_skills_get_current_stamina
+};
+
 static int dm2_runtime_attack_creature_at(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
     int map, int x, int y, int target_x, int target_y,
@@ -29773,6 +29965,17 @@ static int dm2_runtime_attack_creature_at(
     if (!attack.hp_applied)
         return 0;
     g_dm2_last_wield_attack.hp_applied = 1;
+
+    /* SKW_ATTACK_CREATURE calls SKW_ADJUST_SKILLS after a successful hit.
+     * The adjustment helper shares the session LCG with the damage path and
+     * owns both XP awards, level-up rolls, hero stats and redraw state. */
+    if (calculation.skill_exp_awarded > 0) {
+        int32_t level = dm2_v1_adjust_skills(
+            request.hero_index, request.skill_type,
+            calculation.skill_exp_awarded,
+            &dm2_runtime_adjust_skills_callbacks, rt);
+        g_dm2_last_wield_attack.skill_exp_applied = level >= 0;
+    }
 
     /* Keep an accumulator receipt even when the due creature timer has not
      * run yet.  This distinguishes a real source hit from a WIELD command
