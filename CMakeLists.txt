@@ -1088,6 +1088,14 @@ target_link_libraries(test_nexus_v1_shop_prices PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_shop_prices COMMAND test_nexus_v1_shop_prices)
 set_tests_properties(nexus_v1_shop_prices PROPERTIES LABELS "nexus;shop;tier4")
 
+add_executable(test_nexus_v1_inventory_resource_counts
+    tests/test_nexus_v1_inventory_resource_counts.c)
+target_include_directories(test_nexus_v1_inventory_resource_counts PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_inventory_resource_counts PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_inventory_resource_counts COMMAND test_nexus_v1_inventory_resource_counts)
+set_tests_properties(nexus_v1_inventory_resource_counts PROPERTIES LABELS "nexus;input;tier4")
+
 add_executable(test_nexus_v1_inventory_pair_transaction
     tests/test_nexus_v1_inventory_pair_transaction.c)
 target_include_directories(test_nexus_v1_inventory_pair_transaction PRIVATE

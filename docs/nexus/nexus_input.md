@@ -350,6 +350,13 @@ notification calls still require separate handling. Run
 `python3 scripts/verify_nexus_slot_dirty_flags.py <DM.BIN> <native-library>`
 to check the pinned instructions and native flag projection.
 
+`nexus_v1_inventory_resource_counts_apply` projects the counter updates in
+`06036f70` for the clear/write multipliers. It accepts the two metadata bytes
+at `0604abc8 + 2*item`, handles categories 0–7 and preserves byte and
+32-bit wrapping. Categories requiring external resource operations are
+rejected without changing the counters. The caller still owns the notification
+and resource operations, and no production inventory mapping is implied.
+
 `scripts/verify_nexus_inventory_pair_sh2.py` executes the bounded retail
 handler instructions against the same captured pairs and compares the
 result and helper order with the native model. It accepts `<DM.BIN>`,
