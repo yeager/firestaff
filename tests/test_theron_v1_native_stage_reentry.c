@@ -1462,6 +1462,83 @@ static void test_empty_slot_wait(const uint8_t *raw,size_t size,bool jp)
     free(cd);free(ram);
 }
 
+/* The selected slot's up/down path saves an indexed slot across two
+ * sound commands. Map both routines and the RAM trampoline from Track 02. */
+static void test_slot_cursor(const uint8_t *raw,size_t size,bool jp)
+{
+    assert(theron_v1_track02_raw_bytes_match_md5(raw,size,
+        jp ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN));
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    const uint16_t src[]={0x6d8e,0x7c80,0x2aa0,0x8dbb,0x6e80};
+    const uint16_t dst[]={0x6d8e,jp ? 0x7c80 : 0x7c7e,0x3aa0,0x4dbb,0x6e80};
+    const unsigned len[]={0xb0,4,0x6b,0x145,0x18};
+    for (unsigned i=0;i<5;i++) {
+        unsigned a=src[i];
+        if (i==1 && !jp) a=0x7c7e;
+        size_t user=0x1ef800u+a,sector=(jp ? 224u : 225u)+user/2048u;
+        size_t pos=sector*2352u+16u+user%2048u;
+        assert(pos+len[i]<=size && user%2048u+len[i]<=2048u);
+        uint8_t *target=i==2 ? ram+0x1aa0u :
+            cd+((i==3 ? 0x82u : 0x81u)-0x68u)*8192u+(dst[i]&8191u);
+        memcpy(target,raw+pos,len[i]);
+    }
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
+    StopIo io={0};
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,
+        NULL,0,read_io,write_io,&io};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    /* The trampoline reads the live base-bank byte from $3009. */
+    ram[0x1009]=0x81;
+    const uint16_t starts[]={0x6dd1,0x6dd1,0x6de4,0x6de4};
+    const uint8_t initial[]={0,6,1,0},expected[]={1,6,0,0};
+    for (unsigned k=0;k<4;k++) {
+        unsigned sp=0xe0,cycles,wrappers=0,sounds=0;
+        unsigned acknowledgments=0;
+        memcpy(bus.mpr,mpr,sizeof mpr);
+        panel_write_frame(ram,sp,0,0x432a);
+        panel_write_frame(ram,sp,2,0x6b28);
+        panel_write_frame(ram,sp,4,0x42bc);
+        panel_write_frame(ram,sp,6,0x429c);
+        panel_write_frame(ram,sp,8,0x4d60);
+        panel_write_frame(ram,sp,10,0x401d);
+        assert(theron_v1_scene_cold_bus_write(&bus,0x2780,initial[k]));
+        TheronV1ColdCpu c={.pc=starts[k],.sp=sp,.p=0};
+        unsigned steps=0;
+        while (c.pc!=0x6dba && steps++<5000) {
+            if (c.pc==0x6e80 || c.pc==0x6e88) {
+                ++wrappers;
+                TheronV1ColdCpu before=c;
+                ram[0x100u+(uint8_t)(c.sp+4u)]^=1u;
+                assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+                assert(!memcmp(&c,&before,sizeof c));
+                ram[0x100u+(uint8_t)(c.sp+4u)]^=1u;
+            }
+            if (c.pc==0x3ab7) ++sounds;
+            /* $4DCA polls the sound mailbox. Model the asynchronous
+             * acknowledgment after observing one complete busy poll. */
+            if (c.pc==0x4dcc && !(c.p&2u)) {
+                assert(theron_v1_scene_cold_bus_write(&bus,(uint16_t)(0x4ddbu+c.y),0));
+                ++acknowledgments;
+            }
+
+            if (theron_v1_native_loaded_entry_step(&bus,&c,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                fprintf(stderr,"cursor %u stopped at %04x sp=%02x step=%u\n",k,c.pc,c.sp,steps);
+                assert(0);
+            }
+        }
+        uint8_t slot;
+        assert(c.pc==0x6dba && c.sp==sp && steps<5000);
+        assert(theron_v1_scene_cold_bus_read(&bus,0x2780,&slot) && slot==expected[k]);
+        assert(wrappers==(k==0 || k==2 ? 4u : 0u));
+        assert(sounds==wrappers);
+        assert(acknowledgments==(k==0 || k==2 ? 2u : 0u));
+        assert(!memcmp(bus.mpr,mpr,sizeof mpr));
+    }
+    free(cd);free(ram);
+}
+
 int main(void)
 {
     const char *paths[]={getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),
@@ -1478,6 +1555,7 @@ int main(void)
         test_stage_reentry(raw,(size_t)length,ids[i]);
         test_directory_write(raw,(size_t)length,i==0);
         test_empty_slot_wait(raw,(size_t)length,i==0);
+        test_slot_cursor(raw,(size_t)length,i==0);
         free(raw); ++tested;
     }
     if (!tested) return 77;

@@ -12249,6 +12249,9 @@ static TheronV1LoadedEntryResult loaded_pad_far(
       b->mpr[3]==0x81 && b->mpr[7]==0 &&
       ( (loaded_pad_far_caller(b,cpu->sp,cpu->pc,false) && dir_frame(b,cpu->sp,2,0x432a) &&
           theron_v1_native_stage_root_frame(b,cpu->sp,6)) ||
+       (cpu->pc>=0x6e80u && cpu->pc<=0x6e8fu &&
+        theron_v1_native_stage_far_cursor_frame(b,cpu->sp,0,
+            cpu->pc<0x6e88u ? 0x6e86 : 0x6e8e)) ||
        (loaded_pad_far_caller(b,cpu->sp,cpu->pc,true) &&
         dir_frame(b,cpu->sp,2,0x432a) &&
         dir_frame(b,cpu->sp,6,0x42bc) &&
@@ -16441,6 +16444,102 @@ static TheronV1LoadedEntryResult loaded_stage_slot_fade(
     default: return THERON_LOADED_ENTRY_INVALID;
     }
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
+/* The cursor changes through the source's indexed slot tables. Each
+ * sound wrapper retains a saved X byte above the BSR return. */
+static TheronV1LoadedEntryResult loaded_stage_slot_cursor(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t cursor[]={0xad,0x80,0x27,0xc9,0x06,0xf0,0xe2,
+        0x44,0x30,0xee,0x80,0x27,0xad,0x80,0x27,0x44,0x41,0x80,0xd6,
+        0xad,0x80,0x27,0xf0,0xd1,0x44,0x1f,0xce,0x80,0x27,
+        0xad,0x80,0x27,0x44,0x30,0x80,0xc5};
+    static const uint8_t helper[]={0xaa,0xbd,0x96,0x6d,0xaa,0xbd,0x9d,0x6d,
+        0xaa,0xbd,0x8e,0x6d,0x9d,0x80,0x27,0x8a,0x48,0x20,0x80,0x6e,
+        0x68,0x20,0x88,0x6e,0x60,0xaa,0xbd,0x96,0x6d,0x8d,0x8a,0x27,
+        0xaa,0xbd,0x9d,0x6d,0xaa,0xa9,0x03,0x9d,0x80,0x27,0x8a,0x48,
+        0x20,0x80,0x6e,0x68,0x20,0x88,0x6e,0x60};
+#define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    G(b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
+      b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x80 &&
+      b->mpr[3]==0x81 && b->mpr[4]==0x69 && b->mpr[5]==0x6a &&
+      b->mpr[6]==0x6b && b->mpr[7]==0 &&
+      loaded_pad_matches(b,0x6dd1,cursor,sizeof cursor) &&
+      loaded_pad_matches(b,0x6e0a,helper,sizeof helper));
+    bool sub=cpu->pc>=0x6e0au && cpu->pc<=0x6e3du;
+    bool saved=cpu->pc==0x6e1bu || cpu->pc==0x6e1eu ||
+        cpu->pc==0x6e36u || cpu->pc==0x6e39u;
+    unsigned off=sub ? (saved ? 3u : 2u) : 0u;
+    if (sub) {
+        bool first=cpu->pc<0x6e23u;
+        unsigned at=saved ? 1u : 0u;
+        G(first ? (dir_frame(b,cpu->sp,at,0x6dd9) || dir_frame(b,cpu->sp,at,0x6dea)) :
+            (dir_frame(b,cpu->sp,at,0x6de1) || dir_frame(b,cpu->sp,at,0x6df2)));
+    }
+    G(dir_frame(b,cpu->sp,off,0x432a) && dir_frame(b,cpu->sp,off+4u,0x42bc) &&
+      dir_frame(b,cpu->sp,off+6u,0x429c) &&
+      theron_v1_native_stage_root_frame(b,cpu->sp,off+4u));
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    uint8_t v;
+    switch(c.pc) {
+    case 0x6dd1: case 0x6de4:
+        G(R(0x2780,&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x6dd4: compare(&c,6); c.pc+=2; n=2; break;
+    case 0x6dd6: case 0x6de7: {
+        bool take=(c.p&2u)!=0;
+        c.pc=take ? 0x6dba : (uint16_t)(c.pc+2u); n=take ? 4 : 2; break;
+    }
+    case 0x6dd8: case 0x6de0: case 0x6de9: case 0x6df1: {
+        uint16_t ret=(uint16_t)(c.pc+1u);
+        G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=(c.pc==0x6dd8 || c.pc==0x6de9) ? 0x6e0a : 0x6e23; n=8; break;
+    }
+    case 0x6dda: case 0x6deb:
+        G(R(0x2780,&v)); v=(uint8_t)(v+(c.pc==0x6dda ? 1u : 255u));
+        G(W(0x2780,v)); nz(&c,v); c.pc+=3; n=6; break;
+    case 0x6ddd: case 0x6dee:
+        G(R(0x2780,&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x6de2: case 0x6df3: c.pc=0x6dba; n=4; break;
+    case 0x6e0a: case 0x6e0e: case 0x6e12: case 0x6e23: case 0x6e2a: case 0x6e2e:
+        c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x6e0b: case 0x6e0f: case 0x6e13: case 0x6e24: case 0x6e2b:
+        G(R((uint16_t)((c.pc==0x6e0b || c.pc==0x6e24 ? 0x6d96u :
+            c.pc==0x6e13 ? 0x6d8eu : 0x6d9du)+c.x),&c.a));
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x6e16: case 0x6e31:
+        G(W((uint16_t)(0x2780u+c.x),c.a)); c.pc+=3; n=5; break;
+    case 0x6e19: case 0x6e34:
+        c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x6e1a: case 0x6e35: G(push(b,&c,c.a)); ++c.pc; n=3; break;
+    case 0x6e1b: case 0x6e1f: case 0x6e36: case 0x6e3a: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        G(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=(c.pc==0x6e1b || c.pc==0x6e36) ? 0x6e80 : 0x6e88; n=7; break;
+    }
+    case 0x6e1e: case 0x6e39:
+        ++c.sp; G(R((uint16_t)(0x2100u|c.sp),&c.a)); nz(&c,c.a); ++c.pc; n=4; break;
+    case 0x6e22: case 0x6e3d: {
+        uint16_t ret=0;
+        const uint16_t allowed0[]={0x6dd9,0x6dea},allowed1[]={0x6de1,0x6df2};
+        const uint16_t *allowed=c.pc==0x6e22 ? allowed0 : allowed1;
+        for (unsigned i=0;i<2;i++) if (dir_frame(b,c.sp,0,allowed[i])) ret=allowed[i];
+        if (!ret) return THERON_LOADED_ENTRY_INVALID;
+        G(pull_frame(b,&c,(uint8_t)ret,(uint8_t)(ret>>8)));
+        c.pc=(uint16_t)(ret+1u); n=7; break;
+    }
+    case 0x6e27: G(W(0x278a,c.a)); c.pc+=3; n=5; break;
+    case 0x6e2f: c.a=3; nz(&c,c.a); c.pc+=2; n=2; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+#undef W
+#undef R
+#undef G
+    return THERON_LOADED_ENTRY_STEP;
 }
 
 /* $6DF5 indexes the live slot dispatch table. The preceding TII can
@@ -21962,6 +22061,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return loaded_stage_panel_write(b,cpu,cycles);
     if (cpu && b && (cpu->pc==0x6d89u || cpu->pc==0x6d8bu || cpu->pc==0x6d8eu))
         return loaded_stage_slot_fade(b,cpu,cycles);
+    if (cpu && b && b->mpr[3]==0x81 &&
+        ((cpu->pc>=0x6dd1u && cpu->pc<=0x6df3u) ||
+         (cpu->pc>=0x6e0au && cpu->pc<=0x6e3du)))
+        return loaded_stage_slot_cursor(b,cpu,cycles);
     if (cpu && b && (cpu->pc==0x6df5u || cpu->pc==0x6df8u ||
         cpu->pc==0x6df9u || cpu->pc==0x6dfcu || cpu->pc==0x6dfdu ||
         cpu->pc==0x6e00u || cpu->pc==0x6e02u || cpu->pc==0x6e04u ||
