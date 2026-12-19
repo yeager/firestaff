@@ -1,5 +1,11 @@
 #include "nexus_v1_scene_flush_plan.h"
 
+static void flush_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
 int nexus_v1_scene_flush_plan(const Nexus_V1_SceneFlushInput *in,
                               Nexus_V1_SceneFlushPlan *out)
 {
@@ -31,5 +37,23 @@ int nexus_v1_scene_flush_plan(const Nexus_V1_SceneFlushInput *in,
     /* 06083f28..06083f32 stores 0x4000 at the next command. */
     next.end_marker = 0x4000u;
     *out = next;
+    return 1;
+}
+
+int nexus_v1_scene_flush_apply(const Nexus_V1_SceneFlushInput *in,
+    uint8_t *vram, size_t size, Nexus_V1_SceneFlushPlan *out)
+{
+    Nexus_V1_SceneFlushPlan plan;
+    size_t previous, marker;
+    if (!vram || size != 0x80000u || !out ||
+        !nexus_v1_scene_flush_plan(in, &plan)) return 0;
+    previous = plan.previous_address - UINT32_C(0x25c00000);
+    marker = plan.end_marker_address - UINT32_C(0x25c00000);
+    if ((((uint16_t)vram[previous] << 8) | vram[previous + 1u]) !=
+        in->previous_control) return 0;
+    flush_word(vram + previous, plan.previous_control);
+    flush_word(vram + previous + 2u, plan.previous_link);
+    flush_word(vram + marker, plan.end_marker);
+    *out = plan;
     return 1;
 }

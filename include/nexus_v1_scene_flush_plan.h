@@ -2,6 +2,7 @@
 #define NEXUS_V1_SCENE_FLUSH_PLAN_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 typedef struct {
     uint32_t count;       /* 060951c0 before the flush */
@@ -32,5 +33,13 @@ typedef struct {
  * remains unchanged. */
 int nexus_v1_scene_flush_plan(const Nexus_V1_SceneFlushInput *input,
                               Nexus_V1_SceneFlushPlan *output);
+
+/* Apply the three VDP1 VRAM word stores from the plan to a bus-order image.
+ * The existing control word must match input->previous_control. The caller
+ * owns the count and stack-link stores described by the returned plan.
+ * Input, output and VRAM must be distinct. Failure changes neither output nor
+ * VRAM. This does not submit the command list to VDP1. */
+int nexus_v1_scene_flush_apply(const Nexus_V1_SceneFlushInput *input,
+    uint8_t *vram, size_t size, Nexus_V1_SceneFlushPlan *output);
 
 #endif

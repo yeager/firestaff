@@ -18,6 +18,7 @@ static void rejected(Nexus_V1_SceneFlushInput input)
 
 int main(void)
 {
+    static unsigned char vram[0x80000], expected[0x80000];
     /* Frame 1605 flush stores observed 0x91 -> 0x92 and 0x94 -> 0x95.
      * Other inputs here exercise arithmetic, without asserting draw ownership. */
     Nexus_V1_SceneFlushInput in = {0x91u, 0x25c0c3a0u, 0, 0, 0x1874u,
@@ -37,6 +38,20 @@ int main(void)
     assert(out.count_before_increment == 0x99u && out.updated_count == 0x9au);
     assert(out.end_marker_address == 0x25c0d6c0u);
     assert(out.stack_link == 0x1ad8u);
+
+    memset(vram, 0x5a, sizeof(vram));
+    vram[0xd600] = 0;
+    vram[0xd601] = 0x32;
+    memcpy(expected, vram, sizeof(vram));
+    expected[0xd600] = 0x10; expected[0xd601] = 0x32;
+    expected[0xd602] = 0x12; expected[0xd603] = 0x34;
+    expected[0xd6c0] = 0x40; expected[0xd6c1] = 0;
+    assert(nexus_v1_scene_flush_apply(&in, vram, sizeof(vram), &out));
+    assert(!memcmp(vram, expected, sizeof(vram)));
+    memset(&out, 0x5a, sizeof(out));
+    assert(!nexus_v1_scene_flush_apply(&in, vram, sizeof(vram), &out));
+    assert(!memcmp(vram, expected, sizeof(vram)));
+    assert(!nexus_v1_scene_flush_apply(&in, vram, sizeof(vram) - 1u, &out));
 
     assert(!nexus_v1_scene_flush_plan(NULL, &out));
     assert(!nexus_v1_scene_flush_plan(&in, NULL));

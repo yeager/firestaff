@@ -3530,3 +3530,9 @@ control and link values remain caller-supplied. The plan does not submit command
 instructions and compares all six writes with the native plan. Two cases use
 traced count sums and snapshot globals. One additional case exercises nonzero
 pending counts. Previous control and register values are explicit test inputs.
+`nexus_v1_scene_flush_apply` writes the three VRAM words to a bus-order image
+after checking the prior control word. It leaves the count and stack-link
+stores to the caller and does not submit the command list.
+`scripts/verify_nexus_post_flush_reset.py` checks the next retail routine and
+the observed master-SH-2 count stores from zero through three. Its VDP1 writes
+are derived from code because the trace contains work-RAM writes only.
