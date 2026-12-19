@@ -315,3 +315,16 @@ frame-300 top-edge patterns, or an already empty group, with matching STABG
 palette entries. Unknown pixels reject the composition before publication.
 The retail regression compares the result with an independently cleared
 capture and checks rejection of an unexpected bitmap pixel.
+
+### Independent four-slot HUD capture
+
+The isolated Ymir slot-5 replay produced the same four full-bar raster and
+palette fingerprints in a second capture. Its VRAM SHA-256 is
+`6aa2ce3dcbdaab7de3146aeb51c46ccc9f7e9412d6c0bd093f66b049a2ad2f81`
+and its CRAM SHA-256 is
+`5e658eb12a882827a6c37064dac379d8b56b0f42c1ee819557aa6328c1b7a4d4`.
+The capture is retained on TRV2 in
+`/home/trv2/.codex-scratch/nexus-24h-20261216/ymir-profile-partial-audit-slot5-20261219/dumps`.
+Run the verifier with `--profile slot5` and that directory. The profile
+establishes full bars only. Its complete write trace does not establish a
+controlled decrease in any stat.

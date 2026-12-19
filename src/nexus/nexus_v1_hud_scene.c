@@ -269,7 +269,8 @@ static int clear_captured_stat_slots(const Nexus_V1_HudSceneInput *input,
             if (actual != other) alternate = 0;
             if (actual) empty = 0;
         }
-        if (!full && !alternate && !empty) return 0;
+        /* The alternate edge was observed in the two-panel capture. */
+        if (!full && !(slot < 2U && alternate) && !empty) return 0;
     }
     for (slot = input->party_count; slot < input->replaced_panel_count; ++slot)
         for (unsigned y = 0; y < 24; ++y)
