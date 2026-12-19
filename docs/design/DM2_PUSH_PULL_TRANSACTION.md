@@ -57,9 +57,13 @@ is deliberately checked when clicking, not when highlighting arrows.
 - Retain the source pending-context semantics across the party move, including
   command 3's pre-move creature relocation and commands 4–6's post-move
   relocation. Apply the source squad turn mode only after an accepted move.
-- Keep the operation atomic if Firestaff's movement owner rejects a move: do
-  not leave the party and DB4 creature chain in different states. Match the
-  source's cleanup of pending state on every exit.
+- Preserve source consequences on ordinary gameplay rejection: failed lift
+  and rejected party movement may still consume the source RNG and stamina.
+  In particular, command 3 relocates the creature before the party move,
+  while commands 4–6 relocate it only after an accepted party move. Do not
+  add a gameplay rollback that erases those source effects. Use rollback only
+  for a technical partial-write failure that would corrupt Firestaff's party
+  or DB4 record ownership, and clear the pending context on every exit.
 - Emit the normal redraw/noise and refresh HUD/runtime mirrors only after the
   committed transaction.
 - Verify all six arrow zones, both successful and failed lifts, blocked
