@@ -119,7 +119,7 @@ static int verify_texture_level_cycle(const char *level01_path, const uint8_t *l
             size_t section = (size_t)(((unsigned)dgn[0x14] << 8) | dgn[0x15]) * 2048u;
             size_t source = section + 92u * 20u;
             const uint8_t *descriptor;
-            size_t image, relative;
+            size_t image, relative, clut, clut_relative;
             if (bank.count <= 92 || source + 20u > (size_t)size) {
                 free(dgn);
                 goto done;
@@ -127,13 +127,20 @@ static int verify_texture_level_cycle(const char *level01_path, const uint8_t *l
             descriptor = bank.descriptors + 92u * 10u;
             image = (size_t)(((unsigned)descriptor[0] << 8) | descriptor[1]) * 8u;
             relative = longword(dgn + source + 12);
+            clut = (size_t)palette + (size_t)(((unsigned)descriptor[6] << 8) | descriptor[7]) * 32u;
+            clut_relative = longword(dgn + source + 16);
             if (dgn[source + 6] != 0 || dgn[source + 7] != 6 ||
                 dgn[source + 8] != 0 || dgn[source + 9] != 18 ||
                 descriptor[2] != 0 || descriptor[3] != 0xd2 ||
+                descriptor[8] != 0 || descriptor[9] != 2 ||
                 image > bank.vram_size || 54u > bank.vram_size - image ||
                 relative > (size_t)size - section ||
                 54u > (size_t)size - section - relative ||
-                memcmp(bank.vram_bus + image, dgn + section + relative, 54u)) {
+                clut > bank.vram_size || 32u > bank.vram_size - clut ||
+                clut_relative > (size_t)size - section ||
+                32u > (size_t)size - section - clut_relative ||
+                memcmp(bank.vram_bus + image, dgn + section + relative, 54u) ||
+                memcmp(bank.vram_bus + clut, dgn + section + clut_relative, 32u)) {
                 fprintf(stderr, "LEV05 descriptor 92 differs from SH-2 upload layout\n");
                 free(dgn);
                 goto done;
