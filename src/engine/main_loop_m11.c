@@ -17588,7 +17588,8 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 selector = up == down ? 0 : up ? -1 : 1;
                 if (selector || viewport->source_scene->tilt[0] ||
                     (viewport->depth_history.valid &&
-                     viewport->depth_history.current != viewport->depth_history.next)) {
+                     (viewport->depth_history.current != viewport->depth_history.next ||
+                      viewport->depth_history.current_shift != viewport->depth_history.next_shift))) {
                     /* Accumulate 60 Hz video frames independently of the
                      * slower dungeon tick. Bound catch-up after a stall. */
                     nexusViewClock += (loopDeltaMs > 100u ? 100u : loopDeltaMs) * 60u;

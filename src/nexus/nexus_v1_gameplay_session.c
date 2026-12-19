@@ -52,6 +52,7 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
         (int16_t)bounds[0], (int16_t)bounds[1], (int16_t)bounds[2], (int16_t)bounds[3]};
     state.near_depth = scene_signed_long(ram + 0x96880);
     state.depth_shift = scene_signed_long(ram + 0x96884);
+    state.depth_shift_base = scene_signed_long(ram + 0x970d8);
     state.bucket_count = scene_long(ram + 0x96888);
     /* The table pointer and its VDP1 address unit are retained together. */
     {
@@ -70,6 +71,7 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     state.depth_max = scene_signed_long(ram + 0x97100);
     palette = scene_long(ram + 0x95218);
     if (state.depth_shift < 0 || state.depth_shift > 31 ||
+        state.depth_shift_base < 0 || state.depth_shift_base > 31 ||
         state.depth_min >= state.depth_max || state.depth_max >= 0 ||
         !state.scale_x || !state.scale_y || state.dividend_x <= 0 || state.dividend_y <= 0 ||
         !state.bucket_count || state.bucket_count > INT16_MAX ||
@@ -134,6 +136,7 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     scene.candidates = &candidates;
     scene.near_depth = state.near_depth;
     scene.depth_shift = state.depth_shift;
+    scene.depth_shift_base = state.depth_shift_base;
     scene.shading = &state.shading;
     scene.depth_min = state.depth_min;
     scene.depth_max = state.depth_max;
@@ -391,6 +394,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     s->candidates.bounds = state.bounds;
     s->scene.near_depth = state.near_depth;
     s->scene.depth_shift = state.depth_shift;
+    s->scene.depth_shift_base = state.depth_shift_base;
     s->scene.depth_min = state.depth_min;
     s->scene.depth_max = state.depth_max;
     s->scene.scale_x = state.scale_x;

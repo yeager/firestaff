@@ -1058,3 +1058,9 @@ reject unknown bitmap pixels. Partial stat rendering remains unverified.
 displayed pixel. The viewport depth step now preserves its previous state
 when the pitch selector or vertical step is invalid. The dedicated depth-step
 test covers rejection and subsequent valid advancement.
+
+2026-12-20: The gameplay renderer now derives the next depth shift from
+the preceding scene bounds using the SH-2 shift loop. The fast-right capture
+requires shift 11 and previously differed by 327 native pixels. The corrected
+renderer matches the displayed frame. Movement tests also check the captured
+shift and far bound, and video edges advance depth after blocked movement.

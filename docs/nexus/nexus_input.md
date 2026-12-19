@@ -717,10 +717,17 @@ python3 scripts/analyze_nexus_cold_raster_row.py ROW.csv Ymir-trace.csv \
 In the archived Up capture, 143 native faces match unique ordered Ymir
 corners. The native order has 18 inversions. Using the matching Ymir near
 depth of -453259 removes all 18 in the diagnostic. The runtime derives
-subsequent origins from the selected depths of submitted ground and ceiling
-faces, using the same face flags as the bucket calculation. The initial
-origin comes from the installed scene. Movement regressions check both the
-current origin and the next grid depth against Ymir.
+subsequent origins and shifts from the selected depths of submitted scene
+faces, using the same face flags as the bucket calculation. SH-2
+`060899c6..060899f0` derives the shift from the preceding bounds and the
+captured base value at `0x060970d8`. The initial state comes from the
+installed scene. Movement regressions compare the current shift, origin and
+next bounds against Ymir.
+
+The fast-right capture reaches shift 11. Keeping the initial shift of 10
+changes 327 native pixels in its displayed frame. The adaptive shift matches
+the captured frame. Video edges advance depth state even when movement is
+blocked and the camera remains stationary.
 
 The six movement screenshot regressions also match all 286,720 displayed
 pixels each for forward, backward, both turns and both strafes. The viewport

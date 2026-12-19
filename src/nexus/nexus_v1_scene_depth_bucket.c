@@ -11,6 +11,23 @@ static int64_t signed_word(uint32_t x)
 {
     return (x & UINT32_C(0x80000000)) ? (int64_t)x - INT64_C(0x100000000) : x;
 }
+int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
+    int32_t base, int32_t *shift)
+{
+    uint32_t span;
+    int32_t count = 0, value;
+    if (!shift || minimum > maximum || base < 0 || base > 31) return 0;
+    /* SH-2 060899c6..060899f0 shifts the wrapped difference until
+     * its sign bit is set, then clamps the resulting shift at zero. */
+    span = ((uint32_t)maximum - (uint32_t)minimum) << 1;
+    while (!(span & UINT32_C(0x80000000)) && count < 32) {
+        span <<= 1;
+        ++count;
+    }
+    value = base + 17 - count;
+    *shift = value < 0 ? 0 : value;
+    return 1;
+}
 int nexus_v1_scene_depth_select(const int32_t depths[4], uint16_t face_flags,
     uint32_t mode, int32_t *output)
 {

@@ -1157,6 +1157,6 @@ stat change and its corresponding VRAM writes before enabling partial bars.
 
 The paired pitch-release regression matches all six camera states and four
 screenshots exactly. The native renderer now carries the preceding grid
-depth into the next frame's bucket calculation. The selected ground and
-ceiling face depths also match the first and longer turn captures. The capture
+depth into the next frame's bucket calculation. The selected scene face
+bounds also determine the next shift. The capture
 and regression are described in `docs/nexus/nexus_input.md`.

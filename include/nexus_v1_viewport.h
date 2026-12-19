@@ -294,6 +294,8 @@ int nexus_viewport_source_scene_ready(const Nexus_Viewport *vp);
  * recenters the view. Returns 1 on change, 0 when stationary, -1 if unbound
  * or invalid. The next scene render consumes the updated pitch. */
 int nexus_viewport_step_gameplay_view(Nexus_Viewport *vp, int selector);
+/* Advance the depth state once at a video edge, even if the camera is fixed. */
+int nexus_viewport_advance_scene_depth(Nexus_Viewport *vp);
 const char *nexus_viewport_gameplay_scene_status_name(Nexus_V1_ViewportSceneStatus status);
 
 /* Render one frame */

@@ -1,6 +1,7 @@
 #include "nexus_v1_game_scene.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_flat_grid_geometry.h"
+#include "nexus_v1_scene_depth_bucket.h"
 
 int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
     int dgn_level, const uint8_t *dgn, size_t size, uint32_t radius,
@@ -143,9 +144,11 @@ int nexus_v1_game_scene_render_hud_depth(Nexus_V1_Vdp2SceneFrame *frame,
     scene.nodes = transforms;
     scene.node_count = count;
     scene.window = &next_window;
-    if (history && history->valid && history->level == scene.level)
-        scene.near_depth = same_depth_pose(history, &next_camera, &next_window, scene.level)
-            ? history->current : history->next;
+    if (history && history->valid && history->level == scene.level) {
+        int same = same_depth_pose(history, &next_camera, &next_window, scene.level);
+        scene.near_depth = same ? history->current : history->next;
+        scene.depth_shift = same ? history->current_shift : history->next_shift;
+    }
     if (!nexus_v1_gameplay_scene_render_hud(frame, &scene, workspace, hud, receipt, hud_receipt)) return 0;
     if (history) {
         history->camera = next_camera;
@@ -153,7 +156,12 @@ int nexus_v1_game_scene_render_hud_depth(Nexus_V1_Vdp2SceneFrame *frame,
         history->level = scene.level;
         history->current = scene.near_depth;
         history->next = receipt->grid_near_depth;
+        history->current_shift = scene.depth_shift;
+        history->next_shift = scene.depth_shift;
         history->valid = receipt->grid_near_valid;
+        if (history->valid && !nexus_v1_scene_depth_shift(receipt->grid_near_depth,
+                receipt->grid_far_depth, scene.depth_shift_base, &history->next_shift))
+            history->valid = 0;
     }
     *camera = next_camera;
     *window = next_window;

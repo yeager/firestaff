@@ -7,6 +7,8 @@
 /* Select the signed camera depth before conversion to a bucket. */
 int nexus_v1_scene_depth_select(const int32_t depths[4], uint16_t face_flags,
     uint32_t mode, int32_t *selected);
+int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
+    int32_t base, int32_t *shift);
 /* SH-2 0608f16c..0608f35e. The four signed camera depths are
  * 16.16 words. visibility is the 0608ef92 packed flag. mode is the
  * explicit batch override at state+40, face_flags is source face+8.

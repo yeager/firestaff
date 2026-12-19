@@ -57,6 +57,7 @@ typedef struct {
     Nexus_V1_SceneWindow window;
     const Nexus_V1_Level *level;
     int32_t current, next;
+    int32_t current_shift, next_shift;
     int valid;
 } Nexus_V1_SceneDepthHistory;
 

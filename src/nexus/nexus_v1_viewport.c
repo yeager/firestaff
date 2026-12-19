@@ -8,31 +8,38 @@
 #include <string.h>
 #include <stdio.h>
 
+int nexus_viewport_advance_scene_depth(Nexus_Viewport *vp)
+{
+    if (!vp || !vp->depth_history.valid ||
+        (vp->depth_history.current == vp->depth_history.next &&
+         vp->depth_history.current_shift == vp->depth_history.next_shift)) return 0;
+    vp->depth_history.current = vp->depth_history.next;
+    vp->depth_history.current_shift = vp->depth_history.next_shift;
+    return 1;
+}
+
 int nexus_viewport_step_gameplay_view(Nexus_Viewport *vp, int selector)
 {
     Nexus_V1_ViewportSceneBinding *binding;
     uint16_t pitch;
     int32_t before, after, step;
-    int result, depth_changed;
+    int result;
     if (!vp || !(binding = vp->source_scene)) return -1;
     /* A video edge advances the bucket origin even when the camera stops.
      * Rendering the same edge again must retain the origin already selected. */
-    depth_changed = vp->depth_history.valid &&
-        vp->depth_history.current != vp->depth_history.next;
     pitch = binding->tilt[0];
     before = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
     result = nexus_v1_saturn_view_step(&pitch, selector);
     if (result < 0) return result;
     if (result == 0) {
-        if (depth_changed) vp->depth_history.current = vp->depth_history.next;
-        return depth_changed;
+        return nexus_viewport_advance_scene_depth(vp);
     }
     after = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
     /* The retail camera adds the signed pitch word times eight to Y.
      * The binding already owns the initial vertical step. */
     step = (int32_t)binding->vertical_step + after - before;
     if (step < INT16_MIN || step > INT16_MAX) return -1;
-    if (depth_changed) vp->depth_history.current = vp->depth_history.next;
+    nexus_viewport_advance_scene_depth(vp);
     binding->tilt[0] = pitch;
     binding->vertical_step = (int16_t)step;
     return 1;

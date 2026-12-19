@@ -22,7 +22,7 @@ typedef struct {
     const Nexus_V1_SceneBankCandidateState *candidates;
     int backfaces_enabled;
     uint32_t depth_mode;
-    int32_t near_depth, depth_shift;
+    int32_t near_depth, depth_shift, depth_shift_base;
     const Nexus_V1_SceneVdp1Bank *bank;
     const Nexus_V1_SceneVdp1PacketState *packet;
     const Nexus_V1_SceneShadeState *shading;
@@ -117,8 +117,9 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
 
 typedef struct {
     size_t nodes, queued;
-    /* Minimum selected depth of submitted ground and ceiling faces. */
+    /* Selected depth bounds of submitted scene faces. */
     int32_t grid_near_depth;
+    int32_t grid_far_depth;
     int grid_near_valid;
     Nexus_V1_SceneVdp1BatchReceipt draws;
     Nexus_V1_Vdp2SceneGameplayReceipt composition;

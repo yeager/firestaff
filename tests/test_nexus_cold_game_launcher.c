@@ -166,7 +166,10 @@ static int write_raster_row(Nexus_V1_Engine *engine)
                         face->camera_depths[0], face->camera_depths[1],
                         face->camera_depths[2], face->camera_depths[3],
                         ((unsigned)face->face.flags << 8) | face->face.raw_byte_9,
-                        scene->depth_mode, scene->near_depth, scene->depth_shift,
+                        scene->depth_mode, engine->viewport->depth_history.valid
+                            ? engine->viewport->depth_history.current : scene->near_depth,
+                        engine->viewport->depth_history.valid
+                            ? engine->viewport->depth_history.current_shift : scene->depth_shift,
                         queue->bucket_count, scene->descending_buckets);
                 index = queue->links[index];
             }
@@ -259,6 +262,7 @@ int main(void)
                         view_release && step >= 20 ? 0 : view) < 0) goto done;
             } else if ((!fast_turn || step <= 2) &&
                        nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
+            if (!view) nexus_viewport_advance_scene_depth(engine->viewport);
             nexus_v1_tick(engine);
             if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
             if (view) {
@@ -284,6 +288,18 @@ int main(void)
             FILE *file;
             if (!history->valid || !(file = fopen(path, "w"))) goto done;
             fprintf(file, "%d,%d\n", history->current, history->next);
+            if (fclose(file)) goto done;
+        }
+    }
+    {
+        const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_SHIFT_OUT");
+        if (path && *path) {
+            const Nexus_V1_SceneDepthHistory *history = &engine->viewport->depth_history;
+            FILE *file = fopen(path, "w");
+            if (!file) goto done;
+            fprintf(file, "%d,%d,%d,%d\n", history->current_shift, history->next_shift,
+                engine->viewport->source_scene->scene_receipt.grid_near_depth,
+                engine->viewport->source_scene->scene_receipt.grid_far_depth);
             if (fclose(file)) goto done;
         }
     }

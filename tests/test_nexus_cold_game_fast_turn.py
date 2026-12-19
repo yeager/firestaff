@@ -33,6 +33,7 @@ def main():
         return 77
     with tempfile.TemporaryDirectory(prefix="nexus-fast-turn-") as temp:
         pose_path, pixels = Path(temp) / "pose.json", Path(temp) / "frame.rgb"
+        shift_path = Path(temp) / "shift.csv"
         for side, (ram_hash, image_hash, tap_hash) in CAPTURES.items():
             base = Path(root) / f"ymir-cold-fast-{side}-20261219"
             tap = Path(root) / f"ymir-cold-fast-{side}-tap-20261219"
@@ -47,6 +48,7 @@ def main():
             env.update(FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR=env["FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR"],
                        FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND=f"fast-{side}",
                        FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT=str(pose_path),
+                       FIRESTAFF_NEXUS_COLD_LAUNCH_SHIFT_OUT=str(shift_path),
                        FIRESTAFF_NEXUS_COLD_LAUNCH_MOVED_RGB_OUT=str(pixels))
             for steps, path, compare_pixels in ((27, ram_path, False), (25, ram_path, True),
                                                 (40, tap_path, False)):
@@ -63,6 +65,11 @@ def main():
                             return 1
                 else:
                     ram = path.read_bytes()
+                    shift, _, _, far_depth = map(int, shift_path.read_text().strip().split(","))
+                    if (shift != struct.unpack_from(">i", ram, 0x96884)[0] or
+                            far_depth != struct.unpack_from(">i", ram, 0x970c4)[0]):
+                        print(f"FAIL: fast {side} depth bounds at {steps} steps")
+                        return 1
                     camera = ram[0x9707c:0x970a0]
                     pose = json.loads(pose_path.read_text())
                     if (pose["placement"] != ram[0x746e8:0x746f8].hex() or
