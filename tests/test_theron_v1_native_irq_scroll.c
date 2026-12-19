@@ -1789,6 +1789,30 @@ static void check_foreground_record_chain(FILE *f,bool jp)
     ram[0x100u|0xe4u]^=1;
     memcpy(ram+0x1e1,stack,sizeof stack);
     cpu=(TheronV1ColdCpu){.pc=jp?0x5025:0x501e,.sp=0xe0,.p=0};
+    /* Geometry enters from the glyph row with the saved mapper and
+     * registers between the return frames. */
+    const uint8_t geometry[]={jp?0x04:0x8e,jp?0x53:0x52,jp?0x7c:0x3e,0x52,0x70,0x40,
+        jp?0x03:0xd1,jp?0x51:0x50,0x85,0x0c,0x7a,0x91,
+        jp?0x5c:0x52,0x50,jp?0x71:0xf7,jp?0x59:0x58,
+        jp?0x49:0xcf,jp?0x59:0x58,0x79,0xec,
+        jp?0x5a:0xe0,jp?0x57:0x56,0x79,0x3a,0x70,0x46,
+        0xbc,0x42,0x9c,0x42,0x60,0x4d,0x1d,0x40};
+    for (unsigned k=0;k<sizeof geometry;k++)
+        ram[0x100u|(uint8_t)(0xd0u+k)]=geometry[k];
+    cpu=(TheronV1ColdCpu){.pc=jp?0x5318:0x52a2,.sp=0xcf,.p=0};
+    cd[base+0xfd7]=0x27;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp?0x531b:0x52a5) && cpu.a==0x27 && cycles==5);
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(ram[6]==0x27 && cycles==4);
+    /* The mapped caller is verified even when the immediate frame matches. */
+    ram[0x100u|0xe8u]^=1;
+    cpu=(TheronV1ColdCpu){.pc=jp?0x5318:0x52a2,.sp=0xcf,.p=0};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)!=THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==(jp?0x5318:0x52a2) && cpu.sp==0xcf);
+    ram[0x100u|0xe8u]^=1;
+    memcpy(ram+0x1e1,stack,sizeof stack);
+    cpu=(TheronV1ColdCpu){.pc=jp?0x5025:0x501e,.sp=0xe0,.p=0};
     /* A crossed stage return must fail before changing CPU or memory. */
     cpu.pc=jp?0x5025:0x501e;
     ram[0x1e1+10]^=1;

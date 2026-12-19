@@ -5799,12 +5799,10 @@ static TheronV1LoadedEntryResult loaded_item_geometry(TheronV1SceneColdMappedBus
         CHECK(loaded_item_region(b,&v) && v==(jp ? 0x57 : 0x27));
     } else if (regional && jp && dir_frame(b,cpu->sp,0,0x5304)) {
         CHECK(dir_frame(b,cpu->sp,2,0x527c) && dir_frame(b,cpu->sp,6,0x5103) &&
-            dir_frame(b,cpu->sp,12,0x505c) && dir_frame(b,cpu->sp,14,0x58d4) &&
-            dir_frame(b,cpu->sp,18,0x575a) && loaded_loop_outer(b,cpu->sp,22,0x5729));
+            dir_frame(b,cpu->sp,12,0x505c) && loaded_loop_record_parent(b,cpu->sp,14,true));
     } else if (regional && !jp && dir_frame(b,cpu->sp,0,0x528e)) {
         CHECK(dir_frame(b,cpu->sp,2,0x523e) && dir_frame(b,cpu->sp,6,0x50d1) &&
-            dir_frame(b,cpu->sp,12,0x5052) && dir_frame(b,cpu->sp,14,0x585a) &&
-            dir_frame(b,cpu->sp,18,0x56e0) && loaded_loop_outer(b,cpu->sp,22,0x56af));
+            dir_frame(b,cpu->sp,12,0x5052) && loaded_loop_record_parent(b,cpu->sp,14,false));
     } else if (regional) {
         CHECK(dir_frame(b,cpu->sp,0,jp ? 0x56a8 : 0x562e) &&
             dir_frame(b,cpu->sp,5,jp ? 0x5598 : 0x551e) &&
@@ -18186,7 +18184,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (b && (mapped_region_known && (geometry_region=mapped_region_value)) &&
         ((geometry_region==0x57 && cpu->pc>=0x5318 && cpu->pc<=0x533d) ||
          (geometry_region==0x27 && cpu->pc>=0x52a2 && cpu->pc<=0x52c7)) &&
-        (dir_frame(b,cpu->sp,0,0x56a8) || dir_frame(b,cpu->sp,0,0x562e)))
+        (dir_frame(b,cpu->sp,0,0x56a8) || dir_frame(b,cpu->sp,0,0x562e) ||
+         dir_frame(b,cpu->sp,0,0x5304) || dir_frame(b,cpu->sp,0,0x528e)))
         return loaded_item_geometry(b,cpu,cycles);
 
     if ((cpu->pc==0x56a6 || cpu->pc==0x562c) && b &&
