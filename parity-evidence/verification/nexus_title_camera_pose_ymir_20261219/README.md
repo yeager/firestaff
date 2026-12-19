@@ -60,9 +60,12 @@ instruction verifier accepts the retail DM and a pinned work-RAM capture.
 python3 -B scripts/verify_nexus_title_angle_sh2.py <DM.BIN> <wram-hi.bin>
 ```
 
-The mode-zero production helper reads the literal from authenticated DM data.
-Its caller must establish mode zero and ensure no intervening writer replaces
-the value. The real-data test uses `FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and
+The initial-mode helper reproduces the first call's branch at `0601100E`
+through `06011074`. It accepts the live long at `0604BE2C`, selecting
+mode 3 for state 2 and mode 0 otherwise. Subsequent loop iterations use
+another path. The mode-zero helper reads the literal from authenticated DM
+data. Its caller must establish the live state and ensure no intervening
+writer replaces the value. The real-data test uses `FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and
 `FIRESTAFF_NEXUS_TITLE_FIRST_FRAME_WORK_RAM`. The latter points to the
 separate first-frame capture with SHA-256
 `16456fb8c017a6005dfd46eb7604983ddc08f9cf9d08218a5c761e8e09d7ae38`.
