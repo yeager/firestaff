@@ -40,8 +40,8 @@ int main(void)
           "missing font does not alter source state");
     reject = 0;
     check(csb_f31j_message_render(&a, pixels, 224, glyph, NULL, 81) &&
-          pixels[28*224] == 0 && !memcmp(&saved, &a, sizeof(a)),
-          "presentation hides expired rows without mutating runtime");
+          pixels[28*224] == 4 && !memcmp(&saved, &a, sizeof(a)),
+          "presentation preserves source pixels until F0044");
     render(&a);
     check(pixels[28*224] == 4 && pixels[17*224+15] == 7,
           "font availability can change after printing");
@@ -50,6 +50,16 @@ int main(void)
     csb_f31j_message_expire(&a, 81); render(&a);
     check(pixels[17*224+15] == 0 && a.column == 22 && a.row == 1,
           "expiry clears without moving cursor");
+    csb_f31j_message_init(&a);
+    check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 0), "initial row");
+    csb_f31j_message_move(&a, 0, 0);
+    check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 5, 80),
+          "print without implicit F0044");
+    render(&a);
+    check(pixels[28*224] == 4 && pixels[11*224] == 5,
+          "F0047 preserves expired bitmap until game-loop clear");
+    csb_f31j_message_expire(&a, 80); render(&a);
+    check(pixels[28*224] == 0 && pixels[11*224] == 5, "explicit F0044");
     csb_f31j_message_init(&a);
     check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 0) &&
           csb_f31j_message_print(&a, sa, sizeof(sa), 5, 1), "scroll ASCII");

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve CSB F31J message pixels until the explicit game-loop expiry step.
+
 - Preserve the CSB message expiration sentinel at time wraparound.
 - Reject unknown DM2 HUD source addresses and check the DOS HUD command family against original media.
 

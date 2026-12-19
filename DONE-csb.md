@@ -4646,3 +4646,6 @@ an original A33 Graphics.DAT with FIRESTAFF_CSB_AMIGA_GRAPHICS.
 
 The message model preserves the inactive -1 expiration sentinel at game-time
 wraparound. A focused test checks that the row remains visible.
+
+F31J printing and presentation now preserve the bitmap until the game loop
+explicitly invokes F0044. The focused test covers the intervening frame.

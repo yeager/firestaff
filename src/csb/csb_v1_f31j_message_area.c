@@ -157,7 +157,8 @@ int csb_f31j_message_print(CSB_F31JMessageArea *a, const uint8_t *text,
     while (len < size && text[len]) ++len;
     if (len == size || !len) return 0;
     next = *a;
-    csb_f31j_message_expire(&next, now);
+    /* F0047 prints into the current bitmap. GAMELOOP.C calls F0044
+     * separately; printing must not clear rows before that call. */
     while (at < len) {
         uint8_t part[512];
         size_t used, old = at;
@@ -188,15 +189,13 @@ int csb_f31j_message_render(const CSB_F31JMessageArea *a, uint8_t *pixels,
     struct CacheEntry { uint32_t key; uint8_t bits[32]; int valid, available; };
     struct CacheEntry cache[128] = {{0}};
     int complete = 1;
+    (void)now; /* The source bitmap changes only when F0044 runs. */
     if (!a || !pixels || !glyph || stride < 224 ||
         stride > (size_t)-1 / 33) return 0;
     for (int y = 0; y < 33; ++y) for (int x = 0; x < 224; ++x) {
         uint32_t token = a->screen[y * 224 + x];
         uint8_t value = 0;
-        if (token & 0x80000000u &&
-            !((y % 17) < 16 && a->expiry_valid[y / 17] &&
-              a->expires[y / 17] != UINT32_MAX &&
-              a->expires[y / 17] <= now)) {
+        if (token & 0x80000000u) {
             uint32_t key = (token >> 8) & 0x1ffffu;
             struct CacheEntry *entry = &cache[(key ^ (key >> 7)) & 127u];
             int row = (int)((token >> 4) & 15u), col = (int)(token & 15u);
