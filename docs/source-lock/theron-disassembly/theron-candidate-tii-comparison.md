@@ -49,3 +49,20 @@ The native diagnostic uses the frontend test's completed-frame counter and
 prints only in the private instrumented build. Mouse motion and click mapping
 require separate SDL event and port traces. The parser unit tests use
 synthetic rows solely to test parsing and rejection.
+
+## Reference capture on 2026-12-19
+
+The private PCE Fast 1.32.1 capture used the verified dungeon state with
+SHA-256 `d9f596eaeee63a88ec2b955b296b8358a08c9b96d310119c5fe48114415c3791`.
+This is the December 17 state, distinct from the historical F5 capture.
+The normalized JP Track 02 SHA-256 is
+`9af44aa835cc34c06904a7fa09aa21e38df2d92e2577fa112e66b6f1daeab4d5`.
+The script held II at frame 61 and UP at frame 62 for 120 frames.
+The physical poll and ordered transfer occurred at frame 67, with bytes
+`03,03`. The reference parser returned one qualifying pair.
+
+The input and movement trace SHA-256 values are
+`9a7c2a3f580b9f5d1ad19021b09809df85db9607fda0d17a779f49433b5178fa` and
+`e00f2531424f3f274ec29f47084f68ac3fbf9263bf15dafa8c22fdca1fb6bef1`.
+The raw state and traces remain private. A corresponding native state
+and transfer comparison remain unverified.
