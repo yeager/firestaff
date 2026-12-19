@@ -12,6 +12,10 @@ HASHES = {
     "sh2-memory-write-trace-bundle.txt": "12a5ec50849556562a8426cb58b2127270f05a687ab3f6531531d44ea2379f3d",
 }
 DM_HASH = "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124"
+REGISTER_HASHES = {
+    "cost": "607017606dc37e4c702e1376023ad93da0b9a5849a31ffb17c9ad3627cf76764",
+    "mana": "b8536a255d5c9d9d3b116b0a5f48a2e978034cb3904fd191a5f7492ff7cc9aed",
+}
 
 
 def checked(path, expected):
@@ -50,6 +54,8 @@ def verify(dm_path, root):
     after = data["wram-hi.bin"]
     for slot in range(4):
         base = 0x7fba0 + slot * 0x13c
+        if int.from_bytes(before[base + 0x114:base + 0x116], "big") != 0xffff:
+            raise ValueError(f"Unexpected source modifier in slot {slot}")
         replay = bytearray(before[base:base + 24])
         observed = []
         for row in rows:
@@ -72,13 +78,46 @@ def verify(dm_path, root):
             raise ValueError(f"Stat replay mismatch for slot {slot}: {observed}")
 
 
+def verify_registers(path, kind):
+    rows = list(csv.DictReader(checked(path, REGISTER_HASHES[kind]).decode().splitlines()))
+    if kind == "cost":
+        expected = [(frame, 0x607fba0 + slot * 0x13c, cost, scaled)
+                    for frame, costs in ((939, ((-1, -1),)),
+                                         (1963, ((11, 3), (-2, -2))),
+                                         (2987, ((-1, -1),)))
+                    for slot in range(4) for cost, scaled in costs]
+        observed = []
+        for row in rows:
+            if row["registers_available"] != "1" or int(row["pc"], 0) != 0x603614e:
+                raise ValueError("Invalid stamina register snapshot")
+            def signed(name):
+                value = int(row[name], 0)
+                return value if value < 0x80000000 else value - 0x100000000
+            observed.append((int(row["vdp1_frame"]), int(row["r13"], 0),
+                             signed("r5"), signed("r14")))
+        if observed != expected:
+            raise ValueError("Unexpected stamina cost registers")
+    else:
+        observed = [(int(r["vdp1_frame"]), int(r["r14"], 0), int(r["r11"], 0))
+                    for r in rows if r["registers_available"] == "1"
+                    and int(r["pc"], 0) == 0x603625c]
+        if observed != [(1963, 0x607fba0 + slot * 0x13c, 1) for slot in range(4)]:
+            raise ValueError("Unexpected mana recovery registers")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
     parser.add_argument("capture", type=Path, help="directory containing the pinned trace and RAM files")
+    parser.add_argument("--cost-registers", type=Path)
+    parser.add_argument("--mana-registers", type=Path)
     args = parser.parse_args()
     try:
         verify(args.dm, args.capture)
+        if args.cost_registers:
+            verify_registers(args.cost_registers, "cost")
+        if args.mana_registers:
+            verify_registers(args.mana_registers, "mana")
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"{error}\n")
     print("PASS: four retail champion stat write sequences and final RAM")

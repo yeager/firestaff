@@ -405,3 +405,19 @@ The before dump is from the control capture used to save slot 6. Copy
 the three trace files. Run
 `python3 scripts/verify_nexus_saturn_stat_tick_trace.py <DM.BIN> <capture-directory>`
 to verify the source bytes, receipt and replay of all four stat records.
+
+Separate read-register captures at `0x0603614e` and `0x0603625c`
+record the inputs to the stamina and mana writes. The observed stamina
+costs are -1, 11, -2 and -1 in order. The positive cost is scaled to
+3 by `FUN_060360fc`. At frame 1963 the mana recovery amount is 1.
+The source arithmetic is available in `nexus_v1_saturn_stamina_step`.
+It leaves damage dispatch and subsequent flag updates to the caller.
+The runtime scheduler still needs a bound source for its timing and
+cost inputs before this helper can drive gameplay.
+
+The register CSVs are named `cost-registers.csv` and
+`mana-registers.csv` in the copied evidence directory. They come from
+`ymir-stat-regs-full-603614e-20261219` and
+`ymir-stat-regs-full-603625c-20261219` on TRV2 respectively.
+Pass `--cost-registers <file> --mana-registers <file>` to the verifier
+to check the pinned snapshots.

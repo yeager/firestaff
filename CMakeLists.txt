@@ -761,6 +761,10 @@ set_tests_properties(nexus_v1_hud_marker_words_real PROPERTIES
     LABELS "nexus;saturn;ymir;vdp1;real-data;skip-safe"
     SKIP_RETURN_CODE 77)
 add_executable(test_nexus_v1_hud_scene_real tests/test_nexus_v1_hud_scene_real.c)
+add_executable(test_nexus_v1_saturn_stats tests/test_nexus_v1_saturn_stats.c)
+target_link_libraries(test_nexus_v1_saturn_stats PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_saturn_stats COMMAND test_nexus_v1_saturn_stats)
+set_tests_properties(nexus_v1_saturn_stats PROPERTIES LABELS "nexus;saturn;stats")
 add_executable(test_nexus_v1_hud_stat_bars_real tests/test_nexus_v1_hud_stat_bars_real.c)
 target_link_libraries(test_nexus_v1_hud_stat_bars_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_hud_stat_bars_real COMMAND test_nexus_v1_hud_stat_bars_real)
