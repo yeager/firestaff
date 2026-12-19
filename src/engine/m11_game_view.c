@@ -15037,12 +15037,19 @@ static int m11_csb_amiga_apply_runtime_palette(
     struct DungeonMapDesc_Compat map;
     CSB_V1_F0093Graphics558ReceiptPc34 graphics;
     CSB_V1_F0093ReplacementPaletteReceiptPc34 owners;
+    const CSB_V1_BootProfile *profile = state
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    const CSB_V1_F0093PaletteProfilePc34 palette_profile = profile &&
+        (profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
+        ? CSB_V1_F0093_PALETTE_PROFILE_AMIGA_A33_A35
+        : CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695;
     uint8_t rgb4[256][3];
     int color;
     if (!m11_csb_runtime_f0093_map(state, &map) ||
         !csb_v1_f0093_pc34_graphics558_receipt(&graphics) ||
-        !csb_v1_f0093_build_replacement_palette_receipt_pc34(
-            &map, &graphics, &owners)) return 0;
+        !csb_v1_f0093_build_replacement_palette_for_profile_pc34(
+            &map, &graphics, palette_profile, &owners)) return 0;
     if (!m11_dm1_amiga_apply_runtime_palette(
             framebuffer, width, height, level, non_dungeon_view)) return 0;
     for (color = 0; color < 256; ++color) {

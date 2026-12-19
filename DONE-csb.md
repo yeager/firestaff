@@ -4675,3 +4675,9 @@ The latter requires original FM Towns media.
 The shared wall-ornament renderer now selects the front bitmap for both D1
 side walls and flips the right-side view, matching ReDMCSB F0107. The
 source-table test covers all global ornament IDs and view indices.
+
+## Amiga A33/A35 replacement palette, 2026-12-19
+
+The live F0093 owner builder selects the A33/A35 G0219 table for the
+corresponding variants. Type 14 no longer overrides an earlier owner of
+color 10. PC and A31 retain their source tables. Focused profile tests pass.

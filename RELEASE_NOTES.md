@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Select the native A33/A35 CSB replacement-palette table.
+
 - Correct D1 side-wall ornament bitmap selection in the shared viewport.
 
 - Restore CSB F31 D3L/R native wall positions and strengthen viewport/entrance CI coverage.

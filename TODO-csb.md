@@ -3101,6 +3101,8 @@ before claiming cycle-exact timing.
 
 - Complete matched-state original captures for Amiga and Atari viewport/HUD
   composition and verify physical high-DPI presentation.
+- Run the F31 real-media handoff regression with original FM Towns media
+  and compare the corrected wall and caster regions against a matched capture.
 - F31J file-choice dialogs support display and cancellation. File transfers and
   savegame work remain deferred.
 
