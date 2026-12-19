@@ -35,3 +35,13 @@ unit test uses callbacks to verify state transitions without supplying game
 audio. Native CDDA playback and the retail level-to-track mapping remain
 capture-gated. The Configuration stereo setting still needs a source-backed
 channel-routing implementation.
+
+### Host transport pause state
+
+Pausing a playing host transport clears the playing flag and retains the
+paused selection. Repeated pauses do not issue another stop. A successful
+resume restores the playing flag, while a failed resume preserves the paused
+state. The host callback currently restarts playback; seek-position
+preservation and retail CDDA behavior remain unverified.
+The host fade operation also clears the paused state, so a later resume
+cannot restart a retired selection.

@@ -1026,3 +1026,7 @@ output, rejected inconsistent lines and explicit return to static state.
 forward, backward and both strafe commands at a fractional live heading
 against the source movement owner. The comparison preserves the special-square
 event boundary. The explicit retail-media test also passes across LEV01–LEV15.
+
+2026-12-19: The Nexus host CD transport now clears its playing flag when
+paused. The runtime receipt test covers repeated pause, failed and successful
+resume, and mute after resume. This does not establish retail CDDA playback.

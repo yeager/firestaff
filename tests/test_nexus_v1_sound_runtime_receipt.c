@@ -58,6 +58,31 @@ static void test_music_mute_stops_transport(void)
     transport.play_result = 0;
     CHECK(nexus_sound_cd_resume(&eng) == 0 && !eng.cd_paused && eng.cd_playing,
           "successful transport resume restores playing state");
+    CHECK(nexus_sound_cd_pause(&eng) == 0 && eng.cd_paused && !eng.cd_playing &&
+          transport.stop_calls == 2, "pause stops the active transport");
+    CHECK(nexus_sound_cd_pause(&eng) == 0 && transport.stop_calls == 2,
+          "repeated pause does not stop twice");
+    transport.play_result = -1;
+    CHECK(nexus_sound_cd_resume(&eng) == -1 && eng.cd_paused && !eng.cd_playing,
+          "resume failure after pause preserves transport state");
+    transport.play_result = 0;
+    CHECK(nexus_sound_cd_resume(&eng) == 0 && !eng.cd_paused && eng.cd_playing,
+          "resume after pause restores transport state");
+    nexus_sound_set_music(&eng, 0);
+    CHECK(!eng.cd_paused && !eng.cd_playing && transport.stop_calls == 3,
+          "mute after resume stops the transport");
+    nexus_sound_set_music(&eng, 1);
+    eng.cd_paused = 1;
+    CHECK(nexus_sound_cd_resume(&eng) == 0 && eng.cd_playing &&
+          nexus_sound_cd_pause(&eng) == 0 && eng.cd_paused,
+          "transport pauses before fade");
+    nexus_sound_music_fade(&eng, 100);
+    {
+        int calls = transport.play_calls;
+        CHECK(!eng.cd_paused && !eng.cd_playing &&
+              nexus_sound_cd_resume(&eng) == 0 && transport.play_calls == calls,
+              "fade retires the paused transport");
+    }
     nexus_sound_shutdown(&eng);
 }
 

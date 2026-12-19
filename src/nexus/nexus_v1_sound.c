@@ -1244,9 +1244,10 @@ int nexus_sound_cd_stop(Nexus_SoundEngine *eng) {
 int nexus_sound_cd_pause(Nexus_SoundEngine *eng) {
     if (!eng) return -1;
     if (eng->cd_playing) {
+        eng->cd_playing = 0;
         eng->cd_paused = 1;
         if (eng->cd_stop_callback)
-        eng->cd_stop_callback(eng->cd_callback_userdata);
+            eng->cd_stop_callback(eng->cd_callback_userdata);
     }
     return 0;
 }
@@ -1269,6 +1270,7 @@ void nexus_sound_music_fade(Nexus_SoundEngine *eng, int fade_out_ms) {
     if (eng->cd_stop_callback)
         eng->cd_stop_callback(eng->cd_callback_userdata);
     eng->cd_playing = 0;
+    eng->cd_paused = 0;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
