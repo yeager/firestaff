@@ -45,6 +45,9 @@ typedef struct {
     int line_registers_verified;
     /* Optional caller-owned scratch. One render at a time per workspace. */
     Nexus_V1_HudSceneWorkspace *workspace;
+    /* Captured slots to remove when a live party change requires rebuilding
+     * the panels. Set by bind_party when it replaces captured panels. */
+    size_t replaced_panel_count;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {

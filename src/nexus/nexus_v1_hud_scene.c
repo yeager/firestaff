@@ -43,8 +43,42 @@ int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
     const Nexus_V1_ChampionPool *pool)
 {
     if (!input || !nexus_v1_champion_party_renderable(pool)) return 0;
+    if (input->display_panels_present &&
+        (input->party_count != (size_t)pool->party_count ||
+         input->leader_slot != pool->leader_index)) {
+        input->replaced_panel_count = input->party_count;
+        input->display_panels_present = 0;
+    }
     input->party_count = (size_t)pool->party_count;
     input->leader_slot = pool->leader_index;
+    return 1;
+}
+
+/* The retail NBG2 page uses the first column as a transparent margin.
+ * Reuse its verified blank pattern for slots removed from a captured party. */
+static int clear_captured_slots(const Nexus_V1_HudSceneInput *input, uint8_t *vram)
+{
+    uint8_t blank[4];
+    uint32_t character, end;
+    size_t row, slot, col;
+    if (input->replaced_panel_count <= input->party_count) return 1;
+    if (input->replaced_panel_count > 4U || (input->name_page_base & 0x3fffU) ||
+        input->name_page_base > 0x80000U - 0x4000U) return 0;
+    memcpy(blank, vram + input->name_page_base, sizeof(blank));
+    if (blank[0] || blank[1] || (blank[2] & 0x80U)) return 0;
+    character = (((uint32_t)blank[2] << 8U) | blank[3]) * 32U;
+    if (character > 0x80000U - 64U) return 0;
+    end = input->character_base + (uint32_t)input->party_count * 48U * 64U;
+    if (end < input->character_base ||
+        (character < end && input->character_base < character + 64U)) return 0;
+    for (col = 0; col < 64U; ++col)
+        if (vram[character + col]) return 0;
+    for (row = 0; row < 6U; ++row)
+        if (memcmp(vram + input->name_page_base + row * 64U * 4U, blank, 4U)) return 0;
+    for (slot = input->party_count; slot < input->replaced_panel_count; ++slot)
+        for (row = 0; row < 6U; ++row) for (col = 0; col < 8U; ++col)
+            memcpy(vram + input->name_page_base +
+                (row * 64U + 1U + slot * 8U + col) * 4U, blank, 4U);
     return 1;
 }
 
@@ -75,7 +109,8 @@ static int prepare_hud(const Nexus_V1_HudSceneInput *input,
     memcpy(vram, input->scene->vram, 0x80000U);
     memcpy(cram, input->scene->cram, 4096U);
     if (input->display_panels_present) return 1;
-    return nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
+    return clear_captured_slots(input, vram) &&
+        nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
                input->character_base) &&
         nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000U, cram, 4096U,
             input->name_page_base, 1U, 0U);

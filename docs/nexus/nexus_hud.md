@@ -224,3 +224,19 @@ The HUD workspace also owns the VDP2 gameplay compositor scratch, including
 the three decoded background planes, priority planes and VDP1 transfer
 buffer. Static and scanline composition reuse the same storage. Each
 composition rebuilds the planes from the supplied frame state.
+
+### Captured panels and party changes
+
+When a capture already contains panels, the HUD retains the captured image
+while the bound party count and leader remain unchanged. A change rebuilds
+the panels from STABG. Removed slots are cleared using the verified transparent
+pattern in the first NBG2 column. The rebuild rejects a nontransparent margin
+or an overlapping character reservation. The original captured memory remains
+unchanged.
+
+When a gameplay session accepts a display capture, the caller must ensure its
+panels correspond to the current native party. The session records that party
+for subsequent changes. The frame-300 regression compares removal of a
+captured second panel against a separately cleared reference and checks
+rejection of a nontransparent margin. Rebuilt panels use source artwork.
+Live stat-bar drawing and complete HUD parity remain unverified.

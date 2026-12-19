@@ -144,6 +144,46 @@ int main(void)
     }
     {
         Nexus_V1_ChampionPool pool = {0};
+        Nexus_V1_HudSceneInput changed = hud, reference = hud;
+        Nexus_V1_Vdp2SceneInput clean_scene = scene;
+        uint8_t *clean = malloc(0x80000U);
+        size_t row, col;
+        if (!clean) goto done;
+        memcpy(clean, vram, 0x80000U);
+        clean_scene.vram = clean;
+        /* Remove the second captured panel with the observed blank margin. */
+        for (row = 0; row < 6; ++row) for (col = 9; col < 17; ++col)
+            memcpy(clean + 0x60000U + (row * 64U + col) * 4U, vram + 0x60000U, 4);
+        reference.scene = &clean_scene;
+        reference.party_count = 1;
+        pool.champion_count = pool.party_count = 1;
+        pool.champions[0].alive = 1;
+        changed.display_panels_present = 1;
+        if (!nexus_v1_hud_scene_bind_party(&changed, &pool) ||
+            changed.display_panels_present || changed.replaced_panel_count != 2 ||
+            !nexus_v1_hud_scene_compose(frame, &changed, &receipt) ||
+            !nexus_v1_hud_scene_compose(baseline, &reference, &receipt) ||
+            memcmp(frame, baseline, sizeof(*frame))) {
+            free(clean); goto done;
+        }
+        /* Reject a nontransparent margin rather than erasing other graphics. */
+        clean_scene.vram = vram;
+        clean[0x64000U] = 1;
+        {
+            Nexus_V1_Vdp2SceneInput invalid_scene = scene;
+            invalid_scene.vram = clean;
+            changed.scene = &invalid_scene;
+            memset(frame, 0x55, sizeof(*frame));
+            if (nexus_v1_hud_scene_compose(frame, &changed, &receipt) ||
+                frame->rgba[0] != UINT32_C(0x55555555)) {
+                free(clean); goto done;
+            }
+        }
+        free(clean);
+        if (!nexus_v1_hud_scene_compose(baseline, &hud, &receipt)) goto done;
+    }
+    {
+        Nexus_V1_ChampionPool pool = {0};
         size_t count, leader;
         pool.champion_count = 4;
         for (i = 0; i < 4; ++i) {

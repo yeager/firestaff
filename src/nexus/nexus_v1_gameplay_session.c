@@ -270,6 +270,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     Nexus_V1_GameplaySession *s;
     Nexus_V1_GameplaySceneState state;
     Nexus_V1_SceneLight default_light;
+    Nexus_V1_HudSceneInput captured_hud;
     uint8_t shadow_registers[0x120];
     uint8_t *remap;
     const uint8_t *dm;
@@ -314,6 +315,13 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
             nexus_v1_known_file_md5("DM.BIN")) ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
             state.shading.table_base, s->bank.vram_bus, s->bank.vram_size)) return 0;
+    if (display) {
+        captured_hud = s->hud;
+        captured_hud.display_panels_present = 0;
+        captured_hud.replaced_panel_count = 0;
+        if (!nexus_v1_hud_scene_bind_party(&captured_hud, &engine->champions)) return 0;
+        captured_hud.display_panels_present = 1;
+    }
     remap = malloc(state.remap_size);
     if (!remap) return 0;
     memcpy(remap, state.remap, state.remap_size);
@@ -331,7 +339,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         memmove(s->display_vram, display->vram, sizeof(s->display_vram));
         memmove(s->display_cram, display->cram, sizeof(s->display_cram));
         memmove(s->display_registers, display->registers, sizeof(s->display_registers));
-        s->hud.display_panels_present = 1;
+        s->hud = captured_hud;
     } else memcpy(s->display_registers, shadow_registers, sizeof(shadow_registers));
     free(s->remap);
     s->remap = remap;
