@@ -83,3 +83,11 @@ the coordinates at $40/$41 into X/Y before $461F and saves them at
 $B6/$B7. In this capture X/Y were `02,03`. Neither $2A/$2B nor $40/$41
 was written between the loaded state and the first $C1FC. Their earlier
 ownership and the active map identity remain unproven.
+
+A separate cold JP run without an imported state first reached $C1FC
+after frame 3000 at frame 3378. At frame 3372, $4F89/$4F93 wrote the
+pointer bytes at $2A/$2B from the indexed table at $6A91/$6A92. The
+coordinate writes at $41F6/$41FA used X=Y=0. The resulting transfer
+copied `00,00` to $2040/$2041. The source of the table contents and
+the map identity still require verification. The imported-state
+coordinates above cannot be attributed to this cold run.
