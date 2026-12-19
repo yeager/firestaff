@@ -671,3 +671,9 @@ Native movement saves at world format version 5 preserve dash and the
 remaining quarter-turn angle. Versions 1 through 4 remain readable with
 dash and the quarter-turn inactive. Pending input is discarded on resume,
 and saves with a queued quarter-turn request are rejected.
+
+## Runtime event dispatch evidence
+
+The event dispatcher verifier accepts an optional `--runtime-wram` high WRAM dump and `--expected-events` sequence. A December 19 retail capture matched the dispatch table and eight-byte prefixes for all 59 targets. Its three observed table reads correspond to events 29, 12 and 13. The dump reflects memory at capture end and does not establish execution or gameplay semantics for all targets.
+
+Run `python3 scripts/verify_nexus_saturn_event_dispatch.py DM.BIN TRACE_DIRECTORY --runtime-wram TRACE_DIRECTORY/wram-hi.bin --expected-events 29,12,13` with the matching Ymir capture. The evidence is stored separately from the source tree.

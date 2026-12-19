@@ -18,7 +18,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def verify(image_path, trace_dir, library):
+def verify(image_path, trace_dir, library, runtime_wram=None, expected_events=(18, 19, 32)):
     image = image_path.read_bytes()
     require(hashlib.sha256(image).hexdigest() == DM_SHA256, "unrecognized DM.BIN")
     data = (ctypes.c_uint8 * len(image)).from_buffer_copy(image)
@@ -26,12 +26,24 @@ def verify(image_path, trace_dir, library):
     route = lib.nexus_v1_saturn_event_route
     route.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.c_size_t,
                       ctypes.c_int32, ctypes.POINTER(ctypes.c_uint32)]
+    targets = []
     for event_id in range(2, 61):
         entry = 0x2b4 + 2 * (event_id - 2)
         expected = 0x29e + int.from_bytes(image[entry:entry + 2], "big", signed=True)
         target = ctypes.c_uint32()
         require(route(data, len(image), event_id, ctypes.byref(target)) == 1 and
                 target.value == expected, f"case {event_id} differs")
+        targets.append(expected)
+    if runtime_wram is not None:
+        memory = runtime_wram.read_bytes()
+        require(len(memory) == 0x100000, "unexpected high WRAM dump size")
+        require(memory[0x102b4:0x1032a] == image[0x2b4:0x32a],
+                "runtime dispatch table differs from retail image")
+        for target in targets:
+            require(0 <= target <= len(image) - 8 and
+                    memory[0x10000 + target:0x10008 + target] == image[target:target + 8],
+                    f"runtime target prefix differs at {target:#x}")
+        print("Verified runtime table and 59 target prefixes in the captured high WRAM")
     bundle = dict(line.split("=", 1) for line in
                   (trace_dir / "sh2-memory-read-trace-bundle.txt").read_text().splitlines()
                   if "=" in line)
@@ -60,16 +72,25 @@ def verify(image_path, trace_dir, library):
         require(route(data, len(image), event_id, ctypes.byref(target)) == 1,
                 "native route rejected observed event")
         observed.append((event_id, target.value))
-    require(observed == [(18, 0x890), (19, 0x868), (32, 0x822)],
+    require(observed == [(event, targets[event - 2]) for event in expected_events],
             "unexpected retail case sequence")
-    print("Verified 59 retail case targets and 3 observed dispatcher table reads")
+    print(f"Verified 59 retail case targets and {len(observed)} observed dispatcher table reads")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm_bin", type=Path)
     parser.add_argument("trace_directory", type=Path)
+    parser.add_argument("--runtime-wram", type=Path,
+                        help="Ymir high WRAM dump from the same capture")
+    parser.add_argument("--expected-events", default="18,19,32",
+                        help="Expected event IDs in capture order, comma-separated")
     args = parser.parse_args()
+    try:
+        expected = tuple(int(value) for value in args.expected_events.split(","))
+        require(all(2 <= event <= 60 for event in expected), "event ID outside 2–60")
+    except ValueError as error:
+        parser.error(str(error))
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory() as temp:
         library = Path(temp) / "routes.so"
@@ -77,7 +98,7 @@ def main():
         subprocess.run([os.environ.get("CC", "cc"), *flags, "-I", str(root / "include"),
                         str(root / "src/nexus/nexus_v1_saturn_event.c"),
                         "-o", str(library)], check=True)
-        verify(args.dm_bin, args.trace_directory, library)
+        verify(args.dm_bin, args.trace_directory, library, args.runtime_wram, expected)
 
 
 if __name__ == "__main__":
