@@ -1888,6 +1888,8 @@ typedef struct {
     uint8_t name_valid;
     uint8_t weight_valid;
     uint8_t stat_bar_count;
+    uint8_t champion_bones_owner_valid;
+    uint8_t champion_bones_owner;
     uint16_t source_record;
     int32_t weight_tenths;
     DM2_V1_RuntimeItemSurveyBar stat_bars[2];
