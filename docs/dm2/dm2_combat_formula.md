@@ -42,12 +42,13 @@ Even the skipped damage path still reaches the creature attack call with zero
 damage and consumes the miss stamina adjustment. The success path consumes a
 different stamina adjustment after experience is awarded.
 
-`src/dm2/dm2_v1_runtime.c` now supplies the source strength roll and both
-damage rolls in that order. `src/dm2/dm2_v1_combat_damage_pc34_compat.c`
-calculates the matching pre-fallback result. The low-damage fallback, final
-random reduction, random skill bonus, source stamina branches, and final
-creature-flag damage shift are still incomplete; receipt and helper tests do
-not establish full WIELD parity.
+`src/dm2/dm2_v1_runtime.c` supplies the source strength roll and both
+pre-damage rolls in order. The source-owned combat bridge then performs the
+low-damage fallback, final randomization and skill bonus using the session RNG.
+Its bounded `RAND16` helper truncates the LCG output to the source's 16-bit
+value before applying the modulus. Stamina adjustments and the final
+creature-flag damage shift remain incomplete; helper tests do not establish
+full WIELD parity.
 The available DOS SKSave1 runtime fixture continues to verify a genuine miss
 only. A successful original-media hit, creature HP change and XP mutation
 remain unverified.

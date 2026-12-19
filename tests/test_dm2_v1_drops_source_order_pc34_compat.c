@@ -46,7 +46,7 @@ static uint32_t replica_rand(void)
 
 static uint16_t replica_rand16(uint16_t n)
 {
-    return n == 0 ? 0 : (uint16_t)(replica_rand() % n);
+    return n == 0 ? 0 : (uint16_t)((uint16_t)replica_rand() % n);
 }
 
 /* Cavern Bat AI index (dm2_v1_creature.c g_ai_names[23]); no public

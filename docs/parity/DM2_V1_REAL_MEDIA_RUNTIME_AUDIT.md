@@ -67,9 +67,13 @@ The next source comparison also corrected the admitted-attack pre-damage
 rolls: Firestaff now draws `RAND16(strength / 2 + 1)`, subtracts AI
 `ArmorClass + 2 * map_difficulty + (RAND() & 0x1f)`, then adds the next
 `RAND() & 0x1f`. A deterministic receipt vector and the authentic DOS miss
-fixture pass with this order. The source branch for raw damage at or below 1,
-the subsequent final-damage randomization and skill bonus, and successful-hit
-runtime evidence remain open.
+fixture pass with this order. The source-owned combat bridge now applies the
+raw-damage fallback, final randomization and skill check in source order. The
+bounded random helper now applies `RAND16` to the truncated 16-bit source
+value before its modulus. Focused helper, drops and real-media miss tests pass;
+the fixture does not exercise a successful-hit branch. Source stamina changes,
+the creature-flag damage shift, and verified creature HP/XP changes remain
+open.
 
 Undestroyable targets (`Defense == 0xff`) and nonmaterial targets without
 WIELD field 15 set are rejected before the hit and dexterity RNG draws. The

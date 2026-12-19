@@ -14,9 +14,10 @@
  *      rand(32) + 2*party_power - 16)/2
  *    - Luck check: 0x4B - armor_mask, hero.use_luck
  *    - Strength: COMPUTE_PLAYER_ATTACK_OR_THROW_STRENGTH
- *    - Damage: strength * power / 32 - creature_armor - rand(32)
- *    - Bonus: skill level check, weapon poison
- *    - Skill exp: ADJUST_SKILLS by ((AI-spec w22 high byte & 0xf) * damage >> 4) + 3
+ *    - Damage: strength roll, AI armor/map difficulty reduction, second
+ *      variance roll, low-damage fallback, final randomization and skill bonus
+ *    - Weapon poison/resistance and post-poison skill-experience calculation
+ *    - Source stamina and creature-flag damage adjustment remain caller work
  *
  * 2. WOUND_PLAYER — apply damage to hero:
  *    - Guard: hero alive, valid index, wound > 0
@@ -50,6 +51,50 @@ int dm2_v1_combat_attack_hit_roll_allowed(
          (argl1 & 0x8000u) != 0u);
 }
 
+int16_t dm2_v1_combat_attack_damage_after_raw(
+    int16_t raw_damage, int16_t skill_level, DM2_V1_DropRng *rng,
+    int *damage_path_entered)
+{
+    int32_t damage;
+    uint16_t rand16;
+
+    if (damage_path_entered) *damage_path_entered = 0;
+    if (!rng) return 0;
+
+    damage = raw_damage;
+    if (raw_damage <= 1) {
+        int32_t low_damage;
+        uint16_t direction = dm2_v1_drops_randdir(rng);
+        if (direction == 0u) return 0;
+        damage = (int32_t)direction + 1;
+        low_damage = (int32_t)raw_damage +
+            (int32_t)(dm2_v1_drops_rand24(rng) & 0x0fu);
+        if (low_damage <= 0 && dm2_v1_drops_randbit(rng) == 0u)
+            goto damage_variance;
+
+        damage += (int32_t)dm2_v1_drops_randdir(rng);
+        if (dm2_v1_drops_randdir(rng) == 0u) {
+            int32_t extra = low_damage +
+                (int32_t)(dm2_v1_drops_rand24(rng) & 0x0fu);
+            if (extra > 0) damage += extra;
+        }
+    }
+
+damage_variance:
+    if (damage_path_entered) *damage_path_entered = 1;
+    damage = (uint16_t)damage >> 1;
+    rand16 = dm2_v1_drops_rand16(rng, (uint16_t)damage);
+    damage += (int32_t)rand16 + (int32_t)dm2_v1_drops_randdir(rng);
+    rand16 = dm2_v1_drops_rand16(rng, (uint16_t)damage);
+    damage += rand16;
+    damage = (uint16_t)damage >> 2;
+    damage += (int32_t)dm2_v1_drops_randdir(rng) + 1;
+    if (skill_level > (int16_t)(dm2_v1_drops_rand24(rng) & 0x3fu))
+        damage = 2 * damage + 10;
+
+    return (int16_t)(uint16_t)damage;
+}
+
 int dm2_v1_combat_attack_creature_source(
     const DM2_V1_CalcAttackDamageRequest *request,
     DM2_V1_RecordPoolSet *pool_set,
@@ -66,11 +111,25 @@ int dm2_v1_combat_attack_creature_source(
 {
     DM2_V1_CalcAttackDamageReceipt damage;
     DM2_V1_CalcAttackDamageRequest resolved;
+    DM2_V1_CalcAttackDamageRequest preliminary;
 
     if (!request || !receipt || !rng) return 0;
     resolved = *request;
+    preliminary = resolved;
+    preliminary.dbspec_word13 = 0;
     memset(&damage, 0, sizeof(damage));
-    (void)dm2_v1_calc_player_attack_damage_receipt(&resolved, &damage);
+    (void)dm2_v1_calc_player_attack_damage_receipt(&preliminary, &damage);
+    if (damage.valid && !damage.fail_closed && damage.hit) {
+        int damage_path_entered = 0;
+        resolved.attack_damage_finalized = 1;
+        resolved.finalized_attack_damage =
+            dm2_v1_combat_attack_damage_after_raw(
+                damage.raw_damage, resolved.hero_skill_level, rng,
+                &damage_path_entered);
+        (void)damage_path_entered;
+        memset(&damage, 0, sizeof(damage));
+        (void)dm2_v1_calc_player_attack_damage_receipt(&resolved, &damage);
+    }
     /* The source consumes these draws only after a positive hit, and the
      * resistance draw only when the damage roll passes and the creature is
      * not immune. Keep the RNG in this source bridge so failed/non-poisoned
@@ -183,10 +242,11 @@ int dm2_v1_calc_player_attack_damage_receipt(
             damage += (int32_t)(request->rand_damage & 0x1fu);
             receipt->raw_damage = (int16_t)(damage > 32767 ? 32767 : damage);
 
+            if (request->attack_damage_finalized)
+                damage = request->finalized_attack_damage;
+
             if (damage <= 0) {
                 receipt->final_damage = 0;
-                receipt->miss = 1;
-                receipt->hit = 0;
                 return 1;
             }
 

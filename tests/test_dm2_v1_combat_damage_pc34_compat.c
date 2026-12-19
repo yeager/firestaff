@@ -11,6 +11,72 @@
 #include "dm2_v1_combat_damage_pc34_compat.h"
 #include "dm2_v1_skproject_core.h"
 
+static uint32_t source_rand(DM2_V1_DropRng *rng)
+{
+    rng->random = rng->random * 0xbb40e62du + 11u;
+    return rng->random >> 8;
+}
+
+static uint16_t source_rand16(DM2_V1_DropRng *rng, uint16_t n)
+{
+    return n == 0 ? 0 : (uint16_t)((uint16_t)source_rand(rng) % n);
+}
+
+static int16_t source_damage_after_raw(
+    int16_t raw, int16_t skill, DM2_V1_DropRng *rng, int *entered)
+{
+    int32_t damage = raw;
+    if (entered) *entered = 0;
+    if (raw <= 1) {
+        uint16_t direction = (uint16_t)(source_rand(rng) & 3u);
+        int32_t low_damage;
+        if (direction == 0) return 0;
+        damage = direction + 1;
+        low_damage = raw + (int32_t)(source_rand(rng) & 0x0fu);
+        if (low_damage <= 0 && (source_rand(rng) & 1u) == 0u)
+            goto damage_variance;
+        damage += (int32_t)(source_rand(rng) & 3u);
+        if ((source_rand(rng) & 3u) == 0u) {
+            int32_t extra = low_damage + (int32_t)(source_rand(rng) & 0x0fu);
+            if (extra > 0) damage += extra;
+        }
+    }
+damage_variance:
+    if (entered) *entered = 1;
+    damage = (uint16_t)damage >> 1;
+    damage += source_rand16(rng, (uint16_t)damage);
+    damage += (int32_t)(source_rand(rng) & 3u);
+    damage += source_rand16(rng, (uint16_t)damage);
+    damage = (uint16_t)damage >> 2;
+    damage += (int32_t)(source_rand(rng) & 3u) + 1;
+    if (skill > (int16_t)(source_rand(rng) & 0x3fu))
+        damage = 2 * damage + 10;
+    return (int16_t)(uint16_t)damage;
+}
+
+static void test_damage_after_raw_source_order(void)
+{
+    DM2_V1_DropRng actual, expected;
+    int actual_entered, expected_entered;
+
+    dm2_v1_drops_rng_init(&actual);
+    expected = actual;
+    assert(dm2_v1_combat_attack_damage_after_raw(1, 4, &actual,
+                                                  &actual_entered) == 0);
+    assert(source_damage_after_raw(1, 4, &expected, &expected_entered) == 0);
+    assert(actual_entered == 0 && expected_entered == 0);
+    assert(actual.random == expected.random);
+
+    actual.random = expected.random = 1u;
+    assert(dm2_v1_combat_attack_damage_after_raw(-1, 63, &actual,
+                                                  &actual_entered) ==
+           source_damage_after_raw(-1, 63, &expected, &expected_entered));
+    assert(actual_entered == expected_entered);
+    assert(actual.random == expected.random);
+
+    printf("  PASS: damage_after_raw_source_order\n");
+}
+
 static void test_calc_damage_null_safety(void)
 {
     DM2_V1_CalcAttackDamageReceipt receipt;
@@ -486,6 +552,7 @@ static void test_attack_party_source_minimum_wound(void)
 int main(void)
 {
     printf("test_dm2_v1_combat_damage_pc34_compat:\n");
+    test_damage_after_raw_source_order();
     test_calc_damage_null_safety();
     test_calc_damage_dead_hero();
     test_calc_damage_no_creature();
