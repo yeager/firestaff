@@ -1836,8 +1836,26 @@ viewport session identity and suppressing all static-item materials. The
 presentation identity now accepts source-owned champion records when the
 other session fields meet the same structural bounds. An original DOS map-19
 fixture verifies a consumed material plan, item blits and opaque floor
-click pixels from the saved item chain; this run drew eight items. A unit
-regression verifies that
-unnamed original slots are accepted while out-of-range coordinates remain
-rejected. The charged water deeper in the 42-item pile is still unreachable
-through the current eight-item and 13-target budgets.
+click pixels from the saved item chain; the initial run drew eight items. A unit
+regression verifies that unnamed original slots are accepted while
+out-of-range coordinates remain rejected. At this stage the charged water
+deeper in the 42-item pile remained unreachable through the eight-item
+budget; the following entry records the larger-pile pickup route.
+
+## DM2 DOS large floor pile pickup (2026-12-19)
+
+SKProject `SKULLWIN/c_gui_vp.cpp:3816-3890,3935-4066` unions drawn item
+rectangles into click zones and walks floor records with placement wrapping
+at 16. `c_events.cpp:734-970,1404-1664` tests a zone and chooses the last
+opaque hit in its direction group. The viewport now admits up to 256 visible
+item materials and keeps opaque floor pixel owners per view slot and record
+direction, separately from the 13 source click zones. The existing pickup
+transaction still requires raw and decoded record-chain agreement.
+
+An original DOS NEW GAME fixture selects a passable pose east of map-19
+`(2,4)`, renders at least 42 item blits, clicks charged water `0x2835`
+through M11, and verifies hand ownership, removal from the original square
+chain, retention of the other water item and invalidation of the old click
+surface. This proves that test-selected pose and item, not the campaign's
+natural navigation route or every large pile and platform. The global 256
+item bound and exact source zone admission across all view cells remain open.

@@ -762,6 +762,10 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.426...v3.0.427
 
 ### Changed
 
+- `DOS large floor piles`: render and hit-test long original item chains
+  through shared directional floor click zones. A NEW GAME fixture verifies
+  pickup of charged water from a test-selected adjacent position; natural
+  campaign navigation and broader platform parity remain open.
 - `DOS saved item rendering`: accept original saved champion records with
   unnamed slots for viewport identity, allowing source item materials to
   render. An original saved-game fixture verifies item blits and floor click

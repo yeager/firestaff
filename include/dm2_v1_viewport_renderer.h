@@ -1402,7 +1402,8 @@ typedef struct {
 } DM2_ViewSquare;
 
 #define DM2_MAX_CREATURES_PER_SQ  4
-#define DM2_MAX_ITEMS_PER_SQ      8
+#define DM2_MAX_ITEMS_PER_SQ      256
+#define DM2_V1_FLOOR_CLICK_GROUP_COUNT 8
 #define DM2_MAX_CREATURE_POSSESSION_ITEMS 8
 #define DM2_MAX_PRESENTED_ITEM_MATERIALS \
     (DM2_MAX_ITEMS_PER_SQ + DM2_MAX_CREATURE_POSSESSION_ITEMS + 1)
@@ -2330,6 +2331,12 @@ typedef struct {
     uint8_t source_click_target_count;
     /* Target ordinal at each opaque item/creature pixel, zero for background. */
     uint8_t source_click_item_pixels[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    /* c_events.cpp:734-970 walks floor records within a c_rwbb zone. The
+     * later opaque item wins independently of the 13 zone entries. */
+    DM2_V1_ViewportClickTarget source_floor_click_targets[DM2_MAX_ITEMS_PER_SQ];
+    uint16_t source_floor_click_target_count;
+    uint16_t source_floor_click_pixels[DM2_V1_FLOOR_CLICK_GROUP_COUNT]
+        [DM2_VP_WIDTH * DM2_VP_HEIGHT];
     /* DM2_DISPLAY_VIEWPORT owns a 224x136 dungeon backbuffer separately
      * from the 320x200 interface surface.  The runtime uses this flag only
      * for the authenticated indoor pass before RECT_7 presentation. */
