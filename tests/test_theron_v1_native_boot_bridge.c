@@ -191,6 +191,16 @@ int main(int argc,char **argv)
      * Entry shadows remain the supplied capture values throughout. */
     uint8_t port=0;
     TheronV1SceneColdMappedBus *bus=&stage->runtime.host.bus;
+    /* $1803 changes D1 on each physical read. The stage CD wrapper and
+     * power fallback must together issue exactly one drive read. */
+    {
+        uint8_t before=drive.port3, first, second;
+        assert(theron_v1_scene_cold_bus_read(bus,0x1803,&first));
+        assert(drive.port3==(uint8_t)(before^2u));
+        assert((first&2u)==(before&2u));
+        assert(theron_v1_scene_cold_bus_read(bus,0x1803,&second));
+        assert(drive.port3==before && ((first^second)&2u));
+    }
     if (mouse_mode) {
         assert(pad->mouse_clock_context==&stage->runtime.line.master.elapsed_master);
         assert(pad->mouse.pending_x==20 && pad->mouse.pending_y==-35);

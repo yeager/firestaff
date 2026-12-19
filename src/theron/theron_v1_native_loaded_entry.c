@@ -17596,8 +17596,14 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (b && b->bound && cpu && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
-        b->mpr[4]==0x69 && cpu->pc>=0x3886u && cpu->pc<=0x38aau)
-        return reset_stage3_backup_return(b,cpu,cycles);
+        b->mpr[4]==0x69 && cpu->pc>=0x3886u && cpu->pc<=0x38aau) {
+        /* Other loaded routines reuse these logical addresses. */
+        uint8_t op,operand,branch;
+        if (theron_v1_scene_cold_bus_read(b,0x3886,&op) && op==0xc9 &&
+            theron_v1_scene_cold_bus_read(b,0x3887,&operand) && operand==0 &&
+            theron_v1_scene_cold_bus_read(b,0x3888,&branch) && branch==0xf0)
+            return reset_stage3_backup_return(b,cpu,cycles);
+    }
     if (b && b->bound && cpu && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
         b->mpr[4]==0x69 && cpu->pc>=0x3857u && cpu->pc<=0x3883u) {
         uint8_t op;

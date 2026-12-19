@@ -49,7 +49,8 @@ def replay_receipt(log):
     motion = re.compile(r"WORLD motion=(control|move) .*matched=(\d+)")
     stopped = re.compile(r"WORLD stopped frame=(\d+) result=(-?\d+) pc=([0-9a-fA-F]+) "
                          r"sp=([0-9a-fA-F]+) p=([0-9a-fA-F]+) "
-                         r"mpr3=([0-9a-fA-F]+) mpr6=([0-9a-fA-F]+)")
+                         r"mpr3=([0-9a-fA-F]+) mpr6=([0-9a-fA-F]+)"
+                         r"(?: vector=([0-9a-fA-F]+))?")
     trace = re.compile(r"WORLD loaded trace \d+ pc=([0-9a-fA-F]+)")
     receipt = {}
     recent = []
@@ -72,6 +73,8 @@ def replay_receipt(log):
                                    "pc": match[3].upper(), "sp": match[4].upper(),
                                    "p": match[5].upper(), "mpr3": match[6].upper(),
                                    "mpr6": match[7].upper()}
+                if match[8]:
+                    receipt["stop"]["vector"] = match[8].upper()
             match = trace.search(line)
             if match:
                 recent.append(match[1].upper())

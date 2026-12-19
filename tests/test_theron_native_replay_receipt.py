@@ -37,6 +37,14 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(receipt["recent_pcs"], [f"{0x4000+i:04X}" for i in range(2, 10)])
         self.assertFalse(replay.valid_receipt(receipt, "control"))
 
+    def test_stop_preserves_interrupt_vector(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD stopped frame=3177 result=3 pc=e96c sp=f9 p=c0 "
+                           "mpr3=81 mpr6=6b vector=fff6 stack=ca,f3\n", encoding="utf-8")
+            receipt = replay.replay_receipt(log)
+        self.assertEqual(receipt["stop"]["vector"], "FFF6")
+
     def receipt(self, mode):
         return {
             "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1},

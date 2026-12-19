@@ -38,8 +38,16 @@ static bool read_io(void *context,uint32_t a,uint8_t *v)
     if (a==0x1ff000u) return theron_v1_scene_physical_pad_read(&o->pad,a,v);
     if (a==0x1ff803u) {
         uint8_t other,cd;
-        if (!o->raw.read_other(o->raw.other_context,a,&other) ||
-            !theron_v1_cd_drive_read(o->io_line->cd,a,&cd)) return false;
+        if (!o->raw.read_other(o->raw.other_context,a,&other)) return false;
+        /* Once handed off, the stage runtime owns the CD register read.
+         * Its fallback supplies only independently owned ADPCM status.
+         * Reading the drive here as well would toggle $1803 D1 twice. */
+        if (o->handed_off) {
+            *v=(uint8_t)((other&~0x0cu)|(o->adpcm_bus.half ? 4u : 0u)|
+                (o->adpcm_bus.end ? 8u : 0u));
+            return true;
+        }
+        if (!theron_v1_cd_drive_read(o->io_line->cd,a,&cd)) return false;
         *v=(uint8_t)((other&~0x6eu)|(cd&0x62u)|
             (o->adpcm_bus.half ? 4u : 0u)|(o->adpcm_bus.end ? 8u : 0u));
         return true;

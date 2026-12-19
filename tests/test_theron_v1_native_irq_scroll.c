@@ -542,7 +542,7 @@ static void check_stage_tails(FILE *f,bool jp)
     assert(!fseek(f,(long)((jp ? 224u : 225u)+0x3e4u)*2352+137,SEEK_SET));
     assert(fread(ram+0x1879,1,86,f)==86);
     bool pointer=false, pointer_return=false, helper=false, helper_return=false;
-    bool helper_sub=false, final_rts=false;
+    bool helper_sub=false, final_rts=false, routed_3887=false;
     for (unsigned j=0;j<1000 && cpu.pc!=0x4a19;j++) {
         if (cpu.pc==0x4f31) pointer=true;
         if (cpu.pc==0x4f0b) pointer_return=true;
@@ -599,6 +599,19 @@ static void check_stage_tails(FILE *f,bool jp)
                 assert(!ok && !memcmp(&copy,&cpu,sizeof cpu));
             }
         }
+        /* $3887 is LDA $37CD in the $3879 helper, while the
+         * reset caller has CMP #$00 at $3886. The public dispatcher
+         * must select the helper even with the same mapped pages. */
+        if (cpu.pc==0x3887) {
+            TheronV1ColdCpu expected=cpu;
+            unsigned expected_cycles;
+            assert(theron_v1_native_stage_3879_step(&bus,&expected,&expected_cycles));
+            assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==
+                THERON_LOADED_ENTRY_STEP);
+            assert(!memcmp(&cpu,&expected,sizeof cpu) && cycles==expected_cycles);
+            routed_3887=true;
+            continue;
+        }
         bool ok=theron_v1_native_stage_3879_owns(cpu.pc) ?
             theron_v1_native_stage_3879_step(&bus,&cpu,&cycles) :
             theron_v1_native_stage_49d3_owns(cpu.pc) ?
@@ -607,7 +620,7 @@ static void check_stage_tails(FILE *f,bool jp)
         assert(ok && cycles);
     }
     assert(pointer && pointer_return && helper && helper_sub &&
-        helper_return && final_rts && cpu.pc==0x4a19 && cpu.sp==0xe0);
+        helper_return && final_rts && routed_3887 && cpu.pc==0x4a19 && cpu.sp==0xe0);
     free(cd);
 }
 /* The stage initializer enters the same scan through a different caller.
