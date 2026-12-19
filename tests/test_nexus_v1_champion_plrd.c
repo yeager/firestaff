@@ -172,6 +172,25 @@ int main(void) {
         pool.champions[0].portrait_index != -1) return 1;
     if (nexus_v1_champion_recruit(&pool, 0) != 0 ||
         nexus_v1_champion_recruit(&pool, 1) != 1) return 1;
+    {
+        Nexus_V1_ChampionPool selected = pool;
+        Nexus_V1_ChampionPool invalid = pool;
+        int row;
+        if (!nexus_v1_champion_activate_new_game_party(&selected)) return 1;
+        for (row = 0; row < selected.champion_count; ++row) {
+            int expected = row < 2 && pool.champions[row].health != 0;
+            if (selected.champions[row].alive != expected ||
+                selected.champions[row].health != pool.champions[row].health)
+                return 1;
+        }
+        invalid.party[1] = invalid.party[0];
+        if (nexus_v1_champion_activate_new_game_party(&invalid) ||
+            invalid.champions[0].alive != 0) return 1;
+        invalid = pool;
+        invalid.champions[1].max_health++;
+        if (nexus_v1_champion_activate_new_game_party(&invalid) ||
+            invalid.champions[0].alive != 0) return 1;
+    }
     if (pool.leader_index != 0 ||
         !nexus_v1_champion_party_renderable(&pool) ||
         nexus_v1_champion_unrecruit_last(&pool) != 1 ||

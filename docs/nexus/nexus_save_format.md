@@ -154,6 +154,12 @@ exposes these fields as `champion_health_current` and `champion_max_health`.
 Every present champion in all four authentic saves has `47/47`; the
 leader-index-3 Ymir trace captures those values loading at frame 12931 but has
 no later writes to the pair. Health updates after Continue remain untraced.
+
+At the host New Game handoff, selected PLRD rows receive a liveness projection
+from their initialized current health. The retail leader selector skips records
+whose first longword is zero. The host validates the complete selection before
+updating its `alive` field and leaves unselected rows unchanged. This field is
+not read from PLRD and is not used to infer missing save state.
 A second pair at source `+0x40/+0x42` projects to runtime `+0x10/+0x14`.
 `FUN_0603b014` initializes these cells from the PLRD mana value at `+0x0a`,
 identifying the pair as current and maximum mana. `FUN_060361a8` increments

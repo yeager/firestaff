@@ -406,6 +406,14 @@ static int nexus_v1_launcher_start_retail_new_game_internal(
         nexus_v1_launcher_clear_failed_level_state(&s_engine);
         return 0;
     }
+    /* Selection only owns roster indices. At New Game handoff, project the
+     * selected PLRD health into the host runtime liveness used by consumers.
+     * Direct source-capture callers may have no selected host party. */
+    if (s_engine.champions.party_count > 0 &&
+        !nexus_v1_champion_activate_new_game_party(&s_engine.champions)) {
+        nexus_v1_launcher_clear_failed_level_state(&s_engine);
+        return 0;
+    }
     nexus_mechanics_init(s_engine.mechanics, receipt.party_x, receipt.party_y,
                          receipt.party_dir);
     s_engine.mechanics->map_index = receipt.level;
