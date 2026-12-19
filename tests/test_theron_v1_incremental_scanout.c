@@ -256,12 +256,12 @@ static bool projection_callback(void *ctx,TheronV1HostScanEvent event,unsigned l
     (void)ctx; (void)event; (void)line; (void)flags;
     return true;
 }
-static void projection(void)
+static void projection(uint16_t hsr,uint16_t hdr,unsigned phase,int expected_x)
 {
     static uint32_t pixels[320u*200u];
     viewport_init(&vp); init();
-    /* Geometry from the authenticated US frame 2951 receipt. */
-    vdc.ports.registers[0x0a]=0x0503; vdc.ports.registers[0x0b]=0x0327;
+    /* Startup geometry and the authenticated US frame 2951 geometry. */
+    vdc.ports.registers[0x0a]=hsr; vdc.ports.registers[0x0b]=hdr;
     vdc.ports.registers[0x0c]=0x2302; vdc.ports.registers[0x0d]=0x00c7;
     vdc.ports.registers[0x0e]=0x00e2; vdc.ports.registers[5]=0x80;
     control=5; vce.colors[0]=7; vce.colors[0x100]=0x38;
@@ -274,7 +274,7 @@ static void projection(void)
         .width=320,.height=200,.project_display=true};
     assert(theron_v1_incremental_scanout_begin(&scanout,&s,&line,projection_callback,NULL));
     uint64_t used=0;
-    assert(theron_v1_host_line_clock_advance(&line,238u*1365u+233u,239,&used)==
+    assert(theron_v1_host_line_clock_advance(&line,238u*1365u+phase-1u,239,&used)==
         THERON_HOST_LINE_CLOCK_ADVANCED);
     assert(line.vblank_stage==1 && line.draw_pending && scanout.draw_pending);
     assert(theron_v1_host_line_clock_advance(&line,1,1,&used)==
@@ -283,24 +283,24 @@ static void projection(void)
     assert(theron_v1_host_line_clock_advance(&line,6,1,&used)==
         THERON_HOST_LINE_CLOCK_ADVANCED);
     assert(line.vblank_stage==3 && !scanout.draw_pending);
-    assert(theron_v1_host_line_clock_advance(&line,1365u-240u+1u,1,&used)==
+    assert(theron_v1_host_line_clock_advance(&line,1365u-phase-6u+1u,1,&used)==
         THERON_HOST_LINE_CLOCK_ADVANCED);
     assert(!line.vblank_stage && scanout.draw_pending);
     assert(theron_v1_host_line_clock_advance(&line,24u*1365u-1u,25,&used)==
         THERON_HOST_LINE_CLOCK_FRAME);
     assert(theron_v1_incremental_scanout_finish(&scanout));
-    assert(vp.fb.w==341 && vp.fb.h==232 && vp.native_projection.x==10 &&
+    assert(vp.fb.w==341 && vp.fb.h==232 && vp.native_projection.x==expected_x &&
         vp.native_projection.y==19 && vp.native_projection.active_width==320);
-    unsigned border=vp.fb.data[0], active=vp.fb.data[19*341+10];
+    unsigned border=vp.fb.data[0], active=vp.fb.data[19*341+expected_x];
     assert(vp.palette.entries[vp.host_palette_source_indices[border]].rgba==tqr_bgr333_to_rgba(0x38));
     assert(vp.palette.entries[vp.host_palette_source_indices[active]].rgba==tqr_bgr333_to_rgba(7));
-    assert(vp.fb.data[18*341+10]==border && vp.fb.data[19*341+9]==border &&
-        vp.fb.data[219*341+10]==border && vp.fb.data[19*341+330]==border);
+    assert(vp.fb.data[18*341+expected_x]==border && vp.fb.data[19*341+expected_x-1]==border &&
+        vp.fb.data[219*341+expected_x]==border && vp.fb.data[19*341+expected_x+320]==border);
     int x,y;
-    assert(!theron_v1_host_pointer_unproject(0,0,341,232,10,19,320,200,&x,&y));
-    assert(theron_v1_host_pointer_unproject(160,100,341,232,10,19,320,200,&x,&y));
-    assert(x==160 && y==97);
-    assert(!theron_v1_host_pointer_unproject(319,199,341,232,10,19,320,200,&x,&y));
+    assert(!theron_v1_host_pointer_unproject(0,0,341,232,expected_x,19,320,200,&x,&y));
+    assert(theron_v1_host_pointer_unproject(160,100,341,232,expected_x,19,320,200,&x,&y));
+    assert(x==170-expected_x && y==97);
+    assert(!theron_v1_host_pointer_unproject(319,199,341,232,expected_x,19,320,200,&x,&y));
     free(vp.fb.data);
 }
 /* Horizontal timing tuple from the authenticated US frame 2951 receipt.
@@ -385,7 +385,11 @@ static void projection_background_latch(void)
 int main(void)
 {
     projection_background_latch(); projection_draw_phase(0,312); projection_draw_phase(1,234);
-    projection_draw_phase(2,156); projection(); success(); failure(false); failure(true); omitted_vram(); display_disabled();
+    projection_draw_phase(2,156);
+    /* Mednafen 1.32.1 CalcStartEnd uses HDS for both source geometries. */
+    projection(0x0503,0x0327,234,10);
+    projection(0x0403,0x0827,330,2);
+    success(); failure(false); failure(true); omitted_vram(); display_disabled();
     blank_unknown_vram(); grayscale_rows(); partial_vram();
     puts("Incremental scanout passed"); return 0;
 }
