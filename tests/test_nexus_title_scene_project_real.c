@@ -3584,12 +3584,27 @@ int main(int argc, char **argv)
                                                         if (!nexus_v1_title_host_bind_from_work_ram(
                                                                 &host_title, &host, &verified_scene,
                                                                 ram, 0x100000U, 1) ||
+                                                            !nexus_v1_title_host_pose_from_work_ram(&host) ||
+                                                            memcmp(host.position, camera.origin_translation,
+                                                                sizeof(host.position)) ||
+                                                            memcmp(host.angles, camera.angles,
+                                                                sizeof(host.angles)) ||
                                                             !nexus_v1_retail_title_menu_render_native_rgba(
                                                                 &host_title, &state, 0, actual,
                                                                 sizeof(actual)) ||
                                                             memcmp(actual, expected, sizeof(actual)) ||
                                                             !nexus_v1_title_host_bind(&host_title, NULL))
                                                             return 201;
+                                                        {
+                                                            uint8_t gate = ram[0x6460fU];
+                                                            int32_t position[3];
+                                                            memcpy(position, host.position, sizeof(position));
+                                                            ram[0x6460fU] = 1;
+                                                            if (nexus_v1_title_host_pose_from_work_ram(&host) ||
+                                                                memcmp(position, host.position, sizeof(position)))
+                                                                return 209;
+                                                            ram[0x6460fU] = gate;
+                                                        }
                                                         host.camera = camera;
                                                         host.native_menu = 1;
                                                         for (unsigned row = 0; row < 3; ++row)

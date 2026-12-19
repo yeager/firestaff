@@ -1,7 +1,9 @@
 #include "nexus_v1_title_host_binding.h"
 #include "nexus_v1_dungeon.h"
 #include "nexus_v1_live_scene_pose.h"
+#include "nexus_v1_title_camera_seed.h"
 #include <limits.h>
+#include <string.h>
 
 int nexus_v1_title_host_bind(Nexus_TitleScreen *title, Nexus_V1_TitleHostBinding *binding)
 {
@@ -41,6 +43,24 @@ int nexus_v1_title_host_bind_from_work_ram(Nexus_TitleScreen *title,
     host->native_menu = host->menu && host->menu->source_display_only;
     nexus_v1_title_menu_publication_init(&host->native_publication);
     title->scene_binding = host;
+    return 1;
+}
+
+int nexus_v1_title_host_pose_from_work_ram(Nexus_V1_TitleHostBinding *host)
+{
+    const Nexus_V1_TitleSceneRenderInput *scene;
+    const uint8_t *ram;
+    Nexus_V1_SceneCamera pose;
+    if (!host || !host->verified_scene || !(scene = host->scene) ||
+        !scene->work_ram_scene_verified || scene->work_ram_size != 0x100000U ||
+        !(ram = scene->work_ram_high) || ram[0x6460c] || ram[0x6460d] ||
+        ram[0x6460e] || ram[0x6460f] ||
+        !nexus_v1_title_camera_seed(ram, scene->work_ram_size, 1, &host->camera, &pose))
+        return 0;
+    memcpy(host->position, pose.origin_translation, sizeof(host->position));
+    memcpy(host->angles, pose.angles, sizeof(host->angles));
+    host->height_offset = 0;
+    host->vertical_step = 0;
     return 1;
 }
 

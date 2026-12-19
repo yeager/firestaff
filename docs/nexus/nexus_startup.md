@@ -3580,6 +3580,10 @@ value for the tested session. Runtime writes can supersede it.
 `nexus_v1_title_camera_seed` follows the active pose and height pointers and
 preserves the previous camera's first translation. The caller must establish
 that the supplied work RAM belongs to the active title scene.
+`nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
+binding. It rejects the path when the later camera replacement is pending.
+The caller also establishes that the earlier pose path executed. The real-data
+test compares the resulting pose with the captured camera and tests rejection.
 
 The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
 and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.

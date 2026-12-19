@@ -41,6 +41,11 @@ int nexus_v1_title_host_bind_from_work_ram(Nexus_TitleScreen *title,
     Nexus_V1_TitleHostBinding *host, Nexus_V1_TitleSceneBinding *storage,
     const uint8_t *ram, size_t ram_size, int scene_verified);
 
+/* Apply the source pose path to an admitted active title scene. The caller
+ * establishes that the pose path ran. A pending camera replacement rejects
+ * this path. Failure leaves the host unchanged. */
+int nexus_v1_title_host_pose_from_work_ram(Nexus_V1_TitleHostBinding *host);
+
 /* Render through the source scene adapter. Failure leaves RGBA, camera and
  * window unchanged. The caller owns publication and scene advancement. */
 int nexus_v1_title_host_render(Nexus_TitleScreen const *title,
