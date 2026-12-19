@@ -72713,6 +72713,18 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_cold_stage2_bank COMMAND test_theron_v1_cold_stage2_bank)
     set_tests_properties(theron_v1_cold_stage2_bank PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_host_inventory_target tests/test_theron_v1_host_inventory_target.c)
+    target_link_libraries(test_theron_v1_host_inventory_target PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_inventory_target PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_inventory_target PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_inventory_target COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_host_inventory_target.py"
+        "$<TARGET_FILE:test_theron_v1_host_inventory_target>")
+    set_tests_properties(theron_v1_host_inventory_target PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_host_pointer_pad tests/test_theron_v1_host_pointer_pad.c)
     target_link_libraries(test_theron_v1_host_pointer_pad PRIVATE firestaff_theron)
     if(MSVC)

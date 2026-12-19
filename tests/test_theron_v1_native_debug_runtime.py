@@ -14,11 +14,11 @@ def main():
     roots = []
     for region, descriptor in (("jp", "FIRESTAFF_THERON_JP_CUE"),
                                ("us", "FIRESTAFF_THERON_US_CCD")):
-        path = os.environ.get(descriptor)
+        path = os.environ.get(f"FIRESTAFF_THERON_{region.upper()}_ZIP") or os.environ.get(descriptor)
         if path and Path(path).is_file():
             roots.append((region, Path(path).absolute().parent))
     if not roots:
-        print("SKIP: authenticated native media descriptor required")
+        print("SKIP: authenticated native media descriptor or ZIP required")
         return 77
     scratch = Path(os.environ.get("FIRESTAFF_TEST_SCRATCH_ROOT",
                                   str(Path(sys.argv[1]).resolve().parent)))
@@ -51,6 +51,25 @@ def main():
                     print(f"FAIL: {region} debug={debug}, exit={run.returncode}", file=sys.stderr)
                     return 1
             print(f"PASS: {region} native session and debug clock gate")
+            home = Path(tmp) / (region + "-probe")
+            home.mkdir()
+            env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / "data"),
+                       XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"),
+                       SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+            command = [sys.argv[1], "--debug", "--game", "theron", "--theron-native", region,
+                       "--data-dir", str(root), "--save", str(home / "probe.bram"), "--boot-probe"]
+            try:
+                run = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, timeout=30, check=False)
+            except subprocess.TimeoutExpired:
+                print(f"FAIL: {region} direct boot probe timed out", file=sys.stderr)
+                return 1
+            if (run.returncode or "firestaff: theron-native-session active=1" not in run.stdout or
+                    "native session stopped" in run.stdout):
+                print(run.stdout[-8000:], file=sys.stderr)
+                print(f"FAIL: {region} direct boot probe exit={run.returncode}", file=sys.stderr)
+                return 1
+            print(f"PASS: {region} direct native boot receipt")
     return 0
 
 

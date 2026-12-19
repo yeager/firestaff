@@ -4,6 +4,7 @@
 #include "theron_v1_syscard_cdda_pause_prefix.h"
 #include "theron_v1_syscard_cdda_pause_continue.h"
 #include "theron_v1_native_boot_bridge.h"
+#include "theron_v1_host_inventory_target.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_native_game_timed.h"
 #include "theron_v1_native_bm_coordinator.h"
@@ -964,6 +965,19 @@ TheronV1HostPointerCursor theron_v1_native_boot_bridge_cursor(const TheronV1Nati
     return theron_v1_host_pointer_cursor(storage->main_ram,storage->main_size,
         b->game.sprite_source.jp,true);
 }
+bool theron_v1_native_boot_bridge_inventory(TheronV1NativeBootBridge *b,
+    TheronV1HostInventoryView *out)
+{
+    if (!out) return false;
+    *out=(TheronV1HostInventoryView){0};
+    if (!b || b->failed || b->boundary || b->phase!=BOOT_GAME ||
+        !b->game.sprite_source.ready ||
+        b->game.sprite.host!=&b->stage.runtime.host ||
+        b->stage.runtime.pad.mouse_clock) return false;
+    return theron_v1_host_inventory_read(&b->stage.runtime.host.bus,
+        b->game.sprite_source.jp,out);
+}
+
 TheronV1ScenePhysicalPad *theron_v1_native_boot_bridge_pad(TheronV1NativeBootBridge *b)
 { return b ? &b->stage.runtime.pad : NULL; }
 uint16_t theron_v1_native_boot_bridge_vector(const TheronV1NativeBootBridge *b)

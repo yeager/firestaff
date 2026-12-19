@@ -149,9 +149,16 @@ do not establish behavior in the current native frontend.
   and
   [`theron-original-forward-command-capture-2026-08-21.md`](../source-lock/theron-original-forward-command-capture-2026-08-21.md).
   Do not substitute DM1 hit regions or guessed coordinates.
+- Inventory modes `$0F` and `$10` now read the live mapped selection table
+  and sprite shadow. A click near an observed sprite origin steers the
+  source selection before delivering the button. The target box is limited
+  to two active-raster pixels around each origin. Physical input takes
+  precedence, and a pending click is blocked if the inventory mode changes.
+  The original-media tests cover JP and US table decoding and latch guards.
+  Full SDL inventory interaction and artwork-sized hotspots remain unverified.
 - DM1-like mouse parity remains open: Theron's native dungeon view does not
-  yet draw its original cursor, and clicks outside the Firestaff panel do not
-  target the game world. The `$D515/$D588` interval candidate must be joined
+  yet draw its original cursor, and general world-space clicks remain
+  unverified. The `$D515/$D588` interval candidate must be joined
   through the live pointer descriptor, hover result and Button-I command
   consumer before source-derived hit testing can be enabled. The viewport
   must also update from native game state for clicks to provide visible,

@@ -4,6 +4,7 @@
 #include "theron_v1_psg.h"
 #include "theron_v1_host_physical_pad.h"
 #include "theron_v1_host_pad_adapter.h"
+#include "theron_v1_host_inventory_target.h"
 #include "theron_v1_track02.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,7 +54,7 @@ struct TheronV1NativeFrontend {
         POINTER_BUTTON_BLOCKED } pointer_button_mode;
     int pointer_x,pointer_y;
     bool pointer_left,pointer_right;
-    uint8_t pointer_pending;
+    uint8_t pointer_pending, pointer_inventory_mode;
     /* Physical key identities distinguish aliases and preserve the order
      * of overlapping direction and Button II makes and breaks. */
     struct { unsigned key; uint8_t bits; } key_controls[32];
@@ -263,11 +264,35 @@ void theron_v1_native_frontend_key_release(TheronV1NativeFrontend *s,unsigned ke
             s->key_controls[i].bits=0;
 }
 
+/* Convert the same normalized active raster used by the presenter. */
+static TheronV1InventorySteer inventory_steer_at(const TheronV1NativeFrontend *s,
+    const TheronV1HostInventoryView *view,int x,int y,bool physical,bool validate)
+{
+    if (!s || !s->viewport || !view || !view->valid ||
+        x<0 || x>=320 || y<0 || y>=200) return THERON_INVENTORY_UNSUPPORTED;
+    const Theron_V1_Viewport *v=s->viewport;
+    int w=v->native_projection.width ? v->native_projection.active_width : v->fb.w;
+    int h=v->native_projection.width ? v->native_projection.active_height : v->fb.h;
+    if (w<=0 || w>1024 || h<=0 || h>1024) return THERON_INVENTORY_UNSUPPORTED;
+    TheronV1InventoryTarget current;
+    if (!theron_v1_host_inventory_target(view->mode,view->aux,view->table,
+            sizeof view->table,&current)) return THERON_INVENTORY_UNSUPPORTED;
+    /* Event validation checks the target even when the sprite is in flight.
+     * Actual steering requires the live sprite to match the current entry.
+     */
+    return theron_v1_host_inventory_steer(view->mode,view->aux,view->table,
+        sizeof view->table,validate?current.sprite_x:view->x,
+        validate?current.sprite_y:view->y,x*w/320,y*h/200,physical);
+}
+
 /* Match the bounded source cursor region used by the pointer adapter.
  * Coordinates here are in the normalized active image after unprojection. */
 static bool pointer_target_supported(const TheronV1NativeFrontend *s,int x,int y)
 {
     if (!s || !s->viewport || x<0 || x>=320 || y<0 || y>=200) return false;
+    TheronV1HostInventoryView view;
+    if (s->bridge && theron_v1_native_boot_bridge_inventory(s->bridge,&view))
+        return inventory_steer_at(s,&view,x,y,false,true)!=THERON_INVENTORY_UNSUPPORTED;
     const Theron_V1_Viewport *v=s->viewport;
     int w=v->native_projection.width ? v->native_projection.active_width : v->fb.w;
     int h=v->native_projection.width ? v->native_projection.active_height : v->fb.h;
@@ -278,6 +303,7 @@ static bool pointer_target_supported(const TheronV1NativeFrontend *s,int x,int y
 
 static void block_pointer_target(TheronV1NativeFrontend *s)
 {
+    s->pointer_inventory_mode=0;
     s->pointer_pending=0;
     s->pointer_button_mode=(s->pointer_left || s->pointer_right) ?
         POINTER_BUTTON_BLOCKED : POINTER_BUTTON_IDLE;
@@ -336,6 +362,8 @@ static uint8_t sample_pointer_pad_read(TheronV1NativeFrontend *s,uint8_t held,
     if (button_read && (s->pointer_button_mode==POINTER_BUTTON_DIRECT ||
         (!held && s->pointer_button_mode==POINTER_BUTTON_STEER))) {
         s->pointer_pending&=(uint8_t)~value;
+        if (!s->pointer_left && !s->pointer_right && !s->pointer_pending)
+            s->pointer_inventory_mode=0;
         s->pointer.left=s->pointer_left || (s->pointer_pending&THERON_PAD_I);
         s->pointer.right=s->pointer_right || (s->pointer_pending&THERON_PAD_II);
     }
@@ -351,8 +379,51 @@ static bool pointer_frame_stale(const TheronV1NativeFrontend *s)
 static void block_stale_pointer(TheronV1NativeFrontend *s)
 {
     s->pointer_pending=0;
+    s->pointer_inventory_mode=0;
     s->pointer_button_mode=POINTER_BUTTON_BLOCKED;
     theron_v1_host_pointer_pad_release(&s->pointer);
+}
+
+/* Source pad directions move the inventory selection by one accepted
+ * step. Re-read the live selection on each poll. Never issue a button
+ * while travelling, and never turn a stale or unsupported target into a
+ * direct click. The existing pending-button latch owns short presses.
+ */
+static uint8_t sample_inventory_pad(TheronV1NativeFrontend *s,
+    const TheronV1HostInventoryView *view,uint8_t held,bool button_read)
+{
+    if (pointer_frame_stale(s)) { block_stale_pointer(s); return held; }
+    if (!s->pointer.owned || !s->pointer_seen) return held;
+    bool buttons=s->pointer_left || s->pointer_right || s->pointer_pending;
+    if (held || s->pointer_button_mode==POINTER_BUTTON_BLOCKED ||
+        s->pointer_button_mode==POINTER_BUTTON_DIRECT) {
+        if (held || buttons) block_pointer_target(s);
+        else s->pointer_button_mode=POINTER_BUTTON_IDLE;
+        return held;
+    }
+    if (!buttons) s->pointer_button_mode=POINTER_BUTTON_IDLE;
+    else if (s->pointer_button_mode==POINTER_BUTTON_IDLE)
+        s->pointer_button_mode=POINTER_BUTTON_STEER;
+    TheronV1InventorySteer route=inventory_steer_at(s,view,
+        s->pointer.x,s->pointer.y,false,false);
+    uint8_t pointer_buttons=0, pending=0;
+    if (s->pointer_button_mode==POINTER_BUTTON_STEER) {
+        if (s->pointer_left) pointer_buttons|=THERON_PAD_I;
+        if (s->pointer_right) pointer_buttons|=THERON_PAD_II;
+        pending=s->pointer_pending;
+    }
+    TheronV1InventorySample sample=theron_v1_host_inventory_sample(
+        route,held,pointer_buttons,pending,button_read);
+    if (sample.block) {
+        block_pointer_target(s);
+        return held;
+    }
+    s->pointer_pending&=(uint8_t)~sample.consumed;
+    if (!s->pointer_left && !s->pointer_right && !s->pointer_pending)
+        s->pointer_inventory_mode=0;
+    s->pointer.left=s->pointer_left || (s->pointer_pending&THERON_PAD_I);
+    s->pointer.right=s->pointer_right || (s->pointer_pending&THERON_PAD_II);
+    return sample.pad;
 }
 
 static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
@@ -369,7 +440,17 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
     }
     TheronV1ScenePhysicalPad *port=pad(s);
     bool buttons=port && !(port->select&1u);
-    uint8_t value=sample_pointer_pad_read(s,(uint8_t)(held|s->key_pending),cursor,buttons);
+    TheronV1HostInventoryView inventory;
+    bool inventory_mode=theron_v1_native_boot_bridge_inventory(s->bridge,&inventory);
+    /* A click belongs to the source mode in which it was pressed. A mode
+     * transition before the next pad read must not turn it into a direct
+     * click or a selection in a different inventory table. */
+    if (!theron_v1_host_inventory_latch_valid(s->pointer_inventory_mode,
+        inventory_mode,inventory.mode))
+        block_pointer_target(s);
+    uint8_t physical=(uint8_t)(held|s->key_pending);
+    uint8_t value=inventory_mode ? sample_inventory_pad(s,&inventory,physical,buttons) :
+        sample_pointer_pad_read(s,physical,cursor,buttons);
     if (s->debug_input) {
         unsigned kind=buttons ? 0u : 1u;
         uint8_t nibble=buttons ? value&15u : value>>4u;
@@ -409,7 +490,7 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     }
     if (!focused || !s->bridge || s->mouse || x<0 || y<0 || x>=320 || y>=200) {
         theron_v1_host_pointer_pad_release(&s->pointer);
-        s->pointer_seen=false; s->pointer_pending=0;
+        s->pointer_seen=false; s->pointer_pending=0; s->pointer_inventory_mode=0;
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
         return;
     }
@@ -417,8 +498,10 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
      * against a retained frame even if a newer frame arrives before a read. */
     /* Reject an out-of-region make at event time as well. A complete
      * move and click may precede the next physical pad read. */
+    TheronV1HostInventoryView inventory;
+    bool inventory_mode=theron_v1_native_boot_bridge_inventory(s->bridge,&inventory);
     if (s->viewport && s->viewport->native_vdc_frame_ready &&
-        theron_v1_native_boot_bridge_cursor(s->bridge).valid &&
+        (inventory_mode || theron_v1_native_boot_bridge_cursor(s->bridge).valid) &&
         !pointer_target_supported(s,x,y)) {
         s->pointer_seen=true; s->pointer_x=x; s->pointer_y=y;
         s->pointer_left=left; s->pointer_right=right;
@@ -433,6 +516,14 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     bool changed=s->pointer_seen && (moved ||
         s->pointer_left!=left || s->pointer_right!=right);
     if (!s->pointer_seen && (left || right)) changed=true;
+    /* Record non-inventory makes too. Without this sentinel a short
+     * direct click can be reinterpreted as inventory steering before the
+     * first source pad read. Retain the latch until delivery or release.
+     */
+    if (!s->pointer_left && !s->pointer_right && !s->pointer_pending &&
+        s->pointer_button_mode!=POINTER_BUTTON_BLOCKED && (left || right))
+        s->pointer_inventory_mode=inventory_mode ? inventory.mode :
+            THERON_INVENTORY_LATCH_OTHER;
     /* Capture edges at host events, including a complete click between
      * source pad reads. A held button contributes only its initial edge. */
     if (s->pointer_button_mode!=POINTER_BUTTON_BLOCKED) {
@@ -460,6 +551,8 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     }
     s->pointer_seen=true; s->pointer_x=x; s->pointer_y=y;
     s->pointer_left=left; s->pointer_right=right;
+    if (!left && !right && !s->pointer_pending)
+        s->pointer_inventory_mode=0;
     if (changed) theron_v1_host_pointer_pad_event(&s->pointer,x,y,320,200,
         left || (s->pointer_pending&THERON_PAD_I),
         right || (s->pointer_pending&THERON_PAD_II));

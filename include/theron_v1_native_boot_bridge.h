@@ -5,6 +5,7 @@
 #include "theron_v1_native_boot_entry.h"
 #include "theron_v1_native_power_machine.h"
 #include "theron_v1_host_pointer_pad.h"
+#include "theron_v1_host_inventory_view.h"
 
 typedef struct TheronV1NativeBootBridge TheronV1NativeBootBridge;
 enum { THERON_NATIVE_LOADED_TRACE_MAX = 64 };
@@ -108,6 +109,13 @@ TheronV1ScenePhysicalPad *theron_v1_native_boot_bridge_pad(TheronV1NativeBootBri
 /* Read-only cursor projection, available only after the authenticated sprite
  * owner has begun on this live game bus. */
 TheronV1HostPointerCursor theron_v1_native_boot_bridge_cursor(const TheronV1NativeBootBridge *);
+/* A recognized inventory mode returns true even if its live table cannot
+ * be read. In that case valid is false and pointer clicks must be blocked.
+ */
+
+bool theron_v1_native_boot_bridge_inventory(TheronV1NativeBootBridge *,
+    TheronV1HostInventoryView *);
+
 /* BOUNDARY stops at $8006 or at an unsupported interrupt/service. The
  * stage remains live for inspection or transfer. A nonzero vector denotes
  * an external IRQ. The bridge cannot resume after a boundary. */

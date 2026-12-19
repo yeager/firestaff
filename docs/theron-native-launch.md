@@ -1355,7 +1355,7 @@ interactive dungeon play.
 On the December 19 original-media run, direct JP and US launches returned
 the native-session receipt. The strict replay still stopped before the
 movement interval. The JP control reached $5919 at frame 2884, and the US
-replay reached $542D at frame 2640. The source executor now preserves the
+replay reached $589F at frame 2644. The source executor now preserves the
 selector-11 caller through resumed indexed services. These boundaries are
 from the tested revision and can advance as source support changes.
 
@@ -1431,3 +1431,8 @@ Canonical empty directories are accepted with an explicit save path. Record
 checksums are checked against the System Card write preflight. Invalid files
 are preserved for inspection. These checks do not establish the semantics
 of individual save payloads.
+
+The native CD-DA owner accepts an audio stop position beyond the starting
+track only when every traversed track is already bound to verified audio.
+The original JP and US ZIP tests compare PCM from the second track in a
+multi-track range and reject missing audio and data-track crossings.
