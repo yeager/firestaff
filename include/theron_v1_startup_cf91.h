@@ -34,4 +34,8 @@ bool theron_v1_startup_cf91_classify_step(TheronV1SceneColdMappedBus *,
  * The caller owns clocking and routes that JSR separately. */
 bool theron_v1_startup_cf91_lookup_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* Execute the $CFC8 fallback classifier until $D060/$D064 or the
+ * external JSR at $D047. Resume at $D04A after that call returns. */
+bool theron_v1_startup_cf91_fallback_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
 #endif

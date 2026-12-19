@@ -94,6 +94,40 @@ static bool run(const char *path,const char *md5,bool jp)
     C(!theron_v1_startup_cf91_lookup_step(&bus,&cpu,jp,&cycles));
     cd[(jp?0x1142u:0x1147u)]^=1;
     (void)type;
+    /* Fallback selection uses real source/table bytes with controlled RAM.
+     * The external $D047 callee is not emulated here. */
+    const uint8_t fallback[][4]={
+        {0,0x3c,0,10},{1,0xfa,1,5},{2,0xfa,3,10},
+        {2,0x3d,2,10},{3,0xfa,6,12},{4,0xfa,1,10},
+        {1,0xfb,8,4},{1,0x1a,8,16},{1,0x99,8,0}
+    };
+    for (unsigned i=0;i<sizeof fallback/sizeof fallback[0];i++) {
+        ram[0xba]=fallback[i][0]; ram[0xb9]=fallback[i][1];
+        cpu=(TheronV1ColdCpu){0xcfc8,0x55,0x66,0x77,0,0xeb};
+        unsigned steps3=0;
+        while (cpu.pc!=0xd060 && cpu.pc!=0xd064 && cpu.pc!=0xd047 && steps3++<150u)
+            C(theron_v1_startup_cf91_fallback_step(&bus,&cpu,jp,&cycles) && cycles);
+        C(cpu.pc==0xd060 && cpu.a==fallback[i][2] && cpu.x==fallback[i][3]);
+        C(cpu.sp==0xeb && cpu.y==0x77);
+    }
+    ram[0xba]=10; ram[0xb9]=0x99;
+    cpu=(TheronV1ColdCpu){0xcfc8,0x55,0x66,0x77,0,0xeb};
+    unsigned steps4=0;
+    while (cpu.pc!=0xd047 && steps4++<30u)
+        C(theron_v1_startup_cf91_fallback_step(&bus,&cpu,jp,&cycles) && cycles);
+    C(cpu.pc==0xd047 && !theron_v1_startup_cf91_fallback_step(&bus,&cpu,jp,&cycles));
+    /* Explicit post-call state checks both branch outcomes. */
+    cpu.pc=0xd04a; cpu.p=0;
+    C(theron_v1_startup_cf91_fallback_step(&bus,&cpu,jp,&cycles) && cpu.pc==0xd04c);
+    cpu.pc=0xd04a; cpu.p=2;
+    C(theron_v1_startup_cf91_fallback_step(&bus,&cpu,jp,&cycles) && cpu.pc==0xd052);
+    cpu.pc=0xcfc8; cpu.p=0;
+    cd[6u*8192u+0x10d3u]^=1;
+    C(!theron_v1_startup_cf91_fallback_step(&bus,&cpu,jp,&cycles));
+    cd[6u*8192u+0x10d3u]^=1;
+    cd[6u*8192u+0x1048u]^=1;
+    C(!theron_v1_startup_cf91_fallback_step(&bus,&cpu,jp,&cycles));
+    cd[6u*8192u+0x1048u]^=1;
     ok=true;
 done:
     if(f) fclose(f); free(track); free(ram); free(cd); return ok;

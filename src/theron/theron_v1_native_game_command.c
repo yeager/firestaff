@@ -1,5 +1,6 @@
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_cf91.h"
+#include "theron_v1_startup_reference_scene_entry.h"
 #include "theron_v1_startup_object.h"
 #include "theron_v1_startup_cf3a.h"
 #include "theron_v1_scene_media_internal.h"
@@ -192,9 +193,11 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             bool child=lo==(uint8_t)(target+2u) && hi==(uint8_t)((target+2u)>>8) &&
                 bytes(b,target,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6) &&
                 theron_v1_startup_5d50_frame(b,c.sp,2u,jp);
+            bool draw=c.sp==0xeeu && lo==(jp?0x9eu:0xb1u) &&
+                hi==0xd6u && theron_v1_startup_scene_draw_frame(b,jp);
             bool reference=c.sp==0xf2u && lo==(jp?0xd9u:0xecu) &&
                 hi==0xd7u && theron_v1_native_game_command_reference_gateway_frame(b,jp);
-            if (!child && !reference && (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
+            if (!child && !reference && !draw && (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
                 !bytes(b,caller,call,sizeof call))) return false;
         } else if (b->mpr[6]==0x6cu) {
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb};
@@ -281,10 +284,12 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     case 61:
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
+        bool draw=b->mpr[6]==0x6au && c.sp==0xecu && hi==0xd6u &&
+            lo==(jp?0x9fu:0xb2u) && theron_v1_startup_scene_draw_frame(b,jp);
         bool reference=b->mpr[6]==0x6au && c.sp==0xf0u &&
             lo==(jp?0xdau:0xedu) && hi==0xd7u &&
             word(b,0x21f3u,jp?0x4577u:0x457du) && theron_v1_native_game_command_reference_gateway_frame(b,jp);
-        if (!reference && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+        if (!reference && !draw && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
                                   (lo==0x62u && hi==0xd5u) ||
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :
@@ -455,7 +460,8 @@ bool theron_v1_native_game_command_reference_restore_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
 {
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
-        cpu->sp!=0xf4u || !theron_v1_native_game_command_reference_gateway_frame(b,jp)) return false;
+        !((cpu->sp==0xf4u && theron_v1_native_game_command_reference_gateway_frame(b,jp)) ||
+          (cpu->sp==0xf0u && theron_v1_startup_scene_draw_frame(b,jp)))) return false;
     uint16_t base=jp?0x4578u:0x457eu;
     const uint8_t code[]={0x85,0xd8,0x84,0xd9,0xa4,0xd6,0xb9,0xff,0x22,
         0x8d,jp?0x98:0x9e,0x45,0x98,0x38,0xe9,0x02,
@@ -508,7 +514,7 @@ bool theron_v1_native_game_command_reference_restore_step(
     case 38:
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if((uint16_t)(lo|((uint16_t)hi<<8))!=(jp?0xcc94u:0xcca7u) ||
+        if((uint16_t)(lo|((uint16_t)hi<<8))!=(c.sp==0xf0u?(jp?0xd8d1u:0xd8e4u):(jp?0xcc94u:0xcca7u)) ||
            !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
     default: return false;

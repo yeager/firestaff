@@ -225,7 +225,7 @@ static bool run(const char *path,const char *md5,bool jp)
   ram[0xbb]=(uint8_t)stage; ram[0xba]=0x34;
   c=(TheronV1ColdCpu){(uint16_t)(base+99u),0,0,0,0x01,0xf2};
   for(unsigned k=0;k<16;k++) {
-   if(!theron_v1_startup_reference_scene_entry_pc(c.pc,jp)) break;
+   if(c.pc==base+196u || !theron_v1_startup_reference_scene_entry_pc(c.pc,jp)) break;
    if(!theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp)) { fprintf(stderr,"stage %u pc %04x sp %02x\n",stage,c.pc,c.sp); CHECK(false); }
   }
   if(stage==1) {
@@ -233,6 +233,40 @@ static bool run(const char *path,const char *md5,bool jp)
   } else {
    CHECK(c.pc==(uint16_t)(base+(stage>=2?196u:146u)) && c.sp==0xf2);
   }
+ }
+ /* Stage $0A calls facing; other stages reach the common draw call. */
+ for(unsigned stage=0;stage<12;stage++) {
+  ram[0xbb]=(uint8_t)stage; ram[0xba]=0x34; ram[0xb9]=0x55;
+  c=(TheronV1ColdCpu){(uint16_t)(base+196u),0,0,0,0,0xf2};
+  unsigned k=0;
+  while(c.sp==0xf2 && k++<10) {
+   CHECK(theron_v1_startup_reference_scene_entry_step(&bus,&c,&n,jp) && n);
+  }
+  CHECK(k<10 && c.sp==0xf0 && c.pc==(stage==10u?
+        (jp?0x58f7u:0x58f9u):(jp?0xd69cu:0xd6afu)));
+  CHECK(c.a==(stage==10u?0x55u:(uint8_t)stage));
+  if(stage!=10u) CHECK(c.x==0x34);
+ }
+ /* Execute the selected draw prologue and inline-copy gateway.
+  * A clear mask returns to the scene; a set mask calls $5B97/$5B99. */
+ for(unsigned mask=0;mask<2;mask++) {
+  uint8_t old_b5=ram[0xb5],old_ba=ram[0xba],old_bb=ram[0xbb];
+  word(ram,0x1f1,jp?0xd8d1:0xd8e4);
+  ram[0x977+(jp?0u:1u)]=mask; ram[0x97b+(jp?0u:1u)]=0;
+  c=(TheronV1ColdCpu){jp?0xd69c:0xd6af,2,0,0x19,0,0xf0};
+  CHECK(theron_v1_startup_scene_draw_frame(&bus,jp));
+  for(unsigned i=0xf1;i<=0xff;i++) {
+   ram[0x100u+i]^=1;
+   CHECK(!theron_v1_startup_scene_draw_owns(&bus,c.pc,jp));
+   ram[0x100u+i]^=1;
+  }
+  unsigned count=0;
+  while(theron_v1_startup_scene_draw_owns(&bus,c.pc,jp) && count++<100u)
+   if(!theron_v1_startup_scene_draw_step(&bus,&c,&n,jp)) { fprintf(stderr,"draw jp=%d mask=%u pc=%04x sp=%02x count=%u stack=%02x%02x%02x%02x\n",jp,mask,c.pc,c.sp,count,ram[0x1f1],ram[0x1f2],ram[0x1f3],ram[0x1f4]); CHECK(false); }
+  CHECK(count<100u && c.pc==(mask?(jp?0x5b97u:0x5b99u):(jp?0xd8d2u:0xd8e5u)));
+  CHECK(c.sp==(mask?0xecu:0xf2u));
+  if(mask) CHECK(ram[0xbb]==2 && ram[0xba]==0 && ram[0xb5]==0xff);
+  else CHECK(ram[0xbb]==old_bb && ram[0xba]==old_ba && ram[0xb5]==old_b5);
  }
  ok=true;
 done:

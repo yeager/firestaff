@@ -3864,3 +3864,10 @@ Strict original JP/US replays reach $51C5/$51CA from the selected
 $54AB/$54AD direction routine. Continue the reader and remaining scene
 initialization. Verify native dungeon entry, live keyboard and mouse
 movement, and game-driven save/reload.
+
+## 2026-12-19 — resume the selected far return
+
+Strict original JP/US replays reach $5DA2/$5DA4 after the selected
+direction lookup and MPR4 mapping. Continue the far return and scene
+initialization. Verify native dungeon entry, live keyboard and mouse
+movement, and game-driven save/reload.

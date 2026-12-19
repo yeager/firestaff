@@ -15593,3 +15593,12 @@ tests and 19 other tests. Strict original JP/US replays reach
 $51C5/$51CA. The BRAM lifecycle test passes with the original JP
 menu-only reference and the progressed US reference. Native dungeon
 entry and game-driven save/reload remain unverified.
+
+## 2026-12-19 — selected reader and mapper
+
+The native bridge routes the selected $51C5/$51CA reader and the
+$44F1/$44F7 MPR4 mapper with source and stack checks. The selected
+$CF91 classification and fallback prefix and scene draw prefix have
+focused original-data tests. The suite passes 73 startup tests and 19
+other tests. Strict original replays reach $5DA2/$5DA4. Dungeon entry
+and game-driven save/reload remain unverified.

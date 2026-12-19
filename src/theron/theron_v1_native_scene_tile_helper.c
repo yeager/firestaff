@@ -11,7 +11,7 @@ bool theron_v1_native_scene_tile_helper_read(const uint8_t *track,size_t n,
     size_t base=jp ? 0x81800u : 0x82000u;
     TheronV1NativeSceneTileHelperSource s={.entry_pc=jp?0x5527u:0x5529u,
         .trampoline_pc=jp?0x453au:0x4540u,.next_pc=jp?0x5034u:0x5039u,
-        .gate_pc=jp?0x50f1u:0x50f6u,.family_pc=jp?0x5629u:0x562bu,.type_pc=jp?0x510cu:0x5111u,.open_scan_pc=jp?0x57cbu:0x57cdu,.kernel_pc=jp?0x5764u:0x5766u,.projection_pc=jp?0x5705u:0x5707u,.product_pc=jp?0x59b9u:0x59bbu,.divide_pc=jp?0x5a74u:0x5a76u,.facing_pc=jp?0x5104u:0x5109u,.direction_pc=jp?0x5192u:0x5197u,.pointer_pc=jp?0x5179u:0x517eu,.builder_pc=jp?0x5142u:0x5147u,.map3_pc=jp?0x44e7u:0x44edu,.reader_pc=jp?0x51a2u:0x51a7u,.reader_inner_pc=jp?0x51c5u:0x51cau,.bit_pc=jp?0x5353u:0x5358u,.split_pc=jp?0x5230u:0x5235u,.position_pc=jp?0x4785u:0x478bu,.sprite_clear_pc=0x3cd0u,.sprite_far_pc=jp?0x5dd3u:0x5dd5u,.tag=TAG};
+        .gate_pc=jp?0x50f1u:0x50f6u,.family_pc=jp?0x5629u:0x562bu,.type_pc=jp?0x510cu:0x5111u,.open_scan_pc=jp?0x57cbu:0x57cdu,.kernel_pc=jp?0x5764u:0x5766u,.projection_pc=jp?0x5705u:0x5707u,.product_pc=jp?0x59b9u:0x59bbu,.divide_pc=jp?0x5a74u:0x5a76u,.facing_pc=jp?0x5104u:0x5109u,.direction_pc=jp?0x5192u:0x5197u,.pointer_pc=jp?0x5179u:0x517eu,.builder_pc=jp?0x5142u:0x5147u,.map3_pc=jp?0x44e7u:0x44edu,.map4_pc=jp?0x44f1u:0x44f7u,.reader_pc=jp?0x51a2u:0x51a7u,.reader_inner_pc=jp?0x51c5u:0x51cau,.bit_pc=jp?0x5353u:0x5358u,.split_pc=jp?0x5230u:0x5235u,.position_pc=jp?0x4785u:0x478bu,.sprite_clear_pc=0x3cd0u,.sprite_far_pc=jp?0x5dd3u:0x5dd5u,.tag=TAG};
     if (!scene_media_copy_user(track,n,md5,base+2u*8192u+0x1cdu,s.actor_prefix,
             sizeof s.actor_prefix) ||
         memcmp(s.actor_prefix,(const uint8_t[]){0x20,(uint8_t)s.trampoline_pc,
@@ -80,6 +80,8 @@ bool theron_v1_native_scene_tile_helper_read(const uint8_t *track,size_t n,
         !scene_media_copy_user(track,n,md5,base+(s.builder_pc&8191u),s.builder,sizeof s.builder) ||
         !scene_media_copy_user(track,n,md5,base+(s.map3_pc&8191u),s.map3,sizeof s.map3) ||
         memcmp(s.map3,(const uint8_t[]){8,0x48,0x18,0x65,0,0x53,8,0x68,0x28,0x60},10) ||
+        !scene_media_copy_user(track,n,md5,base+(s.map4_pc&8191u),s.map4,sizeof s.map4) ||
+        memcmp(s.map4,(const uint8_t[]){8,0x48,0x18,0x65,0,0x53,0x10,0x68,0x28,0x60},10) ||
         !scene_media_copy_user(track,n,md5,base+(s.reader_pc&8191u),s.reader,sizeof s.reader) ||
         !scene_media_copy_user(track,n,md5,base+(s.reader_inner_pc&8191u),s.reader_inner,sizeof s.reader_inner) ||
         memcmp(s.reader,(const uint8_t[]){0xa9,5,0x44,0x1f,0x4a,0x4a,0x4a,0x4a,0x60},9) ||
@@ -124,6 +126,7 @@ static bool fetch(const TheronV1NativeSceneTileHelperSource *s,
     else if ((off=(uint16_t)(c->pc-s->pointer_pc))<sizeof s->pointer) e=s->pointer[off];
     else if ((off=(uint16_t)(c->pc-s->builder_pc))<sizeof s->builder) e=s->builder[off];
     else if ((off=(uint16_t)(c->pc-s->map3_pc))<sizeof s->map3) e=s->map3[off];
+    else if ((off=(uint16_t)(c->pc-s->map4_pc))<sizeof s->map4) e=s->map4[off];
     else if ((off=(uint16_t)(c->pc-s->reader_pc))<sizeof s->reader) e=s->reader[off];
     else if ((off=(uint16_t)(c->pc-s->reader_inner_pc))<sizeof s->reader_inner) e=s->reader_inner[off];
     else if ((off=(uint16_t)(c->pc-s->bit_pc))<sizeof s->bit) e=s->bit[off];
@@ -171,6 +174,33 @@ static void adc(TheronV1ColdCpu *c,uint8_t v)
         ((~(c->a^v)&(c->a^r)&0x80u)?0x40u:0u));
     c->a=r; nz(c,r);
 }
+/* $44F1/$44F7 is the selected direction's MPR4 mapper. Its
+ * PHP/PHA temporaries may change, but the caller frames must survive. */
+static bool selected_map4_frame(TheronV1SceneColdMappedBus *b,bool jp,
+    uint8_t sp,unsigned off)
+{
+    uint8_t expected=off==0u || off==9u ? 0xe4u :
+        off==1u || off==8u ? 0xe3u : 0xe2u;
+    if (!(off==0u || off==1u || off==2u || off==3u || off==5u ||
+          off==7u || off==8u || off==9u) || sp!=expected || b->mpr[6]!=0x6cu)
+        return false;
+    const uint16_t words[]={
+        jp?0x54ccu:0x54ceu,0xd42au,jp?0x4621u:0x4627u,
+        jp?0x5da1u:0x5da3u,jp?0xd665u:0xd678u,jp?0xd81du:0xd830u,
+        jp?0x4577u:0x457du,jp?0xcc94u:0xcca7u,jp?0x4577u:0x457du,
+        jp?0x4621u:0x4627u,jp?0x4204u:0x4207u,0x403fu
+    };
+    const unsigned offsets[]={1,3,6,9,11,13,15,17,19,21,24,26};
+    uint8_t v;
+    for (unsigned i=0;i<sizeof words/sizeof words[0];i++) {
+        unsigned a=0x2100u+0xe4u+offsets[i];
+        if (!rd(b,(uint16_t)a,&v) || v!=(uint8_t)words[i] ||
+            !rd(b,(uint16_t)(a+1u),&v) || v!=(uint8_t)(words[i]>>8)) return false;
+    }
+    return rd(b,0x21ecu,&v) && v==0x6au &&
+        rd(b,0x21fbu,&v) && v==0x69u;
+}
+
 TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
     const TheronV1NativeSceneTileHelperSource *s,TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
@@ -180,6 +210,9 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
 #define REQ(x) do { if (!(x)) return THERON_NATIVE_TILE_HELPER_INVALID; } while (0)
 #define F(v) REQ(fetch(s,b,&c,&(v)))
     TheronV1ColdCpu c=*cpu; uint16_t at=c.pc; uint8_t op,l=0,h=0,v=0; unsigned n=0;
+    unsigned map4off=(uint16_t)(at-s->map4_pc);
+    if (map4off<sizeof s->map4)
+        REQ(selected_map4_frame(b,s->trampoline_pc==0x453au,c.sp,map4off));
     TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
     if (at==0xc1cdu) {
         const uint8_t frame[]={
@@ -350,6 +383,7 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
     case 0x28: REQ(pop(b,&c,&c.p)); c.p&=(uint8_t)~0x10u; n=4; break;
     case 0x43: F(l); REQ(l==0x40u); c.a=b->mpr[6]; n=4; break;
     case 0x53: F(l); REQ((l==8u && theron_v1_scene_cold_bus_set_mpr(b,3,c.a)) ||
+        (l==0x10u && at==s->map4_pc+5u && theron_v1_scene_cold_bus_set_mpr(b,4,c.a)) ||
         (l==0x40u && theron_v1_scene_cold_bus_set_mpr(b,6,c.a))); n=5; break;
     case 0x09: F(l); c.a|=l; nz(&c,c.a); n=2; break;
     case 0x48: REQ(push(b,&c,c.a)); n=3; break;

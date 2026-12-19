@@ -84,6 +84,8 @@ struct TheronV1NativeBootBridge {
     uint8_t startup_sprite_saved_mpr5;
     uint8_t startup_sprite_clip_phase; /* 0 idle, 1 draw prefix, 2 clip finish, 3 caller */
     bool startup_tile_active;
+    bool startup_selected_reader_active;
+    bool startup_selected_map4_active;
     bool startup_reference_item_active, startup_reference_pointer_active;
     bool startup_bounds_active;
     TheronV1NativeCdda cdda;
@@ -1744,6 +1746,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool jp=b->startup_far_source.jp;
             uint16_t pc=h->cpu.pc, helper=jp?0x453au:0x4540u, type=jp?0x510cu:0x5111u;
             uint16_t builder=jp?0x5142u:0x5147u, other=jp?0x52c3u:0x52c8u;
+            if (pc>=0xcfc8u && pc<=0xd05eu && pc!=0xd047u) {
+                unsigned cycles=0;
+                uint8_t prior=h->cpu.p;
+                if (!theron_v1_startup_cf91_fallback_step(&h->bus,&h->cpu,jp,&cycles) || !cycles)
+                    return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (pc==0xcfbau || pc==0xcfbdu ||
                 (pc>=builder && pc<=builder+4u) || pc==other ||
                 (h->cpu.sp==0xe7u && pc>=type && pc<=type+6u)) {
@@ -1838,6 +1849,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
+        }
+        /* Selected scene draw retains its JSR frame while the inline
+         * copy gateway runs. The following draw service is a handoff. */
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            !b->startup_target_far && !b->startup_nested_far &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            theron_v1_startup_scene_draw_owns(&h->bus,h->cpu.pc,
+                b->startup_far_source.jp)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_scene_draw_step(&h->bus,&h->cpu,&cycles,
+                    b->startup_far_source.jp) || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
         }
         /* Resume the selected scene after the inline-bank gateway. */
         if (b->phase==BOOT_LOADED && b->startup_play_far &&
@@ -2860,6 +2886,29 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->previous=p;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+            (b->startup_nested_far || b->startup_object_inner_far) && h->bus.mpr[6]==0x6cu) {
+            bool jp=b->startup_far_source.jp;
+            if (!b->startup_selected_reader_active && h->cpu.sp==0xe2u &&
+                h->cpu.pc==(jp?0x51c5u:0x51cau))
+                b->startup_selected_reader_active=true;
+            if (!b->startup_selected_map4_active && h->cpu.sp==0xe4u &&
+                h->cpu.pc==(jp?0x44f1u:0x44f7u))
+                b->startup_selected_map4_active=true;
+            if (b->startup_selected_reader_active || b->startup_selected_map4_active) {
+                unsigned cycles=0;
+                TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                    &b->game.scene_tile_helper,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_HELPER_INVALID || !cycles) return boundary(b,0);
+                if (h->cpu.sp==0xe4u && h->cpu.pc==(jp?0x5267u:0x526cu))
+                    b->startup_selected_reader_active=false;
+                if (h->cpu.sp==0xe6u && h->cpu.pc==(jp?0x54cdu:0x54cfu))
+                    b->startup_selected_map4_active=false;
+                b->previous=p;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
         }
         if (b->phase==BOOT_LOADED && (b->startup_object_far ||
             ((b->startup_nested_far || b->startup_object_inner_far) && b->startup_play_far)) &&

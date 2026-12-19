@@ -1616,3 +1616,10 @@ $51C5/$51CA. The BRAM lifecycle test uses the authentic JP menu-only
 reference and progressed US reference with controlled guest writes.
 Dungeon entry, live movement and game-driven save/reload remain
 unverified.
+
+The selected direction reader and MPR4 mapper now have separate
+frame-qualified bridge routes. The $CF91 classification and fallback
+prefix and the selected draw prefix also have focused source tests.
+The suite passes 73 startup tests and 19 other tests. Strict original
+JP/US replays reach $5DA2/$5DA4 after the far return. Dungeon entry,
+live movement and game-driven save/reload remain unverified.

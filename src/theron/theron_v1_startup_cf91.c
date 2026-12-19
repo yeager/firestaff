@@ -199,3 +199,127 @@ bool theron_v1_startup_cf91_lookup_step(TheronV1SceneColdMappedBus *b,
     } else return false;
     *cpu=c; *cycles=n; return true;
 }
+
+/* The selected scene's table and code are mutable CD RAM. Authenticate
+ * the complete bounded source range and the terminated lookup table. */
+static bool digest(TheronV1SceneColdMappedBus *b,uint16_t start,unsigned len,
+    uint32_t expected)
+{
+    uint32_t h=UINT32_C(2166136261); uint8_t v;
+    for (unsigned i=0;i<len;i++) {
+        if (!rd(b,(uint16_t)(start+i),&v)) return false;
+        h=(h^v)*UINT32_C(16777619);
+    }
+    return h==expected;
+}
+static void cmp_x(TheronV1ColdCpu *c,uint8_t v)
+{
+    c->p=(uint8_t)((c->p&~1u)|(c->x>=v)); nz(c,(uint8_t)(c->x-v));
+}
+
+bool theron_v1_startup_cf91_fallback_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
+{
+    if (!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xebu ||
+        !theron_v1_startup_cf91_frame(b,jp) ||
+        !code(b,0x21ec,(const uint8_t[]){jp?0x77:0x7d,0x45},2) ||
+        !digest(b,0xcfc8,0x9eu,jp?UINT32_C(0x21c088a6):UINT32_C(0x47b55740)) ||
+        !digest(b,0xd0b7,0x1du,UINT32_C(0xe66f83c9))) return false;
+    TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v;
+#define LOAD_A(addr) do { if (!rd(b,(addr),&c.a)) return false; nz(&c,c.a); } while (0)
+#define LOAD_X(addr) do { if (!rd(b,(addr),&c.x)) return false; nz(&c,c.x); } while (0)
+#define IMM_A(value) do { c.a=(value); nz(&c,c.a); } while (0)
+#define IMM_X(value) do { c.x=(value); nz(&c,c.x); } while (0)
+#define BR(test,t,f) do { if (test) { c.pc=(t); n=4; } else { c.pc=(f); n=2; } } while (0)
+    switch (c.pc) {
+    case 0xcfc8: LOAD_X(0x20ba); c.pc=0xcfca; n=4; break;
+    case 0xcfca: LOAD_A(0x20b9); c.pc=0xcfcc; n=4; break;
+    case 0xcfcc: cmp_a(&c,0x3c); c.pc=0xcfce; n=2; break;
+    case 0xcfce: BR(!(c.p&2u),0xcfda,0xcfd0); break;
+    case 0xcfd0: cmp_x(&c,0x1e); c.pc=0xcfd2; n=2; break;
+    case 0xcfd2: BR(c.p&1u,0xcfda,0xcfd4); break;
+    case 0xcfd4: IMM_A(0); c.pc=0xcfd6; n=2; break;
+    case 0xcfd6: IMM_X(10); c.pc=0xcfd8; n=2; break;
+    case 0xcfd8: c.pc=0xcfe6; n=4; break;
+    case 0xcfda: cmp_x(&c,1); c.pc=0xcfdc; n=2; break;
+    case 0xcfdc: BR(!(c.p&2u),0xd005,0xcfde); break;
+    case 0xcfde: cmp_a(&c,0xfa); c.pc=0xcfe0; n=2; break;
+    case 0xcfe0: BR(!(c.p&2u),0xcfe9,0xcfe2); break;
+    case 0xcfe2: IMM_A(1); c.pc=0xcfe4; n=2; break;
+    case 0xcfe4: IMM_X(5); c.pc=0xcfe6; n=2; break;
+    case 0xcfe6: c.pc=0xd060; n=4; break;
+    case 0xcfe9: c.x=0; c.pc=0xcfea; n=2; break;
+    case 0xcfea:
+        if (c.x>0x1cu || !rd(b,(uint16_t)(0xd0b7u+c.x),&c.a)) return false;
+        nz(&c,c.a); c.pc=0xcfed; n=5; break;
+    case 0xcfed: cmp_a(&c,0xff); c.pc=0xcfef; n=2; break;
+    case 0xcfef: BR(c.p&2u,0xcff9,0xcff1); break;
+    case 0xcff1: if (!rd(b,0x20b9,&v)) return false;
+        cmp_a(&c,v); c.pc=0xcff3; n=4; break;
+    case 0xcff3: BR(c.p&2u,0xcffc,0xcff5); break;
+    case 0xcff5: ++c.x; nz(&c,c.x); c.pc=0xcff6; n=2; break;
+    case 0xcff6: ++c.x; nz(&c,c.x); c.pc=0xcff7; n=2; break;
+    case 0xcff7: c.pc=0xcfea; n=4; break;
+    case 0xcff9: c.x=0; c.pc=0xcffa; n=2; break;
+    case 0xcffa: c.pc=0xd001; n=4; break;
+    case 0xcffc: ++c.x; nz(&c,c.x); c.pc=0xcffd; n=2; break;
+    case 0xcffd:
+        if (c.x>0x1cu || !rd(b,(uint16_t)(0xd0b7u+c.x),&c.a)) return false;
+        nz(&c,c.a); c.pc=0xd000; n=5; break;
+    case 0xd000: c.x=c.a; nz(&c,c.x); c.pc=0xd001; n=2; break;
+    case 0xd001: IMM_A(8); c.pc=0xd003; n=2; break;
+    case 0xd003: c.pc=0xd060; n=4; break;
+    case 0xd005: cmp_x(&c,4); c.pc=0xd007; n=2; break;
+    case 0xd007: BR(!(c.p&2u),0xd013,0xd009); break;
+    case 0xd009: cmp_a(&c,0xfa); c.pc=0xd00b; n=2; break;
+    case 0xd00b: BR(!(c.p&2u),0xd064,0xd00d); break;
+    case 0xd00d: IMM_A(1); c.pc=0xd00f; n=2; break;
+    case 0xd00f: IMM_X(10); c.pc=0xd011; n=2; break;
+    case 0xd011: c.pc=0xd060; n=4; break;
+    case 0xd013: cmp_x(&c,2); c.pc=0xd015; n=2; break;
+    case 0xd015: BR(!(c.p&2u),0xd02b,0xd017); break;
+    case 0xd017: cmp_a(&c,0xfa); c.pc=0xd019; n=2; break;
+    case 0xd019: BR(!(c.p&2u),0xd021,0xd01b); break;
+    case 0xd01b: IMM_A(3); c.pc=0xd01d; n=2; break;
+    case 0xd01d: IMM_X(10); c.pc=0xd01f; n=2; break;
+    case 0xd01f: c.pc=0xd060; n=4; break;
+    case 0xd021: cmp_a(&c,0x3d); c.pc=0xd023; n=2; break;
+    case 0xd023: BR(!(c.p&2u),0xd064,0xd025); break;
+    case 0xd025: IMM_A(2); c.pc=0xd027; n=2; break;
+    case 0xd027: IMM_X(10); c.pc=0xd029; n=2; break;
+    case 0xd029: c.pc=0xd060; n=4; break;
+    case 0xd02b: cmp_x(&c,3); c.pc=0xd02d; n=2; break;
+    case 0xd02d: BR(!(c.p&2u),0xd043,0xd02f); break;
+    case 0xd02f: cmp_a(&c,0xfa); c.pc=0xd031; n=2; break;
+    case 0xd031: BR(!(c.p&2u),0xd039,0xd033); break;
+    case 0xd033: IMM_A(6); c.pc=0xd035; n=2; break;
+    case 0xd035: IMM_X(12); c.pc=0xd037; n=2; break;
+    case 0xd037: c.pc=0xd060; n=4; break;
+    case 0xd039: cmp_a(&c,0xfa); c.pc=0xd03b; n=2; break;
+    case 0xd03b: BR(!(c.p&2u),0xd064,0xd03d); break;
+    case 0xd03d: IMM_A(2); c.pc=0xd03f; n=2; break;
+    case 0xd03f: IMM_X(8); c.pc=0xd041; n=2; break;
+    case 0xd041: c.pc=0xd060; n=4; break;
+    case 0xd043: cmp_x(&c,10); c.pc=0xd045; n=2; break;
+    case 0xd045: BR(!(c.p&2u),0xd064,0xd047); break;
+    /* $D047 is an external JSR. The caller must execute it. */
+    case 0xd04a: BR(c.p&2u,0xd052,0xd04c); break;
+    case 0xd04c: IMM_A(5); c.pc=0xd04e; n=2; break;
+    case 0xd04e: IMM_X(15); c.pc=0xd050; n=2; break;
+    case 0xd050: c.pc=0xd060; n=4; break;
+    case 0xd052: LOAD_A(0x20b9); c.pc=0xd054; n=4; break;
+    case 0xd054: cmp_a(&c,0xfa); c.pc=0xd056; n=2; break;
+    case 0xd056: BR(c.p&2u,0xd03d,0xd058); break;
+    case 0xd058: cmp_a(&c,0xfa); c.pc=0xd05a; n=2; break;
+    case 0xd05a: BR(!(c.p&2u),0xd064,0xd05c); break;
+    case 0xd05c: IMM_A(8); c.pc=0xd05e; n=2; break;
+    case 0xd05e: IMM_X(3); c.pc=0xd060; n=2; break;
+    default: return false;
+    }
+#undef LOAD_A
+#undef LOAD_X
+#undef IMM_A
+#undef IMM_X
+#undef BR
+    *cpu=c; *cycles=n; return true;
+}

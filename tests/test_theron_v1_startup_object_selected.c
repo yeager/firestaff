@@ -1,3 +1,4 @@
+#include "theron_v1_native_scene_tile_helper.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_object.h"
 #include "theron_v1_track02.h"
@@ -23,7 +24,7 @@ static bool run(const char *path,const char *md5,bool jp)
  fclose(f); f=NULL;
  C(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,md5));
  size_t base=jp?0x81800u:0x82000u;
- for(unsigned i=0;i<5u*8192u;i++) {
+ for(unsigned i=0;i<32u*8192u;i++) {
   size_t o=base+i, physical=o/2048u*2352u+16u+o%2048u;
   C(physical<(size_t)len); cd[i]=raw[physical];
  }
@@ -159,6 +160,51 @@ static bool run(const char *path,const char *md5,bool jp)
  } while(r==THERON_START_OBJECT_STEP);
  C(r==THERON_START_OBJECT_CALL && cpu.pc==(jp?0x44f1:0x44f7) && cpu.sp==0xe4 &&
    ram[0x14]==(jp?0xe0:0x63) && ram[0x15]==0x9a);
+ /* Execute the real selected $51C5 reader and its builder using the
+  * shared tile helper. Only the caller frame is constructed. */
+ TheronV1NativeSceneTileHelperSource tile={0};
+ C(theron_v1_native_scene_tile_helper_read(raw,(size_t)len,md5,&tile));
+ memset(ram,0,8192); ram[0]=0x68; ram[0x36]=1;
+ w(ram,0xe2,1,jp?0x5266:0x526b);
+ w(ram,0xe2,3,jp?0x54ad:0x54af);
+ w(ram,0xe2,5,0xd42a); ram[0x1e9]=0x12;
+ w(ram,0xe2,8,jp?0x4621:0x4627); ram[0x1ec]=0x6a;
+ w(ram,0xe2,11,jp?0x5da1:0x5da3); w(ram,0xe2,13,jp?0xd665:0xd678);
+ w(ram,0xe2,15,jp?0xd81d:0xd830); w(ram,0xe2,17,jp?0x4577:0x457d);
+ w(ram,0xe2,19,jp?0xcc94:0xcca7); w(ram,0xe2,21,jp?0x4577:0x457d);
+ w(ram,0xe2,23,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ w(ram,0xe2,26,jp?0x4204:0x4207); w(ram,0xe2,28,0x403f);
+ cpu=(TheronV1ColdCpu){.pc=jp?0x51c5:0x51ca,.sp=0xe2,.a=2,.x=0x12};
+ unsigned maps=0; steps=0;
+ while(cpu.pc!=(jp?0x5267:0x526c)) {
+  uint16_t pc=cpu.pc;
+  TheronV1NativeSceneTileHelperResult tr=theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n);
+  if(tr==THERON_NATIVE_TILE_HELPER_INVALID)
+   fprintf(stderr,"tile jp=%d pc=%04x sp=%02x step=%u\n",jp,pc,cpu.sp,steps);
+  C(tr!=THERON_NATIVE_TILE_HELPER_INVALID && n && ++steps<100000);
+  if(pc==(jp?0x44f6:0x44fc)) { C(bus.mpr[4]==cpu.a); ++maps; }
+ }
+ C(cpu.sp==0xe4 && maps==0); /* map4 is called later by $54AB */
+ /* $54AB/$54AD subsequently calls the MPR4 mapper. */
+ /* Match the live selected type-six mapper state, including the
+  * dynamic MPR3 and the saved X byte below the two JSR returns. */
+ bus.mpr[3]=0x75; ram[0x1e9]=0;
+ w(ram,0xe4,1,jp?0x54cc:0x54ce);
+ cpu=(TheronV1ColdCpu){.pc=jp?0x44f1:0x44f7,.sp=0xe4,.a=0x0b,
+                       .x=0,.y=2,.p=0};
+ ram[0x1e7]^=1;
+ C(theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n)==THERON_NATIVE_TILE_HELPER_INVALID);
+ ram[0x1e7]^=1;
+ unsigned addr=(jp?0x44f1u:0x44f7u)&8191u;
+ cd[addr]^=1;
+ C(theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n)==THERON_NATIVE_TILE_HELPER_INVALID);
+ cd[addr]^=1;
+ steps=0;
+ while(cpu.pc!=(jp?0x54cdu:0x54cfu)) {
+  TheronV1NativeSceneTileHelperResult tr=theron_v1_native_scene_tile_helper_step(&tile,&bus,&cpu,&n);
+  C(tr!=THERON_NATIVE_TILE_HELPER_INVALID && n && ++steps<12);
+ }
+ C(cpu.sp==0xe6 && cpu.a==0x0b && cpu.p==0 && bus.mpr[4]==0x73);
  ok=true;
 done:
  if(f) fclose(f);
