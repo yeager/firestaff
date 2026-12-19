@@ -113,6 +113,19 @@ record, CAII, item-mask, GDAT-price, and wallet callbacks to the authentic
 creature action path is still required before purchase, sale, change, or
 rejection can be called playable.
 
+2026-12-19 DM2 merchant source trace: a read-only GDB query of authentic retail
+DOS-English `graphics.dat` resolves merchant creature type 33's GDAT word 1
+to 31. SKProject `mdata.c::table1d607e[31]` begins with `0x60`; the source
+`DM2_14cd_09e2` checks its `0x40` bit when selecting creature action state.
+`table1d6190[31]` points at `p1d4be8`, whose branches reference
+`u1d437a`, `r1d4bb0`, and `r1d4334`. This narrows the source path, but does
+not identify which branch or XACT opcode a live merchant turn chooses. The
+runtime action-table dispatcher remains a fail-closed stub; do not bind XACT
+82 by merchant type alone. References: SKProject `SKULLWIN/c_ai.cpp`
+(`DM2_SELECT_CREATURE_37FC`, `DM2_14cd_09e2`) and `SKULLWIN/mdata.c`
+(`table1d607e`, `table1d6190`, `p1d4be8`). The retail archive was read in place;
+no original data was copied or changed.
+
 2026-12-17 DM2 DOS merchant fixture census: the opt-in authentic-data CAII
 owner test now also walks the admitted DOS EN map record chains and reports
 only source AI type 33 and KAI AI type 12 (TRADING TABLE). Running it against
