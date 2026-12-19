@@ -94,3 +94,10 @@ the texture resources through LEV01 to LEV15 and back to LEV01 using a
 title-capture allocator seed. Set `FIRESTAFF_NEXUS_TEXTURE_CYCLE_LEVEL01`
 to the canonical LEV01.DGN path with the remaining retail levels alongside it
 to enable this test.
+
+When a gameplay scene is already bound, M11's retail New Game handoff renders
+that scene and admits the transition only if its native framebuffer is ready.
+It uses the scene's failure status when rendering fails and keeps the title
+menu available for retry. The native pointer coordinate space uses all 224
+scanlines for a ready scene. Installing the scene still requires the verified
+source inputs described above.

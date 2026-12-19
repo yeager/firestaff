@@ -38067,6 +38067,20 @@ static M11_GameInputResult m11_nexus_start_retail_new_game(
     state->nexusState.startup_save_select_active = 0;
     state->nexusState.champion_select_active = 0;
 
+    /* A source-owned scene has its own admission and full-colour renderer.
+     * The legacy command-plan receipt cannot describe that framebuffer. */
+    if (state->nexusEngine->viewport && state->nexusEngine->viewport->source_scene) {
+        Nexus_Viewport *viewport = state->nexusEngine->viewport;
+        nexus_viewport_render(viewport, state->nexusEngine);
+        if (nexus_viewport_source_scene_ready(viewport))
+            return M11_GAME_INPUT_REDRAW;
+        state->nexusState.title_active = 1;
+        state->nexusState.retail_title_menu.menu_active = 1;
+        m11_set_status(state, "NEXUS START", nexus_viewport_gameplay_scene_status_name(
+            viewport->source_scene_status));
+        return M11_GAME_INPUT_REDRAW;
+    }
+
     /* Let the existing source-gated DGN, viewport, and HUD consumers decide
      * whether the authenticated level can be presented. If any consumer is
      * still blocked, restore the observed retail menu while retaining the
@@ -51650,6 +51664,9 @@ static M12_MenuInput m11_theron_mouse_control_input_at(
  * The indexed fallback remains 200 lines high. */
 static int m11_nexus_pointer_frame_height(const M11_GameViewState *state)
 {
+    if (state && state->nexusEngine &&
+        nexus_viewport_source_scene_ready(state->nexusEngine->viewport))
+        return NEXUS_FB_H;
     if (state && state->nexusEngine &&
         state->nexusState.startup_host_execute_dgn_draws &&
         state->nexusState.startup_dgn_render_ready &&
