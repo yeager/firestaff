@@ -1133,3 +1133,5 @@ the corresponding standalone title map through the NBG1 decoder. The other
 four planes use the frame 891 display registers and tile bank as a controlled
 comparison. This does not establish their original frame timing or scroll
 state. The test passes with the Japanese, English and French retail files.
+An additional integer-scroll comparison covers the rightmost 192 columns
+of each 512-column source plane. This scroll is a controlled test value.

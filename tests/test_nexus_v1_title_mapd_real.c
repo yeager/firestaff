@@ -308,6 +308,32 @@ int main(void)
                         }
                         check(plane_matches, "retail MAPD plane matches native NBG1 decoding");
                         if (map == 0) matches = plane_matches;
+                        {
+                            uint8_t scroll_registers[512];
+                            int right_matches = 1;
+                            memcpy(scroll_registers, registers, sizeof(scroll_registers));
+                            /* Exercise the remaining 192 columns of the 512-wide
+                             * source using an integer NBG1 horizontal scroll. */
+                            scroll_registers[0x80] = 0;
+                            scroll_registers[0x81] = 192;
+                            input.registers = scroll_registers;
+                            if (!nexus_v1_vdp2_scene_decode_nbg1(plane, &input, &receipt)) {
+                                right_matches = 0;
+                            } else {
+                                for (y = 0; y < NEXUS_FB_H; ++y)
+                                    for (x = 0; x < NEXUS_FB_W; ++x) {
+                                        size_t p = y * NEXUS_FB_W + x;
+                                        unsigned index = title.decoded_map_pixels[map][
+                                            y * NEXUS_V1_TITLE_MAP_WIDTH + x + 192U];
+                                        uint32_t expected = index ? plane->rgba_buffer[p] :
+                                            UINT32_C(0xff000000);
+                                        if (index != plane->index_buffer[p] ||
+                                            frame->palette[index] != expected) right_matches = 0;
+                                    }
+                            }
+                            input.registers = registers;
+                            check(right_matches, "right edge of retail MAPD matches scrolled NBG1");
+                        }
                     }
                 }
                 check(matches, "standalone N map matches the captured unscrolled NBG1 source");
