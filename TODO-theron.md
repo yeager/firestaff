@@ -3732,6 +3732,6 @@ and reaches the indirect target $61C4 at frame 3160. Trace its source
 ownership and continue the live replay through dungeon entry. Verify the
 world pointer drag against the live native frontend after that handoff.
 
-The latest strict JP replay reaches $4029 at frame 3160 and stops before
-CD_SEEK. Diagnose the live dispatch and continue through the $E900 transport
-handoff. Verify cold dungeon entry and live keyboard and pointer movement.
+The synced strict JP replay reaches $E900 at frame 3160 after CD_SEEK setup.
+Connect the transport continuation and verify cold dungeon entry and live
+keyboard and pointer movement. Earlier $4029 stops used a stale executable.

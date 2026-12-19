@@ -15335,3 +15335,7 @@ check and focused tests passed on trv2. Transport completion remains open.
 Native CD READ errors now return the reference CHECK CONDITION and sense
 for audio tracks and addresses outside the TOC. Original JP/US controller
 tests passed on trv2. Unbound data tracks remain unavailable.
+
+The synced native JP cold replay reaches $E900 at frame 3160 after the
+$4029 zero-page setup and CD_SEEK prefix. The replay still stops before
+transport completion. Replay receipts now identify the executable by SHA-256.
