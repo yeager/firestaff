@@ -780,7 +780,8 @@ static int dos_new_game_pickup_and_eat(
             M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
         !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) ||
-        after.food != expected_food || after.water != before.water) goto done;
+        after.food != expected_food || after.water != before.water ||
+        (after.heroflag & 0x3800u) != 0x3800u) goto done;
     if (M11_GameView_HandleInput(view, M12_MENU_INPUT_BACK) !=
         M11_GAME_INPUT_REDRAW || view->inventoryPanelActive) goto done;
     printf("PASS: authentic DM2 DOS New Game food transfers from visible floor target to mouth (%d->%d)\n",
@@ -898,7 +899,8 @@ static int dos_new_game_water_mouth_input(
         dm2_v1_skproject_add_item_charge(
             scan->map0_water_object, &w2, 0, &charge) + 1u !=
             scan->map0_water_charge || !charge.valid ||
-        after.water != expected_water || after.food != before.food) {
+        after.water != expected_water || after.food != before.food ||
+        (after.heroflag & 0x3800u) != 0x3800u) {
         fprintf(stderr, "water event: result=%d hand=%04x charge=%u before=%d after=%d expected=%d\n",
                 result, (unsigned)dm2_v1_runtime_get_leader_hand_object(),
                 charge.new_charge, before.water, after.water, expected_water);

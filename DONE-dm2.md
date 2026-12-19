@@ -1765,3 +1765,11 @@ the retail inventory mouth event 70. The hand clears and food rises from
 1592 to 1842. This proves the bounded New Game pickup-to-mouth route. Natural
 navigation from the starting map, food sound/animation and other editions
 remain open.
+
+## DM2 DOS mouth status redraw flags (2026-12-19)
+
+SKProject `SKWINDOS/dm2byf.cpp:7240` sets the source hero's status redraw
+bits after consuming an item. The DOS food and charged-water mouth routes
+now set `0x3800` in the hero flag before copying the snapshot. The existing
+original-media New Game test checks the flags after both routes. It does not
+verify the source consumption sound or complete HUD frame timing.

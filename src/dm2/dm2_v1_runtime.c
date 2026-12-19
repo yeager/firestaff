@@ -26043,6 +26043,9 @@ int dm2_v1_runtime_consume_food_from_leader_hand(void)
         int food = hero->food + food_delta;
         if (food > 0x800) food = 0x800;
         hero->food = (int16_t)food;
+        /* SKWINDOS/dm2byf.cpp:7240 marks the source hero HUD dirty after
+         * consumption. The cursor-hand path does not set the slot flag. */
+        hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x3800u);
         /* c_item::PROCESS_ITEM_BONUS treats slots >= 0x1e as non-equipment
          * uses while retaining the mode-2 weight refresh. */
         if (!dm2_v1_process_source_item_bonus_for_timer(
@@ -26154,6 +26157,10 @@ int dm2_v1_runtime_drink_water_from_leader_hand(void)
     water = rt->source_party.hero[hero_index].water + 0x320;
     if (water > 0x800) water = 0x800;
     rt->source_party.hero[hero_index].water = (int16_t)water;
+    /* SKWINDOS/dm2byf.cpp:7240 applies the same status redraw flags to
+     * charged-water consumption. */
+    rt->source_party.hero[hero_index].heroflag = (int16_t)(
+        (uint16_t)rt->source_party.hero[hero_index].heroflag | 0x3800u);
     dm2_runtime_copy_source_hero_to_snapshot(
         &rt->session_snapshot, hero_index, &rt->source_party.hero[hero_index]);
     return 1;

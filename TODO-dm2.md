@@ -268,6 +268,8 @@ test-selected pose at `(4,4)` facing north, leaves its square owner, and raises
 food from 1592 to 1842 through event 70. Keep this `PARTIAL`; natural campaign
 navigation to that food, food animation/sound, potion/scroll routes, water
 beyond the bounded DOS path, and FM Towns mouth-event binding remain open.
+The DOS mouth transactions now set the source hero's `0x3800` status redraw
+bits after food or charged water; source consumption sound remains open.
 References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
 `PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
 
