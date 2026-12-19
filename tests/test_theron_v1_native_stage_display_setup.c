@@ -1,5 +1,6 @@
 #include "theron_v1_native_stage_display_setup.h"
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_stage_display_apply.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,6 +64,19 @@ static void run(const char *path,const char *md5,bool jp)
         total+=n;
     }
     assert(cpu.pc==(jp ? 0x51b3 : 0x517d) && total==90 && cpu.sp==0xf5);
+    /* Continue with the actual saved registers and return frames. */
+    total=0;
+    for (unsigned i=0;i<50 && cpu.pc!=(jp ? 0x5d0e : 0x5c8c);i++) {
+        assert(theron_v1_native_stage_display_apply_owns(&bus,&cpu,jp));
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+        total+=n;
+    }
+    assert(cpu.pc==(jp ? 0x5d0e : 0x5c8c) && total==100 && cpu.sp==0xf3);
+    for (unsigned i=0;i<4;i++) {
+        uint8_t from,to;
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)((jp ? 0x5ca2 : 0x5c20)+i),&from));
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0x4f8b+i),&to) && from==to);
+    }
     cpu=initial;
     put_frame(ram,cpu.sp,0,0x1234);
     assert(theron_v1_native_stage_display_setup_step(&src,&bus,&cpu,&n)==THERON_STAGE_DISPLAY_SETUP_INVALID);
