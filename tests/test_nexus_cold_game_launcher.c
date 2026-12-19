@@ -107,23 +107,32 @@ int main(void)
         const char *count = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS");
         const char *input = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND");
         int command = NEXUS_CMD_FORWARD;
+        int view = 0;
         int steps = count ? atoi(count) : 1;
         if (input && !strcmp(input, "backward")) command = NEXUS_CMD_BACKWARD;
         else if (input && !strcmp(input, "left")) command = NEXUS_CMD_TURN_LEFT;
         else if (input && !strcmp(input, "right")) command = NEXUS_CMD_TURN_RIGHT;
         else if (input && !strcmp(input, "strafe-left")) command = NEXUS_CMD_STRAFE_LEFT;
         else if (input && !strcmp(input, "strafe-right")) command = NEXUS_CMD_STRAFE_RIGHT;
+        else if (input && !strcmp(input, "view-up")) view = -1;
+        else if (input && !strcmp(input, "view-down")) view = 1;
         else if (input && strcmp(input, "forward")) goto done;
-        if (steps < 1 || steps > 29) goto done;
+        if (steps < 1 || steps > 89) goto done;
         for (int step = 0; step < steps; ++step) {
             before = engine->viewport->source_scene->camera;
-            if (nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
+            if (view) {
+                if (nexus_viewport_step_gameplay_view(engine->viewport, view) < 0) goto done;
+            } else if (nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
             nexus_v1_tick(engine);
             if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
             if (!memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before)) &&
-                !((command == NEXUS_CMD_BACKWARD || command == NEXUS_CMD_STRAFE_LEFT ||
+                !view && !((command == NEXUS_CMD_BACKWARD || command == NEXUS_CMD_STRAFE_LEFT ||
                    command == NEXUS_CMD_STRAFE_RIGHT) &&
                   engine->mechanics->saturn_travel_status == NEXUS_SATURN_TRAVEL_COLLISION)) goto done;
+        }
+        if (view) {
+            nexus_viewport_render(engine->viewport, engine);
+            if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
         }
     }
     if (!write_frame(engine, "FIRESTAFF_NEXUS_COLD_LAUNCH_MOVED_RGB_OUT")) goto done;

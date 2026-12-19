@@ -7,6 +7,27 @@
 #include <string.h>
 #include <stdio.h>
 
+int nexus_viewport_step_gameplay_view(Nexus_Viewport *vp, int selector)
+{
+    Nexus_V1_ViewportSceneBinding *binding;
+    uint16_t pitch;
+    int32_t before, after, step;
+    int result;
+    if (!vp || !(binding = vp->source_scene)) return -1;
+    pitch = binding->tilt[0];
+    before = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
+    result = nexus_v1_saturn_view_step(&pitch, selector);
+    if (result <= 0) return result;
+    after = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
+    /* The retail camera adds the signed pitch word times eight to Y.
+     * The binding already owns the initial vertical step. */
+    step = (int32_t)binding->vertical_step + after - before;
+    if (step < INT16_MIN || step > INT16_MAX) return -1;
+    binding->tilt[0] = pitch;
+    binding->vertical_step = (int16_t)step;
+    return 1;
+}
+
 const char *nexus_viewport_gameplay_scene_status_name(Nexus_V1_ViewportSceneStatus status)
 {
     switch (status) {

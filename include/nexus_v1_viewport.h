@@ -288,6 +288,11 @@ void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp);
 /* Detach owned storage while keeping the source route closed until rebind. */
 void nexus_viewport_retire_gameplay_scene(Nexus_Viewport *vp);
 int nexus_viewport_source_scene_ready(const Nexus_Viewport *vp);
+
+/* Advance the source camera pitch by one video frame. A zero selector
+ * recenters the view. Returns 1 on change, 0 when stationary, -1 if unbound
+ * or invalid. The next scene render consumes the updated pitch. */
+int nexus_viewport_step_gameplay_view(Nexus_Viewport *vp, int selector);
 const char *nexus_viewport_gameplay_scene_status_name(Nexus_V1_ViewportSceneStatus status);
 
 /* Render one frame */

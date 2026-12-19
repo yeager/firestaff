@@ -12,6 +12,26 @@
 int main(void)
 {
     {
+        uint16_t pitch = 0;
+        unsigned i;
+        /* Ymir retail camera angles after 30 and 90 held frames. */
+        for (i = 0; i < 29; ++i) CHECK(nexus_v1_saturn_view_step(&pitch, -1) == 1);
+        CHECK(pitch == 0xf180);
+        for (i = 0; i < 60; ++i) nexus_v1_saturn_view_step(&pitch, -1);
+        CHECK(pitch == 0xf000);
+        CHECK(nexus_v1_saturn_view_step(&pitch, -1) == 0);
+        for (i = 0; i < 32; ++i) CHECK(nexus_v1_saturn_view_step(&pitch, 0) == 1);
+        CHECK(pitch == 0 && nexus_v1_saturn_view_step(&pitch, 0) == 0);
+        for (i = 0; i < 29; ++i) CHECK(nexus_v1_saturn_view_step(&pitch, 1) == 1);
+        CHECK(pitch == 0x0e80);
+        for (i = 0; i < 60; ++i) nexus_v1_saturn_view_step(&pitch, 1);
+        CHECK(pitch == 0x1000);
+        CHECK(nexus_v1_saturn_view_step(&pitch, 2) == -1 && pitch == 0x1000);
+        pitch = 0x8000;
+        CHECK(nexus_v1_saturn_view_step(&pitch, 0) == -1 && pitch == 0x8000);
+        CHECK(nexus_v1_saturn_view_step(NULL, 0) == -1);
+    }
+    {
         uint8_t cell[8] = {0}, destination[16] = {0}, origin[16] = {0};
         CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 7, destination, 16, origin, 16) == -1);
         CHECK(nexus_v1_saturn_collision_cell_rejected(cell, 8, destination, 15, origin, 16) == -1);

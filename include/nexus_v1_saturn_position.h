@@ -245,6 +245,12 @@ typedef struct {
 int nexus_v1_saturn_turn_input(Nexus_V1_SaturnTurnMotion *motion,
     int selector, int32_t increment, int16_t scale, int16_t ticks);
 
+/* Advance the retail camera pitch by one video frame. Selector -1 looks
+ * up, 1 looks down, and 0 returns the pitch toward its resting position.
+ * The pitch is a wrapping Saturn angle word. Invalid selectors leave it
+ * unchanged. Return 1 when the pitch changes, 0 when stationary, -1 on error. */
+int nexus_v1_saturn_view_step(uint16_t *pitch, int selector);
+
 /* Convert between the four source heading words and Firestaff's
  * N/E/S/W grid directions. Non-cardinal headings remain continuous
  * source angles and cannot be represented by a grid direction.
