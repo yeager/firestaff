@@ -15882,3 +15882,6 @@ dimensions. The pixel writer and natural save invocation remain open.
 The native CD service admits the source-qualified serializer read and returns
 to the regional program. Focused original-page tests cover the call frame and
 descriptor. Interactive save and reload remain unverified.
+
+- Added JP and US timed CD coordinator regressions for the resident serializer.
+  Controlled entry verifies the original four-sector transfer and return.

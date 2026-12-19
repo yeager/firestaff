@@ -73235,6 +73235,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
             --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
         set_tests_properties(theron_v1_native_cd_coordinator_${region} PROPERTIES
             LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_save_cd_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_cd_coordinator>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-save-cd")
+        set_tests_properties(theron_v1_native_save_cd_${region} PROPERTIES
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_SAVE_CD=1")
     endforeach()
     add_executable(test_theron_v1_native_game_abi_power tests/test_theron_v1_native_game_abi_power.c)
     target_link_libraries(test_theron_v1_native_game_abi_power PRIVATE firestaff_theron)

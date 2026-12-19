@@ -3,6 +3,7 @@
 #include "theron_v1_native_game_timed.h"
 #include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_native_cd_coordinator.h"
+#include "theron_v1_native_save_manager.h"
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_native_game_entry_io.h"
@@ -168,6 +169,99 @@ static void verify_reset_read(TheronV1ColdStage2Timed *t,TheronV1CdMedia *media,
     }
     assert(!"reset CD read did not return");
 }
+/* Controlled entry into the authentic resident serializer. This verifies
+ * the real CD service and media transfer, without claiming a natural UI
+ * caller or synthesizing any game program bytes. */
+static void verify_save_read(TheronV1ColdStage2Timed *t,TheronV1CdMedia *media,
+    TheronV1CdDrive *drive,bool jp)
+{
+    TheronV1SceneColdHost *h=t->host;
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6d,0};
+    memcpy(b->mpr,mpr,sizeof mpr);
+    uint8_t sector[2048],actual;
+    /* The resident program occupies four original Track 02 sectors. */
+    unsigned first=55u;
+    for (unsigned k=0;k<4;k++) {
+        assert(theron_v1_cd_media_read_sector(media,first+k,sector));
+        for (unsigned j=0;j<2048;j++)
+            assert(theron_v1_scene_cold_bus_write(b,(uint16_t)(0xc000u+k*2048u+j),sector[j]));
+    }
+    assert(theron_v1_scene_cold_bus_write(b,0x267c,0x86));
+    assert(theron_v1_scene_cold_bus_write(b,0x20f9,0));
+    assert(theron_v1_scene_cold_bus_write(b,jp ? 0x2dfc : 0x2dfd,1));
+    unsigned delta=jp ? 0x1b2u : 0u;
+    h->cpu=(TheronV1ColdCpu){.pc=(uint16_t)(0xde21u-delta),.sp=0xff,.p=4};
+    bool called=false;
+    for (unsigned i=0;i<100 && !called;i++) {
+        unsigned cycles=0;
+        TheronV1SaveManagerResult r=theron_v1_native_save_manager_step(b,&h->cpu,&cycles);
+        if (!cycles) fprintf(stderr,"save step %u pc=%04x p=%02x sp=%02x r=%d\n",i,h->cpu.pc,h->cpu.p,h->cpu.sp,r);
+        assert(cycles && (r==THERON_SAVE_MANAGER_STEP || r==THERON_SAVE_MANAGER_CALL));
+        uint64_t remaining=(uint64_t)cycles*3u;
+        while (remaining) {
+            uint64_t used=0;
+            TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(t->audio,remaining,8,&used);
+            assert(used<=remaining); remaining-=used;
+            if (z==THERON_V1_CLOCK_BRIDGE_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(t));
+            else assert(z==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (t->audio->audio->pending)
+            assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        if (r==THERON_SAVE_MANAGER_CALL) {
+            assert(h->cpu.pc==0xe009 && h->cpu.sp==0xfc);
+            assert(theron_v1_native_save_manager_cd_request(b,h->cpu.sp));
+            called=true;
+        }
+    }
+    assert(called);
+    t->service_wait=true;
+    TheronV1NativeCdCoordinator owner={0};
+    assert(theron_v1_native_cd_begin(&owner,t));
+    uint8_t previous=h->cpu.p;
+    for (unsigned i=0;i<10000000;i++) {
+        TheronV1CpuIrqSample sample;
+        assert(sample_irq(b,previous,&sample));
+        uint8_t p=h->cpu.p;
+        bool debt=t->pending_master!=0,irq=owner.irq_active;
+        uint16_t vec=0;
+        TheronV1NativeCdResult result=theron_v1_native_cd_step(&owner,
+            THERON_CPU_CLOCK_HIGH,sample,8,&vec);
+        if (irq && !owner.irq_active) previous=h->cpu.p;
+        else if (!debt && !irq && !owner.irq_active) previous=p;
+        if (result==THERON_NATIVE_CD_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(t));
+        else if (result==THERON_NATIVE_CD_READY) {
+            assert(h->cpu.pc==(uint16_t)(0xdf29u-delta) && h->cpu.sp==0xfe);
+            assert(!t->service_wait && drive->phase==THERON_CD_BUS_FREE && !drive->unsupported);
+            assert(drive->active_media==media && drive->command[0]==8 && drive->command[4]==4);
+            unsigned lba=((unsigned)(drive->command[1]&31u)<<16)|
+                ((unsigned)drive->command[2]<<8)|drive->command[3];
+            assert(lba-drive->active_start==0x3c3u);
+            for (unsigned k=0;k<4;k++) {
+                assert(theron_v1_cd_media_read_sector(media,0x3c3u+k,sector));
+                for (unsigned j=0;j<2048;j++) {
+                    assert(theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4000u+2048u*k+j),&actual));
+                    assert(actual==sector[j]);
+                }
+            }
+            unsigned cycles=0;
+            assert(theron_v1_native_save_manager_step(b,&h->cpu,&cycles)==THERON_SAVE_MANAGER_STEP);
+            assert(cycles==4 && h->cpu.pc==(uint16_t)(0xdf2au-delta) && h->cpu.sp==0xff);
+            fprintf(stderr,"save CD read returned region=%s LBA=%u steps=%u\n",jp ? "JP" : "US",lba,i);
+            return;
+        } else {
+            if (result!=THERON_NATIVE_CD_STEP)
+                fprintf(stderr,"save CD result=%d PC=%04x phase=%u drive=%u vector=%04x\n",
+                    result,h->cpu.pc,t->cd_prefix_phase,drive->phase,vec);
+            assert(result==THERON_NATIVE_CD_STEP);
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while (t->audio->audio->pending)
+            assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(!"save CD read did not return");
+}
 /* IRQ entry pushes P with B clear. All other restored state remains strict. */
 static void test_irq_resume_status(void)
 {
@@ -250,6 +344,12 @@ int main(int argc,char **argv)
     assert(stage->runtime.host.bus.validity==valid);
     TheronV1ColdStage2Timed *timed=&stage->stage2;
     TheronV1SceneColdHost *host=&stage->runtime.host;
+    if (getenv("FIRESTAFF_THERON_VERIFY_SAVE_CD")) {
+        verify_save_read(timed,m2,&drive,jp);
+        free(valid); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+        free(stage); free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);
+        return 0;
+    }
     TheronV1NativeGameTimed game;
     assert(theron_v1_native_game_timed_bind(&game,timed,sample_irq,&host->bus,host->cpu.p));
     assert(!theron_v1_native_game_timed_service_resume(&game,0));

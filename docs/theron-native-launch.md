@@ -1915,5 +1915,7 @@ startup text regression covers this overlap.
 The resident serializer's CD_READ handoff now checks the original JSR frame,
 mapped program and live sector descriptor. The timed CD owner can return to
 the regional serializer after the transfer. Focused tests cover admission and
-corrupted state. A complete game-driven save and reload still requires an
-interactive verification.
+corrupted state. The timed CD coordinator is also tested against original JP and US media.
+Controlled serializer entry reads four sectors and verifies the complete
+8 KiB destination before the regional return. A complete game-driven save
+and reload still requires interactive verification.
