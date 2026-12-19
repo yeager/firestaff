@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB F31 D3L/R native wall positions and strengthen viewport/entrance CI coverage.
+
 - Correct wall-ornament coordinate and alcove selection for CSB faces.
 
 - Correct the CSB FM Towns D2 door-ornament palette.

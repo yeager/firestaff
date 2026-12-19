@@ -903,6 +903,28 @@ int main(void)
     }
     make_floorpit_layout(pit_layout, 0);
     make_floorpit_layout(pit_layout_be, 1);
+    {
+        /* F0104/F0105 use C705/C706 for F31's D3L/R wall panels.
+         * Exercise the same native resolver called by the viewport adapter. */
+        unsigned char walls[44] = {0};
+        put16(walls, 0xfc0d); put16(walls + 2, 2);
+        put16(walls + 4, 3); put16(walls + 6, 4);
+        put16(walls + 8, 705); put16(walls + 10, 706);
+        put16(walls + 12, 9); put16(walls + 16, 224); put16(walls + 18, 136);
+        put16(walls + 20, 1); put16(walls + 22, 3);
+        put16(walls + 28, 1); put16(walls + 30, 4); put16(walls + 34, 66);
+        put16(walls + 36, 2); put16(walls + 38, 4);
+        put16(walls + 40, 223); put16(walls + 42, 66);
+        check(csb_v1_fmtowns_media720_floorpit_layout_origin(
+                  walls, sizeof(walls), 106, 705, 32, 20, &pit_x, &pit_y) &&
+              pit_x == 0 && pit_y == 66, "F31 C705 resolves the D3L wall");
+        check(csb_v1_fmtowns_media720_floorpit_layout_origin(
+                  walls, sizeof(walls), 105, 706, 32, 20, &pit_x, &pit_y) &&
+              pit_x == 192 && pit_y == 66, "F31 C706 resolves the D3R wall");
+        check(!csb_v1_fmtowns_media720_floorpit_layout_origin(
+                  walls, sizeof(walls), 105, 705, 32, 20, &pit_x, &pit_y),
+              "F31 D3 wall graphics cannot be exchanged between zones");
+    }
     check(csb_v1_media720_f0635_floorpit_origin(
               pit_layout, sizeof(pit_layout), 0, 850, 22, 10,
               &pit_x, &pit_y) && pit_x == 0 && pit_y == 66,

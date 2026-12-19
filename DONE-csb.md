@@ -4666,3 +4666,8 @@ G0194 coordinates and G0192 alcove types. Native geometry owns its coordinate
 sets, including set 8. An authoritative face result no longer falls back to
 a square-wide ornament for empty or readable faces. The phase-3 framebuffer
 test covers these cases and the legacy ordinal contract.
+
+F31 D3L/R wall panels now resolve C705/C706 through the native F0635
+layout. The focused test covers the two graphic/zone pairs and rejects
+swapped pairs. The real-media handoff test also records all 31 door offsets.
+The latter requires original FM Towns media.
