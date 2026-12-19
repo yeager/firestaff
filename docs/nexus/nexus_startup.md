@@ -3624,6 +3624,13 @@ complete low RAM image. It rejects lengths that cross the image boundary.
 The real-data test uses the captured state-one image and a derived
 state-two control to exercise overlap and rejection. The state-two control
 does not establish that this path ran during boot.
+The independent SH-2 interpreter compares four derived copy lengths with
+the native helper using the pinned source and low RAM snapshot.
+
+```sh
+python3 -B scripts/verify_nexus_title_loader_copy_sh2.py \
+  <DM.BIN> <low-ram.bin> <native-library>
+```
 
 The real-data test accepts `FIRESTAFF_NEXUS_TITLE_LOW_RAM` and
 `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. The low RAM snapshot is pinned to the
