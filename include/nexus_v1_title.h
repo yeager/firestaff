@@ -84,6 +84,8 @@ typedef struct {
     int retail_menu_layout_valid;
     /* Authenticated regional NBG0 bitmap, in Saturn byte order. */
     uint8_t *retail_menu_nbg0_bitmap;
+    /* Optional caller-owned live scene binding. Detach before destroying it. */
+    struct Nexus_V1_TitleHostBinding *scene_binding;
 } Nexus_TitleScreen;
 
 enum {

@@ -6,6 +6,8 @@
 #include "nexus_v1_movement.h"
 #include "nexus_v1_mechanics.h"
 #include "nexus_v1_title_scene_render.h"
+#include "nexus_v1_title_host_binding.h"
+#include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_flat_scene_placement.h"
@@ -3549,6 +3551,59 @@ int main(int argc, char **argv)
                                                         sizeof(pipeline_frame.rgba)) ||
                                                     memcmp(work.surface->words, reference.words,
                                                         sizeof(reference.words))) return 195;
+                                                {
+                                                    static uint8_t actual[ NEXUS_FB_W * NEXUS_FB_H * 4U ];
+                                                    static uint8_t expected[sizeof(actual)];
+                                                    Nexus_TitleScreen host_title = {0};
+                                                    Nexus_V1_TitleHostBinding host = {0};
+                                                    Nexus_V1_RetailTitleMenuState state = {0};
+                                                    host_title.retail_menu_source_region =
+                                                        NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
+                                                    host.scene = &scene; host.workspace = &work;
+                                                    host.camera = camera;
+                                                    memcpy(host.position, camera.origin_translation,
+                                                        sizeof(host.position));
+                                                    memcpy(host.angles, camera.angles, sizeof(host.angles));
+                                                    host.dm = dm; host.dm_size = (size_t)dm_size;
+                                                    host.camera_parent = host.scene_parent = parent;
+                                                    host.transforms = live_nodes; host.transform_capacity = 128;
+                                                    host.menu = &menu;
+                                                    state.menu_active = 1;
+                                                    if (!nexus_v1_title_host_bind(&host_title, &host) ||
+                                                        !nexus_v1_vdp2_scene_rgba_bytes(&reference_frame,
+                                                            expected, sizeof(expected)) ||
+                                                        !nexus_v1_retail_title_menu_render_native_rgba(
+                                                            &host_title, &state, 0, actual, sizeof(actual)) ||
+                                                        memcmp(actual, expected, sizeof(actual)) ||
+                                                        !nexus_v1_title_host_bind(&host_title, NULL) ||
+                                                        host_title.scene_binding) return 197;
+                                                    {
+                                                        static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
+                                                        host_title.retail_menu_source_bytes = title;
+                                                        host_title.retail_menu_source_size = (size_t)title_size;
+                                                        host_title.retail_menu_nbg0_bitmap = bitmap;
+                                                        if (!nexus_v1_title_nbg0_build_bitmap(title,
+                                                                (size_t)title_size, bitmap, sizeof(bitmap)) ||
+                                                            !nexus_v1_title_host_bind(&host_title, &host))
+                                                            return 198;
+                                                        scene.display = saved_display;
+                                                        host.camera = camera;
+                                                        if (!nexus_v1_title_host_render(&host_title,
+                                                                NEXUS_V1_TITLE_PRESENTATION_SCENE,
+                                                                expected, sizeof(expected)) ||
+                                                            !nexus_v1_retail_title_prompt_sprite_overlay_rgba(
+                                                                &host_title, expected, sizeof(expected)))
+                                                            return 199;
+                                                        host.camera = camera;
+                                                        if (!nexus_v1_title_host_render(&host_title,
+                                                                NEXUS_V1_TITLE_PRESENTATION_PROMPT,
+                                                                actual, sizeof(actual)) ||
+                                                            memcmp(actual, expected, sizeof(actual)) ||
+                                                            !nexus_v1_title_host_bind(&host_title, NULL))
+                                                            return 200;
+                                                        scene.display = &source_display;
+                                                    }
+                                                }
                                                 {
                                                     uint8_t row = ram[0x82d0fU],
                                                             clock = ram[0x82d11U];

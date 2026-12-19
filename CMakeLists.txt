@@ -877,6 +877,16 @@ add_test(NAME nexus_v1_title_menu_publication COMMAND test_nexus_v1_title_menu_p
 set_tests_properties(nexus_v1_title_menu_publication PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
+add_executable(test_nexus_v1_title_presentation tests/test_nexus_v1_title_presentation.c)
+target_link_libraries(test_nexus_v1_title_presentation PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_presentation COMMAND test_nexus_v1_title_presentation)
+set_tests_properties(nexus_v1_title_presentation PROPERTIES LABELS "nexus;title")
+
+add_executable(test_nexus_v1_title_host_binding tests/test_nexus_v1_title_host_binding.c)
+target_link_libraries(test_nexus_v1_title_host_binding PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_title_host_binding COMMAND test_nexus_v1_title_host_binding)
+set_tests_properties(nexus_v1_title_host_binding PROPERTIES LABELS "nexus;title")
+
 add_executable(test_nexus_v1_fixed_turn
     tests/test_nexus_v1_fixed_turn.c
     src/nexus/nexus_v1_fixed_turn.c)

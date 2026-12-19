@@ -3536,3 +3536,19 @@ stores to the caller and does not submit the command list.
 `scripts/verify_nexus_post_flush_reset.py` checks the next retail routine and
 the observed master-SH-2 count stores from zero through three. Its VDP1 writes
 are derived from code because the trace contains work-RAM writes only.
+
+### Native title presentation
+
+The optional title host binding connects a caller-owned verified scene to the
+native title RGBA entry points. It checks the Japanese level and DM.BIN
+identities and keeps the existing route when no binding is installed. The
+caller owns the scene, pose, menu publication and workspace and must detach
+the binding before freeing them. The title menu uses the published snapshot.
+Configuration continues through the existing regional renderer.
+
+The prompt adapter overlays the Start sprite on the composed title scene.
+The title VDP2 compositor already supplies NBG0. A real-data regression
+checks the host menu against the captured title frame and checks prompt
+composition against the scene and sprite stages. The prompt comparison
+verifies stage integration. It does not establish independent prompt parity.
+No live title session is created automatically from game assets alone.

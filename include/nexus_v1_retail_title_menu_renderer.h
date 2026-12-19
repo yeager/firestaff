@@ -28,6 +28,11 @@ int nexus_v1_retail_title_prompt_render(const Nexus_TitleScreen *title,
 int nexus_v1_retail_title_prompt_overlay_rgba(const Nexus_TitleScreen *title,
                                               uint8_t *rgba, size_t capacity);
 
+/* Overlay only the Start sprite on a composed title scene whose NBG0 is
+ * already present. Transparent texels preserve the scene. */
+int nexus_v1_retail_title_prompt_sprite_overlay_rgba(const Nexus_TitleScreen *title,
+    uint8_t *rgba, size_t capacity);
+
 /* Compose against the supplied host underlay directly into RGBA32 storage.
  * The underlay remains unchanged. Failure leaves the output unchanged. */
 int nexus_v1_retail_title_menu_render_rgba(const Nexus_TitleScreen *title,

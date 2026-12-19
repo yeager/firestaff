@@ -1,0 +1,35 @@
+#ifndef NEXUS_V1_TITLE_HOST_BINDING_H
+#define NEXUS_V1_TITLE_HOST_BINDING_H
+
+#include "nexus_v1_title_presentation.h"
+
+/* Borrowed live state. The owner supplies and updates the verified scene,
+ * pose and publication at the corresponding source boundaries. All referenced
+ * storage must outlive the binding. The queue is reset before each render. */
+typedef struct Nexus_V1_TitleHostBinding {
+    const Nexus_V1_TitleSceneRenderInput *scene;
+    Nexus_V1_TitleSceneRenderWorkspace *workspace;
+    Nexus_V1_SceneCamera camera;
+    Nexus_V1_SceneWindow window;
+    int32_t position[3];
+    uint16_t angles[3];
+    int32_t height_offset;
+    int16_t vertical_step;
+    const uint8_t *dm;
+    size_t dm_size;
+    const int32_t *camera_parent, *scene_parent;
+    Nexus_V1_TitleSceneTransform *transforms;
+    size_t transform_capacity;
+    const Nexus_V1_TitleSceneMenuInput *menu;
+} Nexus_V1_TitleHostBinding;
+
+/* Attach only a structurally complete binding with canonical DM.BIN and
+ * LEV00.DGN. Passing NULL detaches it. The caller retains ownership. */
+int nexus_v1_title_host_bind(Nexus_TitleScreen *title, Nexus_V1_TitleHostBinding *binding);
+
+/* Render through the source scene adapter. Failure leaves RGBA, camera and
+ * window unchanged. The caller owns publication and scene advancement. */
+int nexus_v1_title_host_render(Nexus_TitleScreen const *title,
+    Nexus_V1_TitlePresentationMode mode, uint8_t *rgba, size_t capacity);
+
+#endif

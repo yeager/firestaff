@@ -1,5 +1,6 @@
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_nbg0_source.h"
+#include "nexus_v1_title_host_binding.h"
 
 #include <string.h>
 #include <limits.h>
@@ -500,6 +501,27 @@ int nexus_v1_retail_title_prompt_render(const Nexus_TitleScreen *title,
     return render_nbg0_menu(title, &prompt, 1U, framebuffer, NEXUS_TITLE_NBG0_PROMPT, NULL, 0);
 }
 
+int nexus_v1_retail_title_prompt_sprite_overlay_rgba(const Nexus_TitleScreen *title,
+    uint8_t *rgba, size_t capacity)
+{
+    size_t x, y;
+    if (!rgba || capacity < (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U ||
+        !title_prompt_source_valid(title)) return 0;
+    for (y = 0; y < 12U; ++y) for (x = 0; x < 168U; ++x) {
+        size_t dot = y * 168U + x;
+        unsigned packed = title->retail_menu_source_bytes[0x1f26U + dot / 2U];
+        unsigned index = dot & 1U ? packed & 15U : packed >> 4U;
+        if (index) {
+            uint16_t color = read_be16(title->retail_menu_source_bytes + 0x1f06U + index * 2U);
+            size_t pixel = ((y + 164U) * NEXUS_FB_W + x + 79U) * 4U;
+            uint8_t below[4];
+            memcpy(below, rgba + pixel, sizeof(below));
+            title_blend_rgba(rgba + pixel, title_colour_unblended(color), below);
+        }
+    }
+    return 1;
+}
+
 int nexus_v1_retail_title_prompt_overlay_rgba(const Nexus_TitleScreen *title,
                                               uint8_t *rgba, size_t capacity)
 {
@@ -568,6 +590,9 @@ int nexus_v1_retail_title_menu_render_native_rgba(
          title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_ENGLISH &&
          title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_FRENCH) ||
         !rgba || capacity < count * 4U) return 0;
+    if (title->scene_binding && !state->configuration_active)
+        return nexus_v1_title_host_render(title, NEXUS_V1_TITLE_PRESENTATION_MENU,
+            rgba, capacity);
     /* Preserve the existing host underlay until the live 3D scene is bound.
      * Compose the retail layers directly in RGBA so their colour calculation
      * retains the second layer's colour and cannot exhaust an indexed palette. */
@@ -606,6 +631,9 @@ int nexus_v1_title_render_boot_rgba(const Nexus_TitleScreen *title,
         plan.boot_phase != NEXUS_V1_BOOT_PHASE_TITLE) return 0;
     if (nexus_title_full_boot_start_ready(boot_frame) && title_prompt_source_valid(title)) {
         size_t pixel;
+        if (title->scene_binding)
+            return nexus_v1_title_host_render(title, NEXUS_V1_TITLE_PRESENTATION_PROMPT,
+                rgba, capacity);
         /* Until a live 3D title scene is bound, the prompt uses a black
          * underlay. The overlay also accepts a source-rendered scene. */
         for (pixel = 0; pixel < count; ++pixel) {
