@@ -297,7 +297,18 @@ static void test_real_anm(void) {
     }
 }
 
+static void test_f31_pcm_conversion(void)
+{
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(0) == 127, "F31 PCM positive peak");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(64) == 63, "F31 PCM positive slope");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(127) == 0, "F31 PCM positive zero");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(128) == 0, "F31 PCM negative zero");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(192) == -64, "F31 PCM negative slope");
+    ASSERT(csb_v1_fmtowns_anm_pcm_sample(255) == -127, "F31 PCM negative peak");
+}
+
 int main(void) {
+    test_f31_pcm_conversion();
     test_f31_music_fade();
     test_f31_native_palette();
     test_probe_null();

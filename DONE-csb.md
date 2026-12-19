@@ -5013,3 +5013,11 @@ floor paths now model the respective widths. Independent arithmetic
 vectors and the production map callback passed on trv2. This is a
 compiler-semantics model. Original machine-code and complete viewport
 parity remain unverified.
+
+## CSB FM Towns ANM audio conversion (2026-12-19)
+
+TOWNSIO.C F0060 transforms source bytes into RF5C68 sign-magnitude
+samples. The host now decodes that representation to linear PCM. The
+source vectors and 372 ANM checks passed on trv2. Original ANM media
+was checked locally for byte distribution and was unavailable on trv2.
+Physical audio playback remains unverified.
