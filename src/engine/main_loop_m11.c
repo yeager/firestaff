@@ -13707,20 +13707,37 @@ static int m11_nexus_shift_down(void)
 
 static void m11_nexus_record_direction_press(M11_GameViewState *view, int scancode)
 {
+    M12_MenuInput input;
     int command;
     if (!m11_nexus_view_enabled(view) || m11_nexus_shift_down() ||
         !view->nexusEngine->mechanics) return;
-    switch ((SDL_Scancode)scancode) {
-    case SDL_SCANCODE_UP: case SDL_SCANCODE_W: case SDL_SCANCODE_KP_8:
-        command = NEXUS_CMD_FORWARD; break;
-    case SDL_SCANCODE_DOWN: case SDL_SCANCODE_S: case SDL_SCANCODE_KP_2:
-        command = NEXUS_CMD_BACKWARD; break;
-    case SDL_SCANCODE_A: command = NEXUS_CMD_TURN_LEFT; break;
-    case SDL_SCANCODE_D: command = NEXUS_CMD_TURN_RIGHT; break;
-    default: return;
-    }
-    nexus_mechanics_saturn_press(view->nexusEngine->mechanics, command,
-        (uint32_t)((uint64_t)SDL_GetTicks() * 60u / 1000u));
+    input = M11_NexusMovementInputFromScancode(scancode);
+    if (input == M12_MENU_INPUT_NONE)
+        input = m11_motion_input_from_scancode((SDL_Scancode)scancode);
+    command = M11_NexusMovementCommandFromInput(input);
+    if (command != NEXUS_CMD_NONE)
+        nexus_mechanics_saturn_press(view->nexusEngine->mechanics, command,
+            (uint32_t)((uint64_t)SDL_GetTicks() * 60u / 1000u));
+}
+
+/* Only physical button-down events participate in double taps. The held
+ * mouse route repeats movement without manufacturing new presses. */
+static void m11_nexus_record_pointer_press(M11_GameViewState *view, int x, int y)
+{
+    const Nexus_HitRect *pad;
+    M12_MenuInput input;
+    int command;
+    if (!view || view->sourceKind != M11_GAME_SOURCE_NEXUS_DGN ||
+        !view->nexusEngine || !view->nexusEngine->mechanics ||
+        !view->nexusState.level_loaded || view->nexusState.title_active ||
+        view->nexusState.startup_save_select_active || view->nexusState.champion_select_active ||
+        view->nexusEngine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT) return;
+    pad = &view->nexusEngine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
+    input = M11_NexusMovementPadInputAt(x, y, pad->x1, pad->y1, pad->x2, pad->y2);
+    command = M11_NexusMovementCommandFromInput(input);
+    if (command != NEXUS_CMD_NONE)
+        nexus_mechanics_saturn_press(view->nexusEngine->mechanics, command,
+            (uint32_t)((uint64_t)SDL_GetTicks() * 60u / 1000u));
 }
 
 static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* gameView) {
@@ -14783,6 +14800,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     m11_map_window_pointer_to_game_source(
                         gameView, (int)ev.button.x, (int)ev.button.y,
                         &mappedX, &mappedY)) {
+                    m11_nexus_record_pointer_press(gameView, mappedX, mappedY);
                     *gameViewResult = m11_current_mouse_HandlePointerButton(
                         gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     if (*gameViewResult != M11_GAME_INPUT_IGNORED)
@@ -15619,6 +15637,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     m11_map_window_pointer_to_game_source(
                         gameView, (int)ev.button.x, (int)ev.button.y,
                         &mappedX, &mappedY)) {
+                    m11_nexus_record_pointer_press(gameView, mappedX, mappedY);
                     *gameViewResult = m11_current_mouse_HandlePointerButton(
                         gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     if (*gameViewResult != M11_GAME_INPUT_IGNORED)

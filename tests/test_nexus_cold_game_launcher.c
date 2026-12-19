@@ -43,6 +43,9 @@ static int verify_double_presses(void)
         nexus_mechanics_saturn_press(&state, NEXUS_CMD_TURN_LEFT, 41) != 0 ||
         nexus_mechanics_saturn_press(&state, NEXUS_CMD_FORWARD, 42) != 0 ||
         state.saturn_dash) return 0;
+    if (nexus_mechanics_saturn_press(&state, NEXUS_CMD_STRAFE_LEFT, 43) != 0 ||
+        nexus_mechanics_saturn_press(&state, NEXUS_CMD_FORWARD, 44) != 0 ||
+        state.saturn_dash) return 0;
     return 1;
 }
 

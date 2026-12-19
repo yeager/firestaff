@@ -189,7 +189,8 @@ int nexus_mechanics_saturn_press(Nexus_MechanicsState *st, int command, uint32_t
 {
     int repeated;
     if (!st || (command != NEXUS_CMD_FORWARD && command != NEXUS_CMD_BACKWARD &&
-        command != NEXUS_CMD_TURN_LEFT && command != NEXUS_CMD_TURN_RIGHT)) return -1;
+        command != NEXUS_CMD_TURN_LEFT && command != NEXUS_CMD_TURN_RIGHT &&
+        command != NEXUS_CMD_STRAFE_LEFT && command != NEXUS_CMD_STRAFE_RIGHT)) return -1;
     repeated = st->saturn_has_press && st->saturn_last_press_command == command &&
                (uint32_t)(frame - st->saturn_last_press_frame) <= 14u;
     st->saturn_has_press = 1;
