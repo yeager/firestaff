@@ -685,6 +685,20 @@ static const uint8_t c06_source_palette[16] = {
     0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
 };
 
+static void c06_draw_palette(uint8_t selected, uint8_t *pixels)
+{
+    unsigned int index;
+    source_filled_box((C06_Box){284, 305, 41, 171}, 2,
+                      C02_LIGHT_GRAY, C00_BLACK, pixels);
+    for (index = 0u; index < 16u; ++index)
+        fill((C06_Box){286, 303, 43 + (int)index * 8,
+                       49 + (int)index * 8}, c06_source_palette[index], pixels);
+    /* F7036 puts white outside the selected source-color swatch. */
+    source_filled_box((C06_Box){286, 303, 43 + (int)selected * 8,
+                               49 + (int)selected * 8}, 1,
+                      C15_WHITE, c06_source_palette[selected], pixels);
+}
+
 int csb_v1_fmtowns_utility_palette_color(uint8_t index, uint8_t *out_color)
 {
     if (!out_color || index >= 16u) return 0;
@@ -1301,7 +1315,6 @@ int csb_v1_fmtowns_utility_render_editor(
         button(boxes[index], label, max_bytes, font, pixels);
     }
     filled_box((C06_Box){157, 252, 60, 146}, 3, C03_DARK_BROWN, C00_BLACK, pixels);
-    filled_box((C06_Box){284, 305, 41, 171}, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
     for (index = 0u; index < champion_count; ++index) {
         if (!csb_v1_fmtowns_portrait_decode_planar(portraits->source_bytes[index],
                                                    CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
@@ -1332,16 +1345,7 @@ int csb_v1_fmtowns_utility_render_editor(
                             60 + (int)y * 3, 62 + (int)y * 3}, color, pixels);
         }
     }
-    /* Draw every swatch on a full redraw, including color zero when another
-     * swatch is selected. F7036 restores the previous swatch before selecting. */
-    for (index = 0u; index < 16u; ++index)
-        fill((C06_Box){286, 303, 43 + (int)index * 8,
-                       49 + (int)index * 8}, c06_source_palette[index], pixels);
-    /* CEDT006.C F7035/F7036: the selected swatch gets the source colour as
-     * its line and white as its two-pass inner box. */
-    filled_box((C06_Box){286, 303, 43 + (int)selected_color_index * 8,
-                         49 + (int)selected_color_index * 8}, 1,
-               C15_WHITE, c06_source_palette[selected_color_index], pixels);
+    c06_draw_palette(selected_color_index, pixels);
     /* CEDT006.C F7038/F7027: source text fields and the one-pixel cursor.
      * The font and underscores are native F31 bytes, not host widgets. */
     for (index = 0u; index < 2u; ++index) {

@@ -5978,12 +5978,13 @@ int main(void)
                   utility_frame[184u * 320u + 0u] == 2u &&
                   utility_frame[186u * 320u + 2u] == 2u &&
                   utility_frame[188u * 320u + 4u] == 0u &&
-                  utility_frame[43u * 320u + 286u] == 0u &&
+                  utility_frame[42u * 320u + 285u] == 15u &&
+                  utility_frame[43u * 320u + 286u] == 15u &&
+                  utility_frame[44u * 320u + 287u] == 0u &&
                   utility_frame[51u * 320u + 286u] == 12u,
               "F31E C06 initial editor frame uses only verified source pixels");
         {
-            /* CEDT006.C G2274 is shared by F31E and F31J.  F7036
-             * uses the selected source color for its border. */
+            /* F7036 uses the source color inside the white selection rim. */
             static const uint8_t colors[16] = {
                 0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
             };
@@ -5992,8 +5993,11 @@ int main(void)
                 &mini_portraits, 0u, 3u, -1, 0u, 0, utility_frame,
                 sizeof(utility_frame), &utility_render);
             for (unsigned int i = 0; matches && i < 16; ++i)
-                if (utility_frame[(43u + i * 8u) * 320u + 286u] != colors[i])
+                if (utility_frame[(44u + i * 8u) * 320u + 287u] != colors[i])
                     matches = 0;
+            if (matches && (utility_frame[66u * 320u + 285u] != 15u ||
+                            utility_frame[74u * 320u + 304u] != 15u))
+                matches = 0;
             CHECK(matches, "F31E C06 swatches use the native G2274 colors");
         }
         {
