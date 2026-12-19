@@ -7,6 +7,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int write_frame(const Nexus_V1_Engine *engine, const char *variable)
+{
+    const char *path = getenv(variable);
+    FILE *file;
+    if (!path || !*path) return 1;
+    file = fopen(path, "wb");
+    if (!file) return 0;
+    for (size_t i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint32_t color = engine->viewport->source_scene->frame->rgba[i];
+        unsigned char rgb[3] = {color >> 16, color >> 8, color};
+        if (fwrite(rgb, 1, 3, file) != 3) { fclose(file); return 0; }
+    }
+    return fclose(file) == 0;
+}
+
 int main(void)
 {
     const char *capture = getenv("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR");
@@ -39,24 +54,20 @@ int main(void)
         engine->viewport->source_scene->hud->party_count != 0) {
         fputs("Cold-boot scene unexpectedly contains party panels\n", stderr); goto done;
     }
+    if (!write_frame(engine, "FIRESTAFF_NEXUS_COLD_LAUNCH_RGB_OUT")) goto done;
     {
-        const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_RGB_OUT");
-        if (path && *path) {
-            FILE *file = fopen(path, "wb");
-            if (!file) goto done;
-            for (size_t i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
-                uint32_t color = engine->viewport->source_scene->frame->rgba[i];
-                unsigned char rgb[3] = {color >> 16, color >> 8, color};
-                if (fwrite(rgb, 1, 3, file) != 3) { fclose(file); goto done; }
-            }
-            if (fclose(file)) goto done;
+        const char *count = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS");
+        int steps = count ? atoi(count) : 1;
+        if (steps < 1 || steps > 29) goto done;
+        for (int step = 0; step < steps; ++step) {
+            before = engine->viewport->source_scene->camera;
+            if (nexus_mechanics_push_command(engine->mechanics, NEXUS_CMD_FORWARD) != 0) goto done;
+            nexus_v1_tick(engine);
+            if (!nexus_viewport_source_scene_ready(engine->viewport) ||
+                !memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before))) goto done;
         }
     }
-    before = engine->viewport->source_scene->camera;
-    if (nexus_mechanics_push_command(engine->mechanics, NEXUS_CMD_FORWARD) != 0) goto done;
-    nexus_v1_tick(engine);
-    if (!nexus_viewport_source_scene_ready(engine->viewport) ||
-        !memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before))) goto done;
+    if (!write_frame(engine, "FIRESTAFF_NEXUS_COLD_LAUNCH_MOVED_RGB_OUT")) goto done;
     {
         const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT");
         if (path && *path) {
