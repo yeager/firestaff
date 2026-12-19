@@ -239,8 +239,8 @@ static void expect_title_render_requires_mapd_handoff(void) {
     expect_true(count_nonzero_pixels(frame0.color_buffer,
                                      sizeof(frame0.color_buffer)) == 2,
                 "source-bound MAPD plane presents in the captured crop");
-    expect_true(frame0.palette[1] == 0xffff0000U &&
-                    frame0.palette[2] == 0xff00ff00U,
+    expect_true(frame0.palette[1] == 0xfff80000U &&
+                    frame0.palette[2] == 0xff00f800U,
                 "MAPD BGR555 palette is installed without a host palette");
     expect_true(count_diff_pixels(frame0.color_buffer,
                                   frame161.color_buffer,
@@ -1027,25 +1027,28 @@ int main(void) {
                                 (unsigned int)nexus_title_boot_start_ready_frames(),
                                 128),
                             "real Nexus title-only boot reaches the startup hold");
-                view.lastOutcome[0] = '\0';
                 expect_true(M11_GameView_HandleInput(&view,
                                                      M12_MENU_INPUT_ACTION) ==
                                 M11_GAME_INPUT_REDRAW &&
                                 view.nexusState.title_active == 1 &&
+                                view.nexusState.retail_title_menu.menu_active == 1 &&
+                                view.nexusState.retail_title_menu.selection ==
+                                    NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME &&
                                 view.nexusState.startup_save_select_active == 0 &&
-                                view.nexusState.champion_select_active == 0 &&
-                                strstr(view.lastOutcome,
-                                       "NEXUS MENU CAPTURE REQUIRED") != NULL,
-                            "real Nexus title-only boot blocks Action without a captured menu route");
+                                view.nexusState.champion_select_active == 0,
+                            "real Nexus title Action opens the retail menu");
+                /* Exercise Accept independently at the title prompt. */
+                view.nexusState.retail_title_menu.menu_active = 0;
                 expect_true(M11_GameView_HandleInput(&view,
                                                      M12_MENU_INPUT_ACCEPT) ==
                                 M11_GAME_INPUT_REDRAW &&
                                 view.nexusState.title_active == 1 &&
+                                view.nexusState.retail_title_menu.menu_active == 1 &&
+                                view.nexusState.retail_title_menu.selection ==
+                                    NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME &&
                                 view.nexusState.startup_save_select_active == 0 &&
-                                view.nexusState.champion_select_active == 0 &&
-                                strstr(view.lastOutcome,
-                                       "NEXUS MENU CAPTURE REQUIRED") != NULL,
-                            "real Nexus title-only boot blocks Accept before any unverified transition");
+                                view.nexusState.champion_select_active == 0,
+                            "real Nexus title Accept opens the retail menu");
                 M11_GameView_Shutdown(&view);
                 nexus_v1_launcher_shutdown();
                 goto real_media_complete;
