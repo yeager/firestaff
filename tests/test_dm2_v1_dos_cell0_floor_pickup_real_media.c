@@ -153,6 +153,13 @@ int main(void)
             if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
                 hit.accepted && hit.target_kind == 1u &&
                 hit.map_x == 14 && hit.map_y == 11) goto fail;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (!frame_draws_item(0x2402u)) goto fail;
+    for (int y = 40; y < 176; ++y)
+        for (int x = 0; x < 224; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1u &&
+                hit.map_x == 14 && hit.map_y == 11) goto fail;
     dm2_v1_runtime_set_position(26, 2, 7, 1);
     view.dm2State.party_x = 2;
     view.dm2State.party_y = 7;
@@ -169,6 +176,19 @@ int main(void)
                     hit.map_x == 3 && hit.map_y == 7 &&
                     (uint16_t)hit.object_id == 0x1495u) ++hits;
         if (hits == 0) goto fail;
+    }
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (!frame_draws_item(0x1495u)) goto fail;
+    {
+        int hits = 0;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    hit.map_x == 3 && hit.map_y == 7 &&
+                    (uint16_t)hit.object_id == 0x1495u) ++hits;
+        if (hits == 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
+            goto fail;
     }
     M11_GameView_Shutdown(&view);
     puts("PASS: original DOS same-square pickup and creature floor-item gate");
