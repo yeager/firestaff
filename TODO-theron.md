@@ -3732,6 +3732,7 @@ and reaches the indirect target $61C4 at frame 3160. Trace its source
 ownership and continue the live replay through dungeon entry. Verify the
 world pointer drag against the live native frontend after that handoff.
 
-The synced strict JP replay reaches $E900 at frame 3160 after CD_SEEK setup.
+The synced strict JP and US replays reach $E900 at frames 3160 and 2920
+respectively after CD_SEEK setup.
 Connect the transport continuation and verify cold dungeon entry and live
 keyboard and pointer movement. Earlier $4029 stops used a stale executable.

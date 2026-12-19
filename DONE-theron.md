@@ -15339,3 +15339,6 @@ tests passed on trv2. Unbound data tracks remain unavailable.
 The synced native JP cold replay reaches $E900 at frame 3160 after the
 $4029 zero-page setup and CD_SEEK prefix. The replay still stops before
 transport completion. Replay receipts now identify the executable by SHA-256.
+
+The synced US replay also reaches $E900 at frame 2920 with the same
+transport caller state. Four focused tests passed five consecutive runs.
