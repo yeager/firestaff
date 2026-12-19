@@ -220,7 +220,11 @@ zero and five-bit channels shifted left three matched all 4,896 screenshot
 pixels in that rectangle against the baseline. The native compositor uses
 the same source and placement. It preserves existing indexed frame colours
 and declines to draw if the palette cannot represent the sprite exactly.
-It runs only after the dungeon viewport route has rendered successfully.
+The native RGBA presentation composites the sprite directly after rendering
+the dungeon and before the hand cursor. It leaves all other pixels unchanged.
+The indexed presentation uses the same source when its viewport is admitted.
+The retail-data regression compares both compositors at every pixel and checks
+that a full indexed palette rejects the draw without changing the frame.
 
 The source `ITEM.IBS` SHA-256 is
 `f72b8a11f648fbbba7bf84e94582eb95127836ca519ae24491ebcfd15de8fcb4`.

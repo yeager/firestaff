@@ -49,6 +49,7 @@ static int test_synthetic(void) {
 static int test_retail_pause(const uint8_t *data, int size) {
     Nexus_V1_ItemIbsBank *bank = calloc(1, sizeof(*bank));
     uint8_t frame[320 * 224], palette[256][3], before[256][3];
+    static uint8_t rgba[320 * 224 * 4];
     int i, x, y, ok = 0;
     if (!bank) return 1;
     if (nexus_v1_item_ibs_parse_verified(data, size, 1, bank) != 0 ||
@@ -69,9 +70,19 @@ static int test_retail_pause(const uint8_t *data, int size) {
     memset(frame, 0, sizeof(frame));
     if (!nexus_v1_pause_composite_indexed(bank, frame, 320, 224, palette))
         goto done;
+    for (i = 0; i < 320 * 224; ++i) {
+        memcpy(rgba + i * 4, before[0], 3);
+        rgba[i * 4 + 3] = 255;
+    }
+    if (nexus_v1_pause_composite_rgba(bank, rgba, sizeof(rgba) - 1) ||
+        !nexus_v1_pause_composite_rgba(bank, rgba, sizeof(rgba)))
+        goto done;
     for (y = 0; y < 224; ++y) {
         for (x = 0; x < 320; ++x) {
             uint8_t nibble = 0;
+            const uint8_t *pixel = rgba + (y * 320 + x) * 4;
+            if (memcmp(pixel, palette[frame[y * 320 + x]], 3) || pixel[3] != 255)
+                goto done;
             if (x >= 124 && x < 196 && y >= 96 && y < 113) {
                 int pixel = (y - 96) * 72 + x - 124;
                 uint8_t packed = data[0xbc58 + pixel / 2];

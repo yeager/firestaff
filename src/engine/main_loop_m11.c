@@ -1952,6 +1952,17 @@ static int m11_dm1_v20_presentation_active(const M11_GameViewState* gameView) {
          gameView->sourceKind == M11_GAME_SOURCE_DIRECT_DUNGEON);
 }
 
+static void m11_composite_nexus_pause(const M11_GameViewState *view,
+                                      uint8_t *rgba, size_t capacity)
+{
+    if (view && view->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+        view->nexusEngine &&
+        (view->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) &&
+        view->nexusEngine->item_ibs_runtime_source.source_bound)
+        (void)nexus_v1_pause_composite_rgba(
+            &view->nexusEngine->item_ibs_bank, rgba, capacity);
+}
+
 static int m11_present_game_frame(const M11_GameViewState* gameView,
                                   const unsigned char** outPresentedFrame) {
     static unsigned char dm2_mac_movie_rgba[M11_FB_WIDTH * M11_FB_HEIGHT * 4];
@@ -1999,6 +2010,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         if (nexus_viewport_source_scene_ready(viewport) &&
             nexus_v1_vdp2_scene_rgba_bytes(viewport->source_scene->frame,
                 source_rgba, sizeof(source_rgba))) {
+            m11_composite_nexus_pause(gameView, source_rgba, sizeof(source_rgba));
             M11_GameView_DrawNexusPointerOverlay(gameView, source_rgba,
                 NEXUS_FB_W, NEXUS_FB_H);
             M11_Render_ApplyPendingRgbaOverlay(source_rgba, NEXUS_FB_W, NEXUS_FB_H);
@@ -2051,6 +2063,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                     nexus_v1_engine_hud_leader_marker(gameView->nexusEngine),
                     pool->leader_index, native_rgba, sizeof(native_rgba),
                     NEXUS_FB_W, NEXUS_FB_H);
+                m11_composite_nexus_pause(gameView, native_rgba, sizeof(native_rgba));
                 M11_GameView_DrawNexusPointerOverlay(gameView, native_rgba,
                     NEXUS_FB_W, NEXUS_FB_H);
                 M11_Render_ApplyPendingRgbaOverlay(native_rgba, NEXUS_FB_W, NEXUS_FB_H);
