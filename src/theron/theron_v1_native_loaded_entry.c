@@ -1724,6 +1724,16 @@ static bool loaded_loop_record_parent(TheronV1SceneColdMappedBus *b,uint8_t sp,
         dir_frame(b,sp,depth+4u,jp ? 0x575a : 0x56e0) &&
         loaded_loop_outer(b,sp,depth+8u,jp ? 0x5729 : 0x56af);
 }
+/* The selected advance has either the retry-first or direct work caller. */
+static bool loaded_record_selected_parent(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned depth,bool jp)
+{
+    if (dir_frame(b,sp,depth,jp ? 0x5087 : 0x507a))
+        return loaded_loop_record_parent(b,sp,depth+2u,jp);
+    return dir_frame(b,sp,depth,jp ? 0x50b0 : 0x5090) &&
+        dir_frame(b,sp,depth+2u,jp ? 0x5075 : 0x5068) &&
+        loaded_loop_record_parent(b,sp,depth+4u,jp);
+}
 /* Finish the last regional pointer test before the work service. */
 static TheronV1LoadedEntryResult loaded_loop_record_test_last(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
@@ -5668,9 +5678,7 @@ static TheronV1LoadedEntryResult loaded_item_indexed(TheronV1SceneColdMappedBus 
     uint16_t base=jp ? 0x5529 : 0x54af;
     if (regional && dir_frame(b,cpu->sp,0,jp ? 0x512f : 0x50fa)) {
         CHECK(dir_frame(b,cpu->sp,2,jp ? 0x5117 : 0x50e5) &&
-            dir_frame(b,cpu->sp,4,jp ? 0x50b0 : 0x5090) &&
-            dir_frame(b,cpu->sp,6,jp ? 0x5075 : 0x5068) &&
-            loaded_loop_record_parent(b,cpu->sp,8,jp));
+            loaded_record_selected_parent(b,cpu->sp,4,jp));
     } else if (regional && dir_frame(b,cpu->sp,0,jp ? 0x596e : 0x58f4)) {
         CHECK(loaded_item_post11_frame(b,cpu->sp,2,jp));
     } else if (regional && loaded_item_11_service_frame(b,cpu->sp,4,jp)) {
@@ -12514,9 +12522,7 @@ static TheronV1LoadedEntryResult loaded_record_selected_nested(
         0x96,0x4f,0x8d,0x97,0x4f,0xad,0x94,0x4f,0x3a,0x8d,0x8c,0x4f,0x60};
     if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[3]!=0x68 || !dir_frame(b,cpu->sp,0,jp ? 0x5117 : 0x50e5) ||
-        !dir_frame(b,cpu->sp,2,jp ? 0x50b0 : 0x5090) ||
-        !dir_frame(b,cpu->sp,4,jp ? 0x5075 : 0x5068) ||
-        !loaded_loop_record_parent(b,cpu->sp,6,jp) ||
+        !loaded_record_selected_parent(b,cpu->sp,2,jp) ||
         !loaded_cd_code_matches(b,base,jp ? jc : uc,jp ? sizeof jc : sizeof uc))
         return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
@@ -12601,9 +12607,7 @@ static TheronV1LoadedEntryResult loaded_record_selected_index_tail(
             return THERON_LOADED_ENTRY_INVALID;
     } else return THERON_LOADED_ENTRY_INVALID;
     if (!dir_frame(b,cpu->sp,depth,jp ? 0x5117 : 0x50e5) ||
-        !dir_frame(b,cpu->sp,depth+2u,jp ? 0x50b0 : 0x5090) ||
-        !dir_frame(b,cpu->sp,depth+4u,jp ? 0x5075 : 0x5068) ||
-        !loaded_loop_record_parent(b,cpu->sp,depth+6u,jp))
+        !loaded_record_selected_parent(b,cpu->sp,depth+2u,jp))
         return THERON_LOADED_ENTRY_INVALID;
 #define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
 #define R(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
@@ -13521,9 +13525,7 @@ static TheronV1LoadedEntryResult loaded_loop_resumed_pair(
         loaded_loop_outer(b,cpu->sp,11,jp ? 0x5729 : 0x56af);
     bool retry=dir_frame(b,cpu->sp,0,jp ? 0x512c : 0x50f7) &&
         dir_frame(b,cpu->sp,2,jp ? 0x5117 : 0x50e5) &&
-        dir_frame(b,cpu->sp,4,jp ? 0x50b0 : 0x5090) &&
-        dir_frame(b,cpu->sp,6,jp ? 0x5075 : 0x5068) &&
-        loaded_loop_record_parent(b,cpu->sp,8,jp);
+        loaded_record_selected_parent(b,cpu->sp,4,jp);
     if ((!direct && !nested && !retry) || !loaded_cd_code_matches(b,base,code,sizeof code))
         return THERON_LOADED_ENTRY_INVALID;
 #define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)

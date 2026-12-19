@@ -1893,6 +1893,14 @@ static void check_foreground_record_chain(FILE *f,bool jp)
         assert(cycles);
     }
     assert(cpu.pc==(jp ? 0x5118 : 0x50e6) && cpu.sp==0xe0 && cd[base+0xf97]==1);
+    /* The zero count calls the nested pair updater before the index tail. */
+    cd[base+0xf97]=1;
+    cpu=(TheronV1ColdCpu){.pc=jp ? 0x5111 : 0x50df,.sp=0xe0,.p=0};
+    for (unsigned k=0;k<64 && cpu.pc!=(jp ? 0x5130 : 0x50fb);k++) {
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        assert(cycles);
+    }
+    assert(cpu.pc==(jp ? 0x5130 : 0x50fb) && cpu.sp==0xde && cd[base+0xf97]==0);
     cpu=(TheronV1ColdCpu){.pc=jp ? 0x507e : 0x5071,.sp=0xe2,.p=0};
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
     assert(cpu.pc==(jp ? 0x5085 : 0x5078) && cycles==4);
