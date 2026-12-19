@@ -1339,7 +1339,9 @@ keeps separate private logs and returns failure if any replay fails or
 times out.
 
 ```sh
-python3 scripts/verify_theron_native_replay.py   --executable build/test_theron_v1_native_zip_stage   --output-dir /path/to/private/new-replay-logs
+python3 scripts/verify_theron_native_replay.py \
+  --executable build/test_theron_v1_native_zip_stage \
+  --output-dir /path/to/private/new-replay-logs
 ```
 
 Use `--region jp` or `--region us` to run a single region. Each run
@@ -1349,6 +1351,13 @@ For a direct native launch receipt, use `--debug --game theron
 --theron-native jp --boot-probe` with the original media in the data directory.
 The boot receipt confirms the native session starts and does not establish
 interactive dungeon play.
+
+On the December 19 original-media run, direct JP and US launches returned
+the native-session receipt. The strict replay still stopped before the
+movement interval. The JP control reached $5919 at frame 2884, and the US
+replay reached $542D at frame 2640. The source executor now preserves the
+selector-11 caller through resumed indexed services. These boundaries are
+from the tested revision and can advance as source support changes.
 
 With the original JP ZIP and System Card paths already configured, the
 following runs the movement check. Replace `move` with `control` and remove
