@@ -729,6 +729,11 @@ changes 327 native pixels in its displayed frame. The adaptive shift matches
 the captured frame. Video edges advance depth state even when movement is
 blocked and the camera remains stationary.
 
+The SH-2 write trace can be checked independently with
+`python3 scripts/verify_nexus_ymir_depth_shift.py CAPTURE_DIRECTORY`.
+The pinned capture contains the complete bounded write trace, its bundle
+receipt and the high-WRAM snapshot. Five frames verify the shift calculation.
+
 The six movement screenshot regressions also match all 286,720 displayed
 pixels each for forward, backward, both turns and both strafes. The viewport
 depth step leaves its state unchanged when a selector or vertical step is
