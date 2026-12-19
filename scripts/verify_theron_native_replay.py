@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Run the native Theron cold-input replays with private original media."""
+
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def cold_plan(move):
+    events = ["run@240:240", "i@660:240", "i@1020:240"]
+    events.extend(f"i@{1500 + 120 * n}:60" for n in range(16))
+    events.append("ii@4399:61")
+    if move:
+        events.append("up@4400:60")
+    return ",".join(events)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--executable", type=Path, required=True,
+                        help="built test_theron_v1_native_zip_stage")
+    parser.add_argument("--output-dir", type=Path, required=True,
+                        help="private directory for new logs")
+    parser.add_argument("--region", choices=("jp", "us", "all"), default="all")
+    parser.add_argument("--timeout", type=int, default=600,
+                        help="seconds per replay (default 600)")
+    args = parser.parse_args()
+    if args.timeout <= 0:
+        parser.error("--timeout must be positive")
+    executable = args.executable.resolve()
+    if not executable.is_file() or not os.access(executable, os.X_OK):
+        parser.error(f"executable unavailable: {executable}")
+    regions = ("jp", "us") if args.region == "all" else (args.region,)
+    required = ["FIRESTAFF_THERON_SYSCARD3_RAW"]
+    required.extend(f"FIRESTAFF_THERON_{region.upper()}_ZIP" for region in regions)
+    for name in required:
+        if not os.environ.get(name) or not Path(os.environ[name]).is_file():
+            parser.error(f"{name} must point to an existing original file")
+
+    cases = []
+    for region in regions:
+        if region == "jp":
+            cases.extend((region, mode) for mode in ("control", "move"))
+        else:
+            cases.append((region, "replay"))
+    args.output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    logs = [args.output_dir / f"{region}-{mode}.log" for region, mode in cases]
+    if any(path.exists() for path in logs):
+        parser.error("output logs already exist; choose a fresh directory")
+
+    failed = False
+    for (region, mode), log in zip(cases, logs):
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith("FIRESTAFF_THERON_WORLD_")}
+        env.update({
+            "FIRESTAFF_THERON_WORLD_PROBE": "script",
+            "FIRESTAFF_THERON_WORLD_PROBE_FRAME": "4399",
+            "FIRESTAFF_THERON_WORLD_PROBE_SCRIPT": cold_plan(mode != "control"),
+            "FIRESTAFF_THERON_WORLD_DIAGNOSTICS": "1",
+            "FIRESTAFF_THERON_WORLD_VERIFY_REPLAY": "1",
+        })
+        if region == "jp":
+            env["FIRESTAFF_THERON_WORLD_VERIFY_MOTION"] = mode
+        descriptor = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+            try:
+                result = subprocess.run([str(executable), region], env=env,
+                                        stdout=output, stderr=subprocess.STDOUT,
+                                        timeout=args.timeout, check=False)
+                status = result.returncode
+            except subprocess.TimeoutExpired:
+                output.write("\nReplay timed out.\n")
+                status = 124
+        print(f"{region} {mode}: exit={status} log={log}", flush=True)
+        failed |= status != 0
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

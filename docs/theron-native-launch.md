@@ -1331,6 +1331,20 @@ coordinate and pose writes. The script must match the cold12 sequence.
 The native path must reach frame 4500 for this check to pass. Dungeon
 movement remains unverified until both runs pass.
 
+To run the paired JP control and movement checks and the US replay in
+sequence, use `scripts/verify_theron_native_replay.py`. Set
+`FIRESTAFF_THERON_JP_ZIP`, `FIRESTAFF_THERON_US_ZIP` and
+`FIRESTAFF_THERON_SYSCARD3_RAW` to the original files first. The runner
+keeps separate private logs and returns failure if any replay fails or
+times out.
+
+```sh
+python3 scripts/verify_theron_native_replay.py   --executable build/test_theron_v1_native_zip_stage   --output-dir /path/to/private/new-replay-logs
+```
+
+Use `--region jp` or `--region us` to run a single region. Each run
+requires a fresh log directory.
+
 For a direct native launch receipt, use `--debug --game theron
 --theron-native jp --boot-probe` with the original media in the data directory.
 The boot receipt confirms the native session starts and does not establish
