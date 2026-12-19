@@ -19,23 +19,18 @@ static int signed_byte(uint8_t value)
     return value < 128 ? value : (int)value - 256;
 }
 
-Nexus_V1_MagicComposerResult nexus_v1_magic_composer_apply(
-    Nexus_V1_MagicComposer *composer, unsigned action,
-    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
-    uint16_t row_condition, int resource_bypass, int32_t *mana,
-    uint32_t *attributes, int32_t *cost)
+/* 0602d144 indexes the signed cost table by cursor and action. */
+static int action_cost(const Nexus_V1_MagicComposer *composer,
+                       unsigned cursor, unsigned action, const uint8_t *dm,
+                       uint16_t mode_flags, uint16_t row_condition)
 {
-    unsigned cursor, first;
     int amount;
-    int64_t balance;
-    if (!composer || !dm || dm_size < 0x36afcu || !mana || !attributes ||
-        !cost || action >= 6 || (cursor = composer->cursor) >= 4)
-        return NEXUS_MAGIC_COMPOSER_INVALID;
-    /* 0602d144 indexes the signed retail cost table by cursor and action. */
+    if (cursor >= 4 || action >= 6) return -1;
     amount = signed_byte(dm[0x36ad8u + cursor * 6u + action]);
     if (cursor) {
+        unsigned first;
         if (composer->actions[0] < 0xda || composer->actions[0] > 0xdf)
-            return NEXUS_MAGIC_COMPOSER_INVALID;
+            return -1;
         first = composer->actions[0] - 0xda;
         amount = amount * signed_byte(dm[(mode_flags & 1u ? 0x36af0u : 0x36af6u) + first]) / 8;
     }
@@ -43,6 +38,21 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_apply(
         amount /= 2;
         if (!amount) amount = 1;
     }
+    return amount;
+}
+
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_apply(
+    Nexus_V1_MagicComposer *composer, unsigned action,
+    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
+    uint16_t row_condition, int resource_bypass, int32_t *mana,
+    uint32_t *attributes, int32_t *cost)
+{
+    int amount;
+    int64_t balance;
+    if (!composer || !dm || dm_size < 0x36afcu || !mana || !attributes ||
+        !cost || composer->cursor >= 4)
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    amount = action_cost(composer, composer->cursor, action, dm, mode_flags, row_condition);
     if (amount < 0) return NEXUS_MAGIC_COMPOSER_INVALID;
     /* 0602d1ec bypasses both writes when its global is set. */
     if (!resource_bypass) {
@@ -54,4 +64,38 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_apply(
     }
     *cost = amount;
     return nexus_v1_magic_composer_append(composer, action, 1);
+}
+
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_undo(
+    Nexus_V1_MagicComposer *composer, const uint8_t *dm, size_t dm_size,
+    uint16_t mode_flags, uint16_t row_condition, int resource_bypass,
+    int32_t *mana, uint32_t *attributes, int32_t *cost)
+{
+    unsigned cursor, base, action;
+    int amount;
+    int64_t balance;
+    if (!composer || !dm || dm_size < 0x36afcu || !mana || !attributes ||
+        !cost || (cursor = composer->cursor) >= 4)
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    if (!cursor) return NEXUS_MAGIC_COMPOSER_EMPTY;
+    /* A filled fourth slot retains cursor 3. Otherwise step back first. */
+    if (cursor != 3 || composer->actions[cursor] == 0x80) --cursor;
+    base = 0xdau + cursor * 6u;
+    if (composer->actions[cursor] < base || composer->actions[cursor] >= base + 6u)
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    action = composer->actions[cursor] - base;
+    amount = action_cost(composer, cursor, action, dm, mode_flags, row_condition);
+    if (amount < 0) return NEXUS_MAGIC_COMPOSER_INVALID;
+    if (!resource_bypass) {
+        balance = (int64_t)*mana + amount;
+        if (balance > INT32_MAX || balance < INT32_MIN)
+            return NEXUS_MAGIC_COMPOSER_INVALID;
+        *mana = (int32_t)balance;
+        *attributes |= 0x0100012cu;
+    }
+    composer->actions[cursor] = 0x80;
+    composer->cursor = (uint8_t)cursor;
+    *attributes |= 0x00400000u; /* common callback tail, 0602a3fc */
+    *cost = amount;
+    return NEXUS_MAGIC_COMPOSER_UNDONE;
 }

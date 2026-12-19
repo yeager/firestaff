@@ -14,7 +14,9 @@ typedef enum {
     NEXUS_MAGIC_COMPOSER_INVALID = -1,
     NEXUS_MAGIC_COMPOSER_REJECTED = 0,
     NEXUS_MAGIC_COMPOSER_APPENDED = 1,
-    NEXUS_MAGIC_COMPOSER_FULL = 2
+    NEXUS_MAGIC_COMPOSER_FULL = 2,
+    NEXUS_MAGIC_COMPOSER_UNDONE = 3,
+    NEXUS_MAGIC_COMPOSER_EMPTY = 7
 } Nexus_V1_MagicComposerResult;
 
 /* Apply the slot writes of SH-2 0602a2a8..0602a2c6 after the caller
@@ -32,5 +34,12 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_apply(
     const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
     uint16_t row_condition, int resource_bypass, int32_t *mana,
     uint32_t *attributes, int32_t *cost);
+
+/* Command 7 in 0602a234 refunds the last entry. The UI position update
+ * remains owned by the caller. An empty composer is unchanged. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_undo(
+    Nexus_V1_MagicComposer *composer, const uint8_t *dm, size_t dm_size,
+    uint16_t mode_flags, uint16_t row_condition, int resource_bypass,
+    int32_t *mana, uint32_t *attributes, int32_t *cost);
 
 #endif

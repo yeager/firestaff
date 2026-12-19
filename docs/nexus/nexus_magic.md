@@ -47,7 +47,10 @@ updates from SH-2 functions 0602d144 and 0602d1ec using the supplied retail
 DM.BIN. It reads the signed cost and mode-dependent weight tables, applies the
 row-condition adjustment, and updates mana and the resource flags when the
 bypass is clear. The caller supplies the relevant row and global state.
-The helper has no production UI route or cast dispatch. Final sequence
+The source-derived `nexus_v1_magic_composer_undo` models command 7, including
+the fourth-slot cursor convention, refund, and row flags. Its UI position
+update remains caller-owned. A fresh paired Ymir undo capture is still
+needed. The helpers have no production UI route or cast dispatch. Final sequence
 validation, target selection, effect dispatch, and save changes remain
 unverified.
 
@@ -57,7 +60,9 @@ the hash-verified Japanese retail DM.BIN and run
 `nexus_magic_composer_capture` with CTest. The test compares all six first
 actions, mana deductions, and the four-entry buffer against Ymir. The captured
 frame-end resource flags have already been cleared, so the flag update is
-checked against the retail instruction literal.
+checked against the retail instruction literal. The test also checks that
+source-derived undo reverses the captured full sequence. This inverse test
+does not establish the emulator's undo behavior.
 
 Keep the diagnostic source-study file out of gameplay. Do not substitute DM1
 tables or synthetic item/spell data for missing retail joins.

@@ -58,10 +58,10 @@ def main():
             [sys.argv[1], row, str(action), str(applied)], text=True).split()
         return int(output[0]), output[1]
 
-    def apply(state, action, bypass=0):
+    def apply(state, action, bypass=0, operation="--apply"):
         row, mana, attributes, condition, mode = state
         output = subprocess.check_output(
-            [sys.argv[1], "--apply", dm, row, str(action), str(mode),
+            [sys.argv[1], operation, dm, row, str(action), str(mode),
              str(condition), str(bypass), str(mana), str(attributes)], text=True
         ).split()
         result, row, mana, attributes, cost = output
@@ -97,12 +97,26 @@ def main():
         result, state, _ = apply(state, 0)
         if result != (2 if cursor == 3 else 1):
             raise SystemExit("Unexpected resource update result")
+    full_state = state
     if state[:2] != captures["four-action0-capture"][:2]:
         raise SystemExit(f"Full resource sequence differs from Ymir: {state[:2]}")
     result, state, cost = apply(initial_state, 0, bypass=1)
     if result != 1 or state[1:3] != initial_state[1:3] or cost != 1:
         raise SystemExit("Resource bypass modified mana or attributes")
-    print("PASS: six actions, mana updates and the four-entry sequence match Ymir")
+    # Undo is source-derived. The captured full state supplies authentic input.
+    state = full_state
+    refunded = []
+    for _ in range(4):
+        result, state, cost = apply(state, 0, operation="--undo")
+        if result != 3:
+            raise SystemExit("Undo failed")
+        refunded.append(cost)
+    if state[:2] != initial_state[:2] or refunded != [2, 4, 2, 1]:
+        raise SystemExit(f"Undo did not restore the initial state: {state}, {refunded}")
+    result, unchanged, cost = apply(state, 0, operation="--undo")
+    if result != 7 or unchanged != state or cost != -1:
+        raise SystemExit("Empty undo changed state")
+    print("PASS: six actions and the full sequence match Ymir; source-derived undo restores state")
     return 0
 
 
