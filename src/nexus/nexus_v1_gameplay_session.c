@@ -261,6 +261,8 @@ int nexus_v1_gameplay_session_update_from_work_ram(Nexus_V1_Engine *engine,
     s->shading = state.shading;
     s->scene.shading = &s->shading;
     s->light = state.light;
+    s->binding.tilt[0] = state.camera.angles[0];
+    s->binding.tilt[2] = state.camera.angles[2];
     s->binding.light = gameplay_light ? NULL : &s->light;
     return 1;
 }

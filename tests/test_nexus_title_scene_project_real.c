@@ -2675,7 +2675,9 @@ int main(int argc, char **argv)
                                                                             nexus_viewport_source_scene_ready(&viewport) ||
                                                                             installed->scene->candidates->remap == work_ram + 0x747a8u ||
                                                                             memcmp(installed->scene->candidates->remap,
-                                                                                work_ram + 0x747a8u, 0x8000u))
+                                                                                work_ram + 0x747a8u, 0x8000u) ||
+                                                                            installed->tilt[0] != state.camera.angles[0] ||
+                                                                            installed->tilt[2] != state.camera.angles[2])
                                                                             return 234;
                                                                         scene_update_tested = 1;
                                                                         {
