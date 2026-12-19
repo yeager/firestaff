@@ -1879,3 +1879,7 @@ $DEF8 one instruction at a time, retaining the live stack and bus. Tests
 cover the six ordinal values, three slots and both read outcomes using
 original page and RAM captures. The BIOS calls are isolated in this test.
 The $DEFB continuation and live gameplay invocation remain open.
+
+The selected $C7E5/$C7F3 zero-selector call now retains MPR6 and
+enters $68:$4927/$492D with the reverse trampoline on the stack.
+Original JP/US far-entry tests cover the selected frame and restoration.

@@ -42,4 +42,17 @@ static inline bool theron_v1_startup_selected_cf02_callee(
             return false;
     return theron_v1_startup_selected_slot_far_frame(b,sp,5u,jp);
 }
+/* The selected $6B:C7C6 body calls the zero-selector gateway with a
+ * reverse trampoline still on the stack. */
+static inline bool theron_v1_startup_selected_c7_frame(
+    const TheronV1HostCpuIrqBus *b,uint8_t sp,unsigned depth,bool jp)
+{
+    const uint8_t top[]={jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,
+                         jp?0x0b:0x1e,0xce};
+    if (!b || !b->peek) return false;
+    for (unsigned i=0;i<sizeof top;i++)
+        if (b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+depth+1u+i)))!=top[i])
+            return false;
+    return theron_v1_startup_selected_slot_far_frame(b,sp,depth+7u,jp);
+}
 #endif

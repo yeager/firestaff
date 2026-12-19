@@ -15855,3 +15855,8 @@ and stopping frame to the fixed plan. Live serialization remains open.
 Original US page and RAM captures cover the $DE21..$DEF8 serializer,
 its bounded branch paths, call frames and instruction clocks. BIOS returns
 are simulated in the focused serializer test.
+
+## Selected zero-selector far call
+
+The source-qualified wrapper and return cover the selected $C7E5/$C7F3
+call. Its $4927/$492D callee remains a separate owner.
