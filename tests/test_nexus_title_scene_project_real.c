@@ -2726,12 +2726,17 @@ int main(int argc, char **argv)
                                                                                         !start.blocks_runtime || native->gameplay_session ||
                                                                                         provider.calls != 1) return 257;
                                                                                     provider.reject = 0;
+                                                                                    work_ram[0x4be44u + (size_t)state.material_base * 10u] ^= 1u;
+                                                                                    if (nexus_v1_launcher_start_retail_new_game(&start) ||
+                                                                                        start.status != NEXUS_V1_DUNGEON_START_BLOCKED_SCENE ||
+                                                                                        native->gameplay_session || provider.calls != 2) return 260;
+                                                                                    work_ram[0x4be44u + (size_t)state.material_base * 10u] ^= 1u;
                                                                                     if (!nexus_v1_launcher_start_retail_new_game(&start) ||
                                                                                         start.status != NEXUS_V1_DUNGEON_START_READY ||
                                                                                         !nexus_viewport_source_scene_ready(native->viewport) ||
-                                                                                        provider.calls != 2) return 258;
+                                                                                        provider.calls != 3) return 258;
                                                                                     if (!nexus_v1_launcher_start_retail_new_game(&start) ||
-                                                                                        provider.calls != 2) return 259;
+                                                                                        provider.calls != 3) return 259;
                                                                                     nexus_v1_launcher_shutdown();
                                                                                 }
                                                                                 profile.hud = binding.hud;
