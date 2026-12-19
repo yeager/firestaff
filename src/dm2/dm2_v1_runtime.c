@@ -29175,6 +29175,68 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
     return 1;
 }
 
+int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
+    DM2_V1_RuntimeScrollSurveySource *out_source)
+{
+    DM2_V1_RuntimeScrollSurveySource result;
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_AssetLoader *loader;
+    const DM2_V1_DungeonData *dungeon;
+    const uint8_t *record;
+    uint16_t object, word, text_index;
+    size_t length;
+
+    if (out_source) memset(out_source, 0, sizeof(*out_source));
+    memset(&result, 0, sizeof(result));
+    if (!out_source || !rt->source_party_valid ||
+        !rt->session_snapshot_valid || !rt->record_pools_valid ||
+        !rt->record_pools.valid || !rt->boot ||
+        rt->leader_hand_object == 0u ||
+        rt->leader_hand_object == 0xffffu ||
+        rt->leader_hand_object > 0xffffu ||
+        dm2_v1_record_handle_pool((int16_t)rt->leader_hand_object) !=
+            DM2_DB_TEXT ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !(dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data))
+        return 0;
+
+    object = (uint16_t)rt->leader_hand_object;
+    record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)object);
+    if (!record || dm2_v1_record_pool_record_size(DM2_DB_TEXT) < 4)
+        return 0;
+    word = dm2_runtime_record_rd16(rt, record + 2u);
+    result.source_record = object;
+    if ((word >> 10) != 0u) {
+        DM2_V1_GdatTextReceipt text;
+        text_index = (uint16_t)((word >> 10) & 0x3fu);
+        memset(&text, 0, sizeof(text));
+        if (!dm2_v1_query_gdat_text_receipt(loader, 3, text_index, 0,
+                                             &text) || !text.accepted ||
+            text.byte_count >= sizeof(result.text)) return 0;
+        memcpy(result.text, text.text, (size_t)text.byte_count + 1u);
+        result.text_source = 1u;
+    } else {
+        text_index = (uint16_t)(word & 0x03ffu);
+        if (!dm2_v1_dungeon_decode_text(
+                dungeon, text_index, result.text, sizeof(result.text)))
+            return 0;
+        result.text_source = 0u;
+    }
+    length = strlen(result.text);
+    if (length == 0u || length >= sizeof(result.text)) return 0;
+    /* DOS FORMAT_SKSTR can substitute runtime-owned champion, map and party
+     * values. Until those inputs are bound for this survey path, reject such
+     * control bytes instead of printing them as glyphs. */
+    for (size_t i = 0u; i < length; ++i) {
+        unsigned char ch = (unsigned char)result.text[i];
+        if (ch >= 128u || (ch < 32u && ch != '\n')) return 0;
+    }
+    result.text_index = text_index;
+    result.valid = 1u;
+    *out_source = result;
+    return 1;
+}
+
 typedef struct {
     DM2_V1_RuntimeState *rt;
     uint16_t scene_rain;

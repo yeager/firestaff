@@ -4386,6 +4386,21 @@ static int dm2_v1_decode_magic_map_selector_text(
     return 0;
 }
 
+int dm2_v1_dungeon_decode_text(
+    const DM2_V1_DungeonData *d, uint16_t text_index,
+    char *out_text, size_t out_capacity)
+{
+    char decoded[200];
+    uint16_t length = 0u;
+    if (!out_text || out_capacity == 0u) return 0;
+    out_text[0] = '\0';
+    if (!dm2_v1_decode_magic_map_selector_text(
+            d, text_index, decoded, &length) ||
+        (size_t)length >= out_capacity) return 0;
+    memcpy(out_text, decoded, (size_t)length + 1u);
+    return 1;
+}
+
 int dm2_v1_dungeon_resolve_magic_map_selectors(
     const DM2_V1_DungeonData *d,
     DM2_V1_MagicMapSelectorReceipt *out)

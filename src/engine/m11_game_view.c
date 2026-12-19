@@ -96434,11 +96434,15 @@ static void m11_draw_dm2_panel_string(
 
 typedef struct {
     const DM2_V1_BootProfile *profile;
+    const DM2_V1_AssetLoader *loader;
     uint8_t *framebuffer;
     const uint8_t *font;
     const uint8_t *palette;
+    const DM2_V1_RuntimeScrollSurveySource *scroll;
     int width;
     int height;
+    int scroll_drawn_lines;
+    int scroll_drawn_pictures;
 } M11_Dm2ItemStatBarContext;
 
 static DM2_V1_Rect *m11_dm2_item_stat_bar_expanded_rect(
@@ -96730,6 +96734,186 @@ static int m11_draw_dm2_item_survey_image(
     return valid;
 }
 
+static void m11_dm2_scroll_draw_static_pic(
+    void *context, int8_t category, int8_t index, int8_t field,
+    int16_t rect_id, int16_t transparent)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    if (!ctx || !ctx->loader || !ctx->framebuffer || category < 0 ||
+        index < 0 || field < 0 || rect_id < 0 || transparent < -1 ||
+        transparent > 15) return;
+    if (m11_draw_dm2_item_survey_image(
+        ctx->loader, ctx->framebuffer, ctx->width, ctx->height,
+        (uint8_t)category, (uint8_t)index, (uint8_t)field,
+        (uint16_t)rect_id, transparent < 0 ? 0xffu : (uint8_t)transparent))
+        ++ctx->scroll_drawn_pictures;
+}
+
+static void m11_dm2_scroll_query_message_text(
+    void *context, void *buffer, int32_t record, int32_t flags)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    (void)flags;
+    if (!ctx || !ctx->scroll || !ctx->scroll->valid || !buffer ||
+        record != ctx->scroll->source_record) return;
+    memcpy(buffer, ctx->scroll->text, sizeof(ctx->scroll->text));
+}
+
+static DM2_V1_Rect *m11_dm2_scroll_query_expanded_rect(
+    void *context, int16_t rect_id, DM2_V1_Rect *out)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    DM2_V1_BootExpandedRectReceipt receipt;
+    if (!ctx || !ctx->profile || !out || rect_id < 0 ||
+        !dm2_v1_boot_query_expanded_rect_receipt(
+            ctx->profile, (uint16_t)rect_id, &receipt) || !receipt.valid ||
+        receipt.rect.x < INT16_MIN || receipt.rect.x > INT16_MAX ||
+        receipt.rect.y < INT16_MIN || receipt.rect.y > INT16_MAX ||
+        receipt.rect.w < INT16_MIN || receipt.rect.w > INT16_MAX ||
+        receipt.rect.h < INT16_MIN || receipt.rect.h > INT16_MAX)
+        return NULL;
+    out->x = (int16_t)receipt.rect.x;
+    out->y = (int16_t)receipt.rect.y;
+    out->w = (int16_t)receipt.rect.w;
+    out->h = (int16_t)receipt.rect.h;
+    return out;
+}
+
+static void m11_dm2_scroll_query_topleft(
+    void *context, int32_t rect_id, int16_t *x, int16_t *y)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    DM2_V1_InterfaceRect rect;
+    if (!ctx || !ctx->profile || !x || !y || rect_id < 0 ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            ctx->profile, (uint16_t)rect_id, 1, 1, &rect) ||
+        rect.x < INT16_MIN || rect.x > INT16_MAX ||
+        rect.y < INT16_MIN || rect.y > INT16_MAX) return;
+    *x = (int16_t)rect.x;
+    *y = (int16_t)rect.y;
+}
+
+static void m11_dm2_scroll_linebreak(
+    void *context, void *source, void *destination,
+    int16_t *position, int32_t max_width)
+{
+    const char *text = source;
+    char *line = destination;
+    int32_t width = 0, output = 0, last_space = -1;
+    int32_t output_at_space = 0;
+    int32_t pos;
+    (void)context;
+    if (!text || !line || !position || max_width <= 0 || *position < 0) return;
+    pos = *position;
+    line[0] = '\0';
+    for (;;) {
+        unsigned char ch = (unsigned char)text[pos];
+        if (ch == '\0' || ch == '\n') break;
+        if (ch == ' ') {
+            last_space = pos;
+            output_at_space = output;
+        }
+        if (width + 6 > max_width) {
+            if (last_space >= 0) {
+                *position = (int16_t)(last_space + 1);
+                line[output_at_space] = '\0';
+                return;
+            }
+            if (output == 0) {
+                line[0] = '\0';
+                return;
+            }
+            *position = (int16_t)pos;
+            return;
+        }
+        if (width == 0) width = -1;
+        width += 6;
+        line[output++] = (char)ch;
+        ++pos;
+        line[output] = '\0';
+    }
+    *position = (int16_t)pos;
+}
+
+static void m11_dm2_scroll_draw_line(
+    void *context, int32_t x, int32_t y, void *text)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    const char *line = text;
+    size_t length;
+    int width;
+    if (!ctx || !line || !ctx->framebuffer || !ctx->font || !ctx->palette)
+        return;
+    length = strlen(line);
+    width = length == 0u ? 0 : (int)(length * 6u) - 1;
+    m11_draw_dm2_panel_string(
+        ctx->framebuffer, ctx->width, ctx->height, ctx->font, ctx->palette,
+        x - width / 2, y, line, 0);
+    if (length != 0u) ++ctx->scroll_drawn_lines;
+}
+
+static int16_t m11_dm2_scroll_strxplus(void *context)
+{
+    return context ? 7 : 0;
+}
+
+static int16_t m11_dm2_scroll_gfxstrw1(void *context)
+{
+    return context ? 6 : 0;
+}
+
+static int16_t m11_dm2_scroll_gfxstrw3(void *context)
+{
+    return context ? 1 : 0;
+}
+
+static int m11_draw_dm2_dos_scroll_survey(
+    const DM2_V1_BootProfile *profile,
+    const DM2_V1_AssetLoader *loader,
+    uint8_t *framebuffer, int width, int height,
+    const uint8_t *font, const uint8_t *palette,
+    const DM2_V1_RuntimeScrollSurveySource *scroll)
+{
+    M11_Dm2ItemStatBarContext context;
+    DM2_V1_GuiDrawCallbacks callbacks;
+    DM2_V1_BootExpandedRectReceipt text_receipt;
+    DM2_V1_InterfaceRect text_rect;
+    int16_t x, y;
+    memset(&context, 0, sizeof(context));
+    memset(&callbacks, 0, sizeof(callbacks));
+    context.profile = profile;
+    context.loader = loader;
+    context.framebuffer = framebuffer;
+    context.font = font;
+    context.palette = palette;
+    context.scroll = scroll;
+    context.width = width;
+    context.height = height;
+    if (!profile || !loader || !framebuffer || width <= 0 || height <= 0 ||
+        !font || !palette || !scroll || !scroll->valid ||
+        !dm2_v1_boot_query_expanded_rect_receipt(
+            profile, 0x1eeu, &text_receipt) || !text_receipt.valid)
+        return 0;
+    text_rect = text_receipt.rect;
+    x = INT16_MIN;
+    y = INT16_MIN;
+    m11_dm2_scroll_query_topleft(&context, 0x230, &x, &y);
+    if (x == INT16_MIN || y == INT16_MIN || text_rect.w <= 0 ||
+        text_rect.h <= 0) return 0;
+    callbacks.draw_static_pic = m11_dm2_scroll_draw_static_pic;
+    callbacks.query_message_text = m11_dm2_scroll_query_message_text;
+    callbacks.query_expanded_rect = m11_dm2_scroll_query_expanded_rect;
+    callbacks.query_topleft = m11_dm2_scroll_query_topleft;
+    callbacks.gfxstr_linebreak = m11_dm2_scroll_linebreak;
+    callbacks.gfxstr_draw_line = m11_dm2_scroll_draw_line;
+    callbacks.get_strdat_strxplus = m11_dm2_scroll_strxplus;
+    callbacks.get_strdat_gfxstrw1 = m11_dm2_scroll_gfxstrw1;
+    callbacks.get_strdat_gfxstrw3 = m11_dm2_scroll_gfxstrw3;
+    dm2_v1_draw_scroll_text(scroll->source_record, &callbacks, &context);
+    return context.scroll_drawn_lines > 0 &&
+           context.scroll_drawn_pictures == 2;
+}
+
 static int m11_dm2_append_weight_number(char *out_text, size_t capacity,
                                        size_t *written, int value)
 {
@@ -96845,9 +97029,9 @@ static int m11_draw_dm2_dos_item_weight(
 }
 
 /* SKW_DRAW_ITEM_SURVEY, SKWINDOS/dm2byf.cpp:716-815. This live binding
- * handles named DB5/6/8/9/10 items and their DOS stat bars. Animated item
- * frames, champion bones, container contents and DB7 scroll documents still
- * need their source-specific survey paths. */
+ * handles named DB5/6/8/9/10 items and DOS stat bars, plus DB7 scroll text.
+ * Animated item frames, champion bones and container contents still need
+ * their source-specific survey paths. */
 static int m11_draw_dm2_dos_item_survey(
     const M11_GameViewState *state, uint8_t *framebuffer,
     int framebuffer_width, int framebuffer_height,
@@ -96855,6 +97039,7 @@ static int m11_draw_dm2_dos_item_survey(
 {
     const DM2_V1_BootProfile *profile;
     DM2_V1_RuntimeItemSurveySource source;
+    DM2_V1_RuntimeScrollSurveySource scroll;
     DM2_V1_GdatRaw4BlitPlacement text_anchor;
     DM2_V1_GdatEntryQueryReceipt class_image;
     const uint8_t *font = NULL;
@@ -96867,9 +97052,18 @@ static int m11_draw_dm2_dos_item_survey(
         !(profile = (const DM2_V1_BootProfile *)state->dm2BootProfile) ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR) ||
-        !dm2_v1_runtime_get_leader_hand_item_survey_source(&source) ||
-        !source.valid || source.db_type == 7u ||
-        !source.name_valid || source.name[0] == '\0') return 0;
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                          &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile,
+                                       &palette)) return 0;
+    if (dm2_v1_runtime_get_leader_hand_scroll_survey_source(&scroll))
+        return m11_draw_dm2_dos_scroll_survey(
+            profile, loader, framebuffer, framebuffer_width,
+            framebuffer_height, font, palette.palette16, &scroll);
+    if (!dm2_v1_runtime_get_leader_hand_item_survey_source(&source) ||
+        !source.valid || source.db_type == 7u || !source.name_valid ||
+        source.name[0] == '\0') return 0;
     name_length = strlen(source.name);
     if (name_length > 14u) return 0;
     for (size_t i = 0; i < name_length; ++i)
@@ -96900,12 +97094,7 @@ static int m11_draw_dm2_dos_item_survey(
             loader, 0x01fau, text_width, 5, &text_anchor) ||
         text_anchor.source_x != 0 || text_anchor.source_y != 0 ||
         text_anchor.destination.w < text_width ||
-        text_anchor.destination.h < 5 ||
-        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
-                                          &font, &font_hash) ||
-        !font || !font_hash ||
-        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile,
-                                       &palette)) return 0;
+        text_anchor.destination.h < 5) return 0;
     m11_draw_dm2_panel_string(
         framebuffer, framebuffer_width, framebuffer_height, font,
         palette.palette16, text_anchor.destination.x,
