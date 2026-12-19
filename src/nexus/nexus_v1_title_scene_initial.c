@@ -41,6 +41,15 @@ int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
     return 1;
 }
 
+int nexus_v1_title_initial_projection_from_dm(const uint8_t *dm, size_t size,
+    Nexus_V1_TitleInitialProjection *output)
+{
+    uint16_t root_word;
+    if (!initial_dm_verified(dm, size)) return 0;
+    root_word = (uint16_t)(((unsigned)dm[0x39b04] << 8) | dm[0x39b05]);
+    return nexus_v1_title_initial_projection(dm, size, root_word, output);
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {

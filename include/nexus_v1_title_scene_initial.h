@@ -20,6 +20,11 @@ typedef struct {
 int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
     uint16_t root_word, Nexus_V1_TitleInitialProjection *output);
 
+/* Read the initial root word directly from DM.BIN at 06049b04 and
+ * reproduce the title projection. Runtime writes may supersede this value. */
+int nexus_v1_title_initial_projection_from_dm(const uint8_t *dm, size_t size,
+    Nexus_V1_TitleInitialProjection *output);
+
 /* Read the initial clip and light-vector data and the shading literal from
  * authenticated Japanese DM.BIN. These are source initial values. Callers must
  * establish that they remain active before using them for a live scene.

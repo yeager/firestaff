@@ -24,7 +24,7 @@ int main(int argc, char **argv)
     uint16_t root_word;
     uint64_t hash = UINT64_C(1469598103934665603);
     Nexus_V1_TitleSceneInitialConstants result, saved;
-    Nexus_V1_TitleInitialProjection projection, previous;
+    Nexus_V1_TitleInitialProjection projection, previous, static_projection;
     const char *dm_path = argc == 3 ? argv[1] : getenv("FIRESTAFF_NEXUS_JAPANESE_DM_BIN");
     const char *ram_path = argc == 3 ? argv[2] : getenv("FIRESTAFF_NEXUS_TITLE_WORK_RAM");
     if (!dm_path || !ram_path) return 77;
@@ -54,6 +54,14 @@ int main(int argc, char **argv)
         projection.scale_x != -0x3e800 || projection.scale_y != -0x3e800 ||
         projection.dividend_x != 0x100 || projection.dividend_y != 0x100 ||
         projection.mode != 2) return 7;
+    if (!nexus_v1_title_initial_projection_from_dm(dm,555144,&static_projection) ||
+        static_projection.depth_min != projection.depth_min ||
+        static_projection.depth_max != projection.depth_max ||
+        static_projection.scale_x != projection.scale_x ||
+        static_projection.scale_y != projection.scale_y ||
+        static_projection.dividend_x != projection.dividend_x ||
+        static_projection.dividend_y != projection.dividend_y ||
+        static_projection.mode != projection.mode) return 11;
     previous = projection;
     if (nexus_v1_title_initial_projection(dm,555144,0,&projection) ||
         memcmp(&previous,&projection,sizeof(projection))) return 8;
