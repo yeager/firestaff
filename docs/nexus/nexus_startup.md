@@ -3526,3 +3526,7 @@ shared command ordering between sessions.
 `06083ee4..06083f32`. The verifier also checks its address and count arithmetic
 using the observed counts and the snapshot's buffer globals. Previous command
 control and link values remain caller-supplied. The plan does not submit commands.
+`scripts/verify_nexus_scene_flush_sh2.py` executes the bounded retail SH-2
+instructions and compares all six writes with the native plan. Two cases use
+traced count sums and snapshot globals. One additional case exercises nonzero
+pending counts. Previous control and register values are explicit test inputs.
