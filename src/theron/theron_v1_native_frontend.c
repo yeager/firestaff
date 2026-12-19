@@ -866,8 +866,30 @@ bool theron_v1_native_frontend_debug_cd_irq(const TheronV1NativeFrontend *s,
 {
     if (!s || !s->cd.bound || !mask || !status) return false;
     *mask=s->cd.port2;
-    *status=(uint8_t)(((s->cd.irq_flags|s->cd.port3)&0x62u) |
+    *status=(uint8_t)(((s->cd.irq_flags|s->cd.port3)&0x72u) |
         (s->power.adpcm_bus.half ? 4u : 0u) | (s->power.adpcm_bus.end ? 8u : 0u));
+    return true;
+}
+bool theron_v1_native_frontend_debug_cd_state(const TheronV1NativeFrontend *s,
+    TheronV1NativeCdDebug *out)
+{
+    if (!out) return false;
+    *out=(TheronV1NativeCdDebug){0};
+    if (!s || !s->cd.bound || !s->power.adpcm_bus.bound) return false;
+    const TheronV1CdDrive *cd=&s->cd;
+    const TheronV1AdpcmDma *ad=&s->power.adpcm_bus;
+    *out=(TheronV1NativeCdDebug){
+        .now=cd->now,.sector_due=cd->sector_due,.ack_due=cd->ack_due,
+        .write_due=ad->write_due,.read_due=ad->read_due,.next_lba=cd->next_lba,
+        .sectors_left=cd->sectors_left,.sector_pos=cd->sector_pos,
+        .sector_len=cd->sector_len,.phase=cd->phase,.irq_flags=cd->irq_flags,
+        .irq_mask=cd->port2,.dma_enable=s->power.adpcm_dma,
+        .write_data=ad->write_data,.command=cd->command[0],.data_bus=cd->db,
+        .req=cd->req,.ack=cd->ack,
+        .sector_pending=cd->sector_pending,.ack_pending=cd->ack_pending,
+        .write_pending=ad->write_pending,.read_pending=ad->read_pending,
+        .dma_ack_pending=ad->dma_ack_pending
+    };
     return true;
 }
 bool theron_v1_native_frontend_snapshot(const TheronV1NativeFrontend *s,

@@ -48,12 +48,14 @@ static bool read_io(void *context,uint32_t a,uint8_t *v)
             return true;
         }
         if (!theron_v1_cd_drive_read(o->io_line->cd,a,&cd)) return false;
-        *v=(uint8_t)((other&~0x6eu)|(cd&0x62u)|
+        *v=(uint8_t)((other&~0x7eu)|(cd&0x72u)|
             (o->adpcm_bus.half ? 4u : 0u)|(o->adpcm_bus.end ? 8u : 0u));
         return true;
     }
     if (a==0x1ff8c1u || a==0x1ff8c2u || a==0x1ff8c3u ||
         a==0x1ff8c5u || a==0x1ff8c6u || a==0x1ff8c7u)
+        return theron_v1_cd_drive_read(o->io_line->cd,a,v);
+    if (a==0x1ff807u)
         return theron_v1_cd_drive_read(o->io_line->cd,a,v);
     if (a==0x1ff800u || a==0x1ff801u || a==0x1ff802u ||
         a==0x1ff804u || a==0x1ff808u) return theron_v1_cd_drive_read(o->io_line->cd,a,v);

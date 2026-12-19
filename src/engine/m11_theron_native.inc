@@ -103,6 +103,39 @@ static void m11_theron_native_close(M11_TheronNativeOwner *o)
     free(o->ram); free(o->cd); free(o->backup); free(o->jp_font); free(o->jp_font_small);
     free(o);
 }
+/* The System Card searches the HUBM directory by its 12-byte name
+ * ($FB96/$FBC3). The legacy save classifier proves the first record only.
+ * Validate a bounded, canonical view of the matching record without changing
+ * the physical image that the guest will read and write. The caller has
+ * already verified every directory record and checksum. */
+static bool m11_theron_native_valid_save(const uint8_t *backup)
+{
+    static const uint8_t name[12]={0,0x0b,'D','M','S','-','S','G','.','0','0','1'};
+    unsigned end=(backup[6]|((unsigned)backup[7]<<8))-0x8000u;
+    for (unsigned pos=16;pos<end;) {
+        if (end-pos<16u) return false;
+        unsigned size=backup[pos]|((unsigned)backup[pos+1u]<<8);
+        if (size<16u || size>end-pos) return false;
+        if (!memcmp(backup+pos+4u,name,sizeof name)) {
+            if (size!=THERON_V1_PCE_BRAM_RECORD_BYTES) return false;
+            uint8_t view[THERON_NATIVE_BRAM_BYTES]={0};
+            memcpy(view,backup,16u);
+            memcpy(view+16u,backup+pos,size);
+            unsigned used=0x8010u+size;
+            view[6]=(uint8_t)used; view[7]=(uint8_t)(used>>8);
+            Theron_V1PceBramReceipt receipt;
+            return theron_v1_pce_bram_classify(view,sizeof view,&receipt)==
+                    THERON_V1_PCE_BRAM_READY &&
+                receipt.save_record_layout_proven &&
+                receipt.selected_slot_layout_proven &&
+                receipt.save_body_layout_proven &&
+                (receipt.save_body_campaign_valid || receipt.serialized_campaign_byte==0u) &&
+                receipt.save_slot_tail_unconsumed_padding;
+        }
+        pos+=size;
+    }
+    return false;
+}
 static M11_TheronNativeOwner *m11_theron_native_open(
     const char *path,const char *md5,const char *cue,const char *data_dir,
     const char *save_path)
@@ -229,13 +262,7 @@ static M11_TheronNativeOwner *m11_theron_native_open(
      * an explicitly selected file. A valid HUBM directory alone does not
      * establish a restorable Theron record. Empty directories remain valid. */
     if (o->backup_exists && !empty_backup) {
-        Theron_V1PceBramReceipt receipt;
-        if (theron_v1_pce_bram_classify(o->backup,
-                THERON_NATIVE_BRAM_BYTES,&receipt)!=THERON_V1_PCE_BRAM_READY ||
-            !receipt.save_record_layout_proven || !receipt.selected_slot_layout_proven ||
-            !receipt.save_body_layout_proven ||
-            (!receipt.save_body_campaign_valid && receipt.serialized_campaign_byte!=0u) ||
-            !receipt.save_slot_tail_unconsumed_padding) {
+        if (!m11_theron_native_valid_save(o->backup)) {
             fprintf(stderr,"Theron: invalid native backup RAM%s\n",
                 save_path && *save_path ? " supplied with --save" : " in the default save file");
             goto fail;

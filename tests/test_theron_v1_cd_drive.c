@@ -78,8 +78,13 @@ int main(int argc,char **argv) {
     assert(!theron_v1_cd_drive_irq_pending(&d));
     assert(data(&d)==0x01);
     unsigned count=toc.count; assert(data(&d)==(uint8_t)(((count/10)<<4)|(count%10)));
+    assert(theron_v1_cd_drive_irq_pending(&d));
+    assert(rd(&d,0)==0xd8 && (rd(&d,3)&0x20u));
+    ack(&d);
+    assert(rd(&d,0)==0xf8 && (rd(&d,3)&0x20u));
+    ack(&d);
+    assert(rd(&d,0)==0 && !(rd(&d,3)&0x20u));
     assert(!theron_v1_cd_drive_irq_pending(&d));
-    finish(&d);
     /* PCE GET DIRECTORY INFO defaults unknown mode bytes to mode 0.
      * The high bit is not masked as it is in the PC-FX command. */
     static const uint8_t unknown_modes[]={3,0x81,0xff};
@@ -100,7 +105,8 @@ int main(int argc,char **argv) {
     unsigned msf[]={frame/4500,frame/75%60,frame%75};
     for(unsigned i=0;i<3;i++) assert(data(&d)==(uint8_t)(((msf[i]/10)<<4)|(msf[i]%10)));
     assert(data(&d)==toc.tracks[1].control);
-    assert(!theron_v1_cd_drive_irq_pending(&d)); finish(&d);
+    assert(theron_v1_cd_drive_irq_pending(&d)); finish(&d);
+    assert(!theron_v1_cd_drive_irq_pending(&d));
     uint32_t lba=toc.tracks[1].start_lba+995;
     assert(lba<0x200000 && theron_v1_cd_media_sector_count(m)>996);
     uint8_t read[6]={8,(uint8_t)(lba>>16),(uint8_t)(lba>>8),(uint8_t)lba,2,0};
@@ -163,7 +169,9 @@ int main(int argc,char **argv) {
                 j==7 ? 0x0a : j==12 ? (bad ? 0x25 : 0x1d) : 0;
             assert(data(&d)==expected);
         }
+        assert(rd(&d,3)&0x20u);
         finish(&d);
+        assert(!(rd(&d,3)&0x20u));
     }
     uint8_t tur[6]={0}; command(&d,tur,6); finish(&d);
     /* A stopped transport rejects PAUSE. REQUEST SENSE reports the
@@ -204,7 +212,8 @@ int main(int argc,char **argv) {
     }
     d.cdda=NULL;
     wr(&d,4,2); assert(rd(&d,0)==0); wr(&d,4,0);
-    assert(rd(&d,3)==0); assert(rd(&d,3)==2);
+    uint8_t status3=rd(&d,3);
+    assert((status3&~2u)==0 && rd(&d,3)==(uint8_t)(status3^2u));
     assert(!theron_v1_cd_drive_advance(&d,UINT64_MAX));
     if (argc==5) {
         f=fopen(argv[4],"rb"); assert(f);

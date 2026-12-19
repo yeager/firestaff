@@ -98,6 +98,16 @@ static void check_live_snapshot(const TheronV1NativeFrontend *s,
     assert(theron_v1_native_frontend_debug_cd_irq(s,&mask,&status));
     assert(theron_v1_native_frontend_debug_cd_irq(s,&mask_again,&status_again));
     assert(mask==mask_again && status==status_again);
+    TheronV1NativeCdDebug cd,cd_again;
+    assert(!theron_v1_native_frontend_debug_cd_state(NULL,&cd));
+    assert(!theron_v1_native_frontend_debug_cd_state(s,NULL));
+    assert(theron_v1_native_frontend_debug_cd_state(s,&cd));
+    assert(theron_v1_native_frontend_debug_cd_state(s,&cd_again));
+    assert(cd.now==cd_again.now && cd.phase==cd_again.phase &&
+        cd.req==cd_again.req && cd.ack==cd_again.ack &&
+        cd.sector_pos==cd_again.sector_pos && cd.dma_enable==cd_again.dma_enable &&
+        cd.write_pending==cd_again.write_pending && cd.irq_flags==cd_again.irq_flags);
+    assert(cd.irq_mask==mask && cd.phase<=THERON_CD_MESSAGE);
     TheronV1NativeSnapshot snap;
     uint16_t pc=theron_v1_native_frontend_pc(s);
     uint64_t master=theron_v1_native_frontend_master(s);
@@ -1917,6 +1927,19 @@ int main(int argc,char **argv)
                 fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x "
                     "service=%02x,%02x,%02x\n",mask,status,ram[0xf2],
                     ram[0x29e],ram[0x29f],ram[0x2a0]);
+            TheronV1NativeCdDebug cd;
+            if (theron_v1_native_frontend_debug_cd_state(s,&cd))
+                fprintf(stderr,"WORLD cd-state now=%llu phase=%u command=%02x bus=%02x req=%u ack=%u "
+                    "sector=%u/%u left=%u next-lba=%u sector-pending=%u "
+                    "ack-pending=%u sector-due=%llu ack-due=%llu flags=%02x "
+                    "dma=%02x write-pending=%u write-due=%llu data=%02x "
+                    "read-pending=%u read-due=%llu dma-ack-pending=%u\n",
+                    (unsigned long long)cd.now,cd.phase,cd.command,cd.data_bus,cd.req,cd.ack,cd.sector_pos,
+                    cd.sector_len,cd.sectors_left,cd.next_lba,cd.sector_pending,
+                    cd.ack_pending,(unsigned long long)cd.sector_due,
+                    (unsigned long long)cd.ack_due,cd.irq_flags,cd.dma_enable,
+                    cd.write_pending,(unsigned long long)cd.write_due,cd.write_data,
+                    cd.read_pending,(unsigned long long)cd.read_due,cd.dma_ack_pending);
             fprintf(stderr,"WORLD wait-state ad-trans=%02x cd-mode=%02x "
                 "count=%02x,%02x,%02x address=%02x,%02x,%02x\n",
                 ram[0x273],ram[0x24c],ram[0x29e],ram[0x29f],ram[0x2a0],

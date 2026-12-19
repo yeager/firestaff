@@ -52,6 +52,18 @@ bool theron_v1_cd_subchannel_matches_jp_original(const TheronV1CdSubchannel *s,
 }
 bool theron_v1_cd_subchannel_is_us_original(const TheronV1CdSubchannel *s)
 { return s && s->records && !s->jp_original; }
+bool theron_v1_cd_subchannel_symbol(const TheronV1CdSubchannel *s,uint32_t lba,
+    unsigned index,uint8_t *value)
+{
+    if (!theron_v1_cd_subchannel_is_us_original(s) || !value ||
+        lba>=SUB_SECTORS || index>=96u) return false;
+    const uint8_t *record=s->records+(size_t)lba*96u;
+    uint8_t symbol=0;
+    for (unsigned ch=1;ch<8u;ch++)
+        symbol|=(uint8_t)(((record[ch*12u+index/8u]>>(7u-index%8u))&1u) << (7u-ch));
+    *value=symbol;
+    return true;
+}
 static uint8_t bcd(uint32_t n)
 { return (uint8_t)(((n/10u)<<4)|(n%10u)); }
 static void msf(uint32_t frames,uint8_t out[3])

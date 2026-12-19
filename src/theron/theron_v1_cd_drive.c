@@ -194,10 +194,10 @@ static bool settle(TheronV1CdDrive *d)
             d->irq_flags&=(uint8_t)~0x40u;
             if (!d->sectors_left && !d->sector_pending) {
                 d->phase=THERON_CD_STATUS; d->db=0; d->req=true;
-                /* GET DIRECTORY is a simple data-in response. The
-                 * reference raises transfer-done for sector reads, while
-                 * DoSimpleDataIn proceeds directly to status/message. */
-                if (d->command[0]==0x08u) d->irq_flags|=0x20u;
+                /* PCE Fast DoSimpleDataIn and the final READ sector both
+                 * set data_transfer_done. PHASE_DATA_IN raises the IRQ
+                 * when the FIFO drains, before status/message. */
+                d->irq_flags|=0x20u;
             }
         }
         return true;
@@ -298,6 +298,25 @@ bool theron_v1_cd_drive_advance(TheronV1CdDrive *d,uint64_t ticks)
     }
     d->now=target; return true;
 }
+/* PCE Fast StuffSubchannel: retain the oldest 16 symbols, drop new
+ * symbols when full, but set the interrupt flag on every arrival. */
+bool theron_v1_cd_drive_subcode(TheronV1CdDrive *d,uint32_t lba,int index)
+{
+    if (!d || !d->bound || d->unsupported ||
+        !theron_v1_cd_subchannel_is_us_original(d->subchannel) ||
+        index< -2 || index>=96) return false;
+    uint8_t symbol=0;
+    if (index==-1) symbol=0x80u;
+    else if (index>=0 &&
+        !theron_v1_cd_subchannel_symbol(d->subchannel,lba,(unsigned)index,&symbol))
+        return false;
+    if (d->subcode_count<16u) {
+        d->subcode_fifo[(d->subcode_head+d->subcode_count)%16u]=symbol;
+        ++d->subcode_count;
+    }
+    d->irq_flags|=0x10u;
+    return true;
+}
 bool theron_v1_cd_drive_read(void *ctx,uint32_t addr,uint8_t *v)
 {
     TheronV1CdDrive *d=ctx;
@@ -316,6 +335,16 @@ bool theron_v1_cd_drive_read(void *ctx,uint32_t addr,uint8_t *v)
     case 0x1ff803u:
         *v=d->irq_flags|d->port3; d->port3^=2u; return true;
     case 0x1ff804u: *v=d->port4; return true;
+    case 0x1ff807u:
+        if (!theron_v1_cd_subchannel_is_us_original(d->subchannel)) return false;
+        *v=0;
+        if (d->subcode_count) {
+            *v=d->subcode_fifo[d->subcode_head];
+            d->subcode_head=(d->subcode_head+1u)%16u;
+            --d->subcode_count;
+        }
+        if (!d->subcode_count) d->irq_flags&=(uint8_t)~0x10u;
+        return true;
     case 0x1ff808u:
         *v=d->db;
         if (d->req && !d->ack && d->phase==THERON_CD_DATA_IN) {
@@ -355,4 +384,4 @@ bool theron_v1_cd_drive_write(void *ctx,uint32_t addr,uint8_t v)
     }
 }
 bool theron_v1_cd_drive_irq_pending(const TheronV1CdDrive *d)
-{ return d && d->bound && (d->port2&d->irq_flags&0x60u)!=0; }
+{ return d && d->bound && (d->port2&d->irq_flags&0x70u)!=0; }

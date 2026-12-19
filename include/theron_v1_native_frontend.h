@@ -127,6 +127,17 @@ bool theron_v1_native_frontend_debug_stack(const TheronV1NativeFrontend *,
 /* Inspect the CD interrupt mask and status without reading the device bus. */
 bool theron_v1_native_frontend_debug_cd_irq(const TheronV1NativeFrontend *,
     uint8_t *mask,uint8_t *status);
+/* Non-destructive CD/ADPCM timing snapshot. Times use master ticks.
+ * Phase uses TheronV1CdPhase values. No guest bus accesses occur. */
+typedef struct {
+    uint64_t now,sector_due,ack_due,write_due,read_due;
+    uint32_t next_lba;
+    unsigned sectors_left,sector_pos,sector_len,phase;
+    uint8_t irq_flags,irq_mask,dma_enable,write_data,command,data_bus;
+    bool req,ack,sector_pending,ack_pending,write_pending,read_pending,dma_ack_pending;
+} TheronV1NativeCdDebug;
+bool theron_v1_native_frontend_debug_cd_state(const TheronV1NativeFrontend *,
+    TheronV1NativeCdDebug *);
 /* Borrow the last complete active raster before display projection.
  * The pixels remain valid until the next frame is advanced or the owner closes.
  * Returns false when the latest scanout was suppressed or unavailable. */
