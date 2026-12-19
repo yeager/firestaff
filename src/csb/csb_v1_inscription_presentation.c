@@ -1,7 +1,6 @@
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_f0169_native.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
-#include "redmcsb_f0952_japanese_print_pc34_compat.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -384,13 +383,8 @@ int csb_v1_f31j_inscription_raster(
                     if (i >= r.output_size || !f31j_sjis_trail(row[i])) return 0;
                     trail = row[i++]; g->w = 16;
                 } else g->w = 8;
-                /* F0952 P31J_GAME uses G2216 for JIS 7423 (Shift-JIS EA A1),
-                 * before consulting the system font. */
-                if (lead == 0xeau && trail == 0xa1u) {
-                    memcpy(g->bits, redmcsb_f0952_p31j_game_7423_pattern_pc34_compat(),
-                           sizeof(g->bits));
-                } else if (!glyph_provider ||
-                           !glyph_provider(context, lead, trail, g->bits)) {
+                if (!glyph_provider ||
+                    !glyph_provider(context, lead, trail, g->bits)) {
                     return 0;
                 }
                 g->h = 16; g->y = anchor_y[line] - 15;

@@ -5069,3 +5069,11 @@ The CSB viewport now clears the 37-row black band beginning at row 29,
 matching STARTUP2.C:579 and DUNVIEW.C:2979. The focused renderer test
 checked every pixel and stride padding on trv2. Physical display comparison
 remains open.
+
+## CSB F31J Japanese glyph routing (2026-12-19)
+
+F31J F0952 uses EGB_sjisString, including for Shift-JIS EA A1. The
+embedded G2216 exception belongs to P31J GAME and P20JB. Both CSB font
+paths now request the Towns glyph. The focused raster test passed on trv2;
+the integrated original-media handoff test compiled and linked but skipped
+without media. Physical EGB glyph comparison remains open.

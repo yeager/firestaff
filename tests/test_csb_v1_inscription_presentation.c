@@ -113,6 +113,7 @@ static int test_f31j_glyph(void *context, uint8_t lead, uint8_t trail,
 {
     (void)context;
     if (!((lead == 0x82u && (trail == 0xa0u || trail == 0xa2u)) ||
+          (lead == 0xeau && trail == 0xa1u) ||
           (lead == 'A' && trail == 0u))) return 0;
     memset(glyph, 0, 32u);
     glyph[0] = 0x80u;
@@ -247,30 +248,18 @@ static void test_f31j_egb_inscription(void)
             "F31J F0646 splits unbroken ASCII at the last fitting glyph");
     }
     {
-        /* JAPANESE.C G2216, F0952 P31J game special JIS 7423
-         * (Shift-JIS EA A1). It does not use a system-ROM glyph. */
-        static const uint8_t pattern[32] = {
-            0x40,0x80,0x21,0xfc,0x0e,0x88,0x02,0x50,
-            0x41,0x60,0x2f,0x80,0x00,0xfc,0x01,0x40,
-            0xe0,0x40,0x2f,0xfe,0x20,0x40,0x24,0x44,
-            0x24,0x44,0x57,0xfc,0x88,0x00,0x07,0xfe
-        };
+        /* F31J F0952 uses EGB for EA A1. P31J's embedded G2216
+         * pattern must never replace a missing FM Towns glyph. */
         const uint8_t special[] = {0xea, 0xa1, 0};
-        int matches = 1;
         memset(pixels, 7, sizeof(pixels));
-        if (!csb_v1_f31j_inscription_raster(special, sizeof(special), 94,
-                x, y, NULL, NULL, NULL, 0u, pixels, 64u, 64, 64)) matches = 0;
-        for (int row = 0; row < 17 && matches; ++row)
-            for (int col = 0; col < 17; ++col) {
-                int ink = row < 16 && col < 16 &&
-                    (pattern[row * 2 + col / 8] & (0x80u >> (col & 7)));
-                int shadow = row > 0 && col > 0 &&
-                    (pattern[(row - 1) * 2 + (col - 1) / 8] &
-                     (0x80u >> ((col - 1) & 7)));
-                int expected = ink ? 2 : (shadow ? 15 : 7);
-                if (pixels[(5 + row) * 64 + 24 + col] != expected) matches = 0;
-            }
-        check(matches, "F31J F0952 uses the game-owned 7423 glyph");
+        check(!csb_v1_f31j_inscription_raster(special, sizeof(special), 94,
+                x, y, NULL, NULL, NULL, 0u, pixels, 64u, 64, 64) &&
+              pixels[5 * 64 + 24] == 7,
+              "F31J F0952 requires its native glyph provider for 7423");
+        check(csb_v1_f31j_inscription_raster(special, sizeof(special), 94,
+                x, y, test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64) &&
+              pixels[5 * 64 + 24] == 2 && pixels[5 * 64 + 25] == 7,
+              "F31J 7423 uses the supplied native font bits");
     }
     memset(pixels, 7, sizeof(pixels));
     x[0] = 0; y[0] = 0;

@@ -9052,24 +9052,23 @@ int main(void)
                                       "F31J F0292 reads native high-byte and ASCII ANK name");
                             }
                         }
-                        /* F0952 GAME embeds JIS 7423 even if the ROM's
-                         * corresponding glyph is empty. */
+                        /* F31J F0952 reads EGB for JIS 7423. The P31J
+                         * embedded G2216 pattern must not override this ROM. */
+                        memset(rom + 7299u * 32u, 0, 32u);
+                        rom[7299u * 32u] = 0x80u;
                         memset(native->Name, 0, sizeof(native->Name));
                         native->Name[0] = (char)0xea;
                         native->Name[1] = (char)0xa1;
                         f31_draw_source_frame(&view, framebuffer, 320, 200);
                         {
-                            const uint8_t *pattern =
-                                redmcsb_f0952_p31j_game_7423_pattern_pc34_compat();
                             int bad = 0, x = 235 + 14 * caster;
                             for (int gy = 0; gy < 16; ++gy)
                                 for (int gx = 0; gx < 16; ++gx) {
-                                    int expected = (pattern[gy * 2 + gx / 8] &
-                                                    (0x80u >> (gx & 7))) ? 0 : 4;
+                                    int expected = gy == 0 && gx == 0 ? 0 : 4;
                                     if (framebuffer[(42 + gy) * 320 + x + gx] != expected)
                                         ++bad;
                                 }
-                            CHECK(bad == 0, "F31J F0393 uses embedded GAME JIS 7423");
+                            CHECK(bad == 0, "F31J F0393 uses the FM Towns glyph for JIS 7423");
                         }
                         memcpy(native->Name, saved_name, sizeof(saved_name));
                         fmtowns_bios_host_unbind_pc34();

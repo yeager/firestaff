@@ -329,7 +329,6 @@ enum {
 #include "dm1_v1_location_after_level_change_f0154_pc34_compat.h"
 #include "dm1_v1_inscription_font_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
-#include "redmcsb_f0952_japanese_print_pc34_compat.h"
 #include "dm1_v1_wall_inscription_presentation_pc34_compat.h"
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "dm1_v1_stairs_render_pc34_compat.h"
@@ -1829,12 +1828,8 @@ static int m11_csb_f31j_inscription_glyph(
     size_t bytes = 0u;
     uint8_t width = 0u, height = 0u;
     (void)context;
-    /* JAPANESE.C F0952, C03_GAME: JIS 7423 is embedded in G2216.
-     * Shift-JIS EA A1 maps to 7423 and does not require the font ROM. */
-    if (lead == 0xeau && trail == 0xa1u) {
-        memcpy(glyph, redmcsb_f0952_p31j_game_7423_pattern_pc34_compat(), 32u);
-        return 1;
-    }
+    /* F31J F0952 always uses EGB_sjisString. The embedded G2216
+     * exception belongs to P31J GAME and P20JB, not FM Towns. */
     if (!m11_csb_bind_fmtowns_font_rom()) return 0;
     if (!trail) {
         /* The native ANK table is available only through the ROM shim. */
