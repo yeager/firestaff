@@ -931,6 +931,52 @@ static void check_amiga_object_description(void)
             }
         }
     }
+    /* F0342 adds the priest power glyph except for C163 and prints
+     * F0336's consumable attribute before the F0335 weight. */
+    {
+        unsigned short potion = THING_TYPE_POTION << 10;
+        int potion_icon = -1;
+        dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+        dungeon.thing_data_bases[THING_TYPE_POTION] = 32;
+        for (unsigned subtype = 0; subtype <= 15; ++subtype) {
+            write_u16(raw + 34, 120u | (subtype << 8));
+            potion_icon = csb_v1_runtime_object_icon_index(&profile->runtime, potion);
+            if (potion_icon >= 148 && potion_icon != 163 &&
+                (csb_v1_runtime_object_allowed_slots(&profile->runtime, potion) & 1u)) break;
+            potion_icon = -1;
+        }
+        check(potion_icon >= 0, "find native consumable potion");
+        if (potion_icon >= 0) {
+            DM1_V1_ObjectIconSourceZonePc34 zone;
+            strcpy(profile->runtime.object_names[potion_icon], "ROS POTION");
+            profile->runtime.party_state_valid = 1;
+            profile->runtime.party_state.ChampionCount = 1;
+            profile->runtime.party_state.Champions[0].SkillExperienceValid = 1;
+            profile->runtime.party_state.Champions[0].SkillExperience[2] = 500;
+            view->dm1InventoryChampionOrdinal = 1;
+            profile->runtime.party_state.LeaderHandThing = potion;
+            view->leaderHandThing = potion;
+            view->v1ObjectDescriptionThing = potion;
+            font['b'] = 0x10;
+            check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
+                  "install potion power glyph");
+            if (dm1_v1_object_icon_source_zone_pc34(potion_icon, &zone)) {
+                int w = zone.x + zone.w, h = zone.y + zone.h;
+                unsigned char *atlas = malloc((size_t)w * (size_t)h);
+                if (atlas) {
+                    memset(atlas, 6, (size_t)w * (size_t)h);
+                    check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader,
+                        zone.graphic_index, atlas, w, h), "install potion atlas");
+                    free(atlas);
+                }
+            }
+            memset(frame, 0xee, sizeof(frame));
+            check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+                  frame[97*320+134] == 13 && frame[88*320+108] == 13 &&
+                  frame[95*320+108] == 13,
+                  "F0342 potion power, consumable and weight use native rows");
+        }
+    }
     view->v1EyePressActive = 0;
     memset(frame, 0xee, sizeof(frame));
     check(!m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&

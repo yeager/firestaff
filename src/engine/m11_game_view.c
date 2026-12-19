@@ -15663,7 +15663,7 @@ int m11_csb_draw_amiga_scroll_panel(
     return 1;
 }
 
-/* F0342 ordinary junk, compasses, waterskins and champion bones. */
+/* F0342 ordinary junk, potions, compasses, waterskins and champion bones. */
 int m11_csb_draw_amiga_object_description(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint8_t *fb, int width, int height)
@@ -15671,7 +15671,7 @@ int m11_csb_draw_amiga_object_description(
     const M11_AssetSlot *panel, *circle;
     const char *name, *prefix, *decimal, *unit;
     uint16_t thing;
-    char weight_text[64], detail_text[64] = {0}, bones_name[64];
+    char weight_text[64], detail_text[64] = {0}, formatted_name[64];
     int icon, weight, cx, cy, ix, iy, nx, ny, tx, ty, english, n;
     size_t len;
     if (!state || !profile || !fb || width < 224 || height < 169 ||
@@ -15683,10 +15683,13 @@ int m11_csb_draw_amiga_object_description(
         !profile->runtime.object_name_table_valid) return 0;
     thing = state->v1ObjectDescriptionThing;
     if (thing != DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) ||
-        THING_GET_TYPE(thing) != THING_TYPE_JUNK) return 0;
+        (THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
+         THING_GET_TYPE(thing) != THING_TYPE_POTION)) return 0;
     icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
-    if (icon < 0 || (icon > 3 && icon != 8 && icon != 9 && (icon < 14 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
-        (icon != 147 && (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)))))
+    if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
+        (THING_GET_TYPE(thing) == THING_TYPE_JUNK && icon > 3 && icon != 8 && icon != 9 &&
+         (icon < 14 || (icon != 147 &&
+          (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)))))
         return 0;
     name = profile->runtime.object_names[icon];
     english = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
@@ -15702,10 +15705,31 @@ int m11_csb_draw_amiga_object_description(
         index = (record[3] >> 6) & 3;
         const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[index];
         n = !english && profile->amiga_language_index == 1u
-            ? snprintf(bones_name, sizeof(bones_name), "%s %.*s", name, 8, champ->Name)
-            : snprintf(bones_name, sizeof(bones_name), "%.*s %s", 8, champ->Name, name);
-        if (n <= 0 || (size_t)n >= sizeof(bones_name)) return 0;
-        name = bones_name;
+            ? snprintf(formatted_name, sizeof(formatted_name), "%s %.*s", name, 8, champ->Name)
+            : snprintf(formatted_name, sizeof(formatted_name), "%.*s %s", 8, champ->Name, name);
+        if (n <= 0 || (size_t)n >= sizeof(formatted_name)) return 0;
+        name = formatted_name;
+    } else if (THING_GET_TYPE(thing) == THING_TYPE_POTION) {
+        /* PANEL.C F0342 excludes the water flask from the priest power glyph.
+         * The potion's third byte retains its power even for an empty flask. */
+        int owner = m11_inventory_champion_index(state);
+        int level = csb_v1_runtime_get_champion_skill_level(&profile->runtime, owner, 2);
+        int size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            profile->runtime.dungeon_handle, thing, NULL, NULL, &size);
+        if (level < 0 || !record || size < 4) return 0;
+        if (icon != 163 && level > 1) {
+            n = snprintf(formatted_name, sizeof(formatted_name), "%c %s",
+                         (int)'_' + record[2] / 40, name);
+            if (n <= 0 || (size_t)n >= sizeof(formatted_name)) return 0;
+            name = formatted_name;
+        }
+        if (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u) {
+            const char *label = english ? "CONSUMABLE" :
+                csb_v1_runtime_language_text_c700(&profile->runtime, 26u);
+            n = snprintf(detail_text, sizeof(detail_text), "(%s)", label);
+            if (!label[0] || n <= 0 || (size_t)n >= sizeof(detail_text)) return 0;
+        }
     }
     len = strlen(name);
     if (!len || len > 18u) return 0;
