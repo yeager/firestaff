@@ -3340,6 +3340,22 @@ panel_continue:
                         stale=pointer_probe.sample(pointer_probe.context,0);
                         assert(!(stale&(THERON_PAD_I|THERON_PAD_II)));
                         theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        /* Ordered leave and reentry must not deliver a held
+                         * click at the new location before its break. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+                        assert(theron_v1_native_frontend_pointer_motion(s,-1,-1,true));
+                        assert(theron_v1_native_frontend_pointer_motion(s,110,100,true));
+                        port->select=0;
+                        uint8_t leave=pointer_probe.sample(pointer_probe.context,0);
+                        assert(!(leave&(THERON_PAD_I|THERON_PAD_II)));
+                        assert(theron_v1_native_frontend_pointer_button(s,110,100,false,false,true));
+                        leave=pointer_probe.sample(pointer_probe.context,0);
+                        assert(!(leave&(THERON_PAD_I|THERON_PAD_II)));
+                        assert(theron_v1_native_frontend_pointer_button(s,110,100,false,true,true));
+                        leave=pointer_probe.sample(pointer_probe.context,0);
+                        assert(leave&THERON_PAD_I);
+                        assert(theron_v1_native_frontend_pointer_button(s,110,100,false,false,true));
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
                         /* A gamepad direction and a short mouse click can
                          * both be released before the next physical read. */
                         assert(theron_v1_native_frontend_pad(s,THERON_PAD_UP,true));

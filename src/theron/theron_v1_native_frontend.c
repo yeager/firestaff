@@ -604,6 +604,24 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
         right || (s->pointer_pending&THERON_PAD_II));
 }
 
+bool theron_v1_native_frontend_pointer_motion(TheronV1NativeFrontend *s,int x,int y,
+    bool focused)
+{
+    if (!s || !s->bridge || s->mouse) return false;
+    bool left=s->pointer_seen && s->pointer_left;
+    bool right=s->pointer_seen && s->pointer_right;
+    theron_v1_native_frontend_pointer(s,x,y,left,right,focused);
+    if (focused && (left || right) && !s->pointer_seen) {
+        /* pointer() rejected the coordinate, including an unprojected
+         * border. Remember the held buttons until their actual breaks. */
+        s->pointer_seen=true;
+        s->pointer_left=left;
+        s->pointer_right=right;
+        block_pointer_target(s);
+    }
+    return true;
+}
+
 bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,int y,
     bool right,bool down,bool focused)
 {

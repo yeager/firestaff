@@ -194,6 +194,24 @@ static void check_short_pointer_click(void)
     assert(sample_pointer_pad_read(&s,THERON_PAD_UP,far,true)==THERON_PAD_UP);
     assert(sample_pointer_pad_read(&s,0,target,true)==0);
 }
+
+static void check_pointer_motion_leave(void)
+{
+    Theron_V1_Viewport vp={0}; vp.fb.w=320; vp.fb.h=200;
+    TheronV1NativeFrontend s={0}; s.viewport=&vp;
+    s.bridge=(TheronV1NativeBootBridge *)&s;
+    TheronV1HostPointerCursor cursor={110,100,true};
+    assert(theron_v1_native_frontend_pointer_button(&s,110,100,false,true,true));
+    assert(sample_pointer_pad_read(&s,0,cursor,true)==THERON_PAD_I);
+    assert(theron_v1_native_frontend_pointer_motion(&s,-1,-1,true));
+    assert(theron_v1_native_frontend_pointer_motion(&s,110,100,true));
+    assert(sample_pointer_pad_read(&s,0,cursor,true)==0);
+    assert(theron_v1_native_frontend_pointer_button(&s,110,100,false,false,true));
+    assert(sample_pointer_pad_read(&s,0,cursor,true)==0);
+    assert(theron_v1_native_frontend_pointer_button(&s,110,100,false,true,true));
+    assert(sample_pointer_pad_read(&s,0,cursor,true)==THERON_PAD_I);
+    assert(theron_v1_native_frontend_pointer_button(&s,110,100,false,false,true));
+}
 /* The bounded cursor cannot reach points outside the source's mode-zero
  * region. A held press there must not become a click after re-entry. */
 static void check_pointer_target_bounds(void)
@@ -360,6 +378,7 @@ int main(int argc,char **argv)
     check_direction_chords();
     check_focus_loss();
     check_short_pointer_click();
+    check_pointer_motion_leave();
     check_keyboard_turn_overlap();
     check_pointer_target_bounds();
     check_pointer_without_cursor();

@@ -87,6 +87,10 @@ void theron_v1_native_frontend_key_release(TheronV1NativeFrontend *,unsigned key
  * ownership after keyboard/gamepad takeover. Unfocused samples release it. */
 void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *,int x,int y,
     bool left,bool right,bool focused);
+/* Publish ordered host motion without creating a button edge. An excursion
+ * outside the presented image cancels a held target until its release. */
+bool theron_v1_native_frontend_pointer_motion(TheronV1NativeFrontend *,int x,int y,
+    bool focused);
 /* Publish an ordered host button edge even when a full click occurs between
  * pointer polls. Coordinates use the same presented raster as pointer().
  * Returns false when this session does not own standard-pad pointer input. */
