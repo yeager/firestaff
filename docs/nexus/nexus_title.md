@@ -1088,3 +1088,14 @@ FIRESTAFF_NEXUS_YMIR_MENU_LAYERS and FIRESTAFF_NEXUS_YMIR_MENU_RENDERED.
 The comparison covers NBG0 blending where it wins over the sprite plane
 and the observed menu sprite phase. The initial live marker phase, other
 sprite commands and the live scene remain unverified by this test.
+
+A second cold boot with the installed Ymir on TRV2 captured frame 8037.
+Both VDP2 passes agree. With marker descriptor 0x339, the same source
+renderer matches all 18,513 visible NBG0 pixels and 1,461 priority-five
+menu sprite pixels. The evidence is retained on the external disk under
+`firestaff-evidence/nexus/nexus_system_ymir_menu_scheduled_20261219`.
+Set FIRESTAFF_NEXUS_YMIR_SYSTEM_MENU_LAYERS and
+FIRESTAFF_NEXUS_YMIR_SYSTEM_MENU_RENDERED to the layer trace and the
+serial-9092 RGBX frame to run this comparison. The row-state receipt
+reports incomplete coverage because it expects one pass per row.
+The layer-output receipt reports complete coverage for both passes.

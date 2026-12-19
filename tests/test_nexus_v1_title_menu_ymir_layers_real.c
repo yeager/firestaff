@@ -36,12 +36,15 @@ static uint8_t *read_pinned(const char *path, size_t size, uint64_t expected)
     return bytes;
 }
 
-int main(void)
+typedef struct {
+    uint64_t layers_hash, frame_hash;
+    unsigned frame_index, serial, marker;
+    size_t sprite_pixels;
+} Capture;
+
+static int check_capture(const char *title_path, const char *dm_path,
+    const char *layers_path, const char *frame_path, const Capture *capture)
 {
-    const char *title_path = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
-    const char *dm_path = getenv("FIRESTAFF_NEXUS_JAPANESE_DM_BIN");
-    const char *layers_path = getenv("FIRESTAFF_NEXUS_YMIR_MENU_LAYERS");
-    const char *frame_path = getenv("FIRESTAFF_NEXUS_YMIR_MENU_RENDERED");
     const size_t pixels = (size_t)NEXUS_FB_W * NEXUS_FB_H;
     const size_t layer_size = 6108936U;
     Nexus_TitleScreen title = {0};
@@ -52,15 +55,14 @@ int main(void)
     size_t offset = 8U, x, y, matches = 0, sprite_matches = 0;
     int ok = 0;
 
-    if (!title_path && !dm_path && !layers_path && !frame_path) return 77;
-    if (!title_path || !dm_path || !layers_path || !frame_path) return 1;
+    if (!title_path || !dm_path || !layers_path || !frame_path || !capture) return 0;
     title.retail_menu_source_size = 112216U;
     title.retail_menu_source_region = NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
     title.retail_menu_source_bytes = read_pinned(title_path, 112216U,
         UINT64_C(0x064414f722d0409c));
     dm = read_pinned(dm_path, 555144U, UINT64_C(0x8d82bb551f4c5b67));
-    layers = read_pinned(layers_path, layer_size, UINT64_C(0x89d3e61c0d860c93));
-    frame = read_pinned(frame_path, pixels * 4U, UINT64_C(0x6f7ded538836de18));
+    layers = read_pinned(layers_path, layer_size, capture->layers_hash);
+    frame = read_pinned(frame_path, pixels * 4U, capture->frame_hash);
     title.retail_menu_nbg0_bitmap = malloc(NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
     rgba = calloc(pixels, 4U);
     priority = calloc(pixels * 2U, 1U);
@@ -77,17 +79,17 @@ int main(void)
     title.retail_menu_layout_valid = 1;
     nexus_v1_retail_title_menu_init(&menu);
     menu.menu_active = 1;
-    /* Frame 89 matches marker descriptor 0x33b. This is a captured phase,
-     * not evidence of the live transition's initial clock value. */
-    menu.marker_clock.frame = 5;
+    /* Each capture binds a marker phase without establishing its initial
+     * value at the live transition. */
+    menu.marker_clock.frame = (uint16_t)capture->marker;
     while (offset < layer_size) {
         unsigned row, layer, width, index;
         const uint8_t *colors, *priorities;
-        if (layer_size - offset < 28U || le32(layers + offset) != 89U ||
-            le32(layers + offset + 8U) != 179U) {
+        if (layer_size - offset < 28U || le32(layers + offset) != capture->frame_index ||
+            le32(layers + offset + 8U) != capture->serial) {
             /* The second complete pass is present in the same trace. */
-            if (layer_size - offset < 28U || le32(layers + offset) != 89U ||
-                le32(layers + offset + 8U) != 180U) goto done;
+            if (layer_size - offset < 28U || le32(layers + offset) != capture->frame_index ||
+                le32(layers + offset + 8U) != capture->serial + 1U) goto done;
         }
         row = le32(layers + offset + 20U);
         layer = layers[offset + 25U];
@@ -99,7 +101,7 @@ int main(void)
             layer_size - offset < width * 6U) goto done;
         colors = layers + offset;
         priorities = colors + width * 4U;
-        if (le32(layers + offset - 20U) == 179U && (layer == 0U || layer == 2U)) {
+        if (le32(layers + offset - 20U) == capture->serial && (layer == 0U || layer == 2U)) {
             if (seen[row][index]++) goto done;
             for (x = 0; x < width; ++x) {
                 size_t pixel = (size_t)row * width + x;
@@ -132,11 +134,36 @@ int main(void)
             memcmp(rgba + pixel * 4U, frame + pixel * 4U, 3U)) goto done;
         ++matches;
     }
-    ok = matches == 18513U && sprite_matches == 1451U;
+    ok = matches == 18513U && sprite_matches == capture->sprite_pixels;
 done:
     free(title.retail_menu_source_bytes);
     free(title.retail_menu_nbg0_bitmap);
     free(dm); free(layers); free(frame); free(rgba); free(priority);
-    if (ok) puts("PASS: 18513 NBG0 and 1451 menu sprite pixels match Ymir frame 89");
-    return ok ? 0 : 1;
+    if (ok) printf("PASS: %zu NBG0 and %zu menu sprite pixels match Ymir frame %u\n",
+        matches, sprite_matches, capture->frame_index);
+    return ok;
+}
+
+int main(void)
+{
+    static const Capture captures[] = {
+        {UINT64_C(0x89d3e61c0d860c93), UINT64_C(0x6f7ded538836de18),
+            89U, 179U, 5U, 1451U},
+        {UINT64_C(0x9642e97612e2dce7), UINT64_C(0x5ad419b92d6ead38),
+            8037U, 9092U, 3U, 1461U}
+    };
+    const char *title = getenv("FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN");
+    const char *dm = getenv("FIRESTAFF_NEXUS_JAPANESE_DM_BIN");
+    const char *layers[] = {getenv("FIRESTAFF_NEXUS_YMIR_MENU_LAYERS"),
+        getenv("FIRESTAFF_NEXUS_YMIR_SYSTEM_MENU_LAYERS")};
+    const char *frames[] = {getenv("FIRESTAFF_NEXUS_YMIR_MENU_RENDERED"),
+        getenv("FIRESTAFF_NEXUS_YMIR_SYSTEM_MENU_RENDERED")};
+    unsigned i;
+    int configured = 0;
+    for (i = 0; i < 2U; ++i) {
+        if (!layers[i] && !frames[i]) continue;
+        configured = 1;
+        if (!check_capture(title, dm, layers[i], frames[i], &captures[i])) return 1;
+    }
+    return configured ? 0 : 77;
 }
