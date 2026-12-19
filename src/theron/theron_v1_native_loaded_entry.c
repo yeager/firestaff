@@ -17967,7 +17967,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (b && b->mpr[3]==0x68) {
         bool jp=cpu->pc==0x5966u || (cpu->pc>=0x5208u && cpu->pc<=0x5236u) ||
             (cpu->pc>=0x508bu && cpu->pc<=0x5096u);
-        if (cpu->pc==0x5966u || cpu->pc==0x58ecu)
+        if ((cpu->pc==0x5966u && loaded_item_post11_frame(b,cpu->sp,0,true)) ||
+            (cpu->pc==0x58ecu && loaded_item_post11_frame(b,cpu->sp,0,false)))
             return loaded_item_post11(b,cpu,cycles,cpu->pc==0x5966u);
         if ((cpu->pc>=0x5208u && cpu->pc<=0x5236u && dir_frame(b,cpu->sp,0,0x5968)) ||
             (cpu->pc>=0x51d2u && cpu->pc<=0x51f8u && dir_frame(b,cpu->sp,0,0x58ee)) ||
@@ -17978,7 +17979,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             return loaded_item_post11_scan(b,cpu,cycles,jp);
     }
     if (cpu && b && b->mpr[3]==0x68) {
-        bool caller=(cpu->pc==0x5969u || cpu->pc==0x58efu);
+        bool caller=(cpu->pc==0x5969u || cpu->pc==0x58efu) &&
+            loaded_item_post11_frame(b,cpu->sp,0,cpu->pc==0x5969u);
         bool direct=((cpu->pc>=0x5989u && cpu->pc<=0x599du && dir_frame(b,cpu->sp,0,0x596b)) ||
             (cpu->pc>=0x590fu && cpu->pc<=0x591bu && dir_frame(b,cpu->sp,0,0x58f1)));
         bool sub=((cpu->pc>=0x508bu && cpu->pc<=0x5096u && dir_frame(b,cpu->sp,0,0x599c)) ||

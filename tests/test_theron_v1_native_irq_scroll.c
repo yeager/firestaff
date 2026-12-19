@@ -1407,6 +1407,15 @@ static void check_selector11(FILE *f)
     }
     assert(cpu.pc==0x4ffb && cd[bank80+0xf9f]==1 &&
         cd[bank80+0xfa0]==0x34 && cd[bank80+0xfa1]==0x12);
+    /* $58EF is also the JP nested handler's JSR, with a different frame
+     * from the US selector-11 marker call. */
+    const uint8_t nested[]={0x79,0xec,0x5d,0x58,0,0,0,0,0x5a,0x57,
+        0x79,0x3a,0x70,0x46,0xbc,0x42,0x9c,0x42,0x60,0x80};
+    memcpy(ram+0x1ec,nested,sizeof nested);
+    cpu=(TheronV1ColdCpu){.pc=0x58ef,.sp=0xeb};
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x5555 && cpu.sp==0xe9 && cycles==7 &&
+        ram[0x1ea]==0xf1 && ram[0x1eb]==0x58);
     free(cd);
 }
 

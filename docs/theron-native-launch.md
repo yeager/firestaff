@@ -847,6 +847,8 @@ the selected frame. Pad samples are logged separately. Native frame counts
 and emulator frame counts have different origins and cannot be equated
 without a measured alignment. These diagnostics do not establish movement
 parity.
+On a native boundary or error, the same diagnostic also records the CPU
+registers, selected memory banks and stack bytes.
 
 The backup panel follows the source's repeated pad polls and countdown.
 Its native owner preserves the regional return frames. The paired live

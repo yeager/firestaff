@@ -1692,7 +1692,23 @@ int main(int argc,char **argv)
                     frames,x,y,ram[0x40],ram[0x41],valid?snap.cpu.pc:0,
                     valid?snap.mpr[6]:0);
             }
-            if (result==THERON_FRONTEND_BOUNDARY || result==THERON_FRONTEND_ERROR) break;
+            if (result==THERON_FRONTEND_BOUNDARY || result==THERON_FRONTEND_ERROR) {
+                if (diagnostics) {
+                    TheronV1NativeSnapshot stopped={0};
+                    uint8_t stack[16];
+                    if (theron_v1_native_frontend_snapshot(s,&stopped) && stopped.cpu_valid) {
+                        fprintf(stderr,"WORLD stopped frame=%u result=%d pc=%04x "
+                            "sp=%02x p=%02x mpr3=%02x mpr6=%02x stack=",
+                            frames,result,stopped.cpu.pc,stopped.cpu.sp,stopped.cpu.p,
+                            stopped.mpr[3],stopped.mpr[6]);
+                        if (theron_v1_native_frontend_debug_stack(s,stack,sizeof stack))
+                            for (unsigned i=0;i<sizeof stack;i++)
+                                fprintf(stderr,"%s%02x",i ? "," : "",stack[i]);
+                        fputc('\n',stderr);
+                    }
+                }
+                break;
+            }
             if (result==THERON_FRONTEND_AUDIO || result==THERON_FRONTEND_FRAME) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
                 while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
