@@ -3988,3 +3988,9 @@ Strict original JP and US replays reach $CE02/$CE15 after the selected
 slot type and pointer paths. Continue the $45DD/$45E3 far-call wrapper
 and its inline descriptor. Verify native dungeon entry, live keyboard
 and mouse movement, and a game-driven save and reload.
+
+## 2026-12-19 — continue the selected child
+
+Strict original JP and US replays reach $CF02 with the selected far-call
+frame. Adapt the child and nested returns to that frame. Native dungeon
+play, live controls and a game-driven save and reload remain unverified.

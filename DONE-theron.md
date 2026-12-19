@@ -15802,3 +15802,11 @@ source-qualified owners. The alternate mapper return and the file-manager
 cursor, clamp and sound paths have focused original JP/US regressions.
 Strict replays reach $CE02/$CE15 with the next far-call descriptor pending.
 Native dungeon play and game-driven save and reload remain unverified.
+
+## 2026-12-19 — verify selected far wrapper
+
+The selected $CE02/$CE15 call now enters the source-qualified far wrapper
+and returns to $CE07/$CE1A. Original JP/US regressions reject corrupted
+selected stack frames. The file-manager successful lookup test continues
+through the joy return and $40E1 dispatch to $45EB. Strict replays reach
+$CF02 with the selected child frame pending.

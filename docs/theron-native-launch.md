@@ -1802,3 +1802,9 @@ source owners. Original JP and US strict replays reach the next far call
 at $CE02/$CE15. File-manager regressions cover cursor movement, clamping,
 nested sound dispatch and return using original Track 02 bytes. A
 game-driven save and reload remain unverified.
+
+The selected $CE02/$CE15 far wrapper now returns to $CE07/$CE1A with
+its authenticated caller frame. Strict original JP and US replays reach
+$CF02. The child continuation and interactive dungeon play remain open.
+The file-manager regression covers the successful lookup through the
+joy return and $40E1 dispatch to $45EB.
