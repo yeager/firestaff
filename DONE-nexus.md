@@ -1021,3 +1021,8 @@ playback and stereo routing remain unverified.
 2026-12-19: Gameplay sessions can update VDP2 captures and owned scanline
 registers together. The real-data scene regression checks equivalent static
 output, rejected inconsistent lines and explicit return to static state.
+
+2026-12-19: The authentic LEV01/DM.BIN movement regression now compares
+forward, backward and both strafe commands at a fractional live heading
+against the source movement owner. The comparison preserves the special-square
+event boundary. The explicit retail-media test also passes across LEV01–LEV15.

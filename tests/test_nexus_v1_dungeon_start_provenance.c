@@ -676,6 +676,58 @@ static int verify_retail_start_scene(const char *level_path,
                             runtime->game.party_dir == direction;
                     }
                     if (valid) {
+                        /* Compare every host travel command at the live,
+                         * fractional heading with the source movement owner.
+                         * Start each command from the same authenticated pose.
+                         * Special squares need their own event owner. */
+                        static const struct {
+                            int command;
+                            unsigned angle_offset;
+                        } moves[] = {
+                            {NEXUS_CMD_FORWARD, 0},
+                            {NEXUS_CMD_BACKWARD, 0x8000},
+                            {NEXUS_CMD_STRAFE_LEFT, 0x4000},
+                            {NEXUS_CMD_STRAFE_RIGHT, 0xc000}
+                        };
+                        const Nexus_V1_GameState origin = runtime->game;
+                        const Nexus_MechanicsState origin_mechanics = mechanics;
+                        size_t i;
+                        valid = (origin.saturn_live_heading & 0x3fffU) != 0;
+                        for (i = 0; i < sizeof(moves) / sizeof(moves[0]) && valid; ++i) {
+                            Nexus_V1_GameState expected = origin;
+                            uint32_t response = 0;
+                            int status;
+                            int angle = (origin.saturn_live_heading +
+                                         moves[i].angle_offset) & 0xffff;
+                            status = nexus_v1_game_advance_saturn_pose(&expected,
+                                &source_level, level, size, dm_bin, dm_bin_size,
+                                (uint16_t)angle, 0x400, 0x400, 1, 0x9000,
+                                0xe666, retained, 0xffff, &response);
+                            if (status < 0) { valid = 0; break; }
+                            if (status == 0 ||
+                                ((expected.party_x != origin.party_x ||
+                                  expected.party_y != origin.party_y) &&
+                                 nexus_v1_level_get_square(&source_level,
+                                     expected.party_x, expected.party_y) != NEXUS_SQUARE_FLOOR))
+                                expected = origin;
+                            runtime->game = origin;
+                            mechanics = origin_mechanics;
+                            valid = nexus_mechanics_push_command(&mechanics, moves[i].command) == 0;
+                            if (valid) {
+                                (void)nexus_mechanics_tick(&mechanics, runtime);
+                                valid = !memcmp(runtime->game.saturn_live_placement,
+                                                expected.saturn_live_placement, 16) &&
+                                    runtime->game.saturn_live_heading == origin.saturn_live_heading &&
+                                    runtime->game.saturn_live_height == expected.saturn_live_height &&
+                                    mechanics.party_x == expected.party_x &&
+                                    mechanics.party_y == expected.party_y &&
+                                    mechanics.party_dir == origin.party_dir;
+                            }
+                        }
+                        runtime->game = origin;
+                        mechanics = origin_mechanics;
+                    }
+                    if (valid) {
                         int dir = (mechanics.party_dir + 1) & 3;
                         static const int commands[] = {NEXUS_CMD_TURN_LEFT,
                             NEXUS_CMD_TURN_RIGHT, NEXUS_CMD_FORWARD,
