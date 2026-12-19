@@ -26057,23 +26057,14 @@ static void m11_audio_emit_source_sound(M11_GameViewState* state,
 static void m11_csb_emit_amiga_entrance_sound(M11_GameViewState* state,
                                               int sound_index)
 {
-    const CSB_V1_BootProfile* profile;
-    CsbV1AmigaSoundPayload payload;
-
-    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) return;
-    profile = (const CSB_V1_BootProfile*)state->csbBootProfile;
+    const CSB_V1_BootProfile* profile = state
+        ? (const CSB_V1_BootProfile*)state->csbBootProfile : NULL;
     if (!m11_csb_is_amiga_profile(profile) || !profile->graphics_path[0]) {
         return;
     }
-    memset(&payload, 0, sizeof(payload));
-    if (m11_csb_load_amiga_sound_payload(profile, (int16_t)sound_index,
-                                         &payload)) {
-        (void)M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaVolume(
-            &state->audioState, payload.bytes, (int)payload.byteCount,
-            (int)payload.spec.period,
-            m11_audio_source_fnv1a(payload.bytes, payload.byteCount), 64);
-    }
-    csb_v1_audio_runtime_amiga_sound_payload_free(&payload);
+    /* F0709 owns two stereo channel pairs and uses G3077 = {64,64}.
+     * Share its channel selection with the other native Amiga cues. */
+    m11_audio_emit_csb_amiga_runtime_stereo(state, sound_index, 64u, 64u);
 }
 
 static void m11_audio_emit_creature_attack_sound_ex(M11_GameViewState* state,
