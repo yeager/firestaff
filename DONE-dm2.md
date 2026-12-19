@@ -1715,8 +1715,10 @@ The same session then puts the party on original map 9 and sends the floor
 timer to map 22. An out-of-bounds destination rejects without changing map,
 pose or the observed hero formation. A valid W6 destination moves the party
 to map 22, sets facing and rotates that hero. The next frame is runtime-owned
-and has a GDAT provider; its full material-valid flag is false, so this test
-does not prove visual parity or all `LOAD_NEWMAP` side effects. The cross-map
+and has a GDAT provider. Its material-valid result matches direct selection
+of the same map-22 pose; both are currently false. This narrows the observed
+invalid frame to that pose rather than the cross-map transition, but does
+not prove visual parity or all `LOAD_NEWMAP` side effects. The cross-map
 fixture also exposed that rejected timer rollback replaces the live record
 pool; the test reacquires its DB3 pointer before the next timer.
 
@@ -1973,3 +1975,13 @@ The startup-profile, proceed-timers and timer-dispatch-wiring tests pass
 locally with the original DOS archive where applicable. These corrections
 strengthen the test evidence; they do not prove every timer variant or
 natural gameplay activation.
+
+## DM2 DOS chest source fixture (2026-12-19)
+
+The original `data/sksave2.bak` contains a DB9 chest (`0x2400`) in hero 1
+inventory slot 21. It has one linked child (`0x1400`), chest-compatible flags,
+CLS2 3 and no moneybox list in original GDAT. The new
+`dm2_v1_dos_chest_census_real_media` test verifies the owner, record chain and
+classification without changing original media. This supplies a reproducible
+fixture for future eye-panel and slot-transaction work; no live chest UI or
+click parity is claimed.

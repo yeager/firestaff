@@ -25,6 +25,7 @@ int main(void)
     DM2_V1_ProceedTimersReceipt receipt;
     DM2_V1_RuntimeSourceHeroStateReceipt hero_before, hero_after;
     DM2_V1_RuntimeFrameOwnershipReceipt frame_owner = {0};
+    DM2_V1_RuntimeFrameOwnershipReceipt direct_frame = {0};
     uint8_t *record;
     uint8_t record_before[8];
     uint8_t frame[320 * 200];
@@ -115,6 +116,12 @@ int main(void)
         hero_after.party_position != ((hero_before.party_position + 1) & 3) ||
         hero_after.absolute_direction !=
             ((hero_before.absolute_direction + 1) & 3)) goto fail;
+    dm2_v1_runtime_set_position(22, target_x, target_y, 1);
+    M11_GameView_Draw(&view, frame, 320, 200);
+    (void)dm2_v1_runtime_last_frame_ownership(&direct_frame);
+    if (!direct_frame.runtime_frame_owned ||
+        !direct_frame.gdat_provider_bound ||
+        direct_frame.generation == 0u) goto fail;
     if (dungeon->level_widths[22] >= 32 || dungeon->level_heights[22] >= 32)
         goto fail;
     record[6] = 0xc0u;
@@ -201,7 +208,10 @@ int main(void)
         (void)dm2_v1_runtime_last_frame_ownership(&frame_owner);
         if (!frame_owner.runtime_frame_owned ||
             !frame_owner.gdat_provider_bound ||
-            frame_owner.generation == 0u) goto fail;
+            frame_owner.generation == 0u ||
+            frame_owner.valid != direct_frame.valid ||
+            frame_owner.full_gdat_frame_valid !=
+                direct_frame.full_gdat_frame_valid) goto fail;
     }
     memcpy(record, record_before, sizeof(record_before));
     M11_GameView_Shutdown(&view);
