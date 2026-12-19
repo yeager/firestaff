@@ -24,7 +24,7 @@ int main(void)
         UINT64_C(0xd91100013d14a905), UINT64_C(0xc18ea08475faa725),
         UINT64_C(0xb0eae4d89e4eaa25), UINT64_C(0x4d24512dd8a8d1a5)
     };
-    uint8_t *dm = NULL, *stabg = NULL, *rlowfix = NULL, *rgba = NULL;
+    uint8_t *dm = NULL, *stabg = NULL, *rlowfix = NULL, *rgba = NULL, *indices = NULL;
     Nexus_PanelRect bars[12], inv[4], equip[8];
     Nexus_V1_ChampionPool pool = {0};
     Nexus_UI_Manager ui;
@@ -62,6 +62,36 @@ int main(void)
         }
         if (hash != expected[slot]) goto done;
     }
+    {
+        /* Diagnostic display state with the authentic STABG palette. */
+        uint8_t registers[0x120] = {0}, cram[4096] = {0};
+        Nexus_V1_Vdp2SceneInput display = {0};
+        indices = calloc(320U * 224U, 1);
+        if (!indices) goto done;
+        registers[0x21] = 1; registers[0x29] = 0x13;
+        display.registers = registers; display.registers_size = sizeof(registers);
+        display.cram = cram; display.cram_size = sizeof(cram);
+        display.display_state_verified = 1;
+        for (i = 0; i < 256; ++i) {
+            uint16_t color = ui.surfaces[NEXUS_SURFACE_STABG].source_palette_bgr555[i];
+            cram[i * 2] = (uint8_t)(color >> 8);
+            cram[i * 2 + 1] = (uint8_t)color;
+        }
+        if (nexus_v1_hud_build_full_stat_indices(&ui, bars, &pool, &display,
+                indices, 320U * 224U) != 4) goto done;
+        for (i = 0; i < 320U * 224U; ++i) if (indices[i]) {
+            uint16_t color = ui.surfaces[NEXUS_SURFACE_STABG].source_palette_bgr555[indices[i]];
+            if (rgba[i * 4] != ((color & 31U) << 3U) ||
+                rgba[i * 4 + 1] != (((color >> 5U) & 31U) << 3U) ||
+                rgba[i * 4 + 2] != (((color >> 10U) & 31U) << 3U) ||
+                rgba[i * 4 + 3] != 255U) goto done;
+        }
+        memset(indices, 0x55, 320U * 224U);
+        cram[0x22] ^= 1U;
+        if (nexus_v1_hud_build_full_stat_indices(&ui, bars, &pool, &display,
+                indices, 320U * 224U) || indices[0] != 0x55 ||
+            indices[18U * 320U + 17U] != 0x55) goto done;
+    }
     memset(rgba, 0, 320U * 224U * 4U);
     pool.champions[pool.party[1]].health = 0;
     if (nexus_v1_hud_composite_full_stat_bars(&ui, bars, &pool, rgba,
@@ -73,6 +103,6 @@ int main(void)
     result = 0;
 done:
     if (initialized) nexus_ui_manager_free(&ui);
-    free(rgba); free(rlowfix); free(stabg); free(dm);
+    free(indices); free(rgba); free(rlowfix); free(stabg); free(dm);
     return result;
 }

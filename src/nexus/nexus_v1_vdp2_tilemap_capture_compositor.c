@@ -1301,6 +1301,7 @@ static int compose_verified_priority_stack(
     const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_row_count,
     const Nexus_V1_Vdp2Nbg2LineState *nbg2_rows, size_t nbg2_row_count,
     Nexus_V1_Vdp2GameplayWorkspace *workspace,
+    const uint8_t *nbg0_overlay,
     Nexus_V1_Vdp2YmirPriorityStackReceipt *out_receipt)
 {
     Nexus_V1_Vdp2YmirPriorityStackReceipt receipt;
@@ -1385,6 +1386,14 @@ static int compose_verified_priority_stack(
     if ((STACK_REG(0x20U) & 1U) && rows &&
         !apply_nbg0_gameplay_rows(nbg0, vdp2_vram, vdp2_registers,
             rows, row_count)) goto cleanup;
+    if (nbg0_overlay) {
+        if (!(STACK_REG(0x20U) & 1U) || (STACK_REG(0x2cU) & 7U) ||
+            (STACK_REG(0xe4U) & 7U)) goto cleanup;
+        /* The overlay is in output coordinates and contains NBG0 palette
+         * indices. Insert before priority, color calculation and offsets. */
+        for (pixel = 0; pixel < NEXUS_V1_VDP2_CAPTURE_PIXELS; ++pixel)
+            if (nbg0_overlay[pixel]) nbg0->index_buffer[pixel] = nbg0_overlay[pixel];
+    }
     memset(plane->rgba_buffer, 0, sizeof(plane->rgba_buffer));
     memset(plane->top_layer_buffer, NEXUS_V1_VDP2_STACK_LAYER_EMPTY,
            sizeof(plane->top_layer_buffer));
@@ -1660,7 +1669,7 @@ int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
     return compose_verified_priority_stack(plane, fbs, fbs_size, vram, vram_size,
         cram, cram_size, registers, registers_size, order,
         original_ymir_capture_verified, original_ymir_capture_verified,
-        vdp1_framebuffer_verified, NULL, 0U, NULL, 0U, NULL, 0U, NULL, receipt);
+        vdp1_framebuffer_verified, NULL, 0U, NULL, 0U, NULL, 0U, NULL, NULL, receipt);
 }
 
 static int compose_gameplay(
@@ -1669,6 +1678,7 @@ static int compose_gameplay(
     const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_row_count,
     const Nexus_V1_Vdp2Nbg2LineState *nbg2_rows, size_t nbg2_row_count,
     Nexus_V1_Vdp2GameplayWorkspace *workspace,
+    const uint8_t *nbg0_overlay,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
     Nexus_V1_Vdp2SceneGameplayReceipt result = {0};
@@ -1702,7 +1712,8 @@ static int compose_gameplay(
             NEXUS_V1_SATURN_VDP1_VRAM_BYTES, input->vram, input->vram_size,
             input->cram, input->cram_size, input->registers, input->registers_size,
             NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1,
-            rows, row_count, nbg1_rows, nbg1_row_count, nbg2_rows, nbg2_row_count, workspace, &stack_receipt)) {
+            rows, row_count, nbg1_rows, nbg1_row_count, nbg2_rows, nbg2_row_count, workspace,
+            nbg0_overlay, &stack_receipt)) {
         goto done;
     }
     memcpy(output->rgba, plane->rgba_buffer, sizeof(output->rgba));
@@ -1724,7 +1735,7 @@ int nexus_v1_vdp2_scene_compose_gameplay(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
-    return compose_gameplay(output, input, NULL, 0U, NULL, 0U, NULL, 0U, NULL, receipt);
+    return compose_gameplay(output, input, NULL, 0U, NULL, 0U, NULL, 0U, NULL, NULL, receipt);
 }
 
 int nexus_v1_vdp2_scene_compose_gameplay_rows(
@@ -1733,7 +1744,7 @@ int nexus_v1_vdp2_scene_compose_gameplay_rows(
     int row_state_verified, Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
     if (!rows || !row_count || !row_state_verified) return 0;
-    return compose_gameplay(output, input, rows, row_count, NULL, 0U, NULL, 0U, NULL, receipt);
+    return compose_gameplay(output, input, rows, row_count, NULL, 0U, NULL, 0U, NULL, NULL, receipt);
 }
 
 int nexus_v1_vdp2_scene_compose_gameplay_layer_rows(
@@ -1745,7 +1756,7 @@ int nexus_v1_vdp2_scene_compose_gameplay_layer_rows(
     if (!nbg0_rows || !nbg0_count || !nbg1_rows || !nbg1_count ||
         !row_state_verified) return 0;
     return compose_gameplay(output, input, nbg0_rows, nbg0_count,
-                            nbg1_rows, nbg1_count, NULL, 0U, NULL, receipt);
+                            nbg1_rows, nbg1_count, NULL, 0U, NULL, NULL, receipt);
 }
 
 int nexus_v1_vdp2_scene_compose_gameplay_scanlines(
@@ -1758,7 +1769,7 @@ int nexus_v1_vdp2_scene_compose_gameplay_scanlines(
     if (!nbg0_rows || !nbg0_count || !nbg1_rows || !nbg1_count ||
         !nbg2_lines || nbg2_count != NEXUS_FB_H || !row_state_verified) return 0;
     return compose_gameplay(output, input, nbg0_rows, nbg0_count,
-                            nbg1_rows, nbg1_count, nbg2_lines, nbg2_count, NULL, receipt);
+                            nbg1_rows, nbg1_count, nbg2_lines, nbg2_count, NULL, NULL, receipt);
 }
 
 int nexus_v1_vdp2_scene_compose_gameplay_workspace(
@@ -1776,7 +1787,25 @@ int nexus_v1_vdp2_scene_compose_gameplay_workspace(
         ((nbg2_rows || nbg2_count) &&
          (!nbg1_rows || !nbg2_rows || nbg2_count != NEXUS_FB_H))) return 0;
     return compose_gameplay(output, input, nbg0_rows, nbg0_count, nbg1_rows, nbg1_count,
-                            nbg2_rows, nbg2_count, workspace, receipt);
+                            nbg2_rows, nbg2_count, workspace, NULL, receipt);
+}
+
+int nexus_v1_vdp2_scene_compose_gameplay_nbg0_overlay(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg0_rows, size_t nbg0_count,
+    const Nexus_V1_Vdp2YmirNbg0RowState *nbg1_rows, size_t nbg1_count,
+    const Nexus_V1_Vdp2Nbg2LineState *nbg2_rows, size_t nbg2_count,
+    int rows_verified, Nexus_V1_Vdp2GameplayWorkspace *workspace,
+    const uint8_t *overlay, size_t overlay_size, Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    if (!workspace || !overlay || overlay_size != NEXUS_FB_W * NEXUS_FB_H ||
+        ((nbg0_rows || nbg0_count || nbg1_rows || nbg1_count || nbg2_rows || nbg2_count ||
+          rows_verified) && (!rows_verified || !nbg0_rows || !nbg0_count)) ||
+        ((nbg1_rows || nbg1_count) && (!nbg1_rows || !nbg1_count)) ||
+        ((nbg2_rows || nbg2_count) &&
+         (!nbg1_rows || !nbg2_rows || nbg2_count != NEXUS_FB_H))) return 0;
+    return compose_gameplay(output, input, nbg0_rows, nbg0_count, nbg1_rows, nbg1_count,
+                            nbg2_rows, nbg2_count, workspace, overlay, receipt);
 }
 
 static int render_gameplay(

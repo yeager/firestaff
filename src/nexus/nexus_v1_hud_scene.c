@@ -4,13 +4,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
+static int validate_stat_bars(const Nexus_UI_Manager *ui,
     const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
-    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity)
+    const Nexus_V1_ChampionPool *pool)
 {
     const Nexus_UI_Surface *surface;
-    int slot, bar, x, y, drawn = 0;
-    if (!ui || !rects || !pool || !rgba || capacity < 320U * 224U * 4U ||
+    int slot, bar;
+    if (!ui || !rects || !pool ||
         pool->party_count < 1 || pool->party_count > 4 ||
         pool->champion_count < 1 || pool->champion_count > NEXUS_MAX_CHAMPIONS)
         return 0;
@@ -33,6 +33,18 @@ int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
         for (bar = 0; bar < slot; ++bar)
             if (pool->party[bar] == index) return 0;
     }
+    return 1;
+}
+
+int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity)
+{
+    const Nexus_UI_Surface *surface;
+    int slot, bar, x, y, drawn = 0;
+    if (!rgba || capacity < 320U * 224U * 4U || !validate_stat_bars(ui, rects, pool))
+        return 0;
+    surface = &ui->surfaces[NEXUS_SURFACE_STABG];
     for (slot = 0; slot < pool->party_count; ++slot) {
         const Nexus_V1_Champion *c = &pool->champions[pool->party[slot]];
         const Nexus_PanelRect *r = &rects[slot * 3 + 2];
@@ -57,6 +69,45 @@ int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
     return drawn;
 }
 
+int nexus_v1_hud_build_full_stat_indices(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, const Nexus_V1_Vdp2SceneInput *display,
+    uint8_t *indices, size_t capacity)
+{
+    const Nexus_UI_Surface *surface;
+    int slot, bar, x, y, drawn = 0;
+    if (!indices || capacity < 320U * 224U || !validate_stat_bars(ui, rects, pool) ||
+        !display || !display->display_state_verified || !display->cram ||
+        display->cram_size != 4096U || !display->registers ||
+        display->registers_size < 0x120U ||
+        !(display->registers[0x21] & 1U) ||
+        (display->registers[0x29] & 0x30U) != 0x10U ||
+        (display->registers[0x2d] & 7U) || (display->registers[0xe5] & 7U))
+        return 0;
+    surface = &ui->surfaces[NEXUS_SURFACE_STABG];
+    /* Check every palette entry before modifying the caller's indices. */
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        unsigned base = (unsigned)(slot + 1) * 16U;
+        for (unsigned j = 1; j <= 3; j += 2)
+            if ((((unsigned)display->cram[(base + j) * 2U] << 8U) |
+                 display->cram[(base + j) * 2U + 1U]) !=
+                surface->source_palette_bgr555[base + j]) return 0;
+    }
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        const Nexus_V1_Champion *c = &pool->champions[pool->party[slot]];
+        const Nexus_PanelRect *r = &rects[slot * 3 + 2];
+        if (c->max_health <= 0 || c->health != c->max_health ||
+            c->max_stamina <= 0 || c->stamina != c->max_stamina ||
+            c->max_mana <= 0 || c->mana != c->max_mana) continue;
+        for (bar = 0; bar < 3; ++bar)
+            for (y = 0; y < 24; ++y) for (x = 0; x < 4; ++x)
+                indices[(size_t)(r->y1 + y) * 320U + (size_t)(r->x1 + bar * 5 + x)] =
+                    (uint8_t)((slot + 1) * 16 + (y < bar ? 1 : 3));
+        ++drawn;
+    }
+    return drawn;
+}
+
 typedef struct {
     Nexus_V1_Vdp2YmirNbg0RowState nbg0[NEXUS_FB_H], nbg1[NEXUS_FB_H];
     Nexus_V1_Vdp2Nbg2LineState nbg2[NEXUS_FB_H];
@@ -69,6 +120,8 @@ struct Nexus_V1_HudSceneWorkspace {
     HudScanlines lines;
     Nexus_V1_Vdp2GameplayWorkspace *vdp2;
     uint8_t vram[0x80000U], cram[4096U];
+    uint8_t stat_indices[NEXUS_FB_W * NEXUS_FB_H];
+    int stat_indices_valid;
 };
 
 Nexus_V1_HudSceneWorkspace *nexus_v1_hud_scene_workspace_create(void)
@@ -145,6 +198,7 @@ int nexus_v1_hud_scene_bind_party(Nexus_V1_HudSceneInput *input,
     }
     input->party_count = (size_t)pool->party_count;
     input->leader_slot = pool->leader_index;
+    input->stat_pool = pool;
     return 1;
 }
 
@@ -226,6 +280,21 @@ int nexus_v1_hud_scene_draw_marker(Nexus_V1_SceneVdp1WordSurface *display,
     return ok;
 }
 
+static int compose_hud_layers(Nexus_V1_Vdp2SceneFrame *output,
+    const Nexus_V1_Vdp2SceneInput *scene,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows0, size_t count0,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows1, size_t count1,
+    const Nexus_V1_Vdp2Nbg2LineState *rows2, size_t count2, int verified,
+    Nexus_V1_HudSceneWorkspace *ws, Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    if (ws->stat_indices_valid)
+        return nexus_v1_vdp2_scene_compose_gameplay_nbg0_overlay(output, scene,
+            rows0, count0, rows1, count1, rows2, count2, verified, ws->vdp2,
+            ws->stat_indices, sizeof(ws->stat_indices), receipt);
+    return nexus_v1_vdp2_scene_compose_gameplay_workspace(output, scene,
+        rows0, count0, rows1, count1, rows2, count2, verified, ws->vdp2, receipt);
+}
+
 static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt,
     const Nexus_V1_Vdp1YmirCaptureReceipt *drawn_marker)
@@ -247,6 +316,10 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     }
     scene = *input->scene;
     scene.display = &ws->display; scene.vram = ws->vram; scene.cram = ws->cram;
+    memset(ws->stat_indices, 0, sizeof(ws->stat_indices));
+    ws->stat_indices_valid = input->stat_pool && input->stat_rects &&
+        nexus_v1_hud_build_full_stat_indices(input->ui, input->stat_rects,
+            input->stat_pool, &scene, ws->stat_indices, sizeof(ws->stat_indices)) > 0;
     if (input->line_registers || input->line_register_stride ||
         input->line_register_count || input->line_registers_verified) {
         if (!input->line_registers_verified || input->nbg0_rows || input->nbg0_row_count ||
@@ -256,21 +329,21 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
                 ws->lines.nbg0, ws->lines.nbg1, ws->lines.nbg2, NEXUS_FB_H,
                 scene.registers, scene.registers_size, input->line_registers,
                 input->line_register_stride, input->line_register_count) ||
-            !nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene,
+            !compose_hud_layers(&ws->frame, &scene,
                 ws->lines.nbg0, NEXUS_FB_H, ws->lines.nbg1, NEXUS_FB_H,
-                ws->lines.nbg2, NEXUS_FB_H, 1, ws->vdp2, &result.composition)) goto done;
+                ws->lines.nbg2, NEXUS_FB_H, 1, ws, &result.composition)) goto done;
     } else if (input->nbg1_rows || input->nbg1_row_count || input->nbg2_lines || input->nbg2_line_count) {
-        if (!nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene,
+        if (!compose_hud_layers(&ws->frame, &scene,
                 input->nbg0_rows, input->nbg0_row_count, input->nbg1_rows,
                 input->nbg1_row_count, input->nbg2_lines, input->nbg2_line_count,
-                input->nbg0_rows_verified, ws->vdp2, &result.composition)) goto done;
+                input->nbg0_rows_verified, ws, &result.composition)) goto done;
     } else if (input->nbg0_rows || input->nbg0_row_count || input->nbg0_rows_verified) {
-        if (!nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene, input->nbg0_rows,
+        if (!compose_hud_layers(&ws->frame, &scene, input->nbg0_rows,
                 input->nbg0_row_count, NULL, 0, NULL, 0, input->nbg0_rows_verified,
-                ws->vdp2, &result.composition))
+                ws, &result.composition))
             goto done;
-    } else if (!nexus_v1_vdp2_scene_compose_gameplay_workspace(&ws->frame, &scene,
-            NULL, 0, NULL, 0, NULL, 0, 0, ws->vdp2, &result.composition))
+    } else if (!compose_hud_layers(&ws->frame, &scene,
+            NULL, 0, NULL, 0, NULL, 0, 0, ws, &result.composition))
         goto done;
     *output = ws->frame; *receipt = result;
     ok = 1;

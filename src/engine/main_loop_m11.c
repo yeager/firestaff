@@ -2020,7 +2020,6 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         if (nexus_viewport_source_scene_ready(viewport) &&
             nexus_v1_vdp2_scene_rgba_bytes(viewport->source_scene->frame,
                 source_rgba, sizeof(source_rgba))) {
-            m11_composite_nexus_full_stat_bars(gameView, source_rgba, sizeof(source_rgba));
             m11_composite_nexus_pause(gameView, source_rgba, sizeof(source_rgba));
             M11_GameView_DrawNexusPointerOverlay(gameView, source_rgba,
                 NEXUS_FB_W, NEXUS_FB_H);

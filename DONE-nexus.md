@@ -1035,3 +1035,8 @@ resume, and mute after resume. This does not establish retail CDDA playback.
 blocked special-square destinations in debug mode. The authentic LEV01
 regression checks the guard with a test-only square projection. Retail
 special-square event dispatch remains open.
+
+2026-12-19: The source-bound gameplay HUD inserts verified full stat-bar
+indices before NBG0 priority and color calculation. Real-data tests check
+palette binding, the captured bar interiors and gaps, and preservation of
+winning VDP1 pixels. Partial bars remain capture-gated.

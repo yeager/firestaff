@@ -105,6 +105,105 @@ int main(void)
     scene.registers = registers; scene.registers_size = sizeof(registers);
     scene.display_state_verified = 1;
     if (!nexus_v1_vdp2_scene_compose_gameplay(baseline, &scene, &composition)) goto done;
+    {
+        const char *dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
+        char path[4096];
+        uint8_t *dm = malloc(555144), *roster = malloc(74980);
+        uint8_t *indices = calloc(NEXUS_FB_W * NEXUS_FB_H, 1);
+        Nexus_PanelRect bars[12], inv[4], equip[8];
+        Nexus_V1_ChampionPool pool = {0};
+        int n, count = 0, ok = dir && dm && roster && indices;
+        if (ok) {
+            n = snprintf(path, sizeof(path), "%s/DM.BIN", dir);
+            ok = n > 0 && (size_t)n < sizeof(path) && read_file(path, dm, 555144);
+        }
+        if (ok) {
+            n = snprintf(path, sizeof(path), "%s/RLOWFIX.BIN", dir);
+            ok = n > 0 && (size_t)n < sizeof(path) && read_file(path, roster, 74980) &&
+                !nexus_v1_champion_panel_parse_dm_bin(dm, 555144, bars, inv, equip) &&
+                nexus_v1_champions_init_from_rlowfix(&pool, roster, 74980);
+        }
+        if (ok) for (int row = 0; row < pool.champion_count && count < 4; ++row) {
+            const Nexus_V1_Champion *c = &pool.champions[row];
+            if (c->max_health > 0 && c->max_stamina > 0 && c->max_mana > 0)
+                pool.party[count++] = row;
+        }
+        pool.party_count = count;
+        if (ok) ok = count == 4 && nexus_v1_hud_build_full_stat_indices(&ui, bars,
+            &pool, &scene, indices, NEXUS_FB_W * NEXUS_FB_H) == 4 &&
+            indices[18U * NEXUS_FB_W + 17U] == 0x13U;
+        /* The frame has two populated panels. Verify the common interior
+         * and gaps; the top three rows differ from the full-bar capture. */
+        if (ok) for (unsigned slot = 0; slot < 2; ++slot)
+            for (unsigned y = 21; y < 42; ++y)
+                for (unsigned x = 17 + 64 * slot; x < 31 + 64 * slot; ++x)
+                    if (indices[y * NEXUS_FB_W + x] != vram[y * 512U + x]) ok = 0;
+        if (ok) {
+            Nexus_V1_HudSceneInput live = {0};
+            Nexus_V1_HudSceneReceipt hud_receipt;
+            Nexus_V1_Vdp2SceneFrame *plain = malloc(sizeof(*plain));
+            uint8_t saved[2][24][14];
+            pool.party_count = 2; pool.leader_index = 0;
+            live.scene = &scene; live.ui = &ui; live.marker = &marker;
+            live.character_base = 0x20000U; live.name_page_base = 0x60000U;
+            live.display_panels_present = 1;
+            live.marker_state.display_state_verified = 1;
+            live.marker_state.sys_clip_h = 319; live.marker_state.sys_clip_v = 223;
+            live.marker_command_index = 80;
+            ok = plain && nexus_v1_hud_scene_bind_party(&live, &pool);
+            for (unsigned slot = 0; slot < 2; ++slot)
+                for (unsigned y = 0; y < 24; ++y) {
+                    uint8_t *p = vram + (18U + y) * 512U + 17U + 64U * slot;
+                    memcpy(saved[slot][y], p, 14); memset(p, 0, 14);
+                }
+            if (ok) {
+                live.stat_rects = NULL;
+                ok = nexus_v1_hud_scene_compose(plain, &live, &hud_receipt);
+                live.stat_rects = bars;
+                ok = ok && nexus_v1_hud_scene_compose(frame, &live, &hud_receipt) &&
+                    memcmp(frame, plain, sizeof(*frame)) != 0;
+            }
+            for (unsigned slot = 0; slot < 2; ++slot)
+                for (unsigned y = 0; y < 24; ++y)
+                    memcpy(vram + (18U + y) * 512U + 17U + 64U * slot,
+                           saved[slot][y], 14);
+            free(plain);
+        }
+        free(indices); free(roster); free(dm);
+        if (!ok) { fprintf(stderr, "FAIL: captured NBG0 stat palette binding\n"); goto done; }
+    }
+    {
+        /* Diagnostic NBG0 indices over the authentic priority stack. A
+         * winning VDP1 pixel must remain unchanged, while visible NBG0
+         * pixels can change. */
+        uint8_t *overlay = malloc(NEXUS_FB_W * NEXUS_FB_H);
+        Nexus_V1_Vdp2GameplayWorkspace *vdp2 = nexus_v1_vdp2_gameplay_workspace_create();
+        unsigned winning_sprites = 0, changed_pixels = 0;
+        int ok = overlay && vdp2;
+        if (ok) {
+            memset(overlay, 0x11, NEXUS_FB_W * NEXUS_FB_H);
+            ok = nexus_v1_vdp2_scene_compose_gameplay_nbg0_overlay(frame, &scene,
+                NULL, 0, NULL, 0, NULL, 0, 0, vdp2, overlay,
+                NEXUS_FB_W * NEXUS_FB_H, &composition);
+        }
+        if (ok) for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+            uint16_t sprite = display->words[i];
+            unsigned index = sprite & 0x8000U ? 0U : (sprite >> 12U) & 7U;
+            unsigned off = 0xf0U + 2U * (index / 2U);
+            unsigned priority = registers[off + (index % 2U ? 0U : 1U)] & 7U;
+            unsigned nbg_priority = 4U | ((registers[0x2d] >> 5U) & 1U);
+            if (sprite && sprite != 0x8000U &&
+                ((sprite & 0x8000U) || (sprite & 0x03ffU) != 0x03feU) &&
+                priority >= nbg_priority) {
+                ++winning_sprites;
+                if (frame->rgba[i] != baseline->rgba[i]) { ok = 0; break; }
+            }
+            if (frame->rgba[i] != baseline->rgba[i]) ++changed_pixels;
+        }
+        nexus_v1_vdp2_gameplay_workspace_destroy(vdp2);
+        free(overlay);
+        if (!ok || !winning_sprites || !changed_pixels) goto done;
+    }
     for (i = 0; i < sizeof(marker.pixels); ++i) if (marker.pixels[i]) {
         size_t x = 64U + i % 16U, y = 4U + i / 16U;
         display->words[y * NEXUS_FB_W + x] = 0;

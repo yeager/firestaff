@@ -13,6 +13,13 @@
 int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
     const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
     const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity);
+/* Build screen-positioned NBG0 indices for the verified full-bar profile.
+ * Zero leaves the existing NBG0 pixel unchanged. The display palette must
+ * match the source palette for every emitted index. */
+int nexus_v1_hud_build_full_stat_indices(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, const Nexus_V1_Vdp2SceneInput *display,
+    uint8_t *indices, size_t capacity);
 
 typedef struct Nexus_V1_HudSceneWorkspace Nexus_V1_HudSceneWorkspace;
 
@@ -51,6 +58,10 @@ typedef struct {
     const uint8_t *line_registers;
     size_t line_register_stride, line_register_count;
     int line_registers_verified;
+    /* Optional live party and authenticated stat-bar geometry, borrowed for
+     * this render. The full-bar profile is composed as NBG0. */
+    const Nexus_V1_ChampionPool *stat_pool;
+    const Nexus_PanelRect *stat_rects;
     /* Optional caller-owned scratch. One render at a time per workspace. */
     Nexus_V1_HudSceneWorkspace *workspace;
     /* Captured slots to remove when a live party change requires rebuilding
