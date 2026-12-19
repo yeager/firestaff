@@ -13492,6 +13492,60 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,boo
     return true;
 }
 
+/* Keep gamepad identities separate from SDL keyboard scancodes. */
+#define M11_THERON_GAMEPAD_KEY_BASE 0x10000u
+
+static void m11_theron_native_gamepad_clear(M11_GameViewState *view,
+    const M12_GamepadStatus *status,SDL_JoystickID which)
+{
+    TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
+    if (!native || !status || status->instanceId!=which) return;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    const int count=SDL_GAMEPAD_BUTTON_COUNT;
+#else
+    const int count=SDL_CONTROLLER_BUTTON_MAX;
+#endif
+    for (int i=0;i<count;i++)
+        theron_v1_native_frontend_key_release(native,M11_THERON_GAMEPAD_KEY_BASE+(unsigned)i);
+}
+
+/* SDL's held-state snapshot can already contain the release when both
+ * edges were queued before the next source read. Preserve the make in
+ * event order using the same binding policy as the held-state sampler. */
+static bool m11_theron_native_gamepad_edge(M11_GameViewState *view,
+    const M12_GamepadStatus *status,const M12_GamepadMap *map,
+    SDL_JoystickID which,SDL_GamepadButton button,bool down)
+{
+    TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
+    if (!native || !status || !status->handle || status->instanceId!=which ||
+        (int)button<0) return false;
+    unsigned key=M11_THERON_GAMEPAD_KEY_BASE+(unsigned)button;
+    if (!down) {
+        theron_v1_native_frontend_key_release(native,key);
+        return true;
+    }
+    SDL_Window *window=M11_Render_GetWindow();
+    if (!m11_theron_native_pointer_available(view) || !window ||
+        SDL_GetKeyboardFocus()!=window || !map || !map->enabled) return false;
+    TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
+    if (!port) return false;
+    TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+        THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
+    M12_MenuInput input=m11_gamepad_button_input(map,button,1);
+    uint8_t bits=0;
+    bool mapped=false;
+    if (!port->mouse_clock && (button==SDL_GAMEPAD_BUTTON_START ||
+        button==SDL_GAMEPAD_BUTTON_BACK)) {
+        TheronV1HostSystemButton role=button==SDL_GAMEPAD_BUTTON_START ?
+            THERON_HOST_SYSTEM_START : THERON_HOST_SYSTEM_BACK;
+        mapped=theron_v1_host_native_system_pad(role,input,0,&bits);
+    }
+    if (!mapped)
+        mapped=(port->mouse_clock ? theron_v1_host_native_mouse_button_add :
+            theron_v1_host_native_pad_add)(mode,input,0,&bits);
+    return mapped && theron_v1_native_frontend_key_make(native,key,bits);
+}
+
 /* Observe held host controls. Host loop iterations are not source IRQs.
  * Sampling is unavailable while the SDL window lacks focus. */
 static void m11_theron_observe_host_motion(M11_GameViewState *view,
@@ -14234,6 +14288,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
     g_m11_debug_polled_at_counter = 0;
     while (SDL_PollEvent(&ev)) {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
+        if ((ev.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN || ev.type==SDL_EVENT_GAMEPAD_BUTTON_UP) &&
+            m11_theron_native_gamepad_edge(gameView,gamepadStatus,gamepadMap,
+                (SDL_JoystickID)ev.gbutton.which,(SDL_GamepadButton)ev.gbutton.button,
+                ev.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN)) continue;
         if (ev.type==SDL_EVENT_KEY_UP && gameView && M11_GameView_TheronNative(gameView)) {
             SDL_Window *window=M11_Render_GetWindow();
             if (window && ev.key.windowID==SDL_GetWindowID(window))
@@ -14252,6 +14310,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         bool native_motion=ev.type==SDL_EVENT_MOUSE_MOTION;
         bool native_leave=ev.type==SDL_EVENT_WINDOW_MOUSE_LEAVE;
 #else
+        if ((ev.type==SDL_CONTROLLERBUTTONDOWN || ev.type==SDL_CONTROLLERBUTTONUP) &&
+            m11_theron_native_gamepad_edge(gameView,gamepadStatus,gamepadMap,
+                (SDL_JoystickID)ev.cbutton.which,(SDL_GamepadButton)ev.cbutton.button,
+                ev.type==SDL_CONTROLLERBUTTONDOWN)) continue;
         if (ev.type==SDL_KEYUP && gameView && M11_GameView_TheronNative(gameView)) {
             SDL_Window *window=M11_Render_GetWindow();
             if (window && ev.key.windowID==SDL_GetWindowID(window))
@@ -14393,6 +14455,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         }
         if (ev.type == SDL_EVENT_GAMEPAD_ADDED ||
             ev.type == SDL_EVENT_GAMEPAD_REMOVED) {
+            if (ev.type==SDL_EVENT_GAMEPAD_REMOVED)
+                m11_theron_native_gamepad_clear(gameView,gamepadStatus,(SDL_JoystickID)ev.gdevice.which);
             if (gamepadStatus) {
                 M12_GamepadStatus_Update(gamepadStatus);
             }
@@ -15305,6 +15369,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         }
         if (ev.type == SDL_CONTROLLERDEVICEADDED ||
             ev.type == SDL_CONTROLLERDEVICEREMOVED) {
+            if (ev.type==SDL_CONTROLLERDEVICEREMOVED)
+                m11_theron_native_gamepad_clear(gameView,gamepadStatus,(SDL_JoystickID)ev.cdevice.which);
             if (gamepadStatus) {
                 M12_GamepadStatus_Update(gamepadStatus);
             }

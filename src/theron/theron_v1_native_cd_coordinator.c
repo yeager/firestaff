@@ -28,15 +28,23 @@ static void snapshot(TheronV1NativeCdCoordinator *c)
 
 static bool restored(const TheronV1NativeCdCoordinator *c)
 {
-    const TheronV1ColdCpu *a=&c->interrupted,*b=&c->stage->host->cpu;
+    const TheronV1ColdCpu *a=c->nested_external ? &c->nested_interrupted : &c->interrupted;
+    const uint8_t *mpr=c->nested_external ? c->nested_mpr : c->mpr;
+    const TheronV1ColdCpu *b=&c->stage->host->cpu;
     return a->pc==b->pc && a->a==b->a && a->x==b->x && a->y==b->y &&
-        !((a->p^b->p)&~0x10u) && a->sp==b->sp && !memcmp(c->mpr,c->stage->host->bus.mpr,8);
+        !((a->p^b->p)&~0x10u) && a->sp==b->sp && !memcmp(mpr,c->stage->host->bus.mpr,8);
 }
 
 bool theron_v1_native_cd_irq_resume(TheronV1NativeCdCoordinator *c)
 {
     if (!c || !c->active || !c->external || !usable(c->stage) ||
         c->stage->audio->line->between_frames || !restored(c)) return false;
+    if (c->nested_external) {
+        /* RTI restores P immediately. Keep the interrupted IRQ2 owner. */
+        c->irq2_previous_p=c->stage->host->cpu.p;
+        c->nested_external=false; c->external=false;
+        return true;
+    }
     c->external=false; c->irq_active=false; c->irq2_active=false;
     c->irq=(TheronV1NativeResetIrqEntry){0};
     return true;
@@ -54,12 +62,28 @@ TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *c,
     if (t->audio->line->between_frames) return THERON_NATIVE_CD_FRAME;
     if (c->external) return THERON_NATIVE_CD_IRQ_EXTERNAL;
     if (c->irq_active) {
+        /* Sample only at a completed instruction boundary. Clock debt can
+         * span frames, and the previous P delays CLI by one instruction. */
+        bool instruction=!c->irq.remaining_master && !c->irq.completed;
+        if (c->irq2_active && instruction) {
+            TheronV1CpuIrqSample nested=sample;
+            nested.previous_p=c->irq2_previous_p;
+            *vector=theron_v1_cpu_irq_vector(nested);
+            if (*vector) {
+                c->nested_interrupted=t->host->cpu;
+                memcpy(c->nested_mpr,t->host->bus.mpr,8);
+                c->nested_external=true; c->external=true;
+                return THERON_NATIVE_CD_IRQ_EXTERNAL;
+            }
+        }
+        uint8_t previous=t->host->cpu.p;
         int r=c->irq2_active ?
             theron_v1_native_irq2_step_live(&t->host->bus,&t->host->cpu,
                 t->audio,speed,&c->irq,budget) :
             theron_v1_native_irq1_step_live(&t->host->bus,&t->host->cpu,
                 t->audio,speed,&c->irq,budget);
         if (r<0) goto fault;
+        if (c->irq2_active && instruction && r==0) c->irq2_previous_p=previous;
         if (t->audio->line->between_frames) return THERON_NATIVE_CD_FRAME;
         if (r==0) return THERON_NATIVE_CD_STEP;
         if (!c->irq.completed) {
@@ -90,6 +114,7 @@ TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *c,
                 t->audio,speed,sample,&c->irq,budget);
         if (!entered) goto fault;
         c->irq_active=true;
+        if (c->irq2_active) c->irq2_previous_p=t->host->cpu.p;
         return t->audio->line->between_frames ? THERON_NATIVE_CD_FRAME : THERON_NATIVE_CD_STEP;
     }
     bool executing=t->cd_exec_active && !t->cd_exec_read_wait && !t->cd_prefix_phase;

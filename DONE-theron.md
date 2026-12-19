@@ -15457,3 +15457,12 @@ The IRQ2 half-reached path now clears the corresponding mask and latch bit,
 checks the three-byte counter and returns when it is zero. A nonzero
 counter remains an explicit service boundary. CD control-phase ACK clears
 only DMA bit 0, preserving bit 1 until software writes the register.
+
+Native IRQ arbitration now preserves the outer interrupt owner when a
+nested interrupt becomes eligible after CLI and clock debt. The nested
+entry remains an explicit boundary pending its own native service owner.
+Focused tests reject changed CPU and MPR state on external resume.
+
+Mapped gamepad button edges, including Start and Back, are retained until
+the corresponding standard-pad nibble is read. Mixed keyboard and gamepad
+chords are covered by the native frontend regression.

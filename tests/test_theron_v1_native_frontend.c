@@ -3301,6 +3301,26 @@ panel_continue:
                         port->select=0;
                         assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3e);
                         assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3f);
+                        /* SDL gamepad makes use a separate identity range.
+                         * A complete button tap can precede both source reads,
+                         * and a direction + II overlap can end before either
+                         * nibble is polled. Release must not erase the make. */
+                        const unsigned gamepad_button=0x10000u+1u;
+                        assert(theron_v1_native_frontend_key_make(s,gamepad_button,THERON_PAD_I));
+                        theron_v1_native_frontend_key_release(s,gamepad_button);
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3e);
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3f);
+                        assert(theron_v1_native_frontend_key_make(s,gamepad_button,THERON_PAD_UP));
+                        assert(theron_v1_native_frontend_key_make(s,1,THERON_PAD_II));
+                        theron_v1_native_frontend_key_release(s,gamepad_button);
+                        theron_v1_native_frontend_key_release(s,1);
+                        port->select=1;
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) &&
+                            v==(uint8_t)(0x30u|((~(THERON_PAD_UP>>4u))&15u)));
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3f);
+                        port->select=0;
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3d);
+                        assert(theron_v1_scene_physical_pad_read(port,0x1ff000,&v) && v==0x3f);
                         /* A held key remains down after the make is consumed. */
                         assert(theron_v1_native_frontend_key_press(s,THERON_PAD_II));
                         assert(theron_v1_native_frontend_pad(s,THERON_PAD_II,true));

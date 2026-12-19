@@ -42,7 +42,7 @@ struct TheronV1NativeBootBridge {
     TheronV1GameRamIrq ram_irq;
     TheronV1NativeLoadedTia tia;
     TheronV1ColdCpu interrupted;
-    uint8_t mpr[8],previous;
+    uint8_t mpr[8],previous,irq2_previous_p;
     uint64_t remaining;
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
@@ -144,10 +144,20 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
     TheronV1SceneColdHost *h=t->host;
     *handled=true;
     if (b->irq_active) {
+        bool instruction=!b->irq.remaining_master && !b->irq.completed;
+        if (b->irq2_active && instruction) {
+            /* Stop before nested entry; the external owner must execute it.
+             * Sampling after debt drains preserves the delayed CLI mask. */
+            if (!sample_irq(b,b->irq2_previous_p,sample)) return fail(b);
+            uint16_t vec=theron_v1_cpu_irq_vector(*sample);
+            if (vec) return boundary(b,vec);
+        }
+        uint8_t previous=h->cpu.p;
         int r=b->irq2_active ?
             theron_v1_native_irq2_step_live(&h->bus,&h->cpu,t->audio,b->speed,&b->irq,budget) :
             theron_v1_native_irq1_step_live(&h->bus,&h->cpu,t->audio,b->speed,&b->irq,budget);
         if (r<0) return fail(b);
+        if (b->irq2_active && instruction && r==0) b->irq2_previous_p=previous;
         if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
         if (r==2 && b->irq2_active) return boundary(b,0xfff6u);
         if (r==1) {
@@ -177,6 +187,7 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
         theron_v1_native_irq1_enter_live(&h->bus,&h->cpu,t->audio,b->speed,*sample,&b->irq,budget);
     if (!entered) return fail(b);
     b->irq_active=true;
+    if (b->irq2_active) b->irq2_previous_p=h->cpu.p;
     return t->audio->line->between_frames ? THERON_BOOT_BRIDGE_FRAME : THERON_BOOT_BRIDGE_STEP;
 }
 TheronV1NativeBootBridge *theron_v1_native_boot_bridge_open(

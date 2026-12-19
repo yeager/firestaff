@@ -1,4 +1,5 @@
 #include "theron_v1_native_reset_irq.h"
+#include "theron_v1_native_cd_coordinator.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
@@ -45,6 +46,54 @@ static void check_live_irq2(TheronV1NativePowerOn *owner)
     TheronV1SceneColdMappedBus bus;
     const uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x69,0x6a,0x6b,0};
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    /* CLI takes effect for interrupt polling after the following instruction.
+     * A nested interrupt is reported before that next instruction executes.
+     * Its external RTI must restore the exact interrupted state and mappings. */
+    {
+        TheronV1SceneColdHost host={.bound=true,.bus=bus,
+            .cpu={.pc=0xe7bf,.sp=0xe8,.p=4}};
+        TheronV1ColdStage2Timed stage={.bound=true,.service_wait=true,
+            .host=&host,.audio=&owner->audio};
+        TheronV1NativeCdCoordinator cd={.stage=&stage,.active=true,
+            .irq_active=true,.irq2_active=true,.irq2_previous_p=4,
+            .irq={.entered=true}};
+        TheronV1CpuIrqSample nested={.previous_p=0,.mask_delay=2,.pending=2};
+        uint16_t vector=0;
+        for (unsigned i=0;host.cpu.pc!=0xe7c2 || cd.irq.remaining_master;i++) {
+            assert(i<20);
+            if (owner->line.between_frames)
+                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+            assert(theron_v1_native_cd_step(&cd,THERON_CPU_CLOCK_HIGH,nested,200,
+                &vector)!=THERON_NATIVE_CD_IRQ_EXTERNAL);
+            assert(!vector);
+        }
+        assert(!(host.cpu.p&4u) && !(cd.irq2_previous_p&4u));
+        /* A pending clock remainder must drain before arbitration. */
+        cd.irq.remaining_master=3;
+        TheronV1ColdCpu saved=host.cpu;
+        if (owner->line.between_frames)
+            assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+        assert(theron_v1_native_cd_step(&cd,THERON_CPU_CLOCK_HIGH,nested,200,
+            &vector)!=THERON_NATIVE_CD_IRQ_EXTERNAL);
+        assert(!memcmp(&saved,&host.cpu,sizeof saved) && !vector);
+        for (unsigned i=0;;i++) {
+            assert(i<20);
+            if (owner->line.between_frames)
+                assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+            TheronV1NativeCdResult r=theron_v1_native_cd_step(&cd,
+                THERON_CPU_CLOCK_HIGH,nested,200,&vector);
+            if (r==THERON_NATIVE_CD_IRQ_EXTERNAL) break;
+            assert(r==THERON_NATIVE_CD_STEP || r==THERON_NATIVE_CD_FRAME);
+        }
+        assert(vector==0xfff8 && !memcmp(&saved,&host.cpu,sizeof saved));
+        host.cpu.a^=1u;
+        assert(!theron_v1_native_cd_irq_resume(&cd));
+        host.cpu=saved; host.bus.mpr[3]^=1u;
+        assert(!theron_v1_native_cd_irq_resume(&cd));
+        host.bus.mpr[3]^=1u;
+        assert(theron_v1_native_cd_irq_resume(&cd));
+        assert(cd.irq_active && cd.irq2_active && !cd.external);
+    }
     TheronV1CpuIrqSample sample={.previous_p=0xc0,.mask_delay=1,.pending=1};
     for (unsigned service=0;service<2;service++) {
         io=(Irq2Io){.mask=service ? 0x6f : 0,.status=service ? 0x42 : 0};

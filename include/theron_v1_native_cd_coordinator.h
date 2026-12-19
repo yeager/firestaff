@@ -9,9 +9,9 @@
 typedef struct {
     TheronV1ColdStage2Timed *stage;
     TheronV1NativeResetIrqEntry irq;
-    TheronV1ColdCpu interrupted;
-    uint8_t mpr[8];
-    bool active,irq_active,irq2_active,external,faulted;
+    TheronV1ColdCpu interrupted,nested_interrupted;
+    uint8_t mpr[8],nested_mpr[8],irq2_previous_p;
+    bool active,irq_active,irq2_active,external,nested_external,faulted;
 } TheronV1NativeCdCoordinator;
 typedef enum {
     THERON_NATIVE_CD_ERROR=-1,
