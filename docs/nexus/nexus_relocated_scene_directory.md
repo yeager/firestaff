@@ -778,3 +778,7 @@ Run `ctest -R nexus_cold_game_scene_queue` with
 contains the retained `title-hud-evidence`, `title-texture-evidence`,
 `japanese-retail` and `frame300-scene` fixtures used by the shared scene
 regression. All inputs are hash checked.
+
+The cold-boot queue test also verifies the loaded LEV01 texture bank against
+all 122 retail images and 119 palettes. The verifier accepts `--cold-boot`
+to select the pinned cold-boot hashes.

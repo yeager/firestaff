@@ -13,9 +13,16 @@ HASHES = {
 }
 
 
-def verified_file(path, name):
+COLD_HASHES = {
+    **HASHES,
+    "wram-hi.bin": "7ee271fd866611263f92e972d0e7e37ff08aebbf0f5e1b4eda451d48d3c89114",
+    "vdp1-vram.bin": "24d3a7c6a21e51646eb9bff023f658562f2ecffcbe66c1793c6a3520956e3611",
+}
+
+
+def verified_file(path, name, hashes=HASHES):
     data = path.read_bytes()
-    if hashlib.sha256(data).hexdigest() != HASHES[name]:
+    if hashlib.sha256(data).hexdigest() != hashes[name]:
         raise ValueError(f"{name} does not match the pinned evidence")
     return data
 
@@ -30,10 +37,11 @@ def longword(data, offset):
     return (word(data, offset) << 16) | word(data, offset + 2)
 
 
-def verify(capture, dgn_path):
-    ram = verified_file(capture / "wram-hi.bin", "wram-hi.bin")
-    vram = verified_file(capture / "vdp1-vram.bin", "vdp1-vram.bin")
-    dgn = verified_file(dgn_path, "LEV01.DGN")
+def verify(capture, dgn_path, cold_boot=False):
+    hashes = COLD_HASHES if cold_boot else HASHES
+    ram = verified_file(capture / "wram-hi.bin", "wram-hi.bin", hashes)
+    vram = verified_file(capture / "vdp1-vram.bin", "vdp1-vram.bin", hashes)
+    dgn = verified_file(dgn_path, "LEV01.DGN", hashes)
     section = word(dgn, 0x14) * 2048
     size = longword(dgn, 0x18)
     if not section or section + size > len(dgn):
@@ -95,9 +103,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="New Game control dumps directory")
     parser.add_argument("dgn", type=Path, help="Japanese retail LEV01.DGN")
+    parser.add_argument("--cold-boot", action="store_true", help="use the pinned cold-boot evidence")
     parser.add_argument("--replay", type=Path, help="Built test_nexus_scene_texture_bank_real")
     args = parser.parse_args()
-    images, palettes = verify(args.capture, args.dgn)
+    images, palettes = verify(args.capture, args.dgn, args.cold_boot)
     print(f"Verified {images} retail images and {palettes} palettes")
     if args.replay:
         subprocess.run([str(args.replay.resolve()), "--new-game",

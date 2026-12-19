@@ -55,6 +55,9 @@ def main():
     for path, digest in files:
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f"Unexpected evidence hash: {path}")
+    verifier = Path(__file__).resolve().parents[1] / "scripts/verify_nexus_new_game_texture_bank.py"
+    subprocess.run([sys.executable, "-B", str(verifier), str(cold), str(data / "LEV01.DGN"),
+                    "--cold-boot"], check=True)
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         temp = Path(temp)
         packets = []
