@@ -1696,3 +1696,24 @@ extracts from a 16-bit word. Explicit right-shift masks correct the action
 and continuation fields. The authenticated SKSAVE0 fixture checks the relay
 and tick-generator records before dispatch; original data is untouched.
 The player's natural trigger remains unverified.
+
+## DM2 DB8 and DB9 class bitfields (2026-12-19)
+
+`SKULLWIN/c_record.cpp:253-259` truncates the doubled DB8 word to 16 bits
+before shifting out its class. Firestaff retained the high flag as class bit
+`0x80`. The original DOS DUNGEON.DAT contains 83 DB8 records with that flag;
+the real-media graph test now checks each against the source class field.
+For example, original DB8 `0x2000` has W2=`0x830f`: its source class is 3,
+whereas the old promoted expression returned 131. DOS M11, DOS moneybox,
+Macintosh floor pickup and the focused core test pass after the correction.
+
+`SKULLWIN/c_record.cpp:263-271` masks a shifted DB9 W4 to 16 bits before
+extracting the class high field. Firestaff's promoted C expression had let
+other low W4 flags contribute to that field. The production
+`dm2_v1_skproject_query_cls2_from_record` now extracts only W4 bits 1-2.
+A source-shaped DB9 record with W4=`0x4011` distinguishes the old and new
+results and passes the focused test. The DOS English and French moneybox
+fixtures, wider M11 new-game test, and Macintosh new-game and floor-pickup
+original-media tests pass after the change. The surveyed DOS
+save's DB9 records did not expose a differing class value, so this is source
+parity with regression coverage, not an observed retail visual correction.
