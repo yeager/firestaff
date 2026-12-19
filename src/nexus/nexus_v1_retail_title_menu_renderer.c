@@ -12,6 +12,12 @@ enum {
     NEXUS_TITLE_MENU_TEXT_COLOR_BASE = 240
 };
 
+enum {
+    NEXUS_TITLE_NBG0_HIDDEN = 0,
+    NEXUS_TITLE_NBG0_MENU = 1,
+    NEXUS_TITLE_NBG0_PROMPT = 2
+};
+
 #define NEXUS_TITLE_BIN_ENGLISH_FNV1A64 UINT64_C(0xf512153befe61770)
 #define NEXUS_TITLE_BIN_JAPANESE_FNV1A64 UINT64_C(0x064414f722d0409c)
 #define NEXUS_TITLE_BIN_FRENCH_FNV1A64 UINT64_C(0xf65c7ba80016f715)
@@ -30,14 +36,14 @@ typedef struct {
 static uint16_t read_be16(const uint8_t *bytes);
 static int render_nbg0_menu(const Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuSprite *sprites, size_t count,
-    Nexus_Framebuffer *framebuffer, int show_nbg0, uint8_t *rgba);
+    Nexus_Framebuffer *framebuffer, int show_nbg0, uint8_t *rgba, int preserve_scene);
 
 static int render_retail_configuration_page(
     const Nexus_TitleScreen *title,
     const uint8_t *source,
     size_t source_size,
     const Nexus_V1_RetailTitleMenuState *state,
-    Nexus_Framebuffer *framebuffer, uint8_t *rgba)
+    Nexus_Framebuffer *framebuffer, uint8_t *rgba, int preserve_scene)
 {
     Nexus_V1_RetailTitleMenuSprite sprites[18];
     const uint32_t active_palette = 0x170aa;
@@ -169,7 +175,7 @@ static int render_retail_configuration_page(
     if (!title->retail_menu_layout_valid || !title->retail_menu_nbg0_bitmap)
         return 0;
     /* NBG0 remains in VRAM but has priority zero on Configuration. */
-    return render_nbg0_menu(title, sprites, count, framebuffer, 0, rgba);
+    return render_nbg0_menu(title, sprites, count, framebuffer, 0, rgba, preserve_scene);
 }
 
 static uint16_t read_be16(const uint8_t *bytes)
@@ -236,14 +242,31 @@ static uint32_t title_colour(uint16_t word)
         blend_channel_over_black(word, 10);
 }
 
+static uint32_t title_colour_unblended(uint16_t word)
+{
+    return UINT32_C(0xff000000) | ((uint32_t)(word & 31U) << 19U) |
+        ((uint32_t)((word >> 5U) & 31U) << 11U) |
+        ((uint32_t)((word >> 10U) & 31U) << 3U);
+}
+
+/* Ymir's normal colour calculation uses the top layer's 31/32 ratio.
+ * Work in unsigned channels to preserve the renderer's rounding. */
+static void title_blend_rgba(uint8_t *pixel, uint32_t top, const uint8_t *bottom)
+{
+    pixel[0] = (uint8_t)((31U * ((top >> 16U) & 255U) + bottom[0]) >> 5U);
+    pixel[1] = (uint8_t)((31U * ((top >> 8U) & 255U) + bottom[1]) >> 5U);
+    pixel[2] = (uint8_t)((31U * (top & 255U) + bottom[2]) >> 5U);
+    pixel[3] = 255U;
+}
+
 static int render_nbg0_menu(const Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuSprite *sprites, size_t count,
-    Nexus_Framebuffer *framebuffer, int show_nbg0, uint8_t *rgba)
+    Nexus_Framebuffer *framebuffer, int show_nbg0, uint8_t *rgba, int preserve_scene)
 {
     enum { UNDERLAY = 256, SPRITES = 512, MAX_SPRITES = 18, TOKENS = 512 + 16 * MAX_SPRITES };
     uint8_t cram[NEXUS_V1_TITLE_NBG0_PALETTE_BYTES];
     uint8_t mapped[TOKENS] = {0}, seen[TOKENS] = {0};
-    uint32_t colours[TOKENS] = {0}, palette[256] = {0};
+    uint32_t colours[TOKENS] = {0}, raw_colours[TOKENS] = {0}, palette[256] = {0};
     uint16_t *tokens;
     size_t used = 0, x, y, i;
     int ok = 0;
@@ -253,14 +276,19 @@ static int render_nbg0_menu(const Nexus_TitleScreen *title,
     tokens = malloc((size_t)NEXUS_FB_W * NEXUS_FB_H * sizeof(*tokens));
     if (!tokens) return 0;
     colours[0] = UINT32_C(0xff000000);
-    for (i = 1; i < 256U; ++i)
-        colours[i] = title_colour(read_be16(cram + i * 2U));
-    memcpy(colours + UNDERLAY, framebuffer->palette, sizeof(framebuffer->palette));
+    for (i = 1; i < 256U; ++i) {
+        uint16_t word = read_be16(cram + i * 2U);
+        colours[i] = title_colour(word);
+        if (preserve_scene) raw_colours[i] = title_colour_unblended(word);
+    }
+    if (!preserve_scene)
+        memcpy(colours + UNDERLAY, framebuffer->palette, sizeof(framebuffer->palette));
     for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
         size_t pixel = y * NEXUS_FB_W + x;
         uint8_t texel = show_nbg0 ? title->retail_menu_nbg0_bitmap[y * 512U + x] : 0;
-        tokens[pixel] = texel ? texel :
-            (!show_nbg0 || title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE)
+        tokens[pixel] = texel ? texel : preserve_scene ? TOKENS :
+            (show_nbg0 != NEXUS_TITLE_NBG0_PROMPT &&
+             (!show_nbg0 || title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE))
                 ? (uint16_t)(UNDERLAY + framebuffer->color_buffer[pixel]) : 0;
     }
     for (i = 0; i < count; ++i) {
@@ -269,9 +297,13 @@ static int render_nbg0_menu(const Nexus_TitleScreen *title,
         if ((size_t)sprite->source_offset + (size_t)sprite->width * sprite->height / 2U >
                 title->retail_menu_source_size ||
             (size_t)sprite->palette_offset + 32U > title->retail_menu_source_size) goto done;
-        for (colour = 1; colour < 16U; ++colour)
-            colours[SPRITES + i * 16U + colour] = title_colour(read_be16(
-                title->retail_menu_source_bytes + sprite->palette_offset + colour * 2U));
+        for (colour = 1; colour < 16U; ++colour) {
+            uint16_t word = read_be16(title->retail_menu_source_bytes +
+                sprite->palette_offset + colour * 2U);
+            if (preserve_scene)
+                raw_colours[SPRITES + i * 16U + colour] = title_colour_unblended(word);
+            colours[SPRITES + i * 16U + colour] = title_colour(word);
+        }
         for (sy = 0; sy < sprite->height; ++sy) for (sx = 0; sx < sprite->width; ++sx) {
             int dx = sprite->x + (int)sx, dy = sprite->y + (int)sy;
             size_t dot;
@@ -286,6 +318,29 @@ static int render_nbg0_menu(const Nexus_TitleScreen *title,
     }
     if (rgba) {
         for (i = 0; i < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++i) {
+            if (tokens[i] == TOKENS) continue;
+            if (preserve_scene) {
+                unsigned token = tokens[i];
+                uint8_t *pixel = rgba + i * 4U;
+                uint8_t below[4];
+                unsigned nbg0 = show_nbg0 ? title->retail_menu_nbg0_bitmap[
+                    (i / NEXUS_FB_W) * 512U + i % NEXUS_FB_W] : 0U;
+                memcpy(below, pixel, sizeof(below));
+                /* Without extended colour calculation the second layer is
+                 * used unblended when a menu sprite is above NBG0. */
+                if (token >= SPRITES && nbg0) {
+                    uint32_t color = raw_colours[nbg0];
+                    below[0] = (uint8_t)(color >> 16U);
+                    below[1] = (uint8_t)(color >> 8U);
+                    below[2] = (uint8_t)color;
+                } else if (token >= SPRITES) {
+                    /* The menu sprite replaces the VDP1 scene pixel. With
+                     * NBG0 absent, its second screen is the black back screen. */
+                    below[0] = below[1] = below[2] = 0;
+                }
+                title_blend_rgba(pixel, raw_colours[token], below);
+                continue;
+            }
             uint32_t color = colours[tokens[i]];
             rgba[i * 4U] = (uint8_t)(color >> 16U);
             rgba[i * 4U + 1U] = (uint8_t)(color >> 8U);
@@ -314,7 +369,7 @@ done:
 static int render_title_menu(const Nexus_TitleScreen *title,
                              const Nexus_V1_RetailTitleMenuState *state,
                              Nexus_Framebuffer *framebuffer,
-                             int animation_frame, uint8_t *rgba)
+                             int animation_frame, uint8_t *rgba, int preserve_scene)
 {
     const Nexus_V1_RetailTitleMenuSprite *sprites;
     Nexus_V1_RetailTitleMenuSprite resolved[NEXUS_V1_TITLE_MENU_SPRITE_COUNT];
@@ -323,7 +378,7 @@ static int render_title_menu(const Nexus_TitleScreen *title,
     const uint8_t *source;
     size_t source_size;
     uint64_t source_hash;
-    if (!title || !state || !framebuffer || !state->menu_active ||
+    if (!title || !state || (!framebuffer && !(preserve_scene && rgba)) || !state->menu_active ||
         title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_NONE ||
         !title->retail_menu_source_bytes ||
         title->retail_menu_source_size != NEXUS_TITLE_BIN_BYTES) {
@@ -344,7 +399,7 @@ static int render_title_menu(const Nexus_TitleScreen *title,
             return 0;
         }
         return render_retail_configuration_page(title, source, source_size, state,
-                                                 framebuffer, rgba);
+                                                 framebuffer, rgba, preserve_scene);
     }
     if (!((title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
            source_hash == NEXUS_TITLE_BIN_JAPANESE_FNV1A64) ||
@@ -392,7 +447,7 @@ static int render_title_menu(const Nexus_TitleScreen *title,
     }
     if (!title->retail_menu_layout_valid || !title->retail_menu_nbg0_bitmap ||
         sprite_count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT) return 0;
-    return render_nbg0_menu(title, sprites, sprite_count, framebuffer, 1, rgba);
+    return render_nbg0_menu(title, sprites, sprite_count, framebuffer, 1, rgba, preserve_scene);
 }
 
 int nexus_v1_retail_title_menu_render_rgba(const Nexus_TitleScreen *title,
@@ -400,7 +455,15 @@ int nexus_v1_retail_title_menu_render_rgba(const Nexus_TitleScreen *title,
     int animation_frame, uint8_t *rgba, size_t capacity)
 {
     if (!rgba || capacity < (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U) return 0;
-    return render_title_menu(title, state, underlay, animation_frame, rgba);
+    return render_title_menu(title, state, underlay, animation_frame, rgba, 0);
+}
+
+int nexus_v1_retail_title_menu_overlay_rgba(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, int animation_frame,
+    uint8_t *rgba, size_t capacity)
+{
+    if (!rgba || capacity < (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U) return 0;
+    return render_title_menu(title, state, NULL, animation_frame, rgba, 1);
 }
 
 int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
@@ -408,7 +471,76 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
                                      Nexus_Framebuffer *framebuffer,
                                      int animation_frame)
 {
-    return render_title_menu(title, state, framebuffer, animation_frame, NULL);
+    return render_title_menu(title, state, framebuffer, animation_frame, NULL, 0);
+}
+
+static int title_prompt_source_valid(const Nexus_TitleScreen *title)
+{
+    uint64_t hash;
+    if (!title ||
+        !title->retail_menu_source_bytes ||
+        title->retail_menu_source_size != NEXUS_TITLE_BIN_BYTES ||
+        !title->retail_menu_nbg0_bitmap) return 0;
+    hash = fnv1a64(title->retail_menu_source_bytes, title->retail_menu_source_size);
+    return (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
+            hash == NEXUS_TITLE_BIN_JAPANESE_FNV1A64) ||
+           western_title_source_matches(title->retail_menu_source_region, hash);
+}
+
+int nexus_v1_retail_title_prompt_render(const Nexus_TitleScreen *title,
+                                       Nexus_Framebuffer *framebuffer)
+{
+    /* Japanese Ymir frame 13162 binds command 171 to these image and
+     * palette spans. English shares those spans. French uses the same
+     * DGT2 header and shared DM.BIN with localized image pixels. */
+    const Nexus_V1_RetailTitleMenuSprite prompt = {
+        0x1f26U, 168U, 12U, 79, 164, 0x1f06U, 0U, 0U
+    };
+    if (!framebuffer || !title_prompt_source_valid(title)) return 0;
+    return render_nbg0_menu(title, &prompt, 1U, framebuffer, NEXUS_TITLE_NBG0_PROMPT, NULL, 0);
+}
+
+int nexus_v1_retail_title_prompt_overlay_rgba(const Nexus_TitleScreen *title,
+                                              uint8_t *rgba, size_t capacity)
+{
+    size_t x, y;
+    if (!rgba || capacity < (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U ||
+        !title_prompt_source_valid(title)) return 0;
+    /* NBG0 is above the supplied VDP1 scene. Zero is transparent. */
+    for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+        unsigned index = title->retail_menu_nbg0_bitmap[y * 512U + x];
+        if (index) {
+            uint32_t color = title_colour_unblended(read_be16(title->retail_menu_source_bytes +
+                                                              0x2326U + index * 2U));
+            size_t pixel = (y * NEXUS_FB_W + x) * 4U;
+            uint8_t below[4];
+            memcpy(below, rgba + pixel, sizeof(below));
+            title_blend_rgba(rgba + pixel, color, below);
+        }
+    }
+    /* Command 171 is a 168x12 normal sprite with direct palette colours. */
+    for (y = 0; y < 12U; ++y) for (x = 0; x < 168U; ++x) {
+        size_t dot = y * 168U + x;
+        unsigned packed = title->retail_menu_source_bytes[0x1f26U + dot / 2U];
+        unsigned index = dot & 1U ? packed & 15U : packed >> 4U;
+        if (index) {
+            uint16_t color = read_be16(title->retail_menu_source_bytes + 0x1f06U + index * 2U);
+            size_t pixel = ((y + 164U) * NEXUS_FB_W + x + 79U) * 4U;
+            unsigned nbg0 = title->retail_menu_nbg0_bitmap[(y + 164U) * 512U + x + 79U];
+            uint32_t top = title_colour_unblended(color);
+            if (nbg0) {
+                uint32_t second = title_colour_unblended(read_be16(
+                    title->retail_menu_source_bytes + 0x2326U + nbg0 * 2U));
+                uint8_t below[4] = {(uint8_t)(second >> 16U), (uint8_t)(second >> 8U),
+                                    (uint8_t)second, 255U};
+                title_blend_rgba(rgba + pixel, top, below);
+            } else {
+                const uint8_t black[4] = {0, 0, 0, 255U};
+                title_blend_rgba(rgba + pixel, top, black);
+            }
+        }
+    }
+    return 1;
 }
 
 static void framebuffer_to_rgba(const Nexus_Framebuffer *frame, uint8_t *rgba)
@@ -449,7 +581,7 @@ int nexus_v1_retail_title_menu_render_native_rgba(
             return 0;
         nexus_render_title(title, &frame, animation_frame);
     }
-    return render_title_menu(title, state, &frame, animation_frame, rgba);
+    return render_title_menu(title, state, &frame, animation_frame, rgba, 0);
 }
 
 int nexus_v1_title_render_boot_rgba(const Nexus_TitleScreen *title,
@@ -461,6 +593,18 @@ int nexus_v1_title_render_boot_rgba(const Nexus_TitleScreen *title,
     if (!rgba || capacity < count * 4U ||
         !nexus_v1_title_build_render_plan(title, boot_frame, &plan) ||
         plan.boot_phase != NEXUS_V1_BOOT_PHASE_TITLE) return 0;
+    if (nexus_title_full_boot_start_ready(boot_frame) && title_prompt_source_valid(title)) {
+        size_t pixel;
+        /* Until a live 3D title scene is bound, the prompt uses a black
+         * underlay. The overlay also accepts a source-rendered scene. */
+        for (pixel = 0; pixel < count; ++pixel) {
+            rgba[pixel * 4U] = 0;
+            rgba[pixel * 4U + 1U] = 0;
+            rgba[pixel * 4U + 2U] = 0;
+            rgba[pixel * 4U + 3U] = 255U;
+        }
+        return nexus_v1_retail_title_prompt_overlay_rgba(title, rgba, capacity);
+    }
     nexus_fb_init(&frame);
     if (!nexus_render_boot_title_frame(title, &frame, boot_frame)) return 0;
     framebuffer_to_rgba(&frame, rgba);

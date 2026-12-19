@@ -2729,6 +2729,10 @@ struct Nexus_V1_Engine {
 
     /* Initialized flag */
     int initialized;
+    /* Lazily authenticated source for continuous Saturn movement. */
+    uint8_t *saturn_motion_dm;
+    int saturn_motion_dm_size;
+    int saturn_motion_dm_checked;
 };
 
 /* ── Engine API ─────────────────────────────────────────────────────── */

@@ -3,6 +3,7 @@
 #include "nexus_v1_prs3_decode.h"
 
 #include <stdlib.h>
+#include <limits.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -874,7 +875,9 @@ int nexus_v1_bpk_archive_decode_surface(
             data, data_size, index, &plan);
         if (prc != NEXUS_V1_BPK_PRS3_STREAM_OK ||
             plan.header_first_u32 == 0U || plan.pixel_count == 0U ||
-            (size_t)plan.body_offset + plan.header_first_u32 > data_size)
+            plan.body_offset > data_size || plan.header_first_u32 > INT_MAX ||
+            plan.pixel_count > INT_MAX ||
+            (size_t)plan.header_first_u32 > data_size - plan.body_offset)
             return NEXUS_V1_BPK_DECODE_ERR_STREAM;
         expected = (size_t)plan.pixel_count;
         if (expected > out_size) return NEXUS_V1_BPK_DECODE_ERR_OUTPUT_TOO_SMALL;

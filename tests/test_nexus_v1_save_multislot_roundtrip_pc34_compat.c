@@ -17,7 +17,7 @@
  *   - Per slot, round-trips the following world fields:
  *       party_level, party_x, party_y, party_dir, party_foot_step,
  *       world_tick, object_count + every object field
- *         (type, state, x, y, level, quantity, linked_id, flags),
+ *         (id, type, state, x, y, level, quantity, linked_id, flags),
  *       event_count + every event field
  *         (type, level, x, y, arg0, arg1, fired, repeat),
  *       active timer_count + every active timer field
@@ -49,8 +49,8 @@
  *     and load_full() with a non-empty diagnostic and the
  *     NEXUS_SAVE_ERR_UNKNOWN_VARIANT code.
  *
- * Headless: requires no Saturn game data; uses synthetic champion pool
- * and synthetic world state written to a private temp directory.
+ * The champion roster comes from NEXUS_V1_RLOWFIX. Slot-specific changes
+ * exercise serialization in a private temporary directory.
  *
  * Source-lock reference:
  *   src/nexus/nexus_v1_save_load.c — nexus_v1_save_full() /
@@ -282,6 +282,30 @@ static void build_world_for_slot(Nexus_V1_World *world, int slot) {
     }
 }
 
+static Nexus_V1_ChampionPool retail_roster;
+
+static int load_retail_roster(void)
+{
+    const char *path = getenv("NEXUS_V1_RLOWFIX");
+    FILE *file;
+    unsigned char *data;
+    long length;
+    int ok = 0;
+    if (!path || !(file = fopen(path, "rb"))) return 0;
+    if (fseek(file, 0, SEEK_END) != 0 || (length = ftell(file)) <= 0 ||
+        length > 16 * 1024 * 1024 || fseek(file, 0, SEEK_SET) != 0) {
+        fclose(file);
+        return 0;
+    }
+    data = (unsigned char *)malloc((size_t)length);
+    if (data && fread(data, 1, (size_t)length, file) == (size_t)length)
+        ok = nexus_v1_champions_init_from_rlowfix(&retail_roster, data,
+                                                   (size_t)length);
+    free(data);
+    fclose(file);
+    return ok;
+}
+
 /* ── Per-slot champion pool builders ────────────────────────────────── *
  * Each slot recruits a different number of champions (1, 2, 3, 4) and
  * bumps a different subset of stats so a slot-cross read would change
@@ -317,14 +341,14 @@ static void build_pool_for_slot(Nexus_V1_ChampionPool *pool, int slot) {
     };
     int i;
 
-    nexus_v1_champions_init(pool);
+    *pool = retail_roster;
 
     for (i = 0; i < kRecruits[slot]; ++i) {
         int r = nexus_v1_champion_recruit(pool, kRecruitIndices[slot][i]);
         expect(r >= 0, "nexus_v1_champion_recruit returns party slot index");
     }
     /* Leader = first party member, per the existing slot-0 test contract. */
-    pool->leader_index = pool->party_count > 0 ? pool->party[0] : -1;
+    pool->leader_index = pool->party_count > 0 ? 0 : -1;
 
     /* Slot-0 champion is the one we mutate with the per-slot bumps;
      * if any other champion is touched it would be a slot-cross leak. */
@@ -441,7 +465,8 @@ static int verify_world_roundtrip(const Nexus_V1_World *before,
     for (i = 0; i < before->object_count && i < after->object_count; ++i) {
         const Nexus_V1_Object *ob = &before->objects[i];
         const Nexus_V1_Object *oa = &after->objects[i];
-        if (ob->type      != oa->type
+        if (ob->id        != oa->id
+         || ob->type      != oa->type
          || ob->state     != oa->state
          || ob->x         != oa->x
          || ob->y         != oa->y
@@ -451,9 +476,9 @@ static int verify_world_roundtrip(const Nexus_V1_World *before,
          || ob->flags     != oa->flags) {
             snprintf(msg, sizeof(msg),
                      "slot %d: object[%d] mismatch "
-                     "(type=%d/%d state=%d/%d x=%d/%d y=%d/%d "
+                     "(id=%d/%d type=%d/%d state=%d/%d x=%d/%d y=%d/%d "
                      "level=%d/%d qty=%d/%d linked=%d/%d flags=0x%x/0x%x)",
-                     slot, i,
+                     slot, i, ob->id, oa->id,
                      (int)ob->type, (int)oa->type,
                      (int)ob->state, (int)oa->state,
                      (int)ob->x, (int)oa->x,
@@ -716,6 +741,15 @@ int main(void) {
     int slot;
     Nexus_SaveResult r;
 
+    if (!getenv("NEXUS_V1_RLOWFIX")) {
+        puts("SKIP: set NEXUS_V1_RLOWFIX to the retail RLOWFIX.BIN");
+        return 77;
+    }
+    if (!load_retail_roster()) {
+        fprintf(stderr, "FAIL: cannot load NEXUS_V1_RLOWFIX\n");
+        return 1;
+    }
+
     if (!make_temp_root(root, sizeof(root))) {
         fprintf(stderr, "FAIL: could not create temporary test root\n");
         return 1;
@@ -728,7 +762,7 @@ int main(void) {
            "save manager initializes with the temp save directory");
 
     for (slot = 0; slot < NSR_NUM_SLOTS; ++slot) {
-        nexus_v1_champions_init(&pool_before[slot]);
+        memset(&pool_before[slot], 0, sizeof(pool_before[slot]));
         build_pool_for_slot(&pool_before[slot], slot);
         build_world_for_slot(&world_before[slot], slot);
 
@@ -811,7 +845,7 @@ int main(void) {
     /* ── Round-trip: load every slot back through the manager API ── */
     for (slot = 0; slot < NSR_NUM_SLOTS; ++slot) {
         char msg[160];
-        nexus_v1_champions_init(&pool_after[slot]);
+        memset(&pool_after[slot], 0, sizeof(pool_after[slot]));
         pool_after[slot].party_count   = 0;
         pool_after[slot].leader_index  = -1;
         nexus_v1_world_init(&world_after[slot]);
@@ -902,7 +936,7 @@ int main(void) {
         expect(direct_file_size == sizeof(Nexus_V1_SaveHeader) + probed_header.data_size,
                "slot-free file size equals header plus FNXS data section");
 
-        nexus_v1_champions_init(&direct_pool);
+        memset(&direct_pool, 0, sizeof(direct_pool));
         nexus_v1_world_init(&direct_world);
         memset(&direct_header, 0, sizeof(direct_header));
         memset(direct_diag, 0, sizeof(direct_diag));
@@ -956,7 +990,7 @@ int main(void) {
         Nexus_V1_World scratch_world;
         Nexus_V1_ChampionPool scratch_pool;
         Nexus_V1_SaveHeader scratch_header;
-        nexus_v1_champions_init(&scratch_pool);
+        memset(&scratch_pool, 0, sizeof(scratch_pool));
         nexus_v1_world_init(&scratch_world);
         r = nexus_v1_load_full(&mgr, /*slot=*/0, &scratch_header,
                                 &scratch_pool, &scratch_world,
@@ -1009,7 +1043,7 @@ int main(void) {
             Nexus_V1_ChampionPool del_pool;
             Nexus_V1_SaveHeader del_header;
             char del_diag[256];
-            nexus_v1_champions_init(&del_pool);
+            memset(&del_pool, 0, sizeof(del_pool));
             nexus_v1_world_init(&del_world);
             memset(&del_header, 0, sizeof(del_header));
             r = nexus_v1_load_full(&mgr, /*slot=*/2, &del_header,
@@ -1038,7 +1072,7 @@ int main(void) {
         expect(r == NEXUS_SAVE_OK,
                "re-saving slot 2 after deletion returns NEXUS_SAVE_OK");
         {
-            nexus_v1_champions_init(&pool_after[2]);
+            memset(&pool_after[2], 0, sizeof(pool_after[2]));
             nexus_v1_world_init(&world_after[2]);
             r = nexus_v1_load_full(&mgr, /*slot=*/2, &out_headers[2],
                                     &pool_after[2], &world_after[2],
@@ -1089,7 +1123,7 @@ int main(void) {
                     Nexus_V1_ChampionPool tamper_pool;
                     Nexus_V1_SaveHeader tamper_header;
                     char tamper_diag[256];
-                    nexus_v1_champions_init(&tamper_pool);
+                    memset(&tamper_pool, 0, sizeof(tamper_pool));
                     nexus_v1_world_init(&tamper_world);
                     r = nexus_v1_load_full(&mgr, /*slot=*/0, &tamper_header,
                                             &tamper_pool, &tamper_world,
@@ -1154,15 +1188,28 @@ int main(void) {
             expect(r == NEXUS_SAVE_OK,
                    "truncated-world FNXS container writes with a valid CRC");
 
-            nexus_v1_champions_init(&trunc_pool);
+            memset(&trunc_pool, 0, sizeof(trunc_pool));
             nexus_v1_world_init(&trunc_world);
-            memset(&trunc_header, 0, sizeof(trunc_header));
-            memset(trunc_diag, 0, sizeof(trunc_diag));
-            r = nexus_v1_load_full_from_path(trunc_path, &trunc_header,
-                                             &trunc_pool, &trunc_world,
-                                             trunc_diag, sizeof(trunc_diag));
-            expect(r == NEXUS_SAVE_ERR_READ,
-                   "load_full_from_path rejects a CRC-valid truncated FNXW world section");
+            {
+                Nexus_V1_ChampionPool saved_pool = trunc_pool;
+                Nexus_V1_World *saved_world = malloc(sizeof(*saved_world));
+                if (!saved_world) {
+                    expect(0, "allocate unchanged-world snapshot");
+                } else {
+                    memcpy(saved_world, &trunc_world, sizeof(*saved_world));
+                    memset(&trunc_header, 0, sizeof(trunc_header));
+                    memset(trunc_diag, 0, sizeof(trunc_diag));
+                    r = nexus_v1_load_full_from_path(trunc_path, &trunc_header,
+                                                     &trunc_pool, &trunc_world,
+                                                     trunc_diag, sizeof(trunc_diag));
+                    expect(r == NEXUS_SAVE_ERR_READ,
+                           "load_full_from_path rejects a CRC-valid truncated FNXW world section");
+                    expect(memcmp(&saved_pool, &trunc_pool, sizeof(trunc_pool)) == 0 &&
+                           memcmp(saved_world, &trunc_world, sizeof(trunc_world)) == 0,
+                           "failed load leaves the live champion pool and world unchanged");
+                    free(saved_world);
+                }
+            }
             expect(trunc_header.world_data_size == TRUNC_WORLD_SIZE,
                    "truncated-world header records the short world section size");
         }

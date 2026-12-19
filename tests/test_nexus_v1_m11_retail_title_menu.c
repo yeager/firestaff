@@ -218,6 +218,8 @@ static int check_live_native_boot(const Nexus_TitleScreen *title)
         ok = nexus_render_boot_title_frame(title, frame, boot) &&
              nexus_v1_title_render_boot_rgba(title, boot, rgba,
                  NEXUS_FB_W * NEXUS_FB_H * 4U);
+        if (ok && nexus_title_full_boot_start_ready(boot))
+            ok = nexus_v1_retail_title_prompt_render(title, frame);
         for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
             uint32_t color = frame->palette[frame->color_buffer[pixel]];
             ok = rgba[pixel * 4U] == (uint8_t)(color >> 16) &&
@@ -225,6 +227,37 @@ static int check_live_native_boot(const Nexus_TitleScreen *title)
                  rgba[pixel * 4U + 2U] == (uint8_t)color &&
                  rgba[pixel * 4U + 3U] == 255U;
         }
+    }
+    if (ok) {
+        Nexus_TitleScreen invalid = *title;
+        size_t opaque = 0;
+        invalid.retail_menu_source_size = 0;
+        nexus_fb_init(frame);
+        frame->color_buffer[0] = 37;
+        ok = !nexus_v1_retail_title_prompt_render(&invalid, frame) &&
+             frame->color_buffer[0] == 37 &&
+             nexus_v1_retail_title_prompt_render(title, frame);
+        for (pixel = 0; ok && pixel < 168U * 12U; ++pixel) {
+            const uint8_t *source = title->retail_menu_source_bytes;
+            uint8_t packed = source[0x1f26U + pixel / 2U];
+            unsigned index = pixel & 1U ? packed & 15U : packed >> 4U;
+            uint16_t word;
+            uint32_t expected, actual;
+            size_t destination;
+            if (!index) continue;
+            ++opaque;
+            word = (uint16_t)((source[0x1f06U + index * 2U] << 8U) |
+                              source[0x1f07U + index * 2U]);
+            expected = UINT32_C(0xff000000) |
+                (((word & 31U) * 8U * 31U / 32U) << 16U) |
+                ((((word >> 5U) & 31U) * 8U * 31U / 32U) << 8U) |
+                (((word >> 10U) & 31U) * 8U * 31U / 32U);
+            destination = (164U + pixel / 168U) * NEXUS_FB_W + 79U + pixel % 168U;
+            actual = frame->palette[frame->color_buffer[destination]];
+            if (actual != expected) ok = 0;
+        }
+        if (opaque != (title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_FRENCH
+                       ? 926U : 963U)) ok = 0;
     }
     free(rgba);
     free(frame);

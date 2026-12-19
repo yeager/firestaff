@@ -186,3 +186,62 @@ bank from TITLE.BIN. The renderer stages those changes in a copy of the
 supplied display memory. The regression checks the complete frame and rejects
 a modified source without publishing a frame or receipt. The remaining VDP2
 memory and registers still come from the pinned display fixture.
+
+The shared scene input can also bind the active scene's high work RAM for
+both title and gameplay composition. The VDP2
+register builder follows the register-shadow transfers in the Japanese DM.BIN
+SH-2 routines at 060855f0–06085624 and 06085770–060857f0. It checks the
+register destination pointers before copying the shadows. Status and counter
+words and the reserved word at 0xfe retain the supplied hardware values.
+
+The frame-8037 regression compares the reconstructed register image with the
+Ymir snapshot, then composes the title using the shadows, source bitmap and
+uploaded menu. The caller must establish that work RAM and display memory
+belong to the same active scene. The snapshot does not establish scanline
+timing or general support for other VDP2 profiles.
+
+The optional Japanese back-table builder follows the initialization call at
+06037f5c and the routine at 06038c02–06038c34. The routine clears 448
+stack bytes and copies them through 06084034 to 25e7f000. The resulting
+224 zero words match the frame-8037 VRAM table selected by BKTA 8003f800.
+The menu renderer can stage this initialized table alongside the source
+bitmap and palette using the fingerprinted Japanese DM.BIN. This endpoint
+does not model the initialization time or subsequent table changes.
+
+The menu can also rebuild its active CRAM banks from the verified sprite
+descriptors and TITLE.BIN. The renderer rejects conflicting allocations and
+overlap with the reconstructed NBG0 palette. The regression corrupts a menu
+palette in the supplied snapshot and verifies that the source upload restores
+the complete title image. Other CRAM banks remain caller-bound.
+
+The frame-8037 scene regression also fills the supplied VDP2 VRAM and CRAM
+with a diagnostic pattern before enabling the source bitmap, palette,
+back-table and menu uploads. The composed image remains identical to the
+verified title frame. The test also fills the supplied register image with the
+same pattern before binding the work RAM shadows. This establishes ownership
+of the VDP2 data read by this bounded title profile. Unused VRAM, CRAM and
+hardware status registers are not reconstructed. VDP1 scene state still
+requires its own binding.
+
+The optional `source_display_only` title menu path clears the VDP1 surface
+and constructs the supported VDP2 inputs without a captured framebuffer,
+VRAM, CRAM or register image. It requires the source bitmap, menu palettes,
+Japanese back table and verified work RAM shadows. Indexed sprite colours
+outside the reconstructed palette banks are rejected. The frame-8037 test
+passes null display-memory pointers and compares the resulting full image
+with the verified title frame. Scene geometry, VDP1 texture uploads, menu
+layout and raster state remain independently bound. This path does not
+establish live startup timing or production admission.
+
+The source-only path gathers menu descriptors from the active work RAM table
+selected by the pointer at 060951b4. It checks the table pointer, descriptor
+dimensions, colour format and VRAM bounds. The regression compares the
+gathered command fields with the captured VDP1 packets. A separately
+allocated descriptor may use a different VRAM address for the same sprite.
+
+The live title entry point can also derive the layout from work RAM when
+the source-only menu has no supplied layout. The selected row is the long
+at 06082d0c and the marker index is the word at 06082d10, as read by the
+menu code. This describes the current command-building state. A displayed
+VDP1 bank can contain an earlier marker index, so the two must be joined
+at the appropriate frame boundary.

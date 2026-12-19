@@ -51,6 +51,7 @@ int nexus_v1_bpk_capture_surface(
     Nexus_V1_BpkCaptureSurfaceReceipt receipt;
     Nexus_V1_BpkSurfaceEntry surface;
     uint8_t *decoded = NULL;
+    size_t decoded_capacity = 0U;
     uint8_t palette_bytes[NEXUS_V1_BPK_PALT_ENTRY_COUNT * 2U];
     uint16_t palette_words[NEXUS_V1_BPK_PALT_ENTRY_COUNT];
     size_t written = 0U;
@@ -86,7 +87,8 @@ int nexus_v1_bpk_capture_surface(
             *out_receipt = receipt;
             return 0;
         }
-        decoded = (uint8_t *)malloc((size_t)prefix.width * prefix.height);
+        decoded_capacity = (size_t)prefix.width * prefix.height;
+        decoded = (uint8_t *)malloc(decoded_capacity);
         if (!decoded) {
             *out_receipt = receipt;
             return 0;
@@ -94,7 +96,7 @@ int nexus_v1_bpk_capture_surface(
     }
     if (nexus_v1_bpk_archive_decode_surface(
             input->archive, input->archive_size, input->entry_index,
-            decoded, 512U * 256U, &surface, &written) !=
+            decoded, decoded_capacity, &surface, &written) !=
             NEXUS_V1_BPK_DECODE_OK ||
         surface.layout.surface_class != NEXUS_V1_BPK_SURFACE_INDEXED_8BPP ||
         written != (size_t)surface.width * (size_t)surface.height ||

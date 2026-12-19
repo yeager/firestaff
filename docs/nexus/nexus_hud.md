@@ -206,3 +206,21 @@ been captured for the Japanese version. English and French placement still
 await independent emulator captures. Pass `--regions` to the verifier with
 the extracted English and French BPK and DM.BIN files to check the regional
 source identities and palette words.
+
+### Reusable HUD storage
+
+The gameplay rendering workspace owns a HUD workspace for sequential
+marker drawing and composition. It retains the panel, VRAM, CRAM, frame
+and scanline buffers across frames. Direct HUD callers can also create
+and destroy a workspace explicitly. A workspace must not be used by
+concurrent renders.
+
+The retail HUD test compares repeated renders with the independently
+composed reference and checks that invalid reservations leave the output
+unchanged. The viewport integration test also renders successive frames
+using the owned storage.
+
+The HUD workspace also owns the VDP2 gameplay compositor scratch, including
+the three decoded background planes, priority planes and VDP1 transfer
+buffer. Static and scanline composition reuse the same storage. Each
+composition rebuilds the planes from the supplied frame state.

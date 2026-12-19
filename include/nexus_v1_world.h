@@ -175,7 +175,7 @@ typedef struct {
 
 #define NEXUS_MAX_LEVELS 16
 
-typedef struct {
+typedef struct Nexus_V1_World {
     int debug_enabled;
     /* Dungeon map data per level */
     Nexus_V1_Level levels[NEXUS_MAX_LEVELS];
@@ -209,7 +209,22 @@ typedef struct {
 
     /* Cumulative world-state hash (FNV-1a 64-bit) */
     uint64_t state_hash;
+    /* Optional native save of the continuous Saturn pose. */
+    int saturn_pose_bound;
+    uint8_t saturn_placement[16];
+    int32_t saturn_height;
+    uint16_t saturn_heading;
+    /* Native movement quicksave turn accumulator. Zero means absent. */
+    int32_t saturn_turn_speed;
 } Nexus_V1_World;
+
+/* Bind a normalized source pose matching the world's current party. */
+int nexus_v1_world_bind_saturn_pose(Nexus_V1_World *world,
+    const uint8_t *placement, size_t size, int32_t height, uint16_t heading);
+struct Nexus_V1_GameState;
+/* Copy a live game pose only when it agrees with the world's party. */
+int nexus_v1_world_bind_game_saturn_pose(Nexus_V1_World *world,
+    const struct Nexus_V1_GameState *game);
 
 /* ------------------------------------------------------------------ */
 /* Object database API                                                 */
@@ -307,7 +322,7 @@ void     nexus_v1_world_hash_inject(Nexus_V1_World *world, uint64_t seed);
 /* World save format (magic = 'FNXW'):
  *
  *   uint32_t magic            = 'FNXW'
- *   uint16_t format_version   = 1
+ *   uint16_t format_version   = 4
  *   uint16_t _pad0
  *   int32_t  party_level
  *   int32_t  party_x, party_y, party_dir
@@ -342,6 +357,9 @@ void     nexus_v1_world_hash_inject(Nexus_V1_World *world, uint64_t seed);
  *   int32_t  transition_target
  *   int32_t  transition_x, transition_y
  *   uint64_t state_hash
+ *   uint32_t pose_bound       (version 3 and later)
+ *   uint8_t  placement[16], int32_t height, uint16_t heading, uint16_t reserved
+ *   int32_t  turn_speed       (version 4 and later, zero when absent)
  *
  * Notes:
  *   - Dungeon grid squares are NOT serialized; they are restored by
@@ -357,7 +375,7 @@ void     nexus_v1_world_hash_inject(Nexus_V1_World *world, uint64_t seed);
 
 /* Magic: 'FNXW' = 'F' + ('N'<<8) + ('X'<<16) + ('W'<<24) = 0x57584E46 */
 #define NEXUS_WORLD_SAVE_MAGIC   0x57584E46U
-#define NEXUS_WORLD_SAVE_VERSION 1
+#define NEXUS_WORLD_SAVE_VERSION 4
 
 /* Returns the number of bytes required for a serialized world.
  * Returns 0 if world is NULL. */

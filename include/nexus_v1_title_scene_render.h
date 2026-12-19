@@ -28,6 +28,15 @@ typedef struct {
     const Nexus_V1_SceneVdp1RasterState *raster;
     const Nexus_V1_Vdp2SceneInput *display;
     int descending_buckets;
+    /* Optional active-scene work RAM for the VDP2 register shadows. */
+    const uint8_t *work_ram_high;
+    size_t work_ram_size;
+    int work_ram_scene_verified;
+    /* Optional verified line-start snapshots for gameplay without a HUD.
+     * HUD composition receives its snapshots through Nexus_V1_HudSceneInput. */
+    const uint8_t *gameplay_line_registers;
+    size_t gameplay_line_stride, gameplay_line_count;
+    int gameplay_lines_verified;
 } Nexus_V1_TitleSceneRenderInput;
 
 typedef struct {
@@ -39,6 +48,7 @@ typedef struct {
     Nexus_V1_SceneDrawQueue *queue;
     Nexus_V1_SceneVdp1WordSurface *surface, *scratch;
     Nexus_V1_SceneVdp1RasterWorkspace *raster;
+    Nexus_V1_HudSceneWorkspace *hud_workspace;
 } Nexus_V1_TitleSceneRenderWorkspace;
 
 typedef struct {
@@ -71,6 +81,17 @@ typedef struct {
     /* Rebuild NBG0 and its first CRAM bank from the Japanese TITLE.BIN.
      * Other display memory and registers remain caller-bound. */
     int source_nbg0;
+    /* Optional Japanese DM.BIN for the initialized back-screen table. */
+    const uint8_t *back_table_dm;
+    size_t back_table_dm_size;
+    /* Rebuild the active menu sprites' CRAM banks from TITLE.BIN. */
+    int source_menu_palettes;
+    /* Build the bounded title display from source and scene shadows.
+     * Unowned indexed sprite colours are rejected. */
+    int source_display_only;
+    /* Optional verified TITLE.CG upload when reconstructing display memory. */
+    const uint8_t *title_cg;
+    size_t title_cg_size;
 } Nexus_V1_TitleSceneMenuInput;
 
 typedef struct {
