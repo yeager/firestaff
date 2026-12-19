@@ -4277,9 +4277,12 @@ chest only in an in-memory resumed session, activates that hand, verifies
 its child chain and rejects a moneybox. Explicit runtime open/close APIs now
 detach up to eight children from the resumed session pool and append them
 after any retained tail on close. The authentic one-child and a separate
-in-memory nine-child fixture pass. Production panel activation, rendering,
-slot clicks, save/reload and non-DOS behavior remain open; these explicit
-APIs alone are not playable chest access.
+in-memory nine-child fixture pass. The production PC DOS runtime now opens
+the equipped chest for its accepted HUD frame and closes it when that panel
+is no longer selected. The viewport draws source GDAT category 0x14 field
+0x10 at RAW4 0x5c and child icons at 0xe5..0xec; the authentic test compares
+background and first-child pixels. Slot clicks, complete panel composition,
+save/reload and non-DOS behavior remain open. Chest gameplay stays PARTIAL.
 
 2026-11-02 SKProject `DRAW_ITEM_STATS_BAR`:
 DOS and SPX v4/v5 pass scaled-bar arguments as value, color, minimum, rect,

@@ -2023,6 +2023,11 @@ proves owner selection and a read-only chain receipt. Explicit runtime
 open/close APIs now detach at most eight children into slots and reattach
 them after any retained DB9 tail, with record-pool rollback on failure. The
 authentic one-child chain and a nine-child in-memory extension of the DOS
-save pass focused tests; the original archive stays unchanged. Production
-panel activation, rendering, click transfer, save/reload and byte-for-byte
-record-pool equivalence remain unverified.
+save pass focused tests; the original archive stays unchanged. The accepted
+PC DOS runtime frame now opens/closes that selected chest and renders its
+right-panel background and detached child icons. The original-media test
+compares background and first-child pixels with GDAT at RAW4 0x5c and 0xe5.
+The viewport receipt requires consumed chest materials before accepting a
+frame. The existing original-media moneybox regression also passes after the
+shared blitter change. Chest slot clicks, full panel equivalence, save/reload,
+other editions and byte-for-byte record-pool equivalence remain unverified.

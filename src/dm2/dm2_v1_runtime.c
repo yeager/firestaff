@@ -19826,6 +19826,9 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     free(d);
 }
 
+static int dm2_runtime_open_chest_icon_source(
+    uint8_t slot, DM2_V1_RuntimeInventoryIconSource *out_source);
+
 int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                                   uint8_t *framebuffer, int fb_stride,
                                   int view_w, int view_h) {
@@ -19930,6 +19933,23 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         rt->viewport_asset_palette_user != rt->boot) {
         g_dm2_last_render_failure_stage = 2;
         return -1;
+    }
+
+    /* UPDATE_RIGHT_PANEL opens the equipped chest, independently of the
+     * cursor-hand survey. Keep its detached slots owned by the runtime HUD. */
+    if (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+        rt->boot->platform == DM2_PLATFORM_PC_FR) {
+        uint16_t chest_owner, chest_items[8];
+        if (dm2_v1_runtime_get_active_hand_chest(&chest_owner, chest_items)) {
+            if (!dm2_v1_runtime_open_active_hand_chest()) {
+                g_dm2_last_render_failure_stage = 7;
+                return -1;
+            }
+        } else if (rt->open_chest_valid &&
+                   !dm2_v1_runtime_close_open_chest()) {
+            g_dm2_last_render_failure_stage = 7;
+            return -1;
+        }
     }
 
     memset(&g_dm2_last_creature_render, 0, sizeof(g_dm2_last_creature_render));
@@ -20042,6 +20062,29 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                 &viewport, moneybox_object_id, moneybox_container_cls2,
                 moneybox_coin_order, moneybox_coin_counts,
                 moneybox_coin_values, moneybox_item_ids);
+        }
+        {
+            uint16_t chest_owner, chest_slots[8];
+            uint8_t cls2, categories[8] = {0}, types[8] = {0}, fields[8] = {0};
+            DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+            if ((rt->boot->platform == DM2_PLATFORM_PC_EN ||
+                 rt->boot->platform == DM2_PLATFORM_PC_FR) &&
+                dm2_v1_runtime_get_open_chest(&chest_owner, chest_slots) &&
+                dm2_v1_skproject_query_cls2_from_record(
+                    chest_owner, &rt->record_pools, &cls2, &cls2_receipt) &&
+                cls2_receipt.valid) {
+                for (uint8_t slot = 0; slot < 8; ++slot) {
+                    DM2_V1_RuntimeInventoryIconSource icon;
+                    if (chest_slots[slot] != 0xffffu &&
+                        dm2_runtime_open_chest_icon_source(slot, &icon)) {
+                        categories[slot] = icon.category;
+                        types[slot] = icon.item_type;
+                        fields[slot] = icon.image_field;
+                    }
+                }
+                dm2_v1_viewport_set_chest_panel(&viewport, chest_owner, cls2,
+                                                  categories, types, fields);
+            }
         }
     }
     memset(&wall_ornament_render_plan, 0,
@@ -30311,6 +30354,37 @@ rollback:
     dm2_v1_record_pool_set_free(&rt->record_pools);
     rt->record_pools = before;
     return 0;
+}
+
+static int dm2_runtime_open_chest_icon_source(
+    uint8_t slot, DM2_V1_RuntimeInventoryIconSource *out_source)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_GuiDrawCallbacks callbacks;
+    uint16_t item;
+    int8_t icon;
+    if (out_source) memset(out_source, 0, sizeof(*out_source));
+    if (!out_source || slot >= 8u || !rt->open_chest_valid ||
+        (item = rt->open_chest_slots[slot]) == 0xffffu ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            item, &rt->record_pools, &out_source->category, &cls1_receipt) ||
+        !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            item, &rt->record_pools, &out_source->item_type, &cls2_receipt) ||
+        !cls2_receipt.valid) return 0;
+    memset(&callbacks, 0, sizeof(callbacks));
+    callbacks.query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
+    callbacks.get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
+    callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
+    callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
+    callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
+    icon = dm2_v1_guidraw_2405_014a(item, 30 + slot, 1, &callbacks, rt);
+    if (icon < 0) return 0;
+    out_source->source_record = item;
+    out_source->image_field = (uint8_t)icon;
+    return 1;
 }
 
 int dm2_v1_runtime_get_eye_held_chest_icon_source(
