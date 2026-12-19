@@ -14262,9 +14262,10 @@ static TheronV1LoadedEntryResult loaded_loop_list_service_resume(
     bool toggle=cpu && (dir_frame(b,cpu->sp,0,jp ? 0x5c9a : 0x5c18) ||
         dir_frame(b,cpu->sp,0,jp ? 0x5c9f : 0x5c1d)) &&
         dir_frame(b,cpu->sp,2,jp ? 0x5d10 : 0x5c8e) &&
-        dir_frame(b,cpu->sp,4,jp ? 0x59e5 : 0x5963) &&
-        dir_frame(b,cpu->sp,6,jp ? 0x578a : 0x5710) &&
-        loaded_loop_outer(b,cpu->sp,12,jp ? 0x5729 : 0x56af);
+        ((dir_frame(b,cpu->sp,4,jp ? 0x59e5 : 0x5963) &&
+          dir_frame(b,cpu->sp,6,jp ? 0x578a : 0x5710) &&
+          loaded_loop_outer(b,cpu->sp,12,jp ? 0x5729 : 0x56af)) ||
+         loaded_selected_display_call_parent(b,cpu->sp,4,jp));
     if (!loaded_loop_mapping(b) || !cpu || !cycles || (cpu->p&0x28u) ||
         !(normal || toggle || stage || (cpu && (loaded_loop_world_choice_parent(b,cpu->sp,0,jp) ||
         loaded_item_selected_service_frame(b,cpu->sp,0,jp) ||
