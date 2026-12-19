@@ -1708,8 +1708,17 @@ type-`0x04` timer moves the party within the map, sets its facing and rotates
 one source hero's formation position and absolute direction. A second timer
 with an out-of-bounds destination is rejected without changing that pose or
 formation. The unit test covers both coordinate and facing decode branches.
-The archive is unchanged. Cross-map loading, mixed-actuator order, natural
-activation and other editions remain unverified.
+The archive is unchanged. Mixed-actuator order, natural activation and other
+editions remain unverified.
+
+The same session then puts the party on original map 9 and sends the floor
+timer to map 22. An out-of-bounds destination rejects without changing map,
+pose or the observed hero formation. A valid W6 destination moves the party
+to map 22, sets facing and rotates that hero. The next frame is runtime-owned
+and has a GDAT provider; its full material-valid flag is false, so this test
+does not prove visual parity or all `LOAD_NEWMAP` side effects. The cross-map
+fixture also exposed that rejected timer rollback replaces the live record
+pool; the test reacquires its DB3 pointer before the next timer.
 
 ## DM2 DB8 and DB9 class bitfields (2026-12-19)
 

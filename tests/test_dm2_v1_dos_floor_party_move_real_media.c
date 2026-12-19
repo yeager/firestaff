@@ -24,6 +24,7 @@ int main(void)
     DM2_V1_SourceTimer timer;
     DM2_V1_ProceedTimersReceipt receipt;
     DM2_V1_RuntimeSourceHeroStateReceipt hero_before, hero_after;
+    DM2_V1_RuntimeFrameOwnershipReceipt frame_owner = {0};
     uint8_t *record;
     uint8_t record_before[8];
     uint8_t frame[320 * 200];
@@ -133,6 +134,75 @@ int main(void)
         hero_after.party_position != ((hero_before.party_position + 1) & 3) ||
         hero_after.absolute_direction !=
             ((hero_before.absolute_direction + 1) & 3)) goto fail;
+    /* The timer's map is the target map for R_3BF83. Keep the same original
+     * single-DB3 owner, but move the party to a different source map. */
+    {
+        int cross_x = -1, cross_y = -1;
+        DM2_V1_RuntimeSourceHeroStateReceipt cross_before;
+        for (int y = 0; y < dungeon->level_heights[9] && cross_x < 0; ++y)
+            for (int x = 0; x < dungeon->level_widths[9]; ++x)
+                if (dm2_v1_dungeon_get_square_type(dungeon, 9, x, y) == 1) {
+                    cross_x = x;
+                    cross_y = y;
+                    break;
+                }
+        if (cross_x < 0) goto fail;
+        dm2_v1_runtime_set_position(9, cross_x, cross_y, 0);
+        if (!dm2_v1_runtime_get_source_hero_state(0, &cross_before))
+            goto fail;
+        stage = 6;
+        timer.ticks_and_map = (22u << 24) |
+            (((uint32_t)dm2_v1_runtime_get_tick_count() + 1u) &
+             DM2_V1_SOURCE_TIMER_TICK_MASK);
+        if (dm2_v1_runtime_enqueue_source_timer(&timer, 0u) !=
+            DM2_V1_SOURCE_TIMER_OK) goto fail;
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_last_proceed_timers_receipt(&receipt) ||
+            receipt.type_rejected_tally[0x04] < 1 ||
+            ((DM2_V1_GameState *)profile->dm2_state)->current_level != 9 ||
+            dm2_v1_runtime_get_party_x() != cross_x ||
+            dm2_v1_runtime_get_party_y() != cross_y ||
+            dm2_v1_runtime_get_party_dir() != 0 ||
+            !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
+            hero_after.party_position != cross_before.party_position ||
+            hero_after.absolute_direction != cross_before.absolute_direction)
+            goto fail;
+        /* Rejection restores a cloned pool, invalidating the old DB3
+         * pointer. Resolve the live record again before changing W6. */
+        if (!dm2_v1_runtime_live_missile_selector_context(
+                &dungeon, &pools, &loader) || !pools) goto fail;
+        record = dm2_v1_record_pool_address_mut(
+            (DM2_V1_RecordPoolSet *)pools, (int16_t)0x0d09);
+        if (!record) goto fail;
+        {
+            uint16_t w6 = (uint16_t)((target_x << 6) | (target_y << 11));
+            record[6] = (uint8_t)w6;
+            record[7] = (uint8_t)(w6 >> 8);
+        }
+        stage = 7;
+        timer.ticks_and_map = (22u << 24) |
+            (((uint32_t)dm2_v1_runtime_get_tick_count() + 1u) &
+             DM2_V1_SOURCE_TIMER_TICK_MASK);
+        if (dm2_v1_runtime_enqueue_source_timer(&timer, 0u) !=
+            DM2_V1_SOURCE_TIMER_OK) goto fail;
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_last_proceed_timers_receipt(&receipt) ||
+            receipt.type_dispatched_tally[0x04] < 1 ||
+            receipt.type_rejected_tally[0x04] != 0 ||
+            ((DM2_V1_GameState *)profile->dm2_state)->current_level != 22 ||
+            dm2_v1_runtime_get_party_x() != target_x ||
+            dm2_v1_runtime_get_party_y() != target_y ||
+            dm2_v1_runtime_get_party_dir() != 1 ||
+            !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
+            hero_after.party_position != ((cross_before.party_position + 1) & 3) ||
+            hero_after.absolute_direction !=
+                ((cross_before.absolute_direction + 1) & 3)) goto fail;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        (void)dm2_v1_runtime_last_frame_ownership(&frame_owner);
+        if (!frame_owner.runtime_frame_owned ||
+            !frame_owner.gdat_provider_bound ||
+            frame_owner.generation == 0u) goto fail;
+    }
     memcpy(record, record_before, sizeof(record_before));
     M11_GameView_Shutdown(&view);
     puts("PASS: source-shaped DOS floor 0x2e moves party on map 22");
