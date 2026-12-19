@@ -976,8 +976,12 @@ static void check_amiga_object_description(void)
                 }
             }
             memset(frame, 0xee, sizeof(frame));
+            /* C506 is centered at x=119. "b ROS POTION" has 12
+             * six-pixel cells, so the power glyph starts at (83,96)
+             * and R at (95,96). The synthetic glyphs have only row 0 set. */
             check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
-                  frame[97*320+134] == 13 && frame[88*320+108] == 13 &&
+                  frame[96*320+83] == 13 && frame[96*320+95] == 13 &&
+                  frame[96*320+89] == 12 && frame[88*320+108] == 13 &&
                   frame[95*320+108] == 13,
                   "F0342 potion power, consumable and weight use native rows");
         }
