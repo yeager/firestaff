@@ -2126,7 +2126,9 @@ int main(int argc, char **argv)
                                                         if (!nexus_viewport_source_scene_ready(&viewport)) return 157;
                                                         engine->current_level_structure2_source.loaded_bytes_bound = 0;
                                                         nexus_viewport_render(&viewport, engine);
-                                                        if (nexus_viewport_source_scene_ready(&viewport)) return 143;
+                                                        if (nexus_viewport_source_scene_ready(&viewport) ||
+                                                            viewport.source_scene_status != NEXUS_VIEWPORT_SCENE_LEVEL_UNVERIFIED)
+                                                            return 143;
                                                         memset(rgba, 0x5a, sizeof(rgba));
                                                         if (nexus_viewport_compose_native_rgba(&viewport, &ui,
                                                                 2, 0, rgba, sizeof(rgba)) || rgba[0] != 0x5a)
@@ -2173,6 +2175,17 @@ int main(int argc, char **argv)
                                                                 if (nexus_v1_gameplay_session_install(engine, &invalid, &seed) ||
                                                                     viewport.source_scene != installed)
                                                                     return 173;
+                                                                {
+                                                                    uint8_t *different = malloc((size_t)level_size);
+                                                                    if (!different) return 179;
+                                                                    memcpy(different, level_data, (size_t)level_size);
+                                                                    different[level_size - 1] ^= 1U;
+                                                                    engine->current_level_dgn_identity_data = different;
+                                                                    if (nexus_v1_gameplay_session_install(engine, &binding, &seed) ||
+                                                                        viewport.source_scene != installed) return 180;
+                                                                    engine->current_level_dgn_identity_data = level_data;
+                                                                    free(different);
+                                                                }
                                                                 seed.level_header_size = 0;
                                                                 if (nexus_v1_gameplay_session_install(engine, &binding, &seed) ||
                                                                     viewport.source_scene != installed)
@@ -2194,6 +2207,7 @@ int main(int argc, char **argv)
                                                                 ps.link = packet_link;
                                                                 game_display.display = display;
                                                                 if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                    viewport.source_scene_status != NEXUS_VIEWPORT_SCENE_READY ||
                                                                     memcmp(viewport.source_scene->frame, &pipeline_frame,
                                                                         sizeof(pipeline_frame))) return 169;
                                                             }
@@ -2237,6 +2251,7 @@ int main(int argc, char **argv)
                                                                 return 170;
                                                             nexus_viewport_render(&viewport, engine);
                                                             if (nexus_viewport_source_scene_ready(&viewport) ||
+                                                                viewport.source_scene_status != NEXUS_VIEWPORT_SCENE_RETIRED ||
                                                                 !viewport.last_dgn_render_receipt.blocked ||
                                                                 nexus_viewport_compose_native_rgba(&viewport,
                                                                     &ui, 2, 0, rgba, sizeof(rgba)))

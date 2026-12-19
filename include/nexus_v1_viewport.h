@@ -18,6 +18,19 @@
 
 #define NEXUS_VIEW_DISTANCE 4
 
+typedef enum {
+    NEXUS_VIEWPORT_SCENE_UNBOUND,
+    NEXUS_VIEWPORT_SCENE_WAITING,
+    NEXUS_VIEWPORT_SCENE_RETIRED,
+    NEXUS_VIEWPORT_SCENE_LEVEL_UNVERIFIED,
+    NEXUS_VIEWPORT_SCENE_DM_UNAVAILABLE,
+    NEXUS_VIEWPORT_SCENE_LIGHT_INVALID,
+    NEXUS_VIEWPORT_SCENE_PARTY_INVALID,
+    NEXUS_VIEWPORT_SCENE_QUEUE_INVALID,
+    NEXUS_VIEWPORT_SCENE_RENDER_REJECTED,
+    NEXUS_VIEWPORT_SCENE_READY
+} Nexus_V1_ViewportSceneStatus;
+
 typedef struct {
     int attempted;
     int ready;
@@ -230,6 +243,7 @@ typedef struct Nexus_Viewport {
     Nexus_V1_Vdp2TilemapCaptureReceipt last_vdp2_tilemap_capture_receipt;
     Nexus_V1_StabgCaptureReceipt last_stabg_capture_receipt;
     Nexus_V1_DgnViewportRenderReceipt last_dgn_render_receipt;
+    Nexus_V1_ViewportSceneStatus source_scene_status;
 } Nexus_Viewport;
 
 /* One authenticated VDP2-plane + VDP1-command-window composition. The
@@ -273,6 +287,7 @@ void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp);
 /* Detach owned storage while keeping the source route closed until rebind. */
 void nexus_viewport_retire_gameplay_scene(Nexus_Viewport *vp);
 int nexus_viewport_source_scene_ready(const Nexus_Viewport *vp);
+const char *nexus_viewport_gameplay_scene_status_name(Nexus_V1_ViewportSceneStatus status);
 
 /* Render one frame */
 void nexus_viewport_render(Nexus_Viewport *vp, Nexus_V1_Engine *engine);

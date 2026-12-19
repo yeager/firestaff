@@ -23,3 +23,8 @@ captured title state as a pipeline fixture. This does not establish a
 verified live LEV01 allocator or display state. A production startup provider
 for those resources is still needed before automatic gameplay binding can be
 enabled.
+
+The viewport exposes its latest scene status through
+`source_scene_status`. With engine debug enabled, changes in rendering status
+are written to standard error. The status distinguishes source identity,
+DM.BIN, lighting, party, queue, and scene-render failures.
