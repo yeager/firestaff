@@ -19,6 +19,7 @@
 
 - Verify DM2 DOS New Game food pickup and consumption with an original visible floor item at a test-selected pose.
 - Mark DM2 DOS hero status for redraw after eating food or drinking charged water.
+- Request the source DM2 DOS consumption sound after successful food and charged-water mouth actions.
 - Let the DM2 DOS inventory mouth drink charged water, retaining the item until its charges run out.
 - Correct CSB Atari message output and expiry timing against ReDMCSB.
 - Restore the inventory viewport in the DM2 wake-up handler.

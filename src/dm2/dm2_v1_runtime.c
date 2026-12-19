@@ -541,6 +541,7 @@ struct DM2_V1_RuntimeState {
     DM2_V1_SoundQueueState sound_queue;
     DM2_V1_SoundQueueEnv sound_env;
     int sound_queue_ready;
+    uint32_t mouth_sound_request_count;
     /* Ownership transferred from the committed GAME_LOAD candidate. */
     DM2_V1_SoundSsoundEntry *source_sound_entries;
     DM2_V1_GameLoadSoundSampleBinding *source_sound_bindings;
@@ -25947,6 +25948,46 @@ int dm2_v1_runtime_click_item_slot(
     return valid;
 }
 
+static void dm2_runtime_request_mouth_sound(
+    DM2_V1_RuntimeState *rt, const DM2_V1_Hero *hero)
+{
+    DM2_V1_SoundQueueEnv env;
+    DM2_V1_SoundQueueReceipt queued;
+    DM2_V1_SoundPlayReceipt played;
+    int16_t x, y;
+
+    if (!rt || !hero) return;
+    ++rt->mouth_sound_request_count;
+    if (!rt->sound_queue_ready) return;
+    x = (int16_t)dm2_v1_runtime_get_party_x();
+    y = (int16_t)dm2_v1_runtime_get_party_y();
+    env = rt->sound_env;
+    env.current_map = (int16_t)rt->dungeon_level;
+    env.facing = (uint16_t)rt->view_dir;
+    env.party_x = x;
+    env.party_y = y;
+    env.gametick = rt->tick_count;
+    memset(&queued, 0, sizeof(queued));
+    /* SKWINDOS/dm2byf.cpp:7239: both food and water request this
+     * immediate hero-type sound after the item transaction succeeds.
+     * The compatibility wrapper orders the trailing arguments as priority,
+     * volume, delay, while SKProject GEN2 takes delay, priority, volume. */
+    if (dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
+            0x16, (int8_t)0x83, (int8_t)0xfe, hero->herotype,
+            x, y, 0x96, 0x80, 0, &env, &queued) &&
+        queued.play_sound_requested &&
+        queued.queue_index < DM2_V1_SOUND_POSITIONAL_CAP) {
+        memset(&played, 0, sizeof(played));
+        (void)dm2_v1_sound_queue_play_sound(&rt->sound_queue,
+            &rt->sound_queue.positional[queued.queue_index], 1u, &played);
+    }
+}
+
+uint32_t dm2_v1_runtime_mouth_sound_request_count(void)
+{
+    return g_dm2_runtime.mouth_sound_request_count;
+}
+
 int dm2_v1_runtime_consume_food_from_leader_hand(void)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -26083,6 +26124,8 @@ rollback:
     }
     dm2_v1_record_pool_set_free(&pools_before);
     free(raw_before);
+    if (committed)
+        dm2_runtime_request_mouth_sound(rt, &rt->source_party.hero[hero_index]);
     return committed;
 }
 
@@ -26163,6 +26206,7 @@ int dm2_v1_runtime_drink_water_from_leader_hand(void)
         (uint16_t)rt->source_party.hero[hero_index].heroflag | 0x3800u);
     dm2_runtime_copy_source_hero_to_snapshot(
         &rt->session_snapshot, hero_index, &rt->source_party.hero[hero_index]);
+    dm2_runtime_request_mouth_sound(rt, &rt->source_party.hero[hero_index]);
     return 1;
 }
 

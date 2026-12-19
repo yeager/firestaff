@@ -1774,6 +1774,9 @@ int dm2_v1_runtime_set_leader_hand_object(uint32_t object);
 int dm2_v1_runtime_consume_food_from_leader_hand(void);
 /* DOS event 70: drink one charged source water item, retaining its owner. */
 int dm2_v1_runtime_drink_water_from_leader_hand(void);
+/* Number of successful mouth transactions that requested the source sound.
+ * This diagnostic does not claim that a sample reached the audio backend. */
+uint32_t dm2_v1_runtime_mouth_sound_request_count(void);
 /* Source UI event 142/143 (SLEEP/WAKE). This state is owned by the DM2
  * runtime input boundary and is consumed only by source HUD overlay logic. */
 int dm2_v1_runtime_is_sleeping(void);

@@ -1772,9 +1772,19 @@ SKProject `SKWINDOS/dm2byf.cpp:7240` sets the source hero's status redraw
 bits after consuming an item. The DOS food and charged-water mouth routes
 now set `0x3800` in the hero flag before copying the snapshot. The existing
 original-media New Game test checks the flags after both routes. It does not
-verify the source consumption sound or complete HUD frame timing.
+verify audible consumption sound or complete HUD frame timing.
 
 ## HUD number formatting, 2026-12-19
 
 SKProject uses space-padded current/max fields and unpadded result text.
 Focused tests cover both widths, result values and missing coin tables.
+
+## DM2 DOS mouth sound request (2026-12-19)
+
+SKProject `SKWINDOS/dm2byf.cpp:7239` requests the hero-type consumption
+sound after both food and water. The DOS mouth transactions now route the
+same class, fallback hero type, party position, priority, volume and immediate
+mode through the owned GEN2 sound queue, then invoke its immediate playback
+path when the source sample resolves. The original-media New Game test checks
+one request per successful food or charged-water event. It does not prove
+queue acceptance, audible playback or that every edition binds this sound.

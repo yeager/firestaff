@@ -718,6 +718,7 @@ static int dos_new_game_pickup_and_eat(
     int saved_x, saved_y, saved_dir, hero, hand;
     int click_x = -1, click_y = -1, mouth_x = -1, mouth_y = -1;
     int expected_food, ok = 0;
+    uint32_t sound_requests_before;
 
     if (!view || !profile || !framebuffer ||
         !dm2_v1_runtime_live_missile_selector_context(
@@ -775,13 +776,16 @@ static int dos_new_game_pickup_and_eat(
                 before.food, (int16_t)food.value);
         goto done;
     }
+    sound_requests_before = dm2_v1_runtime_mouth_sound_request_count();
     if (M11_GameView_HandlePointerButton(
             view, mouth_x, mouth_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
         !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) ||
         after.food != expected_food || after.water != before.water ||
-        (after.heroflag & 0x3800u) != 0x3800u) goto done;
+        (after.heroflag & 0x3800u) != 0x3800u ||
+        dm2_v1_runtime_mouth_sound_request_count() !=
+            sound_requests_before + 1u) goto done;
     if (M11_GameView_HandleInput(view, M12_MENU_INPUT_BACK) !=
         M11_GAME_INPUT_REDRAW || view->inventoryPanelActive) goto done;
     printf("PASS: authentic DM2 DOS New Game food transfers from visible floor target to mouth (%d->%d)\n",
@@ -815,6 +819,7 @@ static int dos_new_game_water_mouth_input(
     const uint8_t *record = NULL;
     int hero, hand, x = -1, y = -1, expected_water;
     M11_GameInputResult result;
+    uint32_t sound_requests_before;
 
     if (!view || !profile || !scan || !scan->map0_water_object ||
         scan->map0_water_charge < 2u ||
@@ -884,6 +889,7 @@ static int dos_new_game_water_mouth_input(
     if (!view->inventoryPanelActive && M11_GameView_HandleInput(
             view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
         M11_GAME_INPUT_REDRAW) return 0;
+    sound_requests_before = dm2_v1_runtime_mouth_sound_request_count();
     result = M11_GameView_HandlePointerButton(
         view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
     record = dm2_v1_record_pool_address(
@@ -900,7 +906,9 @@ static int dos_new_game_water_mouth_input(
             scan->map0_water_object, &w2, 0, &charge) + 1u !=
             scan->map0_water_charge || !charge.valid ||
         after.water != expected_water || after.food != before.food ||
-        (after.heroflag & 0x3800u) != 0x3800u) {
+        (after.heroflag & 0x3800u) != 0x3800u ||
+        dm2_v1_runtime_mouth_sound_request_count() !=
+            sound_requests_before + 1u) {
         fprintf(stderr, "water event: result=%d hand=%04x charge=%u before=%d after=%d expected=%d\n",
                 result, (unsigned)dm2_v1_runtime_get_leader_hand_object(),
                 charge.new_charge, before.water, after.water, expected_water);
