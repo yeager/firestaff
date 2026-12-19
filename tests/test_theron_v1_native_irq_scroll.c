@@ -1101,6 +1101,28 @@ static bool selector11_vdc_write(void *context,uint32_t physical,uint8_t value)
 }
 /* Original selector bytes, with a constructed IRQ call stack and item data.
  * This checks the alternate caller and rejects corrupt source/frame state. */
+static void check_foreground_record_cross(FILE *f,unsigned source_base,bool jp,
+    uint8_t *ram,uint8_t *cd,unsigned bank80,TheronV1SceneColdMappedBus *bus,
+    TheronV1ColdCpu cpu)
+{
+    const unsigned addresses[]={jp ? 0x5097u : 0x5085u,jp ? 0x502du : 0x5026u};
+    const unsigned lengths[]={jp ? 11u : 3u,5u};
+    for(unsigned j=0;j<2;j++) for(unsigned k=0;k<lengths[j];k++) {
+        unsigned u=source_base+addresses[j]+k;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(cd+bank80+(addresses[j]&0x1fffu)+k,1,1,f)==1);
+    }
+    uint8_t saved[8192]; memcpy(saved,ram,sizeof saved);
+    unsigned cycles=0,steps=0;
+    while(cpu.pc!=addresses[1] && steps++<40) {
+        uint16_t pc=cpu.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP) fprintf(stderr,"foreground cross %04x sp=%02x\n",pc,cpu.sp);
+        assert(r==THERON_LOADED_ENTRY_STEP);
+    }
+    assert(cpu.pc==addresses[1]);
+    memcpy(ram,saved,sizeof saved);
+}
 static void check_selector11(FILE *f)
 {
     uint8_t ram[8192]={0},backup[2048]={0};
@@ -1419,6 +1441,7 @@ static void check_selector11(FILE *f)
         assert(!fseek(f,(long)(testcode/2048u)*2352+16+testcode%2048u,SEEK_SET));
         assert(fread(cd+bank80+0x10b7+k,1,1,f)==1);
     }
+    check_foreground_record_cross(f,1226u*2048u+326u-0x5946u,true,ram,cd,bank80,&bus,cpu);
     ram[0xf8]=0x4f; ram[0xf9]=0x81; steps=0;
     while(cpu.pc!=0x51ce && steps++<30) {
         uint16_t pc=cpu.pc;
@@ -1516,6 +1539,7 @@ static void check_post11_us(FILE *f)
         assert(r==THERON_LOADED_ENTRY_STEP);
     }
     assert(cpu.pc==0x501e && ram[0xf8]==0x57);
+    check_foreground_record_cross(f,0x260000u,false,ram,cd,bank80,&bus,cpu);
     ram[0xf8]=4; steps=0;
     while(cpu.pc!=0x5198 && steps++<30) {
         uint16_t pc=cpu.pc;
