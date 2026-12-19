@@ -26,7 +26,8 @@ static int32_t scene_signed_long(const uint8_t *p)
 
 static int gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
-    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *verified_ram, size_t ram_size);
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *verified_ram,
+    size_t ram_size, int reallocate);
 
 int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     int verified, Nexus_V1_GameplaySceneState *output)
@@ -87,9 +88,10 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     return 1;
 }
 
-int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
+static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source,
-    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size,
+    int reallocate)
 {
     Nexus_V1_GameplaySceneState state;
     Nexus_V1_ViewportSceneBinding binding;
@@ -151,12 +153,20 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
             state.light.vector[i] != gameplay_light.vector[i]) gameplay_profile = 0;
     /* The viewport updates the retail gameplay heading as the player turns. */
     binding.light = gameplay_profile ? NULL : &state.light;
-    return gameplay_session_install(engine, &binding, seed, ram, size);
+    return gameplay_session_install(engine, &binding, seed, ram, size, reallocate);
 }
 
-int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
-    const Nexus_V1_GameplayCaptureProfile *profile,
+int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
+    const Nexus_V1_ViewportSceneBinding *source,
     const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+{
+    return gameplay_session_install_from_work_ram(engine, source, seed, ram, size, 0);
+}
+
+static int gameplay_session_install_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size,
+    int reallocate)
 {
     Nexus_V1_TitleSceneRenderInput scene = {0};
     Nexus_V1_ViewportSceneBinding binding = {0};
@@ -193,7 +203,21 @@ int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
     binding.vertical_offset = profile->vertical_offset;
     binding.height_offset = profile->height_offset;
     binding.vertical_step = profile->vertical_step;
-    return nexus_v1_gameplay_session_install_from_work_ram(engine, &binding, seed, ram, size);
+    return gameplay_session_install_from_work_ram(engine, &binding, seed, ram, size, reallocate);
+}
+
+int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+{
+    return gameplay_session_install_capture(engine, profile, seed, ram, size, 0);
+}
+
+int nexus_v1_gameplay_session_install_reallocated_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *ram, size_t size)
+{
+    return gameplay_session_install_capture(engine, profile, seed, ram, size, 1);
 }
 
 struct Nexus_V1_GameplaySession {
@@ -338,8 +362,8 @@ int nexus_v1_gameplay_session_update_from_capture(Nexus_V1_Engine *engine,
 }
 
 static int gameplay_session_install(Nexus_V1_Engine *engine,
-    const Nexus_V1_ViewportSceneBinding *source,
-    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *verified_ram, size_t ram_size)
+    const Nexus_V1_ViewportSceneBinding *source, const Nexus_V1_GameplaySessionSeed *seed,
+    const uint8_t *verified_ram, size_t ram_size, int reallocate)
 {
     Nexus_V1_GameplaySession *session, *previous;
     Nexus_Viewport *probe = NULL;
@@ -379,8 +403,11 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     if (!session) return 0;
     session->palette_index_base = scene_word(seed->level_header + 4);
     session->workspace = nexus_v1_gameplay_workspace_create(seed->capacity);
-    session->textures = nexus_v1_scene_texture_resources_create(seed->vram,
-        seed->vram_size, seed->allocator_head, seed->palette_base);
+    session->textures = reallocate
+        ? nexus_v1_scene_texture_resources_create_from_work_ram(seed->vram,
+            seed->vram_size, verified_ram, ram_size, seed->scene_state_verified)
+        : nexus_v1_scene_texture_resources_create(seed->vram,
+            seed->vram_size, seed->allocator_head, seed->palette_base);
     if (!session->workspace || !session->textures) goto fail;
     if (verified_ram) {
         Nexus_V1_GridTextureFlags flags;
@@ -389,13 +416,19 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
             seed->allocator_head != scene_long(verified_ram + 0x95248) ||
             !nexus_v1_scene_grid_texture_flags(engine->current_level_dgn_data,
                 (size_t)engine->current_level_dgn_size, &flags)) goto fail;
-        offset = 0x4be44u + (size_t)scene_word(verified_ram + 0x49b0a) * 10u;
-        bytes = (size_t)flags.descriptor_count * 10u;
-        if (offset > ram_size || bytes > ram_size - offset ||
-            !nexus_v1_scene_texture_resources_restore(session->textures,
+        if (reallocate) {
+            if (!nexus_v1_scene_texture_resources_load(session->textures,
+                    engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
+                    1, seed->level_header, seed->level_header_size)) goto fail;
+        } else {
+            offset = 0x4be44u + (size_t)scene_word(verified_ram + 0x49b0a) * 10u;
+            bytes = (size_t)flags.descriptor_count * 10u;
+            if (offset > ram_size || bytes > ram_size - offset ||
+                !nexus_v1_scene_texture_resources_restore(session->textures,
                 engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
                 1, seed->level_header, seed->level_header_size, verified_ram + offset, bytes))
-            goto fail;
+                goto fail;
+        }
     } else if (!nexus_v1_scene_texture_resources_load(session->textures,
             engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
             1, seed->level_header, seed->level_header_size)) goto fail;
@@ -485,5 +518,5 @@ fail:
 int nexus_v1_gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_ViewportSceneBinding *source, const Nexus_V1_GameplaySessionSeed *seed)
 {
-    return gameplay_session_install(engine, source, seed, NULL, 0);
+    return gameplay_session_install(engine, source, seed, NULL, 0, 0);
 }

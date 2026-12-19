@@ -2749,6 +2749,19 @@ int main(int argc, char **argv)
                                                                                 work_ram, (size_t)bytes) ||
                                                                             memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
                                                                             return 251;
+                                                                        if (!nexus_v1_gameplay_session_install_reallocated_capture(
+                                                                                engine, &profile, &seed, work_ram, (size_t)bytes) ||
+                                                                            memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
+                                                                            return 269;
+                                                                        installed = viewport.source_scene;
+                                                                        work_ram[0x95218] ^= 1u;
+                                                                        if (nexus_v1_gameplay_session_install_reallocated_capture(
+                                                                                engine, &profile, &seed, work_ram, (size_t)bytes) ||
+                                                                            viewport.source_scene != installed) return 270;
+                                                                        work_ram[0x95218] ^= 1u;
+                                                                        if (!nexus_v1_gameplay_session_install_capture(
+                                                                                engine, &profile, &seed, work_ram, (size_t)bytes))
+                                                                            return 271;
                                                                         {
                                                                             const char *directory = getenv("FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR");
                                                                             if (directory && *directory) {

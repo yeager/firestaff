@@ -83,6 +83,12 @@ int nexus_v1_gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
 int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplayCaptureProfile *profile,
     const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);
+/* Rebuild the texture bank in a reset pool derived from verified work RAM.
+ * Allocation addresses can differ from the capture. The supplied VRAM
+ * provides reserved display and shading data. Failure preserves the session. */
+int nexus_v1_gameplay_session_install_reallocated_capture(Nexus_V1_Engine *engine,
+    const Nexus_V1_GameplayCaptureProfile *profile,
+    const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);
 
 /* Refresh renderer globals and material remapping from a verified snapshot of
  * the same active level. The level bank and display resources must remain

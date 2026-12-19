@@ -153,3 +153,12 @@ The retail integration test exercises rejection, retry and scene rendering
 through the ordinary start entry point using the existing capture fixture.
 No native producer is registered by default. Automatic gameplay admission
 still requires a producer that establishes the live scene's provenance.
+
+`nexus_v1_gameplay_session_install_reallocated_capture` rebuilds the texture
+bank in a private pool reset from validated work-RAM slots. It retains the
+supplied VRAM's reserved shading data and checks the same scene state as
+capture installation. The LEV01 regression compares the resulting native
+frame with the restored-bank frame and verifies rejection of a mismatched
+palette pointer. Both frames agree in this fixture. Allocation addresses and
+history can differ from the captured game. This path still requires the
+verified display, renderer globals and HUD profile.
