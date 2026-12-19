@@ -19301,7 +19301,8 @@ static TheronV1LoadedEntryResult loaded_startup_target_continue(
         0xa5,0xbb,0x9d,jp?0x3f:0x40,0x29,0x20,jp?0xdd:0xe3,0x45,0xe4,0x94,
         0xa6,0x40,0xa4,0x41,0x20,jp?0x34:0x39,0x50,0xa5,0x36,0xc9,0xfe,
         0xd0,0x04,0xa5,0x37,0xc9,0xff,0xf0,0x0c,0x20,jp?0x0c:0x11,0x51,
-        0xc9,0x02,0xf0,0x06,0x20,jp?0x79:0x7e,0x51,0x80,0xe8,0x60};
+        0xc9,0x02,0xf0,0x06,0x20,jp?0x79:0x7e,0x51,0x80,0xe8,0x60,
+        0xa9,0x82,0x20,jp?0xdd:0xe3,0x45,jp?0x6d:0x9f,jp?0xba:0xbb};
     unsigned off=(uint16_t)(cpu->pc-base);
     uint8_t v,lo,hi;
     if (!cycles || (cpu->p&0x28u) || cpu->sp!=0xf6u ||
@@ -19338,6 +19339,9 @@ static TheronV1LoadedEntryResult loaded_startup_target_continue(
         c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)code[off+1u]:0));
         n=take?4:2; break;
     }
+    case 42:
+        c.a=0x82; nz(&c,c.a); c.pc+=2; n=2; break;
+    /* $45DD/$45E3 owns the following JSR and inline descriptor. */
     case 41:
         if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi)) return THERON_LOADED_ENTRY_INVALID;
         c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
@@ -19890,8 +19894,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             return loaded_startup_target_return(b,cpu,cycles,region==0x4au);
 
         if (theron_v1_scene_cold_bus_read(b,0x4036,&region) &&
-            ((region==0x4au && cpu->pc>=0xcbbau && cpu->pc<=0xcbe3u) ||
-             (region==0x50u && cpu->pc>=0xcbcdu && cpu->pc<=0xcbf6u)))
+            ((region==0x4au && cpu->pc>=0xcbbau && cpu->pc<=0xcbe6u) ||
+             (region==0x50u && cpu->pc>=0xcbcdu && cpu->pc<=0xcbf9u)))
             return loaded_startup_target_continue(b,cpu,cycles,region==0x4au);
         if (theron_v1_scene_cold_bus_read(b,0x4036,&region) &&
             ((region==0x4au && cpu->pc>=0xcba0u && cpu->pc<=0xcbb5u) ||

@@ -1505,8 +1505,9 @@ $4167 gateway uses the timed scene owner with the startup descriptor.
 Live JP/US runs return to $416E with MPR3=$69 and MPR4=$6A, then
 reach $4185 after the outline. The latest strict replays pass the
 $C27C actor far call and return through the trampoline to $418A/$418F.
-They reach the reverse trampoline at $4578/$457E after the nested
-bank-$6C calls at $D3D7/$D4E4, before dungeon entry.
+They pass the nested bank-$6C calls at $D3D7/$D4E4 and reverse
+trampolines at $4578/$457E, then pass $CBE4/$CBF7 and reach the next
+far call at $CBE6/$CBF9 before dungeon entry.
 The $416E continuation,
 $4172 mapper, $4175 outline, $418A initializer, startup refresh, and
 regional far trampolines have focused original-track tests. The actor

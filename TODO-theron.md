@@ -1,8 +1,9 @@
 ## 2026-12-19 — continue the native startup path
 
 Strict JP and US replays return from the scene initialization gate and
-reach the reverse trampoline at $4578/$457E after the nested bank-$6C
-targets. Continue its live stack and mapper restoration. Original-track tests cover the
+reach $CBE6/$CBF9 after both nested bank-$6C targets, their reverse
+trampolines and the branch at $CBE4/$CBF7. Continue the next startup far call.
+Original-track tests cover the
 startup refresh, actor dispatch, nested trampoline and regional target.
 Verify dungeon scanout, keyboard and mouse movement, and game-driven
 save and reload before declaring parity.

@@ -261,6 +261,31 @@ static void run(const char *path, bool jp)
             assert(irq.core.pc==(kind?(jp?0xcbc4u:0xcbd7u):(jp?0xcbbau:0xcbcdu)) && irq.core.sp==0xf6 &&
                 bus.mpr[6]==0x6a);
         }
+        /* The BEQ after the item helper can enter the second far call.
+         * Its inline descriptor belongs to the far owner, not this fragment. */
+        bus.mpr[6]=0x6a;
+        ram[0x1f7]=jp?0x77:0x7d; ram[0x1f8]=0x45;
+        ram[0x1f9]=jp?0x21:0x27; ram[0x1fa]=0x46; ram[0x1fb]=0x69;
+        ram[0x1fc]=jp?0x04:0x07; ram[0x1fd]=0x42; ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+        c=(TheronV1ColdCpu){.pc=jp?0xcbdc:0xcbef,.sp=0xf6,
+            .a=0x5a,.x=3,.y=4,.p=2};
+        before=c; ram[0x1fb]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); ram[0x1fb]^=1u;
+        size_t branch_byte=2u*8192u+((jp?0xcbe5u:0xcbf8u)&8191u);
+        cd[branch_byte]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c)); cd[branch_byte]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==(jp?0xcbe4u:0xcbf7u) && n==4 && c.sp==0xf6);
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==(jp?0xcbe6u:0xcbf9u) && c.a==0x82 && c.x==3 &&
+            c.y==4 && c.sp==0xf6 && (c.p&0x82u)==0x80u && n==2);
+        c=before; c.p=0;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==(jp?0xcbdeu:0xcbf1u) && n==2);
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+        assert(c.pc==(jp?0x5179u:0x517eu) && c.sp==0xf4 && n==7);
         /* Resume the outer far wrapper after the regional target. */
         bus.mpr[6]=0x6a;
         ram[0x1f9]=jp?0x21:0x27; ram[0x1fa]=0x46; ram[0x1fb]=0x69;
