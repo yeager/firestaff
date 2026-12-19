@@ -105,3 +105,11 @@ at $4F86/$4F8B read $6A91/$6A92 and store `99,6A` at $2A/$2B.
 The later $50D2/$50D6 reads at $6A9B/$6A9C produced `0A,6B`,
 within the first source array. This identifies the source list and its
 index in that run. It does not establish a semantic world map or party pose.
+
+A separate cold JP comparison matched the foreground call at $5025 by
+its bank mapping and stack. The original reached it at frame 1999 and
+the native run at frame 2008. Both had A=$50, X=$03, Y=$01, P=$00,
+SP=$ED, $2A/$2B=$9D/$5B and $29/$33=$60/$60. The nine-frame difference
+remains to be explained. This comparison does not establish later
+gameplay timing or movement parity. The original and native receipts
+remain private.
