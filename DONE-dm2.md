@@ -2037,8 +2037,8 @@ that child by clicking RAW4 0xe5 and checks the closed chain.
 The original DOS CLS2=3 overlay GDAT field 0x12 is also pixel checked at
 RAW4 0xe3, and a failed overlay draw invalidates the chest render receipt.
 The original-media slot-0 region changes on withdrawal and returns
-pixel-identically after replacement; its empty-slot background is not
-independently matched to source pixels.
+pixel-identically after replacement. The emptied pixels inside the panel
+background are compared with an independent GDAT background/overlay composite.
 The cross-edition French DOS fixture passes the same GDAT pixel, slot-click,
 close-chain and overfull-tail assertions using the local English save in
 memory. Full panel equivalence, save/reload, non-DOS editions and byte-for-byte
