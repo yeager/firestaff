@@ -144,6 +144,7 @@ enum {
 #include "dm2_v1_boot_startup_view_model.h"
 #include "dm2_v1_game.h"
 #include "dm2_v1_new_game.h"
+#include "dm2_v1_gui_draw_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_skproject_core.h"
 #include "dm2_v1_sound.h"
@@ -97016,6 +97017,146 @@ static void m11_draw_dm2_panel_string(
     }
 }
 
+typedef struct {
+    const DM2_V1_BootProfile *profile;
+    uint8_t *framebuffer;
+    const uint8_t *font;
+    const uint8_t *palette;
+    int width;
+    int height;
+} M11_Dm2ItemStatBarContext;
+
+static DM2_V1_Rect *m11_dm2_item_stat_bar_expanded_rect(
+    void *context, int16_t rect_id, DM2_V1_Rect *out)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    DM2_V1_InterfaceRect rect;
+    if (!ctx || !ctx->profile || !out || rect_id < 0 ||
+        !dm2_v1_boot_query_scale_rect(
+            ctx->profile, (uint16_t)rect_id, 10000, 10000, &rect) ||
+        rect.x < INT16_MIN || rect.x > INT16_MAX ||
+        rect.y < INT16_MIN || rect.y > INT16_MAX ||
+        rect.w < INT16_MIN || rect.w > INT16_MAX ||
+        rect.h < INT16_MIN || rect.h > INT16_MAX)
+        return NULL;
+    out->x = (int16_t)rect.x;
+    out->y = (int16_t)rect.y;
+    out->w = (int16_t)rect.w;
+    out->h = (int16_t)rect.h;
+    return out;
+}
+
+static DM2_V1_Rect *m11_dm2_item_stat_bar_scale_rect(
+    void *context, int16_t rect_id, int16_t numerator, int16_t denominator,
+    DM2_V1_Rect *out)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    DM2_V1_InterfaceRect rect;
+    if (!ctx || !ctx->profile || !out || rect_id < 0 ||
+        !dm2_v1_boot_query_scale_rect(
+            ctx->profile, (uint16_t)rect_id, numerator, denominator, &rect) ||
+        rect.x < INT16_MIN || rect.x > INT16_MAX ||
+        rect.y < INT16_MIN || rect.y > INT16_MAX ||
+        rect.w < INT16_MIN || rect.w > INT16_MAX ||
+        rect.h < INT16_MIN || rect.h > INT16_MAX)
+        return NULL;
+    out->x = (int16_t)rect.x;
+    out->y = (int16_t)rect.y;
+    out->w = (int16_t)rect.w;
+    out->h = (int16_t)rect.h;
+    return out;
+}
+
+static int16_t m11_dm2_item_stat_bar_border(void *context)
+{
+    return context ? 2 : 0;
+}
+
+static uint8_t m11_dm2_item_stat_bar_palette(void *context, int32_t index)
+{
+    const M11_Dm2ItemStatBarContext *ctx = context;
+    return ctx && ctx->palette && index >= 0 && index < 16
+        ? ctx->palette[index] : 0u;
+}
+
+static void *m11_dm2_item_stat_bar_backbuffer(void *context)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    return ctx ? ctx->framebuffer : NULL;
+}
+
+static int16_t m11_dm2_item_stat_bar_backbuffer_width(
+    void *context, void *backbuffer)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    return ctx && ctx->framebuffer == backbuffer && ctx->width <= INT16_MAX
+        ? (int16_t)ctx->width : 0;
+}
+
+static int16_t m11_dm2_item_stat_bar_font_height(void *context)
+{
+    return context ? 6 : 0;
+}
+
+static void m11_dm2_item_stat_bar_fill(
+    void *context, DM2_V1_Rect *rect, int32_t pixel)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    if (!ctx || !ctx->framebuffer || !rect || rect->w <= 0 || rect->h <= 0)
+        return;
+    int x0 = rect->x < 0 ? 0 : rect->x;
+    int y0 = rect->y < 0 ? 0 : rect->y;
+    int x1 = rect->x + rect->w;
+    int y1 = rect->y + rect->h;
+    if (x1 > ctx->width) x1 = ctx->width;
+    if (y1 > ctx->height) y1 = ctx->height;
+    if (x0 >= x1 || y0 >= y1) return;
+    uint8_t color = (uint8_t)pixel;
+    for (int y = y0; y < y1; ++y)
+        memset(ctx->framebuffer + (size_t)y * (size_t)ctx->width +
+                   (size_t)x0,
+               color, (size_t)(x1 - x0));
+}
+
+static void m11_dm2_item_stat_bar_strong_text(
+    void *context, void *backbuffer, int16_t buffer_width,
+    int16_t x, int16_t baseline, int16_t foreground,
+    int16_t background, void *text_ptr)
+{
+    M11_Dm2ItemStatBarContext *ctx = context;
+    const unsigned char *text = (const unsigned char *)text_ptr;
+    (void)background;
+    if (!ctx || !ctx->framebuffer || backbuffer != ctx->framebuffer ||
+        buffer_width != ctx->width || !ctx->font || !ctx->palette || !text)
+        return;
+    uint8_t fg = ctx->palette[(uint16_t)foreground & 15u];
+    uint8_t shadow = ctx->palette[0];
+    for (size_t i = 0u; i < 32u && text[i]; ++i) {
+        unsigned ch = text[i];
+        if (ch >= 128u) continue;
+        for (int row = 0; row < 5; ++row) {
+            uint8_t bits = ctx->font[row * 128 + ch];
+            for (int col = 0; col < 5; ++col) {
+                if (!(bits & (0x10u >> col))) continue;
+                int px = (int)x + (int)i * 6 + col;
+                int py = (int)baseline - 4 + row;
+                if (px >= 0 && px < ctx->width && py + 1 >= 0 &&
+                    py + 1 < ctx->height) {
+                    size_t offset = (size_t)(py + 1) * (size_t)ctx->width +
+                                    (size_t)px;
+                    ctx->framebuffer[offset] = shadow;
+                    if (px + 1 < ctx->width)
+                        ctx->framebuffer[offset + 1u] = shadow;
+                }
+                if (px >= 0 && px < ctx->width && py >= 0 &&
+                    py < ctx->height)
+                    ctx->framebuffer[(size_t)py * (size_t)ctx->width +
+                                     (size_t)px] = fg;
+            }
+        }
+    }
+}
+
 static int m11_draw_dm2_dos_skill_panel(
     const M11_GameViewState *state, uint8_t *framebuffer, int width, int height,
     const DM2_V1_AssetLoader *loader)
@@ -97288,9 +97429,10 @@ static int m11_draw_dm2_dos_item_weight(
     return 1;
 }
 
-/* SKW_DRAW_ITEM_SURVEY, SKWINDOS/dm2byf.cpp:716-754. This first live
- * binding handles static, named items. Animated items, hero bones,
- * containers' contents, scroll text and stat bars remain separate. */
+/* SKW_DRAW_ITEM_SURVEY, SKWINDOS/dm2byf.cpp:716-815. This live binding
+ * handles named DB5/6/8/9/10 items and their DOS stat bars. Animated item
+ * frames, champion bones, container contents and DB7 scroll documents still
+ * need their source-specific survey paths. */
 static int m11_draw_dm2_dos_item_survey(
     const M11_GameViewState *state, uint8_t *framebuffer,
     int framebuffer_width, int framebuffer_height,
@@ -97357,6 +97499,38 @@ static int m11_draw_dm2_dos_item_survey(
         (void)m11_draw_dm2_dos_item_weight(
             framebuffer, framebuffer_width, framebuffer_height, font,
             palette.palette16, loader, source.weight_tenths);
+    if (source.stat_bar_count != 0u) {
+        M11_Dm2ItemStatBarContext bar_context;
+        DM2_V1_GuiDrawCallbacks bar_callbacks;
+        memset(&bar_context, 0, sizeof(bar_context));
+        memset(&bar_callbacks, 0, sizeof(bar_callbacks));
+        bar_context.profile = profile;
+        bar_context.framebuffer = framebuffer;
+        bar_context.font = font;
+        bar_context.palette = palette.palette16;
+        bar_context.width = framebuffer_width;
+        bar_context.height = framebuffer_height;
+        bar_callbacks.query_expanded_rect =
+            m11_dm2_item_stat_bar_expanded_rect;
+        bar_callbacks.scale_rect = m11_dm2_item_stat_bar_scale_rect;
+        bar_callbacks.get_v1d2748 = m11_dm2_item_stat_bar_border;
+        bar_callbacks.palette_to_ui8 = m11_dm2_item_stat_bar_palette;
+        bar_callbacks.fill_backbuff_rect = m11_dm2_item_stat_bar_fill;
+        bar_callbacks.draw_strong_text = m11_dm2_item_stat_bar_strong_text;
+        bar_callbacks.get_backbuffer_ptr =
+            m11_dm2_item_stat_bar_backbuffer;
+        bar_callbacks.get_bmp_width =
+            m11_dm2_item_stat_bar_backbuffer_width;
+        bar_callbacks.get_font_height = m11_dm2_item_stat_bar_font_height;
+        for (uint8_t i = 0u; i < source.stat_bar_count && i < 2u; ++i) {
+            const DM2_V1_RuntimeItemSurveyBar *bar = &source.stat_bars[i];
+            if (bar->rect_id > INT16_MAX || bar->max_value <= 0 ||
+                bar->value <= 0) continue;
+            dm2_v1_draw_item_stats_bar(
+                bar->rect_id, bar->value, bar->max_value,
+                bar->rune, bar->color, &bar_callbacks, &bar_context);
+        }
+    }
     return 1;
 }
 

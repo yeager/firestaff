@@ -1615,3 +1615,21 @@ mutates only their in-memory SKSAVE candidates. The zero-count case checks
 that the poison label remains at the panel underlay; the active case checks
 the GDAT label pixels and transparency plus the scaled RAW4 bar pixels. The
 test also fails if rect `0x1f3` is absent. Original save bytes are not written.
+
+## DM2 DOS item survey stat bars and charge word (2026-12-18)
+
+The DOS item survey now resolves charge bars for chargeable DB5/6/10 items and
+strength/power bars for DB5/6/8 from source record fields. The M11 renderer
+uses the original stat-bar draw helper with source RAW4 scaling and font/palette
+callbacks. Its real-media regression requires bars on the selected held item
+and compares filled, remainder and background pixels against the scaled source
+rectangles while masking glyph overlays. The DOS-English test passes.
+
+The same audit corrected item W2 handling to byte offset 2 for four-byte DB
+records. Hand action admission, charge consumption/query, inventory animation,
+and keyhole retrieval now use this word while preserving following link fields.
+Optional DBSPEC/CMDSTR fields default to zero as in DOS, and a failed action
+postcondition leaves charge and repeat state unchanged. French DOS and other
+platforms, plus full class-by-class bar coverage, remain open. Source references:
+SKProject `SKWINDOS/dm2byf.cpp:716-812`, `dm2byb.cpp:883-898`, and
+`c_rect.cpp:640-682`.
