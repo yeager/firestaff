@@ -4,14 +4,14 @@ static void nz(TheronV1ColdCpu *c,uint8_t v)
 {
     c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v ? 0u : 2u));
 }
-/* TRB changes Z according to the original operand and clears A's bits. */
+/* TRB sets Z from the cleared result and N/V from the original operand. */
 static bool trb(TheronV1NativePowerOn *o,TheronV1ColdCpu *c,uint16_t address)
 {
     uint8_t v;
     if (!theron_v1_scene_cold_bus_read(&o->bus,address,&v) ||
         !theron_v1_scene_cold_bus_write(&o->bus,address,(uint8_t)(v&~c->a)))
         return false;
-    c->p=(uint8_t)((c->p&~0xc2u)|(v&0xc0u)|((v&c->a) ? 0u : 2u));
+    c->p=(uint8_t)((c->p&~0xc2u)|(v&0xc0u)|((v&~c->a) ? 0u : 2u));
     return true;
 }
 
@@ -127,7 +127,7 @@ static TheronV1PowerTimerResult irq2_step(
             if (!theron_v1_scene_cold_bus_read(&o->bus,0x1802,&v) ||
                 !theron_v1_scene_cold_bus_write(&o->bus,0x1802,(uint8_t)(v|c.a)))
                 return THERON_POWER_TIMER_INVALID;
-            c.p=(uint8_t)((c.p&~2u)|((v&c.a) ? 0u : 2u));
+            c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v|c.a) ? 0u : 2u));
             c.pc+=3; cycles=7; break;
         case 0xe7f5: case 0xe811:
             if (!trb(o,&c,0x1802)) return THERON_POWER_TIMER_INVALID;
@@ -240,7 +240,7 @@ static bool live_trb(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t a
     uint8_t v;
     if (!theron_v1_scene_cold_bus_read(b,a,&v) ||
         !theron_v1_scene_cold_bus_write(b,a,(uint8_t)(v&~c->a))) return false;
-    c->p=(uint8_t)((c->p&~0xc2u)|(v&0xc0u)|((v&c->a) ? 0u : 2u));
+    c->p=(uint8_t)((c->p&~0xc2u)|(v&0xc0u)|((v&~c->a) ? 0u : 2u));
     return true;
 }
 static bool live_clock_ready(TheronV1HostAudioClockBridge *a,uint64_t ticks,uint64_t budget)
@@ -272,6 +272,14 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
     static const uint8_t data[]={0x6f,0xf2,0x0f,0xa9,0x40,0x1c,0x02,0x18,
         0xa9,0x40,0x14,0xf2,0x58,0xa9,0x02,0x8d,0x0b,0x18};
     static const uint8_t transfer[]={0xa9,0x20,0x1c,0x02,0x18,0xa9,0x20,0x14,0xf2,0x58,0xad,0xa4,0x22,0xf0,0x03,0x9c,0x0b,0x18,0xad,0x01,0x18,0x8d,0x7b,0x22,0xf0,0x06,0x9c,0xa4,0x22,0x20,0xce,0xf6};
+    static const uint8_t handshake[]={
+        0xa9,0x80,0x0c,0x02,0x18,0x93,0x40,0x00,0x18,0xd0,0xfa,0xa9,
+        0x80,0x1c,0x02,0x18,0xad,0x00,0x18,0x29,0xf8,0xc9,0xf8,0xd0,
+        0xf7,0xad,0x01,0x18,0xa9,0x80,0x0c,0x02,0x18,0x93,0x40,0x00,
+        0x18,0xd0,0xfa,0xa9,0x80,0x1c,0x02,0x18,0x93,0x80,0x00,0x18,
+        0xd0,0xfa,0xad,0xa4,0x22,0xf0,0x0e,0x9c,0xa4,0x22,0x20,0x8c,
+        0xf6,0x9c,0x9d,0x22,0xa9,0x04,0x0c,0x02,0x18,
+    };
     static const uint8_t clear[]={
         0x9c,0x9d,0x22,0x9c,0x9e,0x22,0x9c,0x9f,0x22,0x9c,0xa0,0x22,
         0x60,
@@ -286,6 +294,7 @@ static bool live_irq2_source(const TheronV1SceneColdMappedBus *b)
         !memcmp(rom+0x7b3,data,sizeof data) &&
         !memcmp(rom+0x7c8,transfer,sizeof transfer) &&
         !memcmp(rom+0x16ce,clear,sizeof clear) &&
+        !memcmp(rom+0x7e8,handshake,sizeof handshake) &&
         !memcmp(rom+0x82d,end,sizeof end) &&
         !memcmp(rom+0x842,sub,sizeof sub) && rom[0x866]==0x60;
 }
@@ -402,7 +411,46 @@ int theron_v1_native_irq2_step_live(TheronV1SceneColdMappedBus *b,
         if (!live_pull(b,&c,&lo) || !live_pull(b,&c,&hi) || lo!=0xe7 || hi!=0xe7)
             return -1;
         c.pc=0xe7e8; n=7; break;
-    case 0xe7e8: return 2; /* live CD phase handshake remains caller-owned */
+    /* CD phase handshake. Each poll reads the live port and advances the
+     * clock. No phase is synthesized when the drive is still busy. */
+    case 0xe7e8: case 0xe7f3: case 0xe804: case 0xe80f:
+        c.a=0x80; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe7ea: case 0xe806:
+        if (!R(0x1802,&v) || !W(0x1802,(uint8_t)(v|c.a))) return -1;
+        c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v|c.a) ? 0u : 2u));
+        c.pc+=3; n=7; break;
+    case 0xe7ed: case 0xe809: case 0xe814: {
+        unsigned mask=c.pc==0xe814 ? 0x80u : 0x40u;
+        if (!R(0x1800,&v)) return -1;
+        c.p=(uint8_t)((c.p&~0xc2u)|(v&0xc0u)|((v&mask) ? 0u : 2u));
+        c.pc+=4; n=8; break;
+    }
+    case 0xe7f1: case 0xe80d: case 0xe818:
+        if (!(c.p&2u)) { c.pc=c.pc==0xe7f1 ? 0xe7ed : c.pc==0xe80d ? 0xe809 : 0xe814; n=4; }
+        else { c.pc+=2; n=2; } break;
+    case 0xe7f5: case 0xe811:
+        if (!live_trb(b,&c,0x1802)) return -1;
+        c.pc+=3; n=7; break;
+    case 0xe7f8: case 0xe801: case 0xe81a:
+        if (!R(c.pc==0xe7f8 ? 0x1800 : c.pc==0xe801 ? 0x1801 : 0x22a4,&c.a))
+            return -1;
+        live_nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xe7fb: c.a&=0xf8; live_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xe7fd:
+        v=c.a; c.p=(uint8_t)((c.p&~0x83u)|(v>=0xf8u ? 1u : 0u)|
+            (v==0xf8u ? 2u : 0u)|((v-0xf8u)&0x80u));
+        c.pc+=2; n=2; break;
+    case 0xe7ff:
+        if (!(c.p&2u)) { c.pc=0xe7f8; n=4; } else { c.pc+=2; n=2; } break;
+    case 0xe81d:
+        c.pc=(c.p&2u) ? 0xe82d : 0xe81f; n=(c.p&2u) ? 4 : 2; break;
+    case 0xe81f:
+        if (!W(0x22a4,0)) return -1;
+        c.pc+=3; n=5; break;
+    case 0xe822:
+        if (!live_push(b,&c,0xe8) || !live_push(b,&c,0x24)) return -1;
+        c.pc=0xf68c; n=7; break;
+    case 0xf68c: return 2; /* separate System Card transfer service */
     case 0xe7b6: c.a=0x40; live_nz(&c,c.a); c.pc+=2; n=2; break;
     case 0xe7b8: if (!live_trb(b,&c,0x1802)) return -1;
         c.pc+=3; n=7; break;

@@ -15474,3 +15474,9 @@ commands as well as other commands.
 
 Native gamepad movement sampling also includes right-stick Y when mapped
 to movement or turning. The default look role remains unchanged.
+
+The IRQ2 transfer-done handshake now executes its timed CD port polling
+through the $F68C service call. The service call remains a boundary.
+Live and reset IRQ2 bit operations now derive Z from the resulting value
+and N/V from the original operand. Focused tests cover these flags and
+repeated handshake polls.
