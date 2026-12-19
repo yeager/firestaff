@@ -8595,6 +8595,57 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
     free(frame);
 }
 
+/* Verify F0342 material on the held water fixture independently of its
+ * text. DATA.C G0032/G0033/G0034 and PANEL.C F0342/F0339 own these boxes. */
+static void expect_atari_water_description_material(M11_GameViewState *view,
+    const CSB_V1_BootProfile *profile, uint16_t water, const unsigned char *frame)
+{
+    CSB_V1_CSBWinLayout0232 layout;
+    CSB_V1_CSBWinInventoryIconMaterial0232 material;
+    const M11_AssetSlot *panel = M11_AssetLoader_Load(&view->assetLoader, 20u);
+    const M11_AssetSlot *circle = M11_AssetLoader_Load(&view->assetLoader, 29u);
+    const M11_AssetSlot *atlas = NULL;
+    int icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, water);
+    unsigned int checked = 0, wrong = 0;
+    if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73 ||
+        !circle || !circle->pixels || circle->width != 32 || circle->height != 27 ||
+        icon < 0 || !csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path, &layout) ||
+        !csb_v1_csbwin_layout_0232_build_inventory_icon_material(&layout, 0u,
+            (uint16_t)icon, &material) || !material.valid ||
+        !(atlas = M11_AssetLoader_Load(&view->assetLoader, material.graphic_index)) ||
+        !atlas->pixels || material.source_x + 16 > atlas->width ||
+        material.source_y + 16 > atlas->height) {
+        expect_true(0, "Atari water F0342 resolves native panel, circle and icon");
+        return;
+    }
+    for (int y = 0; y < 73; ++y) for (int x = 0; x < 144; ++x) {
+        int px = x + 80, py = y + 85;
+        unsigned char c = panel->pixels[y * 144 + x];
+        if (c == 8u || (px >= 83 && px <= 98 && py >= 90 && py <= 98) ||
+            (px >= 105 && px <= 136 && py >= 86 && py <= 112) ||
+            (py >= 97 && py <= 102 && px >= 134) ||
+            (px >= 108 && ((py >= 116 && py <= 121) ||
+                           (py >= 123 && py <= 128)))) continue;
+        ++checked;
+        wrong += frame[py * 320 + px] != c;
+    }
+    for (int y = 0; y < 27; ++y) for (int x = 0; x < 32; ++x) {
+        int px = x + 105, py = y + 86;
+        unsigned char c = circle->pixels[y * 32 + x];
+        if (c == 12u || (px >= 111 && px < 127 && py >= 92 && py < 108) ||
+            (px >= 134 && py >= 97 && py <= 102)) continue;
+        ++checked;
+        wrong += frame[py * 320 + px] != c;
+    }
+    for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) {
+        ++checked;
+        wrong += frame[(92 + y) * 320 + 111 + x] !=
+            atlas->pixels[(material.source_y + y) * atlas->width + material.source_x + x];
+    }
+    expect_true(checked > 100 && !wrong,
+        "Atari water F0342 composes native panel, circle and opaque icon");
+}
+
 /* PANEL.C F0342/F0339: source arrow/eye is transparent C08 at
  * G0033, independently of the C202/C203 eye button. */
 static void expect_atari_native_formation(M11_GameViewState *view)
@@ -9040,6 +9091,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 if (icon < 8 || icon > 9) { ++bad; continue; }
                 memset(frame, 0, 320u * 200u);
                 M11_GameView_Draw(view, frame, 320, 200);
+                if (charge == 0) expect_atari_water_description_material(view, profile, water, frame);
                 for (int i = 0; labels[charge][i]; ++i)
                     for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                         for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
