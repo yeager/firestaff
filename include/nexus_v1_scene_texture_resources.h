@@ -20,6 +20,11 @@ Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create(
 Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_pool(
     const uint8_t *vram, size_t size, const uint8_t *pool_header,
     size_t pool_header_size);
+/* Reset a private VRAM copy using validated pool slots from the same
+ * verified scene. This starts a new allocation history. */
+Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_work_ram(
+    const uint8_t *vram, size_t size, const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
 void nexus_v1_scene_texture_resources_destroy(Nexus_V1_SceneTextureResources *resources);
 /* Return the current VDP1 free-list head in Saturn bus address units. */
 /* Restore a captured, already loaded bank. Every descriptor and uploaded

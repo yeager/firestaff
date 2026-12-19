@@ -599,6 +599,11 @@ on caller-owned VRAM. It does not establish when the retail game performed
 the reset or reconstruct intervening allocations. The real-data regression
 checks the layout, rejection without mutation, and allocation and release
 after reset.
+`nexus_v1_scene_texture_resources_create_from_work_ram` checks the palette
+pointer as well and creates a private reset pool with the derived palette
+base. The retail regression loads the level's textures through this pool.
+This path begins a new allocation history and cannot restore the captured
+descriptor addresses without further evidence.
 
 With `FIRESTAFF_NEXUS_NEW_GAME_CAPTURE_DIR` pointing to the same dumps,
 `nexus_title_scene_project_real` also compares the native party-derived camera

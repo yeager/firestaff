@@ -2561,6 +2561,11 @@ int main(int argc, char **argv)
                                                                             layout.free_head != 0x25c19f20u) return 261;
                                                                         saved_layout = layout;
                                                                         work_ram[0x95240] ^= 1u;
+                                                                        work_ram[0x95218] ^= 1u;
+                                                                        if (nexus_v1_scene_pool_layout_from_work_ram(
+                                                                                work_ram, (size_t)bytes, 1, &layout) ||
+                                                                            memcmp(&layout, &saved_layout, sizeof(layout))) return 266;
+                                                                        work_ram[0x95218] ^= 1u;
                                                                         if (nexus_v1_scene_pool_layout_from_work_ram(
                                                                                 work_ram, (size_t)bytes, 1, &layout) ||
                                                                             memcmp(&layout, &saved_layout, sizeof(layout))) return 262;
@@ -2630,6 +2635,28 @@ int main(int argc, char **argv)
                                                                                 &head, offset, 1) ||
                                                                             head != 0x25c19f20u) return 265;
                                                                         free(reset);
+                                                                    }
+                                                                    {
+                                                                        Nexus_V1_SceneTextureResources *resources =
+                                                                            nexus_v1_scene_texture_resources_create_from_work_ram(
+                                                                                captured_vram, (size_t)vram_bytes, work_ram, (size_t)bytes, 1);
+                                                                        Nexus_V1_SceneBankCandidateState candidates = {0};
+                                                                        Nexus_V1_SceneVdp1Bank bank;
+                                                                        Nexus_V1_SceneVdp1RasterState raster = {0};
+                                                                        const Nexus_V1_GridTextureFlags *flags;
+                                                                        const Nexus_V1_LoaderBases *bases;
+                                                                        if (!resources ||
+                                                                            !nexus_v1_scene_texture_resources_load(resources,
+                                                                                level_data, (size_t)level_size, 1,
+                                                                                seed.level_header, seed.level_header_size) ||
+                                                                            !nexus_v1_scene_texture_resources_bind(resources, &candidates,
+                                                                                &bank, &raster, &flags, &bases) ||
+                                                                            bank.palette_vram_base != state.palette_base ||
+                                                                            bases->descriptor_count != state.descriptor_count) return 267;
+                                                                        nexus_v1_scene_texture_resources_destroy(resources);
+                                                                        if (nexus_v1_scene_texture_resources_create_from_work_ram(
+                                                                                captured_vram, (size_t)vram_bytes, work_ram, (size_t)bytes, 0))
+                                                                            return 268;
                                                                     }
                                                                     captured_head = longword(work_ram + 0x95248);
                                                                     seed.vram = captured_vram;

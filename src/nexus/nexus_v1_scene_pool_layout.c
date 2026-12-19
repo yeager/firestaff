@@ -81,6 +81,8 @@ int nexus_v1_scene_pool_layout_from_work_ram(const uint8_t *ram, size_t size,
     pool = ram + 0x9520cu;
     if (!pool_layout_dimensions(pool_word(pool), pool_word(pool + 4),
             pool_word(pool + 8), base, &layout)) return 0;
+    if (pool_long(pool + 12) !=
+        layout.pointers[3] + (uint32_t)layout.words[3] * 32u) return 0;
     for (i = 0; i < 7; ++i)
         if (pool_word(pool + word_offsets[i]) != layout.words[i]) return 0;
     for (i = 0; i < 4; ++i)
