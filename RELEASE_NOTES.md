@@ -9242,3 +9242,4 @@ does not switch to a neighboring copy.
 - CSB: preserve the F31 inventory eye before interaction and correct swoosh palette timing.
 - CSB: clear the native viewport black band at its source position.
 - CSB: use the FM Towns Japanese glyph for F31J inscriptions and names.
+- CSB: route the FM Towns Entrance Resume button to the native save loader.

@@ -5077,3 +5077,11 @@ embedded G2216 exception belongs to P31J GAME and P20JB. Both CSB font
 paths now request the Towns glyph. The focused raster test passed on trv2;
 the integrated original-media handoff test compiled and linked but skipped
 without media. Physical EGB glyph comparison remains open.
+
+## CSB F31 Entrance Resume (2026-12-19)
+
+The F31 C409 button now routes M566 to the existing native F0435 user-save
+loader. The Entrance remains active if loading fails. The focused synthetic
+layout test passed on trv2, and local original CDATA/CJDATA geometry was
+checked for both languages. M11 compiled and linked previously; a complete
+interactive click-to-save handoff with original media remains unverified.

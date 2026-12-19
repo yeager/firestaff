@@ -56651,7 +56651,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             /* F31 C004 uses the native C696 C407/C434 boxes, whose
              * coordinates differ between English and Japanese. COMMAND.C
              * G0445 owns the primary-button command mapping. Resume and
-             * Credits remain separate until their native flows are bound. */
+             * Credits use their separate native handoffs. */
             if (!state->csbState.startup_entrance_opening_active &&
                 !state->csbState.startup_entrance_credits_active &&
                 (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
@@ -56661,6 +56661,20 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 if (command == 200)
                     return m11_csb_handle_fmtowns_game_entrance_input(
                         state, M12_MENU_INPUT_ACCEPT);
+                if (command == 202) {
+                    char path[FSP_PATH_MAX];
+                    /* COMMAND.C F0380 M566 enters LOAD_SAVED_GAME. F0435
+                     * owns the native CSBGAME.DAT transaction. */
+                    if (!m11_csb_fmtowns_native_save_path(path, sizeof(path)) ||
+                        !m11_csb_fmtowns_load_user_save_path(state, path))
+                        return M11_GAME_INPUT_IGNORED;
+                    state->csbState.startup_title_active = 0;
+                    state->csbState.startup_entrance_active = 0;
+                    state->csbState.startup_entrance_dismissed = 1;
+                    state->csbState.startup_entrance_credits_active = 0;
+                    state->csbState.startup_entrance_opening_active = 0;
+                    return M11_GAME_INPUT_REDRAW;
+                }
                 if (command == 216)
                     return m11_csb_quit_fmtowns_game_entrance(state);
                 if (command == 203 &&

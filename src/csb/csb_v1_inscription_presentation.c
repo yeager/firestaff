@@ -473,7 +473,7 @@ int csb_v1_fmtowns_entrance_primary_command_at_point(
     const uint8_t *layout, size_t size, int x, int y)
 {
     static const struct { uint16_t point, box; int command; } zones[] = {
-        {407, 406, 200}, {434, 433, 216}, {411, 410, 203}
+        {407, 406, 200}, {409, 408, 202}, {434, 433, 216}, {411, 410, 203}
     };
     CSB_V1_LayoutRecordView root, screen, box, point;
     size_t i;
@@ -485,7 +485,7 @@ int csb_v1_fmtowns_entrance_primary_command_at_point(
         x < 0 || y < 0 || x >= root.data1 || y >= root.data2)
         return 0;
     /* ReDMCSB COMMAND.C:346-350 (G0445) maps C407 to C200 and
-     * C434 to C216 and C411 to M567. COORD.C:2115-2180,2451-2485
+     * C409 to M566, C434 to C216 and C411 to M567. COORD.C:2115-2180,2451-2485
      * (F0635/F0637)
      * clips each point-anchored box to its parent.
      * F31E and F31J have different vertical positions and heights. */
