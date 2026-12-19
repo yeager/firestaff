@@ -57288,6 +57288,16 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (command >= 20 && command <= 27 &&
             zoneId >= 211 && zoneId <= 218) {
+            /* CLIKCHAM.C F0367 selects the inventory owner as leader
+             * before consulting G0455's hand boxes. G0423 and G0411
+             * are independent after F0355 opens another inventory. */
+            if (m11_source_is_csb(state) &&
+                state->dm1InventoryChampionOrdinal == (command - 20) / 2 + 1) {
+                if (state->candidateMirrorPanelActive)
+                    return M11_GAME_INPUT_IGNORED;
+                return m11_set_active_champion(state, (command - 20) / 2)
+                    ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            }
             int slotBoxIndex = command - 20;
             if (!m11_process_v1_status_hand_slot_box_click(state,
                                                            slotBoxIndex)) {

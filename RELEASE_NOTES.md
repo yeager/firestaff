@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Select the CSB inventory owner when clicking their status hand.
+
 - Restore CSB Atari inventory food/water and action-hand container opening.
 
 - Correct CSB scroll centering across Atari, Amiga and FM Towns.

@@ -1,3 +1,9 @@
+## CSB inventory-owner leader selection (2026-12-19)
+
+F0367 selects the open inventory owner before resolving hand boxes. The
+real pointer-dispatch fixture passed on trv2 after failing on the previous
+path. It uses a synthetic two-champion party.
+
 ## CSB Atari inventory panel selection (2026-12-19)
 
 F0355/F0347 now selects the food/water page and opens an action-hand
