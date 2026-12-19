@@ -19724,14 +19724,17 @@ static TheronV1LoadedEntryResult loaded_startup_target_return(
     uint8_t v,lo,hi;
     bool nested=b->mpr[6]==0x6cu;
     uint8_t saved;
-    bool d55f=nested && cpu->sp==0xf3u &&
-        dir_frame(b,0xf3u,0,jp?0x4621u:0x4627u) &&
-        theron_v1_scene_cold_bus_read(b,0x21f6u,&saved) && saved==0x6au &&
-        dir_frame(b,0xf3u,3,jp?0xcbefu:0xcc04u) &&
-        dir_frame(b,0xf3u,5,jp?0x4577u:0x457du) &&
-        dir_frame(b,0xf3u,7,jp?0x4621u:0x4627u) &&
-        theron_v1_scene_cold_bus_read(b,0x21fdu,&saved) && saved==0x69u &&
-        dir_frame(b,0xf3u,10,jp?0x4204u:0x4207u) && dir_frame(b,0xf3u,12,0x403fu);
+    /* The second scene call leaves its reverse frame two bytes lower.
+     * Validate the same complete frame used by the $D55F owner. */
+    uint8_t sp=cpu->sp;
+    bool d55f=nested && (sp==0xf3u || sp==0xf1u) &&
+        dir_frame(b,sp,0,jp?0x4621u:0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+3u)),&saved) && saved==0x6au &&
+        dir_frame(b,sp,3,jp?(sp==0xf1u?0xcbf1u:0xcbefu):0xcc04u) &&
+        dir_frame(b,sp,5,jp?0x4577u:0x457du) &&
+        dir_frame(b,sp,7,jp?0x4621u:0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+10u)),&saved) && saved==0x69u &&
+        dir_frame(b,sp,10,jp?0x4204u:0x4207u) && dir_frame(b,sp,12,0x403fu);
     bool cf02=b->mpr[6]==0x6du && cpu->sp==0xf1u &&
         loaded_startup_cf02_frame(b,jp);
     bool slot=b->mpr[6]==0x6bu && cpu->sp==0xf1u && theron_v1_startup_slot_frame(b,jp);

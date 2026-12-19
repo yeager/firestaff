@@ -220,12 +220,12 @@ static void run(const char *path, bool jp)
             }
         }
         }
-        /* Both nested descriptors return through the reverse TDD with
+        /* Nested descriptors and the second scene call return through the reverse TDD with
          * bank $6C still mapped. The saved $6A is restored by $4622/$4628. */
-        for (unsigned kind=0;kind<2;kind++) {
+        for (unsigned kind=0;kind<3;kind++) {
             bus.mpr[6]=0x6c;
             const uint8_t frame[]={jp?0x21:0x27,0x46,0x6a,
-                kind?(jp?0xc3:0xd6):(jp?0xb9:0xcc),0xcb,
+                kind==2?(jp?0xf1:0x04):kind?(jp?0xc3:0xd6):(jp?0xb9:0xcc),kind==2?(jp?0xcb:0xcc):0xcb,
                 jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
                 jp?0x04:0x07,0x42,0x3f,0x40};
             memcpy(ram+0x1f2,frame,sizeof frame);
@@ -258,7 +258,7 @@ static void run(const char *path, bool jp)
                     &far_source,0x6a,&irq,bus.mpr,&io);
                 assert(r==(i==4?THERON_START_FRET_CALLER:THERON_START_FRET_STEP));
             }
-            assert(irq.core.pc==(kind?(jp?0xcbc4u:0xcbd7u):(jp?0xcbbau:0xcbcdu)) && irq.core.sp==0xf6 &&
+            assert(irq.core.pc==(kind==2?(jp?0xcbf2u:0xcc05u):kind?(jp?0xcbc4u:0xcbd7u):(jp?0xcbbau:0xcbcdu)) && irq.core.sp==0xf6 &&
                 bus.mpr[6]==0x6a);
         }
         /* The BEQ after the item helper can enter the second far call.
