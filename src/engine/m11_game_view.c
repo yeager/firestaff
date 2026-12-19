@@ -93677,13 +93677,17 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                         profile->runtime.csbwin_character_tail_invisible != 0u);
                 }
             } else {
-            /* V1 champion name/title status text. Source F0292 does not
-             * draw the 19x14 champion icon inside the compact status box.
-             * It clears C159+n (43x7) to C01 then writes Name[8] at the
-             * fixed C163+n TEXT2 origin, clipped to seven 6px cells. */
+            /* F0292 clears C159 for living champions. On F31 the dead
+             * branch instead writes the name directly over the opaque C008
+             * graphic, preserving its pixels outside the text cells. */
             if (!useV2PartyHud) {
                 unsigned char nameColor;
-                if (m11_source_is_csb(state) && champ->hp.current > 0) {
+                if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                    m11_csb_is_fmtowns_profile(
+                        (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+                    isDead) {
+                    nameColor = 13u; /* F0292 dead name, C13 */
+                } else if (m11_source_is_csb(state) && champ->hp.current > 0) {
                     /* CSB F0292 uses C09 for the leader and C13 for other
                      * living champions. DM1 uses a different palette pair. */
                     nameColor = (unsigned char)CSB_ChampionPanel_NameColor(
@@ -93700,10 +93704,13 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                                                                &nameRect)) {
                         continue;
                     }
-                    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                                  nameRect.x, nameRect.y, nameRect.w, nameRect.h,
-                                  (unsigned char)
-                                      dm1_v1_champion_status_name_clear_color_pc34());
+                    if (!(isDead && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                          m11_csb_is_fmtowns_profile(
+                              (const CSB_V1_BootProfile *)state->csbBootProfile)))
+                        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                                      nameRect.x, nameRect.y, nameRect.w, nameRect.h,
+                                      (unsigned char)
+                                          dm1_v1_champion_status_name_clear_color_pc34());
                 }
                 {
                     DM1_V1_ChampionStatusRectPc34 nameTextRect;

@@ -3,6 +3,8 @@
 - Match source DB8 and DB9 item-class bitfields; original DOS DB8 records with the high flag now retain their source class.
 - Activate DM2 DOS wall creature generators through the live creature and timer state; correct tick-generator W4 bit extraction so the original relay chain can spawn its creature.
 - Activate DM2 DOS wall creature generators through the live creature and timer state.
+- Preserve the native F31 dead-champion status artwork outside the name text.
+
 - Preserve the CSB Amiga message raster after direct text and match source expiry comparisons.
 
 - Restore the CSB Atari native message raster and VBlank scrolling.

@@ -11504,6 +11504,114 @@ static void expect_csb_dead_caster_clears_symbols(void)
     free(view);
 }
 
+/* CHAMDRAW.C F0292 draws opaque C008 for a dead champion, then
+ * F0650 prints only the name in C163. Unlike the living C159 clear,
+ * pixels beyond the name must retain the original C008 artwork. */
+static void run_real_fmtowns_dead_status_if_available(void)
+{
+    const char *root = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
+    if (!root || !root[0]) {
+        expect_skip("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR not set for C008");
+        return;
+    }
+    for (int japanese = 0; japanese < 2; ++japanese) {
+        M11_GameViewState *view = calloc(1, sizeof(*view));
+        M11_GameLaunchSpec spec;
+        CSB_V1_BootProfile *profile;
+        const M11_AssetSlot *dead;
+        unsigned char *frame = malloc(320u * 200u);
+        CSB_V1_Champion saved;
+        unsigned int tick;
+        int ok = 1, saved_count;
+        if (!view || !frame) {
+            expect_true(0, "F31 C008 fixture allocated");
+            free(frame); free(view); continue;
+        }
+        memset(&spec, 0, sizeof(spec));
+        spec.gameId = "csb";
+        spec.sourceId = "csb";
+        spec.title = "CHAOS STRIKES BACK";
+        spec.dataDir = root;
+        spec.verifiedAssetMd5 = japanese
+            ? "761d6fc588b31aeaaa9caf3725e111b9"
+            : "405b757038eea3c263e60f240854d6de";
+        spec.csbFmtownsJapanese = japanese;
+        spec.rendererBackend = M12_RENDERER_BACKEND_SOFTWARE;
+        spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+        spec.presentationWidth = 320;
+        spec.presentationHeight = 200;
+        M11_GameView_Init(view);
+        if (!M11_GameView_Start(view, &spec)) {
+            expect_true(0, "F31 C008 starts verified original media");
+            M11_GameView_Shutdown(view);
+            free(frame); free(view); continue;
+        }
+        M11_GameView_SetBootProbeMode(view, 1);
+        for (tick = 0; tick < 12000u &&
+             (!view->csbFmtownsSwitchBound || view->csbFmtownsSwitchVblanksRemaining); ++tick)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        M11_GameView_SetBootProbeMode(view, 0);
+        if (!view->csbFmtownsSwitchBound || view->csbFmtownsSwitchVblanksRemaining ||
+            M11_GameView_HandlePointerButton(view, 52, 110, DM1_V1_MOUSE_MASK_LEFT_PC34)
+                != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandlePointerButton(view, 250, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
+                != M11_GAME_INPUT_REDRAW) {
+            expect_true(0, "F31 C008 reaches the native Game entrance");
+            M11_GameView_Shutdown(view);
+            free(frame); free(view); continue;
+        }
+        for (tick = 0; tick < 240u && view->csbState.startup_entrance_active; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+        if (view->csbState.startup_entrance_active || !view->csbState.level_loaded ||
+            !profile || !profile->runtime.party_state_valid ||
+            profile->runtime.party_state.ChampionCount < 1) {
+            expect_true(0, "F31 C008 has a native live champion");
+            M11_GameView_Shutdown(view);
+            free(frame); free(view); continue;
+        }
+        dead = M11_AssetLoader_Load(&view->assetLoader, 8u);
+        if (!dead || !dead->pixels || dead->width != 67u || dead->height != 29u) {
+            expect_true(0, "F31 C008 original dead status bitmap is loaded");
+            M11_GameView_Shutdown(view);
+            free(frame); free(view); continue;
+        }
+        saved = profile->runtime.party_state.Champions[0];
+        saved_count = profile->runtime.party_state.ChampionCount;
+        /* Controlled death and short name, not a naturally played state.
+         * C008 columns 41 and 42 are C12 in both original F31 editions.
+         * The two-character C163 name occupies only x=1..12. */
+        memset(profile->runtime.party_state.Champions[0].Name, 0,
+               sizeof(profile->runtime.party_state.Champions[0].Name));
+        memcpy(profile->runtime.party_state.Champions[0].Name, "JO", 2);
+        profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+        memset(frame, 0xee, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int y = 0; y < 7; ++y)
+            for (int x = 13; x < 43; ++x)
+                if ((frame[y * 320 + x] & 15u) != 1u) ok = 0;
+        expect_true(ok, "F31 living C159 clears the name area beyond the short name");
+        ok = 1;
+        profile->runtime.party_state.Champions[0].CurrentHealth = 0;
+        memset(frame, 0xee, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int y = 0; y < 7; ++y) {
+            for (int x = 13; x < 43; ++x)
+                if ((frame[y * 320 + x] & 15u) !=
+                    (dead->pixels[y * 67 + x] & 15u)) ok = 0;
+            for (int x = 41; x <= 42; ++x)
+                if ((dead->pixels[y * 67 + x] & 15u) != 12u) ok = 0;
+        }
+        expect_true(ok, japanese
+            ? "F31J dead C008 preserves the pixels beyond the short C163 name"
+            : "F31E dead C008 preserves the pixels beyond the short C163 name");
+        profile->runtime.party_state.Champions[0] = saved;
+        profile->runtime.party_state.ChampionCount = saved_count;
+        M11_GameView_Shutdown(view);
+        free(frame); free(view);
+    }
+}
+
 /* Exercise the public M11 F0389 selection and G0713 readback without media.
  * F0383 always admits the first action, then filters the optional rows. */
 static void test_fmtowns_action_snapshot_without_media(void) {
@@ -11596,6 +11704,7 @@ int main(void) {
     test_csb_inventory_source_guards_without_media();
     expect_csb_dead_caster_clears_symbols();
     test_fmtowns_native_acting_owner_without_media();
+    run_real_fmtowns_dead_status_if_available();
     const char *atari_only = getenv("FIRESTAFF_CSB_ATARI_ST_ONLY");
     const char *amiga31_only = getenv("FIRESTAFF_CSB_AMIGA31_ONLY");
     const char *amiga_only = getenv("FIRESTAFF_CSB_AMIGA_ONLY");

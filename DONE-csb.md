@@ -4613,3 +4613,7 @@ Corrected Atari handoff test coordinates to the native viewport origin.
 ## CSB Amiga message follow-up, 2026-12-19
 
 Corrected direct text handling so it leaves the staged row untouched. Matched the source unsigned expiration comparison at the clock boundary.
+
+## CSB F31 dead status artwork, 2026-12-19
+
+Preserved C008 pixels outside the dead champion name. Original F31E/J media tests cover the short-name case and living status clear.
