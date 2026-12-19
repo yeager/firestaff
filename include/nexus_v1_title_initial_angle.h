@@ -17,4 +17,21 @@ int nexus_v1_title_initial_angle(const uint8_t *dm, size_t size,
 int nexus_v1_title_initial_mode(const uint8_t *dm, size_t size,
     uint32_t state, uint32_t *output);
 
+typedef enum {
+    NEXUS_V1_TITLE_ENTRY_UNAVAILABLE = 0,
+    NEXUS_V1_TITLE_ENTRY_READY,
+    NEXUS_V1_TITLE_ENTRY_INVALID_HEADER_CALL,
+    NEXUS_V1_TITLE_ENTRY_STATE_TWO_CALL
+} Nexus_V1_TitleEntryResult;
+
+/* Bound the loader tail call at 0601F138. The first span starts at
+ * 00200000 when that routine begins. For state two, the second span
+ * starts at the pointer reloaded from 060792AC after the external call.
+ * The caller must establish that pointer and the call's completion.
+ * An invalid header enters an unmodeled external call. Only READY
+ * writes output. */
+Nexus_V1_TitleEntryResult nexus_v1_title_entry_state_from_loader(
+    const uint8_t *dm, size_t dm_size, const uint8_t *before, size_t before_size,
+    const uint8_t *after_call, size_t after_size, uint32_t *output);
+
 #endif

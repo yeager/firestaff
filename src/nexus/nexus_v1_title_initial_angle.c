@@ -5,6 +5,11 @@ static uint16_t angle_word(const uint8_t *p)
     return (uint16_t)(((unsigned)p[0] << 8) | p[1]);
 }
 
+static uint32_t angle_long(const uint8_t *p)
+{
+    return ((uint32_t)angle_word(p) << 16) | angle_word(p + 2);
+}
+
 static int angle_dm_verified(const uint8_t *dm, size_t size)
 {
     uint64_t hash = UINT64_C(1469598103934665603);
@@ -29,6 +34,36 @@ int nexus_v1_title_initial_mode(const uint8_t *dm, size_t size,
         angle_word(dm + 0x101a) != 0xe400) return 0;
     *output = state == 2 ? 3u : 0u;
     return 1;
+}
+
+Nexus_V1_TitleEntryResult nexus_v1_title_entry_state_from_loader(
+    const uint8_t *dm, size_t dm_size, const uint8_t *before, size_t before_size,
+    const uint8_t *after_call, size_t after_size, uint32_t *output)
+{
+    uint32_t state;
+    if (!output || !before || before_size < 12 || !angle_dm_verified(dm, dm_size) ||
+        angle_word(dm + 0xf14c) != 0x8b12 ||
+        angle_word(dm + 0xf158) != 0x8802 ||
+        angle_word(dm + 0xf164) != 0x430b ||
+        angle_word(dm + 0xf16a) != 0x5002 ||
+        angle_long(dm + 0xf2b0) != UINT32_C(0x00200000) ||
+        angle_long(dm + 0xf2b8) != UINT32_C(0x0020c004) ||
+        angle_long(dm + 0xf2c4) != UINT32_C(0x06041f6c))
+        return NEXUS_V1_TITLE_ENTRY_UNAVAILABLE;
+    /* 0601F148..0601F152 tests the two header bytes. The invalid
+     * path calls 0601F50E before returning zero. Its effects are unmodeled. */
+    if (before[4] != 'L' || before[5] != 'd')
+        return NEXUS_V1_TITLE_ENTRY_INVALID_HEADER_CALL;
+    state = angle_long(before + 8);
+    /* 0601F15C..0601F166 calls 06041F6C for state two, then
+     * 0601F168..0601F16A reloads the longword through the saved pointer. */
+    if (state == 2) {
+        if (!after_call || after_size < 12)
+            return NEXUS_V1_TITLE_ENTRY_STATE_TWO_CALL;
+        state = angle_long(after_call + 8);
+    }
+    *output = state;
+    return NEXUS_V1_TITLE_ENTRY_READY;
 }
 
 int nexus_v1_title_initial_angle(const uint8_t *dm, size_t size,

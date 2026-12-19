@@ -922,6 +922,15 @@ add_test(NAME nexus_v1_title_initial_angle_real COMMAND test_nexus_v1_title_init
 set_tests_properties(nexus_v1_title_initial_angle_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
+add_executable(test_nexus_v1_title_entry_state_real
+    tests/test_nexus_v1_title_entry_state_real.c
+    src/nexus/nexus_v1_title_initial_angle.c)
+target_include_directories(test_nexus_v1_title_entry_state_real PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_title_entry_state_real COMMAND test_nexus_v1_title_entry_state_real)
+set_tests_properties(nexus_v1_title_entry_state_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
+
 add_executable(test_nexus_v1_fixed_turn
     tests/test_nexus_v1_fixed_turn.c
     src/nexus/nexus_v1_fixed_turn.c)

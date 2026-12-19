@@ -3608,7 +3608,26 @@ supplies the state from the initial branch and establishes snapshot timing.
 Other modes and the live startup state producer remain unimplemented.
 The bounded writer trace identifies `0601160A` storing 1 at `0604BE2C`
 on frame 6826, before the state read on frame 6884. The value comes from
-`06017E30`; its producer remains unverified.
+`06017E30`. The bounded loader tail at `0601F138` checks the low RAM
+header and reads its longword at offset eight. The helper
+`nexus_v1_title_entry_state_from_loader` resolves this path from a supplied
+snapshot. A state of two requires the span addressed by the pointer
+reloaded from `060792AC` after the external call.
+An invalid header enters a separate unmodeled call. The preceding loader
+calls and the live snapshot timing remain unverified.
+
+The real-data test accepts `FIRESTAFF_NEXUS_TITLE_LOW_RAM` and
+`FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. The low RAM snapshot is pinned to the
+capture described in the [low RAM witness](../../parity-evidence/verification/nexus_title_lowram_init_ymir_20261219/README.md).
+Its final contents do not establish the historical title-read timing.
+`nexus_v1_title_host_initial_pose_from_loader` connects the bounded
+loader result to the admitted host pose. The caller still owns the
+snapshot timing. The real scene projection test exercises this binding
+when the low RAM path is supplied.
+`nexus_v1_title_host_bind_initial_from_loader` stages scene preparation and
+pose initialization together. It publishes the host and scene only after
+both succeed. The integration test checks the rejected header and the
+authenticated snapshot. The caller must establish the snapshot timing.
 
 The title loader retains the authenticated `TITLE.CG` member alongside the
 regional `TITLE.BIN`. Both cached and uncached load paths own and release

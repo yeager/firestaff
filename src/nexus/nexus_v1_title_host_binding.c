@@ -2,6 +2,7 @@
 #include "nexus_v1_dungeon.h"
 #include "nexus_v1_live_scene_pose.h"
 #include "nexus_v1_title_camera_seed.h"
+#include "nexus_v1_title_initial_angle.h"
 #include <limits.h>
 #include <string.h>
 
@@ -62,6 +63,42 @@ int nexus_v1_title_host_initial_pose(Nexus_V1_TitleHostBinding *host, uint32_t e
     host->height_offset = 0;
     host->vertical_step = 0;
     return 1;
+}
+
+int nexus_v1_title_host_bind_initial_from_loader(Nexus_TitleScreen *title,
+    Nexus_V1_TitleHostBinding *host, Nexus_V1_TitleSceneBinding *storage,
+    const uint8_t *ram, size_t ram_size, int verified,
+    const uint8_t *before, size_t before_size, const uint8_t *after_call,
+    size_t after_size)
+{
+    Nexus_TitleScreen staged_title;
+    Nexus_V1_TitleHostBinding staged_host;
+    Nexus_V1_TitleSceneBinding staged_scene;
+    if (!title || !host || !storage) return 0;
+    staged_title = *title;
+    staged_host = *host;
+    if (!nexus_v1_title_host_bind_from_work_ram(&staged_title, &staged_host,
+            &staged_scene, ram, ram_size, verified) ||
+        !nexus_v1_title_host_initial_pose_from_loader(&staged_host,
+            before, before_size, after_call, after_size)) return 0;
+    *storage = staged_scene;
+    staged_host.scene = nexus_v1_title_scene_binding_apply(storage);
+    staged_host.verified_scene = storage;
+    *host = staged_host;
+    title->scene_binding = host;
+    return 1;
+}
+
+int nexus_v1_title_host_initial_pose_from_loader(Nexus_V1_TitleHostBinding *host,
+    const uint8_t *before, size_t before_size, const uint8_t *after_call,
+    size_t after_size)
+{
+    uint32_t state;
+    if (!host ||
+        nexus_v1_title_entry_state_from_loader(host->dm, host->dm_size,
+            before, before_size, after_call, after_size, &state) !=
+            NEXUS_V1_TITLE_ENTRY_READY) return 0;
+    return nexus_v1_title_host_initial_pose(host, state);
 }
 
 int nexus_v1_title_host_pose_from_work_ram(Nexus_V1_TitleHostBinding *host)

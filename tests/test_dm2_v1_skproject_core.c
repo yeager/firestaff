@@ -2537,27 +2537,56 @@ static void test_map_helpers(void)
         lift.hero_count = 3u;
         lift.heroes[0].alive = 1u;
         lift.heroes[0].strength = 20u;
-        lift.heroes[0].stamina_adjusted_strength = 10u;
+        lift.heroes[0].stamina_adjusted_strength = 25u;
         lift.heroes[0].max_stamina = 160u;
         lift.heroes[0].cur_stamina = 80u;
-        lift.rand16_values[0] = 2u;
+        lift.rand16_values[0] = 1u;
         lift.heroes[1].alive = 1u;
         lift.heroes[1].strength = 36u;
+        lift.heroes[1].stamina_adjusted_strength = 50u;
         lift.heroes[1].max_stamina = 160u;
         lift.heroes[1].cur_stamina = 80u;
-        lift.rand16_values[1] = 0u;
+        lift.rand16_values[1] = 1u;
+        lift.heroes[2].alive = 1u;
+        lift.heroes[2].max_stamina = 160u;
+        lift.heroes[2].cur_stamina = 80u;
         CHECK(dm2_v1_skproject_move_12b4_099e(
                   &lift, &lift_receipt) == 1 &&
                   lift_receipt.valid && lift_receipt.can_lift &&
                   lift_receipt.checked_heroes == 2u &&
+                  lift_receipt.strength_before_stamina_adjustment[1] == 50u &&
                   lift_receipt.stamina_adjustments[0] == 10u &&
-                  lift_receipt.stamina_adjustments[1] == 10u,
-              "DM2_move_12b4_099e admits lift through adjusted event-hero strength and drains living stamina");
+                  lift_receipt.stamina_adjustments[1] == 10u &&
+                  lift_receipt.stamina_adjustments[2] == 10u,
+              "DM2_move_12b4_099e admits by stamina-adjusted strength with event/light bonuses and drains every living hero");
+        lift.heroes[1].stamina_adjusted_strength = 30u;
+        lift.heroes[1].cur_stamina = 16u;
+        lift.rand16_values[1] = 1u;
+        lift.rand16_values[2] = 1u;
+        CHECK(dm2_v1_skproject_move_12b4_099e(
+                  &lift, &lift_receipt) == 0 &&
+                  lift_receipt.valid && !lift_receipt.can_lift &&
+                  lift_receipt.checked_heroes == 3u &&
+                  lift_receipt.stamina_adjustments[0] == 5u &&
+                  lift_receipt.stamina_adjustments[1] == 5u &&
+                  lift_receipt.stamina_adjustments[2] == 5u,
+              "DM2_move_12b4_099e keeps a nonzero bounded random roll as a normal failed lift and charges living stamina");
+        lift.rand16_values[1] = 0u;
+        CHECK(dm2_v1_skproject_move_12b4_099e(
+                  &lift, &lift_receipt) == 1 &&
+                  lift_receipt.valid && lift_receipt.can_lift &&
+                  lift_receipt.stamina_adjustments[0] == 10u &&
+                  lift_receipt.stamina_adjustments[1] == 10u &&
+                  lift_receipt.stamina_adjustments[2] == 10u,
+              "DM2_move_12b4_099e admits the zero random result and charges success stamina to the full party");
         lift.creature_weight = 300u;
         CHECK(dm2_v1_skproject_move_12b4_099e(
                   &lift, &lift_receipt) == 0 &&
                   lift_receipt.valid &&
-                  lift_receipt.blocked_overweight_creature,
+                  lift_receipt.blocked_overweight_creature &&
+                  lift_receipt.stamina_adjustments[0] == 0u &&
+                  lift_receipt.stamina_adjustments[1] == 0u &&
+                  lift_receipt.stamina_adjustments[2] == 0u,
               "DM2_move_12b4_099e rejects creature weights above 0xfd");
 
         CHECK(dm2_v1_skproject_wall_ornate_alcove_data_index(
