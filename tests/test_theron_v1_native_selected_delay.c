@@ -360,6 +360,25 @@ static void run(const char *path,const char *md5,bool jp)
         assert(step(&b,&resumed)>0);
     assert(resumed.pc==(jp ? 0x5800 : 0x5786));
     assert(step(&b,&resumed)==7);
+    /* $4671 returns to the source stage advance with the banked
+     * $42BC/$429C frames still active. Follow the pointer and bank call. */
+    TheronV1ColdCpu restart={.pc=0x40f9,.sp=0xc0,.p=0};
+    frame(ram,restart.sp,0,0x42bc); frame(ram,restart.sp,2,0x429c);
+    frame(ram,restart.sp,4,0x4d60); frame(ram,restart.sp,6,0x401d);
+    assert(theron_v1_scene_cold_bus_write(&b,0x201c,0xfe));
+    assert(theron_v1_scene_cold_bus_write(&b,0x201d,0x60));
+    ram[0x1c1]^=1; unsigned invalid_restart;
+    assert(theron_v1_native_loaded_entry_step(&b,&restart,&invalid_restart)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1c1]^=1;
+    assert(step(&b,&restart)==2 && restart.a==3);
+    assert(step(&b,&restart)==4 && restart.pc==0x40e4);
+    for (unsigned i=0;i<20 && restart.pc!=0x40cc;i++) assert(step(&b,&restart)>0);
+    uint8_t low,high;
+    assert(restart.pc==0x40cc && theron_v1_scene_cold_bus_read(&b,0x201c,&low) &&
+        theron_v1_scene_cold_bus_read(&b,0x201d,&high) && low==1 && high==0x61);
+    for (unsigned i=0;i<10 && restart.pc!=0x40cf;i++) assert(step(&b,&restart)>0);
+    assert(restart.pc==0x40cf && b.mpr[3]==0x81);
+    b.mpr[3]=0x68;
 
     assert(theron_v1_scene_cold_bus_write(&b,0x4fb8,2));
     /* World-choice stream: the two saved X/Y bytes precede the

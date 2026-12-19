@@ -18554,6 +18554,20 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->mpr[2]==0x82 && cpu->pc>=0x563du && cpu->pc<=0x5647u)
         return loaded_irq_selector(b,cpu,cycles);
+    /* The mapped foreground returns through $4671 to $40F9.
+     * Its stage frame remains live while the source advances the stream. */
+    if (b && b->mpr[3]==0x68 && (cpu->pc==0x40f9u || cpu->pc==0x40fbu)) {
+        static const uint8_t advance[]={0xa9,0x03,0x80,0xe7};
+        if (!loaded_loop_mapping(b) || (cpu->p&0x28u) ||
+            !dir_frame(b,cpu->sp,0,0x42bc) || !dir_frame(b,cpu->sp,2,0x429c) ||
+            !theron_v1_native_stage_root_frame(b,cpu->sp,0) ||
+            !loaded_cd_code_matches(b,0x40f9,advance,sizeof advance))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (cpu->pc==0x40f9u) {
+            cpu->a=3; nz(cpu,cpu->a); cpu->pc=0x40fb; *cycles=2;
+        } else { cpu->pc=0x40e4; *cycles=4; }
+        return THERON_LOADED_ENTRY_STEP;
+    }
     if (cpu->pc==0x40ccu || cpu->pc==0x4af7u || cpu->pc==0x4af8u ||
         cpu->pc==0x4afbu || cpu->pc==0x4afdu || cpu->pc==0x4affu)
         return theron_v1_native_stage_scan_entry_step(b,cpu,cycles) ?
