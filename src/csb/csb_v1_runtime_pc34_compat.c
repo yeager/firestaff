@@ -43873,6 +43873,17 @@ static int csb_v1_runtime_movement_probe_f0366(
         cell = (profile->party_dir + *command - DM1_V1_COMMAND_MOVE_FORWARD + 2) & 3;
         return csb_v1_runtime_apply_wall_collision_f0366(mutable_profile, x, y, cell);
     }
+    /* CLIKMENU.C F0366:270-276 handles a destination stair before
+     * the geometry and F0175 group collision branches. A group on the
+     * stair must not prevent the stair transition. */
+    {
+        const CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+        int raw = csb_v1_dungeon_get_raw_square(
+            dungeon, profile->current_level, x, y);
+        if (raw >= 0 && ((dungeon->square_bytes == 1)
+                ? ((raw >> 5) & 7) : (raw & 31)) == 3)
+            return 0;
+    }
     return csb_v1_runtime_party_destination_is_blocked(profile, x, y, NULL);
 }
 

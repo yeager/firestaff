@@ -1483,8 +1483,63 @@ static void test_stair_entry_sensor_departure_only(void)
     csb_v1_dungeon_free(&dungeon);
 }
 
+/* F0366 checks destination stairs before F0175 group collision. */
+static void test_stair_before_group_collision(void)
+{
+    for (int scenario = 0; scenario < 3; ++scenario) {
+        uint8_t raw[130] = {0};
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_InputCommandRuntimeResult result;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        memset(&dungeon, 0, sizeof(dungeon));
+        dungeon.level_count = 2;
+        dungeon.level_widths[0] = dungeon.level_widths[1] = 3;
+        dungeon.level_heights[0] = dungeon.level_heights[1] = 3;
+        dungeon.level_offsets[0] = 112;
+        dungeon.level_offsets[1] = 121;
+        dungeon.map_levels[1] = 1;
+        dungeon.square_bytes = 1;
+        dungeon.raw_data = raw;
+        dungeon.raw_size = sizeof(raw);
+        dungeon.square_first_thing_base = 88;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[4] = 90;
+        dungeon.thing_type_counts[4] = 1;
+        memset(raw + 112, 1u << 5, 18);
+        raw[115] = scenario == 2 ? (1u << 5) : (3u << 5);
+        if (scenario != 0) {
+            raw[115] |= 0x10u;
+            put_le16(raw, 88, 4u << 10);
+            put_le16(raw, 90, 0xfffeu);
+        }
+        csb_v1_runtime_init(&profile, NULL);
+        seed_center_party(&profile);
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        csb_v1_dungeon_set_current_level(0);
+        queue_forward_or_fail(&queue, "F0366 collision fixture queues movement");
+        CHECK(csb_v1_runtime_process_input_queue(
+                  &profile, &queue, 0, 0, 0, &result) == 1,
+              "F0366 collision fixture consumes movement");
+        if (scenario == 2) {
+            CHECK(result.movement_blocked_by_group && !result.movement_step_applied &&
+                  !result.stair_transition_applied && profile.current_level == 0 &&
+                  profile.party_x == 1 && profile.party_y == 1,
+                  "F0366 blocks a corridor occupied by a group");
+        } else {
+            CHECK(result.movement_step_applied && result.stair_transition_applied &&
+                  !result.movement_blocked_by_group && profile.current_level == 1 &&
+                  result.deferred_new_party_map_index_valid &&
+                  !result.movement_timing_applied,
+                  "F0366 enters stairs before checking group collision");
+        }
+    }
+}
+
 int main(void)
 {
+    test_stair_before_group_collision();
     test_teleporter_return_to_source();
     test_stair_entry_sensor_departure_only();
     test_party_teleporter_chain_variant_limit();

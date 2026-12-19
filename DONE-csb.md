@@ -1,3 +1,9 @@
+## CSB stair collision ordering (2026-12-19)
+
+F0366 handles a destination stair before the group collision check.
+The queue-binding regression covers stairs with and without a group and
+an occupied corridor. The full focused test passed 273 checks on trv2.
+
 ## CSB Atari original title sound timing (2026-12-19)
 
 The original ANIMATE.SCR trace places its first two sound cues at VBlanks
