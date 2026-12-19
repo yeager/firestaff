@@ -692,3 +692,16 @@ directions at frame 50 match exactly. Up at frame 40 differs at 16 pixels
 on row 111, at x=100–103, 106–109, 210–214 and 217–219. The test allows
 these known differences and rejects additional ones. Their raster cause
 remains open.
+
+The cold-game launcher test can export a VDP1 scanline for diagnosis. Set
+`FIRESTAFF_NEXUS_COLD_LAUNCH_RASTER_ROW` to the row and
+`FIRESTAFF_NEXUS_COLD_LAUNCH_RASTER_ROW_OUT` to an output CSV path.
+The accompanying `.commands` file records ordered native face corners for
+the empty-party cold scene. Use
+`scripts/analyze_nexus_cold_raster_row.py ROW.csv Ymir-trace.csv --frame N --x X`
+to find ordered corner matches in a captured Ymir frame.
+
+For the Up frame-40 discrepancy, native owners 36 and 38 match the ordered
+corners of Ymir frame-38 commands 40 and 44 respectively. This establishes
+geometry correspondence for those commands. The displayed-frame timing and
+the cause of the 16 differing pixels remain open.

@@ -89,6 +89,68 @@ static int write_frame(const Nexus_V1_Engine *engine, const char *variable)
     return fclose(file) == 0;
 }
 
+/* Test-only VDP1 ownership probe for a single source scanline. */
+static int write_raster_row(const Nexus_V1_Engine *engine)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_RASTER_ROW_OUT");
+    const char *row_text = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_RASTER_ROW");
+    const Nexus_V1_SceneVdp1WordSurface *surface;
+    const Nexus_V1_TitleSceneRenderWorkspace *workspace;
+    const Nexus_V1_TitleSceneRenderInput *scene;
+    char *end;
+    long row;
+    FILE *file;
+    if (!path || !*path) return 1;
+    if (!row_text || !*row_text || engine->champions.party_count != 0 ||
+        !engine->viewport || !engine->viewport->source_scene ||
+        !engine->viewport->source_scene->workspace) return 0;
+    row = strtol(row_text, &end, 10);
+    if (*end || row < 0 || row >= NEXUS_FB_H) return 0;
+    surface = engine->viewport->source_scene->workspace->surface;
+    workspace = engine->viewport->source_scene->workspace;
+    scene = engine->viewport->source_scene->scene;
+    if (!surface) return 0;
+    file = fopen(path, "w");
+    if (!file) return 0;
+    fprintf(file, "x,y,word,owner\n");
+    for (int x = 0; x < NEXUS_FB_W; ++x) {
+        size_t index = (size_t)row * NEXUS_FB_W + (size_t)x;
+        if (fprintf(file, "%d,%ld,%u,%u\n", x, row, (unsigned)surface->words[index],
+                    (unsigned)surface->command_owner[index]) < 0) {
+            fclose(file);
+            return 0;
+        }
+    }
+    if (fclose(file) != 0) return 0;
+    if (scene && scene->raster && workspace->queue) {
+        const Nexus_V1_SceneDrawQueue *queue = workspace->queue;
+        size_t ordinal = scene->raster->command_index;
+        char command_path[1024];
+        int length = snprintf(command_path, sizeof(command_path), "%s.commands", path);
+        if (length < 0 || (size_t)length >= sizeof(command_path)) return 0;
+        file = fopen(command_path, "w");
+        if (!file) return 0;
+        fprintf(file, "ordinal,node,face,flat,corner0,corner1,corner2,corner3\n");
+        for (size_t b = 0; b < queue->bucket_count; ++b) {
+            size_t bucket = scene->descending_buckets ? queue->bucket_count - 1 - b : b;
+            int index = queue->heads[bucket];
+            size_t visited = 0;
+            while (index >= 0 && (size_t)index < queue->count && visited++ < queue->count) {
+                const Nexus_V1_SceneQueuedFace *face = &queue->faces[index];
+                fprintf(file, "%zu,%u,%u,%d,%u,%u,%u,%u\n", ordinal++,
+                        face->node_index, face->face_index, face->flat,
+                        face->flat ? 0u : face->texture.corners[0],
+                        face->flat ? 0u : face->texture.corners[1],
+                        face->flat ? 0u : face->texture.corners[2],
+                        face->flat ? 0u : face->texture.corners[3]);
+                index = queue->links[index];
+            }
+        }
+        if (fclose(file) != 0) return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     const char *capture = getenv("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR");
@@ -184,7 +246,8 @@ int main(void)
             if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
         }
     }
-    if (!write_frame(engine, "FIRESTAFF_NEXUS_COLD_LAUNCH_MOVED_RGB_OUT")) goto done;
+    if (!write_frame(engine, "FIRESTAFF_NEXUS_COLD_LAUNCH_MOVED_RGB_OUT") ||
+        !write_raster_row(engine)) goto done;
     {
         const char *path = getenv("FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT");
         if (path && *path) {
