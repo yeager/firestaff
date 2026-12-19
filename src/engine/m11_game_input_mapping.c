@@ -288,6 +288,20 @@ M12_MenuInput M11_NexusPointerToggleInputFromScancode(int scancode)
         ? M12_MENU_INPUT_NEXUS_POINTER_TOGGLE : M12_MENU_INPUT_NONE;
 }
 
+int M11_NexusViewSelectorFromScancode(int scancode, int shift_down)
+{
+    if (!shift_down) return 0;
+    switch ((SDL_Scancode)scancode) {
+    case SDL_SCANCODE_UP:
+    case SDL_SCANCODE_W:
+    case SDL_SCANCODE_KP_8: return -1;
+    case SDL_SCANCODE_DOWN:
+    case SDL_SCANCODE_S:
+    case SDL_SCANCODE_KP_2: return 1;
+    default: return 0;
+    }
+}
+
 int M11_NexusMovementCommandFromInput(M12_MenuInput input)
 {
     switch (input) {

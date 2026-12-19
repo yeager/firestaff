@@ -631,3 +631,19 @@ events remain unimplemented for the retail movement owner.
 The retail LEV01 regression compares all four movement commands at a fractional
 heading. It also checks the event guard using authenticated collision geometry
 with a test-only projected square type.
+## Gameplay camera pitch
+
+In a source-bound Nexus dungeon, hold Shift with W, S, Up, Down, or keypad
+8 and 2 to look up or down. Releasing the keys returns the camera to its
+resting angle. Pointer mode retains its directional controls.
+
+The desktop camera advances on a 60 Hz video clock. The retail Saturn
+controls use Z with up or down. The pitch changes by `0x80` per frame and
+stops at `-0x1000` or `0x1000`. The camera origin's vertical adjustment is
+eight times the signed pitch change.
+
+`nexus_cold_game_view` compares camera state and displayed pixels against
+retail Ymir captures. Set `FIRESTAFF_NEXUS_COLD_GAME_VIEW_CAPTURE_ROOT` to
+the directory containing the four `ymir-cold-pitch-*-20261219` profiles,
+alongside the cold-game dump and retail directory variables. The test skips
+when its capture inputs are unavailable.

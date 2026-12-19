@@ -196,6 +196,8 @@ int M11_NexusPointerDirectionFromInput(M12_MenuInput input, unsigned *direction)
 M12_MenuInput M11_NexusPointerInputFromDirections(int up, int down,
                                                   int left, int right);
 M12_MenuInput M11_NexusPointerToggleInputFromScancode(int scancode);
+/* Shift plus a vertical movement key controls the Nexus camera. */
+int M11_NexusViewSelectorFromScancode(int scancode, int shift_down);
 /* Translate a Nexus movement control into the native mechanics command. */
 int M11_NexusMovementCommandFromInput(M12_MenuInput input);
 M12_MenuInput M11_NexusMovementPadInputAt(
