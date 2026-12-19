@@ -1636,5 +1636,6 @@ $D83E/$D851. The original JP and US track tests exercise these boundaries
 and reject altered frames.
 
 The focused suite passes 73 startup tests and 19 input, BRAM and bridge
-tests. The strict replay at the pre-call boundary reaches $45DD/$45E3.
+tests. The strict replay crosses $45DD/$45E3 and reaches $5148/$514D in the
+selected reference builder.
 Native dungeon entry and game-driven save and reload remain unverified.

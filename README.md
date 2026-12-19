@@ -614,7 +614,7 @@ route requirements. Reference-emulator setup belongs to the
 not a runtime dependency.
 
 The strict original-media cold replays currently stop during scene startup
-at JP `$45DD` and US `$45E3` in the selected scene bank call. Native dungeon entry, live movement and
+at JP `$5148` and US `$514D` in the selected reference builder. Native dungeon entry, live movement and
 game-driven save and reload still need end-to-end verification.
 
 ### CSB utility and hint modes

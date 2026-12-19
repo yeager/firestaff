@@ -15609,5 +15609,6 @@ The source-bound type branch and inline command helper have original JP/US
 tests. The reference far frame preserves the selected $6A bank separately
 from the outer $69 bank, and the reverse helper and mapper return are tested
 with both original tracks. The focused suite passes 73 startup tests and
-19 other tests. Strict replays reach $45DD/$45E3. Native dungeon entry and
+19 other tests. Strict replays cross $45DD/$45E3 and reach $5148/$514D.
+Native dungeon entry and
 game-driven save and reload remain unverified.

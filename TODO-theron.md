@@ -3874,6 +3874,6 @@ movement, and game-driven save/reload.
 
 ## 2026-12-19 — continue the selected reference call
 
-Strict original JP/US replays reach $45DD/$45E3 from the selected scene.
-Continue the far call and its return, then verify native dungeon entry,
+Strict original JP/US replays reach $5148/$514D after the selected scene
+far call. Continue the reference builder and its return, then verify native dungeon entry,
 live keyboard and mouse movement, and game-driven save and reload.
