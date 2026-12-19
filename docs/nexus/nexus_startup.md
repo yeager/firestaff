@@ -3583,6 +3583,11 @@ that the supplied work RAM belongs to the active title scene.
 binding. It rejects the path when the later camera replacement is pending.
 The caller also establishes that the earlier pose path executed. The real-data
 test compares the resulting pose with the captured camera and tests rejection.
+`scripts/verify_nexus_title_camera_sh2.py <DM.BIN> <wram-hi.bin>` executes
+the bounded retail pose and camera setter instructions and checks both gate
+outcomes against a pinned capture. The descriptor angle and replacement
+argument are explicit seeds. The external call and historical execution
+remain outside this verification.
 
 The real-data state and binding tests accept `FIRESTAFF_NEXUS_TITLE_WORK_RAM`
 and `FIRESTAFF_NEXUS_JAPANESE_DM_BIN`. They skip when these inputs are absent.
