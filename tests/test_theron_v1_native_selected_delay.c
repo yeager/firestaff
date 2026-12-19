@@ -4,6 +4,8 @@
 #include <string.h>
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_syscard_cdda_pause_prefix.h"
+#include "theron_v1_syscard_cdda_pause_continue.h"
 
 static bool vdc_read(void *ctx,uint32_t address,uint8_t *value)
 {
@@ -430,6 +432,37 @@ static void run(const char *path,const char *md5,bool jp)
     assert(step(&b,&pad)==4 && pad.pc==0x487e);
     pad.pc=0x4862; ram[0x1c1]^=1; unsigned invalid_pad;
     assert(theron_v1_native_loaded_entry_step(&b,&pad,&invalid_pad)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1c1]^=1;
+    b.mpr[3]=0x68;
+    b.mpr[3]=0x81;
+    TheronV1ColdCpu subq={.pc=0x4874,.sp=0xc0,.p=0};
+    frame(ram,subq.sp,0,0x42bc); frame(ram,subq.sp,2,0x429c);
+    frame(ram,subq.sp,4,0x4d60); frame(ram,subq.sp,6,0x401d);
+    assert(step(&b,&subq)==7 && subq.pc==0xe01e && subq.sp==0xbe);
+    unsigned cycles=0;
+    assert(theron_v1_syscard_cdda_pause_prefix_step(&b,&subq,&cycles)==
+        THERON_CDDA_PAUSE_PREFIX_STEP && cycles==4 && subq.pc==0xefbf);
+    for (unsigned i=0;i<80 && subq.pc!=0xe900;i++) {
+        TheronV1CddaPausePrefixResult r=
+            theron_v1_syscard_cdda_pause_prefix_step(&b,&subq,&cycles);
+        assert(r==THERON_CDDA_PAUSE_PREFIX_STEP || r==THERON_CDDA_PAUSE_PREFIX_SUBQ);
+    }
+    assert(subq.pc==0xe900 &&
+        theron_v1_syscard_cdda_pause_context(&b,subq.sp,2));
+    /* Simulate the completed handshake, keeping the real caller frame. */
+    subq.sp=0xbe; subq.pc=0xefbe;
+    assert(theron_v1_syscard_cdda_pause_continue_step(&b,&subq,&cycles)==
+        THERON_CDDA_PAUSE_CONTINUE_DONE && cycles==7 && subq.pc==0x4877);
+    assert(theron_v1_scene_cold_bus_write(&b,0x4895,0));
+    assert(step(&b,&subq)==5 && (subq.p&2u));
+    assert(step(&b,&subq)==4 && subq.pc==0x4862);
+    subq.pc=0x4877;
+    assert(theron_v1_scene_cold_bus_write(&b,0x4895,1));
+    assert(step(&b,&subq)==5 && !(subq.p&2u));
+    assert(step(&b,&subq)==2 && subq.pc==0x487c);
+    assert(step(&b,&subq)==4 && subq.pc==0x488b);
+    subq.pc=0x4874; ram[0x1c1]^=1;
+    assert(theron_v1_native_loaded_entry_step(&b,&subq,&cycles)==THERON_LOADED_ENTRY_INVALID);
     ram[0x1c1]^=1;
     b.mpr[3]=0x68;
     free(track);free(ram);free(cd);

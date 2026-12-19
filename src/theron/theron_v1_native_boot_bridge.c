@@ -779,6 +779,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && (b->pause_phase ||
+            (h->cpu.pc==0xe01eu && h->bus.mpr[2]==0x80u &&
+             theron_v1_syscard_cdda_pause_caller(&h->bus,h->cpu.sp,0u)) ||
             (h->cpu.pc==0xe018u && (h->bus.mpr[2]==0x68u ||
              (h->bus.mpr[2]==0x80u &&
               theron_v1_syscard_cdda_pause_caller(&h->bus,h->cpu.sp,0u)))))) {

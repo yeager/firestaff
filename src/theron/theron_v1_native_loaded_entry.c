@@ -18579,9 +18579,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         (cpu->pc==0x4862u || cpu->pc==0x4865u || cpu->pc==0x4868u ||
          cpu->pc==0x4869u || cpu->pc==0x486au || cpu->pc==0x486cu ||
          cpu->pc==0x486eu || cpu->pc==0x4870u || cpu->pc==0x4872u ||
-         cpu->pc==0x4874u)) {
+         cpu->pc==0x4874u || cpu->pc==0x4877u || cpu->pc==0x487au ||
+         cpu->pc==0x487cu)) {
         static const uint8_t code[]={0x20,0x63,0xe0,0xad,0x28,0x22,0xea,0xea,
-            0xd0,0x12,0xa9,0x95,0x85,0xfa,0xa9,0x48,0x85,0xfb,0x20,0x1e,0xe0};
+            0xd0,0x12,0xa9,0x95,0x85,0xfa,0xa9,0x48,0x85,0xfb,0x20,0x1e,0xe0,0xad,0x95,0x48,0xf0,0xe6,0x80,0x0d};
         if ((cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[7]!=0 ||
             !loaded_cd_code_matches(b,0x4862,code,sizeof code) ||
             !theron_v1_native_stage_root_frame(b,cpu->sp,0))
@@ -18605,6 +18606,14 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         case 0x4872:
             if (!theron_v1_scene_cold_bus_write(b,0x20fb,c.a)) return THERON_LOADED_ENTRY_INVALID;
             c.pc=0x4874; n=4; break;
+        case 0x4874:
+            if (!push(b,&c,0x48) || !push(b,&c,0x76)) return THERON_LOADED_ENTRY_INVALID;
+            c.pc=0xe01e; n=7; break;
+        case 0x4877:
+            if (!theron_v1_scene_cold_bus_read(b,0x4895,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+            nz(&c,c.a); c.pc=0x487a; n=5; break;
+        case 0x487a: c.pc=(c.p&2u) ? 0x4862 : 0x487c; n=(c.p&2u) ? 4 : 2; break;
+        case 0x487c: c.pc=0x488b; n=4; break;
         default: return THERON_LOADED_ENTRY_INVALID;
         }
         *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
