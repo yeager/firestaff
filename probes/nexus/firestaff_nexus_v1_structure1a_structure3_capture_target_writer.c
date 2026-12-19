@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int parse_nonnegative(const char *text, int *out_value)
 {
@@ -35,6 +36,8 @@ int main(int argc, char **argv)
         NEXUS_V1_DGN_VIEW_RENDER_MAX_COMMANDS];
     Nexus_V1_DgnStructure1AStructure3TopologyCandidateReceipt candidate_receipt;
     Nexus_V1_DgnStructure1AStructure3CaptureTargetReceipt target;
+    Nexus_V1_DgnStructure1AStructure3CaptureTargetReceipt engine_target;
+    Nexus_V1_DgnStructure1AStructure3CaptureTargetRouteReceipt engine_route;
     const Nexus_V1_DgnStructure1AStructure3TopologyCandidate *selected = NULL;
     int level_index;
     int party_x;
@@ -94,8 +97,27 @@ int main(int argc, char **argv)
             source_receipt.canonical_hash_verified, selected,
             (uint32_t)structure3_entry_index, (uint32_t)face_ordinal,
             &target)) {
-        written = nexus_v1_dgn_structure1a_structure3_capture_target_write(
-            argv[9], &target);
+        /* Exercise the same source-only route used by the running engine.
+         * The independently built target must agree before it is written. */
+        engine.game.party_x = party_x;
+        engine.game.party_y = party_y;
+        engine.game.party_dir = party_dir;
+        int engine_built = nexus_v1_engine_build_structure1a_structure3_capture_target(
+            &engine, candidate_index, (uint32_t)structure3_entry_index,
+            (uint32_t)face_ordinal, &engine_target, &engine_route);
+        if (!engine_built || memcmp(&target, &engine_target, sizeof(target)) != 0) {
+            fprintf(stderr, "engine target disagrees: source=%d plan=%d candidate=%d status=%d\n",
+                    engine_route.active_canonical_lev_bound,
+                    engine_route.material_plan_prepared,
+                    engine_route.topology_candidate_bound,
+                    engine.dgn_material_plan.receipt.status);
+        }
+        if (engine_built && engine_route.material_plan_prepared &&
+            engine_route.topology_candidate_bound &&
+            memcmp(&target, &engine_target, sizeof(target)) == 0) {
+            written = nexus_v1_dgn_structure1a_structure3_capture_target_write(
+                argv[9], &engine_target);
+        }
     }
     printf("canonical_dgn_bound=%d\n", source_receipt.canonical_hash_verified);
     printf("visible_owner_sources=%d\n", owner_receipt.floor_command_source_count);
