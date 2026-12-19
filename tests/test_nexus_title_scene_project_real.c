@@ -3283,6 +3283,42 @@ int main(int argc, char **argv)
                                                     &work, &menu, &menu_receipt) ||
                                                 memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)))
                                                 return 148;
+                                            {
+                                                Nexus_V1_TitleMenuPublication publication;
+                                                Nexus_V1_Vdp2SceneFrame published_frame;
+                                                const uint8_t saved_clock = ram[0x82d11U];
+                                                nexus_v1_title_menu_publication_init(&publication);
+                                                menu.layout = NULL;
+                                                menu.count = 0;
+                                                menu.publication = &publication;
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                                        &work, &menu, &menu_receipt) ||
+                                                    !nexus_v1_title_menu_publication_capture(&publication, dm,
+                                                        (size_t)dm_size, ram, 0x100000U, 1) ||
+                                                    !nexus_v1_title_menu_publication_publish(&publication) ||
+                                                    !nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                                        &work, &menu, &menu_receipt)) return 162;
+                                                published_frame = pipeline_frame;
+                                                ram[0x82d11U] = (uint8_t)((saved_clock + 1U) % 15U);
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    !nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                                        &work, &menu, &menu_receipt) ||
+                                                    memcmp(&pipeline_frame, &published_frame, sizeof(published_frame)))
+                                                    return 163;
+                                                ram[0x82d11U] = saved_clock;
+                                                menu.publication = NULL;
+                                                menu.layout = layout;
+                                                menu.count = 5;
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    !nexus_v1_title_scene_render_menu(&pipeline_frame, &scene,
+                                                        &work, &menu, &menu_receipt) ||
+                                                    memcmp(&pipeline_frame, &saved_frame, sizeof(saved_frame)))
+                                                    return 164;
+                                            }
                                             if (title_cg) {
                                                 Nexus_V1_TitleSceneMenuReceipt saved_receipt = menu_receipt;
                                                 title_cg[0] ^= 1U;
