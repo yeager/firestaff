@@ -12,6 +12,17 @@ HASHES = {
     "vdp2-registers.bin": "42e3a54225c61bbc6a39fa42119241ecebdf5a6aaef1e362eca5899673127fb8",
 }
 STABG_HASH = "7b8e44ffd1249175da1c407993b983a26bc180204e63f9b69274014b336c6913"
+DM_HASH = "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124"
+
+# SH-2 instructions at offsets relative to the 0x06010000 load address.
+# These bind the stat-field reads, vertical division and the color table.
+HUD_CODE = {
+    0x1953a: "d31d430b0009dc1c64f36e03740862e21f2253e11f334c0b0009",
+    0x19554: "63f164f333dc74082f3185f230dc81f253e21f3252e31f234c0b000963f164f333dc74082f3185f230dc81f253e41f3252e51f234c0b0009",
+    0x136e6: "51e421188f026c03a00169b369a362e242158b5561e2d31c0917011a430b50e16d033d938f0150e46d9320088b31",
+    0x13714: "3bd867b32fb266a384ed6503bd8764c3d31367d361f266a3623252210127001a3c0c64c384ec7f044f1665034f2669f66af66bf66cf66df6ad71",
+    0x38360: "1323334311213141",
+}
 
 
 def checked(path, expected):
@@ -43,7 +54,9 @@ def verify(stabg, capture):
         for y in range(24):
             for x in range(14):
                 bar, column = divmod(x, 5)
-                edge = y < (14 if slot == 0 and bar == 0 else bar)
+                current, maximum = stats[slot][bar * 2:bar * 2 + 2]
+                filled = min(24, max(0, current * 24 // maximum))
+                edge = y < 24 - filled
                 expected = 0 if column == 4 else base + (1 if edge else 3)
                 actual = vram[(18 + y) * 512 + 17 + 64 * slot + x]
                 if actual != expected:
@@ -54,9 +67,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stabg", type=Path)
     parser.add_argument("capture", type=Path)
+    parser.add_argument("--dm", type=Path, help="also verify the pinned SH-2 HUD instructions")
     args = parser.parse_args()
     try:
         verify(args.stabg, args.capture)
+        if args.dm:
+            dm = checked(args.dm, DM_HASH)
+            for offset, code in HUD_CODE.items():
+                expected = bytes.fromhex(code)
+                if dm[offset:offset + len(expected)] != expected:
+                    raise ValueError(f"Unexpected HUD instructions at {offset:#x}")
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
     print("PASS: diagnostic health 21/47, ten filled rows, four HUD groups")

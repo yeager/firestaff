@@ -20,6 +20,12 @@ int nexus_v1_hud_build_full_stat_indices(const Nexus_UI_Manager *ui,
     const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
     const Nexus_V1_ChampionPool *pool, const Nexus_V1_Vdp2SceneInput *display,
     uint8_t *indices, size_t capacity);
+/* Build the retail vertical stat raster from the live champion values.
+ * The display profile and palette must match the verified NBG0 source. */
+int nexus_v1_hud_build_stat_indices(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, const Nexus_V1_Vdp2SceneInput *display,
+    uint8_t *indices, size_t capacity);
 
 typedef struct Nexus_V1_HudSceneWorkspace Nexus_V1_HudSceneWorkspace;
 

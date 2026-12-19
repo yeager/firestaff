@@ -243,12 +243,11 @@ The frame-300 regression compares removal of a captured second panel against
 a separately cleared reference. The gameplay regression identifies four
 captured panels with leader slot 2 and renders the native party in their place.
 Rebuilt panels use source artwork.
-The native presentation now draws the verified full three-bar group for a
-party slot when all three host values equal their positive maxima. The
-rectangles come from the authenticated DM.BIN action-0x2d table, and the
-colours come from the authenticated STABG palette. Partial groups remain
-unchanged. The retail fill calculation and mapping of individual bars to
-live values still need a controlled trace.
+The native presentation draws three bars per party slot from the live
+values. The rectangles come from the authenticated DM.BIN action-0x2d
+table and the colours from the authenticated STABG palette. The
+decompiled fill calculation and a controlled Ymir capture establish
+the dynamic raster described below.
 
 The Japanese Ymir stat-bars capture binds the 14x24 group at
 `(17 + 64 * slot, 18)` to NBG0 bitmap bytes and CRAM. Each group has
@@ -288,9 +287,9 @@ zero metadata to the explicit API to select a verified static frame instead.
 The real-data scene test checks static equivalence, snapshot ownership,
 invalid-line rejection and the transition back to static composition.
 
-### Full stat bars in the gameplay priority stack
+### Stat bars in the gameplay priority stack
 
-The source-bound gameplay HUD inserts the verified full-bar indices into NBG0
+The source-bound gameplay HUD inserts the verified stat indices into NBG0
 before VDP1/VDP2 priority, color calculation and color offsets. It checks the
 active NBG0 profile and compares the used palette entries with the live CRAM
 snapshot. A mismatched palette leaves the captured layer unchanged. The
@@ -298,9 +297,8 @@ indexed host fallback still uses the RGBA full-bar overlay.
 
 The real-data regression compares the bar interiors and gaps with the
 two-panel frame-300 capture. Its top rows differ from the separately verified
-full-bar capture, so the complete raster remains tied to that full-bar
-profile. A priority-stack regression checks that winning VDP1 pixels survive
-an NBG0 change. Partial stat groups remain unverified.
+capture because the stat ratios can differ. A priority-stack regression
+checks that winning VDP1 pixels survive an NBG0 change.
 
 The stat indices describe bitmap coordinates at VRAM zero in the retail
 512x256 NBG0 profile. Composition samples them through the same scroll and
@@ -359,7 +357,7 @@ The captured runtime values were health 21/47, stamina 65/67 and mana 19/20
 for slot 0. The other slots retained health 47/47, stamina 66/67 and mana
 19/20. The first slot's left column contains 14 rows of index `0x11` and
 10 rows of `0x13`. The two adjacent columns and the other slots retain
-the full-bar edge pattern.
+the near-full edge pattern.
 
 The diagnostic capture is retained on TRV2 at
 `/home/trv2/.codex-scratch/nexus-24h-20261216/ymir-health-probe-20261219/dumps`.
@@ -367,5 +365,18 @@ The VRAM SHA-256 is
 `4c687a6b5e7ef61151ccccfcc5375a920279442c41915f3f7702e6899a3d052b`.
 Run `python3 scripts/verify_nexus_hud_partial_health_capture.py <STABG.BIN> <capture-directory>`
 to check the pinned RAM, VRAM, CRAM, register identities and all four
-groups. The observed value alone does not establish the general fill
-calculation or the other two columns' stat assignments.
+groups. The runtime renderer now uses the live health, stamina and mana
+values. DM.BIN `FUN_060294e2` reads the three current/maximum pairs
+at offsets 0/4, 8/12 and 16/20 of the selected champion record.
+`FUN_060236ba` scales each value by the rectangle extent, divides by
+the maximum and clamps to the extent. The verified vertical rectangle
+is 24 pixels tall and fills from the bottom. Its empty and filled
+palette indices are the slot base plus 1 and 3 respectively.
+
+The captured 21/47, 65/67 and 19/20 values produce 10, 23 and 22 filled
+rows. The real-data C test can compare the generated indices against
+every pixel in the capture by setting
+`FIRESTAFF_NEXUS_HUD_PARTIAL_CAPTURE_DIR` to the dump directory.
+Pass `--dm <DM.BIN>` to the Python verifier to check the pinned SH-2
+instruction sequences and color table as well. The older full-profile
+helper remains available for capture compatibility.
