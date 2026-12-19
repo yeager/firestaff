@@ -15849,3 +15849,9 @@ Original US System Card page and BRAM tests cover the three slot bodies,
 caller rejection and padding preservation. Focused bridge tests cover the
 game and loaded return routes. The strict replay receipt pins its input mask
 and stopping frame to the fixed plan. Live serialization remains open.
+
+## Resident serializer instruction owner
+
+Original US page and RAM captures cover the $DE21..$DEF8 serializer,
+its bounded branch paths, call frames and instruction clocks. BIOS returns
+are simulated in the focused serializer test.

@@ -1,5 +1,6 @@
 #include <string.h>
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_save_manager.h"
 #include "theron_v1_startup_slot.h"
 #include "theron_v1_startup_cf3a.h"
 #include "theron_v1_startup_cf91.h"
@@ -21629,6 +21630,13 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (b && b->bound && cpu && b->mpr[6]==0x6du &&
+        cpu->pc>=0xde21u && cpu->pc<=0xdef8u) {
+        TheronV1SaveManagerResult r=theron_v1_native_save_manager_step(b,cpu,cycles);
+        return r==THERON_SAVE_MANAGER_STEP ? THERON_LOADED_ENTRY_STEP :
+            r==THERON_SAVE_MANAGER_CALL ? THERON_LOADED_ENTRY_CALL :
+            THERON_LOADED_ENTRY_INVALID;
+    }
     if (b && b->bound && cpu && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
         b->mpr[2]==0x68u && b->mpr[6]==0x6eu && b->mpr[7]==0 &&
         (cpu->sp==0xe6u || cpu->sp==0xe0u) && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u) {

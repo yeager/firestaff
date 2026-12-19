@@ -1,0 +1,163 @@
+#include "theron_v1_native_save_manager.h"
+#include <stddef.h>
+
+static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
+{ return theron_v1_scene_cold_bus_read(b,a,v); }
+static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
+{ return theron_v1_scene_cold_bus_write(b,a,v); }
+static void nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
+static void cmp(TheronV1ColdCpu *c,uint8_t a,uint8_t v)
+{
+    c->p=(uint8_t)((c->p&~1u)|(a>=v ? 1u : 0u));
+    nz(c,(uint8_t)(a-v));
+}
+static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
+{
+    if (!wr(b,(uint16_t)(0x2100u|c->sp),v)) return false;
+    --c->sp; return true;
+}
+static bool pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
+{ ++c->sp; return rd(b,(uint16_t)(0x2100u|c->sp),v); }
+static bool fingerprint(TheronV1SceneColdMappedBus *b,uint16_t a,unsigned n,uint32_t expected)
+{
+    uint32_t hash=2166136261u;
+    for (unsigned i=0;i<n;i++) {
+        uint8_t v;
+        if (!rd(b,(uint16_t)(a+i),&v)) return false;
+        hash=(hash^v)*16777619u;
+    }
+    return hash==expected;
+}
+static bool instruction(uint16_t pc)
+{
+    switch(pc) {
+    case 0xde21: case 0xde24: case 0xde26: case 0xde29: case 0xde2c:
+    case 0xde38: case 0xde3a: case 0xde3f: case 0xde40: case 0xde43:
+    case 0xde44: case 0xde46: case 0xde48: case 0xde4a: case 0xde4c:
+    case 0xde4e: case 0xde50: case 0xde52: case 0xde54: case 0xde56:
+    case 0xde58: case 0xde5a: case 0xde5c: case 0xde5f: case 0xde62:
+    case 0xde64: case 0xde67: case 0xde69: case 0xde6c: case 0xde6e:
+    case 0xde70: case 0xde73: case 0xde74: case 0xde77: case 0xde7a:
+    case 0xde7b: case 0xde7c: case 0xde7f: case 0xde82: case 0xde85:
+    case 0xde88: case 0xde89: case 0xde8a: case 0xde8c: case 0xde8d:
+    case 0xde8e: case 0xde8f: case 0xde91: case 0xde93: case 0xde94:
+    case 0xde95: case 0xde98: case 0xde9b: case 0xde9c: case 0xde9d:
+    case 0xde9e: case 0xde9f: case 0xdea0: case 0xdea2: case 0xdea4:
+    case 0xdea5: case 0xdea6: case 0xdea9: case 0xdeac: case 0xdeaf:
+    case 0xdeb2: case 0xdeb5: case 0xdeb8: case 0xdebb: case 0xdebe:
+    case 0xdec1: case 0xdec4: case 0xdec7: case 0xdeca: case 0xdecb:
+    case 0xdecc: case 0xdecd: case 0xdece: case 0xdecf: case 0xded1:
+    case 0xded3: case 0xded5: case 0xded7: case 0xded9: case 0xdedb:
+    case 0xdedd: case 0xdedf: case 0xdee1: case 0xdee3: case 0xdee5: case 0xdee7:
+    case 0xdee9: case 0xdeeb: case 0xdeee: case 0xdef1: case 0xdef3:
+    case 0xdef6: case 0xdef8: return pc>=0xde21;
+    default: return false;
+    }
+}
+TheronV1SaveManagerResult theron_v1_native_save_manager_step(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (cycles) *cycles=0;
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]<0x68 ||
+        b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
+        !instruction(cpu->pc) ||
+        !fingerprint(b,0xde21,0xdau,0xda9bdf29u) ||
+        !fingerprint(b,0xde0b,6,0xda135a06u) ||
+        !fingerprint(b,0xddf8,8,0x5192da64u))
+        return THERON_SAVE_MANAGER_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint16_t pc=c.pc,a=0;
+    uint8_t op=0,lo=0,hi=0,v=0;
+    unsigned n=0;
+#define R(addr,dst) do { if (!rd(b,(uint16_t)(addr),&(dst))) return THERON_SAVE_MANAGER_INVALID; } while (0)
+#define W(addr,val) do { if (!wr(b,(uint16_t)(addr),(uint8_t)(val))) return THERON_SAVE_MANAGER_INVALID; } while (0)
+    R(pc,op);
+    switch(op) {
+    case 0xad: /* LDA absolute */
+    case 0xae: /* LDX absolute */
+    case 0xac: /* LDY absolute */
+    case 0xbd: /* LDA absolute,X */
+    case 0xb9: /* LDA absolute,Y */
+    case 0x8d: /* STA absolute */
+    case 0x9d: /* STA absolute,X */
+    case 0x9c: /* STZ absolute */
+    case 0x0d: /* ORA absolute */
+    case 0x20: /* JSR */
+        R(pc+1u,lo); R(pc+2u,hi); a=(uint16_t)(lo|((uint16_t)hi<<8)); break;
+    default: break;
+    }
+    if ((op==0xbd && (pc!=0xde40 || c.x>5)) ||
+        (op==0x9d && ((pc==0xde7f || pc==0xde85) ? c.x>=6 :
+            pc==0xde98 ? c.x>=7 : c.x>=20)) ||
+        (op==0xb9 && ((pc==0xde5f || pc==0xde64 || pc==0xdeee || pc==0xdef3) ?
+            (c.y<1 || c.y>3) : c.y>76)))
+        return THERON_SAVE_MANAGER_BOUNDARY;
+    switch(op) {
+    case 0xad: R(a,c.a); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xae: R(a,c.x); nz(&c,c.x); c.pc+=3; n=5; break;
+    case 0xac:
+        R(a,c.y); nz(&c,c.y); c.pc+=3; n=5;
+        if (c.y<1 || c.y>3) return THERON_SAVE_MANAGER_BOUNDARY;
+        break;
+    case 0xbd: R((uint16_t)(a+c.x),c.a); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xb9: R((uint16_t)(a+c.y),c.a); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x8d: W(a,c.a); c.pc+=3; n=5; break;
+    case 0x9d: W((uint16_t)(a+c.x),c.a); c.pc+=3; n=5; break;
+    case 0x9c: W(a,0); c.pc+=3; n=5; break;
+    case 0x0d: R(a,v); c.a|=v; nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x85:
+        R(pc+1u,lo); W(0x2000u|lo,c.a); c.pc+=2; n=4; break;
+    case 0xa9: case 0xa2: case 0xa0:
+        R(pc+1u,v);
+        if (op==0xa9) c.a=v; else if (op==0xa2) c.x=v; else c.y=v;
+        nz(&c,v); c.pc+=2; n=2; break;
+    case 0x29: R(pc+1u,v); c.a&=v; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xc9: case 0xe0:
+        R(pc+1u,v); cmp(&c,op==0xc9 ? c.a : c.x,v); c.pc+=2; n=2; break;
+    case 0xf0: case 0x90: {
+        if ((pc==0xde2c && c.x!=0) || (pc==0xde3a && (c.p&1u)))
+            return THERON_SAVE_MANAGER_BOUNDARY;
+        R(pc+1u,v);
+        bool taken=op==0xf0 ? (c.p&2u)!=0 : (c.p&1u)==0;
+        c.pc=(uint16_t)(pc+2u+(taken ? (int8_t)v : 0)); n=taken ? 4 : 2;
+        break;
+    }
+    case 0xaa: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xa8: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x98: c.a=c.y; nz(&c,c.a); ++c.pc; n=2; break;
+    case 0x48: if (!push(b,&c,c.a)) return THERON_SAVE_MANAGER_INVALID;
+        ++c.pc; n=3; break;
+    case 0x68: {
+        uint8_t ordinal,mask;
+        if (!rd(b,0xdf0e,&ordinal) || ordinal>5 ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&mask) ||
+            mask!=(uint8_t)(1u<<ordinal)) return THERON_SAVE_MANAGER_INVALID;
+        if (!pop(b,&c,&c.a)) return THERON_SAVE_MANAGER_INVALID;
+        nz(&c,c.a); ++c.pc; n=4; break;
+    }
+    case 0x82: c.x=0; ++c.pc; n=2; break; /* CLX preserves flags */
+    case 0xc2: c.y=0; ++c.pc; n=2; break; /* CLY preserves flags */
+    case 0xc8: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0xe8: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x18: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0x69: {
+        R(pc+1u,v); unsigned sum=c.a+v+(c.p&1u);
+        uint8_t result=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u ? 1u : 0u)|
+            ((~(c.a^v)&(c.a^result)&0x80u) ? 0x40u : 0u));
+        c.a=result; nz(&c,c.a); c.pc+=2; n=2; break;
+    }
+    case 0x20: {
+        uint16_t ret=(uint16_t)(pc+2u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
+            return THERON_SAVE_MANAGER_INVALID;
+        c.pc=a; n=7; *cpu=c; *cycles=n; return THERON_SAVE_MANAGER_CALL;
+    }
+    default: return THERON_SAVE_MANAGER_INVALID;
+    }
+#undef W
+#undef R
+    *cpu=c; *cycles=n; return THERON_SAVE_MANAGER_STEP;
+}

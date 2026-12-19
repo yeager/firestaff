@@ -1873,3 +1873,9 @@ requires the expected input mask and exact stopping frame.
 The selected $CE07/$CE1A call is routed through the play owner even when
 the separate reference flag is clear. The far-call clock includes its JSR.
 A source-backed bridge regression checks the live selected frame.
+
+The authenticated US resident serializer now executes $DE21 through
+$DEF8 one instruction at a time, retaining the live stack and bus. Tests
+cover the six ordinal values, three slots and both read outcomes using
+original page and RAM captures. The BIOS calls are isolated in this test.
+The $DEFB continuation and live gameplay invocation remain open.

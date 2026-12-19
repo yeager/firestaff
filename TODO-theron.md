@@ -4018,3 +4018,8 @@ and reload remain unverified.
 
 The authenticated $DE69/$DEF8 backup transport has focused coverage.
 Connect its live $DE21 caller and verify a game-driven save and reload.
+
+## Continue the resident serializer
+
+The $DE21..$DEF8 source owner has focused capture-backed coverage. Continue
+$DEFB and establish the live gameplay call and save/reload path.
