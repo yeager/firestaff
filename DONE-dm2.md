@@ -2036,5 +2036,8 @@ cursor. A separate original-media M11 pointer test withdraws and replaces
 that child by clicking RAW4 0xe5 and checks the closed chain.
 The original DOS CLS2=3 overlay GDAT field 0x12 is also pixel checked at
 RAW4 0xe3, and a failed overlay draw invalidates the chest render receipt.
+The original-media slot-0 region changes on withdrawal and returns
+pixel-identically after replacement; its empty-slot background is not
+independently matched to source pixels.
 Full panel equivalence, save/reload, other editions and byte-for-byte
 record-pool equivalence remain unverified.

@@ -224,6 +224,12 @@ int main(void)
         if (slots[i] != 0xffffu) goto done;
     {
         DM2_V1_ClickItemSlotReceipt click;
+        uint8_t icon_before[32 * 32];
+        int changed = 0;
+        if (rect.w > 32 || rect.h > 32) goto done;
+        for (int y = 0; y < rect.h; ++y)
+            memcpy(icon_before + y * rect.w,
+                   frame + (rect.y + y) * 320 + rect.x, (size_t)rect.w);
         if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
             dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0)
             goto done;
@@ -233,11 +239,26 @@ int main(void)
             dm2_v1_runtime_get_leader_hand_object() != 0x1400u ||
             !dm2_v1_runtime_get_open_chest(&owner, slots) ||
             slots[0] != 0xffffu) goto done;
+        if (!dm2_v1_boot_runtime_render_frame(launch.profile, frame, 320,
+                320, 200, NULL, NULL, &render) || !render.v1_succeeded)
+            goto done;
+        for (int y = 0; y < rect.h; ++y)
+            for (int x = 0; x < rect.w; ++x)
+                if (frame[(rect.y + y) * 320 + rect.x + x] !=
+                    icon_before[y * rect.w + x]) ++changed;
+        if (!changed) goto done;
         stage = 6;
         if (!dm2_v1_runtime_click_item_slot(38, &click) ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
             !dm2_v1_runtime_get_open_chest(&owner, slots) ||
             slots[0] != 0x1400u) goto done;
+        if (!dm2_v1_boot_runtime_render_frame(launch.profile, frame, 320,
+                320, 200, NULL, NULL, &render) || !render.v1_succeeded)
+            goto done;
+        for (int y = 0; y < rect.h; ++y)
+            if (memcmp(icon_before + y * rect.w,
+                       frame + (rect.y + y) * 320 + rect.x,
+                       (size_t)rect.w) != 0) goto done;
         if (dm2_v1_runtime_click_item_slot(46, &click) ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
             !dm2_v1_runtime_get_open_chest(&owner, slots) ||
