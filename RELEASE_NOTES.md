@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Advance CSB FM Towns CDDA time during startup and menus.
+
 - Restore full-width CSB Amiga movement pointer bounds.
 
 - Wait for CSB Amiga SWSH audio transport to finish before closing it.

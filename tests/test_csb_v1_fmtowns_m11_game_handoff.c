@@ -4479,7 +4479,7 @@ int main(void)
         (void)M11_Audio_StopCdda(&view.audioState);
         view.csbFmtownsCddaPlaying = 0;
         view.csbFmtownsCddaPaused = 0;
-        view.csbFmtownsCddaSourceTicksRemaining = 0u;
+        view.csbFmtownsCddaSourceMsRemaining = 0u;
         (void)M11_GameView_SetMusicEnabled(&view, 0);
         bound = M11_GameView_HandlePointerButton(
             &view, (int)(story_button->x + story_button->width / 2u),
@@ -4510,7 +4510,7 @@ int main(void)
         if (played) {
             view.csbFmtownsCddaPlaying = 1;
             view.csbFmtownsCddaPaused = 0;
-            view.csbFmtownsCddaSourceTicksRemaining = 123u;
+            view.csbFmtownsCddaSourceMsRemaining = 123u;
             view.csbFmtownsTitlePlayback.offset = view.csbFmtownsTitlePlayback.size;
             view.csbFmtownsFrameTimerARemaining = 1u;
             for (tick = 0u; tick < 4u && !view.csbFmtownsSwitchBound; ++tick)
@@ -4518,12 +4518,15 @@ int main(void)
             CHECK(view.csbFmtownsSwitchBound && view.csbFmtownsCddaPlaying &&
                       view.csbFmtownsCddaPaused && view.audioState.cddaPlaying &&
                       view.audioState.cddaPaused &&
-                      view.csbFmtownsCddaSourceTicksRemaining == 123u,
+                      view.csbFmtownsCddaSourceMsRemaining == 123u,
                   "F31 F0740 pauses CDDA without discarding its position");
+            (void)M11_GameView_TickSessionTimerMs(&view, 1000u);
+            CHECK(view.csbFmtownsCddaSourceMsRemaining == 123u,
+                  "F31 F0740-paused CDDA retains its position during elapsed time");
             (void)M11_Audio_StopCdda(&view.audioState);
             view.csbFmtownsCddaPlaying = 0;
             view.csbFmtownsCddaPaused = 0;
-            view.csbFmtownsCddaSourceTicksRemaining = 0u;
+            view.csbFmtownsCddaSourceMsRemaining = 0u;
         }
     }
     /* The forced second STORY.ANM EOF also binds SWITCHTW before
@@ -6960,8 +6963,21 @@ int main(void)
               view.audioState.cddaStream &&
               view.csbFmtownsCddaPlaying && view.audioState.cddaPlaying &&
               !view.csbFmtownsCddaPaused && !view.audioState.cddaPaused &&
-              view.csbFmtownsCddaSourceTicksRemaining > 0u,
+              view.csbFmtownsCddaSourceMsRemaining > 0u,
           "F31 Game handoff queues selected original CUE/IMG PCM in the live CD-DA stream");
+    if (view.csbFmtownsCddaPlaying &&
+        view.csbFmtownsCddaSourceMsRemaining > 1000u) {
+        uint32_t remaining = view.csbFmtownsCddaSourceMsRemaining;
+        (void)M11_GameView_TickSessionTimerMs(&view, 1000u);
+        CHECK(view.csbState.startup_entrance_active &&
+                  view.csbFmtownsCddaSourceMsRemaining == remaining - 1000u,
+              "F31 CDDA advances during the entrance wait");
+        M11_GameView_SetPauseReason(&view, M11_GAME_PAUSE_REASON_FOCUS, 1);
+        (void)M11_GameView_TickSessionTimerMs(&view, 5000u);
+        CHECK(view.csbFmtownsCddaSourceMsRemaining == remaining - 1000u,
+              "F31 focus pause preserves the CDDA position");
+        M11_GameView_SetPauseReason(&view, M11_GAME_PAUSE_REASON_FOCUS, 0);
+    }
     {
         const CSB_V1_BootProfile *text_profile =
             (const CSB_V1_BootProfile *)view.csbBootProfile;
@@ -9743,13 +9759,19 @@ int main(void)
         view.csbFmtownsGameMusicCountdown = 0;
         view.csbFmtownsCddaPlaying = 1;
         view.csbFmtownsCddaPaused = 0;
-        view.csbFmtownsCddaSourceTicksRemaining = 2u;
+        view.csbFmtownsCddaSourceMsRemaining = 2u;
         (void)M11_GameView_AdvanceIdleTick(&view);
         CHECK(view.csbFmtownsGameMusicPending &&
                   view.csbFmtownsGameMusicCountdown == 0 &&
                   view.csbFmtownsGameMusicPlayingTrack == previous_track &&
-                  view.csbFmtownsCddaSourceTicksRemaining == 1u,
-              "F31 F0743 waits for F2257 without consuming its countdown");
+                  view.csbFmtownsCddaSourceMsRemaining == 2u,
+              "F31 F0743 waits for F2257 without advancing the CD clock");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(view.csbFmtownsGameMusicPending &&
+                  view.csbFmtownsCddaSourceMsRemaining == 1u,
+              "F31 CD clock advances once per elapsed millisecond");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
         (void)M11_GameView_AdvanceIdleTick(&view);
         CHECK(!view.csbFmtownsGameMusicPending &&
                   view.csbFmtownsGameMusicPlayingTrack ==

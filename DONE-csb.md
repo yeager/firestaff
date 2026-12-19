@@ -5151,3 +5151,12 @@ ReDMCSB COORD.C F0638 and COMMAND.C G0448 resolve Amiga C696 to the
 same six screen-space movement boxes as ST. The Amiga input path now uses
 those full-width boxes, retaining the inventory guard. Original Amiga 3.3
 geometry and an isolated production-ingress boundary test passed on trv2.
+
+## CSB FM Towns CDDA clock ownership (2026-12-20)
+
+F2257 polls the CD device while the entrance or other UI is active.
+The host now advances the selected track by elapsed milliseconds rather
+than gameplay ticks, preserving explicit and focus pauses. The original
+CUE places track 02 at sector 4500 and track 03 at 8100, a 48-second span.
+Focused clock tests cover startup, pause and completion. Host elapsed time
+approximates physical CD status and does not measure device playback latency.

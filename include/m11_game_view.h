@@ -1873,7 +1873,7 @@ typedef struct M11_GameViewState {
      * CUE/IMG pair materialized with this launch. */
     int csbFmtownsCddaPlaying;
     int csbFmtownsCddaPaused;
-    uint32_t csbFmtownsCddaSourceTicksRemaining;
+    uint32_t csbFmtownsCddaSourceMsRemaining;
     /* F2262 is an interrupt owner independent of the current ANM. */
     CSB_V1_FmtownsCddaFade csbFmtownsCddaFade;
     uint32_t csbFmtownsCddaFadeAccumulatorUs;

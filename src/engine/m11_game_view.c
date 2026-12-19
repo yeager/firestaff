@@ -20721,6 +20721,7 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
         (void)M11_Audio_StopCdda(&state->audioState);
         state->csbFmtownsCddaPlaying = 0;
         state->csbFmtownsCddaPaused = 0;
+        state->csbFmtownsCddaSourceMsRemaining = 0u;
     }
     pcm_loaded_from_range = m11_csb_read_zip_fmtowns_cdda_track(
         profile, source_track, &pcm, &pcm_size);
@@ -20736,15 +20737,14 @@ static void m11_csb_dispatch_fmtowns_cdda_track(M11_GameViewState *state,
     if (M11_Audio_PlayCdda(&state->audioState, pcm, pcm_size, 0)) {
         state->csbFmtownsCddaPlaying = 1;
         state->csbFmtownsCddaPaused = 0;
-        /* F2257 polls the physical device. M11 retains a source-tick
-         * duration from the original 44.1 kHz stereo CD-DA span so a later
-         * F0743 update can observe completion instead of latching one host
-         * stream forever. CSB_V1_TICK_MS_NOMINAL is the F31 game tick. */
-        state->csbFmtownsCddaSourceTicksRemaining = (uint32_t)
-            ((pcm_size + (176400u * CSB_V1_TICK_MS_NOMINAL / 1000u) - 1u) /
-             (176400u * CSB_V1_TICK_MS_NOMINAL / 1000u));
-        if (state->csbFmtownsCddaSourceTicksRemaining == 0u)
-            state->csbFmtownsCddaSourceTicksRemaining = 1u;
+        /* F2257 polls the physical CD device. The track runs across
+         * startup screens and gameplay, independently of game ticks. */
+        const uint64_t duration_ms =
+            ((uint64_t)pcm_size * 1000u + 176399u) / 176400u;
+        state->csbFmtownsCddaSourceMsRemaining =
+            duration_ms > UINT32_MAX ? UINT32_MAX : (uint32_t)duration_ms;
+        if (!state->csbFmtownsCddaSourceMsRemaining)
+            state->csbFmtownsCddaSourceMsRemaining = 1u;
     }
     free(pcm);
 }
@@ -20776,6 +20776,27 @@ static void m11_csb_dispatch_fmtowns_anm_pcm(
         frame->pcm_source_fnv1a);
 }
 
+/* F2257 queries the CD device, whose clock continues through entrance
+ * and other UI pages. Advance once from the host elapsed-time owner, never
+ * from the source gameplay tick. Explicit pause preserves the position. */
+static void m11_csb_advance_fmtowns_cdda_clock_ms(M11_GameViewState *state,
+                                                 uint32_t elapsed_ms)
+{
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        !state->csbFmtownsCddaPlaying || state->csbFmtownsCddaPaused ||
+        elapsed_ms == 0u) return;
+    if (elapsed_ms < state->csbFmtownsCddaSourceMsRemaining) {
+        state->csbFmtownsCddaSourceMsRemaining -= elapsed_ms;
+        return;
+    }
+    state->csbFmtownsCddaSourceMsRemaining = 0u;
+    (void)M11_Audio_StopCdda(&state->audioState);
+    state->csbFmtownsCddaPlaying = 0;
+    state->csbFmtownsCddaPaused = 0;
+}
+
 static void m11_csb_update_fmtowns_game_music(M11_GameViewState *state)
 {
     uint8_t selected_track;
@@ -20790,21 +20811,6 @@ static void m11_csb_update_fmtowns_game_music(M11_GameViewState *state)
             M11_Audio_PauseCdda(&state->audioState))
             state->csbFmtownsCddaPaused = 1;
         return;
-    }
-    if (state->csbFmtownsCddaPlaying && !state->csbFmtownsCddaPaused &&
-        state->csbFmtownsCddaSourceTicksRemaining > 0u) {
-        --state->csbFmtownsCddaSourceTicksRemaining;
-        if (state->csbFmtownsCddaSourceTicksRemaining == 0u) {
-            /* The source countdown models the physical CD device reaching
-             * its CUE end boundary.  Clearing only M11's bookkeeping left
-             * SDL's queued stream alive, so the last FM Towns CSB track
-             * could continue beneath dungeon audio after F2257 observed
-             * completion.  Clear that same stream at the source boundary;
-             * a later F0719 request is then the sole way to start it again. */
-            (void)M11_Audio_StopCdda(&state->audioState);
-            state->csbFmtownsCddaPlaying = 0;
-            state->csbFmtownsCddaPaused = 0;
-        }
     }
     /* F0743 only indexes G4099 for C13. Prison uses F0719(6)
      * once while G4098 is negative, even if a CD track is playing. */
@@ -20885,7 +20891,7 @@ static void m11_csb_release_fmtowns_title(M11_GameViewState *state)
         state->csbFmtownsCddaPlaying = 0;
         state->csbFmtownsCddaPaused = 0;
     }
-    state->csbFmtownsCddaSourceTicksRemaining = 0u;
+    state->csbFmtownsCddaSourceMsRemaining = 0u;
     m11_csb_release_fmtowns_title_visual(state);
 }
 
@@ -45396,6 +45402,7 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
         }
     }
     m11_csb_advance_fmtowns_cdda_fade_ms(state, elapsedMs);
+    m11_csb_advance_fmtowns_cdda_clock_ms(state, elapsedMs);
     if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityJapaneseActive &&
         state->csbFmtownsUtilityCsbDialogStage == 4 &&
         csb_v1_fmtowns_switch_advance_vblanks(
