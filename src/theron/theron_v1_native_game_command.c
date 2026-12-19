@@ -90,7 +90,7 @@ bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint
         pc==0xcaffu || pc==0xcb01u || pc==0xcb02u || pc==0xcb04u ||
         pc==0xcb06u || pc==0xcb08u || pc==0xcb0au || pc==0xcb0du ||
         pc==0xcb0fu || (pc>=0xcb11u && pc<0xcb46u) ||
-        (pc>=0xcbaau && pc<0xcbc2u) || pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
+        (pc>=0xcbaau && pc<0xcbdfu) || (pc>=0xcbe1u && pc<0xcbebu) || pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
         (b->mpr[2]==0x68u && (pc==0x5332u || pc==0x5337u))));
 }
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -205,6 +205,75 @@ bool theron_v1_native_game_command_slot_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) ||
     !theron_v1_native_game_command_slot_frame(b,jp)) return false;
+ /* Resolve the matched slot into the ground descriptor. Two mapper
+  * calls preserve the original accumulator and status on return. */
+ if(cpu->pc>=0xcbc2u && cpu->pc<0xcbdfu) {
+  const uint8_t code[]={0xa5,0xb9,0x20,jp?0xe7:0xed,0x44,0xa0,0x00,
+   0xb1,0xb7,0xaa,0xc8,0xb1,0xb7,0xa8,0xa9,0x0c,0x20,jp?0xe7:0xed,0x44,
+   0x98,0xa0,0x01,0x91,0x3a,0x88,0x8a,0x91,0x3a,0x4c,0x70,0xcc};
+  unsigned off=cpu->pc-0xcbc2u,len=1;
+  switch(cpu->pc) {
+  case 0xcbc2: case 0xcbc7: case 0xcbc9: case 0xcbcd:
+  case 0xcbd0: case 0xcbd6: case 0xcbd8: case 0xcbdc: len=2; break;
+  case 0xcbc4: case 0xcbd2: case 0xcbde: len=3; break;
+  case 0xcbcb: case 0xcbcc: case 0xcbcf: case 0xcbd5:
+  case 0xcbda: case 0xcbdb: break;
+  default: return false;
+  }
+  /* The following JMP is the handoff to $CC70. */
+  if(cpu->sp!=0xe6u || off+len>sizeof code || !bytes(b,cpu->pc,code+off,len))
+   return false;
+  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+  switch(c.pc) {
+  case 0xcbc2: if(!rd(b,0x20b9u,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  case 0xcbc4: case 0xcbd2: {
+   uint16_t raw=(uint16_t)(c.pc+2u);
+   if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+   c.pc=jp?0x44e7u:0x44edu; n=7; break;
+  }
+  case 0xcbc7: c.y=0; nz(&c,c.y); c.pc+=2; n=2; break;
+  case 0xcbc9: case 0xcbcd:
+   if(!rd(b,0x20b7u,&lo) || !rd(b,0x20b8u,&hi) ||
+      !rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=7; break;
+  case 0xcbcb: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+  case 0xcbcc: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+  case 0xcbcf: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+  case 0xcbdb: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+  case 0xcbd0: c.a=0x0c; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0xcbd5: c.a=c.y; nz(&c,c.a); ++c.pc; n=2; break;
+  case 0xcbd6: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
+  case 0xcbd8: case 0xcbdc:
+   if(!rd(b,0x203au,&lo) || !rd(b,0x203bu,&hi) ||
+      !wr(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),c.a)) return false;
+   c.pc+=2; n=7; break;
+  case 0xcbda: --c.y; nz(&c,c.y); ++c.pc; n=2; break;
+  case 0xcbde: c.pc=0xcc70u; n=4; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
+ if(cpu->pc>=0xcbe1u && cpu->pc<0xcbebu) {
+  const uint8_t code[]={0xc2,0xb1,0x3a,0x85,0x38,0xc8,0xb1,0x3a,0x85,0x39};
+  unsigned off=cpu->pc-0xcbe1u,len=cpu->pc==0xcbe1u || cpu->pc==0xcbe6u?1u:2u;
+  if(cpu->sp!=0xe6u || off+len>sizeof code || !bytes(b,cpu->pc,code+off,len))
+   return false;
+  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+  switch(c.pc) {
+  case 0xcbe1: c.y=0; ++c.pc; n=2; break;
+  case 0xcbe2: case 0xcbe7:
+   if(!rd(b,0x203au,&lo) || !rd(b,0x203bu,&hi) ||
+      !rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=7; break;
+  case 0xcbe4: case 0xcbe9:
+   if(!wr(b,c.pc==0xcbe4u?0x2038u:0x2039u,c.a)) return false;
+   c.pc+=2; n=4; break;
+  case 0xcbe6: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  /* A second square call uses the same source with a different
   * return address. The following instructions write the bitmap and
   * prepare the next drawing call. */
@@ -872,7 +941,7 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     unsigned n;
     if (c.pc==0xcadau || c.pc==0xcadcu || c.pc==0xcadeu ||
         c.pc==0xcae1u || c.pc==0xcae3u || (c.pc>=0xcae6u && c.pc<0xcb46u) ||
-        (c.pc>=0xcbaau && c.pc<0xcbc2u))
+        (c.pc>=0xcbaau && c.pc<0xcbdfu) || (c.pc>=0xcbe1u && c.pc<0xcbebu))
         return theron_v1_native_game_command_slot_step(b,cpu,jp,cycles);
     if (c.pc==0xd395u || c.pc==0xcd87u) {
         const uint8_t far[]={0x20,jp?0x3a:0x40,0x45};

@@ -1331,13 +1331,12 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (r==THERON_NATIVE_GAME_TIMED_STEP && b->startup_play_far &&
             !b->startup_scene_game.scene_phase && !sg->scene_prelude_remaining &&
             !sg->irq.entered && h->cpu.sp==b->startup_scene_sp &&
-            (h->cpu.pc==(b->startup_far_source.jp?0xcbcbu:0xcbdeu) ||
-             h->cpu.pc==(b->startup_far_source.jp?0xcbdau:0xcbedu) ||
-             h->cpu.pc==(b->startup_far_source.jp?0xcbe1u:0xcbf4u) ||
+            (h->cpu.pc==0xcc70u || h->cpu.pc==0xcbebu ||
              h->cpu.pc==(b->startup_far_source.jp?0xcc32u:0xcc45u) ||
              h->cpu.pc==0xcadau || h->cpu.pc==0xcae1u || h->cpu.pc==0xcae6u ||
              h->cpu.pc==0xcafau || h->cpu.pc==0xcb14u || h->cpu.pc==0xcbafu ||
-             h->cpu.pc==0xcb35u || h->cpu.pc==(b->startup_far_source.jp?0xcdcfu:0xcde2u) ||
+             h->cpu.pc==0xcb35u || h->cpu.pc==0xcbc7u || h->cpu.pc==0xcbd5u ||
+             h->cpu.pc==(b->startup_far_source.jp?0xcdcfu:0xcde2u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcde5u:0xcdf8u) ||
              h->cpu.pc==(b->startup_far_source.jp?0xcdf2u:0xce05u))) {
             b->previous=sg->previous_p;
@@ -2015,6 +2014,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                  h->cpu.pc<=(jp?0xcd9eu:0xcdb1u)) ||
                 (h->cpu.sp==0xf2u && h->cpu.pc>=(jp?0xcda1u:0xcdb4u) &&
                  h->cpu.pc<=(jp?0xcdf2u:0xce05u)) ||
+                (h->cpu.sp==0xf2u && ((h->cpu.pc>=(jp?0xcdf4u:0xce07u) &&
+                  h->cpu.pc<=(jp?0xce01u:0xce14u)) ||
+                  h->cpu.pc==(jp?0xce0eu:0xce21u))) ||
                 (h->cpu.sp==0xf0u && h->cpu.pc>=(jp?0x510cu:0x5111u) &&
                  h->cpu.pc<=(jp?0x5112u:0x5117u)) ||
                 (h->cpu.sp==0xf1u && (h->cpu.pc==(jp?0xcdbau:0xcdcdu) ||
@@ -3308,7 +3310,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             uint16_t pc=h->cpu.pc, helper=jp?0x453au:0x4540u;
             uint16_t restore=jp?0x4578u:0x457eu;
             bool target=(pc>=0xca9au && pc<=0xcadeu) || pc==0xcae1u || pc==0xcae3u ||
-                (pc>=0xcae6u && pc<0xcb46u) || (pc>=0xcbaau && pc<0xcbc2u) ||
+                (pc>=0xcae6u && pc<0xcb46u) || (pc>=0xcbaau && pc<0xcbdfu) || (pc>=0xcbe1u && pc<0xcbebu) ||
                 (pc>=0xcc80u && pc<=0xcc86u) ||
                 pc==0xcbebu || pc==0xcbf2u || pc==0xcbf9u ||
                 (pc>=0xcbfcu && pc<=0xcc39u) ||
@@ -3320,7 +3322,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool reverse=pc>=restore && pc<=restore+38u;
             if(target || transfer || reverse) {
                 if (pc==0xcadeu || pc==0xcae3u || pc==0xcaf7u ||
-                    pc==0xcb11u || pc==0xcbacu || pc==0xcb32u) {
+                    pc==0xcb11u || pc==0xcbacu || pc==0xcb32u || pc==0xcbc4u || pc==0xcbd2u) {
                     TheronV1NativeGameTimed *g=&b->game;
                     if (!g->bound || g->faulted || !g->scene_chain_enabled ||
                         !g->scene_reference_enabled || g->irq.entered ||
@@ -3335,7 +3337,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     theron_v1_native_game_command_reference_restore_step(&h->bus,&h->cpu,jp,&cycles);
                 if(!ok || !cycles) return boundary(b,0);
                 if (pc==0xcadeu || pc==0xcae3u || pc==0xcaf7u ||
-                    pc==0xcb11u || pc==0xcbacu || pc==0xcb32u) {
+                    pc==0xcb11u || pc==0xcbacu || pc==0xcb32u || pc==0xcbc4u || pc==0xcbd2u) {
                     b->startup_scene_game=b->game;
                     b->startup_scene_game.service_pending=false;
                     b->startup_scene_game.display_done=false;
@@ -3349,7 +3351,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     } else {
                         b->startup_scene_game.scene_nested_return_pc=
                             pc==0xcae3u?0xcae6u:pc==0xcaf7u?0xcafau:
-                            pc==0xcbacu?0xcbafu:0xcb35u;
+                            pc==0xcbacu?0xcbafu:pc==0xcb32u?0xcb35u:
+                            pc==0xcbc4u?0xcbc7u:0xcbd5u;
                         b->startup_scene_game.scene_phase=38;
                     }
                     b->startup_scene_game.previous_p=p;

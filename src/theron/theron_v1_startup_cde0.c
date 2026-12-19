@@ -653,6 +653,45 @@ bool theron_v1_startup_reference_exit_step(TheronV1SceneColdMappedBus *b,
   }
   *cpu=c; *cycles=n; return true;
  }
+ /* After the builder, the full-slot path checks the scene state.
+  * The block transfer is one instruction. Its temporary
+  * register saves remain in stack RAM after the registers are restored. */
+ if ((cpu->pc>=full+44u && cpu->pc<=full+57u) || cpu->pc==full+70u) {
+  const uint8_t code[]={0xa5,0xda,0xc9,0x01,0xd0,0x14,0x73,
+      0x2b,0x29,0x2e,0x29,0x03,0x00,0x82};
+  if(cpu->pc==full+70u) {
+   if(!byte(b,(uint16_t)(full+70u),0xae) ||
+      !word(b,(uint16_t)(full+71u),jp?0x2e39u:0x2e3au) ||
+      !byte(b,(uint16_t)(full+73u),0x20)) return false;
+  } else {
+   for(unsigned i=0;i<sizeof code;i++)
+    if(!byte(b,(uint16_t)(full+44u+i),code[i])) return false;
+   if(!byte(b,(uint16_t)(full+58u),0x20)) return false;
+  }
+  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+  switch((unsigned)(c.pc-full)) {
+  case 44: if(!rd(b,0x20da,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  case 46: cmp(&c,1); c.pc+=2; n=2; break;
+  case 48:
+   if(!(c.p&2u)) { c.pc+=22; n=4; } else { c.pc+=2; n=2; }
+   break;
+  case 50:
+   if(!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x)) return false;
+   for(unsigned i=0;i<3u;i++)
+    if(!rd(b,(uint16_t)(0x292bu+i),&v) ||
+       !wr(b,(uint16_t)(0x292eu+i),v)) return false;
+   ++c.sp; if(!rd(b,stack(c.sp,0),&c.x)) return false;
+   ++c.sp; if(!rd(b,stack(c.sp,0),&c.a)) return false;
+   ++c.sp; if(!rd(b,stack(c.sp,0),&c.y)) return false;
+   c.pc+=7; n=35; break;
+  case 57: c.x=0; ++c.pc; n=2; break; /* CLX preserves flags */
+  case 70: if(!rd(b,jp?0x2e39u:0x2e3au,&c.x)) return false;
+   nz(&c,c.x); c.pc+=3; n=5; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  /* Nonzero reference exits offset the coordinates, then call the
   * shared index routine. The latter remains a separate owner. */
  uint16_t neighbor=jp?0xcd8cu:0xcd9fu;

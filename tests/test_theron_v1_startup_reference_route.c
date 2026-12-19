@@ -116,6 +116,41 @@ static void run(const char *path,const char *md5,bool jp)
   }
   assert(entered && returned && count<50000u);
   while(b.remaining) assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  if(mode) {
+   /* Continue the actual builder return through the indirect write and
+    * both scene-state outcomes. Stop before the far-call JSR. */
+   for(unsigned state=0;state<2u;state++) {
+    ram[0xda]=(uint8_t)state; ram[0x3a]=0x80; ram[0x3b]=0x20; ram[0x82]=0xff;
+    h->cpu.pc=full+29u; h->cpu.sp=0xf2;
+    uint16_t tail=(uint16_t)(full+44u);
+    unsigned source=2u*8192u+(tail&8191u);
+    for(unsigned i=0;i<14u;i++) {
+     unsigned at=source+i; cd[at]^=1; h->cpu.pc=tail;
+     assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+     cd[at]^=1; b.boundary=false;
+    }
+    h->cpu.pc=full+29u;
+    bool transferred=false;
+    for(unsigned i=0;i<20u && h->cpu.pc!=full+(state?58u:73u);i++) {
+     uint16_t pc=h->cpu.pc;
+     uint8_t a=h->cpu.a,x=h->cpu.x,y=h->cpu.y,p=h->cpu.p,sp=h->cpu.sp;
+     uint8_t src[3]; memcpy(src,ram+0x92b,3);
+     TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(&b,32);
+     if(result!=THERON_BOOT_BRIDGE_STEP) {
+      fprintf(stderr,"tail jp=%d state=%u pc=%04x sp=%02x result=%d\n",jp,state,pc,sp,result); abort();
+     }
+     if(pc==full+70u) assert(h->cpu.x==ram[jp?0xe39u:0xe3au] && b.remaining==15u);
+     if(pc==full+50u) {
+      transferred=true; assert(b.remaining==105u && h->cpu.sp==sp &&
+       h->cpu.a==a && h->cpu.x==x && h->cpu.y==y && h->cpu.p==p);
+      assert(!memcmp(ram+0x92e,src,3));
+     }
+     while(b.remaining) assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(transferred==(state!=0) && ram[0x82]==0x80);
+    assert(h->cpu.pc==full+(state?58u:73u) && h->cpu.sp==0xf2u);
+   }
+  }
   if(!mode) {
    assert(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
    assert(h->cpu.pc==full+7u);
@@ -351,6 +386,22 @@ static void run(const char *path,const char *md5,bool jp)
     assert(r==THERON_BOOT_BRIDGE_STEP);
    }
    assert(remapped && h->cpu.pc==(branch<2u?0xcbc2u:0xcbe1u));
+   uint8_t expected_low=ram[0x600],expected_high=ram[0x601];
+   if(branch>=2u) { expected_low=ram[0x700]; expected_high=ram[0x701]; }
+   unsigned visits=0;
+   for(unsigned i=0;i<100u;i++) {
+    if(h->cpu.pc==(jp?0x44e7u:0x44edu)) ++visits;
+    if(h->cpu.pc==(branch<2u?0xcc70u:0xcbebu)) break;
+    TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+    if(r==THERON_BOOT_BRIDGE_FRAME) { assert(theron_v1_native_boot_bridge_next_frame(&b)); continue; }
+    if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"ground jp=%d branch=%u pc=%04x sp=%02x r=%d\n",
+       jp,branch,h->cpu.pc,h->cpu.sp,r);
+    assert(r==THERON_BOOT_BRIDGE_STEP);
+   }
+   assert(h->cpu.pc==(branch<2u?0xcc70u:0xcbebu) && h->cpu.sp==0xe6u);
+   assert(visits==(branch<2u?2u:0u));
+   if(branch<2u) assert(ram[0x700]==expected_low && ram[0x701]==expected_high);
+   else assert(ram[0x38]==expected_low && ram[0x39]==expected_high);
   } else {
    /* The matching path calls the tile lookup and resumes at
     * $CB14. Stop before the next external drawing JSR. */
