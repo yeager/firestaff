@@ -28028,6 +28028,16 @@ int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {
      * every authenticated platform input route observes the same gate. */
     if (hero->curHP == 0 || hero->handcooldown[hand] != 0) return 0;
     if (!dm2_runtime_item_hand_activable(rt, hero_index, hand)) return 0;
+    /* DOS ACTIVATE_ACTION_HAND calls UPDATE_RIGHT_PANEL synchronously. Close
+     * the previous chest before publishing a different action hand, so a
+     * failed record-chain append leaves the selected hand unchanged. */
+    if (rt->boot &&
+        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+         rt->boot->platform == DM2_PLATFORM_PC_FR) &&
+        rt->open_chest_valid &&
+        (rt->source_party.curacthero != hero_index + 1 ||
+         rt->source_party.curactmode != hand) &&
+        !dm2_v1_runtime_close_open_chest()) return 0;
     rt->source_curacthero = (int16_t)(hero_index + 1);
     rt->source_curactmode = (int16_t)hand;
     rt->source_selected_hand_action = (int16_t)hand;

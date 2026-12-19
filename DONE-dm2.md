@@ -2046,4 +2046,6 @@ record-pool equivalence remain unverified.
 The DOS EN and French-fixture lifecycle test switches to an alternate
 activable hand while the chest is open; the next accepted frame closes it
 and restores the original child chain. Pre-render transition equivalence
-remains unverified.
+remains partial: DOS hand activation now closes the old chest before returning,
+and the EN/FR tests check that state before rendering. Opening a newly
+selected chest still waits for the next render.
