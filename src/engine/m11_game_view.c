@@ -13107,10 +13107,10 @@ static void m11_draw_csb_fmtowns_english_consumable_description(
     /* C101 is centered at viewport (152,89) for F31E. */
     M11_AssetLoader_Blit(panel, fb, width, height, vx + 80, vy + 52, 8);
     M11_AssetLoader_Blit(circle, fb, width, height, vx + cx, vy + cy, 12);
-    /* F0648 prints the name at the bottom of C506, then F0332
-     * copies the opaque 16x16 icon into C505. F0335 follows both. */
+    /* F0648 uses the bottom of the five-pixel measured C506.
+     * F0644 starts the six-row cell at baseline minus four. */
     (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
-        vx + nx, vy + ny + 5, name, 13u, 12u);
+        vx + nx, vy + ny + 4, name, 13u, 12u);
     (void)m11_draw_dm_object_icon_index(state, fb, width, height,
                                        icon, vx + ix, vy + iy, 0);
     {

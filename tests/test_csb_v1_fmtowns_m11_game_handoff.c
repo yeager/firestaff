@@ -2187,14 +2187,17 @@ static void check_f31_english_potion_description(M11_GameViewState *view)
                   "F31 C071 inspects the actual potion");
             memset(frame, 0, sizeof(frame));
             f31_draw_source_frame(view, frame, 320, 200);
+            /* F0648 resolves C506 with height 5, then F0644 starts
+             * the six-row raster at its bottom minus 4. F31E C506
+             * starts at (134,65) in the native viewport. */
             for (int c = 0; expected_name[c] && c < 18; ++c)
-                for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
                     for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
                         int expected = M11_Font_GetPixel(&view->originalFont,
                             (unsigned char)expected_name[c] * M11_FONT_CHAR_CELL_WIDTH +
                             M11_FONT_X_OFFSET + col, row) ? 13 : 12;
                         ++count;
-                        if (frame[(vy + 66 + row) * 320 + vx + 134 + 6*c + col] !=
+                        if (frame[(vy + 65 + row) * 320 + vx + 134 + 6*c + col] !=
                             expected) ++wrong;
                     }
             CHECK(count > 0 && wrong == 0,
