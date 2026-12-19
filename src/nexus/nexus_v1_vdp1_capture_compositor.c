@@ -213,6 +213,41 @@ static uint32_t apply_uniform_gouraud_rgba(uint32_t rgba, uint16_t shade)
     return bgr555_to_rgba(corrected);
 }
 
+/* Interpolate the four RGB555 table entries on the same triangles used
+ * by the capture rasterizer. This remains a capture-only approximation of
+ * the Saturn scanline Gouraud stepper used by Ymir. */
+static uint16_t capture_gouraud_shade(const Nexus_V1_Vdp1TextureCommand *cmd,
+    int origin_x, int origin_y, int x, int y, const uint16_t shade[4])
+{
+    float xy[4][2] = {
+        {(float)(origin_x + cmd->xa), (float)(origin_y + cmd->ya)},
+        {(float)(origin_x + cmd->xb), (float)(origin_y + cmd->yb)},
+        {(float)(origin_x + cmd->xc), (float)(origin_y + cmd->yc)},
+        {(float)(origin_x + cmd->xd), (float)(origin_y + cmd->yd)}
+    };
+    float px = (float)x + 0.5f, py = (float)y + 0.5f;
+    unsigned triangle, shift;
+    uint16_t result = 0;
+    for (triangle = 0; triangle < 2; ++triangle) {
+        int a = 0, b = triangle ? 2 : 1, c = triangle ? 3 : 2;
+        float area = edge(xy[a][0], xy[a][1], xy[b][0], xy[b][1], xy[c][0], xy[c][1]);
+        float w0, w1, w2;
+        if (area == 0.0f) continue;
+        w0 = edge(xy[b][0], xy[b][1], xy[c][0], xy[c][1], px, py) / area;
+        w1 = edge(xy[c][0], xy[c][1], xy[a][0], xy[a][1], px, py) / area;
+        w2 = 1.0f - w0 - w1;
+        if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
+        for (shift = 0; shift <= 10; shift += 5) {
+            float value = w0 * ((shade[a] >> shift) & 31U) +
+                w1 * ((shade[b] >> shift) & 31U) + w2 * ((shade[c] >> shift) & 31U);
+            unsigned channel = value < 0.0f ? 0U : value > 31.0f ? 31U : (unsigned)(value + 0.5f);
+            result |= (uint16_t)(channel << shift);
+        }
+        return result;
+    }
+    return shade[0];
+}
+
 static int direct_color_triangle(
     Nexus_V1_Vdp1DirectColorFramebuffer *fb, float xy[4][2],
     int ia, int ib, int ic, const uint8_t *tex, int width, int height,
@@ -832,7 +867,8 @@ int nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
         Nexus_V1_Vdp1CaptureCompositeReceipt command_receipt;
         uint32_t trace_index = input->command_trace_indices[i];
         size_t pixel;
-        uint16_t gouraud_shade = 0U;
+        uint16_t gouraud_shades[4] = {0};
+        int uniform_shade = 1;
 
         if (!input->command_origin_verified[i] ||
             trace_index >= (uint32_t)input->trace_row_count ||
@@ -870,9 +906,9 @@ int nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             for (corner = 0; corner < 4; ++corner)
                 shade[corner] = read_le16(input->vdp1_vram + table_offset +
                     (uint32_t)corner * 2U);
-            if (shade[0] != shade[1] || shade[0] != shade[2] ||
-                shade[0] != shade[3]) goto cleanup;
-            gouraud_shade = shade[0];
+            memcpy(gouraud_shades, shade, sizeof(shade));
+            uniform_shade = shade[0] == shade[1] && shade[0] == shade[2] &&
+                shade[0] == shade[3];
         }
         /* The per-command palette is resolved immediately after drawing, so
          * every command can use slot zero without invalidating older pixels. */
@@ -901,7 +937,11 @@ int nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             if (command_framebuffer->z_buffer[pixel] != 1e30f) {
                 uint32_t rgba = command_framebuffer->palette[palette_index];
                 if ((parsed.draw_mode & UINT16_C(0x0004)) != 0U)
-                    rgba = apply_uniform_gouraud_rgba(rgba, gouraud_shade);
+                    rgba = apply_uniform_gouraud_rgba(rgba, uniform_shade ?
+                        gouraud_shades[0] : capture_gouraud_shade(&parsed,
+                            command.screen_origin_x, command.screen_origin_y,
+                            (int)(pixel % NEXUS_FB_W), (int)(pixel / NEXUS_FB_W),
+                            gouraud_shades));
                 working->rgba_buffer[pixel] = rgba;
             }
         }

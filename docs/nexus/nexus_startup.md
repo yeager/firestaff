@@ -3463,3 +3463,11 @@ per-frame call sequence and does not establish exact wall-clock timing.
 
 The frame clock regression checks cumulative timing at four speed settings
 and verifies the remainder across successive frames.
+
+### Capture-only Gouraud interpolation
+
+The RGBA capture sequence accepts nonuniform, hash-verified VDP1 Gouraud
+tables. It interpolates corner channels over the same triangles used by the
+capture rasterizer. Ymir uses scanline stepping, so nonuniform output remains
+an approximation and does not establish pixel-exact parity. The sequence
+continues to return `renderer_permitted=0`.

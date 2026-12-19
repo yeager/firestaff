@@ -541,16 +541,21 @@ int main(void)
         fprintf(stderr, "FAIL: command-local palette preservation\n");
         return 1;
     }
-    wl16(rgba_vdp1_vram + 38, 0x7ffeU);
-    if (nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
+    wl16(rgba_vdp1_vram + 32, 0x0000U);
+    if (!nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             &rgba_framebuffer, &rgba_sequence_input,
-            &rgba_sequence_receipt) || rgba_sequence_receipt.valid ||
-        rgba_framebuffer.rgba_buffer[112 * NEXUS_FB_W + 160] !=
+            &rgba_sequence_receipt) || !rgba_sequence_receipt.valid ||
+        rgba_sequence_receipt.renderer_permitted ||
+        rgba_sequence_receipt.gouraud_commands_applied != 3 ||
+        rgba_framebuffer.rgba_buffer[112 * NEXUS_FB_W + 160] ==
             UINT32_C(0xff7b7bff)) {
-        fprintf(stderr, "FAIL: non-uniform Gouraud table must reject atomically\n");
+        fprintf(stderr, "FAIL: non-uniform Gouraud capture interpolation\n");
         return 1;
     }
-    wl16(rgba_vdp1_vram + 38, 0x7fffU);
+    wl16(rgba_vdp1_vram + 32, 0x7fffU);
+    if (!nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
+            &rgba_framebuffer, &rgba_sequence_input, &rgba_sequence_receipt))
+        return 1;
     rgba_sequence_input.vdp1_vram_hash_verified = 0;
     if (nexus_v1_vdp1_capture_composite_mode1_rgba_sequence(
             &rgba_framebuffer, &rgba_sequence_input,
