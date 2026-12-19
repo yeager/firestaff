@@ -76252,3 +76252,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_wall_knock_m11.
     add_test(NAME csb_v1_fmtowns_wall_knock_m11
         COMMAND test_csb_v1_fmtowns_wall_knock_m11)
 endif()
+
+if(BUILD_TESTING)
+    add_executable(test_csb_dialog_version tests/test_csb_dialog_version.c)
+    target_include_directories(test_csb_dialog_version PRIVATE include)
+    add_test(NAME csb_dialog_version COMMAND test_csb_dialog_version)
+endif()

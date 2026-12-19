@@ -108,6 +108,7 @@ enum {
 #include "m11_csb_amiga_entrance_timing.h"
 #include "m11_csb_fmtowns_story_input.h"
 #include "m11_csb_atari_entrance_viewport.h"
+#include "m11_csb_dialog_version.h"
 #include "csb_v1_atari_f0115_creature_plan.h"
 #include "csb_v1_atari_f0115_projectile_plan.h"
 #include "csb_v1_atari_f0115_explosion_plan.h"
@@ -100704,18 +100705,24 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             M11_TextStyle versionStyle = g_text_small;
             versionStyle.color = M11_COLOR_LIGHT_GRAY;
             versionStyle.shadowColor = M11_COLOR_DARK_GRAY;
-            /* ReDMCSB DIALOG.C:F0427 prints "V3.4" into
-             * C450_ZONE_DIALOG_VERSION after expanding the source
-             * C000 dialog-box graphic.  ZONES.H reconstruction gives
-             * type 4 / parent 4 / d1=192 / d2=7; parent zone 4 is the
-             * 224×136 viewport, so screen origin is viewport + d1/d2. */
+            /* DIALOG.C:F0427 selects the version per media build.
+             * COORD.C C450 is viewport-relative (192, 7). The shared
+             * PC dialog origin also applies to the supported CSB profiles. */
+            const char *version = "V3.4";
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                state->csbBootProfile) {
+                const CSB_V1_BootProfile *profile =
+                    (const CSB_V1_BootProfile *)state->csbBootProfile;
+                const char *sourceVersion = m11_csb_dialog_version(profile->variant_id);
+                if (sourceVersion) version = sourceVersion;
+            }
             int versionX, versionY;
             (void)dm1_v1_dialog_version_text_origin_pc34(&versionX,
                                                          &versionY);
             m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
                           versionX,
                           versionY,
-                          "V3.4", &versionStyle);
+                          version, &versionStyle);
         }
         /* Word-wrap the dialog text into the box.  Source-dialog mode uses the
          * C469 zone width decision instead of the old fixed 40-character cut. */
