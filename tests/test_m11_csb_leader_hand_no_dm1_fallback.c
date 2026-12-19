@@ -768,6 +768,8 @@ done:
  * C505/C506 and the C556 weight line. */
 extern int m11_csb_draw_amiga_object_description(M11_GameViewState *,
     const CSB_V1_BootProfile *, unsigned char *, int, int) __attribute__((weak));
+extern int m11_csb_draw_amiga_leader_hand_name(const M11_GameViewState *,
+    const CSB_V1_BootProfile *, unsigned char *, int, int) __attribute__((weak));
 static void check_amiga_object_description(void)
 {
     M11_GameViewState *view = calloc(1, sizeof(*view));
@@ -931,6 +933,42 @@ static void check_amiga_object_description(void)
             }
         }
     }
+    /* F0342 uses the junk's AllowedSlots consumable bit, including food. */
+    {
+        int food_icon = -1;
+        DM1_V1_ObjectIconSourceZonePc34 zone;
+        profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        for (unsigned subtype = 0; subtype <= 52; ++subtype) {
+            write_u16(raw + 34, subtype);
+            int candidate = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
+            if (candidate > 9 && candidate != 147 &&
+                (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u)) {
+                food_icon = candidate;
+                break;
+            }
+        }
+        check(food_icon >= 0, "find native consumable junk");
+        if (food_icon >= 0 && dm1_v1_object_icon_source_zone_pc34(food_icon, &zone)) {
+            int w = zone.x + zone.w, h = zone.y + zone.h;
+            unsigned char *atlas = malloc((size_t)w * (size_t)h);
+            if (atlas) {
+                memset(atlas, 6, (size_t)w * (size_t)h);
+                check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader,
+                    zone.graphic_index, atlas, w, h), "install consumable atlas");
+                free(atlas);
+            }
+            strcpy(profile->runtime.object_names[food_icon], "FOOD");
+            profile->runtime.party_state.LeaderHandThing = thing;
+            view->leaderHandThing = view->v1ObjectDescriptionThing = thing;
+            font['C'] = 0x08;
+            check(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)),
+                  "install consumable label glyph");
+            memset(frame, 0xee, sizeof(frame));
+            check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
+                  frame[116*320+108] == 13 && frame[116*320+115] == 13 &&
+                  frame[123*320+108] == 13, "F0342 consumable junk and weight");
+        }
+    }
     /* F0342/F0336 draw armour attributes in BROKEN, CURSED order. */
     {
         unsigned short armour = THING_TYPE_ARMOUR << 10;
@@ -1032,8 +1070,99 @@ static void check_amiga_object_description(void)
     memset(frame, 0xee, sizeof(frame));
     check(!m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200) &&
           frame[85*320+80] == 0xee, "description requires the eye");
+    /* F0034/F0035 and F0352/F0353 own the independent C017 screen label. */
+    {
+        unsigned char hand_layout[44] = {0};
+        scroll_be16(hand_layout, 0xfc0d); scroll_be16(hand_layout+2, 2);
+        scroll_be16(hand_layout+4, 1); scroll_be16(hand_layout+6, 2);
+        scroll_be16(hand_layout+8, 16); scroll_be16(hand_layout+10, 17);
+        scroll_be16(hand_layout+12, 9); scroll_be16(hand_layout+14, 0);
+        scroll_be16(hand_layout+16, 320); scroll_be16(hand_layout+18, 200);
+        scroll_be16(hand_layout+20, 1); scroll_be16(hand_layout+22, 1);
+        scroll_be16(hand_layout+28, 9); scroll_be16(hand_layout+30, 2);
+        scroll_be16(hand_layout+32, 87); scroll_be16(hand_layout+34, 6);
+        scroll_be16(hand_layout+36, 1); scroll_be16(hand_layout+38, 16);
+        scroll_be16(hand_layout+40, 233); scroll_be16(hand_layout+42, 33);
+        view->csbAmigaLayout696 = hand_layout;
+        view->csbAmigaLayout696Size = sizeof(hand_layout);
+        profile->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        profile->runtime.party_state.LeaderHandThing = thing;
+        view->leaderHandThing = thing;
+        for (unsigned subtype = 0; subtype <= 52; ++subtype) {
+            write_u16(raw+34, subtype);
+            icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
+            if (icon > 9 && icon != 147) break;
+        }
+        if (icon > 9 && icon != 147) strcpy(profile->runtime.object_names[icon], "ROPE");
+        memset(frame, 0xee, sizeof(frame));
+        check(m11_csb_draw_amiga_leader_hand_name && icon > 9 && icon != 147 &&
+              m11_csb_draw_amiga_leader_hand_name(view, profile, frame, 320, 200) &&
+              frame[33*320+233] == 4 && frame[33*320+241] == 4 &&
+              frame[33*320+316] == 0, "F0034 native hand name and trailing spaces");
+        view->v1EyePressActive = 1;
+        memset(frame, 0xee, sizeof(frame));
+        check(m11_csb_draw_amiga_leader_hand_name(view, profile, frame, 320, 200) &&
+              frame[33*320+233] == 0 && frame[33*320+319] == 0,
+              "F0352 clears hand name while eye is pressed");
+        view->v1EyePressActive = 0;
+        profile->runtime.party_state.LeaderHandThing = THING_NONE;
+        view->leaderHandThing = THING_NONE;
+        view->leaderHandObjectPresent = 0;
+        memset(frame, 0xee, sizeof(frame));
+        check(m11_csb_draw_amiga_leader_hand_name(view, profile, frame, 320, 200) &&
+              frame[33*320+233] == 0, "F0035 empty hand clears C017");
+    }
     M11_AssetLoader_Shutdown(&view->assetLoader);
 done:
+    free(view); free(profile);
+}
+
+extern void m11_csb_draw_amiga_spell_controls(
+    const M11_GameViewState *, const CSB_V1_BootProfile *,
+    unsigned char *, int, int);
+
+static void check_amiga_spell_caster_tabs(void)
+{
+    /* A33 C224..C243, resolved through C222/C223. The wide zone
+     * belongs to the selected caster for each of the four sets. */
+    static const int left[4][4] = {
+        {233, 280, 294, 308}, {233, 247, 294, 308},
+        {233, 247, 261, 308}, {233, 247, 261, 275}
+    };
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    unsigned char frame[320 * 200];
+    if (!view || !profile) {
+        check(0, "allocate native caster tab fixture");
+        free(view); free(profile); return;
+    }
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 4;
+    for (int selected = 0; selected < 4; ++selected) {
+        profile->runtime.magic_caster_index = selected;
+        for (int living = 1; living < 16; ++living) {
+            int matches = 1;
+            for (int i = 0; i < 4; ++i)
+                profile->runtime.party_state.Champions[i].CurrentHealth =
+                    (living & (1 << i)) ? 10 : 0;
+            memset(frame, 10, sizeof(frame));
+            m11_csb_draw_amiga_spell_controls(view, profile, frame, 320, 200);
+            for (int y = 41; y <= 50; ++y) {
+                for (int x = 232; x < 320; ++x) {
+                    int inverted = 0;
+                    for (int i = 0; i < 4; ++i) {
+                        int w = i == selected ? 45 : 12;
+                        int h = i == selected ? 8 : 7;
+                        if ((living & (1 << i)) && x >= left[selected][i] &&
+                            x < left[selected][i] + w && y >= 42 && y < 42 + h)
+                            inverted = 1;
+                    }
+                    if (frame[y * 320 + x] != (inverted ? 14 : 10)) matches = 0;
+                }
+            }
+            check(matches, "F0393 caster tab zones follow selection and health");
+        }
+    }
     free(view); free(profile);
 }
 
@@ -1364,6 +1493,7 @@ int main(void)
     check_csb_message_cell_stride();
     check_atari_inventory_movement_arrows();
     check_amiga_inventory_movement_arrows();
+    check_amiga_spell_caster_tabs();
     check_amiga_active_action_menu();
     check_amiga_object_description();
     check_amiga_scroll_panel();

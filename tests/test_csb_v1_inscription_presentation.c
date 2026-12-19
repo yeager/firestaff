@@ -1619,6 +1619,44 @@ int main(void)
                   "F0649 map symbol uses F0644 glyph top");
         }
     }
+    for (int be = 0; be <= 1; ++be) {
+        void (*put)(unsigned char *, unsigned short) = be ? put16_be : put16;
+        static const int types[5] = {11, 12, 11, 15, 12};
+        static const int dx[2][5] = {{0, 0, 14, 0, -14}, {0, 0, 13, 0, -16}};
+        static const int dy[2][5] = {{25, 25, 26, 25, 26}, {25, 25, 28, 25, 28}};
+        static const int widths[2][5] = {{63, 63, 63, 68, 63}, {75, 75, 75, 74, 75}};
+        for (int down = 0; down < 2; ++down) {
+            unsigned char layout[68] = {0};
+            int first = down ? 813 : 800;
+            put(layout, 0xfc0d); put(layout + 2, 2);
+            put(layout + 4, 3); put(layout + 6, 4);
+            put(layout + 8, first); put(layout + 10, first + 4);
+            put(layout + 12, 9); put(layout + 16, 224); put(layout + 18, 136);
+            put(layout + 20, 1); put(layout + 22, 3);
+            for (int lane = 0; lane < 5; ++lane) {
+                unsigned off = 28u + 8u * (unsigned)lane;
+                int x = -1, y = -1;
+                put(layout + off, types[lane]); put(layout + off + 2, 4);
+                put(layout + off + 4, (unsigned short)dx[down][lane]);
+                put(layout + off + 6, dy[down][lane]);
+                check(csb_v1_media720_f0635_stairs_front_d3_origin(
+                          layout, sizeof(layout), be, first + lane,
+                          widths[down][lane], 45, &x, &y) &&
+                      x == (types[lane] == 11 ? dx[down][lane] :
+                            types[lane] == 12 ? 224 + dx[down][lane] - widths[down][lane] :
+                            112 - ((widths[down][lane] + 1) >> 1)) &&
+                      y == dy[down][lane],
+                      "F0116..F0118 D3 front stair native origin");
+            }
+            put(layout + 28 + 2 * 8, 12);
+            {
+                int x, y;
+                check(!csb_v1_media720_f0635_stairs_front_d3_origin(
+                          layout, sizeof(layout), be, first + 2, 63, 45, &x, &y),
+                      "D3 left stair rejects incorrect anchor type");
+            }
+        }
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

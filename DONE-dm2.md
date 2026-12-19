@@ -1804,3 +1804,58 @@ delay, priority and volume to GEN2. The fixed-delay runtime wall and ordinary
 thrown-item callers now translate those arguments to the compatibility wrapper's
 priority, volume and delay order. Existing wall and projectile tests cover
 nearby gameplay paths; they do not prove this sound is queued or audible.
+
+## DM2 DOS large floor pile diagnostic (2026-12-19)
+
+An isolated read-only census of original DOS square chains found 42 DB5..DB10
+items on map 19 `(2,4)`, including charged water `0x2835` and `0xe83e`, and
+a maximum of 89 items on map 24 `(2,1)`. Both map-19 adjacent passable poses
+rendered eight other items but published neither water handle as a click
+target. The current viewport budget is eight items; this establishes a
+bounded pickup gap, not a working large-pile or natural water route. The
+diagnostic used a temporary test copy under `/dev/shm` and did not change
+original media.
+
+## DM2 DOS ornate animator sound request (2026-12-19)
+
+SKProject `SKWINDOS/dm2bya.cpp:4402` requests the type-0x32 ornament
+sound with GDAT field `0x88` plus one as delay, priority `0x8c` and volume
+`0x80`. The runtime now passes those values in the compatibility queue's
+argument order and handles its delayed timer or immediate playback request.
+An original DOS SKSAVE0 fixture injects a source type-0x04 timer into the
+map-22 `(7,5)` ornament. It verifies activation and the sound request's
+category, decoration, delay, priority and volume. The saved audible-map
+owner rejects this test pose, so this test does not prove queue acceptance,
+timer execution or audible playback.
+
+## DM2 DOS unnamed save item rendering (2026-12-19)
+
+The original DOS SKSAVE0 has occupied champion slots with empty legacy name
+fields. The legacy editor validator rejected that snapshot, yielding a zero
+viewport session identity and suppressing all static-item materials. The
+presentation identity now accepts source-owned champion records when the
+other session fields meet the same structural bounds. An original DOS map-19
+fixture verifies a consumed material plan, item blits and opaque floor
+click pixels from the saved item chain; the initial run drew eight items. A unit
+regression verifies that unnamed original slots are accepted while
+out-of-range coordinates remain rejected. At this stage the charged water
+deeper in the 42-item pile remained unreachable through the eight-item
+budget; the following entry records the larger-pile pickup route.
+
+## DM2 DOS large floor pile pickup (2026-12-19)
+
+SKProject `SKULLWIN/c_gui_vp.cpp:3816-3890,3935-4066` unions drawn item
+rectangles into click zones and walks floor records with placement wrapping
+at 16. `c_events.cpp:734-970,1404-1664` tests a zone and chooses the last
+opaque hit in its direction group. The viewport now admits up to 256 visible
+item materials and keeps opaque floor pixel owners per view slot and record
+direction, separately from the 13 source click zones. The existing pickup
+transaction still requires raw and decoded record-chain agreement.
+
+An original DOS NEW GAME fixture selects a passable pose east of map-19
+`(2,4)`, renders at least 42 item blits, clicks charged water `0x2835`
+through M11, and verifies hand ownership, removal from the original square
+chain, retention of the other water item and invalidation of the old click
+surface. This proves that test-selected pose and item, not the campaign's
+natural navigation route or every large pile and platform. The global 256
+item bound and exact source zone admission across all view cells remain open.

@@ -279,6 +279,25 @@ The DOS mouth transactions now set the source hero's `0x3800` status redraw
 bits after food or charged water. The source consumption sound request now
 attempts the owned queue, but queue acceptance, audible playback and exact
 frame timing remain unverified by the original-media test.
+An isolated original-DOS square census found two charged DB10 water objects,
+`0x2835` and `0xe83e`, on passable map 19 `(2,4)`. Before the large-pile
+change, M11 published neither as
+an item click from passable adjacent `(3,4)` facing west or `(1,4)` facing
+east. The square has 42 DB5..DB10 records and the water objects are after
+the first eight rendered items. The DOS corpus reaches 89 items on map 24
+`(2,1)`. Firestaff now has a bounded 256-item viewport and per-direction
+floor hit path separate from its 13 source click zones. An original DOS
+NEW GAME fixture proves water pickup from a test-selected adjacent pose.
+Natural campaign navigation to this square, exact source zone admission
+across all view cells, multiple dense visible squares that exceed the global
+256-item bound, and other platform cases remain open. SKProject
+`SKULLWIN/c_gui_vp.cpp:3935-4066` and `c_events.cpp:~785-900` walk record
+links beyond eight items. Verify exact source click-zone activation and
+16-position wrapping across other maps and editions.
+The original DOS SKSAVE0 passes the viewport session identity gate and its
+map-19 fixture confirms rendered items and opaque floor clicks. Its decoded
+pool and base dungeon chain differ on that nonactive map, so this test-selected
+SKSAVE0 pose does not establish a valid pickup transaction there.
 References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
 `PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
 
@@ -4694,3 +4713,9 @@ that relay. Determine the player's actual trigger before claiming natural
 activation. The current viewport wall-click path handles switches, buttons,
 keyholes and alcoves but rejects other source types, so it cannot yet
 establish that the relay is player-clickable.
+
+## Ornate animator sound follow-up
+
+Find an authentic type-0x32 activation with matching audible-map ownership
+and verify positive queue admission, delayed timer consumption and playback.
+The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.

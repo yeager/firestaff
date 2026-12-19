@@ -5309,7 +5309,12 @@ int main(void)
                           &utility_handoff, &status, 1, pixels,
                           CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
                           drawn.valid && drawn.pixel_fnv1a != loading_hash &&
-                          pixels[252u * 640u + 160u] == 2u,
+                          pixels[252u * 640u + 160u] == 2u &&
+                          pixels[248u * 640u + 156u] == 2u &&
+                          pixels[248u * 640u + 479u] == 2u &&
+                          pixels[291u * 640u + 156u] == 2u &&
+                          pixels[291u * 640u + 479u] == 2u &&
+                          pixels[254u * 640u + 162u] == 0u,
                       "F31J loading and damaged dialogs render distinct native C06 surfaces");
                 if (pixels) {
                     uint8_t border = pixels[252u * 640u + 160u];
@@ -5349,6 +5354,36 @@ int main(void)
                          "PLEASE PUT THE GAME SAVE\nDISK IN %DEVICE%", 41u) == 0 &&
                   memcmp(utility_game_source.ok, "OK", 3u) == 0,
               "F31E C06 source chooser and A: prompt retain their exact UTILE P3 bytes");
+        {
+            static const char *titles[2] = {
+                "LOAD WHICH SAVED GAME?", "PLEASE PUT THE GAME SAVE"
+            };
+            for (int mode = 0; mode < 2; ++mode) {
+                int rendered = mode == 0
+                    ? csb_v1_fmtowns_utility_render_game_source_dialog(
+                        &utility_handoff, &utility_game_source, &utility_font,
+                        utility_frame, sizeof(utility_frame), &utility_render)
+                    : csb_v1_fmtowns_utility_render_game_save_medium_dialog(
+                        &utility_handoff, &utility_game_source, &utility_font,
+                        utility_frame, sizeof(utility_frame), &utility_render);
+                int matches = rendered && utility_frame[44u * 320u + 58u] == 15u &&
+                    utility_frame[80u * 320u + 60u] == 15u &&
+                    utility_frame[47u * 320u + 61u] == 12u;
+                int x = 159 - (int)(strlen(titles[mode]) * 6u) / 2;
+                if (rendered) {
+                    unsigned ch = (unsigned char)titles[mode][0];
+                    for (int row = 0; row < 6; ++row) {
+                        uint8_t bits = utility_font.source_bytes[row * 70u + ch - 32u];
+                        for (int col = 0; col < 5; ++col) {
+                            uint8_t expected = bits & (0x10u >> col) ? 15u : 12u;
+                            if (utility_frame[(65u + row) * 320u + x + col] != expected)
+                                matches = 0;
+                        }
+                    }
+                }
+                CHECK(matches, "F31E F7072 frame and centered F7070 title");
+            }
+        }
     } else {
         const int game_source_open = csb_v1_fmtowns_utility_game_source_open(
             (const CSB_V1_BootProfile *)view.csbBootProfile,
@@ -5833,7 +5868,7 @@ int main(void)
                           utility_frame, sizeof(utility_frame), &utility_render) &&
                       utility_frame[63u * 320u + 77u] == 0u &&
                       utility_frame[64u * 320u + 90u] == 0u &&
-                      utility_frame[62u * 320u + 76u] == 0u,
+                      utility_frame[62u * 320u + 76u] == 2u,
                   "F31E F7083 draws the initial list without a selected-row inversion");
             {
                 /* F7080: bitmap origin (77,63), G7050=3, G7051=6;
@@ -5841,6 +5876,7 @@ int main(void)
                 unsigned char ch = (unsigned char)
                     utility_portrait_catalog.entries[0].filename[0];
                 size_t r, c;
+                if (ch >= 'a' && ch <= 'z') ch = (unsigned char)(ch - 'a' + 'A');
                 int matches = ch >= 32u && ch < 102u;
                 if (matches) {
                     for (r = 0u; r < 6u; ++r) {
@@ -5854,6 +5890,30 @@ int main(void)
                 }
                 CHECK(matches, "F31E F7080 first filename uses the native bitmap baseline");
             }
+            {
+                char saved_name[sizeof(utility_portrait_catalog.entries[0].filename)];
+                uint32_t original_pixels = 0u;
+                memcpy(saved_name, utility_portrait_catalog.entries[0].filename,
+                       sizeof(saved_name));
+                strcpy(utility_portrait_catalog.entries[0].filename, "ALEX.CMP");
+                CHECK(csb_v1_fmtowns_utility_file_picker_open(
+                          &utility_portrait_catalog, 0u, &fresh_picker) &&
+                          csb_v1_fmtowns_utility_render_file_picker(
+                              &utility_handoff, &utility_font, &fresh_picker,
+                              utility_frame, sizeof(utility_frame), &utility_render),
+                      "F7193/F7079 uppercase reference renders");
+                original_pixels = utility_render.pixel_fnv1a;
+                strcpy(utility_portrait_catalog.entries[0].filename, "alex.cmp");
+                CHECK(csb_v1_fmtowns_utility_file_picker_open(
+                          &utility_portrait_catalog, 0u, &fresh_picker) &&
+                          csb_v1_fmtowns_utility_render_file_picker(
+                              &utility_handoff, &utility_font, &fresh_picker,
+                              utility_frame, sizeof(utility_frame), &utility_render) &&
+                          utility_render.pixel_fnv1a == original_pixels,
+                      "F7193/F7079 display names omit extensions and use uppercase");
+                memcpy(utility_portrait_catalog.entries[0].filename, saved_name,
+                       sizeof(saved_name));
+            }
         }
         memset(&utility_render, 0, sizeof(utility_render));
         memset(utility_frame, 0, sizeof(utility_frame));
@@ -5863,8 +5923,21 @@ int main(void)
                   utility_render.valid && utility_render.file_picker_first_index == 1u &&
                   utility_render.file_picker_selected_index == 0u &&
                   utility_frame[63u * 320u + 77u] == 0u &&
-                  utility_frame[106u * 320u + 165u] == 0u,
+                  utility_frame[106u * 320u + 165u] == 2u,
               "F31E C06 file-picker raster uses the real font, arrows and list geometry");
+        CHECK(utility_frame[44u * 320u + 58u] == 15u &&
+                  utility_frame[44u * 320u + 259u] == 15u &&
+                  utility_frame[153u * 320u + 58u] == 15u &&
+                  utility_frame[153u * 320u + 259u] == 15u &&
+                  utility_frame[46u * 320u + 100u] == 15u &&
+                  utility_frame[151u * 320u + 100u] == 15u &&
+                  utility_frame[80u * 320u + 60u] == 15u &&
+                  utility_frame[80u * 320u + 257u] == 15u &&
+                  utility_frame[47u * 320u + 61u] == 12u &&
+                  utility_frame[104u * 320u + 163u] == 2u &&
+                  utility_frame[116u * 320u + 239u] == 2u &&
+                  utility_frame[107u * 320u + 166u] == 0u,
+              "F7072/F7030 draw expanded dialog and button strips");
         {
             /* F7070 centers each G7070 line using six pixels per character.
              * F7338 draws five glyph columns, six rows, at baseline - 4.
@@ -5902,14 +5975,16 @@ int main(void)
                   utility_render.rendered_champion_count == 1u &&
                   utility_render.pixel_fnv1a != 0u &&
                   utility_frame[9u * 320u + 6u] == 9u &&
-                  utility_frame[186u * 320u + 2u] == 0u &&
-                  utility_frame[188u * 320u + 4u] == 2u &&
-                  utility_frame[43u * 320u + 286u] == 0u &&
+                  utility_frame[184u * 320u + 0u] == 2u &&
+                  utility_frame[186u * 320u + 2u] == 2u &&
+                  utility_frame[188u * 320u + 4u] == 0u &&
+                  utility_frame[42u * 320u + 285u] == 15u &&
+                  utility_frame[43u * 320u + 286u] == 15u &&
+                  utility_frame[44u * 320u + 287u] == 0u &&
                   utility_frame[51u * 320u + 286u] == 12u,
               "F31E C06 initial editor frame uses only verified source pixels");
         {
-            /* CEDT006.C G2274 is shared by F31E and F31J.  F7036
-             * uses the selected source color for its border. */
+            /* F7036 uses the source color inside the white selection rim. */
             static const uint8_t colors[16] = {
                 0, 12, 1, 2, 13, 15, 3, 5, 10, 8, 9, 11, 7, 6, 4, 14
             };
@@ -5918,8 +5993,11 @@ int main(void)
                 &mini_portraits, 0u, 3u, -1, 0u, 0, utility_frame,
                 sizeof(utility_frame), &utility_render);
             for (unsigned int i = 0; matches && i < 16; ++i)
-                if (utility_frame[(43u + i * 8u) * 320u + 286u] != colors[i])
+                if (utility_frame[(44u + i * 8u) * 320u + 287u] != colors[i])
                     matches = 0;
+            if (matches && (utility_frame[66u * 320u + 285u] != 15u ||
+                            utility_frame[74u * 320u + 304u] != 15u))
+                matches = 0;
             CHECK(matches, "F31E C06 swatches use the native G2274 colors");
         }
         {

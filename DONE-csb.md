@@ -1,3 +1,11 @@
+## CSB native side fluxcages over pits (2026-12-19)
+
+F0125/F0126 draw a floor pit before F0115 draws its field. F0224 permits
+fluxcages on pits. The native side pass now admits this composition when
+the other side, foreground, projectiles, explosions and ceiling pits cannot
+change the source draw order. A focused raster test covers both sides and
+the field random-state advancement. This test uses synthetic graphics.
+
 ## CSB Amiga ENDA palette presentation (2026-12-19)
 
 ENDA palette changes now become visible with the next frame swap. Sound
@@ -4705,3 +4713,107 @@ F31 D0C door-side frames now compose after the D0 side squares, as in
 F0127/F0128. A synthetic overlap regression detects the old ordering.
 The Atari source clock test exercises 50–144 Hz host timestamps and skipped
 frames. It does not measure the actual SDL presentation cadence.
+
+## Amiga consumable descriptions, 2026-12-19
+
+The F0342 panel now accepts ordinary junk with the source consumable slot
+bit and prints its attribute and weight. Compass, water and champion-bones
+special cases remain separate. The focused panel test passes on trv2.
+
+## F31 center-door native geometry, 2026-12-19
+
+F31 center-door blits now use C696's native zone coordinates, source offsets
+and clipping for each opening state. Both original language editions confirm
+the 44x38, 64x61 and 96x88 panel dimensions. The phase-3 test covers the
+closed, destroyed, vertical and horizontal plans at each depth.
+
+F31 side-door horizontal halves now use the source shifts and destinations.
+The shared viewport uses native C718..C734 origins for F31 frames and draws
+both D3 side-frame halves. Focused tests cover the 15 frame origins and both
+side-door orientations. Original CDATA/CJDATA graphics dimensions match.
+
+## Amiga leader-hand label, 2026-12-19
+
+The native C017 label now follows F0034/F0035, including padding, empty-hand
+clearing and the eye-held clear. Original A33 C696 confirms the 233,33 origin;
+F0645 measures five pixels high before the F0644 baseline adjustment. The
+focused hand-label test passes on trv2.
+
+## CSB FM Towns file-picker names (2026-12-19)
+
+The picker displays uppercase names without non-trailing extensions, following
+ReDMCSB F7193/F7079. Catalog names remain unchanged for file access. Six focused
+name cases passed on trv2, and the renderer and handoff test compiled and linked.
+The full original-media picker raster has not yet been verified.
+
+## CSB FM Towns D3 field masks (2026-12-19)
+
+D3 side fields now use the native 36×49 G070 mask at x=7 and x=181,
+with the right mask mirrored. ReDMCSB G0188/G2035 and the original
+CDATA dimensions confirm the geometry. The focused viewport suite passed
+6,619 checks on trv2. Interactive raster parity remains unverified.
+
+## CSB Amiga caster-tab highlighting (2026-12-19)
+
+The F0393 highlight follows the selected caster and uses the corresponding
+C224–C243 zones. The focused trv2 test passed all four selections and 15
+health combinations against the A33 zone table. Interactive presentation
+has not been compared with an original capture.
+
+## CSB FM Towns file-picker borders (2026-12-19)
+
+F7072/F7030 now use the expanded dialog and inclusive border strips.
+Four synthetic raster cases passed on trv2. The original-media handoff
+assertions have been updated and still require an interactive media run.
+
+## CSB FM Towns D3 front stairs (2026-12-19)
+
+The front-stair geometry now accepts C802–C804 and C815–C817 and selects
+the matching native graphics. Both endian layout variants passed focused
+synthetic checks on trv2. Local CDATA/CJDATA geometry agrees with the
+source. Full original-media rendering remains unverified.
+
+## CSB F31J utility-button borders (2026-12-19)
+
+The Japanese utility buttons use the native F7030 strips, scaled to 2×2
+physical pixels. A synthetic full-raster comparison passed on trv2.
+The updated original-media handoff assertions compiled but were not run
+with original media.
+
+## CSB Atari entrance-door bounds (2026-12-19)
+
+F0438 draws each source box before moving its edges. The Atari entrance
+now uses the corresponding first-frame widths and subsequent positions.
+The focused geometry test and integrated engine build passed on trv2.
+Physical presentation timing remains unverified.
+
+## CSB F31E utility-button borders (2026-12-19)
+
+F7034 buttons now share the native F7030 border-strip implementation.
+Twelve synthetic button geometries passed on trv2. Original-media
+handoff assertions remain to be run with matching media.
+
+## CSB F31 D0C door-frame regression coverage (2026-12-19)
+
+Original CDATA/CJDATA confirms C728/C736 and the C041 source dimensions.
+The shared viewport test now checks the F31 layer order and transparent
+hole over its source frame. The focused source-lock suite passed on trv2.
+
+## CSB F31 side-door CI regression (2026-12-19)
+
+The separate F31 door-ornament test now checks the same source-clipped
+horizontal positions as the viewport phase-three suite. The previously
+failing test passed on trv2 after updating its stale expectations.
+
+## CSB F31E dialog frames and titles (2026-12-19)
+
+F7072 uses the expanded G2256 frame and F7070 centers each title line
+at G7031/G7032 with a 13-pixel step. The game-source, save-medium, save
+and load dialogs now follow that layout. Synthetic raster checks passed
+on trv2. The original-media assertions compiled but have not run.
+
+## CSB Atari animation VBlank deadlines (2026-12-19)
+
+ANIM.C F1798 opcode 9 clears the wait baseline to zero. Trace and replay
+now use the absolute VBlank deadline for opcode 11. Synthetic trace, replay
+and fade checks passed on trv2. Original-media playback remains unverified.

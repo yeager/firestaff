@@ -44,6 +44,28 @@ int main(void)
             printf("FAIL: fade step %u\n", step); ++failures;
         }
     }
+    {
+        /* F1798 opcode 9 clears L5285 to zero, even after prior waits.
+         * The second opcode 11 waits until VBL 10, not VBL 16. */
+        static const unsigned char absolute_waits[] = {
+            0,3, 0,0, 0,10, 0,1, 0,3, 0,1, 0,11, 0,1,
+            0,3, 0,30, 0,3, 0,0, 0,5, 0,3, 0,0, 0,0,
+            0,7, 0,10, 0,9, 0,10, 0,5, 0,9, 0,11, 0,10,
+            0,7, 0,11, 0,10, 0,2, 0,1
+        };
+        unsigned char early[16][3], late[16][3];
+        if (!csb_v1_atari_st_animation_trace_script(path, absolute_waits,
+                sizeof(absolute_waits), &trace) || trace.waited_vbl_count != 13u ||
+            !csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(path,
+                absolute_waits, sizeof(absolute_waits), 8u, pixels, early, NULL) ||
+            !csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(path,
+                absolute_waits, sizeof(absolute_waits), 13u, pixels, late, NULL) ||
+            early[0][0] != 255u || early[0][1] != 0u ||
+            late[0][0] != 0u || late[0][1] != 255u) {
+            puts("FAIL: absolute VBlank deadline in trace and replay");
+            ++failures;
+        }
+    }
     remove(path);
     printf("Atari animation fade failures %d\n", failures);
     return failures != 0;

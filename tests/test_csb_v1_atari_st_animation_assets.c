@@ -222,8 +222,8 @@ int main(void)
         free(rgba);
     }
     if (root && root[0] && cache_root && cache_root[0]) {
-        /* ANIM.C opcode 9 resets the baseline and opcode 11 waits relative
-         * to it. The second wait must retain time elapsed before the reset. */
+        /* ANIM.C F1798 opcode 9 sets L5285 to zero, so opcode 11
+         * waits until the absolute VBlank count started by F1793. */
         static const uint8_t relative_waits[] = {
             0,9, 0,10, 0,5, 0,11, 0,12, 0,9,
             0,10, 0,3, 0,11, 0,10, 0,1
@@ -236,8 +236,8 @@ int main(void)
                       script_path, data_path) &&
                   csb_v1_atari_st_animation_trace_script(data_path, relative_waits,
                       sizeof(relative_waits), &timing) && timing.valid &&
-                  timing.waited_vbl_count == 22u,
-              "Atari waits use the last reset VBlank baseline");
+                  timing.waited_vbl_count == 12u,
+              "Atari waits use the source absolute VBlank count");
         CHECK(test_atari_blit_bounds(data_path),
               "original Atari IMG1 blits honor destination bounds and source origin");
         {
@@ -251,13 +251,13 @@ int main(void)
             uint8_t pixels[CSB_V1_ATARI_ST_ANIMATION_INDEXED_BYTES];
             uint8_t early_palette[16][3], late_palette[16][3];
             CHECK(csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
-                      data_path, replay_waits, sizeof(replay_waits), 12u,
-                      pixels, early_palette, &timing) && timing.waited_vbl_count == 18u &&
+                      data_path, replay_waits, sizeof(replay_waits), 6u,
+                      pixels, early_palette, &timing) && timing.waited_vbl_count == 11u &&
                       csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
-                      data_path, replay_waits, sizeof(replay_waits), 18u,
+                      data_path, replay_waits, sizeof(replay_waits), 11u,
                       pixels, late_palette, &timing) &&
                       memcmp(early_palette, late_palette, sizeof(early_palette)) != 0,
-                  "Atari frame replay preserves the palette until the relative deadline");
+                  "Atari frame replay preserves the palette until the absolute deadline");
         }
         uint8_t *rgba = (uint8_t *)malloc(CSB_V1_ATARI_ST_ANIMATION_RGBA_BYTES);
         uint8_t indexed[CSB_V1_ATARI_ST_ANIMATION_INDEXED_BYTES];

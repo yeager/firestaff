@@ -7,6 +7,21 @@
 #include "csb_v1_viewport_d3l2_d3r2_f0115_thing_pass_pc34_compat.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "firestaff/dm1/v1/G0164_pc34_compat.h"
+#include "firestaff/dm1/v1/G0165_pc34_compat.h"
+#include "firestaff/dm1/v1/G0166_pc34_compat.h"
+#include "firestaff/dm1/v1/G0167_pc34_compat.h"
+#include "firestaff/dm1/v1/G0168_pc34_compat.h"
+#include "firestaff/dm1/v1/G0169_pc34_compat.h"
+#include "firestaff/dm1/v1/G0170_pc34_compat.h"
+#include "firestaff/dm1/v1/G0171_pc34_compat.h"
+#include "firestaff/dm1/v1/G0172_pc34_compat.h"
+#include "firestaff/dm1/v1/G0173_pc34_compat.h"
+#include "firestaff/dm1/v1/G0174_pc34_compat.h"
+#include "firestaff/dm1/v1/G0175_pc34_compat.h"
+#include "firestaff/dm1/v1/G0176_pc34_compat.h"
+#include "firestaff/dm1/v1/G0177_pc34_compat.h"
+#include "firestaff/dm1/v1/G0178_pc34_compat.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_provider_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 
@@ -747,6 +762,70 @@ static void test_native_d0_side_fluxcage_fields(void)
     s_test_fluxcage_mask_open = 1;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_true("fluxcage.d0_foreground_deferred", random_state == UINT32_C(12345));
+}
+
+/* F0125/F0126 draw a floor pit before F0115's fluxcage field.
+ * Exercise both native sides through the production frame renderer. */
+static void test_native_d0_pit_fluxcage_fields(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    struct ExplosionList_Compat explosions;
+    uint8_t raw[49], grid[49], screen[320 * 200], baseline[320 * 200];
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(&explosions, 0, sizeof(explosions));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.runtime_explosions = &explosions;
+    cfg.graphic_provider_callback = test_fluxcage_side_provider;
+    cfg.real_graphics_session = 1;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    s_test_fluxcage_mask_open = 1;
+    for (int side = 0; side < 2; ++side) {
+        const int x = side ? 4 : 2;
+        uint32_t random_state = UINT32_C(12345), expected = random_state;
+        int changed = 0;
+        memset(raw, 0x20, sizeof(raw));
+        memset(grid, 0x20, sizeof(grid));
+        raw[3 * 7 + x] = 0x48; /* open pit, no things */
+        grid[3 * 7 + x] = 0x48;
+        memset(baseline, 0x55, sizeof(baseline));
+        memset(screen, 0x55, sizeof(screen));
+        cfg.field_random_state = &random_state;
+        cfg.viewport_pixels = baseline;
+        explosions.entries[0].reserved0 = 0;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        raw[3 * 7 + x] |= 0x10;
+        explosions.entries[0].reserved0 = 1;
+        explosions.entries[0].slotIndex = 0;
+        explosions.entries[0].explosionType = C050_EXPLOSION_FLUXCAGE;
+        explosions.entries[0].mapX = x;
+        explosions.entries[0].mapY = 3;
+        cfg.viewport_pixels = screen;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        for (int i = 0; i < 2; ++i)
+            expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        for (int i = 0; i < 320 * 200; ++i)
+            if (screen[i] != baseline[i] &&
+                (side ? (i % 320 >= 191 && i % 320 < 224) : i % 320 < 33))
+                ++changed;
+        check_true(side ? "fluxcage.pit_right" : "fluxcage.pit_left", changed > 0);
+        check_true(side ? "fluxcage.pit_right_rng" : "fluxcage.pit_left_rng",
+                   random_state == expected);
+    }
 }
 
 static int test_teleporter_field_provider(void *user, int index,
@@ -8094,6 +8173,143 @@ static void test_csb_teleporter_field_route_contracts(void)
                csb_v1_viewport_get_teleporter_field_spec_for_square(999) == NULL);
 }
 
+static void test_csb_f31_d3_side_field_native_plan(void)
+{
+    for (int side = -1; side <= 1; side += 2) {
+        DM1_FieldRenderPlanPc34 plan;
+        DM1_FieldAssetBindingPc34 binding;
+        check_int("csb.f31.field.found",
+            dm1_viewport_3d_f31_field_plan_pc34(3, side, &plan), 1);
+        check_int("csb.f31.field.x", plan.dstX, side < 0 ? 7 : 181);
+        check_int("csb.f31.field.y", plan.dstY, 25);
+        check_int("csb.f31.field.width", plan.dstW, 36);
+        check_int("csb.f31.field.height", plan.dstH, 49);
+        check_int("csb.f31.field.binding",
+            dm1_v1_field_asset_binding_pc34(&plan, &binding), 1);
+        check_int("csb.f31.field.graphic", binding.fieldGraphicIndex, 76);
+        check_int("csb.f31.field.mask", binding.maskGraphicIndex, 70);
+        check_int("csb.f31.field.flip", binding.maskFlip, side > 0);
+    }
+    {
+        DM1_FieldRenderPlanPc34 plan;
+        check_int("csb.f31.field.other_depth",
+            dm1_viewport_3d_f31_field_plan_pc34(2, 1, &plan), 0);
+        check_int("csb.f31.field.center",
+            dm1_viewport_3d_f31_field_plan_pc34(3, 0, &plan), 0);
+    }
+}
+
+static void test_csb_f31_door_frame_native_origins(void)
+{
+    static const struct {
+        const int *(*table)(void);
+        int x, y;
+    } cases[] = {
+        {dm1_v1_g0164_table_pc34, 16, 27},
+        {dm1_v1_g0165_table_pc34, 192, 26},
+        {dm1_v1_g0166_table_pc34, 82, 27},
+        {dm1_v1_g0167_table_pc34, 132, 27},
+        {dm1_v1_g0168_table_pc34, 65, 21},
+        {dm1_v1_g0169_table_pc34, 141, 21},
+        {dm1_v1_g0170_table_pc34, 44, 13},
+        {dm1_v1_g0171_table_pc34, 155, 13},
+        {dm1_v1_g0172_table_pc34, 96, 0},
+        {dm1_v1_g0173_table_pc34, 6, 22},
+        {dm1_v1_g0174_table_pc34, 77, 21},
+        {dm1_v1_g0175_table_pc34, 160, 22},
+        {dm1_v1_g0176_table_pc34, 0, 14},
+        {dm1_v1_g0177_table_pc34, 61, 12},
+        {dm1_v1_g0178_table_pc34, 122, 14}
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        int x = -1, y = -1;
+        check_int("csb.f31.frame.found",
+            dm1_viewport_3d_f31_door_frame_origin_pc34(cases[i].table(), &x, &y), 1);
+        check_int("csb.f31.frame.x", x, cases[i].x);
+        check_int("csb.f31.frame.y", y, cases[i].y);
+    }
+}
+
+static void test_csb_f31_side_door_native_zones(void)
+{
+    for (int right = 0; right < 2; ++right) {
+        DM1_SideDoorBlitPc34 out[2];
+        int x = right ? 150 : 30;
+        check_int("csb.f31.side.open",
+            csb_v1_viewport_f31_side_door_blits_pc34(right, 0, 0, 44, 38, out), 0);
+        check_int("csb.f31.side.closed_count",
+            csb_v1_viewport_f31_side_door_blits_pc34(right, 4, 0, 44, 38, out), 1);
+        check_int("csb.f31.side.closed_src", out[0].srcX, right ? 0 : 1);
+        check_int("csb.f31.side.closed_x", out[0].dstX, right ? 151 : 30);
+        check_int("csb.f31.side.closed_width", out[0].width, 43);
+        for (int state = 1; state <= 3; ++state) {
+            check_int("csb.f31.side.vertical_count",
+                csb_v1_viewport_f31_side_door_blits_pc34(right, state, 1, 44, 38, out), 1);
+            check_int("csb.f31.side.vertical_src", out[0].srcY, 37 - 10 * state);
+            check_int("csb.f31.side.vertical_y", out[0].dstY, 29);
+            check_int("csb.f31.side.vertical_height", out[0].height, 10 * state + 1);
+            check_int("csb.f31.side.horizontal_count",
+                csb_v1_viewport_f31_side_door_blits_pc34(right, state, 0, 44, 38, out), 2);
+            check_int("csb.f31.side.first_src", out[0].srcX, 43 - 6 * state);
+            check_int("csb.f31.side.first_x", out[0].dstX, x);
+            check_int("csb.f31.side.first_width", out[0].width, 6 * state + 1);
+            check_int("csb.f31.side.second_src", out[1].srcX, 0);
+            check_int("csb.f31.side.second_x", out[1].dstX, x + 48 - 6 * state);
+            check_int("csb.f31.side.second_width", out[1].width, 6 * state - 4);
+        }
+    }
+}
+
+static void test_csb_f31_center_door_native_zones(void)
+{
+    /* F31 C696 C3790..99, C3760..69 and C3730..39. Expected
+     * rectangles include F0635 parent clipping and F0111's source shift. */
+    static const struct {
+        int x, y, width, height, closed_y, closed_height, half_height;
+        int vertical_src[3], vertical_height[3];
+        int left_src[3], left_width[3], right_x[3], right_width[3];
+    } cases[] = {
+        {64, 15, 96, 88, 16, 86, 87, {65,43,21}, {23,45,67},
+         {83,71,59}, {13,25,37}, {148,136,124}, {12,24,36}},
+        {80, 24, 64, 61, 24, 59, 59, {44,29,14}, {17,32,47},
+         {55,47,39}, {9,17,25}, {136,128,120}, {8,16,24}},
+        {90, 29, 44, 38, 30, 38, 38, {27,17,7}, {11,21,31},
+         {37,31,25}, {7,13,19}, {132,126,120}, {2,8,14}}
+    };
+    for (int depth = 0; depth < 3; ++depth) {
+        DM1_CenterDoorBlitPc34 out[2];
+        const int w = cases[depth].width, h = cases[depth].height;
+        check_int("csb.f31.center.open",
+            csb_v1_viewport_f31_center_door_blits_pc34(depth, 0, 0, w, h, out), 0);
+        check_int("csb.f31.center.invalid_media",
+            csb_v1_viewport_f31_center_door_blits_pc34(depth, 4, 0, w, h - 1, out), 0);
+        for (int state = 4; state <= 5; ++state) {
+            check_int("csb.f31.center.closed_count",
+                csb_v1_viewport_f31_center_door_blits_pc34(depth, state, 0, w, h, out), 1);
+            check_int("csb.f31.center.closed_y", out[0].dstY, cases[depth].closed_y);
+            check_int("csb.f31.center.closed_height", out[0].height, cases[depth].closed_height);
+        }
+        for (int state = 1; state <= 3; ++state) {
+            int s = state - 1;
+            check_int("csb.f31.center.vertical_count",
+                csb_v1_viewport_f31_center_door_blits_pc34(depth, state, 1, w, h, out), 1);
+            check_int("csb.f31.center.vertical_src", out[0].srcY, cases[depth].vertical_src[s]);
+            check_int("csb.f31.center.vertical_y", out[0].dstY, cases[depth].y);
+            check_int("csb.f31.center.vertical_height", out[0].height, cases[depth].vertical_height[s]);
+            check_int("csb.f31.center.horizontal_count",
+                csb_v1_viewport_f31_center_door_blits_pc34(depth, state, 0, w, h, out), 2);
+            check_int("csb.f31.center.left_src", out[0].srcX, cases[depth].left_src[s]);
+            check_int("csb.f31.center.left_x", out[0].dstX, cases[depth].x);
+            check_int("csb.f31.center.left_y", out[0].dstY, cases[depth].y);
+            check_int("csb.f31.center.left_width", out[0].width, cases[depth].left_width[s]);
+            check_int("csb.f31.center.left_height", out[0].height, cases[depth].half_height);
+            check_int("csb.f31.center.right_src", out[1].srcX, 0);
+            check_int("csb.f31.center.right_x", out[1].dstX, cases[depth].right_x[s]);
+            check_int("csb.f31.center.right_width", out[1].width, cases[depth].right_width[s]);
+        }
+    }
+}
+
 static void test_csb_f0111_door_panel_blit_contracts(void)
 {
     static const struct {
@@ -11286,6 +11502,7 @@ int main(void)
     test_null_framebuffer_render_is_noop();
     test_native_party_fluxcage_field();
     test_native_d0_side_fluxcage_fields();
+    test_native_d0_pit_fluxcage_fields();
     test_native_d2_side_ceiling_pits();
     test_native_d2_side_ceiling_and_field();
     test_native_d2_paired_fields_ceiling();
@@ -11409,6 +11626,10 @@ int main(void)
     test_csb_d3l2_d3r2_thing_pass_route_binding_contracts();
     test_csb_f0115_explosion_blit_contracts();
     test_csb_teleporter_field_route_contracts();
+    test_csb_f31_d3_side_field_native_plan();
+    test_csb_f31_door_frame_native_origins();
+    test_csb_f31_side_door_native_zones();
+    test_csb_f31_center_door_native_zones();
     test_csb_f0111_door_panel_blit_contracts();
     test_native_d1c_field_after_object();
     test_native_d1_side_field_after_object();

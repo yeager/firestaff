@@ -397,9 +397,9 @@ struct DM2_V1_RuntimeState {
     DM2_V1_G1WeaponMapChipRuntimeReceipt g1_weapon_map_chip_runtime;
     DM2_V1_G1RuntimeMapDoorReceipt g1_runtime_map_doors;
     DM2_V1_G1ContainerMapChipRuntimeReceipt g1_container_map_chip_runtime;
-    DM2_V1_G1StaticObjectMaterialReceipt g1_static_object_materials[48];
-    DM2_V1_StaticObjectSourcePlan g1_static_object_source_plans[48];
-    DM2_V1_StaticObjectM11DeliveryPlan g1_static_object_delivery_plans[48];
+    DM2_V1_G1StaticObjectMaterialReceipt g1_static_object_materials[DM2_MAX_ITEMS_PER_SQ];
+    DM2_V1_StaticObjectSourcePlan g1_static_object_source_plans[DM2_MAX_ITEMS_PER_SQ];
+    DM2_V1_StaticObjectM11DeliveryPlan g1_static_object_delivery_plans[DM2_MAX_ITEMS_PER_SQ];
     int g1_static_object_material_count;
     int g1_static_object_delivery_plan_count;
     DM2_V1_G1SceneRuntimeHandoffReceipt g1_scene_runtime_handoff;
@@ -416,6 +416,12 @@ struct DM2_V1_RuntimeState {
     uint8_t source_click_target_count;
     int8_t source_shop_click_y_sign;
     uint8_t source_click_item_pixels[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    DM2_V1_ViewportClickTarget source_floor_click_targets[DM2_MAX_ITEMS_PER_SQ];
+    uint16_t source_floor_click_target_count;
+    uint16_t source_floor_click_pixels[DM2_V1_FLOOR_CLICK_GROUP_COUNT]
+        [DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    DM2_V1_ViewportClickTarget source_floor_click_selection;
+    int source_floor_click_selection_valid;
     int source_click_scene_x;
     int source_click_scene_y;
     /* DM2_CLICK_VWPT / DM2_CHANCE_TABLE_OPERATION temporary preview state. */
@@ -542,6 +548,7 @@ struct DM2_V1_RuntimeState {
     DM2_V1_SoundQueueEnv sound_env;
     int sound_queue_ready;
     uint32_t mouth_sound_request_count;
+    DM2_V1_RuntimeOrnateSoundReceipt last_ornate_sound;
     /* Ownership transferred from the committed GAME_LOAD candidate. */
     DM2_V1_SoundSsoundEntry *source_sound_entries;
     DM2_V1_GameLoadSoundSampleBinding *source_sound_bindings;
@@ -8013,7 +8020,8 @@ dm2_runtime_g1_static_object_material_for_object(
     int k;
 
     if (!rt || !object_id) return NULL;
-    for (k = 0; k < rt->g1_static_object_material_count && k < 48; ++k) {
+    for (k = 0; k < rt->g1_static_object_material_count &&
+                    k < DM2_MAX_ITEMS_PER_SQ; ++k) {
         const DM2_V1_G1StaticObjectMaterialReceipt *material =
             &rt->g1_static_object_materials[k];
         if (material->selector.valid &&
@@ -8031,7 +8039,8 @@ dm2_runtime_g1_static_object_source_plan_for_object(
     int k;
 
     if (!rt || !object_id) return NULL;
-    for (k = 0; k < rt->g1_static_object_material_count && k < 48; ++k) {
+    for (k = 0; k < rt->g1_static_object_material_count &&
+                    k < DM2_MAX_ITEMS_PER_SQ; ++k) {
         const DM2_V1_G1StaticObjectMaterialReceipt *material =
             &rt->g1_static_object_materials[k];
         const DM2_V1_StaticObjectSourcePlan *plan =
@@ -8247,7 +8256,8 @@ static void dm2_runtime_populate_g1_static_object_materials(
                 containers.container_root_count : 0) :
             dungeon->level_widths[rt->dungeon_level] *
                 dungeon->level_heights[rt->dungeon_level];
-        for (int i = 0; i < count && rt->g1_static_object_material_count < 48; ++i) {
+        for (int i = 0; i < count &&
+                        rt->g1_static_object_material_count < DM2_MAX_ITEMS_PER_SQ; ++i) {
             uint16_t seen[256];
             int seen_count = 0;
             int chain_thing = pass == 2 ? dm2_v1_dungeon_get_first_thing(
@@ -8256,7 +8266,7 @@ static void dm2_runtime_populate_g1_static_object_materials(
                 i % dungeon->level_heights[rt->dungeon_level]) : -1;
             for (int chain_ordinal = 1;
                  chain_ordinal <= (pass == 2 && !dungeon->g1_w0_chains_disabled ? 256 : 1) &&
-                 rt->g1_static_object_material_count < 48;
+                 rt->g1_static_object_material_count < DM2_MAX_ITEMS_PER_SQ;
                  ++chain_ordinal) {
             DM2_V1_G1StaticObjectMaterialSelector selector;
             DM2_V1_StaticObjectSourcePlan plan;
@@ -11798,7 +11808,7 @@ static void dm2_runtime_queue_ornate_activation_sound(
     DM2_V1_SoundQueueReceipt sound;
     uint8_t atype, decoration = 0xffu;
     uint8_t gfx_index;
-    uint16_t sound_row = 0xffffu;
+    uint16_t sound_row = 0u;
     int category, gfx_count;
 
     if (!rt || !record || !rt->boot ||
@@ -11819,12 +11829,20 @@ static void dm2_runtime_queue_ornate_activation_sound(
     if (decoration == 0xffu) return;
 
     if (atype == DM2_ACTU_ORNATE_ANIMATOR_2) {
+        DM2_V1_SoundQueueState sound_before;
+        DM2_V1_SourceTimerQueue timers_before;
+        uint16_t gdat_delay_value;
+        int gdat_delay_found;
+        int queued_result;
         if (!dm2_actu_sound_effect(record) || !rt->sound_queue_ready)
             return;
-        if (dm2_v1_query_gdat_entry_data_index(
-                loader, (uint8_t)category, decoration,
-                DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x88u, &sound_row))
-            ++sound_row;
+        gdat_delay_found = dm2_v1_query_gdat_entry_data_index(
+            loader, (uint8_t)category, decoration,
+            DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x88u, &sound_row);
+        gdat_delay_value = sound_row;
+        /* Missing GDAT entries return zero here; the source adds one to
+         * that result even on a miss (SKWINDOS/dm2bya.cpp:4402). */
+        ++sound_row;
         memset(&env, 0, sizeof(env));
         env.current_map = (int16_t)map;
         env.gate_map_a = rt->sound_env.gate_map_a;
@@ -11833,12 +11851,62 @@ static void dm2_runtime_queue_ornate_activation_sound(
         env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
         env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
         env.gametick = (int32_t)game_tick;
+        sound_before = rt->sound_queue;
+        timers_before = rt->timer_queue;
         memset(&sound, 0, sizeof(sound));
-        (void)dm2_v1_sound_queue_noise_gen2(
+        memset(&rt->last_ornate_sound, 0, sizeof(rt->last_ornate_sound));
+        rt->last_ornate_sound.valid = 1;
+        rt->last_ornate_sound.requested_delay = (int16_t)sound_row;
+        rt->last_ornate_sound.category = (uint8_t)category;
+        rt->last_ornate_sound.decoration = decoration;
+        rt->last_ornate_sound.gfx_index = gfx_index;
+        rt->last_ornate_sound.gdat_delay_found = gdat_delay_found;
+        rt->last_ornate_sound.gdat_delay_value = gdat_delay_value;
+        rt->last_ornate_sound.priority = 0x8cu;
+        rt->last_ornate_sound.volume = 0x80u;
+        /* SKWINDOS/dm2bya.cpp:4402 passes GDAT field 0x88 plus one as
+         * delay. The compatibility wrapper takes priority, volume, delay. */
+        queued_result = dm2_v1_sound_queue_noise_gen2(
             &rt->sound_queue, (int8_t)category, (int8_t)decoration,
             (int8_t)0x88, (int8_t)0xfe, (int16_t)x, (int16_t)y,
-            (int16_t)sound_row, (int16_t)0x8c, (int16_t)0x80,
-            &env, &sound);
+            0x8c, 0x80, (int16_t)sound_row, &env, &sound);
+        rt->last_ornate_sound.rejected_query_miss = sound.rejected_query_miss;
+        rt->last_ornate_sound.rejected_sample_unresolved =
+            sound.rejected_sample_unresolved;
+        rt->last_ornate_sound.rejected_map_gate = sound.rejected_map_gate;
+        if (!queued_result || !sound.valid)
+            return;
+        rt->last_ornate_sound.queue_valid = 1;
+        rt->last_ornate_sound.queued_positional = sound.queued_positional;
+        rt->last_ornate_sound.timer_pending = sound.timer_queue_pending;
+        rt->last_ornate_sound.play_requested = sound.play_sound_requested;
+        if (sound.timer_queue_pending) {
+            DM2_V1_SourceTimer timer;
+            memset(&timer, 0, sizeof(timer));
+            timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
+                ((uint32_t)sound.timer_mticks & DM2_V1_SOURCE_TIMER_TICK_MASK);
+            timer.type = sound.timer_type;
+            timer.actor = sound.timer_actor;
+            timer.value_a = sound.timer_a;
+            if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0u) !=
+                DM2_V1_SOURCE_TIMER_OK) {
+                rt->sound_queue = sound_before;
+                rt->timer_queue = timers_before;
+                rt->last_ornate_sound.queue_valid = 0;
+                rt->last_ornate_sound.queued_positional = 0;
+                rt->last_ornate_sound.timer_pending = 0;
+                rt->last_ornate_sound.play_requested = 0;
+                return;
+            }
+            rt->last_ornate_sound.timer_enqueued = 1;
+        } else if (sound.play_sound_requested &&
+                   sound.queue_index < DM2_V1_SOUND_POSITIONAL_CAP) {
+            DM2_V1_SoundPlayReceipt played;
+            memset(&played, 0, sizeof(played));
+            (void)dm2_v1_sound_queue_play_sound(&rt->sound_queue,
+                &rt->sound_queue.positional[sound.queue_index], 1u, &played);
+            rt->last_ornate_sound.play_processed = played.valid;
+        }
         return;
     }
 
@@ -11908,6 +11976,14 @@ static void dm2_runtime_queue_ornate_activation_sound(
                 (int16_t)0x8c, (int16_t)0x80, 1, &env, &sound);
         }
     }
+}
+
+int dm2_v1_runtime_last_ornate_sound_receipt(
+    DM2_V1_RuntimeOrnateSoundReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    *out_receipt = g_dm2_runtime.last_ornate_sound;
+    return out_receipt->valid;
 }
 
 typedef struct {
@@ -20135,6 +20211,15 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                sizeof(rt->source_click_targets[0]));
     memcpy(rt->source_click_item_pixels, viewport.source_click_item_pixels,
            sizeof(rt->source_click_item_pixels));
+    rt->source_floor_click_target_count = viewport.source_floor_click_target_count;
+    if (rt->source_floor_click_target_count > DM2_MAX_ITEMS_PER_SQ)
+        rt->source_floor_click_target_count = DM2_MAX_ITEMS_PER_SQ;
+    memcpy(rt->source_floor_click_targets, viewport.source_floor_click_targets,
+           (size_t)rt->source_floor_click_target_count *
+               sizeof(rt->source_floor_click_targets[0]));
+    memcpy(rt->source_floor_click_pixels, viewport.source_floor_click_pixels,
+           sizeof(rt->source_floor_click_pixels));
+    rt->source_floor_click_selection_valid = 0;
     rt->source_click_scene_x = use_rect7_backbuffer ? rect7_receipt.rect.x : 0;
     rt->source_click_scene_y = use_rect7_backbuffer ? rect7_receipt.rect.y : 0;
     if (rt->source_click_target_count < DM2_V1_VIEWPORT_CLICK_TARGET_COUNT) {
@@ -21316,6 +21401,7 @@ int dm2_v1_runtime_route_viewport_click(
     receipt.object_id = -1;
     receipt.view_slot = -1;
     if (out_receipt) *out_receipt = receipt;
+    g_dm2_runtime.source_floor_click_selection_valid = 0;
 
     /* c_events.cpp::CLICK_VWPT is downstream of DRAW_VIEWPORT.  Do not
      * resolve stale rectangles from an incomplete or rejected frame. */
@@ -21330,6 +21416,46 @@ int dm2_v1_runtime_route_viewport_click(
             screen_x >= target->x + target->w ||
             screen_y >= target->y + target->h) {
             continue;
+        }
+        if (target->target_kind == 1u &&
+            target->click_mask_ordinal == 0u) {
+            int local_x = screen_x - g_dm2_runtime.source_click_scene_x;
+            int local_y = screen_y - g_dm2_runtime.source_click_scene_y;
+            int group = (target->view_slot == 3u ? 4 : 0) +
+                (((uint16_t)target->object_id >> 14) & 3u);
+            uint16_t ordinal;
+            const DM2_V1_ViewportClickTarget *floor;
+            if ((unsigned)local_x >= DM2_VP_WIDTH ||
+                (unsigned)local_y >= DM2_VP_HEIGHT ||
+                (unsigned)group >= DM2_V1_FLOOR_CLICK_GROUP_COUNT) continue;
+            ordinal = g_dm2_runtime.source_floor_click_pixels[group][
+                local_y * DM2_VP_WIDTH + local_x];
+            if (!ordinal || ordinal > g_dm2_runtime.source_floor_click_target_count)
+                continue;
+            floor = &g_dm2_runtime.source_floor_click_targets[ordinal - 1u];
+            if (floor->view_slot != target->view_slot ||
+                local_x < floor->x || local_y < floor->y ||
+                local_x >= floor->x + floor->w ||
+                local_y >= floor->y + floor->h) continue;
+            /* c_events.cpp:734-970 selects the last opaque record inside
+             * this c_rwbb zone. The selection remains frame-owned until
+             * the synchronous pickup transaction consumes it. */
+            g_dm2_runtime.source_floor_click_selection = *floor;
+            g_dm2_runtime.source_floor_click_selection_valid = 1;
+            receipt.valid = 1;
+            receipt.accepted = 1;
+            receipt.target_index = DM2_V1_VIEWPORT_CLICK_TARGET_COUNT;
+            receipt.target_kind = 1u;
+            receipt.object_id = floor->object_id;
+            receipt.view_slot = floor->view_slot;
+            receipt.map_x = floor->map_x;
+            receipt.map_y = floor->map_y;
+            receipt.rect.x = floor->x + g_dm2_runtime.source_click_scene_x;
+            receipt.rect.y = floor->y + g_dm2_runtime.source_click_scene_y;
+            receipt.rect.w = floor->w;
+            receipt.rect.h = floor->h;
+            if (out_receipt) *out_receipt = receipt;
+            return 1;
         }
         if ((target->target_kind >= 1u && target->target_kind <= 3u) ||
             (target->target_kind == 4u && target->click_mask_ordinal != 0u) ||
@@ -21695,11 +21821,16 @@ int dm2_v1_runtime_pickup_floor_target(
         rt->source_party.hero[rt->source_event_hero_index].curHP <= 0 ||
         (rt->leader_hand_object != 0u &&
          rt->leader_hand_object != 0xffffu) ||
-        target_index < 0 || target_index >= rt->source_click_target_count ||
+        target_index < 0 ||
+        (target_index >= rt->source_click_target_count &&
+         !(target_index == DM2_V1_VIEWPORT_CLICK_TARGET_COUNT &&
+           rt->source_floor_click_selection_valid)) ||
         !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
         !rt->boot->dm2_state)
         return 0;
-    target = &rt->source_click_targets[target_index];
+    target = target_index == DM2_V1_VIEWPORT_CLICK_TARGET_COUNT
+        ? &rt->source_floor_click_selection
+        : &rt->source_click_targets[target_index];
     db = ((uint16_t)target->object_id >> 10) & 0x0f;
     /* A source tile may begin with DB3/DB2 mirror metadata before its
      * linked DB5..DB10 floor items. CLICK_VWPT cuts the selected item,
@@ -21796,8 +21927,12 @@ int dm2_v1_runtime_pickup_floor_target(
         raw_record[7] &= (uint8_t)~0x04u;
     }
     rt->source_click_target_count = 0u;
+    rt->source_floor_click_target_count = 0u;
+    rt->source_floor_click_selection_valid = 0;
     memset(rt->source_click_item_pixels, 0,
            sizeof(rt->source_click_item_pixels));
+    memset(rt->source_floor_click_pixels, 0,
+           sizeof(rt->source_floor_click_pixels));
     receipt.valid = 1;
     receipt.accepted = 1;
     receipt.object_id = (uint16_t)target->object_id;
@@ -21951,8 +22086,12 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
         return 0;
     }
     rt->source_click_target_count = 0u;
+    rt->source_floor_click_target_count = 0u;
+    rt->source_floor_click_selection_valid = 0;
     memset(rt->source_click_item_pixels, 0,
            sizeof(rt->source_click_item_pixels));
+    memset(rt->source_floor_click_pixels, 0,
+           sizeof(rt->source_floor_click_pixels));
     return 1;
 }
 
@@ -22362,6 +22501,8 @@ static int dm2_runtime_wall_item_transfer(DM2_V1_RuntimeState *rt,
         }
     }
     rt->source_click_target_count = 0;
+    rt->source_floor_click_target_count = 0u;
+    rt->source_floor_click_selection_valid = 0;
     return 1;
 
 rollback:
@@ -23709,7 +23850,7 @@ int dm2_v1_runtime_last_static_object_m11_delivery_plans(
     if (out_count) *out_count = 0;
     if (!out_plans || !out_count || max_plans < 0 ||
         rt->g1_static_object_delivery_plan_count < 0 ||
-        rt->g1_static_object_delivery_plan_count > 48 ||
+        rt->g1_static_object_delivery_plan_count > DM2_MAX_ITEMS_PER_SQ ||
         max_plans < rt->g1_static_object_delivery_plan_count) return 0;
     if (rt->g1_static_object_delivery_plan_count > 0) {
         memcpy(out_plans, rt->g1_static_object_delivery_plans,

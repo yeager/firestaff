@@ -1,5 +1,33 @@
 # Unreleased development notes
 
+- Render CSB native side fluxcages over floor pits in source order.
+
+- Correct CSB Atari animation waits to use the source VBlank deadline.
+
+- Match CSB F31E dialog frames and centered title baselines to F7072/F7070.
+
+- Correct CSB FM Towns English utility-button borders.
+
+- Correct CSB Atari entrance-door bounds for each opening frame.
+
+- Correct CSB F31J utility-button borders.
+
+- Restore CSB FM Towns D3 front-stair placement.
+
+- Correct CSB FM Towns file-picker dialog and button borders.
+
+- Move CSB Amiga caster-tab highlighting with the selected champion.
+
+- Correct CSB FM Towns D3 side teleporter-field mask geometry.
+
+- Match CSB FM Towns file-picker display names to the native uppercase, extension-free form.
+
+- Restore the CSB Amiga leader-hand name label.
+
+- Use native F31 door-frame and panel geometry and opening offsets.
+
+- Restore CSB Amiga consumable junk descriptions.
+
 - Correct CSB F31 D0C frame layering and Amiga armour descriptions.
 - Add CSB Atari source-clock tests across display refresh rates.
 
@@ -746,6 +774,18 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.426...v3.0.427
 
 ### Changed
 
+- `DOS large floor piles`: render and hit-test long original item chains
+  through shared directional floor click zones. A NEW GAME fixture verifies
+  pickup of charged water from a test-selected adjacent position; natural
+  campaign navigation and broader platform parity remain open.
+- `DOS saved item rendering`: accept original saved champion records with
+  unnamed slots for viewport identity, allowing source item materials to
+  render. An original saved-game fixture verifies item blits and floor click
+  pixels; large piles still exceed the current item and click budgets.
+- `DOS ornate animator sound`: pass source delay, priority and volume to the
+  sound queue and process accepted timer or playback requests. An original
+  saved-game fixture verifies the request and its map-gate rejection; audible
+  playback remains unverified.
 - `DOS push/pull`: connect the retail creature and movement-arrow clicks to
   source-ordered party and body movement. An authentic saved-game fixture
   verifies one delayed move, five blocked arrows and stale-pose cancellation;

@@ -4042,6 +4042,167 @@ static int dos_wall_generator_real_media_check(
     return 1;
 }
 
+static int dos_ornate_sound_real_media_check(M11_GameViewState *view,
+                                              const char *archive)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_BootProfile *profile;
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_SourceTimer timer;
+    DM2_V1_RuntimeOrnateSoundReceipt sound;
+    DM2_DosSquareOwnerCheck owner;
+    const uint8_t *record;
+    uint8_t floor_gfx[16];
+    uint16_t gdat_delay = 0xffffu;
+    uint16_t expected_delay;
+    int floor_count, gfx_index, party_x = -1, party_y = -1;
+    char save_path[1024];
+
+    if (!view || !archive ||
+        !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
+        snprintf(save_path, sizeof(save_path), "%s::data/sksave0.dat",
+                 archive) >= (int)sizeof(save_path)) return 0;
+    memset(&launch, 0, sizeof(launch));
+    launch.profile = profile;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path) ||
+        !dm2_v1_boot_commit_sksave_resume_session(profile) ||
+        !dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &loader) || !dungeon || !pools || !loader)
+        return 0;
+    record = dm2_v1_record_pool_address(pools, (int16_t)0x0e88);
+    memset(&owner, 0, sizeof(owner));
+    owner.object = 0x0e88u;
+    if (!record || dm2_actu_type(record) != DM2_ACTU_ORNATE_ANIMATOR_2 ||
+        !dm2_actu_sound_effect(record) || dm2_actu_active_status(record) ||
+        dm2_v1_dungeon_get_square_type(dungeon, 22, 7, 5) != 1 ||
+        dm2_v1_dungeon_walk_square_things(
+            dungeon, 22, 7, 5, 256, dos_count_square_owner, &owner) < 0 ||
+        owner.matches != 1) return 0;
+    floor_count = dm2_v1_dungeon_get_map_floor_gfx_list(
+        dungeon, 22, floor_gfx, (int)sizeof(floor_gfx));
+    gfx_index = (dm2_actu_w4(record) >> 12) & 0x0f;
+    if (floor_count <= 0 || gfx_index <= 0 || gfx_index > floor_count)
+        return 0;
+    (void)dm2_v1_query_gdat_entry_data_index(
+        loader, 0x0au, floor_gfx[gfx_index - 1],
+        DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x88u, &gdat_delay);
+    expected_delay = (uint16_t)(gdat_delay + 1u);
+    for (int x = 0; x < dungeon->level_widths[22] && party_x < 0; ++x)
+        for (int y = 0; y < dungeon->level_heights[22]; ++y)
+            if (dm2_v1_dungeon_get_square_type(dungeon, 22, x, y) == 1) {
+                party_x = x;
+                party_y = y;
+                break;
+            }
+    if (party_x < 0) return 0;
+    /* A test-selected pose loads map-22 graphics without changing SKSAVE0's
+     * source audible-map owner. The positional sound must report that gate. */
+    dm2_v1_runtime_set_position(22, party_x, party_y, 0);
+    memset(&timer, 0, sizeof(timer));
+    timer.ticks_and_map = (22u << 24) |
+        (((uint32_t)dm2_v1_runtime_get_tick_count() + 1u) &
+         DM2_V1_SOURCE_TIMER_TICK_MASK);
+    timer.type = 0x04u;
+    timer.value_a = (int16_t)(7u | (5u << 8));
+    timer.value_b = 0;
+    if (dm2_v1_runtime_enqueue_source_timer(&timer, 0u) !=
+        DM2_V1_SOURCE_TIMER_OK) return 0;
+    dm2_v1_runtime_tick();
+    record = dm2_v1_record_pool_address(pools, (int16_t)0x0e88);
+    memset(&owner, 0, sizeof(owner));
+    owner.object = 0x0e88u;
+    if (!record || !dm2_actu_active_status(record) ||
+        dm2_v1_dungeon_walk_square_things(
+            dungeon, 22, 7, 5, 256, dos_count_square_owner, &owner) < 0 ||
+        owner.matches != 1 ||
+        !dm2_v1_runtime_last_ornate_sound_receipt(&sound) || !sound.valid ||
+        sound.requested_delay != expected_delay ||
+        sound.priority != 0x8cu || sound.volume != 0x80u ||
+        sound.category != 0x0au ||
+        sound.decoration != floor_gfx[gfx_index - 1] ||
+        sound.gfx_index != gfx_index ||
+        sound.gdat_delay_found || sound.gdat_delay_value != 0u ||
+        !sound.rejected_map_gate || sound.queue_valid ||
+        sound.queued_positional || sound.timer_pending ||
+        sound.timer_enqueued || sound.play_requested) return 0;
+    printf("PASS: original DOS map-22 ornate animator requests delay %u; sound map gate rejects test pose\n",
+           (unsigned)expected_delay);
+    return 1;
+}
+
+static int dos_unnamed_save_items_real_media_check(M11_GameViewState *view,
+                                           const char *archive,
+                                           uint8_t *framebuffer)
+{
+    DM2_V1_BootProfile *profile;
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_DungeonData *dungeon;
+    DM2_DosSquareOwnerCheck water_a, water_b;
+    DM2_V1_RuntimeViewportClickReceipt hit;
+    DM2_V1_ViewportM11FrameReceipt frame;
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership;
+    DM2_V1_SessionState session;
+    DM2_V1_RuntimeItemRenderReceipt last_item;
+    char save_path[1024];
+    int found_a = 0, found_b = 0, floor_hits = 0;
+
+    if (!view || !archive || !framebuffer ||
+        !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
+        snprintf(save_path, sizeof(save_path), "%s::data/sksave0.dat",
+                 archive) >= (int)sizeof(save_path)) return 0;
+    memset(&launch, 0, sizeof(launch));
+    launch.profile = profile;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path) ||
+        !dm2_v1_boot_commit_sksave_resume_session(profile)) return 0;
+    dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    memset(&water_a, 0, sizeof(water_a));
+    memset(&water_b, 0, sizeof(water_b));
+    water_a.object = 0x2835u;
+    water_b.object = 0xe83eu;
+    if (!dungeon ||
+        dm2_v1_dungeon_walk_square_things(dungeon, 19, 2, 4, 256,
+                                          dos_count_square_owner, &water_a) < 0 ||
+        dm2_v1_dungeon_walk_square_things(dungeon, 19, 2, 4, 256,
+                                          dos_count_square_owner, &water_b) < 0 ||
+        water_a.matches != 1 || water_b.matches != 1) return 0;
+    dm2_v1_runtime_set_position(19, 3, 4, 3);
+    view->dm2State.party_x = 3;
+    view->dm2State.party_y = 4;
+    view->dm2State.party_dir = 3;
+    view->dm2State.startup_menu_active = 0;
+    view->dm2State.level_loaded = 1;
+    memset(framebuffer, 0, M11_FB_BYTES);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memset(&frame, 0, sizeof(frame));
+    memset(&ownership, 0, sizeof(ownership));
+    memset(&last_item, 0, sizeof(last_item));
+    (void)dm2_v1_runtime_last_m11_frame_receipt(&frame);
+    (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+    memset(&session, 0, sizeof(session));
+    (void)dm2_v1_runtime_get_session_snapshot(&session);
+    (void)dm2_v1_runtime_last_item_render_receipt(&last_item);
+    for (int y = 0; y < M11_FB_HEIGHT; ++y)
+        for (int x = 0; x < M11_FB_WIDTH; ++x) {
+            if (!dm2_v1_runtime_route_viewport_click(x, y, &hit) ||
+                !hit.accepted || hit.target_kind != 1 ||
+                hit.map_x != 2 || hit.map_y != 4) continue;
+            ++floor_hits;
+            if ((uint16_t)hit.object_id == water_a.object) found_a = 1;
+            if ((uint16_t)hit.object_id == water_b.object) found_b = 1;
+        }
+    if (dm2_v1_session_validate(&session) ||
+        !session.original_champion_records_valid ||
+        !dm2_v1_runtime_dm2_viewport_session_identity(&session) ||
+        !frame.valid || !frame.item_material_plan_required ||
+        !frame.item_material_plan_consumed || !last_item.valid ||
+        ownership.item_gdat_blits < 1 || floor_hits < 1) return 0;
+    printf("PASS: original DOS unnamed save renders %d floor-hit pixels and %d item blits; water hits=%d,%d\n",
+           floor_hits, ownership.item_gdat_blits, found_a, found_b);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -4138,6 +4299,16 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && strcmp(argv[1], "--wall-generator-real-media-only") == 0) {
         int ok = dos_wall_generator_real_media_check(&view, archive);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--ornate-sound-real-media-only") == 0) {
+        int ok = dos_ornate_sound_real_media_check(&view, archive);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--unnamed-save-items-real-media-only") == 0) {
+        int ok = dos_unnamed_save_items_real_media_check(&view, archive, framebuffer);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }

@@ -334,7 +334,6 @@ static int csb_v1_atari_st_animation_trace_loaded(
     size_t instruction_count = 0u;
     size_t pc = 0u;
     uint32_t steps = 0u;
-    uint32_t wait_base_vbl = 0u;
     uint16_t active_screen_slot = 0xffffu;
     uint16_t active_palette_item = 0xffffu;
     int stopped = 0;
@@ -414,15 +413,14 @@ static int csb_v1_atari_st_animation_trace_loaded(
                     }
                 }
                 break;
-            case 9u: /* Reset the relative VBlank deadline (ANIM.C). */
-                if (out_receipt) wait_base_vbl = out_receipt->waited_vbl_count;
+            case 9u: /* ANIM.C F1798 sets L5285 to zero. */
                 break;
             case 10u: /* Wait VBLs */
                 if (out_receipt) out_receipt->waited_vbl_count += p[0];
                 break;
             case 11u: /* Wait until VBL */
-                if (out_receipt && out_receipt->waited_vbl_count < wait_base_vbl + p[0])
-                    out_receipt->waited_vbl_count = wait_base_vbl + p[0];
+                if (out_receipt && out_receipt->waited_vbl_count < p[0])
+                    out_receipt->waited_vbl_count = p[0];
                 break;
             case 12u: /* Play sound */
                 if (!csb_v1_atari_st_animation_slot_has_type(slots, p[0], 2u))
@@ -611,7 +609,6 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
     size_t instruction_count = 0u;
     size_t pc = 0u;
     uint32_t vbl_count = 0u;
-    uint32_t wait_base_vbl = 0u;
     uint16_t active_screen_slot = 0xffffu;
     uint16_t active_palette_item = 0xffffu;
     uint16_t fade_from_item = 0xffffu;
@@ -712,14 +709,13 @@ static int csb_v1_atari_st_animation_decode_frame_loaded(
                     p[0]);
             break;
         case 9u:
-            /* ANIM.C opcode 9 captures the current VBlank for opcode 11. */
-            wait_base_vbl = vbl_count;
+            /* F1798 clears L5285; F1793 starts the VBlank count at zero. */
             break;
         case 10u:
             vbl_count += p[0];
             break;
         case 11u:
-            if (vbl_count < wait_base_vbl + p[0]) vbl_count = wait_base_vbl + p[0];
+            if (vbl_count < p[0]) vbl_count = p[0];
             break;
         case 14u:
             if (p[0] >= 256u || !slots[p[0]].pixels ||

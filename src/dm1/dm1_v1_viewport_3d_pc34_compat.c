@@ -1460,6 +1460,43 @@ static const uint8_t *dm1_viewport_3d_selected_wall_bitmap(const DM1_Viewport3DS
     return bm_base + (int)state->wall_set_native[selected_wall] * DM1_VIEWPORT_BYTE_WIDTH;
 }
 
+/* F31 C696 C718..734, resolved by F0635 with the native bitmap dimensions.
+ * The PC Graphic558 tables identify the call sites here. Their rectangles
+ * describe a different viewport layout. C728 is centered like D0C. */
+int dm1_viewport_3d_f31_door_frame_origin_pc34(
+    const int *frame, int *out_x, int *out_y)
+{
+    static const struct {
+        const int *(*table)(void);
+        int x, y;
+    } origins[] = {
+        {dm1_v1_g0164_table_pc34, 16, 27},
+        {dm1_v1_g0165_table_pc34, 192, 26},
+        {dm1_v1_g0166_table_pc34, 82, 27},
+        {dm1_v1_g0167_table_pc34, 132, 27},
+        {dm1_v1_g0168_table_pc34, 65, 21},
+        {dm1_v1_g0169_table_pc34, 141, 21},
+        {dm1_v1_g0170_table_pc34, 44, 13},
+        {dm1_v1_g0171_table_pc34, 155, 13},
+        {dm1_v1_g0172_table_pc34, 96, 0},
+        {dm1_v1_g0173_table_pc34, 6, 22},
+        {dm1_v1_g0174_table_pc34, 77, 21},
+        {dm1_v1_g0175_table_pc34, 160, 22},
+        {dm1_v1_g0176_table_pc34, 0, 14},
+        {dm1_v1_g0177_table_pc34, 61, 12},
+        {dm1_v1_g0178_table_pc34, 122, 14}
+    };
+    if (!frame || !out_x || !out_y) return 0;
+    for (size_t i = 0; i < sizeof(origins) / sizeof(origins[0]); ++i) {
+        if (frame == origins[i].table()) {
+            *out_x = origins[i].x;
+            *out_y = origins[i].y;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* F0104/F0105 use the Graphic558 door-frame coordinates themselves, not a
  * wall frame with a guessed crop.  Keep this source route callback-owned so
  * CSB can only draw pixels decoded from its active GRAPHICS.DAT package.
@@ -1471,6 +1508,7 @@ static int dm1_viewport_3d_draw_source_door_frame(
     int width = 0, height = 0;
     int draw_width, draw_height;
     int clipped_width, clipped_height;
+    int origin_x, origin_y;
     int x, y;
 
     if (!state || !frame || !state->viewport_pixels ||
@@ -1479,8 +1517,15 @@ static int dm1_viewport_3d_draw_source_door_frame(
                                           graphic_index, &pixels,
                                           &width, &height) ||
         !pixels) return 0;
+    origin_x = frame[0];
+    origin_y = frame[2];
     draw_width = frame[1] - frame[0] + 1;
     draw_height = frame[3] - frame[2] + 1;
+    if (state->fmtowns_background_parity &&
+        dm1_viewport_3d_f31_door_frame_origin_pc34(frame, &origin_x, &origin_y)) {
+        draw_width = DM1_VIEWPORT_WIDTH - origin_x;
+        draw_height = DM1_VIEWPORT_HEIGHT - origin_y;
+    }
     if (draw_width <= 0 || draw_height <= 0 || width <= 0 || height <= 0)
         return 0;
     /* ReDMCSB DUNVIEW.C:3394-3472 F0791 passes native bitmap dimensions to
@@ -1492,7 +1537,7 @@ static int dm1_viewport_3d_draw_source_door_frame(
     clipped_height = height < draw_height ? height : draw_height;
     for (y = 0; y < clipped_height; ++y) {
         uint8_t *dst = state->viewport_pixels +
-            (frame[2] + y) * state->viewport_stride + frame[0];
+            (origin_y + y) * state->viewport_stride + origin_x;
         const uint8_t *src = pixels + y * width;
         for (x = 0; x < clipped_width; ++x) {
             uint8_t pixel = src[flipped ? clipped_width - 1 - x : x];
@@ -4201,6 +4246,21 @@ int dm1_viewport_3d_get_dungeon_element(const DM1_Viewport3DState *state,
  *
  * Source: ReDMCSB DUNVIEW.C F0113_DUNGEONVIEW_DrawField (line 4119)
  * ──────────────────────────────────────────────────────────────────────── */
+/* F31 DUNVIEW.C:377,756-774,6492-6495,6631-6634.
+ * G2035 selects G0188 rows 0/1 for D3L/R. Both use C070 (36x49),
+ * with the right mask flipped. C705/C706 anchor at +7/-7. */
+int dm1_viewport_3d_f31_field_plan_pc34(
+    int rel_forward, int rel_side, DM1_FieldRenderPlanPc34 *out)
+{
+    if (!out || rel_forward != 3 || (rel_side != -1 && rel_side != 1))
+        return 0;
+    *out = (DM1_FieldRenderPlanPc34){
+        3, rel_side, rel_side < 0 ? 7 : 181, 25, 36, 49,
+        63, 0x0a, rel_side < 0 ? 0x00 : 0x80
+    };
+    return 1;
+}
+
 static void dm1_viewport_3d_draw_field(DM1_Viewport3DState *state,
                                         int rel_forward,
                                         int rel_side,
@@ -4218,7 +4278,9 @@ static void dm1_viewport_3d_draw_field(DM1_Viewport3DState *state,
     int field_y_phase;
     if (!state || !state->viewport_pixels) return;
 
-    if (!dm1_v1_field_render_plan_for_relative_pc34(rel_forward, rel_side, &plan)) {
+    if (!(state->fmtowns_background_parity &&
+          dm1_viewport_3d_f31_field_plan_pc34(rel_forward, rel_side, &plan)) &&
+        !dm1_v1_field_render_plan_for_relative_pc34(rel_forward, rel_side, &plan)) {
         return;
     }
 
@@ -4913,6 +4975,25 @@ static void dm1_viewport_3d_draw_d3_side_square(
     if (element == DM1_VP_ELEMENT_DOOR_FRONT) {
         /* ReDMCSB F0116:6446-6454 and F0117:6582-6590 place these frames
          * between F0115's rear and front thing passes. */
+        if (state->fmtowns_background_parity) {
+            /* F0116/F0117 use both C718/C719 or C720/C721 with M658.
+             * C721 is right-anchored and one pixel above C720. */
+            const int left[4] = {
+                right ? 147 : 16, right ? 162 : 31, 27, 69
+            };
+            const int right_frame[4] = {
+                right ? 192 : 73, right ? 207 : 88,
+                right ? 26 : 27, right ? 68 : 69
+            };
+            if (dm1_viewport_3d_draw_source_door_frame(state, 90, left, 0) &&
+                dm1_viewport_3d_draw_source_door_frame(
+                    state, 90, right_frame, 1)) {
+                dm1_viewport_3d_notify_door_front_transaction(
+                    state, map_x, map_y, right ? DM1_VIEW_DOOR_BUTTON_D3R
+                                             : DM1_VIEW_DOOR_TRANSACTION_D3L);
+            }
+            return;
+        }
         /* M658/G2120 is the source frame for both sides.  G0164 consumes
          * it natively at D3L; G0165 mirrors it at D3R.  G2121/G2122 are
          * F0753 aliases of G2120 (STARTUP2.C:646-648), so one decoded

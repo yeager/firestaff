@@ -3,6 +3,36 @@
 #include <stddef.h>
 #include <string.h>
 
+/* ENTRANCE.C F0438 draws the current boxes before moving their edges.
+ * The left source combines the precomputed four-pixel phase with the
+ * sixteen-pixel group offset. Closed doors use G0010/G0011 instead. */
+typedef struct {
+    int left_source_x;
+    int left_width;
+    int right_x;
+    int right_width;
+} M11_CsbAtariEntranceDoors;
+
+static inline M11_CsbAtariEntranceDoors m11_csb_atari_st_entrance_doors(int step)
+{
+    M11_CsbAtariEntranceDoors doors;
+    if (step <= 0) {
+        doors.left_source_x = 0;
+        doors.left_width = 105;
+        doors.right_x = 105;
+        doors.right_width = 127;
+    } else {
+        const int displacement = (step - 1) * 4;
+        doors.left_source_x = step * 4;
+        doors.left_width = 101 - displacement;
+        doors.right_x = 109 + displacement;
+        doors.right_width = 123 - displacement;
+        if (doors.left_width < 0) doors.left_width = 0;
+        if (doors.right_width < 0) doors.right_width = 0;
+    }
+    return doors;
+}
+
 /* BASE.C:975-986 copies G0296 to screen + 5280 bytes (0,33).
  * M11's private working page retains its (48,33) aperture. */
 static inline void m11_csb_atari_st_present_viewport(

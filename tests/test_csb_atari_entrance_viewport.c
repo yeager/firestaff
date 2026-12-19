@@ -6,6 +6,25 @@ int main(void)
 {
     unsigned char page[320 * 200], screen[400 * 200], expected[400 * 200];
     int failures = 0;
+    {
+        M11_CsbAtariEntranceDoors closed = m11_csb_atari_st_entrance_doors(0);
+        int left_width = 101, right_x = 109, right_width = 123;
+        if (closed.left_source_x != 0 || closed.left_width != 105 ||
+            closed.right_x != 105 || closed.right_width != 127) ++failures;
+        /* F0438 starts at 1 and increments each edge after the blit. */
+        for (int step = 1; step < 32; ++step) {
+            M11_CsbAtariEntranceDoors doors =
+                m11_csb_atari_st_entrance_doors(step);
+            if (doors.left_source_x != step * 4 ||
+                doors.left_width != (left_width > 0 ? left_width : 0) ||
+                doors.right_x != right_x ||
+                doors.right_width != (right_width > 0 ? right_width : 0))
+                ++failures;
+            left_width -= 4;
+            right_x += 4;
+            right_width -= 4;
+        }
+    }
     for (int i = 0; i < (int)sizeof(page); ++i)
         page[i] = (unsigned char)((i / 320 * 7 + i % 320) & 255);
     for (int stride = 320; stride <= 400; stride += 80) {
