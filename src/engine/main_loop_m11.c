@@ -13354,6 +13354,10 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
                 held|=bit;
                 continue;
             }
+            if (theron_native_keyboard_button_i(sc,mode==THERON_HOST_PAD_DUNGEON,&bit)) {
+                held|=bit;
+                continue;
+            }
             bit=M11_TheronNativeControlBitFromScancode(sc);
             if (bit) {
                 held|=bit;
@@ -13523,6 +13527,8 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,boo
         THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
     uint8_t bits=0;
     if (theron_native_keyboard_motion(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
+        if (!bits) return true;
+    } else if (theron_native_keyboard_button_i(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
         if (!bits) return true;
     } else bits=M11_TheronNativeControlBitFromScancode(scancode);
     if (!bits) {

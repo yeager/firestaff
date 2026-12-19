@@ -46,4 +46,15 @@ static inline bool theron_native_keyboard_motion(int scancode, bool dungeon, uin
     default: return false;
     }
 }
+/* The shared Attack binding already supplies Button I on Space in the
+ * dungeon. Preserve that physical mapping when Attack is rebound.
+ * Other native button aliases remain available independently. */
+static inline bool theron_native_keyboard_button_i(int scancode, bool dungeon, uint8_t *bits)
+{
+    if (!bits || !dungeon || scancode==SDL_SCANCODE_R || scancode==SDL_SCANCODE_TAB) return false;
+    int action=M11_Input_ActionForScancode((SDL_Scancode)scancode);
+    if (action==M11_ACTION_ATTACK) { *bits=THERON_PAD_I; return true; }
+    if (scancode==SDL_SCANCODE_SPACE) { *bits=0; return true; }
+    return false;
+}
 #endif

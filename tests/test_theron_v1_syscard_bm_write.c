@@ -324,6 +324,59 @@ static void regional_short_write(const char *path)
     assert(!theron_v1_syscard_bm_write_supported(0xe051,&cold));
     memcpy(backup,before,sizeof backup);
 }
+
+/* The JP file manager clears $0193 bytes at $4178/$417B before
+ * creating DMS-SG.001. This is a placeholder, not a game save. Compare
+ * both regional read sizes against the actual translated System Card
+ * instructions. Only a private in-memory copy of the input is modified. */
+static void regional_blank_create(const char *path)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    assert(fread(before,1,sizeof before,f)==sizeof before && fgetc(f)==EOF);
+    fclose(f);
+    assert(!memcmp(before,"HUBM",4) && word(before+16)==0x1a9u);
+    memset(backup,0xcc,sizeof backup);
+    memcpy(backup,before,16);
+    backup[6]=0x10; backup[7]=0x80; backup[16]=backup[17]=0;
+    memset(main_ram,0,sizeof main_ram); setup();
+    memcpy(main_ram+0x400,before+20,12);
+    memset(main_ram+0x500,0,0x193);
+    const uint8_t zp[]={0,0x24,0,0x25,0x93,1,0,0};
+    memcpy(main_ram+0xf8,zp,sizeof zp);
+    memcpy(main_ram+0x2b5,cold.mpr,8);
+    assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+    assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+    TheronV1ColdCpu cpu={.pc=0xf958,.sp=0xff,.p=4};
+    for (unsigned i=0;cpu.pc!=0xfc7f && i<2000000u;i++) {
+        unsigned n=0; assert(execute(&cold,&cpu,&n) && n);
+    }
+    assert(cpu.pc==0xfc7f && cpu.a==0 && cpu.sp==0xff);
+    assert(word(backup+16)==0x1a3u && word(backup+6)==0x81b3u);
+    assert(!memcmp(backup+20,before+20,12));
+    for(unsigned i=0;i<0x193;i++) assert(backup[32+i]==0);
+    uint8_t created[2048]; memcpy(created,backup,sizeof created);
+    for(unsigned pass=0;pass<2;pass++) {
+        memset(main_ram,0,sizeof main_ram); setup();
+        memcpy(main_ram+0x400,before+20,12);
+        memset(main_ram+0x500,0xa5,0x199);
+        memcpy(main_ram+0xf8,zp,sizeof zp);
+        main_ram[0xfc]=pass ? 0x99 : 0x93;
+        memcpy(main_ram+0x2b5,cold.mpr,8);
+        assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+        assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+        assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+        cpu=(TheronV1ColdCpu){.pc=0xf8e6,.sp=0xff,.p=4};
+        for (unsigned i=0;cpu.pc!=0xfc7f && i<2000000u;i++) {
+            unsigned n=0; assert(execute(&cold,&cpu,&n) && n);
+        }
+        assert(cpu.pc==0xfc7f && cpu.sp==0xff && cpu.a==0);
+        for(unsigned i=0;i<0x199;i++)
+            assert(main_ram[0x500+i]==(i<0x193 ? 0 : 0xa5));
+        assert(!memcmp(backup,created,sizeof created));
+    }
+}
+
 int main(void)
 {
     const char *jp=getenv("FIRESTAFF_THERON_BRAM_JP"),*us=getenv("FIRESTAFF_THERON_BRAM_US");
@@ -332,7 +385,7 @@ int main(void)
     if (!jp && !us && !jtrack && !utrack) return 77;
     if (jtrack) create_from_track(jtrack,THERON_TRACK02_MD5_JP_BIN);
     if (utrack) create_from_track(utrack,THERON_TRACK02_MD5_US_BIN);
-    if(jp) { run(jp); regional_short_write(jp); }
+    if(jp) { run(jp); regional_short_write(jp); regional_blank_create(jp); }
     if(us) run(us);
     puts("System Card BM_WRITE boundary passed"); return 0;
 }

@@ -1733,3 +1733,14 @@ $4FC2/$4FC7 ground lookup. Strict original JP and US replays reach those
 call targets. The separate $CC3C branch has source-bound mapper, pointer and
 nested builder handling with focused tests. Its live reachability remains
 unverified.
+
+
+## 2026-12-19 — verify blank creation and remapped Button I
+
+The System Card regression now checks the JP file manager's blank
+creation and both read lengths. The longer read leaves the six-byte tail
+untouched. See the [regional source note](source-lock/theron-regional-blank-create.md).
+
+Native dungeon input now follows the shared Attack key binding for
+Button I, including held and event input. Native Z and Return aliases
+remain available. The title retains its physical Space behavior.

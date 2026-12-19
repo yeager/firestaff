@@ -35,6 +35,21 @@ int main(void)
     check(SDL_SCANCODE_R,false,0);
     M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD,0,SDL_SCANCODE_TAB);
     check(SDL_SCANCODE_TAB,false,0);
+    M11_Input_SetDefaults();
+    uint8_t button=0;
+    assert(theron_native_keyboard_button_i(SDL_SCANCODE_SPACE,true,&button));
+    assert(button==THERON_PAD_I);
+    M11_Input_SetBinding(M11_ACTION_ATTACK,0,SDL_SCANCODE_J);
+    assert(theron_native_keyboard_button_i(SDL_SCANCODE_J,true,&button));
+    assert(button==THERON_PAD_I);
+    assert(theron_native_keyboard_button_i(SDL_SCANCODE_SPACE,true,&button));
+    assert(button==0);
+    assert(!theron_native_keyboard_button_i(SDL_SCANCODE_J,false,&button));
+    assert(!theron_native_keyboard_button_i(SDL_SCANCODE_RETURN,true,&button));
+    M11_Input_SetBinding(M11_ACTION_ATTACK,0,SDL_SCANCODE_R);
+    assert(!theron_native_keyboard_button_i(SDL_SCANCODE_R,true,&button));
+    M11_Input_SetBinding(M11_ACTION_ATTACK,0,SDL_SCANCODE_TAB);
+    assert(!theron_native_keyboard_button_i(SDL_SCANCODE_TAB,true,&button));
     check(SDL_SCANCODE_UNKNOWN,false,0);
     return 0;
 }
