@@ -5833,7 +5833,7 @@ int main(void)
                           utility_frame, sizeof(utility_frame), &utility_render) &&
                       utility_frame[63u * 320u + 77u] == 0u &&
                       utility_frame[64u * 320u + 90u] == 0u &&
-                      utility_frame[62u * 320u + 76u] == 0u,
+                      utility_frame[62u * 320u + 76u] == 2u,
                   "F31E F7083 draws the initial list without a selected-row inversion");
             {
                 /* F7080: bitmap origin (77,63), G7050=3, G7051=6;
@@ -5888,8 +5888,21 @@ int main(void)
                   utility_render.valid && utility_render.file_picker_first_index == 1u &&
                   utility_render.file_picker_selected_index == 0u &&
                   utility_frame[63u * 320u + 77u] == 0u &&
-                  utility_frame[106u * 320u + 165u] == 0u,
+                  utility_frame[106u * 320u + 165u] == 2u,
               "F31E C06 file-picker raster uses the real font, arrows and list geometry");
+        CHECK(utility_frame[44u * 320u + 58u] == 15u &&
+                  utility_frame[44u * 320u + 259u] == 15u &&
+                  utility_frame[153u * 320u + 58u] == 15u &&
+                  utility_frame[153u * 320u + 259u] == 15u &&
+                  utility_frame[46u * 320u + 100u] == 15u &&
+                  utility_frame[151u * 320u + 100u] == 15u &&
+                  utility_frame[80u * 320u + 60u] == 15u &&
+                  utility_frame[80u * 320u + 257u] == 15u &&
+                  utility_frame[47u * 320u + 61u] == 12u &&
+                  utility_frame[104u * 320u + 163u] == 2u &&
+                  utility_frame[116u * 320u + 239u] == 2u &&
+                  utility_frame[107u * 320u + 166u] == 0u,
+              "F7072/F7030 draw expanded dialog and button strips");
         {
             /* F7070 centers each G7070 line using six pixels per character.
              * F7338 draws five glyph columns, six rows, at baseline - 4.

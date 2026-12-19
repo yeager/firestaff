@@ -4751,3 +4751,9 @@ The F0393 highlight follows the selected caster and uses the corresponding
 C224–C243 zones. The focused trv2 test passed all four selections and 15
 health combinations against the A33 zone table. Interactive presentation
 has not been compared with an original capture.
+
+## CSB FM Towns file-picker borders (2026-12-19)
+
+F7072/F7030 now use the expanded dialog and inclusive border strips.
+Four synthetic raster cases passed on trv2. The original-media handoff
+assertions have been updated and still require an interactive media run.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns file-picker dialog and button borders.
+
 - Move CSB Amiga caster-tab highlighting with the selected champion.
 
 - Correct CSB FM Towns D3 side teleporter-field mask geometry.
