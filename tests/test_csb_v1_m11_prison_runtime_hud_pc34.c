@@ -1460,7 +1460,8 @@ done:
  * PANEL.C F0355 opens another champion's inventory without changing the
  * leader. CLIKCHAM.C F0367 selects that inventory owner before G0455
  * resolves a hand box. The two-champion party is a minimal runtime fixture. */
-static void check_csb_inventory_owner_status_hand_selects_leader(void)
+static void check_csb_inventory_owner_status_hand_selects_leader(
+    CSB_V1_VariantId variant)
 {
     M11_GameViewState *view = calloc(1, sizeof(*view));
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
@@ -1468,7 +1469,7 @@ static void check_csb_inventory_owner_status_hand_selects_leader(void)
     if (!view || !profile) goto done;
     M11_GameView_Init(view);
     csb_v1_runtime_init(&profile->runtime, NULL);
-    profile->variant_id = CSB_V1_VARIANT_REFERENCE_I34_EN;
+    profile->variant_id = variant;
     profile->runtime.variant_id = profile->variant_id;
     profile->runtime.party_state_valid = 1;
     profile->runtime.party_state.ChampionCount = 2;
@@ -1589,7 +1590,9 @@ static int csb_test_media_container_missing(const char *path)
 
 int main(void)
 {
-    check_csb_inventory_owner_status_hand_selects_leader();
+    check_csb_inventory_owner_status_hand_selects_leader(CSB_V1_VARIANT_REFERENCE_I34_EN);
+    check_csb_inventory_owner_status_hand_selects_leader(CSB_V1_VARIANT_ST20_EN);
+    check_csb_inventory_owner_status_hand_selects_leader(CSB_V1_VARIANT_ST21_EN);
     char fallback[1024];
     const char *data_dir = csb_data_dir(fallback, sizeof(fallback));
     const char *csbwin_data_dir = getenv("FIRESTAFF_CSBWIN_DATA_DIR");
