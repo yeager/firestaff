@@ -639,8 +639,9 @@ int nexus_v1_title_session_sound_transfer(const Nexus_TitleScreen *title,
         session->ram, 0x100000u, 1, command, transfer);
 }
 
-int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
-    const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_TitleState3Plan *remaining)
+static int title_session_step_state3_with_calls(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_TitleState0ApplyCall call,
+    void *context, Nexus_V1_TitleState3Plan *remaining)
 {
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_TitleState3Plan plan;
@@ -687,6 +688,12 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
                     ram, 0x100000u, 1, &slot)) goto done;
             if (slot < 0) {
                 plan.events[0] = (Nexus_V1_TitleState3Event){0x06024084U,0x06046a64U,0x2b3U,0};
+                if (call) {
+                    Nexus_V1_TitleState0Event event = {0x06024084U, 0x06046a64U, 0x2b3U, 0, 2};
+                    if (!call(context, &event, ram, 0x100000u)) goto done;
+                    memmove(plan.events, plan.events + 1, 9 * sizeof(plan.events[0]));
+                    plan.count = 9;
+                }
             } else {
                 memmove(plan.events, plan.events + 1, 9 * sizeof(plan.events[0]));
                 plan.count = 9;
@@ -788,6 +795,12 @@ done:
     free(bitmap);
     free(ram);
     return ok;
+}
+
+int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_TitleState3Plan *remaining)
+{
+    return title_session_step_state3_with_calls(title, state, NULL, NULL, remaining);
 }
 
 int nexus_v1_title_session_advance_fade(Nexus_TitleScreen *title,
@@ -983,7 +996,7 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
         output.processed = output.state2.processed;
         break;
     case 3:
-        ok = nexus_v1_title_session_step_state3(title, state, &output.state3);
+        ok = title_session_step_state3_with_calls(title, state, call, context, &output.state3);
         output.processed = output.state3.processed;
         break;
     case 4:

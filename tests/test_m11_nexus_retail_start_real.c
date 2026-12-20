@@ -146,6 +146,17 @@ static int title_state2_test_call(void *context,
     return !calls->fail;
 }
 
+static int title_state3_test_call(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
+{
+    TitleState2Calls *calls = context;
+    if (size != 0x100000u || event->call != 0x06024084U || event->arguments != 2 ||
+        event->r4 != 0x06046a64U || event->r5 != 0x2b3U) return 0;
+    ++calls->count;
+    ram[0x79810] ^= 0x80;
+    return !calls->fail;
+}
+
 static int title_state12_test_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
@@ -660,6 +671,22 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             remaining.count != 1 || remaining.events[0].call != 0x06024084U ||
             remaining.events[0].r4 != 0x06046a64U || remaining.events[0].r5 != 0x2b3U)
             goto done;
+        {
+            TitleState2Calls calls = {title->scene_binding->dm,
+                title->scene_binding->dm_size, 0, 1};
+            Nexus_V1_TitleFrameResult frame;
+            if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
+                nexus_v1_title_session_step_frame_with_calls(title, menu, 1, 0, 0, 0,
+                    title_state3_test_call, &calls, &frame) || calls.count != 1 ||
+                memcmp(title->scene_binding->scene->work_ram_high, seed, 0x100000u)) goto done;
+            calls.count = 0;
+            calls.fail = 0;
+            if (!nexus_v1_title_session_step_frame_with_calls(title, menu, 1, 0, 0, 0,
+                    title_state3_test_call, &calls, &frame) || calls.count != 1 ||
+                !frame.processed || frame.state3.count ||
+                title->scene_binding->scene->work_ram_high[0x79810] != (seed[0x79810] ^ 0x80))
+                goto done;
+        }
         /* State three has published the source NBG1 map. Exercise the
          * state-two switch back to that layer with diagnostic counters. */
         ram = title->scene_binding->scene->work_ram_high;
