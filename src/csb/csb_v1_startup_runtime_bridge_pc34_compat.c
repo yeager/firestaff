@@ -591,8 +591,15 @@ int csb_v1_runtime_trigger_front_door_button_click_from_boot_profile_pc34(
     /* G4055 is authoritative for the F0377 empty-hand gate.  The bridge
      * receives the M11 hand only to keep that transient input synchronized. */
     profile->runtime.party_state.LeaderHandThing = leader_hand_thing;
+    /* F0377 ends the source input wait. F0002 advances G0313 before
+     * the next timeline pass; M11 has already advanced its clock after
+     * displaying the previous frame. */
     if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST21_EN)
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
         return csb_v1_runtime_trigger_front_door_button_at_wait_pc34(
             &profile->runtime);
     return csb_v1_runtime_trigger_front_door_button_click_pc34(

@@ -478,6 +478,10 @@ static int DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat(int token) {
            token == M12_MENU_INPUT_STRAFE_LEFT ||
            token == M12_MENU_INPUT_STRAFE_RIGHT;
 }
+static int m11_csb_held_motion_token(int token) {
+    return DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat(token) ||
+           token == M12_MENU_INPUT_TURN_LEFT || token == M12_MENU_INPUT_TURN_RIGHT;
+}
 static int M12_StartupMenu_PrepareSelectedGameLaunch(
         M12_StartupMenuState* menuState) {
     const M12_MenuEntry* entry;
@@ -14487,6 +14491,36 @@ static int m11_csb_fmtowns_utility_handle_keydown(
     M11_CsbFmtownsUtilityTextKey mapped;
     M11_GameInputResult result;
     int functionNumber = m11_csb_fmtowns_utility_function_number(key, modifiers);
+    if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
+        gameView->csbFmtownsUtilitySaveDialogActive >= 4 &&
+        gameView->csbFmtownsUtilitySaveDialogActive <= 10) {
+        if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
+        return 1;
+    }
+    if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
+        gameView->csbFmtownsUtilityLoadDialogActive) {
+        if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
+        return 1;
+    }
+    /* G2263 accepts Return for both F31 editions. */
+    if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
+        (gameView->csbFmtownsUtilitySaveDialogActive == 2 ||
+         gameView->csbFmtownsUtilitySaveDialogActive == 3) &&
+        (key == SDLK_RETURN || key == SDLK_KP_ENTER)) {
+        int japanese = gameView->csbFmtownsUtilityJapaneseEditorActive;
+        result = M11_GameView_HandlePointerButton(
+            gameView, japanese ? 320 : 160, japanese ? 270 : 132,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (outResult) *outResult = result;
+        return 1;
+    }
+    /* F7001's G2254 has mouse input only. Keep host shortcuts and
+     * dungeon commands from escaping the open save dialog. */
+    if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
+        gameView->csbFmtownsUtilitySaveDialogActive == 1) {
+        if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
+        return 1;
+    }
     if (m11_csb_fmtowns_utility_owns_host_key(gameView, key, modifiers)) {
         if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
         return 1;
@@ -15346,6 +15380,11 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 if (m11_csb_sdl_key_to_menu_input(gameView, (int)ev.key.key,
                                                   (ev.key.mod & SDL_KMOD_CTRL) != 0,
                                                   &csbInput)) {
+                    /* Native arrow events arrive before the shared repeat
+                     * filter. CSB's tick owns held movement instead. */
+                    if (ev.key.repeat && m11_game_view_supports_held_motion_input(gameView) &&
+                        m11_csb_held_motion_token((int)csbInput))
+                        return M12_MENU_INPUT_NONE;
                     return csbInput;
                 }
             }
@@ -15378,8 +15417,9 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 }
                 if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
                     repeatInput != M12_MENU_INPUT_NONE) return M12_MENU_INPUT_NONE;
-                if (DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat(
-                        (int)repeatInput)) {
+                if (DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat((int)repeatInput) ||
+                    (m11_game_view_is_csb(gameView) &&
+                     m11_csb_held_motion_token((int)repeatInput))) {
                     /* ReDMCSB COMMAND.C F0361 -> F0380 consumes one
                      * keyboard command at a source boundary.  Ignore the
                      * OS autorepeat copy; m11_held_motion_input_from_keyboard
@@ -16197,6 +16237,9 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 if (m11_csb_sdl_key_to_menu_input(gameView, (int)ev.key.keysym.sym,
                                                   (ev.key.keysym.mod & KMOD_CTRL) != 0,
                                                   &csbInput)) {
+                    if (ev.key.repeat && m11_game_view_supports_held_motion_input(gameView) &&
+                        m11_csb_held_motion_token((int)csbInput))
+                        return M12_MENU_INPUT_NONE;
                     return csbInput;
                 }
             }
@@ -16219,8 +16262,9 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 }
                 if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
                     repeatInput != M12_MENU_INPUT_NONE) return M12_MENU_INPUT_NONE;
-                if (DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat(
-                        (int)repeatInput)) {
+                if (DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat((int)repeatInput) ||
+                    (m11_game_view_is_csb(gameView) &&
+                     m11_csb_held_motion_token((int)repeatInput))) {
                     /* See the SDL3 branch above: held-key polling owns
                      * DM1's paced repeat after F0361/F0380. */
                     return M12_MENU_INPUT_NONE;
@@ -18244,12 +18288,14 @@ native_end_return_to_menu:
             pointerResult == M11_GAME_INPUT_IGNORED &&
             m11_game_view_supports_held_motion_input(&gameView) &&
             !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
-            /* THQUEST.ASM T520/T600/T700 owns the dungeon input cadence;
-             * it does not publish DM1's VBlank stopWaitingForInput flag. */
-            ((m11_game_view_is_theron(&gameView) ||
-              gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN)
-                ? idleAccumulatorMs >= (uint32_t)gameTickInterval
-                : M11_GameView_Dm1V1SourceTickReadyForInput(&gameView))) {
+            /* CSB and THQUEST own their clocks independently of DM1's
+             * VBlank wait flag. Sample before the corresponding idle tick. */
+            M11_InputHeldMotionSampleReady(
+                m11_game_view_is_csb(&gameView) ||
+                m11_game_view_is_theron(&gameView) ||
+                gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN,
+                M11_GameView_Dm1V1SourceTickReadyForInput(&gameView),
+                idleAccumulatorMs, (uint32_t)gameTickInterval)) {
             {
                 int pendingInput = M12_MENU_INPUT_NONE;
                 if (!M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&

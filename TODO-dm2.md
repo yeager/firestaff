@@ -1397,6 +1397,17 @@ frame had passed its RGB digest before this fix, so that gate did not cover
 held frames. Dungeon artwork artifacts reported on the same DOS path remain
 open pending a same-pose screenshot and source comparison.
 
+2026-12-20 DOS start-corridor wall/object follow-up: The supplied screenshots
+and a local map-0 `(1,7,north)` capture exposed distant source objects over a
+nearer cave wall. The renderer now restores the pre-object composited frame
+through opaque pixels of source-keyed nearer wall panels after each object
+pass, and the original-media RGB crop regression covers that pose.
+This closes the demonstrated wall/object layering defect at the captured pose.
+Wall ornaments, doors, teleporter fields and missiles still run in separate
+whole-frame passes, so the complete `DM2_DRAW_DUNGEON_TILES` painter order and
+same-pose original-executable pixel parity remain open. Refactor those passes
+against SKProject's 20-cell walk before claiming full dungeon visual parity.
+
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with
 `FIRESTAFF_MAIN_MENU_GAME=dm2-amiga` (90.80 s) against the installed original
@@ -2140,6 +2151,19 @@ pixel parity open until the special TEMP_PICST and ordinary flying-item
 material routes are consumed with their verified source transforms and checked
 against original DM2 media. The
 separate legacy projectile drain cache remains unpopulated.
+
+2026-12-20 DOS live Fireball render probe: the existing original SKSAVE1
+map-2 `(15,8,north)` fixture casts an authenticated DB14 Fireball and later
+proves its hit reduces creature HP from 30 to 26. A temporary pre/post-cast
+`dm2_v1_boot_runtime_render_frame` probe accepted both frames but reported no
+projectile render receipt or asset blit immediately after casting. The probe
+was removed after the observation; the committed combat test is unchanged.
+`g_dm2_projectile_drain_count` is only reset and read in the current runtime,
+so the legacy viewport projectile plan cannot supply these live DB14 pixels.
+Consume the authenticated live-missile source draw plan through the source
+`TEMP_PICST` or `DRAW_ITEM` transform, then extend the fixture to verify
+post-cast viewport pixels and source order. The existing hit test alone proves
+gameplay state, not projectile rendering.
 
 2026-10-28 live DB14 source selector binding: each indoor missile event now
 retains the selector resolved from its active record pool and linked object.
@@ -4861,6 +4885,32 @@ its initial champion marker comes from the dungeon at
 TRV2. The
 capture artifacts and temporary DOSBox-X process remained local; no game data
 was copied.
+
+2026-12-20 local DOSBox-X reference capture: a user-space DOSBox-X 2026.08.02
+under private Xvfb reached the original DOS New Game dungeon from the local
+archive. The host XGetImage backend produced a healthy 320x200 first view
+after the visible New menu selection at `(110,69)` and a later view after a
+held forward-button press at `(274,140)`. A quick arrow-key tap and a short
+click did not prove movement; the held press changed the cave artwork, and a
+short reverse press changed it again. The original first view and Firestaff's
+accepted map-0 `(1,8,north)` frame show the same cave layout, but the original
+action-hand area at the upper right contains item/panel graphics absent from
+Firestaff's first frame. The original executable's map coordinate, tick,
+panel mode and active light were not instrumented, so these captures are a
+visual reference, not a certified same-pose pixel pair. Keep the right-panel
+`DM2_UPDATE_RIGHT_PANEL` path and exact wall/object parity open. Captures and
+the extracted media stayed in ignored local scratch; the emulator and Xvfb
+processes were stopped.
+The reproducible capture route was `wait:60000 click:110,69 wait:15000
+shot:entry press:274,140 wait:500 release wait:2000 shot:forward` at fixed
+50,000 DOSBox cycles; both frames passed the raw 320x200 health gate. The
+button's held-input repeat count and final source party coordinate remain
+unverified, so `shot:forward` is a route label, not a map-coordinate claim.
+The selected-hand branch depends on `party.curacthero` and right-panel refresh
+state in SKProject `skguidrw.cpp::DM2_UPDATE_RIGHT_PANEL`. Firestaff has a
+selected-hand source collector, but New Game clears its active-hero state.
+Trace the original entry event that selects the hand before changing that
+state; the panel difference alone does not justify forcing a hero selection.
 
 2026-12-16 DM2 DOS right-panel refresh audit: `DM2_ACTIVATE_ACTION_HAND`
 synchronously calls `DM2_UPDATE_RIGHT_PANEL` in the source; Firestaff's

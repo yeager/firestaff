@@ -2573,3 +2573,23 @@ source presentation index preserves both the indexed page and all 256 RGB6
 palette entries. A local ten-second `--game dm2` capture after the fix shows
 the expected dark film colors. This verifies the held-frame palette bug, not
 pixel parity for every film frame or the separate dungeon artwork report.
+
+## DOS start-corridor wall/object occlusion, 2026-12-20
+
+At authentic map 0 `(1,7,north)`, a temporary read-only diagnostic of the
+renderer plans found 13 source-keyed object events at tile passes 11–13 and
+nearer wall panels at passes 15, 18 and 19. Firestaff had drawn every wall
+before every object, letting the distant blue artwork cover the cave wall in
+the user's screenshot. SKProject `skguivwp.cpp::DM2_DRAW_DUNGEON_TILES` walks
+the tile passes in source order. The indoor renderer now retains each admitted
+wall panel's material for the current frame. After each source-keyed object
+group, opaque pixels of panels at or after that pass restore the composited
+pre-object frame. This retains existing door and ornament art under those
+panels without counting an additional wall material or light receipt. The
+original-media M11 capture at `(1,7,north)` removed the large blue overdraw,
+retained the smaller visible floor objects, and still
+reported an accepted frame with zero fallback draws. A focused presented-RGB
+crop regression protects that exact pose; the existing wall, item, creature
+and M11 real-media tests pass. The result establishes the wall/object order
+for this pose, not complete per-tile ordering of doors, ornaments, missiles
+or pixel parity with an original DOS executable capture.

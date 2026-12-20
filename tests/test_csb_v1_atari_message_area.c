@@ -1,4 +1,7 @@
 #include "csb_v1_atari_message_area.h"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -77,15 +80,18 @@ int main(void)
     assert(!memcmp(&a, &before, sizeof(a)));
     assert(!csb_atari_message_print(&a, font, sizeof(font), "\x7f", 0, 0));
     assert(!memcmp(&a, &before, sizeof(a)));
-    /* F0044 waits for the remaining scroll before clearing the row. */
+    /* S20/S21 F0044 clears immediately while F0017 continues
+     * scrolling. Only A20ED has F0044's synchronous wait. */
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
     csb_atari_message_vblank(&a);
+    csb_atari_message_vblank(&a);
+    assert(a.scrolling_lines == 2 && a.screen[27][0] == 9);
     csb_atari_message_expire(&a, 90);
-    assert(a.scrolling_lines == -1 && !a.scroll_pending && a.prepaid_vblanks == 6);
-    assert(!a.expiry_valid[3] && a.screen[22][0] == 0);
-    for (int i = 0; i < 6; ++i) csb_atari_message_vblank(&a);
-    assert(!a.prepaid_vblanks && a.screen[22][0] == 0);
+    assert(a.scrolling_lines == 2 && !a.scroll_pending && !a.prepaid_vblanks);
+    assert(!a.expiry_valid[3] && a.screen[27][0] == 0);
+    csb_atari_message_vblank(&a);
+    assert(a.scrolling_lines == 3 && a.screen[26][0] == 9);
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nB", 7, 20));

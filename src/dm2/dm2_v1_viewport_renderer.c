@@ -7021,9 +7021,7 @@ static int dm2_v1_wall_button_receipt_matches(
     return 0;
 }
 
-void dm2_v1_render_walls(DM2_V1_ViewportState *s)
-{
-    typedef struct {
+typedef struct {
         const uint8_t *pixels;
         int width;
         int height;
@@ -7034,7 +7032,17 @@ void dm2_v1_render_walls(DM2_V1_ViewportState *s)
         DM2_V1_ViewportRect source_rect;
         int mirror_flip;
         int ready;
-    } DM2_V1_WallMaterial;
+} DM2_V1_WallMaterial;
+
+typedef struct {
+    DM2_V1_WallPanelRenderPlan plan;
+    DM2_V1_WallMaterial materials[DM2_V1_WALL_PANEL_RENDER_MAX];
+    int valid[DM2_V1_WALL_PANEL_RENDER_MAX];
+} DM2_V1_WallReplayPlan;
+
+static void dm2_v1_render_walls_with_replay(DM2_V1_ViewportState *s,
+                                             DM2_V1_WallReplayPlan *replay)
+{
     if (!s || !s->framebuffer) return;
     uint8_t *vp = s->framebuffer;
     int stride = s->fb_stride;
@@ -7043,6 +7051,7 @@ void dm2_v1_render_walls(DM2_V1_ViewportState *s)
     DM2_V1_WallMaterial materials[DM2_V1_WALL_PANEL_RENDER_MAX];
 
     memset(materials, 0, sizeof(materials));
+    if (replay) memset(replay, 0, sizeof(*replay));
     s->last_dungeon_wall_material_required_mask = 0u;
     s->last_dungeon_wall_material_consumed_mask = 0u;
     s->last_dungeon_wall_source_cell_required_mask = 0u;
@@ -7295,6 +7304,14 @@ void dm2_v1_render_walls(DM2_V1_ViewportState *s)
             s->gdat_scene_control_ready ? (int)s->gdat_scene_colorkey
                                         : DM2_COLOR_TRANSPARENT,
             mirror_flip, &s->gdat_material_palette_wall_consumed_count);
+        /* The runtime command plan retains these decoded pixels through the
+         * frame. An asset-fetch-only test provider may recycle its buffer. */
+        if (replay && s->source_materials_required &&
+            s->gdat_wall_material_plan) {
+            replay->plan.panels[i] = *panel;
+            replay->materials[i] = materials[i];
+            replay->valid[i] = 1;
+        }
         if (s->gdat_scene_control_ready) {
             ++s->gdat_scene_control_consumed_count;
         }
@@ -7323,6 +7340,51 @@ void dm2_v1_render_walls(DM2_V1_ViewportState *s)
 
     if (wall_asset_count > 0) {
         s->asset_wall_drawn_count += wall_asset_count;
+    }
+    if (replay) replay->plan.panel_count = plan.panel_count;
+}
+
+void dm2_v1_render_walls(DM2_V1_ViewportState *s)
+{
+    dm2_v1_render_walls_with_replay(s, NULL);
+}
+
+static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
+                                       const DM2_V1_WallReplayPlan *replay,
+                                       const uint8_t *pre_objects,
+                                       int object_pass)
+{
+    if (!s || !replay || !pre_objects || !s->framebuffer || object_pass < 0)
+        return;
+    for (int i = 0; i < replay->plan.panel_count; ++i) {
+        const DM2_V1_WallPanelRender *panel = &replay->plan.panels[i];
+        const DM2_V1_WallMaterial *material = &replay->materials[i];
+        const DM2_V1_ViewportRect *dst = &material->destination_rect;
+        const DM2_V1_ViewportRect *src = &material->source_rect;
+        if (!replay->valid[i] || panel->render_step < object_pass) continue;
+        if (dst->w <= 0 || dst->h <= 0 || src->w <= 0 || src->h <= 0 ||
+            material->stride <= 0) continue;
+        for (int y = 0; y < dst->h; ++y) {
+            int fy = dst->y + y;
+            int sy = src->y + ((material->mirror_flip & 2)
+                ? src->h - 1 - ((y * src->h) / dst->h)
+                : (y * src->h) / dst->h);
+            if ((unsigned)fy >= (unsigned)dm2_v1_viewport_draw_height(s) ||
+                sy < 0 || sy >= material->height) continue;
+            for (int x = 0; x < dst->w; ++x) {
+                int fx = dst->x + x;
+                int rx = (x * src->w) / dst->w;
+                int sx = src->x + ((material->mirror_flip & 1)
+                    ? src->w - 1 - rx : rx);
+                if ((unsigned)fx >= (unsigned)dm2_v1_viewport_draw_width(s) ||
+                    sx < 0 || sx >= material->width ||
+                    sx >= material->stride) continue;
+                if (material->pixels[sy * material->stride + sx] !=
+                    (uint8_t)s->gdat_scene_colorkey)
+                    s->framebuffer[fy * s->fb_stride + fx] =
+                        pre_objects[fy * s->fb_stride + fx];
+            }
+        }
     }
 }
 
@@ -9164,7 +9226,9 @@ void dm2_v1_render_items(DM2_V1_ViewportState *s)
     }
 }
 
-void dm2_v1_render_indoor_items_and_creatures(DM2_V1_ViewportState *s)
+static void dm2_v1_render_indoor_items_and_creatures_with_replay(
+    DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
+    const uint8_t *pre_objects)
 {
     DM2_V1_ItemRenderPlan item_plan;
     DM2_V1_CreatureRenderPlan creature_plan;
@@ -9225,6 +9289,11 @@ void dm2_v1_render_indoor_items_and_creatures(DM2_V1_ViewportState *s)
                                      [event->display_index] = 1u;
             }
         }
+        if (replay && event->source_key_proven &&
+            (i + 1 == receipt.event_count ||
+             receipt.events[i + 1].source_pass != event->source_pass))
+            dm2_v1_replay_nearer_walls(s, replay, pre_objects,
+                                       event->source_pass);
     }
     s->last_frame_composition.indoor_live_missile_draw_plan_valid =
         dm2_v1_viewport_build_indoor_live_missile_draw_plan(
@@ -9234,6 +9303,11 @@ void dm2_v1_render_indoor_items_and_creatures(DM2_V1_ViewportState *s)
         s->last_indoor_live_missile_draw_plan.partial;
     s->last_frame_composition.indoor_live_missile_draw_call_count =
         s->last_indoor_live_missile_draw_plan.event_count;
+}
+
+void dm2_v1_render_indoor_items_and_creatures(DM2_V1_ViewportState *s)
+{
+    dm2_v1_render_indoor_items_and_creatures_with_replay(s, NULL, NULL);
 }
 
 void dm2_v1_render_creature_possession_items(DM2_V1_ViewportState *s)
@@ -12637,6 +12711,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
                 s->last_item_presentation_command;
         }
     } else {
+        DM2_V1_WallReplayPlan wall_replay;
         /* DM2 indoor dungeon rendering:
          * Draw order (same as DM1): D3→D2→D1→D0 per depth.
          * Source: DUNGEON.C:1371-1421; DUNVIEW.C:8466-8542 */
@@ -12665,7 +12740,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
         dm2_v1_render_teleporter_fields(s);
 
         /* 3. Walls — source GRAPHICS.DAT material pass. */
-        dm2_v1_render_walls(s);
+        dm2_v1_render_walls_with_replay(s, &wall_replay);
         if (s->source_materials_required &&
             s->last_dungeon_wall_presentation_command.valid) {
             s->last_frame_composition.dungeon_wall_presentation_stage = 3;
@@ -12723,7 +12798,22 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
 
         /* 5–6. Floor items and creatures share the source-owned indoor
          * table1d7029 painter walk. */
-        dm2_v1_render_indoor_items_and_creatures(s);
+        uint8_t *pre_objects = NULL;
+        int draw_height = dm2_v1_viewport_draw_height(s);
+        if (s->source_materials_required && wall_replay.plan.panel_count > 0 &&
+            s->fb_stride > 0 && draw_height > 0 &&
+            (size_t)s->fb_stride <= SIZE_MAX / (size_t)draw_height) {
+            size_t frame_bytes = (size_t)s->fb_stride * (size_t)draw_height;
+            pre_objects = malloc(frame_bytes);
+            if (pre_objects) memcpy(pre_objects, s->framebuffer, frame_bytes);
+        }
+        if (s->source_materials_required && wall_replay.plan.panel_count > 0 &&
+            !pre_objects)
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL);
+        dm2_v1_render_indoor_items_and_creatures_with_replay(
+            s, &wall_replay, pre_objects);
+        free(pre_objects);
         if (s->source_materials_required &&
             s->last_item_presentation_command.valid) {
             s->last_frame_composition.item_presentation_stage = 7;

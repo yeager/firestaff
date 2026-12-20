@@ -393,7 +393,7 @@ typedef struct {
 typedef struct {
     int valid;
     uint8_t loading[44];
-    uint8_t damaged[40];
+    uint8_t damaged[48];
     uint8_t ok[5];
     uint32_t source_fnv1a;
 } CSB_V1_FmtownsUtilityLoadStatusReceipt;
@@ -532,6 +532,9 @@ int csb_v1_fmtowns_game_load_startup_dungeon(
     const CSB_V1_FmtownsGameHandoffReceipt *receipt,
     CSB_V1_DungeonData *out_dungeon);
 
+/* F7076 checks all loaded champion first names before F7052 writes M746. */
+int csb_v1_fmtowns_utility_champion_names_unique(const CSB_V1_PartyState *party);
+
 /* Decode all five F0435 save parts plus the F7063 dungeon tail as one
  * receipt-bound candidate. It does not modify a runtime profile; callers
  * must resolve every raw ACTIVE_GROUP owner before committing it. */
@@ -644,6 +647,15 @@ int csb_v1_fmtowns_utility_vitals_open(
     CSB_V1_FmtownsUtilityVitalsReceipt *out_receipt);
 
 int csb_v1_fmtowns_utility_load_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
+
+/* F7001's selected-champion name error uses G7081 and G7060. */
+int csb_v1_fmtowns_utility_english_empty_name_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
+
+int csb_v1_fmtowns_utility_japanese_empty_name_status_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
 

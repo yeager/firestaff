@@ -643,6 +643,14 @@ int M11_GamepadEnabledForInputMode(int inputModeIndex, int configuredEnabled)
     return inputModeIndex != 1 && inputModeIndex != 2;
 }
 
+int M11_InputHeldMotionSampleReady(int useElapsedClock, int sourceReady,
+                                   uint32_t elapsedMs, uint32_t intervalMs)
+{
+    /* CSB advances its own GAMELOOP clock without resetting DM1's VBlank
+     * wait flag. Sample held controls once per CSB tick, before idle advance. */
+    return useElapsedClock ? intervalMs != 0 && elapsedMs >= intervalMs : sourceReady;
+}
+
 int M11_InputSourceSupportsHeldMotion(const char* sourceId, int active)
 {
     if (!active || !sourceId) return 0;
