@@ -136,6 +136,29 @@ int main(void)
             NEXUS_V1_TITLE_NBG0_BITMAP_BYTES) || bitmap[0] != 0x5a)
         goto done;
     title[0] ^= 1U;
+    {
+        static const unsigned x[] = {8,80,8,32}, y[] = {8,123,104,192};
+        memset(bitmap, 0x5a, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
+        if (nexus_v1_title_nbg0_copy_titl(title, 112216U, 4, 0, 0, bitmap,
+                NEXUS_V1_TITLE_NBG0_BITMAP_BYTES) ||
+            nexus_v1_title_nbg0_copy_titl(title, 112216U, 0, 209, 0, bitmap,
+                NEXUS_V1_TITLE_NBG0_BITMAP_BYTES) ||
+            nexus_v1_title_nbg0_copy_titl(title, 112216U, 0, 0, 153, bitmap,
+                NEXUS_V1_TITLE_NBG0_BITMAP_BYTES) ||
+            nexus_v1_title_nbg0_copy_titl(title, 112216U, 0, 0, 0, bitmap,
+                NEXUS_V1_TITLE_NBG0_BITMAP_BYTES - 1U) ||
+            bitmap[0] != 0x5a || bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES - 1U] != 0x5a)
+            goto done;
+        memset(bitmap, 0, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
+        for (unsigned id = 0; id < 4; ++id)
+            if (!nexus_v1_title_nbg0_copy_titl(title, 112216U, id, x[id], y[id],
+                    bitmap, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES)) goto done;
+        memcpy(bitmap + 0xd404U, title + 0xb8a2U, 921U);
+        if (memcmp(bitmap, vram, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES)) {
+            fprintf(stderr, "incremental TITL transfers differ from Ymir\n");
+            goto done;
+        }
+    }
     if (!nexus_v1_title_nbg0_build_bitmap(title, 112216U, bitmap,
             NEXUS_V1_TITLE_NBG0_BITMAP_BYTES) ||
         memcmp(bitmap, vram, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES) != 0) {

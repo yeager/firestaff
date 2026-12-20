@@ -15,6 +15,13 @@ int nexus_v1_title_nbg0_copy_source(const uint8_t *title_bin, size_t title_size,
 
 #define NEXUS_V1_TITLE_NBG0_BITMAP_BYTES (512U * 256U)
 
+/* Copy one source TITL/PP plane to a 512-byte-stride NBG0 bitmap.
+ * x and y are the source region coordinates from the title state.
+ * The authenticated source and destination must not overlap. Other bitmap
+ * bytes are preserved. Failure leaves the bitmap unchanged. */
+int nexus_v1_title_nbg0_copy_titl(const uint8_t *title_bin, size_t title_size,
+    unsigned titl_id, unsigned x, unsigned y, uint8_t *bitmap, size_t bitmap_size);
+
 /* Build the regional title's 512x256 NBG0 bitmap using the retained
  * frame-8037 endpoint. The bitmap is cleared and populated from the retail
  * TITLE.BIN transfer spans in their observed order. This reconstructs the

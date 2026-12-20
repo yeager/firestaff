@@ -4347,3 +4347,15 @@ timeout and signed wrap cases. Both steps can publish their RAM through the
 owned title session after render validation. The real-data M11 test exercises
 confirmation followed by timeout. The source effects and host input loop
 still require runtime integration.
+
+The NBG0 title bitmap builder now resolves the four TITL records through
+the authenticated TITLE.BIN directory. Each transfer uses the PP dimensions,
+skips the 512-byte prefix and copies packed rows to the source region's
+coordinates at a 512-byte destination stride. The incremental
+`nexus_v1_title_nbg0_copy_titl` entry point preserves other bitmap bytes and
+rejects invalid regions before writing. The full builder uses the same
+resolution and copy path. The real-data test compares both paths against all
+131072 NBG0 bytes in the Japanese Ymir endpoint, including the later
+921-byte transfer. The state-three resource events can use this operation once
+the live display state is wired to the title dispatcher. Transfer timing and
+the remaining external calls still need that integration.
