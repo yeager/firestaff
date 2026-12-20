@@ -35,6 +35,7 @@ int main(void)
     DM2_V1_RuntimeViewportClickReceipt click;
     DM2_V1_RuntimeSourceHeroStateReceipt hero_before, hero_after;
     DM2_V1_DungeonInputOwner input_owner;
+    DM2_V1_DungeonInputReceipt hand_route;
     DM2_V1_FmtownsUiRouteReceipt mouth_route;
     DM2_V1_SessionState snapshot;
     const DM2_V1_RecordPoolSet *pools = NULL;
@@ -168,14 +169,22 @@ int main(void)
     hand_slot_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
     if (!dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
         hero_before.cur_hp != hero_before.max_hp ||
-        !dm2_v1_runtime_activate_action_hand(0, 0)) goto fail;
+        hero_before.party_position != 0 ||
+        dm2_v1_runtime_get_party_dir() != 3 ||
+        !dm2_v1_dungeon_input_owner_init_fmtowns(&input_owner, profile))
+        goto fail;
+    memset(&hand_route, 0, sizeof(hand_route));
+    if (!dm2_v1_dungeon_input_owner_route(&input_owner, 282, 45,
+            DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL, &hand_route) ||
+        !hand_route.accepted || hand_route.event_index != 118u ||
+        M11_GameView_HandlePointerButton(&view, 282, 45,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_active_champion_index() != 0 ||
+        dm2_v1_runtime_get_active_hand() != 0) goto fail;
     stage = 12;
     if (M11_GameView_HandleInput(&view,
             M12_MENU_INPUT_INVENTORY_TOGGLE) != M11_GAME_INPUT_REDRAW ||
         !view.inventoryPanelActive)
-        goto fail;
-    stage = 13;
-    if (!dm2_v1_dungeon_input_owner_init_fmtowns(&input_owner, profile))
         goto fail;
     stage = 14;
     memset(&mouth_route, 0, sizeof(mouth_route));

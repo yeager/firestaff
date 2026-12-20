@@ -327,13 +327,13 @@ DB8 `0x601e` through M11 at `(115,125)`, checking cursor, floor-chain detach
 and snapshot. The authenticated SKULL.EXP event-80 Rect 7 is already in the
 320x200 viewport coordinate space; a bounded input route now uses it directly
 with the source left-button bit 2. Other FM Towns event rectangles retain
-their existing coordinate treatment. The test-side action-hand selection and
-CHARSHEET toggle then expose original event 70 at masked Rect `0x8221`;
+their existing coordinate treatment. An original event-118 hand click at
+`(282,45)` selects hero 0/hand 0 from formation-relative position 1, and the
+CHARSHEET toggle then exposes event 70 at masked Rect `0x8221`;
 its M11 mouth click consumes the kind-8 potion, raises full-HP hero 0 by
 `maxHP / 13` without a Mac clamp, and creates a little-endian empty flask
-with pool/raw agreement. FM Towns injury RNG, other potion kinds, natural
-hand-pointer selection, other floor cells and broader input geometry remain
-unverified.
+with pool/raw agreement. FM Towns injury RNG, other potion kinds, other hand
+positions, other floor cells and broader input geometry remain unverified.
 Amiga floor placement after that original pickup is also open. SKWINSPX v4
 `skuievnt.cpp:519-539,602-613` reaches `_121e_03ae` with an occupied hand,
 which removes the cursor object only after successful placement

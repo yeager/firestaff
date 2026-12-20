@@ -2102,14 +2102,15 @@ other floor cells and Amiga placement remain unverified. The original FM Towns
 test takes the same pose and picks up DB8 `0x601e` at `(115,125)` through the
 authenticated event-80 Rect 7 route. Its cursor and session snapshot own the
 handle and the floor chain no longer contains it. This verifies FM Towns
-pickup for this pose only. After test-side action-hand selection and the M11
-CHARSHEET toggle, authenticated SKULL.EXP event 70 at Rect `0x8221` consumes
+pickup for this pose only. An original event-118 click at `(282,45)` selects
+hero 0/hand 0 from formation-relative position 1. After the M11 CHARSHEET
+toggle, authenticated SKULL.EXP event 70 at Rect `0x8221` consumes
 that original kind-8 DB8. Hero 0 starts at full HP and gains `maxHP / 13`
 without a Mac-specific clamp. The cursor receives a new empty DB8 flask
 (class 19/20, little-endian `W2=0x1400`) whose pool and raw records agree;
 the equipped hand and floor chain remain unchanged. Other Towns input
-rectangles, floor cells, hand-pointer selection, injury RNG and potion kinds
-remain unverified.
+rectangles, floor cells, hand positions, injury RNG and potion kinds remain
+unverified.
 
 ## DM2 DOS current-square floor pickup (2026-12-19)
 
