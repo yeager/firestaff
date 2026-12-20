@@ -42,7 +42,7 @@
 
 - Correct CSB Amiga inscription layering and Atari animated-door mask ordering.
 
-- Preserve the native CSB Amiga dead-champion HUD graphic.
+- Restore dead-champion names over the native CSB Amiga HUD graphic.
 
 - Preserve the CSB Amiga 3.5 entrance sound wait before dungeon handoff.
 
