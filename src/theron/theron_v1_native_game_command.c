@@ -114,7 +114,8 @@ bool theron_v1_native_game_command_source(const uint8_t *track,size_t n,const ch
         media(track,n,md5,0x6f,0xd08c,(const uint8_t[]){0x20,jp?0x42:0x47,0x51},3) &&
         media(track,n,md5,0x6f,0xdadau,post_first,sizeof post_first) &&
         media(track,n,md5,0x6f,0xd08fu,builder_post_second,sizeof builder_post_second) &&
-        media(track,n,md5,0x6e,0xc1fc,copy,sizeof copy);
+        media(track,n,md5,0x6e,0xc1fc,copy,sizeof copy) &&
+        media(track,n,md5,0x6e,0xc2af,copy,sizeof copy);
 }
 
 bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint16_t pc)
@@ -135,7 +136,7 @@ bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint
         pc==0xcaffu || pc==0xcb01u || pc==0xcb02u || pc==0xcb04u ||
         pc==0xcb06u || pc==0xcb08u || pc==0xcb0au || pc==0xcb0du ||
         pc==0xcb0fu || (pc>=0xcb11u && pc<0xcb46u) ||
-        (pc>=0xcbaau && pc<0xcbdfu) || (pc>=0xcbe1u && pc<0xcbebu) || pc==0xc1fcu || (pc>=0xc203u && pc<=0xc23fu) ||
+        (pc>=0xcbaau && pc<0xcbdfu) || (pc>=0xcbe1u && pc<0xcbebu) || pc==0xc1fcu || (b->mpr[2]==0x68u && pc==0xc2afu) || (pc>=0xc203u && pc<=0xc23fu) ||
         (pc>=0xc242u && pc<=0xc258u) ||
         (b->mpr[2]==0x68u && (pc==0x5332u || pc==0x5337u))));
 }

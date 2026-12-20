@@ -98,6 +98,33 @@ static void check_region(const char *path,const char *md5,bool jp)
       assert(ok && result==THERON_BOOT_BRIDGE_STEP);
     }
     assert(count<100u && host.cpu.sp==0xeeu);
+    if (jp) {
+        /* $DA22 is a low-bank descriptor, not a $6D glyph target. */
+        assert(startup_jp_direct_frame(&host.bus,host.cpu.sp));
+        ram[0x1ef]^=1;
+        assert(!startup_jp_direct_frame(&host.bus,host.cpu.sp));
+        ram[0x1ef]^=1;
+        b.startup_phase=START_FAR;
+        count=0;
+        while(b.startup_phase!=START_IDLE && count++<50u) {
+            b.remaining=0;
+            assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(count<50 && host.cpu.pc==0x4e2c && host.cpu.sp==0xe9 &&
+            host.bus.mpr[6]==0x6a && ram[0x1ea]==0x21 && ram[0x1eb]==0x46 &&
+            ram[0x1ec]==0x6a && ram[0x1ed]==0x26 && ram[0x1ee]==0xda);
+        unsigned cycles=0;
+        ram[0x1ea]^=1;
+        assert(!theron_v1_startup_4e2c_step(&host.bus,&host.cpu,&cycles));
+        ram[0x1ea]^=1;
+        count=0;
+        while(host.cpu.pc!=0x4e3b && count++<30u) {
+            assert(theron_v1_startup_4e2c_step(&host.bus,&host.cpu,&cycles) && cycles);
+        }
+        assert(count<30 && host.cpu.sp==0xe9 && host.bus.mpr[6]==0x69 &&
+            host.cpu.a==1 && ram[0x18a]==0 && ram[0x18b]==0 &&
+            ram[7]==3);
+    }
     free(raw); free(cd); free(ram);
 }
 int main(void)

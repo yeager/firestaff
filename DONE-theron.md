@@ -16504,3 +16504,9 @@ zero position changes.
 The production SDL pointer adapter is covered with a letterboxed renderer,
 authenticated regional inventory tables and native pad reads. The test
 uses a controlled cursor and does not establish live dungeon interaction.
+
+## 2026-12-20 — extend regional startup and teleporter copy
+
+Original-media tests cover the JP direct-bank gateway, US bitmap row operations
+and the timed teleporter pose copy with controlled state. Strict replay
+reached JP $4E3B and US $B9DC with zero position changes.

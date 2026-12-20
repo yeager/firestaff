@@ -1,6 +1,6 @@
 # Theron current priorities
 
-- Continue the direct startup from the JP $DA22 and US $B946 strict replay boundaries.
+- Continue the direct startup from the JP $4E3B and US $B9DC strict replay boundaries.
 - Continue the selected nested glyph gateway and the strict JP and US replay paths.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify game-driven persistent save and reload after a cold launch.

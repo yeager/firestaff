@@ -281,6 +281,36 @@ static bool run(const char *path,const char *md5,bool jp)
    C(steps<30 && cpu.pc==0xb946 && cpu.sp==0xe5 &&
      ram[0x1e6]==0xc8 && ram[0x1e7]==0xb9 &&
      ram[0xba]==0 && ram[0xb9]==(variant?0x46:0x48) && ram[0xb8]==0x1d);
+   steps=0;
+   while(cpu.pc!=0xb9c9 && steps++<30) {
+    cd[8u*8192u+0x1946u]^=1;
+    C(!theron_v1_startup_4e44_rect_step(&bus,&cpu,&n));
+    cd[8u*8192u+0x1946u]^=1;
+    C(theron_v1_startup_4e44_rect_step(&bus,&cpu,&n) && n>0);
+   }
+   C(steps<30 && cpu.pc==0xb9c9 && cpu.sp==0xe7);
+   ram[0xba]=variant?8:0; ram[0xbb]=variant?8:0;
+   steps=0; unsigned transfers=0;
+   while(cpu.pc!=0xb9dc && steps++<200) {
+    if(cpu.pc==0xb97b || cpu.pc==0xb98f || cpu.pc==0xb9d5) {
+     TheronV1NativeLoadedTia ti={0};
+     C(theron_v1_startup_4e44_row_tii(&ti,&bus,&cpu,3) &&
+       ti.active && ti.mode==3 && ti.len==2 && ti.left==51);
+     uint8_t a,bv;
+     C(theron_v1_scene_cold_bus_read(&bus,ti.src,&a) &&
+       theron_v1_scene_cold_bus_read(&bus,ti.src+1u,&bv) &&
+       theron_v1_scene_cold_bus_write(&bus,ti.dst,a) &&
+       theron_v1_scene_cold_bus_write(&bus,ti.dst+1u,bv));
+     cpu.pc+=7; ++transfers;
+    } else {
+     unsigned at=8u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_4e44_row_step(&bus,&cpu,&n)); cd[at]^=1;
+     C(theron_v1_startup_4e44_row_step(&bus,&cpu,&n) && n>0);
+    }
+   }
+   C(steps<200 && cpu.pc==0xb9dc && cpu.sp==0xe7 && transfers==(variant?3u:2u));
+
+
 
   }
  }

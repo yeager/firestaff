@@ -111,6 +111,44 @@ static void check(const char *path,const char *md5)
         assert(host.cpu.pc==entry+2u && host.cpu.a==0 &&
             line.master.elapsed_master==before+27u);
     }
+    /* The original teleporter trace records $C2AF copying $02/$03 to
+     * $40/$41 at frame 4238. Registers and caller stack here are controlled;
+     * this checks the actual timed dispatcher, not live reachability. */
+    {
+        TheronV1ColdStage2Timed timed={.host=&host,.audio=&bridge,.bound=true};
+        TheronV1NativeGameTimed game={
+            .timed=&timed,.bound=true,.sample=command_sample,
+            .direction_source=source,.direction_enabled=true
+        };
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
+        memset(ram,0,8192);
+        ram[0xb4]=2; ram[0xb5]=3;
+        host.cpu=(TheronV1ColdCpu){0xc2af,0x51,0x22,0x35,0x04,0xeb};
+        assert(theron_v1_native_game_command_owns(&host.bus,0xc2af));
+        uint64_t before=line.master.elapsed_master;
+        uint16_t vector=0;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+            &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(!vector && host.cpu.pc==0xc2b6 && host.cpu.sp==0xeb &&
+            host.cpu.a==0x51 && host.cpu.x==0x22 && host.cpu.y==0x35 &&
+            host.cpu.p==0x04 && ram[0x40]==2 && ram[0x41]==3 &&
+            line.master.elapsed_master==before+87u);
+        assert(!theron_v1_native_game_command_owns(&host.bus,0xc2b6));
+        /* Reject a changed instruction before writing the pose. */
+        game.faulted=false;
+        host.cpu=(TheronV1ColdCpu){0xc2af,0x51,0x22,0x35,0x04,0xeb};
+        ram[0x40]=ram[0x41]=0;
+        size_t off=(0x6eu-0x68u)*8192u+0x2afu;
+        cd[off]^=1u;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+            &vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+        assert(host.cpu.pc==0xc2af && !ram[0x40] && !ram[0x41]);
+        cd[off]^=1u;
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,2,0x69));
+        assert(!theron_v1_native_game_command_owns(&host.bus,0xc2af));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,2,0x68));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));
+    }
     unsigned delta=source.jp?0u:14u, shadow=source.jp?0u:1u;
     unsigned display_done=0, sub_direct=0, sub_nested=0, sub_return=0, sub_reset=0;
     unsigned sub_call=0, table=0, helper=0, dispatch[4]={0}, nested_check=0;

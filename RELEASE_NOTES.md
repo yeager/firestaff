@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional startup and the timed teleporter pose copy.
+
 - Verify native Theron inventory pointer mapping through the SDL renderer.
 
 - Extend native Theron selected callers and preserve framebuffer coordinates for inventory input.
