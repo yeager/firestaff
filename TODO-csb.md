@@ -3147,8 +3147,7 @@ Compare the Atari food/water panel against matching original raster.
 
 ## CSB FM Towns resume and Amiga end sequence
 
-The missing-save F31E/J dialog is implemented. Compare its native
-presentation with a matched original capture and implement the separate
-damaged-save acknowledgment path. For Amiga, F1226 returns to APPB in
-A31M/A35M and A35E; A31E retains the final image. A safe host session
-reset and APPB handoff remain to be implemented.
+The missing- and damaged-save F31E/J dialogs and the Amiga
+F1226-to-APPB host handoff are implemented. Compare the dialogs and the
+Amiga restart against matched original interactive captures. A31E retains
+the final image; A31M/A35M and A35E return to APPB.

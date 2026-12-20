@@ -1,5 +1,6 @@
 /* Real-media check for the CSB Amiga ENDA.DAT SO cue stream. */
 
+#include "csb_test_media_fixture.h"
 #include "asset_find_by_hash.h"
 #include "csb_v1_amiga_enda_dat.h"
 #include "csb_v1_amiga_enda_playback.h"
@@ -62,8 +63,8 @@ int main(void)
     size_t record_offset = 0u;
     size_t i;
 
-    if (!path || !*path) {
-        puts("skip: FIRESTAFF_CSB_AMIGA_ENDA is not set");
+    if (!csb_test_media_container_present(path)) {
+        puts("skip: FIRESTAFF_CSB_AMIGA_ENDA original media is unavailable");
         return 77;
     }
     if (!asset_file_md5_hex(path, md5) ||

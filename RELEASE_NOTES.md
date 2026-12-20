@@ -4,6 +4,10 @@
 
 - Extend the native Theron second ground helper and post-save CD descriptor and service return. Add an optional original US motion receipt check and correct the runtime mouse latch test. Dungeon play remains unverified.
 
+- Preserve the native CSB Amiga dead-champion HUD graphic.
+
+- Preserve the CSB Amiga 3.5 entrance sound wait before dungeon handoff.
+
 - Extend native Theron post-save mapper setup without requiring a System Card ROM.
 
 - Prioritize the active native Theron ground return over the bitmap tail.

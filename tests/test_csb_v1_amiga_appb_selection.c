@@ -1,32 +1,11 @@
 /* Real-data regression for A31M APPB.FTL's source-owned language picker. */
+#include "csb_test_media_fixture.h"
 #include "asset_find_by_hash.h"
 #include "csb_v1_amiga_titl_dat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* CI hosts may lack the original archive. A present archive with a bad
- * member or digest still fails the test. */
-static int fixture_container_present(const char *path)
-{
-    const char *separator;
-    char *container;
-    FILE *file;
-    size_t length;
-    if (!path || !*path) return 0;
-    separator = strstr(path, "::");
-    length = separator ? (size_t)(separator - path) : strlen(path);
-    container = malloc(length + 1u);
-    if (!container) return 1;
-    memcpy(container, path, length);
-    container[length] = 0;
-    file = fopen(container, "rb");
-    free(container);
-    if (!file) return 0;
-    fclose(file);
-    return 1;
-}
 
 static int load_file(const char *path, uint8_t **bytes, size_t *size)
 {
@@ -81,7 +60,7 @@ int main(void)
     size_t pixel;
     uint64_t hash = UINT64_C(1469598103934665603);
 
-    if (!fixture_container_present(path)) return 77;
+    if (!csb_test_media_container_present(path)) return 77;
     if (!asset_file_md5_hex(path, md5) ||
         strcmp(md5, "35987d3f0278c6036fcc24786d4a75d7") != 0 ||
         !load_file(path, &bytes, &size)) {

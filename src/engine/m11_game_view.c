@@ -1,3 +1,4 @@
+#include "firestaff_amg_decode.h"
 #include "csb_native_rest_pointer.h"
 #include "csb_native_freeze_pointer.h"
 #include "csb_v1_viewport_surface_pc34_compat.h"
@@ -15489,14 +15490,13 @@ void m11_csb_draw_amiga_status_names(
                 i < CSB_V1_MAX_CHAMPIONS; ++i) {
         const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[i];
         unsigned char color;
-        if (champ->CurrentHealth &&
-            state->inventoryPanelActive && i == m11_inventory_champion_index(state))
+        if (!champ->CurrentHealth ||
+            (state->inventoryPanelActive && i == m11_inventory_champion_index(state)))
             continue;
         /* CHAMDRAW.C F0292: F0733 fills C159+n before F0650
          * prints a living, non-inventory champion's name. */
-        if (champ->CurrentHealth)
-            m11_fill_rect(fb, width, height, 69 * i, 0, 43, 7, 1u);
-        color = champ->CurrentHealth && i == m11_csb_hud_leader_index(state) ? 9u : 13u;
+        m11_fill_rect(fb, width, height, 69 * i, 0, 43, 7, 1u);
+        color = i == m11_csb_hud_leader_index(state) ? 9u : 13u;
         for (c = 0; c < (int)sizeof(champ->Name) && champ->Name[c] && c < 7; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
                 69 * i + 1 + c * 6, 1, (unsigned char)champ->Name[c], color, 1, 1);
@@ -46723,11 +46723,28 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                  * vertical blank is 20 ms. Keep C004 and closed doors
                  * visible throughout this source-owned delay. */
                 enum { CSB_AMIGA_ENTRANCE_RATTLE = 3 }; /* C03_SOUND_DOOR_RATTLE_ENTRANCE */
-                if (m11_csb_amiga_entrance_tick(
-                        &state->csbState.startup_entrance_opening_step,
-                        &state->csbState.startup_entrance_opening_delay_ticks))
-                    m11_csb_emit_amiga_entrance_sound(state, CSB_AMIGA_ENTRANCE_RATTLE);
-                if (state->csbState.startup_entrance_opening_step >= 64) {
+                int *step = &state->csbState.startup_entrance_opening_step;
+                int *debt = &state->csbState.startup_entrance_opening_delay_ticks;
+                if (*step == 64 && *debt < 0) {
+                    /* Negative debt holds the remaining F0710 source VBlanks. */
+                    ++*debt;
+                } else if (*step < 64) {
+                    if (m11_csb_amiga_entrance_tick(step, debt))
+                        m11_csb_emit_amiga_entrance_sound(state, CSB_AMIGA_ENTRANCE_RATTLE);
+                    if (*step >= 64 &&
+                        (m11_csb_is_amiga_a35e_profile(csb_profile) ||
+                         m11_csb_is_amiga_a35m_profile(csb_profile))) {
+                        CsbV1AmigaSoundPayload payload = {0};
+                        if (m11_csb_load_amiga_sound_payload(csb_profile,
+                                CSB_AMIGA_ENTRANCE_RATTLE, &payload)) {
+                            *debt = -m11_csb_amiga_entrance_sound_wait_vbl(
+                                (unsigned int)payload.byteCount, payload.spec.period,
+                                FIRESTAFF_AMG_AMIGA_PAL_CLOCK_HZ / 2u);
+                            csb_v1_audio_runtime_amiga_sound_payload_free(&payload);
+                        }
+                    }
+                }
+                if (*step >= 64 && *debt >= 0) {
                     state->csbState.startup_entrance_opening_active = 0;
                     state->csbState.startup_entrance_active = 0;
                     state->csbState.startup_entrance_dismissed = 1;
