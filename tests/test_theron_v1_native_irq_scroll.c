@@ -2396,6 +2396,25 @@ static void check_343f_transfer(TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu 
             c.pc==0x4ca0 && c.sp==0xf1 && bus->mpr[2]==0x80));
         if(path) assert(ram[0x0e]==2 && ram[0x0f]==2 &&
             ram[0x10]==0x24 && ram[0x11]==3);
+        if(!path) {
+            ram[0x1008]=0x70;
+            uint8_t saved_mpr[4]; memcpy(saved_mpr,bus->mpr+3,4);
+            unsigned clocks=0,steps=0;
+            assert(c.pc==0x4ca0 && c.sp==0xf1);
+            /* The next bank-map call uses the renderer's outer frame,
+             * rather than the earlier boot mapping frame. */
+            cd[(0x80u-0x68u)*8192u+0xca0u]^=1;
+            TheronV1ColdCpu bad=c;
+            assert(theron_v1_native_loaded_entry_step(bus,&bad,&clocks)==THERON_LOADED_ENTRY_INVALID);
+            cd[(0x80u-0x68u)*8192u+0xca0u]^=1;
+            while(c.pc!=0x4ca3 && steps++<30u)
+                assert(theron_v1_native_loaded_entry_step(bus,&c,&clocks)==THERON_LOADED_ENTRY_STEP && clocks);
+            assert(steps<30u && c.pc==0x4ca3 && c.sp==0xf1);
+            for(unsigned j=0;j<4;j++) {
+                assert(bus->mpr[3+j]==(uint8_t)(0x84u+j));
+                assert(theron_v1_scene_cold_bus_set_mpr(bus,3+j,saved_mpr[j]));
+            }
+        }
         if(path) {
             /* The next row reads through the still-mapped CD bank before
              * selecting the next bank. $33B7 is not in the $80 window. */
@@ -2456,6 +2475,16 @@ static void check_loop4c49(const char *path,bool jp)
         unsigned u=(jp?224u:225u)*2048u+0x1f1bbfu+i;
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(ram+0x13bfu+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<6;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1ef800u+0x4ca0u+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(cd+base+0xca0u+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<30;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+(0x3583u-0x33a1u)+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(ram+0x1583u+i,1,1,f)==1);
     }
     for(unsigned i=0;i<0x43;i++) {
         unsigned u=(jp?224u:225u)*2048u+0x1f1c04u+i;

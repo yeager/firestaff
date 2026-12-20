@@ -4209,3 +4209,6 @@ and game-driven persistent save and reload.
 Continue the direct $4CA0/$4CA3 handoff and strict replay after JP
 $BA05 and US $5BA5. Verify native movement and persistent in-game
 save and reload.
+
+Continue direct startup at $4CA3/$3C59 and the second regional
+inline glyph calls at JP $DA40 and US $DA1E.

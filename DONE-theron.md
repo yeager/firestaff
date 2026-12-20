@@ -16458,3 +16458,7 @@ source-qualified frame tests.
 Strict JP control and movement replays now reach $DA40. The US replay
 reaches $5BA5. Both report zero position changes. The $343F transfer
 and dynamic-bank loop pass the targeted original-media tests.
+
+The direct $4CA0 mapper now returns to $4CA3 with the saved banks
+restored. The US selected helper accepts its original alternate caller
+frame. Strict JP and US replay reach $DA40 and $DA1E respectively.

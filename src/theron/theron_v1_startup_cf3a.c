@@ -34,9 +34,18 @@ static bool selected_scene_bit(TheronV1SceneColdMappedBus *b,
   * from $CE57/$CE6A while retaining the selected far frame. */
  if(rawlo==(uint8_t)(jp?0xce59u:0xce6cu)) site=jp?0xce57u:0xce6au;
  uint16_t raw=(uint16_t)(site+2u);
+ /* The US occupied-slot route can enter through the $CD52 JSR at
+  * $CCBA, retaining its raw return $CCBC beneath the far gateway.
+  * The earlier $CCA5 scene call instead retains $CCA7. */
+ uint8_t outerlo=jp?0x94:0xa7;
+ if (!jp && site==0xce6au && eq(b,st(cpu->sp,5),0xbc)) {
+  if (!eq(b,0xccbau,0x20) || !eq(b,0xccbbu,0x52) ||
+      !eq(b,0xccbcu,0xcd)) return false;
+  outerlo=0xbc;
+ }
  const uint8_t frame[]={
   (uint8_t)raw,(uint8_t)(raw>>8),
-  jp?0x77:0x7d,0x45,jp?0x94:0xa7,0xcc,
+  jp?0x77:0x7d,0x45,outerlo,0xcc,
   jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
   jp?0x04:0x07,0x42,0x3f,0x40};
  const uint8_t code[]={0x1d,jp?0x6f:0x70,0x29,0x9d,jp?0x6f:0x70,0x29,0x60};

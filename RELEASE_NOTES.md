@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the native Theron row mapper and selected helper frame.
+
 - Continue the Theron clocked transfer and selected replay frames.
 
 - Extend the selected nested Theron glyph list.
