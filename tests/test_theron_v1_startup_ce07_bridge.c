@@ -987,6 +987,15 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<10u && ph->cpu.sp==0xe3u && ph->cpu.a==0x0eu &&
                 !memcmp(copy,ram+0xa7,sizeof copy));
+            assert(theron_v1_startup_4e44_jump_owns(&ph->bus,&ph->cpu));
+            ram[0x1e6]^=1; assert(!theron_v1_startup_4e44_jump_owns(&ph->bus,&ph->cpu)); ram[0x1e6]^=1;
+            n=0;
+            while(ph->cpu.pc!=0x4eb9u && n++<20u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<20u && ph->cpu.sp==0xe5u && ram[1]==0 && ram[2]==0 &&
+                ram[3]==0xb9 && ram[4]==0x4e);
             memcpy(ram,resume_ram,sizeof resume_ram); ph->cpu=resume_cpu;
             /* The unequal branch makes the second horizontal call. */
             ph->cpu.pc=0xbb09; ph->cpu.sp=0xe2; ram[0xae]=8; ram[0xb0]=7; n=0;
@@ -2363,8 +2372,8 @@ static void check_region(const char *path,const char *md5,bool jp)
             else assert(ph->cpu.sp==0xe9);
             free(probe);
         }
-        /* Test both authentic descriptor bases through the public bridge. */
-        if(jp) for(unsigned second=0;second<2;second++) {
+        /* Test the authentic descriptor bases through the public bridge. */
+        if(jp) for(unsigned second=0;second<3;second++) {
             TheronV1NativeBootBridge *probe=calloc(1,sizeof *probe);
             assert(probe);
             TheronV1HostLineClock line={0};
@@ -2379,23 +2388,32 @@ static void check_region(const char *path,const char *md5,bool jp)
             probe->speed=THERON_CPU_CLOCK_HIGH;
             assert(theron_v1_native_scene_main_read(raw,(size_t)len,md5,
                 &probe->game.scene_main_source));
-            uint16_t base=second?0x4e6d:0x4e59;
+            uint16_t base=second==2?0x4ea6:second?0x4e6d:0x4e59;
+            if(second==2) {
+                /* Live $C100 outline retains the prior far gateway. */
+                const uint8_t frame[]={0x21,0x46,0x6a,0xc0,0xd9,0x77,0x45,
+                    0xe8,0xda,0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+                    0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+                memcpy(ram+0x1e6,frame,sizeof frame);
+            }
             ram[1]=(uint8_t)base; ram[2]=(uint8_t)(base>>8);
             ram[3]=0x56; ram[4]=0xba;
             assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,
                 &probe->startup_far_source));
-            ph->cpu=(TheronV1ColdCpu){.pc=0xbabc,.sp=0xe7,.a=6};
+            ph->cpu=(TheronV1ColdCpu){.pc=0xbabc,.sp=second==2?0xe3:0xe7,
+                .a=second==2?0x0e:6,.y=second==2?0x0e:0};
             unsigned n=0;
             do {
                 probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==
                     THERON_BOOT_BRIDGE_STEP);
                 if(n==0) assert(probe->startup_ba_dispatch &&
-                    probe->startup_ba_dispatch_target==base+6u);
+                    probe->startup_ba_dispatch_target==base+ph->cpu.a);
                 assert(++n<20);
             } while(probe->startup_ba_dispatch);
-            assert(ph->cpu.pc==base+6u && ph->cpu.sp==0xe9);
-            if(second) {
+            assert(ph->cpu.pc==base+(second==2?0x0eu:6u) &&
+                ph->cpu.sp==(second==2?0xe5:0xe9));
+            if(second==1) {
                 /* The second outline's terminator branches to $4E7E.
                  * Follow the real far return and resume its saved caller. */
                 ram[0xba]=1; ram[0xbb]=3;

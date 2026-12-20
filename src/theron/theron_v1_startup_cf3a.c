@@ -1828,8 +1828,34 @@ bool theron_v1_startup_4e44_jump_owns(TheronV1SceneColdMappedBus *b,
 {
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
-    b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
-    !low_4e31_frame(b,0xe9,0)) return false;
+    b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50)) return false;
+ /* The second outline's inline terminator at $4EB8 produces $4EB9.
+  * $21E4/$21E5 contain the arbitrary saved $01/$02, not a return. */
+ if(us_outline_far_frame(b,0x21e6) && eq(b,0x4eb8,0xff) &&
+    eq(b,0x4eb9,0xa6) && eq(b,0x4eba,0x8b) &&
+    ((c->pc==0x59a5 || c->pc==0x59a6 || c->pc==0x59a8 ||
+      c->pc==0x59aa || c->pc==0x59ae || c->pc==0x59b0 || c->pc==0x59b2)
+      ? word(b,0x2001,0x4eab) : word(b,0x2003,0x4eb9))) {
+  uint8_t lo,hi;
+  if(!rd(b,0x21e4,&lo) || !rd(b,0x21e5,&hi)) return false;
+  switch(c->pc) {
+  case 0x59a5: return c->sp==0xe3 && c->a==0x0e &&
+   word(b,0x2001,0x4eab) && word(b,0x2003,0xbad9);
+  case 0x59a6: return c->sp==0xe3 && c->a==0x0e && word(b,0x2001,0x4eab);
+  case 0x59a8: return c->sp==0xe3 && c->a==0xb9 && word(b,0x2001,0x4eab);
+  case 0x59aa: case 0x59ae: case 0x59b0: case 0x59b2:
+   return c->sp==0xe3 && word(b,0x2001,0x4eab) && eq(b,0x2003,0xb9) &&
+    (c->pc!=0x59b2 || eq(b,0x2004,0x4e));
+  case 0x59b3: return c->sp==0xe4 && c->a==lo && word(b,0x2003,0x4eb9);
+  case 0x59b5: return c->sp==0xe4 && eq(b,0x2001,lo) && word(b,0x2003,0x4eb9);
+  case 0x59b6: return c->sp==0xe5 && c->a==hi && eq(b,0x2001,lo) &&
+   word(b,0x2003,0x4eb9);
+  case 0x59b8: return c->sp==0xe5 && word(b,0x2001,(uint16_t)(lo|((unsigned)hi<<8))) &&
+   word(b,0x2003,0x4eb9);
+  default: return false;
+  }
+ }
+ if(!low_4e31_frame(b,0xe9,0)) return false;
  unsigned off;
  switch(c->pc) {
  case 0x59a5: case 0x59a6: case 0x59a8: case 0x59aa:
@@ -1907,7 +1933,8 @@ bool theron_v1_startup_4e44_jump_step(TheronV1SceneColdMappedBus *b,
  case 0x59b8:
   if(!rd(b,0x2003,&lo) || !rd(b,0x2004,&hi) ||
      !((hi==0x4e && (lo==0x4c || lo==0x5a || lo==0x64 || lo==0x78)) ||
-       (hi==0xc1 && (lo==0x35 || lo==0x3d) && us_c100_frame(b)))) return false;
+       (hi==0xc1 && (lo==0x35 || lo==0x3d) && us_c100_frame(b)) ||
+       (hi==0x4e && lo==0xb9 && us_outline_far_frame(b,0x21e6)))) return false;
   c.pc=(uint16_t)(lo|((unsigned)hi<<8)); n=7; break;
  default: return false;
  }

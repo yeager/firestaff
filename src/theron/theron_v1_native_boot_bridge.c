@@ -4045,7 +4045,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
               (h->cpu.sp==0xe3u && theron_v1_startup_4e2c_next_pixel_frame(&h->bus))) &&
               (h->cpu.pc==0xbab4u || h->cpu.pc==0xbabbu || h->cpu.pc==0xbabcu) &&
               (startup_jp_stack_word(&h->bus,0x2001,0x4e59) ||
-               startup_jp_stack_word(&h->bus,0x2001,0x4e6d)) &&
+               startup_jp_stack_word(&h->bus,0x2001,0x4e6d) ||
+               startup_jp_stack_word(&h->bus,0x2001,0x4ea6)) &&
               startup_jp_stack_word(&h->bus,0x2003,0xba56)) ||
              b->startup_ba_dispatch) {
             const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
@@ -4071,8 +4072,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (pc==0xbabcu) {
                 if (h->cpu.pc!=0x59a3u) return boundary(b,0);
                 b->startup_ba_dispatch=true;
-                uint16_t base=startup_jp_stack_word(&h->bus,0x2001,0x4e6d)?
-                    0x4e6du:0x4e59u;
+                uint8_t lo,hi;
+                if (!theron_v1_scene_cold_bus_read(&h->bus,0x2001,&lo) ||
+                    !theron_v1_scene_cold_bus_read(&h->bus,0x2002,&hi))
+                    return boundary(b,0);
+                uint16_t base=(uint16_t)(lo|((unsigned)hi<<8));
                 b->startup_ba_dispatch_target=(uint16_t)(base+h->cpu.a);
             } else if (pc==0x59b6u) {
                 if (h->cpu.pc!=b->startup_ba_dispatch_target) return boundary(b,0);

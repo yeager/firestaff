@@ -1,3 +1,10 @@
+## 2026-12-20 — extend live outline dispatch and menu initialization
+
+Original-media tests cover the regional startup list return, menu
+initialization and live drawing frames. Strict replay reaches JP $4EB4
+and US $4EB9 with zero position changes. Native movement and game-driven
+save and reload remain unverified.
+
 ## 2026-12-20 — extend regional list returns and drawing frames
 
 Original-media tests cover the regional startup list return and the US

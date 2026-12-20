@@ -1,4 +1,5 @@
 #include "theron_v1_startup_bram_list.h"
+#include "theron_v1_startup_bram_menu.h"
 #include "theron_v1_syscard_bm_read_empty.h"
 #include <assert.h>
 #include <stdio.h>
@@ -68,6 +69,21 @@ static void region(const char *track,bool jp)
   assert(theron_v1_startup_bram_list_step(&h.bus,&h.cpu,&cycles) && cycles);
  assert(h.cpu.pc==0x42ca && h.cpu.sp==0xd5 &&
         read_at(&h.bus,index)==9 && read_at(&h.bus,(uint16_t)(index+1))==2);
+ /* $42CA initializes the menu and enters the first $43A5 call.
+  * The stream word, outer return and saved X remain on the live stack. */
+ n=0;
+ while(h.cpu.pc!=0x4391 && n++<30)
+  assert(theron_v1_startup_bram_menu_step(&h.bus,&h.cpu,&cycles) && cycles);
+ uint16_t menu=jp ? 0x4ec1 : 0x517c;
+ assert(h.cpu.pc==0x4391 && h.cpu.sp==0xd0 && h.cpu.a==8 && h.cpu.x==9);
+ assert(read_at(&h.bus,menu)==0 && read_at(&h.bus,menu+1)==9 &&
+        read_at(&h.bus,menu+2)==8 && read_at(&h.bus,menu+3)==9);
+ assert(!theron_v1_startup_bram_menu_owns(&h.bus,0x4391));
+ h.cpu=(TheronV1ColdCpu){.pc=0x42ca,.sp=0xd5};
+ op=read_at(&h.bus,0x437b);
+ write_at(&h.bus,0x437b,(uint8_t)(op^1));
+ assert(!theron_v1_startup_bram_menu_step(&h.bus,&h.cpu,&cycles));
+ write_at(&h.bus,0x437b,op);
  h.cpu=(TheronV1ColdCpu){.pc=0x4343,.sp=0xd0,.a=1};
  write_at(&h.bus,0x21d4,0);
  assert(!theron_v1_startup_bram_list_step(&h.bus,&h.cpu,&cycles));
