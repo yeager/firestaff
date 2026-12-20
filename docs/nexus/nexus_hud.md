@@ -451,3 +451,14 @@ in all four slots against the decoded source and its palette bytes.
 
 This preparation does not establish a VDP1 draw command, clipping,
 palette upload timing or a complete HUD presentation route.
+
+`nexus_v1_face_bin_upload_slot` writes the prepared tile span into the
+byte-addressed VDP2 VRAM view at `0x23c80 + slot * 0xc40` and the source
+palette into canonical CRAM at `0x400 + slot * 0x80`. The caller owns CRAM
+mirroring and upload timing. The authentic two-champion Ymir capture verifies
+all 3,136 bytes of portrait 02 at the first destination and the palettes for
+portraits 02 and 03 at the first two destinations. The four-slot layout is
+also tested against the decoded source. Resident bytes alone do not establish
+visible pattern references or portrait placement. The optional
+`FIRESTAFF_NEXUS_FACE_CAPTURE_DIR` test setting points to the capture dump
+directory for the byte comparison.

@@ -38,6 +38,58 @@ static int test_synthetic_header(void) {
     return 0;
 }
 
+static int test_slot_upload(const uint8_t *data, int size,
+                            const Nexus_V1_FaceBinHeader *header) {
+    static uint8_t vram[0x80000], cram[0x800];
+    const char *capture = getenv("FIRESTAFF_NEXUS_FACE_CAPTURE_DIR");
+    memset(vram, 0xa5, sizeof(vram));
+    memset(cram, 0xa5, sizeof(cram));
+    if (nexus_v1_face_bin_upload_slot(data, size, header, 2, 0, vram,
+            NEXUS_FACE_VDP2_TILE_BASE + 0xc3fU, cram, sizeof(cram)) ||
+        nexus_v1_face_bin_upload_slot(data, size, header, 2, 0, vram,
+            sizeof(vram), cram, NEXUS_FACE_VDP2_PALETTE_BASE + 0x7fU) ||
+        nexus_v1_face_bin_upload_slot(data, size, header, 2, 4, vram,
+            sizeof(vram), cram, sizeof(cram))) return 1;
+    for (unsigned i = 0; i < sizeof(vram); ++i) if (vram[i] != 0xa5) return 1;
+    for (unsigned i = 0; i < sizeof(cram); ++i) if (cram[i] != 0xa5) return 1;
+    for (unsigned slot = 0; slot < 4; ++slot) {
+        Nexus_V1_FaceBinSlot prepared;
+        unsigned tile = NEXUS_FACE_VDP2_TILE_BASE + slot * NEXUS_FACE_VDP2_TILE_STRIDE;
+        unsigned pal = NEXUS_FACE_VDP2_PALETTE_BASE + slot * NEXUS_FACE_VDP2_PALETTE_STRIDE;
+        if (!nexus_v1_face_bin_prepare_slot(data, size, header, (int)slot + 2, slot, &prepared) ||
+            !nexus_v1_face_bin_upload_slot(data, size, header, (int)slot + 2, slot,
+                vram, sizeof(vram), cram, sizeof(cram)) ||
+            memcmp(vram + tile, prepared.tiles, sizeof(prepared.tiles))) return 1;
+        for (unsigned i = 0; i < 64; ++i)
+            if (cram[pal + 2 * i] != (uint8_t)(prepared.palette[i] >> 8) ||
+                cram[pal + 2 * i + 1] != (uint8_t)prepared.palette[i]) return 1;
+    }
+    if (capture && *capture) {
+        char path[1024];
+        uint8_t *raw;
+        int raw_size;
+        snprintf(path, sizeof(path), "%s/vdp2-vram.bin", capture);
+        raw = load_file(path, &raw_size);
+        if (!raw) return 1;
+        if (raw_size < (int)(NEXUS_FACE_VDP2_TILE_BASE + 0xc40U) ||
+            memcmp(raw + NEXUS_FACE_VDP2_TILE_BASE, vram + NEXUS_FACE_VDP2_TILE_BASE, 0xc40U)) {
+            free(raw); return 1;
+        }
+        free(raw);
+        snprintf(path, sizeof(path), "%s/vdp2-cram.bin", capture);
+        raw = load_file(path, &raw_size);
+        if (!raw) return 1;
+        /* This accepted-save capture has two champions. */
+        if (raw_size < 0x500 || memcmp(raw + 0x400, cram + 0x400, 0x100)) {
+            free(raw); return 1;
+        }
+        free(raw);
+        printf("  PASS capture_upload: portrait 02 tiles and two palettes\n");
+    }
+    printf("  PASS slot_upload: bounded four-slot staging\n");
+    return 0;
+}
+
 static int test_real_decode(void) {
     const char *data_dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
     const char *home = getenv("HOME");
@@ -134,6 +186,11 @@ static int test_real_decode(void) {
     }
     if (result.failed_count != 0) {
         printf("  FAIL real_decode: %d failures\n", result.failed_count);
+        free(data); return 1;
+    }
+
+    if (test_slot_upload(data, size, &hdr)) {
+        printf("  FAIL slot_upload\n");
         free(data); return 1;
     }
 
