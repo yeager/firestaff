@@ -464,13 +464,22 @@ static void run(const char *path,const char *md5,bool jp)
  TheronV1SceneColdMappedBus bus;
  assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
  ram[0]=0x68;
- const uint8_t anchors[]={0xd2,0xd3,0xd5};
+ const uint8_t anchors[]={0xd2,0xd3,0xd5,0xeb};
  for(unsigned k=0;k<sizeof anchors;k++) {
-  uint8_t sp=anchors[k]; bus.mpr[5]=0x71;
+  uint8_t sp=anchors[k]; bus.mpr[5]=sp==0xeb?0x70:0x71;
+  if(sp==0xeb) {
+   word(ram,sp,1,jp?0x4621:0x4627); ram[0x100u|(uint8_t)(sp+3u)]=0x6a;
+   word(ram,sp,4,jp?0x5ded:0x5def); word(ram,sp,6,jp?0xce18:0xce2b);
+   const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
+    jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+    jp?0x04:0x07,0x42,0x3f,0x40};
+   for(unsigned i=0;i<sizeof outer;i++) ram[0x100u|(uint8_t)(sp+8u+i)]=outer[i];
+  } else {
   word(ram,sp,1,jp?0x4621:0x4627); ram[0x100u|(uint8_t)(sp+3u)]=0x6b;
   word(ram,sp,4,jp?0x5deb:0x5ded);
   word(ram,sp,6,jp?0xa417:0xa293); word(ram,sp,8,jp?0xa12e:0xa11d);
   word(ram,sp,11,jp?0xa4aa:0xa331);
+  }
   TheronV1ColdCpu cpu={jp?0xda2c:0xda67,0x52,0x35,0x19,0x03,sp};
   unsigned cycles=0,total=0,steps=0;
   for(unsigned i=1;i<=9;i++) {
@@ -492,10 +501,10 @@ static void run(const char *path,const char *md5,bool jp)
    assert(cpu.pc==0xb920 && cpu.sp==(uint8_t)(sp-3u) && bus.mpr[5]==0x70);
    assert(cpu.a==8 && ram[7]==0x0b && total==61);
    assert(ram[0x100u|(uint8_t)(sp-2u)]==0x3a && ram[0x100u|(uint8_t)(sp-1u)]==0xda);
-   assert(ram[0x100u|sp]==0x71);
+   assert(ram[0x100u|sp]==(sp==0xeb?0x70:0x71));
   } else {
    assert(cpu.pc==0xda89 && cpu.sp==(uint8_t)(sp-4u) && total==18);
-   assert(cpu.a==0 && cpu.x==6 && cpu.y==0x19 && bus.mpr[5]==0x71);
+   assert(cpu.a==0 && cpu.x==6 && cpu.y==0x19 && bus.mpr[5]==(sp==0xeb?0x70:0x71));
    assert(ram[0x100u|(uint8_t)(sp-3u)]==0x6d && ram[0x100u|(uint8_t)(sp-2u)]==0xda);
    transfer(&source,&bus,&cpu,ram,cd);
   }

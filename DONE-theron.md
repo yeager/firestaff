@@ -16368,3 +16368,14 @@ vector installation through the $383E call.
 The JP short BRAM record preserves complete source-written slot bodies
 through persistence. Stopped-frame diagnostics expose the ground
 return's RAM context. Composed startup tests reach $40CC after CD_READ.
+
+The selected gateway now executes the regional branch and direct mapper
+call through the next far-call boundary.
+
+The selected direct mapper now enters and returns through its own far
+frame. The startup game prologue executes its BIOS service calls before
+the source serializer. Original-media tests cover both.
+
+The selected JP glyph now enters its bitmap body with the live far frame.
+Composed original-media tests also follow the first indexed startup entry
+and exercise one VBlank IRQ and its return during the game prologue.

@@ -2287,3 +2287,19 @@ mask values in JP and US. The third JP body expands the record to
 $01A6. Tests compare the resulting directory with the System Card
 routine, including a following record. A live in-game save and reload
 remains unverified.
+
+## Disassembling an original stage-two bank
+
+The optional cc65 `da65` tool can disassemble a bounded HuC6280 window
+from either authenticated raw Track 02. Supply an existing private
+scratch directory for the temporary window.
+
+```sh
+python3 scripts/disassemble_theron_track02.py /path/to/TQJP02.bin \
+  --bank 0x6a --address 0xce0c --length 2 --scratch-dir /private/scratch
+```
+
+The bank offset follows the stage-two source layout. The listing is
+linear, so inline descriptors and data need separate interpretation.
+Runtime-modified RAM is outside this source view. Keep listings private
+because they contain original game bytes.

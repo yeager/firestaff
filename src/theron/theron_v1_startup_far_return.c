@@ -48,6 +48,8 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
          (!s->jp && pair(b,c->core.sp,off<=2?2u:1u,0xc478u)));
     bool glyph_far=saved==0x6bu &&
         pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x5dedu:0x5defu);
+    bool glyph_direct=saved==0x6au &&
+        pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x5dedu:0x5defu);
     bool command_draw=saved==0x6fu &&
         pair(b,c->core.sp,off<=2?2u:1u,0xd01cu);
     bool reference=pair(b,c->core.sp,off<=2?2u:1u,s->jp?0xd83du:0xd850u);
@@ -93,7 +95,14 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         c->core.sp==(off<=2u?0xe8u:0xe9u) &&
         b->peek(b->context,s->jp?0x4957u:0x495du)==0x60u &&
         theron_v1_startup_selected_c7_frame(b,c->core.sp,nested_depth+1u,s->jp);
-    if (glyph_far) {
+    if (glyph_direct) {
+        if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 || mpr[7]!=0 ||
+            mpr[6]!=(off<=3?0x6du:0x6au) ||
+            c->core.sp!=(off<=2?0xedu:0xeeu) ||
+            !pair(b,c->core.sp,(off<=2?2u:1u)+2u,s->jp?0xce18u:0xce2bu) ||
+            !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,(off<=2?2u:1u)+3u,s->jp))
+            return THERON_START_FRET_INVALID;
+    } else if (glyph_far) {
         uint8_t lo,hi;
         if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[5]!=0x71 || mpr[7]!=0 ||
             mpr[6]!=(off<=3?0x6du:saved) ||
@@ -116,7 +125,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
                 return THERON_START_FRET_INVALID;
         }
     }
-    if (glyph_far) {
+    if (glyph_far || glyph_direct) {
         /* The glyph caller and its enclosing mapper frames were checked above. */
     } else if (command_draw) {
         unsigned d=off<=2?2u:1u;
@@ -141,7 +150,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     unsigned depth=off<=2 ? 2u : 1u;
     if(off<=2 && b->peek(b->context,stack(sp,1))!=saved)
         return THERON_START_FRET_INVALID;
-    if (glyph_far) {
+    if (glyph_far || glyph_direct) {
         /* Caller and mapper source were validated above. */
     } else if (command_draw) {
         const uint8_t call[]={0x20,s->jp?0xdd:0xe3,0x45,0x24,0xce};
@@ -316,5 +325,39 @@ bool theron_v1_startup_selected_next_resume(const TheronV1StartupFarSource *s,
     if (s->selected_next_resume[0]!=0x80u || s->selected_next_resume[1]!=0x08u)
         return false;
     c->core.pc=(uint16_t)(c->core.pc+2u+s->selected_next_resume[1]);
+    return true;
+}
+
+/* The selected slot calls the mapper directly after its branch. The
+ * mapper's far gateway remains the next owner after STZ. */
+bool theron_v1_startup_selected_mapper_step(const TheronV1StartupFarSource *s,
+    TheronV1SystemIrq1Cpu *c,const uint8_t mpr[8],const TheronV1HostCpuIrqBus *b,
+    unsigned *cycles)
+{
+    if (!s || s->tag!=UINT32_C(0x46524152) || !c || !mpr || !b || !b->peek ||
+        !b->write || !cycles || (c->core.p&0x28u) || mpr[0]!=0xffu ||
+        mpr[1]!=0xf8u || mpr[2]!=0x68u || mpr[3]<0x68u ||
+        mpr[3]>0x87u || mpr[6]!=0x6au || mpr[7]!=0u) return false;
+    uint16_t caller=s->jp?0xce16u:0xce29u, mapper=s->jp?0x5de6u:0x5de8u;
+    if (c->core.pc!=caller && c->core.pc!=mapper) return false;
+    if (c->core.sp!=(c->core.pc==caller?0xf2u:0xf0u) ||
+        !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,
+            c->core.pc==caller?0u:2u,s->jp)) return false;
+    if (c->core.pc==mapper && !pair(b,c->core.sp,1u,(uint16_t)(caller+2u)))
+        return false;
+    const uint8_t jsr[]={0x20,s->jp?0xe6:0xe8,0x5d};
+    for (unsigned i=0;i<sizeof jsr;i++)
+        if (b->peek(b->context,(uint16_t)(caller+i))!=jsr[i]) return false;
+    for (unsigned i=0;i<sizeof s->selected_next_mapper;i++)
+        if (b->peek(b->context,(uint16_t)(mapper+i))!=s->selected_next_mapper[i])
+            return false;
+    if (c->core.pc==caller) {
+        uint16_t ret=(uint16_t)(caller+2u);
+        b->write(b->context,stack(c->core.sp,0),(uint8_t)(ret>>8u)); --c->core.sp;
+        b->write(b->context,stack(c->core.sp,0),(uint8_t)ret); --c->core.sp;
+        c->core.pc=mapper; *cycles=7;
+    } else {
+        b->write(b->context,0x2873u,0); c->core.pc=(uint16_t)(mapper+3u); *cycles=5;
+    }
     return true;
 }

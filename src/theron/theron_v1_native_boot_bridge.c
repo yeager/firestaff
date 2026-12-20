@@ -134,7 +134,7 @@ struct TheronV1NativeBootBridge {
     bool startup_ground_far, startup_command_far, startup_ground_renderer_active;
     TheronV1GlyphTargetSource startup_glyph_target_source;
     bool startup_ground_glyph_target_active, startup_ground_glyph_post_active, startup_ground_glyph_vdc_active;
-    bool startup_ground_glyph_far;
+    bool startup_ground_glyph_far, startup_ground_selected_glyph_far;
     bool startup_ground_glyph_active, startup_ground_glyph_loop, startup_ground_return;
     unsigned startup_ground_cont_phase;
     bool startup_ground_caller_active;
@@ -1315,7 +1315,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             goto invalid;
         }
         if (r==THERON_START_FAR_CALLEE) {
-            if (b->startup_ground_glyph_far &&
+            if ((b->startup_ground_glyph_far || b->startup_ground_selected_glyph_far) &&
                 c.core.pc==(b->startup_far_source.jp?0xda2cu:0xda67u)) {
                 b->startup_ground_glyph_target_active=true;
                 b->startup_phase=START_IDLE;
@@ -1425,13 +1425,24 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             c.core.pc==(b->startup_far_source.jp?0xce0cu:0xce1fu)) {
             if (!theron_v1_startup_selected_next_resume(&b->startup_far_source,
                     &c,h->bus.mpr,&io)) goto invalid;
-            cycles=4; b->startup_ground_outer_restore=false;
-            b->startup_nested_far=false; b->startup_phase=START_IDLE;
+            cycles=4;
+            break;
+        }
+        if (b->startup_ground_outer_restore &&
+            (c.core.pc==(b->startup_far_source.jp?0xce16u:0xce29u) ||
+             c.core.pc==(b->startup_far_source.jp?0x5de6u:0x5de8u))) {
+            if (!theron_v1_startup_selected_mapper_step(&b->startup_far_source,
+                    &c,h->bus.mpr,&io,&cycles)) goto invalid;
+            if (c.core.pc==(b->startup_far_source.jp?0x5de9u:0x5debu)) {
+                b->startup_ground_outer_restore=false;
+                b->startup_nested_far=false; b->startup_ground_selected_glyph_far=true;
+                b->startup_phase=START_FAR;
+            }
             break;
         }
         cycles=startup_restore_cycles(c.core.pc,b->startup_far_source.jp);
         TheronV1StartupFarReturn r=theron_v1_startup_far_return_step(
-            &b->startup_far_source,b->startup_ground_outer_restore?0x6au:b->startup_ground_glyph_far?0x6bu:b->startup_command_draw_far?0x6fu:b->startup_command_far?0x6eu:(b->startup_ground_far || b->startup_c7_far)?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
+            &b->startup_far_source,b->startup_ground_outer_restore || b->startup_ground_selected_glyph_far?0x6au:b->startup_ground_glyph_far?0x6bu:b->startup_command_draw_far?0x6fu:b->startup_command_far?0x6eu:(b->startup_ground_far || b->startup_c7_far)?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
             b->startup_object_inner_far?0x6au:b->startup_object_far?0x6du:
             b->startup_deep_far?(b->startup_nested_far?0x6cu:0x6au):(b->startup_target_far || b->startup_nested_far)?0x6au:b->startup_saved_mpr6,
             &c,h->bus.mpr,&io);
@@ -1442,6 +1453,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 c.core.sp==0xf2u && h->bus.mpr[6]==0x6au) {
                 /* Keep the restore owner until the selected BRA executes. */
                 b->startup_phase=START_RESTORE;
+            } else if (b->startup_ground_selected_glyph_far &&
+                c.core.pc==(b->startup_far_source.jp?0x5deeu:0x5df0u) &&
+                h->bus.mpr[6]==0x6au && c.core.sp==0xf0u) {
+                b->startup_ground_selected_glyph_far=false;
+                b->startup_phase=START_IDLE;
             } else if (b->startup_ground_glyph_far &&
                 c.core.pc==(b->startup_far_source.jp?0x5deeu:0x5df0u)) {
                 b->startup_ground_glyph_far=false;
@@ -1622,7 +1638,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         if (!theron_v1_startup_game_target_step(&b->startup_after_source,
                 &h->bus,&cpu,&cycles)) goto invalid;
         c=startup_cpu(cpu);
-        if (cpu.pc==0xe02du || cpu.pc==0xe018u)
+        if (cpu.pc==(b->startup_far_source.jp?0xdc6fu:0xde21u)) {
+            /* The serializer owns the live frame from here and replaces
+             * the loaded program after its CD read. */
+            b->startup_game_far=false; b->startup_phase=START_IDLE;
+        } else if (cpu.pc==0xe02du || cpu.pc==0xe018u)
             b->startup_phase=START_GAME_HW;
         else if (cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u))
             b->startup_phase=START_RESTORE;
@@ -3884,6 +3904,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The startup game prologue can execute the VBlank wait's CLI.
+         * Arbitrate IRQs before its next instruction, including while
+         * System Card code is active. The normal loaded dispatcher below
+         * cannot sample after step_startup_scene has consumed the step. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_GAME_TARGET) {
+            TheronV1CpuIrqSample sample;
+            bool handled=false;
+            q=fragment_irq(b,&sample,&handled,budget);
+            if (handled) return q;
         }
         if (b->phase==BOOT_LOADED &&
             step_startup_scene(b,&q)) return q;

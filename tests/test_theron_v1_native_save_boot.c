@@ -915,6 +915,63 @@ static void first_exec_entry(const char *path,bool jp)
         entry_clock_advance(&clock,cycles);
     }
     assert(c.pc==0x40cfu && c.sp==0xfdu && host.bus.mpr[3]==0x81u);
+    /* The next JSR enters the System Card's real pad scan. With no
+     * physical button held, it returns to the caller at $40D2. */
+    unsigned pad_steps=0;
+    bool entered_pad=false;
+    for(unsigned i=0;i<1000u && c.pc!=0x40d2u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"post CD pad pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        if(c.pc==0xe063u) entered_pad=true;
+        entry_clock_advance(&clock,cycles);
+        ++pad_steps;
+    }
+    assert(entered_pad && pad_steps && c.pc==0x40d2u && c.sp==0xfdu);
+    /* The idle scan dispatches from the live stage stream pointer. */
+    unsigned dispatch_steps=0;
+    for(unsigned i=0;i<16u && c.pc!=0x40e1u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"post CD dispatch pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++dispatch_steps;
+    }
+    assert(dispatch_steps && c.pc==0x40e1u && c.sp==0xfdu);
+    unsigned dispatch_cycles=0;
+    assert(theron_v1_native_loaded_entry_step(&host.bus,&c,&dispatch_cycles)==
+        THERON_LOADED_ENTRY_STEP && dispatch_cycles);
+    /* The original first stream entry selects stage zero. Its nested
+     * reader advances the live stream pointer before the next pad scan. */
+    assert(c.pc==0x41c5u && c.sp==0xfdu);
+    entry_clock_advance(&clock,dispatch_cycles);
+    uint16_t stream=(uint16_t)(ram[0x1cu]|((uint16_t)ram[0x1du]<<8));
+    uint8_t next_lo,next_hi;
+    assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(stream+1u),&next_lo));
+    assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(stream+2u),&next_hi));
+    unsigned stage_steps=0;
+    for(unsigned i=0;i<64u && c.pc!=0x40ccu;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"post CD stage pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++stage_steps;
+    }
+    assert(stage_steps && c.pc==0x40ccu && c.sp==0xfdu);
+    assert((uint16_t)(ram[0x1cu]|((uint16_t)ram[0x1du]<<8))==
+        (uint16_t)(next_lo|((uint16_t)next_hi<<8)));
     directory_video_active=false;
     directory_cpu=NULL; directory_drive=NULL;
     theron_v1_cd_media_close(media);

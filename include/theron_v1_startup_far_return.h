@@ -13,6 +13,9 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
  * gateway. Execute that branch only with the original selected-slot frame. */
 bool theron_v1_startup_selected_next_resume(const TheronV1StartupFarSource *,
     TheronV1SystemIrq1Cpu *,const uint8_t mpr[8],const TheronV1HostCpuIrqBus *);
+bool theron_v1_startup_selected_mapper_step(const TheronV1StartupFarSource *,
+    TheronV1SystemIrq1Cpu *,const uint8_t mpr[8],const TheronV1HostCpuIrqBus *,
+    unsigned *cycles);
 /* The $5DD3/$5DD5 far wrapper resumes at its RTS after the inline
  * descriptor. Execute that RTS only with the authenticated startup frame. */
 bool theron_v1_startup_sprite_resume_step(bool jp,TheronV1SystemIrq1Cpu *,

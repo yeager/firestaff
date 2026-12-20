@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Add authenticated Theron bank disassembly and extend the native startup prologue, selected far gateway and JP bitmap continuation. Verify the prologue IRQ return and indexed startup entry.
+
 - Preserve JP Theron slot writes and expand the short BRAM record for the third slot.
 
 - Continue Theron selected glyph and composed video startup checks through geometry initialization. Preserve ADPCM end and command readback behavior.

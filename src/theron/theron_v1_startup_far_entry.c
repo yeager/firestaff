@@ -48,6 +48,10 @@ bool theron_v1_startup_far_source_read(const uint8_t *track,size_t size,
         memcmp(s.game_call,(const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,
             jp?0x60:0x12,jp?0xbc:0xbe},5))
         return false;
+    if (!scene_media_copy_user(track,size,md5,base+((jp?0x5de6u:0x5de8u)&8191u),
+            s.selected_next_mapper,sizeof s.selected_next_mapper) ||
+        memcmp(s.selected_next_mapper,(const uint8_t[]){0x9c,0x73,0x28,0x20,
+            jp?0xdd:0xe3,0x45,jp?0x2c:0x67,0xba},8)) return false;
     if (!scene_media_copy_user(track,size,md5,base+2u*8192u+((jp?0xce0cu:0xce1fu)&8191u),
             s.selected_next_resume,sizeof s.selected_next_resume) ||
         memcmp(s.selected_next_resume,(const uint8_t[]){0x80,0x08,0xae,jp?0x39:0x3a,0x2e,
@@ -293,6 +297,8 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     bool command_draw=caller==0xd018u;
     bool command_collision=!s->jp && caller==0x5d64u;
     bool glyph_far=caller==(s->jp?0x5de9u:0x5debu);
+    bool glyph_direct=glyph_far && (state->active ?
+        state->saved_mpr6==0x6au : c->core.sp==0xf0u);
     const uint8_t glyph_call[]={0x20,s->jp?0xdd:0xe3,0x45,s->jp?0x2c:0x67,0xba};
     const uint8_t collision_call[]={0x20,0xe3,0x45,0x2f,0x71};
     const uint8_t draw_call[]={0x20,s->jp?0xdd:0xe3,0x45,0x24,0xce};
@@ -334,7 +340,16 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     if (!state->active) {
         if (state->next_pc || c->core.pc!=caller ||
             b->peek(b->context,0x2000u)!=0x68u) return THERON_START_FAR_INVALID;
-        if (glyph_far) {
+        if (glyph_direct) {
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
+                mpr[6]!=0x6a || mpr[7]!=0 || c->core.sp!=0xf0 ||
+                !startup_object_pair(b,c->core.sp,1u,s->jp?0xce18u:0xce2bu) ||
+                !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,2u,s->jp))
+                return THERON_START_FAR_INVALID;
+            for (unsigned i=0;i<sizeof s->selected_next_mapper;i++)
+                if (b->peek(b->context,(uint16_t)((s->jp?0x5de6u:0x5de8u)+i))!=
+                    s->selected_next_mapper[i]) return THERON_START_FAR_INVALID;
+        } else if (glyph_far) {
             uint8_t sp=c->core.sp,lo,hi;
             uint16_t glyph_call_pc;
             if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||

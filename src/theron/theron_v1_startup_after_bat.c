@@ -1,4 +1,5 @@
 #include "theron_v1_startup_after_bat.h"
+#include "theron_v1_syscard_vblank_wait.h"
 #include "theron_v1_scene_media_internal.h"
 
 #define AFTER_TAG UINT32_C(0x41424154)
@@ -338,10 +339,71 @@ bool theron_v1_startup_game_target_step(const TheronV1StartupAfterBatSource *s,
     for (unsigned i=0;i<sizeof s->game_tile;i++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(tile+i),&v) ||
             v!=s->game_tile[i]) return false;
-    bool child=cpu->pc>=tile && cpu->pc<tile+sizeof s->game_tile;
-    if (cpu->sp!=(child?0xf8u:0xfau)) return false;
     const uint8_t frame[]={s->jp?0x62u:0x14u,s->jp?0xdcu:0xdeu,
         (uint8_t)(wrapper-1u),(uint8_t)((wrapper-1u)>>8),0x69,0x49,0x40};
+    /* The game-entry prologue calls three System Card services before
+     * falling through to the resident serializer. Keep their real JSR
+     * frames and let the VBlank service execute its nested wait. */
+    unsigned off=(uint16_t)(cpu->pc-target);
+    bool hw=cpu->pc==0xe08d || cpu->pc==0xe093 || cpu->pc==0xe3e5 ||
+        cpu->pc==0xe3e7 || cpu->pc==0xe3eb || cpu->pc==0xe3ed ||
+        cpu->pc==0xe07b || (cpu->pc>=0xe3b5 && cpu->pc<=0xe3e1);
+    if (hw || off==6u || off==9u || off==12u) {
+        TheronV1ColdCpu c=*cpu;
+        unsigned n=0, depth=(c.pc>=0xe3cf && c.pc<=0xe3e1) ? 2u : 0u;
+        uint8_t lo,hi;
+        if (hw) {
+            if (b->storage.system_rom) {
+                const uint8_t *rom=b->storage.system_rom;
+                static const uint8_t v8[]={0x4c,0xe5,0xe3}, b8[]={0x77,0xf3,0x60};
+                static const uint8_t v9[]={0x4c,0xeb,0xe3}, b9[]={0x67,0xf3,0x60};
+                static const uint8_t vw[]={0x4c,0xb5,0xe3};
+                if (memcmp(rom+0x8d,v8,3) || memcmp(rom+0x3e5,b8,3) ||
+                    memcmp(rom+0x93,v9,3) || memcmp(rom+0x3eb,b9,3) ||
+                    memcmp(rom+0x7b,vw,3)) return false;
+            }
+            uint16_t ret;
+            if (c.sp!=(uint8_t)(0xf8u-depth) ||
+                !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+depth+1u)),&lo) ||
+                !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+depth+2u)),&hi))
+                return false;
+            ret=(uint16_t)(lo|((uint16_t)hi<<8));
+            if (ret!=target+8u && ret!=target+11u && ret!=target+14u) return false;
+            for (unsigned i=2;i<sizeof frame;i++)
+                if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21f9u+i),&v) ||
+                    v!=frame[i]) return false;
+            if (depth && (!theron_v1_scene_cold_bus_read(b,0x21f7,&lo) ||
+                !theron_v1_scene_cold_bus_read(b,0x21f8,&hi) || lo!=0xbd || hi!=0xe3))
+                return false;
+            if (ret==target+14u) {
+                if (!theron_v1_syscard_vblank_wait_step(b,&c,&n)) return false;
+            } else {
+                bool second=ret==target+11u;
+                uint16_t expected=second ? 0xe093u : 0xe08du;
+                uint16_t body=second ? 0xe3ebu : 0xe3e5u;
+                if (c.pc==expected) { c.pc=body; n=4; }
+                else if (c.pc==body) {
+                    if (!theron_v1_scene_cold_bus_read(b,0x20f3,&v) ||
+                        !theron_v1_scene_cold_bus_write(b,0x20f3,(uint8_t)(v&(second?0xbfu:0x7fu))))
+                        return false;
+                    c.pc+=2; n=7;
+                } else if (c.pc==body+2u) { c.sp+=2; c.pc=ret+1u; n=7; }
+                else return false;
+            }
+        } else {
+            if (c.sp!=0xfa) return false;
+            for (unsigned i=2;i<sizeof frame;i++)
+                if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21f9u+i),&v) ||
+                    v!=frame[i]) return false;
+            uint16_t ret=c.pc+2u;
+            if (!theron_v1_scene_cold_bus_write(b,0x21fa,(uint8_t)(ret>>8)) ||
+                !theron_v1_scene_cold_bus_write(b,0x21f9,(uint8_t)ret)) return false;
+            c.sp-=2; c.pc=off==6u ? 0xe08d : off==9u ? 0xe093 : 0xe07b; n=7;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    bool child=cpu->pc>=tile && cpu->pc<tile+sizeof s->game_tile;
+    if (cpu->sp!=(child?0xf8u:0xfau)) return false;
     for (unsigned i=child?0u:2u;i<sizeof frame;i++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21f9u+i),&v) ||
             v!=frame[i]) return false;

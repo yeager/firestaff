@@ -4160,3 +4160,8 @@ position change.
 Continue the composed $383E startup call and the far gateway return.
 The strict replay still requires live movement and a game-driven
 persistent save and reload.
+
+Continue the selected direct mapper far call with its live stack frame.
+
+Continue from the selected glyph return and the indexed startup stream.
+Verify native dungeon movement and game-driven persistent save and reload.

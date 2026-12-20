@@ -1,4 +1,5 @@
 #include "theron_v1_selected_bitmap_tail.h"
+#include "theron_v1_startup_46f9_caller.h"
 #include "theron_v1_selected_pixel.h"
 #include "theron_v1_selected_bitmap_mask.h"
 #include "theron_v1_scene_media_internal.h"
@@ -49,19 +50,37 @@ int main(void)
  TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,io_read,io_write,NULL};
  TheronV1SceneColdMappedBus bus;
  assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
- const uint8_t anchors[]={0xcf,0xd0,0xd2};
+ const uint8_t anchors[]={0xcf,0xd0,0xd2,0xe8};
  for(unsigned k=0;k<sizeof anchors;k++) {
   memset(ram+0x100,0,256);
   uint8_t sp=anchors[k]; unsigned a=0x100u+sp;
+  if(sp==0xe8) {
+   const uint8_t direct[]={0x3a,0xda,0x70,0x21,0x46,0x6a,0xed,0x5d,
+    0x18,0xce,0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,
+    0x04,0x42,0x3f,0x40};
+   memcpy(ram+a+1,direct,sizeof direct);
+  } else {
   ram[a+3]=0x71; word(ram,a+4,0x4621); ram[a+6]=0x6b;
   word(ram,a+7,0x5deb); word(ram,a+9,0xa417);
   word(ram,a+11,0xa12e); word(ram,a+14,0xa4aa);
+  }
   word(ram,1,0xda3a);
   TheronV1ColdCpu cpu={0xb92a,0x55,0x12,0x34,0,sp};
   unsigned cycles=0;
   assert(theron_v1_selected_bitmap_glyph_owns(&bus,&cpu,true));
+  if(sp==0xe8) {
+   TheronV1ColdCpu entry={0xb920,0x55,0x12,0x34,0,sp};
+   TheronV1NativeLoadedTia tia={0};
+   assert(theron_v1_startup_row_bitmap_owns(&bus,&entry,true));
+   assert(theron_v1_startup_row_bitmap_begin(&tia,&bus,&entry,true,3));
+   for(unsigned j=1;j<=23;j++) {
+    ram[a+j]^=1;
+    assert(!theron_v1_startup_row_bitmap_owns(&bus,&entry,true));
+    ram[a+j]^=1;
+   }
+  }
   for(unsigned i=3;i<=15;i++) {
-   if(i==13) continue;
+   if(i==13 && sp!=0xe8) continue;
    ram[a+i]^=1;
    assert(!theron_v1_selected_bitmap_body_step(&s,&bus,&cpu,&cycles));
    ram[a+i]^=1;

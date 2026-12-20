@@ -440,6 +440,24 @@ static void check(const char *path,const char *md5,bool jp)
         assert(cpu.core.pc==(jp?0xce16u:0xce29u) && cpu.core.sp==0xf2 &&
             cpu.core.p==before.core.p && cpu.a==before.a && cpu.x==before.x &&
             cpu.y==before.y && mpr[6]==0x6a);
+        uint16_t mapper=jp?0x5de6u:0x5de8u, target=cpu.core.pc;
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+(mapper&8191u),memory+mapper,8u));
+        unsigned cycles=0; write_count=0;
+        memory[mapper+7]^=1u;
+        assert(!theron_v1_startup_selected_mapper_step(&far,&cpu,mpr,&bus,&cycles));
+        memory[mapper+7]^=1u;
+        assert(theron_v1_startup_selected_mapper_step(&far,&cpu,mpr,&bus,&cycles) &&
+            cycles==7u && cpu.core.pc==mapper && cpu.core.sp==0xf0u &&
+            memory[0x21f1u]==(uint8_t)(target+2u) &&
+            memory[0x21f2u]==(uint8_t)((target+2u)>>8u));
+        memory[0x21f1]^=1u;
+        assert(!theron_v1_startup_selected_mapper_step(&far,&cpu,mpr,&bus,&cycles));
+        memory[0x21f1]^=1u;
+        memory[0x2873]=0x55;
+        assert(theron_v1_startup_selected_mapper_step(&far,&cpu,mpr,&bus,&cycles) &&
+            cycles==5u && cpu.core.pc==mapper+3u && cpu.core.sp==0xf0u &&
+            memory[0x2873]==0 && cpu.core.p==before.core.p);
     }
     /* Zero-selector call from the selected $6B:C7C6 body. */
     {
@@ -852,6 +870,50 @@ static void check(const char *path,const char *md5,bool jp)
             assert(rr!=THERON_START_FRET_INVALID);
         } while(rr==THERON_START_FRET_STEP);
         assert(cpu.core.pc==(jp?0x5dee:0x5df0) && cpu.core.sp==0xd7 && mpr[6]==0x6b);
+    }
+    /* The direct selected-slot mapper retains its own JSR above the
+     * selected reference frame. The far wrapper must restore $6A. */
+    {
+        memset(memory,0,sizeof memory); memory[0x2000]=0x68;
+        uint16_t caller=jp?0x5de9u:0x5debu, target=jp?0xda2cu:0xda67u;
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+((caller-3u)&8191u),memory+caller-3u,12));
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+5u*8192u+(target&8191u),memory+target,8));
+        memcpy(memory+(jp?0x45dd:0x45e3),far.wrapper,sizeof far.wrapper);
+        const uint8_t frame[]={jp?0x18:0x2b,0xce,jp?0x77:0x7d,0x45,
+            jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+            jp?0x04:0x07,0x42,0x3f,0x40};
+        memcpy(memory+0x21f1,frame,sizeof frame); memory[0x4036]=jp?0x4a:0x50;
+        cpu=(TheronV1SystemIrq1Cpu){.core={.pc=caller,.sp=0xf0,.p=0}};
+        mpr[0]=0xff; mpr[1]=0xf8; mpr[2]=0x68; mpr[3]=0x6b;
+        mpr[5]=0x70; mpr[6]=0x6a; mpr[7]=0;
+        write_count=0; entry=(TheronV1StartupFarEntry){0};
+        for(unsigned i=0;i<sizeof frame;i++) {
+            memory[0x21f1u+i]^=1;
+            assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+            assert(cpu.core.pc==caller && cpu.core.sp==0xf0 && !write_count);
+            memory[0x21f1u+i]^=1;
+        }
+        unsigned n=0;
+        do {
+            route=theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus);
+            assert(route!=THERON_START_FAR_INVALID && ++n<50);
+        } while(route==THERON_START_FAR_STEP);
+        assert(cpu.core.pc==target && cpu.core.sp==0xeb && mpr[6]==0x6d);
+        ++cpu.core.sp; uint16_t lo=memory[0x2100u|cpu.core.sp];
+        ++cpu.core.sp; uint16_t hi=memory[0x2100u|cpu.core.sp];
+        cpu.core.pc=(uint16_t)((lo|(hi<<8u))+1u);
+        assert(cpu.core.pc==(jp?0x4622:0x4628) && cpu.core.sp==0xed);
+        memory[0x21f1]^=1;
+        assert(theron_v1_startup_far_return_step(&far,0x6a,&cpu,mpr,&bus)==THERON_START_FRET_INVALID);
+        memory[0x21f1]^=1;
+        TheronV1StartupFarReturn rr;
+        do {
+            rr=theron_v1_startup_far_return_step(&far,0x6a,&cpu,mpr,&bus);
+            assert(rr!=THERON_START_FRET_INVALID);
+        } while(rr==THERON_START_FRET_STEP);
+        assert(cpu.core.pc==(jp?0x5deeu:0x5df0u) && cpu.core.sp==0xf0 && mpr[6]==0x6a);
     }
     /* The selected drawing call retains its command-table frame. */
     {

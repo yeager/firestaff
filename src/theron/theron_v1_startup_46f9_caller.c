@@ -1,5 +1,6 @@
 #include "theron_v1_startup_46f9_caller.h"
 #include "theron_v1_startup_real_draw.h"
+#include "theron_v1_selected_bitmap_prefix.h"
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
 static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
@@ -260,6 +261,10 @@ static bool bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
     uint8_t *anchor,uint16_t *raw)
 {
  if(!jp || b->mpr[6]!=0x6d || b->mpr[5]!=0x70) return false;
+ uint8_t selected;
+ if(theron_v1_selected_bitmap_glyph_frame(b,jp,&selected) && selected==0xe8u) {
+  *anchor=selected; *raw=0xda3a; return true;
+ }
  const uint8_t candidates[]={0xcf,0xd0,0xd2};
  for(unsigned i=0;i<sizeof candidates;i++) {
   uint8_t sp=candidates[i];
