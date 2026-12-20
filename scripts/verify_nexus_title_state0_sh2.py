@@ -56,6 +56,9 @@ def main():
                           'zero_scale: .long 0x06082d38\n'
                           'zero_counter: .long 0x06082d28\n'
                           '.section .ram,"awx"', 1)
+        asm = asm.replace("    mov.l r5,@r2\n    add #4,r2\n    mov.l r2,@r1",
+                          "    mov.l r5,@r2\n    add #4,r2\n"
+                          "    mov.l r6,@r2\n    add #4,r2\n    mov.l r2,@r1")
         (work / "harness.s").write_text(asm)
         subprocess.run([tools[1], "-big", "-o", "harness.o", "harness.s"], cwd=work, check=True)
         subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "harness", "harness.o"],
@@ -83,17 +86,18 @@ def main():
         if not native(data, len(data), ram, len(before), 1, ctypes.byref(plan)) or not plan.processed:
             raise ValueError("Native state-zero step failed")
         end = int.from_bytes(after[0xf0000:0xf0004], "big") - 0x06000000
-        if end != 0xf0010 + plan.count * 12:
+        if end != 0xf0010 + plan.count * 16:
             raise ValueError("Unexpected call count")
         ids = dict(TARGETS)
         for i in range(plan.count):
-            p = 0xf0010 + i * 12
-            ident, r4, r5 = [int.from_bytes(after[p+j:p+j+4], "big") for j in (0, 4, 8)]
+            p = 0xf0010 + i * 16
+            ident, r4, r5, r6 = [int.from_bytes(after[p+j:p+j+4], "big") for j in (0, 4, 8, 12)]
             event = plan.events[i]
             if ident != ids[event.call] or (event.arguments & 1 and r4 != event.r4) or (
-                    event.arguments & 2 and r5 != event.r5):
-                raise ValueError(f"Call {i} differs: {(ident, r4, r5)} vs "
-                                 f"{(ids[event.call], event.r4, event.r5)}")
+                    event.arguments & 2 and r5 != event.r5) or (
+                    event.arguments & 4 and r6 != event.r6):
+                raise ValueError(f"Call {i} differs: {(ident, r4, r5, r6)} vs "
+                                 f"{(ids[event.call], event.r4, event.r5, event.r6)}")
         expected = bytearray(after[:0xf0000])
         if bytes(ram)[:0xf0000] != expected:
             diff = [hex(i) for i in range(0xf0000) if ram[i] != expected[i]]
