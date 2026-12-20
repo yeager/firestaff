@@ -1,0 +1,68 @@
+"""Compare the source decoder with six authenticated paired Ymir captures."""
+import csv
+import hashlib
+import io
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+
+CAPTURES = (
+    ("a-capture", "3d6872f8a8beed31602068a4d4947ce685e171235b48f71f5b6bbffd0690dcc3", 0x68d40, 273, 67),
+    ("diag-up-right-a-capture", "648625e2d61f122fdbd33c35bbda096e79ce5b24074b5f60e3ab45032c348175", 0x68b80, 285, 73),
+    ("right-a-capture", "b33ac894d74471b008832a6e8bf1a39a45ff2ce71e25dece41f2d5160f75c467", 0x689c0, 291, 85),
+    ("diag-down-right-a-capture", "7a8e3c8423d67b2f59da3628406643236f7fa22d3157ad422f2e2bb2b337c094", 0x68800, 285, 97),
+    ("down-a-capture", "c898b58eb6da2b0885e9e1d74466adb7ee89f9bc89acecffb38d9778abba16d6", 0x68640, 273, 103),
+    ("diag-down-left-a-capture", "7eee3d5b680c641888f17a35ab8a50a78d0cdb96a8879f86b9864a9f61e21919", 0x68480, 261, 97),
+)
+
+
+def main():
+    menu = os.environ.get("FIRESTAFF_NEXUS_MAGIC_MENU_BPK")
+    root = os.environ.get("FIRESTAFF_NEXUS_MAGIC_SURFACE_EVIDENCE")
+    if len(sys.argv) != 2 or not menu or not root:
+        return 77
+    if not Path(menu).is_file() or not Path(root).is_dir():
+        return 77
+    if hashlib.sha256(Path(menu).read_bytes()).hexdigest() != (
+        "740ab2a864f04b89cddb172ce2560044fcc8c6a7f98ae2fe50461aa8da886636"
+    ):
+        raise SystemExit("Expected the Japanese retail MENU.BPK")
+    for selection, (name, digest, address, x, y) in enumerate(CAPTURES):
+        archive = Path(root) / (name + ".tar.gz")
+        if not archive.is_file():
+            raise SystemExit(f"Missing capture: {name}")
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
+            raise SystemExit(f"Capture identity mismatch: {name}")
+        with tarfile.open(archive, "r:gz") as capture:
+            def read_dump(filename):
+                matches = [p for p in capture.getnames() if p.endswith("/dumps/" + filename)]
+                if len(matches) != 1:
+                    raise SystemExit(f"Missing or ambiguous dump: {filename}")
+                return capture.extractfile(matches[0]).read()
+
+            vram = read_dump("vdp1-vram.bin")
+            ram = read_dump("wram-hi.bin")
+            trace = list(csv.DictReader(io.StringIO(read_dump("vdp1-command-trace.csv").decode())))
+        commands = [r for r in trace if r["index"] == "88"]
+        if not commands:
+            raise SystemExit(f"No selected command: {name}")
+        command = commands[-1]
+        word = lambda i: int(command["word" + str(i)], 0)
+        if (word(0) != 0x1501 or word(4) * 8 != address
+                or (word(6), word(7)) != (x, y)
+                or (word(8), word(9)) != (0x18, 0x18)
+                or ram[0x7fba0 + 0x3e] != 0xda + selection):
+            raise SystemExit(f"Unexpected selected command or composer: {name}")
+        decoded = subprocess.check_output([sys.argv[1], menu, str(selection)])
+        if len(decoded) != 224 or decoded != vram[address:address + 224]:
+            raise SystemExit(f"Decoded source differs from VDP1 VRAM: {name}")
+    rejected = subprocess.run([sys.argv[1], menu, "6"], check=False)
+    if rejected.returncode != 1:
+        raise SystemExit("Invalid selection was not rejected cleanly")
+    print("Six retail Magic surfaces match paired Ymir VDP1 source bytes")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

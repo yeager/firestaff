@@ -94,3 +94,21 @@ confirmed Ymir execution of that branch.
 
 Keep the diagnostic source-study file out of gameplay. Do not substitute DM1
 tables or synthetic item/spell data for missing retail joins.
+
+## Selected source surfaces
+
+The six Japanese retail selections are bound to MENU.BPK PRS3 entries
+107–112 by paired Ymir VDP1 command 88 and VRAM captures. The
+`nexus_v1_magic_surface_decode` helper validates the retail package identity
+and decodes the corresponding 16×14 indexed source into caller-owned memory.
+It leaves the output unchanged on failure. The captured sprite has a
+per-command VDP1 color calculation and CLUT. The helper supplies no palette,
+placement, ordering or live menu publication.
+
+Set `FIRESTAFF_NEXUS_MAGIC_MENU_BPK` to the Japanese retail MENU.BPK and
+`FIRESTAFF_NEXUS_MAGIC_SURFACE_EVIDENCE` to the directory containing the
+six capture archives, then run `nexus_magic_surface_capture`. The test
+checks archive identities, composer values, command source addresses and
+decoded bytes against the corresponding VDP1 VRAM ranges. The evidence
+receipt is `nexus-menu-action-surface-bindings-20261029.md` on the evidence
+disk. English and French surface bindings remain unverified.

@@ -77303,6 +77303,14 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_ymir_depth_shift.py)
     set_tests_properties(nexus_ymir_depth_shift PROPERTIES
         LABELS "nexus;camera;raster;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_executable(nexus_magic_surface_probe tests/nexus_magic_surface_probe.c)
+    target_link_libraries(nexus_magic_surface_probe PRIVATE firestaff_nexus)
+    add_test(NAME nexus_magic_surface_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_surface_capture.py
+            $<TARGET_FILE:nexus_magic_surface_probe>)
+    set_tests_properties(nexus_magic_surface_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_executable(nexus_magic_composer_probe tests/nexus_magic_composer_probe.c)
     target_link_libraries(nexus_magic_composer_probe PRIVATE firestaff_nexus)
     add_test(NAME nexus_magic_composer_capture
