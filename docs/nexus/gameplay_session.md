@@ -248,3 +248,12 @@ checks uploaded image bytes, palette words, descriptor dimensions and allocation
 sizes. It includes the six-pixel-wide LEV05 descriptor 92. The upload addresses
 are test placements, so this check does not establish level allocator history
 or scene rendering parity.
+
+## Source-derived VDP1 viewport geometry
+
+Gameplay session installation derives the centered VDP1 origin and system
+clip from the authenticated DM.BIN viewport constants and the active VDP1
+register shadows. It checks the supplied raster geometry against that result.
+User clipping, palette selection and command ordering remain independently
+bound. The cold-game regression checks the derived 160,112 origin and 319,223
+system clip and starts a native scene from the verified debug capture.

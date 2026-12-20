@@ -1,8 +1,41 @@
 #include "nexus_v1_gameplay_capture_source.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_launcher.h"
+#include "nexus_v1_viewport.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+static int check_raster(const char *directory, const uint8_t *ram, size_t size,
+                        const Nexus_V1_GameplayCaptureProfile *profile)
+{
+    char path[4096];
+    uint8_t *dm;
+    FILE *file;
+    Nexus_V1_SceneVdp1RasterState raster, unchanged;
+    uint16_t tvmd;
+    int n, ok;
+    if (!directory || !*directory) return 1;
+    n = snprintf(path, sizeof(path), "%s/DM.BIN", directory);
+    if (n < 0 || (size_t)n >= sizeof(path) || !(file = fopen(path, "rb"))) return 0;
+    dm = malloc(555144u);
+    if (!dm) { fclose(file); return 0; }
+    ok = fread(dm, 1, 555144u, file) == 555144u && fgetc(file) == EOF && !ferror(file);
+    fclose(file);
+    tvmd = (uint16_t)((profile->display->registers[0] << 8) | profile->display->registers[1]);
+    memset(&raster, 0x5a, sizeof(raster));
+    unchanged = raster;
+    ok = ok && !nexus_v1_gameplay_raster_from_work_ram(dm, 555144u, ram, size, 0, tvmd, &raster) &&
+        !memcmp(&raster, &unchanged, sizeof(raster)) &&
+        !nexus_v1_gameplay_raster_from_work_ram(dm, 555144u, ram, size, 1, 0, &raster) &&
+        !memcmp(&raster, &unchanged, sizeof(raster)) &&
+        nexus_v1_gameplay_raster_from_work_ram(dm, 555144u, ram, size, 1, tvmd, &raster) &&
+        raster.local_x == 160 && raster.local_y == 112 && raster.sys_clip_h == 319 &&
+        raster.sys_clip_v == 223 && !raster.user_clip_verified;
+    free(dm);
+    return ok;
+}
 
 int main(void)
 {
@@ -32,9 +65,25 @@ int main(void)
         !profile.reallocate_texture_bank || !profile.display || !profile.display->display_state_verified ||
         !seed.scene_state_verified || seed.vram_size != 0x80000U ||
         !seed.level_header || seed.level_header_size != 10U) goto done;
+    if (!check_raster(getenv("FIRESTAFF_NEXUS_DATA_DIR"), ram, size, &profile)) goto done;
     engine->game.current_level = NEXUS_V1_FIRST_PLAYABLE_LEVEL + 1;
     if (nexus_v1_gameplay_capture_source_provide(engine, source, &profile, &seed, &ram, &size))
         goto done;
+    {
+        const char *retail = getenv("FIRESTAFF_NEXUS_DATA_DIR");
+        if (retail && *retail) {
+            Nexus_V1_DungeonStartReceipt receipt;
+            Nexus_V1_Engine *live;
+            if (nexus_v1_launcher_init(retail) != 0) goto done;
+            live = nexus_v1_launcher_get_engine();
+            ok = live && nexus_v1_launcher_set_gameplay_provider(
+                    nexus_v1_gameplay_capture_source_provide, source) &&
+                nexus_v1_launcher_start_retail_new_game(&receipt) &&
+                nexus_viewport_source_scene_ready(live->viewport);
+            nexus_v1_launcher_shutdown();
+            if (!ok) goto done;
+        }
+    }
     puts("PASS: verified cold-boot gameplay source with empty party panels");
     ok = 1;
 done:

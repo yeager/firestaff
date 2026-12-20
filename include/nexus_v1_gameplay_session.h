@@ -20,6 +20,13 @@ typedef struct {
     size_t remap_size;
 } Nexus_V1_GameplaySceneState;
 
+/* Derive the centered VDP1 coordinate origin and system clip from the
+ * authenticated viewport constants and the active register shadows. User
+ * clipping, palette selection and command order remain caller-owned. */
+int nexus_v1_gameplay_raster_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint16_t tvmd,
+    Nexus_V1_SceneVdp1RasterState *output);
+
 /* Decode the retail renderer's state from bus-order high work RAM. The caller
  * establishes that the bytes belong to the same active scene. The remap view
  * borrows the supplied RAM. Failure leaves the output unchanged. */

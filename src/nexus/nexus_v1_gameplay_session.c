@@ -4,6 +4,7 @@
 #include "nexus_v1_scene_light.h"
 #include "nexus_v1_scene_projection.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
+#include "nexus_v1_title_scene_initial.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +24,21 @@ static int32_t scene_signed_long(const uint8_t *p)
 {
     uint32_t value = scene_long(p);
     return value <= INT32_MAX ? (int32_t)value : -1 - (int32_t)(UINT32_MAX - value);
+}
+
+int nexus_v1_gameplay_raster_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint16_t tvmd,
+    Nexus_V1_SceneVdp1RasterState *output)
+{
+    Nexus_V1_GameplaySceneState state;
+    Nexus_V1_SceneVdp1RasterState raster;
+    if (!output || !ram || ram_size < 0x972c0u ||
+        !nexus_v1_gameplay_scene_state_decode(ram, ram_size, verified, &state) ||
+        !nexus_v1_title_raster_from_viewport(dm, dm_size, &state.bounds,
+            scene_word(ram + 0x972bc), scene_word(ram + 0x972be), tvmd, 0, &raster))
+        return 0;
+    *output = raster;
+    return 1;
 }
 
 static int gameplay_session_install(Nexus_V1_Engine *engine,
@@ -113,6 +129,7 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     Nexus_V1_GameplaySceneState state;
     Nexus_V1_ViewportSceneBinding binding;
     Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_SceneVdp1RasterState raster, derived_raster;
     Nexus_V1_SceneBankCandidateState candidates;
     Nexus_V1_SceneLight gameplay_light;
     const uint8_t *dm;
@@ -120,8 +137,9 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     Nexus_V1_GridTextureFlags flags = {{0}, 0, 0, 0};
     size_t i;
     int gameplay_profile = 1;
-    if (!source || !source->scene || !source->scene->candidates || !seed ||
+    if (!source || !source->scene || !source->scene->candidates || !source->scene->raster || !seed ||
         !source->scene->display || !source->scene->display->display_state_verified ||
+        !source->scene->display->registers || source->scene->display->registers_size < 2u ||
         !nexus_v1_vdp2_scene_registers_match_shadow(ram, size, 1,
             source->scene->display->registers, source->scene->display->registers_size) ||
         !seed->scene_state_verified || !seed->level_header || seed->level_header_size < 10 ||
@@ -141,10 +159,21 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
         !gameplay_projection_verified(dm, dm_size, &state) ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1, state.shading.table_base,
             seed->vram, seed->vram_size)) return 0;
+    /* The source viewport and register shadows own the origin and system
+     * clip. Preserve the independently supplied palette and user clip state. */
+    if (!nexus_v1_gameplay_raster_from_work_ram(dm, dm_size, ram, size, 1,
+            scene_word(source->scene->display->registers), &derived_raster)) return 0;
+    raster = *source->scene->raster;
+    if (!raster.state_verified || !raster.single_density ||
+        raster.local_x != derived_raster.local_x || raster.local_y != derived_raster.local_y ||
+        raster.sys_clip_h != derived_raster.sys_clip_h ||
+        raster.sys_clip_v != derived_raster.sys_clip_v || !raster.even_odd_verified ||
+        raster.even_odd_coord_select != derived_raster.even_odd_coord_select) return 0;
     binding = *source;
     binding.dm = dm;
     binding.dm_size = dm_size;
     scene = *source->scene;
+    scene.raster = &raster;
     candidates = *scene.candidates;
     candidates.bounds = state.bounds;
     candidates.remap = state.remap;
