@@ -4711,3 +4711,15 @@ original effect plan. The SH-2 verifier
 `scripts/verify_nexus_title_state12_effects_sh2.py` compares the two local
 operations with the retail instructions. M11 checks callback failure rollback
 and successful publication of the selection and queue stores.
+
+The frame dispatcher accepts state-two sound transfers and the state-three
+full-queue diagnostic through its optional callback. Both run against staged
+RAM. A rejected callback leaves the owned session unchanged. Without a callback,
+the existing state-two pending sound and state-three diagnostic plan remain
+available to callers. The sound callback observes the subtracted timer and
+previous selection, as in the retail SH-2 routine.
+
+The state-two and state-three SH-2 verifiers compare native control stores and
+ordered requests with execution of the authenticated DM.BIN. State three
+represents each three-call TITL operation as a single resource request. The
+verifiers exercise bounded paths and do not establish full hardware parity.
