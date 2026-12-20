@@ -12,6 +12,8 @@
 
 - Extend native Theron startup through regional glyph transfers and compact addressing. Full dungeon play remains unverified.
 
+- Preserve CSB FM Towns portrait undo across a load and restore the name cursor.
+
 - Cancel CSB FM Towns picker holds when focus or pointer ownership is lost.
 - Correct original-media CSB Amiga clipped-edge test expectations and skip absent media.
 
