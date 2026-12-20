@@ -150,8 +150,9 @@ void csb_atari_message_expire(CSB_AtariMessageArea *a, uint32_t time)
     for (int i = 0; i < 4; ++i) {
         if (a->expiry_valid[i] && a->expires[i] != UINT32_MAX &&
             a->expires[i] <= time) {
-            /* Atari F0044 fills the screen box immediately. Unlike the
-             * Amiga branch it does not wait for the pixel scroll. */
+            /* TEXT.C F0044 waits for G0354/G0355 before filling the
+             * expired screen row. Pending VBlanks are source time. */
+            wait_for_scroll(a);
             memset(a->screen[i * 7], 0, 7u * 320u);
             a->expiry_valid[i] = 0;
         }

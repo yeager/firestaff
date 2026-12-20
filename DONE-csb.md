@@ -5280,3 +5280,24 @@ y=80..85 with a 16-byte source stride. The existing layout test now
 checks this case in a synthetic fixture and in the original-media path.
 The synthetic test passes on Linux. The original-media path remains to be
 run with the updated test.
+
+## CSB FM Towns Japanese utility dialog backgrounds (2026-12-20)
+
+CEDTINC4 F7072 and F7070 fill the dialog and text background with C12.
+The Japanese file, status and missing-CSB dialogs now use that native color.
+A focused synthetic renderer probe checks the frame and glyph backgrounds;
+the original-media handoff test also checks the dialog fill. Full visual
+comparison with the original Japanese utility remains open.
+
+## CSB FM Towns Japanese source chooser (2026-12-20)
+
+The source chooser also uses C12 for the frame and title background.
+A synthetic renderer probe and the original-media handoff test cover
+the corrected pixels.
+
+## CSB Atari message expiration (2026-12-20)
+
+TEXT.C F0044 waits for the active message scroll before clearing an expired
+row. The Atari message area now accounts for those source VBlanks. The
+focused regression checks that subsequent VBlanks do not restore the row.
+Matched original presentation remains unverified.

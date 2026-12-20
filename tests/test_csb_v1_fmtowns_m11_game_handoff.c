@@ -5326,7 +5326,7 @@ int main(void)
             CHECK(pixels && csb_v1_fmtowns_utility_render_japanese_missing_csb(
                       &utility_handoff, &missing, pixels,
                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
-                      drawn.valid && drawn.pixel_fnv1a != 0u,
+                      drawn.valid && drawn.pixel_fnv1a != 0u && pixels[190u * 640u + 400u] == 12u,
                   "F31J missing CSB retry dialog renders through TBIOS");
             free(pixels);
         }
@@ -5348,6 +5348,7 @@ int main(void)
                           &utility_handoff, &status, 1, pixels,
                           CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
                           drawn.valid && drawn.pixel_fnv1a != loading_hash &&
+                          pixels[190u * 640u + 400u] == 12u &&
                           pixels[252u * 640u + 160u] == 2u &&
                           pixels[248u * 640u + 156u] == 2u &&
                           pixels[248u * 640u + 479u] == 2u &&
@@ -5465,6 +5466,16 @@ int main(void)
                   utility_game_source.ok[0] == 0x82u &&
                   utility_game_source.ok[1] == 0xc5u,
               "F31J C06 binds its own authenticated Shift-JIS source and save-medium strings");
+        if (game_source_open && fmtowns_bios_host_current_pc34()) {
+            uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(pixels && csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
+                      &utility_handoff, pixels,
+                      CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, NULL) &&
+                      pixels[140u * 640u + 400u] == 12u &&
+                      pixels[110u * 640u + 144u] == 12u,
+                  "F31J source chooser uses native frame and text background");
+            free(pixels);
+        }
     }
     memset(&utility_portrait_catalog, 0, sizeof(utility_portrait_catalog));
     CHECK(csb_v1_fmtowns_utility_portrait_catalog_open(
