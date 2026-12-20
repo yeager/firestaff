@@ -2258,3 +2258,9 @@ tracks and the System Card. The following instruction remains a boundary.
 The active ground continuation takes priority over the selected bitmap
 tail when both recognize the shared return helper. A bridge regression
 covers this overlap. Full native movement remains unverified.
+
+The post-save TII is followed by the source mapper chain. The native
+owner checks the copied bytes before switching execution to the destination
+bank. The $FFF5 bank value is derived from the verified System Card and
+is provided by the native service when no ROM is bound. Tests cover both
+ROM-bound and native operation. The next BSR remains a boundary.

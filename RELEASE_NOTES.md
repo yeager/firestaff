@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron post-save mapper setup without requiring a System Card ROM.
+
 - Prioritize the active native Theron ground return over the bitmap tail.
 
 - Schedule the native Theron post-save transfer after BM_READ.

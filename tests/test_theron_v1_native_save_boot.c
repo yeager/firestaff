@@ -133,10 +133,15 @@ static void run(const char *path,unsigned slot,bool jp)
         assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles));
     assert(c.pc==(uint16_t)(post+53u) && c.sp==0xff && !(c.p&1u));
     unsigned untouched=123; TheronV1ColdCpu stopped=c;
-    if(have_rom) {
+    for(unsigned mode=0;mode<(have_rom ? 2u : 1u);mode++) {
+        const uint8_t *saved_rom=bus.storage.system_rom;
+        size_t saved_size=bus.storage.rom_size;
+        TheronV1ColdCpu saved_cpu=c;
+        uint8_t saved_mpr3=bus.mpr[3];
+        if(mode || !have_rom) { bus.storage.system_rom=NULL; bus.storage.rom_size=0; }
         assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) && ncycles==5);
         assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) && ncycles==5);
-        assert(c.pc==post+58u && bus.mpr[3]==rom[0x1ff5]);
+        assert(c.pc==post+58u && bus.mpr[3]==0x80u);
         unsigned length=0;
         assert(theron_v1_native_save_boot_tii(&bus,&c,&length));
         assert(length==(slot==6 ? 0xe1u : 0xddu));
@@ -149,6 +154,32 @@ static void run(const char *path,unsigned slot,bool jp)
         bus.mpr[3]^=1u;
         assert(!theron_v1_native_save_boot_tii(&bus,&c,&length));
         bus.mpr[3]^=1u;
+        /* Separate the copied destination from the source for mutation checks. */
+        memcpy(cd+25u*8192u,cd+24u*8192u,8192u);
+        bus.mpr[2]=0x81;
+        for(unsigned i=0;i<length;i++) {
+            uint8_t v;
+            assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0x4000u+i),&v));
+            assert(theron_v1_scene_cold_bus_write(&bus,(uint16_t)(0x6000u+i),v));
+        }
+        c.pc=post+65u;
+        bool done=false;
+        for(unsigned i=0;i<0x6bu;i++) {
+            uint8_t *p=cd+24u*8192u+i,old=*p;
+            *p^=1u; TheronV1ColdCpu before=c; unsigned untouched=123;
+            assert(!theron_v1_native_save_boot_map(&bus,&c,&untouched,&done));
+            assert(!memcmp(&c,&before,sizeof c) && untouched==123); *p=old;
+        }
+        for(unsigned i=0;i<9u;i++) {
+            assert(theron_v1_native_save_boot_map(&bus,&c,&ncycles,&done));
+            assert(ncycles==((i&1u)?2u:5u) && done==(i==8u));
+        }
+        assert(c.pc==post+79u && c.sp==0xff && bus.mpr[2]==0x80u &&
+            bus.mpr[3]==0x81u && bus.mpr[4]==0x82u &&
+            bus.mpr[5]==0x83u && bus.mpr[6]==0x84u && c.a==0x84u);
+        bus.mpr[2]=0x80; bus.mpr[4]=0x82; bus.mpr[5]=0x83; bus.mpr[6]=0x6d;
+        bus.storage.system_rom=saved_rom; bus.storage.rom_size=saved_size;
+        bus.mpr[3]=saved_mpr3; c=saved_cpu;
     }
     for(unsigned i=0;i<0x35u;i++) {
         uint8_t *p=cd+24u*8192u+(post-0x4000u)+i,old=*p;

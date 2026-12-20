@@ -84,6 +84,17 @@ bool theron_v1_native_save_boot_bm_caller(TheronV1SceneColdMappedBus *b,
     }
     return false;
 }
+/* The native System Card service exposes the authenticated $FFF5
+ * constant without requiring a BIOS image at runtime. */
+static bool save_boot_system_bank(TheronV1SceneColdMappedBus *b,uint8_t *bank)
+{
+    if(!b || !bank) return false;
+    if(b->storage.system_rom) {
+        if(!theron_v1_scene_cold_bus_read(b,0xfff5,bank) || *bank!=0x80u)
+            return false;
+    } else *bank=0x80u;
+    return true;
+}
 /* $FFF5 supplies the destination MPR bank. The transfer copies the
  * source's own entry bytes into that CD RAM bank, with region-independent
  * opcodes and a recovery-dependent length. */
@@ -94,7 +105,7 @@ bool theron_v1_native_save_boot_tii(TheronV1SceneColdMappedBus *b,
     if(!b || !b->bound || !cpu || !length || (cpu->p&0x28u) || cpu->sp!=0xffu ||
        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]<0x68 ||
        b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
-       !theron_v1_scene_cold_bus_read(b,0xfff5,&bank) || bank!=b->mpr[3] ||
+       !save_boot_system_bank(b,&bank) || bank!=b->mpr[3] ||
        bank<0x68 || bank>0x87) return false;
     int slot=entry(b);
     if(slot==-2) return false;
@@ -104,6 +115,52 @@ bool theron_v1_native_save_boot_tii(TheronV1SceneColdMappedBus *b,
     if(cpu->pc!=base+58u || !bytes(b,base+53u,code,sizeof code)) return false;
     *length=slot==-1 ? 0xe1u : 0xddu;
     return true;
+}
+/* The TII duplicates this entry into the bank selected by $FFF5. TAM
+ * switches the executing page to the copy. Each subsequent TAM maps one
+ * more consecutive CD RAM bank. */
+bool theron_v1_native_save_boot_map(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool *done)
+{
+    uint8_t bank;
+    if(!b || !b->bound || !cpu || !cycles || !done || (cpu->p&0x28u) ||
+       cpu->sp!=0xff || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[7]!=0 ||
+       !save_boot_system_bank(b,&bank) || bank<0x68 || bank>0x83)
+        return false;
+    int slot=entry(b);
+    if(slot==-2) return false;
+    uint16_t base=slot==-1 ? 0x4019u : 0x4015u;
+    static const uint8_t code[]={0x53,0x04,0x1a,0x53,0x08,0x1a,0x53,0x10,
+        0x1a,0x53,0x20,0x1a,0x53,0x40,0x44,0x3d,0x80,0x12};
+    if(!bytes(b,base+65u,code,sizeof code)) return false;
+    unsigned off=(uint16_t)(cpu->pc-base);
+    static const unsigned offsets[]={65,67,68,70,71,73,74,76,77};
+    static const unsigned incs[]={0,0,1,1,2,2,3,3,4};
+    unsigned i=0;
+    while(i<sizeof offsets/sizeof offsets[0] && off!=offsets[i]) ++i;
+    if(i==sizeof offsets/sizeof offsets[0] || cpu->a!=(uint8_t)(bank+incs[i]) ||
+       b->mpr[2]<(i ? bank : 0x68) || b->mpr[2]>(i ? bank : 0x87) ||
+       b->mpr[3]!=(uint8_t)(bank+(i>=3u)) ||
+       (i>=5u && b->mpr[4]!=(uint8_t)(bank+2u)) ||
+       (i>=7u && b->mpr[5]!=(uint8_t)(bank+3u)) || b->mpr[6]!=0x6d)
+        return false;
+    if(i==0) {
+        /* Validate the actual destination before redirecting instruction fetch.
+         * The bytes through the BSR and its fallthrough must match. */
+        for(unsigned j=0;j<0x6bu;j++) {
+            uint8_t src,dst;
+            if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4000u+j),&src) ||
+               !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x6000u+j),&dst) || src!=dst)
+                return false;
+        }
+    }
+    TheronV1ColdCpu c=*cpu;
+    if(i&1u) { ++c.a; nz(&c); ++c.pc; *cycles=2; }
+    else {
+        unsigned page=i/2u+2u;
+        b->mpr[page]=c.a; c.pc+=2; *cycles=5;
+    }
+    *done=i==8u; *cpu=c; return true;
 }
 TheronV1SaveBootResult theron_v1_native_save_boot_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
@@ -313,7 +370,7 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
             slot==-1 ? 0xe1 : 0xdd,0x00};
         if(c.sp!=0xffu || !bytes(b,base+53u,tail,sizeof tail)) return false;
         if(off==53u) {
-            if(!R(0xfff5,c.a)) return false;
+            if(!save_boot_system_bank(b,&c.a)) return false;
             nz(&c); c.pc+=3; n=5;
         } else {
             b->mpr[3]=c.a; c.pc+=2; n=5;

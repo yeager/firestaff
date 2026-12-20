@@ -1,3 +1,10 @@
+## 2026-12-20 — extend post-save mapper setup
+
+The native post-save path now executes the mapper chain after the TII,
+checking copied source bytes and the authenticated $FFF5 bank value.
+Tests cover original JP and US entries with and without a System Card ROM.
+The next BSR and interactive save and reload remain unverified.
+
 ## 2026-12-20 — prioritize the active ground continuation
 
 The native bridge now retains the active ground return when the selected
