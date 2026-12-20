@@ -1991,6 +1991,7 @@ static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
             gameView->csbState.startup_entrance_opening_step);
 
     shouldHide = csbAtariEntrancePointerHidden ||
+        m11_csb_amiga_entrance_pointer_hidden(gameView) ||
         M11_GameView_Dm1SourcePointerHidden(gameView) ||
         M11_GameView_HasFormationCursor(gameView) || nexusOverlayReady ||
         (gameView && gameView->active &&

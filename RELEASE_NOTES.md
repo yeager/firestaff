@@ -3,6 +3,8 @@
 - Let an occupied DM2 Amiga floor click fall through to its decoded cell
   rectangle when the rendered object is not a chest; verify the original
   map-24 map-container case.
+- Correct CSB Amiga entrance pointer visibility and F31J direct ASCII baseline.
+
 - Correct the CSB Atari title palettes to the original RGB3 values.
 
 - Verify DM2 Amiga floor placement in all four source floor cells at the

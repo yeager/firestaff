@@ -5783,3 +5783,12 @@ The three title palettes now expand the ReDMCSB ST RGB3 words from
 DEFS.H and TITLE.C rather than using brighter approximations. The
 focused test checks all 48 entries. Interactive title raster and timing
 comparison remains separate.
+
+## CSB native pointer and F31J text baseline (2026-12-20)
+
+Amiga hides the pointer during entrance fades, door opening and credits,
+while retaining it during the entrance switch delay. A focused test covers
+the four Amiga variants. F31J direct ASCII output now uses the F0046
+source baseline; the scrolling bitmap retains its distinct F0696 offset.
+The raster test covers direct spaces and mixed Japanese text. Physical
+pointer timing and the original F31J font raster remain unverified.

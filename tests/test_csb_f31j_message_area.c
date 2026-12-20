@@ -12,6 +12,7 @@ static int glyph(void *ctx, int jp, uint8_t lead, uint8_t trail, uint8_t bits[32
     (void)ctx;
     if (reject) return 0;
     memset(bits, 0, 32);
+    if (!jp && lead == ' ') return 1;
     if (jp && lead == 0x82 && trail == 0xa0) bits[1] = 0x40;
     else bits[0] = 0x80;
     return 1;
@@ -32,7 +33,7 @@ int main(void)
     check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 10), "ASCII print");
     check(csb_f31j_message_print(&a, jp, sizeof(jp), 7, 11), "SJIS print");
     render(&a);
-    check(pixels[28*224] == 4 && pixels[17*224] == 0 && pixels[17*224+15] == 7 &&
+    check(pixels[17*224] == 4 && pixels[17*224+6] == 0 && pixels[17*224+15] == 7 &&
           a.column == 22, "deferred font identity and cursor");
     saved = a; reject = 1;
     check(!csb_f31j_message_render(&a, pixels, 224, glyph, NULL, 0) &&
@@ -40,13 +41,13 @@ int main(void)
           "missing font does not alter source state");
     reject = 0;
     check(csb_f31j_message_render(&a, pixels, 224, glyph, NULL, 81) &&
-          pixels[28*224] == 4 && !memcmp(&saved, &a, sizeof(a)),
+          pixels[17*224] == 4 && !memcmp(&saved, &a, sizeof(a)),
           "presentation preserves source pixels until F0044");
     render(&a);
-    check(pixels[28*224] == 4 && pixels[17*224+15] == 7,
+    check(pixels[17*224] == 4 && pixels[17*224+15] == 7,
           "font availability can change after printing");
     csb_f31j_message_expire(&a, 80); render(&a);
-    check(pixels[28*224] == 4 && a.column == 22, "latest fragment extends expiry");
+    check(pixels[17*224] == 4 && a.column == 22, "latest fragment extends expiry");
     csb_f31j_message_expire(&a, 81); render(&a);
     check(pixels[17*224+15] == 0 && a.column == 22 && a.row == 1,
           "expiry clears without moving cursor");
@@ -56,20 +57,31 @@ int main(void)
     check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 5, 80),
           "print without implicit F0044");
     render(&a);
-    check(pixels[28*224] == 4 && pixels[11*224] == 5,
+    check(pixels[17*224] == 4 && pixels[0] == 5,
           "F0047 preserves expired bitmap until game-loop clear");
     csb_f31j_message_expire(&a, 80); render(&a);
-    check(pixels[28*224] == 0 && pixels[11*224] == 5, "explicit F0044");
+    check(pixels[17*224] == 0 && pixels[0] == 5, "explicit F0044");
     csb_f31j_message_init(&a);
     check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 0) &&
           csb_f31j_message_print(&a, sa, sizeof(sa), 5, 1), "scroll ASCII");
     render(&a);
-    check(pixels[11*224] == 4 && pixels[27*224] == 5 && pixels[17*224] == 0 &&
+    check(pixels[0] == 4 && pixels[27*224] == 5 && pixels[17*224] == 0 &&
           a.column == 6, "F0696 ASCII baseline");
     check(csb_f31j_message_print(&a, sj, sizeof(sj), 9, 2), "scroll SJIS");
     render(&a);
     check(pixels[10*224] == 5 && pixels[17*224+9] == 9 && a.column == 16,
           "F0696 Japanese baseline");
+    csb_f31j_message_init(&a);
+    {
+        static const uint8_t spaces[] = {' ', 'A', ' ', 0};
+        check(csb_f31j_message_print(&a, spaces, sizeof(spaces), 6, 3),
+              "direct ASCII whitespace");
+        render(&a);
+        check((a.screen[17*224] & 0x80000000u) &&
+              ((a.screen[17*224] >> 16) & 255u) == ' ' &&
+              pixels[17*224] == 0 && pixels[17*224+6] == 6 && a.column == 18,
+              "direct ASCII uses source baseline and opaque space cells");
+    }
     csb_f31j_message_init(&a); csb_f31j_message_move(&a, 0, 0);
     check(csb_f31j_message_print(&a, mixed, sizeof(mixed), 3, 5), "mixed print");
     render(&a);
@@ -82,7 +94,7 @@ int main(void)
     memset(word, 'A', sizeof(word)); word[38] = 0;
     check(csb_f31j_message_print(&a, word, sizeof(word), 6, 0), "long word");
     render(&a);
-    check(pixels[11*224] == 6 && pixels[27*224] == 6 && a.column == 6,
+    check(pixels[0] == 6 && pixels[27*224] == 6 && a.column == 6,
           "F0646 wraps before width 224");
     csb_f31j_message_init(&a);
     memset(word, 'A', 37);
@@ -103,7 +115,7 @@ int main(void)
     check(a.expires[1] == UINT32_MAX && !a.expiry_valid[1], "inactive sentinel");
     csb_f31j_message_expire(&a, UINT32_MAX);
     check(csb_f31j_message_render(&a, pixels, 224, glyph, NULL, UINT32_MAX) &&
-          pixels[28*224] == 4, "sentinel remains visible");
+          pixels[17*224] == 4, "sentinel remains visible");
     if (failures) return 1;
     puts("F31J C015 model: PASS"); return 0;
 }
