@@ -12,6 +12,9 @@
 
 - Suppress the matching candidate status frames in CSB Atari and FM Towns.
 
+- Route DM2 Amiga action-hand clicks through the original hand-image
+  rectangles; the map-24 original-media test now selects its champion.
+
 - Restore FM Towns DM2 shop navigation when the retail wall panel has no
   ordinary base image; original-media clicks now cycle its live stock in
   both directions.

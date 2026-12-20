@@ -2371,3 +2371,17 @@ changes its live DB3 floor-actuator stock after the upper click and returns
 to the original item after the lower click. The test checks that the hand
 remains empty. All eight panels pass without modifying the retail archive.
 Natural campaign travel, merchant handoff, purchase, and sale remain open.
+
+## Amiga action-hand pointer (2026-12-19)
+
+SKProject `SKWINSPX/src/v4/skguidrw.cpp::DRAW_HAND_ACTION_ICONS`
+(lines 335-365) names decimal `RECTZONE_070..077`; these are RAW4 indices
+`0x46..0x4d`, not hexadecimal `0x70..0x77`. The source uses a champion's
+formation position relative to party direction. Firestaff's renderer already
+places the original 21x21 Amiga hand image via `QUERY_BLIT_RECT`; M11 now
+uses the same placement for pointer admission. The Amiga map-24 original-media
+test preserves its pickup assertions, then clicks RAW4 `0x4b` (screen rect
+`277,106,21,21`) and verifies the sole hero becomes the active action hero.
+It also retains the original DB8 pickup and floor-chain postconditions.
+This verifies one Amiga hand zone and pose. Amiga CHARSHEET, potion mouth
+clicks, and other hand zones remain unverified.

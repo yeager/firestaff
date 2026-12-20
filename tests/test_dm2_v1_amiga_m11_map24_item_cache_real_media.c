@@ -138,8 +138,25 @@ int main(void)
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
         snapshot.original_leader_hand_object != 0x601eu)
         goto fail;
+    (void)M11_GameView_HandlePointerButtonRelease(&view, 115, 125,
+        DM1_V1_MOUSE_MASK_LEFT_PC34);
+    {
+        DM2_V1_InterfaceRect hand_rect;
+        stage = 9;
+        /* Source RECTZONE_075 is decimal RAW4 0x4b. The only retail hero
+         * occupies position 0, hence relative position 1 at party dir 3. */
+        if (dm2_v1_runtime_get_active_champion_index() != -1 ||
+            !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x4bu,
+                21, 21, &hand_rect) || hand_rect.w != 21 || hand_rect.h != 21 ||
+            M11_GameView_HandlePointerButton(&view,
+                hand_rect.x + hand_rect.w / 2,
+                hand_rect.y + hand_rect.h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_active_champion_index() != 0)
+            goto fail;
+    }
     M11_GameView_Shutdown(&view);
-    puts("PASS: original Amiga map-24 pile renders and M11 picks up DB8 into cursor");
+    puts("PASS: original Amiga map-24 pile pickup and M11 action-hand click");
     return 0;
 fail:
     if (started) M11_GameView_Shutdown(&view);

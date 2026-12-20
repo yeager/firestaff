@@ -3270,10 +3270,12 @@ static int m11_dm2_is_mac_profile(const DM2_V1_BootProfile *profile)
     return profile && profile->platform == DM2_PLATFORM_MAC_EN;
 }
 
-/* SKWINSPX/src/v4/skguidrw.cpp::DRAW_HAND_ACTION_ICONS selects hand zones
- * 0x70..0x73 (left) and 0x74..0x77 (right), indexed by formation position
- * relative to party direction. Resolve those RAW4 zones for Mac and Amiga,
- * whose pointer input does not pass through the PC MOUSE_INPUT table. Return
+/* SKWINSPX/src/v4/skguidrw.cpp::DRAW_HAND_ACTION_ICONS selects RECTZONE_070..
+ * RECTZONE_073 (left) and RECTZONE_074..RECTZONE_077 (right). These named
+ * zone numbers are decimal: RAW4 indices 0x46..0x49 and 0x4a..0x4d.
+ * They are indexed by formation position relative to party direction.
+ * Amiga uses their QUERY_BLIT_RECT screen placement; Mac retains its
+ * separately authenticated RAW4 0x70..0x77 expanded input zones. Return
  * -1 for a miss, 0 for a hit rejected by the source action gate, and 1 when
  * ACTIVATE_ACTION_HAND accepted the click. */
 static int m11_dm2_activate_action_hand_at_pointer(
@@ -3289,15 +3291,22 @@ static int m11_dm2_activate_action_hand_at_pointer(
     if (party_dir < 0 || party_dir > 3) return -1;
 
     for (hand = 0; hand < 2; ++hand) {
-        uint16_t rect_base = hand == 1 ? 0x70u : 0x74u;
+        int amiga = m11_dm2_is_amiga_profile(profile);
+        uint16_t rect_base = amiga
+            ? (hand == 1 ? 0x46u : 0x4au)
+            : (hand == 1 ? 0x70u : 0x74u);
         for (position = 0; position < 4; ++position) {
             DM2_V1_BootExpandedRectReceipt rect;
+            DM2_V1_InterfaceRect blit;
             if (!dm2_v1_boot_query_expanded_rect_receipt(
                     profile, (uint16_t)(rect_base + position), &rect) ||
-                !rect.valid || rect.rect.w <= 0 || rect.rect.h <= 0 ||
-                x < rect.rect.x || y < rect.rect.y ||
-                x >= rect.rect.x + rect.rect.w ||
-                y >= rect.rect.y + rect.rect.h) {
+                !rect.valid || rect.rect.w <= 0 || rect.rect.h <= 0) continue;
+            blit = rect.rect;
+            if (amiga && !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                    (uint16_t)(rect_base + position), rect.rect.w,
+                    rect.rect.h, &blit)) continue;
+            if (x < blit.x || y < blit.y ||
+                x >= blit.x + blit.w || y >= blit.y + blit.h) {
                 continue;
             }
             return dm2_v1_runtime_activate_action_hand_at_position(
