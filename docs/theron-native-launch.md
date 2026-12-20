@@ -2058,3 +2058,15 @@ The selected ground continuation clocks the $C764/$C772 TII into the
 live inline descriptor and enters $5E3A/$5E60 with its caller frame.
 The command far targets validate their nested inline helper and bounded
 continuation through $DAC9 or $D08C. The following operations remain separate.
+
+## Selected ground glyph prefix
+
+The native bridge executes the JP $5E3A and US $5E60 wrapper and its
+inline mapper, then clocks the first glyph's 24-byte TII. The following
+four instructions reach JP $A421 or US $A2A4. The shared glyph loop remains
+a separate continuation. Original-media bridge tests check the source bytes,
+caller frame, register preservation and transfer timing.
+
+The command target has bounded source tests through its two RAM transfers
+and tile-builder JSR. Native live movement and a stage-completion save and
+reload remain unverified.

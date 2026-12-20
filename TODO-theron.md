@@ -4068,9 +4068,10 @@ Connect the selected ground $DDB3 and command $DAC3/$D07F callees to
 their native owners, including nested calls and returns. Static scanout
 coverage does not establish live movement or a game-driven save and reload.
 
-Continue $C764/$C772 through the inline descriptor and $5E3A/$5E60.
-An isolated original-game run shows movement through coordinate writes.
-Its BRAM creation record remains empty, and a stage-completion save is unverified.
+Continue the selected ground glyph loop after $A421/$A2A4. The native
+bridge now clocks the first glyph copy and executes its short prefix.
+Connect the command transfer and tile-builder handoff after $DAC9/$D08C.
 
-Connect the selected $5E3A/$5E60 renderer and command continuations
-after $DAC9/$D08C. Live native gameplay and a game-driven save remain open.
+An isolated original-game run shows movement through coordinate writes.
+The original saves automatically on stage completion. A populated record
+and native game-driven save and reload remain unverified.
