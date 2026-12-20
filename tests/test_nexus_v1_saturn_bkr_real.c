@@ -380,6 +380,33 @@ done:
     return ok;
 }
 
+static int verify_grid_scene(const Nexus_V1_SaturnBkrLoadGrid *grid,
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *menu, size_t menu_size,
+    const uint8_t *font, size_t font_size)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_RHIFIX_FILE");
+    uint8_t *rhifix = NULL;
+    size_t rhifix_size = 0;
+    Nexus_V1_Vdp2SceneFrame *a = malloc(sizeof(*a)), *b = malloc(sizeof(*b));
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    int ok = 0;
+    if (!a || !b || !path || !read_file(path, &rhifix, &rhifix_size)) goto done;
+    for (unsigned phase = 0; phase < 32; phase += 31) {
+        if (!nexus_v1_bkr_render_first_load_scene(a, entry, menu, menu_size, font, font_size,
+                rhifix, rhifix_size, phase, 0x801d, &receipt) ||
+            !nexus_v1_bkr_render_load_grid_scene(b, grid, entry, 1, menu, menu_size,
+                font, font_size, rhifix, rhifix_size, phase, 0x801d, &receipt) ||
+            memcmp(a, b, sizeof(*a))) goto done;
+    }
+    if (nexus_v1_bkr_render_load_grid_scene(b, grid, entry, 0, menu, menu_size,
+            font, font_size, rhifix, rhifix_size, 0, 0x801d, &receipt) ||
+        memcmp(a, b, sizeof(*a))) goto done;
+    ok = 1;
+done:
+    free(rhifix); free(a); free(b);
+    return ok;
+}
+
 static int verify_load_grid(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
     const uint8_t *reference)
@@ -426,7 +453,8 @@ static int verify_load_grid(const Nexus_V1_SaturnBkrEntry *entry,
         grid.columns != 1 || grid.rows != 1 || grid.selected_index != 0 ||
         grid.origin_x != 26 || grid.origin_y != 56 ||
         !nexus_v1_saturn_bkr_compose_load_grid_nbg0(&grid, entry, 1, menu, menu_size,
-            font, font_size, plane, sizeof(plane)) || memcmp(plane, reference, sizeof(plane))) goto done;
+            font, font_size, plane, sizeof(plane)) || memcmp(plane, reference, sizeof(plane)) ||
+        !verify_grid_scene(&grid, entry, menu, menu_size, font, font_size)) goto done;
     invalid = grid; invalid.selected_index = 1;
     memset(plane, 0x7f, sizeof(plane));
     if (nexus_v1_saturn_bkr_compose_load_grid_nbg0(&invalid, entry, 1, menu, menu_size,

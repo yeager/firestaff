@@ -269,8 +269,9 @@ int nexus_v1_bkr_load_control_palette_step(Nexus_V1_LoadControlPalettePulse *pul
     return 1;
 }
 
-int nexus_v1_bkr_render_first_load_scene(
-    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *entry,
+static int render_load_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrLoadGrid *grid,
+    const Nexus_V1_SaturnBkrEntry *entry, size_t entry_count,
     const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
@@ -305,8 +306,11 @@ int nexus_v1_bkr_render_first_load_scene(
     {
         uint8_t *plane = malloc(NEXUS_FB_W * NEXUS_FB_H);
         if (!plane) goto done;
-        if (!nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(entry, menu, menu_size,
-                rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H)) {
+        int composed = grid ? nexus_v1_saturn_bkr_compose_load_grid_nbg0(grid, entry,
+            entry_count, menu, menu_size, rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H) :
+            nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(entry, menu, menu_size,
+            rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H);
+        if (!composed) {
             free(plane);
             goto done;
         }
@@ -331,4 +335,29 @@ int nexus_v1_bkr_render_first_load_scene(
 done:
     free(b);
     return ok;
+}
+
+int nexus_v1_bkr_render_first_load_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    return render_load_scene(output, NULL, entry, 1, menu, menu_size, rlowfix, rlowfix_size,
+        rhifix, rhifix_size, animation_index, control_color, receipt);
+}
+
+int nexus_v1_bkr_render_load_grid_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrLoadGrid *grid,
+    const Nexus_V1_SaturnBkrEntry *entries, size_t entry_count,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    if (!grid) {
+        if (receipt) memset(receipt, 0, sizeof(*receipt));
+        return 0;
+    }
+    return render_load_scene(output, grid, entries, entry_count, menu, menu_size,
+        rlowfix, rlowfix_size, rhifix, rhifix_size, animation_index, control_color, receipt);
 }

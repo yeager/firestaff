@@ -26,6 +26,16 @@ int nexus_v1_bkr_render_first_load_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+/* Render bound Load cards using the observed display profile and controls.
+ * The caller establishes the active layout, visible card order and palette
+ * phases. Multi-card presentation still needs a paired retail capture. */
+int nexus_v1_bkr_render_load_grid_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrLoadGrid *grid,
+    const Nexus_V1_SaturnBkrEntry *entries, size_t entry_count,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
 /* FUN_06038e30 updates CRAM entry 0x0c independently of the RHIFIX
  * animation. The direction is the retail scalar state after the last call.
  * Step once per active invocation. Invalid state is rejected unchanged. */

@@ -261,6 +261,12 @@ control's pixel geometry for composition. It checks the control dimensions
 and rejects a selection outside the current viewport. The caller supplies
 the corresponding visible cards in row-major order.
 
+`nexus_v1_bkr_render_load_grid_scene` carries the bound grid through the
+source-only display compositor using the observed Load control sprites and
+palette phases. With the captured one-card grid it produces the same frame
+as the first-slot renderer at the tested palette phases. The fixed control
+sprites and display profile remain scoped to the observed Load layout.
+
 Set `FIRESTAFF_NEXUS_LOAD_CONTROL_WRAM` to the Ymir `wram-hi.bin` dump to
 compare the decoded one-card grid with the existing first-slot composition.
 The external `nexus_load_navigation_20261220` evidence includes replay logs,
