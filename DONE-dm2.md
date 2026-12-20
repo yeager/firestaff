@@ -2360,5 +2360,14 @@ uses the authenticated Towns viewport event 80. Upper and lower M11 clicks
 move the live floor-actuator stock `129 -> 157 -> 129` after source ticks.
 The retail archive is read-only. The test also checks an empty cursor after
 the click sequence. Focused wall-ornament and shop tests, plus DOS, Mac and
-Amiga original-media regressions, pass. This proves one Towns navigation
-panel, not purchase, sale, merchant handoff, or the other seven panels.
+Amiga original-media regressions, pass. This first check proves navigation
+for the map-24 Towns panel.
+
+The same original-media test now verifies the other seven retail panels on
+maps 18, 19, 28, 31, 32, and 34. It uses each DB3 wall handle's facing and
+an adjacent floor tile to establish an in-memory pose, then requires an
+accepted Towns frame and both rendered event-80 click directions. Each panel
+changes its live DB3 floor-actuator stock after the upper click and returns
+to the original item after the lower click. The test checks that the hand
+remains empty. All eight panels pass without modifying the retail archive.
+Natural campaign travel, merchant handoff, purchase, and sale remain open.
