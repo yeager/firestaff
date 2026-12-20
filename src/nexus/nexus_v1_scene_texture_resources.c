@@ -3,6 +3,7 @@
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_pool_layout.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -76,6 +77,35 @@ Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_wor
     if (!resources) return NULL;
     if (!nexus_v1_scene_pool_initialize_from_work_ram(ram, ram_size, verified,
             resources->state->bus, sizeof(resources->state->bus), &resources->state->head)) {
+        nexus_v1_scene_texture_resources_destroy(resources);
+        return NULL;
+    }
+    return resources;
+}
+
+Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_source(
+    const uint8_t *vram, size_t size, const uint8_t *ram, size_t ram_size,
+    int scene_verified, const uint8_t *dm, size_t dm_size, int dm_verified)
+{
+    const uint32_t base = UINT32_C(0x25c00000);
+    Nexus_V1_ScenePoolLayout layout;
+    Nexus_V1_SceneTextureResources *resources;
+    uint32_t offset;
+    if (!dm || !dm_verified || dm_size < 0x3a1a0u ||
+        !nexus_v1_scene_pool_layout_from_work_ram(ram, ram_size, scene_verified, &layout) ||
+        layout.pointers[1] < base || layout.pointers[2] < layout.pointers[1])
+        return NULL;
+    /* The initializer stores the second pool pointer at 06095230.
+     * The Gouraud table occupies 256 bytes within that reserved span. */
+    offset = layout.pointers[1] - base;
+    if ((offset & 7u) || offset / 8u > UINT16_MAX ||
+        layout.pointers[2] - layout.pointers[1] < 256u ||
+        offset > VRAM_BYTES - 256u) return NULL;
+    resources = nexus_v1_scene_texture_resources_create_from_work_ram(
+        vram, size, ram, ram_size, scene_verified);
+    if (!resources) return NULL;
+    if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180u, 32, dm_verified,
+            (uint16_t)(offset / 8u), resources->state->bus, VRAM_BYTES)) {
         nexus_v1_scene_texture_resources_destroy(resources);
         return NULL;
     }

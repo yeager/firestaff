@@ -2,10 +2,54 @@
 #include "nexus_v1_engine.h"
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_viewport.h"
+#include "nexus_v1_scene_texture_resources.h"
+#include "nexus_v1_scene_resources.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+typedef struct {
+    Nexus_V1_GameplayCaptureSource *source;
+    uint8_t vram[0x80000];
+} ShadeRebuildFixture;
+
+static int provide_without_shade(Nexus_V1_Engine *engine, void *context,
+    Nexus_V1_GameplayCaptureProfile *profile, Nexus_V1_GameplaySessionSeed *seed,
+    const uint8_t **ram, size_t *size)
+{
+    ShadeRebuildFixture *fixture = context;
+    const size_t offset = 0x1814u * 8u;
+    if (!nexus_v1_gameplay_capture_source_provide(engine, fixture->source,
+            profile, seed, ram, size)) return 0;
+    memcpy(fixture->vram, seed->vram, sizeof(fixture->vram));
+    if (!fixture->vram[offset]) return 0;
+    memset(fixture->vram + offset, 0, 256);
+    seed->vram = fixture->vram;
+    return 1;
+}
+
+static int check_rebuilt_shade(Nexus_V1_Engine *engine, const ShadeRebuildFixture *fixture)
+{
+    const Nexus_V1_SceneVdp1Bank *bank;
+    size_t dm_size = 0, offset = 0x1814u * 8u;
+    const uint8_t *dm;
+    size_t i, corner;
+    if (!engine || !engine->viewport || !engine->viewport->source_scene) return 0;
+    bank = engine->viewport->source_scene->scene->bank;
+    dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+    if (!bank || !bank->vram_bus || bank->vram_size != 0x80000u ||
+        !dm || dm_size < 0x3a1a0u) return 0;
+    for (i = 0; i < 32; ++i) {
+        unsigned level = dm[0x3a180u + i];
+        unsigned colour = 0x8000u | level | (level << 5) | (level << 10);
+        for (corner = 0; corner < 4; ++corner, offset += 2)
+            if (bank->vram_bus[offset] != (uint8_t)(colour >> 8) ||
+                bank->vram_bus[offset + 1] != (uint8_t)colour ||
+                fixture->vram[offset] || fixture->vram[offset + 1]) return 0;
+    }
+    return 1;
+}
 
 static int check_raster(const char *directory, const uint8_t *ram, size_t size,
                         const Nexus_V1_GameplayCaptureProfile *profile)
@@ -70,6 +114,7 @@ int main(void)
     Nexus_V1_GameplayCaptureProfile profile;
     Nexus_V1_GameplaySessionSeed seed;
     Nexus_V1_Engine *engine;
+    ShadeRebuildFixture *fixture = NULL;
     const uint8_t *ram = NULL;
     size_t size = 0;
     int ok = 0;
@@ -100,12 +145,16 @@ int main(void)
         if (retail && *retail) {
             Nexus_V1_DungeonStartReceipt receipt;
             Nexus_V1_Engine *live;
+            fixture = calloc(1, sizeof(*fixture));
+            if (!fixture) goto done;
+            fixture->source = source;
             if (nexus_v1_launcher_init(retail) != 0) goto done;
             live = nexus_v1_launcher_get_engine();
             ok = live && nexus_v1_launcher_set_gameplay_provider(
-                    nexus_v1_gameplay_capture_source_provide, source) &&
+                    provide_without_shade, fixture) &&
                 nexus_v1_launcher_start_retail_new_game(&receipt) &&
                 nexus_viewport_source_scene_ready(live->viewport) &&
+                check_rebuilt_shade(live, fixture) &&
                 check_raster_update(live, ram, size);
             nexus_v1_launcher_shutdown();
             if (!ok) goto done;
@@ -114,6 +163,7 @@ int main(void)
     puts("PASS: verified cold-boot gameplay source with empty party panels");
     ok = 1;
 done:
+    free(fixture);
     free(engine);
     nexus_v1_gameplay_capture_source_close(source);
     return ok ? 0 : 1;

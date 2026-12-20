@@ -263,3 +263,10 @@ from the current RAM shadows. Unsupported register modes reject the refresh
 before changing the installed scene. The cold-game regression exercises a
 private FBCR shadow change, renders the updated scene, and checks that an
 unsupported mode preserves the previous frame.
+
+For reallocated gameplay banks, the Gouraud table is reconstructed from the
+verified DM.BIN levels at offset `0x3a180`. Its destination is the second
+reserved pool pointer at `06095230`, validated against the initialized pool
+layout. Other reserved VRAM still comes from the supplied image. The cold
+capture test clears the table in a private copy and checks all 128 restored
+words in the installed bank.

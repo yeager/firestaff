@@ -157,8 +157,8 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     if (!dm || dm_size < 0x3a1a0u || dm_size > INT_MAX ||
         !nexus_v1_dgn_bytes_match_canonical_md5(dm, (int)dm_size, nexus_v1_known_file_md5("DM.BIN")) ||
         !gameplay_projection_verified(dm, dm_size, &state) ||
-        !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1, state.shading.table_base,
-            seed->vram, seed->vram_size)) return 0;
+        (!reallocate && !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
+            state.shading.table_base, seed->vram, seed->vram_size))) return 0;
     /* The source viewport and register shadows own the origin and system
      * clip. Preserve the independently supplied palette and user clip state. */
     if (!nexus_v1_gameplay_raster_from_work_ram(dm, dm_size, ram, size, 1,
@@ -689,8 +689,9 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     session->palette_index_base = scene_word(seed->level_header + 4);
     session->workspace = nexus_v1_gameplay_workspace_create(seed->capacity);
     session->textures = reallocate
-        ? nexus_v1_scene_texture_resources_create_from_work_ram(seed->vram,
-            seed->vram_size, verified_ram, ram_size, seed->scene_state_verified)
+        ? nexus_v1_scene_texture_resources_create_from_source(seed->vram,
+            seed->vram_size, verified_ram, ram_size, seed->scene_state_verified,
+            source->dm, source->dm_size, 1)
         : nexus_v1_scene_texture_resources_create(seed->vram,
             seed->vram_size, seed->allocator_head, seed->palette_base);
     if (!session->workspace || !session->textures) goto fail;

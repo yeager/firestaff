@@ -96,7 +96,8 @@ int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);
 /* Rebuild the texture bank in a reset pool derived from verified work RAM.
  * Allocation addresses can differ from the capture. The supplied VRAM
- * provides reserved display and shading data. Failure preserves the session. */
+ * provides other reserved data. The Gouraud table is rebuilt from DM.BIN.
+ * Failure preserves the session. */
 int nexus_v1_gameplay_session_install_reallocated_capture(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplayCaptureProfile *profile,
     const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);
