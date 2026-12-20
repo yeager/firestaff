@@ -2220,6 +2220,16 @@ click, and the M11 viewport exposes no accepted target on that square.
 The same real-media regression passes; other poses and later ticks remain
 open.
 
+Original DOS map 39 `(21,8)` DB10 `0x2855` and map 42 `(12,3)` DB6
+`0x1884` remain on floor tiles, but from facing east both resolve to 5×5
+position 16. SKProject `DRAW_STATIC_OBJECT` visits only the first 15
+center-cell display slots, excluding that position. The M11 real-media
+regression confirms both records remain in their chains and produce no
+item material trace from the east-facing poses, while the creature query
+blocks a floor click. Rotating the same test poses north draws both original
+items, confirming the image material is available. Other facings and
+original executable pixels remain open.
+
 Macintosh regression correction: SKProject's five-position query advances
 `table1d62b0` after a scan even for source directions 2/3, although the
 declared table has only eight rows. Firestaff now distinguishes this step-row
@@ -2759,3 +2769,11 @@ test checks the dead and living branches. Full HUD pixel parity remains open.
 The Towns HUD skips health, stamina and mana strips for dead champions,
 matching SKProject SkWinCore.cpp:14684-14692. A focused raster test covers
 living and dead slots. Full original-frame parity remains open.
+
+## DOS map-43 center-cell floor item (2026-12-21)
+
+The original-media map-43 `(7,8)` fixture retains DB10 `0xe80d` ahead of
+DB4 `0x1030`. Across all four party facings, its item material trace follows
+the source 15-slot center-cell orientation gate: absent north/east, present
+south/west. The creature blocks center-cell pickup in every facing. This
+verifies record retention and draw eligibility, not original-frame pixels.
