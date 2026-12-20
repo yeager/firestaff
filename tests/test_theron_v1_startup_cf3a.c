@@ -1,4 +1,8 @@
 #include "theron_v1_startup_cf3a.h"
+#include "theron_v1_selected_pixel.h"
+#include "theron_v1_selected_bitmap_tail.h"
+#include "theron_v1_selected_rect_address.h"
+#include "theron_v1_selected_bitmap_mask.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -6,6 +10,8 @@
 #define C(x) do { if(!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); goto done; } } while(0)
 static void w(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
 { ram[0x100u|(uint8_t)(sp+off)]=(uint8_t)v; ram[0x100u|(uint8_t)(sp+off+1u)]=(uint8_t)(v>>8); }
+static bool test_device_write(void *ctx,uint32_t physical,uint8_t value)
+{ (void)ctx; (void)physical; (void)value; return true; }
 static bool run(const char *path,const char *md5,bool jp)
 {
  bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *raw=NULL,*ram=NULL,*cd=NULL;
@@ -311,6 +317,63 @@ static bool run(const char *path,const char *md5,bool jp)
    C(steps<200 && cpu.pc==0xb9dc && cpu.sp==0xe7 && transfers==(variant?3u:2u));
 
 
+
+  }
+ }
+ if(!jp) {
+  TheronV1SelectedPixelSource pixel;
+  C(theron_v1_selected_pixel_read(raw,(size_t)len,md5,&pixel));
+  bus.storage.write_other=test_device_write;
+  const uint8_t outer[]={0x27,0x46,0x6a,0x39,0xda,0x7d,0x45,0x6f,0xce,
+   0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  for(unsigned variant=0;variant<2;variant++) {
+   bus.mpr[2]=0x68; bus.mpr[5]=0x70; bus.mpr[6]=0x69;
+   memcpy(ram+0x1ea,outer,sizeof outer);
+   ram[1]=variant?0x54:0x46; ram[2]=0x4e; ram[3]=0xad; ram[4]=0xb9;
+   ram[0xb1]=2; ram[0xba]=1; ram[0xad]=1; ram[0xb9]=1; ram[0xb8]=1;
+   cpu=(TheronV1ColdCpu){.pc=0xb9dc,.sp=0xe7,.p=0};
+   C(theron_v1_startup_4e44_pixel_call(&bus,&cpu,&n) && n==8 &&
+     cpu.pc==0xba24 && cpu.sp==0xe5);
+   steps=0; unsigned copies=0;
+   TheronV1SelectedBitmapSource bitmap;
+   C(theron_v1_selected_bitmap_read(raw,(size_t)len,md5,&bitmap));
+   while(cpu.pc!=0xb9de && steps++<2000) {
+    if(cpu.pc==0xba3f || cpu.pc==0xba48) {
+     TheronV1NativeLoadedTia ti={0};
+     C(theron_v1_selected_pixel_transfer_begin(&ti,&pixel,&bus,&cpu,3) && ti.active);
+     cpu.pc+=7; ++copies;
+    } else if(cpu.pc==0xba76 || cpu.pc==0xba7f) {
+     TheronV1NativeLoadedTia ti={0};
+     C(theron_v1_selected_bitmap_transfer_begin(&bitmap,&ti,&bus,&cpu,3) && ti.active);
+     cpu.pc+=7; ++copies;
+    } else if(cpu.pc>=0xba50 && cpu.pc<=0xba87)
+     C(theron_v1_selected_bitmap_mask_step(&bitmap,&bus,&cpu,&n) && n>0);
+    else C(theron_v1_selected_pixel_step(&pixel,&bus,&cpu,&n) && n>0);
+   }
+   C(steps<2000 && cpu.pc==0xb9de && cpu.sp==0xe7 && copies>0);
+   TheronV1SelectedRectAddressSource rect;
+   C(theron_v1_selected_rect_address_read(raw,(size_t)len,md5,&rect));
+   steps=0; unsigned arithmetic=0,zeros=0;
+   while(cpu.pc!=0x59a5 && steps++<2000) {
+    C(theron_v1_selected_bitmap_tail_owns(&bitmap,&bus,&cpu));
+    if(cpu.pc==0xba08) {
+     TheronV1NativeLoadedTia ti={0};
+     C(theron_v1_selected_bitmap_zero_begin(&bitmap,&ti,&bus,&cpu,3) &&
+       ti.active && ti.mode==2 && ti.len==21);
+     for(unsigned j=0;j<21;j++) {
+      uint8_t v;
+      C(theron_v1_scene_cold_bus_read(&bus,ti.src+j,&v) &&
+        theron_v1_scene_cold_bus_write(&bus,ti.dst+j,v));
+     }
+     cpu.pc+=7; ++zeros;
+    } else {
+     if(cpu.pc==0xb92c || cpu.pc==0xb93a) ++arithmetic;
+     unsigned at=8u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_selected_bitmap_tail_step(&rect,&bitmap,&bus,&cpu,&n)); cd[at]^=1;
+     C(theron_v1_selected_bitmap_tail_step(&rect,&bitmap,&bus,&cpu,&n) && n>0);
+    }
+   }
+   C(steps<2000 && cpu.pc==0x59a5 && cpu.sp==0xe7 && (arithmetic || zeros));
 
   }
  }

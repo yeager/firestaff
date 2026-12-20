@@ -1,3 +1,7 @@
+## 2026-12-20 — extend regional bitmap and pose paths
+
+The JP bitmap dispatch reaches $B8C3 and US pixel and mask execution reaches $59A5. The timed pose and ground paths preserve the source far-call frames. Original-media tests and strict replay cover the handoffs. Movement remains unverified.
+
 ## 2026-12-20 — extend JP selected bitmap dispatch
 
 The native JP path now executes the source bank mapper through $B920. Original-media tests cover both descriptors. Strict replay remains partial at JP $B920 and US $B9DC.

@@ -1,4 +1,5 @@
 #include "theron_v1_selected_bitmap_mask.h"
+#include "theron_v1_startup_cf3a.h"
 #include <string.h>
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -16,15 +17,18 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
 {
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
-    unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
+    bool low=s && !s->jp && theron_v1_startup_4e44_pixel_frame(b);
+    unsigned shift=low?8u:glyph?(unsigned)((int)glyph_sp-0xdf):
         (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
-    uint16_t caller=glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
+    uint8_t lo=0,hi=0;
+    if (low && (!rd(b,0x2001,&lo) || !rd(b,0x2002,&hi))) return false;
+    uint16_t caller=low?(uint16_t)(lo|((unsigned)hi<<8)):glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
     static const uint8_t tables[]={0xff,0x7f,0x3f,0x1f,0x0f,0x07,0x03,0x01,
         0x80,0xc0,0xe0,0xf0,0xf8,0xfc,0xfe,0xff};
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !c ||
         (c->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
         b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
-        (!glyph && (b->mpr[6]!=0x6b || !theron_v1_selected_bitmap_frame(b,s->jp))) ||
+        (!glyph && !low && (b->mpr[6]!=0x6b || !theron_v1_selected_bitmap_frame(b,s->jp))) ||
         c->sp!=0xddu+shift ||
         !eq(b,(uint16_t)(0x21deu+shift),s->jp?0x5a:0xdd) || !eq(b,(uint16_t)(0x21dfu+shift),0xb9) ||
         !eq(b,0x2001,(uint8_t)caller) || !eq(b,0x2002,(uint8_t)(caller>>8))) return false;

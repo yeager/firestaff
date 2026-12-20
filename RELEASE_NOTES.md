@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional bitmap, pose and ground handoffs.
+
 - Extend native Theron JP selected bitmap dispatch through the bank mapper.
 
 - Extend native Theron timed pose mapping and status dispatch.

@@ -3,6 +3,8 @@
 #include "../src/theron/theron_v1_native_boot_bridge.c"
 #include <assert.h>
 
+static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
 static void check_region(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -11,7 +13,7 @@ static void check_region(const char *path,const char *md5,bool jp)
     uint8_t backup[2048]={0};
     assert(raw && cd && ram && fread(raw,1,(size_t)len,f)==(size_t)len); fclose(f);
     size_t base=jp?0x81800u:0x82000u;
-    for(unsigned i=0;i<6u*8192u;i++) {
+    for(unsigned i=0;i<32u*8192u;i++) {
         size_t off=base+i, physical=off/2048u*2352u+16u+off%2048u;
         assert(physical<(size_t)len); cd[i]=raw[physical];
     }
@@ -138,6 +140,38 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(count<30 && host.cpu.sp==0xe7 && host.bus.mpr[5]==0x70 &&
                 host.bus.mpr[6]==0x69 && ram[0x1e8]==(second?0x4f:0x41) &&
                 ram[0x1e9]==0x4e);
+            Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+            TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+            TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+            uint8_t control=0;
+            theron_v1_vdc_device_init(vdc);
+            assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+            assert(theron_v1_adpcm_schedule_init(&audio,44100));
+            assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+            assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+            TheronV1NativeLoadedTia tia={0};
+            uint8_t source[21]; memcpy(source,ram+0xa7,21);
+            cd[8u*8192u+0x1920u]^=1;
+            assert(!theron_v1_startup_b920_begin(&tia,&host.bus,&host.cpu,3));
+            cd[8u*8192u+0x1920u]^=1;
+            assert(theron_v1_startup_b920_begin(&tia,&host.bus,&host.cpu,3));
+            TheronV1NativeTiaResult tr;
+            do { tr=theron_v1_native_loaded_tia_step(&tia,&host.bus,&host.cpu,&clock,1000); }
+            while(tr==THERON_NATIVE_TIA_STEP);
+            assert(tr==THERON_NATIVE_TIA_DONE && host.cpu.pc==0xb927 &&
+                line.master.elapsed_master==(17u+6u*21u)*3u &&
+                !memcmp(source,ram+0xf2c,21));
+            assert(theron_v1_startup_b920_call(&host.bus,&host.cpu,&cycles) && cycles==7);
+            count=0;
+            while(host.cpu.pc!=0xb92a && count++<40u)
+                assert(theron_v1_startup_b920_inline_step(&host.bus,&host.cpu,&cycles) && cycles);
+            assert(count<40 && host.cpu.sp==0xe7);
+            count=0;
+            while(host.cpu.pc!=0xb8c3 && count++<30u)
+                assert(theron_v1_startup_b92a_step(&host.bus,&host.cpu,&cycles) && cycles);
+            assert(count<30 && host.cpu.sp==0xe5 &&
+                ram[0x1e6]==0x45 && ram[0x1e7]==0xb9);
+            free(vdc);
         }
     }
     free(raw); free(cd); free(ram);

@@ -1,5 +1,6 @@
 #include "theron_v1_selected_source_match.h"
 #include "theron_v1_selected_pixel.h"
+#include "theron_v1_startup_cf3a.h"
 #include "theron_v1_scene_media_internal.h"
 #include <string.h>
 #define TAG UINT32_C(0x50584c31)
@@ -56,12 +57,13 @@ bool theron_v1_selected_pixel_step(const TheronV1SelectedPixelSource *s,
 {
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
+    bool low=s && !s->jp && theron_v1_startup_4e44_pixel_frame(b);
     if (!s || s->tag!=TAG || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u ||
         b->mpr[2]!=0x68u || b->mpr[5]!=0x70u ||
-        (!glyph && (b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp))))
+        (!glyph && !low && (b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp))))
         return false;
-    unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
+    unsigned shift=low?8u:glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
     unsigned delta=s->jp?0u:0x83u;
     uint16_t q=(uint16_t)(cpu->pc-delta);
@@ -161,13 +163,14 @@ bool theron_v1_selected_pixel_transfer_begin(TheronV1NativeLoadedTia *t,
 {
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
-    unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
+    bool low=s && !s->jp && theron_v1_startup_4e44_pixel_frame(b);
+    unsigned shift=low?8u:glyph?(unsigned)((int)glyph_sp-0xdf):
         (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
     if (!t || t->active || !s || s->tag!=TAG || !b || !b->bound || !cpu ||
         (ratio!=3u && ratio!=12u) || (cpu->p&0x28u) ||
         b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
         b->mpr[5]!=0x70u ||
-        (!glyph && (b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp))) ||
+        (!glyph && !low && (b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp))) ||
         cpu->sp!=0xddu+shift ||
         !stack_pair(b,cpu->sp,1,(uint16_t)(s->jp?0xb95au:0xb9ddu))) return false;
     unsigned delta=s->jp?0u:0x83u;

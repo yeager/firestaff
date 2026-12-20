@@ -1,5 +1,7 @@
 # Theron current priorities
 
+- Continue JP $B8C3 and US $59A5 and complete the source-qualified far gateway, then verify native movement and game-driven save and reload.
+
 - Continue JP $B920 and US $B9DC, then verify native movement and game-driven save and reload.
 
 - Continue the timed pose path after $C2C4 and verify native movement and game-driven save and reload.

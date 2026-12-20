@@ -15,11 +15,22 @@ bool theron_v1_startup_5d50_direct_frame(TheronV1SceneColdMappedBus *,uint8_t sp
 /* JP selected bitmap dispatch through the MPR5 mapper. */
 bool theron_v1_startup_4e3b_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_startup_b920_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_b920_begin(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_b920_call(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_b920_inline_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_b920_inline_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_b92a_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_b92a_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 /* JP $4E2C direct-bank callee through its mapper return. */
 bool theron_v1_startup_4e2c_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 /* US $4E31 direct-bank callee, through its mapper return and branch. */
 /* US selected bitmap call prefix, through the MPR5 mapper. */
+bool theron_v1_startup_4e44_pixel_frame(TheronV1SceneColdMappedBus *);
+bool theron_v1_startup_4e44_pixel_call(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_startup_4e44_row_owns(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *);
 bool theron_v1_startup_4e44_row_step(TheronV1SceneColdMappedBus *,
