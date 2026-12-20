@@ -12,6 +12,9 @@ SLOT = 0x060746c0
 TRACE_SHA = "965368476372bd78fb22e434aad4b36389d63b9053a43a4a5e4de91d90eb366a"
 BUNDLE_SHA = "c45e62a0517f882c9853672447c85a4f1a26b4ab4bdc23e4c83f7a43f2098e48"
 RAM_SHA = "a9b1ccf5524734e9fc6e095b598538853e67e0e631748f682a5dec6eec9c9fd6"
+READ_SHA = "0421cc939597219d2c37395753308413028b0314a82aa438a86728ff405f413b"
+READ_BUNDLE_SHA = "9ba612b1799083fc8877a3a83591ae1522a11a6485c8c28fcd5153c8b5944a1c"
+REGISTERS_SHA = "af8880f6aecfd8b83918ddefeede2bc5bd8c74af1e46dc308a1641727ca01a46"
 DM_SHA = "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124"
 LEVEL_SHA = "b359a89ffa344439b6d0d15de223f3211caa7725b13dfdb4461b579c48f06723"
 
@@ -33,9 +36,29 @@ def main():
     trace = checked(args.capture / "sh2-memory-write-trace.csv", TRACE_SHA)
     checked(args.capture / "sh2-memory-write-trace-bundle.txt", BUNDLE_SHA)
     ram = checked(args.capture / "wram-hi.bin", RAM_SHA)
+    reads = checked(args.capture / "sh2-memory-read-trace.csv", READ_SHA)
+    checked(args.capture / "sh2-memory-read-trace-bundle.txt", READ_BUNDLE_SHA)
+    registers = checked(args.capture / "sh2-memory-read-register-snapshots.csv", REGISTERS_SHA)
     dm = checked(args.dm, DM_SHA)
     level = checked(args.level, LEVEL_SHA)
     rows = list(csv.DictReader(trace.decode().splitlines()))
+    read_rows = list(csv.DictReader(reads.decode().splitlines()))
+    register_rows = list(csv.DictReader(registers.decode().splitlines()))
+    if len(read_rows) != len(register_rows):
+        raise ValueError("Read and register row counts differ")
+    sources = []
+    for read, reg in zip(read_rows, register_rows):
+        if (read["sh2"] != "master" or read["origin"] != "cpu" or
+                int(read["instruction_pc"], 0) != 0x06018968 or
+                int(read["vdp1_frame"]) != 409 or int(reg["registers_available"]) != 1):
+            raise ValueError("Unexpected source read")
+        if int(reg["r14"], 0) == SLOT:
+            address = int(read["address"], 0)
+            if address != int(reg["r2"], 0) or address != int(reg["r5"], 0):
+                raise ValueError("Position source register mismatch")
+            sources.append(address)
+    if len(sources) != 1 or not BASE <= sources[0] <= BASE + len(ram) - 20:
+        raise ValueError("Missing or invalid slot source")
     writes = {}
     for row in rows:
         pc = int(row["instruction_pc"], 0)
@@ -57,7 +80,7 @@ def main():
     level_buffer = ctypes.create_string_buffer(level)
     memory = ctypes.create_string_buffer(ram, len(ram))
     offset = SLOT - BASE
-    scratch = 0xff200
+    scratch = sources[0] - BASE
 
     def compare(pcs):
         for pc in pcs:
@@ -81,7 +104,7 @@ def main():
             raise ValueError("Unexpected position store")
         position.extend(value.to_bytes(4, "big"))
     ctypes.memmove(ctypes.addressof(memory) + scratch, bytes(position), 20)
-    if not copy(source, len(dm), memory, len(ram), 1, SLOT, BASE + scratch):
+    if not copy(source, len(dm), memory, len(ram), 1, SLOT, sources[0]):
         raise ValueError("Native position copy failed")
     compare(range(0x0601896a, 0x0601897c, 4))
     result = ctypes.c_int32()

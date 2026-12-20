@@ -3812,7 +3812,10 @@ including the terrain-height call and the stores after it. Run
 --native-library LIBRARY` with the retained capture and a native library
 containing the title initialization and grid functions. The verifier uses the
 observed position words as the caller input and compares the native stores
-and terrain result with the trace. This witnesses the Continue call path.
+and terrain result with the trace. A paired Ymir read trace and register
+snapshots identify the live source address for the slot. The verifier restores
+the observed words at that address for the native comparison. This witnesses
+the Continue call path.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first
