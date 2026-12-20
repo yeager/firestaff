@@ -1,6 +1,6 @@
 /* Original DOS SKSAVE1 DB4 and an in-memory strengthened caster.
  * The retail Fireball rejection baseline remains a separate test. The
- * original DB4 0x1091 absorbs missiles, so use nonabsorbing DB4 0x1012. */
+ * original DB4 0x1091 absorbs missiles, so use woundable DB4 0x1106. */
 #include "dm2_v1_boot.h"
 #include "dm2_v1_caii_alloc_pc34_compat.h"
 #include "dm2_v1_creature.h"
@@ -31,11 +31,12 @@ int main(void)
     DM2_V1_RuntimeMissileImpactReceipt impact = {0};
     DM2_V1_RuntimeCreatureRecordReceipt before = {0};
     DM2_V1_RuntimeCreatureRecordReceipt after = {0};
+    DM2_V1_RuntimeCreatureDamageReceipt wound = {0};
     DM2_V1_G1DirectMissileReceipt missile = {0};
     DM2_V1_G1FlyingItemSelectorReceipt selector = {0};
     DM2_V1_G1MissileTimerReceipt timer = {0};
     uint8_t runes[4] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
-    int original_map, stage = 0, ok = 0;
+    int stage = 0, ok = 0;
     uint16_t ai_flags = 0;
 #define REQUIRE(cond) do { if (!(cond)) goto done; } while (0)
     if (!archive || !save || !readable(archive)) return 77;
@@ -46,33 +47,35 @@ int main(void)
         launch.profile->game_load_runtime_session_candidate;
     REQUIRE(candidate && candidate->party.heros_in_party >= 4 &&
         dm2_v1_get_creature_at(&candidate->record_pools,
-            &candidate->dungeon, 25, 6, 4) == 0x1012);
+            &candidate->dungeon, 2, 15, 7) == 0x1106);
     {
         const uint8_t *record = dm2_v1_record_pool_address(
-            &candidate->record_pools, 0x1012);
+            &candidate->record_pools, 0x1106);
+        const DM2_AIDefinition *ai = NULL;
         REQUIRE(record &&
             dm2_v1_creature_ai_spec_flags(record[4], &ai_flags) &&
+            dm2_v1_creature_ai_spec_def(record[4], &ai) && ai &&
+            ai->ArmorClass != 0xffu &&
             (ai_flags & (DM2_AIFLAG_ABSORBS_MISSILE |
                          DM2_AIFLAG_REFLECTOR |
                          DM2_AIFLAG_NONMATERIAL)) == 0 &&
             dm2_v1_dungeon_get_square_type(&candidate->dungeon,
-                25, 6, 5) == 1);
+                2, 15, 8) == 1);
     }
     stage = 2;
-    original_map = candidate->current_map;
+    /* Select the original target map in the candidate and move the party
+     * only in memory. The saved SKSAVE1 archive is read-only. */
     REQUIRE(dm2_v1_game_load_runtime_session_candidate_change_current_map_to(
-        candidate, 25) &&
+        candidate, 2) &&
         dm2_v1_game_load_runtime_session_candidate_activate_moverec_caii(
-            candidate, 0x1012, 6, 4, &activation) &&
-        activation.valid && activation.allocation_performed &&
-        dm2_v1_game_load_runtime_session_candidate_change_current_map_to(
-            candidate, original_map));
+            candidate, 0x1106, 15, 7, &activation) &&
+        activation.valid && activation.allocation_performed);
     candidate->party.hero[3].skill[0][3] = 65536;
     candidate->party.hero[3].curMP = 999;
     candidate->party.hero[3].maxMP = 999;
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
     stage = 3;
-    dm2_v1_runtime_set_position(25, 6, 5, 0);
+    dm2_v1_runtime_set_position(2, 15, 8, 0);
     REQUIRE(dm2_v1_runtime_activate_action_hand(3, 0) &&
         dm2_v1_runtime_set_spell_runes(3, runes, 3) &&
         dm2_v1_runtime_cast_spell_player(3, 0, &cast) &&
@@ -83,33 +86,53 @@ int main(void)
         dm2_v1_runtime_live_missile_timer_receipt(
             cast.missile_record, &timer));
     stage = 4;
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1012, &before) &&
-        before.valid && before.caii_slot != 255 && before.hp > 0);
-    REQUIRE(dm2_v1_runtime_schedule_creature_at(25, 6, 4, &schedule) &&
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1106, &before) &&
+        before.valid && before.caii_slot != 255 && before.hp == 30);
+    REQUIRE(dm2_v1_runtime_schedule_creature_at(2, 15, 7, &schedule) &&
         schedule.valid && schedule.enqueued);
     for (int tick = 0; tick < 8; ++tick) {
         dm2_v1_runtime_tick();
         dm2_v1_runtime_last_missile_impact_receipt(&impact);
         if (impact.valid) break;
     }
-    REQUIRE(impact.valid && impact.creature_record == 0x1012 &&
+    REQUIRE(impact.valid && impact.creature_record == 0x1106 &&
         impact.destination_hit && impact.hp_applied &&
         impact.missile_consumed && impact.damage_amount == 4 &&
         impact.missile_record == cast.missile_record &&
         !dm2_v1_runtime_live_missile_timer_receipt(
             cast.missile_record, &timer));
-    /* ATTACK_CREATURE queues damage in CAII. The later think/HP handoff is
-     * a separate postcondition and is not established by this cast. */
+    /* ATTACK_CREATURE queues damage in CAII; THINK_CREATURE transfers that
+     * exact amount to DB4 HP on its source timer. */
     stage = 5;
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1012, &after) &&
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1106, &after) &&
         after.valid && after.hp == before.hp &&
         after.pending_damage == impact.damage_amount);
+    stage = 6;
+    memset(&schedule, 0, sizeof(schedule));
+    REQUIRE(dm2_v1_runtime_schedule_creature_at(2, 15, 7, &schedule) &&
+        schedule.valid && schedule.enqueued);
+    for (int tick = 0; tick < 32; ++tick) {
+        dm2_v1_runtime_tick();
+        memset(&after, 0, sizeof(after));
+        if (dm2_v1_runtime_creature_record_receipt(0x1106, &after) &&
+            after.hp < before.hp) break;
+    }
+    REQUIRE(after.valid && after.hp == 26 &&
+        before.hp - after.hp == impact.damage_amount &&
+        after.pending_damage == 0 &&
+        dm2_v1_runtime_last_creature_damage_receipt(&wound) &&
+        wound.valid && wound.creature_record == 0x1106 &&
+        wound.wound_applied && !wound.lethal &&
+        wound.pending_damage == impact.damage_amount &&
+        wound.hp_before == before.hp && wound.hp_after == after.hp);
     ok = 1;
 done:
-    if (!ok) fprintf(stderr, "FAIL: DOS Fireball fixture stage=%d\n", stage);
+    if (!ok) fprintf(stderr,
+        "FAIL: DOS Fireball fixture stage=%d HP=%u->%u pending=%u\n",
+        stage, before.hp, after.hp, after.pending_damage);
     dm2_v1_boot_startup_launch_cleanup(&launch);
-    if (ok) printf("PASS: original DOS DB4 Fireball queues %u damage\n",
-                   after.pending_damage);
+    if (ok) printf("PASS: original DOS DB4 Fireball reduces HP %u -> %u\n",
+                   before.hp, after.hp);
     return ok ? 0 : 1;
 #undef REQUIRE
 }

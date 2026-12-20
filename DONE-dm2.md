@@ -2485,10 +2485,11 @@ records. Other chest subtypes and save/reload behavior remain unverified.
 ## DOS SKSAVE1 Fireball impact fixture, 2026-12-20
 
 A separate original-media DOS SKSAVE1 fixture strengthens only hero 3's spell
-skill and mana in memory, activates authentic DB4 `0x1012` at map25 `(6,4)`,
-and casts YA-FUL-IR from `(6,5,dir0)`. The runtime queues a type-`0x1e`
+skill and mana in memory, activates authentic DB4 `0x1106` at map2 `(15,7)`,
+and casts YA-FUL-IR from `(15,8,dir0)`. The runtime queues a type-`0x1e`
 DB14 missile, records its destination hit and consumption, and puts four
-damage into the creature's CAII pending accumulator. The original save and
-the retail spell-rejection test remain unchanged. This test proves the DOS
-cast-to-impact path for this fixture; final creature HP reduction remains
-open in TODO-dm2.md.
+damage into the creature's CAII pending accumulator. Following source ticks,
+the wound owner clears that amount and reduces original DB4 HP from 30 to 26;
+the test checks the wound receipt. The original save and retail
+spell-rejection test remain unchanged. This proves the DOS cast-to-impact-to-HP
+path for this strengthened fixture, not a successful unmodified retail cast.

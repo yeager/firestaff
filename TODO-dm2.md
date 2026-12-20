@@ -2212,10 +2212,12 @@ only hero 3's spell skill and mana in memory, then cast YA-FUL-IR toward DB4
 `(3,4,dir0)`, but the timer disappeared after two runtime ticks without a
 creature-impact receipt. Its authentic AI flags `0x0240` include
 `ABSORBS_MISSILE`; it is unsuitable for a Fireball damage fixture. A separate
-original DB4 `0x1012` takes the hit and queues damage in CAII, but its final
-HP does not fall in the focused 32-tick follow-up despite a due think timer.
-Trace that creature's think/HP handoff before claiming a DOS Fireball HP
-postcondition. The distinct legacy draw-cache handoff is
+original DB4 `0x1012` takes the hit and queues damage in CAII, but its AI row
+has armor `0xff`, so the source think path does not wound it. A woundable
+original DB4 `0x1106` proves the DOS cast-to-impact-to-HP handoff in a
+strengthened in-memory fixture. An unmodified retail DOS successful cast,
+other creatures, and edition parity remain open. The distinct legacy
+draw-cache handoff is
 still unconnected: production leaves `g_dm2_projectile_drain_count` at zero
 and does not call `dm2_v1_projectile_step_and_drain` or
 `dm2_v1_projectile_drain_to_m11`. Candidate draw rows therefore do not reach
