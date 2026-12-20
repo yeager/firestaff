@@ -69,9 +69,12 @@ attack as a miss. Runtime had returned early on a declined CAII event before
 copying that receipt, so the real-media test could report a miss without
 proving that the calculator ran. The receipt is now copied before the CAII
 completion result is handled. The authentic SKSave1 path passes and confirms
-a valid miss; no original-media successful-hit, creature-HP, or XP proof is
-added. These gameplay branches remain open. Local verification used the
+a valid miss; that test added no successful-hit, creature-HP, or XP proof.
+Local verification used the
 original SKSAVE1 and DOS-English GRAPHICS.DAT without modifying either.
+The separate strengthened SKSAVE1 fixture in DONE-dm2.md now proves a
+positive hit with creature HP and hero XP postconditions. A positive hit with
+unmodified retail hero stats, CAII activation and RNG remains unverified.
 
 2026-12-18 DM2 DOS inventory eye: mouse-down holds the source
 v1e0228-equivalent state until release, and the eye uses original CHARSHEET/0
