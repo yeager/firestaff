@@ -34,6 +34,19 @@ int nexus_v1_saturn_event_pop(Nexus_V1_SaturnEventQueue *queue,
 int nexus_v1_saturn_magic_open(Nexus_V1_SaturnEventQueue *queue,
                                 uint16_t previous_pad, uint16_t current_pad);
 
+typedef enum {
+    NEXUS_V1_MAGIC_DISPATCH_INVALID = -1,
+    NEXUS_V1_MAGIC_DISPATCH_IGNORE = 0,
+    NEXUS_V1_MAGIC_DISPATCH_ENTER = 1,
+    NEXUS_V1_MAGIC_DISPATCH_EXIT = 2
+} Nexus_V1_MagicDispatch;
+
+/* Resolve the EV_GO_SPELL case using the retail enable word and active
+ * value. Execute the requested handler before setting or clearing bit 7
+ * in the caller's context flags. Other events are ignored here. */
+Nexus_V1_MagicDispatch nexus_v1_saturn_magic_dispatch(
+    const Nexus_V1_SaturnEvent *event, uint16_t enable_word, uint32_t active);
+
 /* Resolve the relative case target in the early retail dispatcher.
  * The caller must authenticate DM.BIN before use. The result is a file
  * offset, and does not establish the behavior of the target routine.

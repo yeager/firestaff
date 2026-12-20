@@ -57,8 +57,18 @@ def main():
     pointer = struct.unpack_from(">I", image, 0x3adc4 + 4 * 21)[0]
     offset = pointer - 0x6010000
     assert image[offset:offset + 11] == b"EV_GO_SPELL"
+    before = (root / "fast-control/dumps/wram-hi.bin").read_bytes()
+    after = (root / "fast-y/dumps/wram-hi.bin").read_bytes()
+    assert hashlib.sha256(before).hexdigest() == "88df09e24d69acf2f4673502ae10e298e903a1e766ab78853f7d7e0467061023"
+    assert hashlib.sha256(after).hexdigest() == "3588d5f64f00699ef8069c01335a3a5fb754307d016b2b8b5eb4b771f39a52a1"
+    enable = struct.unpack_from(">H", before, 0x80090)[0]
+    assert enable and struct.unpack_from(">I", before, 0x79ae8)[0] == 0
+    active = struct.unpack_from(">I", after, 0x79ae8)[0]
+    assert active
+    assert struct.unpack_from(">II", image, 0x908) == (0x602a1cc, 0x602a106)
     result = subprocess.check_output(
-        [sys.argv[1], dm, str(previous), str(current)], text=True).strip()
+        [sys.argv[1], dm, str(previous), str(current), str(enable), str(active)],
+        text=True).strip()
     assert result == "21 0 0 1886", result
     print("Y press, queue record and retail dispatch target agree")
     return 0

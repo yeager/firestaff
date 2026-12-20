@@ -38,6 +38,16 @@ int nexus_v1_saturn_magic_open(Nexus_V1_SaturnEventQueue *queue,
     return nexus_v1_saturn_event_push(queue, event);
 }
 
+Nexus_V1_MagicDispatch nexus_v1_saturn_magic_dispatch(
+    const Nexus_V1_SaturnEvent *event, uint16_t enable_word, uint32_t active) {
+    /* DM.BIN 0x75e tests the word at 0x06080090 and the long at
+     * 0x06079ae8. Its two calls resolve to 0x0602a106 and 0x0602a1cc. */
+    if (!event) return NEXUS_V1_MAGIC_DISPATCH_INVALID;
+    if (event->id != NEXUS_EV_GO_SPELL || !enable_word)
+        return NEXUS_V1_MAGIC_DISPATCH_IGNORE;
+    return active ? NEXUS_V1_MAGIC_DISPATCH_EXIT : NEXUS_V1_MAGIC_DISPATCH_ENTER;
+}
+
 static uint16_t read_be16(const uint8_t *data) {
     return (uint16_t)(((uint16_t)data[0] << 8) | data[1]);
 }

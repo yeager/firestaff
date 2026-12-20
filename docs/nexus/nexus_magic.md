@@ -179,3 +179,11 @@ The `nexus_magic_entry_capture` test authenticates both inputs and
 checks the pad, queue, dispatch and C helper against the captured values.
 The private evidence receipt is `nexus-magic-entry-20261220` on the
 evidence disk.
+
+The dispatcher case at DM.BIN offset 0x75e tests the enable word at
+0x06080090 and the active long at 0x06079ae8. Ghidra analysis of
+`FUN_060100fa` identifies calls to 0x0602a106 for entry and
+0x0602a1cc for exit. The caller updates bit 7 of the context flags after
+the handler returns. The paired RAM captures show enable 2 and active
+changing from 0 to 1 after the Y press. The dispatch helper resolves the
+requested action. The handlers and context flag updates remain separate.
