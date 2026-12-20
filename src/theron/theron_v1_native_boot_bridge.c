@@ -11,6 +11,7 @@
 #include "theron_v1_startup_jp_bios_tai.h"
 #include "theron_v1_startup_jp_compact_address.h"
 #include "theron_v1_startup_jp_compact_mapper.h"
+#include "theron_v1_startup_jp_compact_rows.h"
 #include "theron_v1_startup_us_nested_address.h"
 #include "theron_v1_startup_us_nested_mapper.h"
 #include "theron_v1_startup_us_nested_rows.h"
@@ -831,6 +832,10 @@ static bool ground_nested_glyph_step(TheronV1SceneColdMappedBus *bus,
         return gr_nested_glyph_step(bus,cpu,cycles,jp,entry_sp);
     if(cpu->pc>=(jp?0xa13cu:0xa12au) && cpu->pc<=(jp?0xa142u:0xa130u))
         return gr_nested_glyph_tail_step(bus,cpu,cycles,jp,entry_sp);
+    if(jp && cpu->pc>=0xa2dau && cpu->pc<0xa2f6u)
+        return gr_jp_compact_rows_step(bus,cpu,cycles,entry_sp);
+    if(jp && cpu->pc>=0xa2f6u && cpu->pc<=0xa2fcu)
+        return gr_jp_compact_tile_entry_step(bus,cpu,cycles,entry_sp);
     if(jp && cpu->pc>=0xa2b6u && cpu->pc<0xa2d9u)
         return gr_jp_compact_address_step(bus,cpu,cycles,entry_sp);
     if(jp && cpu->pc>=0x44f1u && cpu->pc<=0x44fau)

@@ -16121,3 +16121,6 @@ setup and the two VDC passes with source-checked stack frames. The JP BIOS
 TAI uses the native clocked transfer owner. Original-media tests cover the
 new instruction and transfer boundaries. The native dungeon remains
 unverified.
+
+The JP compact glyph row and tile entry now reach $A357 with the
+source return frame. The original-media test compares 512 composed cases.
