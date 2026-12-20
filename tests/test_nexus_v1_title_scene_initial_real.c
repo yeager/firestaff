@@ -70,6 +70,12 @@ int main(int argc, char **argv)
         memcpy(before, staged, 0x100000);
         if (nexus_v1_title_pose_apply(staged,0x100000,1) ||
             memcmp(staged,before,0x100000)) return 34;
+        staged[0x64560] ^= 1u;
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_camera_apply(staged,0x100000,1) ||
+            nexus_v1_title_camera_apply(staged,0xfffff,1) ||
+            nexus_v1_title_camera_apply(staged,0x100000,0) ||
+            memcmp(staged,before,0x100000)) return 35;
         free(before); free(staged);
     }
     {

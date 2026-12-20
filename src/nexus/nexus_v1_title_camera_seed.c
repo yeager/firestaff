@@ -99,6 +99,29 @@ int nexus_v1_title_pose_apply(uint8_t *ram, size_t size, int verified)
     return 1;
 }
 
+int nexus_v1_title_camera_apply(uint8_t *ram, size_t size, int verified)
+{
+    uint32_t pose;
+    const uint8_t *angles;
+    uint16_t values[3];
+    uint32_t position[3];
+    if (!verified || !ram || size != 0x100000u) return 0;
+    pose = camera_long(ram + 0x6455c);
+    if (camera_long(ram + 0x64560) != pose ||
+        !(angles = camera_pointer(ram, pose, 20)) ||
+        camera_ranges_overlap(0x06097088u, 20, pose + 12, 6)) return 0;
+    for (size_t i = 0; i < 3; ++i) {
+        position[i] = camera_long(ram + 0x4be38 + i * 4);
+        values[i] = camera_word(angles + 12 + i * 2);
+    }
+    camera_store_long(ram + 0x9709c, 0);
+    for (size_t i = 0; i < 3; ++i)
+        camera_store_long(ram + 0x97088 + i * 4, position[i]);
+    for (size_t i = 0; i < 3; ++i)
+        camera_store_word(ram + 0x97094 + i * 2, values[i]);
+    return 1;
+}
+
 int nexus_v1_title_camera_initial_pose(const uint8_t *dm, size_t dm_size,
     uint32_t entry_state, const uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneCamera *previous, Nexus_V1_SceneCamera *output)

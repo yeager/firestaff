@@ -190,10 +190,24 @@ def main():
             raise ValueError("Pose copy mismatch")
     # Execute the replacement path of the camera setter. The stack argument
     # controls replacement versus addition and is explicitly zero here.
+    # Poison only the fields this path replaces, retaining the first translation.
+    for address, width in ((0x06097088,12),(0x06097094,6),(0x0609709c,4)):
+        m.write(address,width,(1 << (width*8))-1)
+        if args.native_library:
+            ctypes.memset(ctypes.addressof(destination) + address - BASE, 0xff, width)
     m.r[4],m.r[5],m.r[6],m.r[7] = 1,0x0604be38,pose+12,0
     m.r[15],m.pr = 0x060ff000,0x060ff100
     m.write(m.r[15],4,0)
     m.run(0x060892ce,{0x060ff100})
+    if args.native_library:
+        camera_apply = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_title_camera_apply
+        camera_apply.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        camera_apply.restype = ctypes.c_int
+        expected = bytearray(destination.raw)
+        expected[0x97088:0x970a0] = m.read(0x06097088,24).to_bytes(24,"big")
+        if not camera_apply(destination,len(ram),1) or destination.raw != expected:
+            raise ValueError("Native camera replacement differs from SH-2")
+        print("PASS: native camera replacement matches SH-2 RAM")
     for i in range(3):
         if m.read(0x06097088+i*4,4) != m.read(0x0604be38+i*4,4):
             raise ValueError("Camera origin mismatch")

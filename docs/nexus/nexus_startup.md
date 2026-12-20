@@ -3796,6 +3796,10 @@ position into owned work RAM. It rejects overlapping live inputs for the
 supported path. The camera setter remains a separate step. The SH-2 verifier
 accepts `--native-library <library>` to compare the complete RAM result of
 the pose-copy stores against the native implementation.
+`nexus_v1_title_camera_apply` executes the replacement path of the camera
+setter, retaining the first translation and updating the origin, angles and
+order. The same verifier checks the complete RAM result after poisoning the
+replaced fields. Other setter paths remain outside this operation.
 `nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
 binding. It rejects the path when the later camera replacement is pending.
 The caller also establishes that the earlier pose path executed. The real-data

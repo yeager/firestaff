@@ -17,6 +17,11 @@ int nexus_v1_title_camera_seed(const uint8_t *work_ram_high, size_t ram_size,
  * camera setter remains separate. Failure leaves RAM unchanged. */
 int nexus_v1_title_pose_apply(uint8_t *work_ram_high, size_t ram_size, int verified);
 
+/* Apply the title camera setter's replacement path at 060892CE. The
+ * intermediate position and aliased pose pointer must already be active.
+ * First translation is retained. Failure leaves RAM unchanged. */
+int nexus_v1_title_camera_apply(uint8_t *work_ram_high, size_t ram_size, int verified);
+
 /* Check the completed zero-mode setup against its retail source and apply
  * the pose copy. entry_state is the long read at 0601100E before setup.
  * The caller establishes the snapshot's provenance and timing. */
