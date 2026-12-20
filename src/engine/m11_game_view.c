@@ -64311,14 +64311,17 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         return M11_GAME_INPUT_IGNORED;
     }
 
-    /* PC uses the same source floor-cell rectangles. Only place on an
-     * unclaimed viewport point, leaving mechanism and creature targets
-     * to their own handlers. */
+    /* SKWINSPX v4 skuievnt.cpp:519-539,602-613 gives c_rwbb zones priority
+     * over the floor-cell rectangle fallback. The original Amiga FC0D rows
+     * resolve inside Rect 7 after adding its viewport origin. Only place on
+     * an unclaimed point, leaving source targets to their own handlers. */
     if (state->dm2BootProfile &&
         (((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
              DM2_PLATFORM_PC_EN ||
          ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
-             DM2_PLATFORM_PC_FR) &&
+             DM2_PLATFORM_PC_FR ||
+         m11_dm2_is_amiga_profile(
+             (const DM2_V1_BootProfile *)state->dm2BootProfile)) &&
         dm2_v1_runtime_get_leader_hand_object() != 0u &&
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu &&
         !dm2_v1_runtime_route_viewport_click(x, y, &receipt) &&

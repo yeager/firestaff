@@ -11,9 +11,9 @@
 #include <string.h>
 
 static int floor_chain_contains(const DM2_V1_DungeonData *dungeon,
-                                uint16_t object)
+                                int x, int y, uint16_t object)
 {
-    int link = dm2_v1_dungeon_get_first_thing(dungeon, 24, 2, 1);
+    int link = dm2_v1_dungeon_get_first_thing(dungeon, 24, x, y);
     for (int count = 0; count < 256 && link >= 0 && link != 0xfffe; ++count) {
         if (((uint16_t)link & 0x3fffu) == (object & 0x3fffu)) return 1;
         link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link);
@@ -72,6 +72,22 @@ int main(void)
          ++tick) (void)M11_GameView_AdvanceIdleTick(&view);
     M11_GameView_Draw(&view, pixels, 320, 200);
     profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+    {
+        static const int expected[4][4] = {
+            {24, 115, 88, 21}, {112, 115, 88, 21},
+            {112, 89, 72, 26}, {40, 89, 72, 26}
+        };
+        for (unsigned i = 0; i < 4u; ++i) {
+            DM2_V1_BootExpandedRectReceipt zone;
+            if (!dm2_v1_boot_query_expanded_rect_receipt(profile,
+                    (uint16_t)(0x2f8u + i), &zone) || !zone.valid ||
+                zone.rect.x != expected[i][0] ||
+                zone.rect.y != expected[i][1] ||
+                zone.rect.w != expected[i][2] ||
+                zone.rect.h != expected[i][3])
+                goto fail;
+        }
+    }
     if (!view.dm2FmtownsTitleFinished ||
         !view.dm2State.startup_menu_active ||
         !dm2_v1_boot_startup_menu_pointer_layout(profile, &menu) ||
@@ -135,7 +151,7 @@ int main(void)
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
     memset(&click, 0, sizeof(click));
     stage = 8;
-    if (!dungeon || !floor_chain_contains(dungeon, 0x601eu) ||
+    if (!dungeon || !floor_chain_contains(dungeon, 2, 1, 0x601eu) ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
         !dm2_v1_runtime_route_viewport_click(115, 125, &click) ||
         !click.accepted || click.target_kind != 1u ||
@@ -143,7 +159,7 @@ int main(void)
         M11_GameView_HandlePointerButton(&view, 115, 125,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
-        floor_chain_contains(dungeon, 0x601eu) ||
+        floor_chain_contains(dungeon, 2, 1, 0x601eu) ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
         snapshot.original_leader_hand_object != 0x601eu)
         goto fail;
@@ -388,8 +404,67 @@ int main(void)
             raw_record[2] != 0x14u || raw_record[3] != 0x00u)
             goto fail;
     }
+    stage = 20;
+    {
+        uint16_t flask = (uint16_t)dm2_v1_runtime_get_leader_hand_object();
+        int placed = -1;
+        DM2_V1_BootExpandedRectReceipt viewport_rect;
+        (void)M11_GameView_HandlePointerButtonRelease(&view,
+            mouth_blit.x + mouth_blit.w / 2,
+            mouth_blit.y + mouth_blit.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) !=
+                M11_GAME_INPUT_REDRAW || view.inventoryPanelActive)
+            goto fail;
+        stage = 21;
+        M11_GameView_Draw(&view, pixels, 320, 200);
+        if (!view.dm2LastRuntimeFrameAccepted ||
+            !dm2_v1_boot_query_expanded_rect_receipt(profile, 7u,
+                &viewport_rect) || !viewport_rect.valid ||
+            viewport_rect.rect.x != 0 || viewport_rect.rect.y != 40 ||
+            viewport_rect.rect.w != 224 || viewport_rect.rect.h != 136 ||
+            dm2_v1_runtime_get_party_x() != 3 ||
+            dm2_v1_runtime_get_party_y() != 1 ||
+            floor_chain_contains(dungeon, 3, 1, flask))
+            goto fail;
+        stage = 22;
+        if (dm2_v1_runtime_route_viewport_click(64, 155, &click) ||
+            dm2_v1_runtime_place_hand_on_floor(23, 155) ||
+            dm2_v1_runtime_get_leader_hand_object() != flask ||
+            floor_chain_contains(dungeon, 3, 1, flask)) goto fail;
+        stage = 23;
+        if (M11_GameView_HandlePointerButton(&view, 64, 155,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+            goto fail;
+        stage = 24;
+        if (dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            !floor_chain_contains(dungeon, 3, 1, flask)) goto fail;
+        for (int link = dm2_v1_dungeon_get_first_thing(dungeon, 24, 3, 1),
+                 count = 0;
+             link >= 0 && link != 0xfffe && count++ < 256;
+             link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link))
+            if (((uint16_t)link & 0x3fffu) == (flask & 0x3fffu)) {
+                placed = link;
+                break;
+            }
+        if (placed < 0 ||
+            ((unsigned)placed >> 14) !=
+                (unsigned)(dm2_v1_runtime_get_party_dir() & 3)) goto fail;
+        {
+            const uint8_t *raw_record = dm2_v1_dungeon_get_thing_record(
+                dungeon, (uint16_t)placed, NULL, NULL, NULL);
+            const uint8_t *pool_record = dm2_v1_record_pool_address(
+                pools, (int16_t)placed);
+            stage = 25;
+            if (!raw_record || !pool_record ||
+                memcmp(pool_record, raw_record, 4u) != 0) goto fail;
+            stage = 26;
+            if (!dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+                snapshot.original_leader_hand_object != 0xffffu) goto fail;
+        }
+    }
     M11_GameView_Shutdown(&view);
-    puts("PASS: original Amiga map-24 pickup, action hand and potion mouth");
+    puts("PASS: original Amiga map-24 pickup, inventory, mouth and floor placement");
     return 0;
 fail:
     if (started) M11_GameView_Shutdown(&view);

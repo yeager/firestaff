@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Place an occupied DM2 Amiga cursor item on an unclaimed map-24 floor
+  cell through the decoded source rectangles and viewport offset; verify
+  the empty-flask floor chain and cursor state on original media.
+
 - Restore lateral CSB FM Towns door panels in D1 and D2 views.
 
 - Correct CSB FM Towns D3 side field width and mask selection.
