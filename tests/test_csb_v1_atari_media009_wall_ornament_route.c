@@ -51,5 +51,20 @@ int main(void)
             r.flip_horizontal != (i == 11) ||
             r.presentation != (i == 12 ? 2 : 1)) return 2;
     }
+    /* C026 crop, C01 transparency, destination box and stride. */
+    {
+        unsigned char atlas[260 * 87], view[230 * 136];
+        for (unsigned i = 0; i < sizeof(atlas); ++i) atlas[i] = 1;
+        for (unsigned i = 0; i < sizeof(view); ++i) view[i] = 7;
+        atlas[58 * 260 + 224] = 3;
+        atlas[86 * 260 + 255] = 10;
+        if (csb_v1_atari_st_f0107_wall_portrait_blit(
+                23, atlas, 256, 87, 260, view, 224, 136, 230) != 2 ||
+            view[35 * 230 + 96] != 3 || view[63 * 230 + 127] != 10 ||
+            view[35 * 230 + 97] != 7 || view[35 * 230 + 224] != 7 ||
+            csb_v1_atari_st_f0107_wall_portrait_blit(
+                24, atlas, 256, 87, 260, view, 224, 136, 230) != 0)
+            return 7;
+    }
     return 0;
 }

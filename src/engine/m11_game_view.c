@@ -9792,6 +9792,21 @@ static int m11_csb_atari_st_draw_wall_ornament(
                   visible_span.destination_offset + x] = color;
         }
     }
+    if (view_index == 12u &&
+        (runtime->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         runtime->variant_id == CSB_V1_VARIANT_ST21_EN)) {
+        /* F0107 MEDIA009 draws C026 after the ornament at D1C. C558's
+         * G0109 supplies the fixed portrait box; F0172 owns the C127 index. */
+        const int index = csb_v1_front_wall_portrait_index(runtime);
+        if (index >= 0 && index < 24 &&
+            m11_csb_install_runtime_source_graphic(state, 26u)) {
+            const M11_AssetSlot *atlas = M11_AssetLoader_Load(&state->assetLoader, 26u);
+            if (atlas && atlas->loaded && atlas->pixels)
+                (void)csb_v1_atari_st_f0107_wall_portrait_blit(index, atlas->pixels,
+                    atlas->width, atlas->height, atlas->width, frame,
+                    frame_width, frame_height, frame_width);
+        }
+    }
     /* F0107 copies G0205 to G0291[C05] and updates the facing flags
      * only inside its D1 branch. D2/D3 ornaments leave C05 untouched. */
     if (csb_v1_atari_media009_wall_updates_click_zone(view_index)) {

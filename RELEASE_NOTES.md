@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB Atari ST champion portraits on decorated front walls.
+
 - Extend the native Theron pose lookup and regional bitmap return paths.
   Strict native dungeon movement remains unverified.
 

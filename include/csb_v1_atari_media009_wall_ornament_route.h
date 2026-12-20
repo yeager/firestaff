@@ -68,4 +68,25 @@ static inline int csb_v1_atari_media009_wall_sample(
     return csb_v1_atari_f0115_scaled_pixel(source_size, destination_size,
         flip ? destination_size - 1u - pixel : pixel);
 }
+/* F0107 MEDIA009: C026 is 8 portraits across, 32x29 each. The native
+ * C558 G0109 box is 96..127,35..63; C01 is transparent. */
+static inline int csb_v1_atari_st_f0107_wall_portrait_blit(
+    int index, const unsigned char *atlas, int aw, int ah, int as,
+    unsigned char *view, int vw, int vh, int vs)
+{
+    int x, y, written = 0;
+    if (!atlas || !view || index < 0 || index >= 24 || aw < 256 || ah < 87 ||
+        as < aw || vw < 128 || vw > 224 || vh < 64 || vh > 136 || vs < vw)
+        return 0;
+    for (y = 0; y < 29; ++y) {
+        for (x = 0; x < 32; ++x) {
+            unsigned char pixel = atlas[((index >> 3) * 29 + y) * as +
+                                        (index & 7) * 32 + x];
+            if (pixel == 1) continue;
+            view[(35 + y) * vs + 96 + x] = pixel;
+            ++written;
+        }
+    }
+    return written;
+}
 #endif
