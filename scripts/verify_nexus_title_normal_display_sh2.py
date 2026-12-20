@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Inspect work-RAM effects of the retail normal-background calls."""
 import argparse
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
-from verify_nexus_title_vdp2_init_sh2 import ASSEMBLY, LINKER, DM_HASH, digest
+from verify_nexus_title_vdp2_init_sh2 import ASSEMBLY, LINKER, DM_HASH, RAM_HASH, digest
 
 
-def harness(target, layer, seed):
+def harness(target, layer, seed, captured=False):
     setup = f"""    mov.l shadow_addr,r1
     mov #127,r2
     add #1,r2
@@ -47,6 +48,37 @@ dirty_addr: .long 0x060961a4
 config_addr: .long {0x06080af8 + layer * 0x4c:#x}
 target: .long {target:#x}
 """
+    if captured:
+        profile_setup = """    mov.l profile_src,r1
+    mov.l profile_dst0,r2
+    mov #19,r3
+profile_loop0:
+    mov.l @r1+,r0
+    mov.l r0,@r2
+    add #4,r2
+    dt r3
+    bf profile_loop0
+    mov.l profile_dst1,r2
+    mov #19,r3
+profile_loop1:
+    mov.l @r1+,r0
+    mov.l r0,@r2
+    add #4,r2
+    dt r3
+    bf profile_loop1
+    bra profile_done
+    nop
+    .align 2
+profile_src: .long profile_data
+profile_dst0: .long 0x06080af8
+profile_dst1: .long 0x06080b44
+profile_done:
+"""
+        setup = setup.replace("    mov #4,r3", profile_setup + "    mov #4,r3", 1)
+        constants += """
+    .align 2
+profile_data: .incbin "profile.bin"
+"""
     asm = ASSEMBLY.replace("    mov #4,r3", setup + "    mov #4,r3", 1)
     return asm.replace("@ZOOM_QUOTIENT@", "0x10000").replace(
         '.section .ram,"awx"', constants + '.section .ram,"awx"')
@@ -57,10 +89,17 @@ def main():
     parser.add_argument("dm", type=Path)
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--qemu", default="qemu-sh4eb")
+    parser.add_argument("--work-ram", type=Path, help="Authenticated retail title work RAM")
     args = parser.parse_args()
     dm = args.dm.resolve(strict=True)
     if digest(dm.read_bytes()) != DM_HASH:
         raise ValueError("Retail source identity differs")
+    profile = None
+    if args.work_ram:
+        ram = args.work_ram.read_bytes()
+        if hashlib.sha256(ram).hexdigest() != RAM_HASH:
+            raise ValueError("Retail work RAM identity differs")
+        profile = ram[0x80af8:0x80b44] + ram[0x80b44:0x80b90]
     commands = [shutil.which(x) for x in
                 (args.qemu, "sh4-linux-gnu-as", "sh4-linux-gnu-ld")]
     if not all(commands):
@@ -71,7 +110,9 @@ def main():
             with tempfile.TemporaryDirectory(prefix="nexus-normal-", dir=args.scratch) as tmp:
                 work = Path(tmp)
                 (work / "dm.bin").symlink_to(dm)
-                (work / "harness.s").write_text(harness(target, layer, seed))
+                if profile is not None:
+                    (work / "profile.bin").write_bytes(profile)
+                (work / "harness.s").write_text(harness(target, layer, seed, profile is not None))
                 (work / "link.ld").write_text(LINKER)
                 subprocess.run([commands[1], "-big", "-o", "harness.o", "harness.s"],
                                cwd=work, check=True, timeout=30)
@@ -91,7 +132,7 @@ def main():
             else:
                 expected[0x95299] &= ~(1 << layer)
             character = 0x952a1 - layer
-            mask, value = ((0x80, 0x13), (0xc0, 0x10))[layer]
+            mask, value = ((0x80, 0x13), (0xc0, 0 if profile is not None else 0x10))[layer]
             expected[character] = (expected[character] & mask) | value
             expected[0x952a8 + layer*2:0x952aa + layer*2] = bytes(2)
             mask = (0xfc, 0xf3)[layer]

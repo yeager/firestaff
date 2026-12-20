@@ -107,10 +107,6 @@ done:
 
 static int verify_state2_apply(const uint8_t *dm, const uint8_t *ram)
 {
-    static const uint8_t configs[2][16] = {
-            {0,1,0,0,0,1,1,0,0,0,0,0,0x25,0xe0,0,0},
-            {0,0,0,0,0,1,0,0,0,0,0,0,0x25,0xe5,0xc0,0}
-    };
     uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
     Nexus_V1_TitleState2Result result, saved;
     Nexus_V1_TitleState2Plan plan;
@@ -118,8 +114,6 @@ static int verify_state2_apply(const uint8_t *dm, const uint8_t *ram)
     if (!owned || !expected) goto done;
     for (unsigned i = 0; i < 4; ++i) {
         memcpy(owned,ram,0x100000);
-        memcpy(owned + 0x80af8,configs[0],16);
-        memcpy(owned + 0x80b44,configs[1],16);
         owned[0x96148] = owned[0x96149] = 0;
         store_longword(owned + 0x4b94c,4);
         store_longword(owned + 0x4b950,4);
@@ -224,10 +218,6 @@ int main(int argc, char **argv)
         free(owned); free(expected);
     }
     {
-        static const uint8_t config[2][16] = {
-            {0,1,0,0,0,1,1,0,0,0,0,0,0x25,0xe0,0,0},
-            {0,0,0,0,0,1,0,0,0,0,0,0,0x25,0xe5,0xc0,0}
-        };
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
         if (!owned || !expected) return 94;
         for (unsigned layer = 0; layer < 2; ++layer) {
@@ -236,7 +226,6 @@ int main(int argc, char **argv)
                     NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL;
                 size_t cfg = 0x80af8 + layer * 0x4c;
                 memcpy(owned,ram,0x100000);
-                memcpy(owned + cfg,config[layer],16);
                 owned[cfg] = (uint8_t)!enabled;
                 memset(owned + 0x95286,0x5a,128);
                 owned[0x96148] = owned[0x96149] = 0;
@@ -249,7 +238,7 @@ int main(int argc, char **argv)
                 expected[cfg] = (uint8_t)enabled;
                 if (enabled) expected[0x95299] |= (uint8_t)(1U << layer);
                 else expected[0x95299] &= (uint8_t)~(1U << layer);
-                expected[0x952a1 - layer] = layer ? 0x50 : 0x13;
+                expected[0x952a1 - layer] = layer ? 0x40 : 0x13;
                 memset(expected + 0x952a8 + layer*2,0,2);
                 expected[0x952b3] = layer ? 0x52 : 0x58;
                 expected[0x952b5] = layer ? 0x0a : 0x50;

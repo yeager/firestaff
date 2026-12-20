@@ -387,6 +387,27 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
                 plan.count = 9;
             }
         }
+        /* A full sound queue leaves a diagnostic call pending before the
+         * display effects. Preserve it in the returned plan. */
+        {
+            size_t first = plan.events[0].call == 0x06024084U ? 1u : 0u;
+            if (plan.count < first + 3 ||
+                plan.events[first].call != 0x060388ccU ||
+                plan.events[first + 1].call != 0x06038794U || plan.events[first + 1].r4 != 0 ||
+                plan.events[first + 2].call != 0x060387f4U || plan.events[first + 2].r4 != 1 ||
+                !nexus_v1_title_state2_sprite_priorities(session->host.dm,
+                    session->host.dm_size, ram, 0x100000u, 1,
+                    NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES) ||
+                !nexus_v1_title_state2_normal_display(session->host.dm,
+                    session->host.dm_size, ram, 0x100000u, 1,
+                    NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 0) ||
+                !nexus_v1_title_state2_normal_display(session->host.dm,
+                    session->host.dm_size, ram, 0x100000u, 1,
+                    NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL, 1)) goto done;
+            memmove(plan.events + first, plan.events + first + 3,
+                    (plan.count - first - 3) * sizeof(plan.events[0]));
+            plan.count -= 3;
+        }
     }
     if (plan.processed) {
         previous_bitmap = session->menu.source_nbg0_bitmap;

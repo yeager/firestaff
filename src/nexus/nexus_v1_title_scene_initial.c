@@ -699,9 +699,11 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     unsigned layer)
 {
     /* The two live title configurations checked against 060846F2. */
-    static const uint8_t configs[2][16] = {
-        {0x00,0x01,0x00,0x00,0x00,0x01,0x01,0x00,0x00,0x00,0x00,0x00,0x25,0xe0,0x00,0x00},
-        {0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x25,0xe5,0xc0,0x00}
+    static const uint8_t configs[2][32] = {
+        {[1]=1,[5]=1,[6]=1,[12]=0x25,[13]=0xe0,[16]=0x25,[17]=0xe0,
+         [20]=0x25,[21]=0xe0,[24]=0x25,[25]=0xe0},
+        {[12]=0x25,[13]=0xe5,[14]=0xc0,[16]=0x25,[17]=0xe5,[18]=0xc0,
+         [20]=0x25,[21]=0xe5,[22]=0xc0,[24]=0x25,[25]=0xe5,[26]=0xc0}
     };
     uint8_t *config;
     uint32_t priority;
@@ -713,7 +715,7 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
         !initial_dm_verified(dm, dm_size)) return 0;
     config = ram + 0x80af8 + layer * 0x4c;
     priority = (uint32_t)initial_long(ram + 0x4b94c + layer * 4);
-    if (memcmp(config + 1, configs[layer] + 1, 15) ||
+    if (memcmp(config + 1, configs[layer] + 1, 31) ||
         ram[0x96148] || ram[0x96149] || priority > 7U) return 0;
     enabled = call == NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL;
     config[0] = (uint8_t)enabled;
@@ -721,7 +723,7 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     else ram[0x95299] &= (uint8_t)~(1U << layer);
     /* Character format, pattern name, plane size and map selection. */
     if (!layer) ram[0x952a1] = (uint8_t)((ram[0x952a1] & 0x80U) | 0x13U);
-    else ram[0x952a0] = (uint8_t)((ram[0x952a0] & 0xc0U) | 0x10U);
+    else ram[0x952a0] &= 0xc0U;
     initial_store_word(ram + 0x952a8 + layer * 2, 0);
     ram[0x952b3] &= (uint8_t)(layer ? 0xf3U : 0xfcU);
     ram[0x952b5] &= (uint8_t)(layer ? 0x0fU : 0xf0U);
