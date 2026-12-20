@@ -16114,3 +16114,10 @@ The JP glyph bitmap tail executes its clocked copies and rectangle
 addressing through $B9A1 or the empty $DA40 exit. The US VDC helper
 executes its twenty RAM copies, VDC transfer and return to $DAA3.
 Original-media tests cover the distinct caller frames and clocks.
+
+The JP glyph path now continues through its bitmap mask, pixel transfers,
+compact address builder and mapper. The US path executes the first tile
+setup and the two VDC passes with source-checked stack frames. The JP BIOS
+TAI uses the native clocked transfer owner. Original-media tests cover the
+new instruction and transfer boundaries. The native dungeon remains
+unverified.

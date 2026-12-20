@@ -4112,3 +4112,8 @@ regional far targets after JP $B9A1/$B985 and US $DAA3. The selected-slot bitmap
 post-transfer caller. Continue the US collision body after its bounded
 $D132..$D198 instructions. Verify native movement and game-driven save and
 reload after reaching the live dungeon.
+
+Continue the JP compact glyph address path after $A2DA and the US glyph
+caller after the second VDC pass returns to $DAA3. Continue the first US
+tile helper at $A1F7. Verify native movement and game-driven save and reload
+through the complete startup path.

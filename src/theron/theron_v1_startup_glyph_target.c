@@ -38,6 +38,11 @@ bool theron_v1_startup_glyph_target_read(const uint8_t *raw,size_t n,const char 
     memcmp(s.target,jp?jp_code:us_code,jp?sizeof jp_code:sizeof us_code) ||
     memcmp(s.mapper,map_code,sizeof map_code)) return false;
  if (!jp) {
+  static const uint8_t adjust[]={0x8a,0x38,0xe9,0x80,0xaa,0x98,0xe9,0x02,0xa8};
+  uint8_t adjust_buf[sizeof adjust];
+  if (!scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xdaa3u&8191u),
+                             adjust_buf,sizeof adjust) ||
+      memcmp(adjust_buf,adjust,sizeof adjust)) return false;
   static const uint8_t post[]={0xaa,0x18,0xbd,0x79,0xda,0x69,0x40,0x48,
                                0xbd,0x81,0xda,0xfa,0x69,0x65,0xa8,0x44,0x0b};
   static const uint8_t target[]={0x78,0x03,0x01,0x8e,0x02,0x00,0x8c,0x03,0x00,0x03,0x02};
@@ -288,8 +293,17 @@ static bool glyph_vdc_frame(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu 
  return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
         b->mpr[2]==0x68 && b->mpr[5]==0x71 && b->mpr[6]==0x6d &&
         b->mpr[7]==0 && frame(b,false,(uint8_t)(c->sp+6u)) &&
-        word(b,c->sp,1,0xdaa0) && word(b,c->sp,3,0xda6d) &&
+        (word(b,c->sp,1,0xdaa0) || (word(b,c->sp,1,0xdaa2) &&
+          bytes(b,0xdaa1,(const uint8_t[]){0x44,0x00,0x8a},3))) &&
+        word(b,c->sp,3,0xda6d) &&
         eq(b,stack(c->sp,5),0) && eq(b,stack(c->sp,6),6);
+}
+/* The second BSR enters the same VDC body with the adjusted coordinates.
+ * Its RTS returns to $DAA3, leaving the enclosing $DA6D frame. */
+static bool glyph_vdc_regs(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return (word(b,c->sp,1,0xdaa0) && c->a==0x65 && c->x==0x40 && c->y==0x65) ||
+        (word(b,c->sp,1,0xdaa2) && c->a==0x62 && c->x==0xc0 && c->y==0x62);
 }
 static bool glyph_vdc_code(TheronV1SceneColdMappedBus *b)
 {
@@ -303,7 +317,7 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_vdc_step(
 {
  if(!s || s->tag!=TAG || s->jp || !cpu || !cycles || (cpu->p&0x28u) ||
     !glyph_vdc_frame(b,cpu) || !glyph_vdc_code(b) || !b->storage.write_other ||
-    !b->storage.read_other || cpu->a!=0x65 || cpu->x!=0x40 || cpu->y!=0x65)
+    !b->storage.read_other || !glyph_vdc_regs(b,cpu))
   return THERON_GLYPH_TARGET_INVALID;
  TheronV1ColdCpu c=*cpu; unsigned n;
  switch(c.pc) {
@@ -330,7 +344,7 @@ bool theron_v1_startup_glyph_vdc_tai_begin(TheronV1NativeLoadedTia *t,
 {
  if(!t || t->active || !s || s->tag!=TAG || s->jp || !c ||
     (ratio!=3u && ratio!=12u) || c->pc!=0xdab7 || (c->p&0x28u) || !(c->p&4u) ||
-    c->a!=0x65 || c->x!=0x40 || c->y!=0x65 || !glyph_vdc_frame(b,c) ||
+    !glyph_vdc_frame(b,c) || !glyph_vdc_regs(b,c) ||
     !glyph_vdc_code(b) || !b->storage.read_other || !b->storage.write_other)
   return false;
  /* $F3 TAI alternates the VDC read ports and increments main RAM.
@@ -345,8 +359,9 @@ static bool glyph_tile_state(const TheronV1GlyphTargetSource *s,
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool returned)
 {
  if(!s || s->tag!=TAG || s->jp || !b || !b->bound || !c || (c->p&0x28u) ||
-    c->a!=0x65 || c->x!=0x40 || c->y!=0x65) return false;
+    (!returned && !glyph_vdc_regs(b,c))) return false;
  if(!returned) return glyph_vdc_frame(b,c);
+ if(c->a!=0x65 || c->x!=0x40 || c->y!=0x65) return false;
  return b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x68 &&
         b->mpr[5]==0x71 && b->mpr[6]==0x6d && b->mpr[7]==0 &&
         frame(b,false,(uint8_t)(c->sp+4u)) && word(b,c->sp,1,0xda6d) &&
@@ -397,7 +412,8 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_tile_step(
   c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
  case 0xdb5e: {
   uint8_t lo,hi;
-  if(!word(b,c.sp,1,0xdaa0u) || !pop(b,&c,&lo) || !pop(b,&c,&hi))
+  if(!(word(b,c.sp,1,0xdaa0u) || word(b,c.sp,1,0xdaa2u)) ||
+     !pop(b,&c,&lo) || !pop(b,&c,&hi))
    return THERON_GLYPH_TARGET_INVALID;
   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
  }
@@ -411,4 +427,38 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_tile_step(
  }
  *cpu=c; *cycles=n;
  return (c.pc==0xdb56u || c.pc==0xdaa3u)?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP;
+}
+
+TheronV1GlyphTargetResult theron_v1_startup_glyph_adjust_step(
+ const TheronV1GlyphTargetSource *s,TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0x8a,0x38,0xe9,0x80,0xaa,0x98,0xe9,0x02,0xa8};
+ if(!s || s->tag!=TAG || s->jp || !b || !b->bound || !cpu || !cycles ||
+    (cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+    b->mpr[2]!=0x68 || b->mpr[5]!=0x71 || b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
+    !bytes(b,0xdaa3,code,sizeof code) || !bytes(b,0xdaac,(const uint8_t[]){0x78},1) ||
+    !frame(b,false,(uint8_t)(cpu->sp+6u)) || !word(b,cpu->sp,1,0xdaa2) ||
+    !word(b,cpu->sp,3,0xda6d) || !eq(b,stack(cpu->sp,5),0) ||
+    !eq(b,stack(cpu->sp,6),6)) return THERON_GLYPH_TARGET_INVALID;
+ TheronV1ColdCpu c=*cpu;
+ unsigned off=(uint16_t)(c.pc-0xdaa3u);
+ switch(off) {
+ case 0: c.a=c.x; nz(&c,c.a); ++c.pc; break; /* TXA */
+ case 1: c.p|=1u; ++c.pc; break; /* SEC */
+ case 2: case 6: {
+  uint8_t rhs=off==2?0x80u:0x02u, old=c.a;
+  unsigned sum=(unsigned)old+(uint8_t)~rhs+(c.p&1u);
+  c.a=(uint8_t)sum;
+  c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+       (((old^rhs)&(old^c.a)&0x80u)?0x40u:0u));
+  nz(&c,c.a); c.pc+=2; break;
+ }
+ case 4: c.x=c.a; nz(&c,c.x); ++c.pc; break; /* TAX */
+ case 5: c.a=c.y; nz(&c,c.a); ++c.pc; break; /* TYA */
+ case 8: c.y=c.a; nz(&c,c.y); ++c.pc; break; /* TAY */
+ default: return THERON_GLYPH_TARGET_INVALID;
+ }
+ *cpu=c; *cycles=2;
+ return c.pc==0xdaacu?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP;
 }

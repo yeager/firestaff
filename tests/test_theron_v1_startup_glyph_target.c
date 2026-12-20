@@ -167,6 +167,78 @@ static void transfer(const TheronV1GlyphTargetSource *source,
  assert(theron_v1_host_audio_clock_advance(&clock,(2u+7u+8u)*3u,10,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
  assert(line.master.elapsed_master==(17u+6u*40u+22u+17u+7u*0xa0u+2u+
          20u*29u+22u+17u+7u*0xa0u+17u)*3u);
+ /* $DAA3 is the second call's arithmetic, with the original
+  * $DAA2 frame still below it. Compare each native instruction. */
+ static const uint16_t ap[]={0xdaa3,0xdaa4,0xdaa5,0xdaa7,0xdaa8,0xdaa9,0xdaab};
+ static const uint8_t aa[]={0x40,0x40,0xc0,0xc0,0x65,0x62,0x62};
+ static const uint8_t ax[]={0x40,0x40,0x40,0xc0,0xc0,0xc0,0xc0};
+ static const uint8_t ay[]={0x65,0x65,0x65,0x65,0x65,0x65,0x62};
+ static const uint8_t af[]={0,1,0xc0,0xc0,0x40,1,1};
+ unsigned adj_code=5u*8192u+(0xdaa3u&8191u);
+ cd[adj_code]^=1;
+ assert(theron_v1_startup_glyph_adjust_step(source,bus,cpu,&cycles)==THERON_GLYPH_TARGET_INVALID);
+ cd[adj_code]^=1;
+ for(unsigned i=0;i<sizeof af;i++) {
+  assert(cpu->pc==ap[i]);
+  TheronV1GlyphTargetResult g=theron_v1_startup_glyph_adjust_step(source,bus,cpu,&cycles);
+  assert(g==(i+1u==sizeof af?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP));
+  assert(cycles==2 && cpu->a==aa[i] && cpu->x==ax[i] && cpu->y==ay[i] && cpu->p==af[i]);
+  assert(cpu->sp==(uint8_t)(sp-2u));
+  assert(theron_v1_host_audio_clock_advance(&clock,cycles*3u,10,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+ }
+ assert(cpu->pc==0xdaac);
+ /* The second BSR uses a different return frame and adjusted
+  * coordinates, then executes the same VDC and tile bodies. */
+ assert(cpu->pc==0xdaac && cpu->a==0x62 && cpu->x==0xc0 && cpu->y==0x62);
+ unsigned frame_lo=0x100u|(uint8_t)(cpu->sp+1u);
+ ram[frame_lo]^=2;
+ assert(theron_v1_startup_glyph_vdc_step(source,bus,cpu,&cycles)==THERON_GLYPH_TARGET_INVALID);
+ ram[frame_lo]^=2;
+ memcpy(vdc->vram+2u*0x62c0u,cd+0x200,0xa0u);
+ for(unsigned i=0;i<sizeof vn;i++) {
+  assert(cpu->pc==vp[i]);
+  TheronV1GlyphTargetResult g=theron_v1_startup_glyph_vdc_step(source,bus,cpu,&cycles);
+  assert(g==(i+1u==sizeof vn?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP));
+  assert(cycles==vn[i]);
+  assert(theron_v1_host_audio_clock_advance(&clock,cycles*3u,10,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+ }
+ assert(vdc->ports.registers[1]==0x62c0u);
+ assert(theron_v1_startup_glyph_vdc_tai_begin(&tia,source,bus,cpu,3));
+ do { r=theron_v1_native_loaded_tia_step(&tia,bus,cpu,&clock,10);
+      assert(r!=THERON_NATIVE_TIA_ERROR && r!=THERON_NATIVE_TIA_FRAME);
+ } while(r==THERON_NATIVE_TIA_STEP);
+ assert(cpu->pc==0xdabe && !memcmp(ram+0x500,cd+0x200,0xa0));
+ assert(theron_v1_startup_glyph_vdc_step(source,bus,cpu,&cycles)==THERON_GLYPH_TARGET_HANDOFF);
+ assert(cycles==2 && cpu->pc==0xdabf);
+ assert(theron_v1_host_audio_clock_advance(&clock,6,10,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+ memcpy(expected,ram+0x500,sizeof expected);
+ for(unsigned i=0;i<20;i++) {
+  uint16_t pc=(uint16_t)(0xdabfu+7u*i);
+  assert(cpu->pc==pc);
+  unsigned off=5u*8192u+(pc&8191u),src=cd[off+1],dst=cd[off+3];
+  expected[dst]=expected[src]; expected[dst+1]=expected[src+1];
+  assert(theron_v1_startup_glyph_tile_transfer_begin(&tia,source,bus,cpu,3));
+  do { r=theron_v1_native_loaded_tia_step(&tia,bus,cpu,&clock,10);
+       assert(r!=THERON_NATIVE_TIA_ERROR && r!=THERON_NATIVE_TIA_FRAME);
+  } while(r==THERON_NATIVE_TIA_STEP);
+  assert(cpu->pc==(uint16_t)(pc+7u) && !memcmp(expected,ram+0x500,sizeof expected));
+ }
+ for(unsigned i=0;i<sizeof tn;i++) {
+  assert(cpu->pc==tp[i]);
+  TheronV1GlyphTargetResult g=theron_v1_startup_glyph_tile_step(source,bus,cpu,&cycles);
+  assert(g==(i+1u==sizeof tn?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP));
+  assert(cycles==tn[i]);
+  assert(theron_v1_host_audio_clock_advance(&clock,cycles*3u,10,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+ }
+ assert(cpu->pc==0xdb56 && theron_v1_startup_glyph_tile_transfer_begin(&tia,source,bus,cpu,3));
+ do { r=theron_v1_native_loaded_tia_step(&tia,bus,cpu,&clock,10);
+      assert(r!=THERON_NATIVE_TIA_ERROR && r!=THERON_NATIVE_TIA_FRAME);
+ } while(r==THERON_NATIVE_TIA_STEP);
+ assert(cpu->pc==0xdb5d && !memcmp(vdc->vram+2u*0x62c0u,ram+0x502,0xa0));
+ assert(theron_v1_startup_glyph_tile_step(source,bus,cpu,&cycles)==THERON_GLYPH_TARGET_STEP && cycles==2);
+ assert(theron_v1_startup_glyph_tile_step(source,bus,cpu,&cycles)==THERON_GLYPH_TARGET_HANDOFF && cycles==7);
+ assert(cpu->pc==0xdaa3 && cpu->sp==sp);
+ assert(theron_v1_host_audio_clock_advance(&clock,9u*3u,10,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
  bus->storage.read_other=NULL; bus->storage.write_other=NULL; bus->storage.other_context=NULL;
 
  free(vdc);

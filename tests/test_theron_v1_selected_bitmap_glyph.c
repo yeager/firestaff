@@ -1,4 +1,6 @@
 #include "theron_v1_selected_bitmap_tail.h"
+#include "theron_v1_selected_pixel.h"
+#include "theron_v1_selected_bitmap_mask.h"
 #include "theron_v1_scene_media_internal.h"
 #ifdef NDEBUG
 #undef NDEBUG
@@ -7,8 +9,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+static bool io_read(void *,uint32_t,uint8_t *);
+static bool io_write(void *,uint32_t,uint8_t);
 static void word(uint8_t *r,unsigned off,uint16_t v)
 { r[off]=(uint8_t)v; r[off+1]=(uint8_t)(v>>8); }
+static bool io_read(void *ctx,uint32_t a,uint8_t *v)
+{ (void)ctx; (void)a; *v=0; return true; }
+static bool io_write(void *ctx,uint32_t a,uint8_t v)
+{ (void)ctx; (void)a; (void)v; return true; }
 bool glyph_test_scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
 int main(void)
@@ -20,6 +28,8 @@ int main(void)
  uint8_t *raw=malloc(n),*cd=calloc(1,262144),ram[8192]={0},backup[2048]={0};
  assert(raw && cd && fread(raw,1,n,f)==(size_t)n); fclose(f);
  TheronV1SelectedBitmapSource s; TheronV1SelectedRectAddressSource rect;
+ TheronV1SelectedPixelSource pixel;
+ assert(theron_v1_selected_pixel_read(raw,n,THERON_TRACK02_MD5_JP_BIN,&pixel));
  assert(theron_v1_selected_bitmap_read(raw,n,THERON_TRACK02_MD5_JP_BIN,&s));
  assert(theron_v1_selected_rect_address_read(raw,n,THERON_TRACK02_MD5_JP_BIN,&rect));
  for(unsigned i=0;i<9;i++)
@@ -36,7 +46,7 @@ int main(void)
  assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,glyph_test_scan,NULL));
  assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
  uint8_t mpr[]={0xff,0xf8,0x68,0x6b,0x75,0x70,0x6d,0};
- TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
+ TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,io_read,io_write,NULL};
  TheronV1SceneColdMappedBus bus;
  assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
  const uint8_t anchors[]={0xcf,0xd0,0xd2};
@@ -101,6 +111,34 @@ int main(void)
      }
     }
     assert(guard<300 && (cpu.pc==0xb9a1 || cpu.pc==0xda40));
+    if(cpu.pc==0xb9a1) {
+     unsigned count=0;
+     while(cpu.pc!=0xb9cd && count++<100) {
+      TheronV1NativeLoadedTia tia={0};
+      if(cpu.pc==0xb9bc || cpu.pc==0xb9c5) {
+       assert(theron_v1_selected_pixel_transfer_begin(&tia,&pixel,&bus,&cpu,3));
+       TheronV1NativeTiaResult tr;
+       do { tr=theron_v1_native_loaded_tia_step(&tia,&bus,&cpu,&clock,1000); }
+       while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+       assert(tr==THERON_NATIVE_TIA_DONE);
+      } else assert(theron_v1_selected_pixel_step(&pixel,&bus,&cpu,&cycles) && cycles);
+     }
+     assert(count<100 && cpu.pc==0xb9cd && cpu.sp==(uint8_t)(sp-2u));
+     count=0;
+     while(cpu.pc!=0xb95b && count++<1000) {
+      TheronV1NativeLoadedTia tia={0};
+      if(cpu.pc==0xb9f3 || cpu.pc==0xb9fc) {
+       assert(theron_v1_selected_bitmap_transfer_begin(&s,&tia,&bus,&cpu,3));
+       TheronV1NativeTiaResult tr;
+       do { tr=theron_v1_native_loaded_tia_step(&tia,&bus,&cpu,&clock,1000); }
+       while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+       assert(tr==THERON_NATIVE_TIA_DONE);
+      } else if(cpu.pc>=0xba05 && cpu.pc<=0xba49)
+       assert(theron_v1_selected_pixel_step(&pixel,&bus,&cpu,&cycles) && cycles);
+      else assert(theron_v1_selected_bitmap_mask_step(&s,&bus,&cpu,&cycles) && cycles);
+     }
+     assert(count<1000 && cpu.pc==0xb95b && cpu.sp==sp);
+    }
    }
    memcpy(ram,saved,sizeof saved);
    memcpy(cd+off+3,original,3);

@@ -14,14 +14,18 @@ static void cmp(TheronV1ColdCpu *c,uint8_t a,uint8_t v)
 static bool valid(const TheronV1SelectedBitmapSource *s,
     TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
-    unsigned shift=b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0;
-    uint16_t caller=b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0;
+    uint8_t glyph_sp=0;
+    bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
+    unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
+        (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
+    uint16_t caller=glyph?0xda3au:(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
     static const uint8_t tables[]={0xff,0x7f,0x3f,0x1f,0x0f,0x07,0x03,0x01,
         0x80,0xc0,0xe0,0xf0,0xf8,0xfc,0xfe,0xff};
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !c ||
         (c->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
-        b->mpr[2]!=0x68 || b->mpr[5]!=0x70 || b->mpr[6]!=0x6b ||
-        c->sp!=0xddu+shift || !theron_v1_selected_bitmap_frame(b,s->jp) ||
+        b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
+        (!glyph && (b->mpr[6]!=0x6b || !theron_v1_selected_bitmap_frame(b,s->jp))) ||
+        c->sp!=0xddu+shift ||
         !eq(b,(uint16_t)(0x21deu+shift),s->jp?0x5a:0xdd) || !eq(b,(uint16_t)(0x21dfu+shift),0xb9) ||
         !eq(b,0x2001,(uint8_t)caller) || !eq(b,0x2002,(uint8_t)(caller>>8))) return false;
     /* The two indexed tables and the entire instruction window are source

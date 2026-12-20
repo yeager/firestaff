@@ -78461,6 +78461,30 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_jp_bios_tai tests/test_theron_v1_startup_jp_bios_tai.c)
+    target_link_libraries(test_theron_v1_startup_jp_bios_tai PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_jp_bios_tai COMMAND test_theron_v1_startup_jp_bios_tai)
+    set_tests_properties(theron_v1_startup_jp_bios_tai PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_jp_compact_address tests/test_theron_v1_startup_jp_compact_address.c)
+    target_link_libraries(test_theron_v1_startup_jp_compact_address PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_jp_compact_address COMMAND test_theron_v1_startup_jp_compact_address)
+    set_tests_properties(theron_v1_startup_jp_compact_address PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_jp_compact_mapper tests/test_theron_v1_startup_jp_compact_mapper.c)
+    target_link_libraries(test_theron_v1_startup_jp_compact_mapper PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_jp_compact_mapper COMMAND test_theron_v1_startup_jp_compact_mapper)
+    set_tests_properties(theron_v1_startup_jp_compact_mapper PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_startup_jp_nested_dispatch tests/test_theron_v1_startup_jp_nested_dispatch.c)
     target_link_libraries(test_theron_v1_startup_jp_nested_dispatch PRIVATE firestaff_theron)
     add_test(NAME theron_v1_startup_jp_nested_dispatch COMMAND test_theron_v1_startup_jp_nested_dispatch)

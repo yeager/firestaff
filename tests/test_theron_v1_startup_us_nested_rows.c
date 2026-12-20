@@ -1,5 +1,6 @@
 #include "theron_v1_startup_us_nested_address.h"
 #include "theron_v1_startup_us_nested_rows.h"
+#include "theron_v1_startup_us_tile_setup.h"
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_track02.h"
 #include <stdio.h>
@@ -21,6 +22,28 @@ static unsigned oracle(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
 {
  uint8_t op=fetch(b,c),z,lo,hi,v,old; unsigned addr;
  switch(op) {
+ case 0x85: z=fetch(b,c); wr(b,0x2000u|z,c->a); return 4;
+ case 0x49: c->a^=fetch(b,c); nz(c,c->a); return 2;
+ case 0xa5: z=fetch(b,c); c->a=rd(b,0x2000u|z); nz(c,c->a); return 4;
+ case 0x0a: old=c->a; c->a<<=1; c->p=(c->p&~1u)|(old>>7); nz(c,c->a); return 2;
+ case 0xaa: c->x=c->a; nz(c,c->x); return 2;
+ case 0xa9: c->a=fetch(b,c); nz(c,c->a); return 2;
+ case 0x38: c->p|=1u; return 2;
+ case 0xe5: z=fetch(b,c); v=rd(b,0x2000u|z); old=c->a;
+  addr=(unsigned)old+(uint8_t)~v+(c->p&1u); c->a=addr;
+  c->p=(c->p&~0x41u)|(addr>255?1u:0u)|((((old^v)&(old^c->a)&128)!=0)?64u:0u);
+  nz(c,c->a); return 4;
+ case 0xc5: z=fetch(b,c); v=rd(b,0x2000u|z);
+  c->p=(c->p&~1u)|(c->a>=v); nz(c,(uint8_t)(c->a-v)); return 4;
+ case 0x90: {
+  int8_t delta=(int8_t)fetch(b,c);
+  if(!(c->p&1u)) {c->pc+=delta;return 4;}
+  return 2;
+ }
+ case 0x3a: --c->a; nz(c,c->a); return 2;
+ case 0xad: lo=fetch(b,c); hi=fetch(b,c); c->a=rd(b,lo|((unsigned)hi<<8));
+  nz(c,c->a); return 5;
+ case 0x78: c->p|=4u; return 2;
  case 0xc2: c->y=0; return 2;
  case 0xbd: lo=fetch(b,c); hi=fetch(b,c);
   c->a=rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c->x)); nz(c,c->a); return 5;
@@ -100,6 +123,19 @@ int main(void)
       a.a==z.a && a.x==z.x && a.y==z.y && !memcmp(ar,br,sizeof ar));
   }
   CK(a.pc==0xa1d3 && a.sp==(uint8_t)(sp-5));
+  ar[0x875]=br[0x875]=(uint8_t)(sample&1u);
+  for(unsigned k=0;a.pc!=0xa1f7;k++) {
+   unsigned prior=a.pc;
+   CK(k<30 && gr_us_nested_tile_setup_step(&x,&a,&cycles,sp));
+   unsigned expected=oracle(&y,&z);
+   if(cycles!=expected || a.pc!=z.pc || a.sp!=z.sp || a.p!=z.p ||
+      a.a!=z.a || a.x!=z.x || a.y!=z.y || memcmp(ar,br,sizeof ar)) {
+    fprintf(stderr,"prior=%04x cycles=%u/%u pc=%04x/%04x A=%02x/%02x X=%02x/%02x Y=%02x/%02x P=%02x/%02x\n",
+       prior,cycles,expected,a.pc,z.pc,a.a,z.a,a.x,z.x,a.y,z.y,a.p,z.p);
+    return 1;
+   }
+  }
+  CK(a.p&4u);
 
  }
  free(cd); return 0;

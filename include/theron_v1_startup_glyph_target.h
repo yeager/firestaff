@@ -35,4 +35,8 @@ bool theron_v1_startup_glyph_tile_transfer_begin(TheronV1NativeLoadedTia *,
  const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
 TheronV1GlyphTargetResult theron_v1_startup_glyph_tile_step(
  const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* $DAA3 adjusts the coordinates after the second BSR. The HANDOFF
+ * at $DAAC retains the second helper frame. */
+TheronV1GlyphTargetResult theron_v1_startup_glyph_adjust_step(
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif

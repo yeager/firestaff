@@ -8953,6 +8953,21 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
         cpu->a!=t->cpu.a || cpu->x!=t->cpu.x || cpu->y!=t->cpu.y ||
         cpu->p!=t->cpu.p || cpu->sp!=(uint8_t)(t->cpu.sp-(t->phase ? 3u : 0u)))
         return THERON_NATIVE_TIA_ERROR;
+    /* $71:A190 is TAI from mapped CD RAM to main RAM. Unlike
+     * VDC-backed TAI, its six-cycle byte period has no VDC wait. */
+    bool jp_glyph_tai=t->mode==1u && t->cpu.pc==0xa190u;
+    if (jp_glyph_tai) {
+        static const uint8_t code[]={0xf3,0x1d,0x41,0x54,0x2f,0x20,0x00,
+                                     0x20,0x60,0xe0};
+        if (t->src!=0x411du || t->dst!=0x2f54u || t->len!=32u ||
+            b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u || b->mpr[5]!=0x71u)
+            return THERON_NATIVE_TIA_ERROR;
+        for (unsigned i=0;i<sizeof code;i++) {
+            uint8_t v;
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0xa190u+i),&v) ||
+                v!=code[i]) return THERON_NATIVE_TIA_ERROR;
+        }
+    }
     if (t->mode==4u) {
         static const uint8_t code[]={0xf3,0x1d,0x41,0xa2,0x25,0x28,0x00,0xaa};
         for (unsigned i=0;i<sizeof code;i++) {
@@ -8982,7 +8997,7 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
         unsigned dst_bank=b->mpr[t->dst>>13];
         bool memory_tii=t->mode==2u && (t->dst==0x20a7u ||
             (dst_bank>=0x68u && dst_bank<=0x87u));
-        t->left=(memory_tii || t->mode==3u || t->mode==4u) ? 0u : t->ratio;
+        t->left=(memory_tii || jp_glyph_tai || t->mode==3u || t->mode==4u) ? 0u : t->ratio;
     } else if (t->phase==2) {
         if (t->mode==1u &&
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(t->src+(t->index&1u)),&t->byte))
