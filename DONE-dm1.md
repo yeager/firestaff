@@ -9347,3 +9347,13 @@ from `(0,2)` onto the first Clockwise pad. At tick 9676 the previous straight
 UP step was blocked by that group although input dispatch succeeded. The
 focused test passes after this route correction. Earlier plate continuations
 and a complete normal-resource campaign remain open.
+
+## PC34 plate continuation item recovery, 2026-12-20
+
+The focused original-media M11 level-10 east plate and Zoooom Door125 tests
+recover original chest `0x6405` from map8 `(19,3)` through ordinary UI floor
+input after it leaves the inventory during a refill tick. If that pickup
+displaces the earlier weight on plate `(20,3)`, the fixture retrieves and
+replaces the original item through ordinary inventory and floor input. It
+checks unique ownership at both steps. Both focused tests pass. This does
+not establish an unassisted full campaign or all plate interactions.
