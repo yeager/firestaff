@@ -328,6 +328,20 @@ static TheronV1BootBridgeResult boundary(TheronV1NativeBootBridge *b,uint16_t ve
             else fprintf(stderr,"??%s",i==8?"":" ");
         }
         fputc('\n',stderr);
+        if (h->bus.mpr[1]==0xf8u) {
+            fputs("WORLD bridge zero-page 01..04=",stderr);
+            for (unsigned i=1;i<=4;i++) {
+                uint8_t v=0;
+                if (theron_v1_scene_cold_bus_read(&b->stage.runtime.host.bus,
+                        (uint16_t)(0x2000u+i),&v))
+                    fprintf(stderr,"%02x%s",v,i==4?"":" ");
+                else
+                    fputs(i==4?"??":"?? ",stderr);
+            }
+            fprintf(stderr," sprite-far=%u c7-sprite=%u scene=%u low-jp=%u\n",
+                b->startup_sprite_far,b->startup_c7_sprite_active,
+                b->startup_scene_active,b->startup_low_jp_resume);
+        }
     }
     b->boundary=true; b->vector=vector; return THERON_BOOT_BRIDGE_BOUNDARY;
 }

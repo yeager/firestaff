@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct native Theron shared-helper ownership and expose live pointer
+  context in debug boundary output. Strict gameplay remains partial.
+
 - Extend the native Theron pose lookup and regional bitmap return paths.
   Strict native dungeon movement remains unverified.
 

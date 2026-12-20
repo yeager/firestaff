@@ -1,5 +1,12 @@
 ## 2026-12-20 — verify private gameplay provenance
 
+## 2026-12-20 — advance the strict cold helper handoffs
+
+The JP bitmap helper no longer claims the selected sprite helper's
+shared instructions. The US helper restores the previous pointer
+independently of the current inline descriptor. Strict replay reaches
+JP $BA56 and US $4E5A with zero position changes.
+
 ## 2026-12-20 — extend pose lookup and regional gateway returns
 
 Original-media tests cover the selected pose lookup child and JP nested

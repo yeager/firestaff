@@ -288,3 +288,91 @@ bool theron_v1_startup_5be4_child_frame(TheronV1SceneColdMappedBus *b,
   sw(b,c->sp,13,jp?0x4621:0x4627) && eq(b,st(c->sp,15),0x69) &&
   sw(b,c->sp,16,jp?0x4204:0x4207) && sw(b,c->sp,18,0x403f);
 }
+
+/* The pose lookup's decode call enters the shared type leaf. Keep the
+ * source caller and complete pose gateway live through the nested RTS. */
+bool theron_v1_startup_5be4_pose_child_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c,bool jp)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+  b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[3]<0x68 ||
+  b->mpr[3]>0x87 || b->mpr[6]!=0x6a || b->mpr[7]!=0) return false;
+ uint16_t dec=jp?0x53ef:0x53f1, leaf=jp?0x510c:0x5111;
+ unsigned off=(uint16_t)(c->pc-dec), l=(uint16_t)(c->pc-leaf);
+ bool inleaf=l==0 || l==2 || l==4 || l==5 || l==6;
+ bool compare=off==11 || off==13 || off==22 || off==24 ||
+  off==33 || off==35 || off==44 || off==46 || off==55 || off==57 ||
+  off==66 || off==68;
+ bool project=c->pc==(jp?0x5434:0x5436) ||
+  c->pc==(jp?0x5435:0x5437) || c->pc==(jp?0x5437:0x5439);
+ bool decode=off==0 || off==3 || off==4 || off==6 || off==8 || off==10 || compare;
+ if(!inleaf && !decode && !project) return false;
+ uint8_t sp=(uint8_t)(c->sp+(inleaf?2u:0u));
+ uint16_t sub=jp?0x5bc6:0x5bc8, wrap=jp?0x5be4:0x5be6;
+ if(inleaf && !sw(b,c->sp,1,dec+2u)) return false;
+ uint16_t dest=project?(jp?0x5434:0x5436):dec;
+ unsigned site=project?19u:12u;
+ return sw(b,sp,1,sub+site+2u) && sw(b,sp,3,wrap+2u) &&
+  pose_frame(b,sp,4,jp) && eq(b,sub+site,0x20) &&
+  eq(b,sub+site+1u,(uint8_t)dest) && eq(b,sub+site+2u,(uint8_t)(dest>>8)) &&
+  eq(b,dec,0x20) && eq(b,dec+1u,(uint8_t)leaf) && eq(b,dec+2u,0x51) &&
+  eq(b,dec+3u,0xaa) && eq(b,dec+4u,0xe0) && eq(b,dec+5u,7) &&
+  eq(b,dec+6u,0xd0) && eq(b,dec+7u,3) && eq(b,dec+8u,0xa9) &&
+  eq(b,dec+9u,0) && eq(b,dec+10u,0x60) &&
+  eq(b,leaf,0xa5) && eq(b,leaf+1u,0x37) && eq(b,leaf+2u,0x29) &&
+  eq(b,leaf+3u,0x3c) && eq(b,leaf+4u,0x4a) &&
+  eq(b,leaf+5u,0x4a) && eq(b,leaf+6u,0x60) &&
+  eq(b,dec+11u,0xe0) && eq(b,dec+12u,9) && eq(b,dec+13u,0xd0) &&
+  eq(b,dec+14u,7) && eq(b,dec+22u,0xe0) && eq(b,dec+23u,10) &&
+  eq(b,dec+24u,0xd0) && eq(b,dec+25u,7) &&
+  eq(b,dec+33u,0xe0) && eq(b,dec+34u,5) && eq(b,dec+35u,0xd0) &&
+  eq(b,dec+36u,7) && eq(b,dec+44u,0xe0) && eq(b,dec+45u,6) &&
+  eq(b,dec+46u,0xd0) && eq(b,dec+47u,7) &&
+  eq(b,dec+55u,0xe0) && eq(b,dec+56u,8) && eq(b,dec+57u,0xd0) &&
+  eq(b,dec+58u,7) && eq(b,dec+66u,0xa9) && eq(b,dec+67u,0xff) &&
+  eq(b,dec+68u,0x60) &&
+  (!project || (eq(b,dest,0xaa) && eq(b,dest+1u,0xa9) && eq(b,dest+2u,13) &&
+    eq(b,dest+3u,0x20) && eq(b,dest+4u,jp?0xe7:0xed) && eq(b,dest+5u,0x44)));
+}
+bool theron_v1_startup_5be4_pose_child_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if(!cycles || !theron_v1_startup_5be4_pose_child_owns(b,cpu,jp)) return false;
+ TheronV1ColdCpu c=*cpu;
+ uint16_t dec=jp?0x53ef:0x53f1, leaf=jp?0x510c:0x5111;
+ unsigned n=0, off=(uint16_t)(c.pc-leaf);
+ uint16_t project=jp?0x5434:0x5436;
+ unsigned po=(uint16_t)(c.pc-project);
+ if(po==0 || po==1) {
+  if(po==0) { c.x=c.a; nz(&c,c.x); ++c.pc; }
+  else { c.a=13; nz(&c,c.a); c.pc+=2; }
+  n=2;
+ } else if(c.pc>=leaf && off<=6u) {
+  switch(off) {
+  case 0: if(!rd(b,0x2037,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
+  case 2: c.a&=0x3c; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 4: case 5: c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); ++c.pc; n=2; break;
+  case 6: if(!ret(b,&c)) return false; n=7; break;
+  default: return false;
+  }
+ } else {
+  off=(uint16_t)(c.pc-dec);
+  switch(off) {
+  case 0: if(!call(b,&c,leaf)) return false; n=7; break;
+  case 3: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+  case 4: { uint8_t a=c.a; c.a=c.x; cmp(&c,7); c.a=a; c.pc+=2; n=2; break; }
+  case 6: if(!(c.p&2u)) { c.pc+=5; n=4; } else { c.pc+=2; n=2; } break;
+  case 8: c.a=0; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 10: case 68: if(!ret(b,&c)) return false; n=7; break;
+  case 11: case 22: case 33: case 44: case 55: {
+   uint8_t a=c.a; c.a=c.x; cmp(&c,off==11?9:off==22?10:off==33?5:off==44?6:8);
+   c.a=a; c.pc+=2; n=2; break;
+  }
+  case 13: case 24: case 35: case 46: case 57:
+   if(!(c.p&2u)) { c.pc+=9; n=4; } else { c.pc+=2; n=2; } break;
+  case 66: c.a=0xff; nz(&c,c.a); c.pc+=2; n=2; break;
+  default: return false;
+  }
+ }
+ *cpu=c; *cycles=n; return true;
+}

@@ -375,6 +375,9 @@ static bool run(const char *path,const char *md5,bool jp)
     }
    }
    C(steps<2000 && cpu.pc==0x59a5 && cpu.sp==0xe7 && (arithmetic || zeros));
+   /* The saved $01/$02 is the previous pointer, which can be zero.
+    * It is independent of the current inline descriptor pointer. */
+   if(variant) { ram[0x1e8]=0; ram[0x1e9]=0; }
    steps=0; unsigned clocks=0;
    while(cpu.pc!=0x4e4c && cpu.pc!=0x4e5a && steps++<20) {
     unsigned at=0x19a5u+(cpu.pc-0x59a5u);
@@ -383,8 +386,10 @@ static bool run(const char *path,const char *md5,bool jp)
     C(theron_v1_startup_4e44_jump_step(&bus,&cpu,&n) && n>0); clocks+=n;
    }
    C(steps<20 && clocks==45 && cpu.pc==(variant?0x4e5a:0x4e4c) &&
-     cpu.sp==0xe9 && ram[1]==(variant?0x54:0x46) && ram[2]==0x4e &&
+     cpu.sp==0xe9 && ram[1]==(variant?0:0x46) &&
+     ram[2]==(variant?0:0x4e) &&
      ram[3]==(variant?0x5a:0x4c) && ram[4]==0x4e);
+   if(variant) { ram[1]=0x54; ram[2]=0x4e; }
    steps=0; clocks=0;
    while(cpu.pc!=0x4628 && cpu.pc!=0x5983 && steps++<8) {
     C(theron_v1_startup_4e44_post_owns(&bus,&cpu));

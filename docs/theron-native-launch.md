@@ -8,7 +8,7 @@ with the [offline provenance verifier](THERON_MEDNAFEN_SNAPSHOT.md). The
 change against the original transfer source. The original
 [manual](https://mocagh.org/ftl/theronsquest-manual.pdf) describes stage-completion saves.
 
-Strict replay reaches JP $59A0 at frame 3377 and US $59A5 at frame 3140.
+Strict replay reaches JP $BA56 at frame 3377 and US $4E5A at frame 3140.
 Both remain partial with zero native position changes. The JP low-bank bitmap
 returns through its source-qualified far frame. Address ownership checks
 reject unrelated executions of the same CPU address. Original-media tests
@@ -37,6 +37,11 @@ $DA7B gateway returns through its qualified far frame, and the US $BAF7
 comparison has bounded source ownership. These paths are verified with
 original media in controlled tests. Strict cold replay still stops before
 these paths.
+
+The strict cold paths now reach JP $BA56 and US $4E5A at the same
+respective frame counts. A shared-helper ownership collision and the
+US saved-pointer guard were corrected. Debug boundary output includes
+the live zero-page pointer and active startup owners.
 
 ## Stage dispatch and current play status
 

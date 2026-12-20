@@ -1525,15 +1525,22 @@ bool theron_v1_startup_4e44_jump_owns(TheronV1SceneColdMappedBus *b,
  case 0x59b6: case 0x59b8: off=2; break;
  default: return false;
  }
- if(c->sp!=0xe7u+off || !eq(b,0x2002,0x4e)) return false;
- uint8_t low;
- if(!rd(b,0x2001,&low) || (low!=0x46 && low!=0x54)) return false;
- uint16_t caller=(uint16_t)(0x4e00u|low);
- if(off==0 && !word(b,0x21e8,caller)) return false;
- if(c->pc<=0x59a8 && !word(b,0x2003,0xb9ad)) return false;
- if(c->pc>=0x59aa && !eq(b,0x2003,(uint8_t)(caller+6u))) return false;
- if(c->pc>=0x59b2 && !word(b,0x2003,(uint16_t)(caller+6u))) return false;
- if(c->pc>=0x59b2 && !eq(b,0x2004,0x4e)) return false;
+ if(c->sp!=0xe7u+off) return false;
+ /* $5983 saves the previous $01/$02, then replaces it with the
+  * inline descriptor pointer. The saved pointer can be any value.
+  * After the first PLA/STA, $01 no longer names the descriptor. */
+ uint8_t low=0;
+ if(c->pc<=0x59b3) {
+  if(!eq(b,0x2002,0x4e) || !rd(b,0x2001,&low) ||
+     (low!=0x46 && low!=0x54)) return false;
+  uint16_t caller=(uint16_t)(0x4e00u|low);
+  if(c->pc<=0x59a8 && !word(b,0x2003,0xb9ad)) return false;
+  if(c->pc>=0x59aa && !eq(b,0x2003,(uint8_t)(caller+6u))) return false;
+  if(c->pc>=0x59b2 && !word(b,0x2003,(uint16_t)(caller+6u))) return false;
+ } else {
+  if(!word(b,0x2003,0x4e4c) && !word(b,0x2003,0x4e5a)) return false;
+  if(c->pc!=0x59b8 && !eq(b,0x2002,0x4e)) return false;
+ }
  if(c->pc==0x59a5 && c->a!=6) return false;
  return true;
 }
@@ -1680,6 +1687,9 @@ bool theron_v1_startup_ba4a_owns(TheronV1SceneColdMappedBus *b,const TheronV1Col
   if(off==0 && !word(b,0x21e6,0xba55)) return false;
   if(off==1 && !eq(b,0x21e7,0xba)) return false;
   if(off<=14 && !word(b,0x21e8,0x4e59)) return false;
+  /* After STX/STY, the shared inline helper's destination identifies
+   * the caller even after its original JSR frame has been consumed. */
+  if(off>=10 && !word(b,0x2003,0xba56)) return false;
   return true;
  }
  return false;

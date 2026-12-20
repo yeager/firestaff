@@ -170,8 +170,12 @@ static void check_region(const char *path,const char *md5,bool jp)
                 !memcmp(source,ram+0xf2c,21));
             assert(theron_v1_startup_b920_call(&host.bus,&host.cpu,&cycles) && cycles==7);
             count=0;
-            while(host.cpu.pc!=0xb92a && count++<40u)
+            while(host.cpu.pc!=0xb92a && count++<40u) {
+                /* $BA4A shares $5981 with $B920, but must never
+                 * claim this bitmap caller after the JSR is consumed. */
+                assert(!theron_v1_startup_ba4a_owns(&host.bus,&host.cpu));
                 assert(theron_v1_startup_b920_inline_step(&host.bus,&host.cpu,&cycles) && cycles);
+            }
             assert(count<40 && host.cpu.sp==0xe7);
             TheronV1ColdCpu bitmap_start=host.cpu;
             count=0;
