@@ -32,7 +32,9 @@ static inline bool gr_jp_tile_caller_step(TheronV1SceneColdMappedBus *b,
    return false;
   if(raw==0xa264u && !gr_code(b,0xa262,(const uint8_t[]){0x20,0xfb,0xa3},3))
    return false;
-  if((c.pc<0xa407 && raw!=0xa23bu && raw!=0xa264u && raw!=0xa248u && raw!=0xa306u && raw!=0xa32cu) ||
+  if(raw==0xa271u && !gr_code(b,0xa26f,(const uint8_t[]){0x20,0xfb,0xa3},3))
+   return false;
+  if((c.pc<0xa407 && raw!=0xa23bu && raw!=0xa271u && raw!=0xa264u && raw!=0xa248u && raw!=0xa306u && raw!=0xa32cu) ||
      (c.pc>=0xa407 && raw!=0xa31au && raw!=0xa257u)) return false;
  } else if(c.pc==0xa33du && c.sp==(uint8_t)(sp-5u)) {
   if(!gr_word(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),0xa317u)) return false;
@@ -201,6 +203,32 @@ static inline bool gr_jp_pose_tiles_step(TheronV1SceneColdMappedBus *b,
   if(!gr_jsr(b,&c,c.pc==0xa262?0xa3fbu:0xa33eu)) return false;
   n=7; break;
  case 0xa265: c.a=0; ++c.pc; n=2; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+/* $A26B conditionally draws the fourth tile using the same address helper. */
+static inline bool gr_jp_pose_fourth_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t sp)
+{
+ static const uint8_t code[]={0xa5,0x9d,0xf0,0x0d,0x20,0xfb,0xa3,0xa6,
+  0x9d,0xbd,0x18,0xa1,0xa0,0x28,0x20,0x3e,0xa3};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(sp-3u) ||
+    !gr_nested_glyph_frame(b,true,sp) || !gr_code(b,0xa26b,code,sizeof code))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xa26b: if(!theron_v1_scene_cold_bus_read(b,0x209d,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xa26d: c.pc=(c.p&2u)?0xa27cu:0xa26fu; n=(c.p&2u)?4:2; break;
+ case 0xa26f: case 0xa279:
+  if(!gr_jsr(b,&c,c.pc==0xa26f?0xa3fbu:0xa33eu)) return false;
+  n=7; break;
+ case 0xa272: if(!theron_v1_scene_cold_bus_read(b,0x209d,&c.x)) return false;
+  gr_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xa274: if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0xa118u+c.x),&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xa277: c.y=0x28; gr_nz(&c,c.y); c.pc+=2; n=2; break;
  default: return false;
  }
  *cpu=c; *cycles=n; return true;

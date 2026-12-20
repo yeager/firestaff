@@ -1,5 +1,7 @@
 # Firestaff v3.0.600
 
+- Extend native Theron JP tile branches and US tile adjustment. Strict gameplay remains partial.
+
 - Extend native Theron regional pose tile transfers. Strict gameplay remains partial.
 
 - Extend native Theron JP pose tile calls and timed transfers. Strict gameplay remains partial.
