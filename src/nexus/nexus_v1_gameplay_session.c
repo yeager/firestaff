@@ -264,6 +264,12 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_SceneTextureResources *textures;
     Nexus_V1_MagicRingOverlay magic_ring;
     uint8_t *magic_menu;
+    /* A successful join is reusable while the owned menu and display state
+     * remain identical. Keep copies independent of the mutable display. */
+    uint8_t magic_palette_cram[4096], magic_palette_registers[0x120];
+    const uint8_t *magic_palette_menu;
+    size_t magic_palette_menu_size;
+    int magic_palette_valid;
 };
 
 static void session_destroy(Nexus_V1_GameplaySession *session)
@@ -286,6 +292,25 @@ static int gameplay_magic_palette(const Nexus_V1_MagicRingOverlay *ring,
     for (unsigned slot = 0; slot < 8u; ++slot)
         if (!nexus_v1_magic_ring_surface_palette(ring->menu, ring->menu_size, slot,
                 cram, cram_size, registers, registers_size, palette, 256)) return 0;
+    return 1;
+}
+
+static int gameplay_magic_palette_cached(Nexus_V1_GameplaySession *s,
+    const Nexus_V1_MagicRingOverlay *ring, const uint8_t *cram, const uint8_t *registers)
+{
+    if (!s || !ring || !cram || !registers) return 0;
+    if (s->magic_palette_valid && s->magic_palette_menu == ring->menu &&
+        s->magic_palette_menu_size == ring->menu_size &&
+        !memcmp(s->magic_palette_cram, cram, sizeof(s->magic_palette_cram)) &&
+        !memcmp(s->magic_palette_registers, registers, sizeof(s->magic_palette_registers)))
+        return 1;
+    if (!gameplay_magic_palette(ring, cram, sizeof(s->magic_palette_cram),
+            registers, sizeof(s->magic_palette_registers))) return 0;
+    memcpy(s->magic_palette_cram, cram, sizeof(s->magic_palette_cram));
+    memcpy(s->magic_palette_registers, registers, sizeof(s->magic_palette_registers));
+    s->magic_palette_menu = ring->menu;
+    s->magic_palette_menu_size = ring->menu_size;
+    s->magic_palette_valid = 1;
     return 1;
 }
 
@@ -323,8 +348,7 @@ int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
     ring.menu_size = loaded ? (size_t)size : s->magic_ring.menu_size;
     ring.selection = (unsigned)selection;
     ring.after_scene_verified = 1;
-    if (!gameplay_magic_palette(&ring, s->display_cram, sizeof(s->display_cram),
-            s->display_registers, sizeof(s->display_registers))) {
+    if (!gameplay_magic_palette_cached(s, &ring, s->display_cram, s->display_registers)) {
         free(loaded);
         return 0;
     }
@@ -465,9 +489,9 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         if (!nexus_v1_vdp2_scene_registers_from_shadow(ram, size, verified,
                 shadow_registers, sizeof(shadow_registers))) { free(owned_lines); return 0; }
     }
-    if (s->scene.magic_ring && !gameplay_magic_palette(s->scene.magic_ring,
-            display ? display->cram : s->display_cram, sizeof(s->display_cram),
-            display ? display->registers : shadow_registers, sizeof(s->display_registers))) {
+    if (s->scene.magic_ring && !gameplay_magic_palette_cached(s, s->scene.magic_ring,
+            display ? display->cram : s->display_cram,
+            display ? display->registers : shadow_registers)) {
         free(owned_lines);
         return 0;
     }

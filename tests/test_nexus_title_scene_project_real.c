@@ -3040,6 +3040,23 @@ int main(int argc, char **argv)
                                                                                 !nexus_v1_gameplay_session_set_magic_ring(engine, 1, 1))
                                                                                 return 193;
                                                                             {
+                                                                                Nexus_V1_Vdp2SceneInput display;
+                                                                                uint8_t changed_cram[4096];
+                                                                                if (!nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                        engine, work_ram, (size_t)bytes, 1)) return 280;
+                                                                                nexus_viewport_render(&viewport, engine);
+                                                                                display = *viewport.source_scene->scene->display;
+                                                                                memcpy(changed_cram, display.cram, sizeof(changed_cram));
+                                                                                for (size_t i = 3; i < sizeof(changed_cram); i += 2)
+                                                                                    changed_cram[i] ^= 1u;
+                                                                                display.cram = changed_cram;
+                                                                                if (nexus_v1_gameplay_session_update_from_capture(
+                                                                                        engine, work_ram, (size_t)bytes, 1, &display) ||
+                                                                                    !nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                    !nexus_v1_gameplay_session_set_magic_ring(engine, 0, 1) ||
+                                                                                    !nexus_v1_gameplay_session_set_magic_ring(engine, 1, 1)) return 281;
+                                                                            }
+                                                                            {
                                                                                 const char *path = getenv("FIRESTAFF_NEXUS_MAGIC_INPUT_RAM");
                                                                                 Nexus_V1_MagicRingInput input = {NEXUS_MAGIC_RING_POINTER, 0, 285, 79};
                                                                                 int32_t cost = -1, expected_cost = -1;

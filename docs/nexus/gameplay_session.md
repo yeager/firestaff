@@ -88,6 +88,13 @@ the session copies the resolved leader marker and retains the engine UI.
 The supplied VDP2 register snapshot must match the work RAM's shadow-controlled
 registers. Hardware-only register values remain independently supplied.
 
+While the Magic ring is open, the session reuses a successful palette join
+when its owned MENU.BPK and the complete CRAM and register snapshots remain
+unchanged. A changed snapshot is checked against the retail palette again.
+An invalid join leaves the installed scene and the cached valid snapshot intact.
+The retail scene regression exercises repeated ring selections and rejection of
+a changed CRAM snapshot.
+
 The optional integration case uses
 `FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
 With `FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM` set to the pinned moved-up snapshot,
