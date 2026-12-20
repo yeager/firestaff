@@ -12,6 +12,45 @@ static void project_word(uint8_t *out, uint16_t value)
     out[1] = (uint8_t)value;
 }
 
+static void project_signed_word(uint8_t *out, const uint8_t *source)
+{
+    out[0] = out[1] = (source[0] & 0x80U) ? 0xffU : 0U;
+    out[2] = source[0];
+    out[3] = source[1];
+}
+
+int nexus_v1_bkr_continue_project_context(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, uint8_t *context, size_t context_size)
+{
+    /* FUN_0602eb4c reads the header through the descriptor at payload
+     * +0x50. Its direct stores target the context at 0x06080090. */
+    static const struct { unsigned source, target, size; } copies[] = {
+        {0x08,0x34,6}, {0x0e,0x48,10}, {0x18,0x52,15},
+        {0x28,0x1c,2}, {0x2b,0x1e,1}, {0x00,0x1f,1},
+        {0x03,0x10,1}, {0x04,0x41,3}, {0x30,0x12,10},
+        {0x3a,0x32,2}, {0x50,0x62,2}, {0x56,0x864,1},
+        {0x58,0x866,0x60}
+    };
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t source[0xb8];
+    size_t i;
+    if (!context || context_size < NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        receipt.champion_records_offset != 0x11cU ||
+        receipt.declared_payload_span < 0x60U + sizeof(source)) return 0;
+    /* Copy first so overlapping input and output cannot change later reads. */
+    memcpy(source, payload + 0x60U, sizeof(source));
+    for (i = 0; i < sizeof(copies) / sizeof(copies[0]); ++i)
+        memcpy(context + copies[i].target, source + copies[i].source, copies[i].size);
+    project_word(context, (uint16_t)(int16_t)(int8_t)source[2]);
+    project_signed_word(context + 4, source + 0x2c);
+    project_signed_word(context + 8, source + 0x2e);
+    context[0x0c] = context[0x0d] = context[0x0e] =
+        (source[1] & 0x80U) ? 0xffU : 0U;
+    context[0x0f] = source[1];
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, unsigned champion,
     uint8_t *row, size_t row_size)

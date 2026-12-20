@@ -58,6 +58,58 @@ static int check_card(const char *root, const Corpus *c)
             entries[0].payload_bytes, &payload) ||
         payload.champion_count != c->count || payload.party_leader_index != c->leader)
         return 0;
+    {
+        static uint8_t context[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];
+        static uint8_t expected[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];
+        const unsigned char *h = bytes + 0x60;
+        const char *capture = getenv("FIRESTAFF_NEXUS_BKR_CONTEXT_WRAM");
+        memset(context, 0x5a, sizeof(context));
+        memset(expected, 0x5a, sizeof(expected));
+        if (nexus_v1_bkr_continue_project_context(&entries[0], bytes,
+                entries[0].payload_bytes, context, sizeof(context) - 1) ||
+            memcmp(context, expected, sizeof(context))) return 0;
+        if (!nexus_v1_bkr_continue_project_context(&entries[0], bytes,
+                entries[0].payload_bytes, context, sizeof(context))) return 0;
+        memcpy(expected + 0x34, h + 8, 6);
+        memcpy(expected + 0x48, h + 0x0e, 10);
+        memcpy(expected + 0x52, h + 0x18, 15);
+        memcpy(expected + 0x1c, h + 0x28, 2);
+        expected[0x1e] = h[0x2b]; expected[0x1f] = h[0];
+        expected[0x10] = h[3]; memcpy(expected + 0x41, h + 4, 3);
+        memcpy(expected + 0x12, h + 0x30, 10);
+        memcpy(expected + 0x32, h + 0x3a, 2);
+        memcpy(expected + 0x62, h + 0x50, 2);
+        expected[0x864] = h[0x56]; memcpy(expected + 0x866, h + 0x58, 0x60);
+        expected[0] = (h[2] & 0x80) ? 0xff : 0; expected[1] = h[2];
+        for (unsigned j = 0; j < 2; ++j) {
+            unsigned off = 4 + j * 4, src = 0x2c + j * 2;
+            expected[off] = expected[off + 1] = (h[src] & 0x80) ? 0xff : 0;
+            memcpy(expected + off + 2, h + src, 2);
+        }
+        expected[0x0c] = expected[0x0d] = expected[0x0e] =
+            (h[1] & 0x80) ? 0xff : 0;
+        expected[0x0f] = h[1];
+        if (memcmp(context, expected, sizeof(context))) return 0;
+        if (capture && *capture && c == &corpus[0]) {
+            static uint8_t wram[0x100000];
+            static const unsigned spans[][2] = {
+                {0x34,6}, {0x48,10}, {0x52,15}, {0x1c,4}, {0x62,2}
+            };
+            FILE *dump = fopen(capture, "rb");
+            if (!dump) return 0;
+            size_t nread = fread(wram, 1, sizeof(wram), dump);
+            int extra = fgetc(dump);
+            fclose(dump);
+            if (nread != sizeof(wram) || extra != EOF ||
+                firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram),
+                    digest, sizeof(digest)) ||
+                strcmp(digest, "1782568a03e5afa7ff999116b51bef7e435bffdb65f95466c57d51e6255eccda"))
+                return 0;
+            for (unsigned j = 0; j < sizeof(spans)/sizeof(spans[0]); ++j)
+                if (memcmp(context + spans[j][0], wram + 0x80090 + spans[j][0],
+                        spans[j][1])) return 0;
+        }
+    }
     for (i = 0; i < payload.champion_count; ++i) {
         uint8_t row[0x13c], before[0x13c];
         const uint8_t *source = bytes + payload.champion_records_offset + i * 0xe0U;

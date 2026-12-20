@@ -236,3 +236,23 @@ observed (26,56) origin. Bounds are checked before any writes. The real-media
 test compares translated glyphs with the traced first-slot raster and checks
 the outline and rejected coordinates. Other slot origins and selection
 ownership still require retail evidence.
+
+## World context header projection
+
+Retail `FUN_0602eb4c` reads a descriptor at payload offset `0x50`.
+The descriptor points to the header at `0x60` and the champion records
+at `0x11c`. Its direct stores target the world context at `0x06080090`.
+`nexus_v1_bkr_continue_project_context` applies those stores to an existing
+Saturn-order context, including signed byte and word widening and the
+96-byte table at context offset `0x866`. Unwritten bytes remain unchanged.
+The indirect call at context offset `0x100`, subsequent initialization,
+and the rest of the world restoration remain caller-owned.
+
+The four retail cards exercise the projection and rejection of short output
+buffers. Set `FIRESTAFF_NEXUS_BKR_CONTEXT_WRAM` to the authenticated
+`wram-hi.bin` from the external
+`nexus-bkr-continue-loader-tuple-20261030` evidence package to compare
+stable spans against the two-champion Continue run. The test verifies its
+SHA-256 first. Other context fields can change during gameplay, so the final
+dump is not used as a full initialization snapshot. This projection does not
+yet apply the context to the native game.

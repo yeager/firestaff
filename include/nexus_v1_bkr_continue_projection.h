@@ -33,6 +33,14 @@ int nexus_v1_bkr_continue_apply_vitals(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_ChampionPool *pool);
 
+/* Project the direct header stores from retail FUN_0602eb4c into an
+ * existing Saturn-order world context. The caller supplies the initial
+ * context and owns indirect initialization and all unmapped bytes. This
+ * projection does not restore a playable world. Failure leaves it unchanged. */
+#define NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES 0x8c6U
+int nexus_v1_bkr_continue_project_context(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, uint8_t *context, size_t context_size);
+
 /* Apply the decompiled Continue record copies to an existing Saturn-order
  * runtime row. Unmapped bytes are preserved. This does not initialize the
  * entire row or apply the surrounding world state. The payload is validated
