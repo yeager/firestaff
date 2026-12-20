@@ -621,11 +621,10 @@ separate gates for title presentation, title-to-menu dispatch, menu surface
 presentation, New Game/Continue selection, and start-pose/level handoff. Passing
 a decoder or later handoff gate does not prove the earlier transitions.
 
-Champion portraits are a later champion-select consumer question, not evidence
-that the title menu is ready. A future champion-select capture must bind a PLRD
-row to its FACE ordinal, VDP1 command destination, palette/CRAM state, and
-displayed frame timing. Presence or hash of `FACE.BIN` alone cannot relax that
-gate.
+Retail New Game and BKR import bind the runtime face index to FACE.BIN.
+Champion-select presentation still requires the VDP1 command destination,
+palette/CRAM state and displayed frame timing. Presence or hash of FACE.BIN
+alone cannot establish that presentation.
 
 ## Title-menu evidence (2026-10-25)
 
