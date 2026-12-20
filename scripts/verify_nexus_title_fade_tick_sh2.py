@@ -10,7 +10,7 @@ from verify_nexus_title_vdp2_init_sh2 import ASSEMBLY, LINKER, DM_HASH, digest
 
 
 def harness(mode, current, seed, step):
-    goal = 0 if mode == 3 else 255
+    goal = 0 if mode in (1, 3) else 255
     setup = """    mov.l patch_addr,r1
     mov.l return_pair,r0
     mov.l r0,@r1
@@ -69,7 +69,8 @@ def main():
     if not all(commands):
         raise FileNotFoundError("QEMU and SH-4 binutils are required")
     commands = [str(Path(x).resolve()) for x in commands]
-    for mode, current, step in ((3, 224, -32), (3, 32, -32), (3, 252, -4),
+    for mode, current, step in ((1, 0xff02, 2), (1, 0xfffe, 2),
+                                (3, 224, -32), (3, 32, -32), (3, 252, -4),
                                 (3, 4, -4), (4, 7, 8), (4, 247, 8)):
         for seed in (0, 0xabcdef12):
             with tempfile.TemporaryDirectory(prefix="nexus-fade-tick-", dir=args.scratch) as tmp:
@@ -88,8 +89,8 @@ def main():
                 raise ValueError("Expected before and after work RAM images")
             before, after = run.stdout[:0x100000], run.stdout[0x100000:]
             expected = bytearray(before)
-            goal = 0 if mode == 3 else 255
-            value = current + step
+            goal = 0 if mode in (1, 3) else 255
+            value = (current + step) & 0xffff
             expected[0x80af0:0x80af2] = value.to_bytes(2, "big")
             if value == goal:
                 expected[0x80af6:0x80af8] = bytes(2)

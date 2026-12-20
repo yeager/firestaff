@@ -31,8 +31,8 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
     if (!original || !seed) goto done;
     memcpy(original, title->scene_binding->scene->work_ram_high, 0x100000u);
     memcpy(seed, original, 0x100000u);
-    memset(seed + 0x82d0c, 0, 4);
-    seed[0x82d0f] = 2;
+    memset(seed + 0x82d18, 0, 4);
+    seed[0x82d1b] = 2;
     memset(seed + 0x82d64, 0, 4);
     memset(seed + 0x82d28, 0, 4);
     seed[0x82d2b] = 1;
@@ -50,7 +50,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             /* Diagnostic zoom inputs exercise the owned source transition. */
             scene_state.menu_active = 0;
             scene_state.configuration_active = 0;
-            memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 1;
+            memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 1;
             memset(seed + 0x80af0, 0, 8);
             memset(seed + 0x80c6c, 0, 4);
             memset(seed + 0x80c5c, 0, 4);
@@ -89,7 +89,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             }
             ram = title->scene_binding->scene->work_ram_high;
             processed = -1;
-            if (ram[0x82d0f] != 1 || ram[0x82d3a] != 0x81 || ram[0x82d3b] != 0xd0 ||
+            if (ram[0x82d1b] != 1 || ram[0x82d3a] != 0x81 || ram[0x82d3b] != 0xd0 ||
                 nexus_v1_title_session_step_zoom(title, &scene_state, UINT32_MAX, 32, &processed) ||
                 processed != -1 || title->scene_binding->scene->work_ram_high != ram) {
                 free(saved);
@@ -114,7 +114,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                 }
             }
             ram = title->scene_binding->scene->work_ram_high;
-            if (ram[0x82d0f] != 2 || ram[0x82d2e] || ram[0x82d2f] ||
+            if (ram[0x82d1b] != 2 || ram[0x82d2e] || ram[0x82d2f] ||
                 ram[0x80af7] != 3) {
                 free(saved);
                 goto done;
@@ -182,12 +182,12 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         !result.processed || result.sound_pending) goto done;
     {
         const uint8_t *ram = title->scene_binding->scene->work_ram_high;
-        if (ram[0x82d0f] != 3 || ram[0x80af1] != 7 || ram[0x80af7] != 4 ||
+        if (ram[0x82d1b] != 3 || ram[0x80af1] != 7 || ram[0x80af7] != 4 ||
             ram[0x96197] || ram[0x96199] || ram[0x9619b]) goto done;
     }
     /* The confirmation transition is published through the same owned scene. */
     memcpy(seed, title->scene_binding->scene->work_ram_high, 0x100000u);
-    memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 12;
+    memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 12;
     memset(seed + 0x82d24, 0, 4);
     memset(seed + 0x82d54, 0, 4);
     if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu))
@@ -203,7 +203,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         memset(&plan, 0x5a, sizeof(plan));
         memset(&frame_result, 0x5a, sizeof(frame_result));
         if (nexus_v1_title_session_step_frame(title, menu, 1, 0, 0x800, 1, &frame_result) ||
-            title->scene_binding->scene->work_ram_high[0x82d0f] != 12 ||
+            title->scene_binding->scene->work_ram_high[0x82d1b] != 12 ||
             title->scene_binding->scene->work_ram_high[0x80af5] != 9 ||
             ((const unsigned char *)&frame_result)[0] != 0x5a) goto done;
         seed[0x80af5] = saved_step;
@@ -217,7 +217,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             plan.events[0].call != 0x0601ec24U || plan.events[1].call != 0x0601ebceU ||
             plan.events[2].call != 0x06024b44U || plan.events[2].r4 != 18 ||
             plan.events[3].call != 0x06024226U ||
-            title->scene_binding->scene->work_ram_high[0x82d0f] != 4 ||
+            title->scene_binding->scene->work_ram_high[0x82d1b] != 4 ||
             title->scene_binding->scene->work_ram_high[0x80af1] != 15) goto done;
     }
     {
@@ -227,13 +227,13 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             frame_result.source_state != 4 || !frame_result.processed) goto done;
         ram = title->scene_binding->scene->work_ram_high;
         if (ram[0x82d26] != 7 || ram[0x82d27] != 9 || ram[0x64637] != 8 ||
-            ram[0x82d0f] != 4 || ram[0x80af1] != 23) goto done;
+            ram[0x82d1b] != 4 || ram[0x80af1] != 23) goto done;
     }
     {
         Nexus_V1_TitleState3Plan remaining;
         const uint8_t *ram;
         memcpy(seed, title->scene_binding->scene->work_ram_high, 0x100000u);
-        memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 3;
+        memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 3;
         memset(seed + 0x80af0, 0, 8);
         seed[0x80af1] = 8; seed[0x80af4] = 0xff; seed[0x80af5] = 0xfc;
         seed[0x80af7] = 3;
@@ -249,14 +249,14 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             remaining = frame_result.state3;
             if (!remaining.processed || remaining.count) goto done;
             ram = title->scene_binding->scene->work_ram_high;
-            if (ram[0x82d0f] != 3 || ram[0x80af1] != 4 - 4*tick ||
+            if (ram[0x82d1b] != 3 || ram[0x80af1] != 4 - 4*tick ||
                 ram[0x80af7] != (tick ? 0 : 3)) goto done;
         }
         if (!nexus_v1_title_session_step_state3(title, menu, &remaining) ||
             !remaining.processed || remaining.count != 0) goto done;
         ram = title->scene_binding->scene->work_ram_high;
         if (ram[0x80af1] != 252 || ram[0x80af5] != 0xfc || ram[0x80af7] != 3 ||
-            ram[0x82d0f] != 12 || ram[0x82d24] || ram[0x82d25] ||
+            ram[0x82d1b] != 12 || ram[0x82d24] || ram[0x82d25] ||
             ram[0x82d26] || ram[0x82d27] || ram[0x952f1] != 1 ||
             ram[0x952f5] != 1 || (ram[0x95311] & 1) ||
             ram[0x97403] != 4) goto done;
@@ -274,7 +274,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             if (ram[0x80af1] != 248 || ram[0x80af7] != 3) goto done;
         }
         memcpy(seed, ram, 0x100000u);
-        memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 3;
+        memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 3;
         seed[0x80af6] = seed[0x80af7] = 0;
         for (unsigned i = 0; i < 64; ++i) {
             seed[0x792ec + 8*i] = 0;
@@ -289,7 +289,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
          * state-two switch back to that layer with diagnostic counters. */
         ram = title->scene_binding->scene->work_ram_high;
         memcpy(seed, ram, 0x100000u);
-        memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 2;
+        memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 2;
         memset(seed + 0x82d28, 0, 8);
         memset(seed + 0x82d64, 0, 4);
         seed[0x80af6] = seed[0x80af7] = 0;

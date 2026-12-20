@@ -449,8 +449,8 @@ int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
 static int title_session_apply_state2(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, uint32_t ticks, uint32_t mask, Nexus_V1_TitleState2Result *output)
 {
-    if (!ram[0x82d0c] && !ram[0x82d0d] && !ram[0x82d0e] &&
-        ram[0x82d0f] == 2 && (ram[0x80af6] || ram[0x80af7]) &&
+    if (!ram[0x82d18] && !ram[0x82d19] && !ram[0x82d1a] &&
+        ram[0x82d1b] == 2 && (ram[0x80af6] || ram[0x80af7]) &&
         (!nexus_v1_title_fade_advance(dm, dm_size, ram, 0x100000u, 1) ||
          !nexus_v1_title_sprite_tick(dm, dm_size, ram, 0x100000u, 1))) return 0;
     return nexus_v1_title_state2_apply(dm, dm_size, ram, 0x100000u, 1,
@@ -692,8 +692,8 @@ int nexus_v1_title_session_step_state4(Nexus_TitleScreen *title,
     staged = malloc(0x100000u);
     if (!staged) return 0;
     memcpy(staged, session->ram, 0x100000u);
-    if (!staged[0x82d0c] && !staged[0x82d0d] && !staged[0x82d0e] &&
-        staged[0x82d0f] == 4 && (staged[0x80af6] || staged[0x80af7]) &&
+    if (!staged[0x82d18] && !staged[0x82d19] && !staged[0x82d1a] &&
+        staged[0x82d1b] == 4 && (staged[0x80af6] || staged[0x80af7]) &&
         (!nexus_v1_title_fade_advance(session->host.dm, session->host.dm_size,
              staged, 0x100000u, 1) ||
          !nexus_v1_title_sprite_tick(session->host.dm, session->host.dm_size,
@@ -724,8 +724,8 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
     staged = malloc(0x100000u);
     if (!staged) return 0;
     memcpy(staged, session->ram, 0x100000u);
-    if (!staged[0x82d0c] && !staged[0x82d0d] && !staged[0x82d0e] &&
-        staged[0x82d0f] == 12 && (staged[0x80af6] || staged[0x80af7]) &&
+    if (!staged[0x82d18] && !staged[0x82d19] && !staged[0x82d1a] &&
+        staged[0x82d1b] == 12 && (staged[0x80af6] || staged[0x80af7]) &&
         (!nexus_v1_title_fade_advance(session->host.dm, session->host.dm_size,
              staged, 0x100000u, 1) ||
          !nexus_v1_title_sprite_tick(session->host.dm, session->host.dm_size,
@@ -757,7 +757,7 @@ int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
     ram = malloc(0x100000u);
     if (!ram) return 0;
     memcpy(ram, session->ram, 0x100000u);
-    p = ram + 0x82d0c;
+    p = ram + 0x82d18;
     output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
     if (input_sample <= 36) {
@@ -790,7 +790,7 @@ int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !session->ram || !state || !result)
         return 0;
-    p = session->ram + 0x82d0c;
+    p = session->ram + 0x82d18;
     output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
     switch (output.source_state) {

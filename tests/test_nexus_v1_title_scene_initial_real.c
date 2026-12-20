@@ -56,7 +56,7 @@ static int verify_state2(const uint8_t *dm, const uint8_t *ram)
     if (!owned || !expected) goto done;
     for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
         memcpy(owned, ram, 0x100000);
-        store_longword(owned + 0x82d0c, cases[i].state);
+        store_longword(owned + 0x82d18, cases[i].state);
         store_longword(owned + 0x82d64, cases[i].timer);
         store_longword(owned + 0x82d28, cases[i].counter);
         owned[0x82d2e] = (uint8_t)(cases[i].word >> 8);
@@ -74,7 +74,7 @@ static int verify_state2(const uint8_t *dm, const uint8_t *ram)
             if (!remaining || remaining > INT32_MAX) {
                 if (cases[i].counter & cases[i].mask) {
                     store_longword(expected + 0x82d64, 30);
-                    if (cases[i].word == 4) store_longword(expected + 0x82d0c, 3);
+                    if (cases[i].word == 4) store_longword(expected + 0x82d18, 3);
                     else store_longword(expected + 0x82d28, cases[i].counter ^ cases[i].mask);
                 } else {
                     uint16_t word = (uint16_t)(cases[i].word + 1U);
@@ -117,7 +117,7 @@ static int verify_state2_apply(const uint8_t *dm, const uint8_t *ram)
         owned[0x96148] = owned[0x96149] = 0;
         store_longword(owned + 0x4b94c,4);
         store_longword(owned + 0x4b950,4);
-        store_longword(owned + 0x82d0c,2);
+        store_longword(owned + 0x82d18,2);
         store_longword(owned + 0x82d64,i == 0 ? 9 : 0);
         store_longword(owned + 0x82d28,i == 3 ? 0 : 1);
         owned[0x82d2e] = i == 2 ? 0 : 0x7f;
@@ -147,7 +147,7 @@ static int verify_state2_apply(const uint8_t *dm, const uint8_t *ram)
     }
     /* Reject an unsupported second layer after the earlier fade and clear. */
     memcpy(expected,owned,0x100000);
-    store_longword(owned + 0x82d0c,2);
+    store_longword(owned + 0x82d18,2);
     store_longword(owned + 0x82d64,0);
     store_longword(owned + 0x82d28,0);
     owned[0x80b45] ^= 0x80;
@@ -257,12 +257,14 @@ int main(int argc, char **argv)
     }
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
-        static const uint8_t descriptors[2][8] = {
-            {0,0xe0,0,0,0xff,0xe0,0,3}, {0,7,0,0xff,0,8,0,4}
+        static const uint8_t descriptors[3][8] = {
+            {0,0xe0,0,0,0xff,0xe0,0,3}, {0,7,0,0xff,0,8,0,4},
+            {0xff,2,0,0,0,2,0,1}
         };
         if (!owned || !expected) return 98;
-        for (unsigned i = 0; i < 2; ++i) {
-            unsigned mode = i ? 4 : 3, duration = i ? 8 : 32;
+        for (unsigned i = 0; i < 3; ++i) {
+            unsigned mode = i == 2 ? 1 : i ? 4 : 3;
+            unsigned duration = i == 2 ? 2 : i ? 8 : 32;
             memcpy(owned,ram,0x100000);
             memset(owned + 0x80af0,0x5a,8);
             memset(owned + 0x96192,0xab,16);
@@ -275,8 +277,8 @@ int main(int argc, char **argv)
             expected[0x96193] |= 0x47;
             expected[0x96195] &= 0xf8;
             for (unsigned j = 0; j < 3; ++j) {
-                expected[0x96196 + j*2] = 0;
-                expected[0x96197 + j*2] = i ? 0 : 0xff;
+                expected[0x96196 + j*2] = i == 2 ? 0xff : 0;
+                expected[0x96197 + j*2] = i == 2 ? 1 : i ? 0 : 0xff;
             }
             expected[0x961a4] |= 4;
             if (!nexus_v1_title_state2_fade(dm,555144,owned,0x100000,1,mode,duration) ||
@@ -285,13 +287,14 @@ int main(int argc, char **argv)
         free(owned); free(expected);
     }
     {
-        static const unsigned cases[4][5] = {
+        static const unsigned cases[6][5] = {
             {3,224,0,0xffe0,192}, {3,32,0,0xffe0,0},
-            {4,7,255,8,15}, {4,247,255,8,255}
+            {4,7,255,8,15}, {4,247,255,8,255},
+            {1,0xff02,0,2,0xff04}, {1,0xfffe,0,2,0}
         };
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
         if (!owned || !expected) return 101;
-        for (unsigned i = 0; i < 4; ++i) {
+        for (unsigned i = 0; i < 6; ++i) {
             unsigned mode = cases[i][0], next = cases[i][4];
             memcpy(owned,ram,0x100000);
             store_longword(owned + 0x80c6c,0);
@@ -445,7 +448,7 @@ int main(int argc, char **argv)
         static const uint32_t ids[3] = {1,2,3}, xs[3] = {80,8,32}, ys[3] = {123,104,192};
         if (!owned || !expected) return 111;
         memcpy(owned,ram,0x100000);
-        store_longword(owned + 0x82d0c,3);
+        store_longword(owned + 0x82d18,3);
         owned[0x80af6] = 0; owned[0x80af7] = 4;
         store_longword(owned + 0x82d24,42);
         memcpy(expected,owned,0x100000);
@@ -456,7 +459,7 @@ int main(int argc, char **argv)
         if (!nexus_v1_title_state3_step(dm,555144,owned,0x100000,1,&plan) ||
             !plan.processed || plan.count || memcmp(owned,expected,0x100000)) return 113;
         owned[0x80af7] = expected[0x80af7] = 0;
-        store_longword(expected + 0x82d0c,12);
+        store_longword(expected + 0x82d18,12);
         store_longword(expected + 0x82d24,0);
         if (!nexus_v1_title_state3_step(dm,555144,owned,0x100000,1,&plan) ||
             !plan.processed || plan.count != 13 || memcmp(owned,expected,0x100000)) return 114;
@@ -517,7 +520,7 @@ int main(int argc, char **argv)
         for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
             int processed = -1;
             memcpy(owned,ram,0x100000);
-            store_longword(owned + 0x82d0c,cases[i].state);
+            store_longword(owned + 0x82d18,cases[i].state);
             store_longword(owned + 0x82d24,cases[i].timer);
             store_longword(owned + 0x64634,0);
             memcpy(expected,owned,0x100000);
@@ -552,7 +555,7 @@ int main(int argc, char **argv)
         if (!owned || !expected) return 119;
         for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
             memcpy(owned,ram,0x100000);
-            store_longword(owned + 0x82d0c,12);
+            store_longword(owned + 0x82d18,12);
             store_longword(owned + 0x82d24,cases[i].timer);
             store_longword(owned + 0x82d54,cases[i].pending);
             store_longword(owned + 0x64634,0);
@@ -562,7 +565,7 @@ int main(int argc, char **argv)
                 cases[i].ticks,cases[i].buttons,cases[i].probe,&plan) ||
                 memcmp(&plan,&saved,sizeof(plan)) || memcmp(owned,expected,0x100000)) return 120;
             store_longword(expected + 0x82d24,cases[i].timer + cases[i].ticks);
-            store_longword(expected + 0x82d0c,cases[i].state);
+            store_longword(expected + 0x82d18,cases[i].state);
             store_longword(expected + 0x64634,cases[i].timeout);
             if (!nexus_v1_title_state12_step(dm,555144,owned,0x100000,1,
                 cases[i].ticks,cases[i].buttons,cases[i].probe,&plan) ||
@@ -686,7 +689,7 @@ int main(int argc, char **argv)
         expected[0x95311] &= (uint8_t)~1U;
         store_longword(expected + 0x97400, 4);
         expected[0x97404] = 0; expected[0x97405] = 1;
-        store_longword(expected + 0x82d0c, 2);
+        store_longword(expected + 0x82d18, 2);
         expected[0x82d2e] = expected[0x82d2f] = 0xff;
         store_longword(expected + 0x82d64, 0);
         store_longword(expected + 0x82d28, 0);

@@ -89,7 +89,7 @@ jump_nop: .word 0x0009
     .align 2
 trace_base: .long 0x060f0000
 trace_start: .long 0x060f0010
-state_addr: .long 0x06082d0c
+state_addr: .long 0x06082d18
 timer_addr: .long 0x06082d64
 counter_addr: .long 0x06082d28
 word_addr: .long 0x06082d2e
@@ -155,7 +155,7 @@ def main():
                     put(0x82d64, 30)
                     if word == 4:
                         trace = [(1, 4, 8)]
-                        put(0x82d0c, 3)
+                        put(0x82d18, 3)
                     else:
                         trace = [(2, None, None), (3, 0, None), (4, 1, None)]
                         put(0x82d28, counter ^ mask)

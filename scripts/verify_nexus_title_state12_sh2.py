@@ -90,7 +90,7 @@ jump_nop: .word 0x0009
     .align 2
 trace_base: .long 0x060f0000
 trace_start: .long 0x060f0010
-state_addr: .long 0x06082d0c
+state_addr: .long 0x06082d18
 timer_addr: .long 0x06082d24
 timer_value: .long {timer:#x}
 tick_value: .long {ticks:#x}
@@ -149,7 +149,7 @@ def main():
         if signed > 1800:
             put(0x64634, 8)
         elif buttons & 0x800:
-            put(0x82d0c, 4)
+            put(0x82d18, 4)
             if not pending:
                 put(0x82d54, 0)
                 calls.append(1)

@@ -89,7 +89,7 @@ jump_nop: .word 0x0009
 trace_base: .long 0x060f0000
 trace_start: .long 0x060f0010
 fake_resource: .long 0x060f2000
-state_addr: .long 0x06082d0c
+state_addr: .long 0x06082d18
 fade_addr: .long 0x06080af6
 other_addr: .long 0x06082d24
 tag: .long 0x5449544c
@@ -141,7 +141,7 @@ def main():
             if trace:
                 raise ValueError("A pending fade must not issue calls")
         else:
-            expected[0x82d0c:0x82d10] = (12).to_bytes(4, "big")
+            expected[0x82d18:0x82d1c] = (12).to_bytes(4, "big")
             expected[0x82d24:0x82d28] = bytes(4)
             if [event[0] for event in trace] != [1,2,3,1,2,3,1,2,3,4,5,6,7,8,9,10,11,12,13]:
                 raise ValueError(f"Unexpected call order: {trace}")

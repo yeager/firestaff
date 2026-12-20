@@ -4499,3 +4499,15 @@ state-two check also runs when the input gate skips zoom. The M11 test
 checks a transition that executes the first state-two display effects in
 the same frame. The caller must establish the active branch and deliver the
 returned sound command.
+
+The source dispatcher loads its state word from 06082D18. The word at
+06082D0C holds the menu selection. The owned session and the SH comparisons
+use these separate locations. State zero now exposes its direct stores and
+nine ordered external calls through `nexus_v1_title_state0_step`. The caller
+still needs to execute those calls and establish their effects before
+publishing the staged state.
+
+The fade implementation also supports the observed mode-one, duration-two
+profile. Its signed color offset advances toward zero. The SH tick comparison
+checks the first step and completion, and the native test checks the
+corresponding RAM writes.

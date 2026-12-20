@@ -24,14 +24,10 @@ def main():
     if not all(commands):
         raise FileNotFoundError("QEMU and SH-4 binutils are required")
     commands = [str(Path(x).resolve()) for x in commands]
-    for timer, ticks, gate in ((0,1,0), (1799,1,1), (1800,1,0),
-                               (0xffffffff,1,0), (0x80000000,0,1)):
+    for timer, ticks in ((0,1), (1799,1), (1800,1),
+                         (0xffffffff,1), (0x80000000,0)):
         source = harness(timer, ticks, 0, 0, 0).replace(
-            "    mov #12,r0", "    mov #4,r0", 1).replace(
-            "    mov.l timeout_addr,r7",
-            f"    mov.l gate_addr,r1\n    mov #{gate},r0\n    mov.l r0,@r1\n"
-            "    mov.l timeout_addr,r7", 1).replace(
-            "timeout_addr: .long", "gate_addr: .long 0x06082d14\ntimeout_addr: .long", 1)
+            "    mov #12,r0", "    mov #4,r0", 1)
         with tempfile.TemporaryDirectory(prefix="nexus-state4-", dir=args.scratch) as tmp:
             work = Path(tmp)
             (work / "dm.bin").symlink_to(dm)
@@ -56,8 +52,8 @@ def main():
             raise ValueError("Unexpected external call")
         if expected[:0xfe000] != after[:0xfe000]:
             diff = [hex(i) for i in range(0xfe000) if expected[i] != after[i]]
-            raise ValueError(f"Unexpected stores {diff[:20]} for {(timer,ticks,gate)}")
-        print(f"PASS: {(timer,ticks,gate)}")
+            raise ValueError(f"Unexpected stores {diff[:20]} for {(timer,ticks)}")
+        print(f"PASS: {(timer,ticks)}")
 
 
 if __name__ == "__main__":

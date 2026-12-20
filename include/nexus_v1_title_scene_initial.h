@@ -199,6 +199,25 @@ typedef struct {
 } Nexus_V1_TitleState2Event;
 
 typedef struct {
+    uint32_t call, r4, r5, r6;
+    unsigned arguments;
+} Nexus_V1_TitleState0Event;
+
+typedef struct {
+    Nexus_V1_TitleState0Event events[9];
+    size_t count;
+    int processed;
+} Nexus_V1_TitleState0Plan;
+
+/* Apply the direct stores in 060402C6..0604032E. The caller establishes
+ * the state-zero branch after the preceding frame services. Execute the
+ * returned calls in order before publishing the staged RAM. arguments bits
+ * 0, 1 and 2 identify known R4, R5 and R6 values. External effects remain
+ * the caller's responsibility. Failure leaves RAM and plan unchanged. */
+int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState0Plan *plan);
+
+typedef struct {
     Nexus_V1_TitleState2Event events[5];
     size_t count;
     int processed;

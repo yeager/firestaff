@@ -37,8 +37,6 @@ def harness(sample, gate):
     extu.w r0,r0
     mov.l r0,@r1
     mov.l state_addr,r14
-    mov #1,r0
-    mov.l r0,@r14
     mov.l word_addr,r10
     mov.w word_seed,r0
     mov.w r0,@r10
@@ -66,7 +64,7 @@ finish_target: .long finish
 input_pointer: .long 0x06064564
 input_object: .long 0x060f0000
 gate_addr: .long 0x06082d18
-state_addr: .long 0x06082d0c
+state_addr: .long 0x06082d18
 word_addr: .long 0x06082d2e
 first_addr: .long 0x06082d28
 second_addr: .long 0x06082d64
@@ -118,7 +116,7 @@ def main():
         expected = bytearray(before)
         transition = sample <= 32 and gate == 1
         if transition:
-            expected[0x82d0c:0x82d10] = (2).to_bytes(4, "big")
+            expected[0x82d18:0x82d1c] = (2).to_bytes(4, "big")
             expected[0x82d2e:0x82d30] = b"\xff\xff"
             expected[0x82d28:0x82d2c] = bytes(4)
             expected[0x82d64:0x82d68] = bytes(4)

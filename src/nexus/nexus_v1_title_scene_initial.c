@@ -644,11 +644,50 @@ int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
     /* 060408D6..060408F8 follows the zoom call even when the
      * processed input prevents the transition. R13 is zero on this path. */
     if (input_sample <= 32 && initial_long(ram + 0x82d18) == 1) {
-        initial_store_long(ram + 0x82d0c, 2);
+        initial_store_long(ram + 0x82d18, 2);
         initial_store_word(ram + 0x82d2e, 0xffff);
         initial_store_long(ram + 0x82d64, 0);
         initial_store_long(ram + 0x82d28, 0);
     }
+    return 1;
+}
+
+int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState0Plan *plan)
+{
+    Nexus_V1_TitleState0Plan result = {0};
+    static const Nexus_V1_TitleState0Event events[] = {
+        {0x06024248,0,0,0,0}, {0x06023080,0,0,0,0}, {0x0603f644,0,0,0,0},
+        {0x0603f690,32,39,0,3}, {0x06038d60,1,2,0,3},
+        {0x06038794,0,0,0,1}, {0x06038794,1,0,0,1},
+        {0x06038b30,0,0x18200,0x18200,7}, {0x06085e94,0x104,31,0,3}
+    };
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (!initial_long(ram + 0x82d18)) {
+        /* 060402C6..0604032E. R13 is zero and R9 is one on this
+         * branch. The caller must execute the external calls before commit. */
+        initial_store_word(ram + 0x82d30, 0);
+        initial_store_long(ram + 0x82d28, 0);
+        initial_store_long(ram + 0x82d24, 0);
+        initial_store_long(ram + 0x6460c, 0);
+        initial_store_word(ram + 0x82d20, 1);
+        initial_store_long(ram + 0x49b58, 0);
+        initial_store_long(ram + 0x82d18, 1);
+        initial_store_long(ram + 0x82d0c, 0);
+        initial_store_long(ram + 0x82d14, 0);
+        initial_store_word(ram + 0x82d10, 0);
+        initial_store_word(ram + 0x82d12, 1);
+        initial_store_long(ram + 0x82d60, 0x1a00);
+        initial_store_long(ram + 0x82d38, 0x18200);
+        memcpy(result.events, events, sizeof(events));
+        result.count = sizeof(events) / sizeof(events[0]);
+        result.processed = 1;
+    }
+    *plan = result;
     return 1;
 }
 
@@ -670,7 +709,7 @@ int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
         !initial_separate(dm, dm_size, (const uint8_t *)plan, sizeof(*plan)) ||
         !initial_separate(ram, ram_size, (const uint8_t *)plan, sizeof(*plan)) ||
         !initial_dm_verified(dm, dm_size)) return 0;
-    if ((uint32_t)initial_long(ram + 0x82d0c) == 2U) {
+    if ((uint32_t)initial_long(ram + 0x82d18) == 2U) {
         result.processed = 1;
         remaining = (uint32_t)initial_long(ram + 0x82d64) - ticks;
         initial_store_long(ram + 0x82d64, remaining);
@@ -682,7 +721,7 @@ int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
                 initial_store_long(ram + 0x82d64, 30);
                 if (word == 4U) {
                     title_state2_event(&result, NEXUS_V1_TITLE_STATE2_FADE, 4, 8);
-                    initial_store_long(ram + 0x82d0c, 3);
+                    initial_store_long(ram + 0x82d18, 3);
                 } else {
                     title_state2_event(&result, NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES, 0, 0);
                     title_state2_event(&result, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 0, 0);
@@ -729,21 +768,25 @@ int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t mode, uint32_t duration)
 {
     if (!verified || ram_size != 0x100000U ||
-        !((mode == 3U && (duration == 32U || duration == 4U)) ||
+        !((mode == 1U && duration == 2U) ||
+          (mode == 3U && (duration == 32U || duration == 4U)) ||
           (mode == 4U && duration == 8U)) ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_dm_verified(dm, dm_size)) return 0;
     /* 06038D60 initializes the descriptor, sets color offset A and advances
      * the first component after the signed division. These source paths
      * are checked by the SH instruction harness. */
-    initial_store_word(ram + 0x80af0, (uint16_t)(mode == 3U ? (duration == 32U ? 224 : 252) : 7));
-    initial_store_word(ram + 0x80af2, (uint16_t)(mode == 3U ? 0 : 255));
-    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 3U ? -(int)duration : 8));
+    initial_store_word(ram + 0x80af0, (uint16_t)(mode == 1U ? 0xff02U :
+        mode == 3U ? (duration == 32U ? 224 : 252) : 7));
+    initial_store_word(ram + 0x80af2, (uint16_t)(mode == 4U ? 255 : 0));
+    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 1U ? 2 :
+        mode == 3U ? -(int)duration : 8));
     initial_store_word(ram + 0x80af6, (uint16_t)mode);
     ram[0x96193] |= 0x47U;
     ram[0x96195] &= 0xf8U;
     for (size_t i = 0; i < 3; ++i)
-        initial_store_word(ram + 0x96196 + i * 2, (uint16_t)(mode == 3U ? 255 : 0));
+        initial_store_word(ram + 0x96196 + i * 2, (uint16_t)(mode == 1U ? 0xff01U :
+            mode == 3U ? 255 : 0));
     ram[0x961a4] |= 4U;
     return 1;
 }
@@ -803,7 +846,10 @@ int nexus_v1_title_fade_advance(const uint8_t *dm, size_t dm_size,
     goal = ((unsigned)ram[0x80af2] << 8) | ram[0x80af3];
     step = ((unsigned)ram[0x80af4] << 8) | ram[0x80af5];
     mode = ((unsigned)ram[0x80af6] << 8) | ram[0x80af7];
-    if (mode == 3U && goal == 0U && step == 0xfffcU &&
+    if (mode == 1U && goal == 0U && step == 2U &&
+        current >= 0xff02U && current <= 0xfffeU && current % 2U == 0U)
+        next = (current + 2U) & 0xffffU;
+    else if (mode == 3U && goal == 0U && step == 0xfffcU &&
         current >= 4U && current <= 252U && current % 4U == 0U)
         next = current - 4U;
     else if (mode == 3U && goal == 0U && step == 0xffe0U &&
@@ -879,7 +925,7 @@ int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
         !initial_separate(dm, dm_size, (const uint8_t *)plan, sizeof(*plan)) ||
         !initial_separate(ram, ram_size, (const uint8_t *)plan, sizeof(*plan)) ||
         !initial_dm_verified(dm, dm_size)) return 0;
-    if (initial_long(ram + 0x82d0c) == 3) {
+    if (initial_long(ram + 0x82d18) == 3) {
         result.processed = 1;
         if (!ram[0x80af6] && !ram[0x80af7]) {
             /* The terminated retail region table at 0604BC30. */
@@ -893,7 +939,7 @@ int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
             }
             memcpy(result.events + result.count, calls, sizeof(calls));
             result.count += sizeof(calls) / sizeof(calls[0]);
-            initial_store_long(ram + 0x82d0c, 12);
+            initial_store_long(ram + 0x82d18, 12);
             initial_store_long(ram + 0x82d24, 0);
         }
     }
@@ -945,7 +991,7 @@ int nexus_v1_title_state4_step(const uint8_t *dm, size_t dm_size,
         !initial_separate(dm, dm_size, (const uint8_t *)processed, sizeof(*processed)) ||
         !initial_separate(ram, ram_size, (const uint8_t *)processed, sizeof(*processed)) ||
         !initial_dm_verified(dm, dm_size)) return 0;
-    active = initial_long(ram + 0x82d0c) == 4;
+    active = initial_long(ram + 0x82d18) == 4;
     if (active) {
         timer = (uint32_t)initial_long(ram + 0x82d24) + ticks;
         initial_store_long(ram + 0x82d24, timer);
@@ -967,7 +1013,7 @@ int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
         !initial_separate(dm, dm_size, (const uint8_t *)plan, sizeof(*plan)) ||
         !initial_separate(ram, ram_size, (const uint8_t *)plan, sizeof(*plan)) ||
         !initial_dm_verified(dm, dm_size)) return 0;
-    if (initial_long(ram + 0x82d0c) == 12) {
+    if (initial_long(ram + 0x82d18) == 12) {
         result.processed = 1;
         timer = (uint32_t)initial_long(ram + 0x82d24) + ticks;
         initial_store_long(ram + 0x82d24, timer);
@@ -975,7 +1021,7 @@ int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
         if (timer < 0x80000000U && timer > 1800U) {
             initial_store_long(ram + 0x64634, 8);
         } else if (buttons & 0x0800U) {
-            initial_store_long(ram + 0x82d0c, 4);
+            initial_store_long(ram + 0x82d18, 4);
             if (!initial_long(ram + 0x82d54)) {
                 result.events[result.count++] = (Nexus_V1_TitleState12Event){0x0601ec24, 0};
                 if (probe_result)
