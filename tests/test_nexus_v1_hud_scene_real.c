@@ -433,6 +433,26 @@ int main(void)
             memcmp(frame, baseline, sizeof(*frame))) {
             free(clean); goto done;
         }
+        {
+            const char *dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
+            char path[4096];
+            uint8_t *dm = malloc(555144U);
+            int n = dir ? snprintf(path, sizeof(path), "%s/DM.BIN", dir) : -1;
+            int ok = dm && n > 0 && (size_t)n < sizeof(path) &&
+                read_file(path, dm, 555144U);
+            if (ok) {
+                changed.name_source_dm = dm;
+                changed.name_source_dm_size = 555144U;
+                changed.name_source_verified = 1;
+                ok = nexus_v1_hud_scene_compose(frame, &changed, &receipt) &&
+                    !memcmp(frame, baseline, sizeof(*frame));
+                changed.name_source_dm = NULL;
+                changed.name_source_dm_size = 0;
+                changed.name_source_verified = 0;
+            }
+            free(dm);
+            if (!ok) { free(clean); goto done; }
+        }
         /* An unknown bitmap pixel must not be erased as a captured bar. */
         clean[20U * 512U + 81U] = 0x7fU;
         {
