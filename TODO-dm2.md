@@ -2152,6 +2152,19 @@ material routes are consumed with their verified source transforms and checked
 against original DM2 media. The
 separate legacy projectile drain cache remains unpopulated.
 
+2026-12-20 DOS live Fireball render probe: the existing original SKSAVE1
+map-2 `(15,8,north)` fixture casts an authenticated DB14 Fireball and later
+proves its hit reduces creature HP from 30 to 26. A temporary pre/post-cast
+`dm2_v1_boot_runtime_render_frame` probe accepted both frames but reported no
+projectile render receipt or asset blit immediately after casting. The probe
+was removed after the observation; the committed combat test is unchanged.
+`g_dm2_projectile_drain_count` is only reset and read in the current runtime,
+so the legacy viewport projectile plan cannot supply these live DB14 pixels.
+Consume the authenticated live-missile source draw plan through the source
+`TEMP_PICST` or `DRAW_ITEM` transform, then extend the fixture to verify
+post-cast viewport pixels and source order. The existing hit test alone proves
+gameplay state, not projectile rendering.
+
 2026-10-28 live DB14 source selector binding: each indoor missile event now
 retains the selector resolved from its active record pool and linked object.
 Events without a valid selector identity are omitted and mark the plan partial;
