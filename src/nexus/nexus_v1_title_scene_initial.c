@@ -118,6 +118,28 @@ int nexus_v1_title_zero_slot_prepare(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_slot_copy_position(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot, uint32_t source)
+{
+    uint32_t destination;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        slot < UINT32_C(0x06000000) || slot > UINT32_C(0x060fffc4) ||
+        source < UINT32_C(0x06000000) || source > UINT32_C(0x060fffec) ||
+        ((slot | source) & 3u)) return 0;
+    destination = slot + 40u;
+    /* Restrict to independent inputs. The retail instructions interleave
+     * five longword loads and stores, so overlapping ranges can differ. */
+    if ((destination <= source && source - destination < 20u) ||
+        (source < destination && destination - source < 20u) ||
+        memcmp(ram + 0x18960, dm + 0x8960, 0x1c)) return 0;
+    for (size_t i = 0; i < 5; ++i)
+        memcpy(ram + (destination - UINT32_C(0x06000000)) + i*4,
+            ram + (source - UINT32_C(0x06000000)) + i*4, 4);
+    return 1;
+}
+
 int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
     uint16_t root_word, Nexus_V1_TitleInitialProjection *output)
 {

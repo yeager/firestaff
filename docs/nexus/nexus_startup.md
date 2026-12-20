@@ -3789,6 +3789,11 @@ literals against DM.BIN, resolves the slot and applies the prefix. It leaves
 the subsequent external calls and pose-pointer publication to the caller.
 The setup verifier compares the resulting RAM with the bounded SH-2 execution
 for three angles on two authenticated title captures.
+`nexus_v1_title_slot_copy_position` copies the five longwords following the
+prefix from the caller's live source into the allocated slot at offset 40.
+It requires disjoint source and destination ranges. The SH-2 verifier checks
+this copy up to the call at 0601897E. The called routine and its effects
+remain separate.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first

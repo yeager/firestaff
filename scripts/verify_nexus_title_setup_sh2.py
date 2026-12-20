@@ -23,7 +23,9 @@ class SetupMachine(Machine):
     def plain(self, pc):
         op = self.read(pc, 2)
         n, m, d = (op >> 8) & 15, (op >> 4) & 15, op & 15
-        if op >> 8 == 0x80:
+        if op >> 8 == 0x88:
+            self.t = self.r[0] == (op & 255)
+        elif op >> 8 == 0x80:
             addr = (self.r[m] + d) & 0xffffffff
             self.write(addr, 1, self.r[0])
             self.stores.append((pc, addr, 1, self.r[0] & 255))
@@ -92,6 +94,27 @@ def main():
             if slot.value != SLOT or destination.raw != expected:
                 raise ValueError(f"Native zero-index preparation differs for {angle:x}")
         print("PASS: native zero-index allocation and prefix match SH-2")
+        copy_position = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_title_slot_copy_position
+        copy_position.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+                                  ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32, ctypes.c_uint32]
+        copy_position.restype = ctypes.c_int
+        position_source = int.from_bytes(ram[0x6455c:0x64560], "big")
+        machine = SetupMachine(ram)
+        machine.r[4], machine.r[5], machine.r[6], machine.r[7] = SLOT, position_source, 0, 0x8000
+        machine.r[15], machine.pr = 0x060ff000, 0x060ff100
+        machine.run(0x06018930, {0x0601897c})
+        expected = bytearray(ram)
+        for pc, addr, width, value in machine.stores:
+            if SLOT + 40 <= addr < SLOT + 60:
+                offset = addr - BASE
+                expected[offset:offset+width] = value.to_bytes(width, "big")
+        source = ctypes.create_string_buffer(dm)
+        destination = ctypes.create_string_buffer(ram, len(ram))
+        if not copy_position(source, len(dm), destination, len(ram), 1, SLOT, position_source):
+            raise ValueError("Native position copy rejected")
+        if destination.raw != expected:
+            raise ValueError("Native position copy differs from SH-2")
+        print("PASS: native zero-index position copy matches SH-2")
     for start, end in ((0x0601f584, 0x0601f5b6),
                        (0x06018890, 0x060188cc),
                        (0x06018930, 0x06018960)):

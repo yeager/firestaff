@@ -45,6 +45,12 @@ int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_zero_slot_prepare(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t angle, uint32_t *slot);
 
+/* Copy the five position words at 06018968..0601897A for index zero.
+ * The caller supplies the live R5 source address and allocated slot.
+ * The subsequent external call is outside this operation. */
+int nexus_v1_title_slot_copy_position(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot, uint32_t source);
+
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.
  * The caller must establish its ownership. Failure leaves output unchanged. */
