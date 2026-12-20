@@ -208,6 +208,10 @@ M12_MenuInput M11_NexusMovementInputFromScancode(int scancode)
      * game-specific mapping here; DM1 continues to use the shared A/D
      * strafe bindings. Arrow keys still reach the shared map for strafing. */
     switch ((SDL_Scancode)scancode) {
+        case SDL_SCANCODE_KP_8: return M12_MENU_INPUT_UP;
+        case SDL_SCANCODE_KP_2: return M12_MENU_INPUT_DOWN;
+        case SDL_SCANCODE_KP_4: return M12_MENU_INPUT_TURN_LEFT;
+        case SDL_SCANCODE_KP_6: return M12_MENU_INPUT_TURN_RIGHT;
         case SDL_SCANCODE_A: return M12_MENU_INPUT_TURN_LEFT;
         case SDL_SCANCODE_D: return M12_MENU_INPUT_TURN_RIGHT;
         default: return M12_MENU_INPUT_NONE;
@@ -232,12 +236,16 @@ M12_MenuInput M11_NexusPointerInputFromScancode(int scancode)
     switch ((SDL_Scancode)scancode) {
         case SDL_SCANCODE_UP: return M12_MENU_INPUT_UP;
         case SDL_SCANCODE_W: return M12_MENU_INPUT_UP;
+        case SDL_SCANCODE_KP_8: return M12_MENU_INPUT_UP;
         case SDL_SCANCODE_DOWN: return M12_MENU_INPUT_DOWN;
         case SDL_SCANCODE_S: return M12_MENU_INPUT_DOWN;
+        case SDL_SCANCODE_KP_2: return M12_MENU_INPUT_DOWN;
         case SDL_SCANCODE_LEFT: return M12_MENU_INPUT_LEFT;
         case SDL_SCANCODE_A: return M12_MENU_INPUT_LEFT;
+        case SDL_SCANCODE_KP_4: return M12_MENU_INPUT_LEFT;
         case SDL_SCANCODE_RIGHT: return M12_MENU_INPUT_RIGHT;
         case SDL_SCANCODE_D: return M12_MENU_INPUT_RIGHT;
+        case SDL_SCANCODE_KP_6: return M12_MENU_INPUT_RIGHT;
         default: return M12_MENU_INPUT_NONE;
     }
 }

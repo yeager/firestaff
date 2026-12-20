@@ -79,6 +79,27 @@ int main(void) {
                 "Nexus arrows should defer to the shared strafe bindings"))
         return 1;
 
+    {
+        static const struct {
+            SDL_Scancode key;
+            M12_MenuInput movement, pointer;
+        } keypad[] = {
+            {SDL_SCANCODE_KP_8, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP},
+            {SDL_SCANCODE_KP_2, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN},
+            {SDL_SCANCODE_KP_4, M12_MENU_INPUT_TURN_LEFT, M12_MENU_INPUT_LEFT},
+            {SDL_SCANCODE_KP_6, M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_RIGHT}
+        };
+        size_t i;
+        for (i = 0; i < sizeof(keypad) / sizeof(keypad[0]); ++i) {
+            if (!expect(M11_NexusMovementInputFromScancode(keypad[i].key) ==
+                            keypad[i].movement &&
+                        M11_NexusPointerInputFromScancode(keypad[i].key) ==
+                            keypad[i].pointer,
+                        "Nexus keypad should follow the directional controls"))
+                return 1;
+        }
+    }
+
     if (!expect(M11_Input_ActionForScancode(SDL_SCANCODE_W) ==
                     M11_ACTION_MOVE_FORWARD,
                 "shared DM1 W binding should move forward")) return 1;
