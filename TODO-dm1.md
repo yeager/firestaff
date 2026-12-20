@@ -7204,6 +7204,16 @@ Rounds, and consumes the original ration with all champions alive. The
 prisoner-release continuation and campaign ending remain unverified in this
 normal-resource replay.
 
+A later continuous original-media replay passes the normal-resource prisoner
+release at tick25948. WUUF pays for finite Lo Vi doses before Door55; the
+native door retires both generated Worms and yields five source-owned Rounds.
+The original Throwing Star then kills prisoner38. Its C14 retires with the
+source-retained EventIndex, seven native C05 effects fire, and all four
+resident Worms move to their original release squares with unique owners and
+preserved active-group slots. The post-release route toward the map4 stairs
+still needs a survivable tactic around those living residents; no normal
+resource map4 handoff or campaign ending is claimed.
+
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 record the route and source contracts. Preserve original item lifetimes,
