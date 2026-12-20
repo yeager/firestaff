@@ -994,6 +994,35 @@ static int verify_load_palette_clock(void)
         !nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, 32U);
 }
 
+static int verify_extra_leader_save(void)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_EXTRA_BKR");
+    uint8_t *image = NULL, payload[20480];
+    size_t size = 0;
+    char digest[65];
+    Nexus_V1_SaturnBkrNexusFileReceipt receipt;
+    int ok = 0;
+    if (!path || !*path) return 1;
+    if (!read_file(path, &image, &size) || size != 32768U ||
+        firestaff_x68k_media_receipt_sha256_hex(image, size, digest, sizeof(digest)) ||
+        strcmp(digest, "fb86b8b24579d395685d90c0f936b66327e332a383a538f3ce0ebf194354eadd")) goto done;
+    if (!nexus_v1_saturn_bkr_read_nexus_slot(path, 1, payload, sizeof(payload), &receipt)) goto done;
+    if (firestaff_x68k_media_receipt_sha256_hex(payload, sizeof(payload), digest, sizeof(digest))) goto done;
+    if (!receipt.valid || receipt.nexus_payload.champion_count != 2U ||
+        receipt.nexus_payload.party_leader_index != 1U ||
+        !receipt.nexus_payload.loader_tuple.valid ||
+        receipt.nexus_payload.loader_tuple.level != 1U ||
+        receipt.nexus_payload.loader_tuple.heading != 0x4000U ||
+        receipt.nexus_payload.loader_tuple.x != 20U ||
+        receipt.nexus_payload.loader_tuple.y != 26U ||
+        strcmp(digest, "251bab8f934b862f45b6c107d15dc2b5dcde18b99a0dcbe4a0198a18389036b7")) goto done;
+    ok = 1;
+    puts("PASS: Ymir-written two-champion leader-1 save");
+done:
+    free(image);
+    return ok;
+}
+
 static int verify_multicard_slots(void)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_MULTICARD_BKR");
@@ -1404,6 +1433,10 @@ int main(void)
     for (file_index = 0U;
          file_index < sizeof(corpus) / sizeof(corpus[0]); ++file_index) {
         free(payloads[file_index]);
+    }
+    if (!verify_extra_leader_save()) {
+        fprintf(stderr, "FAIL: Ymir-written leader save\n");
+        failed = 1;
     }
     if (!verify_multicard_slots()) {
         fprintf(stderr, "FAIL: retail Nexus cartridge slot selection\n");
