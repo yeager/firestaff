@@ -152,3 +152,21 @@ differ from the live CRAM. The helper is not yet connected to the live menu.
 The outline immediate can be checked against the authenticated Japanese
 DM.BIN with `scripts/verify_nexus_load_outline_source.py`. The Ghidra
 callers pass the sign-extended immediate to the border writer.
+
+## Observed Load-screen VDP1 icons
+
+`nexus_v1_bkr_rasterize_load_icon` joins the three scaled 16×16
+8-bpp sprites at command indices 11–13 to Japanese MENU.BPK entries
+90, 96 and 97 respectively. The adapter verifies the archive, decodes
+the source image and checks its bytes against the command's VRAM span.
+It preserves native VDP1 words and delegates clipping and stepping to
+the existing Ymir adapter. The caller supplies verified same-frame
+command and coordinate state.
+
+The real-data test can compare the resulting pixels with the frame-559
+VDP1 framebuffer. Set `FIRESTAFF_NEXUS_LOAD_VDP1_CAPTURE` to the
+directory containing the hash-pinned `vdp1-vram.bin` and
+`vdp1-fbs.bin` from the paired capture. The later command 14 outline
+overwrites the selected icon's border, which is excluded from this
+comparison. The outline, other VDP1 commands, full color composition
+and live menu dispatch remain to be bound.

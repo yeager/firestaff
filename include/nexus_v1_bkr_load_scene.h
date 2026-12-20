@@ -2,6 +2,7 @@
 #define NEXUS_V1_BKR_LOAD_SCENE_H
 
 #include "nexus_v1_saturn_bkr.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 
 /* Rebuild the observed first-slot NBG0 plane and its palette, then compose
@@ -14,5 +15,17 @@ int nexus_v1_bkr_compose_first_load_scene(
     const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
+/* Draw an observed Load screen icon from its authenticated MENU.BPK image.
+ * command_bus and vram_bus are Saturn bus order. The caller binds the
+ * command index, local origin and clipping state to the same frame.
+ * A failed source join leaves the surface unchanged. */
+int nexus_v1_bkr_rasterize_load_icon(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned icon,
+    const uint8_t *command_bus, size_t command_size,
+    const uint8_t *vram_bus, size_t vram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
 
 #endif

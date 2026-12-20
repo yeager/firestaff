@@ -71,6 +71,72 @@ static int read_file(const char *path, uint8_t **out, size_t *out_size)
     return 1;
 }
 
+static int verify_load_icons(const uint8_t *menu, size_t menu_size)
+{
+    const char *root = getenv("FIRESTAFF_NEXUS_LOAD_VDP1_CAPTURE");
+    static const char *names[] = {"vdp1-vram.bin", "vdp1-fbs.bin"};
+    static const char *hashes[] = {
+        "e6890e9025831487693850105058e2465499bdb207055d84ec7173d82b721529",
+        "0cb959a01def58d21d86679208f044af333dd13b8eba47c5fa2408abdc630826"
+    };
+    static const size_t addresses[] = {0x1a0U, 0x1c0U, 0x160U};
+    uint8_t *data[2] = {0};
+    size_t lengths[2] = {0};
+    Nexus_V1_SceneVdp1WordSurface *surface = NULL;
+    Nexus_V1_SceneVdp1RasterState state = {0};
+    Nexus_V1_Vdp1YmirCaptureReceipt receipt;
+    char path[2048], digest[65];
+    unsigned count = 0;
+    int ok = 0;
+    if (!root || !*root) return 1;
+    for (unsigned i = 0; i < 2; ++i) {
+        int n = snprintf(path, sizeof(path), "%s/%s", root, names[i]);
+        if (n < 0 || (size_t)n >= sizeof(path) ||
+            !read_file(path, &data[i], &lengths[i]) || lengths[i] != 0x80000U ||
+            firestaff_x68k_media_receipt_sha256_hex(data[i], lengths[i], digest, sizeof(digest)) ||
+            strcmp(digest, hashes[i])) goto done;
+    }
+    surface = calloc(1, sizeof(*surface));
+    if (!surface) goto done;
+    state.state_verified = 1;
+    state.single_density = 1;
+    state.sys_clip_h = 319;
+    state.sys_clip_v = 223;
+    for (unsigned icon = 0; icon < 3; ++icon) {
+        state.command_index = (uint16_t)(11U + icon);
+        if (!nexus_v1_bkr_rasterize_load_icon(surface, menu, menu_size, icon,
+                data[0] + addresses[icon], 32, data[0], lengths[0], &state, &receipt) ||
+            !receipt.valid || receipt.pixels_written <= 0) goto done;
+    }
+    for (unsigned y = 0; y < NEXUS_FB_H; ++y) {
+        for (unsigned x = 0; x < NEXUS_FB_W; ++x) {
+            size_t pos = y * NEXUS_FB_W + x;
+            size_t bus = (y * 512U + x) * 2U;
+            uint16_t expected = (uint16_t)(((uint16_t)data[1][bus] << 8U) | data[1][bus + 1U]);
+            /* The later command 14 draws a flat outline over the selected
+             * icon. Its four edges are compared separately when bound. */
+            if (((x == 287U || x == 313U) && y >= 171U && y <= 197U) ||
+                ((y == 171U || y == 197U) && x >= 287U && x <= 313U)) continue;
+            if (surface->command_owner[pos] < 11U || surface->command_owner[pos] > 13U) continue;
+            if (surface->words[pos] != expected) {
+                fprintf(stderr, "Load icon mismatch at %u,%u: %04x != %04x\n",
+                    x, y, surface->words[pos], expected);
+                goto done;
+            }
+            ++count;
+        }
+    }
+    if (!count) goto done;
+    state.command_index = 11;
+    if (nexus_v1_bkr_rasterize_load_icon(surface, menu, menu_size, 1,
+            data[0] + addresses[1], 32, data[0], lengths[0], &state, &receipt)) goto done;
+    printf("PASS: %u source-bound Load icon pixels match retail VDP1 framebuffer\n", count);
+    ok = 1;
+done:
+    free(data[0]); free(data[1]); free(surface);
+    return ok;
+}
+
 static int verify_load_scene(const Nexus_V1_SaturnBkrEntry *entry)
 {
     const char *root = getenv("FIRESTAFF_NEXUS_LOAD_SCENE_CAPTURE");
@@ -107,6 +173,7 @@ static int verify_load_scene(const Nexus_V1_SaturnBkrEntry *entry)
             firestaff_x68k_media_receipt_sha256_hex(data[i], lengths[i], digest, sizeof(digest)) ||
             strcmp(digest, hashes[i]))) goto done;
     }
+    if (!verify_load_icons(data[3], lengths[3])) goto done;
     sprites = calloc(1, sizeof(*sprites));
     actual = malloc(sizeof(*actual));
     expected = malloc(sizeof(*expected));
