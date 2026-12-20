@@ -71,6 +71,29 @@ static int read_file(const char *path, uint8_t **out, size_t *out_size)
     return 1;
 }
 
+static int verify_load_control_pulse(void)
+{
+    /* Consecutive writes at PC 06038e82 in the paired Ymir replay. */
+    static const uint16_t observed[] = {0x801d, 0x801e, 0x801f, 0x801e, 0x801d, 0x801c};
+    Nexus_V1_LoadControlPalettePulse pulse = {0x801d, 1};
+    for (unsigned i = 1; i < sizeof(observed) / sizeof(observed[0]); ++i)
+        if (!nexus_v1_bkr_load_control_palette_step(&pulse) || pulse.color != observed[i])
+            return 0;
+    pulse.color = 0x8000;
+    pulse.ascending = 1;
+    for (unsigned i = 0; i < 62U; ++i) {
+        unsigned low = i < 31U ? i + 1U : 61U - i;
+        if (!nexus_v1_bkr_load_control_palette_step(&pulse) ||
+            pulse.color != (0x8000U | low)) return 0;
+    }
+    if (pulse.color != 0x8000 || pulse.ascending != 1) return 0;
+    pulse.color = 0x8000;
+    pulse.ascending = 0;
+    if (nexus_v1_bkr_load_control_palette_step(&pulse) ||
+        pulse.color != 0x8000 || pulse.ascending != 0) return 0;
+    return 1;
+}
+
 static int verify_load_icons(const uint8_t *menu, size_t menu_size,
     const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *rlowfix, size_t rlowfix_size,
     const uint8_t *rhifix, size_t rhifix_size)
@@ -97,6 +120,7 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size,
     char path[2048], digest[65];
     unsigned count = 0;
     int ok = 0;
+    if (!verify_load_control_pulse()) return 0;
     if (!root || !*root) return 1;
     for (unsigned i = 0; i < 5; ++i) {
         int n = snprintf(path, sizeof(path), "%s/%s", root, names[i]);
@@ -179,11 +203,13 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size,
     display.registers = data[4]; display.registers_size = lengths[4];
     display.display = native;
     if (!nexus_v1_vdp2_scene_compose_gameplay(expected_frame, &display, &composition)) goto done;
+    if (composition.nbg1_pixels || composition.nbg2_pixels) goto done;
     display.display = surface;
     if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &display, &composition) ||
         memcmp(actual, expected_frame, sizeof(*actual))) goto done;
     {
         unsigned phase;
+        unsigned selected_control = ((unsigned)data[3][0x18U] << 8U) | data[3][0x19U];
         uint16_t palette[256];
         unsigned selected = ((unsigned)data[3][0x106U] << 8U) | data[3][0x107U];
         for (phase = 0; phase < 32U; ++phase) {
@@ -196,6 +222,19 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size,
         if (!nexus_v1_bkr_compose_first_load_controls_scene(actual, &display, entry,
                 menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
                 phase, &composition) || memcmp(actual, expected_frame, sizeof(*actual))) goto done;
+        if (!nexus_v1_bkr_render_first_load_scene(actual, entry, menu, menu_size,
+                rlowfix, rlowfix_size, rhifix, rhifix_size, phase,
+                (uint16_t)selected_control, &composition)) goto done;
+        if (memcmp(actual, expected_frame, sizeof(*actual))) {
+            for (unsigned i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+                if (actual->rgba[i] != expected_frame->rgba[i]) {
+                    fprintf(stderr, "Native Load mismatch at %u,%u: %08x != %08x\n",
+                        i % NEXUS_FB_W, i / NEXUS_FB_W, actual->rgba[i], expected_frame->rgba[i]);
+                    break;
+                }
+            }
+            goto done;
+        }
         printf("PASS: source Load controls and NBG0 match frame 559 composition (palette phase %u)\n", phase);
     }
     {

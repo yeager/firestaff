@@ -243,3 +243,92 @@ int nexus_v1_bkr_compose_first_load_controls_scene(
     free(controls);
     return ok;
 }
+
+static void bkr_write_bus_word(uint8_t *p, uint16_t word)
+{
+    p[0] = (uint8_t)(word >> 8U);
+    p[1] = (uint8_t)word;
+}
+
+int nexus_v1_bkr_load_control_palette_step(Nexus_V1_LoadControlPalettePulse *pulse)
+{
+    unsigned value;
+    if (!pulse || (pulse->color & 0xffe0U) != 0x8000U ||
+        (pulse->ascending != 0 && pulse->ascending != 1)) return 0;
+    value = pulse->color & 31U;
+    if ((pulse->ascending && value == 31U) || (!pulse->ascending && value == 0U))
+        return 0;
+    if (pulse->ascending) {
+        ++value;
+        if (value == 31U) pulse->ascending = 0;
+    } else {
+        --value;
+        if (!value) pulse->ascending = 1;
+    }
+    pulse->color = (uint16_t)(0x8000U | value);
+    return 1;
+}
+
+int nexus_v1_bkr_render_first_load_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    /* Frame 559's visible result uses NBG0, VDP1 and the black back screen.
+     * NBG1 and NBG2 contribute no visible pixels or color calculation
+     * operands in this profile. The fixed priority words are the values
+     * observed in the paired display state. */
+    static const struct { unsigned offset; uint16_t word; } registers[] = {
+        {0x000,0x8000}, {0x020,0x0001}, {0x028,0x0013}, {0x02a,0x0002},
+        {0x078,0x0001}, {0x07c,0x0001}, {0x088,0x0001}, {0x08c,0x0001},
+        {0x0ac,0x8003}, {0x0ae,0xf800}, {0x0e0,0x1536}, {0x0ea,0x0015},
+        {0x0ec,0x0043}, {0x0ee,0x0004}, {0x0f0,0x0102}, {0x0f2,0x0300},
+        {0x0f4,0x0504}, {0x0f6,0x0706}, {0x0f8,0x0404}, {0x0fa,0x0004},
+        {0x100,0x1000}, {0x102,0x1010}, {0x108,0x1000}
+    };
+    struct Buffers {
+        uint8_t vram[0x80000], cram[0x1000], regs[0x120];
+        Nexus_V1_SceneVdp1WordSurface controls;
+    } *b;
+    Nexus_V1_Vdp2SceneInput display = {0};
+    uint16_t palette[256];
+    int ok = 0;
+    if (receipt) memset(receipt, 0, sizeof(*receipt));
+    if (!output || !receipt || (control_color & 0xffe0U) != 0x8000U) return 0;
+    b = calloc(1U, sizeof(*b));
+    if (!b) return 0;
+    if (!nexus_v1_saturn_bkr_load_nbg0_palette(menu, menu_size, rhifix, rhifix_size,
+            animation_index, palette, 256U) ||
+        !nexus_v1_bkr_draw_first_load_controls(&b->controls, menu, menu_size)) goto done;
+    /* The NBG0 producer needs tightly packed rows before the bitmap upload. */
+    {
+        uint8_t *plane = malloc(NEXUS_FB_W * NEXUS_FB_H);
+        if (!plane) goto done;
+        if (!nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(entry, menu, menu_size,
+                rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H)) {
+            free(plane);
+            goto done;
+        }
+        for (unsigned y = 0; y < NEXUS_FB_H; ++y)
+            memcpy(b->vram + y * 512U, plane + y * NEXUS_FB_W, NEXUS_FB_W);
+        free(plane);
+    }
+    /* The retail palette loader clears word 0x0d before uploading. */
+    palette[0x0c] = control_color;
+    palette[0x0d] = 0;
+    for (unsigned bank = 0; bank < 4U; ++bank)
+        for (unsigned i = 0; i < 256U; ++i)
+            bkr_write_bus_word(b->cram + (bank * 256U + i) * 2U, palette[i]);
+    for (unsigned i = 0; i < sizeof(registers) / sizeof(registers[0]); ++i)
+        bkr_write_bus_word(b->regs + registers[i].offset, registers[i].word);
+    display.display = &b->controls;
+    display.vram = b->vram; display.vram_size = sizeof(b->vram);
+    display.cram = b->cram; display.cram_size = sizeof(b->cram);
+    display.registers = b->regs; display.registers_size = sizeof(b->regs);
+    display.display_state_verified = 1;
+    ok = nexus_v1_vdp2_scene_compose_gameplay(output, &display, receipt);
+done:
+    free(b);
+    return ok;
+}

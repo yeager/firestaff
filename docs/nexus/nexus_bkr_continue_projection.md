@@ -204,3 +204,26 @@ test compares all 71,680 visible VDP1 words with the capture and compares
 the composed frame against the captured VDP1/VDP2 reference. Other VDP2
 layers and the active palette phase remain caller-owned. Live menu
 dispatch and other selections still require integration.
+
+## Source-only first-slot display
+
+`nexus_v1_bkr_render_first_load_scene` builds the observed first-slot
+display using the retail panel, font, icon and palette sources. Its bounded
+VDP2 profile uses the visible NBG0 and VDP1 layers and the black back screen.
+The frame-559 comparison checks every output pixel against the paired
+capture. The caller supplies the RHIFIX phase and the independent control
+color. This profile does not cover other selections or establish live
+menu timing.
+
+The control border uses CRAM entry 0x0c. A new 20-frame Ymir replay from the
+authentic Load-panel state records the writes at SH-2 PC 0x06038e82.
+The values rise from 0x801d to 0x801f and then descend. The decompiled
+`FUN_06038e30` updates the low five bits and reverses direction at 0 and
+31. `nexus_v1_bkr_load_control_palette_step` models one active call
+from an established scalar state. Entry 0x0d is cleared by the separate
+retail palette loader.
+
+Run `scripts/verify_nexus_load_control_palette_pulse.py` with the
+`sh2-memory-write-trace.csv` and matching bundle from the external
+`nexus_load_control_palette_pulse_20261220` evidence directory to
+verify the bounded trace.

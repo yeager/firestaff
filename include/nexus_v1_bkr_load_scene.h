@@ -16,6 +16,25 @@ int nexus_v1_bkr_compose_first_load_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+/* Render the observed first-slot Japanese Load layout from retail assets.
+ * This bounded profile uses the frame-559 display settings. The caller
+ * supplies both independent palette states and establishes the layout is active.
+ * Other selections and live timing remain caller-owned. */
+int nexus_v1_bkr_render_first_load_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
+/* FUN_06038e30 updates CRAM entry 0x0c independently of the RHIFIX
+ * animation. The direction is the retail scalar state after the last call.
+ * Step once per active invocation. Invalid state is rejected unchanged. */
+typedef struct {
+    uint16_t color;
+    int ascending;
+} Nexus_V1_LoadControlPalettePulse;
+int nexus_v1_bkr_load_control_palette_step(Nexus_V1_LoadControlPalettePulse *pulse);
+
 /* Rebuild the VDP1 controls for the observed first-slot Load layout.
  * The layout and flat border follow the paired Japanese retail frame 559.
  * The caller must establish that this layout is active. Failure leaves the
