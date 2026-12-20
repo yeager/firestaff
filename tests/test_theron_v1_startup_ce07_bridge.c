@@ -35,6 +35,78 @@ static void check_region(const char *path,const char *md5,bool jp)
         jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
         jp?0x04:0x07,0x42,0x3f,0x40};
     memcpy(ram+0x1f3,frame,sizeof frame);
+    if (!jp) {
+        /* Actual low US bitmap, $DA8E -> $5D99 -> $DDB3 ->
+         * $4628 -> $5D9E -> $DA91, using the original mapped banks. */
+        uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
+        TheronV1NativeBootBridge *probe=calloc(1,sizeof *probe);
+        assert(probe);
+        probe->stage.runtime.host=host;
+        TheronV1SceneColdHost *ph=&probe->stage.runtime.host;
+        probe->stage.stage2.host=ph;
+        TheronV1HostLineClock line={0};
+        TheronV1HostAudioClockBridge clock={.line=&line};
+        probe->stage.stage2.audio=&clock;
+        probe->phase=BOOT_LOADED; probe->startup_ready=true;
+        probe->startup_far_source=b.startup_far_source;
+        probe->speed=THERON_CPU_CLOCK_HIGH;
+        ph->bus.mpr[3]=0x6f; ph->bus.mpr[4]=0x70;
+        ph->bus.mpr[5]=0x70; ph->bus.mpr[6]=0x6a;
+        const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+            0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        ram[0]=0x68; memcpy(ram+0x1ef,outer,sizeof outer);
+        ph->cpu=(TheronV1ColdCpu){.pc=0xda8e,.sp=0xee,.p=0x81,.a=0,.x=0,.y=0xb0};
+        unsigned cycles=0,n=0;
+        probe->startup_low_us_resume=true;
+        assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(!probe->startup_low_us_resume && probe->startup_low_jp_deep &&
+               probe->startup_phase==START_FAR && probe->remaining==21);
+        assert(ph->cpu.pc==0x5d99 && ph->cpu.sp==0xec &&
+               ram[0x1ed]==0x90 && ram[0x1ee]==0xda);
+        assert(theron_v1_startup_low_us_frame(&ph->bus,ph->cpu.sp,0));
+        ram[0x1ed]^=1;
+        assert(!theron_v1_startup_low_us_frame(&ph->bus,ph->cpu.sp,0));
+        ram[0x1ed]^=1;
+        TheronV1BootBridgeResult result=THERON_BOOT_BRIDGE_ERROR;
+        while(probe->startup_phase==START_FAR && n++<100u) {
+            probe->remaining=0;
+            assert(step_startup_scene(probe,&result) && result==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(n<100 && ph->cpu.pc==0xddb3 && ph->cpu.sp==0xe7 && ph->bus.mpr[6]==0x6e);
+        TheronV1StartupDdb3Result dr; n=0;
+        do {
+            dr=theron_v1_startup_ddb3_step(&ph->bus,&ph->cpu,&cycles,false);
+            assert(dr!=THERON_DDB3_INVALID && ++n<2000u);
+        } while(dr!=THERON_DDB3_RETURN);
+        assert(ph->cpu.pc==0x4628 && ph->cpu.sp==0xe9);
+        probe->startup_phase=START_RESTORE; n=0;
+        while(probe->startup_phase==START_RESTORE && n++<20u) {
+            probe->remaining=0;
+            assert(step_startup_scene(probe,&result) && result==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(n<20 && ph->cpu.pc==0x5d9e && ph->cpu.sp==0xec && ph->bus.mpr[6]==0x6a);
+        probe->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(!probe->startup_low_jp_deep && probe->startup_low_us_resume &&
+               probe->remaining==21 && ph->cpu.pc==0xda91 && ph->cpu.sp==0xee);
+        TheronV1ColdCpu resumed=ph->cpu;
+        for(unsigned zero=0;zero<2;zero++) {
+            ph->cpu=resumed; ram[0xba]=zero?0:1;
+            assert(theron_v1_startup_da91_step(&ph->bus,&ph->cpu,&cycles) && cycles==4);
+            assert(theron_v1_startup_da91_step(&ph->bus,&ph->cpu,&cycles) && cycles==(zero?4u:2u));
+            assert(ph->cpu.pc==(zero?0xdac3u:0xda95u));
+            ram[9]=0x40; ram[0x7a1]=0x37;
+            unsigned steps=0;
+            while(ph->cpu.pc!=(zero?0xdac9u:0xda9eu) && steps++<12u) {
+                probe->startup_low_us_resume=true; probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(steps<12u && !probe->startup_low_us_resume &&
+                   ph->cpu.sp==0xee && ram[9]==(zero?0x42:0x41));
+            if(!zero) assert(ram[7]==0x37 && ph->cpu.a==0x41);
+        }
+        memcpy(ram,saved_ram,sizeof saved_ram); free(probe);
+    }
     ram[0]=0x68;
     if (!jp) {
         /* Compose the real US $C100 sprite frame through the clocked
@@ -166,7 +238,7 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(ph->cpu.pc==0x4628 && ph->cpu.sp==0xeb);
                 ph->cpu=before; memcpy(ram,before_ram,sizeof before_ram);
                 memcpy(ph->bus.mpr,before_mpr,sizeof before_mpr);
-                probe->startup_us_sprite_active=false;
+                probe->startup_c100_sprite_active=false;
                 probe->startup_sprite_clip_phase=21u;
                 ph->cpu.p&=(uint8_t)~2u;
                 branch_checked=true;
@@ -198,7 +270,7 @@ static void check_region(const char *path,const char *md5,bool jp)
              (!probe->startup_sprite_clip_phase && ph->cpu.pc>=0xc140u &&
               ph->cpu.pc<=0xc1ffu)));
         if(probe->startup_sprite_clip_phase==5u) {
-            assert(probe->startup_us_sprite_active && ph->cpu.pc==0xc515u &&
+            assert(probe->startup_c100_sprite_active && ph->cpu.pc==0xc515u &&
                 ph->cpu.sp==0xe1u && theron_v1_startup_c100_sprite_tile_frame(
                 &ph->bus,&ph->cpu,false,0x70u));
             ram[0x1e2]^=1;
@@ -616,7 +688,7 @@ static void check_region(const char *path,const char *md5,bool jp)
                                 assert(theron_v1_native_boot_bridge_step(probe,1000)==
                                     THERON_BOOT_BRIDGE_STEP);
                             }
-                            assert(z<100u && probe->startup_us_sprite_active &&
+                            assert(z<100u && probe->startup_c100_sprite_active &&
                                 ph->cpu.pc==0xc515u && ph->cpu.sp==0xe1u &&
                                 theron_v1_startup_c100_sprite_tile_frame(
                                     &ph->bus,&ph->cpu,true,0x70u) &&

@@ -2,6 +2,15 @@
 
 
 #include "theron_v1_startup_far_return.h"
+static bool low_us_host_frame(const TheronV1HostCpuIrqBus *b,uint8_t sp,unsigned depth)
+{
+ static const uint8_t expected[]={0x90,0xda,0x7d,0x45,0x6f,0xce,0x7d,0x45,
+  0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ if(b->peek(b->context,0x4036)!=0x50) return false;
+ for(unsigned i=0;i<sizeof expected;i++)
+  if(b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+depth+i+1u)))!=expected[i]) return false;
+ return true;
+}
 static bool low_jp_host_frame(const TheronV1HostCpuIrqBus *b,uint8_t sp,unsigned depth)
 {
  static const uint8_t expected[]={0x7d,0xda,0x77,0x45,0x5c,0xce,0x77,0x45,
@@ -277,6 +286,13 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             b->peek(b->context,stack(sp,depth+13u))!=0x69u ||
             !pair(b,sp,depth+14u,s->jp?0x4204u:0x4207u) ||
             !pair(b,sp,depth+16u,0x403fu)) return THERON_START_FRET_INVALID;
+    } else if (deep && !s->jp && saved==0x6au &&
+        pair(b,sp,depth+2u,0xda90u)) {
+        if ((off<=2 && b->peek(b->context,stack(sp,1))!=saved) ||
+            !low_us_host_frame(b,sp,depth+1u) ||
+            b->peek(b->context,0x5d99)!=0x20 || b->peek(b->context,0x5d9a)!=0xe3 ||
+            b->peek(b->context,0x5d9b)!=0x45 || b->peek(b->context,0x5d9c)!=0xb3 ||
+            b->peek(b->context,0x5d9d)!=0xdd) return THERON_START_FRET_INVALID;
     } else if (deep && s->jp && saved==0x6au &&
         pair(b,sp,depth+2u,0xda7du)) {
         if ((off<=2 && b->peek(b->context,stack(sp,1))!=saved) ||

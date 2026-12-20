@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the native US Theron startup handoff through $DA9E. Strict gameplay remains partial.
+
 - Extend native Theron regional sprite and pose continuations and support
   authenticated ISO input in the disassembler. Strict gameplay remains partial.
 
