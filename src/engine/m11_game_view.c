@@ -37955,27 +37955,31 @@ static M11_NexusBkrMenu *m11_nexus_bkr_menu_open(M11_GameViewState *state)
     const char *internal = getenv("FIRESTAFF_NEXUS_INTERNAL_BKR");
     const char *cartridge = getenv("FIRESTAFF_NEXUS_CARTRIDGE_BKR");
     M11_NexusBkrMenu *menu;
-    Nexus_V1_SaturnBkrNexusFileReceipt file;
+    Nexus_V1_SaturnBkrEntry slots[4];
+    unsigned mask;
     Nexus_V1_LoadPaletteClock clock;
     Nexus_V1_LoadControlPalettePulse pulse = {0x8001U, 1};
-    uint8_t payload[20480];
     int size;
     if (!state || !state->nexusEngine || ((!internal || !*internal) &&
             (!cartridge || !*cartridge))) return NULL;
     menu = calloc(1U, sizeof(*menu));
     if (!menu) return NULL;
-    if (internal && *internal && nexus_v1_saturn_bkr_read_nexus_slot(internal, 1U,
-            payload, sizeof(payload), &file)) {
-        menu->internal = file.entry;
-        menu->internal_slot = &menu->internal;
+    if (internal && *internal) {
+        if (!nexus_v1_saturn_bkr_read_nexus_directory(internal, slots, &mask))
+            goto failed;
+        if (mask & 1U) {
+            menu->internal = slots[0];
+            menu->internal_slot = &menu->internal;
+        }
     }
     if (cartridge && *cartridge) {
-        for (unsigned i = 0; i < 4U; ++i)
-            if (nexus_v1_saturn_bkr_read_nexus_slot(cartridge, i + 1U,
-                    payload, sizeof(payload), &file)) {
-                menu->cartridge[i] = file.entry;
-                menu->cartridge_slots[i] = &menu->cartridge[i];
-            }
+        if (!nexus_v1_saturn_bkr_read_nexus_directory(cartridge, slots, &mask))
+            goto failed;
+        for (unsigned i = 0U; i < 4U; ++i) {
+            if (!(mask & (1U << i))) continue;
+            menu->cartridge[i] = slots[i];
+            menu->cartridge_slots[i] = &menu->cartridge[i];
+        }
     }
     if (!menu->internal_slot && !menu->cartridge_slots[0] && !menu->cartridge_slots[1] &&
         !menu->cartridge_slots[2] && !menu->cartridge_slots[3]) goto failed;

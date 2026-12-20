@@ -304,6 +304,13 @@ int nexus_v1_saturn_bkr_read_nexus_file(
     uint8_t *payload_out, size_t payload_capacity,
     Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt);
 
+/* Read and validate all Nexus slots from one bounded card snapshot. Bit zero
+ * denotes slot 1. An empty valid card succeeds with mask zero. Duplicate or
+ * malformed Nexus entries fail and clear the outputs. Entry offsets refer
+ * to the parsed snapshot's payload storage and are metadata only. */
+int nexus_v1_saturn_bkr_read_nexus_directory(
+    const char *path, Nexus_V1_SaturnBkrEntry entries[4], unsigned *mask);
+
 /* Read an explicitly selected retail slot (1 through 4). Each slot must
  * have exactly one matching directory entry and a valid payload. */
 int nexus_v1_saturn_bkr_read_nexus_slot(

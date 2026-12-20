@@ -983,6 +983,59 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
     return 1;
 }
 
+int nexus_v1_saturn_bkr_read_nexus_directory(
+    const char *path, Nexus_V1_SaturnBkrEntry entries[4], unsigned *mask)
+{
+    Nexus_V1_SaturnBkrEntry parsed[NEXUS_V1_SATURN_BKR_MAX_ENTRIES];
+    Nexus_V1_SaturnBkrEntry slots[4] = {{0}};
+    Nexus_V1_SaturnBkrNexusPayloadReceipt payload_receipt;
+    Nexus_V1_SaturnBkrReceipt card;
+    FILE *file = NULL;
+    uint8_t *image = NULL, *storage = NULL;
+    long length;
+    size_t size;
+    unsigned found = 0U;
+    int ok = 0;
+
+    if (entries) memset(entries, 0, sizeof(slots));
+    if (mask) *mask = 0U;
+    if (!path || !*path || !entries || !mask || !(file = fopen(path, "rb")))
+        goto done;
+    if (fseek(file, 0L, SEEK_END) != 0 || (length = ftell(file)) <= 0 ||
+        (unsigned long)length > NEXUS_V1_SATURN_BKR_MAX_IMAGE_BYTES ||
+        fseek(file, 0L, SEEK_SET) != 0) goto done;
+    size = (size_t)length;
+    image = malloc(size);
+    storage = malloc(size);
+    if (!image || !storage || fread(image, 1U, size, file) != size ||
+        fgetc(file) != EOF || ferror(file) ||
+        !nexus_v1_saturn_bkr_parse(image, size, parsed,
+            NEXUS_V1_SATURN_BKR_MAX_ENTRIES, storage, size, &card) || !card.valid)
+        goto done;
+    for (uint32_t i = 0U; i < card.entry_count; ++i) {
+        const Nexus_V1_SaturnBkrEntry *entry = &parsed[i];
+        int slot = nexus_slot_name(entry->name);
+        unsigned bit;
+        if (!slot) continue;
+        bit = 1U << (unsigned)(slot - 1);
+        if ((found & bit) || entry->payload_offset > card.payload_bytes ||
+            entry->payload_bytes > card.payload_bytes - entry->payload_offset ||
+            !nexus_v1_saturn_bkr_nexus_payload_probe(entry,
+                storage + entry->payload_offset, entry->payload_bytes, &payload_receipt))
+            goto done;
+        slots[slot - 1] = *entry;
+        found |= bit;
+    }
+    memcpy(entries, slots, sizeof(slots));
+    *mask = found;
+    ok = 1;
+done:
+    if (file) fclose(file);
+    free(storage);
+    free(image);
+    return ok;
+}
+
 static int saturn_bkr_read_nexus_file_internal(
     const char *path,
     unsigned slot,

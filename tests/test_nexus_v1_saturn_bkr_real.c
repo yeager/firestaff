@@ -1001,7 +1001,15 @@ static int verify_multicard_slots(void)
     uint8_t payload[20480];
     Nexus_V1_SaturnBkrNexusFileReceipt receipt;
     char digest[65];
+    Nexus_V1_SaturnBkrEntry slots[4];
+    unsigned mask = 0U;
     if (!path || !*path) return 1;
+    if (!nexus_v1_saturn_bkr_read_nexus_directory(path, slots, &mask) ||
+        mask != 14U || slots[0].name[0] != '\0') return 0;
+    for (unsigned i = 1U; i < 4U; ++i)
+        if (slots[i].name[10] != (char)('1' + i)) return 0;
+    if (nexus_v1_saturn_bkr_read_nexus_directory(NULL, slots, &mask) ||
+        mask || slots[1].name[0]) return 0;
     /* The isolated Ymir cart contains unmodified retail payloads under
      * the directory names enumerated by FUN_06021cfc. */
     for (unsigned slot = 2; slot <= 4; ++slot) {
