@@ -2048,3 +2048,8 @@ gameplay or establish movement.
 The second ground bitmap band now returns through $C750/$C75E with its
 separately validated frame. The selected $6E:DDB3 child executes its
 table-directed work and returns through $5D9C/$5D9E to $C764/$C772.
+
+The [observed JP motion receipt](theron-observed-motion-jp.md) records
+coordinate changes from an isolated original-game run. Its private trace
+validator checks source and artifact identities. A native movement receipt
+remains required.
