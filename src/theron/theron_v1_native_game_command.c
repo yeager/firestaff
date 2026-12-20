@@ -1103,6 +1103,12 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             if (lo!=(uint8_t)(caller+2u) || !bytes(b,caller,call,sizeof call))
                 return false;
         } else if (b->mpr[6]==0x6eu) {
+            /* The selected drawing loop calls $CC87 with the $CEAC
+             * return below this inline JSR. */
+            bool draw_scan=c.sp==0xd0u && lo==0x89u && hi==0xccu &&
+                word(b,0x21d3u,0xceacu) && word(b,0x21d5u,jp?0x4577u:0x457du) &&
+                selected_draw_outer(b,jp) &&
+                bytes(b,0xcc87u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x0a,0x85,0xbb},6);
             bool draw_nested=c.sp==0xd4u && lo==0x27u && hi==0xceu &&
                 selected_draw_outer(b,jp) &&
                 bytes(b,0xce25u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x06,0x85,0xbb},6);
@@ -1115,7 +1121,7 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
                 bytes(b,0xc761u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x16,0x86},5);
             bool direction=lo==0x3du && hi==0xd7u &&
                 bytes(b,0xd73bu,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x02,0x5a},5);
-            if (!draw_nested && !slot && !cf91 && !visibility && !direction && (lo!=0x43u || hi!=0xc1u ||
+            if (!draw_scan && !draw_nested && !slot && !cf91 && !visibility && !direction && (lo!=0x43u || hi!=0xc1u ||
                 !bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5)))
                 return false;
         } else if (lo!=0x89u || hi!=0xcdu) return false;
@@ -1220,7 +1226,10 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
                      (const uint8_t[]){jp?0x77:0x7d,0x45},2) &&
                theron_v1_startup_5d50_frame(b,c.sp,4u,jp))) :
             b->mpr[6]==0x6eu ?
-            !((lo==0x94u && hi==0xcfu && c.sp==0xe9u &&
+            !((lo==0x8au && hi==0xccu && c.sp==0xceu &&
+                word(b,0x21d1u,jp?0x4577u:0x457du) &&
+                word(b,0x21d3u,0xceacu) && selected_draw_outer(b,jp)) ||
+              (lo==0x94u && hi==0xcfu && c.sp==0xe9u &&
                 word(b,0x21ecu,jp?0x4577u:0x457du) &&
                 theron_v1_startup_cf91_frame(b,jp)) ||
               (lo==0x44u && hi==0xc1u) || (lo==0x64u && hi==0xc7u) ||

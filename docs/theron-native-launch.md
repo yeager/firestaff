@@ -2119,3 +2119,7 @@ Its positive and drawing branches remain open.
 The original-media tests exercise these bounded paths and reject damaged
 caller frames. The native debug launch test covers both regions. These
 checks do not establish live movement or a game-driven save and reload.
+
+The $CC87 inline helper now returns to $CC8B and branches to $CC94
+or $5026/$502B. The following calls remain separate owners. Differential
+tests cover the pointer carry and both comparison branches.

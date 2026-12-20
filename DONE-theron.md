@@ -16041,3 +16041,8 @@ bounded handoffs and exhausted RTS. JP/US tests compare each instruction
 against an independent opcode oracle, including cycles, registers and
 memory. The US third command also executes its address mapper and
 empty-record return to $C479.
+
+Differential tests corrected the $CE68 loop's pointer carry and final
+branch. The $CC87 inline helper now returns through $CC8B, with both
+comparison branches checked against original opcodes. The remaining
+drawing calls are bounded handoffs.

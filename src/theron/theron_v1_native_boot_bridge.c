@@ -2,7 +2,7 @@
 #include "theron_v1_startup_ground_return.h"
 #include "theron_v1_startup_ground_caller.h"
 #include "theron_v1_startup_draw_ce24.h"
-#include "theron_v1_startup_draw_ce68.h"
+#include "theron_v1_startup_draw_cc87.h"
 #include "theron_v1_native_command_scan.h"
 #include "theron_v1_native_command_draw.h"
 #include "theron_v1_startup_ground_tail.h"
@@ -2922,6 +2922,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (!theron_v1_startup_draw_ce24_builder_step(&b->game.scene_tile_helper,
                         &h->bus,&h->cpu,jp,&cycles,&done)) return boundary(b,0);
                 if (done) b->startup_draw_ce24_builder_active=false;
+            } else if (pc==0xcc87u || pc==0xcc8bu || pc==0xcc8du ||
+                       pc==0xcc8fu || pc==0xcc91u) {
+                if (!theron_v1_startup_draw_cc87_step(&h->bus,&h->cpu,jp,&cycles))
+                    return boundary(b,0);
             } else if (pc>=0xce68u && pc<=0xcebcu) {
                 if (!theron_v1_startup_draw_ce68_step(&h->bus,&h->cpu,jp,&cycles))
                     return boundary(b,0);

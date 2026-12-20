@@ -50,7 +50,8 @@ static inline bool theron_v1_startup_draw_ce68_step(TheronV1SceneColdMappedBus *
   uint16_t a=c.pc==0xce76?0x20b8:c.pc==0xce7d?0x20b9:
    c.pc==0xce83||c.pc==0xcea8?0x20bb:c.pc==0xce8f?0x20b6:
    c.pc==0xce9b?0x20ba:c.pc==0xcead?0x2036:0x2037;
-  if(!dc_r(b,a,&c.a)) return false; dc_nz(&c,c.a); c.pc+=2; n=4; break;
+  if(!dc_r(b,a,&c.a)) return false;
+  dc_nz(&c,c.a); c.pc+=2; n=4; break;
  }
  case 0xce78: c.p|=1u; ++c.pc; n=2; break;
  case 0xce9d: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
@@ -59,7 +60,8 @@ static inline bool theron_v1_startup_draw_ce68_step(TheronV1SceneColdMappedBus *
   dc68_adc(&c,(uint8_t)~v); c.pc+=2; n=4; break;
  case 0xce7b: case 0xce81: case 0xce89: case 0xcea0: {
   uint16_t a=c.pc==0xce7b?0x2036:c.pc==0xce81||c.pc==0xce89?0x2037:0x203a;
-  if(!dc_w(b,a,c.a)) return false; c.pc+=2; n=4; break;
+  if(!dc_w(b,a,c.a)) return false;
+  c.pc+=2; n=4; break;
  }
  case 0xce85: case 0xce86:
   c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1; dc_nz(&c,c.a);
@@ -70,7 +72,9 @@ static inline bool theron_v1_startup_draw_ce68_step(TheronV1SceneColdMappedBus *
  case 0xce8b: c.pc=0xcebf; n=4; break;
  case 0xce8d: case 0xce95: case 0xcea4: {
   uint16_t a=c.pc==0xce8d?0x20b6:c.pc==0xce95?0x20b7:0x203b;
-  if(!dc_r(b,a,&v)||!dc_w(b,a,--v)) return false;
+  if(!dc_r(b,a,&v)) return false;
+  v=(uint8_t)(v+(c.pc==0xcea4u?1:-1));
+  if(!dc_w(b,a,v)) return false;
   dc_nz(&c,v); c.pc+=2; n=6; break;
  }
  case 0xce91: dc68_cmp(&c,c.a,0xff); c.pc+=2; n=2; break;

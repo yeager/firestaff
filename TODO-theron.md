@@ -4095,3 +4095,6 @@ live dungeon movement.
 The $CE68 marker loop now reaches its exhausted return or the $CEBF,
 $CC87 and next-builder handoffs. Continue those source-owned paths and
 verify the complete native route into live dungeon movement.
+
+The selected $CC87 helper and its return now reach $CC94 or $5026/$502B.
+Continue the source-owned branches and the ground caller after $C822/$C830.
