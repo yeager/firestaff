@@ -52,6 +52,27 @@ static inline M11_GameInputResult m11_csb_atari_st_credits_sample_mouse(
     return M11_GameView_HandlePointerButton(view, 0, 0, buttons);
 }
 
+/* ENTRANCE.C F0442:1082-1089 drains the keyboard and waits for
+ * F0712 to become false before starting the credits timeout. On Amiga,
+ * IO.C F0712 samples the current mouse buttons. A held initiating click
+ * must therefore delay the first wait tick until it is released. */
+static inline int m11_csb_amiga_credits_initial_mouse_held(
+    const M11_GameViewState *view, int buttons)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!view || !view->active || view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !view->csbState.startup_entrance_active ||
+        !view->csbState.startup_entrance_credits_active ||
+        view->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE ||
+        view->csbState.startup_entrance_credits_remaining_ticks != 1800 ||
+        !(buttons & (DM1_V1_MOUSE_MASK_LEFT_PC34 | DM1_V1_MOUSE_MASK_RIGHT_PC34)) ||
+        !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
+    return profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
+}
+
 /* ReDMCSB INPUT.C F0543:528-542 rejects IEQUALIFIER_REPEAT and
  * preserves the raw key in the high byte. COMMAND.C G2195:557 binds
  * C200 to 0x4400, the main Return key. Keypad Enter and Space are unbound.

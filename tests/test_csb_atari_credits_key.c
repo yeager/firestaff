@@ -1,9 +1,25 @@
 #include "m11_csb_amiga_credits_input.h"
+#include "m11_csb_amiga_text.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 int main(void)
 {
+    {
+        M11_FontState font = {0};
+        unsigned char pixels[8 * 6];
+        font.loaded = 1;
+        memset(pixels, 9, sizeof(pixels));
+        for (int row = 0; row < 6; ++row) {
+            font.bitmap[row * 128 + 'A'] = 0x11;
+            font.bitmap[row * 128 + 'B'] = 0x80;
+        }
+        m11_csb_amiga_draw_text_char(&font, pixels, 8, 6, 0, 0, 'A', 13, 12, 1);
+        for (int row = 0; row < 6; ++row) {
+            const unsigned char expected[8] = {13, 12, 12, 12, 13, 9, 9, 9};
+            if (memcmp(pixels + row * 8, expected, sizeof(expected))) return 1;
+        }
+    }
     M11_GameViewState *view = calloc(1, sizeof(*view));
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
     int failures = 0;
@@ -44,6 +60,13 @@ int main(void)
             !m11_csb_amiga_entrance_ignored_keydown(view, 0, 0, 1))
             ++failures;
         view->csbState.startup_entrance_credits_active = 1;
+        view->csbState.startup_entrance_credits_remaining_ticks = 1800;
+        view->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_NONE;
+        if (!m11_csb_amiga_credits_initial_mouse_held(view, DM1_V1_MOUSE_MASK_LEFT_PC34) ||
+            !m11_csb_amiga_credits_initial_mouse_held(view, DM1_V1_MOUSE_MASK_RIGHT_PC34) ||
+            m11_csb_amiga_credits_initial_mouse_held(view, 0)) ++failures;
+        view->csbState.startup_entrance_credits_remaining_ticks = 1799;
+        if (m11_csb_amiga_credits_initial_mouse_held(view, DM1_V1_MOUSE_MASK_LEFT_PC34)) ++failures;
         if (m11_csb_amiga_entrance_ignored_keydown(view, 0, 1, 0) ||
             m11_csb_amiga_entrance_ignored_keydown(view, 0, 0, 1) ||
             !m11_csb_amiga_entrance_ignored_keydown(view, 1, 1, 0) ||

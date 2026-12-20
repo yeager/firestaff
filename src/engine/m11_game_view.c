@@ -87,6 +87,7 @@ enum {
 #include "csb_v1_atari_save_runtime_handoff_pc34_compat.h"
 #include "csb_v1_fmtowns_cd.h"
 #include "csb_v1_fmtowns_game.h"
+#include "csb_v1_fmtowns_resume_dialog.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_fmtowns_stairs.h"
 #include "csb_v1_fmtowns_portrait.h"
@@ -105,6 +106,7 @@ enum {
 #include "m11_csb_atari_st_fade.h"
 #include "m11_csb_atari_st_hud_hatch.h"
 #include "m11_csb_amiga_credits_fade.h"
+#include "m11_csb_amiga_text.h"
 #include "m11_csb_amiga_entrance_timing.h"
 #include "m11_csb_fmtowns_story_input.h"
 #include "m11_csb_atari_entrance_viewport.h"
@@ -6499,9 +6501,9 @@ static int m11_csb_atari_st_draw_statistics(
         if (!CSB_ChampionPanel_FormatGameF0351Skill(level, i, line, sizeof(line)))
             return 0;
         for (int c = 0; line[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
                 108 + 6 * c, y - 4, (unsigned char)line[c],
-                13u, 12, 1); /* PANEL.C F0351:2059 excludes Atari. */
+                13u, 12); /* PANEL.C F0351:2059 excludes Atari. */
         y += 7;
     }
     for (int i = 0; i < 6; ++i) {
@@ -6513,14 +6515,14 @@ static int m11_csb_atari_st_draw_statistics(
         if (!CSB_ChampionPanel_FormatStatisticValue(cur, max, current, sizeof(current),
                                                     maximum, sizeof(maximum))) return 0;
         for (int c = 0; names[i][c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                108 + 6 * c, y, (unsigned char)names[i][c], 13u, 12, 1);
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
+                108 + 6 * c, y, (unsigned char)names[i][c], 13u, 12);
         for (int c = 0; current[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                174 + 6 * c, y, (unsigned char)current[c], (uint8_t)color, 12, 1);
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
+                174 + 6 * c, y, (unsigned char)current[c], (uint8_t)color, 12);
         for (int c = 0; maximum[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                192 + 6 * c, y, (unsigned char)maximum[c], 13u, 12, 1);
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
+                192 + 6 * c, y, (unsigned char)maximum[c], 13u, 12);
     }
     return 1;
 }
@@ -6679,8 +6681,8 @@ static void m11_csb_atari_st_draw_scroll(
             unsigned char ch = (unsigned char)line[i];
             if (ch >= 'A' && ch <= 'Z') ch -= 64u;
             else if (ch >= '{') ch -= 96u;
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                162 - (int)(3u * len) + (int)(6u * i), y, ch, 0u, 15, 1);
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
+                162 - (int)(3u * len) + (int)(6u * i), y, ch, 0u, 15);
         }
         if (!*p) break;
         line = p + 1;
@@ -6772,10 +6774,10 @@ static void m11_csb_atari_st_print_identity(
     const M11_FontState *font, uint8_t *pixels, int x, int top,
     const char *text, uint8_t color, uint8_t background)
 {
+    if (!font || !M11_Font_IsLoaded(font)) return;
     while (*text) {
-        (void)m11_draw_dm1_m653_cell_at_baseline(
-            font, pixels, 320, 200, x, top + 4, (unsigned char)*text,
-            color, background);
+        csb_v1_atari_hud_draw_char(pixels, 320, font->bitmap, x, top,
+            (unsigned char)*text, color, background);
         x += 6;
         ++text;
     }
@@ -6788,8 +6790,8 @@ static void m11_csb_atari_st_inventory_text(
     const M11_FontState *font, uint8_t *pixels, int x, int y, const char *text)
 {
     while (*text) {
-        (void)M11_Font_DrawChar(font, pixels, 320, 200, x, y,
-                                (unsigned char)*text++, 13u, 12, 1);
+        csb_v1_atari_hud_draw_char(pixels, 320, font->bitmap, x, y,
+                                (unsigned char)*text++, 13u, 12);
         x += 6;
     }
 }
@@ -7410,8 +7412,8 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
         for (int col = 0; col < 53 && text[col]; ++col) {
             unsigned char ch = (unsigned char)text[col];
             if (ch >= 128u || ch == '\n') break;
-            (void)m11_draw_dm1_m653_cell_at_baseline(font, pixels, width, 200,
-                col * 6, 177 + row * 7, ch, color & 15u, 0u);
+            csb_v1_atari_hud_draw_char(pixels, width, font->bitmap,
+                col * 6, 173 + row * 7, ch, color & 15u, 0u);
         }
     }
     return 1;
@@ -15556,7 +15558,7 @@ static void m11_csb_draw_amiga_language_statistics(
         else
             snprintf(line, sizeof(line), "%s %s", skill, rank);
         for (int c = 0; line[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height, sx + c * 6,
+            (void)m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height, sx + c * 6,
                                     33 + y - 4, (unsigned char)line[c],
                                     profile->runtime.skill_recently_upgraded[owner][i]
                                         ? 7u : 13u, 12, 1);
@@ -15571,14 +15573,14 @@ static void m11_csb_draw_amiga_language_statistics(
         if (!CSB_ChampionPanel_FormatStatisticValue(value, max_value,
                 current, sizeof(current), maximum, sizeof(maximum))) continue;
         for (int c = 0; name[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height, sx + c * 6,
+            (void)m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height, sx + c * 6,
                 33 + ty + i * 7 - 4, (unsigned char)name[c], 13u, 12, 1);
         for (int c = 0; current[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height, tx + c * 6,
+            (void)m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height, tx + c * 6,
                 33 + ty + i * 7 - 4, (unsigned char)current[c],
                 (unsigned char)color, 12, 1);
         for (int c = 0; maximum[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height, tx + 18 + c * 6,
+            (void)m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height, tx + 18 + c * 6,
                 33 + ty + i * 7 - 4, (unsigned char)maximum[c], 13u, 12, 1);
     }
 }
@@ -16141,7 +16143,7 @@ static void m11_csb_draw_amiga_inventory_values(
     color = CSB_ChampionPanel_NameColor(owner, m11_csb_hud_leader_index(state));
     if (csb_v1_media720_f0292_identity_origin(layout, size, 1, strlen(identity), &x, &y))
         for (int c = 0; identity[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+            (void)m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height,
                 x + 6 * c, 33 + y, (unsigned char)identity[c], (uint8_t)color, 12, 1);
     for (int i = 0; i < 3; ++i) {
         const char *label = english ? labels[i] :
@@ -16149,14 +16151,14 @@ static void m11_csb_draw_amiga_inventory_values(
         if (label[0] && csb_v1_media720_f0648_text_origin(
                 layout, size, 1, 547 + i, strlen(label), &x, &y))
             for (int c = 0; label[c]; ++c)
-                (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                (void)m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height,
                     x + 6 * c, 33 + y, (unsigned char)label[c], 13u, 12, 1);
         if (!csb_v1_media720_f0290_value_origin(layout, size, 1, i, &x, &y) ||
             !CSB_ChampionPanel_FormatStatusValue(i, champ->CurrentHealth,
                 champ->MaximumHealth, champ->CurrentStamina, champ->MaximumStamina,
                 champ->CurrentMana, champ->MaximumMana, value, sizeof(value))) continue;
         for (int c = 0; value[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+            (void)m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height,
                 x + 6 * c, 33 + y, (unsigned char)value[c], 13u, 12, 1);
     }
     maximum = (int)csb_v1_runtime_champion_maximum_load_pc34_compat(&profile->runtime, owner);
@@ -16172,7 +16174,7 @@ static void m11_csb_draw_amiga_inventory_values(
         if (label[0] && csb_v1_media720_f0648_text_origin(
                 layout, size, 1, 554, strlen(label), &x, &y))
             for (int c = 0; label[c]; ++c)
-                (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                (void)m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height,
                     x + 6 * c, 33 + y, (unsigned char)label[c], (uint8_t)color, 12, 1);
         if (!CSB_ChampionPanel_FormatIntegerF0288(champ->Load / 10, 1, 3,
                 current, sizeof(current)) ||
@@ -16183,7 +16185,7 @@ static void m11_csb_draw_amiga_inventory_values(
         if (csb_v1_media720_f0648_text_origin(
                 layout, size, 1, 555, strlen(load_value), &x, &y))
             for (int c = 0; load_value[c]; ++c)
-                (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                (void)m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height,
                     x + 6 * c, 33 + y, (unsigned char)load_value[c], (uint8_t)color, 12, 1);
     }
 }
@@ -16970,6 +16972,16 @@ static void m11_csb_play_amiga_enda_sound(
                   (unsigned int)event->right_volume, (int)event->period);
 }
 
+/* ANIM.C:912 keeps only A31E in the final-frame delay loop. Other
+ * Amiga editions return APPB after F1226 restores the screen bitmap. */
+static int m11_csb_amiga_enda_returns_appb(const CSB_V1_BootProfile *profile)
+{
+    return m11_csb_is_amiga_a35e_profile(profile) ||
+           m11_csb_is_amiga_a35m_profile(profile) ||
+           (m11_csb_is_amiga_a31_profile(profile) &&
+            !m11_csb_is_amiga_a31e_profile(profile));
+}
+
 static int m11_csb_advance_amiga_enda(M11_GameViewState *state)
 {
     int result;
@@ -17203,6 +17215,34 @@ static int m11_csb_complete_amiga_appb_language_handoff(M11_GameViewState *state
     state->csbAmigaAppbSelectionActive = 0;
     m11_sync_csb_state_from_boot_profile(state, profile);
     return 1;
+}
+
+/* Called only after the host has fully torn down and relaunched the
+ * selected CSB session. Skip TITL and enter the APPB program selected by
+ * COMPILE.H for this edition. Never reuse the won world's runtime. */
+int M11_GameView_ResumeCsbAmigaAppb(M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state || !state->active ||
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !state->csbBootProfile) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_amiga_enda_returns_appb(profile) || state->gameWon)
+        return 0;
+    if (m11_csb_is_amiga_a35e_profile(profile))
+        return m11_csb_complete_amiga_a35e_direct_handoff(state);
+    state->csbState.startup_title_active = 1;
+    state->csbState.startup_entrance_active = 0;
+    if (m11_csb_is_amiga_a35m_profile(profile)) {
+        int language;
+        if (!m11_csb_prepare_amiga_a35m_appb_selection(state)) return 0;
+        language = m11_csb_amiga35_saved_language();
+        if (language >= 0)
+            return m11_csb_complete_amiga_appb_language_handoff(
+                state, (uint8_t)language);
+        return 1;
+    }
+    return m11_csb_prepare_amiga_appb_selection(state);
 }
 
 static int m11_csb_handle_amiga_appb_pointer_press(
@@ -23421,6 +23461,13 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
                 opening.frame.right_door_surface, 0, 0, opening.raster.pixels)) {
             csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(&opening);
             return;
+        }
+        if (state->csbFmtownsResumeDialogActive) {
+            /* F0600 blits the 224x136 viewport into centered C005.
+             * The rest of the entrance screen remains source-owned. */
+            for (int row = 0; row < 136; ++row)
+                memcpy(opening.raster.pixels + (size_t)(row + 32) * 320u + 48u,
+                       state->csbFmtownsUtilityPixels + (size_t)row * 224u, 224u);
         }
         m11_csb_present_startup_raster(opening.raster.pixels, framebuffer,
                                        framebufferWidth, framebufferHeight);
@@ -45153,6 +45200,114 @@ static int m11_csb_fmtowns_load_user_save_path(M11_GameViewState *state,
     return 1;
 }
 
+/* F31 F0427 uses the game graphics and font, not C06 utility art. */
+static int m11_csb_fmtowns_resume_glyph(void *context, uint8_t lead,
+                                        uint8_t trail, uint8_t glyph[32])
+{
+    size_t size = 0u;
+    uint8_t width = 0u, height = 0u;
+    (void)context;
+    if (!m11_csb_bind_fmtowns_font_rom()) return 0;
+    if (!trail)
+        return fmtowns_bios_host_current_pc34() == fmtowns_tbios_shim_host_pc34() &&
+               fmtowns_tbios_shim_fetch_ank_glyph_pc34(lead, glyph);
+    return fmtowns_bios_host_fetch_sjis_glyph_pc34(lead, trail, glyph, 32u,
+        &size, &width, &height) == FMTOWNS_BIOS_HOST_OK &&
+        size == 32u && width == 16u && height == 16u;
+}
+
+static int m11_csb_fmtowns_prepare_resume_dialog(M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    const uint8_t *graphics;
+    size_t size;
+    uint8_t font[768];
+    CSB_V1_FmtownsResumeDialogText text;
+    CSB_V1_FmtownsItemDecodeReceipt graphic, raw;
+    if (!state || !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        !csb_v1_fmtowns_resume_dialog_text_open(
+            &state->csbFmtownsGameHandoffReceipt, &text)) return 0;
+    graphics = profile->fmtowns_graphics_bytes;
+    size = profile->fmtowns_graphics_size;
+    if (!graphics && state->assetLoader.csbFmtownsDataSize > 0) {
+        graphics = state->assetLoader.csbFmtownsData;
+        size = (size_t)state->assetLoader.csbFmtownsDataSize;
+    }
+    if (!graphics ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics, size, 0u,
+            state->csbFmtownsUtilityPixels, sizeof(state->csbFmtownsUtilityPixels),
+            &graphic) || graphic.width != 224u || graphic.height != 136u ||
+        !csb_v1_fmtowns_graphics_copy_raw_item(graphics, size, 695u,
+            font, sizeof(font), &raw) || raw.stream_byte_count != sizeof(font))
+        return 0;
+    if (state->csbFmtownsResumeDialogActive == 3) {
+        /* F0435 T0435037: a damaged initial save has one OK choice,
+         * then F0666 ends the native session. */
+        memcpy(text.missing, text.damaged, sizeof(text.damaged));
+    }
+    /* In-place expansion preserves the original 224x136 graphic while
+     * replacing the F0427 patch and printing into the same owned surface. */
+    return csb_v1_fmtowns_resume_dialog_render(&text, state->csbFmtownsResumeDialogActive != 1,
+        state->csbFmtownsUtilityPixels,
+        224u * 136u, font, sizeof(font), m11_csb_fmtowns_resume_glyph, NULL,
+        state->csbFmtownsUtilityPixels, sizeof(state->csbFmtownsUtilityPixels));
+}
+
+/* F0435 opens the primary then backup. F31 F0452 always reports the
+ * save drive ready and the game drive present, so a missing file presents
+ * F0427; Cancel's F0428 returns immediately. */
+/* Match the native backup helper's ASCII case-insensitive slot name. */
+static int m11_csb_fmtowns_resume_is_native_slot(const char *name)
+{
+    static const char expected[] = "CSBGAME.DAT";
+    size_t i;
+    for (i = 0; expected[i] && name[i]; ++i) {
+        char c = name[i];
+        if (c >= 'a' && c <= 'z') c = (char)(c - ('a' - 'A'));
+        if (c != expected[i]) return 0;
+    }
+    return !expected[i] && !name[i];
+}
+
+static int m11_csb_fmtowns_resume_attempt(M11_GameViewState *state)
+{
+    char path[FSP_PATH_MAX], backup[FSP_PATH_MAX];
+    const char *name;
+    size_t length;
+    int present;
+    if (!m11_csb_fmtowns_native_save_path(path, sizeof(path))) return -2;
+    present = m11_path_is_readable(path);
+    name = strrchr(path, '/');
+    name = name ? name + 1 : path;
+    length = strlen(path);
+    if (!present && m11_csb_fmtowns_resume_is_native_slot(name) && length >= 4u &&
+        length < sizeof(backup)) {
+        memcpy(backup, path, length - 4u);
+        memcpy(backup + length - 4u, ".BAK", 5u);
+        present = m11_path_is_readable(backup);
+    }
+    if (!present) return 0;
+    /* F0435 opens the backup only when the primary cannot be opened.
+     * A readable but corrupt primary goes to T0435037, even if a valid
+     * backup exists. Validate before the host's recovery helper can rename
+     * a backup over the selected primary. */
+    if (m11_path_is_readable(path)) {
+        CSB_V1_FmtownsUserSaveReceipt receipt;
+        if (!csb_v1_fmtowns_game_user_save_open(
+                (const CSB_V1_BootProfile *)state->csbBootProfile,
+                &state->csbFmtownsGameHandoffReceipt, path, &receipt))
+            return -1;
+    }
+    if (!m11_csb_fmtowns_load_user_save_path(state, path)) return -1;
+    state->csbFmtownsResumeDialogActive = 0;
+    state->csbState.startup_title_active = 0;
+    state->csbState.startup_entrance_active = 0;
+    state->csbState.startup_entrance_dismissed = 1;
+    state->csbState.startup_entrance_credits_active = 0;
+    state->csbState.startup_entrance_opening_active = 0;
+    return 1;
+}
+
 int M11_GameView_QuickLoad(M11_GameViewState* state) {
     char path[M11_GAME_VIEW_PATH_CAPACITY];
 
@@ -46243,6 +46398,9 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             if (state->csbAmigaEndaActive &&
                 !state->csbAmigaEndaFinished) {
                 const int ending_result = m11_csb_advance_amiga_enda(state);
+                if (ending_result == 2 &&
+                    m11_csb_amiga_enda_returns_appb(profile))
+                    return M11_GAME_INPUT_RESTART_GAME;
                 return ending_result > 0 ? M11_GAME_INPUT_REDRAW
                                          : M11_GAME_INPUT_IGNORED;
             }
@@ -52049,6 +52207,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
     if (!state || !state->active) {
         return M11_GAME_INPUT_IGNORED;
     }
+    /* F0424 two-choice F31 dialogs install mouse input only. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbFmtownsResumeDialogActive) return M11_GAME_INPUT_IGNORED;
     {
         const CSB_V1_BootProfile *csb_profile =
             state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
@@ -56692,6 +56853,42 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbState.startup_entrance_active) {
+            if (state->csbFmtownsResumeDialogActive) {
+                CSB_V1_FmtownsResumeChoice choice =
+                    csb_v1_fmtowns_resume_dialog_choice(x, y,
+                        (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0,
+                        state->csbFmtownsResumeDialogActive != 1);
+                if (choice == CSB_FMTOWNS_RESUME_ACK &&
+                    state->csbFmtownsResumeDialogActive == 3) {
+                    M11_GameInputResult result = m11_csb_quit_fmtowns_game_entrance(state);
+                    if (result != M11_GAME_INPUT_IGNORED)
+                        state->csbFmtownsResumeDialogActive = 0;
+                    return result;
+                }
+                if (choice == CSB_FMTOWNS_RESUME_ACK) {
+                    state->csbFmtownsResumeDialogActive = 1;
+                    if (!m11_csb_fmtowns_prepare_resume_dialog(state))
+                        state->csbFmtownsResumeDialogActive = 0;
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                if (choice == CSB_FMTOWNS_RESUME_CANCEL) {
+                    state->csbFmtownsResumeDialogActive = 0;
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                if (choice == CSB_FMTOWNS_RESUME_RETRY) {
+                    int result = m11_csb_fmtowns_resume_attempt(state);
+                    if (result > 0) return M11_GAME_INPUT_REDRAW;
+                    if (result == -1) {
+                        state->csbFmtownsResumeDialogActive = 3;
+                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
+                            state->csbFmtownsResumeDialogActive = 1;
+                            return M11_GAME_INPUT_IGNORED;
+                        }
+                        return M11_GAME_INPUT_REDRAW;
+                    }
+                }
+                return M11_GAME_INPUT_IGNORED;
+            }
             if (state->csbState.startup_entrance_credits_active) {
                 /* F0442 waits for any mouse button at any position. */
                 if (buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
@@ -56715,18 +56912,27 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     return m11_csb_handle_fmtowns_game_entrance_input(
                         state, M12_MENU_INPUT_ACCEPT);
                 if (command == 202) {
-                    char path[FSP_PATH_MAX];
-                    /* COMMAND.C F0380 M566 enters LOAD_SAVED_GAME. F0435
-                     * owns the native CSBGAME.DAT transaction. */
-                    if (!m11_csb_fmtowns_native_save_path(path, sizeof(path)) ||
-                        !m11_csb_fmtowns_load_user_save_path(state, path))
-                        return M11_GAME_INPUT_IGNORED;
-                    state->csbState.startup_title_active = 0;
-                    state->csbState.startup_entrance_active = 0;
-                    state->csbState.startup_entrance_dismissed = 1;
-                    state->csbState.startup_entrance_credits_active = 0;
-                    state->csbState.startup_entrance_opening_active = 0;
-                    return M11_GAME_INPUT_REDRAW;
+                    int result = m11_csb_fmtowns_resume_attempt(state);
+                    if (result > 0) return M11_GAME_INPUT_REDRAW;
+                    if (result == -1) {
+                        state->csbFmtownsResumeDialogActive = 3;
+                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
+                            state->csbFmtownsResumeDialogActive = 0;
+                            return M11_GAME_INPUT_IGNORED;
+                        }
+                        return M11_GAME_INPUT_REDRAW;
+                    }
+                    if (result == 0) {
+                        state->csbFmtownsResumeDialogActive =
+                            state->csbFmtownsGameHandoffReceipt.language ==
+                                CSB_FMTOWNS_SWITCH_JAPANESE ? 2 : 1;
+                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
+                            state->csbFmtownsResumeDialogActive = 0;
+                            return M11_GAME_INPUT_IGNORED;
+                        }
+                        return M11_GAME_INPUT_REDRAW;
+                    }
+                    return M11_GAME_INPUT_IGNORED;
                 }
                 if (command == 216)
                     return m11_csb_quit_fmtowns_game_entrance(state);
@@ -57518,15 +57724,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             DM1_V1_MOUSE_MASK_LEFT_PC34,
             &space,
             &zoneId);
-        /* ST's G0449 has literal C140/C145/C011 boxes, already handled
-         * above. It has no C141 music box. A miss must not be reinterpreted
-         * as a PC34 C562/C564/C566/C565 control. */
+        /* ST/Amiga G0449 has native C140/C145/C011 boxes and no
+         * C141 music box. A miss must not be reinterpreted as PC34;
+         * Amiga C696 places C562/C564/C566 differently. */
         if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
             state->csbBootProfile) {
             const CSB_V1_BootProfile *profile =
                 (const CSB_V1_BootProfile *)state->csbBootProfile;
-            if ((profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                 profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            if ((profile->variant_id == CSB_V1_VARIANT_ST20_EN || profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+                 m11_csb_is_amiga_profile(profile)) &&
                 ((command == 140 && zoneId == 562) ||
                  (command == 145 && zoneId == 564) ||
                  (command == 11 && zoneId == 566) ||

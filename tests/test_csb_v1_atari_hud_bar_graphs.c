@@ -17,6 +17,33 @@ static int expect_pixel(const uint8_t *pixels, int x, int y,
 
 int main(void)
 {
+    /* F0040's five-pixel mask must leave column six intact. */
+    {
+        uint8_t glyphs[768] = {0};
+        uint8_t frame[WIDTH * HEIGHT];
+        memset(frame, 9, sizeof(frame));
+        glyphs[65] = 0x11u;
+        csb_v1_atari_hud_draw_char(frame, WIDTH, glyphs, 12, 14, 65u, 13u, 12u);
+        if (!expect_pixel(frame, 12, 14, 13u, "glyph foreground") ||
+            !expect_pixel(frame, 13, 14, 12u, "opaque background") ||
+            !expect_pixel(frame, 16, 14, 13u, "last glyph pixel") ||
+            !expect_pixel(frame, 17, 14, 9u, "spacer preserved") ||
+            !expect_pixel(frame, 17, 19, 9u, "spacer last row") ||
+            !expect_pixel(frame, 18, 14, 9u, "next cell untouched")) return 6;
+    }
+
+    /* Padded framebuffers keep their row padding and use the supplied stride. */
+    {
+        uint8_t glyphs[768] = {0};
+        uint8_t frame[(WIDTH + 8) * HEIGHT];
+        memset(frame, 9, sizeof(frame));
+        glyphs[65] = 0x10u;
+        csb_v1_atari_hud_draw_char(frame, WIDTH + 8, glyphs,
+                                   0, 1, 65u, 13u, 12u);
+        if (frame[WIDTH + 8] != 13u || frame[WIDTH] != 9u ||
+            frame[WIDTH + 8 + 5] != 9u) return 7;
+    }
+
     CSB_V1_AtariFoodWaterBar food_bar;
     if (!csb_v1_atari_food_water_bar(-1024, 5u, &food_bar) ||
         food_bar.width != 1 || food_bar.color != 8u ||

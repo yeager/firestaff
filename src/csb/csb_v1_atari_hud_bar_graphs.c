@@ -153,3 +153,24 @@ int csb_v1_atari_food_water_bar(int amount, uint8_t normal_color,
     out->color = amount < -512 ? 8u : amount < 0 ? 11u : normal_color;
     return 1;
 }
+
+/* ReDMCSB TEXT.C F0040:498-541 uses a five-pixel mask and advances
+ * six pixels. Its mask preserves the spacer, including for opaque text.
+ * The original 1024x6 font has 128 byte-aligned glyphs per row. */
+void csb_v1_atari_hud_draw_char(uint8_t *framebuffer, int stride, const uint8_t *font,
+                                int x, int y, uint8_t ch,
+                                uint8_t foreground, uint8_t background)
+{
+    if (!framebuffer || stride < SCREEN_WIDTH || !font || ch >= 128u) return;
+    for (int row = 0; row < 6; ++row) {
+        for (int col = 0; col < 5; ++col) {
+            int px = x + col, py = y + row;
+            unsigned bit = (unsigned)ch * 8u + 3u + (unsigned)col;
+            if (px < 0 || px >= SCREEN_WIDTH || py < 0 || py >= SCREEN_HEIGHT)
+                continue;
+            framebuffer[(size_t)py * (size_t)stride + (size_t)px] =
+                (font[row * 128 + bit / 8u] & (0x80u >> (bit % 8u))) ?
+                foreground : background;
+        }
+    }
+}

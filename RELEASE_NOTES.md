@@ -26,6 +26,18 @@
 
 - Extend native Theron startup through regional glyph transfers and compact addressing. Full dungeon play remains unverified.
 
+- Show the native CSB FM Towns missing-save Resume dialog.
+- Preserve Amiga CSB status text spacing.
+
+- Wait for the initiating mouse button before starting the CSB Amiga credits timeout.
+
+- Prevent CSB Amiga inventory misses from triggering PC34 controls.
+- Cover native Amiga door-frame raster placement and Atari message spacing.
+
+- Preserve the native CSB Atari HUD text spacer column.
+
+- Verify CSB Amiga native front-door frame anchors against original C696 data.
+
 - Preserve CSB FM Towns portrait undo across a load and restore the name cursor.
 
 - Cancel CSB FM Towns picker holds when focus or pointer ownership is lost.

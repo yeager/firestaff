@@ -5449,3 +5449,46 @@ CMP selection retains the snapshot and resets the name cursor, so F6 can
 exchange the loaded and previous portraits. A media-free M11 input test
 covers the snapshot and both undo exchanges using a simulated CMP transfer.
 Actual CMP I/O and rendered output remain separate verification paths.
+
+## CSB Amiga front-door anchors (2026-12-20)
+
+The original ZIP/ADF graphics test now checks the eight D3C/D2C/D1C
+C696 origins used by F0635. The local original passes. This verifies
+source-table placement and bitmap dimensions, while interactive raster
+composition still needs a matched capture.
+
+## CSB Atari HUD glyph spacing (2026-12-20)
+
+The statistics, scroll and inventory text paths now preserve the sixth
+spacer column used by ReDMCSB TEXT.C F0040. A focused test checks the
+five glyph pixels and untouched spacer with opaque text. The full
+Firestaff target and HUD test build and pass on trv2. Matched original
+HUD captures remain necessary for complete visual verification.
+
+## CSB Amiga inventory controls and door raster (2026-12-20)
+
+Native Amiga inventory misses no longer fall through to the PC34 music,
+save, rest or close controls. COMMAND.C G0449 omits the music control
+and C696 places the other controls differently. The original-media
+handoff test includes a native-miss regression. A separate synthetic
+viewport test checks D3C/D2C/D1C frame placement and reflection through
+the live dispatcher. These checks do not establish matched-frame pixel
+parity.
+
+## CSB Amiga credits initial mouse release (2026-12-20)
+
+ENTRANCE.C F0442 drains the keyboard and waits for F0712 to report no
+pressed mouse button before starting the 1800-VBL credits timeout. The
+Amiga host path now delays the first timeout tick while the initiating
+button remains held. A focused helper test and the full host build pass
+on trv2. Physical SDL input and original-machine timing remain unverified.
+
+## CSB FM Towns missing-resume dialog and Amiga text raster (2026-12-20)
+
+F31E/J Resume now presents the source-owned missing-save dialog with
+mouse retry/cancel. The Japanese path first displays its separate
+acknowledgment. Original CHTWE/J strings pass the resource tests locally.
+The Amiga statistics and status text paths preserve the sixth spacing
+column as specified by TEXT2.C F0644. The focused raster, dialog and
+dispatch tests and the host build pass on trv2. Original Japanese ROM
+glyphs and matched-screen presentation remain unverified.

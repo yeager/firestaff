@@ -8200,6 +8200,67 @@ static void test_csb_f31_d3_side_field_native_plan(void)
     }
 }
 
+/* Native Amiga door bitmaps have asymmetric edge markers to verify both
+ * placement and horizontal reflection through the live viewport dispatcher. */
+static int test_amiga_door_raster_provider(void *user, int index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t bitmap[102 * 94];
+    (void)user;
+    switch (index) {
+        case 89: *width = 10; *height = 42; break;
+        case 92: *width = 70; *height = 3; break;
+        case 88: *width = 18; *height = 65; break;
+        case 91: *width = 102; *height = 4; break;
+        case 87: *width = 25; *height = 94; break;
+        default: return 0;
+    }
+    memset(bitmap, 5, sizeof(bitmap));
+    for (int y = 0; y < *height; ++y) {
+        bitmap[y * *width] = 7;
+        bitmap[y * *width + *width - 1] = 9;
+    }
+    *pixels = bitmap;
+    return 1;
+}
+
+static void test_amiga_front_door_raster(void)
+{
+    static const struct {
+        int row, left, right, y, width, top_x, top_y, top_pixel;
+    } cases[] = {
+        {0, 82, 132, 27, 10, -1, -1, 0},
+        {1, 65, 141, 21, 18, 83, 21, 5},
+        {2, 44, 155, 13, 25, 61, 12, 7}
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        CSB_V1_ViewportConfig cfg;
+        uint8_t grid[49], aspects[49], screen[320 * 200];
+        memset(grid, 0x20, sizeof(grid));
+        memset(aspects, 1, sizeof(aspects));
+        memset(screen, 0x55, sizeof(screen));
+        grid[cases[i].row * 7 + 3] = 0x88;
+        aspects[cases[i].row * 7 + 3] = 17;
+        csb_v1_viewport_init(&cfg);
+        cfg.viewport_pixels = screen;
+        cfg.viewport_stride = 320;
+        cfg.amiga_background_parity = 1;
+        cfg.real_graphics_session = 1;
+        cfg.graphic_provider_callback = test_amiga_door_raster_provider;
+        csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+        cfg.dungeon_aspect_grid = aspects;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        int row = cases[i].y * 320;
+        check_int("amiga.door.left.first", screen[row + cases[i].left], 7);
+        check_int("amiga.door.left.last", screen[row + cases[i].left + cases[i].width - 1], 9);
+        check_int("amiga.door.right.first", screen[row + cases[i].right], 9);
+        check_int("amiga.door.right.last", screen[row + cases[i].right + cases[i].width - 1], 7);
+        if (cases[i].top_x >= 0)
+            check_int("amiga.door.top.pixel",
+                      screen[cases[i].top_y * 320 + cases[i].top_x], cases[i].top_pixel);
+    }
+}
+
 static void test_csb_f31_door_frame_native_origins(void)
 {
     static const struct {
@@ -11636,6 +11697,7 @@ int main(void)
     test_csb_teleporter_field_route_contracts();
     test_csb_f31_d3_side_field_native_plan();
     test_csb_f31_door_frame_native_origins();
+    test_amiga_front_door_raster();
     test_csb_f31_side_door_native_zones();
     test_csb_f31_center_door_native_zones();
     test_csb_f0111_door_panel_blit_contracts();
