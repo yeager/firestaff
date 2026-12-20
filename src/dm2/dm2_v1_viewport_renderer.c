@@ -7459,6 +7459,193 @@ static int dm2_v1_draw_source_image(
     return 1;
 }
 
+int dm2_v1_viewport_plan_indoor_live_missile_picst(
+    const DM2_V1_ViewportState *s,
+    const DM2_V1_IndoorLiveMissileEvent *event,
+    DM2_V1_IndoorLiveMissilePicstPlan *out_plan)
+{
+    DM2_V1_G1FlyingItemGeometryReceipt geometry;
+    DM2_V1_GdatGfxRawMaterialReceipt image8, imagec, imagea, image9;
+    DM2_V1_GdatGfxRawMaterialReceipt selected;
+    DM2_V1_InterfaceRect placement;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint8_t *pixels = NULL;
+    uint32_t palette_hash = 0u;
+    uint16_t flip_mask = 0u;
+    uint16_t rect_id = 0u;
+    int16_t source_x = 0, source_y = 0;
+    int width = 0, height = 0;
+    int dir5, frame_class, field, flip, base_scale, scale;
+    int scaled_width, scaled_height;
+
+    if (out_plan) memset(out_plan, 0, sizeof(*out_plan));
+    if (!s || !event || !out_plan || !s->asset_loader || !s->asset_profile ||
+        !event->selector.valid || !event->selector.identity_hash ||
+        !event->selector.branch_temp_picst ||
+        event->selector.class1 != 0x0du || !event->live.timer_valid ||
+        event->live.source.object_id != event->selector.missile_object_id ||
+        event->source_cell < 0 || event->source_cell > 15 ||
+        event->source_pass != (event->source_cell == 0 ? 20 :
+            dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
+                event->source_cell)) ||
+        !dm2_v1_g1_flying_item_geometry_receipt(
+            &event->selector, event->source_cell, &geometry) ||
+        !geometry.temp_picst_eligible ||
+        !dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, event->selector.class1,
+            event->selector.class2, 8, &image8)) return 0;
+
+    dir5 = dm2_v1_viewport_dir_from_5x5_pos(
+        event->live.source.view_position_5x5);
+    if (dir5 < 0 || (geometry.depth_band == 0 && dir5 >= 2)) return 0;
+    memset(&imagec, 0, sizeof(imagec));
+    memset(&imagea, 0, sizeof(imagea));
+    memset(&image9, 0, sizeof(image9));
+    if (!dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, event->selector.class1,
+            event->selector.class2, 12, &imagec))
+        frame_class = 3;
+    else if (dm2_v1_gdat_image_raw_material_receipt(
+                 s->asset_loader, event->selector.class1,
+                 event->selector.class2, 10, &imagea))
+        frame_class = 1;
+    else
+        frame_class = dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, event->selector.class1,
+            event->selector.class2, 9, &image9) ? 0 : 2;
+
+    field = dm2_v1_viewport_flying_item_image_field(
+        frame_class, event->live.timer.direction, s->party_dir,
+        event->live.source.x, event->live.source.y, geometry.placement_x,
+        dir5, 1, &flip);
+    if (field < 0 ||
+        !dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, event->selector.class1,
+            event->selector.class2, field, &selected)) return 0;
+    (void)dm2_v1_asset_load_word_value(
+        s->asset_loader, event->selector.class1,
+        event->selector.class2, 1, &flip_mask);
+    flip &= flip_mask;
+
+    base_scale = dm2_v1_viewport_flying_item_scale64(
+        geometry.depth_band, dir5);
+    if (base_scale <= 0) return 0;
+    if (geometry.depth_band == 0 &&
+        event->live.source.energy_remaining == 0xffu) {
+        base_scale = 0x40;
+        scale = 0x40;
+    } else {
+        int energy_scale =
+            ((((int)event->live.source.energy_remaining << 7) / 255) + 1) >> 1;
+        scale = dm2_v1_viewport_calc_stretched_size(
+            energy_scale, base_scale);
+        if (scale < 8) scale = 8;
+    }
+    pixels = dm2_v1_asset_load_image_field(
+        s->asset_loader, event->selector.class1, event->selector.class2,
+        field, &width, &height, &format);
+    if (!pixels || width <= 0 || height <= 0 ||
+        width > UINT16_MAX || height > UINT16_MAX ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+         format != DM2_IMG_FMT_U8 && format != DM2_IMG_FMT_IMG9) ||
+        !dm2_v1_asset_load_image_local_palette(
+            s->asset_loader, event->selector.class1,
+            event->selector.class2, field, palette, &palette_hash) ||
+        !palette_hash ||
+        !dm2_v1_g1_query_creature_blit_recti(
+            event->source_cell, event->live.source.view_position_5x5,
+            0, &rect_id)) goto done;
+    scaled_width = dm2_v1_viewport_calc_stretched_size(width, scale);
+    scaled_height = dm2_v1_viewport_calc_stretched_size(height, scale);
+    if (scaled_width <= 0 || scaled_height <= 0 ||
+        !dm2_v1_boot_query_temp_picst_rect(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            (uint16_t)(rect_id | 0x8000u), scaled_width, scaled_height,
+            0, dm2_v1_viewport_calc_stretched_size(-92, base_scale),
+            &placement, &source_x, &source_y)) goto done;
+
+    out_plan->missile_object_id = event->live.source.object_id;
+    out_plan->category = event->selector.class1;
+    out_plan->index = event->selector.class2;
+    out_plan->field = (uint8_t)field;
+    out_plan->frame_class = (uint8_t)frame_class;
+    out_plan->flip_flags = (uint8_t)flip;
+    out_plan->color_key = 10u;
+    out_plan->scale64 = (uint8_t)scale;
+    out_plan->base_scale64 = (uint8_t)base_scale;
+    out_plan->rect_id = rect_id;
+    out_plan->source_width = (uint16_t)width;
+    out_plan->source_height = (uint16_t)height;
+    out_plan->source_offset_x = source_x;
+    out_plan->source_offset_y = source_y;
+    out_plan->destination = (DM2_V1_ViewportRect){
+        placement.x, placement.y, placement.w, placement.h};
+    out_plan->selector_identity_hash = event->selector.identity_hash;
+    out_plan->raw_material_hash = selected.receipt_hash;
+    out_plan->decoded_pixel_hash = dm2_v1_viewport_indexed_pixel_hash(
+        pixels, width, height, width);
+    out_plan->palette_hash = palette_hash;
+    out_plan->valid = out_plan->decoded_pixel_hash != 0u;
+done:
+    dm2_v1_asset_free_pixels(pixels);
+    return out_plan->valid;
+}
+
+static int dm2_v1_draw_indoor_live_missile_picst(
+    DM2_V1_ViewportState *s,
+    const DM2_V1_IndoorLiveMissilePicstPlan *plan)
+{
+    DM2_V1_GdatGfxRawMaterialReceipt raw;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint8_t *pixels = NULL;
+    uint32_t palette_hash = 0u;
+    int width = 0, height = 0;
+    int drawn = 0;
+
+    if (!s || !plan || !plan->valid || !s->framebuffer || !s->asset_loader ||
+        plan->source_offset_x != 0 || plan->source_offset_y != 0 ||
+        plan->destination.w != dm2_v1_viewport_calc_stretched_size(
+            plan->source_width, plan->scale64) ||
+        plan->destination.h != dm2_v1_viewport_calc_stretched_size(
+            plan->source_height, plan->scale64) ||
+        plan->destination.x < 0 || plan->destination.y < 0 ||
+        plan->destination.x + plan->destination.w >
+            dm2_v1_viewport_draw_width(s) ||
+        plan->destination.y + plan->destination.h >
+            dm2_v1_viewport_draw_height(s) ||
+        !dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, plan->category, plan->index, plan->field,
+            &raw) || raw.receipt_hash != plan->raw_material_hash) return 0;
+
+    pixels = dm2_v1_asset_load_image_field(s->asset_loader, plan->category,
+        plan->index, plan->field, &width, &height, &format);
+    if (!pixels || width != plan->source_width ||
+        height != plan->source_height ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+         format != DM2_IMG_FMT_U8 && format != DM2_IMG_FMT_IMG9) ||
+        dm2_v1_viewport_indexed_pixel_hash(pixels, width, height, width) !=
+            plan->decoded_pixel_hash ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            plan->category, plan->index, plan->field, palette,
+            &palette_hash) || palette_hash != plan->palette_hash)
+        goto done;
+
+    memcpy(s->active_asset_palette16, palette, sizeof(palette));
+    s->active_asset_palette_hash = palette_hash;
+    s->active_asset_palette_ready = 1;
+    dm2_v1_blit_scaled_material_bitmap_region_ex(s, s->framebuffer,
+        s->fb_stride, plan->destination.x, plan->destination.y,
+        plan->destination.w, plan->destination.h, pixels, 0, 0,
+        width, height, width, plan->color_key, plan->flip_flags,
+        &s->gdat_sprite_palette_consumed_count);
+    drawn = 1;
+done:
+    dm2_v1_asset_free_pixels(pixels);
+    return drawn;
+}
+
 static int dm2_v1_draw_shop_coin_row(
     DM2_V1_ViewportState *s, const DM2_V1_ShopCoinRow *row)
 {
@@ -9303,6 +9490,9 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     memset(creature_draw_success, 0, sizeof(creature_draw_success));
     memset(&s->last_indoor_live_missile_draw_plan, 0,
            sizeof(s->last_indoor_live_missile_draw_plan));
+    memset(&s->last_indoor_live_missile_picst_plan, 0,
+           sizeof(s->last_indoor_live_missile_picst_plan));
+    s->asset_indoor_live_missile_picst_drawn_count = 0;
     (void)dm2_v1_viewport_build_indoor_live_missile_plan(
         s, &live_missile_plan);
     s->last_indoor_live_missile_plan = live_missile_plan;
@@ -9363,6 +9553,29 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
         s->last_indoor_live_missile_draw_plan.partial;
     s->last_frame_composition.indoor_live_missile_draw_call_count =
         s->last_indoor_live_missile_draw_plan.event_count;
+    for (int i = 0; i < s->last_indoor_live_missile_draw_plan.event_count;
+         ++i) {
+        const DM2_V1_IndoorLiveMissileDrawEvent *draw =
+            &s->last_indoor_live_missile_draw_plan.events[i];
+        DM2_V1_IndoorLiveMissilePicstPlan picst;
+        if (draw->draw_kind != DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT ||
+            draw->source_pass != 20 ||
+            draw->missile_event_index >= live_missile_plan.event_count) {
+            s->last_frame_composition.indoor_live_missile_draw_plan_partial = 1;
+            continue;
+        }
+        const DM2_V1_IndoorLiveMissileEvent *missile =
+            &live_missile_plan.events[draw->missile_event_index];
+        if (missile->source_cell != 0 ||
+            !dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile,
+                                                             &picst) ||
+            !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
+            s->last_frame_composition.indoor_live_missile_draw_plan_partial = 1;
+            continue;
+        }
+        s->last_indoor_live_missile_picst_plan = picst;
+        ++s->asset_indoor_live_missile_picst_drawn_count;
+    }
 }
 
 void dm2_v1_render_indoor_items_and_creatures(DM2_V1_ViewportState *s)

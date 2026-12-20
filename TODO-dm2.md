@@ -5141,3 +5141,9 @@ requires GDAT image field `0x48` to be loadable for this path, yet the Amiga
 loader's direct query rejects that field while the painted chest click target
 exists; reconcile the loader/source discrepancy before claiming the exact
 image eligibility gate.
+2026-12-20 live missile pixels: extend source-order drawing beyond the
+verified center-cell current-slot Fireball case. The creature replay branch,
+other tile passes, clipping and animation variants remain partial. Compare
+indexed/RGB output with an instrumented original executable before claiming
+full projectile or dungeon pixel parity. The two malformed neighboring DB4
+chains in DOS SKSAVE1 remain separate from this valid DB14 evidence.

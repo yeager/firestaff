@@ -236,6 +236,8 @@ typedef struct {
     int projectile_gdat_blits;
     int projectile_gdat_material_evidence_count;
     uint32_t projectile_gdat_material_evidence_hash;
+    int live_missile_picst_gdat_blits;
+    uint32_t live_missile_picst_material_hash;
     int total_runtime_gdat_blits;
     int total_runtime_fallback_draws;
     int full_gdat_frame_valid;

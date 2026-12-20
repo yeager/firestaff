@@ -1747,6 +1747,31 @@ typedef struct {
         DM2_V1_MAX_INDOOR_LIVE_MISSILE_DRAWS];
 } DM2_V1_IndoorLiveMissileDrawPlan;
 
+/* Source TEMP_PICST selection for one live DB14 draw. The caller still owns
+ * the painter order and must verify the material again before pixel use. */
+typedef struct {
+    int valid;
+    uint16_t missile_object_id;
+    uint8_t category;
+    uint8_t index;
+    uint8_t field;
+    uint8_t frame_class;
+    uint8_t flip_flags;
+    uint8_t color_key;
+    uint8_t scale64;
+    uint8_t base_scale64;
+    uint16_t rect_id;
+    uint16_t source_width;
+    uint16_t source_height;
+    int16_t source_offset_x;
+    int16_t source_offset_y;
+    DM2_V1_ViewportRect destination;
+    uint32_t selector_identity_hash;
+    uint32_t raw_material_hash;
+    uint32_t decoded_pixel_hash;
+    uint32_t palette_hash;
+} DM2_V1_IndoorLiveMissilePicstPlan;
+
 typedef struct {
     DM2_V1_ItemRender item;
     int item_present;
@@ -2166,6 +2191,8 @@ typedef struct {
     DM2_V1_IndoorDrawOrderReceipt last_indoor_draw_order_receipt;
     DM2_V1_IndoorLiveMissilePlan last_indoor_live_missile_plan;
     DM2_V1_IndoorLiveMissileDrawPlan last_indoor_live_missile_draw_plan;
+    DM2_V1_IndoorLiveMissilePicstPlan last_indoor_live_missile_picst_plan;
+    int asset_indoor_live_missile_picst_drawn_count;
     DM2_V1_ViewportM11FrameReceipt last_m11_frame_receipt;
     int last_door_button_asset_blit_valid;
     int last_door_button_asset_src_w;
@@ -2795,6 +2822,10 @@ int dm2_v1_viewport_build_indoor_live_missile_draw_plan(
         DM2_V1_INDOOR_STATIC_OBJECT_PASS_COUNT]
         [DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT],
     DM2_V1_IndoorLiveMissileDrawPlan *out_plan);
+int dm2_v1_viewport_plan_indoor_live_missile_picst(
+    const DM2_V1_ViewportState *s,
+    const DM2_V1_IndoorLiveMissileEvent *event,
+    DM2_V1_IndoorLiveMissilePicstPlan *out_plan);
 int dm2_v1_viewport_build_carried_item_render_plan(
     const DM2_V1_ViewportState *s,
     DM2_V1_CarriedItemRenderPlan *out_plan);

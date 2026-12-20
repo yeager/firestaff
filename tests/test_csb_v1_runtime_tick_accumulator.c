@@ -19499,6 +19499,84 @@ static void test_csb_melee_miss_publishes_f0308_luck(void)
     CHECK(profile.csbwin_random_seed == expected, "F0308 miss preserves source random order");
 }
 
+static void test_csb_melee_party_adjacent_reaction(void)
+{
+    /* F0231 -> F0209 queues C31 after a hit or miss, except when the
+     * whole group dies or Freeze Life suppresses a non-archenemy. */
+    for (int scenario = 0; scenario < 5; ++scenario) {
+        int verified = 0;
+        for (uint32_t seed = 1u; seed < 256u && !verified; ++seed) {
+            CSB_V1_RuntimeProfile profile;
+            CSB_V1_DungeonData dungeon;
+            CSB_V1_RuntimeMeleeActionResult result;
+            uint8_t raw[160];
+            int count = 0, valid = 1;
+            make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 100u);
+            dm1v1_event_queue_init(&profile.timeline_queue, profile.game_time);
+            raw[87] = 0u;
+            raw[86] = scenario == 3 ? 23u : 2u; /* Lord Chaos is freeze-immune. */
+            test_put_le16(raw, 88u, scenario == 4 ? 1u : 39u);
+            test_put_le16(raw, 90u, 43u);
+            test_put_le16(raw, 96u, scenario == 4 ? 6u :
+                scenario == 0 ? 0x0220u : 0x0226u);
+            profile.party_x = 1;
+            profile.party_y = 2;
+            profile.party_dir = 0;
+            profile.active_group_state_count = 1u;
+            profile.active_group_state[0].valid = 1;
+            profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+            profile.active_group_state[0].map_index = 0;
+            profile.active_group_state[0].map_x = 1;
+            profile.active_group_state[0].map_y = 1;
+            profile.active_group_state[0].cells = scenario == 4 ? 0u : 0x0cu;
+            profile.party_state.FreezeLifeTicks = (scenario == 2 || scenario == 3) ? 5 : 0;
+            profile.party_state.Champions[0].SkillExperienceValid = 1;
+            profile.csbwin_random_seed = seed;
+            for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+                profile.party_state.Champions[0].Slots[i] = 0xffffu;
+            for (int i = 0; i < CSB_V1_STAT_COUNT; ++i)
+                for (int j = 0; j < 3; ++j)
+                    profile.party_state.Champions[0].Statistics[i][j] = 60;
+            int action_ok = csb_v1_runtime_perform_melee_action(
+                    &profile, 0, DM1_ACTION_PUNCH, &result);
+            if (!action_ok || !result.performed ||
+                !result.hit_group || (scenario == 0 && result.damage <= 0) ||
+                (scenario == 1 && (result.damage != 0 ||
+                 profile.party_state.Champions[0].SkillExperience[9] != 0)) ||
+                (scenario == 4 && (!result.killed_group || result.damage <= 0))) continue;
+            for (int i = 0; i < profile.timeline_queue.maxEvents; ++i) {
+                const struct DM1_Event_V1 *event = &profile.timeline_queue.events[i];
+                if (event->type != DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT) continue;
+                ++count;
+                valid &= DM1_MAP_TIME_TIME(event->map_time) == 101u &&
+                    DM1_MAP_TIME_MAP(event->map_time) == 0u &&
+                    event->priority == (scenario == 3 ? 243u : 252u) &&
+                    event->b_mapX == 1u && event->b_mapY == 1u;
+            }
+            verified = valid && count == ((scenario == 2 || scenario == 4) ? 0 : 1);
+            if (scenario == 0 && verified) {
+                /* Exercise the complete F0231 -> C31 -> C6 -> C38
+                 * path, including the intervening source tick. */
+                CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      (test_get_le16(raw, 96u) & 0x000fu) == 0u,
+                      "C31 does not run before its scheduled tick");
+                CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      (test_get_le16(raw, 96u) & 0x000fu) == 6u,
+                      "Melee reaction changes wandering group to C6");
+                CHECK(count_queued_event_type(&profile,
+                          DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1,
+                      "Melee reaction schedules the first C38 attack");
+                CHECK(profile.active_group_state[0].target_map_x == 1 &&
+                      profile.active_group_state[0].target_map_y == 2,
+                      "Melee reaction targets the party");
+            }
+            break;
+        }
+        if (!verified) printf("  F0231 reaction scenario %d failed\n", scenario);
+        CHECK(verified, "F0231 queues C31 after surviving hit/miss with Freeze Life rules");
+    }
+}
+
 static void test_csb_melee_action_returns_native_hp_receipt(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -23190,6 +23268,7 @@ int main(void)
     test_csb_f0402_facing_and_action_skill();
     test_csb_f0231_f0311_source_gate();
     test_csb_melee_miss_publishes_f0308_luck();
+    test_csb_melee_party_adjacent_reaction();
     test_csb_melee_action_returns_native_hp_receipt();
     test_csb_media029_f0308_luck_range();
     test_csbwin_resume_file_applies_runtime_handoff();

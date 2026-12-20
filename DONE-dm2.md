@@ -2612,3 +2612,23 @@ order. Presented RGB crops at `(1,8,north)` and `(1,7,north)` pass with zero
 fallback draws, as do the DOS M11 and source wall/scene-plan tests. A local
 original DOSBox-X entry capture corroborates the cave layout, but the original
 coordinate was not instrumented, so exact pixel parity remains unproven.
+## DOS live Fireball source pixels, 2026-12-20
+
+SKProject `DM2_DRAW_FLYING_ITEM` selects a GDAT missile field from the
+timer direction, 5x5 position and available animation fields, masks its
+flip with GDAT word field 1, scales by missile energy, and applies the
+`QUERY_TEMP_PICST` placement adjustment before drawing. The renderer now
+uses those source inputs for the bounded center-cell current-slot case.
+It loads and verifies the selected GDAT image and palette, scales and flips
+the indexed pixels, and records the source material separately from legacy
+map-chip projectiles. Frame class 3 and 1 core receipts are now valid.
+
+The original DOS SKSAVE1 in-memory Fireball fixture verifies field 10,
+flip 1, scale 8/64 and destination (65,34,4,3) for its source DB14. Its
+rendered 320x200 frame reports one source-material blit and changed pixels
+inside that rectangle after RAW4 rect 7 presentation. Every opaque output
+pixel in the 4x3 rectangle matches the selected GDAT image after sampled
+scale, flip and local-palette mapping. The source core, Fireball fixture and
+DOS M11 new-game test pass locally. This establishes that this missile's selected
+pixels reach the screen; it does not establish exact pixel parity with an
+original executable capture or coverage for other source cells.

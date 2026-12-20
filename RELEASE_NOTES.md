@@ -23,6 +23,10 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+- Restore CSB monster reactions to physical hits and misses, including Freeze Life handling.
+
+- Restore the native CSB Atari foreground stair halves.
+
 - Restore CSB Atari foreground side-door frames and open floor pits in ReDMCSB draw order.
 
 - Restore the CSB Atari nearest ceiling-pit pass before foreground objects.

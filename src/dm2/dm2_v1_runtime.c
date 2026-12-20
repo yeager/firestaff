@@ -20931,6 +20931,10 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         projectile_drawn_material_count;
     g_dm2_frame_ownership.projectile_gdat_material_evidence_hash =
         projectile_drawn_material_hash;
+    g_dm2_frame_ownership.live_missile_picst_gdat_blits =
+        viewport.asset_indoor_live_missile_picst_drawn_count;
+    g_dm2_frame_ownership.live_missile_picst_material_hash =
+        viewport.last_indoor_live_missile_picst_plan.raw_material_hash;
     g_dm2_frame_ownership.total_runtime_gdat_blits =
         g_dm2_frame_ownership.floor_ceiling_gdat_blits +
         g_dm2_frame_ownership.wall_gdat_blits +
@@ -20938,7 +20942,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_frame_ownership.door_gdat_blits +
         g_dm2_frame_ownership.creature_gdat_blits +
         g_dm2_frame_ownership.item_gdat_blits +
-        g_dm2_frame_ownership.projectile_gdat_blits;
+        g_dm2_frame_ownership.projectile_gdat_blits +
+        g_dm2_frame_ownership.live_missile_picst_gdat_blits;
     g_dm2_frame_ownership.total_runtime_fallback_draws =
         viewport.fallback_floor_ceiling_drawn_count +
         viewport.fallback_wall_drawn_count +

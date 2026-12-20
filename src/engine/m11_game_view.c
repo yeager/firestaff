@@ -7985,6 +7985,48 @@ static int m11_csb_atari_st_draw_current_door_side(
     return ok;
 }
 
+/* DUNVIEW.C:2473, F0127 C19 uses G0681/G0688 twice, with the right half flipped.
+ * F0104/F0105 read a 16-byte source stride for each half. */
+static int m11_csb_atari_st_draw_current_stairs(
+    M11_GameViewState *state, int wall_set, int up,
+    uint8_t *viewport, int width, int height)
+{
+    const unsigned source_height = up ? 44u : 60u;
+    const unsigned graphic = (up ? 96u : 103u) + 18u * (unsigned)wall_set;
+    const M11_AssetSlot *asset;
+    CSB_V1_CSBWinViewportProjectionRectangle left = {
+        0u, 31u, up ? 58u : 76u, up ? 101u : 135u,
+        16u, (uint8_t)source_height, 0u, 0u };
+    CSB_V1_CSBWinViewportProjectionRectangle right = left;
+    uint8_t *packed = NULL;
+    size_t packed_size = 0u;
+    CSB_V1_CSBWinPlanarBitmap bitmap;
+    int ok;
+
+    if (wall_set < 0 || wall_set > 15 ||
+        !m11_csb_install_runtime_source_graphic(state, graphic)) return 0;
+    asset = M11_AssetLoader_Load(&state->assetLoader, graphic);
+    if (!asset || !asset->loaded || !asset->pixels ||
+        (size_t)asset->width * asset->height < 32u * source_height ||
+        !csb_v1_csbwin_planar_bitmap_pack_indexed(
+            asset->pixels, 32u, (uint16_t)source_height, &packed, &packed_size))
+        return 0;
+    memset(&bitmap, 0, sizeof(bitmap));
+    bitmap.bytes = packed;
+    bitmap.width = 32u;
+    bitmap.height = (uint16_t)source_height;
+    bitmap.byte_stride = 16u;
+    right.x1 = 192u;
+    right.x2 = 223u;
+    ok = packed_size == 16u * source_height &&
+        csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+            &bitmap, &left, 0, viewport, width, height, width) &&
+        csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+            &bitmap, &right, 1, viewport, width, height, width);
+    free(packed);
+    return ok;
+}
+
 /* ReDMCSB DUNVIEW.C F0113 draws a visible open teleporter after F0115.
  * G0188's eight-byte G20E records match the Atari GRAPHICS.DAT 0x22e
  * teleporter records. The field is a 16x64 planar strip, even though
@@ -10802,6 +10844,12 @@ static int m11_csb_present_atari_st_runtime_viewport(
                 (uint8_t)raw, profile->runtime.party_dir) &&
             !m11_csb_atari_st_draw_current_door_side(
                 state, &profile->runtime, wall_set, viewport,
+                VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
+        /* F0127 C19 draws only a front-facing stair at D0C. */
+        if (raw >= 0 && ((raw >> 5) & 7) == 3 &&
+            ((raw >> 3) & 1) != (profile->runtime.party_dir & 1) &&
+            !m11_csb_atari_st_draw_current_stairs(
+                state, wall_set, (raw & 0x04) != 0, viewport,
                 VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
     }
     /* ReDMCSB DUNVIEW.C F0127:8284-8293 draws the D0C ceiling pit

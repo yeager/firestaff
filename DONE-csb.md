@@ -6031,3 +6031,20 @@ before the ceiling pit and object pass. The frame uses the native wall-set
 graphic and composites the Thieves Eye hole before the transparent blit.
 The original-media test covers the normal frame and pit; interactive and
 Thieves Eye comparisons remain unverified.
+
+## CSB Atari foreground stairs (2026-12-20)
+
+DUNVIEW.C F0127 C19 now draws the two native stair halves at D0C
+before the ceiling and object layers. The original-media fixture checks
+up and down projections. Interactive comparison remains open.
+
+## CSB melee group reaction (2026-12-20)
+
+PROJEXPL.C F0231 now requests the GROUP.C F0209 C31 reaction after
+physical hits and misses when the group survives. The shared adjacent
+reaction scheduler preserves the one-tick delay, source priority and
+Freeze Life exception for archenemies. Focused tests cover hits, misses,
+frozen groups, archenemies and the last creature's death. Interactive
+combat timing remains unverified. A follow-up fixture also exercises the
+real melee action through C31 dispatch, C6 attack entry and the first C38
+event, including the intervening tick and party target.
