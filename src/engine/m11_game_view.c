@@ -63127,11 +63127,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                 }
                 m11_set_status(state, "PICKUP", objectName);
                 /* F0373 sets StopWaiting after the move into the leader hand. */
-                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
-                        "PICKUP")) return M11_GAME_INPUT_IGNORED;
-                m11_refresh_hash(state);
-                return M11_GAME_INPUT_REDRAW;
+                return M11_GameView_AdvanceIdleTick(state);
             }
         }
         if ((m11_csb_is_fmtowns_profile(profile) &&
@@ -63158,11 +63154,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                 (void)m11_csb_runtime_object_name_for_thing(
                     state, grabbed, objectName, sizeof(objectName));
                 m11_set_status(state, "PICKUP", objectName);
-                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
-                        "PICKUP")) return M11_GAME_INPUT_IGNORED;
-                m11_refresh_hash(state);
-                return M11_GAME_INPUT_REDRAW;
+                return M11_GameView_AdvanceIdleTick(state);
             }
         }
         /* F0377's C05 branch suppresses the wall sensor for an alcove. */
@@ -63214,11 +63206,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                     return M11_GAME_INPUT_IGNORED;
                 DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
                 m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
-                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
-                        "DROP")) return M11_GAME_INPUT_IGNORED;
-                m11_refresh_hash(state);
-                return M11_GAME_INPUT_REDRAW;
+                return M11_GameView_AdvanceIdleTick(state);
             }
         }
     }
@@ -63246,6 +63234,9 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             m11_set_status(state, "FOUNTAIN", changed ?
                 (hand == THING_NONE ? "DRANK WATER" : "CONTAINER FILLED") :
                 "WALL SENSOR");
+            /* F0372 assigns StopWaiting from F0275, independently of
+             * the fountain water change in F0377. */
+            if (triggered > 0) return M11_GameView_AdvanceIdleTick(state);
             m11_refresh_hash(state);
             return M11_GAME_INPUT_REDRAW;
         }
@@ -63267,11 +63258,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                 s_m11_csb_atari_facing_vi_altar)) {
             DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
             m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
-            memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-            if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
-                    "DROP")) return M11_GAME_INPUT_IGNORED;
-            m11_refresh_hash(state);
-            return M11_GAME_INPUT_REDRAW;
+            return M11_GameView_AdvanceIdleTick(state);
         }
         for (cell = 0; cell < 4; ++cell) {
             const int *box = pile_boxes[cell];
@@ -63283,11 +63270,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                     cell)) {
                 DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
                 m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
-                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
-                        "DROP")) return M11_GAME_INPUT_IGNORED;
-                m11_refresh_hash(state);
-                return M11_GAME_INPUT_REDRAW;
+                return M11_GameView_AdvanceIdleTick(state);
             }
         }
     }
@@ -63305,11 +63288,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                 &boot->runtime, state->csbFmtownsSourceAlcoveWall.viewCell)) {
             DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
             m11_sync_csb_state_from_boot_profile(state, boot);
-            memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-            if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
-                    "DROP")) return M11_GAME_INPUT_IGNORED;
-            m11_refresh_hash(state);
-            return M11_GAME_INPUT_REDRAW;
+            return M11_GameView_AdvanceIdleTick(state);
         }
         return M11_GAME_INPUT_IGNORED;
     }
@@ -63381,11 +63360,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                     return M11_GAME_INPUT_IGNORED;
                 DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
                 m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
-                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
-                        "DROP")) return M11_GAME_INPUT_IGNORED;
-                m11_refresh_hash(state);
-                return M11_GAME_INPUT_REDRAW;
+                return M11_GameView_AdvanceIdleTick(state);
             }
         }
     }

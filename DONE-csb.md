@@ -1,3 +1,11 @@
+## CSB object input source clock (2026-12-20)
+
+Accepted floor and alcove transfers now resume the CSB source tick instead
+of advancing the DM1 world phase. CLIKVIEW.C F0373/F0374 stop the input wait;
+F0372 stops it only when F0275 triggers. A synthetic public M11 pointer test
+checks the accepted and rejected Atari floor-drop clocks. Other transfer
+routes and original-media interaction still require integrated verification.
+
 ## CSB Atari frame-owned clicks and door timing (2026-12-20)
 
 Atari floor and C05 click geometry now requires the current view's completed

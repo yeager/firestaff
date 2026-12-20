@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Resume the CSB source clock after accepted floor and alcove transfers.
+
 - Retain the completed CSB Atari viewport page during the source input wait.
 
 - Reject stale CSB Atari viewport clicks and resume the source pass after a door-button click.

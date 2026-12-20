@@ -11986,7 +11986,82 @@ done:
     free(view);
 }
 
+/* A minimal native floor drop exercises the public pointer ingress and
+ * verifies that only an accepted transfer resumes the CSB source clock. */
+static void check_csb_atari_drop_source_tick(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData *dungeon = calloc(1, sizeof(*dungeon));
+    unsigned char raw[160] = {0};
+    unsigned int source_tick, world_tick;
+    int result;
+
+    expect_true(view && profile && dungeon, "CSB drop clock fixture allocation");
+    if (!view || !profile || !dungeon) goto done;
+    csb_v1_runtime_init(&profile->runtime, NULL);
+    profile->variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile->runtime.variant_id = profile->variant_id;
+    profile->runtime.dungeon_handle = dungeon;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.champion_count = 1;
+    profile->runtime.leader_index = 0;
+    profile->runtime.party_x = 0;
+    profile->runtime.party_y = 1;
+    profile->runtime.party_dir = 0;
+    profile->runtime.party_state.LeaderHandThing = (unsigned short)(10u << 10);
+    dungeon->level_count = 1;
+    dungeon->level_widths[0] = 1;
+    dungeon->level_heights[0] = 2;
+    dungeon->level_offsets[0] = 80;
+    dungeon->square_bytes = 1;
+    dungeon->square_first_thing_base = 62;
+    dungeon->square_first_thing_count = 1;
+    dungeon->thing_data_bases[10] = 70;
+    dungeon->thing_type_counts[10] = 1;
+    dungeon->raw_data = raw;
+    dungeon->raw_size = sizeof(raw);
+    raw[80] = 0x20;
+    raw[81] = 0x30;
+    raw[62] = raw[70] = 0xfe;
+    raw[63] = raw[71] = 0xff;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(0);
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    strcpy(view->sourceId, "csb");
+    view->world.party.championCount = 1;
+    view->world.party.activeChampionIndex = -1;
+    view->world.party.champions[0].present = 1;
+    view->world.party.champions[0].hp.current = 100;
+    view->championDeathHandledMask = 1;
+    source_tick = profile->runtime.game_time;
+    world_tick = view->world.gameTick;
+    result = M11_GameView_HandlePointerButton(view, 220, 160, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    expect_true(result != M11_GAME_INPUT_REDRAW &&
+                    profile->runtime.game_time == source_tick &&
+                    view->world.gameTick == world_tick &&
+                    profile->runtime.party_state.LeaderHandThing == (10u << 10),
+                "CSB rejected drop keeps the source clock and hand");
+    result = M11_GameView_HandlePointerButton(view, 50, 155, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    expect_true(result == M11_GAME_INPUT_REDRAW &&
+                    profile->runtime.game_time == source_tick + 1u &&
+                    view->world.gameTick == world_tick + 1u &&
+                    profile->runtime.party_state.LeaderHandThing == THING_NONE,
+                "CSB accepted drop resumes exactly one source tick");
+    /* The fixture owns its stack-backed bytes. */
+    dungeon->raw_data = NULL;
+    csb_v1_dungeon_set_current(NULL);
+done:
+    free(dungeon);
+    free(profile);
+    free(view);
+}
+
 int main(void) {
+    check_csb_atari_drop_source_tick();
     check_atari_presented_page_during_input_wait();
     test_csb_amiga_title_keyboard_without_media();
     test_csb_inventory_source_guards_without_media();
