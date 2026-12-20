@@ -879,7 +879,20 @@ int main(void)
                     M11_GameView_Shutdown(&view);
                     return 24;
                 }
-                input_camera = host->camera;
+                {
+                    static unsigned char indexed[320 * 200];
+                    Nexus_V1_SceneWindow before_window = host->window;
+                    Nexus_V1_TitleMenuPublication before_publication = host->native_publication;
+                    input_camera = host->camera;
+                    M11_GameView_Draw(&view, indexed, 320, 200);
+                    if (memcmp(&input_camera, &host->camera, sizeof(input_camera)) ||
+                        memcmp(&before_window, &host->window, sizeof(before_window)) ||
+                        memcmp(&before_publication, &host->native_publication, sizeof(before_publication))) {
+                        fprintf(stderr, "Indexed title draw advanced native presentation state\n");
+                        M11_GameView_Shutdown(&view);
+                        return 25;
+                    }
+                }
                 if (!nexus_v1_retail_title_menu_render_native_rgba(title, &same_frame,
                         0, pixels, sizeof(pixels))) {
                     M11_GameView_Shutdown(&view);

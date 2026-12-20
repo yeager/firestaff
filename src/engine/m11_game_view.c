@@ -89280,23 +89280,9 @@ static void m11_nexus_startup_exec_boot_title_frame(
         (void)nexus_v1_retail_title_prompt_render(
             (const Nexus_TitleScreen*)context->state->nexusTitleScreen, &nexusFb);
     }
-    {
-        const Nexus_TitleScreen *title =
-            (const Nexus_TitleScreen *)context->state->nexusTitleScreen;
-        if (title && title->owned_scene_session) {
-            static unsigned char title_rgba[NEXUS_FB_W * NEXUS_FB_H * 4];
-            int rendered = context->state->nexusState.retail_title_menu.menu_active
-                ? nexus_v1_retail_title_menu_render_native_rgba(title,
-                    &context->state->nexusState.retail_title_menu,
-                    command->title_frame, title_rgba, sizeof(title_rgba))
-                : nexus_v1_title_render_boot_rgba(title,
-                    context->state->nexusState.title_frame, title_rgba, sizeof(title_rgba));
-            /* Preserve the source compositor's colors through presentation. */
-            if (rendered)
-                (void)M11_Render_SetNextIndexedRgbaOverlay(title_rgba,
-                    NEXUS_FB_W, NEXUS_FB_H, 0, 0);
-        }
-    }
+    /* The SDL presentation path owns native RGBA rendering. Rendering it
+     * here as well would advance the source camera twice per displayed frame.
+     * This indexed surface remains available to framebuffer-only callers. */
     for (color = 0; color < 256; ++color) {
         uint32_t rgba = nexusFb.palette[color];
         rgb8[color][0] = (uint8_t)(rgba >> 16);
