@@ -346,7 +346,7 @@ static int dm1cavern_weak_adjacent(M11_GameViewState *s,int gi)
  if(gi<0||gi>=s->world.things->groupCount||!dm1iron_party_alive(s)||s->actionDisabledTicks[1])return 0;
  const struct DungeonGroup_Compat *g=s->world.things->groups+gi;
  const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+16*gi;
- if(g->count!=0||g->health[0]<1||g->health[0]>4||g->next==THING_NONE||
+ if(g->count!=0||g->health[0]<1||g->health[0]>5||g->next==THING_NONE||
     dm1topaz_word(raw)!=g->next||dm1topaz_word(raw+6)!=g->health[0]||
     ((dm1topaz_word(raw+14)>>5)&3)!=0||key_owner_count(s,(unsigned short)(0x1000|gi))!=1)return 0;
  for(int hero=0;hero<3;hero++)if(s->world.party.champions[hero].hp.current<
@@ -419,7 +419,11 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
             if(!g->health[0])break;
             return dm1cavern_preserve_live_group(s,gi);
         }
-        if(!weakFinish&&turn>0&&dm1central_walk_one(s,goalX,goalY,goalDirection,0))
+        /* The two live southern Trolins repeatedly close a distant
+         * disengage route during G0310. Resolve their guarded frontier
+         * before spending another movement interval on that waypoint. */
+        if(gi!=19&&gi!=1&&!weakFinish&&turn>0&&dm1cavern_nearest_group_distance(s,s->world.party.mapX,s->world.party.mapY)>=2&&
+            dm1central_walk_one(s,goalX,goalY,goalDirection,0))
             return dm1cavern_disengage(s,gi,goalX,goalY,goalDirection);
         int threatened=-1;
         for(int hero=0;hero<3;hero++) {
@@ -441,7 +445,8 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         }
         if(!g->health[0])break;
         CAVERN_REQUIRE(weakFinish||dm1cavern_regain_casting_distance(s,gi),"real hit-and-retreat recovers casting resources without waiting beside enemies");
-        if(!weakFinish&&dm1central_walk_one(s,goalX,goalY,goalDirection,0))
+        if(gi!=19&&gi!=1&&!weakFinish&&dm1cavern_nearest_group_distance(s,s->world.party.mapX,s->world.party.mapY)>=2&&
+            dm1central_walk_one(s,goalX,goalY,goalDirection,0))
             return dm1cavern_disengage(s,gi,goalX,goalY,goalDirection);
         int gx=-1,gy=-1;unsigned cells=0;
         CAVERN_REQUIRE(locate_group(s,gi,&gx,&gy,&cells)==2,"the genuine target remains physically on the active dungeon level");
@@ -1294,8 +1299,13 @@ static int dm1_pc34_map2_creature_cavern_route_real(M11_GameViewState *s,unsigne
         memcmp(door31,s->world.things->rawThingData[THING_TYPE_DOOR]+31*4,4)==0,
         "real Katana/flask owners survive while the final Gold lock and door remain unchanged closed controls");
     int generatorTimers=0;
-    for(int event=0;event<s->world.timeline.count;event++) {
-        const struct TimelineEvent_Compat *e=&s->world.timeline.events[event];
+    int nativeTimeline=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+    int timelineRows=nativeTimeline?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+    for(int event=0;event<timelineRows;event++) {
+        struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+        if(nativeTimeline) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,event,&source,&payload))continue;}
+        else payload=s->world.timeline.events[event];
+        const struct TimelineEvent_Compat *e=&payload;
         generatorTimers+=e->kind==TIMELINE_EVENT_GROUP_GENERATOR&&e->mapIndex==2&&e->mapX==24&&e->mapY==28&&
             e->aux0==GENERATOR_EVENT_AUX0_REENABLE&&e->fireAtTick==dm1cavern_generator_reenable_tick;
     }
@@ -1310,8 +1320,12 @@ static int dm1_pc34_map2_creature_cavern_route_real(M11_GameViewState *s,unsigne
         const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
         const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16;
         int physical=key_owner_count(s,(unsigned short)(0x1000|gi)),deferred=0;
-        for(int event=0;event<s->world.timeline.count;event++)deferred+=
-            s->world.timeline.events[event].kind==TIMELINE_EVENT_MOVE_GROUP_SILENT&&s->world.timeline.events[event].aux0==gi;
+        for(int event=0;event<timelineRows;event++) {
+            struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+            if(nativeTimeline) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,event,&source,&payload))continue;}
+            else payload=s->world.timeline.events[event];
+            deferred+=payload.kind==TIMELINE_EVENT_MOVE_GROUP_SILENT&&payload.aux0==gi;
+        }
         CAVERN_REQUIRE(dm1topaz_word(raw)==g->next&&
             (g->next==THING_NONE?(physical==0&&deferred==0):(g->creatureType==16&&raw[4]==16&&
                 ((physical==1&&deferred==0)||(physical==0&&deferred==1)))),
