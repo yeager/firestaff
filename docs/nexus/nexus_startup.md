@@ -4230,6 +4230,14 @@ with the retail formatter executed under QEMU for three register seeds and
 `FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and optionally `FIRESTAFF_NEXUS_SH_QEMU`.
 The projection does not initialize the map addresses or display timing.
 
+`nexus_v1_vdp2_scene_project_nbg2_format` projects CHCTLB, PNCN2,
+the NBG2 plane size and map bank fields, and the four map registers from
+the live configuration at `06080b90`. The map selection follows the retail
+configuration's bitmap and pattern conditions. The SH-2 verifier
+`scripts/verify_nexus_vdp2_nbg2_format_sh2.py` compares 444 cases, including
+individual source bits, mixed values and mode flags. The CTest
+`nexus_vdp2_nbg2_format_sh2` uses the same retail data and QEMU settings.
+
 The initial mode-zero title call at 06040150 supplies the scale at 06040384
 to both NBG0 axes. `nexus_v1_title_initial_nbg0_zoom` reads that value from
 authenticated DM.BIN and projects the reciprocal and associated control bit
