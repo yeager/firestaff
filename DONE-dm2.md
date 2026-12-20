@@ -2085,6 +2085,12 @@ chain stay unchanged. SKProject clamps Mac HP after consumption. The tested
 hero starts at full HP and remains there, so the numerical gain and clamp
 cannot be separated by this test. Mac injury RNG, other potion kinds, food,
 water, action-hand pointer selection and other Mac editions remain open.
+An untracked, temporary private candidate fixture changed only hero 0's
+pre-commit HP from 830 to 730. The same original DB8 and M11 pickup/mouth
+route raised HP to 793 (`730 + 830 / 13`) and kept the empty-flask checks.
+This verifies positive healing in the private candidate; the committed
+baseline still tests the unmodified full-HP pose. The fixture does not prove
+a naturally injured Mac pose or isolate the full-HP clamp.
 Original Amiga and FM Towns NEW GAME tests also take the map-41 party
 teleporter and reach map-24 `(5,1)`. Each accepts an M11 frame with 86
 item material commands and traces and no blocked draws. These tests cover

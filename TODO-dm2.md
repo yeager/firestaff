@@ -320,6 +320,11 @@ other Mac potion kinds, food/water mouth use and hand-pointer selection remain
 open. Original Amiga and FM Towns tests also reach map-24 `(5,1)`
 through the party teleporter and present 86 item materials without blocked
 draws. Amiga and FM Towns pickup/consumption remain open.
+An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
+830 to 730 before NEW GAME commit, then reused the original DB8 and M11
+pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves
+positive healing for that private candidate, not an unmodified injured
+original-media pose or the full-HP clamp. The baseline test remains unchanged.
 Natural campaign navigation to map 19's water square, exact source zone
 admission across all view cells, multiple dense visible squares that exceed
 the global 256-item bound, and other platform cases remain open. SKProject
