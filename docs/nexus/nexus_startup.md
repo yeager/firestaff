@@ -4659,3 +4659,9 @@ fourth map fills 0x1000 bytes with 0x0f00 words and clears 32 bytes at
 0x7e000. The complete initializer is available for future VRAM reconstruction.
 The current title session retains the first two tile maps and reconstructs
 the back screen separately.
+
+NBG0 composition now follows Ymir's per-character priority rule. SFPRMD
+selects the mode, PRINA supplies the upper priority bits, and BMPNA supplies
+the low bit. The bitmap decoder accepts all PRINA values. The frame-300
+probe checks equal output for priority pairs when BMPNA bit 5 is clear, and
+the frame-8037 test still matches all 71,680 reference pixels.

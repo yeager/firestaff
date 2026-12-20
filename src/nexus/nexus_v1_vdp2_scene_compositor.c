@@ -292,7 +292,7 @@ int nexus_v1_vdp2_scene_compose_title(
     if (REG(0x00) != 0x8000U || REG(0x0e) != 0x0300U ||
         REG(0x20) != 1U || REG(0x28) != 0x0013U || REG(0x2c) != 0U ||
         REG(0x3c) != 0U || REG(0xe4) != 0U || REG(0xe6) != 0U ||
-        REG(0xe8) != 0U || REG(0xe0) != 0x1536U || REG(0xec) != 0x0043U ||
+        REG(0xe8) != 0U || REG(0xea) != 0x0015U || REG(0xe0) != 0x1536U || REG(0xec) != 0x0043U ||
         REG(0xf0) != 0x0102U || REG(0xf2) != 0x0300U ||
         REG(0xf4) != 0x0504U || REG(0xf6) != 0x0706U ||
         REG(0x100) != 0x1000U ||
@@ -311,7 +311,8 @@ int nexus_v1_vdp2_scene_compose_title(
         if (bus_word(input->vram + 0x7f000U + y * 2U) != 0U) return 0;
     }
     ratio = 31U - (REG(0x108) & 31U);
-    unsigned nbg_priority = REG(0xf8) & 7U;
+    /* SFPRMD selects per-character priority. BMPNA supplies bit zero. */
+    unsigned nbg_priority = (REG(0xf8) & 6U) | ((REG(0x2c) >> 5U) & 1U);
     for (y = 0; y < NEXUS_FB_H; ++y) {
         for (x = 0; x < NEXUS_FB_W; ++x) {
             size_t p = y * NEXUS_FB_W + x;

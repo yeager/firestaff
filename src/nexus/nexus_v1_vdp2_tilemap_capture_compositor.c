@@ -748,7 +748,7 @@ static int decode_verified_nbg0_bitmap_plane(
     if (NBG0_REG(0x00U) != 0x8000U || !(bgon & 1U) || (bgon & ~7U) ||
         (NBG0_REG(0x22U) & 1U) || (NBG0_REG(0x9aU) & 0x000fU) ||
         (chctla & ~0x310cU) != 0x0013U || (mpofn & ~0x0777U) != 0U ||
-        cram_mode >= 2U || (NBG0_REG(0xf8U) & 7U) != 4U ||
+        cram_mode >= 2U ||
         (NBG0_REG(0x70U) & 0xf800U) || (NBG0_REG(0x74U) & 0xf800U) ||
         (NBG0_REG(0x78U) & 0xfff8U) || (NBG0_REG(0x7cU) & 0xfff8U) ||
         (!NBG0_REG(0x78U) && !(NBG0_REG(0x7aU) & 0xff00U)) ||
@@ -1501,7 +1501,10 @@ static int compose_verified_priority_stack(
             uint32_t color = (((STACK_REG(0xe4U) & 7U) << 8U) +
                 (((STACK_REG(0x2cU) & 7U) << 8U) | i0)) &
                 (cram_mode == 0U ? 0x3ffU : 0x7ffU);
-            unsigned priority = 4U | ((STACK_REG(0x2cU) >> 5U) & 1U);
+            /* SFPRMD selects per-character priority for NBG0. The
+             * bitmap's supplemental bit replaces the priority low bit. */
+            unsigned priority = (STACK_REG(0xf8U) & 6U) |
+                                ((STACK_REG(0x2cU) >> 5U) & 1U);
             ymir_stack_consider(plane, below, pixel, priority, 2U,
                 NEXUS_V1_VDP2_STACK_LAYER_NBG0,
                 ymir_rgb555_shift(read_vram16_ordered(

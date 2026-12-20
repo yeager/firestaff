@@ -480,7 +480,7 @@ int main(int argc, char **argv)
                 scene_input.registers = regs;
                 words->words[pixel] = 0x3001U; /* Sprite priority three. */
                 for (unsigned priority = 0; priority <= 7; ++priority) {
-                    uint32_t expected = priority > 3U
+                    uint32_t expected = (priority & 6U) > 3U
                         ? expected_sprite_over_bitmap(bitmap, sprite, bitmap_ratio)
                         : expected_sprite_over_bitmap(sprite, 0, 32U);
                     regs[0xf9] = (uint8_t)((regs[0xf9] & ~7U) | priority);

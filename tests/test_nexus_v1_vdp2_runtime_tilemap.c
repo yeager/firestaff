@@ -1,4 +1,5 @@
 #include "nexus_v1_vdp2_tilemap_capture_compositor.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 #include "firestaff_x68k_media_receipt.h"
 
 #include <limits.h>
@@ -215,6 +216,46 @@ typedef struct {
     int expected_nbg2_pixels;
 } YmirPriorityStackCapture;
 
+/* Probe the title compositor with the authenticated three-layer image.
+ * NBG0 uses per-character priority, so bit zero comes from BMPNA. */
+static int title_nbg0_priority_probe(const uint8_t *fbs, const uint8_t *vram,
+    const uint8_t *cram, uint8_t *registers)
+{
+    Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
+    Nexus_V1_Vdp2SceneFrame *first = malloc(sizeof(*first)), *next = malloc(sizeof(*next));
+    Nexus_V1_Vdp2SceneReceipt a, b;
+    Nexus_V1_Vdp2SceneInput input;
+    uint8_t original = registers[0xf9];
+    int ok = 0, stage = 0;
+    if (!surface || !first || !next) goto done;
+    for (size_t y = 0; y < NEXUS_FB_H; ++y)
+        for (size_t x = 0; x < NEXUS_FB_W; ++x) {
+            size_t p = (y * 512U + x) * 2U;
+            surface->words[y * NEXUS_FB_W + x] = (uint16_t)((fbs[p] << 8U) | fbs[p + 1U]);
+        }
+    input = (Nexus_V1_Vdp2SceneInput){surface, vram, cram, registers, 0x80000U, 0x1000U, 512U, 1};
+    registers[0xf9] = (uint8_t)(original & 0xf8U);
+    stage = 1;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(first, &input, &a) || a.nbg0_pixels) goto done;
+    registers[0xf9] |= 1U;
+    stage = 2;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(next, &input, &b) ||
+        memcmp(first, next, sizeof(*first)) || b.nbg0_pixels) goto done;
+    registers[0xf9] = (uint8_t)((original & 0xf8U) | 6U);
+    stage = 3;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(first, &input, &a) || !a.nbg0_pixels) goto done;
+    registers[0xf9] |= 1U;
+    stage = 4;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(next, &input, &b) ||
+        memcmp(first, next, sizeof(*first)) || a.nbg0_pixels != b.nbg0_pixels) goto done;
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "FAIL: title NBG0 priority probe stage %d\n", stage);
+    registers[0xf9] = original;
+    free(next); free(first); free(surface);
+    return ok;
+}
+
 static int run_external_ymir_priority_stack_capture(
     const YmirPriorityStackCapture *capture)
 {
@@ -292,6 +333,8 @@ static int run_external_ymir_priority_stack_capture(
                 goto cleanup;
         }
     }
+    if (registers[0x21] == 7U && !(registers[0x2d] & 0x20U) &&
+        !title_nbg0_priority_probe(vdp1_display, vram, cram, registers)) goto cleanup;
     /* With SPCTL type 6 and the sprite window enabled, 0x8000 and
      * 0x0000 both expose the underlying layers. Probe a visible RGB sprite. */
     {
