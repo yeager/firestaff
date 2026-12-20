@@ -4298,8 +4298,8 @@ with two different seeded shadow images by
 `scripts/verify_nexus_title_fade_sh2.py`. The fade tick and audio call remain
 separate.
 
-The active fade descriptor advances in steps of minus 32 or plus 8 for the
-observed profiles. The native helper updates the color-offset shadows and
+The active fade descriptor advances in steps of minus 32, minus 4 or plus 8
+for the observed profiles. The native helper updates the color-offset shadows and
 clears the mode at the target. It requires the other fade controls to be
 inactive. The preceding sprite update at 0603EBF0 remains a separate effect.
 `scripts/verify_nexus_title_fade_tick_sh2.py` checks the original descriptor
@@ -4332,3 +4332,18 @@ caller must complete the resource loads and other effects before publishing
 the staged RAM. The SH verifier checks the original call order and arguments
 with external routines stubbed. The final fade uses mode 3 for 4 ticks,
 which is also covered by the fade initializer and advance verifiers.
+
+State twelve advances the signed 32-bit timer and requests outer state eight
+when the timer exceeds 1800. Before timeout, confirmation bit 0800 selects
+state four. When the pending longword is zero, the source probes the input
+service and conditionally calls its companion before the two final calls.
+The native step returns these effects in source order. The caller supplies
+the probe result and must deliver the effects. The SH verifier checks the
+timer, branch, stores and call order with external routines stubbed.
+
+State four also advances the signed timer and requests outer state eight
+after 1800. It retains the inner state. The SH verifier covers the gate,
+timeout and signed wrap cases. Both steps can publish their RAM through the
+owned title session after render validation. The real-data M11 test exercises
+confirmation followed by timeout. The source effects and host input loop
+still require runtime integration.
