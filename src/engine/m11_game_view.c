@@ -1655,6 +1655,8 @@ static int m11_csb_media720_inscription_lines(
 typedef struct M11_CsbFmtownsOrnamentContext {
     const M11_GameViewState *state;
     CSB_V1_FmtownsFountainReceipt fountain;
+    CSB_V1_F0115AlcoveClickBounds alcove_click;
+    M11_CSBRenderedFloorTarget alcove_wall;
 } M11_CsbFmtownsOrnamentContext;
 
 static CSB_V1_FmtownsFountainReceipt s_m11_csb_fmtowns_fountain;
@@ -1758,6 +1760,27 @@ static int m11_csb_fmtowns_wall_ornament_geometry(
         coordinate_set, view_wall_index, source_width, source_height, max_height,
         out_source_x, out_source_y, out_scale_x32, out_scale_y32, out_x, out_y))
         return 0;
+    /* F0107:3726,3924 copies the D1C ornament's F0791 box to
+     * G2210[C05] and sets FacingAlcove. F0377 tests that box on drop. */
+    if (view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34) {
+        int mx, my, lines = 0;
+        if (csb_v1_dungeon_f0150_get_relative_location_pc34(
+                profile->runtime.party_dir, 1, 0,
+                profile->runtime.party_x, profile->runtime.party_y,
+                &mx, &my) == 0) {
+            int ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
+                (void *)&profile->runtime, mx, my, view_wall_index, &lines);
+            if (ordinal >= 2 && ordinal <= 4) {
+                M11_CSBRenderedFloorTarget *wall = &context->alcove_wall;
+                wall->valid = 1;
+                wall->viewCell = ordinal == 3; /* Vi altar */
+                wall->x = *out_x; wall->y = *out_y;
+                wall->w = source_width;
+                wall->h = max_height > 0 && max_height < source_height
+                    ? max_height : source_height;
+            }
+        }
+    }
     /* F0107 writes C05 only after the native bitmap and geometry have
      * been resolved. Publish this candidate receipt only on frame success. */
     csb_v1_fmtowns_fountain_receipt_capture(
@@ -11021,7 +11044,8 @@ static void m11_csb_fmtowns_hatch_disabled_menus(
  * Valid 1 is an F0002 frame, valid 2 is a pre-handoff preview only. */
 static void m11_csb_store_fmtowns_viewport(
     M11_GameViewState *state, CSB_V1_BootProfile *boot,
-    const unsigned char *page, int valid)
+    const unsigned char *page, int valid,
+    const M11_CsbFmtownsOrnamentContext *zones)
 {
     const CSB_V1_RuntimeProfile *runtime = &boot->runtime;
     int x, y;
@@ -11038,6 +11062,18 @@ static void m11_csb_store_fmtowns_viewport(
     state->csbAtariStSourceViewportX = runtime->party_x;
     state->csbAtariStSourceViewportY = runtime->party_y;
     state->csbAtariStSourceViewportDirection = runtime->party_dir;
+    memset(&state->csbFmtownsSourceAlcoveClick, 0,
+           sizeof(state->csbFmtownsSourceAlcoveClick));
+    memset(&state->csbFmtownsSourceAlcoveWall, 0,
+           sizeof(state->csbFmtownsSourceAlcoveWall));
+    if (zones) {
+        const CSB_V1_F0115AlcoveClickBounds *click = &zones->alcove_click;
+        M11_CSBRenderedFloorTarget *saved = &state->csbFmtownsSourceAlcoveClick;
+        saved->valid = click->valid;
+        saved->x = click->x; saved->y = click->y;
+        saved->w = click->w; saved->h = click->h;
+        state->csbFmtownsSourceAlcoveWall = zones->alcove_wall;
+    }
     state->csbAtariStSourceViewportValid = valid;
 }
 
@@ -11045,7 +11081,8 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
                                         unsigned char *framebuffer,
                                         int framebufferWidth,
                                         int framebufferHeight,
-                                        int source_frame)
+                                        int source_frame,
+                                        M11_CsbFmtownsOrnamentContext *zones)
 {
     M11_CsbFmtownsOrnamentContext ornament_context;
     CSB_V1_ViewportRuntimeDrawerBinding drawer_binding;
@@ -11088,9 +11125,10 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
                 int saved_count = s_m11_csb_rendered_floor_target_count;
                 memcpy(saved_targets, s_m11_csb_rendered_floor_targets, sizeof(saved_targets));
                 memcpy(snapshot, boot, sizeof(*snapshot));
-                rendered = m11_render_csb_boot_viewport(state, page, 320, 200, 1);
+                M11_CsbFmtownsOrnamentContext zones;
+                rendered = m11_render_csb_boot_viewport(state, page, 320, 200, 1, &zones);
                 memcpy(boot, snapshot, sizeof(*snapshot));
-                if (rendered) m11_csb_store_fmtowns_viewport(state, boot, page, 2);
+                if (rendered) m11_csb_store_fmtowns_viewport(state, boot, page, 2, &zones);
                 memcpy(s_m11_csb_rendered_floor_targets, saved_targets, sizeof(saved_targets));
                 s_m11_csb_rendered_floor_target_count = saved_count;
                 s_m11_csb_last_object_sprite_receipt = saved_last;
@@ -11272,7 +11310,7 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         drawer_binding.front_wall_portrait_callback = m11_csb_fmtowns_front_wall_portrait;
         drawer_binding.front_wall_portrait_user_data = state;
         drawer_binding.alcove_objects_callback = m11_csb_fmtowns_alcove_objects;
-        drawer_binding.alcove_objects_user_data = state;
+        drawer_binding.alcove_objects_user_data = &ornament_context;
         drawer_binding.floor_pit_geometry_callback =
             m11_csb_fmtowns_floor_pit_geometry;
         drawer_binding.floor_pit_geometry_user_data = state;
@@ -11336,6 +11374,7 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
      * the verified source frame, while admitted modern pixels reach the host
      * only as part of the same completed frame. */
     s_m11_csb_fmtowns_fountain = ornament_context.fountain;
+    if (zones) *zones = ornament_context;
     memcpy(framebuffer, candidate_page, framebuffer_bytes);
     free(candidate_page);
     state->csbState.runtime_viewport_source_session_ready = 1;
@@ -12370,8 +12409,9 @@ static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
             CSB_V1_FmtownsFountainReceipt saved_fountain = s_m11_csb_fmtowns_fountain;
             int saved_count = s_m11_csb_rendered_floor_target_count;
             memcpy(saved_targets, s_m11_csb_rendered_floor_targets, sizeof(saved_targets));
-            if (page && m11_render_csb_boot_viewport(state, page, 320, 200, 1)) {
-                m11_csb_store_fmtowns_viewport(state, boot, page, 1);
+            M11_CsbFmtownsOrnamentContext zones;
+            if (page && m11_render_csb_boot_viewport(state, page, 320, 200, 1, &zones)) {
+                m11_csb_store_fmtowns_viewport(state, boot, page, 1, &zones);
             } else {
                 runtime->csbwin_random_seed = seed;
             }
@@ -14785,7 +14825,9 @@ static void m11_csb_fmtowns_alcove_objects(
     void *user_data, int view_wall_index, int map_x, int map_y,
     uint8_t *pixels, int stride)
 {
-    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    M11_CsbFmtownsOrnamentContext *context =
+        (M11_CsbFmtownsOrnamentContext *)user_data;
+    const M11_GameViewState *state = context ? context->state : NULL;
     const CSB_V1_BootProfile *profile = state
         ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
     const CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
@@ -14827,6 +14869,12 @@ static void m11_csb_fmtowns_alcove_objects(
                             dm1_viewport_3d_object_source_shift_value(shift_set, sx),
                             dm1_viewport_3d_object_source_shift_value(shift_set, sy),
                             &x, &y)) {
+                        /* F0115:5000,5113 copies the grabbable D1C
+                         * object's clipped F0791 zone into G2210[C04].
+                         * Farther alcoves are visible but not clickable. */
+                        if (view_wall_index == 14)
+                            (void)csb_v1_viewport_f0115_alcove_click_add_pc34(
+                                &context->alcove_click, x, y, width, height);
                         (void)m11_csb_blit_verified_native_object_slot(
                             slot, plan.graphic, pixels, stride, DM1_VIEWPORT_HEIGHT,
                             x, y, width, height, plan.mirror, 10,
@@ -62758,6 +62806,29 @@ static int m11_c080_drop_leader_hand(M11_GameViewState* state, int viewCell)
     return 1;
 }
 
+/* Only the last completed F31 viewport may supply C04/C05 input zones.
+ * A move or turn invalidates the old page even before the next redraw. */
+static int m11_csb_fmtowns_alcove_hit(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    int wall, int x, int y)
+{
+    const M11_CSBRenderedFloorTarget *box;
+    const CSB_V1_RuntimeProfile *runtime;
+    if (!state || !profile || !state->csbAtariStSourceViewportValid)
+        return 0;
+    runtime = &profile->runtime;
+    if (state->csbAtariStSourceViewportLevel != runtime->current_level ||
+        state->csbAtariStSourceViewportX != runtime->party_x ||
+        state->csbAtariStSourceViewportY != runtime->party_y ||
+        state->csbAtariStSourceViewportDirection != runtime->party_dir)
+        return 0;
+    box = wall ? &state->csbFmtownsSourceAlcoveWall :
+                 &state->csbFmtownsSourceAlcoveClick;
+    return box->valid && x >= 0 && x < 224 && y >= 0 && y < 136 &&
+        x >= box->x && x < box->x + box->w &&
+        y >= box->y && y < box->y + box->h;
+}
+
 static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* state,
                                                          int localX,
                                                          int localY) {
@@ -62824,7 +62895,9 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                 return M11_GAME_INPUT_REDRAW;
             }
         }
-        if ((atariSt && s_m11_csb_atari_facing_alcove &&
+        if ((m11_csb_is_fmtowns_profile(profile) &&
+             m11_csb_fmtowns_alcove_hit(state, profile, 0, localX, localY)) ||
+            (atariSt && s_m11_csb_atari_facing_alcove &&
              s_m11_csb_atari_alcove_target.valid &&
              localX >= s_m11_csb_atari_alcove_target.x &&
              localX < s_m11_csb_atari_alcove_target.x + s_m11_csb_atari_alcove_target.w &&
@@ -62853,6 +62926,10 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                 return M11_GAME_INPUT_REDRAW;
             }
         }
+        /* F0377's C05 branch suppresses the wall sensor for an alcove. */
+        if (m11_csb_is_fmtowns_profile(profile) &&
+            m11_csb_fmtowns_alcove_hit(state, profile, 1, localX, localY))
+            return M11_GAME_INPUT_IGNORED;
         static const int kCsbDoorButtonD1CBox[4] = { 160, 175, 44, 52 };
         const int doorButtonHit = atariSt
             ? m11_csb_atari_c05_contains(localX, localY)
@@ -62973,6 +63050,24 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
      * the square ahead as a front-facing door. Sample the live dungeon
      * rather than inferring it from a rendered door/button bitmap. */
     int atariThrowHit = 1;
+    /* F0377:477-479 handles the F0107 C05 alcove after the front
+     * pile boxes and before the throw path, even when the drop fails. */
+    if (m11_csb_is_fmtowns_profile(profile) &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE &&
+        m11_csb_fmtowns_alcove_hit(state, profile, 1, localX, localY)) {
+        CSB_V1_BootProfile *boot = state->csbBootProfile;
+        if (csb_v1_runtime_drop_leader_hand_into_alcove_pc34(
+                &boot->runtime, state->csbFmtownsSourceAlcoveWall.viewCell)) {
+            DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
+            m11_sync_csb_state_from_boot_profile(state, boot);
+            memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+            if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                    "DROP")) return M11_GAME_INPUT_IGNORED;
+            m11_refresh_hash(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
     /* The wall branch of F0377 never calls F0375. */
     if ((m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile)) &&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
@@ -100898,7 +100993,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
              !m11_csb_consume_c040_clear_session(csb_state)) ||
             !m11_render_csb_boot_viewport(csb_state, framebuffer,
                                           framebufferWidth,
-                                          framebufferHeight, 0)) {
+                                          framebufferHeight, 0, NULL)) {
             /* A verified CSB launch must not exchange missing source
              * material for a replacement host page or retain a stale page. */
             memset(framebuffer, 0,
@@ -104933,7 +105028,7 @@ void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *state)
 int M11_GameView_TestPresentCsbSourceViewport(
     M11_GameViewState *state, unsigned char *pixels)
 {
-    return m11_render_csb_boot_viewport(state, pixels, 320, 200, 0);
+    return m11_render_csb_boot_viewport(state, pixels, 320, 200, 0, NULL);
 }
 
 int M11_GameView_TestCsbFmtownsFloorTargetAt(int x, int y)

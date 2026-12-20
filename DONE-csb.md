@@ -5551,3 +5551,16 @@ defines the four-cell THE/YOU replacements; DUNVIEW.C F0107 draws them
 on D1C. A focused test covers all four Amiga variants and the full host
 build passes on trv2. Original A33 dungeon data contains four such
 escapes. Matched interactive raster comparison remains open.
+
+## CSB FM Towns alcove input and Amiga PCM timing (2026-12-20)
+
+F31 F0115 C04 and F0107 C05 now follow the completed viewport page,
+with position and direction checked before input is admitted. A synthetic
+store/hit contract probe, the viewport regression and the host build pass
+on trv2. The probe does not establish full interactive pickup/drop parity.
+
+CSB Amiga stereo playback now uses the PAL Paula clock already used by
+the entrance VBlank scheduler. Exact sample-index and duration tests and
+the host audio transport test pass. This follows Firestaff's current PAL
+timing policy; NTSC hardware selection and matched audio captures remain
+unverified.

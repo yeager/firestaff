@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Bind CSB FM Towns alcove input zones to the displayed viewport.
+
+- Align CSB Amiga stereo playback with its PAL entrance scheduler.
+
 - Preserve native escaped glyphs in CSB Amiga wall inscriptions.
 
 - Draw CSB FM Towns alcove contents in the native wall pass.
