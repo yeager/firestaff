@@ -1980,6 +1980,13 @@ int dm2_v1_runtime_get_poison_timer_summary(uint8_t champion,
 int dm2_v1_runtime_get_poison_timer_slot(uint8_t champion,
                                          uint16_t *out_source_slot,
                                          int16_t *out_amount);
+/* Read-only live c_random seed for source RNG postconditions. The session
+ * snapshot's rng_seed is not the committed gameplay stream. */
+int dm2_v1_runtime_get_source_rng_seed(uint32_t *out_seed);
+/* Read an active type-0x48 enchantment timer by queue order, for source
+ * postconditions. Returns 0 when the requested ordinal is absent. */
+int dm2_v1_runtime_get_enchant_timer(uint16_t ordinal,
+                                     DM2_V1_SourceTimer *out_timer);
 int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state);
 /* Read one live c_hero::skill entry for combat XP postconditions. Skill IDs

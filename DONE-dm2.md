@@ -1799,6 +1799,72 @@ fields, empty flask type, source snapshot and pool/raw mirror. This verifies
 constructed DOS states only; natural acquisition, save/reload and other
 editions remain open.
 
+## DM2 DOS stamina and mana potions (2026-12-19)
+
+The DOS potion transaction now handles kind 5 stamina and kind 7 mana using
+`SKW_PLAYER_CONSUME_OBJECT`'s signed integer formulas. SKProject computes the
+shared `wordrg6` divisor before the kind switch; for power 35 its denominator
+is zero. Firestaff rejects that encoded power before mutating any kind. The
+kind-5 test checks power 0, 34 and 36, including the source's negative gain
+at 36 under DOS/x86 arithmetic shift semantics. Kind 7 checks normal gain,
+over-max damping and the 900 intermediate cap. Both reject power 35 without
+changing the hand, hero or DB8 record. The original-media fixture modifies
+only an in-memory copy of `sksave2.bak` DB8 `0x2000`; successful cases check
+the empty flask, session snapshot and pool/raw mirror. This is bounded DOS
+evidence, not a claim about natural acquisition, save/reload or other editions.
+
+## DM2 DOS HP and injury potion (2026-12-19)
+
+The DOS potion transaction handles kind 8 with source `curHP +=
+maxHP / wordrg6` and the injury-mask RNG loop. The first pass consumes
+`max(1, power / 42)` draws; later passes consume one, up to ten passes.
+The live session RNG is copied into the transaction backup and restored on
+rollback. A narrow read-only getter exposes its live seed for postconditions;
+the session snapshot's legacy seed does not track this stream. The separate
+original-media test changes only an in-memory copy of `sksave2.bak` DB8
+`0x2000`. With maxHP 160, it checks HP 100 to 120 and 155 to 175 without
+an HP cap. Seed 0 clears injury bit 1 in one draw, including a power-84 case
+where the first pass consumes both required draws. Seed `0x4cb08541` keeps
+injury bit 2 for ten draws, leaving live seed `0xd13da3cb`; the eleventh
+would clear it. The test checks the source hero snapshot, empty flask and
+pool/raw mirror. The archive is unchanged. Natural acquisition, save/reload,
+post-RNG transaction failure and other editions remain unverified.
+
+## DM2 DOS timed aura potion (2026-12-19)
+
+DOS potion kind 6 now applies `SKW_2c1d_0009`'s aura-2 path to the living
+drinker. At power 0, `wordrg22=8`, aura power is 12 and a type-0x48 timer
+expires after 144 ticks. A changed aura clears the prior power and strips
+the drinker's bit from overlapping enchantment timers. If any of the four
+hero slots retains power above 50, the new power is quartered while the
+timer duration remains based on the original value. The DOS hero's power
+uses 16-bit accumulation, unlike the existing SPX spell path's byte cast.
+
+The original-media test changes only an in-memory copy of `sksave2.bak`
+DB8 `0x2000`. It checks a new timer's mask, value and due tick; stripping
+one bit from a shared existing timer; power 250 to 253 without byte wrap;
+the empty flask and hero snapshot; and unchanged hand, hero, DB8 bytes and
+enchantment timers when a full queue rejects the new timer. The archive is
+unchanged. Equal-tick source-slot ordering, multiple overlaps, timer expiry
+through live gameplay, natural acquisition and other editions remain open.
+
+An independent M11 pointer test clicks the retail DOS event-70 inventory
+mouth hitbox with the same original DB8 changed to kind 6 only in candidate
+memory. It verifies the pointer returns REDRAW, creates the empty flask,
+sets hero aura 2/power 12 and redraw flags, publishes a type-0x48 timer for
+actor 1 with value 12 due after 144 ticks, and mirrors the hero into the
+session snapshot. The existing kind-4 M11 pointer test still passes. Other
+potion kinds have direct runtime tests but no M11 pointer test.
+
+A separate original-media in-memory kind-6 fixture leaves the saved timer
+queue intact and drives the live runtime clock. At tick 143 after drinking,
+the actor-1 type-0x48 timer and hero power 12 remain. On tick 144, the
+timer is removed, the live hero's power reaches zero while aura type 2
+remains, and the timer dispatcher reports one successful type-0x48 dispatch.
+The 144 ticks may also advance other saved timers, mana and environment;
+this test isolates its assertions, not the whole game state. It does not
+exercise M11's presentation clock or prove save/reload behavior.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the

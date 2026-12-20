@@ -26679,6 +26679,28 @@ int dm2_v1_runtime_get_poison_timer_slot(uint8_t champion,
     return found;
 }
 
+int dm2_v1_runtime_get_source_rng_seed(uint32_t *out_seed)
+{
+    if (!out_seed || !g_dm2_runtime.source_party_valid) return 0;
+    *out_seed = g_dm2_runtime.session_rng.random;
+    return 1;
+}
+
+int dm2_v1_runtime_get_enchant_timer(uint16_t ordinal,
+                                     DM2_V1_SourceTimer *out_timer)
+{
+    const DM2_V1_SourceTimerQueue *queue = &g_dm2_runtime.timer_queue;
+    if (!out_timer || !g_dm2_runtime.source_party_valid) return 0;
+    for (size_t i = 0; i < queue->count; ++i) {
+        if (queue->timers[i].type != 0x48u) continue;
+        if (ordinal-- == 0u) {
+            *out_timer = queue->timers[i];
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int dm2_v1_runtime_consume_potion_from_leader_hand(void)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -26688,6 +26710,7 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     DM2_V1_Party party_before;
     DM2_V1_SessionState session_before;
     DM2_V1_SourceTimerQueue timers_before;
+    DM2_V1_DropRng rng_before;
     DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
@@ -26737,7 +26760,11 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     word = dm2_runtime_record_rd16(rt, record + 2u);
     kind = (int)(word >> 9) - 6;
     power = (int)(word & 0xffu);
-    if ((kind < 0 || kind > 4) && kind != 9) return 0;
+    if ((kind < 0 || kind > 9))
+        return 0;
+    /* SKWINDOS/dm2byf.cpp:7095-7099 divides before the kind switch.
+     * For power 35 the signed denominator is zero. Reject before mutation. */
+    if (power == 35) return 0;
     amount = power / 25 + 8 + power + (power / 7) * (power / 7);
     if (kind == 4 && amount > INT16_MAX) return 0;
 
@@ -26747,6 +26774,7 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     party_before = rt->source_party;
     session_before = rt->session_snapshot;
     timers_before = rt->timer_queue;
+    rng_before = rt->session_rng;
     memcpy(inventory_before, rt->champion_inventory_objects,
            sizeof(inventory_before));
     hand_before = rt->leader_hand_object;
@@ -26763,6 +26791,90 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
                               ability_by_kind[kind], delta);
     } else if (kind == 4) {
         dm2_runtime_cure_potion_poison(rt, hero_index, (int16_t)amount);
+    } else if (kind == 5) {
+        /* SKWINDOS/dm2byf.cpp:7095-7099,7136-7138. The source's signed
+         * right shifts round negative values downward (DOS/x86 semantics). */
+        DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+        int32_t denominator = 32 - (7 * (power + 1) + 7) / 8;
+        int32_t quotient = (511 - power) / denominator;
+        int32_t wordrg6 = quotient >= 0 ? quotient / 2 :
+                           -((-quotient + 1) / 2);
+        int32_t available = (int32_t)hero->maxStamina - hero->curStamina;
+        int32_t gain;
+        if (wordrg6 == 0) goto rollback;
+        gain = hero->maxStamina / wordrg6;
+        if (gain > available) gain = available;
+        hero->curStamina = (int16_t)(hero->curStamina + gain);
+    } else if (kind == 6) {
+        /* SKWINDOS/dm2byf.cpp:815-877,7137-7145. The timer duration uses
+         * the unquartered power; w103 is a 16-bit sum, unlike the SPX spell
+         * route's intentionally byte-truncated compatibility value. */
+        DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+        DM2_V1_SourceTimer timer;
+        DM2_V1_SourceTimerResult result;
+        uint8_t mask = (uint8_t)(1u << hero_index);
+        int16_t enchant_power = (int16_t)(power / 25 + 8);
+        int duration;
+        int halve = 0;
+        enchant_power = (int16_t)(enchant_power + enchant_power / 2);
+        duration = enchant_power * enchant_power;
+        if (hero->ench_aura != 2) {
+            hero->ench_power = 0;
+            dm2_runtime_remove_enchant_timer_mask(&rt->timer_queue, mask);
+        }
+        for (int i = 0; i < DM2_MAX_HEROES; ++i)
+            if (rt->source_party.hero[i].ench_power > 50) halve = 1;
+        if (halve) enchant_power = (int16_t)(enchant_power >> 2);
+        hero->ench_aura = 2;
+        hero->ench_power = (int16_t)((uint16_t)hero->ench_power +
+                                     (uint16_t)enchant_power);
+        memset(&timer, 0, sizeof(timer));
+        timer.ticks_and_map = ((uint32_t)rt->dungeon_level << 24) |
+            ((uint32_t)(rt->tick_count + duration) &
+             DM2_V1_SOURCE_TIMER_TICK_MASK);
+        timer.type = 0x48u;
+        timer.actor = mask;
+        timer.value_a = enchant_power;
+        if (dm2_v1_source_timer_enqueue_ticketed(
+                &rt->timer_queue, &timer, 0u, &result) == 0u ||
+            result != DM2_V1_SOURCE_TIMER_OK) goto rollback;
+    } else if (kind == 7) {
+        /* SKWINDOS/dm2byf.cpp:7148-7159. */
+        DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+        int32_t wordrg22 = power / 25 + 8;
+        int32_t mana = hero->curMP + 2 * wordrg22 - 8;
+        int32_t max_prior = hero->curMP > hero->maxMP ?
+                            hero->curMP : hero->maxMP;
+        if (mana > 0x384) mana = 0x384;
+        if (mana > hero->maxMP) mana -= (mana - max_prior) / 2;
+        hero->curMP = (int16_t)mana;
+    } else if (kind == 8) {
+        /* SKWINDOS/dm2byf.cpp:7095-7099,7160-7165. With no body injuries
+         * the source skips its RNG loop; HP has no maximum-HP clamp. */
+        DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+        int32_t denominator = 32 - (7 * (power + 1) + 7) / 8;
+        int32_t quotient = (511 - power) / denominator;
+        int32_t wordrg6 = quotient >= 0 ? quotient / 2 :
+                           -((-quotient + 1) / 2);
+        if (wordrg6 == 0) goto rollback;
+        hero->curHP = (int16_t)(hero->curHP + hero->maxHP / wordrg6);
+        if (hero->bodyflag != 0) {
+            /* SKWINDOS/dm2byf.cpp:7162-7183: the first pass consumes
+             * max(1, power/42) draws even if the first clears an injury;
+             * subsequent passes consume one, up to ten passes total. */
+            int16_t original_bodyflag = hero->bodyflag;
+            int draws = power / 0x2a;
+            if (draws < 1) draws = 1;
+            for (int pass = 0; pass < 10; ++pass) {
+                for (int draw = 0; draw < draws; ++draw) {
+                    hero->bodyflag = (int16_t)(
+                        (uint16_t)hero->bodyflag &
+                        (uint16_t)dm2_v1_drops_rand24(&rt->session_rng));
+                }
+                if (hero->bodyflag != original_bodyflag) break;
+                draws = 1;
+            }
+        }
     } else {
         /* SKWINDOS/dm2byf.cpp:7188-7190, potion kind 9. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
@@ -26805,6 +26917,7 @@ rollback:
     rt->source_party = party_before;
     rt->session_snapshot = session_before;
     rt->timer_queue = timers_before;
+    rt->session_rng = rng_before;
     memcpy(rt->champion_inventory_objects, inventory_before,
            sizeof(inventory_before));
     rt->leader_hand_object = hand_before;
