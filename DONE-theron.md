@@ -16073,3 +16073,9 @@ with original-media opcode comparisons. The first draw callee remains a
 separate handoff. The US collision body through $D198 also has source-bound
 instruction tests. An independent JP map-read verifier matches three
 observed reads to authenticated Track 02.
+
+The selected-slot draw executes the regional mask and descriptor setup,
+including the bitmap transfer handoff. The extra glyph executes its
+regional register prefix, nested address calculation, far gateway and
+two-byte timed copy. Authenticated tests cover the distinct caller frames,
+and the bounded far target reaches its next regional call.

@@ -2152,9 +2152,13 @@ The selected-slot loop executes its band tests at $C772/$C780 before
 the far RTS at $C7DD/$C7EB. The second loop advances its descriptor at
 $C84C/$C85A and returns to the caller for the next iteration or restores
 the outer frame. The bounded owners have original-media opcode tests.
-The first drawing call at $4958/$495E and the extra glyph helper's
-nested call remain separate handoffs. These checks do not establish
-live movement or a native save.
+The first drawing call at $4958/$495E executes the mask and descriptor
+setup with the selected-slot frame. Its bitmap transfer uses the shared
+device clock. The extra glyph handles the regional register prefix,
+nested address calculation and far gateway. Its two-byte RAM copy is
+interrupt-atomic. The bounded far target reaches $B920 on JP and $DA89
+on US. Their subsequent caller frames remain separate handoffs. These
+checks do not establish live movement or a native save.
 
 The US third-command $D129 call reaches its pointer reader and tile
 builder with the $D12B return frame. The $D176 collision entry executes

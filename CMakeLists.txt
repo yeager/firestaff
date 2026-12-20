@@ -50227,6 +50227,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_5be4 COMMAND test_theron_v1_startup_5be4)
     set_tests_properties(theron_v1_startup_5be4 PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(test_theron_v1_startup_glyph_target tests/test_theron_v1_startup_glyph_target.c)
+    target_link_libraries(test_theron_v1_startup_glyph_target PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_glyph_target COMMAND test_theron_v1_startup_glyph_target)
+    set_tests_properties(theron_v1_startup_glyph_target PROPERTIES SKIP_RETURN_CODE 77)
+
     add_executable(test_theron_v1_startup_46f9_caller tests/test_theron_v1_startup_46f9_caller.c)
     target_link_libraries(test_theron_v1_startup_46f9_caller PRIVATE firestaff_theron)
     add_test(NAME theron_v1_startup_46f9_caller COMMAND test_theron_v1_startup_46f9_caller)
@@ -76669,6 +76674,22 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_real_draw_suffix tests/test_theron_v1_startup_real_draw_suffix.c)
+    target_link_libraries(test_theron_v1_startup_real_draw_suffix PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_real_draw_suffix COMMAND test_theron_v1_startup_real_draw_suffix)
+    set_tests_properties(theron_v1_startup_real_draw_suffix PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_real_draw tests/test_theron_v1_startup_real_draw.c)
+    target_link_libraries(test_theron_v1_startup_real_draw PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_real_draw COMMAND test_theron_v1_startup_real_draw)
+    set_tests_properties(theron_v1_startup_real_draw PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_startup_real_slot tests/test_theron_v1_startup_real_slot.c)
     target_link_libraries(test_theron_v1_startup_real_slot PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_startup_real_slot PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
@@ -78421,4 +78442,18 @@ if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_nativ
     add_test(NAME theron_native_relative_mouse COMMAND test_theron_native_relative_mouse)
     set_tests_properties(theron_native_relative_mouse PROPERTIES
         LABELS "theron;input;mouse" ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_nested_glyph tests/test_theron_v1_startup_nested_glyph.c)
+    target_link_libraries(test_theron_v1_startup_nested_glyph PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_startup_nested_glyph PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_nested_glyph PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_nested_glyph PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_nested_glyph COMMAND test_theron_v1_startup_nested_glyph)
+    set_tests_properties(theron_v1_startup_nested_glyph PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()

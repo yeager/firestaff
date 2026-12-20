@@ -1,0 +1,143 @@
+#include "theron_v1_startup_real_draw.h"
+static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
+{ return theron_v1_scene_cold_bus_read(b,a,v); }
+static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
+{ return theron_v1_scene_cold_bus_write(b,a,v); }
+static bool eq(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
+{ uint8_t x; return rd(b,a,&x) && x==v; }
+static uint16_t st(uint8_t sp,unsigned off)
+{ return (uint16_t)(0x2100u|(uint8_t)(sp+off)); }
+static bool sw(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t v)
+{ return eq(b,st(sp,off),(uint8_t)v) && eq(b,st(sp,off+1),(uint8_t)(v>>8)); }
+static bool real_sp(uint8_t sp,unsigned d)
+{ uint8_t base=(uint8_t)(sp+d); return base==0xe2u || base==0xe0u; }
+static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,bool jp)
+{
+ uint8_t base=(uint8_t)(sp+d), draw_sp=(uint8_t)(base+3u);
+ uint16_t draw=jp?0x4958u:0x495eu;
+ return real_sp(sp,d) && gr_real_draw_frame(b,jp,draw_sp) &&
+  sw(b,sp,d+1u,draw+22u);
+}
+static void nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
+static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
+{ if(!wr(b,st(c->sp,0),v)) return false; --c->sp; return true; }
+static bool pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t *v)
+{ ++c->sp; return rd(b,st(c->sp,0),v); }
+static bool call(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint16_t target)
+{
+ uint16_t raw=(uint16_t)(c->pc+2u);
+ if(!push(b,c,(uint8_t)(raw>>8)) || !push(b,c,(uint8_t)raw)) return false;
+ c->pc=target; return true;
+}
+static bool ret(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
+{
+ uint8_t lo,hi;
+ if(!pop(b,c,&lo) || !pop(b,c,&hi)) return false;
+ c->pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); return true;
+}
+static bool indirect(TheronV1SceneColdMappedBus *b,uint8_t y,uint16_t *a)
+{
+ uint8_t lo,hi;
+ if(!rd(b,0x208a,&lo) || !rd(b,0x208b,&hi)) return false;
+ *a=(uint16_t)((lo|((uint16_t)hi<<8))+y); return true;
+}
+bool theron_v1_startup_real_mask_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+ uint16_t scan=jp?0x46d4:0x46da, entry=jp?0x46f9:0x46ff;
+ uint16_t mapper=jp?0x44e7:0x44ed, caller=jp?0x496c:0x4972;
+ const uint8_t code[]={
+  0x85,0x8c,0xa9,0x03,0x20,(uint8_t)mapper,0x44,0xc2,
+  0xb1,0x8a,0xf0,0x18,0xc8,0xc8,0xc9,0xff,
+  0xf0,0x0f,0xc6,0x8d,0x10,0x08,0xb1,0x8a,
+  0x29,0x7f,0x05,0x8c,0x91,0x8a,0xca,0xf0,
+  0x03,0xc8,0x80,0xe4,0x60,0xda,0x86,0x8d,
+  0xe8,0x44,0xd5,0xfa,0x60
+ };
+ const uint8_t mapcode[]={0x08,0x48,0x18,0x65,0x00,0x53,0x08,0x68,0x28,0x60};
+ if(!eq(b,caller,0x20) || !eq(b,(uint16_t)(caller+1),(uint8_t)entry) ||
+    !eq(b,(uint16_t)(caller+2),0x46)) return false;
+ for(unsigned i=0;i<sizeof code;i++) if(!eq(b,(uint16_t)(scan+i),code[i])) return false;
+ for(unsigned i=0;i<sizeof mapcode;i++) if(!eq(b,(uint16_t)(mapper+i),mapcode[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned d,n=0; uint8_t v,w; uint16_t a;
+ if(c.pc>=mapper && c.pc<=mapper+9u) {
+  unsigned off=(unsigned)(c.pc-mapper);
+  if(off==4 || off==6) return false;
+  d=off==0?5u:off==1?6u:off==8?6u:off==9?5u:7u;
+  if(!real_sp(c.sp,d) || !frame(b,c.sp,d,jp) ||
+     !sw(b,c.sp,d-4u,(uint16_t)(scan+6u)) ||
+     !sw(b,c.sp,d-2u,(uint16_t)(entry+5u)) ||
+     (off>=7u && b->mpr[3]!=0x6b)) return false;
+  switch(off) {
+  case 0: if(!push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
+  case 1: if(!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+  case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 3: {
+   if(!rd(b,0x2000,&v)) return false;
+   unsigned sum=c.a+v+(c.p&1u); uint8_t old=c.a;
+   c.a=(uint8_t)sum; c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+      ((~(old^v)&(old^c.a)&0x80u)?0x40u:0u)); nz(&c,c.a); c.pc+=2; n=4; break;
+  }
+  case 5: if(!theron_v1_scene_cold_bus_set_mpr(b,3,c.a)) return false; c.pc+=2; n=5; break;
+  case 7: if(!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+  case 8: if(!pop(b,&c,&c.p)) return false; c.p&=(uint8_t)~0x10u; ++c.pc; n=4; break;
+  case 9: if(!ret(b,&c)) return false; n=7; break;
+  default: return false;
+  }
+ } else if(c.pc>=scan && c.pc<entry) {
+  unsigned off=(unsigned)(c.pc-scan);
+  d=3;
+  if(!real_sp(c.sp,d) || !frame(b,c.sp,d,jp) ||
+     !sw(b,c.sp,1,(uint16_t)(entry+5u)) ||
+     (off>=7u && b->mpr[3]!=0x6b)) return false;
+  switch(off) {
+  case 0: if(!wr(b,0x208c,c.a)) return false; c.pc+=2; n=4; break;
+  case 2: c.a=3; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 4: if(!call(b,&c,mapper)) return false; n=7; break;
+  case 7: c.y=0; ++c.pc; n=2; break; /* CLY does not affect P */
+  case 8: case 22:
+   if(!indirect(b,c.y,&a) || !rd(b,a,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; n=7; break;
+  case 10: case 31:
+   if(c.p&2u) { c.pc=(uint16_t)(scan+36u); n=4; }
+   else { c.pc+=2; n=2; } break;
+  case 12: case 13: case 33: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+  case 14: c.p=(uint8_t)((c.p&~1u)|(c.a>=0xffu)); nz(&c,(uint8_t)(c.a-0xffu)); c.pc+=2; n=2; break;
+  case 16: if(c.p&2u) { c.pc=(uint16_t)(scan+33u); n=4; } else { c.pc+=2; n=2; } break;
+  case 18: if(!rd(b,0x208d,&v)) return false; --v;
+   if(!wr(b,0x208d,v)) return false;
+   nz(&c,v); c.pc+=2; n=6; break;
+  case 20: if(!(c.p&0x80u)) { c.pc=(uint16_t)(scan+30u); n=4; } else { c.pc+=2; n=2; } break;
+  case 24: c.a&=0x7fu; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 26: if(!rd(b,0x208c,&w)) return false; c.a|=w; nz(&c,c.a); c.pc+=2; n=4; break;
+  case 28: if(!indirect(b,c.y,&a) || !wr(b,a,c.a)) return false; c.pc+=2; n=7; break;
+  case 30: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+  case 34: c.pc=scan+8u; n=4; break;
+  case 36: if(!ret(b,&c)) return false; n=7; break;
+  default: return false;
+  }
+ } else if(c.pc>=entry && c.pc<=entry+7u) {
+  unsigned off=(unsigned)(c.pc-entry);
+  d=off==0?0u:off<=4?1u:off==6?1u:0u;
+  if(!real_sp(c.sp,d) || !frame(b,c.sp,d,jp) ||
+     (off>=6u && b->mpr[3]!=0x6b)) return false;
+  switch(off) {
+  case 0: if(!push(b,&c,c.x)) return false; ++c.pc; n=3; break;
+  case 1: if(!wr(b,0x208d,c.x)) return false; c.pc+=2; n=4; break;
+  case 3: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+  case 4: {
+   uint16_t raw=(uint16_t)(c.pc+1u);
+   if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+   c.pc=scan; n=8; break;
+  }
+  case 6: if(!pop(b,&c,&c.x)) return false; nz(&c,c.x); ++c.pc; n=4; break;
+  case 7: if(!ret(b,&c)) return false; n=7; break;
+  default: return false;
+  }
+ } else return false;
+ *cpu=c; *cycles=n; return true;
+}

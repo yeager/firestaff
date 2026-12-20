@@ -1,0 +1,110 @@
+#ifndef THERON_V1_STARTUP_NESTED_GLYPH_H
+#define THERON_V1_STARTUP_NESTED_GLYPH_H
+#include "theron_v1_startup_ground_cont_renderer.h"
+
+/* $A110/$A120 saves registers around the optional address calculation.
+ * entry_sp is the enclosing extra-glyph entry, before PHY and JSR.
+ * The address helper and following TII have separate clocked owners. */
+static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
+                                         uint8_t entry_sp)
+{
+ if(entry_sp!=0xdfu && entry_sp!=0xddu) return false;
+ uint16_t raw=jp?0xa4aau:0xa331u;
+ uint16_t w=jp?0x5e3au:0x5e60u;
+ return (entry_sp==0xdfu?gr_outer(b,jp):gr_cont_outer(b,jp)) &&
+  b->mpr[5]==0x71u &&
+  gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-2u)),raw) &&
+  gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp+1u)),w+26u) &&
+  gr_word(b,0x2001u,jp?0xc76du:0xc77bu) && gr_word(b,0x2003u,w+3u) &&
+  gr_return_code(b,jp);
+}
+static inline bool gr_nested_glyph_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,bool jp,uint8_t entry_sp)
+{
+ uint16_t base=jp?0xa120u:0xa110u;
+ if(!cpu || !cycles || (cpu->p&0x28u) ||
+    !gr_nested_glyph_frame(b,jp,entry_sp) ||
+    !gr_glyph_hash(b,base,jp?22u:20u,jp?0x36254607u:0x1764d943u))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned d=(uint16_t)(c.pc-base),n=0;
+ unsigned extra=jp?(d==0?0u:d==1?1u:d<=15?2u:d==16?1u:0u):
+                    (d==0?0u:d<=14?1u:0u);
+ if(c.sp!=(uint8_t)(entry_sp-3u-extra)) return false;
+ switch(d) {
+ case 0:
+  if(jp) {if(!gr_push(b,&c,c.x)) return false; ++c.pc; n=3; break;}
+  /* fall through */
+ case 1:
+  if(d==1u && !jp) goto decode;
+  if(!gr_push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+ case 2: case 4: case 6: case 8: case 10: case 12:
+  /* Decode only the instruction offsets shared by the two layouts. */
+  goto decode;
+ default: goto decode;
+ }
+ goto done;
+decode:
+ if(d==(jp?2u:1u) || d==(jp?8u:7u)) {
+  if(!theron_v1_scene_cold_bus_read(b,d==(jp?2u:1u)?0x2007u:0x209fu,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=2; n=4;
+ } else if(d==(jp?4u:3u)) {
+  c.p=(uint8_t)((c.p&~1u)|(c.a>=11u?1u:0u)); gr_nz(&c,(uint8_t)(c.a-11u));
+  c.pc+=2; n=2;
+ } else if(d==(jp?6u:5u) || d==(jp?10u:9u)) {
+  c.pc=!(c.p&2u)?(uint16_t)(base+(jp?15u:14u)):(uint16_t)(c.pc+2u);
+  n=!(c.p&2u)?4u:2u;
+ } else if(d==(jp?12u:11u)) {
+  if(!gr_jsr(b,&c,jp?0xa415u:0xa291u)) return false; n=7;
+ } else if(d==(jp?15u:14u)) {
+  if(!gr_pop(b,&c,&c.a)) return false; gr_nz(&c,c.a); ++c.pc; n=4;
+ } else if(jp && d==16u) {
+  if(!gr_pop(b,&c,&c.x)) return false; gr_nz(&c,c.x); ++c.pc; n=4;
+ } else if(d==(jp?17u:15u)) {
+  if(!theron_v1_scene_cold_bus_read(b,0x20a0u,&c.y)) return false;
+  gr_nz(&c,c.y); c.pc+=2; n=4;
+ } else if(d==(jp?19u:17u)) {
+  if(!theron_v1_scene_cold_bus_write(b,0x20a4u,c.y)) return false;
+  c.pc+=2; n=4;
+ } else return false;
+done:
+ *cpu=c; *cycles=n; return true;
+}
+/* The nested glyph copies two bytes in main RAM. The block instruction
+ * remains interrupt-atomic while the shared device clock advances. */
+static inline bool gr_nested_glyph_tii(TheronV1NativeLoadedTia *t,
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,
+ uint8_t entry_sp,unsigned ratio)
+{
+ uint16_t pc=jp?0xa135u:0xa123u;
+ const uint8_t code[]={0x73,0x93,0x20,0x95,0x20,0x02,0x00,
+                       0xa0,0x07,0x84,0xa1,0xa0,0xfe,0x84,0xa2};
+ if(!t || t->active || !c || (c->p&0x28u) || c->pc!=pc ||
+    c->sp!=(uint8_t)(entry_sp-3u) || (ratio!=3u && ratio!=12u) ||
+    !gr_nested_glyph_frame(b,jp,entry_sp) || !gr_code(b,pc,code,sizeof code))
+  return false;
+ *t=(TheronV1NativeLoadedTia){.src=0x2093,.dst=0x2095,.mode=3,
+                             .len=2,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+/* Resume after the timed copy through the two zero-page stores. */
+static inline bool gr_nested_glyph_tail_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,bool jp,uint8_t entry_sp)
+{
+ uint16_t pc=jp?0xa13cu:0xa12au;
+ if(!cpu || !cycles || (cpu->p&0x28u) ||
+    cpu->sp!=(uint8_t)(entry_sp-3u) || !gr_nested_glyph_frame(b,jp,entry_sp) ||
+    !gr_code(b,pc,(const uint8_t[]){0xa0,0x07,0x84,0xa1,0xa0,0xfe,0x84,0xa2},8))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch((uint16_t)(c.pc-pc)) {
+ case 0: case 4: c.y=c.pc==pc?7u:0xfeu; gr_nz(&c,c.y); c.pc+=2; n=2; break;
+ case 2: case 6:
+  if(!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2000u|((c.pc==pc+2u)?0xa1u:0xa2u)),c.y))
+   return false;
+  c.pc+=2; n=4; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+#endif

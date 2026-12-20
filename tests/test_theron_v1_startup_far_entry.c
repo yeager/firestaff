@@ -783,6 +783,54 @@ static void check(const char *path,const char *md5,bool jp)
         } while(rr==THERON_START_FRET_STEP);
         assert(cpu.core.pc==caller+5u && cpu.core.sp==0xe6 && mpr[6]==0x6e);
     }
+    /* The nested glyph mapper calls the far gateway with a saved $6B
+     * bank, while the glyph's own JSR frame remains below it. */
+    {
+        memset(memory,0,sizeof memory); memory[0x2000]=0x68;
+        uint16_t caller=jp?0x5de9u:0x5debu, target=jp?0xda2cu:0xda67u;
+        uint16_t glyph=jp?0xa4a8u:0xa32fu;
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+((caller-3u)&8191u),memory+caller-3u,12));
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+9u*8192u+((jp?0xa12cu:0xa11bu)&8191u),
+            memory+(jp?0xa12cu:0xa11bu),3));
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+9u*8192u+(glyph&8191u),memory+glyph,3));
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+5u*8192u+(target&8191u),memory+target,8));
+        memcpy(memory+(jp?0x45dd:0x45e3),far.wrapper,sizeof far.wrapper);
+        uint16_t a=jp?0xa417:0xa293, g=jp?0xa12e:0xa11d;
+        memory[0x21d8]=(uint8_t)a; memory[0x21d9]=(uint8_t)(a>>8);
+        memory[0x21da]=(uint8_t)g; memory[0x21db]=(uint8_t)(g>>8);
+        memory[0x21dc]=0x54; memory[0x21dd]=(uint8_t)(glyph+2u);
+        memory[0x21de]=(uint8_t)((glyph+2u)>>8);
+        cpu=(TheronV1SystemIrq1Cpu){.core={.pc=caller,.sp=0xd7,.p=0}};
+        mpr[0]=0xff; mpr[1]=0xf8; mpr[2]=0x68; mpr[3]=0x74;
+        mpr[5]=0x71; mpr[6]=0x6b; mpr[7]=0;
+        write_count=0; entry=(TheronV1StartupFarEntry){0};
+        memory[0x21da]^=1;
+        assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+        memory[0x21da]^=1;
+        unsigned n=0;
+        do {
+            route=theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus);
+            assert(route!=THERON_START_FAR_INVALID && ++n<50);
+        } while(route==THERON_START_FAR_STEP);
+        assert(cpu.core.pc==target && cpu.core.sp==0xd2 && mpr[6]==0x6d);
+        ++cpu.core.sp; uint16_t lo=memory[0x2100u|cpu.core.sp];
+        ++cpu.core.sp; uint16_t hi=memory[0x2100u|cpu.core.sp];
+        cpu.core.pc=(uint16_t)((lo|(hi<<8u))+1u);
+        assert(cpu.core.pc==(jp?0x4622:0x4628) && cpu.core.sp==0xd4);
+        memory[0x21da]^=1;
+        assert(theron_v1_startup_far_return_step(&far,0x6b,&cpu,mpr,&bus)==THERON_START_FRET_INVALID);
+        memory[0x21da]^=1;
+        TheronV1StartupFarReturn rr;
+        do {
+            rr=theron_v1_startup_far_return_step(&far,0x6b,&cpu,mpr,&bus);
+            assert(rr!=THERON_START_FRET_INVALID);
+        } while(rr==THERON_START_FRET_STEP);
+        assert(cpu.core.pc==(jp?0x5dee:0x5df0) && cpu.core.sp==0xd7 && mpr[6]==0x6b);
+    }
     /* The selected drawing call retains its command-table frame. */
     {
         memset(memory,0,sizeof memory); memory[0x2000]=0x68;

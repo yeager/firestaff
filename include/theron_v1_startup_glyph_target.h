@@ -1,0 +1,15 @@
+#ifndef THERON_V1_STARTUP_GLYPH_TARGET_H
+#define THERON_V1_STARTUP_GLYPH_TARGET_H
+#include "theron_v1_scene_cold_mapped_bus.h"
+#include "theron_v1_native_loaded_entry.h"
+typedef struct { uint32_t tag; bool jp; uint8_t target[15], mapper[10]; } TheronV1GlyphTargetSource;
+typedef enum { THERON_GLYPH_TARGET_INVALID=-1, THERON_GLYPH_TARGET_STEP,
+               THERON_GLYPH_TARGET_HANDOFF } TheronV1GlyphTargetResult;
+bool theron_v1_startup_glyph_target_read(const uint8_t *,size_t,const char *,
+                                        TheronV1GlyphTargetSource *);
+/* Enter after the authenticated far gateway at $6D:DA2C/DA67. Each call
+ * executes one instruction. HANDOFF leaves the real JSR/BSR frame intact.
+ * The caller owns device clocks and IRQ sampling between instructions. */
+TheronV1GlyphTargetResult theron_v1_startup_glyph_target_step(
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+#endif

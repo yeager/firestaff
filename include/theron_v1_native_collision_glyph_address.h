@@ -1,0 +1,208 @@
+#ifndef THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
+#define THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
+#include "theron_v1_startup_ground_glyph_loop.h"
+
+/* The enclosing owner must validate the live glyph caller frame. glyph_sp
+ * is the SP on entry to $A110/$A120, before its PHA and nested JSR. */
+static inline bool collision_glyph_address_frame(TheronV1SceneColdMappedBus *b,
+ bool jp,uint8_t glyph_sp)
+{
+ if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+    b->mpr[2]!=0x68 || b->mpr[5]!=0x71 || b->mpr[6]!=0x6b ||
+    b->mpr[7]!=0 || (glyph_sp!=0xdcu && glyph_sp!=0xdfu && glyph_sp!=0xddu))
+  return false;
+ uint16_t at=(uint16_t)(0x2100u|(uint8_t)(glyph_sp-2u));
+ uint8_t lo,hi;
+ return gr_word(b,at,jp?0xa12eu:0xa11du) &&
+  gr_code(b,jp?0xa12cu:0xa11bu,(const uint8_t[]){0x20,jp?0x15:0x91,jp?0xa4:0xa2},3) &&
+  theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(glyph_sp+1u)),&lo) &&
+  theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(glyph_sp+2u)),&hi) &&
+  gr_code(b,(uint16_t)((lo|((unsigned)hi<<8))-2u),
+          (const uint8_t[]){0x20,jp?0x20:0x10,0xa1},3);
+}
+
+/* Execute the selected glyph address calculation. The JSR to $5DE6/$5DE8
+ * and the small arithmetic helper are real stack operations. The enclosing
+ * owner handles the mapper's far gateway and routes its return here. */
+static inline bool theron_v1_collision_glyph_address_step(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,
+ bool jp,uint8_t glyph_sp)
+{
+ if(!cpu || !cycles || (cpu->p&0x28u) || !collision_glyph_address_frame(b,jp,glyph_sp) ||
+    !gr_glyph_hash(b,jp?0xa415:0xa291,jp?104u:109u,
+                   jp?0xf9f8a5a9u:0xa3867e41u) ||
+    !gr_glyph_hash(b,jp?0xa407:0xa283,14,0x5adb6e1au)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
+ uint8_t sp=(uint8_t)(glyph_sp-3u);
+ uint16_t helper=jp?0xa407:0xa283;
+ if(c.pc>=helper && c.pc<helper+14u) {
+  unsigned d=c.pc-helper;
+  if(c.sp!=(uint8_t)(sp-2u) ||
+     !gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-1u)),jp?0xa464:0xa2e7)) return false;
+  switch(d) {
+  case 0: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 1: case 7:
+   if(!theron_v1_scene_cold_bus_read(b,d==1?0x2097:0x2098,&c.a)) return false;
+   gr_nz(&c,c.a); c.pc+=2; n=4; break;
+  case 3: case 9:
+   if(!theron_v1_scene_cold_bus_read(b,d==3?0x2093:0x2094,&v)) return false;
+   gr_adc(&c,v); c.pc+=2; n=4; break;
+  case 5: case 11:
+   if(!theron_v1_scene_cold_bus_write(b,d==5?0x2093:0x2094,c.a)) return false;
+   c.pc+=2; n=4; break;
+  case 13:
+   if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
+   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+  default: return false;
+  }
+ } else {
+  if(c.sp!=sp) return false;
+  if(c.pc==(jp?0xa415u:0xa291u)) {
+   if(!gr_jsr(b,&c,jp?0x5de6u:0x5de8u)) return false;
+   n=7;
+  } else if(!jp && c.pc==0xa294u) {
+   c.a=0x46; gr_nz(&c,c.a); c.pc+=2; n=2;
+  } else if(!jp && c.pc==0xa296u) {
+   if(!theron_v1_scene_cold_bus_write(b,0x2934,c.a)) return false;
+   c.pc+=3; n=5;
+  } else if(c.pc==(jp?0xa418u:0xa299u)) {
+   if(!theron_v1_scene_cold_bus_read(b,0x2873,&c.a)) return false;
+   gr_nz(&c,c.a); c.pc+=3; n=5;
+  } else if(c.pc==(jp?0xa41bu:0xa29cu)) {
+   if(!theron_v1_scene_cold_bus_write(b,0x209d,c.a)) return false;
+   c.pc+=2; n=4;
+  } else if(jp && c.pc==0xa41du) {
+   if(!theron_v1_scene_cold_bus_write(b,0x209e,0)) return false;
+   ++c.pc; ++c.pc; n=4;
+  } else if(!jp && c.pc==0xa29eu) {
+   c.a=0x12; gr_nz(&c,c.a); c.pc+=2; n=2;
+  } else if(!jp && c.pc==0xa2a0u) {
+   if(!theron_v1_scene_cold_bus_write(b,0x209e,c.a)) return false;
+   c.pc+=2; n=4;
+  } else {
+   uint16_t u=(uint16_t)(c.pc-(jp?0x17du:0u));
+   switch(u) {
+   case 0xa2a2:
+    if(!theron_v1_scene_cold_bus_read(b,0x2007,&c.a)) return false;
+    gr_nz(&c,c.a); c.pc+=2; n=4; break;
+   case 0xa2a4: case 0xa2a5: case 0xa2a6:
+   case 0xa2cf: case 0xa2d2: case 0xa2d5: case 0xa2d8:
+    gr_shift(&c,false); ++c.pc; n=2; break;
+   case 0xa2a7: c.x=c.a; gr_nz(&c,c.x); ++c.pc; n=2; break;
+   case 0xa2a8: case 0xa2ad: case 0xa2ca: {
+    uint16_t addr=(uint16_t)((jp?0x4842u:0x4848u)+c.x+
+       (u==0xa2a8?2u:u==0xa2ad?3u:0u));
+    if(!theron_v1_scene_cold_bus_read(b,addr,&c.a)) return false;
+    gr_nz(&c,c.a); c.pc+=3; n=5; break;
+   }
+   case 0xa2ab: case 0xa2b0: case 0xa2be: case 0xa2c4:
+   case 0xa2c8: case 0xa2db: case 0xa2ef: case 0xa2f5: case 0xa2f9: {
+    uint8_t z=u==0xa2ab?0x93:u==0xa2b0?0x94:u==0xa2be?0x93:
+      u==0xa2c4?0x94:u==0xa2c8?0x9f:u==0xa2db?0x97:
+      u==0xa2ef?0x9d:u==0xa2f5?0x9e:0xa0;
+    if(!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2000u|z),c.a)) return false;
+    c.pc+=2; n=4; break;
+   }
+   case 0xa2b2: case 0xa2c0: case 0xa2dd: case 0xa2eb: case 0xa2f1:
+    v=u==0xa2b2||u==0xa2eb?0x9d:u==0xa2c0?0x97:0x9e;
+    if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2000u|v),&c.a)) return false;
+    gr_nz(&c,c.a); c.pc+=2; n=4; break;
+   case 0xa2b4: case 0xa2ed: case 0xa2f3:
+    c.a&=u==0xa2b4?0xf8u:7u; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+   case 0xa2b6: case 0xa2cd:
+    if(!theron_v1_scene_cold_bus_write(b,u==0xa2b6?0x2097:0x2098,0)) return false;
+    c.pc+=2; n=4; break;
+   case 0xa2b8: gr_shift(&c,false); ++c.pc; n=2; break;
+   case 0xa2b9: case 0xa2d0: case 0xa2d3: case 0xa2d6: case 0xa2d9: {
+    uint16_t addr=u==0xa2b9?0x2097:0x2098;
+    if(!theron_v1_scene_cold_bus_read(b,addr,&v)) return false;
+    uint8_t r=(uint8_t)((v<<1)|(c.p&1u));
+    if(!theron_v1_scene_cold_bus_write(b,addr,r)) return false;
+    c.p=(uint8_t)((c.p&~1u)|(v>>7)); gr_nz(&c,r); c.pc+=2; n=6; break;
+   }
+   case 0xa2bb: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+   case 0xa2bc: case 0xa2c2:
+    if(!theron_v1_scene_cold_bus_read(b,u==0xa2bc?0x2093:0x2094,&v)) return false;
+    gr_adc(&c,v); c.pc+=2; n=4; break;
+   case 0xa2c6: c.a=0x35; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+   case 0xa2df: case 0xa2e0: case 0xa2e1:
+    gr_shift(&c,true); ++c.pc; n=2; break;
+   case 0xa2e2: c.pc+=(c.p&2u)?9u:2u; n=(c.p&2u)?4u:2u; break;
+   case 0xa2e4: c.x=c.a; gr_nz(&c,c.x); ++c.pc; n=2; break;
+   case 0xa2e5:
+    if(!gr_jsr(b,&c,helper)) return false;
+    n=7; break;
+   case 0xa2e8: --c.x; gr_nz(&c,c.x); ++c.pc; n=2; break;
+   case 0xa2e9: c.pc=(uint16_t)(c.pc+((c.p&2u)?2:-4)); n=(c.p&2u)?2u:4u; break;
+   case 0xa2f7: c.a=6; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+   case 0xa2fb:
+    if(!theron_v1_scene_cold_bus_write(b,0x20a3,0)) return false;
+    c.pc+=2; n=4; break;
+   case 0xa2fd:
+    if(jp) { c.y=3; gr_nz(&c,c.y); c.pc+=2; n=2; break; }
+    /* US RTS; the JP variant has LDY #3 before its RTS. */
+    /* fall through */
+   case 0xa2ff:
+    if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+       (uint16_t)(lo|((unsigned)hi<<8))!=(jp?0xa12eu:0xa11du)) return false;
+    c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+   default: return false;
+   }
+  }
+ }
+ *cpu=c; *cycles=n; return n!=0;
+}
+
+/* $5DE6/$5DE8 is called by the address calculation. Its far gateway
+ * remains a distinct owner. Resume at $5DEE/$5DF0 only after that gateway
+ * has restored the original bank and stack. */
+static inline bool collision_glyph_mapper_frame(
+ TheronV1SceneColdMappedBus *b,bool jp,uint8_t glyph_sp)
+{
+ return collision_glyph_address_frame(b,jp,glyph_sp) &&
+  gr_word(b,(uint16_t)(0x2100u|(uint8_t)(glyph_sp-4u)),jp?0xa417u:0xa293u) &&
+  gr_code(b,jp?0x5de6u:0x5de8u,
+    (const uint8_t[]){0x9c,0x73,0x28,0x20,jp?0xdd:0xe3,0x45,
+                      jp?0x2c:0x67,0xba},8) &&
+  (jp ? gr_code(b,0x5deeu,(const uint8_t[]){0x60},1) :
+   gr_code(b,0x5df0u,(const uint8_t[]){0x73,0x32,0x29,0x31,0x29,0x03,0x00,
+                                     0x9c,0x34,0x29,0x60},11));
+}
+static inline bool theron_v1_collision_glyph_mapper_step(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,
+ bool jp,uint8_t glyph_sp)
+{
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(glyph_sp-5u) ||
+    !collision_glyph_mapper_frame(b,jp,glyph_sp)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+ uint16_t base=jp?0x5de6u:0x5de8u;
+ if(c.pc==base) {
+  if(!theron_v1_scene_cold_bus_write(b,0x2873,0)) return false;
+  c.pc+=3; n=5;
+ } else if(c.pc==base+3u) {
+  if(!gr_jsr(b,&c,jp?0x45ddu:0x45e3u)) return false;
+  n=7;
+ } else if(!jp && c.pc==0x5df7u) {
+  if(!theron_v1_scene_cold_bus_write(b,0x2934,0)) return false;
+  c.pc+=3; n=5;
+ } else if(c.pc==(jp?0x5deeu:0x5dfau)) {
+  if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+     (uint16_t)(lo|((unsigned)hi<<8))!=(jp?0xa417u:0xa293u)) return false;
+  c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
+ } else return false;
+ *cpu=c; *cycles=n; return true;
+}
+static inline bool theron_v1_collision_glyph_mapper_transfer_begin(
+ TheronV1NativeLoadedTia *t,TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *cpu,uint8_t glyph_sp,unsigned ratio)
+{
+ if(!t || t->active || !cpu || cpu->pc!=0x5df0u ||
+    cpu->sp!=(uint8_t)(glyph_sp-5u) || (cpu->p&0x28u) ||
+    (ratio!=3 && ratio!=12) || !collision_glyph_mapper_frame(b,false,glyph_sp))
+  return false;
+ *t=(TheronV1NativeLoadedTia){.src=0x2932,.dst=0x2931,.mode=3,.len=3,
+                             .ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+#endif

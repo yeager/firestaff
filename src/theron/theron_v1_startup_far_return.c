@@ -46,6 +46,8 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         (pair(b,c->core.sp,off<=2?2u:1u,0xc45cu) ||
          pair(b,c->core.sp,off<=2?2u:1u,0xc46au) ||
          (!s->jp && pair(b,c->core.sp,off<=2?2u:1u,0xc478u)));
+    bool glyph_far=saved==0x6bu &&
+        pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x5dedu:0x5defu);
     bool command_draw=saved==0x6fu &&
         pair(b,c->core.sp,off<=2?2u:1u,0xd01cu);
     bool reference=pair(b,c->core.sp,off<=2?2u:1u,s->jp?0xd83du:0xd850u);
@@ -91,7 +93,32 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         c->core.sp==(off<=2u?0xe8u:0xe9u) &&
         b->peek(b->context,s->jp?0x4957u:0x495du)==0x60u &&
         theron_v1_startup_selected_c7_frame(b,c->core.sp,nested_depth+1u,s->jp);
-    if (command_draw) {
+    if (glyph_far) {
+        uint8_t lo,hi;
+        if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[5]!=0x71 || mpr[7]!=0 ||
+            mpr[6]!=(off<=3?0x6du:saved) ||
+            (c->core.sp!=0xd4u && c->core.sp!=0xd7u && c->core.sp!=0xd5u &&
+             c->core.sp!=0xd8u && c->core.sp!=0xd6u && c->core.sp!=0xd9u) ||
+            !pair(b,c->core.sp,nested_depth+2u,s->jp?0xa417u:0xa293u) ||
+            !pair(b,c->core.sp,nested_depth+4u,s->jp?0xa12eu:0xa11du))
+            return THERON_START_FRET_INVALID;
+        lo=b->peek(b->context,stack(c->core.sp,nested_depth+7u));
+        hi=b->peek(b->context,stack(c->core.sp,nested_depth+8u));
+        uint16_t call=(uint16_t)((lo|((unsigned)hi<<8u))-2u);
+        if (b->peek(b->context,call)!=0x20 ||
+            b->peek(b->context,(uint16_t)(call+1u))!=(s->jp?0x20:0x10) ||
+            b->peek(b->context,(uint16_t)(call+2u))!=0xa1)
+            return THERON_START_FRET_INVALID;
+        for(unsigned i=0;i<8;i++) {
+            const uint8_t expected[]={0x9c,0x73,0x28,0x20,s->jp?0xdd:0xe3,0x45,
+                                      s->jp?0x2c:0x67,0xba};
+            if(b->peek(b->context,(uint16_t)((s->jp?0x5de6u:0x5de8u)+i))!=expected[i])
+                return THERON_START_FRET_INVALID;
+        }
+    }
+    if (glyph_far) {
+        /* The glyph caller and its enclosing mapper frames were checked above. */
+    } else if (command_draw) {
         unsigned d=off<=2?2u:1u;
         if (mpr[0]!=0xffu || mpr[1]!=0xf8u || mpr[3]<0x68u || mpr[3]>0x87u ||
             mpr[7]!=0 || mpr[6]!=(off<=3?0x6eu:saved) ||
@@ -114,7 +141,9 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     unsigned depth=off<=2 ? 2u : 1u;
     if(off<=2 && b->peek(b->context,stack(sp,1))!=saved)
         return THERON_START_FRET_INVALID;
-    if (command_draw) {
+    if (glyph_far) {
+        /* Caller and mapper source were validated above. */
+    } else if (command_draw) {
         const uint8_t call[]={0x20,s->jp?0xdd:0xe3,0x45,0x24,0xce};
         for (unsigned i=0;off>=5u && i<sizeof call;i++)
             if (b->peek(b->context,(uint16_t)(0xd018u+i))!=call[i])

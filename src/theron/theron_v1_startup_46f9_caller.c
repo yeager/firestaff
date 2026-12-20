@@ -1,4 +1,5 @@
 #include "theron_v1_startup_46f9_caller.h"
+#include "theron_v1_startup_real_draw.h"
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
 static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
@@ -165,6 +166,23 @@ static bool sprite_row_setup(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* The real-slot draw calls the same bitmap initializer without the
+ * sprite-row saved X. Its caller may itself be inside a BSR. */
+static bool real_bitmap_frame(TheronV1SceneColdMappedBus *b,bool jp,
+    uint8_t *anchor,uint16_t *raw)
+{
+ uint16_t draw=jp?0x4958u:0x495eu;
+ const uint8_t call_code[]={0x20,jp?0xa8:0xae,0x48};
+ if(!gr_code(b,(uint16_t)(draw+61u),call_code,sizeof call_code)) return false;
+ const uint8_t candidates[]={0xe3,0xe1};
+ for(unsigned i=0;i<sizeof candidates;i++) {
+  uint8_t a=candidates[i];
+  if(gr_real_draw_frame(b,jp,(uint8_t)(a+2u))) {
+   *anchor=a; *raw=draw+63u; return true;
+  }
+ }
+ return false;
+}
 /* $48A8/$48AE maps the source bank through $44FB/$4501, then
  * jumps to the mapped bitmap helper. The mapper preserves A and P. */
 static bool sprite_row_map(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
@@ -174,17 +192,21 @@ static bool sprite_row_map(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
  uint16_t row=jp?0x4c3cu:0x4c42u, caller=jp?0xcd08u:0xcd16u;
  static const uint8_t mapper[]={0x08,0x48,0x18,0x65,0x00,0x53,0x20,0x68,0x28,0x60};
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
- if(!sw(b,0xea,1,(uint16_t)(row+20u)) || !eq(b,0x21ed,c.x) ||
-    !sw(b,0xed,1,(uint16_t)(caller+2u)) || !outer(b,0xef,jp) ||
-    !eq(b,(uint16_t)(row+18u),0x20) ||
-    !eq(b,(uint16_t)(row+19u),(uint8_t)setup) ||
-    !eq(b,(uint16_t)(row+20u),(uint8_t)(setup>>8)) ||
-    !eq(b,caller,0x20) || !eq(b,(uint16_t)(caller+1u),(uint8_t)row) ||
-    !eq(b,(uint16_t)(caller+2u),(uint8_t)(row>>8))) return false;
+ uint8_t anchor=0xea; uint16_t raw=0;
+ bool real=real_bitmap_frame(b,jp,&anchor,&raw);
+ if(real && !sw(b,anchor,1,raw)) return false;
+ if(!real &&
+    (!sw(b,0xea,1,(uint16_t)(row+20u)) || !eq(b,0x21ed,c.x) ||
+     !sw(b,0xed,1,(uint16_t)(caller+2u)) || !outer(b,0xef,jp) ||
+     !eq(b,(uint16_t)(row+18u),0x20) ||
+     !eq(b,(uint16_t)(row+19u),(uint8_t)setup) ||
+     !eq(b,(uint16_t)(row+20u),(uint8_t)(setup>>8)) ||
+     !eq(b,caller,0x20) || !eq(b,(uint16_t)(caller+1u),(uint8_t)row) ||
+     !eq(b,(uint16_t)(caller+2u),(uint8_t)(row>>8)))) return false;
  if(c.pc>=setup && c.pc<=setup+5u) {
   const uint8_t code[]={0xa9,0x08,0x20,(uint8_t)map,(uint8_t)(map>>8),
       0x4c,jp?0x20:0xa3,0xb9};
-  if(c.sp!=0xea) return false;
+  if(c.sp!=anchor) return false;
   unsigned off=(unsigned)(c.pc-setup);
   unsigned len=off==0?2u:off==2?3u:off==5?3u:0u;
   if(!len) return false;
@@ -199,9 +221,9 @@ static bool sprite_row_map(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
   }
  } else {
   unsigned off=(unsigned)(c.pc-map);
-  if(off>=sizeof mapper || !sw(b,0xe8,1,(uint16_t)(setup+4u))) return false;
+  if(off>=sizeof mapper || !sw(b,(uint8_t)(anchor-2u),1,(uint16_t)(setup+4u))) return false;
   unsigned extra=off==0?0u:off==1?1u:off==8?1u:off==9?0u:2u;
-  if(c.sp!=(uint8_t)(0xe8u-extra) || !eq(b,c.pc,mapper[off])) return false;
+  if(c.sp!=(uint8_t)(anchor-2u-extra) || !eq(b,c.pc,mapper[off])) return false;
   switch(off) {
   case 0: if(!push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
   case 1: if(!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
@@ -234,6 +256,7 @@ static bool sprite_row_map(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
 static bool bitmap_row_frame(TheronV1SceneColdMappedBus *b,bool jp,
     uint8_t *anchor,uint16_t *raw)
 {
+ if(real_bitmap_frame(b,jp,anchor,raw)) return true;
  if(sw(b,0xea,4,jp?0xcd0au:0xcd18u) && outer(b,0xef,jp)) {
   *anchor=0xea; *raw=jp?0x4c50u:0x4c56u; return true;
  }

@@ -1,4 +1,5 @@
 #include "theron_v1_native_game_command.h"
+#include "theron_v1_native_collision_glyph_address.h"
 #include "theron_v1_native_command_draw.h"
 #include "theron_v1_startup_far_return.h"
 #include "theron_v1_startup_cf91.h"
@@ -35,6 +36,54 @@ static bool run(const char *path,const char *md5,bool jp)
  TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
  TheronV1SceneColdMappedBus bus;
  CHECK(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+ /* Exercise the source-qualified nested glyph address and mapper return
+  * against the actual regional bank, independently of the outer caller. */
+ {
+  for(unsigned i=0;i<8192;i++) {
+   size_t u=base+9u*8192u+i, physical=(u/2048u)*2352u+16u+u%2048u;
+   CHECK(physical<(size_t)len); cd[9u*8192u+i]=raw[physical];
+  }
+  bus.mpr[5]=0x71; bus.mpr[6]=0x6b;
+  word(ram,0x1da,jp?0xa12e:0xa11d);
+  ram[0x1dc]=0x54; word(ram,0x1dd,jp?0xa4aa:0xa331);
+  TheronV1ColdCpu c={.pc=jp?0xa415:0xa291,.sp=0xd9,.a=0x54};
+  unsigned n=0;
+  cd[9u*8192u+((jp?0xa415u:0xa291u)&8191u)]^=1;
+  CHECK(!theron_v1_collision_glyph_address_step(&bus,&c,&n,jp,0xdc));
+  cd[9u*8192u+((jp?0xa415u:0xa291u)&8191u)]^=1;
+  CHECK(theron_v1_collision_glyph_address_step(&bus,&c,&n,jp,0xdc) &&
+        c.pc==(jp?0x5de6:0x5de8) && c.sp==0xd7 && n==7);
+  CHECK(theron_v1_collision_glyph_mapper_step(&bus,&c,&n,jp,0xdc) && n==5);
+  CHECK(theron_v1_collision_glyph_mapper_step(&bus,&c,&n,jp,0xdc) &&
+        c.pc==(jp?0x45dd:0x45e3) && c.sp==0xd5 && n==7);
+  /* The far owner has returned and restored its two-byte call frame. */
+  c.pc=jp?0x5dee:0x5df0; c.sp=0xd7;
+  if(!jp) {
+   Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
+   TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+   TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+   TheronV1NativeLoadedTia t={0}; uint8_t control=0;
+   CHECK(vdc); theron_v1_vdc_device_init(vdc);
+   CHECK(theron_v1_vdc_display_frame_begin(&display,vdc));
+   CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
+   CHECK(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+   CHECK(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+   CHECK(theron_v1_collision_glyph_mapper_transfer_begin(&t,&bus,&c,0xdc,3));
+   TheronV1NativeTiaResult r;
+   do { r=theron_v1_native_loaded_tia_step(&t,&bus,&c,&clock,20); }
+   while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+   CHECK(r==THERON_NATIVE_TIA_DONE && c.pc==0x5df7 && c.sp==0xd7);
+   free(vdc);
+   CHECK(theron_v1_collision_glyph_mapper_step(&bus,&c,&n,jp,0xdc) && n==5);
+  }
+  CHECK(theron_v1_collision_glyph_mapper_step(&bus,&c,&n,jp,0xdc));
+  CHECK(c.pc==(jp?0xa418:0xa294) && c.sp==0xd9 && n==7);
+  for(unsigned i=0;c.pc!=(jp?0xa12fu:0xa11eu) && i<300;i++)
+   CHECK(theron_v1_collision_glyph_address_step(&bus,&c,&n,jp,0xdc));
+  CHECK(c.pc==(jp?0xa12f:0xa11e) && c.sp==0xdb);
+  memset(ram,0,8192); bus.mpr[5]=mpr[5]; bus.mpr[6]=mpr[6];
+ }
+
  /* Explicit CPU/stack and RAM context for the source-bound gateway.
   * The saved bytes are test state, not a game asset. */
  word(ram,0x1f3,jp?0xd7d9:0xd7ec);
