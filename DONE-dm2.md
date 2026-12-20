@@ -1699,6 +1699,18 @@ pending-damage, HP and XP paths for the fixture. It does not verify natural
 CAII activation, unchanged retail RNG,
 level-up behavior, or the combat UI.
 
+## DM2 DOS WIELD retail-stat positive hit (2026-12-20)
+
+The SKSAVE1 WIELD fixture also runs with hero 3's saved abilities, skills,
+stamina and the saved RNG seed unchanged. The source moverec candidate owner
+still activates the authentic map-25 DB4, and the fixture selects hero 3,
+swaps its hand item and sets the adjacent party pose in memory. The WIELD
+calculation hits for two damage, which becomes DB4 HP 1000 to 998 on the
+scheduled think tick. Aggregate skill 0 and learned skill 5 each gain 18 XP.
+The baseline miss and strengthened hit tests also pass. This proves one
+retail-stat hit under the stated fixture conditions, not natural CAII
+activation, continuous campaign input or complete combat parity.
+
 ## DM2 DOS wall creature generator (2026-12-19)
 
 DOS `SKWINDOS/dm2bya.cpp:5925-5943` dispatches wall DB3 type `0x2e` to

@@ -74,8 +74,10 @@ a valid miss; that test added no successful-hit, creature-HP, or XP proof.
 Local verification used the
 original SKSAVE1 and DOS-English GRAPHICS.DAT without modifying either.
 The separate strengthened SKSAVE1 fixture in DONE-dm2.md now proves a
-positive hit with creature HP and hero XP postconditions. A positive hit with
-unmodified retail hero stats, CAII activation and RNG remains unverified.
+positive hit with creature HP and hero XP postconditions. A second fixture
+keeps the saved hero stats and RNG seed, and proves the same HP/XP outcome
+after in-memory CAII activation, hero selection, hand swap and party pose.
+Natural CAII activation and a continuous retail input/RNG trace remain open.
 
 2026-12-18 DM2 DOS inventory eye: mouse-down holds the source
 v1e0228-equivalent state until release, and the eye uses original CHARSHEET/0
