@@ -28,6 +28,179 @@ static unsigned be16(const unsigned char *p)
     return ((unsigned)p[0] << 8) | p[1];
 }
 
+static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *bytes,
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *receipt, const Nexus_V1_Level *level)
+{
+    Nexus_V1_ChampionPool pool = {0}, original, expected;
+    Nexus_V1_BkrContinuePose pose = {-1,-1,-1,-1}, sentinel = pose;
+    uint8_t damaged[20480];
+    pool.champion_count = pool.party_count = (int)receipt->champion_count;
+    for (unsigned i = 0; i < receipt->champion_count; ++i)
+        pool.party[i] = (int)(receipt->champion_count - 1U - i);
+    original = expected = pool;
+    if (nexus_v1_bkr_continue_apply_party_pose(entry, bytes, entry->payload_bytes,
+            level, 2, &pool, &pose) || memcmp(&pool, &original, sizeof(pool)) ||
+        memcmp(&pose, &sentinel, sizeof(pose))) return 0;
+    memcpy(damaged, bytes, sizeof(damaged));
+    damaged[2] ^= 1U;
+    if (nexus_v1_bkr_continue_apply_party_pose(entry, damaged, sizeof(damaged),
+            level, 1, &pool, &pose) || memcmp(&pool, &original, sizeof(pool)) ||
+        memcmp(&pose, &sentinel, sizeof(pose))) return 0;
+    pool.party[1] = pool.party[0];
+    original = pool;
+    if (nexus_v1_bkr_continue_apply_party_pose(entry, bytes, entry->payload_bytes,
+            level, 1, &pool, &pose) || memcmp(&pool, &original, sizeof(pool)) ||
+        memcmp(&pose, &sentinel, sizeof(pose))) return 0;
+    pool = expected;
+    expected.leader_index = (int)receipt->party_leader_index;
+    for (unsigned i = 0; i < receipt->champion_count; ++i) {
+        Nexus_V1_Champion *ch = &expected.champions[expected.party[i]];
+        const uint8_t *r = bytes + receipt->champion_records_offset + i * receipt->champion_record_stride;
+        ch->portrait_index = r[6];
+        ch->health = receipt->champion_health_current[i];
+        ch->max_health = receipt->champion_max_health[i];
+        ch->stamina = receipt->champion_stamina_current[i];
+        ch->max_stamina = receipt->champion_stamina_max[i];
+        ch->mana = receipt->champion_mana_current[i];
+        ch->max_mana = receipt->champion_max_mana[i];
+    }
+    return nexus_v1_bkr_continue_apply_party_pose(entry, bytes, entry->payload_bytes,
+            level, 1, &pool, &pose) && !memcmp(&pool, &expected, sizeof(pool)) &&
+        pose.level == 1 && pose.x == be16(bytes + 0x14) && pose.y == be16(bytes + 0x16) &&
+        pose.direction == (be16(bytes + 0x12) == 0x8000 ? NEXUS_DIR_NORTH : NEXUS_DIR_EAST);
+}
+
+static int check_moved_cards(const Nexus_V1_Level *level)
+{
+    static const struct {
+        const char *env, *image_sha, *payload_sha;
+        unsigned leader, x;
+    } cases[] = {
+        {"FIRESTAFF_NEXUS_EXTRA_BKR",
+         "fb86b8b24579d395685d90c0f936b66327e332a383a538f3ce0ebf194354eadd",
+         "251bab8f934b862f45b6c107d15dc2b5dcde18b99a0dcbe4a0198a18389036b7", 1, 20},
+        {"FIRESTAFF_NEXUS_MOVED_BKR",
+         "6ec96e4b6e7f3f8cca3bfb92be07d6c595f31076af908282f7aa13f0841fde3a",
+         "362573934cb7468811323a4311fdf649184b71c7c5d0a49963f6a878c1df6ca4", 0, 21},
+        {"FIRESTAFF_NEXUS_RELOADED_BKR",
+         "72c56e0f6ceb9de714c62f5e74a2b0a9dfcdd0062dd6fa6d426fce136c8eceaf",
+         "2547ab822f37308381024fad425fa8e447825cd19fa5e3a3409c597de7d65dd7", 0, 21}
+    };
+    static uint8_t image[32768], storage[32768];
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const char *path = getenv(cases[i].env);
+        Nexus_V1_SaturnBkrEntry entries[NEXUS_V1_SATURN_BKR_MAX_ENTRIES];
+        Nexus_V1_SaturnBkrReceipt card;
+        Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+        const uint8_t *bytes;
+        char digest[65];
+        FILE *f;
+        size_t n;
+        int extra;
+        if (!path || !*path) continue;
+        if (!(f = fopen(path, "rb"))) return 0;
+        n = fread(image, 1, sizeof(image), f);
+        extra = fgetc(f);
+        fclose(f);
+        if (n != sizeof(image) || extra != EOF ||
+            firestaff_x68k_media_receipt_sha256_hex(image, sizeof(image), digest, sizeof(digest)) ||
+            strcmp(digest, cases[i].image_sha) ||
+            !nexus_v1_saturn_bkr_parse(image, sizeof(image), entries,
+                NEXUS_V1_SATURN_BKR_MAX_ENTRIES, storage, sizeof(storage), &card) ||
+            card.entry_count != 1 || entries[0].payload_offset > sizeof(storage) ||
+            entries[0].payload_bytes > sizeof(storage) - entries[0].payload_offset) return 0;
+        bytes = storage + entries[0].payload_offset;
+        if (firestaff_x68k_media_receipt_sha256_hex(bytes, entries[0].payload_bytes,
+                digest, sizeof(digest)) || strcmp(digest, cases[i].payload_sha) ||
+            !nexus_v1_saturn_bkr_nexus_payload_probe(&entries[0], bytes,
+                entries[0].payload_bytes, &receipt) ||
+            receipt.champion_count != 2 || receipt.party_leader_index != cases[i].leader ||
+            receipt.loader_tuple.x != cases[i].x || receipt.level_sections[0].bytes != 0x148 ||
+            firestaff_x68k_media_receipt_sha256_hex(bytes + receipt.level_sections[0].offset,
+                0x148, digest, sizeof(digest)) ||
+            strcmp(digest, "026a8b626edd7004cd4f83462a912e3ae587406eac9aea30aca3e11cdddf620d") ||
+            !check_party_pose(&entries[0], bytes, &receipt, level)) return 0;
+    }
+    return 1;
+}
+
+static int check_level_tables(const uint8_t *initial, size_t initial_size, size_t initial_count,
+    const uint8_t *section, size_t size, size_t count,
+    const uint8_t *states, size_t state_size, size_t state_count,
+    const uint8_t *level_states, size_t level_size, size_t level_count)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_WRAM");
+    static uint8_t wram[0x100000], table[512U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES];
+    static uint8_t expected[sizeof(table)];
+    char digest[65];
+    FILE *f;
+    if (!path || !*path) return 1;
+    if (!(f = fopen(path, "rb"))) return 0;
+    size_t n = fread(wram, 1, sizeof(wram), f);
+    int extra = fgetc(f);
+    fclose(f);
+    if (n != sizeof(wram) || extra != EOF ||
+        firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram), digest, sizeof(digest)) ||
+        strcmp(digest, "89ce9442beda56324e70c380902c737f0b7f9447ec4ab03dda6663cfb19ab25a") ||
+        count != 1 || size < 2) return 0;
+    if (initial_count != 8 || initial_size < initial_count * 4U) return 0;
+    for (size_t i = 0; i < initial_count; ++i) {
+        uint8_t scratch[16], before[16];
+        const uint8_t *r = initial + i * 4U;
+        memcpy(scratch, wram + 0x675d4U, sizeof(scratch));
+        memcpy(before, scratch, sizeof(before));
+        if (nexus_v1_bkr_continue_project_level_scratch(r, 3, i, scratch, sizeof(scratch)) ||
+            memcmp(scratch, before, sizeof(scratch)) ||
+            !nexus_v1_bkr_continue_project_level_scratch(r, 4, i, scratch, sizeof(scratch)) ||
+            scratch[0] != 0x10 || scratch[1] != (r[1] & 7U) ||
+            memcmp(scratch + 2, before + 2, 4) || scratch[6] != r[2] ||
+            scratch[7] != (uint8_t)(i << 4) || scratch[8] != ((r[1] & 8U) != 0) ||
+            scratch[14] != 0 || scratch[15] != r[3]) return 0;
+        for (unsigned j = 9; j < 14; ++j) if (scratch[j]) return 0;
+    }
+    /* The captured context points to the 512-entry table at 0x06064dd4.
+     * The first blank after this gameplay capture is slot 32. */
+    memcpy(table, wram + 0x64dd4U, sizeof(table));
+    memcpy(expected, table, sizeof(table));
+    for (unsigned i = 0; i < 32; ++i)
+        if (table[i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES] == 0x20U) return 0;
+    if (table[32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES] != 0x20U) return 0;
+    if (nexus_v1_bkr_continue_project_entity_pairs(section, 1, count, table, sizeof(table)) ||
+        nexus_v1_bkr_continue_project_entity_pairs(section, size, count, table,
+            32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES) ||
+        memcmp(table, expected, sizeof(table))) return 0;
+    expected[32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES + 4U] = section[0];
+    expected[32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES + 6U] = 0;
+    expected[32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES + 7U] = section[1];
+    if (!nexus_v1_bkr_continue_project_entity_pairs(section, size, count, table, sizeof(table)) ||
+        memcmp(table, expected, sizeof(table))) return 0;
+    memcpy(table, wram + 0x64dd4U, sizeof(table));
+    memcpy(expected, table, sizeof(table));
+    if (state_count != 46 ||
+        nexus_v1_bkr_continue_project_entity_states(states, state_count - 1U,
+            state_count, table, sizeof(table)) ||
+        nexus_v1_bkr_continue_project_entity_states(states, state_size,
+            state_count, table, 20U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES) ||
+        memcmp(table, expected, sizeof(table))) return 0;
+    /* All 46 saved states already agree with the captured live slots. */
+    if (!nexus_v1_bkr_continue_project_entity_states(states, state_size,
+            state_count, table, sizeof(table)) || memcmp(table, expected, sizeof(table))) return 0;
+    {
+        uint8_t entries[9U * NEXUS_V1_BKR_LEVEL_ENTRY_BYTES], before[sizeof(entries)];
+        if (level_count != 8) return 0;
+        /* Context +0x30 points to 0x060d1b44 in the captured WorkRAM. */
+        memcpy(entries, wram + 0xd1b44U, sizeof(entries));
+        memcpy(before, entries, sizeof(entries));
+        if (nexus_v1_bkr_continue_project_level_states(level_states, level_count - 1U,
+                level_count, entries, sizeof(entries)) ||
+            nexus_v1_bkr_continue_project_level_states(level_states, level_size,
+                level_count, entries, sizeof(entries) - NEXUS_V1_BKR_LEVEL_ENTRY_BYTES) ||
+            memcmp(entries, before, sizeof(entries))) return 0;
+        return nexus_v1_bkr_continue_project_level_states(level_states, level_size,
+            level_count, entries, sizeof(entries)) && !memcmp(entries, before, sizeof(entries));
+    }
+}
+
 static int check_object_headers(const uint8_t *part, size_t span,
     const Nexus_V1_BkrLevelObjects *objects, int compare_capture)
 {
@@ -55,6 +228,25 @@ static int check_object_headers(const uint8_t *part, size_t span,
         if (nexus_v1_bkr_continue_project_object_header(record, 0x27, row, sizeof(row)) ||
             memcmp(row, before, sizeof(row)) ||
             !nexus_v1_bkr_continue_project_object_header(record, 0x28, row, sizeof(row))) return 0;
+        memcpy(before, row, sizeof(before));
+        if (nexus_v1_bkr_continue_project_object_pairs(record, 0x27, row, sizeof(row)) ||
+            nexus_v1_bkr_continue_project_object_pairs(record, 0x28, row, 0x6b) ||
+            memcmp(row, before, sizeof(row))) return 0;
+        for (unsigned j = 0; j < 4; ++j) {
+            if (record[8 + 2 * j] != 0xffU) {
+                before[0x5c + 4 * j] = 0;
+                before[0x5d + 4 * j] = record[8 + 2 * j];
+                before[0x5e + 4 * j] = 0;
+                before[0x5f + 4 * j] = record[9 + 2 * j];
+            }
+        }
+        if (!nexus_v1_bkr_continue_project_object_pairs(record, 0x28, row, sizeof(row)) ||
+            memcmp(row, before, sizeof(row))) return 0;
+        memcpy(before, row, sizeof(row));
+        if (nexus_v1_bkr_continue_project_object_flag(record, 0x27, row, sizeof(row)) != -1 ||
+            nexus_v1_bkr_continue_project_object_flag(record, 0x28, row, 0x0d) != -1 ||
+            nexus_v1_bkr_continue_project_object_flag(record, 0x28, row, sizeof(row)) != 0 ||
+            memcmp(row, before, sizeof(row))) return 0;
         if (captured && memcmp(row, before, sizeof(row))) return 0;
         if (row[6] != record[2] || row[8] != record[5] || memcmp(row + 0xe, record + 6, 2)) return 0;
     }
@@ -212,6 +404,15 @@ static int check_card(const char *root, const Corpus *c)
         for (unsigned j = 0; j < 9U; ++j)
             if (layout.parts[j].offset != offsets[j] || layout.parts[j].count != counts[j])
                 return 0;
+        if (c == &corpus[0] && !check_level_tables(
+                bytes + level->offset + layout.parts[0].offset,
+                layout.parts[0].span, layout.parts[0].count,
+                bytes + level->offset + layout.parts[1].offset,
+                layout.parts[1].span, layout.parts[1].count,
+                bytes + level->offset + layout.parts[2].offset,
+                layout.parts[2].span, layout.parts[2].count,
+                bytes + level->offset + layout.parts[3].offset,
+                layout.parts[3].span, layout.parts[3].count)) return 0;
         if (!check_slot_bytes(bytes + level->offset + layout.parts[7].offset,
                 layout.parts[7].span, layout.parts[7].count, c == &corpus[0])) return 0;
         {
@@ -367,6 +568,8 @@ static int check_card(const char *root, const Corpus *c)
                 free(dgn); return 0;
             }
             free(dgn);
+            if (!check_party_pose(&entries[0], bytes, &payload, &level) ||
+                (c == &corpus[0] && !check_moved_cards(&level))) return 0;
             resolved = sentinel;
             if (nexus_v1_bkr_continue_resolve_pose(&payload, &level, 2, &resolved) ||
                 memcmp(&resolved, &sentinel, sizeof(resolved)) ||
@@ -483,6 +686,56 @@ static int check_card(const char *root, const Corpus *c)
     return 1;
 }
 
+static int check_object_probe(const char *variable, int flag)
+{
+    const char *path = getenv(variable);
+    Nexus_V1_SaturnBkrNexusFileReceipt receipt;
+    Nexus_V1_BkrLevelObjects objects;
+    uint8_t payload[20480], row[0x74], expected[sizeof(row)];
+    const uint8_t *section, *record;
+    unsigned offset, size, part;
+    if (!path || !*path) return 1;
+    if (!nexus_v1_saturn_bkr_read_nexus_file(path, payload, sizeof(payload), &receipt)) return 0;
+    offset = receipt.nexus_payload.level_sections[0].offset;
+    size = receipt.nexus_payload.level_sections[0].bytes;
+    if (offset > sizeof(payload) || size > sizeof(payload) - offset) return 0;
+    section = payload + offset;
+    if (size < 0x28U) return 0;
+    part = be16(section + 0x24);
+    if (part > size || !nexus_v1_bkr_continue_level_objects(section + part,
+            size - part, &objects) || objects.object_count != 4U) return 0;
+    record = section + part + objects.objects_offset;
+    if (flag) {
+        uint8_t timeline[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES], saved[sizeof(timeline)];
+        unsigned count;
+        if (!(record[0] & 0x80U)) return 0;
+        memset(row, 0x5a, sizeof(row));
+        row[0x0c] = 0;
+        row[0x0d] = 3;
+        memcpy(expected, row, sizeof(row));
+        expected[0x0c] = 2;
+        if (nexus_v1_bkr_continue_project_object_flag(record, 0x28, row, sizeof(row)) != 1 ||
+            memcmp(row, expected, sizeof(row)) ||
+            !nexus_v1_bkr_continue_project_timeline(&receipt.entry, payload, sizeof(payload),
+                timeline, sizeof(timeline), &count) || count != 0) return 0;
+        memcpy(saved, timeline, sizeof(saved));
+        if (nexus_v1_bkr_continue_append_object_event(timeline, sizeof(timeline) - 1U,
+                0x0607a584U) != -1 || memcmp(timeline, saved, sizeof(saved))) return 0;
+        /* Pointer and eight bytes are observed in the diagnostic Ymir trace. */
+        memcpy(saved, "\x80\x00\x00\x01\x06\x07\xa5\x84", 8);
+        return nexus_v1_bkr_continue_append_object_event(timeline, sizeof(timeline),
+            0x0607a584U) == 1 && !memcmp(timeline, saved, sizeof(saved));
+    }
+    /* The diagnostic card was made solely to capture the non-skipped
+     * retail branch. Ymir wrote its first pair to object +0x5c/+0x5e. */
+    if (record[8] != 0 || record[9] != 0 || record[10] != 0xffU) return 0;
+    memset(row, 0x5a, sizeof(row));
+    memcpy(expected, row, sizeof(row));
+    expected[0x5c] = expected[0x5d] = expected[0x5e] = expected[0x5f] = 0;
+    return nexus_v1_bkr_continue_project_object_pairs(record, 0x28, row, sizeof(row)) &&
+        !memcmp(row, expected, sizeof(row));
+}
+
 int main(void)
 {
     const char *root = getenv("FIRESTAFF_NEXUS_DATA_DIR");
@@ -493,6 +746,11 @@ int main(void)
             fprintf(stderr, "FAIL: BKR Continue projection %s\n", corpus[i].name);
             return 1;
         }
+    }
+    if (!check_object_probe("FIRESTAFF_NEXUS_BKR_OBJECT_PAIR_PROBE", 0) ||
+        !check_object_probe("FIRESTAFF_NEXUS_BKR_OBJECT_FLAG_PROBE", 1)) {
+        fputs("FAIL: diagnostic object projection\n", stderr);
+        return 1;
     }
     puts("PASS: four authentic BKR Continue projections");
     return 0;

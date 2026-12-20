@@ -30,6 +30,61 @@ static uint32_t expected_sprite_over_bitmap(uint16_t sprite, uint16_t bitmap,
     return result;
 }
 
+/* Compare the title compositor's zoom sampling with the independent bitmap
+ * decoder using the authenticated frame's VRAM and sprite surface. */
+static int verify_title_zoom(const Nexus_V1_Vdp2SceneInput *input)
+{
+    Nexus_V1_Vdp2SceneInput zoom = *input, unity = *input;
+    Nexus_V1_Vdp2SceneFrame *a = malloc(sizeof(*a)), *b = malloc(sizeof(*b));
+    Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
+    uint8_t *warped = malloc(VRAM_BYTES);
+    uint8_t regs[REGISTER_BYTES], decode_regs[REGISTER_BYTES], unity_regs[REGISTER_BYTES];
+    Nexus_V1_Vdp2SceneReceipt scene_receipt;
+    Nexus_V1_Vdp2Nbg0CapturePlaneReceipt plane_receipt;
+    int ok = 0;
+    if (!a || !b || !plane || !warped || input->registers_size < sizeof(regs))
+        goto done;
+    zoom.registers = regs;
+    memcpy(unity_regs, input->registers, sizeof(unity_regs));
+    unity_regs[0x70] = unity_regs[0x71] = unity_regs[0x72] = unity_regs[0x73] = 0;
+    unity_regs[0x74] = unity_regs[0x75] = unity_regs[0x76] = unity_regs[0x77] = 0;
+    unity_regs[0x78] = unity_regs[0x7a] = unity_regs[0x7c] = unity_regs[0x7e] = 0;
+    unity_regs[0x79] = unity_regs[0x7d] = 1;
+    unity_regs[0x7b] = unity_regs[0x7f] = 0;
+    unity.registers = unity_regs;
+    unity.vram = warped;
+    for (unsigned variant = 0; variant < 2; ++variant) {
+        memcpy(regs, input->registers, sizeof(regs));
+        /* Initial retail title zoom, followed by an asymmetric diagnostic. */
+        regs[0x78] = regs[0x79] = regs[0x7c] = regs[0x7d] = 0;
+        regs[0x7a] = 0xa9; regs[0x7b] = 0xc8;
+        regs[0x7e] = variant ? 0xcd : 0xa9; regs[0x7f] = variant ? 0 : 0xc8;
+        if (variant) {
+            /* Exercise fractional scroll across the bitmap wrap boundary. */
+            regs[0x70] = 0x01; regs[0x71] = 0xf0;
+            regs[0x72] = 0xa5; regs[0x73] = 0x37;
+            regs[0x74] = 0x00; regs[0x75] = 0xf8;
+            regs[0x76] = 0x4d; regs[0x77] = 0x21;
+        }
+        memcpy(decode_regs, regs, sizeof(regs));
+        decode_regs[0x73] = decode_regs[0x77] = decode_regs[0x7b] = decode_regs[0x7f] = 0;
+        Nexus_V1_Vdp2SceneInput decode = zoom;
+        decode.registers = decode_regs;
+        if (!nexus_v1_vdp2_scene_decode_nbg0(plane, &decode, &plane_receipt))
+            goto done;
+        memcpy(warped, input->vram, VRAM_BYTES);
+        for (size_t y = 0; y < FRAME_HEIGHT; ++y)
+            memcpy(warped + y * 512U, plane->index_buffer + y * FRAME_WIDTH, FRAME_WIDTH);
+        if (!nexus_v1_vdp2_scene_compose_title(a, &zoom, &scene_receipt) ||
+            !nexus_v1_vdp2_scene_compose_title(b, &unity, &scene_receipt) ||
+            memcmp(a, b, sizeof(*a))) goto done;
+    }
+    ok = 1;
+done:
+    free(a); free(b); free(plane); free(warped);
+    return ok;
+}
+
 typedef struct { uint8_t *data; size_t size; } Blob;
 
 static Blob read_file(const char *path)
@@ -228,6 +283,10 @@ int main(int argc, char **argv)
             free(words); free(scene); goto done;
         }
         scene_input.display_state_verified = 1;
+        if (!verify_title_zoom(&scene_input)) {
+            fprintf(stderr, "title zoom differs from independent NBG0 decoder\n");
+            free(words); free(scene); goto done;
+        }
         if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
             !scene_receipt.valid || scene_receipt.direct_pixels != 70185U ||
             scene_receipt.palette_pixels != 1495U ||
