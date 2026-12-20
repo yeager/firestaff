@@ -237,3 +237,14 @@ fixtures. The CLI probe exercises the mouse movement pad, keyboard turn
 and forward movement at a 320 by 224 window size. It checks the native
 heading and subcell movement. The check uses the debug scene provider and
 does not establish automatic scene binding for ordinary launches.
+
+## Retail texture upload corpus
+
+`nexus_scene_texture_corpus_real` checks the native upload path against the
+Structure2 decoder for every descriptor in the 16 hash-verified Japanese
+retail levels. The corpus contains 1,678 textures, including 1,553 indexed
+textures and 287 palette references without a new palette offset. The test
+checks uploaded image bytes, palette words, descriptor dimensions and allocation
+sizes. It includes the six-pixel-wide LEV05 descriptor 92. The upload addresses
+are test placements, so this check does not establish level allocator history
+or scene rendering parity.
