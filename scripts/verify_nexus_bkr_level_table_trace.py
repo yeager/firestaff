@@ -94,6 +94,32 @@ def verify_returned_span(section, part, directory):
             "returned-span bytes differ")
 
 
+def verify_objects(section, part, directory):
+    offset, count = part
+    stream = section[offset:offset + count]
+    require(len(stream) == count == 0xa4 and stream[0] == 4 and stream[3] == 4 and
+            stream[1] == stream[2] == 0, "unexpected object header")
+    count = stream[3]
+    records = stream[4:4 + count * 0x28]
+    require(len(records) == count * 0x28, "truncated objects")
+    rows = trace(directory)
+    expected = {pc: [] for pc in (0x060313a0, 0x060313b4, 0x060313b8,
+                                  0x060313c0, 0x060313c4)}
+    for i in range(count):
+        source = records[i * 0x28:(i + 1) * 0x28]
+        base = 0x06080ce0 + i * 0x74
+        for pc, field, width, value in (
+                (0x060313a0, 0x0e, 2, word(source, 6)),
+                (0x060313b4, 6, 1, source[2]),
+                (0x060313b8, 0x6c, 2, source[3] | (0xff00 if source[3] & 0x80 else 0)),
+                (0x060313c0, 0x6e, 2, source[4] | (0xff00 if source[4] & 0x80 else 0)),
+                (0x060313c4, 8, 1, source[5])):
+            expected[pc].append((base + field, width, value))
+    for pc, values in expected.items():
+        require([store_tuple(r) for r in stores(rows, 0x060312cc, pc)] == values,
+                "object header stores differ")
+
+
 def verify(card, root):
     level = word(card, 0x30)
     section = card[level:level + word(card, 0x32)]
@@ -155,7 +181,8 @@ def verify(card, root):
         require(store_tuple(words[i]) == (start + 8, 4, 0x01000000 if state == 0x10 else 0) and
                 store_tuple(flags[i]) == (start + 2, 1, state | low), "level entry store differs")
     verify_returned_span(section, parts[4], root / "return")
-    print("PASS: level scratch, entity and entry stores and returned span match Ymir")
+    verify_objects(section, parts[8], root / "objects")
+    print("PASS: level scratch, entity, entry and object stores and returned span match Ymir")
 
 
 def main():

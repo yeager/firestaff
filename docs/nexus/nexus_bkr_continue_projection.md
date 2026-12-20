@@ -555,6 +555,14 @@ The low WorkRAM snapshot matches the saved span byte for byte. The trace
 does not identify a gameplay consumer for those words. `FUN_06021844`
 returns the span to `FUN_06020fee`, which retains its pointer.
 
+A fifth replay watched the object pool at `0x06080c00..0x06081000`.
+It recorded five direct stores for each of the four saved objects in
+`FUN_060312cc`. The verifier compares their addresses, widths and values
+against the part-8 records, including signed coordinate extension. The
+trace establishes these direct stores in the watched range. Allocation,
+pointer-mediated writes and matrix initialization still require live runtime
+state and are outside the header projection.
+
 The private evidence is retained on the external evidence disk in
 `nexus_bkr_level_tables_trace_20261220`. Its `SHA256SUMS.txt` covers
 the trace bundles, CSV files and low WorkRAM snapshot. Verify it with the original two-champion
@@ -571,8 +579,8 @@ with the prepared title state in slot 3. The state file SHA-256 was
 `5305322a5a329926ad310627c5e98caef77dd177569478486575c1b2dbbdf1cf`.
 The pad schedule was `0:down:5 30:a:5 250:left:5 300:a:5 400:a:5`,
 passed as separate `--capture-pad-input` arguments. The trace ranges
-were `0x06064dd4..0x060675d4`, `0x060d1b44..0x060d1bd4` and
-`0x060675d4..0x06067654`.
+were `0x06064dd4..0x060675d4`, `0x060d1b44..0x060d1bd4`,
+`0x060675d4..0x06067654` and `0x06080c00..0x06081000`.
 Use the paired profile and state to reproduce the addresses.
 
 Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
