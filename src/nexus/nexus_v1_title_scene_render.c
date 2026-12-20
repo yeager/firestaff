@@ -374,6 +374,15 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
             display.registers_size = sizeof(registers);
             display.vram_size = 0x80000U;
             display.cram_size = 0x1000U;
+            /* Establish the retail initial VRAM state before applying the
+             * session's retained bitmap, maps and sprite palettes. */
+            if (!nexus_v1_title_maps_initialize(menu->back_table_dm,
+                    menu->back_table_dm_size, input->work_ram_high,
+                    input->work_ram_size, input->work_ram_scene_verified,
+                    memory, 0x80000U)) {
+                free(memory);
+                return 0;
+            }
         } else {
             memcpy(memory, display.vram, 0x80000U);
             memcpy(memory + 0x80000U, display.cram, 0x1000U);

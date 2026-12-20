@@ -147,6 +147,9 @@ static int title_session_render_scene(const Nexus_TitleScreen *title,
     if (!binding || !blank || !memory) goto done;
     if (!session->menu.source_nbg0_bitmap ||
         session->menu.source_nbg0_bitmap_size != sizeof(session->title_bitmap)) goto done;
+    if (!nexus_v1_title_maps_initialize(host->dm, host->dm_size,
+            host->scene->work_ram_high, host->scene->work_ram_size,
+            host->scene->work_ram_scene_verified, memory, 0x80000U)) goto done;
     memcpy(memory, session->menu.source_nbg0_bitmap, sizeof(session->title_bitmap));
     if (!nexus_v1_title_cg_upload(session->menu.title_cg, session->menu.title_cg_size,
             memory, 0x80000U) ||

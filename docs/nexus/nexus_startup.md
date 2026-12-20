@@ -4692,3 +4692,6 @@ normal-layer configurations before writing VRAM. It performs the same ordered
 writes without allocating a second VRAM image. The real-data regression checks
 that corruption of any layer configuration leaves VRAM unchanged. The SH-2
 comparison checks the complete VRAM result with three initial byte patterns.
+Source-only scene, menu and configuration rendering now start from that
+complete initialized VRAM state before applying the retained title data.
+The retail M11 startup and menu regression passes with this reconstruction.
