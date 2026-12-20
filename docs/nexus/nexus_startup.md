@@ -3800,6 +3800,11 @@ the pose-copy stores against the native implementation.
 setter, retaining the first translation and updating the origin, angles and
 order. The same verifier checks the complete RAM result after poisoning the
 replaced fields. Other setter paths remain outside this operation.
+`nexus_v1_title_scene_initialize` combines projection initialization, pose
+copy and camera replacement at the admitted zero-mode boundary. It stages
+the changes and checks the resulting camera before publishing RAM. The caller
+still supplies the established allocator and loader state. The real-data test
+restores the captured image and checks that rejected calls preserve it.
 `nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
 binding. It rejects the path when the later camera replacement is pending.
 The caller also establishes that the earlier pose path executed. The real-data

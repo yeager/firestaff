@@ -2,6 +2,8 @@
 #include "nexus_v1_title_initial_angle.h"
 #include "nexus_v1_title_scene_initial.h"
 #include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 
 static uint16_t camera_word(const uint8_t *p)
 {
@@ -142,4 +144,34 @@ int nexus_v1_title_camera_initial_pose(const uint8_t *dm, size_t dm_size,
     source = camera_pointer(ram, pointers.source, 18);
     if (!source || camera_word(source + 16) != angle) return 0;
     return nexus_v1_title_camera_seed(ram, size, verified, previous, output);
+}
+
+int nexus_v1_title_scene_initialize(const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, uint8_t *ram, size_t size, int verified)
+{
+    Nexus_V1_SceneCamera previous, expected, actual;
+    uintptr_t source = (uintptr_t)dm, destination = (uintptr_t)ram;
+    uint8_t *staged;
+    int ok = 0;
+    if (!verified || !dm || !ram || size != 0x100000u ||
+        (source <= destination && destination - source < dm_size) ||
+        (destination < source && source - destination < size) ||
+        !nexus_v1_scene_camera_decode(ram + 0x9707c, size - 0x9707c, &previous) ||
+        !nexus_v1_title_camera_initial_pose(dm, dm_size, entry_state, ram, size, verified,
+            &previous, &expected)) return 0;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    if (nexus_v1_title_initial_projection_apply(dm, dm_size, staged, size, verified) &&
+        nexus_v1_title_pose_apply(staged, size, verified) &&
+        nexus_v1_title_camera_apply(staged, size, verified) &&
+        nexus_v1_scene_camera_decode(staged + 0x9707c, size - 0x9707c, &actual) &&
+        !memcmp(actual.first_translation, expected.first_translation, sizeof(actual.first_translation)) &&
+        !memcmp(actual.origin_translation, expected.origin_translation, sizeof(actual.origin_translation)) &&
+        !memcmp(actual.angles, expected.angles, sizeof(actual.angles)) && actual.order == expected.order) {
+        memcpy(ram, staged, size);
+        ok = 1;
+    }
+    free(staged);
+    return ok;
 }

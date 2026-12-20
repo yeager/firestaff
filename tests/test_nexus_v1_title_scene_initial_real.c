@@ -59,6 +59,32 @@ int main(int argc, char **argv)
     saved_pointers = pointers;
     {
         uint8_t *staged = malloc(0x100000), *before = malloc(0x100000);
+        size_t pose_offset = pointers.pose - 0x06000000u;
+        if (!staged || !before) return 36;
+        memcpy(staged, ram, 0x100000);
+        memset(staged + 0x970e0, 0x5a, 4);
+        memset(staged + 0x970ec, 0x5a, 24);
+        memset(staged + pose_offset + 12, 0x5a, 4);
+        memset(staged + 0x4be38, 0x5a, 12);
+        memset(staged + 0x97088, 0x5a, 18);
+        memset(staged + 0x9709c, 0x5a, 4);
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_scene_initialize(dm,555144,1,staged,0x100000,0) ||
+            nexus_v1_title_scene_initialize(dm,555143,1,staged,0x100000,1) ||
+            nexus_v1_title_scene_initialize(dm,555144,2,staged,0x100000,1) ||
+            memcmp(staged,before,0x100000)) return 37;
+        if (!nexus_v1_title_scene_initialize(dm,555144,1,staged,0x100000,1)) return 38;
+        if (memcmp(staged,ram,0x100000)) {
+            for (size_t i = 0; i < 0x100000; ++i) if (staged[i] != ram[i]) {
+                fprintf(stderr,"Title initialization mismatch at %zx: %02x vs %02x\n", i, staged[i], ram[i]);
+                break;
+            }
+            return 39;
+        }
+        free(before); free(staged);
+    }
+    {
+        uint8_t *staged = malloc(0x100000), *before = malloc(0x100000);
         if (!staged || !before) return 32;
         memcpy(staged, ram, 0x100000);
         memcpy(before, staged, 0x100000);
