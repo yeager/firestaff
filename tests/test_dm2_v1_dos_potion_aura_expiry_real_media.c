@@ -20,6 +20,7 @@ int main(void)
     DM2_V1_ProceedTimersReceipt receipt;
     uint8_t *record, *raw_record;
     uint32_t due;
+    uint32_t equipped_before;
     int start_tick, stage = 0, ok = 0;
     char save[1024];
     FILE *file;
@@ -55,6 +56,7 @@ int main(void)
         record[3] = raw_record[3] = 0x18u;
     }
     candidate->party.hero[1].item[9] = -1;
+    candidate->leader_hand_record = 0x2000;
     candidate->party.hero[0].ench_aura = 2;
     candidate->party.hero[0].ench_power = 0;
     for (int i = 1; i < DM2_MAX_HEROES; ++i)
@@ -62,10 +64,11 @@ int main(void)
     stage = 2;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
         !dm2_v1_runtime_activate_action_hand(0, 0) ||
-        dm2_v1_runtime_set_champion_inventory_object(0, 0, 0x2000u) != 0 ||
-        dm2_v1_runtime_set_leader_hand_object(0x2000u) != 0 ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x2000u ||
         dm2_v1_runtime_get_enchant_timer(0, &timer)) goto done;
     start_tick = dm2_v1_runtime_get_tick_count();
+    equipped_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+    if (equipped_before == 0x2000u) goto done;
     if (!dm2_v1_runtime_consume_potion_from_leader_hand() ||
         !dm2_v1_runtime_get_source_hero_state(0, &hero) ||
         hero.ench_aura != 2 || hero.ench_power != 12 ||
@@ -91,6 +94,8 @@ int main(void)
         !dm2_v1_runtime_last_proceed_timers_receipt(&receipt) ||
         receipt.type_dispatched_tally[0x48] != 1 ||
         receipt.type_rejected_tally[0x48] != 0) goto done;
+    if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+        equipped_before) goto done;
     ok = 1;
 done:
     if (!ok) fprintf(stderr, "FAIL: DOS kind6 aura expiry stage=%d\n", stage);

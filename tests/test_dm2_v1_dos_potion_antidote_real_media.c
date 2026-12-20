@@ -27,7 +27,7 @@ static int check_case(const char *archive, int mode)
     uint8_t cls1, cls2, *old_record, *raw_record;
     uint8_t record_before[16], raw_before[16];
     uint16_t old_raw;
-    uint32_t flask;
+    uint32_t flask, equipped_before;
     uint16_t live_timers = 0;
     uint16_t surviving_slot = 0xffffu;
     int16_t surviving_amount = -1;
@@ -56,6 +56,7 @@ static int check_case(const char *archive, int mode)
     /* No original archive byte is changed. Remove the dead owner's link,
      * then publish the exact DB8 handle in the living hero's cursor hand. */
     candidate->party.hero[1].item[9] = -1;
+    candidate->leader_hand_record = 0x2000;
     if (poisoned) {
         candidate->party.hero[0].poison = 10;
         candidate->party.hero[0].poisoned = 2;
@@ -77,8 +78,7 @@ static int check_case(const char *archive, int mode)
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
     stage = 31;
     if (!dm2_v1_runtime_activate_action_hand(0, 0) ||
-        dm2_v1_runtime_set_champion_inventory_object(0, 0, 0x2000u) != 0 ||
-        dm2_v1_runtime_set_leader_hand_object(0x2000u) != 0) goto done;
+        dm2_v1_runtime_get_leader_hand_object() != 0x2000u) goto done;
     stage = 32;
     if (!dm2_v1_runtime_live_missile_selector_context(
             &dungeon, &pools, &loader) || !pools) goto done;
@@ -95,6 +95,8 @@ static int check_case(const char *archive, int mode)
     if (hero != 0 || hand < 0 || hand > 1 ||
         before.poisoned != (poisoned ? 2 : 0) ||
         before.poison != (poisoned ? 10 : 0)) goto done;
+    equipped_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+    if (equipped_before == 0x2000u) goto done;
     raw_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
         dungeon, 0x2000u, NULL, NULL, NULL);
     if (!raw_record) goto done;
@@ -124,6 +126,8 @@ static int check_case(const char *archive, int mode)
                 0, &live_timers, &remaining) ||
             live_timers != 2 || remaining != 10) goto done;
         printf("PASS: invalid in-memory potion kind preserved hand, hero, records and poison timers\n");
+        if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+            equipped_before) goto done;
         ok = 1;
         goto done;
     }
@@ -136,6 +140,7 @@ static int check_case(const char *archive, int mode)
     if (flask == 0xffffu ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
         snapshot.original_leader_hand_object != flask ||
+        ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] != equipped_before ||
         !dm2_v1_skproject_query_cls1_from_record_ex(
             (uint16_t)flask, pools, &cls1, &cls1_receipt) || cls1 != 19u ||
         !dm2_v1_skproject_query_cls2_from_record(
@@ -163,6 +168,8 @@ static int check_case(const char *archive, int mode)
     }
     printf("PASS: authentic DOS kind4 potion became empty flask; poison=%d timers=%d\n",
            after.poison, live_timers);
+    if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+        equipped_before) goto done;
     ok = 1;
 done:
     if (!ok) fprintf(stderr, "FAIL: DOS kind4 antidote case mode=%d stage=%d\n", mode, stage);

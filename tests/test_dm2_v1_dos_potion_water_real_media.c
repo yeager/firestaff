@@ -20,7 +20,7 @@ static int check_case(const char *archive, int16_t initial_water)
     const DM2_V1_DungeonData *dungeon = NULL;
     const DM2_V1_AssetLoader *loader = NULL;
     uint8_t *record, *raw_record, cls2 = 0xffu;
-    uint32_t flask;
+    uint32_t flask, equipped_before;
     char save[1024];
     int ok = 0, stage = 0;
 
@@ -54,17 +54,19 @@ static int check_case(const char *archive, int16_t initial_water)
         record[3] = raw_record[3] = 0x1eu;
     }
     candidate->party.hero[1].item[9] = -1;
+    candidate->leader_hand_record = 0x2000;
     candidate->party.hero[0].water = initial_water;
     stage = 2;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
         !dm2_v1_runtime_activate_action_hand(0, 0) ||
-        dm2_v1_runtime_set_champion_inventory_object(0, 0, 0x2000u) != 0 ||
-        dm2_v1_runtime_set_leader_hand_object(0x2000u) != 0 ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x2000u ||
         !dm2_v1_runtime_get_source_hero_state(0, &before) ||
         before.water != initial_water ||
         !dm2_v1_runtime_live_missile_selector_context(
             &dungeon, &pools, &loader) || !pools) goto done;
     stage = 3;
+    equipped_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+    if (equipped_before == 0x2000u) goto done;
     if (!dm2_v1_runtime_consume_potion_from_leader_hand()) {
         uint8_t before_cls2 = 0xffu;
         DM2_V1_SkprojectQueryCls2Receipt receipt;
@@ -84,6 +86,7 @@ static int check_case(const char *archive, int16_t initial_water)
         flask == 0xffffu ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
         snapshot.original_leader_hand_object != flask ||
+        ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] != equipped_before ||
         !dm2_v1_skproject_query_cls2_from_record(
             (uint16_t)flask, pools, &cls2, &cls2_receipt) ||
         cls2 != 0x14u) goto done;
@@ -97,6 +100,8 @@ static int check_case(const char *archive, int16_t initial_water)
         if (!pool_flask || !raw_flask || size < 4 ||
             memcmp(pool_flask, raw_flask, (size_t)size) != 0) goto done;
     }
+    if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+        equipped_before) goto done;
     ok = 1;
 done:
     if (!ok) fprintf(stderr, "FAIL: DOS kind9 water=%d stage=%d\n",
