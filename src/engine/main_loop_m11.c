@@ -90,6 +90,7 @@
 #include "csb_v22_modern_assets_pc34.h"
 #include "csb_v1_boot.h"
 #include "m11_csb_amiga_credits_input.h"
+#include "m11_csb_atari_entrance_viewport.h"
 #include "m11_csb_fmtowns_game_clock.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "csb_v1_f0908_f0909_f0910_swsh_sound_pc34_compat.h"
@@ -672,9 +673,13 @@ static void m11_draw_launcher(const M12_StartupMenuState* menuState,
     }
 }
 
+static void m11_sync_source_object_cursor(const M11_GameViewState* gameView);
+
 static int m11_present_launcher(unsigned char* launcherFramebuffer,
                                 unsigned char* modernRgba,
                                 int useModern) {
+    /* Returning to the launcher also cancels a source-hidden cursor. */
+    m11_sync_source_object_cursor(NULL);
     /* The launcher is application UI, not a 320x200 game surface.  It must
      * occupy a maximized/fullscreen window regardless of the selected game
      * aspect.  The renderer uses the same flag when it maps menu clicks. */
@@ -1941,7 +1946,20 @@ static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
         M11_Render_GetContentSize(&contentWidth, &contentHeight) &&
         M11_GameView_NexusPointerOverlayReady(gameView, contentWidth, contentHeight);
 
-    shouldHide = M11_GameView_Dm1SourcePointerHidden(gameView) ||
+    const CSB_V1_BootProfile *csbProfile =
+        gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+            ? (const CSB_V1_BootProfile *)gameView->csbBootProfile : NULL;
+    const int csbAtariEntrancePointerHidden =
+        gameView && gameView->active && csbProfile &&
+        (csbProfile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         csbProfile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+        m11_csb_atari_st_entrance_pointer_hidden(
+            gameView->csbState.startup_entrance_active,
+            gameView->csbState.startup_entrance_opening_active,
+            gameView->csbState.startup_entrance_opening_step);
+
+    shouldHide = csbAtariEntrancePointerHidden ||
+        M11_GameView_Dm1SourcePointerHidden(gameView) ||
         M11_GameView_HasFormationCursor(gameView) || nexusOverlayReady ||
         (gameView && gameView->active &&
          (gameView->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
@@ -18733,6 +18751,7 @@ cleanup:
     if (modernRgba) {
         free(modernRgba);
     }
+    m11_sync_source_object_cursor(NULL);
     M11_Render_Shutdown();
     g_m11_phase_duration_ms = -1;
     g_m11_phase_duration_expired = 0;
@@ -18763,6 +18782,7 @@ boot_probe_terminal_exit:
         inputRedrawAfterViewportDirtyCount,
         lastInputRedrawAfterViewportDirty);
     M11_GameView_Shutdown(&gameView);
+    m11_sync_source_object_cursor(NULL);
     M11_Render_Shutdown();
     free(launcherFramebuffer);
     if (modernRgba) {
