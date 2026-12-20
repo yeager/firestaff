@@ -1775,6 +1775,18 @@ poison 2 and the second source timer worth 2. An invalid kind-10 fixture
 checks unchanged hand, hero, records and timers. The original archive is not
 modified. Other potion kinds, save/reload and non-DOS routes remain open.
 
+## DM2 DOS water potion mouth action (2026-12-19)
+
+The DOS event-70 potion transaction also accepts DB8 kind 9 and applies
+`SKW_PLAYER_CONSUME_OBJECT` water gain `min(water + 0x640, 0x800)` before
+replacing the potion with the same empty flask. A separate original-media
+test changes only the in-memory `sksave2.bak` DB8 `0x2000` kind from 4 to 9.
+It checks water gains at initial values 0 and 700, including saturation at
+2048, the source hero and session snapshot, and pool/raw flask agreement.
+The original archive remains unchanged. This establishes only the DOS
+kind-9 transaction for that constructed state; natural potion acquisition,
+save/reload, other potion kinds and other editions remain open.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the

@@ -26736,9 +26736,9 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     word = dm2_runtime_record_rd16(rt, record + 2u);
     kind = (int)(word >> 9) - 6;
     power = (int)(word & 0xffu);
-    if (kind != 4) return 0;
+    if (kind != 4 && kind != 9) return 0;
     amount = power / 25 + 8 + power + (power / 7) * (power / 7);
-    if (amount > INT16_MAX) return 0;
+    if (kind == 4 && amount > INT16_MAX) return 0;
 
     if (!dm2_v1_record_pool_set_clone(&pools_before, &rt->record_pools) ||
         !(raw_before = malloc((size_t)dungeon->raw_size))) goto done;
@@ -26750,7 +26750,14 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
            sizeof(inventory_before));
     hand_before = rt->leader_hand_object;
 
-    dm2_runtime_cure_potion_poison(rt, hero_index, (int16_t)amount);
+    if (kind == 4) {
+        dm2_runtime_cure_potion_poison(rt, hero_index, (int16_t)amount);
+    } else {
+        /* SKWINDOS/dm2byf.cpp:7188-7190, potion kind 9. */
+        DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+        int32_t water = (int32_t)hero->water + 0x640;
+        hero->water = (int16_t)(water < 0x800 ? water : 0x800);
+    }
     if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
         !dm2_v1_record_pool_dealloc_record(&rt->record_pools, (int16_t)item))
         goto rollback;
