@@ -11580,8 +11580,84 @@ static void test_csb_native_alcove_plan(void)
     }
 }
 
+typedef struct {
+    int view;
+    int graphic[15];
+} TestF31D1WallMaterial;
+
+static int test_f31_d1_wall_aspect(void *user, int x, int y, int view, int *lines)
+{
+    TestF31D1WallMaterial *r = user;
+    (void)x; (void)y;
+    r->view = view;
+    if (lines) *lines = 0;
+    return 2; /* global ornament 1 */
+}
+
+static int test_f31_d1_wall_provider(void *user, int index,
+                                    const uint8_t **pixels, int *width, int *height)
+{
+    TestF31D1WallMaterial *r = user;
+    (void)pixels; (void)width; (void)height;
+    if (r->view >= 0 && r->view < 15 && (index == 261 || index == 262))
+        r->graphic[r->view] = index;
+    return 0;
+}
+
+static int test_f31_d1_wall_geometry(void *user, int set, int view,
+    int width, int height, int max_height, int *sx, int *sy,
+    int *scale_x, int *scale_y, int *x, int *y)
+{
+    (void)user; (void)set; (void)view; (void)width; (void)height;
+    (void)max_height; (void)sx; (void)sy; (void)scale_x; (void)scale_y;
+    (void)x; (void)y;
+    return 0;
+}
+
+static void test_f31_d1_wall_material(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime = {0};
+    TestF31D1WallMaterial receipt = {0};
+    uint8_t grid[49], aspects[49], screen[320 * 200];
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0, sizeof(screen));
+    grid[2 * 7 + 2] = grid[2 * 7 + 3] = grid[2 * 7 + 4] = 0;
+    aspects[2 * 7 + 2] = aspects[2 * 7 + 3] = aspects[2 * 7 + 4] = 0;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_f31_d1_wall_provider;
+    cfg.graphic_provider_user_data = &receipt;
+    cfg.wall_aspect_callback = test_f31_d1_wall_aspect;
+    cfg.wall_aspect_user_data = &receipt;
+    cfg.wall_ornament_geometry_callback = test_f31_d1_wall_geometry;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    for (int edition = 0; edition < 2; ++edition) {
+        runtime.variant_id = edition ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        memset(&receipt, 0, sizeof(receipt));
+        receipt.view = -1;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        /* F31 item 261 is the side bitmap, 262 the front bitmap. */
+        check_int("f31.d1l.side_bitmap", receipt.graphic[12], 261);
+        check_int("f31.d1r.side_bitmap", receipt.graphic[13], 261);
+        check_int("f31.d1c.front_bitmap", receipt.graphic[14], 262);
+    }
+    cfg.runtime_profile = NULL;
+    memset(&receipt, 0, sizeof(receipt));
+    receipt.view = -1;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("non_f31.d1l.front_bitmap", receipt.graphic[12], 262);
+    check_int("non_f31.d1r.front_bitmap", receipt.graphic[13], 262);
+    check_int("non_f31.d1c.front_bitmap", receipt.graphic[14], 262);
+}
+
 int main(void)
 {
+    test_f31_d1_wall_material();
     test_f31_scaled_bitmap_sampling();
     test_f31_inscription_wall_patch();
     test_f31_wall_portrait();

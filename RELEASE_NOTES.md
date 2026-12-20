@@ -28,6 +28,10 @@
 
 - Extend the native Theron second ground helper and post-save CD descriptor and service return. Add an optional original US motion receipt check and correct the runtime mouse latch test. Dungeon play remains unverified.
 
+- Restrict CSB FM Towns entrance keyboard input to the native credits path.
+
+- Select native side-wall ornament bitmaps on CSB FM Towns.
+
 - Restore the CSB Amiga entrance fade-in and Atari door ornament coordinates.
 
 - Keep gameplay keys from changing movement indicators during CSB Amiga multilingual title and language selection.
