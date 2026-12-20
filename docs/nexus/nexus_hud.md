@@ -449,8 +449,8 @@ The native `nexus_v1_face_bin_prepare_slot` helper prepares those 49 tiles
 and the 64 source palette words. The real-media test checks all 20 portraits
 in all four slots against the decoded source and its palette bytes.
 
-This preparation does not establish a VDP1 draw command, clipping,
-palette upload timing or a complete HUD presentation route.
+This preparation does not establish visible VDP2 pattern references,
+clipping, palette upload timing or a complete HUD presentation route.
 
 `nexus_v1_face_bin_upload_slot` writes the prepared tile span into the
 byte-addressed VDP2 VRAM view at `0x23c80 + slot * 0xc40` and the source
@@ -462,3 +462,10 @@ also tested against the decoded source. Resident bytes alone do not establish
 visible pattern references or portrait placement. The optional
 `FIRESTAFF_NEXUS_FACE_CAPTURE_DIR` test setting points to the capture dump
 directory for the byte comparison.
+
+`nexus_v1_hud_scene_upload_party_faces` resolves the current party's
+portrait indices from the champion pool. The batch upload prepares every
+portrait before writing any destination, so an invalid later slot leaves
+both memory views unchanged. The real-roster test checks selection and
+failure behavior. The caller supplies the source bytes and owns the timing
+and display references. This helper does not yet submit a visible HUD layer.

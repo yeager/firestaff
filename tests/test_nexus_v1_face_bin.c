@@ -1,4 +1,5 @@
 #include "nexus_v1_face_bin.h"
+#include "nexus_v1_hud_scene.h"
 #include "nexus_v1_ui_surfaces.h"
 #include "asset_find_by_hash.h"
 #include <stdio.h>
@@ -87,6 +88,48 @@ static int test_slot_upload(const uint8_t *data, int size,
         printf("  PASS capture_upload: portrait 02 tiles and two palettes\n");
     }
     printf("  PASS slot_upload: bounded four-slot staging\n");
+    return 0;
+}
+
+static int test_party_upload(const uint8_t *data, int size, const char *directory)
+{
+    static uint8_t vram[0x80000], cram[0x800], old_vram[0x80000], old_cram[0x800];
+    Nexus_V1_ChampionPool pool;
+    Nexus_V1_FaceBinHeader header;
+    Nexus_V1_FaceBinSlot prepared;
+    char path[1024];
+    uint8_t *roster;
+    int roster_size, ok;
+    if (!directory) return 1;
+    snprintf(path, sizeof(path), "%s/RLOWFIX.BIN", directory);
+    roster = load_file(path, &roster_size);
+    if (!roster) { printf("  SKIP party_upload (no RLOWFIX.BIN)\n"); return 0; }
+    ok = (asset_file_matches_md5(path, "14c3a7e6fed2dc9e53a727640d4c9348") ||
+          asset_file_matches_md5(path, "ecbecff383d6ee8330e68e38417be9c8") ||
+          asset_file_matches_md5(path, "bb650a4e6f7b6374ba8aa86a61f8f523")) &&
+         nexus_v1_champions_init_from_rlowfix(&pool, roster, (size_t)roster_size) &&
+         nexus_v1_face_bin_parse_header(data, size, &header);
+    free(roster);
+    if (!ok) return 1;
+    pool.party_count = 2; pool.party[0] = 2; pool.party[1] = 3; pool.leader_index = 0;
+    memset(vram, 0xa5, sizeof(vram)); memset(cram, 0xa5, sizeof(cram));
+    memcpy(old_vram, vram, sizeof(vram)); memcpy(old_cram, cram, sizeof(cram));
+    pool.champions[3].portrait_index = NEXUS_FACE_BIN_PORTRAIT_COUNT;
+    if (nexus_v1_hud_scene_upload_party_faces(&pool, data, size, vram, sizeof(vram),
+            cram, sizeof(cram)) || memcmp(vram, old_vram, sizeof(vram)) ||
+        memcmp(cram, old_cram, sizeof(cram))) return 1;
+    pool.champions[3].portrait_index = 3;
+    if (!nexus_v1_hud_scene_upload_party_faces(&pool, data, size, vram, sizeof(vram),
+            cram, sizeof(cram))) return 1;
+    for (unsigned slot = 0; slot < 2; ++slot) {
+        unsigned tile = NEXUS_FACE_VDP2_TILE_BASE + slot * NEXUS_FACE_VDP2_TILE_STRIDE;
+        if (!nexus_v1_face_bin_prepare_slot(data, size, &header, (int)slot + 2, slot,
+                &prepared) || memcmp(vram + tile, prepared.tiles, sizeof(prepared.tiles))) return 1;
+    }
+    pool.party[1] = 2;
+    if (nexus_v1_hud_scene_upload_party_faces(&pool, data, size, vram, sizeof(vram),
+            cram, sizeof(cram))) return 1;
+    printf("  PASS party_upload: roster selection and atomic failure\n");
     return 0;
 }
 
@@ -191,6 +234,10 @@ static int test_real_decode(void) {
 
     if (test_slot_upload(data, size, &hdr)) {
         printf("  FAIL slot_upload\n");
+        free(data); return 1;
+    }
+    if (data_dir && test_party_upload(data, size, data_dir)) {
+        printf("  FAIL party_upload\n");
         free(data); return 1;
     }
 

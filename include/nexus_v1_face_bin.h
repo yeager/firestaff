@@ -59,6 +59,12 @@ int nexus_v1_face_bin_upload_slot(const uint8_t *data, int data_size,
     const Nexus_V1_FaceBinHeader *header, int portrait_index, unsigned slot,
     uint8_t *vram, unsigned vram_size, uint8_t *cram, unsigned cram_size);
 
+/* Upload the first count party slots together, leaving memory unchanged if
+ * any portrait or destination is invalid. */
+int nexus_v1_face_bin_upload_party(const uint8_t *data, int data_size,
+    const Nexus_V1_FaceBinHeader *header, const int *portrait_indices, unsigned count,
+    uint8_t *vram, unsigned vram_size, uint8_t *cram, unsigned cram_size);
+
 int nexus_v1_face_bin_parse_header(const uint8_t *data, int data_size,
                                    Nexus_V1_FaceBinHeader *out);
 
