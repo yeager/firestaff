@@ -282,6 +282,12 @@ static void check_region(const char *path,const char *md5,bool jp)
                 }
                 assert(count<2000 && host.cpu.sp==0xe4 &&
                     ram[0x1e5]==0x85 && ram[0x1e6]==0xba);
+                count=0;
+                while(host.cpu.pc!=0xbae5 && count++<8u)
+                    assert(theron_v1_startup_ba74_step(&host.bus,&host.cpu,&cycles) && cycles);
+                assert(count<8 && host.cpu.sp==0xe2 &&
+                    ram[0x1e3]==0xce && ram[0x1e4]==0xba &&
+                    ram[0x1e5]==0x85 && ram[0x1e6]==0xba);
 
             } else {
                 assert(host.cpu.pc==0x4e7e);

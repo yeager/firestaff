@@ -142,6 +142,10 @@ bool theron_v1_startup_5be4_pose_owns(TheronV1SceneColdMappedBus *b,
   b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x6a || b->mpr[7]!=0) return false;
  uint16_t base=jp?0x5bc6:0x5bc8;
  unsigned off=(uint16_t)(c->pc-base);
+ uint16_t tail=jp?0x5c70u:0x5c72u;
+ if(c->pc==tail || c->pc==tail+2u)
+  return pose_frame(b,c->sp,0,jp) && eq(b,tail,0xa5) &&
+   eq(b,tail+1u,0x8a) && eq(b,tail+2u,0x60);
  if (off>0x3cu) return false;
  if (off<30u)
   return sw(b,c->sp,1,jp?0x5be6:0x5be8) && pose_frame(b,c->sp,2,jp);
@@ -164,6 +168,17 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
  /* The selected wrapper jumps to the shared slot return, retaining
   * the scene's JSR frame. Do not admit the unrelated slot callers. */
  uint16_t tail=jp?0x5c70:0x5c72;
+ if(pose && (cpu->pc==tail || cpu->pc==tail+2u)) {
+  TheronV1ColdCpu c=*cpu;
+  if(c.pc==tail) {
+   if(!rd(b,0x208a,&c.a)) return false;
+   nz(&c,c.a); c.pc+=2; *cycles=4;
+  } else {
+   if(!ret(b,&c)) return false;
+   *cycles=7;
+  }
+  *cpu=c; return true;
+ }
  if(selected && (cpu->pc==tail || cpu->pc==tail+2u)) {
   if(cpu->sp!=0xf0u || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
    !frame(b,cpu->sp,2,jp) ||

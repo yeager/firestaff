@@ -2046,6 +2046,8 @@ bool theron_v1_startup_ba74_owns(TheronV1SceneColdMappedBus *b,
 {
  if(!c || (c->p&0x28u) || !low_4e2c_frame(b) || b->mpr[5]!=0x70 ||
     !word(b,0x2001,0x4e59) || !word(b,0x2003,0xba56)) return false;
+ if(c->pc==0xbac8 || c->pc==0xbaca || c->pc==0xbacb || c->pc==0xbacd)
+  return c->sp==0xe4 && word(b,0x21e5,0xba85);
  if(c->pc==0xbabf || c->pc==0xbac1 || c->pc==0xbac3 || c->pc==0xbac5)
   return c->sp==0xe4 && word(b,0x21e5,0xba85);
  return c->sp==0xe6 && (c->pc==0xba74 || c->pc==0xba76 ||
@@ -2059,9 +2061,13 @@ bool theron_v1_startup_ba74_step(TheronV1SceneColdMappedBus *b,
  static const uint8_t code[]={0xa5,0xaf,0xc5,0xb1,0xf0,0x1a,0x38,0xe5,
   0xb1,0x1a,0x85,0xad,0xa6,0xb1,0xa4,0xb0,0x44,0x39};
  static const uint8_t call[]={0x86,0xbb,0x84,0xba,0x85,0xb9,0x20,0xdf,0xb8};
+ static const uint8_t resume[]={0xa5,0xba,0x0a,0x85,0xba,0x44,0x16};
  if(!cycles || !theron_v1_startup_ba74_owns(b,cpu)) return false;
  for(unsigned i=0;i<sizeof code;i++) if(!eq(b,(uint16_t)(0xba74u+i),code[i])) return false;
  for(unsigned i=0;i<sizeof call;i++) if(!eq(b,(uint16_t)(0xbabfu+i),call[i])) return false;
+ if(cpu->pc>=0xbac8u && cpu->pc<=0xbacdu)
+  for(unsigned i=0;i<sizeof resume;i++)
+   if(!eq(b,(uint16_t)(0xbac8u+i),resume[i])) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
  switch(c.pc) {
  case 0xba74: case 0xba76: case 0xba7b: case 0xba80: case 0xba82:
@@ -2086,6 +2092,54 @@ bool theron_v1_startup_ba74_step(TheronV1SceneColdMappedBus *b,
  case 0xbac5:
   if(!push(b,&c,0xba) || !push(b,&c,0xc7)) return false;
   c.pc=0xb8df; n=7; break;
+ case 0xbac8:
+  if(!rd(b,0x20ba,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xbaca:
+  c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+  nz(&c,c.a); ++c.pc; n=2; break;
+ case 0xbacb: if(!wr(b,0x20ba,c.a)) return false; c.pc+=2; n=4; break;
+ case 0xbacd:
+  if(!push(b,&c,0xba) || !push(b,&c,0xce)) return false;
+  c.pc=0xbae5; n=8; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
+/* US selected bitmap: double the horizontal coordinate, then call the
+ * source horizontal writer. The writer owns the pushed BSR frame. */
+bool theron_v1_startup_bb4b_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ return b && b->bound && c && !(c->p&0x28u) && b->mpr[0]==0xff &&
+  b->mpr[1]==0xf8 && b->mpr[2]==0x68 && b->mpr[5]==0x70 &&
+  b->mpr[6]==0x69 && b->mpr[7]==0 && eq(b,0x4036,0x50) &&
+  low_4e31_frame(b,0xe9,0) && c->sp==0xe4 &&
+  word(b,0x21e5,0xbb08) && word(b,0x2003,0xbad9) &&
+  word(b,0x2001,0x4e5e) &&
+  (c->pc==0xbb4b || c->pc==0xbb4d || c->pc==0xbb4e || c->pc==0xbb50);
+}
+bool theron_v1_startup_bb4b_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa5,0xba,0x0a,0x85,0xba,0x44,0x16};
+ if(!cycles || !theron_v1_startup_bb4b_owns(b,cpu)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!eq(b,(uint16_t)(0xbb4bu+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xbb4b:
+  if(!rd(b,0x20ba,&c.a)) return false;
+  nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xbb4d:
+  c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+  nz(&c,c.a); ++c.pc; n=2; break;
+ case 0xbb4e:
+  if(!wr(b,0x20ba,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 0xbb50:
+  if(!push(b,&c,0xbb) || !push(b,&c,0x51)) return false;
+  c.pc=0xbb68; n=8; break;
  default: return false;
  }
  *cpu=c; *cycles=n; return true;

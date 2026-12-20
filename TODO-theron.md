@@ -1,7 +1,6 @@
 # Theron current priorities
 
-- Reach the verified pose draw continuation from the strict JP $59A0 and US $59A5 cold paths.
-- Continue strict cold replay at JP $BAC8 and US $BB4B. Verify native movement.
+- Continue strict cold replay at JP $BAE5 and US $BB68. Verify native movement.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify automatic stage-completion saves and cold reload using original media.
 

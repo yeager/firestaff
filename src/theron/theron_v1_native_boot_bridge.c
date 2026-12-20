@@ -2922,6 +2922,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
+            theron_v1_startup_bb4b_owns(&h->bus,&h->cpu)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_bb4b_step(&h->bus,&h->cpu,&cycles))
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
             theron_v1_startup_4e44_row_owns(&h->bus,&h->cpu)) {
             if (h->cpu.pc==0xb97bu || h->cpu.pc==0xb98fu || h->cpu.pc==0xb9d5u) {
                 if (!theron_v1_startup_4e44_row_tii(&b->tia,&h->bus,&h->cpu,

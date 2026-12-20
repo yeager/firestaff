@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend the native Theron row returns and pose wrapper. Strict replay
+  reaches the regional horizontal writers.
+
 - Extend the native Theron regional row handoffs through their nested
   transfers. Strict replay remains partial.
 

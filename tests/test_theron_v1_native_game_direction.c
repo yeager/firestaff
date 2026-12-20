@@ -1526,6 +1526,18 @@ static void check(const char *path,const char *md5)
                                     && line.master.elapsed_master>start);
                             }
                             assert(host.cpu.sp==0xe3);
+                            /* The real project return resumes the lookup's
+                             * LDY/indirect read/RTS and wrapper comparison. */
+                            uint16_t draw_end=(source.jp?0xdbfau:0xdc0du)+36u;
+                            uint16_t nested=source.jp?0x52bb:0x52c0;
+                            for (unsigned n=0;host.cpu.pc!=draw_end && host.cpu.pc!=nested;n++) {
+                                assert(n<20);
+                                uint64_t start=line.master.elapsed_master;
+                                int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                assert((z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME)
+                                    && line.master.elapsed_master>start);
+                            }
+                            if(host.cpu.pc==draw_end) assert(host.cpu.sp==0xe7);
                             assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,mpr));
                             ram[0x1e2]=lo; ram[0x1e3]=hi; host.cpu=saved;
                         }

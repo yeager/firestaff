@@ -1,5 +1,11 @@
 ## 2026-12-20 — verify private gameplay provenance
 
+## 2026-12-20 — reach the regional horizontal writers
+
+Strict replay reaches JP $BAE5 and US $BB68. Original-media tests cover
+the descriptor return, selected row frames and pose wrapper return.
+The native horizontal writers and movement remain open.
+
 ## 2026-12-20 — extend regional row handoffs
 
 Strict replay reaches JP $BAC8 and US $BB4B. The source-qualified row

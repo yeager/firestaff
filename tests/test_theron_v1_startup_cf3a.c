@@ -491,6 +491,17 @@ static bool run(const char *path,const char *md5,bool jp)
     }
     C(steps<2000 && cpu.pc==0xbb4b && cpu.sp==0xe4 && copies>0 &&
       ram[0x1e5]==8 && ram[0x1e6]==0xbb && ram[0x1e7]==5);
+    /* The selected US row returns into the horizontal writer caller. */
+    steps=0; clocks=0;
+    while(cpu.pc!=0xbb68 && steps++<8) {
+     unsigned at=8u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_bb4b_step(&bus,&cpu,&n)); cd[at]^=1;
+     ram[0x1e5]^=1; C(!theron_v1_startup_bb4b_step(&bus,&cpu,&n)); ram[0x1e5]^=1;
+     C(theron_v1_startup_bb4b_step(&bus,&cpu,&n)); clocks+=n;
+    }
+    C(steps==4 && clocks==18 && cpu.pc==0xbb68 && cpu.sp==0xe2 &&
+      ram[0x1e3]==0x51 && ram[0x1e4]==0xbb &&
+      ram[0xba]==(uint8_t)(3u<<1));
     cpu=record; ram[0xaf]=1; ram[0xb1]=1; steps=0; clocks=0;
     while(cpu.pc!=0xbb17 && steps++<8) {
      C(theron_v1_startup_baf7_step(&bus,&cpu,&n)); clocks+=n;

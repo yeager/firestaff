@@ -107,4 +107,6 @@ bool theron_v1_startup_ba56_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,
 
 bool theron_v1_startup_ba74_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_startup_ba74_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_bb4b_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_bb4b_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif
