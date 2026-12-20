@@ -95,6 +95,14 @@ bool theron_v1_startup_5d50_target_step(TheronV1SceneColdMappedBus *,
 bool theron_v1_startup_5d50_resume(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
 /* US bank-$68 jump helper reached from the bank-$70 bitmap tail. */
+bool theron_v1_startup_4f16_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
+bool theron_v1_startup_4f16_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_4eb9_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
+bool theron_v1_startup_4eb9_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_4e44_jump_owns(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *);
 bool theron_v1_startup_4e44_jump_step(TheronV1SceneColdMappedBus *,

@@ -4211,3 +4211,6 @@ save and reload.
 
 Continue direct startup at $4CA3/$3C59 and the second regional
 inline glyph calls at JP $DA40 and US $DA1E.
+
+Continue the JP $B920 and US $4F30 strict replay boundaries. Verify native
+dungeon movement and a game-driven persistent save and reload.

@@ -1,5 +1,7 @@
 #include "theron_v1_startup_bram_list.h"
 #include "theron_v1_startup_bram_menu.h"
+#include "theron_v1_startup_bram_render.h"
+#include "theron_v1_startup_bram_select.h"
 #include "theron_v1_syscard_bm_read_empty.h"
 #include <assert.h>
 #include <stdio.h>
@@ -8,7 +10,13 @@
 
 static uint8_t ram[8192],cd[262144],bram[2048];
 static bool rd_io(void *p,uint32_t a,uint8_t *v) { (void)p;(void)a;*v=0;return true; }
-static bool wr_io(void *p,uint32_t a,uint8_t v) { (void)p;(void)a;(void)v;return true; }
+static unsigned vdc_writes;
+static uint8_t vdc_reg[540],vdc_value[540];
+static bool wr_io(void *p,uint32_t a,uint8_t v)
+{ (void)p;(void)v;if (a>=0x1fe000u && a<=0x1fe003u) {
+    assert(vdc_writes<540);vdc_reg[vdc_writes]=(uint8_t)(a&3u);
+    vdc_value[vdc_writes++]=v;
+ }return true; }
 static void write_at(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
 { assert(theron_v1_scene_cold_bus_write(b,a,v)); }
 static uint8_t read_at(TheronV1SceneColdMappedBus *b,uint16_t a)
@@ -48,7 +56,7 @@ static void region(const char *track,bool jp)
  /* $4343 after an unsuccessful scan restores Y/X and tries the next
   * descriptor. The original JSR $42C7 frame also retains the stream word. */
  h.cpu=(TheronV1ColdCpu){.pc=0x4343,.sp=0xd0,.a=0};
- stack(3,0x42c9);stack(5,0x1234);stack(7,0x401d);
+ stack(3,0x42c9);stack(5,0x42b0);stack(7,0x401d);
  ram[0x1d1]=2;ram[0x1d2]=3;ram[0x1d3]=9;
  write_at(&h.bus,0x2000,0xf8);write_at(&h.bus,0x2001,0x12);
  unsigned cycles=0,n=0;
@@ -79,6 +87,49 @@ static void region(const char *track,bool jp)
  assert(read_at(&h.bus,menu)==0 && read_at(&h.bus,menu+1)==9 &&
         read_at(&h.bus,menu+2)==8 && read_at(&h.bus,menu+3)==9);
  assert(!theron_v1_startup_bram_menu_owns(&h.bus,0x4391));
+ /* The complete original renderer emits 90 glyphs through live VDC writes
+  * and returns from the menu initializer to $42CD. */
+ vdc_writes=0;n=0;
+ while(h.cpu.pc!=0x42cd && n++<30000)
+  assert(theron_v1_startup_bram_render_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x42cd && h.cpu.sp==0xd5 && vdc_writes==540);
+ assert(read_at(&h.bus,menu)==0 && read_at(&h.bus,menu+1)==9 &&
+        read_at(&h.bus,menu+2)==18 && read_at(&h.bus,menu+3)==27 &&
+        read_at(&h.bus,menu+4)==0);
+ for (unsigned row=0;row<9;row++) for (unsigned col=0;col<10;col++) {
+  unsigned i=(row*10u+col)*6u;
+  unsigned y=9u+2u*row;
+  unsigned dest=(y>>2)*256u+(y&3u)*64u+8u+col;
+  unsigned text=(jp ? 0x505eu : 0x5319u)+row*12u+2u+col;
+  uint8_t ch=read_at(&h.bus,(uint16_t)text);
+  uint8_t glyph=(uint8_t)((ch-0x20u)*2u);
+  unsigned font=(jp ? 0x4c13u : 0x4bdfu)+glyph;
+  assert(vdc_reg[i]==0 && vdc_value[i]==0 &&
+         vdc_reg[i+1]==2 && vdc_value[i+1]==(uint8_t)dest &&
+         vdc_reg[i+2]==3 && vdc_value[i+2]==(uint8_t)(dest>>8) &&
+         vdc_reg[i+3]==0 && vdc_value[i+3]==2 &&
+         vdc_reg[i+4]==2 && vdc_value[i+4]==read_at(&h.bus,(uint16_t)font) &&
+         vdc_reg[i+5]==3 && vdc_value[i+5]==read_at(&h.bus,(uint16_t)(font+1u)));
+ }
+ assert(!(h.cpu.p&4u));
+ assert(!theron_v1_startup_bram_render_owns(0x42cd));
+ /* The source initializes the menu cursor, then returns to the
+  * caller at $42B1. No input or save load has occurred at this point. */
+ n=0;
+ while(h.cpu.pc!=0x42b1 && n++<20)
+  assert(theron_v1_startup_bram_select_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x42b1 && h.cpu.sp==0xd7 && h.cpu.a==8 &&
+        read_at(&h.bus,0x45c2)==8 && read_at(&h.bus,0x45c3)==0);
+ h.cpu=(TheronV1ColdCpu){.pc=0x42cd,.sp=0xd5};
+ op=read_at(&h.bus,0x426b);
+ write_at(&h.bus,0x426b,(uint8_t)(op^1));
+ assert(!theron_v1_startup_bram_select_step(&h.bus,&h.cpu,&cycles));
+ write_at(&h.bus,0x426b,op);
+ h.cpu=(TheronV1ColdCpu){.pc=0x4391,.sp=0xd0};
+ op=read_at(&h.bus,0x4391);
+ write_at(&h.bus,0x4391,(uint8_t)(op^1));
+ assert(!theron_v1_startup_bram_render_step(&h.bus,&h.cpu,&cycles));
+ write_at(&h.bus,0x4391,op);
  h.cpu=(TheronV1ColdCpu){.pc=0x42ca,.sp=0xd5};
  op=read_at(&h.bus,0x437b);
  write_at(&h.bus,0x437b,(uint8_t)(op^1));

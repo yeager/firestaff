@@ -4418,7 +4418,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             (h->cpu.pc==0x4e75u || h->cpu.pc==0x4e77u ||
              h->cpu.pc==0x4e79u || h->cpu.pc==0x4e7bu ||
              h->cpu.pc==0x4e81u || h->cpu.pc==0x4e83u || h->cpu.pc==0x4e85u ||
-             h->cpu.pc==0x4e9eu || h->cpu.pc==0x4ea0u || h->cpu.pc==0x4ea2u || h->cpu.pc==0x4ea4u)) {
+             h->cpu.pc==0x4e9eu || h->cpu.pc==0x4ea0u || h->cpu.pc==0x4ea2u || h->cpu.pc==0x4ea4u ||
+             h->cpu.pc==0x4eb4u || h->cpu.pc==0x4eb6u || h->cpu.pc==0x4eb9u ||
+             h->cpu.pc==0x4ebcu || h->cpu.pc==0x4ebeu || h->cpu.pc==0x4ec1u ||
+             (startup_jp_stack_word(&h->bus,0x21e4,0x4ec2) &&
+              ((h->cpu.pc>=0x4f11u && h->cpu.pc<=0x4f2bu) ||
+               h->cpu.pc==0x48a8u || h->cpu.pc==0x48aau || h->cpu.pc==0x48adu ||
+               (h->cpu.pc>=0x44fbu && h->cpu.pc<=0x4504u))))) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
             if (!theron_v1_startup_jp_post_outline_step(&h->bus,&h->cpu,&cycles))
@@ -5132,6 +5138,30 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (h->cpu.pc==0x4628u) {
                 b->startup_low_us_restore=true; b->startup_phase=START_RESTORE;
             }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            theron_v1_startup_4eb9_owns(&h->bus,&h->cpu)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_4eb9_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            theron_v1_startup_4f16_owns(&h->bus,&h->cpu)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_4f16_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

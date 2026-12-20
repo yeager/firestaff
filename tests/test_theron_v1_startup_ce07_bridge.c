@@ -996,6 +996,44 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<20u && ph->cpu.sp==0xe5u && ram[1]==0 && ram[2]==0 &&
                 ram[3]==0xb9 && ram[4]==0x4e);
+            uint8_t prior_mpr4=ph->bus.mpr[4],prior_4f3b;
+            ph->bus.mpr[4]=0x70;
+            assert(theron_v1_scene_cold_bus_read(&ph->bus,0x4f3b,&prior_4f3b));
+            assert(theron_v1_startup_4eb9_owns(&ph->bus,&ph->cpu));
+            ram[0x1e6]^=1; assert(!theron_v1_startup_4eb9_owns(&ph->bus,&ph->cpu)); ram[0x1e6]^=1;
+            ram[0x8b]=3; ram[0xb4+0x800]=0x42;
+            const unsigned expected_cycles[]={4,5,5,2,5,8};
+            const uint16_t expected_pc[]={0x4ebb,0x4ebe,0x4ec1,0x4ec3,0x4ec6,0x4f16};
+            for(unsigned k=0;k<6;k++) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(ph->cpu.pc==expected_pc[k] && probe->remaining==expected_cycles[k]*3u);
+            }
+            assert(ph->cpu.sp==0xe3 && ram[0x1e4]==0xc7 && ram[0x1e5]==0x4e &&
+                ph->cpu.a==0x42 && ph->cpu.x==0x34);
+            assert(theron_v1_startup_4f16_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1; assert(!theron_v1_startup_4f16_owns(&ph->bus,&ph->cpu)); ram[0x1e4]^=1;
+            uint8_t old_desc[14];
+            for(unsigned k=0;k<14;k++)
+                assert(theron_v1_scene_cold_bus_read(&ph->bus,(uint16_t)(0x4f33+k),&old_desc[k]));
+            const unsigned helper_cycles[]={5,5,5,2,2,2,5,2,2,5,5};
+            const uint16_t helper_pc[]={0x4f19,0x4f1c,0x4f1f,0x4f21,0x4f22,0x4f24,
+                0x4f27,0x4f29,0x4f2a,0x4f2d,0x4f30};
+            for(unsigned k=0;k<11;k++) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(ph->cpu.pc==helper_pc[k] && probe->remaining==helper_cycles[k]*3u);
+            }
+            uint8_t v;
+            assert(ph->cpu.sp==0xe3 && ph->cpu.a==0xd7);
+            assert(theron_v1_scene_cold_bus_read(&ph->bus,0x4f3c,&v) && v==0x34);
+            assert(theron_v1_scene_cold_bus_read(&ph->bus,0x4f3d,&v) && v==0xd9);
+            assert(theron_v1_scene_cold_bus_read(&ph->bus,0x4f3f,&v) && v==0x42);
+            assert(theron_v1_scene_cold_bus_read(&ph->bus,0x4f37,&v) && v==0xd7);
+            for(unsigned k=0;k<14;k++)
+                assert(theron_v1_scene_cold_bus_write(&ph->bus,(uint16_t)(0x4f33+k),old_desc[k]));
+            assert(theron_v1_scene_cold_bus_write(&ph->bus,0x4f3b,prior_4f3b));
+            ph->bus.mpr[4]=prior_mpr4;
             memcpy(ram,resume_ram,sizeof resume_ram); ph->cpu=resume_cpu;
             /* The unequal branch makes the second horizontal call. */
             ph->cpu.pc=0xbb09; ph->cpu.sp=0xe2; ram[0xae]=8; ram[0xb0]=7; n=0;
@@ -2413,6 +2451,50 @@ static void check_region(const char *path,const char *md5,bool jp)
             } while(probe->startup_ba_dispatch);
             assert(ph->cpu.pc==base+(second==2?0x0eu:6u) &&
                 ph->cpu.sp==(second==2?0xe5:0xe9));
+            if(second==2) {
+                assert(ph->cpu.pc==0x4eb4);
+                /* Execute the live selected prefix through the first BSR. */
+                ram[0x8b]=3;
+                uint8_t expected=0,actual=0,prior=0;
+                assert(theron_v1_scene_cold_bus_read(&ph->bus,0x4f3f,&expected));
+                assert(theron_v1_scene_cold_bus_read(&ph->bus,0x4f36,&prior));
+                ram[0x1e6]^=1;
+                TheronV1ColdCpu invalid=ph->cpu;
+                unsigned cycles=0;
+                assert(!theron_v1_startup_jp_post_outline_step(&ph->bus,&invalid,&cycles));
+                ram[0x1e6]^=1;
+                n=0;
+                while(ph->cpu.pc!=0x4f11 && n++<10u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n==6 && ph->cpu.sp==0xe3 && ph->cpu.x==0x34 &&
+                    ram[0x1e4]==0xc2 && ram[0x1e5]==0x4e);
+                assert(theron_v1_scene_cold_bus_read(&ph->bus,0x4f36,&actual) && actual==expected);
+                assert(theron_v1_scene_cold_bus_write(&ph->bus,0x4f36,prior));
+                /* The first BSR enters a self-modifying helper. Its
+                 * operands are data for the subsequent two bitmap calls. */
+                const uint16_t modified[]={0x4f37,0x4f2f,0x4f3a,0x4f38,0x4f32};
+                uint8_t saved_code[5],a=ph->cpu.a;
+                for(unsigned j=0;j<5;j++)
+                    assert(theron_v1_scene_cold_bus_read(&ph->bus,modified[j],&saved_code[j]));
+                ram[0]=0x68; n=0;
+                while(ph->cpu.pc!=0xb920u && n++<40u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                    assert(probe->remaining);
+                }
+                assert(n<40 && ph->cpu.sp==0xe1 && ph->bus.mpr[5]==0x70 &&
+                    ram[0x1e2]==0x2d && ram[0x1e3]==0x4f &&
+                    ram[0x1e4]==0xc2 && ram[0x1e5]==0x4e);
+                const uint8_t values[]={0x34,0x34,a,(uint8_t)((a^0xffu)+0x1cu),
+                    (uint8_t)(0x19u-a)};
+                for(unsigned j=0;j<5;j++) {
+                    assert(theron_v1_scene_cold_bus_read(&ph->bus,modified[j],&actual) &&
+                        actual==values[j]);
+                    assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));
+                }
+            }
             if(second==1) {
                 /* The second outline's terminator branches to $4E7E.
                  * Follow the real far return and resume its saved caller. */

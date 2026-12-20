@@ -16755,3 +16755,9 @@ uses a controlled cursor and does not establish live dungeon interaction.
 Original-media tests cover the JP direct-bank gateway, US bitmap row operations
 and the timed teleporter pose copy with controlled state. Strict replay
 reached JP $4E3B and US $B9DC with zero position changes.
+
+## 2026-12-21 — regional startup and BRAM menu
+
+Original-media tests cover the regional startup handlers and rendering and
+selection of populated BRAM menu entries. Strict replay reached JP $B920
+and US $4F30 with zero position changes.
