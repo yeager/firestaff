@@ -105,7 +105,8 @@
 - Open an original DM2 Amiga floor chest, withdraw its last child and insert
   that item again through rendered viewport clicks, with pooled and raw
   record state kept in sync. A held click on the closed chest places the item
-  on its floor tile.
+  on its floor tile. Repeated clicks can empty the original eight-child chest
+  without taking the chest itself.
 
 - Let an occupied DM2 Amiga floor click fall through to its decoded cell
   rectangle when the rendered object is not a chest; verify the original

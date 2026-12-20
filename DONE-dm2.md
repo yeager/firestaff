@@ -2466,3 +2466,11 @@ clicks the closed map-14 chest while holding it. Following SPX v4
 tile `(6,13)` instead of inserting it. The fixture checks the chest open bit
 and child head remain unchanged, the cursor/snapshot clear, the party tile
 remains empty of that item, and the pooled/raw item and chest records agree.
+
+A separate original-media fixture opens the same chest with its eight original
+children. It withdraws the last child repeatedly and places each child on
+the chest tile through a non-chest floor pixel `(180,130)`. The final cut
+leaves the chest head at END in the raw and pooled records; a further click
+on the empty open chest leaves the cursor empty. Each transfer checks the
+floor chain, cursor and snapshot. This proves the single-child and empty
+cases for this chest, not all chest subtypes or save/reload behavior.
