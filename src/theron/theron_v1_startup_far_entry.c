@@ -521,6 +521,18 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                 !startup_object_pair(b,c->core.sp,3u,s->jp?0xd81du:0xd830u) ||
                 !theron_v1_startup_reference_far_frame(b,c->core.sp,4u,s->jp))
                 return THERON_START_FAR_INVALID;
+        } else if (nested==10 && s->jp && c->core.sp==0xebu) {
+            /* The low bitmap preserves X above $DB5D. Its outer
+             * return is the selected $DA7D path, not $D81D. */
+            const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+                0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+            if (mpr[3]!=0x6fu || mpr[6]!=0x6au || mpr[5]!=0x70u ||
+                b->peek(b->context,0x4036u)!=0x4au ||
+                !startup_object_pair(b,c->core.sp,2u,0xdb5du))
+                return THERON_START_FAR_INVALID;
+            for(unsigned i=0;i<sizeof outer;i++)
+                if(b->peek(b->context,(uint16_t)(0x21efu+i))!=outer[i])
+                    return THERON_START_FAR_INVALID;
         } else if (nested==10 && c->core.sp==0xefu) {
             /* $D695/$D6A8 has PHX above the selected-scene return. */
             if (mpr[6]!=0x6au || mpr[3]<0x68u || mpr[3]>0x87u ||
@@ -731,6 +743,12 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
              nested==7?(s->jp?0xcc77u:0xcc85u):nested==6?(s->jp?0xcde0u:0xcdeeu):nested==5?0xcf02u:
              nested==15?0xca9au:nested==4?0xddb3u:nested==0?0xd3d7u:nested==1?0xd4e4u:nested==2?
                 (s->jp?0xda6du:0xdb9fu):0xd55fu):0xd5fau;
+        if (nested==10 && s->jp) {
+            const uint8_t expected[]={0x20,0x3a,0x45,0x06,0x73,0x36,0x20,0xb6};
+            for(unsigned i=0;i<sizeof expected;i++)
+                if(b->peek(b->context,(uint16_t)(target+i))!=expected[i])
+                    return THERON_START_FAR_INVALID;
+        }
         if (selected_direct)
             for(unsigned i=0;i<sizeof s->selected_direct_target;i++)
                 if(b->peek(b->context,(uint16_t)(target+i))!=s->selected_direct_target[i])

@@ -1,3 +1,10 @@
+## 2026-12-20 — extend the JP low-object direction frame
+
+Original-media tests cover the distinct low-JP bitmap return frame and
+direction helper. Strict native replay reaches JP $A2DA and US $A156 with
+zero position changes. Native movement and game-driven save and reload
+remain unverified.
+
 ## 2026-12-20 — extend composed JP sprite regression
 
 The original-media bridge test now follows the alternate JP draw branch

@@ -2880,7 +2880,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6cu &&
             h->cpu.pc>=(b->startup_far_source.jp?0x453au:0x4540u) &&
             h->cpu.pc<=(b->startup_far_source.jp?0x4577u:0x457du) &&
-            startup_selected_direction_frame(&h->bus,b->startup_far_source.jp)) {
+            (startup_selected_direction_frame(&h->bus,b->startup_far_source.jp) ||
+             (b->startup_far_source.jp && theron_v1_startup_object_low_jp_frame(&h->bus)))) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
             if (!theron_v1_native_game_command_helper_step(

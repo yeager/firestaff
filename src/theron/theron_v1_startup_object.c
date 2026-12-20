@@ -16,6 +16,17 @@ static bool frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp,unsigned n,bo
 {
     uint16_t outer=jp?0x4621u:0x4627u, tramp=jp?0x4577u:0x457du;
     if (!word(b,sp,n,outer) || !at(b,sp,n+2u,0x6a)) return false;
+    /* The low-JP bitmap calls $D695 with X saved over $DB5D.
+     * Its outer scene frame differs from the selected object frame. */
+    if (jp && !geometry && word(b,sp,n+3u,0xd699u) &&
+        at(b,sp,n+6u,0x5d) && at(b,sp,n+7u,0xdb) &&
+        (uint8_t)(sp+n+8u)==0xefu) {
+        static const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+            0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+        for(unsigned i=0;i<sizeof outer;i++)
+            if (!at(b,sp,n+8u+i,outer[i])) return false;
+        return true;
+    }
     /* The selected $D663/$D676 calls $5D9D/$5D9F, whose
      * $6C:$D3FD target retains both selected-scene return words. */
     if (word(b,sp,n+3u,jp?0x5da1u:0x5da3u) &&
@@ -46,6 +57,11 @@ static bool frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp,unsigned n,bo
         word(b,sp,n+12u,tramp) && word(b,sp,n+14u,outer) &&
         at(b,sp,n+16u,0x69) && word(b,sp,n+17u,jp?0x4204u:0x4207u) &&
         word(b,sp,n+19u,0x403fu);
+}
+bool theron_v1_startup_object_low_jp_frame(TheronV1SceneColdMappedBus *b)
+{
+    return b && b->bound && b->mpr[2]==0x68 && b->mpr[6]==0x6c &&
+        frame(b,true,0xe6u,1u,false);
 }
 bool theron_v1_startup_object_direction_helper_frame(
     TheronV1SceneColdMappedBus *b,uint8_t sp,bool jp)
@@ -120,7 +136,8 @@ static TheronV1StartupObjectResult direction_tail(TheronV1SceneColdMappedBus *b,
     } else {
         bool initial=c.pc==0xd2f8u;
         if ((c.sp!=(initial?0xe2u:0xe1u) && c.sp!=(initial?0xe0u:0xdfu) &&
-             c.sp!=(initial?0xe8u:0xe7u) && c.sp!=(initial?0xe6u:0xe5u)) ||
+             c.sp!=(initial?0xe8u:0xe7u) && c.sp!=(initial?0xe6u:0xe5u) &&
+             c.sp!=(initial?0xe4u:0xe3u)) ||
             !direction_saved(b,jp,c.sp,initial?0u:1u))
             return THERON_START_OBJECT_INVALID;
     }
@@ -286,7 +303,8 @@ TheronV1StartupObjectResult theron_v1_startup_object_step(
     } else if (direction) {
         bool before=c.pc==0xd2edu;
         if ((c.sp!=(before?0xe4u:0xe2u) && c.sp!=(before?0xe2u:0xe0u) &&
-             c.sp!=(before?0xeau:0xe8u) && c.sp!=(before?0xe8u:0xe6u)) ||
+             c.sp!=(before?0xeau:0xe8u) && c.sp!=(before?0xe8u:0xe6u) &&
+             c.sp!=(before?0xe6u:0xe4u)) ||
             (!before && !word(b,c.sp,1,jp?0x4577u:0x457du)) ||
             !frame(b,jp,c.sp,before?1u:3u,false) ||
             !hash(b,0xd2ed,11,jp?UINT32_C(0xd9c43cab):UINT32_C(0x9642e011)))

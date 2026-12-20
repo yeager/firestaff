@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the native Theron low-JP object direction frame. Strict gameplay remains partial.
+
 - Correct native Theron low-frame handoffs. Strict gameplay remains partial.
 
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
