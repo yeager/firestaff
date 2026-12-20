@@ -1529,12 +1529,13 @@ its bounded map-16 same-square floor pickup-to-mouth food route is verified.
 The earlier adjacent `(4,4)` pose draws the direction-zero item but source
 cell 3 does not admit its click. Natural campaign navigation to the item
 remains open.
-DOS potion kinds 0–9 now pass a source-shaped event-70 transaction. These
+DOS potion kinds 0–9 now use a source-shaped consumption transaction. These
 cover abilities, antidote, stamina, aura, mana, HP and injury clearing,
-and water:
-the original SKSAVE2.BAK DB8 `0x2000` is transferred only in memory from its
-dead owner to a living hand, consumed through M11's retail mouth hitbox, and
-replaced by an empty DB8 flask type `0x14`. A separate in-memory poisoned
+and water. Direct runtime tests change the original SKSAVE2.BAK DB8 `0x2000`
+only in memory, transfer it from its dead owner to a living hand, consume it,
+and check the empty DB8 flask type `0x14`. Separate M11 retail mouth pointer
+tests pass for kinds 4 and 6. The other kinds have direct runtime tests only.
+A separate in-memory poisoned
 fixture checks cure amount 8 across two timers in source-slot order despite
 opposite tick order, leaving poison 2 and one timer of value 2. Invalid kind
 10 is rejected without changing hand, hero, timers or records. A separate

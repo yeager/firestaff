@@ -1848,6 +1848,14 @@ enchantment timers when a full queue rejects the new timer. The archive is
 unchanged. Equal-tick source-slot ordering, multiple overlaps, timer expiry
 through live gameplay, natural acquisition and other editions remain open.
 
+An independent M11 pointer test clicks the retail DOS event-70 inventory
+mouth hitbox with the same original DB8 changed to kind 6 only in candidate
+memory. It verifies the pointer returns REDRAW, creates the empty flask,
+sets hero aura 2/power 12 and redraw flags, publishes a type-0x48 timer for
+actor 1 with value 12 due after 144 ticks, and mirrors the hero into the
+session snapshot. The existing kind-4 M11 pointer test still passes. Other
+potion kinds have direct runtime tests but no M11 pointer test.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the
