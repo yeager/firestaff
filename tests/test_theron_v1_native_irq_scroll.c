@@ -2433,6 +2433,16 @@ static void check_343f_transfer(TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu 
                 ram[0x1b7c]==0xa1 && ram[0x1b7d]==0xb2 &&
                 ram[0x1ee]==0x91 && ram[0x1ef]==0x3b &&
                 ram[0x1f0]==0xa8 && ram[0x1f1]==0x4c);
+            ram[0x2e]=0x40; ram[0x2f]=0x22;
+            ram[0x30]=0x60; ram[0x31]=0x22;
+            ram[0x242]=0x15; ram[0x243]=0x00;
+            steps=0;
+            while(c.pc!=0x3c2a && steps++<100u)
+                assert(theron_v1_native_loaded_entry_step(bus,&c,&clocks)==THERON_LOADED_ENTRY_STEP && clocks);
+            assert(steps<100u && c.pc==0x3c2a && c.sp==0xeb &&
+                ram[0x1ec]==0xf4 && ram[0x1ed]==0x3b &&
+                ram[0x1ee]==0x91 && ram[0x1ef]==0x3b &&
+                ram[0x240]==0x60 && ram[0x241]==0x22);
             for(unsigned j=0;j<4;j++) {
                 assert(bus->mpr[3+j]==restored[j]);
                 assert(theron_v1_scene_cold_bus_set_mpr(bus,3+j,saved_mpr[j]));
@@ -2440,12 +2450,19 @@ static void check_343f_transfer(TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu 
         }
         if(path) {
             /* The next row reads through the still-mapped CD bank before
-             * selecting the next bank. $33B7 is not in the $80 window. */
-            assert(theron_v1_native_stage_49d3_step(bus,&c,&cycles) && cycles==7);
+             * selecting the next bank. Exercise the public dispatcher at
+             * the observed $68 bank, and reject a non-CD mapping. */
+            assert(theron_v1_scene_cold_bus_set_mpr(bus,2,0x67));
+            TheronV1ColdCpu invalid=c;
+            assert(theron_v1_native_loaded_entry_step(bus,&invalid,&cycles)==THERON_LOADED_ENTRY_INVALID);
+            assert(theron_v1_scene_cold_bus_set_mpr(bus,2,0x68));
+            assert(theron_v1_native_loaded_entry_step(bus,&c,&cycles)==
+                THERON_LOADED_ENTRY_STEP && cycles==7);
             assert(c.pc==0x33b9);
             n=0;
             while(c.pc!=0x33bf && n++<8u)
-                assert(theron_v1_native_stage_49d3_step(bus,&c,&cycles) && cycles);
+                assert(theron_v1_native_loaded_entry_step(bus,&c,&cycles)==
+                    THERON_LOADED_ENTRY_STEP && cycles);
             assert(n<8u && c.pc==0x33bf && c.y==1 && bus->mpr[2]==0x70);
         }
     }
@@ -2504,7 +2521,12 @@ static void check_loop4c49(const char *path,bool jp)
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(cd+base+0xca0u+i,1,1,f)==1);
     }
-    for(unsigned i=0;i<30;i++) {
+    for(unsigned i=0;i<7;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+(0x355eu-0x33a1u)+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(ram+0x155eu+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<0x6f;i++) {
         unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+(0x3b86u-0x33a1u)+i;
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(ram+0x1b86u+i,1,1,f)==1);
@@ -2621,6 +2643,25 @@ static void check_loop4c49(const char *path,bool jp)
         for(unsigned j=0;j<4;j++)
             assert(theron_v1_scene_cold_bus_set_mpr(&bus,3u+j,
                 (const uint8_t[]){0x81,0x6d,0x6e,0x6f}[j]));
+    }
+    /* Both earlier $355E callers retain their original stream frame.
+     * The renderer's $4CA6 caller must not change these offsets. */
+    memcpy(ram+0x1b7e,bus.mpr+3,4);
+    static const uint8_t legacy[][22]={
+        {0x48,0x35,0x41,0x31,0x80,0x00,0x17,0x31,0x64,0x4f,0x29,0x4c,
+         0x18,0x4a,0xbc,0x42,0x9c,0x42,0x60,0x3e,0x1d,0x40},
+        {0x55,0x36,0x41,0x31,0x80,0x00,0x17,0x31,0x64,0x4f,0x38,0x4a,
+         0xbc,0x42,0x9c,0x42,0x60,0x3e,0x1d,0x40}
+    };
+    for(unsigned k=0;k<2;k++) {
+        memcpy(ram+0x1e1,legacy[k],sizeof legacy[k]);
+        TheronV1ColdCpu c={.pc=0x355e,.sp=0xe0}; unsigned cycles=0,n=0;
+        while(c.pc!=0x3bad && n++<8u)
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==
+                THERON_LOADED_ENTRY_STEP && cycles);
+        assert(n<8u && c.pc==0x3bad && c.sp==0xdc &&
+            ram[0x1dd]==0x91 && ram[0x1de]==0x3b &&
+            ram[0x1df]==0x60 && ram[0x1e0]==0x35);
     }
     free(cd);
 }

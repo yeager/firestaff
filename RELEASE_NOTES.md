@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron row dispatch, selected bitmap and regional startup continuations.
+
 - Extend the native Theron row mapper and selected helper frame.
 
 - Continue the Theron clocked transfer and selected replay frames.

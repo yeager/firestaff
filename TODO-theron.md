@@ -1,6 +1,6 @@
 # Theron current priorities
 
-- Continue the direct startup after the clocked $343F transfer at $4CA0/$4CA3.
+- Continue the direct startup from the JP $B8F8 and US $45E3 strict replay boundaries.
 - Continue the selected nested glyph gateway and the strict JP and US replay paths.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify game-driven persistent save and reload after a cold launch.

@@ -18,7 +18,7 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
     unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
         (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
-    uint16_t caller=glyph?0xda3au:(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
+    uint16_t caller=glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
     static const uint8_t tables[]={0xff,0x7f,0x3f,0x1f,0x0f,0x07,0x03,0x01,
         0x80,0xc0,0xe0,0xf0,0xf8,0xfc,0xfe,0xff};
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !c ||

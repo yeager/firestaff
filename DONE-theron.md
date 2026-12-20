@@ -16466,3 +16466,9 @@ frame. Strict JP and US replay reach $DA40 and $DA1E respectively.
 The direct $4CA3 mapper and $3B86/$3B90 prefix now reach $3BAD.
 Original JP/US composed tests check the saved bank stack, cursor
 copies and the nested call frame.
+
+## 2026-12-20 — extend regional startup and selected bitmap frames
+
+Original-media tests cover the signed row offset, public $33B7 dispatch,
+selected bitmap continuation and regional startup helper. The strict replay
+reached JP $B8F8 and US $45E3 with zero position changes.

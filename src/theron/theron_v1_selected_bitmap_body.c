@@ -80,7 +80,9 @@ bool theron_v1_selected_bitmap_glyph_owns(TheronV1SceneColdMappedBus *b,
 {
     uint8_t anchor;
     if(!cpu || (cpu->p&0x28u) || !theron_v1_selected_bitmap_glyph_frame(b,jp,&anchor) ||
-       !eq(b,0x2001,0x3a) || !eq(b,0x2002,0xda)) return false;
+       !eq(b,0x2002,0xda) ||
+       !(eq(b,0x2001,0x3a) || (eq(b,0x2001,0x42) &&
+          eq(b,0xda40,0x20) && eq(b,0xda41,0x20) && eq(b,0xda42,0xb9)))) return false;
     return (cpu->sp==anchor && cpu->pc>=0xb92a && cpu->pc<=0xb945) ||
            (cpu->sp==(uint8_t)(anchor-2u) && cpu->pc>=0xb8c3 && cpu->pc<=0xb8de);
 }
@@ -94,7 +96,8 @@ bool theron_v1_selected_bitmap_body_step(const TheronV1SelectedBitmapSource *s,
     unsigned shift=b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0;
     uint8_t anchor=second?0xe5u:glyph?glyph_sp:(uint8_t)(0xdfu+shift);
     uint16_t caller=second?(s->jp?0xc871u:0xc87fu):
-        glyph?0xda3au:(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
+        glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):
+          (b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
         (!glyph && !second && (b->mpr[5]!=0x70 || b->mpr[6]!=0x6b ||

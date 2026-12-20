@@ -2,7 +2,7 @@
 
 ## Current verification status
 
-The latest completed strict replay reached JP $DA40 and US $DA1E with zero position changes. The native startup and selected glyph paths have additional bounded continuation tests. Interactive dungeon movement and game-driven persistent save and reload remain unverified.
+The latest completed strict replay reached JP $B8F8 and US $45E3 with zero position changes. Bounded original-media tests cover the row mapper, selected bitmap frame and regional startup helper. Interactive dungeon movement and game-driven persistent save and reload remain unverified.
 
 
 ## Stage dispatch and current play status

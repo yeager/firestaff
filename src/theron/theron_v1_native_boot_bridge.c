@@ -2825,6 +2825,22 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* US selected $CE6D calls $DA0E directly. Its inline gateway
+         * retains the $457D return above the selected scene frame. */
+        if (b->phase==BOOT_LOADED && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !b->startup_far_source.jp &&
+            ((h->cpu.pc>=0xda1eu && h->cpu.pc<=0xda35u &&
+              theron_v1_startup_5d50_direct_frame(&h->bus,h->cpu.sp,0,false)) ||
+             (h->cpu.pc>=0x5b99u && h->cpu.pc<=0x5ba4u &&
+              theron_v1_startup_5d50_direct_frame(&h->bus,h->cpu.sp,2,false)))) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_5d50_target_step(&h->bus,&h->cpu,&cycles,false) ||
+                !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Selected scene bit setter, called after the inline gateway. */
         if (b->phase==BOOT_LOADED && b->startup_play_far &&
             !b->startup_target_far && !b->startup_nested_far &&
@@ -3614,6 +3630,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (!theron_v1_selected_bitmap_tail_step(&b->startup_rect_source,
                     &b->startup_bitmap_source,&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
+            if (h->cpu.pc==0x4622u && b->startup_ground_selected_glyph_far)
+                b->startup_phase=START_RESTORE;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
@@ -3624,6 +3642,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             uint8_t prior=h->cpu.p;
             if (!theron_v1_selected_bitmap_body_step(&b->startup_bitmap_source,
                     &h->bus,&h->cpu,&cycles) || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The indexed glyph jump may choose the second $B920 call in
+         * bank $6D. It retains the same outer glyph frame. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            h->cpu.pc==0xda40u && h->bus.mpr[6]==0x6du) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_46f9_caller_step(&h->bus,&h->cpu,&cycles,true) ||
+                !cycles) return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

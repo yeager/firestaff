@@ -158,6 +158,39 @@ static bool run(const char *path,const char *md5,bool jp)
  C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==7 &&
    cpu.pc==(jp?0xce5a:0xce6d) && cpu.sp==0xf2 && cpu.y==8);
 
+ /* Direct US $CE6D JSR $DA0E, following the inline gateway.
+  * The child retains $457D/$CE6F and the full selected frame. */
+ if(!jp) {
+  bus.mpr[5]=0x70; bus.mpr[6]=0x6a;
+  cpu=(TheronV1ColdCpu){.pc=0xda1e,.sp=0xee,.a=0x5f,.x=0,.y=8,.p=1};
+  const uint8_t frame[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  memcpy(ram+0x1ef,frame,sizeof frame);
+  C(theron_v1_startup_5d50_direct_frame(&bus,cpu.sp,0,false));
+  for(unsigned i=0;i<sizeof frame;i++) {
+   ram[0x1ef+i]^=1;
+   C(!theron_v1_startup_5d50_target_step(&bus,&cpu,&n,false));
+   ram[0x1ef+i]^=1;
+  }
+  C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,false) && n==7 &&
+    cpu.pc==0x5b99 && cpu.sp==0xec);
+  steps=0;
+  while(cpu.pc!=0xda21 && steps++<12)
+   C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,false) && n>0);
+  C(steps<12 && cpu.sp==0xee && cpu.y==1);
+  C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,false) && n==4 &&
+    cpu.pc==0xda23);
+  ram[0xb9]=0x10; ram[0xbb]=0; ram[0x978]=1;
+  steps=0;
+  while(cpu.pc!=0xda35 && steps++<20)
+   C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,false) && n>0);
+  C(steps<20 && cpu.sp==0xee && cpu.a==1);
+  unsigned call=2u*8192u+0xda35u%8192u;
+  cd[call+3u]^=1; C(!theron_v1_startup_5d50_target_step(&bus,&cpu,&n,false));
+  cd[call+3u]^=1;
+  C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,false) && n==7 &&
+    cpu.pc==0x45e3 && cpu.sp==0xec && ram[0x1ed]==0x37 && ram[0x1ee]==0xda);
+ }
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

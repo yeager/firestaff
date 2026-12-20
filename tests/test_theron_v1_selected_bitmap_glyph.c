@@ -177,5 +177,48 @@ int main(void)
    memcpy(cd+off+3,original,3);
   }
  }
+ /* The live $59B6 indexed jump can select $DA40, a second JSR
+  * $B920. Its inline helper consumes $DA42, not $DA3A. */
+ {
+  memset(ram+0x100,0,256);
+  const uint8_t frame[]={0x70,0x21,0x46,0x6a,0xed,0x5d,0x18,0xce,
+   0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+  memcpy(ram+0x1eb,frame,sizeof frame); /* $4036 is authenticated CD RAM. */
+  word(ram,3,0xda40);
+  /* A stale $DA42 pointer must not override a new $DA3A JSR. */
+  word(ram,0x1e9,0xda3a); word(ram,1,0xda42);
+  TheronV1ColdCpu first={.pc=0xb920,.sp=0xe8};
+  TheronV1NativeLoadedTia first_tia={0};
+  assert(theron_v1_startup_row_bitmap_owns(&bus,&first,true));
+  assert(theron_v1_startup_row_bitmap_begin(&first_tia,&bus,&first,true,3));
+  ram[0x1e9]=ram[0x1ea]=0; word(ram,1,0xda3a);
+  TheronV1ColdCpu cpu={.pc=0xda40,.sp=0xea}; unsigned cycles=0;
+  assert(theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,true));
+  assert(cpu.pc==0xb920 && cpu.sp==0xe8 && cycles==7);
+  assert(theron_v1_startup_row_bitmap_owns(&bus,&cpu,true));
+  TheronV1NativeLoadedTia tia={0};
+  assert(theron_v1_startup_row_bitmap_begin(&tia,&bus,&cpu,true,3));
+  TheronV1NativeTiaResult tr;
+  do { tr=theron_v1_native_loaded_tia_step(&tia,&bus,&cpu,&clock,1000); }
+  while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+  assert(tr==THERON_NATIVE_TIA_DONE && cpu.pc==0xb927);
+  unsigned steps=0;
+  while(cpu.pc!=0xb92a && steps++<40)
+   assert(theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,true) && cycles);
+  assert(steps<40 && ram[1]==0x42 && ram[2]==0xda);
+  assert(theron_v1_selected_bitmap_glyph_owns(&bus,&cpu,true));
+  assert(theron_v1_selected_bitmap_body_step(&s,&bus,&cpu,&cycles) && cycles);
+  /* The bitmap helper consumed its JSR. The second glyph resumes at
+   * $DA48 after the bitmap's indirect jump, then restores MPR5. */
+  cpu.pc=0xda48; cpu.sp=0xea;
+  assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));
+  assert(cpu.pc==0xda49 && cpu.sp==0xeb && cpu.a==0x70 && cycles==4);
+  assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));
+  assert(cpu.pc==0xda4b && bus.mpr[5]==0x70 && cycles==5);
+  assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));
+  assert(cpu.pc==0x4622 && cpu.sp==0xed && cycles==7);
+  uint8_t *code=cd+5u*8192u+(0xda40u&8191u);
+  code[0]^=1; assert(!theron_v1_selected_bitmap_glyph_owns(&bus,&cpu,true)); code[0]^=1;
+ }
  free(vdc); free(cd); puts("PASS: authentic JP glyph bitmap body"); return 0;
 }

@@ -9122,6 +9122,22 @@ static TheronV1LoadedEntryResult loaded_stage_record_3561(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
+/* The renderer's $4CA6 call retains the four outer MPRs on the stack. */
+static bool stage_row_decode_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    static const uint8_t saved[]={0x6f,0x6e,0x6d,0x81};
+    if (!dir_frame(b,sp,off,0x4ca8) || !dir_frame(b,sp,off+6u,0x4a11) ||
+        !dir_frame(b,sp,off+8u,0x42bc) || !dir_frame(b,sp,off+10u,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,sp,off+8u)) return false;
+    for (unsigned j=0;j<4;j++) {
+        uint8_t v;
+        if (!theron_v1_scene_cold_bus_read(b,
+            (uint16_t)(0x2100u|(uint8_t)(sp+off+3u+j)),&v) || v!=saved[j])
+            return false;
+    }
+    return true;
+}
+
 /* $355E calls the stream cursor adjustment. Its nested $3BAD operation
  * updates the live cursor before the subtraction at $3B92. */
 static TheronV1LoadedEntryResult loaded_stage_record_355e(
@@ -9137,7 +9153,7 @@ static TheronV1LoadedEntryResult loaded_stage_record_355e(
     bool row=cpu->pc==0x4ca6u ||
         (cpu->pc>=0x3b86u && cpu->pc<=0x3b90u && dir_frame(b,cpu->sp,0,0x4ca8));
     bool sub=cpu->pc!=0x355eu && cpu->pc!=0x4ca6u;
-    unsigned off=sub ? 2u : 0u;
+    unsigned off=row ? (sub ? 2u : 0u) : (sub ? 4u : 2u);
     if (row) {
         static const uint8_t saved[]={0x6f,0x6e,0x6d,0x81};
         static const uint8_t calls[]={0x20,0x86,0x3b,0x20,0x6e,0x3c};
@@ -9240,7 +9256,8 @@ static TheronV1LoadedEntryResult loaded_stage_record_3bad(
     unsigned off=sub ? 4u : 2u;
     if ((sub && !dir_frame(b,cpu->sp,0,0x3bdd)) ||
         !dir_frame(b,cpu->sp,off-2u,0x3b91) ||
-        !dir_frame(b,cpu->sp,off,0x3560) || !stage_record_decode_frame(b,cpu->sp,off+2u))
+        !(stage_row_decode_frame(b,cpu->sp,off) ||
+          (dir_frame(b,cpu->sp,off,0x3560) && stage_record_decode_frame(b,cpu->sp,off+2u))))
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t v,lo,hi;
     for (unsigned j=0;j<4;j++)
@@ -9308,8 +9325,9 @@ static TheronV1LoadedEntryResult loaded_stage_record_3bde(
         0x18,0xa5,0x34,0x69,0x02,0x85,0x34,0x90,0x02,0xe6,0x35,0x44,0x35};
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 ||
-        !dir_frame(b,cpu->sp,0,0x3b91) || !dir_frame(b,cpu->sp,2,0x3560) ||
-        !stage_record_decode_frame(b,cpu->sp,4))
+        !dir_frame(b,cpu->sp,0,0x3b91) ||
+        !(stage_row_decode_frame(b,cpu->sp,2) ||
+          (dir_frame(b,cpu->sp,2,0x3560) && stage_record_decode_frame(b,cpu->sp,4))))
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t v,lo,hi;
     for (unsigned j=0;j<4;j++)
@@ -24077,7 +24095,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         ((cpu->pc>=0x49bbu && cpu->pc<=0x49ceu) ||
          (cpu->pc>=0x49e1u && cpu->pc<=0x49e7u && dir_frame(b,cpu->sp,0,0x49bc))))
         return loaded_stage_stream_49bb(b,cpu,cycles);
-    if (b && (b->mpr[2]==0x80 || (cpu->pc>=0x33bfu && cpu->pc<=0x3402u)) &&
+    if (b && (b->mpr[2]==0x80 || (cpu->pc>=0x33bfu && cpu->pc<=0x3402u) ||
+        (cpu->pc>=0x33b7u && cpu->pc<=0x33bdu &&
+         b->mpr[2]>=0x68u && b->mpr[2]<=0x87u)) &&
         theron_v1_native_stage_49d3_owns(cpu->pc) &&
         (cpu->pc<0x4f31u || cpu->pc>=0x4f48u || dir_frame(b,cpu->sp,0,0x4f49) ||
          dir_frame(b,cpu->sp,0,0x4f0a) || dir_frame(b,cpu->sp,0,0x4304)))
