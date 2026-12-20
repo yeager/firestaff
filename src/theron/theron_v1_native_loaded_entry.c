@@ -22152,6 +22152,24 @@ static bool loaded_pose_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,b
             (const uint8_t[]){0x20,jp?0xb9:0xbb,0x59},3);
 }
 
+/* The low-JP coordinate setup calls the same product with a different
+ * enclosing stack. Verify the complete saved caller chain before using it. */
+static bool loaded_low_jp_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+    uint8_t v;
+    return b && b->bound && sp==0xe5u && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
+        b->mpr[2]==0x68u && b->mpr[3]==0x6fu && b->mpr[5]==0x70u &&
+        b->mpr[6]==0x6au && b->mpr[7]==0 &&
+        dir_frame(b,sp,0,0xd9dbu) && dir_frame(b,sp,3,0xd978u) &&
+        dir_frame(b,sp,5,0x4577u) && dir_frame(b,sp,7,0xdae8u) &&
+        dir_frame(b,sp,9,0x4577u) && dir_frame(b,sp,11,0xce5cu) &&
+        dir_frame(b,sp,13,0x4577u) && dir_frame(b,sp,15,0xcca9u) &&
+        dir_frame(b,sp,17,0x4577u) && dir_frame(b,sp,19,0x4621u) &&
+        theron_v1_scene_cold_bus_read(b,0x21fbu,&v) && v==0x69u &&
+        dir_frame(b,sp,22,0x4204u) && dir_frame(b,sp,24,0x403fu) &&
+        loaded_cd_code_matches(b,0xd9d9u,(const uint8_t[]){0x20,0xb9,0x59},3);
+}
+
 /* The source product routine uses four zero-page accumulator bytes.
  * Each instruction is a separate IRQ sampling point. */
 static TheronV1LoadedEntryResult loaded_startup_first_product(
@@ -22191,8 +22209,9 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
         theron_v1_scene_cold_bus_read(b,0x21e3u,&selected_x) && selected_x<=15u &&
         dir_frame(b,cpu->sp,0,jp?0x515fu:0x5164u) &&
         theron_v1_startup_cf91_nested_frame(b,jp);
+    bool low_jp=jp && loaded_low_jp_product_frame(b,cpu->sp);
     if (!cycles || (cpu->p&0x28u) || off>=sizeof code ||
-        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose))
+        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose && !low_jp))
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t op=code[off],len=1;
     switch (op) {
@@ -22257,6 +22276,12 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
+        loaded_low_jp_product_frame(b,cpu->sp)) {
+        uint8_t region;
+        if (theron_v1_scene_cold_bus_read(b,0x4036,&region) && region==0x4au)
+            return loaded_startup_first_product(b,cpu,cycles,true);
+    }
     if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u) {
         uint8_t region;
         if (theron_v1_scene_cold_bus_read(b,0x4036,&region) &&

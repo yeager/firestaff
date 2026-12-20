@@ -2,10 +2,16 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $D961 at frame 3378 and US $D974 at
+Strict native replay reaches JP $D9DC at frame 3378 and US $59BB at
 frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
+
+The JP coordinate setup and shared product, and the US size and product
+call handoffs have original-media bridge coverage. The classification helper
+is compared against source instructions for all 256 input bytes. Native
+mouse and direction chords retain their held buttons. BRAM temporary files
+use unique names after interrupted saves.
 
 The JP post-glyph dispatch and US collision, list and branch paths have
 original-media bridge coverage. Duplicate native key makes preserve the

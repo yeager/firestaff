@@ -1,3 +1,4 @@
+#include "theron_v1_startup_low_us_bat.h"
 
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_ground_cont_renderer.h"
@@ -1085,6 +1086,7 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             uint16_t caller=jp?0xcb9au:0xcbadu;
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x0d,0x85,0xbb};
             uint16_t target=jp?0xd9fbu:0xda0eu;
+            bool low_us_bat=!jp && c.sp==0xeau && lo==0x76u && hi==0xd9u && lub_frame(b,1);
             bool pose_draw=pose_draw_helper_frame(b,c.sp,jp,false);
             bool child=lo==(uint8_t)(target+2u) && hi==(uint8_t)((target+2u)>>8) &&
                 bytes(b,target,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6) &&
@@ -1099,6 +1101,13 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
              * inline argument. The JSR at the selected caller remains
              * below this frame. */
             uint16_t empty=jp?0xce55u:0xce68u, follow=jp?0xd9fbu:0xda0eu;
+            bool low_inline=jp && c.sp==0xeau && lo==0x63u && hi==0xd9u &&
+                word(b,0x21edu,0xdae8u) && word(b,0x21efu,0x4577u) &&
+                word(b,0x21f1u,0xce5cu) && word(b,0x21f3u,0x4577u) &&
+                word(b,0x21f5u,0xcca9u) && word(b,0x21f7u,0x4577u) &&
+                word(b,0x21f9u,0x4621u) && rd(b,0x21fbu,&v) && v==0x69u &&
+                word(b,0x21fcu,0x4204u) && word(b,0x21feu,0x403fu) &&
+                bytes(b,0xd961u,(const uint8_t[]){0x20,0x3a,0x45,0x01,0x86,0xbb},6);
             bool selected_empty=c.sp==0xeeu && lo==(uint8_t)(follow+2u) &&
                 hi==(uint8_t)(follow>>8u) && word(b,0x21f1u,empty+7u) &&
                 word(b,0x21f3u,jp?0x4577u:0x457du) &&
@@ -1107,7 +1116,7 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
                 word(b,0x21f9u,jp?0x4621u:0x4627u) &&
                 bytes(b,follow,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6) &&
                 bytes(b,empty+5u,(const uint8_t[]){0x20,(uint8_t)follow,(uint8_t)(follow>>8),0x60},4);
-            if (!pose_draw && !child && !reference && !draw && !exit_call && !selected_empty && (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
+            if (!low_us_bat && !low_inline && !pose_draw && !child && !reference && !draw && !exit_call && !selected_empty && (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
                 !bytes(b,caller,call,sizeof call))) return false;
         } else if (b->mpr[6]==0x6cu) {
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb};
@@ -1283,7 +1292,13 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             word(b,0x21f5u,jp?0xcca9u:0xccbcu) &&
             bytes(b,jp?0xd9fbu:0xda0eu,
                   (const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6);
-        if (!pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+        bool low_us_bat_return=!jp && b->mpr[6]==0x6au && c.sp==0xe8u &&
+            lo==0x77u && hi==0xd9u && lub_frame(b,2);
+        bool low_return=jp && b->mpr[6]==0x6au && c.sp==0xe8u &&
+            lo==0x64u && hi==0xd9u && word(b,0x21ebu,0x4577u) &&
+            word(b,0x21edu,0xdae8u) && word(b,0x21efu,0x4577u) &&
+            bytes(b,0xd961u,(const uint8_t[]){0x20,0x3a,0x45,0x01,0x86,0xbb},6);
+        if (!low_us_bat_return && !low_return && !pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
                                   (lo==0x62u && hi==0xd5u) ||
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :

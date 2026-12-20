@@ -3585,6 +3585,49 @@ panel_continue:
                         chord=pointer_probe.sample(pointer_probe.context,0);
                         assert(!(chord&0x0fu));
                         theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        /* A held mouse button remains combined with a
+                         * physical direction after the first button read. */
+                        assert(theron_v1_native_frontend_pad(s,THERON_PAD_UP,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,true,true));
+                        port->select=1;
+                        chord=pointer_probe.sample(pointer_probe.context,THERON_PAD_UP);
+                        assert((chord&0xf0u)==THERON_PAD_UP);
+                        port->select=0;
+                        for(unsigned i=0;i<3;i++) {
+                            chord=pointer_probe.sample(pointer_probe.context,THERON_PAD_UP);
+                            assert((chord&15u)==THERON_PAD_II);
+                        }
+                        assert(theron_v1_native_frontend_pad(s,0,true));
+                        chord=pointer_probe.sample(pointer_probe.context,0);
+                        assert(!(chord&15u)); /* No retargeted click. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,false,true));
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        /* The opposite order is also a held chord. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+                        assert(theron_v1_native_frontend_key_make(s,321,THERON_PAD_LEFT));
+                        port->select=0;
+                        for(unsigned i=0;i<3;i++) {
+                            chord=pointer_probe.sample(pointer_probe.context,THERON_PAD_LEFT);
+                            assert((chord&15u)==THERON_PAD_I);
+                        }
+                        theron_v1_native_frontend_key_release(s,321);
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+                        (void)pointer_probe.sample(pointer_probe.context,0);
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        /* The SDL held-state sampler may publish the
+                         * gamepad direction before frontend_pad is called. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,true,true));
+                        port->held=THERON_PAD_UP;
+                        assert(theron_v1_native_frontend_pad(s,THERON_PAD_UP,true));
+                        port->select=0;
+                        for(unsigned i=0;i<3;i++) {
+                            chord=pointer_probe.sample(pointer_probe.context,THERON_PAD_UP);
+                            assert((chord&15u)==THERON_PAD_II);
+                        }
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,false,true));
+                        assert(theron_v1_native_frontend_pad(s,0,true));
+                        (void)pointer_probe.sample(pointer_probe.context,0);
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
                         vp.native_vdc_frame_ready=ready; vp.native_vdc_frame_current=current;
                         port->select=select;
                     }

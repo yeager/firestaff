@@ -47,7 +47,21 @@ static void check_original_payload(const char *path)
     duplicate[16u+size+3u]=(uint8_t)(checksum>>8);
     assert(theron_v1_native_bram_formatted(duplicate,&empty) && !empty);
     assert(!theron_v1_native_bram_game_valid(duplicate));
+    /* A crashed process can leave every former temporary name behind.
+     * Saving a genuine image must still succeed and preserve those files. */
+    char stale[1024];
+    for (unsigned i=0;i<32u;i++) {
+        int n=snprintf(stale,sizeof stale,"%s.tmp-%u",path,i);
+        assert(n>0 && (size_t)n<sizeof stale);
+        FILE *f=fopen(stale,"wbx"); assert(f && fputc('x',f)=='x' && !fclose(f));
+    }
     assert(theron_v1_native_bram_store(path,original));
+    for (unsigned i=0;i<32u;i++) {
+        int n=snprintf(stale,sizeof stale,"%s.tmp-%u",path,i);
+        assert(n>0 && (size_t)n<sizeof stale);
+        FILE *f=fopen(stale,"rb"); assert(f && fgetc(f)=='x' && fgetc(f)==EOF);
+        assert(!fclose(f) && !remove(stale));
+    }
     assert(!theron_v1_native_bram_store(path,bad));
     assert(!theron_v1_native_bram_store(path,duplicate));
     assert(theron_v1_native_bram_load(path,loaded,&exists) && exists &&

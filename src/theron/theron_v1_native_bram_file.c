@@ -11,10 +11,14 @@
 #include "fs_portable_compat.h"
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h>
+#include <fcntl.h>
+#include <share.h>
+#include <sys/stat.h>
 #else
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -145,6 +149,28 @@ bool theron_v1_native_bram_load(const char *path,
     return true;
 }
 
+/* Allocate a new file beside the destination. Old temporary files from
+ * interrupted saves must not exhaust a fixed sequence of filenames. */
+static FILE *open_backup_temp(const char *destination,char *path,size_t capacity)
+{
+    int n=snprintf(path,capacity,"%s.tmp.XXXXXX",destination);
+    if (n<0 || (size_t)n>=capacity) return NULL;
+#ifdef _WIN32
+    int fd;
+    if (_mktemp_s(path,capacity)!=0 ||
+        _sopen_s(&fd,path,_O_CREAT|_O_EXCL|_O_WRONLY|_O_BINARY,
+            _SH_DENYRW,_S_IREAD|_S_IWRITE)!=0) return NULL;
+    FILE *f=_fdopen(fd,"wb");
+    if (!f) { _close(fd); (void)remove(path); }
+#else
+    int fd=mkstemp(path);
+    if (fd<0) return NULL;
+    FILE *f=fdopen(fd,"wb");
+    if (!f) { close(fd); (void)remove(path); }
+#endif
+    return f;
+}
+
 bool theron_v1_native_bram_store(const char *path,
     const uint8_t bytes[THERON_NATIVE_BRAM_BYTES])
 {
@@ -157,13 +183,7 @@ bool theron_v1_native_bram_store(const char *path,
     if (!theron_v1_native_bram_load(path,previous,&exists) ||
         (exists && !theron_v1_native_bram_game_valid(previous))) return false;
     char temporary[FSP_PATH_MAX];
-    FILE *f=NULL;
-    for (unsigned i=0;i<32 && !f;i++) {
-        int n=snprintf(temporary,sizeof temporary,"%s.tmp-%u",path,i);
-        if (n<0 || (size_t)n>=sizeof temporary) return false;
-        f=fopen(temporary,"wbx");
-        if (!f && errno!=EEXIST) return false;
-    }
+    FILE *f=open_backup_temp(path,temporary,sizeof temporary);
     if (!f) return false;
 #ifndef _WIN32
     if (fchmod(fileno(f),0600)!=0) {

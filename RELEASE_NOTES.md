@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron product handoffs, held mouse input and BRAM temporary-file recovery. Strict gameplay remains partial.
+
 - Extend native Theron regional startup paths and guard duplicate input events. Strict gameplay remains partial.
 
 - Extend native Theron low-frame address and JP object paths. Strict gameplay remains partial.

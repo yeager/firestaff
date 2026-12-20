@@ -55,11 +55,25 @@ struct TheronV1NativeFrontend {
     int pointer_x,pointer_y;
     int pointer_raster_x,pointer_raster_y;
     bool pointer_left,pointer_right,pointer_detached;
-    uint8_t pointer_pending, pointer_inventory_mode, pointer_world_down;
+    uint8_t pointer_pending, pointer_inventory_mode, pointer_world_down, pointer_chord;
     /* Physical key identities distinguish aliases and preserve the order
      * of overlapping direction and Button II makes and breaks. */
     struct { unsigned key; uint8_t bits; } key_controls[32];
 };
+
+static bool pointer_frame_stale(const TheronV1NativeFrontend *s);
+
+static uint8_t held_pointer_buttons(const TheronV1NativeFrontend *s)
+{
+    return (uint8_t)((s->pointer_left ? THERON_PAD_I : 0u) |
+                     (s->pointer_right ? THERON_PAD_II : 0u));
+}
+
+static bool pointer_chord_eligible(const TheronV1NativeFrontend *s)
+{
+    return s->pointer_seen && s->pointer_button_mode!=POINTER_BUTTON_BLOCKED &&
+        !pointer_frame_stale(s);
+}
 
 static bool frontend_read(void *context,uint32_t address,uint8_t *value)
 {
@@ -232,6 +246,7 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
         s->pointer_pending=0;
         s->pointer_detached=false;
         s->pointer_world_down=0;
+        s->pointer_chord=0;
         s->pointer_seen=false;
         s->pointer_left=false;
         s->pointer_right=false;
@@ -247,6 +262,13 @@ bool theron_v1_native_frontend_pad(TheronV1NativeFrontend *s,uint8_t held,bool f
         held|=THERON_PAD_RUN;
         focused=true; /* The opt-in firmware Run pulse owns this bit. */
     }
+    if (s && focused && p && (held&0xf0u) && pointer_chord_eligible(s)) {
+        uint8_t buttons=held_pointer_buttons(s);
+        if (buttons & (uint8_t)~s->pointer_chord) {
+            s->pointer_chord|=buttons;
+            s->key_pending|=(uint8_t)((held&0xf0u)|buttons);
+        }
+    }
     return p && theron_v1_host_physical_pad_publish(p,held,focused);
 }
 
@@ -256,8 +278,12 @@ bool theron_v1_native_frontend_key_press(TheronV1NativeFrontend *s,uint8_t bits)
     /* Match the held-pad policy when a complete tap occurs between reads.
      * Pointer events retain their order even if SDL has already pumped a
      * subsequent release. */
-    bits=theron_v1_host_native_direction_chord(bits,
-        s->pointer_seen && s->pointer_left,s->pointer_seen && s->pointer_right,true);
+    if ((bits&0xf0u) && pointer_chord_eligible(s)) {
+        uint8_t buttons=held_pointer_buttons(s);
+        s->pointer_chord|=buttons;
+        bits=theron_v1_host_native_direction_chord(bits,
+            (buttons&THERON_PAD_I)!=0,(buttons&THERON_PAD_II)!=0,true);
+    }
     s->key_pending|=bits;
     return true;
 }
@@ -360,6 +386,7 @@ static bool pointer_target_supported(const TheronV1NativeFrontend *s,int x,int y
 
 static void block_pointer_target(TheronV1NativeFrontend *s)
 {
+    s->pointer_chord=0;
     s->pointer_inventory_mode=0;
     s->pointer_world_down=0;
     s->pointer_pending=0;
@@ -439,6 +466,7 @@ static void block_stale_pointer(TheronV1NativeFrontend *s)
     s->pointer_pending=0;
     s->pointer_inventory_mode=0;
     s->pointer_world_down=0;
+    s->pointer_chord=0;
     s->pointer_button_mode=POINTER_BUTTON_BLOCKED;
     theron_v1_host_pointer_pad_release(&s->pointer);
 }
@@ -514,7 +542,14 @@ static uint8_t sample_pointer_pad(void *ctx,uint8_t held)
     if (s->pointer_world_down && (!world_mode || physical))
         block_pointer_target(s);
     uint8_t value;
-    if (world_mode && s->pointer_world_down && !physical) {
+    if (s->pointer_chord && (physical&0xf0u)) {
+        /* Once a direction/button chord starts, retain the button level
+         * across source polls. It no longer owns pointer steering. */
+        value=(uint8_t)(physical|s->pointer_chord);
+        s->pointer_button_mode=POINTER_BUTTON_BLOCKED;
+        theron_v1_host_pointer_pad_release(&s->pointer);
+        if (buttons) s->pointer_pending&=(uint8_t)~s->pointer_chord;
+    } else if (world_mode && s->pointer_world_down && !physical) {
         /* Keep the drag at its original target. A second make at that
          * target is independent, and is acknowledged on a button read.
          * Direction reads must not consume a short second click. */
@@ -575,6 +610,8 @@ static void pointer_framebuffer(TheronV1NativeFrontend *s,int fx,int fy,int fw,i
     bool left,bool right,bool focused)
 {
     if (!s) return;
+    s->pointer_chord&=(uint8_t)((left ? THERON_PAD_I : 0u) |
+                               (right ? THERON_PAD_II : 0u));
     int x=-1,y=-1,raster_x=-1,raster_y=-1;
     if (theron_v1_host_pointer_presented_point(fx,fy,fw,fh,&x,&y) && s->viewport) {
         const Theron_V1_Viewport *v=s->viewport;
@@ -608,6 +645,7 @@ static void pointer_framebuffer(TheronV1NativeFrontend *s,int fx,int fy,int fw,i
         s->pointer_seen=false; s->pointer_pending=0; s->pointer_inventory_mode=0;
         s->pointer_detached=false;
         s->pointer_world_down=0;
+        s->pointer_chord=0;
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
         return;
     }
@@ -686,9 +724,12 @@ static void pointer_framebuffer(TheronV1NativeFrontend *s,int fx,int fy,int fw,i
         TheronV1ScenePhysicalPad *port=pad(s);
         uint8_t directions=port ? (uint8_t)(port->held&0xf0u) : 0;
         for (unsigned i=0;i<32;i++) directions|=s->key_controls[i].bits&0xf0u;
-        if (directions&0xf0u)
+        if ((directions&0xf0u) && s->pointer_button_mode!=POINTER_BUTTON_BLOCKED) {
+            s->pointer_chord|=(uint8_t)((left ? THERON_PAD_I : 0u) |
+                                        (right ? THERON_PAD_II : 0u));
             s->key_pending|=theron_v1_host_native_direction_chord(
                 directions,left,right,true);
+        }
     }
     /* Each released click owns its old target independently. Moving while
      * the other button is held must not retarget that released click. */

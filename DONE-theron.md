@@ -1,3 +1,13 @@
+## 2026-12-20 — extend regional product and input paths
+
+Original-media bridge tests cover the JP coordinate setup and shared
+product, and the US size and product call handoffs. A differential test
+compares the classification helper against source instructions for all
+256 input bytes. Native mouse and direction chords retain held buttons.
+BRAM saves allocate unique temporary files after interrupted writes.
+Strict replay reaches JP $D9DC and US $59BB with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
 ## 2026-12-20 — extend regional low-frame and input paths
 
 Original-media bridge tests cover the JP post-glyph dispatch and the US
