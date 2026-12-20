@@ -2206,7 +2206,13 @@ the source 0x1e timer into a real HoC creature, checks applied HP damage, and
 then observes the queued wound. The FM Towns original-media test also checks
 the source Fireball cast, active DB14/timer ownership, G1 chain reachability,
 and admission into the center-cell compositor plan. These checks do not prove
-projectile pixel presentation. The distinct legacy draw-cache handoff is
+projectile pixel presentation. A separate local DOS SKSAVE1 probe strengthened
+only hero 3's spell skill and mana in memory, then cast YA-FUL-IR toward DB4
+`0x1091` at map25 `(3,3)`. The cast created a type-`0x1e` DB14 timer at
+`(3,4,dir0)`, but the timer disappeared after two runtime ticks without a
+creature-impact receipt. No DOS Fireball HP claim follows from that probe;
+check timer rejection, target AI flags, and boot versus direct tick ownership
+before adding a passing DOS impact regression. The distinct legacy draw-cache handoff is
 still unconnected: production leaves `g_dm2_projectile_drain_count` at zero
 and does not call `dm2_v1_projectile_step_and_drain` or
 `dm2_v1_projectile_drain_to_m11`. Candidate draw rows therefore do not reach
