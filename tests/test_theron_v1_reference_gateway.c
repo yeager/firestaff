@@ -13,6 +13,8 @@ static uint8_t rd(void *ctx,uint16_t a)
 { uint8_t v=0; if(!theron_v1_scene_cold_bus_read(ctx,a,&v)) abort(); return v; }
 static void wr(void *ctx,uint16_t a,uint8_t v)
 { if(!theron_v1_scene_cold_bus_write(ctx,a,v)) abort(); }
+static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
 static bool run(const char *path,const char *md5,bool jp)
 {
  bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *raw=NULL,*ram=NULL,*cd=NULL;
@@ -141,10 +143,62 @@ static bool run(const char *path,const char *md5,bool jp)
   CHECK(cpu.pc==(kind?0xd083:0xdac7) && cpu.sp==0xdf);
   CHECK(cd[((jp?0x453au:0x4540u)&8191u)+0x37u]==saved_len);
   CHECK(theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles) && cycles==4);
-  if(!kind) { CHECK(cpu.pc==0xdac9); continue; }
+  if(!kind) {
+   CHECK(cpu.pc==0xdac9);
+   TheronV1NativeLoadedTia transfer={0};
+   TheronV1ColdCpu before=cpu;
+   uint8_t src[2]={ram[0x36],ram[0x37]};
+   cd[7u*8192u+(0xdac9u&8191u)]^=1;
+   CHECK(!theron_v1_native_game_command_far_transfer_begin(&transfer,&bus,&cpu,jp,3));
+   cd[7u*8192u+(0xdac9u&8191u)]^=1;
+   CHECK(!theron_v1_native_game_command_far_transfer_begin(&transfer,&bus,&cpu,jp,4));
+   CHECK(theron_v1_native_game_command_far_transfer_begin(&transfer,&bus,&cpu,jp,3));
+   CHECK(!theron_v1_native_game_command_far_transfer_begin(&transfer,&bus,&cpu,jp,3));
+   Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
+   TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+   TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+   uint8_t control=0;
+   CHECK(vdc);
+   theron_v1_vdc_device_init(vdc);
+   CHECK(theron_v1_vdc_display_frame_begin(&display,vdc));
+   CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
+   CHECK(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+   CHECK(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+   TheronV1NativeTiaResult r;
+   do { r=theron_v1_native_loaded_tia_step(&transfer,&bus,&cpu,&clock,20); }
+   while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+   CHECK(r==THERON_NATIVE_TIA_DONE && cpu.pc==0xdad0 && cpu.sp==before.sp &&
+         cpu.a==before.a && cpu.x==before.x && cpu.y==before.y && cpu.p==before.p);
+   CHECK(ram[0xba]==src[0] && ram[0xbb]==src[1]);
+   uint8_t src2[2]={ram[0x7cd],ram[0x7ce]};
+   transfer=(TheronV1NativeLoadedTia){0};
+   CHECK(theron_v1_native_game_command_far_transfer_begin(&transfer,&bus,&cpu,jp,3));
+   do { r=theron_v1_native_loaded_tia_step(&transfer,&bus,&cpu,&clock,20); }
+   while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+   CHECK(r==THERON_NATIVE_TIA_DONE && cpu.pc==0xdad7 &&
+         cpu.sp==before.sp && cpu.a==before.a && cpu.x==before.x &&
+         cpu.y==before.y && cpu.p==before.p && ram[0x36]==src2[0] && ram[0x37]==src2[1]);
+   free(vdc);
+   cd[7u*8192u+(0xdad7u&8191u)]^=1;
+   CHECK(!theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles));
+   cd[7u*8192u+(0xdad7u&8191u)]^=1;
+   CHECK(theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles) &&
+         cycles==7 && cpu.pc==(jp?0x5142:0x5147) && cpu.sp==0xdd &&
+         ram[0x1de]==0xd9 && ram[0x1df]==0xda);
+   continue;
+  }
   for(unsigned i=0;cpu.pc!=0xd08cu && cpu.pc!=0x4578u && cpu.pc!=0x457eu && i<8;i++)
    CHECK(theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles));
-  if(branch) { CHECK(cpu.pc==0xd08c && cpu.sp==0xdf); continue; }
+  if(branch) {
+   CHECK(cpu.pc==0xd08c && cpu.sp==0xdf);
+   ram[0x1e0]^=1;
+   CHECK(!theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles));
+   ram[0x1e0]^=1;
+   CHECK(theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles) &&
+         cycles==7 && cpu.pc==(jp?0x5142:0x5147) && cpu.sp==0xdd &&
+         ram[0x1de]==0x8e && ram[0x1df]==0xd0);
+   continue;
+  }
   CHECK(cpu.pc==(jp?0x4578:0x457e) && cpu.sp==0xe1);
   for(unsigned i=0;cpu.pc!=(jp?0x4622u:0x4628u) && i<30;i++)
    CHECK(theron_v1_native_game_command_reference_restore_step(&bus,&cpu,jp,&cycles));

@@ -15991,3 +15991,6 @@ the bounded continuation.
 The selected command far return now validates the caller fingerprint after
 restoring MPR6. Original JP/US tests cover the bank transition and reject
 corrupted caller bytes.
+
+The selected command target now has original JP/US coverage for both timed
+two-byte transfers and the tile-builder JSR. The bridge handoff remains open.

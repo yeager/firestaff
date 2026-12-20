@@ -97,6 +97,8 @@ bool theron_v1_native_game_command_source(const uint8_t *track,size_t n,const ch
         media(track,n,md5,0x6d,0xd3cb,jump,sizeof jump) &&
         media(track,n,md5,0x6d,0xcd87,far,sizeof far) &&
         media(track,n,md5,0x6d,0xcd8d,store,sizeof store) &&
+        media(track,n,md5,0x6f,0xdac9,(const uint8_t[]){0x73,0x36,0x20,0xba,0x20,0x02,0x00,0x73,0xcd,0x27,0x36,0x20,0x02,0x00,0x20,jp?0x42:0x47,0x51},17) &&
+        media(track,n,md5,0x6f,0xd08c,(const uint8_t[]){0x20,jp?0x42:0x47,0x51},3) &&
         media(track,n,md5,0x6e,0xc1fc,copy,sizeof copy);
 }
 
@@ -283,6 +285,26 @@ bool theron_v1_native_game_command_slot_frame(TheronV1SceneColdMappedBus *b,bool
   word(b,0x21f9u,jp?0x4621u:0x4627u) && rd(b,0x21fbu,&v) && v==0x69 &&
   word(b,0x21fcu,jp?0x4204u:0x4207u) && word(b,0x21feu,0x403fu);
 }
+bool theron_v1_native_game_command_far_transfer_begin(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,bool jp,unsigned ratio)
+{
+ if(!t || t->active || !cpu || (cpu->p&0x28u) ||
+    (cpu->pc!=0xdac9u && cpu->pc!=0xdad0u) || cpu->sp!=0xdfu ||
+    (ratio!=3u && ratio!=12u) || command_far_kind(b,jp)!=0 ||
+    !word(b,0x21e0u,jp?0x4577u:0x457du) ||
+    !bytes(b,0xdac9u,(const uint8_t[]){0x73,0x36,0x20,0xba,0x20,0x02,0x00,
+       0x73,0xcd,0x27,0x36,0x20,0x02,0x00,0x20,jp?0x42:0x47,0x51},17)) return false;
+ uint16_t src=cpu->pc==0xdac9u ? 0x2036u : 0x27cdu;
+ uint16_t dst=cpu->pc==0xdac9u ? 0x20bau : 0x2036u;
+ uint8_t v;
+ for(unsigned i=0;i<2;i++)
+  if(!rd(b,(uint16_t)(src+i),&v) || !rd(b,(uint16_t)(dst+i),&v)) return false;
+ *t=(TheronV1NativeLoadedTia){.src=src,.dst=dst,.mode=3,
+     .len=2,.ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+ memcpy(t->mpr,b->mpr,sizeof t->mpr);
+ return true;
+}
+
 bool theron_v1_native_game_command_far_target_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
 {
@@ -299,7 +321,14 @@ bool theron_v1_native_game_command_far_target_step(TheronV1SceneColdMappedBus *b
   c.pc=jp?0x453a:0x4540; n=7;
  } else {
   if(c.sp!=0xdfu || !word(b,0x21e0u,jp?0x4577u:0x457du)) return false;
-  if(!kind) {
+  if((!kind && c.pc==0xdad7u) || (kind && c.pc==0xd08cu)) {
+   /* The selected source JSR enters the existing bank-$68 tile builder.
+    * Its own mapper/return remains a separate owner. */
+   if(!bytes(b,c.pc,(const uint8_t[]){0x20,jp?0x42:0x47,0x51},3)) return false;
+   uint16_t raw=(uint16_t)(c.pc+2u);
+   if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+   c.pc=jp?0x5142u:0x5147u; n=7;
+  } else if(!kind) {
    if(c.pc!=0xdac7u || !bytes(b,0xdac7u,(const uint8_t[]){0x85,0xb9},2) ||
       !wr(b,0x20b9u,c.a)) return false;
    c.pc=0xdac9u; n=4; /* The following TII remains a separate timed owner. */

@@ -1,6 +1,7 @@
 #ifndef THERON_V1_NATIVE_GAME_COMMAND_H
 #define THERON_V1_NATIVE_GAME_COMMAND_H
 #include "theron_v1_scene_cold_host.h"
+#include "theron_v1_native_loaded_entry.h"
 
 /* Authenticate the bounded command and position instructions in original media. */
 bool theron_v1_native_game_command_source(const uint8_t *,size_t,const char *);
@@ -39,6 +40,10 @@ bool theron_v1_native_game_command_slot_step(
  * retains a synthetic $4577/$457D return until the target RTS. */
 bool theron_v1_native_game_command_far_target_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* Start the source $DAC9/$DAD0 TII. Advance with loaded_tia_step on the same
+ * audio clock, deferring IRQ sampling until DONE at the next instruction. */
+bool theron_v1_native_game_command_far_transfer_begin(TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,bool jp,unsigned ratio);
 bool theron_v1_native_game_command_far_target_frame(
     TheronV1SceneColdMappedBus *,bool jp);
 #endif
