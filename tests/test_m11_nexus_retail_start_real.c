@@ -17,6 +17,8 @@ unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
 
 typedef struct {
+    const uint8_t *dm;
+    size_t dm_size;
     size_t count;
     int fail_transfer;
 } TitleState0TestCalls;
@@ -32,10 +34,14 @@ static int title_state0_test_call(void *context,
     if (calls->count >= sizeof(expected) / sizeof(expected[0]) ||
         event->call != expected[calls->count++]) return 0;
     if (calls->fail_transfer && event->call == 0x0603f644) return 0;
-    (void)size;
-    if (event->call == 0x0602075c &&
-        (event->r4 != 21 || event->r5 != 0x06082d3c || ram[0x82d3f] != 32 ||
-         ram[0x82d43] != 39)) return 0;
+    if (event->call == 0x0602075c) {
+        static const uint8_t expected_packet[8] = {0,0,3,0x33,32,39,0xff,0xff};
+        uint8_t packet[8];
+        if (event->r4 != 21 || event->r5 != 0x06082d3c ||
+            !nexus_v1_title_initial_sound_packet(calls->dm, calls->dm_size,
+                ram, size, 1, packet, sizeof(packet)) ||
+            memcmp(packet, expected_packet, sizeof(packet))) return 0;
+    }
     return 1;
 }
 
@@ -87,7 +93,8 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             }
             installed = 1;
             {
-                TitleState0TestCalls calls = {0, 1};
+                TitleState0TestCalls calls = {title->scene_binding->dm,
+                    title->scene_binding->dm_size, 0, 1};
                 const uint8_t *updated;
                 Nexus_V1_TitleFrameResult frame_result;
                 memset(seed + 0x82d18, 0, 4);
@@ -104,7 +111,8 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                     fprintf(stderr, "Nexus state-zero failure published staged RAM\n");
                     free(saved); goto done;
                 }
-                calls = (TitleState0TestCalls){0, 0};
+                calls.count = 0;
+                calls.fail_transfer = 0;
                 processed = -1;
                 if (!nexus_v1_title_session_step_frame_with_calls(title, &scene_state,
                         1, 0, 0, 0, title_state0_test_call, &calls, &frame_result) ||
