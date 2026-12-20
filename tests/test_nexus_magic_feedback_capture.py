@@ -8,6 +8,7 @@ import sys
 
 HASHES = {
     "skill.csv": "0ef78da65e5d95890cfba7ff891eba2d82908ac81bfe9066d3ade3485acea53c",
+    "unknown.csv": "d631e64f597080dc0f310760b3ff6594f4ade317d525c14c97fed86de6d58b2d",
     "target.csv": "4dde933290d7e99d57cde4810394391ffcc54bce25511f7093e22343b574e6d9",
 }
 
@@ -33,11 +34,10 @@ def main():
         return subprocess.check_output(
             [sys.argv[1], str(root / "RHIFIX.BIN"), "dae0e980", "--reject",
              str(reason)], text=True).strip().split()
-    for reason, name in [(0, "skill.csv"), (10, "target.csv")]:
+    for reason, name in [(0, "skill.csv"), (1, "unknown.csv"), (10, "target.csv")]:
         writes = values(name)
         assert writes[0x6079af0] == 120
         assert reject(reason) == ["1", "120", str(writes[0x6079af2]), "0", "80808080"]
-    assert reject(1) == ["1", "120", "0", "0", "80808080"]
     assert reject(99) == ["0", "999", "999", "3", "dae0e980"]
     print("Retail rejection status writes and composer clears agree")
     return 0

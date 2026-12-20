@@ -322,9 +322,8 @@ still need runtime captures.
 The handler at 0x0602c438 clears the four composer slots and cursor,
 then writes 120 at 0x06079af0. Its reason selects the word at
 0x06079af2. The skill failure writes 1 and the missing-target path writes
-2. The unknown-sequence path writes 0 according to the instruction
-listing.
+2. The unknown-sequence path writes 0, as confirmed by the Ymir capture.
 
 `nexus_v1_magic_spell_reject` projects these writes. Sound and other
 callbacks remain separate. The private `rejection` captures and
-`nexus_magic_feedback_capture` verify the skill and target failures.
+`nexus_magic_feedback_capture` verify all three rejection paths.
