@@ -4459,3 +4459,13 @@ separate integration work.
 with dirty headers and globals and compares the native result for two
 layouts, including a size that is not a multiple of eight. It also checks
 that overlapping arenas leave both images unchanged.
+
+The allocation routine at 060281F4 now walks the source circular free list,
+splits from the end of a block and retains the arena cursor. The node's
+eight-byte header is included in the requested allocation. The native
+implementation rejects malformed lists and invalid requests before writes.
+The SH comparison covers both arenas, rounding, an exhausted request and an
+exact fit. The free routine at 0602825A reinserts nodes and coalesces adjacent
+blocks. The comparison frees allocations in both arenas and verifies the
+resulting lists and subsequent allocations. The file loader remains to be
+connected to these operations.
