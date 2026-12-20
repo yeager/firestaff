@@ -1403,10 +1403,17 @@ nearer cave wall. The renderer now restores the pre-object composited frame
 through opaque pixels of source-keyed nearer wall panels after each object
 pass, and the original-media RGB crop regression covers that pose.
 This closes the demonstrated wall/object layering defect at the captured pose.
-Wall ornaments, doors, teleporter fields and missiles still run in separate
-whole-frame passes, so the complete `DM2_DRAW_DUNGEON_TILES` painter order and
-same-pose original-executable pixel parity remain open. Refactor those passes
-against SKProject's 20-cell walk before claiming full dungeon visual parity.
+The next authentic-media capture at the start pose `(1,8,north)` exposed a
+second overdraw: a distant blue wall ornament covered the nearer cave wall.
+The ornament pass now sorts source cells by tile pass and restores nearer
+opaque wall pixels after each ornament. The start and one-step-forward RGB
+crop regressions pass with accepted frames and zero fallback draws. A local
+DOSBox-X original entry capture shows the cave layout without the large
+ornament, but its source map coordinate was not instrumented; this is visual
+corroboration, not a certified pixel-parity pair. Doors, teleporter fields and
+missiles still run in separate whole-frame passes. The complete
+`DM2_DRAW_DUNGEON_TILES` painter order and original-executable pixel parity
+remain open.
 
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with

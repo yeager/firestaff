@@ -7352,7 +7352,7 @@ void dm2_v1_render_walls(DM2_V1_ViewportState *s)
 static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
                                        const DM2_V1_WallReplayPlan *replay,
                                        const uint8_t *pre_objects,
-                                       int object_pass)
+                                       int object_pass, int include_same_pass)
 {
     if (!s || !replay || !pre_objects || !s->framebuffer || object_pass < 0)
         return;
@@ -7361,7 +7361,9 @@ static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
         const DM2_V1_WallMaterial *material = &replay->materials[i];
         const DM2_V1_ViewportRect *dst = &material->destination_rect;
         const DM2_V1_ViewportRect *src = &material->source_rect;
-        if (!replay->valid[i] || panel->render_step < object_pass) continue;
+        if (!replay->valid[i] || panel->render_step < object_pass ||
+            (!include_same_pass && panel->render_step == object_pass))
+            continue;
         if (dst->w <= 0 || dst->h <= 0 || src->w <= 0 || src->h <= 0 ||
             material->stride <= 0) continue;
         for (int y = 0; y < dst->h; ++y) {
@@ -7524,9 +7526,28 @@ static int dm2_v1_draw_shop_coin_row(
  * and is applied only when a source-owned material plan is bound.
  */
 
-void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
+static int dm2_v1_wall_ornament_source_pass(int view_square)
+{
+    int cell = dm2_v1_viewport_skproject_cell_for_square(view_square);
+    return cell == 0 ? 20 :
+        dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
+}
+
+static void dm2_v1_restore_nearer_walls_after_ornament(
+    DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
+    const uint8_t *pre_ornaments, int view_square)
+{
+    int pass = dm2_v1_wall_ornament_source_pass(view_square);
+    if (pass >= 0)
+        dm2_v1_replay_nearer_walls(s, replay, pre_ornaments, pass, 0);
+}
+
+static void dm2_v1_render_wall_ornaments_with_replay(
+    DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
+    const uint8_t *pre_ornaments)
 {
     const DM2_V1_WallOrnamentRenderPlan *plan = NULL;
+    int ordered_squares[DM2_SQ_COUNT];
 
     if (!s || !s->framebuffer || s->is_outdoor) return;
 
@@ -7542,7 +7563,21 @@ void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
         plan = s->gdat_wall_ornament_material_plan;
     }
 
-    for (int i = 0; i < DM2_SQ_COUNT; ++i) {
+    for (int i = 0; i < DM2_SQ_COUNT; ++i) ordered_squares[i] = i;
+    for (int i = 1; replay && pre_ornaments && i < DM2_SQ_COUNT; ++i) {
+        int square = ordered_squares[i];
+        int pass = dm2_v1_wall_ornament_source_pass(square);
+        int j = i;
+        while (j > 0 && pass <
+               dm2_v1_wall_ornament_source_pass(ordered_squares[j - 1])) {
+            ordered_squares[j] = ordered_squares[j - 1];
+            --j;
+        }
+        ordered_squares[j] = square;
+    }
+
+    for (int row = 0; row < DM2_SQ_COUNT; ++row) {
+        int i = ordered_squares[row];
         const DM2_ViewSquare *sq = &s->squares[i];
         const uint8_t *pixels = NULL;
         int width = 0, height = 0, stride = 0;
@@ -7644,6 +7679,8 @@ void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
                 ++s->asset_wall_ornament_drawn_count;
                 s->last_wall_ornament_material_consumed_mask |=
                     (uint16_t)(1u << (unsigned)i);
+                dm2_v1_restore_nearer_walls_after_ornament(
+                    s, replay, pre_ornaments, i);
                 continue;
             }
         }
@@ -7822,6 +7859,8 @@ void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
         ++s->asset_wall_ornament_drawn_count;
         s->last_wall_ornament_material_consumed_mask |=
             (uint16_t)(1u << (unsigned)i);
+        dm2_v1_restore_nearer_walls_after_ornament(
+            s, replay, pre_ornaments, i);
     }
 
     if (s->source_materials_required &&
@@ -7830,6 +7869,11 @@ void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
         dm2_v1_block_source_material(
             s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
     }
+}
+
+void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
+{
+    dm2_v1_render_wall_ornaments_with_replay(s, NULL, NULL);
 }
 
 /* ── Doors ────────────────────────────────────────────────────────── */
@@ -9293,7 +9337,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             (i + 1 == receipt.event_count ||
              receipt.events[i + 1].source_pass != event->source_pass))
             dm2_v1_replay_nearer_walls(s, replay, pre_objects,
-                                       event->source_pass);
+                                       event->source_pass, 1);
     }
     s->last_frame_composition.indoor_live_missile_draw_plan_valid =
         dm2_v1_viewport_build_indoor_live_missile_draw_plan(
@@ -12712,6 +12756,8 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
         }
     } else {
         DM2_V1_WallReplayPlan wall_replay;
+        uint8_t *pre_layers = NULL;
+        size_t frame_bytes = 0u;
         /* DM2 indoor dungeon rendering:
          * Draw order (same as DM1): D3→D2→D1→D0 per depth.
          * Source: DUNGEON.C:1371-1421; DUNVIEW.C:8466-8542 */
@@ -12753,8 +12799,22 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
                 s->last_dungeon_wall_material_consumed_mask;
         }
 
+        int draw_height = dm2_v1_viewport_draw_height(s);
+        if (s->source_materials_required && wall_replay.plan.panel_count > 0 &&
+            s->fb_stride > 0 && draw_height > 0 &&
+            (size_t)s->fb_stride <= SIZE_MAX / (size_t)draw_height) {
+            frame_bytes = (size_t)s->fb_stride * (size_t)draw_height;
+            pre_layers = malloc(frame_bytes);
+            if (pre_layers) memcpy(pre_layers, s->framebuffer, frame_bytes);
+        }
+        if (s->source_materials_required && wall_replay.plan.panel_count > 0 &&
+            !pre_layers)
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL);
+
         /* 3b. Wall ornaments (alcoves, wall features). */
-        dm2_v1_render_wall_ornaments(s);
+        dm2_v1_render_wall_ornaments_with_replay(
+            s, &wall_replay, pre_layers);
         if (s->source_materials_required &&
             s->last_wall_ornament_presentation_command.valid) {
             s->last_frame_composition.wall_ornament_presentation_stage = 4;
@@ -12798,22 +12858,10 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
 
         /* 5–6. Floor items and creatures share the source-owned indoor
          * table1d7029 painter walk. */
-        uint8_t *pre_objects = NULL;
-        int draw_height = dm2_v1_viewport_draw_height(s);
-        if (s->source_materials_required && wall_replay.plan.panel_count > 0 &&
-            s->fb_stride > 0 && draw_height > 0 &&
-            (size_t)s->fb_stride <= SIZE_MAX / (size_t)draw_height) {
-            size_t frame_bytes = (size_t)s->fb_stride * (size_t)draw_height;
-            pre_objects = malloc(frame_bytes);
-            if (pre_objects) memcpy(pre_objects, s->framebuffer, frame_bytes);
-        }
-        if (s->source_materials_required && wall_replay.plan.panel_count > 0 &&
-            !pre_objects)
-            dm2_v1_block_source_material(
-                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL);
+        if (pre_layers) memcpy(pre_layers, s->framebuffer, frame_bytes);
         dm2_v1_render_indoor_items_and_creatures_with_replay(
-            s, &wall_replay, pre_objects);
-        free(pre_objects);
+            s, &wall_replay, pre_layers);
+        free(pre_layers);
         if (s->source_materials_required &&
             s->last_item_presentation_command.valid) {
             s->last_frame_composition.item_presentation_stage = 7;
