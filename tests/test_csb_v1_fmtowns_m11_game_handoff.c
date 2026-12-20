@@ -6798,7 +6798,16 @@ int main(int argc, char **argv)
         result = M11_GameView_HandlePointerButton(
             &view, 150, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  !view.csbFmtownsUtilitySaveDialogActive,
+                  view.csbFmtownsUtilitySaveDialogActive == 7 &&
+                  view.csbFmtownsUtilityAckVblanksRemaining == 5,
+              "F31E F7001 CANCEL retains its inverted choice");
+        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+        CHECK(view.csbFmtownsUtilitySaveDialogActive == 7 &&
+                  view.csbFmtownsUtilityAckVblanksRemaining == 1,
+              "F31E F7001 waits four VBlanks");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(!view.csbFmtownsUtilitySaveDialogActive,
               "F31E C06 save-dialog cancel restores the editor");
         {
             CSB_V1_PartyState saved_party = view.csbFmtownsUtilityParty;
@@ -6848,6 +6857,8 @@ int main(int argc, char **argv)
                     &view, 150, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 result = M11_GameView_HandlePointerButton(
                     &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                (void)M11_GameView_AdvanceIdleTick(&view);
                 created = result == M11_GAME_INPUT_REDRAW &&
                     strcmp(view.lastOutcome, "GAME SAVED") == 0;
                 CHECK(created,
@@ -6886,6 +6897,8 @@ int main(int argc, char **argv)
                     &view, 150, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 result = M11_GameView_HandlePointerButton(
                     &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                (void)M11_GameView_AdvanceIdleTick(&view);
                 CHECK(created && result == M11_GAME_INPUT_REDRAW &&
                           strcmp(view.lastOutcome, "GAME SAVED") == 0,
                       "F31E C06 F7052 updates an existing native M746 slot");
@@ -7207,7 +7220,12 @@ int main(int argc, char **argv)
                     result = M11_GameView_HandlePointerButton(
                         &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
-                              !view.csbFmtownsUtilitySaveDialogActive,
+                              view.csbFmtownsUtilitySaveDialogActive == 7 &&
+                              view.csbFmtownsUtilityAckVblanksRemaining == 5,
+                          "F31J F7001 CANCEL retains its inverted choice");
+                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                    CHECK(!view.csbFmtownsUtilitySaveDialogActive,
                           "F31J F7001 cancel returns to the editor");
                     {
                         char name[sizeof(view.csbFmtownsUtilityParty.Champions[0].Name)];
@@ -7283,6 +7301,8 @@ int main(int argc, char **argv)
                                     &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
                                 result = M11_GameView_HandlePointerButton(
                                     &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                                (void)M11_GameView_AdvanceIdleTick(&view);
                                 CHECK(result == M11_GAME_INPUT_REDRAW &&
                                           view.csbFmtownsUtilitySaveDialogActive == 3 &&
                                           !FSP_FileExists(path),
@@ -7296,6 +7316,8 @@ int main(int argc, char **argv)
                                       "F31J F7001 opens before GAME");
                                 result = M11_GameView_HandlePointerButton(
                                     &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                                (void)M11_GameView_AdvanceIdleTick(&view);
                                 CHECK(result == M11_GAME_INPUT_REDRAW &&
                                           !view.csbFmtownsUtilitySaveDialogActive &&
                                           strcmp(view.lastOutcome, "GAME SAVED") == 0,
@@ -7352,6 +7374,8 @@ int main(int argc, char **argv)
                                       "F31J F7001 opens before saving a portrait");
                                 result = M11_GameView_HandlePointerButton(
                                     &view, 400, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                                (void)M11_GameView_AdvanceIdleTick(&view);
                                 {
                                     FILE *file = fopen(path, "rb");
                                     CHECK(result == M11_GAME_INPUT_REDRAW &&

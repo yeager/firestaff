@@ -5959,3 +5959,10 @@ five-VBlank acknowledgement as F31J, with G7081/G7060 read from UTILE.EXP.
 The original-media integration test covers the English error path. A short
 local production-function check verified G7081/G7060 against both original
 UTILE.EXP and UTILJ.EXP. Full editor interaction remains unverified.
+
+## CSB F31 utility choice acknowledgement (2026-12-20)
+
+CEDT001.C F7001 keeps the selected GAME, PORTRAIT or CANCEL button
+inverted for five VBlanks, then restores the editor before continuing.
+The English and Japanese routes now defer file operations until that
+acknowledgement completes. Original-media interaction remains unverified.

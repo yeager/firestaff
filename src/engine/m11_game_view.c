@@ -21264,10 +21264,56 @@ int M11_GameView_EnterCsbFmtownsUtility(M11_GameViewState *state)
            m11_csb_enter_fmtowns_utility(state, language);
 }
 
+static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state);
+
+/* F7001 keeps its F7072 selection inverted through five VBlanks.
+ * States 5..7 wait for GAME/PORTRAIT/CANCEL; 8..10 continue on idle.
+ * Share the existing acknowledgement clock with F7074. */
+static void m11_csb_fmtowns_utility_invert_save_choice(M11_GameViewState *state)
+{
+    static const int boxes[2][3][4] = {
+        {{80,148,108,116}, {165,237,108,116}, {123,196,128,136}},
+        {{160,297,202,237}, {330,475,202,237}, {246,393,252,287}}
+    };
+    int stage = state->csbFmtownsUtilitySaveDialogActive;
+    int japanese = !!state->csbFmtownsUtilityJapaneseEditorActive;
+    int choice = stage >= 8 ? stage - 8 : stage - 5;
+    int width = japanese ? 640 : 320;
+    uint8_t *pixels = japanese ? state->csbFmtownsUtilityJapanesePixels
+                               : state->csbFmtownsUtilityPixels;
+    const int *box;
+    int x, y;
+    if (choice < 0 || choice >= 3 || !pixels) return;
+    box = boxes[japanese][choice];
+    for (y = box[2]; y <= box[3]; ++y)
+        for (x = box[0]; x <= box[1]; ++x)
+            pixels[y * width + x] ^= 15u;
+}
+
+static M11_GameInputResult m11_csb_fmtowns_utility_queue_save_choice(
+    M11_GameViewState *state, int choice)
+{
+    state->csbFmtownsUtilitySaveDialogActive = 4 + choice;
+    state->csbFmtownsUtilityAckVblanksRemaining = 5u;
+    state->csbFmtownsUtilityAckVblankPhase = 0u;
+    return m11_csb_redraw_fmtowns_utility(state)
+        ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+}
+
 static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
 {
     CSB_V1_FmtownsUtilityRenderReceipt rendered;
     if (!state || !state->csbFmtownsUtilityBound) return 0;
+    if (state->csbFmtownsUtilitySaveDialogActive >= 8 &&
+        state->csbFmtownsUtilitySaveDialogActive <= 10) {
+        int stage = state->csbFmtownsUtilitySaveDialogActive;
+        int drawn;
+        /* F7071 restores the editor before the deferred continuation. */
+        state->csbFmtownsUtilitySaveDialogActive = 0;
+        drawn = m11_csb_redraw_fmtowns_utility(state);
+        state->csbFmtownsUtilitySaveDialogActive = stage;
+        return drawn;
+    }
     if (state->csbFmtownsUtilityJapaneseActive) {
         if (state->csbFmtownsUtilityJapaneseEditorActive) {
             if (state->csbFmtownsUtilityFilePickerActive)
@@ -21292,7 +21338,8 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
                     state->csbFmtownsUtilityTextCursorVisible,
                     state->csbFmtownsUtilityJapanesePixels,
                     CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
-            if (drawn && state->csbFmtownsUtilitySaveDialogActive >= 2) {
+            if (drawn && state->csbFmtownsUtilitySaveDialogActive >= 2 &&
+                state->csbFmtownsUtilitySaveDialogActive <= 4) {
                 CSB_V1_FmtownsUtilityLoadStatusReceipt status;
                 return csb_v1_fmtowns_utility_japanese_empty_name_status_open(
                         &state->csbFmtownsUtilityHandoffReceipt, &status) &&
@@ -21313,6 +21360,7 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
                             state->csbFmtownsUtilityJapanesePixels,
                             CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             }
+            if (drawn) m11_csb_fmtowns_utility_invert_save_choice(state);
             return drawn;
         }
         if (state->csbFmtownsUtilityCsbDialogStage) {
@@ -21425,7 +21473,8 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
             state->csbFmtownsUtilityPixels,
             sizeof(state->csbFmtownsUtilityPixels), &rendered);
     }
-    if (state->csbFmtownsUtilitySaveDialogActive >= 2) {
+    if (state->csbFmtownsUtilitySaveDialogActive >= 2 &&
+        state->csbFmtownsUtilitySaveDialogActive <= 4) {
         CSB_V1_FmtownsUtilityLoadStatusReceipt status;
         return csb_v1_fmtowns_utility_english_empty_name_status_open(
                    &state->csbFmtownsUtilityHandoffReceipt, &status) &&
@@ -21437,7 +21486,7 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
                    sizeof(state->csbFmtownsUtilityPixels), &rendered);
     }
     if (state->csbFmtownsUtilitySaveDialogActive) {
-        return csb_v1_fmtowns_utility_render_save_dialog(
+        int drawn = csb_v1_fmtowns_utility_render_save_dialog(
             &state->csbFmtownsUtilityHandoffReceipt,
             &state->csbFmtownsUtilityMenuReceipt,
             &state->csbFmtownsUtilityFontReceipt,
@@ -21447,6 +21496,8 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
             state->csbFmtownsUtilitySelectedColor,
             state->csbFmtownsUtilityPixels,
             sizeof(state->csbFmtownsUtilityPixels), &rendered);
+        if (drawn) m11_csb_fmtowns_utility_invert_save_choice(state);
+        return drawn;
     }
     if (state->csbFmtownsUtilityLoadDialogActive) {
         return csb_v1_fmtowns_utility_render_load_dialog(
@@ -22445,9 +22496,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if (state->csbFmtownsUtilitySaveDialogActive &&
             (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
             x >= 80 && x <= 148 && y >= 101 && y <= 118) {
-            m11_csb_fmtowns_utility_save_game(state);
-            return m11_csb_redraw_fmtowns_utility(state)
-                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            return m11_csb_fmtowns_utility_queue_save_choice(state, 1);
         }
         /* F7004 choice 1 calls F7051(C0_GAME_SOURCE), as in F31E.
          * The Japanese surface has already been converted to logical pixels. */
@@ -22470,7 +22519,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if (state->csbFmtownsUtilitySaveDialogActive &&
             (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
             x >= 165 && x <= 237 && y >= 101 && y <= 118) {
-            return m11_csb_fmtowns_utility_save_portrait(state);
+            return m11_csb_fmtowns_utility_queue_save_choice(state, 2);
         }
         /* G2261 F31J choice 2 opens F7082 for a champion portrait.
          * The save side uses a separate write transaction. */
@@ -22495,7 +22544,8 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             x >= 123 && x <= 196 && y >= 126 && y <= 143) {
             /* F7001/F7004 return without a file operation on choice 3.
              * Other choices still require the Japanese medium transaction. */
-            state->csbFmtownsUtilitySaveDialogActive = 0;
+            if (state->csbFmtownsUtilitySaveDialogActive)
+                return m11_csb_fmtowns_utility_queue_save_choice(state, 3);
             state->csbFmtownsUtilityLoadDialogActive = 0;
             return m11_csb_redraw_fmtowns_utility(state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
@@ -22569,14 +22619,13 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
             return M11_GAME_INPUT_REDRAW;
         if (x >= 80 && x <= 148 && y >= 108 && y <= 116) {
-            m11_csb_fmtowns_utility_save_game(state);
+            return m11_csb_fmtowns_utility_queue_save_choice(state, 1);
         } else if (x >= 165 && x <= 237 && y >= 108 && y <= 116) {
-            return m11_csb_fmtowns_utility_save_portrait(state);
+            return m11_csb_fmtowns_utility_queue_save_choice(state, 2);
         } else if (x >= 123 && x <= 196 && y >= 128 && y <= 136) {
-            state->csbFmtownsUtilitySaveDialogActive = 0;
-        } else return M11_GAME_INPUT_REDRAW;
-        return m11_csb_redraw_fmtowns_utility(state)
-            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            return m11_csb_fmtowns_utility_queue_save_choice(state, 3);
+        }
+        return M11_GAME_INPUT_REDRAW;
     }
     if (state->csbFmtownsUtilityLoadDialogActive) {
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
@@ -46146,12 +46195,16 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
         }
     }
     if (state->csbFmtownsUtilityBound &&
-        state->csbFmtownsUtilitySaveDialogActive == 4 &&
+        state->csbFmtownsUtilitySaveDialogActive >= 4 &&
+        state->csbFmtownsUtilitySaveDialogActive <= 7 &&
         csb_v1_fmtowns_switch_advance_vblanks(
             &state->csbFmtownsUtilityAckVblankPhase,
             &state->csbFmtownsUtilityAckVblanksRemaining,
             elapsedMs > 1000u ? 1000000u : elapsedMs * 1000u)) {
-        state->csbFmtownsUtilitySaveDialogActive = 0;
+        /* F7071 restores the saved surface before F7052/F7000.
+         * File I/O is deferred to idle, as for the other C06 continuations. */
+        int stage = state->csbFmtownsUtilitySaveDialogActive;
+        state->csbFmtownsUtilitySaveDialogActive = stage == 4 ? 0 : stage + 3;
         (void)m11_csb_redraw_fmtowns_utility(state);
     }
     if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityFilePickerActive &&
@@ -47720,6 +47773,16 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state)
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    if (state && state->csbFmtownsUtilityBound &&
+        state->csbFmtownsUtilitySaveDialogActive >= 8 &&
+        state->csbFmtownsUtilitySaveDialogActive <= 10) {
+        int choice = state->csbFmtownsUtilitySaveDialogActive - 7;
+        state->csbFmtownsUtilitySaveDialogActive = 0;
+        if (choice == 1) m11_csb_fmtowns_utility_save_game(state);
+        if (choice == 2) return m11_csb_fmtowns_utility_save_portrait(state);
+        return m11_csb_redraw_fmtowns_utility(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
     if (state && state->csbFmtownsUtilityBound &&
         !state->csbFmtownsUtilityJapaneseActive) {
         int stage = state->csbFmtownsUtilityCsbDialogStage;

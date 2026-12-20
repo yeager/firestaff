@@ -14488,8 +14488,8 @@ static int m11_csb_fmtowns_utility_handle_keydown(
     M11_GameInputResult result;
     int functionNumber = m11_csb_fmtowns_utility_function_number(key, modifiers);
     if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
-        gameView->csbFmtownsUtilityJapaneseEditorActive &&
-        gameView->csbFmtownsUtilitySaveDialogActive == 4) {
+        gameView->csbFmtownsUtilitySaveDialogActive >= 4 &&
+        gameView->csbFmtownsUtilitySaveDialogActive <= 10) {
         if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
         return 1;
     }
@@ -14503,6 +14503,13 @@ static int m11_csb_fmtowns_utility_handle_keydown(
             gameView, japanese ? 320 : 160, japanese ? 270 : 132,
             DM1_V1_MOUSE_MASK_LEFT_PC34);
         if (outResult) *outResult = result;
+        return 1;
+    }
+    /* F7001's G2254 has mouse input only. Keep host shortcuts and
+     * dungeon commands from escaping the open save dialog. */
+    if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
+        gameView->csbFmtownsUtilitySaveDialogActive == 1) {
+        if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
         return 1;
     }
     if (m11_csb_fmtowns_utility_owns_host_key(gameView, key, modifiers)) {
