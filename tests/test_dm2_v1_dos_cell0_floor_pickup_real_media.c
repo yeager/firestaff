@@ -65,6 +65,21 @@ int main(void)
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
         goto fail;
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    /* SKProject skguivwp.cpp:6932-7163 paints type-0 cells through
+     * DRAW_WALL_TILE, without DRAW_STATIC_OBJECT. The original map-0 walls
+     * retain DB5..DB10 records, but they must not leak into floor art at
+     * the New Game corridor pose. */
+    if (!dungeon || dm2_v1_runtime_get_party_x() != 1 ||
+        dm2_v1_runtime_get_party_y() != 8 ||
+        dm2_v1_runtime_get_party_dir() != 0 ||
+        dm2_v1_dungeon_get_square_type(dungeon, 0, 0, 5) != 0 ||
+        dm2_v1_dungeon_get_square_type(dungeon, 0, 2, 5) != 0 ||
+        dm2_v1_dungeon_get_square_type(dungeon, 0, 3, 5) != 0 ||
+        !square_contains(dungeon, 0, 0, 5, 0x5806u) ||
+        !square_contains(dungeon, 0, 2, 5, 0x181au) ||
+        !square_contains(dungeon, 0, 3, 5, 0x18a7u)) goto fail;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (dm2_v1_runtime_last_item_material_trace_count() != 0) goto fail;
     if (!dungeon || dm2_v1_dungeon_get_square_type(dungeon, 9, 1, 6) != 1 ||
         dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) != 0x2831 ||
         dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0)

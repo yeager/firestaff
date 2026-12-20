@@ -2627,8 +2627,8 @@ wall panel's material for the current frame. After each source-keyed object
 group, opaque pixels of panels at or after that pass restore the composited
 pre-object frame. This retains existing door and ornament art under those
 panels without counting an additional wall material or light receipt. The
-original-media M11 capture at `(1,7,north)` removed the large blue overdraw,
-retained the smaller visible floor objects, and still
+original-media M11 capture at `(1,7,north)` removed the large blue overdraw
+and still
 reported an accepted frame with zero fallback draws. A focused presented-RGB
 crop regression protects that exact pose; the existing wall, item, creature
 and M11 real-media tests pass. The result establishes the wall/object order
@@ -2654,6 +2654,21 @@ original left-wall crops. Fresh local full-screen captures show the large
 blue overdraw absent at both poses, and the expanded regression passes. These
 are Firestaff stability baselines; an aligned original-executable frame is
 still needed to establish pixel parity.
+
+## DOS wall-tile floor item exclusion, 2026-12-21
+
+The original DOS map-0 New Game pose `(1,8,north)` and one step forward
+`(1,7,north)` previously drew 13 item material traces from wall tiles
+`(0,5)`, `(2,5)` and `(3,5)`. Each is source type 0. SKProject
+`SKWINSPX/src/v5/skguivwp.cpp:6932-7163` calls `DM2_DRAW_WALL_TILE`
+for type-0 cells without calling `DM2_DRAW_STATIC_OBJECT`. The runtime
+material builder now excludes these wall records from floor item admission.
+An authentic DOS New Game test verifies the records remain in their original
+chains but yield zero item material traces at the start pose. The start and
+forward presented RGB viewport regressions pass with the smaller objects
+absent, accepted frames and no fallback draws. This verifies the wall-tile
+floor-art route in these poses; a grey wall ornament and complete original
+pixel parity remain open.
 
 ## DOS live Fireball source pixels, 2026-12-20
 
