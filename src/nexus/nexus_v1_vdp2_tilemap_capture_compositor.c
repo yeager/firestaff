@@ -625,8 +625,7 @@ static int decode_verified_nbg2_tilemap_plane(
     cram_mode = (ramctl >> 12U) & 3U;
     if (NBG2_REG(0x00U) != 0x8000U || !(bgon & 4U) || (bgon & ~7U) || (NBG2_REG(0x22U) & 4U) ||
         (chctlb & ~1U) != 0x0002U || (pncnc && (!(pncnc & 0x8000U) || (pncnc & ~0xc3ffU))) || cram_mode >= 2U ||
-        ((plsz >> 4U) & 3U) == 2U ||
-        (NBG2_REG(0xfaU) & 7U) != 4U) {
+        ((plsz >> 4U) & 3U) == 2U) {
         if (out_receipt) *out_receipt = receipt;
         return 0;
     }
@@ -866,7 +865,6 @@ static int decode_verified_nbg1_tilemap_plane(
         (bgon & 0x0030U) == 0x0030U || (scrctl & 0x0f00U) != 0U ||
         bpp == 0 || cram_mode >= 2 ||
         (pncn1 && (!(pncn1 & 0x8000U) || (pncn1 & ~0xc3ffU))) || ((plsz >> 2U) & 3U) == 2U ||
-        (NBG1_REG(0xf8U) & 0x0700U) != 0x0400U ||
         (NBG1_REG(0x80U) & 0xf800U) || (NBG1_REG(0x82U) & 0xffU) ||
         (NBG1_REG(0x84U) & 0xf800U) ||
         (NBG1_REG(0x86U) & 0xffU) || (NBG1_REG(0x88U) & 0xfff8U) ||

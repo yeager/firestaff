@@ -760,6 +760,26 @@ cleanup:
     return ok;
 }
 
+static int nbg2_priority_invariant(const Nexus_V1_Vdp2CapturePlane *plane,
+    const uint8_t *vram, const uint8_t *cram, uint8_t *registers)
+{
+    Nexus_V1_Vdp2CapturePlane *alternate = malloc(sizeof(*alternate));
+    uint8_t original = registers[0xfbU];
+    int same = alternate != NULL;
+    for (unsigned priority = 0; same && priority < 8U; ++priority) {
+        Nexus_V1_Vdp2Nbg2CapturePlaneReceipt receipt;
+        registers[0xfbU] = (uint8_t)((original & 0xf8U) | priority);
+        same = nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
+            alternate, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+            cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, 512U,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, &receipt) &&
+            !memcmp(plane, alternate, sizeof(*plane));
+    }
+    registers[0xfbU] = original;
+    free(alternate);
+    return same;
+}
+
 static int run_external_ymir_capture_planes(void)
 {
     const char *vram_path = getenv("FIRESTAFF_NEXUS_YMIR_NBG2_VRAM");
@@ -784,6 +804,21 @@ static int run_external_ymir_capture_planes(void)
     cram = read_exact_bytes(cram_path, NEXUS_V1_SATURN_VDP2_CRAM_BYTES);
     registers = read_exact_bytes(registers_path, 512U);
     plane = (Nexus_V1_Vdp2CapturePlane *)malloc(sizeof(*plane));
+    /* Frame 300 provides an independent authenticated priority probe. */
+    if (vram && cram && registers && plane &&
+        bytes_have_sha256(vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+            "6a5660371b4814156efdb6d62f80b884b2515b1014b075366666aa1d071dd711") &&
+        bytes_have_sha256(cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES,
+            "faf2c8f3adbd4d89a562e28b744f772683cbbc822e0413e2088298a51a35f85a") &&
+        bytes_have_sha256(registers, 512U,
+            "e26d0632deaad24ae9672eff670536749cf86ae34fdf39b7ad8e06999ee9d607")) {
+        ok = nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
+            plane, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+            cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, 512U,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, &receipt) &&
+            receipt.written_pixels > 0 && nbg2_priority_invariant(plane, vram, cram, registers);
+        goto cleanup;
+    }
     if (!vram || !cram || !registers || !plane ||
         !bytes_have_sha256(vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
             "148eebc95b80465a278b7f6d9c1025ee378ec6d288563de3e52ba8af986d94cc") ||
@@ -842,6 +877,8 @@ static int run_external_ymir_capture_planes(void)
         }
     }
     if (!checked_nbg2_colour) goto cleanup;
+    /* A layer's decoded pixels do not depend on its composition priority. */
+    if (!nbg2_priority_invariant(plane, vram, cram, registers)) goto cleanup;
     if (!write_capture_plane(output_path, plane)) goto cleanup;
     if (!nexus_v1_vdp2_capture_decode_ymir_nbg0_bitmap_plane(
             plane, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,

@@ -4623,6 +4623,10 @@ composition path accepts the three enabled normal backgrounds and reports
 NBG2 pixels separately. Full title-frame parity still requires matching VDP1
 and VRAM ownership.
 
+NBG1 and NBG2 plane decoding now accepts all priority values. Composition
+applies the live priority separately. The authenticated Ymir frame-300
+probe verifies that changing NBG2 priority leaves its decoded pixels intact.
+
 State 7 waits for the fade to complete, then returns to state 0 and queues
 the retail sound packet for command 32, argument 39. The native path
 requires the original sound routines and an available packet slot.
