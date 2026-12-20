@@ -4876,7 +4876,12 @@ A read-only census found six additional mixed DB4/item squares: map 20
 `(5,5)` and `(16,4)`, map 39 `(21,8)`, map 40 `(11,9)`, map 42 `(12,3)`,
 and map 43 `(7,8)`. A temporary private-candidate query found a creature
 on the first step at all six; their item visibility and click outcomes
-remain untested.
+remain mostly untested. The original-media M11 fixture now verifies map 20
+`(5,5)` from the same-square facing-1 pose: DB4 `0x1126` precedes DB8
+`0xa050`, which has a nonempty item material trace; the source creature gate
+reports a block for cell 0, and no accepted item click zone appears. Pixel
+parity, the other five mixed squares, alternate poses and later tick behavior
+remain unverified.
 Macintosh floor-click query: the bounded fallback for `table1d62b0` step-row
 overflow restores original-media direction-2/3 pickup tests, but SKProject
 itself reads outside its declared eight-row table. Exact binary behavior for
