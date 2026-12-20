@@ -8,10 +8,12 @@ static inline bool gr_jp_normalize_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t entry_sp)
 {
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(entry_sp-3u) ||
-    !gr_nested_glyph_frame(b,true,entry_sp) || b->mpr[2]!=0x68 || b->mpr[6]!=0x6b ||
+    !gr_nested_glyph_frame(b,true,entry_sp) || b->mpr[2]!=0x68 ||
+    (b->mpr[6]!=0x6b && !(entry_sp==0xe6u && gr_low_jp_frame(b,false))) ||
     !gr_glyph_hash(b,0xa19a,0x6f,0x4713b19eu)) return false;
  uint8_t bank;
- if(!theron_v1_scene_cold_bus_read(b,0x2000,&bank) || b->mpr[4]!=(uint8_t)(bank+12u))
+ if(!(entry_sp==0xe6u && gr_low_jp_frame(b,false)) &&
+    (!theron_v1_scene_cold_bus_read(b,0x2000,&bank) || b->mpr[4]!=(uint8_t)(bank+12u)))
   return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,old; uint16_t addr;
  switch(c.pc) {

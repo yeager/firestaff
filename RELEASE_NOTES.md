@@ -56,6 +56,8 @@ This release covers the changes since v3.0.500. Original game media, saves and f
 
 - Extend native Theron pose normalization and US tile setup. Strict gameplay remains partial.
 
+- Extend native Theron regional BIOS and VDC handling. Strict gameplay remains partial.
+
 ## User-facing changes
 
 - `Dungeon Master DOS`: Extend the normal-resource original-media replay through the map 3 Door55/Door54 route and prisoner release. Native input retires the generated Worms, uses paid potions, and transports four source-owned resident groups. A separate resource-assisted Hall-of-Champions replay reaches authenticated END phase 4.
