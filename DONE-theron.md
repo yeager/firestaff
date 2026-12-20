@@ -15980,3 +15980,6 @@ The selected ground and command far wrappers validate their original
 JP/US frames and bank restoration. The second ground band now accepts
 the incoming sprite X before TAX replaces it. A pinned private dungeon
 state and screenshot match all 64,000 native static scanout pixels.
+
+The second ground bitmap return and selected DDB3 child now execute with
+original JP/US frame validation through $C764/$C772.

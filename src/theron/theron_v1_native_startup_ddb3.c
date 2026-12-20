@@ -1,4 +1,5 @@
 #include "theron_v1_native_startup_ddb3.h"
+#include "theron_v1_startup_ground_frame.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -13,6 +14,11 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t
 }
 static bool outer(TheronV1SceneColdMappedBus *b,bool jp)
 {
+    /* The ground band's caller keeps $6B rather than the selected
+     * slot's $6C bank below the far return. */
+    if (frame(b,0xe0,0,jp?0x4621:0x4627) && byte(b,0x21e3,0x6b))
+        return frame(b,0xe0,3,jp?0x5d9b:0x5d9d) &&
+            theron_v1_startup_ground_frame(b,0xe0,5u,jp);
     uint8_t base=frame(b,0xe8,0,jp?0x4621:0x4627)?0xe8u:0xeau;
     unsigned shift=0xeau-base;
     return frame(b,base,0,jp?0x4621:0x4627) && byte(b,(uint16_t)(0x21edu-shift),0x6c) &&
@@ -50,11 +56,13 @@ TheronV1StartupDdb3Result theron_v1_startup_ddb3_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
     uint8_t region,v,lo,hi; unsigned n;
-    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) || (cpu->sp!=0xeau && cpu->sp!=0xe8u) ||
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) || (cpu->sp!=0xeau && cpu->sp!=0xe8u && cpu->sp!=0xe0u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
         b->mpr[6]!=0x6e || b->mpr[7]!=0 ||
         !rd(b,0x4036,&region) || region!=(jp?0x4a:0x50) ||
-        !outer(b,jp) || cpu->sp!=(frame(b,0xe8,0,jp?0x4621:0x4627)?0xe8u:0xeau) || !code(b)) return THERON_DDB3_INVALID;
+        !outer(b,jp) || (cpu->sp==0xe0u ?
+            !frame(b,0xe0,0,jp?0x4621:0x4627) :
+            cpu->sp!=(frame(b,0xe8,0,jp?0x4621:0x4627)?0xe8u:0xeau)) || !code(b)) return THERON_DDB3_INVALID;
     TheronV1ColdCpu c=*cpu;
 #define G(x) do { if (!(x)) return THERON_DDB3_INVALID; } while (0)
 #define Z(a,v) rd(b,(uint16_t)(0x2000u|(a)),(v))

@@ -2044,3 +2044,7 @@ An optional [static dungeon scanout test](source-lock/theron-jp-dungeon-static-s
 compares the native renderer with pinned private JP state and screenshot
 references. All 64,000 sampled pixels match. This test does not execute
 gameplay or establish movement.
+
+The second ground bitmap band now returns through $C750/$C75E with its
+separately validated frame. The selected $6E:DDB3 child executes its
+table-directed work and returns through $5D9C/$5D9E to $C764/$C772.

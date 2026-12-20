@@ -53,7 +53,7 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
     unsigned shift=theron_v1_selected_bitmap_stack_offset(b,s->jp);
     if (c->pc==(uint16_t)(theron_v1_selected_bitmap_caller(b,s->jp)+6u))
         return c->sp==0xe1u+shift && raw(b,c->sp,shift?
-            (s->jp?0xc745u:0xc753u):(s->jp?0x4621u:0x4627u));
+            theron_v1_selected_bitmap_ground_return(b,s->jp):(s->jp?0x4621u:0x4627u));
     if (q>=0xb95bu && q<=0xb98eu) return c->sp==0xdfu+shift;
     if (c->pc>=hp && c->pc<=hp+19u) return true;
     if (q>=0xb8a9u && q<=0xb8c2u && c->sp==0xddu+shift)
@@ -77,7 +77,7 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
     if (c.pc==(uint16_t)(caller+6u)) {
         uint16_t pc=c.pc;
         if (c.sp!=0xe1u+shift || (!shift && !eq(b,(uint16_t)(pc-1u),0x28u)) || !eq(b,pc,0x60u) ||
-            !raw(b,c.sp,shift?(s->jp?0xc745u:0xc753u):(s->jp?0x4621u:0x4627u)) ||
+            !raw(b,c.sp,shift?theron_v1_selected_bitmap_ground_return(b,s->jp):(s->jp?0x4621u:0x4627u)) ||
             !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
         *cpu=c; *cycles=7; return true;

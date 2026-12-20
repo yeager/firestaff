@@ -1,4 +1,5 @@
 #include "theron_v1_native_startup_5d97.h"
+#include "theron_v1_startup_ground_frame.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -23,6 +24,18 @@ TheronV1StartupD55fResult theron_v1_startup_5d97_step(
     uint8_t region,saved,lo,hi;
     if (!b || !b->bound || !cpu || !cycles) return THERON_D55F_INVALID;
     uint16_t slot=jp?0x5d8bu:0x5d8du;
+    if (cpu->pc==start+5u && cpu->sp==0xe5u && b->mpr[6]==0x6bu) {
+        const uint8_t code[]={0x20,jp?0xdd:0xe3,0x45,0xb3,0xdd,0x60};
+        if ((cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+            b->mpr[2]!=0x68 || b->mpr[7]!=0 ||
+            !theron_v1_startup_ground_frame(b,cpu->sp,0u,jp))
+            return THERON_D55F_INVALID;
+        for (unsigned i=0;i<sizeof code;i++)
+            if (!byte(b,(uint16_t)(start+i),code[i])) return THERON_D55F_INVALID;
+        if (!rd(b,0x21e6u,&lo) || !rd(b,0x21e7u,&hi)) return THERON_D55F_INVALID;
+        cpu->sp+=2; cpu->pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
+        *cycles=7; return THERON_D55F_RETURN;
+    }
     if (cpu->pc==slot+5u) {
         uint8_t sp=cpu->sp,region,lo,hi;
         if ((cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||

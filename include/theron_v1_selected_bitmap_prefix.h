@@ -18,6 +18,7 @@ bool theron_v1_selected_bitmap_read(const uint8_t *,size_t,const char *,
 bool theron_v1_selected_bitmap_step(const TheronV1SelectedBitmapSource *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
 /* Ground calls retain four additional stack bytes before the far frame. */
+uint16_t theron_v1_selected_bitmap_ground_return(TheronV1SceneColdMappedBus *,bool jp);
 unsigned theron_v1_selected_bitmap_stack_offset(TheronV1SceneColdMappedBus *,bool jp);
 uint16_t theron_v1_selected_bitmap_caller(TheronV1SceneColdMappedBus *,bool jp);
 /* Internal shared guard for the selected nested far frame. */

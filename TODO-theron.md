@@ -4067,3 +4067,7 @@ Native live movement and a game-driven save and reload remain unverified.
 Connect the selected ground $DDB3 and command $DAC3/$D07F callees to
 their native owners, including nested calls and returns. Static scanout
 coverage does not establish live movement or a game-driven save and reload.
+
+Continue $C764/$C772 through the inline descriptor and $5E3A/$5E60.
+An isolated original-game run shows movement through coordinate writes.
+Its BRAM creation record remains empty, and a stage-completion save is unverified.

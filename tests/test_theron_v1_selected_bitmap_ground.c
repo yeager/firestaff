@@ -164,6 +164,15 @@ static void run(const char *path,const char *md5,bool jp)
     bus.mpr[6]=0x6b;
     assert(theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles) && cycles==7);
     assert(cpu.pc==(jp?0xc746:0xc754) && cpu.sp==0xe7);
+    /* The second ground band returns to a different source address with
+     * the same outer frame and saved pointer. */
+    put(ram,0x1e6,jp?0xc74f:0xc75d);
+    cpu=(TheronV1ColdCpu){jp?0x499d:0x49a3,0,0,0,0,0xe5};
+    assert(theron_v1_selected_bitmap_ground_return(&bus,jp)==(jp?0xc74f:0xc75d));
+    ram[0x1e6]^=1; assert(!theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles));
+    ram[0x1e6]^=1;
+    assert(theron_v1_selected_bitmap_tail_step(&r,&s,&bus,&cpu,&cycles) && cycles==7);
+    assert(cpu.pc==(jp?0xc750:0xc75e) && cpu.sp==0xe7);
     free(vdc); free(cd); free(ram);
 }
 int main(void)
