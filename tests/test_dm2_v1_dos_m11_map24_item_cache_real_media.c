@@ -181,6 +181,30 @@ int main(void)
         if (source_rng_after != expected_rng.random) goto fail;
     }
 
+    /* The same source cell is reachable on another map. The original tile
+     * at (26,2,3) is BC, while (41,6,22) is B8 and invisible. */
+    stage = 10;
+    dm2_v1_runtime_set_position(26, 2, 4, 0);
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memset(&frame, 0, sizeof(frame));
+    memset(&ownership, 0, sizeof(ownership));
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) || !frame.valid ||
+        !frame.teleporter_material_plan_required ||
+        !frame.teleporter_material_plan_consumed ||
+        !dm2_v1_runtime_last_frame_ownership(&ownership) || !ownership.valid ||
+        ownership.blocked_material_draws != 0 ||
+        ownership.source_teleporter_effect_gdat_blits != 1 ||
+        ownership.source_teleporter_effect_material_hash !=
+            teleporter_plan.effect_material_hash) goto fail;
+    stage = 11;
+    dm2_v1_runtime_set_position(41, 6, 23, 0);
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memset(&frame, 0, sizeof(frame));
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) || !frame.valid ||
+        frame.teleporter_material_plan_required) goto fail;
+
     /* DOS original DB1 map41 (6,22) is a party teleporter to map24 (7,1).
      * Only the live party pose is moved to its passable north neighbor. */
     dm2_v1_runtime_set_position(41, 6, 21, 2);

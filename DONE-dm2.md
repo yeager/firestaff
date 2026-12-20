@@ -11,6 +11,14 @@ queries in each edition resolved with source crop (0,0) and the expected
 width and height. This is resource and geometry evidence. Original
 framebuffer pixel parity and interactive teleporter visibility remain unverified.
 
+The live G1 tile bridge now respects both visibility and active bits. The
+packed source blitter applies to unmasked view cells independently of the
+party's map and pose. A local retail DOS native-render probe produced a
+consumed teleporter receipt from map 26 `(2,4,N)` and no receipt for the
+invisible tile at map 41 `(6,23,N)`. The M11 original-media regression covers
+both poses. Masked cells retain their previous rendering path, and complete
+original-frame pixel parity remains open.
+
 ## DM2 DOS eye skill and ability labels (2026-12-18)
 
 The empty-hand eye view draws source GDAT labels, class names, levels and

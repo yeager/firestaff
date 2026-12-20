@@ -6,7 +6,7 @@
 
 - Correct DM1 PC 3.4 random wall and floor ornament arithmetic.
 
-- Restore DM2 source-owned teleporter haze, native masks and per-cell placement. Full original-frame parity remains unverified.
+- Restore DM2 source-owned teleporter haze and per-cell placement, honoring active and visible tile flags. Retail DOS render checks cover visible and invisible tiles. Full original-frame parity remains unverified.
 
 - Use SKProject's packed special-effects blitter and shared RNG for maskless DM2 DOS teleporter fields. Original-frame pixel parity remains unverified.
 
