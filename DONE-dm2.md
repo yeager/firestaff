@@ -2049,7 +2049,7 @@ surface. This proves that test-selected pose and item, not the campaign's
 natural navigation route or every large pile and platform. The global 256
 item bound and exact source zone admission across all view cells remain open.
 
-## DM2 DOS map-24 item-cache lifetime (2026-12-20)
+## DM2 map-24 item-cache lifetime (2026-12-20)
 
 The original map-24 `(2,1)` pile contains 89 objects. Its 86 presented
 item materials exceeded the boot GDAT cache's 16 reusable image slots.
@@ -2076,6 +2076,11 @@ A separate original Macintosh NEW GAME test takes the same map-41 party
 teleporter and walks to map-24 `(5,1)`. M11 accepts a frame with 85 item
 materials, 85 item traces and no blocked draws. It verifies the dense-pile
 rendering gate for that edition, not Mac pickup or potion consumption.
+Original Amiga and FM Towns NEW GAME tests also take the map-41 party
+teleporter and reach map-24 `(5,1)`. Each accepts an M11 frame with 86
+item material commands and traces and no blocked draws. These tests cover
+the rendering gate only; pickup and potion consumption remain unverified
+in those two editions.
 
 ## DM2 DOS current-square floor pickup (2026-12-19)
 
