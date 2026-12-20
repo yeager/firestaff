@@ -598,14 +598,14 @@ int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
                     title_state2_event(&result, NEXUS_V1_TITLE_STATE2_FADE, 4, 8);
                     initial_store_long(ram + 0x82d0c, 3);
                 } else {
-                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_RESET_NORMAL, 0, 0);
+                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES, 0, 0);
                     title_state2_event(&result, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 0, 0);
                     title_state2_event(&result, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL, 1, 0);
                     initial_store_long(ram + 0x82d28, counter ^ mask);
                 }
             } else {
                 title_state2_event(&result, NEXUS_V1_TITLE_STATE2_FADE, 3, 32);
-                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_BACK_SCREEN, 0, 0);
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES, 0, 0);
                 title_state2_event(&result, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL, 0, 0);
                 title_state2_event(&result, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 1, 0);
                 word = (uint16_t)(word + 1U);

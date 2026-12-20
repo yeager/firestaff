@@ -4276,3 +4276,8 @@ those routines. `scripts/verify_nexus_title_state2_sh2.py` runs the original
 branch code with call-recording stubs and checks both RAM stores and call
 arguments. Cases cover pending and expired timers, state changes, word wrap
 and signed sound arguments.
+
+The original state-two display calls include sprite priority reset and
+clear operations. `scripts/verify_nexus_title_sprite_priorities_sh2.py`
+checks their shadow writes under QEMU. The reset uses the source order
+1, 2, 3, 0, 5, 4, 7, 6 in bus byte order.
