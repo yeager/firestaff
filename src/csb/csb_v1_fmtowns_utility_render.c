@@ -339,8 +339,8 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
         !fmtowns_bios_host_current_pc34()) return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
     c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
-                     C01_DARK_GRAY, C15_WHITE, pixels);
-    if (!c06_japanese_text(142, 110, C15_WHITE, C01_DARK_GRAY,
+                     C12_DARKEST_GRAY, C15_WHITE, pixels);
+    if (!c06_japanese_text(142, 110, C15_WHITE, C12_DARKEST_GRAY,
                            title, sizeof(title), pixels) ||
         !c06_japanese_button((C06_Box){160, 475, 156, 191}, dungeon_master,
                               sizeof(dungeon_master), pixels) ||
