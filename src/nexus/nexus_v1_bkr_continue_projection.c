@@ -213,6 +213,59 @@ int nexus_v1_bkr_continue_project_slot_bytes(const uint8_t *section, size_t size
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_entity_pairs(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size)
+{
+    uint8_t *source;
+    size_t slots, available = 0, index = 0;
+    if (!section || !table || count > size / 2U ||
+        table_size % NEXUS_V1_BKR_ENTITY_SLOT_BYTES) return 0;
+    slots = table_size / NEXUS_V1_BKR_ENTITY_SLOT_BYTES;
+    for (size_t i = 0; i < slots && available < count; ++i)
+        if (table[i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES] == 0x20U) ++available;
+    if (available < count) return 0;
+    if (!count) return 1;
+    source = malloc(count * 2U);
+    if (!source) return 0;
+    memcpy(source, section, count * 2U);
+    for (size_t i = 0; i < slots && index < count; ++i) {
+        uint8_t *slot = table + i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES;
+        if (slot[0] != 0x20U) continue;
+        slot[4] = source[index * 2U];
+        slot[6] = 0;
+        slot[7] = source[index * 2U + 1U];
+        ++index;
+    }
+    free(source);
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_entity_states(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size)
+{
+    uint8_t *source;
+    size_t slots, available = 0, index = 0;
+    if (!section || !table || count > size ||
+        table_size % NEXUS_V1_BKR_ENTITY_SLOT_BYTES) return 0;
+    slots = table_size / NEXUS_V1_BKR_ENTITY_SLOT_BYTES;
+    for (size_t i = 0; i < slots && available < count; ++i) {
+        uint8_t type = table[i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES];
+        if (type == 0x12U || type == 0x22U) ++available;
+    }
+    if (available < count) return 0;
+    if (!count) return 1;
+    source = malloc(count);
+    if (!source) return 0;
+    memcpy(source, section, count);
+    for (size_t i = 0; i < slots && index < count; ++i) {
+        uint8_t *slot = table + i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES;
+        if (slot[0] == 0x12U) slot[9] = source[index++];
+        else if (slot[0] == 0x22U) slot[7] = source[index++];
+    }
+    free(source);
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)

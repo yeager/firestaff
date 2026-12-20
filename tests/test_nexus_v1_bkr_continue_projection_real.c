@@ -124,6 +124,52 @@ static int check_moved_cards(const Nexus_V1_Level *level)
     return 1;
 }
 
+static int check_entity_pairs(const uint8_t *section, size_t size, size_t count,
+    const uint8_t *states, size_t state_size, size_t state_count)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_WRAM");
+    static uint8_t wram[0x100000], table[512U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES];
+    static uint8_t expected[sizeof(table)];
+    char digest[65];
+    FILE *f;
+    if (!path || !*path) return 1;
+    if (!(f = fopen(path, "rb"))) return 0;
+    size_t n = fread(wram, 1, sizeof(wram), f);
+    int extra = fgetc(f);
+    fclose(f);
+    if (n != sizeof(wram) || extra != EOF ||
+        firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram), digest, sizeof(digest)) ||
+        strcmp(digest, "89ce9442beda56324e70c380902c737f0b7f9447ec4ab03dda6663cfb19ab25a") ||
+        count != 1 || size < 2) return 0;
+    /* The captured context points to the 512-entry table at 0x06064dd4.
+     * The first blank after this gameplay capture is slot 32. */
+    memcpy(table, wram + 0x64dd4U, sizeof(table));
+    memcpy(expected, table, sizeof(table));
+    for (unsigned i = 0; i < 32; ++i)
+        if (table[i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES] == 0x20U) return 0;
+    if (table[32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES] != 0x20U) return 0;
+    if (nexus_v1_bkr_continue_project_entity_pairs(section, 1, count, table, sizeof(table)) ||
+        nexus_v1_bkr_continue_project_entity_pairs(section, size, count, table,
+            32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES) ||
+        memcmp(table, expected, sizeof(table))) return 0;
+    expected[32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES + 4U] = section[0];
+    expected[32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES + 6U] = 0;
+    expected[32U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES + 7U] = section[1];
+    if (!nexus_v1_bkr_continue_project_entity_pairs(section, size, count, table, sizeof(table)) ||
+        memcmp(table, expected, sizeof(table))) return 0;
+    memcpy(table, wram + 0x64dd4U, sizeof(table));
+    memcpy(expected, table, sizeof(table));
+    if (state_count != 46 ||
+        nexus_v1_bkr_continue_project_entity_states(states, state_count - 1U,
+            state_count, table, sizeof(table)) ||
+        nexus_v1_bkr_continue_project_entity_states(states, state_size,
+            state_count, table, 20U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES) ||
+        memcmp(table, expected, sizeof(table))) return 0;
+    /* All 46 saved states already agree with the captured live slots. */
+    return nexus_v1_bkr_continue_project_entity_states(states, state_size,
+        state_count, table, sizeof(table)) && !memcmp(table, expected, sizeof(table));
+}
+
 static int check_object_headers(const uint8_t *part, size_t span,
     const Nexus_V1_BkrLevelObjects *objects, int compare_capture)
 {
@@ -308,6 +354,10 @@ static int check_card(const char *root, const Corpus *c)
         for (unsigned j = 0; j < 9U; ++j)
             if (layout.parts[j].offset != offsets[j] || layout.parts[j].count != counts[j])
                 return 0;
+        if (c == &corpus[0] && !check_entity_pairs(bytes + level->offset + layout.parts[1].offset,
+                layout.parts[1].span, layout.parts[1].count,
+                bytes + level->offset + layout.parts[2].offset,
+                layout.parts[2].span, layout.parts[2].count)) return 0;
         if (!check_slot_bytes(bytes + level->offset + layout.parts[7].offset,
                 layout.parts[7].span, layout.parts[7].count, c == &corpus[0])) return 0;
         {

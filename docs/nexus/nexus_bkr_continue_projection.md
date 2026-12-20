@@ -512,6 +512,20 @@ WorkRAM capture verifies the values at 0x06049b48 and 0x06082cfc.
 part 7 to offset 2 of 16-byte slots as in `FUN_06021c72`.
 The paired WorkRAM verifies all 20 observed slot values at 0x060747a8.
 
+`nexus_v1_bkr_continue_project_entity_pairs` follows `FUN_060219e6`
+for level part 1. It scans 20-byte slots for the space marker and writes
+the first source byte at +4 and the second as an unsigned word at +6.
+The helper checks capacity before writing. The optional WorkRAM test
+uses the captured 512-slot table and a retail source pair. The capture
+is from later gameplay, so this test checks the projection on real data
+and does not establish a same-frame load-time slot assignment.
+
+`nexus_v1_bkr_continue_project_entity_states` follows `FUN_06021a22`
+for level part 2. It writes one saved byte to +9 of each type-0x12 slot
+or +7 of each type-0x22 slot. The type-0x12 callback remains unbound.
+All 46 saved bytes match the corresponding fields in the paired gameplay
+WorkRAM. The test verifies the full table remains identical after projection.
+
 Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
 backup image to verify its card and payload hashes, roster and loader tuple.
 The image was produced by changing the party leader and saving through the

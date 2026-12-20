@@ -113,6 +113,18 @@ int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
 int nexus_v1_bkr_continue_project_slot_bytes(const uint8_t *section, size_t size,
     size_t count, uint8_t *table, size_t table_size);
 
+/* FUN_060219e6 fills successive blank (first byte 0x20) 20-byte slots
+ * with the saved byte and unsigned byte-to-word pair. The caller supplies
+ * the current Saturn-order slot table. Failure leaves it unchanged. */
+#define NEXUS_V1_BKR_ENTITY_SLOT_BYTES 20U
+int nexus_v1_bkr_continue_project_entity_pairs(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size);
+
+/* FUN_06021a22 consumes one byte for each 0x12 or 0x22 slot.
+ * The type-0x12 callback remains the caller's responsibility. */
+int nexus_v1_bkr_continue_project_entity_states(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size);
+
 /* Project the retail timeline's eight-byte records into its 512-byte
  * Saturn-order table. The retail loader clears unused entries. The caller
  * owns the count and interprets the records. Failure leaves both unchanged. */
