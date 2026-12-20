@@ -5474,3 +5474,11 @@ handoff test includes a native-miss regression. A separate synthetic
 viewport test checks D3C/D2C/D1C frame placement and reflection through
 the live dispatcher. These checks do not establish matched-frame pixel
 parity.
+
+## CSB Amiga credits initial mouse release (2026-12-20)
+
+ENTRANCE.C F0442 drains the keyboard and waits for F0712 to report no
+pressed mouse button before starting the 1800-VBL credits timeout. The
+Amiga host path now delays the first timeout tick while the initiating
+button remains held. A focused helper test and the full host build pass
+on trv2. Physical SDL input and original-machine timing remain unverified.

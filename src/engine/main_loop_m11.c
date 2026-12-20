@@ -1924,6 +1924,13 @@ static M11_GameInputResult m11_current_mouse_HandlePointerMove(M11_GameViewState
 static M11_GameInputResult m11_current_mouse_AdvanceIdleTick(M11_GameViewState *view)
 {
     m11_bind_current_dm1_mouse(view);
+    {
+        SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
+        int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |
+                             ((buttons & SDL_BUTTON_LMASK) ? DM1_V1_MOUSE_MASK_LEFT_PC34 : 0);
+        if (m11_csb_amiga_credits_initial_mouse_held(view, source_buttons))
+            return M11_GAME_INPUT_IGNORED;
+    }
     if (m11_csb_atari_st_credits_waiting_for_mouse(view)) {
         SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
         int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |

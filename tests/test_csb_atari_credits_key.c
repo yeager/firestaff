@@ -44,6 +44,13 @@ int main(void)
             !m11_csb_amiga_entrance_ignored_keydown(view, 0, 0, 1))
             ++failures;
         view->csbState.startup_entrance_credits_active = 1;
+        view->csbState.startup_entrance_credits_remaining_ticks = 1800;
+        view->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_NONE;
+        if (!m11_csb_amiga_credits_initial_mouse_held(view, DM1_V1_MOUSE_MASK_LEFT_PC34) ||
+            !m11_csb_amiga_credits_initial_mouse_held(view, DM1_V1_MOUSE_MASK_RIGHT_PC34) ||
+            m11_csb_amiga_credits_initial_mouse_held(view, 0)) ++failures;
+        view->csbState.startup_entrance_credits_remaining_ticks = 1799;
+        if (m11_csb_amiga_credits_initial_mouse_held(view, DM1_V1_MOUSE_MASK_LEFT_PC34)) ++failures;
         if (m11_csb_amiga_entrance_ignored_keydown(view, 0, 1, 0) ||
             m11_csb_amiga_entrance_ignored_keydown(view, 0, 0, 1) ||
             !m11_csb_amiga_entrance_ignored_keydown(view, 1, 1, 0) ||

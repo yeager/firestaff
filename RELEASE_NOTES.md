@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Wait for the initiating mouse button before starting the CSB Amiga credits timeout.
+
 - Prevent CSB Amiga inventory misses from triggering PC34 controls.
 - Cover native Amiga door-frame raster placement and Atari message spacing.
 
