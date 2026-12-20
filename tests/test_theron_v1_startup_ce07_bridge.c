@@ -105,7 +105,7 @@ static void check_region(const char *path,const char *md5,bool jp)
             ram[9]=0x40; ram[0x7a1]=0x37;
             ram[0x8a]=0x34; ram[0x8b]=0x12; ram[0x8c]=0x78; ram[0x8d]=0x56;
             unsigned steps=0;
-            while((ph->cpu.pc!=(zero?0xdac9u:0xa30au) || probe->tia.active) && steps++<1000u) {
+            while((ph->cpu.pc!=(zero?0xdac9u:0xa2a4u) || probe->tia.active) && steps++<1000u) {
                 probe->startup_low_us_resume=true; probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
@@ -114,8 +114,10 @@ static void check_region(const char *path,const char *md5,bool jp)
             if(!zero) {
                 uint8_t lo,hi;
                 assert(ram[7]==0x37 && ph->cpu.x==3 && ph->cpu.y==4 && ph->bus.mpr[5]==0x71 &&
+                    ram[0x9d]==3 && ram[0x9e]==4 && ph->cpu.a==ram[7] &&
                     ram[0x1e7]==0x77 && ram[0x1e8]==0x5e &&
                     ram[1]==0xb5 && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe6);
+                for(unsigned k=0;k<24;k++) if(k!=15u && k!=16u) assert(ram[0xf09+k]==ram[0x8e + k]);
                 assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdab8,&lo) && lo==0x34);
                 assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdab9,&hi) && hi==0x12);
                 assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdabf,&lo) && lo==0x78);
@@ -1503,7 +1505,26 @@ static void check_region(const char *path,const char *md5,bool jp)
                                     host.cpu.x==3 && host.cpu.y==4 &&
                                     ram[1]==0xa2 && ram[2]==0xda &&
                                     ram[3]==0x3d && ram[4]==0x5e);
-                                ram[4]^=1; host.cpu.pc=0x59a0; host.cpu.sp=0xec;
+                                /* The low JP wrapper saves MPR5, maps the
+                                 * glyph bank, and calls the first tile. */
+                                uint8_t glyph_mpr[8];
+                                memcpy(glyph_mpr,host.bus.mpr,sizeof glyph_mpr);
+                                host.bus.mpr[3]=0x6f; host.bus.mpr[5]=0x70;
+                                ram[0]=0x68;
+                                for(unsigned n=0;host.cpu.pc!=0xa47d && n<40;n++)
+                                    assert(theron_v1_startup_low_jp_renderer_step(
+                                        &host.bus,&host.cpu,&cycles) && cycles);
+                                assert(host.cpu.pc==0xa47d && host.cpu.sp==0xe6 &&
+                                    host.bus.mpr[5]==0x71 && ram[0x1e7]==0x51 &&
+                                    ram[0x1e8]==0x5e && ram[0x1ec]==0x70);
+                                memcpy(host.bus.mpr,glyph_mpr,sizeof glyph_mpr);
+                                host.cpu.pc=0x5e3d; host.cpu.sp=0xec;
+                                ram[4]^=1;
+                                assert(!theron_v1_startup_low_jp_renderer_step(
+                                    &host.bus,&host.cpu,&cycles));
+                                ram[4]^=1;
+                                host.cpu.pc=0x59a0; host.cpu.sp=0xec;
+                                ram[4]^=1;
                                 assert(!theron_v1_startup_low_jp_glyph_step(
                                     &host.bus,&host.cpu,&cycles));
                                 memcpy(ram,glyph_ram,sizeof glyph_ram);

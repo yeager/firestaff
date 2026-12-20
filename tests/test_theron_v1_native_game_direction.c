@@ -1885,6 +1885,27 @@ static void check(const char *path,const char *md5)
                                                 z==THERON_NATIVE_GAME_TIMED_FRAME);
                                         }
                                         assert(host.cpu.sp==0xdf);
+                                        uint16_t second=source.jp?0xa48cu:0xa319u;
+                                        uint64_t return_ticks=line.master.elapsed_master;
+                                        for(unsigned k=0;host.cpu.pc!=second;k++) {
+                                            assert(k<8);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(host.cpu.sp==0xdd);
+                                        assert(line.master.elapsed_master==return_ticks+
+                                            (source.jp?26u:7u)*3u);
+                                        if(source.jp) assert(ram[0xa0]==0x10 &&
+                                            (ram[0xa3]&1u) && ram[0x9f]==0x14);
+                                        uint16_t raw=(uint16_t)(render+(source.jp?36u:26u));
+                                        assert(ram[0x1de]==(uint8_t)raw &&
+                                            ram[0x1df]==(uint8_t)(raw>>8));
+                                        assert(theron_v1_native_game_timed_step(&game,
+                                            THERON_CPU_CLOCK_HIGH,10000,&vector)==
+                                            THERON_NATIVE_GAME_TIMED_SCENE_CALL);
+
 
 
 

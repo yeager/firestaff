@@ -2838,6 +2838,53 @@ static inline bool pose_glyph_loop_execute(
  done: *cpu=c; *cycles=n; return true;
 }
 
+
+/* The glyph's RTS has consumed the renderer JSR. The selected pose
+ * wrapper still owns the saved MPRs and the far-call frame. */
+static bool pose_glyph_return_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
+ bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
+{
+ uint16_t r=jp?0x5e93u:0x5e60u, next=jp?0xa48cu:0xa319u;
+ const uint8_t jc[]={0xa9,0x10,0x85,0xa0,0x87,0xa3,0xa9,0x14,0x85,0x9f,0x20,0x8c,0xa4};
+ const uint8_t uc[]={0x20,0x19,0xa3};
+ uint8_t bank,v;
+ if(!b || !b->bound || !cpu || !cycles || !far || far->phase!=2 ||
+    far->caller!=0xc2d5u || (cpu->p&0x28u) || b->mpr[1]!=0xf8 ||
+    b->mpr[2]!=0x68 || b->mpr[6]!=0x6a || !rd(b,0x2000,&bank) ||
+    bank<0x60u || bank>0x7eu || b->mpr[5]!=(uint8_t)(bank+9u)) return false;
+ uint8_t d=(uint8_t)(far->entry_sp-9u), g=(uint8_t)(d-8u);
+ if(cpu->sp!=(uint8_t)(g+2u) ||
+    !rd(b,pose_stack(g,6),&v) || v!=(uint8_t)(bank+8u) ||
+    !word(b,0x2001u,(jp?0x5c73u:0x5c75u)+65u) || !word(b,0x2003u,r+3u) ||
+    !word(b,pose_stack(d,1),(jp?0xdbfau:0xdc0du)+48u) ||
+    !word(b,pose_stack(d,3),jp?0x4577u:0x457du) ||
+    !word(b,pose_stack(d,5),(jp?0xd8ecu:0xd8ffu)+49u) ||
+    !word(b,pose_stack(d,7),jp?0x4621u:0x4627u) ||
+    !pose_saved_bank(b,d,9) || !word(b,pose_stack(d,10),0xc2d9u) ||
+    !bytes(b,r+24u,jp?jc:uc,jp?sizeof jc:sizeof uc)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned off=(uint16_t)(c.pc-r), n;
+ switch(off) {
+ case 24:
+  if(jp) { c.a=0x10; nz(&c,c.a); c.pc+=2; n=2; break; }
+  /* fall through */
+ case 34: {
+  if(jp && off!=34u) return false;
+  uint16_t raw=c.pc+2u;
+  if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+  c.pc=next; n=7; break;
+ }
+ case 26: case 32:
+  if(!jp || !wr(b,off==26u?0x20a0u:0x209fu,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 28:
+  if(!jp || !rd(b,0x20a3u,&v) || !wr(b,0x20a3u,v|1u)) return false;
+  c.pc+=2; n=7; break;
+ case 30: if(!jp) return false; c.a=0x14; nz(&c,c.a); c.pc+=2; n=2; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 static bool pose_glyph_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
  bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
 {
@@ -2994,6 +3041,7 @@ bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *b,
             *cpu=c; *cycles=n; return true;
         }
     }
+    if(pose_glyph_return_step(b,cpu,jp,far,cycles)) return true;
     if(pose_glyph_step(b,cpu,jp,far,cycles)) return true;
     if(pose_renderer_step(b,cpu,jp,far,cycles)) return true;
     if(pose_bitmap_product_tail_step(b,cpu,jp,far,cycles)) return true;
