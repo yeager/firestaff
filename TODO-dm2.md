@@ -330,6 +330,19 @@ alone still left M11 ignored. Original SKULL.EXP has event-80 MOUSE_INPUT
 records for Rect 7, while the current Towns input route admits no event 80
 at this host pixel. Establish its source coordinate and button-mask contract
 before enabling the production M11 route.
+Amiga floor placement after that original pickup is also open. SKWINSPX v4
+`skuievnt.cpp:519-539,602-613` reaches `_121e_03ae` with an occupied hand,
+which removes the cursor object only after successful placement
+(`skcore.cpp:3624-3654`). In a private original-media probe, an M11 click at
+`(115,125)` was ignored and direct `place_hand_on_floor` also rejected it;
+the cursor and floor were unchanged. The Amiga RAW4 floor rectangles
+`0x2f8`-`0x2fb` do not intersect the viewport Rect 7 used by the PC/Mac
+placement helper. Bind placement to Amiga's frame-owned click/cell data and
+reconstruct the source `_32cb_03a6` hit decision before enabling it. After
+pickup and two redraws, `(115,125)` no longer hits any item; `(114,126)`
+reliably selects another item (`0x603e`) in the same front square. That
+selection does not establish that the source would accept placement there.
+Verify pickup-to-place ownership only after the placement admission is known.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
 830 to 730 before NEW GAME commit, then reused the original DB8 and M11
 pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves
