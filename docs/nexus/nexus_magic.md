@@ -302,3 +302,17 @@ check. With power one, the table value is 24 and the captured write at
 0x0602c8fe stores 24. The `nexus_magic_effect5_capture` test checks the
 registers, write and source file, along with the table's other power
 entries and 16-bit wraparound.
+
+## Retail target search
+
+The target search at 0x0602c4ca checks four-byte entries for a leading
+word of 10. When the global mode at 0x0607985c is set, it first scans
+512 entries at 0x060800f4 in ascending order. Otherwise, or when that
+scan finds nothing, it checks the champion entries at +0x114 and +0x110
+in that order. Global results use a negative index.
+
+`nexus_v1_magic_target_find` returns the selected index and offset.
+The private `target-selection` capture reaches record 21 and shows both
+local reads with no matching target. The `nexus_magic_target_capture`
+test verifies this case. A successful target and the global-mode path
+still need runtime captures.

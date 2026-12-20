@@ -1,5 +1,6 @@
 #include "nexus_v1_magic_composer.h"
 #include "nexus_v1_magic_skill.h"
+#include "nexus_v1_magic_target.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +25,27 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 6 && strcmp(argv[3], "--target") == 0) {
+        uint8_t row[0x116], entries[2048], mode[4];
+        Nexus_V1_MagicTarget target = {999, 999, 999};
+        char *end;
+        long offset = strtol(argv[5], &end, 0);
+        FILE *ram = fopen(argv[4], "rb");
+        if (!result || !ram || *end || offset < 0 ||
+            fseek(ram, offset, SEEK_SET) || fread(row, 1, sizeof(row), ram) != sizeof(row) ||
+            fseek(ram, 0x7985c, SEEK_SET) || fread(mode, 1, sizeof(mode), ram) != sizeof(mode) ||
+            fseek(ram, 0x800f4, SEEK_SET) || fread(entries, 1, sizeof(entries), ram) != sizeof(entries)) {
+            if (ram) fclose(ram);
+            return 10;
+        }
+        fclose(ram);
+        uint32_t global_mode = ((uint32_t)mode[0] << 24) | ((uint32_t)mode[1] << 16) |
+                               ((uint32_t)mode[2] << 8) | mode[3];
+        result = nexus_v1_magic_target_find(row, sizeof(row), global_mode,
+                                             entries, sizeof(entries), &target);
+        printf("%d %d %d %zu\n", result, target.index, target.global, target.offset);
+        return 0;
+    }
     if ((argc == 8 && strcmp(argv[3], "--prepare") == 0) ||
         (argc == 10 && strcmp(argv[3], "--effect5-cast") == 0)) {
         uint8_t row[0x116], rolls[256];
