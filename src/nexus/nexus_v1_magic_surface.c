@@ -1,5 +1,6 @@
 #include "nexus_v1_magic_surface.h"
 #include "nexus_v1_bpk_archive.h"
+#include "nexus_v1_vdp1_ymir_stepper_internal.h"
 
 #include <string.h>
 
@@ -29,4 +30,52 @@ int nexus_v1_magic_surface_decode(const uint8_t *menu, size_t menu_size,
         written != sizeof(decoded)) return 0;
     memcpy(pixels, decoded, sizeof(decoded));
     return 1;
+}
+
+static uint16_t magic_bus_word(const uint8_t *p)
+{
+    return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
+}
+
+int nexus_v1_magic_surface_rasterize(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned selection,
+    const uint8_t *command_bus, size_t command_size,
+    const uint8_t *vram_bus, size_t vram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+{
+    uint8_t pixels[NEXUS_V1_MAGIC_SURFACE_BYTES], command[32];
+    Nexus_V1_Vdp1YmirCaptureInput input = {0};
+    size_t i, source;
+    if (!receipt) return 0;
+    memset(receipt, 0, sizeof(*receipt));
+    if (!surface || !command_bus || command_size != sizeof(command) ||
+        !vram_bus || vram_size != 0x80000U || !state || !state->state_verified ||
+        !state->single_density || magic_bus_word(command_bus) != 0x1501U ||
+        magic_bus_word(command_bus + 4U) != 0x00a0U ||
+        magic_bus_word(command_bus + 6U) != 0x6000U ||
+        magic_bus_word(command_bus + 10U) != 0x020eU) return 0;
+    source = (size_t)magic_bus_word(command_bus + 8U) * 8U;
+    if (source > vram_size || sizeof(pixels) > vram_size - source ||
+        !nexus_v1_magic_surface_decode(menu, menu_size, selection, pixels, sizeof(pixels)) ||
+        memcmp(vram_bus + source, pixels, sizeof(pixels))) return 0;
+    for (i = 0; i < sizeof(command); i += 2U) {
+        command[i] = command_bus[i + 1U];
+        command[i + 1U] = command_bus[i];
+    }
+    input.command = command;
+    input.command_size = sizeof(command);
+    input.texture_bytes = pixels;
+    input.texture_size = sizeof(pixels);
+    input.source_image_join_verified = 1;
+    input.command_index = state->command_index;
+    input.local_origin_verified = 1;
+    input.local_origin_x = state->local_x;
+    input.local_origin_y = state->local_y;
+    input.system_clip_verified = 1;
+    input.sys_clip_h = state->sys_clip_h;
+    input.sys_clip_v = state->sys_clip_v;
+    input.single_density_verified = 1;
+    return nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(surface, &input, receipt);
 }

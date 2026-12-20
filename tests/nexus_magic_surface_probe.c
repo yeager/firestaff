@@ -8,13 +8,14 @@ int main(int argc, char **argv)
     uint8_t menu[89060], pixels[NEXUS_V1_MAGIC_SURFACE_BYTES], before[sizeof(pixels)];
     FILE *f;
     unsigned selection;
-    if (argc != 3 || !(f = fopen(argv[1], "rb"))) return 2;
+    int raster = argc == 5 && strcmp(argv[1], "--raster") == 0;
+    if ((!raster && argc != 3) || !(f = fopen(argv[raster ? 2 : 1], "rb"))) return 2;
     if (fread(menu, 1, sizeof(menu), f) != sizeof(menu) || fgetc(f) != EOF) {
         fclose(f);
         return 2;
     }
     fclose(f);
-    selection = (unsigned)strtoul(argv[2], NULL, 10);
+    selection = (unsigned)strtoul(argv[raster ? 3 : 2], NULL, 10);
     memset(pixels, 0x5a, sizeof(pixels));
     memcpy(before, pixels, sizeof(pixels));
     /* Invalid inputs and altered retail data must leave the output intact. */
@@ -28,6 +29,62 @@ int main(int argc, char **argv)
         memcmp(before, pixels, sizeof(pixels))) return 3;
     menu[0] ^= 1U;
     if (nexus_v1_magic_surface_decode(menu, sizeof(menu), selection, pixels, sizeof(pixels))) {
+        if (raster) {
+            Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
+            Nexus_V1_SceneVdp1RasterState state = {0};
+            Nexus_V1_Vdp1YmirCaptureReceipt receipt;
+            uint8_t command[32], *vram = malloc(0x80000U);
+            size_t i;
+            if (!surface || !vram || strlen(argv[4]) != 64 ||
+                fread(vram, 1, 0x80000U, stdin) != 0x80000U) {
+                free(vram);
+                free(surface);
+                return 2;
+            }
+            for (i = 0; i < sizeof(command); ++i) {
+                unsigned value;
+                if (sscanf(argv[4] + i * 2, "%2x", &value) != 1) {
+                    free(vram);
+                    free(surface);
+                    return 2;
+                }
+                command[i] = (uint8_t)value;
+            }
+            for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
+                surface->command_owner[i] = UINT16_MAX;
+            state.state_verified = 1;
+            state.command_index = 88;
+            state.sys_clip_h = 319;
+            state.sys_clip_v = 223;
+            state.single_density = 1;
+            {
+                size_t source = ((size_t)command[8] << 8U | command[9]) * 8U;
+                if (source >= 0x80000U) { free(vram); free(surface); return 2; }
+                vram[source] ^= 1U;
+                if (nexus_v1_magic_surface_rasterize(surface, menu, sizeof(menu),
+                        selection, command, sizeof(command), vram, 0x80000U,
+                        &state, &receipt)) {
+                    free(vram); free(surface); return 3;
+                }
+                vram[source] ^= 1U;
+                for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
+                    if (surface->command_owner[i] != UINT16_MAX || surface->words[i]) {
+                        free(vram); free(surface); return 3;
+                    }
+            }
+            if (!nexus_v1_magic_surface_rasterize(surface, menu, sizeof(menu),
+                    selection, command, sizeof(command), vram, 0x80000U,
+                    &state, &receipt)) {
+                free(vram);
+                free(surface);
+                return 3;
+            }
+            free(vram);
+            i = fwrite(surface->words, sizeof(surface->words), 1, stdout) == 1 &&
+                fwrite(surface->command_owner, sizeof(surface->command_owner), 1, stdout) == 1;
+            free(surface);
+            return i ? 0 : 2;
+        }
         return fwrite(pixels, 1, sizeof(pixels), stdout) == sizeof(pixels) ? 0 : 2;
     }
     if (memcmp(before, pixels, sizeof(pixels))) return 3;

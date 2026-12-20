@@ -917,6 +917,48 @@ int nexus_v1_vdp1_ymir_rasterize_source_bank_words(
     return rasterize_distorted(NULL, &adapted, out, 0U, 1, surface, 0);
 }
 
+/* Ymir VDP1Cmd_DrawScaledSprite, zoom point 5. Its B coordinates
+ * are signed extents measured from A in both axes. Preserve the command's
+ * texture and draw state while passing the resulting quad to the stepper. */
+int nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    Nexus_V1_Vdp1TextureCommand parsed;
+    Nexus_V1_Vdp1YmirCaptureInput adapted;
+    uint8_t command[32];
+    int32_t x0, y0, x1, y1;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!surface || !in || !in->source_image_join_verified || !in->command ||
+        in->command_size != 32 || !in->texture_bytes ||
+        nexus_v1_vdp1_texture_command_parse(in->command, 32, &parsed) != 0 ||
+        !parsed.texture_command || parsed.command_type != 1U ||
+        ((parsed.control >> 8U) & 15U) != 5U || parsed.colour_mode != 4U ||
+        !parsed.texture_source_range_valid ||
+        parsed.texture_byte_count != (uint32_t)in->texture_size ||
+        (parsed.draw_mode & 0x0100U)) return 0;
+    x0 = parsed.xa;
+    y0 = parsed.ya;
+    x1 = x0 + parsed.xb;
+    y1 = y0 + parsed.yb;
+    if (x1 < -4096 || x1 > 4095 || y1 < -4096 || y1 > 4095) return 0;
+    memcpy(command, in->command, sizeof(command));
+    write_le16(command, (uint16_t)((parsed.control & ~15U) | 2U));
+    write_le16(command + 12U, (uint16_t)x0);
+    write_le16(command + 14U, (uint16_t)y0);
+    write_le16(command + 16U, (uint16_t)x1);
+    write_le16(command + 18U, (uint16_t)y0);
+    write_le16(command + 20U, (uint16_t)x1);
+    write_le16(command + 22U, (uint16_t)y1);
+    write_le16(command + 24U, (uint16_t)x0);
+    write_le16(command + 26U, (uint16_t)y1);
+    adapted = *in;
+    adapted.command = command;
+    return rasterize_distorted(NULL, &adapted, out, 4U, 1, surface, 0);
+}
+
 /* The caller binds the 8-bit image to its authenticated retail source.
  * Palette indices remain native VDP1 words for later VDP2 composition. */
 int nexus_v1_vdp1_ymir_rasterize_source_mode4_normal_words(

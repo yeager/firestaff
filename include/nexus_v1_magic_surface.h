@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "nexus_v1_scene_vdp1_raster.h"
 
 #define NEXUS_V1_MAGIC_SURFACE_WIDTH 16U
 #define NEXUS_V1_MAGIC_SURFACE_HEIGHT 14U
@@ -14,5 +15,18 @@
  * remain owned by the caller. Failure leaves the output unchanged. */
 int nexus_v1_magic_surface_decode(const uint8_t *menu, size_t menu_size,
     unsigned selection, uint8_t *pixels, size_t capacity);
+
+/* Rasterize the observed top-left-scaled selection into native VDP1 words.
+ * command_bus and vram_bus use Saturn bus byte order. The caller binds the
+ * command and clipping state to the active scene. The source bytes must match
+ * the decoded retail surface at CMDSRCA. VDP2 still owns palette composition.
+ * Failure leaves the destination unchanged. */
+int nexus_v1_magic_surface_rasterize(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned selection,
+    const uint8_t *command_bus, size_t command_size,
+    const uint8_t *vram_bus, size_t vram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
 
 #endif

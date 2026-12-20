@@ -102,8 +102,8 @@ The six Japanese retail selections are bound to MENU.BPK PRS3 entries
 `nexus_v1_magic_surface_decode` helper validates the retail package identity
 and decodes the corresponding 16×14 indexed source into caller-owned memory.
 It leaves the output unchanged on failure. The captured sprite has a
-per-command VDP1 color calculation and CLUT. The helper supplies no palette,
-placement, ordering or live menu publication.
+VDP1 color-bank selection and VDP2 CRAM. The decode helper supplies no
+palette, placement or ordering.
 
 Set `FIRESTAFF_NEXUS_MAGIC_MENU_BPK` to the Japanese retail MENU.BPK and
 `FIRESTAFF_NEXUS_MAGIC_SURFACE_EVIDENCE` to the directory containing the
@@ -112,3 +112,12 @@ checks archive identities, composer values, command source addresses and
 decoded bytes against the corresponding VDP1 VRAM ranges. The evidence
 receipt is `nexus-menu-action-surface-bindings-20261029.md` on the evidence
 disk. English and French surface bindings remain unverified.
+
+
+The companion `nexus_v1_magic_surface_rasterize` verifies the decoded
+source against the command's VRAM span and rasterizes the observed zoom-point-5
+scaled sprite into native VDP1 words. The caller supplies the command and
+verified clipping state. The same six captures check every written word
+against Ymir's framebuffer. The test also rejects a modified VRAM span
+without changing the destination. This path does not publish the live menu
+or compose VDP2 colors.

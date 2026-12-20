@@ -1,9 +1,11 @@
 """Compare the source decoder with six authenticated paired Ymir captures."""
+from array import array
 import csv
 import hashlib
 import io
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tarfile
@@ -44,6 +46,7 @@ def main():
 
             vram = read_dump("vdp1-vram.bin")
             ram = read_dump("wram-hi.bin")
+            framebuffer = read_dump("vdp1-fbs.bin")
             trace = list(csv.DictReader(io.StringIO(read_dump("vdp1-command-trace.csv").decode())))
         commands = [r for r in trace if r["index"] == "88"]
         if not commands:
@@ -58,6 +61,30 @@ def main():
         decoded = subprocess.check_output([sys.argv[1], menu, str(selection)])
         if len(decoded) != 224 or decoded != vram[address:address + 224]:
             raise SystemExit(f"Decoded source differs from VDP1 VRAM: {name}")
+        # Command 88 is a scaled sprite with zoom point 5. The word
+        # framebuffer is 512 pixels wide even in the 320-pixel display mode.
+        command = struct.pack(">16H", *(word(i) for i in range(16))).hex()
+        raster = subprocess.check_output(
+            [sys.argv[1], "--raster", menu, str(selection), command], input=vram)
+        words_and_owners = array("H")
+        words_and_owners.frombytes(raster)
+        count = 320 * 224
+        if len(words_and_owners) != count * 2:
+            raise SystemExit("Invalid raster output size")
+        words, owners = words_and_owners[:count], words_and_owners[count:]
+        if not any(owner == 88 for owner in owners):
+            raise SystemExit(f"Empty scaled sprite: {name}")
+        mismatches = []
+        for pos, owner in enumerate(owners):
+            if owner != 88:
+                continue
+            x, y = pos % 320, pos // 320
+            expected = struct.unpack_from(">H", framebuffer, (y * 512 + x) * 2)[0]
+            if words[pos] != expected:
+                mismatches.append((x, y, words[pos], expected))
+        if mismatches:
+            raise SystemExit(f"Scaled VDP1 word mismatch: {name}: "
+                             f"{len(mismatches)} pixels, first {mismatches[:4]}")
     rejected = subprocess.run([sys.argv[1], menu, "6"], check=False)
     if rejected.returncode != 1:
         raise SystemExit("Invalid selection was not rejected cleanly")
