@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns D3 side field width and mask selection.
+
 - Resume the CSB source clock after accepted floor and alcove transfers.
 
 - Retain the completed CSB Atari viewport page during the source input wait.

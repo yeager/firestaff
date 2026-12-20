@@ -1,3 +1,10 @@
+## CSB FM Towns side field mask (2026-12-20)
+
+The D3 left and right field lanes use the native 83-pixel mask C071.
+The previous plan selected the outer lane mask C070. A plan and asset
+binding regression covers both directions. Full original-media raster
+comparison remains outstanding.
+
 ## CSB object input source clock (2026-12-20)
 
 Accepted floor and alcove transfers now resume the CSB source tick instead
