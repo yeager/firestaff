@@ -51,6 +51,21 @@ static unsigned char sq(int elementType, int attrs)
     return (unsigned char)((elementType << 5) | (attrs & 0x1F));
 }
 
+static int reject_pit_hop(void* context, const struct PartyState_Compat* party,
+    int mapIndex, int mapX, int mapY, int ordinal,
+    struct PostMoveResolution_Compat* resolution)
+{
+    int* calls = (int*)context;
+    (void)party;
+    (void)mapIndex;
+    (void)mapX;
+    (void)mapY;
+    (void)ordinal;
+    (void)resolution;
+    ++*calls;
+    return 0;
+}
+
 static void test_f0178_packed_group_value_replacement(void)
 {
     EXPECT_INT("f0178_slot_zero_replaces_only_low_pair",
@@ -1033,6 +1048,33 @@ static void test_command_movement_viewport_wall_order_source_lock(void)
     EXPECT("cmd_move_view.wall.d0r_side", wall && !wall->center_wall && wall->wall_case_returns && strstr(wall->occlusion_source_lines, "8144") != NULL);
 }
 
+static void test_rejected_pit_effect_stops_pipeline(void)
+{
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonMapDesc_Compat maps[2];
+    struct DungeonMapTiles_Compat tiles[2];
+    unsigned char level0[25], level1[25];
+    struct PartyState_Compat party;
+    struct Dm1V1MovementPipelinePc34Compat pipeline;
+    struct Dm1V1MovementPipelineResultPc34Compat result;
+    int calls = 0;
+
+    setup_two_level_stairs_dungeon(&dungeon, maps, tiles, level0, level1);
+    set_sq(level0, 5, 2, 1, sq(DUNGEON_ELEMENT_PIT, 0x08));
+    setup_party(&party, 2, 2, DIR_NORTH, 1);
+    DM1_V1_MovementPipeline_InitPc34Compat(&pipeline);
+    pipeline.pitEffect = reject_pit_hop;
+    pipeline.pitEffectContext = &calls;
+    DM1_V1_MovementPipeline_EnqueueInputPc34Compat(&pipeline, key_event(0xAB35));
+
+    EXPECT_INT("rejected_pit_pipeline_result",
+        DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
+            &pipeline, &dungeon, NULL, &party, NULL, &result), 0);
+    EXPECT_INT("rejected_pit_callback_called", calls, 1);
+    EXPECT_INT("rejected_pit_not_resolved", result.postMoveResolved, 0);
+    EXPECT_INT("rejected_pit_no_final_map_commit", party.mapIndex, 0);
+}
+
 /* ---- Test: F0267 post-move environment side effects: pit + teleporter ---- */
 static void test_post_move_environment_side_effects(void)
 {
@@ -1698,6 +1740,7 @@ int main(void)
     test_strafe();
     test_stairs_step_consequence();
     test_command_movement_viewport_wall_order_source_lock();
+    test_rejected_pit_effect_stops_pipeline();
     test_post_move_environment_side_effects();
     test_pit_fall_preserves_inventory_hand_state();
     test_direct_command_wrapper_forward_step();

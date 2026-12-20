@@ -295,10 +295,10 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(
      *   - Champion fall damage (20 HP per pit, matching MOVESENS.C)
      */
     if (outResult->core.stepApplied && dungeon) {
-        (void)F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
+        if (!F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
             dungeon, things, party, (uint32_t)pipeline->gameTick,
             pipeline->pitEffect, pipeline->pitEffectContext,
-            &outResult->postMove);
+            &outResult->postMove)) return 0;
         outResult->postMoveResolved = 1;
 
         if (outResult->postMove.transitioned) {
