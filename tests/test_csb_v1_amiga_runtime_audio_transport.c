@@ -42,7 +42,7 @@ static int test_exact_paula_period_ratio(void)
         const uint64_t denominator =
             (72800u / (unsigned)periods[i]) * (uint64_t)M11_AUDIO_SAMPLE_RATE;
         const size_t expected = (size_t)(
-            (sizeof(source) * denominator + 3579545u - 1u) / 3579545u);
+            (sizeof(source) * denominator + 3546895u - 1u) / 3546895u);
         size_t frames = 0u;
         size_t frame;
         ok &= expect(M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
@@ -51,7 +51,7 @@ static int test_exact_paula_period_ratio(void)
                      "CSB stereo duration follows the exact Paula clock ratio");
         if (frames != expected) continue;
         for (frame = 0u; frame < frames; ++frame) {
-            size_t index = (size_t)((uint64_t)frame * 3579545u / denominator);
+            size_t index = (size_t)((uint64_t)frame * 3546895u / denominator);
             float value;
             if (index >= sizeof(source)) {
                 ok &= expect(0, "CSB stereo source index stays in range");
@@ -68,6 +68,18 @@ static int test_exact_paula_period_ratio(void)
                          source, sizeof(source), periods[i], 64u, 32u,
                          stereo, expected - 1u, &frames) && frames == 0u,
                      "CSB stereo rejects a buffer shorter than the source duration");
+    }
+    {
+        size_t frames = 0u;
+        const size_t one = (650u * (uint64_t)M11_AUDIO_SAMPLE_RATE + 3546894u) /
+                           3546895u;
+        ok &= expect(M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                         source, 1u, 112, 64u, 64u, stereo, one, &frames) &&
+                     frames == one && stereo[0] == 0.0f,
+                     "one source byte lasts one complete PAL Paula period");
+        ok &= expect(!M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                         source, 0u, 112, 64u, 64u, stereo, one, &frames) &&
+                     frames == 0u, "empty PCM has no duration");
     }
     free(stereo);
     return ok;

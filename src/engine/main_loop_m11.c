@@ -263,6 +263,21 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
         return 16u;
     }
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        gameView->gameWon && !gameView->csbAmigaEndaFinished &&
+        !gameView->csbAmigaEndaRejected && gameView->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+            /* ANIM.C F1204/F1205 and VBLANK.C F0577 own ENDA's
+             * frame delays. Use PAL blanks even before ENDA activation,
+             * rather than the gameplay interval or the speed setting. */
+            return 20u;
+        }
+    }
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         (gameView->csbState.startup_title_active ||
          gameView->csbState.startup_entrance_active ||
          (gameView->csbFmtownsEndingActive &&

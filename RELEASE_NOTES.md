@@ -18,6 +18,12 @@
 
 - Extend the native Theron second ground helper and post-save CD descriptor and service return. Add an optional original US motion receipt check and correct the runtime mouse latch test. Dungeon play remains unverified.
 
+- Run the CSB Amiga ending on the source PAL VBlank cadence.
+
+- Bind CSB FM Towns alcove input zones to the displayed viewport.
+
+- Align CSB Amiga stereo playback with its PAL entrance scheduler.
+
 - Preserve native escaped glyphs in CSB Amiga wall inscriptions.
 
 - Draw CSB FM Towns alcove contents in the native wall pass.

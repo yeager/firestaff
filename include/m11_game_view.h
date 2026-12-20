@@ -2327,6 +2327,10 @@ typedef struct M11_GameViewState {
     /* Atari F0442 retains keyboard input through its palette transition. */
     int csbAtariStCreditsKeyPending;
     int theronNativeMouseRequested; /* Host option, never serialized. */
+    /* F31 F0115 C04 and F0107 C05 belong to the completed source page. */
+    M11_CSBRenderedFloorTarget csbFmtownsSourceAlcoveClick;
+    M11_CSBRenderedFloorTarget csbFmtownsSourceAlcoveWall;
+
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

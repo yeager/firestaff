@@ -2725,7 +2725,9 @@ int M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
     unsigned char leftVolume, unsigned char rightVolume,
     float* interleavedStereo, size_t frameCapacity, size_t* outFrames)
 {
-    const uint64_t amigaClockHz = 3579545u;
+    /* CSB's native entrance scheduler uses PAL VBlanks and the PAL
+     * Paula clock. SOUND.C F0709 supplies the integer device period. */
+    const uint64_t amigaClockHz = FIRESTAFF_AMG_AMIGA_PAL_CLOCK_HZ / 2u;
     const uint64_t periodNumerator = 72800u;
     uint64_t devicePeriod;
     uint64_t frameDenominator;
@@ -2763,7 +2765,7 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
     int sourcePeriod, unsigned int sourceHash,
     unsigned char leftVolume, unsigned char rightVolume)
 {
-    const uint64_t sourceClockHz = 3579545u;
+    const uint64_t sourceClockHz = FIRESTAFF_AMG_AMIGA_PAL_CLOCK_HZ / 2u;
     uint64_t devicePeriod;
     uint64_t frameDenominator;
     size_t capacity;
