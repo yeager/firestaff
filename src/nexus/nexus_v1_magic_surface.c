@@ -80,11 +80,11 @@ static uint16_t magic_bus_word(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
 }
 
-int nexus_v1_magic_surface_palette(
+static int magic_palette(
     const uint8_t *menu, size_t menu_size, unsigned selection,
     const uint8_t *cram, size_t cram_size,
     const uint8_t *registers, size_t registers_size,
-    uint16_t *palette, size_t palette_count)
+    uint16_t *palette, size_t palette_count, int ring)
 {
     uint8_t pixels[NEXUS_V1_MAGIC_SURFACE_BYTES];
     uint16_t source[NEXUS_V1_BPK_PALT_ENTRY_COUNT], joined[256] = {0};
@@ -96,7 +96,8 @@ int nexus_v1_magic_surface_palette(
         magic_bus_word(registers + 0x0eU) != 0x0300U ||
         magic_bus_word(registers + 0xe0U) != 0x1536U ||
         magic_bus_word(registers + 0xe6U) != 0U ||
-        !nexus_v1_magic_surface_decode(menu, menu_size, selection, pixels, sizeof(pixels)) ||
+        !(ring ? nexus_v1_magic_ring_surface_decode(menu, menu_size, selection, pixels, sizeof(pixels))
+               : nexus_v1_magic_surface_decode(menu, menu_size, selection, pixels, sizeof(pixels))) ||
         nexus_v1_bpk_archive_copy_palette_words_be16(menu, menu_size, source, &hash) != 0)
         return 0;
     for (i = 0; i < sizeof(pixels); ++i) {
@@ -107,6 +108,26 @@ int nexus_v1_magic_surface_palette(
     }
     memcpy(palette, joined, sizeof(joined));
     return 1;
+}
+
+int nexus_v1_magic_surface_palette(
+    const uint8_t *menu, size_t menu_size, unsigned selection,
+    const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size,
+    uint16_t *palette, size_t palette_count)
+{
+    return magic_palette(menu, menu_size, selection, cram, cram_size, registers,
+        registers_size, palette, palette_count, 0);
+}
+
+int nexus_v1_magic_ring_surface_palette(
+    const uint8_t *menu, size_t menu_size, unsigned slot,
+    const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size,
+    uint16_t *palette, size_t palette_count)
+{
+    return magic_palette(menu, menu_size, slot, cram, cram_size, registers,
+        registers_size, palette, palette_count, 1);
 }
 
 static int magic_rasterize(

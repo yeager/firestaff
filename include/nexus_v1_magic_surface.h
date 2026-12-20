@@ -39,6 +39,13 @@ int nexus_v1_magic_surface_palette(
     const uint8_t *registers, size_t registers_size,
     uint16_t *palette, size_t palette_count);
 
+/* The same palette join for any of the eight observed ring slots. */
+int nexus_v1_magic_ring_surface_palette(
+    const uint8_t *menu, size_t menu_size, unsigned slot,
+    const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size,
+    uint16_t *palette, size_t palette_count);
+
 /* Rasterize the observed top-left-scaled selection into native VDP1 words.
  * command_bus and vram_bus use Saturn bus byte order. The caller binds the
  * command and clipping state to the active scene. The source bytes must match

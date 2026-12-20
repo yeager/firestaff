@@ -143,3 +143,6 @@ VDP1 command and verifies its VRAM source against the corresponding entry.
 The capture test replays commands 79–85 and 88 in order for six selections
 and compares all resulting owned VDP1 words with the captured framebuffer.
 The caller still owns live command publication and VDP2 composition.
+The ring palette helper also checks PALT against CRAM for the two unselected
+control surfaces. The capture test verifies all eight joins and rejects
+altered CRAM words for each slot.

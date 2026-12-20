@@ -42,16 +42,49 @@ int main(int argc, char **argv)
             Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
             Nexus_V1_SceneVdp1RasterState state = {0};
             Nexus_V1_Vdp1YmirCaptureReceipt receipt;
-            uint8_t commands[8][32], *vram = malloc(0x80000U);
+            uint8_t commands[8][32], cram[0x1000], registers[0x120], *vram = malloc(0x80000U);
             unsigned slot = 0, draw;
             size_t i;
             if (!surface || !vram || selection >= 6U ||
                 fread(vram, 1, 0x80000U, stdin) != 0x80000U ||
-                fread(commands, 1, sizeof(commands), stdin) != sizeof(commands)) {
+                fread(commands, 1, sizeof(commands), stdin) != sizeof(commands) ||
+                fread(cram, 1, sizeof(cram), stdin) != sizeof(cram) ||
+                fread(registers, 1, sizeof(registers), stdin) != sizeof(registers)) {
                 free(vram); free(surface); return 2;
             }
             for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
                 surface->command_owner[i] = UINT16_MAX;
+            for (slot = 0; slot < 8; ++slot) {
+                uint16_t palette[256];
+                uint8_t ring_pixels[224];
+                unsigned index = 0;
+                if (!nexus_v1_magic_ring_surface_decode(menu, sizeof(menu), slot,
+                        ring_pixels, sizeof(ring_pixels))) {
+                    free(vram); free(surface); return 3;
+                }
+                while (index < sizeof(ring_pixels) && !ring_pixels[index]) ++index;
+                if (index == sizeof(ring_pixels)) { free(vram); free(surface); return 3; }
+                memset(palette, 0x5a, sizeof(palette));
+                cram[(size_t)ring_pixels[index] * 2U] ^= 1U;
+                if (nexus_v1_magic_ring_surface_palette(menu, sizeof(menu), slot,
+                        cram, sizeof(cram), registers, sizeof(registers), palette, 256)) {
+                    free(vram); free(surface); return 3;
+                }
+                cram[(size_t)ring_pixels[index] * 2U] ^= 1U;
+                if (palette[0] != 0x5a5aU ||
+                    !nexus_v1_magic_ring_surface_palette(menu, sizeof(menu), slot,
+                        cram, sizeof(cram), registers, sizeof(registers), palette, 256)) {
+                    free(vram); free(surface); return 3;
+                }
+                for (i = 0; i < sizeof(ring_pixels); ++i) {
+                    unsigned color = ring_pixels[i];
+                    if (color && palette[color] !=
+                        (uint16_t)(((uint16_t)cram[color * 2U] << 8U) | cram[color * 2U + 1U])) {
+                        free(vram); free(surface); return 3;
+                    }
+                }
+            }
+            slot = 0;
             state.state_verified = 1;
             state.sys_clip_h = 319;
             state.sys_clip_v = 223;

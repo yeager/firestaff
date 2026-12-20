@@ -126,7 +126,7 @@ def main():
                                                        for i in range(16))))
         ring = subprocess.check_output(
             [sys.argv[1], "--ring", menu, str(selection)],
-            input=vram + b"".join(ring_commands))
+            input=vram + b"".join(ring_commands) + cram + registers[:0x120])
         ring_words = array("H")
         ring_words.frombytes(ring)
         if len(ring_words) != count * 2:
