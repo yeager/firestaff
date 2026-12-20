@@ -43,6 +43,62 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         uint8_t *saved = malloc(0x100000u);
         if (!saved) goto done;
         memcpy(saved, seed, 0x100000u);
+        {
+            int processed = -1;
+            const uint8_t *ram;
+            Nexus_V1_RetailTitleMenuState scene_state = *menu;
+            /* Diagnostic zoom inputs exercise the owned source transition. */
+            scene_state.menu_active = 0;
+            scene_state.configuration_active = 0;
+            memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 1;
+            memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 1;
+            seed[0x82d38] = 0; seed[0x82d39] = 1;
+            seed[0x82d3a] = 0x82; seed[0x82d3b] = 0;
+            if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, &scene_state)) {
+                free(saved);
+                goto done;
+            }
+            installed = 1;
+            {
+                size_t size = (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U, colored = 0;
+                uint8_t *frame = malloc(size);
+                if (!frame) { free(saved); goto done; }
+                memset(frame, 0x5a, size);
+                if (nexus_v1_title_session_render_scene(title, frame, size - 1) ||
+                    frame[0] != 0x5a ||
+                    !nexus_v1_title_session_render_scene(title, frame, size)) {
+                    free(frame);
+                    free(saved);
+                    goto done;
+                }
+                for (size_t i = 0; i < size; i += 4) {
+                    if (frame[i+3] != 255) { free(frame); free(saved); goto done; }
+                    if (frame[i] || frame[i+1] || frame[i+2]) ++colored;
+                }
+                free(frame);
+                if (!colored) { free(saved); goto done; }
+            }
+            if (!nexus_v1_title_session_step_zoom(title, &scene_state, 1, 37, &processed) || processed ||
+                !nexus_v1_title_session_step_zoom(title, &scene_state, 1, 36, &processed) || !processed) {
+                free(saved);
+                goto done;
+            }
+            ram = title->scene_binding->scene->work_ram_high;
+            processed = -1;
+            if (ram[0x82d0f] != 1 || ram[0x82d3a] != 0x81 || ram[0x82d3b] != 0xd0 ||
+                nexus_v1_title_session_step_zoom(title, &scene_state, UINT32_MAX, 32, &processed) ||
+                processed != -1 || title->scene_binding->scene->work_ram_high != ram ||
+                !nexus_v1_title_session_step_zoom(title, &scene_state, 1, 32, &processed) || !processed) {
+                free(saved);
+                goto done;
+            }
+            ram = title->scene_binding->scene->work_ram_high;
+            if (ram[0x82d0f] != 2 || ram[0x82d2e] != 0xff || ram[0x82d2f] != 0xff) {
+                free(saved);
+                goto done;
+            }
+            memcpy(seed, saved, 0x100000u);
+        }
         memset(seed + 0x80af0, 0, 8);
         seed[0x80af1] = 8; seed[0x80af4] = 0xff; seed[0x80af5] = 0xfc;
         seed[0x80af7] = 3;

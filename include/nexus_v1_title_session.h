@@ -100,6 +100,20 @@ int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
     const uint8_t *ram, size_t ram_size, int scene_verified,
     const Nexus_V1_RetailTitleMenuState *state);
 
+/* Advance the source zoom and its following transition in the owned session.
+ * The caller establishes the active zoom path and supplies the signed input
+ * sample read by the source. Samples above 36 skip the zoom. A successful
+ * call reports whether the zoom ran. Failed validation changes no session
+ * state or output. The caller schedules the subsequent state handler. */
+int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks,
+    int16_t input_sample, int *processed);
+
+/* Render the source scene without menu sprites. Successful rendering advances
+ * the owned camera and window. Failure leaves them and RGBA unchanged. */
+int nexus_v1_title_session_render_scene(Nexus_TitleScreen *title,
+    uint8_t *rgba, size_t capacity);
+
 /* Advance the source state-two path in the owned session. The caller supplies
  * the current menu presentation and must deliver any returned sound command.
  * An existing fade advances once before the state handler. Do not separately

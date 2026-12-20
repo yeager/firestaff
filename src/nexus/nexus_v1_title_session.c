@@ -1,5 +1,6 @@
 #include "nexus_v1_title_session.h"
 #include "nexus_v1_title_texture_restore.h"
+#include "nexus_v1_title_cg.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_scene_state.h"
 #include "nexus_v1_title_camera_seed.h"
@@ -122,6 +123,89 @@ static void title_session_destroy(struct Nexus_V1_TitleSession *session)
     free(session->owned_dm);
     free(session->ram);
     free(session);
+}
+
+/* Render the scene before menu sprites are published. Rebuild the same
+ * source-owned VDP2 memory used by the menu, retaining the VDP1 scene draws. */
+static int title_session_render_scene(const Nexus_TitleScreen *title,
+    struct Nexus_V1_TitleSession *session, Nexus_V1_TitleHostBinding *host,
+    uint8_t *rgba, size_t capacity)
+{
+    Nexus_V1_TitleSceneBinding *binding = NULL;
+    Nexus_V1_SceneVdp1WordSurface *blank = NULL;
+    Nexus_V1_Vdp2SceneInput display;
+    Nexus_V1_TitleHostBinding staged_host;
+    Nexus_TitleScreen staged_title;
+    uint8_t registers[0x120] = {0}, *memory = NULL;
+    int ok = 0;
+    if (!title || !session || !host || !host->verified_scene || !host->scene ||
+        !host->scene->display || !rgba) return 0;
+    binding = malloc(sizeof(*binding));
+    blank = calloc(1, sizeof(*blank));
+    memory = calloc(1, 0x81000U);
+    if (!binding || !blank || !memory) goto done;
+    if (!session->menu.source_nbg0_bitmap ||
+        session->menu.source_nbg0_bitmap_size != sizeof(session->title_bitmap)) goto done;
+    memcpy(memory, session->menu.source_nbg0_bitmap, sizeof(session->title_bitmap));
+    if (!nexus_v1_title_cg_upload(session->menu.title_cg, session->menu.title_cg_size,
+            memory, 0x80000U) ||
+        !nexus_v1_title_nbg0_build_palette(session->menu.title_bin, session->menu.title_size,
+            memory + 0x80000U, 0x1000U) ||
+        !nexus_v1_title_build_back_table(host->dm, host->dm_size, memory, 0x80000U))
+        goto done;
+    if (session->menu.source_nbg1_map)
+        memcpy(memory + 0x5c000U, session->menu.source_nbg1_map, sizeof(session->title_nbg1_map));
+    memset(blank->command_owner, 0xff, sizeof(blank->command_owner));
+    memcpy(binding, host->verified_scene, sizeof(*binding));
+    display = *host->scene->display;
+    if (display.registers) {
+        if (display.registers_size < sizeof(registers)) goto done;
+        memcpy(registers, display.registers, sizeof(registers));
+    }
+    display.display = blank;
+    display.vram = memory;
+    display.vram_size = 0x80000U;
+    display.cram = memory + 0x80000U;
+    display.cram_size = 0x1000U;
+    display.registers = registers;
+    display.registers_size = sizeof(registers);
+    binding->scene.display = &display;
+    staged_host = *host;
+    staged_host.verified_scene = binding;
+    staged_host.scene = nexus_v1_title_scene_binding_apply(binding);
+    staged_title = *title;
+    staged_title.scene_binding = &staged_host;
+    ok = nexus_v1_title_host_render(&staged_title, NEXUS_V1_TITLE_PRESENTATION_SCENE,
+        rgba, capacity);
+    if (ok) {
+        host->camera = staged_host.camera;
+        host->window = staged_host.window;
+    }
+done:
+    free(memory);
+    free(blank);
+    free(binding);
+    return ok;
+}
+
+static int title_session_validate(const Nexus_TitleScreen *title,
+    struct Nexus_V1_TitleSession *session, Nexus_V1_TitleHostBinding *host,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity)
+{
+    if (!state->menu_active)
+        return title_session_render_scene(title, session, host, rgba, capacity);
+    if (state->configuration_active)
+        return nexus_v1_title_host_render_configuration(title, state, rgba, capacity);
+    return nexus_v1_title_host_render_menu(title, state, rgba, capacity);
+}
+
+int nexus_v1_title_session_render_scene(Nexus_TitleScreen *title,
+    uint8_t *rgba, size_t capacity)
+{
+    struct Nexus_V1_TitleSession *session;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host) return 0;
+    return title_session_render_scene(title, session, &session->host, rgba, capacity);
 }
 
 void nexus_v1_title_session_clear(Nexus_TitleScreen *title)
@@ -271,7 +355,7 @@ int nexus_v1_title_session_install(Nexus_TitleScreen *title,
             &session->scene, session->ram, ram_size, verified) ||
         !nexus_v1_title_host_pose_from_work_ram(&session->host)) goto done;
     initial_host = session->host;
-    if (!nexus_v1_title_host_render_menu(&staged, state, frame,
+    if (!title_session_validate(&staged, session, &session->host, state, frame,
             (size_t)NEXUS_FB_W * NEXUS_FB_H * 4u)) goto done;
     /* Validation must not consume the first source pose or publication. */
     session->host = initial_host;
@@ -315,7 +399,7 @@ int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
     /* Render against a staged host so validation cannot advance the live pose. */
     {
         Nexus_V1_TitleHostBinding initial = host;
-        if (!nexus_v1_title_host_render_menu(&staged, state, frame, frame_size)) goto done;
+        if (!title_session_validate(&staged, session, &host, state, frame, frame_size)) goto done;
         host = initial;
     }
     old = session->ram;
@@ -332,6 +416,33 @@ done:
     free(frame);
     free(copy);
     free(prepared);
+    return ok;
+}
+
+int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks,
+    int16_t input_sample, int *processed)
+{
+    struct Nexus_V1_TitleSession *session;
+    uint8_t *staged;
+    int ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !state || !processed ||
+        !session->host.dm || !session->ram) return 0;
+    if (input_sample > 36) {
+        *processed = 0;
+        return 1;
+    }
+    staged = malloc(0x100000u);
+    if (!staged) return 0;
+    memcpy(staged, session->ram, 0x100000u);
+    if (nexus_v1_title_zoom_step_apply(session->host.dm, session->host.dm_size,
+            staged, 0x100000u, 1, ticks, input_sample) &&
+        nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state)) {
+        *processed = 1;
+        ok = 1;
+    }
+    free(staged);
     return ok;
 }
 

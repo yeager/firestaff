@@ -4469,3 +4469,18 @@ exact fit. The free routine at 0602825A reinserts nodes and coalesces adjacent
 blocks. The comparison frees allocations in both arenas and verifies the
 resulting lists and subsequent allocations. The file loader remains to be
 connected to these operations.
+
+### Owned title scene and zoom
+
+The owned title session can render its source scene without menu sprites.
+It reconstructs VDP2 memory from the retained title bitmap, character data,
+palette, back table and NBG1 map, then renders the VDP1 scene into that
+display. The live work-RAM shadows control the display registers.
+
+`nexus_v1_title_session_step_zoom` applies the verified zoom and transition
+to staged work RAM and publishes it after scene validation. Input above 36
+skips the zoom. M11 exercises the skip, zoom, transition and failure path
+using diagnostic input on the retained retail scene. The caller still owns
+the active source state and frame scheduling. The retained bitmap represents
+the frame-8037 endpoint, so this does not establish cold-start timing or
+pixel parity for the earlier zoom frames.
