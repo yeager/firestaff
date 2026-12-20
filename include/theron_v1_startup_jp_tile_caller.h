@@ -24,7 +24,9 @@ static inline bool gr_jp_tile_caller_step(TheronV1SceneColdMappedBus *b,
   if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
      !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi)) return false;
   raw=(uint16_t)(lo|((unsigned)hi<<8));
-  if((c.pc<0xa407 && raw!=0xa306u && raw!=0xa32cu) ||
+  if(raw==0xa23bu && !gr_code(b,0xa239,(const uint8_t[]){0x20,0xfb,0xa3},3))
+   return false;
+  if((c.pc<0xa407 && raw!=0xa23bu && raw!=0xa306u && raw!=0xa32cu) ||
      (c.pc>=0xa407 && raw!=0xa31au)) return false;
  } else if(c.pc==0xa33du && c.sp==(uint8_t)(sp-5u)) {
   if(!gr_word(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),0xa317u)) return false;
@@ -85,6 +87,25 @@ static inline bool gr_jp_tile_caller_step(TheronV1SceneColdMappedBus *b,
  }
 #undef R
 #undef W
+ *cpu=c; *cycles=n; return true;
+}
+/* Resume the first tile at the actual JSR to the address helper.
+ * The next tile call has its own return address on the same glyph frame. */
+static inline bool gr_jp_pose_caller_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t sp)
+{
+ static const uint8_t code[]={0x20,0xfb,0xa3,0x62,0xa0,0x10,0x20,0x57,0xa3};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(sp-3u) ||
+    !gr_nested_glyph_frame(b,true,sp) || !gr_code(b,0xa239,code,sizeof code))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xa239: if(!gr_jsr(b,&c,0xa3fb)) return false; n=7; break;
+ case 0xa23c: c.a=0; ++c.pc; n=2; break;
+ case 0xa23d: c.y=0x10; gr_nz(&c,c.y); c.pc+=2; n=2; break;
+ case 0xa23f: if(!gr_jsr(b,&c,0xa357)) return false; n=7; break;
+ default: return false;
+ }
  *cpu=c; *cycles=n; return true;
 }
 static inline bool gr_jp_tile_caller_transfer(TheronV1NativeLoadedTia *t,
