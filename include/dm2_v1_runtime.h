@@ -1802,6 +1802,8 @@ int dm2_v1_runtime_set_leader_hand_object(uint32_t object);
 int dm2_v1_runtime_consume_food_from_leader_hand(void);
 /* DOS event 70: drink one charged source water item, retaining its owner. */
 int dm2_v1_runtime_drink_water_from_leader_hand(void);
+/* PC DOS event 70: consume a source DB8 antidote and retain its empty flask. */
+int dm2_v1_runtime_consume_potion_from_leader_hand(void);
 /* Number of successful mouth transactions that requested the source sound.
  * This diagnostic does not claim that a sample reached the audio backend. */
 uint32_t dm2_v1_runtime_mouth_sound_request_count(void);
@@ -1970,6 +1972,14 @@ int dm2_v1_runtime_get_source_hero_timer_state(uint8_t champion,
                                                int16_t *out_timeridx,
                                                uint16_t *out_heroflag,
                                                int16_t *out_cur_hp);
+/* Live source type-0x4b timer receipt for potion-cure postconditions. */
+int dm2_v1_runtime_get_poison_timer_summary(uint8_t champion,
+                                            uint16_t *out_count,
+                                            int32_t *out_amount);
+/* Identifies the sole live poison timer and its original source slot. */
+int dm2_v1_runtime_get_poison_timer_slot(uint8_t champion,
+                                         uint16_t *out_source_slot,
+                                         int16_t *out_amount);
 int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state);
 /* Read one live c_hero::skill entry for combat XP postconditions. Skill IDs

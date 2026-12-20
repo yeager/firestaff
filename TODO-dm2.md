@@ -1498,8 +1498,10 @@ hand item in three Resume saves and rejects food held by a dead leader; it
 also confirms that the New Game party has no edible inventory item. The v5
 `DM2_HANDLE_UI_EVENT` (`uiinput.cpp:290`) gates events on movement, blocked
 state, viewport generation, and game-end state before dispatching event 70 and
-event 129 position recompute; M11 does not use this common dispatcher. French
-DOS and other platform routes still need runtime evidence. The source
+event 129 position recompute; M11 does not use this common dispatcher. The
+registered French DOS New Game input test passes the local retail food and
+charged-water mouth path, including charge exhaustion. French Resume and
+other platform routes still need runtime evidence. The source
 mouse-capture transition (`vcapture2` in v5) has no corresponding runtime
 state/route. `DM2_EXEC_EVENT` (`uiinput.cpp:574`) and `DM2_EVENT_LOOP`
 (`uiinput.cpp:919`) remain callback-only helpers without the source
@@ -1518,14 +1520,29 @@ whose DBSPEC field 0 carries the drink flag.
 The original-media test cuts that source record from its original wall-square
 chain into the in-memory hand and checks that its square owner is gone. It proves
 water gain, three charges spent, retained hand ownership,
-and exhausted-charge rejection. It does not prove natural pickup from tile
-(0,0), saved-game water availability, source noise/HUD dirty flags, or other
-edition routes. New Game reaches the same GAME_LOAD-ready state as Resume;
+and exhausted-charge rejection. The registered French DOS New Game input
+test passes the same path against the local French archive. These checks do
+not prove natural pickup from tile (0,0), saved-game water availability,
+source noise/HUD dirty flags, or non-DOS routes. New Game reaches the same
+GAME_LOAD-ready state as Resume;
 its bounded map-16 same-square floor pickup-to-mouth food route is verified.
 The earlier adjacent `(4,4)` pose draws the direction-zero item but source
 cell 3 does not admit its click. Natural campaign navigation to the item
 remains open.
-Potions and other non-food item-use branches remain open.
+DOS potion kinds 0–4 (abilities and antidote) and 9 (water) now pass a source-shaped
+event-70 transaction:
+the original SKSAVE2.BAK DB8 `0x2000` is transferred only in memory from its
+dead owner to a living hand, consumed through M11's retail mouth hitbox, and
+replaced by an empty DB8 flask type `0x14`. A separate in-memory poisoned
+fixture checks cure amount 8 across two timers in source-slot order despite
+opposite tick order, leaving poison 2 and one timer of value 2. Invalid kind
+10 is rejected without changing hand, hero, timers or records. A separate
+in-memory kind-9 variant checks +1600 water and saturation at 2048 with the
+same flask replacement. Both original archives and the baseline save remain
+unchanged. A distinct in-memory DB8 variant tests kinds 0–3 at power 0 and
+255 and checks the four source ability indices, the 220 cap, and flask state.
+Potion kinds 5–8,
+save/reload, non-DOS routes and other item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's

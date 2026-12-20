@@ -1,0 +1,183 @@
+#include "dm2_v1_boot.h"
+#include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_v1_runtime.h"
+#include "dm2_v1_skproject_core.h"
+#include "dm2_v1_timer_queue_pc34_compat.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* SKWINDOS/dm2byf.cpp::SKW_PLAYER_CONSUME_OBJECT and
+ * dm2byg.cpp::SKW_2c1d_1bb5. The potion is an original SKSAVE2.BAK DB8;
+ * only the candidate is altered to make its effect observable. */
+static int check_case(const char *archive, int mode)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_RuntimeSourceHeroStateReceipt before, after;
+    DM2_V1_SessionState snapshot;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_TimerEntry timer = {0};
+    char save[1024];
+    uint8_t cls1, cls2, *old_record, *raw_record;
+    uint8_t record_before[16], raw_before[16];
+    uint16_t old_raw;
+    uint32_t flask;
+    uint16_t live_timers = 0;
+    uint16_t surviving_slot = 0xffffu;
+    int16_t surviving_amount = -1;
+    int16_t first_timer_slot = -1, second_timer_slot = -1;
+    int32_t remaining = 0;
+    int hero, hand, record_size, ok = 0, stage = 0;
+    int poisoned = mode != 0;
+
+    if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", archive) >=
+        (int)sizeof(save) ||
+        !dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
+    stage = 1;
+    candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate || candidate->party.heros_in_party < 2 ||
+        candidate->party.hero[1].item[9] != 0x2000 ||
+        candidate->party.hero[0].curHP <= 0 ||
+        !(old_record = dm2_v1_record_pool_address_mut(
+              &candidate->record_pools, 0x2000))) goto done;
+    stage = 2;
+    old_raw = (uint16_t)(old_record[2] | ((uint16_t)old_record[3] << 8));
+    if (old_raw != 0x1400u) goto done;
+
+    /* No original archive byte is changed. Remove the dead owner's link,
+     * then publish the exact DB8 handle in the living hero's cursor hand. */
+    candidate->party.hero[1].item[9] = -1;
+    if (poisoned) {
+        candidate->party.hero[0].poison = 10;
+        candidate->party.hero[0].poisoned = 2;
+        timer.ttype = 0x4bu;
+        timer.actor = 0;
+        timer.xA = 3;
+        dm2_v1_timer_set_mticks(&timer, 0,
+                                (int32_t)candidate->source_game_tick + 200);
+        first_timer_slot = dm2_v1_timer_queue(&candidate->timer_queue, &timer);
+        if (first_timer_slot < 0) goto done;
+        timer.xA = 7;
+        dm2_v1_timer_set_mticks(&timer, 0,
+                                (int32_t)candidate->source_game_tick + 100);
+        second_timer_slot = dm2_v1_timer_queue(&candidate->timer_queue, &timer);
+        if (second_timer_slot < 0 || second_timer_slot <= first_timer_slot)
+            goto done;
+    }
+    stage = 3;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    stage = 31;
+    if (!dm2_v1_runtime_activate_action_hand(0, 0) ||
+        dm2_v1_runtime_set_champion_inventory_object(0, 0, 0x2000u) != 0 ||
+        dm2_v1_runtime_set_leader_hand_object(0x2000u) != 0) goto done;
+    stage = 32;
+    if (!dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &loader) || !pools) goto done;
+    stage = 33;
+    if (!dm2_v1_skproject_query_cls1_from_record_ex(
+            0x2000u, pools, &cls1, &cls1_receipt) ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            0x2000u, pools, &cls2, &cls2_receipt)) goto done;
+    if (cls1 != 19u || cls2 != 20u) goto done;
+    stage = 4;
+    hero = dm2_v1_runtime_get_active_champion_index();
+    hand = dm2_v1_runtime_get_active_hand();
+    if (!dm2_v1_runtime_get_source_hero_state(0, &before)) goto done;
+    if (hero != 0 || hand < 0 || hand > 1 ||
+        before.poisoned != (poisoned ? 2 : 0) ||
+        before.poison != (poisoned ? 10 : 0)) goto done;
+    raw_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        dungeon, 0x2000u, NULL, NULL, NULL);
+    if (!raw_record) goto done;
+    if (mode == 2) {
+        old_record = dm2_v1_record_pool_address_mut(
+            (DM2_V1_RecordPoolSet *)pools, 0x2000);
+        record_size = dm2_v1_record_pool_record_size(8);
+        if (!old_record || record_size < 4 ||
+            record_size > (int)sizeof(record_before)) goto done;
+        /* Change kind 4 to out-of-range kind 10 in this temporary fixture.
+         * Preserve the same big/little-endian representation in both owners. */
+        old_record[2] = raw_record[2] = pools->source_words_big_endian ?
+            0x20u : 0x00u;
+        old_record[3] = raw_record[3] = pools->source_words_big_endian ?
+            0x00u : 0x20u;
+        memcpy(record_before, old_record, (size_t)record_size);
+        memcpy(raw_before, raw_record, (size_t)record_size);
+        if (dm2_v1_runtime_consume_potion_from_leader_hand() ||
+            dm2_v1_runtime_get_leader_hand_object() != 0x2000u ||
+            !dm2_v1_runtime_get_source_hero_state(0, &after) ||
+            after.poison != before.poison ||
+            after.poisoned != before.poisoned ||
+            after.cur_hp != before.cur_hp ||
+            memcmp(old_record, record_before, (size_t)record_size) != 0 ||
+            memcmp(raw_record, raw_before, (size_t)record_size) != 0 ||
+            !dm2_v1_runtime_get_poison_timer_summary(
+                0, &live_timers, &remaining) ||
+            live_timers != 2 || remaining != 10) goto done;
+        printf("PASS: invalid in-memory potion kind preserved hand, hero, records and poison timers\n");
+        ok = 1;
+        goto done;
+    }
+    stage = 41;
+    if (!dm2_v1_runtime_consume_potion_from_leader_hand()) goto done;
+    stage = 42;
+    if (!dm2_v1_runtime_get_source_hero_state(0, &after)) goto done;
+    stage = 5;
+    flask = dm2_v1_runtime_get_leader_hand_object();
+    if (flask == 0xffffu ||
+        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+        snapshot.original_leader_hand_object != flask ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            (uint16_t)flask, pools, &cls1, &cls1_receipt) || cls1 != 19u ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            (uint16_t)flask, pools, &cls2, &cls2_receipt) || cls2 != 0x14u ||
+        after.poison != (poisoned ? 2 : 0) ||
+        after.poisoned != (poisoned ? 1 : 0)) goto done;
+    {
+        const uint8_t *pool_flask = dm2_v1_record_pool_address(
+            pools, (int16_t)flask);
+        const uint8_t *raw_flask = dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)flask, NULL, NULL, NULL);
+        record_size = dm2_v1_record_pool_record_size(8);
+        if (!pool_flask || !raw_flask || record_size < 4 ||
+            memcmp(pool_flask, raw_flask, (size_t)record_size) != 0) goto done;
+    }
+    stage = 6;
+    if (poisoned) {
+        if (!dm2_v1_runtime_get_poison_timer_summary(
+                0, &live_timers, &remaining) ||
+            live_timers != 1 || remaining != 2 ||
+            !dm2_v1_runtime_get_poison_timer_slot(
+                0, &surviving_slot, &surviving_amount) ||
+            surviving_slot != (uint16_t)second_timer_slot ||
+            surviving_amount != 2) goto done;
+    }
+    printf("PASS: authentic DOS kind4 potion became empty flask; poison=%d timers=%d\n",
+           after.poison, live_timers);
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "FAIL: DOS kind4 antidote case mode=%d stage=%d\n", mode, stage);
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
+int main(void)
+{
+    const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    FILE *file;
+    if (!archive || !*archive) return 77;
+    file = fopen(archive, "rb");
+    if (!file) return 77;
+    fclose(file);
+    return check_case(archive, 0) && check_case(archive, 1) &&
+        check_case(archive, 2) ? 0 : 1;
+}
