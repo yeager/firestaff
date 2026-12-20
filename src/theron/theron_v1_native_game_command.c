@@ -95,7 +95,9 @@ bool theron_v1_native_game_command_source(const uint8_t *track,size_t n,const ch
     const uint8_t reference_wrapper[]={0x44,0x03,0x4c,jp?0x42:0x47,0x51};
     const uint8_t call_type[]={0x85,0xae,0x20,jp?0x91:0x93,0x53};
     const uint8_t call_attribute[]={0x20,jp?0xa4:0xa6,0x53};
-    return media(track,n,md5,0x6e,0xc27a,call_attribute,sizeof call_attribute) &&
+    return media(track,n,md5,0x6e,0xc435,(const uint8_t[]){0xc6,0xb8,0xa5,0xb8,0xc9,0xff,0xd0,0x02,0xc6,0xb9,0x05,0xb9,0xf0,0x03,0x4c,0x3b,0xc2},17) &&
+        media(track,n,md5,0x6e,0xc328,(const uint8_t[]){0xa5,0xa6,0xf0,0x03,0x4c,0x46,0xc4,0x4c,0x35,0xc4},10) &&
+        media(track,n,md5,0x6e,0xc27a,call_attribute,sizeof call_attribute) &&
         media(track,n,md5,0x6e,0xc446,command_exit,sizeof command_exit) &&
         media(track,n,md5,0x68,jp?0x53a4:0x53a6,command_attribute,sizeof command_attribute) &&
         media(track,n,md5,0x6e,0xc260,post_type,sizeof post_type) &&
@@ -138,7 +140,9 @@ bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint
         pc==0xcaffu || pc==0xcb01u || pc==0xcb02u || pc==0xcb04u ||
         pc==0xcb06u || pc==0xcb08u || pc==0xcb0au || pc==0xcb0du ||
         pc==0xcb0fu || (pc>=0xcb11u && pc<0xcb46u) ||
-        (pc>=0xcbaau && pc<0xcbdfu) || (pc>=0xcbe1u && pc<0xcbebu) || pc==0xc1fcu || (b->mpr[2]==0x68u &&
+        (pc>=0xcbaau && pc<0xcbdfu) || (pc>=0xcbe1u && pc<0xcbebu) || pc==0xc1fcu || pc==0xc328u || pc==0xc32au || pc==0xc32cu || pc==0xc32fu || pc==0xc435u || pc==0xc437u || pc==0xc439u ||
+         pc==0xc43bu || pc==0xc43du || pc==0xc43fu || pc==0xc441u ||
+         pc==0xc443u || (b->mpr[2]==0x68u &&
         (pc==0xc2afu || (pc>=0xc2b6u && pc<=0xc2d5u) || pc==0xc2dau ||
          pc==0xc70cu || pc==0xc70eu || pc==0xc710u || pc==0xc712u || pc==0xc715u ||
          pc==0x5d62u || pc==0x5d64u || pc==0x5d67u || pc==0x5d69u ||
@@ -4250,9 +4254,62 @@ bool theron_v1_native_pose_far_step(TheronV1SceneColdMappedBus *b,
     s->next_pc=c.pc; *output=*s; *cpu=c; *cycles=n; return true;
 }
 
+/* The selected pose far return resumes at $C2DA. Its branch enters this
+ * shared dispatch. Both destinations are separate source-owned boundaries. */
+static bool pose_postreturn_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xa5,0xa6,0xf0,0x03,0x4c,0x46,0xc4,0x4c,0x35,0xc4};
+    static const uint8_t count[]={0xc6,0xb8,0xa5,0xb8,0xc9,0xff,0xd0,0x02,
+        0xc6,0xb9,0x05,0xb9,0xf0,0x03,0x4c,0x3b,0xc2};
+    if (!b || !b->bound || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+        b->mpr[6]!=0x6eu || !cpu || !cycles || (cpu->p&0x28u) ||
+        !bytes(b,0xc328u,code,sizeof code) || !bytes(b,0xc435u,count,sizeof count))
+        return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0xc328: if (!rd(b,0x20a6u,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xc32a: if (c.p&2u) {c.pc=0xc32fu; n=4;}
+        else {c.pc=0xc32cu; n=2;} break;
+    case 0xc32c: c.pc=0xc446u; n=4; break;
+    case 0xc32f: c.pc=0xc435u; n=4; break;
+    case 0xc435: case 0xc43d: {
+        uint16_t a=c.pc==0xc435u?0x20b8u:0x20b9u;
+        uint8_t v;
+        if (!rd(b,a,&v)) return false;
+        --v;
+        if (!wr(b,a,v)) return false;
+        nz(&c,v); c.pc+=2; n=6; break;
+    }
+    case 0xc437: if (!rd(b,0x20b8u,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xc439: cmp(&c,c.a,0xffu); c.pc+=2; n=2; break;
+    case 0xc43b: if (!(c.p&2u)) {c.pc=0xc43fu; n=4;}
+        else {c.pc+=2; n=2;} break;
+    case 0xc43f: {
+        uint8_t v;
+        if (!rd(b,0x20b9u,&v)) return false;
+        c.a|=v; nz(&c,c.a); c.pc+=2; n=4; break;
+    }
+    case 0xc441: if (c.p&2u) {c.pc=0xc446u; n=4;}
+        else {c.pc+=2; n=2;} break;
+    case 0xc443: c.pc=0xc23bu; n=4; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}
+
 bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
 {
+    if (cpu && (cpu->pc==0xc328u || cpu->pc==0xc32au ||
+        cpu->pc==0xc32cu || cpu->pc==0xc32fu ||
+        cpu->pc==0xc435u || cpu->pc==0xc437u || cpu->pc==0xc439u ||
+        cpu->pc==0xc43bu || cpu->pc==0xc43du || cpu->pc==0xc43fu ||
+        cpu->pc==0xc441u || cpu->pc==0xc443u))
+        return pose_postreturn_step(b,cpu,cycles);
     if (b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
         b->mpr[6]==0x6eu && cpu &&
         ((cpu->pc>=0xc2c6u && cpu->pc<=0xc2d5u) || cpu->pc==0xc2dau ||
