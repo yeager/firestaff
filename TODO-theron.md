@@ -4085,3 +4085,9 @@ the $CE24 inline gateway and clocked $CE51 transfer. Continue the interior
 builder and its return, and the ground caller after its $C81E/$C82C inline
 gateway. Native dungeon movement and game-driven save and reload still need
 end-to-end verification.
+
+The command's interior tile builder now returns to $CE68. Continue the
+source-backed drawing loop from there. The US $D0B0 command reaches the
+next external call at $D0D7 or $D10C. Continue those callees and the
+ground caller after $C822/$C830. The strict replay still stops before
+live dungeon movement.

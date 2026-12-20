@@ -1,6 +1,7 @@
 #ifndef THERON_V1_STARTUP_DRAW_CE24_H
 #define THERON_V1_STARTUP_DRAW_CE24_H
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_scene_tile_helper.h"
 
 static inline bool dc_r(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -154,5 +155,33 @@ static inline bool theron_v1_startup_draw_ce24_transfer_begin(
      .len=2,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
  for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
  return true;
+}
+/* The interior builder skips its type decode and TAX. The original
+ * $CE67 JSR return and synthetic gateway frame remain on the stack
+ * throughout its mapper and multiplication calls. */
+static inline bool theron_v1_startup_draw_ce24_builder_step(
+    const TheronV1NativeSceneTileHelperSource *source,
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,bool jp,
+    unsigned *cycles,bool *done)
+{
+ if(!source || !cpu || !cycles || !done || !dc_frame(b,jp) ||
+    b->mpr[2]!=0x68u || cpu->sp>0xd2u || cpu->sp<0x90u ||
+    !dc_word(b,0x21d3u,0xce67u) ||
+    !dc_word(b,0x21d5u,jp?0x4577u:0x457du)) return false;
+ uint16_t builder=jp?0x5142u:0x5147u, mapper=jp?0x44e7u:0x44edu;
+ uint16_t product=jp?0x59b9u:0x59bbu;
+ if(source->builder_pc!=builder || source->map3_pc!=mapper ||
+    source->product_pc!=product ||
+    !((cpu->pc>=builder+4u && cpu->pc<builder+sizeof source->builder) ||
+      (cpu->pc>=mapper && cpu->pc<mapper+sizeof source->map3) ||
+      (cpu->pc>=product && cpu->pc<product+sizeof source->product))) return false;
+ TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+     source,b,cpu,cycles);
+ if(r==THERON_NATIVE_TILE_HELPER_BUILDER_RETURN) {
+  if(cpu->pc!=0xce68u || cpu->sp!=0xd4u) return false;
+  *done=true; return true;
+ }
+ if(r!=THERON_NATIVE_TILE_HELPER_STEP) return false;
+ *done=false; return true;
 }
 #endif

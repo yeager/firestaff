@@ -44,7 +44,8 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     bool game=pair(b,c->core.sp,off<=2?2u:1u,0x4049u);
     bool command=saved==0x6eu &&
         (pair(b,c->core.sp,off<=2?2u:1u,0xc45cu) ||
-         pair(b,c->core.sp,off<=2?2u:1u,0xc46au));
+         pair(b,c->core.sp,off<=2?2u:1u,0xc46au) ||
+         (!s->jp && pair(b,c->core.sp,off<=2?2u:1u,0xc478u)));
     bool command_draw=saved==0x6fu &&
         pair(b,c->core.sp,off<=2?2u:1u,0xd01cu);
     bool reference=pair(b,c->core.sp,off<=2?2u:1u,s->jp?0xd83du:0xd850u);
@@ -119,9 +120,9 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             if (b->peek(b->context,(uint16_t)(0xd018u+i))!=call[i])
                 return THERON_START_FRET_INVALID;
     } else if (command) {
-        uint16_t pc=pair(b,sp,depth,0xc45cu)?0xc458u:0xc466u;
+        uint16_t pc=pair(b,sp,depth,0xc45cu)?0xc458u:pair(b,sp,depth,0xc46au)?0xc466u:0xc474u;
         const uint8_t call[]={0x20,s->jp?0xdd:0xe3,0x45,
-            pc==0xc458u?0xc3:0x7f,pc==0xc458u?0xfa:0xf0};
+            pc==0xc458u?0xc3:pc==0xc466u?0x7f:0xb0,pc==0xc458u?0xfa:0xf0};
         /* The caller is visible only after TAM restores MPR6. */
         for (unsigned i=0;off>=5u && i<sizeof call;i++)
             if (b->peek(b->context,(uint16_t)(pc+i))!=call[i])

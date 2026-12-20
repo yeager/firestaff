@@ -117,7 +117,7 @@ struct TheronV1NativeBootBridge {
     bool startup_command_draw_active;
     bool startup_command_draw_builder_active;
     bool startup_command_draw_far;
-    bool startup_draw_ce24_active;
+    bool startup_draw_ce24_active, startup_draw_ce24_builder_active;
     bool startup_command_followup_far;
     bool startup_command_post_mapper_active;
     bool startup_command_scan_active;
@@ -1171,7 +1171,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 b->startup_phase=START_IDLE;
             }
             else if (b->startup_command_far &&
-                (c.core.pc==0xdac3u || c.core.pc==0xd07fu))
+                (c.core.pc==0xdac3u || c.core.pc==0xd07fu || c.core.pc==0xd0b0u))
                 b->startup_phase=START_IDLE;
             else if (b->startup_ground_far && c.core.pc==0xddb3u)
                 b->startup_phase=START_IDLE;
@@ -1578,9 +1578,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !sg->irq.entered && !sg->scene_prelude_remaining &&
             h->cpu.sp==0xe6u && h->bus.mpr[6]==0x6eu &&
             h->cpu.pc==(b->startup_far_source.jp?0xc466u:0xc474u)) {
-            if (!b->startup_far_source.jp) return boundary(b,0);
             if (b->startup_command_far || b->startup_far.active ||
-                !theron_v1_native_game_command_slot_frame(&h->bus,true))
+                !theron_v1_native_game_command_slot_frame(&h->bus,b->startup_far_source.jp))
                 return boundary(b,0);
             b->startup_scene_active=false;
             b->startup_command_far=true; b->startup_command_followup_far=true;
@@ -2910,7 +2909,12 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                         b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
                 return step_loaded_tia(b,budget);
             }
-            if (pc>=helper && pc<=helper+61u) {
+            if (b->startup_draw_ce24_builder_active) {
+                bool done=false;
+                if (!theron_v1_startup_draw_ce24_builder_step(&b->game.scene_tile_helper,
+                        &h->bus,&h->cpu,jp,&cycles,&done)) return boundary(b,0);
+                if (done) b->startup_draw_ce24_builder_active=false;
+            } else if (pc>=helper && pc<=helper+61u) {
                 if (!theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,jp,&cycles))
                     return boundary(b,0);
             } else if (pc>=restore && pc<=restore+38u) {
@@ -2923,7 +2927,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             } else {
                 if (!theron_v1_startup_draw_ce24_step(&h->bus,&h->cpu,jp,&cycles))
                     return boundary(b,0);
-                /* The interior tile-builder entry is a separate owner. */
+                if (h->cpu.pc==(jp?0x5146u:0x514bu) && h->cpu.sp==0xd2u)
+                    b->startup_draw_ce24_builder_active=true;
             }
             if (!cycles) return boundary(b,0);
             b->previous=prior;
@@ -4079,6 +4084,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             (h->bus.mpr[6]==0x6fu || b->startup_command_builder_active)) {
             bool jp=b->startup_far_source.jp;
             uint16_t pc=h->cpu.pc, helper=jp?0x453au:0x4540u, restore=jp?0x4578u:0x457eu;
+            /* The second and third calls share the followup flag. Only the
+             * US $C474 call carries the adjusted $C478 return. */
+            uint8_t command_lo=0,command_hi=0;
+            bool third=b->startup_command_followup_far && !jp &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x21e5u,&command_lo) &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x21e6u,&command_hi) &&
+                command_lo==0x78u && command_hi==0xc4u;
+            if (third && (pc==0xd0b4u || pc==0xd0c6u)) {
+                if (!theron_v1_native_game_command_third_transfer(&b->tia,&h->bus,&h->cpu,
+                        jp,b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
             /* The two TII instructions retain the instruction boundary until
              * their clocked bus phases complete. IRQ arbitration occurs
              * before entry and after completion, never inside the transfer. */
@@ -4100,7 +4117,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     !theron_v1_scene_cold_bus_read(&h->bus,0x21e5u,&caller_lo) ||
                     !theron_v1_scene_cold_bus_read(&h->bus,0x21e6u,&caller_hi) ||
                     (uint16_t)(lo|((uint16_t)hi<<8))!=
-                        ((uint16_t)(caller_lo|((uint16_t)caller_hi<<8))==0xc45cu?0xdad9u:0xd08eu))
+                        (third?0xd0c3u:((uint16_t)(caller_lo|((uint16_t)caller_hi<<8))==0xc45cu?0xdad9u:0xd08eu)))
                     return boundary(b,0);
                 b->startup_command_builder_return=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
                 b->startup_command_builder_active=true;
@@ -4113,7 +4130,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (r==THERON_NATIVE_TILE_HELPER_BUILDER_RETURN &&
                     h->cpu.sp==0xdfu && h->cpu.pc==b->startup_command_builder_return) {
                     b->startup_command_builder_active=false;
-                    b->startup_command_post_active=true;
+                    b->startup_command_post_active=!third;
                 }
                 b->previous=p;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
@@ -4220,6 +4237,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     return boundary(b,0);
                 if (h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xe1u)
                     b->startup_command_scan_active=false;
+                b->previous=p;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (third && (pc==0xd0b0u || pc==0xd0bbu || pc==0xd0bdu || pc==0xd0bfu ||
+                pc==0xd0c1u || pc==0xd0c4u || pc==0xd0cdu || pc==0xd0cfu ||
+                pc==0xd0d1u || pc==0xd0d3u || pc==0xd0d5u)) {
+                unsigned cycles=0;
+                if (!theron_v1_native_game_command_third_step(&h->bus,&h->cpu,jp,&cycles) ||
+                    !cycles) return boundary(b,0);
                 b->previous=p;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;

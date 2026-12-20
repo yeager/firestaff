@@ -395,6 +395,68 @@ static bool run(const char *path,const char *md5,bool jp)
         cpu.x==ram[0xb4] && cpu.y==ram[0xb5]);
   CHECK(!theron_v1_native_game_command_resume_step(&bus,&cpu,jp,&cycles));
  }
+
+ if (!jp) {
+  /* The third command is selected by the US $C474 descriptor. The
+   * preceding two calls share a target in both regions, this one does not. */
+  bus.mpr[2]=0x68; bus.mpr[3]=0x74; bus.mpr[6]=0x6f;
+  word(ram,0x1e2,0x4627); ram[0x1e4]=0x6e; word(ram,0x1e5,0xc478);
+  word(ram,0x1eb,0x4627); ram[0x1ed]=0x6a;
+  word(ram,0x1ee,0x5d91); word(ram,0x1f0,0xcdcf);
+  word(ram,0x1f3,0x457d); word(ram,0x1f5,0xccbc);
+  word(ram,0x1f7,0x457d); word(ram,0x1f9,0x4627);
+  ram[0x1fb]=0x69; word(ram,0x1fc,0x4207); word(ram,0x1fe,0x403f);
+  ram[0xd6]=0x68;
+  cpu=(TheronV1ColdCpu){.pc=0xd0b0,.a=0x12,.x=0x34,.y=0x56,.sp=0xe1};
+  ram[0x1ed]^=1;
+  CHECK(!theron_v1_native_game_command_third_step(&bus,&cpu,jp,&cycles));
+  ram[0x1ed]^=1;
+  CHECK(theron_v1_native_game_command_third_step(&bus,&cpu,jp,&cycles) &&
+        cpu.pc==0x4540 && cpu.sp==0xdf && cycles==7);
+  for(unsigned i=0;cpu.pc!=0xd0b4 && i<40;i++) {
+   if(!theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&cycles)) {
+    fprintf(stderr,"third helper failed pc=%04x sp=%02x p=%02x d6=%02x\n",cpu.pc,cpu.sp,cpu.p,ram[0xd6]); fprintf(stderr,"stack %02x %02x %02x %02x %02x %02x\n",ram[0x1de],ram[0x1df],ram[0x1e0],ram[0x1e1],ram[0x1e2],ram[0x1e3]); goto done;
+   }
+  }
+  CHECK(cpu.pc==0xd0b4 && cpu.sp==0xdf && ram[0x1e0]==0x7d);
+  Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
+  TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+  TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+  uint8_t control=0;
+  CHECK(vdc);
+  theron_v1_vdc_device_init(vdc);
+  CHECK(theron_v1_vdc_display_frame_begin(&display,vdc));
+  CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
+  CHECK(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+  CHECK(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+  for(unsigned part=0;part<2;part++) {
+   TheronV1NativeLoadedTia transfer={0};
+   uint8_t a=ram[part?0x3a:0x36], z=ram[part?0x3b:0x37];
+   TheronV1ColdCpu before=cpu;
+   CHECK(theron_v1_native_game_command_third_transfer(&transfer,&bus,&cpu,jp,3));
+   TheronV1NativeTiaResult tr;
+   do { tr=theron_v1_native_loaded_tia_step(&transfer,&bus,&cpu,&clock,20); }
+   while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+   CHECK(tr==THERON_NATIVE_TIA_DONE && cpu.pc==(part?0xd0cdu:0xd0bbu) &&
+         cpu.sp==before.sp && cpu.a==before.a && cpu.x==before.x &&
+         cpu.y==before.y && cpu.p==before.p);
+   CHECK(ram[part?0xb5:0xb9]==a && ram[part?0xb6:0xba]==z);
+   if(!part) {
+    for(unsigned i=0;cpu.pc!=0x5147u && i<5;i++)
+     CHECK(theron_v1_native_game_command_third_step(&bus,&cpu,jp,&cycles));
+    CHECK(cpu.pc==0x5147 && cpu.sp==0xdd && ram[0xb8]==0x12 &&
+          ram[0xba]==0x34 && ram[0xbb]==0x56 && ram[0x1de]==0xc3);
+    /* Builder is independently tested. Resume with its architectural RTS
+     * state and the actual caller frame, not an invented game routine. */
+    cpu.pc=0xd0c4; cpu.sp=0xdf;
+    CHECK(theron_v1_native_game_command_third_step(&bus,&cpu,jp,&cycles));
+   }
+  }
+  free(vdc);
+  for(unsigned i=0;cpu.pc!=0xd0d7u && i<5;i++)
+   CHECK(theron_v1_native_game_command_third_step(&bus,&cpu,jp,&cycles));
+  CHECK(cpu.pc==0xd0d7 && !theron_v1_native_game_command_third_step(&bus,&cpu,jp,&cycles));
+ }
  ok=true;
 done:
  if(f) fclose(f);

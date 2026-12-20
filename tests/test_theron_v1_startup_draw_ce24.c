@@ -63,14 +63,20 @@ static bool run(const char *path,const char *md5,bool jp)
  while(c.pc!=(jp?0x5146u:0x514bu) && steps++<20u)
   C(theron_v1_startup_draw_ce24_step(&b,&c,jp,&cyc));
  C(c.sp==0xd2u && dc_word(&b,0x21d3,0xce67u));
- /* Controlled builder RTS, then the selected routine RTS. */
- C(dc_pop(&b,&c,&lo)&&dc_pop(&b,&c,&hi));
- c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
- C(c.pc==0xce68u && c.sp==0xd4u);
- C(dc_pop(&b,&c,&lo)&&dc_pop(&b,&c,&hi));
- c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
- C(c.pc==(jp?0x4578u:0x457eu) && c.sp==0xd6u);
- /* Simulate the selected routine's RTS to its synthetic return. */
+ /* Enter the real interior builder and retain the selected
+  * caller frame across mapper and product subroutines. */
+ TheronV1NativeSceneTileHelperSource tile={0};
+ C(theron_v1_native_scene_tile_helper_read(raw,n,md5,&tile));
+ ram[0x1d3]^=1u; bool finished=false;
+ C(!theron_v1_startup_draw_ce24_builder_step(&tile,&b,&c,jp,&cyc,&finished));
+ ram[0x1d3]^=1u;
+ steps=0;
+ while(!finished && steps++<20000u)
+  C(theron_v1_startup_draw_ce24_builder_step(&tile,&b,&c,jp,&cyc,&finished));
+ C(finished && c.pc==0xce68u && c.sp==0xd4u);
+ /* The remaining drawing loop is outside the builder's scope.
+  * Independently exercise its saved gateway return. */
+ c.pc=jp?0x4578u:0x457eu; c.sp=0xd6u;
  ram[0]=0x68; ram[0xd6]=0x80; ram[0x37f]=6;
  steps=0;
  while(c.pc!=(jp?0x4622u:0x4628u) && steps++<50u)

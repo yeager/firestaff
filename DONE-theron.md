@@ -16028,3 +16028,10 @@ tile-builder call. The native bridge routes the selected ground caller
 through its inline helper as well. Original JP/US tests cover the source
 instructions, stack restoration and transfer timing. The interior builder
 and subsequent live gameplay remain separate verification steps.
+
+The $CE24 drawing path now clocks its transfer and executes the interior
+tile builder, including its mapper and product calls, through $CE68.
+The US third command has source-backed coverage through its two timed
+transfers and tile-builder handoff. The remaining draw loop and US
+callee returns are open. JP/US original-media tests exercise the
+bounded paths and reject mismatched frames.
