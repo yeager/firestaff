@@ -1560,7 +1560,9 @@ A separate in-memory poisoned
 fixture checks cure amount 8 across two timers in source-slot order despite
 opposite tick order, leaving poison 2 and one timer of value 2. The original
 empty flask is rejected as source kind 14 without changing hand, hero,
-timers or records. A separate
+timers or records. An independent SKSAVE2 private-candidate M11 event-70
+mouth test also rejects that unmodified W2 with IGNORED and preserves cursor,
+hero/snapshot and each original DB8 owner. A separate
 in-memory kind-9 variant checks +1600 water and saturation at 2048 with the
 same flask replacement. Both original archives and the baseline save remain
 unchanged. A distinct in-memory DB8 variant tests kinds 0–3 at power 0 and

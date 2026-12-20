@@ -1786,6 +1786,12 @@ archive and baseline spell and menu tests are unchanged. The antidote test
 also sets W2 bit 15 in a poisoned candidate and verifies that the kind is
 unchanged. Natural pickup and
 retail consumption of any particular potion still need separate evidence.
+An independent DOS M11 original-media test moves that unmodified W2
+`0x1400` record to the cursor in private SKSAVE2 candidate memory, then
+clicks the retail event-70 mouth rectangle. The click is ignored and the
+cursor, hero state, session hero/snapshot, DB8 pool record and raw dungeon
+record retain their separate pre-click values. This proves rejection at the
+M11 pointer route; natural acquisition remains open.
 
 ## DM2 DOS antidote mouth action (2026-12-19)
 
