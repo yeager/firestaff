@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Execute the retail VDP2 initialization on a bounded SH-4 user emulator.
+
+This diagnostic runs original SH-2 instructions compatible with SH-4. It does
+not emulate a Saturn or establish title rendering parity. Supply private data
+locally. All generated files are removed from the supplied scratch directory.
+"""
+
+import argparse
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+DM_HASH = "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124"
+RAM_HASH = "f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39"
+PROFILE_HASH = "b0e2f8910f5f66d90988dbe7983b83e896b89f6d3609eda8a460c2e193f8988c"
+BANKS = ((0, 0x95278, 4), (0x0e, 0x95286, 0xd2),
+         (0xe0, 0x96164, 0x1e), (0x100, 0x96182, 0x20))
+
+# The original memory initializer needs a live stack. The two asset/sync
+# calls are replaced by RTS/NOP, and the VBlank wait by NOP. The mapped
+# hardware region is ordinary memory. No game media is embedded here.
+ASSEMBLY = """
+.section .text
+.global _start
+_start:
+    mov.l stack_top,r15
+    mov.l skip_sync,r1
+    mov.l return_pair,r0
+    mov.l r0,@r1
+    mov.l skip_load,r1
+    mov.l return_pair,r0
+    mov.l r0,@r1
+    mov.l memory_init,r1
+    mov.l low_base,r4
+    mov.l low_size,r5
+    mov.l high_base,r6
+    mov.l high_size,r7
+    jsr @r1
+    nop
+    mov.l vblank_wait,r1
+    mov #9,r0
+    mov.w r0,@r1
+    mov.l init_vdp2,r1
+    jsr @r1
+    nop
+    mov.l enable_vdp2,r1
+    mov #3,r4
+    jsr @r1
+    nop
+    mov.l clear_palette,r1
+    mov #0,r4
+    mov #0,r5
+    mov #0,r6
+    jsr @r1
+    nop
+    mov.l clear_palette,r1
+    mov #1,r4
+    mov #0,r5
+    mov #0,r6
+    jsr @r1
+    nop
+    mov.l clear_palette,r1
+    mov #2,r4
+    mov #0,r5
+    mov #0,r6
+    jsr @r1
+    nop
+    mov.l clear_palette,r1
+    mov #3,r4
+    mov #0,r5
+    mov #0,r6
+    jsr @r1
+    nop
+    mov.l display_vdp2,r1
+    mov #3,r4
+    jsr @r1
+    nop
+    mov #4,r3
+    mov #1,r4
+    mov.l ram_base,r5
+    mov.l ram_size,r6
+    trapa #0x13
+    mov #1,r3
+    mov #0,r4
+    trapa #0x11
+    .align 2
+stack_top: .long 0x060ff000
+skip_sync: .long 0x06024084
+skip_load: .long 0x060284ec
+return_pair: .long 0x000b0009
+memory_init: .long 0x060281c2
+low_base: .long 0x00200000
+low_size: .long 0x48000
+high_base: .long 0x00280000
+high_size: .long 0x28000
+vblank_wait: .long 0x06086f64
+init_vdp2: .long 0x06037bd8
+enable_vdp2: .long 0x060388a0
+clear_palette: .long 0x06038a24
+display_vdp2: .long 0x06038848
+ram_base: .long 0x06000000
+ram_size: .long 0x00100000
+.section .ram,"awx"
+.space 0x10000
+.incbin "dm.bin"
+.space 0x100000-0x10000-555144
+.section .hardware,"aw",@nobits
+.space 0x400000
+.section .work,"aw",@nobits
+.space 0x100000
+"""
+LINKER = """
+ENTRY(_start)
+PHDRS { code PT_LOAD FLAGS(5); work PT_LOAD FLAGS(6);
+        ram PT_LOAD FLAGS(7); hw PT_LOAD FLAGS(6); }
+SECTIONS {
+ . = 0x00200000; .work (NOLOAD) : { *(.work) } :work
+ . = 0x00400000; .text : { *(.text) } :code
+ . = 0x06000000; .ram : { *(.ram) } :ram
+ . = 0x25c00000; .hardware (NOLOAD) : { *(.hardware) } :hw
+ /DISCARD/ : { *(.note*) *(.comment*) }
+}
+"""
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def profile(ram):
+    if len(ram) != 0x100000:
+        raise ValueError("Expected exactly 1 MiB of work RAM")
+    result = bytearray(0x120)
+    for register, offset, size in BANKS:
+        result[register:register + size] = ram[offset:offset + size]
+    return bytes(result)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dm", type=Path)
+    parser.add_argument("--scratch", type=Path, required=True)
+    parser.add_argument("--qemu", default="qemu-sh4eb")
+    parser.add_argument("--assembler", default="sh4-linux-gnu-as")
+    parser.add_argument("--linker", default="sh4-linux-gnu-ld")
+    parser.add_argument("--compare-ram", type=Path)
+    args = parser.parse_args()
+    dm = args.dm.resolve(strict=True)
+    if dm.stat().st_size != 555144 or digest(dm.read_bytes()) != DM_HASH:
+        raise ValueError("Retail DM.BIN identity mismatch")
+    comparison = None
+    if args.compare_ram:
+        ram = args.compare_ram.read_bytes()
+        if digest(ram) != RAM_HASH:
+            raise ValueError("Title work RAM identity mismatch")
+        comparison = profile(ram)
+    tools = []
+    for command in (args.qemu, args.assembler, args.linker):
+        executable = shutil.which(command)
+        if not executable:
+            raise FileNotFoundError(command)
+        tools.append(str(Path(executable).resolve()))
+    with tempfile.TemporaryDirectory(prefix="nexus-vdp2-", dir=args.scratch) as directory:
+        work = Path(directory)
+        (work / "dm.bin").symlink_to(dm)
+        (work / "harness.s").write_text(ASSEMBLY)
+        (work / "link.ld").write_text(LINKER)
+        subprocess.run([tools[1], "-big", "-o", "harness.o", "harness.s"],
+                       cwd=work, check=True, timeout=30)
+        subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "harness", "harness.o"],
+                       cwd=work, check=True, timeout=30)
+        run = subprocess.run([tools[0], "./harness"], cwd=work, capture_output=True,
+                             check=True, timeout=15)
+    actual = profile(run.stdout)
+    if digest(actual) != PROFILE_HASH:
+        raise ValueError("Original initialization register profile differs")
+    print("PASS: original VDP2 initialization profile", digest(actual))
+    if comparison is not None:
+        differences = [(offset, actual[offset:offset + 2], comparison[offset:offset + 2])
+                       for register, _, size in BANKS
+                       for offset in range(register, register + size, 2)
+                       if actual[offset:offset + 2] != comparison[offset:offset + 2]]
+        for offset, initial, captured in differences:
+            print(f"{offset:03x}: init={initial.hex()} title={captured.hex()}")
+        print(f"{len(differences)} differing transferred words; later title setup remains required")
+    print("Hardware timing, title resource loading and historical execution are unverified.")
+
+
+if __name__ == "__main__":
+    main()

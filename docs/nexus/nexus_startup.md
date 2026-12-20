@@ -4181,3 +4181,25 @@ The replay is retained on TRV2 in
 Run `ctest -R nexus_cold_game_clock` with
 `FIRESTAFF_NEXUS_COLD_CLOCK_DUMP_DIR` pointing to that directory and
 `FIRESTAFF_NEXUS_DATA_DIR` pointing to the retail corpus.
+
+### Independent execution of the initial VDP2 setup
+
+`scripts/verify_nexus_title_vdp2_init_sh2.py` executes the authenticated
+Japanese retail DM.BIN initialization on a big-endian SH-4 user emulator.
+It requires QEMU's `qemu-sh4eb` and the SH-4 GNU assembler and linker. Supply
+the private DM.BIN and a writable scratch directory with sufficient space.
+For comparison, optionally supply the authenticated title HUD work RAM.
+
+```sh
+python3 scripts/verify_nexus_title_vdp2_init_sh2.py /path/to/DM.BIN \
+  --scratch /path/to/private/scratch --compare-ram /path/to/title-hud-wram.bin
+```
+
+The harness uses ordinary mapped memory for hardware and a live stack for
+the original memory and VDP2 initializers. It skips asset loading and VDP1
+synchronization and replaces the VBlank wait with a NOP. The temporary
+executable contains retail data and is removed after execution. Keep the
+scratch directory private. The comparison covers only the four transferred
+register banks and reports eleven differing words at the retained title
+witness. These differences require later title setup. The check cannot
+establish hardware timing, resource loading, or a complete boot sequence.
