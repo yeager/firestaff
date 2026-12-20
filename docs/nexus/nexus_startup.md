@@ -3532,7 +3532,8 @@ from 06089038 and then from 060116b0. The trace also records 57 zero writes
 at the instruction boundary following the store at 060125d0. The final
 captured Work RAM contains mode two and both scales equal to -256000.
 These observations establish the title writes and intervening resets for
-this boot. Gameplay entry ownership remains to be traced.
+this boot. The mode value at the gameplay viewport call remains to be
+correlated within the same trace.
 The trace SHA-256 is
 `c0dde05e3a57d5389ef2814e38ed4d81de8099d0d28989e824b58dbaedfd282e`.
 Set `FIRESTAFF_NEXUS_PROJECTION_MODE_TRACE` to the trace CSV and run
@@ -3551,6 +3552,15 @@ register boundary. Earlier caller execution remains unverified.
 The `nexus_gameplay_projection_sh2` CTest uses
 `FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and
 `FIRESTAFF_NEXUS_GAMEPLAY_PROJECTION_RAM` for the pinned inputs.
+
+A separate initialized-SMPC Ymir cold boot records the gameplay viewport
+stores at VDP1 frame 13134. The master SH-2 entered 06025200 from
+0602e598 and wrote the center, origin, dimensions and root at
+06049af8 through 06049b04. The complete bounded trace contains 163 rows
+with zero drops. Its SHA-256 is
+`89a3d461bfe5c1c2b5352fc0bf9ebc491f7689c33c3c7402b82c38a833f52e55`.
+Set `FIRESTAFF_NEXUS_GAMEPLAY_VIEWPORT_TRACE` to the trace CSV and run
+`ctest -R nexus_gameplay_viewport_trace` to check the writer and values.
 
 The scene texture resource owner can copy an initialized VDP1 allocator state,
 load a verified DGN bank and replace it on a level transition. It stages the
