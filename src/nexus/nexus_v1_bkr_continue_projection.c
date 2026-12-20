@@ -382,3 +382,22 @@ int nexus_v1_bkr_continue_apply_vitals(
     pool->leader_index = (int)payload->party_leader_index;
     return 1;
 }
+
+int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const Nexus_V1_Level *loaded_level,
+    int loaded_level_index, Nexus_V1_ChampionPool *pool, Nexus_V1_BkrContinuePose *pose)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    Nexus_V1_ChampionPool next_pool;
+    Nexus_V1_BkrContinuePose next_pose;
+    if (!pool || !pose ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !nexus_v1_bkr_continue_resolve_pose(&receipt, loaded_level, loaded_level_index, &next_pose))
+        return 0;
+    next_pool = *pool;
+    if (!nexus_v1_bkr_continue_apply_portraits(&receipt, &next_pool) ||
+        !nexus_v1_bkr_continue_apply_vitals(&receipt, &next_pool)) return 0;
+    *pool = next_pool;
+    *pose = next_pose;
+    return 1;
+}

@@ -51,6 +51,15 @@ pins Japanese LEV01.DGN and checks valid saved positions, a mismatched level,
 an out-of-bounds coordinate and a blocked cell. The full Continue transition
 and other saved world fields remain unbound.
 
+`nexus_v1_bkr_continue_apply_party_pose` validates the card payload,
+resolves the saved position against the caller's authenticated level and
+applies portraits, vitals and leader selection to the bound party. It
+commits both destinations only after every check succeeds. The caller
+must establish the roster's retail record order. This helper leaves the
+remaining world state and the live Continue transition to the caller.
+The real-card test exercises successful projection and unchanged outputs
+for a mismatched level, damaged checksum and duplicate party binding.
+
 ## Runtime record projection
 
 `nexus_v1_bkr_continue_project_row` applies the documented retail record

@@ -38,6 +38,14 @@ int nexus_v1_bkr_continue_apply_vitals(
 int nexus_v1_bkr_continue_apply_portraits(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool);
 
+/* Validate the card payload and apply its verified party fields and pose
+ * together. The caller binds the authenticated level and roster in retail
+ * record order. This does not restore the remaining world state. Failure
+ * leaves both destinations unchanged. */
+int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const Nexus_V1_Level *loaded_level,
+    int loaded_level_index, Nexus_V1_ChampionPool *pool, Nexus_V1_BkrContinuePose *pose);
+
 /* Project the direct header stores from retail FUN_0602eb4c into an
  * existing Saturn-order world context. The caller supplies the initial
  * context and owns indirect initialization and all unmapped bytes. This

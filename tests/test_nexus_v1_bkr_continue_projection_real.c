@@ -28,6 +28,48 @@ static unsigned be16(const unsigned char *p)
     return ((unsigned)p[0] << 8) | p[1];
 }
 
+static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *bytes,
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *receipt, const Nexus_V1_Level *level)
+{
+    Nexus_V1_ChampionPool pool = {0}, original, expected;
+    Nexus_V1_BkrContinuePose pose = {-1,-1,-1,-1}, sentinel = pose;
+    uint8_t damaged[20480];
+    pool.champion_count = pool.party_count = (int)receipt->champion_count;
+    for (unsigned i = 0; i < receipt->champion_count; ++i)
+        pool.party[i] = (int)(receipt->champion_count - 1U - i);
+    original = expected = pool;
+    if (nexus_v1_bkr_continue_apply_party_pose(entry, bytes, entry->payload_bytes,
+            level, 2, &pool, &pose) || memcmp(&pool, &original, sizeof(pool)) ||
+        memcmp(&pose, &sentinel, sizeof(pose))) return 0;
+    memcpy(damaged, bytes, sizeof(damaged));
+    damaged[2] ^= 1U;
+    if (nexus_v1_bkr_continue_apply_party_pose(entry, damaged, sizeof(damaged),
+            level, 1, &pool, &pose) || memcmp(&pool, &original, sizeof(pool)) ||
+        memcmp(&pose, &sentinel, sizeof(pose))) return 0;
+    pool.party[1] = pool.party[0];
+    original = pool;
+    if (nexus_v1_bkr_continue_apply_party_pose(entry, bytes, entry->payload_bytes,
+            level, 1, &pool, &pose) || memcmp(&pool, &original, sizeof(pool)) ||
+        memcmp(&pose, &sentinel, sizeof(pose))) return 0;
+    pool = expected;
+    expected.leader_index = (int)receipt->party_leader_index;
+    for (unsigned i = 0; i < receipt->champion_count; ++i) {
+        Nexus_V1_Champion *ch = &expected.champions[expected.party[i]];
+        const uint8_t *r = bytes + receipt->champion_records_offset + i * receipt->champion_record_stride;
+        ch->portrait_index = r[6];
+        ch->health = receipt->champion_health_current[i];
+        ch->max_health = receipt->champion_max_health[i];
+        ch->stamina = receipt->champion_stamina_current[i];
+        ch->max_stamina = receipt->champion_stamina_max[i];
+        ch->mana = receipt->champion_mana_current[i];
+        ch->max_mana = receipt->champion_max_mana[i];
+    }
+    return nexus_v1_bkr_continue_apply_party_pose(entry, bytes, entry->payload_bytes,
+            level, 1, &pool, &pose) && !memcmp(&pool, &expected, sizeof(pool)) &&
+        pose.level == 1 && pose.x == be16(bytes + 0x14) && pose.y == be16(bytes + 0x16) &&
+        pose.direction == (be16(bytes + 0x12) == 0x8000 ? NEXUS_DIR_NORTH : NEXUS_DIR_EAST);
+}
+
 static int check_object_headers(const uint8_t *part, size_t span,
     const Nexus_V1_BkrLevelObjects *objects, int compare_capture)
 {
@@ -367,6 +409,7 @@ static int check_card(const char *root, const Corpus *c)
                 free(dgn); return 0;
             }
             free(dgn);
+            if (!check_party_pose(&entries[0], bytes, &payload, &level)) return 0;
             resolved = sentinel;
             if (nexus_v1_bkr_continue_resolve_pose(&payload, &level, 2, &resolved) ||
                 memcmp(&resolved, &sentinel, sizeof(resolved)) ||
