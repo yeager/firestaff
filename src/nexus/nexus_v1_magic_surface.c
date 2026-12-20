@@ -261,6 +261,16 @@ int nexus_v1_magic_ring_compose(
             return 0;
         ++slot;
     }
+    /* Preserve scene pixels owned by commands submitted after the ring.
+     * The caller must bind both surfaces to the same command list. */
+    for (size_t p = 0; p < NEXUS_FB_W * NEXUS_FB_H; ++p) {
+        uint16_t previous = output->command_owner[p], current = scratch->command_owner[p];
+        if (previous != NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER &&
+            current != NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER && previous > current) {
+            scratch->words[p] = output->words[p];
+            scratch->command_owner[p] = previous;
+        }
+    }
     *output = *scratch;
     return 1;
 }

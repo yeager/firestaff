@@ -399,6 +399,11 @@ draw order belong to the same frame. The capture test compares this path
 with composition of the corresponding Ymir framebuffer. The desktop
 presentation route remains unbound.
 
+The ring compositor preserves existing pixels whose VDP1 command
+ordinals follow the ring draw at that pixel. The caller must establish
+that the scene and ring ordinals refer to the same command list.
+The six-surface regression also checks earlier and later pixel ownership.
+
 ## Champion row input bridge
 
 `nexus_v1_magic_composer_row_select` and
