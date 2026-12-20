@@ -4298,19 +4298,15 @@ int dm1_viewport_3d_get_dungeon_element(const DM1_Viewport3DState *state,
  *
  * Source: ReDMCSB DUNVIEW.C F0113_DUNGEONVIEW_DrawField (line 4119)
  * ──────────────────────────────────────────────────────────────────────── */
-/* F31 DUNVIEW.C:377,756-774,6492-6495,6631-6634.
- * G2035 selects G0188 rows 0/1 for D3L/R. Both use C070 (36x49),
- * with the right mask flipped. C705/C706 anchor at +7/-7. */
+/* F31 DUNVIEW.C:377,756-774,6495,6634. M601/M602 map
+ * through G2035 to G0188 rows 3/4, using C071 with opposite flips.
+ * Rows 0/1 belong to the outer D3L2/R2 lanes. */
 int dm1_viewport_3d_f31_field_plan_pc34(
     int rel_forward, int rel_side, DM1_FieldRenderPlanPc34 *out)
 {
     if (!out || rel_forward != 3 || (rel_side != -1 && rel_side != 1))
         return 0;
-    *out = (DM1_FieldRenderPlanPc34){
-        3, rel_side, rel_side < 0 ? 7 : 181, 25, 36, 49,
-        63, 0x0a, rel_side < 0 ? 0x00 : 0x80
-    };
-    return 1;
+    return dm1_v1_field_render_plan_for_relative_pc34(rel_forward, rel_side, out);
 }
 
 static void dm1_viewport_3d_draw_field(DM1_Viewport3DState *state,

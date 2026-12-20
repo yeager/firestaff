@@ -65,6 +65,24 @@
   verify potion round trips through hand slot 0 and backpack slot 13 on
   original media.
 
+- Restore lateral CSB FM Towns door panels in D1 and D2 views.
+
+- Correct CSB FM Towns D3 side field width and mask selection.
+
+- Resume the CSB source clock after accepted floor and alcove transfers.
+
+- Retain the completed CSB Atari viewport page during the source input wait.
+
+- Reject stale CSB Atari viewport clicks and resume the source pass after a door-button click.
+
+- Route DM2 Amiga leader-inventory input through the source leader and
+  CHARSHEET owner; verify its open and close states on original media.
+
+- Route DM2 Amiga inventory slots through the original input rectangles;
+  verify potion round trips through hand slot 0 and all 16 backpack slots
+  at their painted screen placements on original media. Draw the original
+  potion icon in the selected slot.
+
 - Consume the original DM2 Amiga kind-8 potion through its source mouth
   rectangle and verify maximum HP and an empty flask on original media.
 

@@ -1,3 +1,42 @@
+## CSB FM Towns lateral door panels (2026-12-20)
+
+D2 and D1 side views now draw the source-defined door panels on both
+FM Towns editions. C696 geometry matches the existing Amiga compositor.
+Synthetic raster tests cover the four side views; original-scene image
+comparison remains outstanding.
+
+## CSB FM Towns side field mask (2026-12-20)
+
+The D3 left and right field lanes use the native 83-pixel mask C071.
+The previous plan selected the outer lane mask C070. A plan and asset
+binding regression covers both directions. Full original-media raster
+comparison remains outstanding.
+
+## CSB object input source clock (2026-12-20)
+
+Accepted floor and alcove transfers now resume the CSB source tick instead
+of advancing the DM1 world phase. CLIKVIEW.C F0373/F0374 stop the input wait;
+F0372 stops it only when F0275 triggers. A synthetic public M11 pointer test
+checks the accepted and rejected Atari floor-drop clocks. Other transfer
+routes and original-media interaction still require integrated verification.
+
+## CSB Atari frame-owned clicks and door timing (2026-12-20)
+
+Atari floor and C05 click geometry now requires the current view's completed
+F0128 frame. Invalidated or provisional pages cannot authorize old hit boxes.
+A valid Atari door click resumes one CSB source pass, with C10 due on that
+pass, matching CLIKVIEW.C F0377 and GAMELOOP.C F0002. Other variants retain
+their existing timing. The runtime clock regression covers four directions;
+interactive pointer timing remains to be verified on original hardware.
+
+## CSB Atari viewport page ownership (2026-12-20)
+
+The Atari presenter retains the last completed F0128 page during the F0002
+input wait, even if COMMAND.C changes the party pose. A new source frame
+replaces it. A synthetic regression and an original-media boundary test
+cover the retained page and RNG ownership. Early mouse-triggered source
+frames and interactive timing remain under review.
+
 ## CSB FM Towns retail graphics batch verification (2026-12-20)
 
 The original-media graphics regression now decodes every classified image

@@ -1009,6 +1009,22 @@ static int check_atari_st_c017_inventory_viewport(
 
 /* Walk from the saved pose using ordinary M11 commands. Only corridor
  * squares without creatures are considered for this route. */
+extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);
+
+/* Publish the current pose before querying frame-owned click bounds. */
+static void prepare_atari_input_frame(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    uint32_t seed;
+    int seed_valid;
+    if (!profile) return;
+    seed = profile->runtime.csbwin_random_seed;
+    seed_valid = profile->runtime.csbwin_random_seed_valid;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    profile->runtime.csbwin_random_seed = seed;
+    profile->runtime.csbwin_random_seed_valid = seed_valid;
+}
+
 static int check_atari_natural_floor_route(M11_GameViewState *view,
                                           CSB_V1_RuntimeProfile *runtime,
                                           int keep_object)
@@ -1084,12 +1100,16 @@ static int check_atari_natural_floor_route(M11_GameViewState *view,
     for (d = 0; d < 4 && (runtime->party_dir & 3) != facing; ++d)
         (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_TURN_RIGHT);
     if ((runtime->party_dir & 3) != facing) return 0;
+    prepare_atari_input_frame(view);
     M11_GameView_Draw(view, frame, 320, 200);
-    if (!M11_GameView_GetCsbAtariFloorClickBounds(view, cell, &bx, &by, &bw, &bh))
+    if (!M11_GameView_GetCsbAtariFloorClickBounds(view, cell, &bx, &by, &bw, &bh)) {
+        view->csbAtariStSourceViewportValid = 0;
         return 0;
+    }
     (void)M11_GameView_HandlePointer(view, bx + bw / 2, by + bh / 2, 1);
     (void)M11_GameView_HandlePointerButtonRelease(
         view, bx + bw / 2, by + bh / 2, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    view->csbAtariStSourceViewportValid = 0;
     {
         unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
         int relative, drop_x, drop_y;
@@ -1183,22 +1203,35 @@ static int check_atari_natural_vi_altar(M11_GameViewState *view,
     for (d = 0; d < 4 && (runtime->party_dir & 3) != facing; ++d)
         (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_TURN_RIGHT);
     if ((runtime->party_dir & 3) != facing) return 0;
+    prepare_atari_input_frame(view);
     M11_GameView_Draw(view, frame, 320, 200);
-    if (!M11_GameView_GetCsbAtariViAltarClickBounds(view, &bx, &by, &bw, &bh)) return 0;
+    if (!M11_GameView_GetCsbAtariViAltarClickBounds(view, &bx, &by, &bw, &bh)) {
+        view->csbAtariStSourceViewportValid = 0;
+        return 0;
+    }
     {
         unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
         int sx, sy;
-        if (hand == THING_NONE) return 0;
+        if (hand == THING_NONE) {
+            view->csbAtariStSourceViewportValid = 0;
+            return 0;
+        }
         sx = bx + bw / 2;
         sy = by + bh / 2;
         (void)M11_GameView_HandlePointer(view, sx, sy, 1);
         (void)M11_GameView_HandlePointerButtonRelease(view, sx, sy, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        view->csbAtariStSourceViewportValid = 0;
         if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view) != THING_NONE) return 0;
+        prepare_atari_input_frame(view);
         M11_GameView_Draw(view, frame, 320, 200);
-        if (!M11_GameView_GetCsbAtariViAltarClickBounds(view, &bx, &by, &bw, &bh)) return 0;
+        if (!M11_GameView_GetCsbAtariViAltarClickBounds(view, &bx, &by, &bw, &bh)) {
+            view->csbAtariStSourceViewportValid = 0;
+            return 0;
+        }
         (void)M11_GameView_HandlePointer(view, bx + bw / 2, by + bh / 2, 1);
         (void)M11_GameView_HandlePointerButtonRelease(view, bx + bw / 2, by + bh / 2,
                                                       DM1_V1_MOUSE_MASK_LEFT_PC34);
+        view->csbAtariStSourceViewportValid = 0;
         return (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view) & 0x3fff) == (hand & 0x3fff);
     }
 }

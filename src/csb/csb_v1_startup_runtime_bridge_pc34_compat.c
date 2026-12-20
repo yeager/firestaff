@@ -591,6 +591,10 @@ int csb_v1_runtime_trigger_front_door_button_click_from_boot_profile_pc34(
     /* G4055 is authoritative for the F0377 empty-hand gate.  The bridge
      * receives the M11 hand only to keep that transient input synchronized. */
     profile->runtime.party_state.LeaderHandThing = leader_hand_thing;
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN)
+        return csb_v1_runtime_trigger_front_door_button_at_wait_pc34(
+            &profile->runtime);
     return csb_v1_runtime_trigger_front_door_button_click_pc34(
         &profile->runtime);
 }

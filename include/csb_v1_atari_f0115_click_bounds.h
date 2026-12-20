@@ -30,4 +30,12 @@ int csb_v1_atari_f0375_throw_contains(int local_x, int local_y,
  * result denotes the solid map boundary. */
 int csb_v1_atari_f0377_front_is_wall(int raw_square);
 
+/* Only a completed F0128 frame owns Atari G0291 hit geometry.
+ * Provisional previews and invalidated pages do not. */
+static inline int csb_v1_atari_frame_click_owned(
+    const void *state, const void *owner, int frame_valid)
+{
+    return state && state == owner && frame_valid == 1;
+}
+
 #endif

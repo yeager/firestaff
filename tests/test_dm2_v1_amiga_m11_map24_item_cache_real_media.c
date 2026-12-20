@@ -39,11 +39,14 @@ int main(void)
     DM2_V1_RuntimeViewportClickReceipt click;
     DM2_V1_RuntimeSourceHeroStateReceipt hero_before, hero_after;
     DM2_V1_BootExpandedRectReceipt mouth_rect;
+    DM2_V1_InterfaceRect mouth_blit;
     DM2_V1_SessionState snapshot;
     uint8_t pixels[320u * 200u];
     int stage = 0, started = 0;
 
     if (!root || !root[0]) return 77;
+    if (dm2_v1_runtime_get_source_leader_champion_index() != -1)
+        goto fail;
     memset(&assets, 0, sizeof(assets));
     memset(selected, 0, sizeof(selected));
     M12_AssetStatus_ScanGame(&assets, root, "dm2");
@@ -188,13 +191,22 @@ int main(void)
     stage = 13;
     if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
             M11_GAME_INPUT_IGNORED ||
+        view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != -1)
+        goto fail;
+    if (dm2_v1_runtime_get_source_leader_champion_index() != 0 ||
         M11_GameView_HandleInput(&view, M12_MENU_INPUT_LEADER_INVENTORY) !=
-            M11_GAME_INPUT_IGNORED ||
+            M11_GAME_INPUT_REDRAW ||
+        !view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != 0 ||
+        M11_GameView_HandleInput(&view, M12_MENU_INPUT_LEADER_INVENTORY) !=
+            M11_GAME_INPUT_REDRAW ||
         view.inventoryPanelActive ||
         dm2_v1_runtime_get_inventory_eye_champion_index() != -1)
         goto fail;
     stage = 14;
     memset(&mouth_rect, 0, sizeof(mouth_rect));
+    memset(&mouth_blit, 0, sizeof(mouth_blit));
     if (!dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
         hero_before.cur_hp != hero_before.max_hp ||
         dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
@@ -205,76 +217,154 @@ int main(void)
         !dm2_v1_boot_query_expanded_rect_receipt(profile, 0x221u,
             &mouth_rect) || !mouth_rect.valid ||
         mouth_rect.rect.x != 112 || mouth_rect.rect.y != 32 ||
-        mouth_rect.rect.w != 16 || mouth_rect.rect.h != 16)
+        mouth_rect.rect.w != 16 || mouth_rect.rect.h != 16 ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x221u,
+            mouth_rect.rect.w, mouth_rect.rect.h, &mouth_blit) ||
+        mouth_blit.x != 56 || mouth_blit.y != 16 ||
+        mouth_blit.w != 16 || mouth_blit.h != 16)
         goto fail;
     stage = 15;
     {
         DM2_V1_BootExpandedRectReceipt slot_rect;
         DM2_V1_BootExpandedRectReceipt backpack_rect;
+        DM2_V1_InterfaceRect slot_blit, backpack_blit;
+        uint8_t empty_slot_pixels[16u * 16u];
+        int icon_differences = 0;
+        memset(&slot_blit, 0, sizeof(slot_blit));
+        memset(&backpack_blit, 0, sizeof(backpack_blit));
         memset(&backpack_rect, 0, sizeof(backpack_rect));
         memset(&slot_rect, 0, sizeof(slot_rect));
         if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x1fbu,
                 &slot_rect) || !slot_rect.valid ||
             slot_rect.rect.x != 12 || slot_rect.rect.y != 112 ||
             slot_rect.rect.w != 16 || slot_rect.rect.h != 16 ||
-            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0u ||
+            !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x1fbu,
+                slot_rect.rect.w, slot_rect.rect.h, &slot_blit) ||
+            slot_blit.x != 6 || slot_blit.y != 56 ||
+            slot_blit.w != 16 || slot_blit.h != 16 ||
+            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0u)
+            goto fail;
+        M11_GameView_Draw(&view, pixels, 320, 200);
+        if (!view.dm2LastRuntimeFrameAccepted) goto fail;
+        for (int row = 0; row < 16; ++row)
+            memcpy(empty_slot_pixels + (size_t)row * 16u,
+                pixels + (size_t)(slot_blit.y + row) * 320u +
+                    (size_t)slot_blit.x, 16u);
+        if (
             M11_GameView_HandlePointerButton(&view,
-                slot_rect.rect.x + slot_rect.rect.w / 2,
-                slot_rect.rect.y + slot_rect.rect.h / 2,
+                slot_blit.x + slot_blit.w / 2,
+                slot_blit.y + slot_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
             dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0x601eu)
             goto fail;
+        M11_GameView_Draw(&view, pixels, 320, 200);
+        if (!view.dm2LastRuntimeFrameAccepted) goto fail;
+        for (int row = 0; row < 16; ++row)
+            for (int column = 0; column < 16; ++column)
+                icon_differences += pixels[
+                    (size_t)(slot_blit.y + row) * 320u +
+                    (size_t)(slot_blit.x + column)] !=
+                    empty_slot_pixels[(size_t)row * 16u + (size_t)column];
+        if (icon_differences == 0) goto fail;
         (void)M11_GameView_HandlePointerButtonRelease(&view,
-            slot_rect.rect.x + slot_rect.rect.w / 2,
-            slot_rect.rect.y + slot_rect.rect.h / 2,
+            slot_blit.x + slot_blit.w / 2,
+            slot_blit.y + slot_blit.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34);
         if (M11_GameView_HandlePointerButton(&view,
-                slot_rect.rect.x + slot_rect.rect.w / 2,
-                slot_rect.rect.y + slot_rect.rect.h / 2,
+                slot_blit.x + slot_blit.w / 2,
+                slot_blit.y + slot_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
             dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0u)
             goto fail;
+        M11_GameView_Draw(&view, pixels, 320, 200);
+        if (!view.dm2LastRuntimeFrameAccepted) goto fail;
+        for (int row = 0; row < 16; ++row)
+            if (memcmp(empty_slot_pixels + (size_t)row * 16u,
+                    pixels + (size_t)(slot_blit.y + row) * 320u +
+                        (size_t)slot_blit.x, 16u) != 0)
+                goto fail;
         stage = 16;
         if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x208u,
                 &backpack_rect) || !backpack_rect.valid ||
             backpack_rect.rect.x != 132 || backpack_rect.rect.y != 72 ||
             backpack_rect.rect.w != 16 || backpack_rect.rect.h != 16 ||
+            !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x208u,
+                backpack_rect.rect.w, backpack_rect.rect.h,
+                &backpack_blit) ||
+            backpack_blit.x != 66 || backpack_blit.y != 36 ||
+            backpack_blit.w != 16 || backpack_blit.h != 16 ||
             dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0u ||
             M11_GameView_HandlePointerButton(&view,
-                backpack_rect.rect.x + backpack_rect.rect.w / 2,
-                backpack_rect.rect.y + backpack_rect.rect.h / 2,
+                backpack_blit.x + backpack_blit.w / 2,
+                backpack_blit.y + backpack_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
             dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0x601eu)
             goto fail;
         (void)M11_GameView_HandlePointerButtonRelease(&view,
-            backpack_rect.rect.x + backpack_rect.rect.w / 2,
-            backpack_rect.rect.y + backpack_rect.rect.h / 2,
+            backpack_blit.x + backpack_blit.w / 2,
+            backpack_blit.y + backpack_blit.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34);
         if (M11_GameView_HandlePointerButton(&view,
-                backpack_rect.rect.x + backpack_rect.rect.w / 2,
-                backpack_rect.rect.y + backpack_rect.rect.h / 2,
+                backpack_blit.x + backpack_blit.w / 2,
+                backpack_blit.y + backpack_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
             dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0u)
             goto fail;
+        for (int slot = 14; slot <= 28; ++slot) {
+            DM2_V1_BootExpandedRectReceipt rect;
+            DM2_V1_InterfaceRect blit;
+            int click_x, click_y;
+            stage = 100 + slot;
+            memset(&rect, 0, sizeof(rect));
+            memset(&blit, 0, sizeof(blit));
+            if (!dm2_v1_boot_query_expanded_rect_receipt(profile,
+                    (uint16_t)(0x1fbu + slot), &rect) || !rect.valid ||
+                rect.rect.x < 0 || rect.rect.y < 0 ||
+                rect.rect.w != 16 || rect.rect.h != 16 ||
+                !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                    (uint16_t)(0x1fbu + slot), rect.rect.w,
+                    rect.rect.h, &blit) ||
+                blit.x < 0 || blit.y < 0 ||
+                blit.w != 16 || blit.h != 16 ||
+                blit.x + blit.w > 320 ||
+                blit.y + blit.h > 200 ||
+                dm2_v1_runtime_get_champion_inventory_object(0, slot) != 0u)
+                goto fail;
+            click_x = blit.x + blit.w / 2;
+            click_y = blit.y + blit.h / 2;
+            if (M11_GameView_HandlePointerButton(&view, click_x, click_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+                dm2_v1_runtime_get_champion_inventory_object(0, slot) !=
+                    0x601eu)
+                goto fail;
+            (void)M11_GameView_HandlePointerButtonRelease(&view,
+                click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            if (M11_GameView_HandlePointerButton(&view, click_x, click_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+                dm2_v1_runtime_get_champion_inventory_object(0, slot) != 0u)
+                goto fail;
+        }
     }
-    stage = 17;
+    stage = 18;
     if (M11_GameView_HandlePointerButton(&view,
-            mouth_rect.rect.x - 1,
-            mouth_rect.rect.y + mouth_rect.rect.h / 2,
+            mouth_blit.x - 1,
+            mouth_blit.y + mouth_blit.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
         M11_GameView_HandlePointerButton(&view,
-            mouth_rect.rect.x + mouth_rect.rect.w / 2,
-            mouth_rect.rect.y + mouth_rect.rect.h / 2,
+            mouth_blit.x + mouth_blit.w / 2,
+            mouth_blit.y + mouth_blit.h / 2,
             DM1_V1_MOUSE_MASK_RIGHT_PC34) != M11_GAME_INPUT_IGNORED ||
         dm2_v1_runtime_get_leader_hand_object() != 0x601eu)
         goto fail;
     if (M11_GameView_HandlePointerButton(&view,
-            mouth_rect.rect.x + mouth_rect.rect.w / 2,
-            mouth_rect.rect.y + mouth_rect.rect.h / 2,
+            mouth_blit.x + mouth_blit.w / 2,
+            mouth_blit.y + mouth_blit.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
         hero_after.cur_hp != hero_before.max_hp ||
@@ -286,7 +376,7 @@ int main(void)
         const uint8_t *raw_record = dm2_v1_dungeon_get_thing_record(
             dungeon, flask, NULL, NULL, NULL);
         const uint8_t *pool_record = NULL;
-        stage = 18;
+        stage = 19;
         if (flask == 0xffffu || flask == 0x601eu ||
             snapshot.original_leader_hand_object != flask ||
             !dm2_v1_runtime_live_missile_selector_context(

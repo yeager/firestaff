@@ -31800,8 +31800,8 @@ int csb_v1_runtime_add_timeline_event(CSB_V1_RuntimeProfile *profile,
  * requires G0411 and an empty G4055 hand, then reads DOOR.Button and queues
  * C10 EVENT_DOOR / C02_EFFECT_TOGGLE for G0313+1.  Keep this in the runtime
  * owner: M11's presentation snapshot is not an authority for CSB things. */
-int csb_v1_runtime_trigger_front_door_button_click_pc34(
-    CSB_V1_RuntimeProfile *profile)
+static int csb_v1_trigger_front_door_button_at_tick(
+    CSB_V1_RuntimeProfile *profile, unsigned int delay)
 {
     CSB_V1_DungeonData *dungeon;
     const uint8_t *record;
@@ -31860,12 +31860,26 @@ int csb_v1_runtime_trigger_front_door_button_click_pc34(
 
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE((uint32_t)profile->current_level,
-                                       profile->game_time + 1u);
+                                       profile->game_time + delay);
     event.type = DM1_EVENT_DOOR;
     event.b_mapX = (uint8_t)x;
     event.b_mapY = (uint8_t)y;
     event.c_effect = DM1_EFFECT_TOGGLE;
     return csb_v1_runtime_add_timeline_event(profile, &event) >= 0;
+}
+
+int csb_v1_runtime_trigger_front_door_button_click_pc34(
+    CSB_V1_RuntimeProfile *profile)
+{
+    return csb_v1_trigger_front_door_button_at_tick(profile, 1u);
+}
+
+/* CLIKVIEW.C F0377 queues C10 for G0313+1. The Atari host has
+ * already advanced its clock after displaying F0128 (GAMELOOP.C F0002). */
+int csb_v1_runtime_trigger_front_door_button_at_wait_pc34(
+    CSB_V1_RuntimeProfile *profile)
+{
+    return csb_v1_trigger_front_door_button_at_tick(profile, 0u);
 }
 
 int csb_v1_runtime_get_last_timeline_dispatch(

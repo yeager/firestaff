@@ -61,5 +61,15 @@ int main(void)
             assert(!csb_v1_atari_f0377_front_is_wall((type << 5) | flags));
         assert(!csb_v1_atari_f0377_front_is_wall((7 << 5) | flags));
     }
+    /* Invalidated and provisional pages cannot authorize G0291.
+     * Moving during the wait leaves the completed frame owner intact. */
+    {
+        int owner = 0, other = 0;
+        assert(csb_v1_atari_frame_click_owned(&owner, &owner, 1));
+        assert(!csb_v1_atari_frame_click_owned(&owner, &owner, 0));
+        assert(!csb_v1_atari_frame_click_owned(&owner, &owner, 2));
+        assert(!csb_v1_atari_frame_click_owned(&other, &owner, 1));
+        assert(!csb_v1_atari_frame_click_owned(0, 0, 1));
+    }
     return 0;
 }

@@ -359,16 +359,21 @@ The same authentic map-24 pickup fixture has one champion. The M11 action
 hand pointer now selects that hero through the source `RECTZONE_075` draw
 placement, as verified in DONE-dm2.md. Amiga F1 now selects the native
 CHARSHEET owner and a second F1 closes it in the original-media fixture.
-The host inventory toggle and leader-inventory commands remain unbound on
-Amiga, since their source event ownership has not been established.
+The host inventory toggle remains unbound on Amiga. The leader-inventory
+command now follows source event `0x52`, while the general host toggle has
+no verified SPX v4 event owner.
 The original kind-8 potion's Amiga mouth event now consumes it through the
 source `0x8221` input record; HP remains at its original maximum and the
 cursor holds an empty flask with pool/raw agreement. SPX v4 event `0x46`
 is distinct from RAW4 rectangle `0x46`, which is an action hand. The original
 hero starts at full HP, so numerical healing for an injured hero, injury RNG,
 food/water and other potion kinds remain unverified. The SPX v4 inventory
-slot range is now bound. Hand slot 0 and backpack slot 13 pass potion round
-trips on original Amiga media; the other 28 slots remain unverified.
+slot range is now bound using source blit placement. Hand slot 0 and all 16
+backpack slots pass potion round trips on original Amiga media; the other
+13 slots remain unverified. The original potion icon appears in hand slot 0
+after placement and its pixels return to the empty state after retrieval;
+other Amiga item icon classes, inventory positions and pixel-perfect
+comparison with an original Amiga capture remain unverified.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
 830 to 730 before NEW GAME commit, then reused the original DB8 and M11
 pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves

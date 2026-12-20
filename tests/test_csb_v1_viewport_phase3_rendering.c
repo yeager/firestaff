@@ -8181,14 +8181,14 @@ static void test_csb_f31_d3_side_field_native_plan(void)
         DM1_FieldAssetBindingPc34 binding;
         check_int("csb.f31.field.found",
             dm1_viewport_3d_f31_field_plan_pc34(3, side, &plan), 1);
-        check_int("csb.f31.field.x", plan.dstX, side < 0 ? 7 : 181);
+        check_int("csb.f31.field.x", plan.dstX, side < 0 ? 7 : 134);
         check_int("csb.f31.field.y", plan.dstY, 25);
-        check_int("csb.f31.field.width", plan.dstW, 36);
+        check_int("csb.f31.field.width", plan.dstW, 83);
         check_int("csb.f31.field.height", plan.dstH, 49);
         check_int("csb.f31.field.binding",
             dm1_v1_field_asset_binding_pc34(&plan, &binding), 1);
         check_int("csb.f31.field.graphic", binding.fieldGraphicIndex, 76);
-        check_int("csb.f31.field.mask", binding.maskGraphicIndex, 70);
+        check_int("csb.f31.field.mask", binding.maskGraphicIndex, 71);
         check_int("csb.f31.field.flip", binding.maskFlip, side > 0);
     }
     {
