@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Add private Theron Mednafen snapshot and BRAM provenance verification.
+
 - Extend native Theron pose far-call ownership and regional bitmap handoffs.
 
 - Extend native Theron regional bitmap row and dispatch paths.

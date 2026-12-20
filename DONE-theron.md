@@ -1,3 +1,7 @@
+## 2026-12-20 — verify private gameplay provenance
+
+Added an offline verifier for the authentic US Mednafen dungeon snapshot and physical BRAM. Optional private-input tests passed on trv2. The verifier checks provenance and does not restore a native machine.
+
 ## 2026-12-20 — extend pose and bitmap handoffs
 
 The timed pose trampoline and target reach the draw call with source-qualified ownership. The JP bitmap path reaches $BA4A and US startup reaches $59A5. Original-media and timed tests pass. Strict replay remains partial.

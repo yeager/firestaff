@@ -2,6 +2,8 @@
 
 ## Current verification status
 
+Private Mednafen US gameplay snapshots and physical BRAM can be checked with the [offline provenance verifier](THERON_MEDNAFEN_SNAPSHOT.md). The original [manual](https://mocagh.org/ftl/theronsquest-manual.pdf) describes stage-completion saves.
+
 The JP bitmap path reaches $BA4A and the US path reaches $59A5 in strict
 replay. Both remain partial with zero position changes. The selected pose far
 trampoline and target execute through the draw handoff with source-qualified

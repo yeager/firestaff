@@ -78722,6 +78722,12 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
         LABELS "theron;real_data;input;motion" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
+    add_test(NAME theron_mednafen_snapshot COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_verify_theron_mednafen_snapshot.py")
+    set_tests_properties(theron_mednafen_snapshot PROPERTIES LABELS "theron;real_data;provenance")
+endif()
+
 # Scoped SDL relative-mode ownership for the optional native Theron mouse.
 if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_relative_mouse.c")
     add_executable(test_theron_native_relative_mouse tests/test_theron_native_relative_mouse.c)
