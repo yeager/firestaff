@@ -1637,7 +1637,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint16_t tail=(uint16_t)(cpu->pc-(jp?0x4578u:0x457eu));
         bool pose_root=g->pose_far.phase==2 && g->pose_far.caller==0xc2d5u;
 
-        if (pose_root && ((jp && cpu->pc==0xa190u) || cpu->pc==(jp?0xa135u:0xa123u) || cpu->pc==(jp?0xa47du:0xa30au) || off==26u || cpu->pc==(jp?0x5c83u:0x5c85u) || cpu->pc==(jp?0xb920u:0xb9a3u) ||
+        if (pose_root && ((jp ? (cpu->pc==0xa37du || cpu->pc==0xa386u || cpu->pc==0xa3e9u || cpu->pc==0xa3f2u) :
+                (cpu->pc==0xa1f9u || cpu->pc==0xa202u || cpu->pc==0xa265u || cpu->pc==0xa26eu)) || (jp && cpu->pc==0xa190u) || cpu->pc==(jp?0xa135u:0xa123u) || cpu->pc==(jp?0xa47du:0xa30au) || off==26u || cpu->pc==(jp?0x5c83u:0x5c85u) || cpu->pc==(jp?0xb920u:0xb9a3u) ||
                 cpu->pc==(jp?0xb985u:0xba08u))) {
             unsigned ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
             if (!theron_v1_native_pose_draw_tii_begin(&g->scene_tii,&t->host->bus,
@@ -1651,6 +1652,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint16_t helper=jp?0x5981u:0x5983u;
         uint16_t bitmap=jp?0xb92au:0xb9adu, rect=jp?0xb8c3u:0xb946u;
         bool pose_sub=pose_root && ((jp && cpu->pc==0xa197u) ||
+            (jp && cpu->pc>=0xa357u && cpu->pc<=0xa3fau) ||
+            (!jp && cpu->pc>=0xa1f7u && cpu->pc<=0xa276u) ||
             (jp && cpu->pc>=0xa19au && cpu->pc<=0xa236u) ||
             (!jp && cpu->pc==0xa1f7u) ||
             (!jp && cpu->pc>=0xa1d3u && cpu->pc<0xa1f7u) ||
@@ -1723,7 +1726,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
         bool extra_bsr=!jp && (cpu->pc==0xa319u || cpu->pc==0xa178u) && pose_root;
         bool jp_bitbranch=jp && cpu->pc==0xa148u && pose_root;
-        uint64_t maximum=(pose_bios?8u:pose_helper || (pose_draw && tail==27u)?209u:(extra_bsr || jp_bitbranch)?8u:7u)*ratio;
+        bool pose_tile_vdc=pose_root && (jp ? (cpu->pc>=0xa37bu && cpu->pc<=0xa3fau) :
+                                            (cpu->pc>=0xa1f7u && cpu->pc<=0xa276u));
+        uint64_t maximum=(pose_bios?8u:pose_helper || (pose_draw && tail==27u)?209u:(extra_bsr || jp_bitbranch || pose_tile_vdc)?8u:7u)*ratio;
         TheronV1AdpcmSchedule probe=*t->audio->audio;
         if (!theron_v1_host_line_clock_can_advance(t->audio->line,maximum,budget) ||
             theron_v1_adpcm_schedule_advance(&probe,maximum)!=THERON_V1_ADPCM_ADVANCE_OK)
@@ -1739,7 +1744,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             (pose_draw || pose_service) ? theron_v1_native_pose_draw_step(&t->host->bus,cpu,jp,&g->pose_far,&cycles) :
             pose_target ? theron_v1_native_pose_target_step(&t->host->bus,cpu,jp,&g->pose_far,&cycles) :
             theron_v1_native_pose_far_step(&t->host->bus,cpu,jp,&g->pose_far,&cycles);
-        if (!stepped || !cycles || cycles>(pose_bios?8u:pose_helper || (pose_draw && tail==27u)?209u:(extra_bsr || jp_bitbranch)?8u:7u)) goto fault;
+        if (!stepped || !cycles || cycles>(pose_bios?8u:pose_helper || (pose_draw && tail==27u)?209u:(extra_bsr || jp_bitbranch || pose_tile_vdc)?8u:7u)) goto fault;
         g->previous_p=previous;
         t->pending_master=cycles*ratio;
         TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);

@@ -16,6 +16,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+static bool test_vdc_read(void *ctx,uint32_t physical,uint8_t *value)
+{
+    if ((physical&0x1ffffcu)!=0x1fe000u) return false;
+    return theron_v1_vdc_device_read_vrr(ctx,(uint8_t)(physical&3u),value);
+}
+
 static bool test_vdc_write(void *ctx,uint32_t physical,uint8_t value)
 {
     if ((physical&0x1ffffcu)!=0x1fe000u) return false;
@@ -113,6 +119,7 @@ static void check(const char *path,const char *md5)
     memcpy(cd+9u*8192u,glyph_bank,sizeof glyph_bank);
     memcpy(cd+12u*8192u,product_bank,sizeof product_bank);
     TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    storage.read_other=test_vdc_read;
     storage.write_other=test_vdc_write;
     storage.other_context=vdc;
     uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x82,0x83,0x6b,0};
@@ -2082,6 +2089,29 @@ static void check(const char *path,const char *md5)
                                                 }
                                                 assert(host.cpu.sp==0xd8u && ram[0x1d9]==0x38 && ram[0x1da]==0xa2 &&
                                                        line.master.elapsed_master>copy_ticks);
+                                                uint64_t tile_ticks=line.master.elapsed_master;
+                                                for(unsigned k=0;host.cpu.pc!=0xa37du;k++) {
+                                                    assert(k<40u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                uint8_t lo=ram[0x93],hi=ram[0x94];
+                                                for(unsigned k=0;host.cpu.pc!=0xa384u;k++) {
+                                                    assert(k<20u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                assert(vdc->ports.registers[1]==(uint16_t)(lo|((unsigned)hi<<8)));
+                                                assert(line.master.elapsed_master>tile_ticks && host.cpu.sp==0xd8u);
+                                                uint64_t vdc_ticks=line.master.elapsed_master;
+                                                for(unsigned k=0;host.cpu.pc!=0xa239u;k++) {
+                                                    assert(k<3000u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                        fprintf(stderr,"jp vdc fail k=%u pc=%04x sp=%02x z=%d\n",k,host.cpu.pc,host.cpu.sp,z);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                assert(host.cpu.sp==0xdau && line.master.elapsed_master>vdc_ticks);
                                                 host.bus.jp_font=NULL; free(card);
                                             }
                                         } else {
@@ -2128,6 +2158,23 @@ static void check(const char *path,const char *md5)
                                             assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
                                             assert(host.cpu.pc==0xa1f9u && host.cpu.sp==0xd8u &&
                                                    line.master.elapsed_master==select_ticks+12u);
+                                            uint8_t lo=ram[0x93],hi=ram[0x94];
+                                            for(unsigned k=0;host.cpu.pc!=0xa200u;k++) {
+                                                assert(k<20u);
+                                                z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(vdc->ports.registers[1]==(uint16_t)(lo|((unsigned)hi<<8)) &&
+                                                   line.master.elapsed_master==select_ticks+(4u+31u)*3u);
+                                            uint64_t vdc_ticks=line.master.elapsed_master;
+                                            for(unsigned k=0;host.cpu.pc!=0xa17au;k++) {
+                                                assert(k<3000u);
+                                                z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                    fprintf(stderr,"us vdc fail k=%u pc=%04x sp=%02x z=%d\n",k,host.cpu.pc,host.cpu.sp,z);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(host.cpu.sp==0xdau && line.master.elapsed_master>vdc_ticks);
                                         }
 
 
