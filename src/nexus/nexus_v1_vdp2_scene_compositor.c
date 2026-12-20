@@ -101,6 +101,30 @@ int nexus_v1_vdp2_scene_project_nbg0_format(
     return 1;
 }
 
+int nexus_v1_vdp2_scene_project_nbg1_format(
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *registers, size_t registers_size)
+{
+    const uint8_t *config;
+    uint16_t character, pattern, plane;
+    if (!ram || ram_size != 0x100000U || !verified ||
+        !registers || registers_size < 0x120U) return 0;
+    /* SH-2 060846f2, selector 4, NBG1 configuration at 06080b44.
+     * The NBG1 character byte is the high byte of CHCTLA. */
+    config = ram + 0x80b44U;
+    character = (uint16_t)((bus_word(registers + 0x28U) & 0xc0ffU) |
+        ((config[1] & 1U) << 8U) | ((config[6] & 1U) << 9U) |
+        ((config[4] & 3U) << 10U) | ((config[5] & 3U) << 12U));
+    pattern = (uint16_t)((bus_word(config + 10U) & 0x3fffU) |
+        ((config[2] & 1U) << 15U) | ((config[8] & 1U) << 14U));
+    plane = (uint16_t)((bus_word(registers + 0x3aU) & 0xfff3U) |
+        ((config[3] & 3U) << 2U));
+    store_bus_word(registers + 0x28U, character);
+    store_bus_word(registers + 0x32U, pattern);
+    store_bus_word(registers + 0x3aU, plane);
+    return 1;
+}
+
 static uint32_t rgb555(uint16_t word)
 {
     return UINT32_C(0xff000000) | ((uint32_t)(word & 31U) << 19U) |

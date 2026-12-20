@@ -58,6 +58,12 @@ int nexus_v1_vdp2_scene_project_nbg0_format(
     const uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size);
 
+/* Project the NBG1 format fields from its live configuration. Other
+ * register fields remain unchanged. Failure leaves the image unchanged. */
+int nexus_v1_vdp2_scene_project_nbg1_format(
+    const uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
+    uint8_t *registers, size_t registers_size);
+
 /* Compose the bounded 320x224 title profile with a zoomed NBG0 bitmap and
  * type-6 sprites. NBG0 scroll uses 11.8 precision and both zoom increments
  * must be nonzero.

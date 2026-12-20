@@ -18,6 +18,12 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--nbg1-format-probe")) {
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(actual, 1, 0x120, stdin) != 0x120 || fgetc(stdin) != EOF ||
+            !nexus_v1_vdp2_scene_project_nbg1_format(ram, sizeof(ram), 1, actual, 0x120)) return 1;
+        return fwrite(actual, 1, 0x120, stdout) == 0x120 ? 0 : 1;
+    }
     if (argc != 3 || !read_exact(argv[1], ram, sizeof(ram)) ||
         !read_exact(argv[2], expected, sizeof(expected))) return 1;
     /* Preserve only hardware status, counters, reserved and unused words. */
@@ -72,6 +78,12 @@ int main(int argc, char **argv)
     if (nexus_v1_vdp2_scene_project_nbg0_format(ram, sizeof(ram), 0,
             actual, sizeof(actual)) ||
         nexus_v1_vdp2_scene_project_nbg0_format(ram, sizeof(ram), 1,
+            actual, 0x11f) ||
+        nexus_v1_vdp2_scene_project_nbg1_format(ram, sizeof(ram), 0,
+            actual, sizeof(actual)) ||
+        nexus_v1_vdp2_scene_project_nbg1_format(ram, sizeof(ram) - 1, 1,
+            actual, sizeof(actual)) ||
+        nexus_v1_vdp2_scene_project_nbg1_format(ram, sizeof(ram), 1,
             actual, 0x11f) || memcmp(actual, saved, sizeof(actual))) return 8;
     if (nexus_v1_vdp2_scene_project_normal_display(ram, sizeof(ram), 0,
             0, 1, actual, sizeof(actual)) ||

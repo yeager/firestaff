@@ -4220,6 +4220,15 @@ NBG0 portion of PLSZ from the live configuration at 06080AF8. It preserves
 other fields. This projection covers the format fields only, and still
 requires the remaining map, scroll, cycle and display state.
 
+The corresponding `nexus_v1_vdp2_scene_project_nbg1_format` projects the
+high byte of CHCTLA, PNCN1 and the NBG1 plane-size bits from the live
+configuration at `06080b44`. It preserves the other register fields.
+`scripts/verify_nexus_vdp2_nbg1_format_sh2.py` compares the native projection
+with the retail formatter executed under QEMU for three register seeds and
+four configuration inputs. The CTest `nexus_vdp2_nbg1_format_sh2` accepts
+`FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and optionally `FIRESTAFF_NEXUS_SH_QEMU`.
+The projection does not initialize the map addresses or display timing.
+
 The initial mode-zero title call at 06040150 supplies the scale at 06040384
 to both NBG0 axes. `nexus_v1_title_initial_nbg0_zoom` reads that value from
 authenticated DM.BIN and projects the reciprocal and associated control bit
