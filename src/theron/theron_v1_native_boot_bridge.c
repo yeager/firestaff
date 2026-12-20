@@ -1,3 +1,5 @@
+#include "theron_v1_startup_ground_renderer.h"
+#include "theron_v1_startup_ground_glyph.h"
 #include "theron_v1_startup_ground_tail.h"
 #include "theron_v1_startup_reference_far_frame.h"
 #include "theron_v1_syscard_ad_trans.h"
@@ -92,7 +94,8 @@ struct TheronV1NativeBootBridge {
     unsigned startup_phase;
     bool startup_ready,startup_scene_far,startup_play_far,startup_nested_far,startup_finish_far,startup_game_far,startup_deep_far,startup_target_far;
     bool startup_reference_far, startup_c7_far, startup_c7_child_far, startup_c7_prefix_active;
-    bool startup_ground_far, startup_command_far;
+    bool startup_ground_far, startup_command_far, startup_ground_renderer_active;
+    bool startup_ground_glyph_active;
     bool startup_c7_sprite_active;
     bool startup_sprite_child_far;
     bool startup_object_far,startup_object_inner_far,startup_object_deep_far,startup_object_lookup_far,startup_sprite_far;
@@ -2845,6 +2848,39 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        if (b->phase==BOOT_LOADED && b->startup_ground_renderer_active) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_ground_renderer_step(&h->bus,&h->cpu,&cycles,
+                    b->startup_far_source.jp)) return boundary(b,0);
+            if (h->cpu.pc==(b->startup_far_source.jp?0xa47du:0xa30au)) {
+                b->startup_ground_renderer_active=false;
+                b->startup_ground_glyph_active=true;
+            }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected glyph starts with an interrupt-atomic RAM TII.
+         * Its device clock can span frames, then the short prefix resumes
+         * at the next instruction. The shared loop remains a boundary. */
+        if (b->phase==BOOT_LOADED && b->startup_ground_glyph_active) {
+            bool jp=b->startup_far_source.jp;
+            if (h->cpu.pc==(jp?0xa47du:0xa30au)) {
+                if (!theron_v1_startup_ground_glyph_begin(&b->tia,&h->bus,&h->cpu,jp,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_ground_glyph_step(&h->bus,&h->cpu,&cycles,jp))
+                return boundary(b,0);
+            if (h->cpu.pc==(jp?0xa421u:0xa2a4u))
+                b->startup_ground_glyph_active=false;
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The row and C7 callers share the bitmap entry with distinct
          * frames. Give their qualified continuation first access. */
         if (b->phase==BOOT_LOADED && !t->service_wait && !t->pending_master &&
@@ -3939,6 +3975,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             }
             if (!theron_v1_startup_ground_tail_call(&h->bus,&h->cpu,jp)) return boundary(b,0);
             b->startup_ground_far=false;
+            b->startup_ground_renderer_active=true;
             b->previous=p;
             b->remaining=7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

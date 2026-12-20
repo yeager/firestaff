@@ -15994,3 +15994,8 @@ corrupted caller bytes.
 
 The selected command target now has original JP/US coverage for both timed
 two-byte transfers and the tile-builder JSR. The bridge handoff remains open.
+
+The selected ground renderer now executes its regional wrapper, inline mapper
+and first glyph call. The native bridge clocks the glyph's RAM transfer and
+continues through the source branch to $A421/$A2A4. Public JP/US bridge tests
+check timing, stack and source corruption.

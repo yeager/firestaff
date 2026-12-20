@@ -582,7 +582,66 @@ static bool run(const char *path,const char *md5,bool jp)
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
  C(h->cpu.pc==(jp?0x5e3au:0x5e60u) && h->cpu.sp==0xe5u && !b.startup_ground_far);
  C(ram[0x1e6]==(jp?0x6d:0x7b) && ram[0x1e7]==0xc7);
- b.remaining=0;
+ C(b.startup_ground_renderer_active);
+ uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
+ uint8_t old_mpr5=h->bus.mpr[5];
+ h->bus.mpr[5]=0x70;
+ uint8_t old1=ram[1],old2=ram[2];
+ unsigned render_steps=0;
+ while(b.startup_ground_renderer_active && render_steps++<100u) {
+  b.remaining=0;
+  uint16_t pc=h->cpu.pc;
+  if(pc==(jp?0x5e3au:0x5e60u) || pc==(jp?0x5981u:0x5983u) ||
+     pc==(jp?0x44fbu:0x4501u)) {
+   unsigned code=pc&8191u;
+   cd[code]^=1u;
+   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+   cd[code]^=1u; b.boundary=false; b.remaining=0;
+   ram[0x1e8]^=1u;
+   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+   ram[0x1e8]^=1u; b.boundary=false; b.remaining=0;
+  }
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  C(b.remaining>0); b.remaining=0;
+ }
+ C(render_steps<100u && h->cpu.pc==(jp?0xa47du:0xa30au) && h->cpu.sp==0xdfu);
+ C(h->bus.mpr[5]==0x71 && ram[1]==(jp?0x6d:0x7b) && ram[2]==0xc7);
+ unsigned inline_pos=3u*8192u+((jp?0xc76eu:0xc77cu)&8191u);
+ C(h->cpu.x==cd[inline_pos] && h->cpu.y==cd[inline_pos+1u]);
+ C(ram[0x1e6]==old1 && ram[0x1e7]==old2);
+ C(ram[0x1e0]==(jp?0x51:0x77) && ram[0x1e1]==(jp?0x5e:0x5e));
+ /* Public bridge owns the first glyph's timed TII and short prefix. */
+ TheronV1ColdCpu glyph_cpu=h->cpu;
+ for(unsigned i=0;i<24;i++) { ram[0x8e + i]=(uint8_t)(i^0x5a); ram[(jp?0xf2cu:0xf09u)+i]=0; }
+ C(b.startup_ground_glyph_active);
+ ram[0x1e4]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1e4]^=1u; b.boundary=false; b.remaining=0;
+ cd[9u*8192u+((jp?0xa47du:0xa30au)&8191u)]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ cd[9u*8192u+((jp?0xa47du:0xa30au)&8191u)]^=1u; b.boundary=false; b.remaining=0;
+ uint64_t glyph_master=line.master.elapsed_master;
+ unsigned glyph_steps=0;
+ while(h->cpu.pc==(jp?0xa47du:0xa30au) && glyph_steps++<100u) {
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  C(!b.remaining);
+ }
+ C(glyph_steps<100u && line.master.elapsed_master-glyph_master==(17u+6u*24u)*3u);
+ C(h->cpu.pc==(jp?0xa484u:0xa311u) && h->cpu.sp==glyph_cpu.sp &&
+   h->cpu.a==glyph_cpu.a && h->cpu.x==glyph_cpu.x && h->cpu.y==glyph_cpu.y &&
+   h->cpu.p==glyph_cpu.p);
+ for(unsigned i=0;i<24;i++) C(ram[(jp?0xf2cu:0xf09u)+i]==(uint8_t)(i^0x5a));
+ for(unsigned i=0;i<4;i++) {
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  C(b.remaining==12u); b.remaining=0;
+ }
+ C(h->cpu.pc==(jp?0xa421u:0xa2a4u) && h->cpu.sp==0xdfu && !b.startup_ground_glyph_active);
+ C(ram[0x9d]==glyph_cpu.x && ram[0x9e]==glyph_cpu.y);
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ b.boundary=false; b.remaining=0;
+ memcpy(ram,saved_ram,sizeof saved_ram);
+ h->bus.mpr[5]=old_mpr5;
+ b.remaining=0; b.startup_ground_renderer_active=false;
 
  /* The second band enters with the previous sprite X still in the CPU.
   * TAX at $4958/$495E replaces it with the new band index. */
