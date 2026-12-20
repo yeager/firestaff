@@ -2069,6 +2069,12 @@ reject, and DOS behavior is unchanged. The original Mac floor round-trip and
 linked-pile fixtures exercise direction 2 and 3 clicks; the DOS map-7 grounded
 creature fixture still rejects its click. The source out-of-bounds read has
 undefined behavior, so this safe admission rule does not prove binary parity.
+The Macintosh original archive also has map-7 `(14,11)` chain
+`0x0fe7 -> DB9 0x2402 -> DB4 0x1023`; its creature is type 84 with AI
+W10 `0x0002` and W30 `0x0000`. The Mac floor test now requires blocked=1
+for directions 2 and 3 and no DB9 click zone after an M11 draw, then restores
+its map-9 pose for the existing pickup round trip. Mac and DOS blocker tests
+both pass; other Mac creature/item combinations remain untested.
 
 SKProject `SKULLWIN/c_gui_vp.cpp:3943-4002` publishes an ordinary floor
 item click zone when its five-position creature search finds no creature,

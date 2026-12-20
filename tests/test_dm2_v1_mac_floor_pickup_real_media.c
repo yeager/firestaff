@@ -2,6 +2,7 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_creature.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,7 +56,40 @@ int main(void)
         dm2_v1_dungeon_get_square_type(dungeon, 9, 1, 7) != 1 ||
         dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) != 0x2831 ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto fail;
+    {
+        DM2_V1_RuntimeCreatureRecordReceipt creature;
+        const DM2_AIDefinition *ai = NULL;
+        int blocked = 0;
+        int first = dm2_v1_dungeon_get_first_thing(dungeon, 7, 14, 11);
+        if (dm2_v1_dungeon_get_square_type(dungeon, 7, 14, 11) != 1 ||
+            first != 0x0fe7 ||
+            dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)first) != 0x2402 ||
+            dm2_v1_dungeon_get_next_thing(dungeon, 0x2402u) != 0x1023 ||
+            !dm2_v1_runtime_creature_record_receipt(0x1023, &creature) ||
+            !creature.valid || creature.creature_type != 84 ||
+            !dm2_v1_creature_ai_spec_def(creature.creature_type, &ai) ||
+            !ai || (ai->w10 & 0x0004u) || (ai->w30 & 0x2000u)) goto fail;
+        dm2_v1_runtime_set_position(7, 14, 11, 2);
+        state.dm2State.party_x = 14;
+        state.dm2State.party_y = 11;
+        state.dm2State.party_dir = 2;
+        if (!dm2_v1_runtime_floor_item_creature_blocks_click(
+                7, 14, 11, 2u, &blocked) || !blocked) goto fail;
+        blocked = 0;
+        if (!dm2_v1_runtime_floor_item_creature_blocks_click(
+                7, 14, 11, 3u, &blocked) || !blocked) goto fail;
+        memset(frame, 0, sizeof(frame));
+        M11_GameView_Draw(&state, frame, 320, 200);
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1 &&
+                    (uint16_t)hit.object_id == 0x2402u) goto fail;
+    }
     dm2_v1_runtime_set_position(9, 1, 7, 0);
+    state.dm2State.party_x = 1;
+    state.dm2State.party_y = 7;
+    state.dm2State.party_dir = 0;
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(&state, frame, 320, 200);
     /* SKProject c_gui_vp.cpp:3961-4002 draws the direction-0 front item
