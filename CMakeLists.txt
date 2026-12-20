@@ -77516,6 +77516,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             $<TARGET_FILE:nexus_magic_record_probe>)
     set_tests_properties(nexus_magic_skill_value_capture PROPERTIES
         LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_magic_effect2_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_effect2_capture.py
+            $<TARGET_FILE:nexus_magic_record_probe>)
+    set_tests_properties(nexus_magic_effect2_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_test(NAME nexus_magic_effect5_capture
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_effect5_capture.py

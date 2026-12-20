@@ -346,3 +346,15 @@ when a skill check fails. The record and callback value are published only
 when preparation succeeds. The caller still owns the RNG and effect
 execution. The preparation capture test checks the observed initial draw
 and failure roll as well as incomplete and blocked preparations.
+
+## Retail class-2 effect amount
+
+For class 2, the handler at 0602c826 doubles the resolved skill when
+the effect byte is 3. It computes (skill * 2 + 4) * (power + 2), then
+bounds the result to 21 through 255 before calling the effect routine.
+The helper `nexus_v1_magic_spell_effect2_amount` returns this amount.
+The effect routine and its state changes remain separate.
+
+The private `spell-class2` Ymir traces identify record 12, skill 3 and
+the returned amount 48. The `nexus_magic_effect2_capture` test checks
+the captured result and the clamp boundaries.

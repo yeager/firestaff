@@ -26,6 +26,15 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 5 && strcmp(argv[3], "--effect2") == 0) {
+        char *end;
+        long skill = strtol(argv[4], &end, 10);
+        uint16_t amount = 999;
+        if (*end || skill < 0 || skill > 10000) return 12;
+        result = nexus_v1_magic_spell_effect2_amount(&composer, &record, (int)skill, &amount);
+        printf("%d %u\n", result, (unsigned)amount);
+        return 0;
+    }
     if (argc == 5 && strcmp(argv[3], "--skill-value") == 0) {
         char *end;
         unsigned long random_value = strtoul(argv[4], &end, 0);
