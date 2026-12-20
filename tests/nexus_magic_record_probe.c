@@ -1,4 +1,5 @@
 #include "nexus_v1_magic_composer.h"
+#include "nexus_v1_magic_skill.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,23 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 6 && strcmp(argv[3], "--skill-row") == 0) {
+        uint8_t row[0x116];
+        int fixed;
+        char *end;
+        long offset = strtol(argv[5], &end, 0);
+        FILE *ram = fopen(argv[4], "rb");
+        if (!result || !ram || *end || offset < 0 ||
+            fseek(ram, offset, SEEK_SET) || fread(row, 1, sizeof(row), ram) != sizeof(row) ||
+            fseek(ram, 0x800c1, SEEK_SET) || (fixed = fgetc(ram)) == EOF) {
+            if (ram) fclose(ram);
+            return 6;
+        }
+        fclose(ram);
+        printf("%d\n", nexus_v1_magic_skill_level_from_row(&record, row, sizeof(row),
+                                                           (uint8_t)fixed));
+        return 0;
+    }
     if (argc == 6 && strcmp(argv[3], "--effect5") == 0) {
         const size_t size = 0x36b05u;
         uint8_t *dm = malloc(size);

@@ -263,6 +263,20 @@ compares the captured registers and RAM with the helper and checks the
 threshold boundaries. It uses the same evidence environment as the
 record lookup test.
 
+The skill lookup called by the cast handler resolves to 0x06039f76.
+For unflagged spell skill indices, it combines the row's 16-bit practice
+value and signed 32-bit XP at +0x70 + index * 8. Subskills 4 through 19
+also include their parent entry before division by two. The result starts
+at level one and increases for each halving while XP is at least 500.
+The routine applies specific equipment bonuses and returns one when the
+global byte at 0x060800c1 is set.
+
+`nexus_v1_magic_skill_level_from_row` implements this lookup for the
+spell record's index. The `nexus_magic_skill_level_capture` test checks
+the recorded skill result against the captured champion row and checks
+all 25 record indices against the source-derived calculation. Only the
+first index has a matching runtime skill-result trace in this capture.
+
 ## Retail effect 5 global value
 
 The class-3 effect-5 branch at 0x0602c8d8 reads a signed byte from the
