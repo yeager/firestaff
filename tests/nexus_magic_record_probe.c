@@ -2,6 +2,8 @@
 #include "nexus_v1_magic_skill.h"
 #include "nexus_v1_magic_target.h"
 #include "nexus_v1_magic_feedback.h"
+#include "nexus_v1_magic_cast_event.h"
+#include "nexus_v1_game.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,7 +79,7 @@ int main(int argc, char **argv)
         printf("%d %d %d %zu\n", result, target.index, target.global, target.offset);
         return 0;
     }
-    if ((argc == 8 && (strcmp(argv[3], "--prepare") == 0 || strcmp(argv[3], "--prepare-rng") == 0)) ||
+    if ((argc == 8 && (strcmp(argv[3], "--prepare") == 0 || strcmp(argv[3], "--prepare-rng") == 0 || strcmp(argv[3], "--cast-event") == 0 || strcmp(argv[3], "--cast-event-ignore") == 0)) ||
         (argc == 10 && strcmp(argv[3], "--effect5-cast") == 0)) {
         uint8_t row[0x116], rolls[256];
         size_t used = 0, count = 0, length = strlen(argv[6]);
@@ -97,6 +99,22 @@ int main(int argc, char **argv)
             unsigned value;
             if (sscanf(argv[6] + i, "%2x", &value) != 1) return 8;
             rolls[count++] = (uint8_t)value;
+        }
+        if (strcmp(argv[3], "--cast-event") == 0 || strcmp(argv[3], "--cast-event-ignore") == 0) {
+            Nexus_V1_SaturnEvent event = {NEXUS_EV_DO_SPELL, 0, 0};
+            Nexus_V1_MagicFeedback feedback = {999, 999};
+            uint16_t value = 999;
+            composer.cursor = 3;
+            if (strcmp(argv[3], "--cast-event-ignore") == 0) event.id = NEXUS_EV_GO_SPELL;
+            result = nexus_v1_magic_cast_event_prepare(&event, &composer,
+                rhifix, sizeof(rhifix), row, sizeof(row), (uint8_t)fixed,
+                atoi(argv[7]), rolls, count, &used, &prepared, &value, &feedback);
+            printf("%d %zu %u %u %u %u %u ", result, used, prepared.index,
+                   (unsigned)value, (unsigned)feedback.duration,
+                   (unsigned)feedback.code, (unsigned)composer.cursor);
+            for (unsigned i = 0; i < 4; ++i) printf("%02x", composer.actions[i]);
+            putchar('\n');
+            return 0;
         }
         if (strcmp(argv[3], "--prepare-rng") == 0) {
             uint16_t value = 999;

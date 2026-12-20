@@ -79,6 +79,19 @@ def main():
     assert prepare_rng("dae0e980", "skill-gate", [failed_first], 0) == "1 1 999 999"
     assert prepare_rng("dae0e980", "skill-gate", [failed_first, roll], 0) == "2 2 999 999"
     assert prepare_rng("dae0ec80", "skill-gate", [], 0) == "0 0 999 999"
+    def cast_event(actions, capture, rolls, blocked, ignore=False):
+        offset = int(trace(capture)["r14"], 0) - 0x06000000
+        return subprocess.check_output(
+            [sys.argv[1], str(root / "RHIFIX.BIN"), actions,
+             "--cast-event-ignore" if ignore else "--cast-event",
+             str(root / capture / "wram-hi.bin"), hex(offset), bytes(rolls).hex(),
+             str(blocked)], text=True).strip()
+    assert cast_event("dae38080", "skill-success", [first], 0) == "5 1 5 43 999 999 3 dae38080"
+    assert cast_event("dae38080", "skill-success", [first], 1) == "4 1 999 999 120 1 0 80808080"
+    assert cast_event("dae0e980", "skill-gate", [failed_first, roll], 0) == "3 2 999 999 999 999 3 dae0e980"
+    assert cast_event("dae0ec80", "skill-gate", [], 0) == "2 0 999 999 120 0 0 80808080"
+    assert cast_event("dae0e980", "skill-gate", [failed_first], 0) == "1 1 999 999 999 999 3 dae0e980"
+    assert cast_event("dae38080", "skill-success", [first], 0, True) == "0 0 999 999 999 999 3 dae38080"
     def effect5(actions, capture, rolls, blocked, value):
         trace_row = fail if capture == "skill-gate" else success
         offset = int(trace_row["r14"], 0) - 0x06000000

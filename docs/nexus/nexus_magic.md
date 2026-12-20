@@ -359,3 +359,17 @@ The effect routine and its state changes remain separate.
 The private `spell-class2` Ymir traces identify record 12, skill 3 and
 the returned amount 48. The `nexus_magic_effect2_capture` test checks
 the captured result and the clamp boundaries.
+
+## Retail spell event preparation
+
+`nexus_v1_magic_cast_event_prepare` accepts a dequeued spell event and
+the selected champion's retail state. It combines the RNG-aware preparation
+with the observed unknown and blocked rejection writes. A ready result
+supplies the record and skill value for the caller's effect handler. On a
+skill failure, the caller runs the skill callback before applying rejection
+with `nexus_v1_magic_spell_reject`. The caller owns effect execution and
+successful cleanup. Other events and incomplete random input leave the
+composer unchanged.
+
+The preparation capture test exercises ready, blocked, failed, unknown,
+incomplete and unrelated-event paths using the captured champion rows.
