@@ -1436,10 +1436,38 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             }
             if (c.core.pc==(jp?0x45ddu:0x45e3u) || c.core.pc==(jp?0x4578u:0x457eu))
                 return boundary(b,0); /* unowned reverse gateway */
-            if (c.core.pc==(jp?0x453au:0x4540u))
-                return boundary(b,0); /* inline helper owns next instruction */
-            if (c.core.pc==(jp?0xce3cu:0xce4fu) && c.core.sp==0xf2u)
-                return boundary(b,0); /* selected caller's TII */
+            uint16_t follow=jp?0xd9fbu:0xda0eu, helper=jp?0x453au:0x4540u;
+            if (c.core.pc>=helper && c.core.pc<=helper+61u &&
+                h->bus.mpr[6]==0x6au && sc_frame(&h->bus,jp)) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_native_game_command_helper_step(&h->bus,&cpu,jp,&cycles))
+                    goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if (c.core.sp==0xeeu && c.core.pc>=follow+3u &&
+                c.core.pc<=follow+15u) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_selected_empty_step(&h->bus,&cpu,jp,&cycles))
+                    goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if (c.core.pc==(jp?0x5b97u:0x5b99u) ||
+                c.core.pc==(jp?0x4578u:0x457eu))
+                return boundary(b,0); /* empty-slot callee or reverse gateway */
+            if (c.core.pc==(jp?0xce3cu:0xce4fu) && c.core.sp==0xf2u) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_selected_slot_tii(&b->tia,&h->bus,&cpu,jp,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) goto invalid;
+                *out=THERON_BOOT_BRIDGE_STEP; return true;
+            }
+            if (c.core.pc==(jp?0xce43u:0xce56u)) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_selected_slot_next(&h->bus,&cpu,jp,&cycles))
+                    goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if (c.core.pc==(jp?0x5defu:0x5dfbu))
+                return boundary(b,0); /* next far wrapper */
             if ((c.core.pc>=start && c.core.pc<=start+11u) || c.core.pc==empty ||
                 c.core.pc==empty+5u || c.core.pc==(jp?0xd9fbu:0xda0eu) ||
                 c.core.pc==(jp?0x5d9cu:0x5d9eu) ||

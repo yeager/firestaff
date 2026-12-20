@@ -16399,3 +16399,12 @@ source payload and first instruction after the handoff.
 Direct JP/US debug launches now execute the indexed $4842 prefix and
 reach the distinct bank-$80 $4BE7 call. The selected slot gateway
 returns through its source mapper and resumes the caller.
+
+The bank-$80 $4BE7 routine now executes its source-owned RAM writer
+and resumes at $484B. Original JP and US direct debug launches reach
+$49FB. The $37A0 writer is supplied by the earlier stage-two CD read
+of sector $3E3. A read-only live probe confirmed its bytes in JP.
+
+The selected slot now clocks its two-byte TII and follows the empty
+helper through its next regional call or return. Composed tests use the
+original JP and US media and check the bounded handoffs.

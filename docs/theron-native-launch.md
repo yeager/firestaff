@@ -2344,3 +2344,13 @@ Direct JP and US `--debug` runs now pass the indexed $4842 prefix and
 reach the bank-$80 $4BE7 call. The $4BE7 bytes in that mapping differ
 from the similarly addressed bank-$82 routine. The native continuation
 requires its own source and caller-frame validation.
+
+The bank-$80 $4BE7 routine now executes the RAM writer at $37A0 and
+returns to $484B. The writer comes from the earlier stage-two CD read
+of sector $3E3. Both original regional direct debug launches reach
+$49FB. A read-only JP live probe confirmed the writer bytes.
+
+The selected slot's two-byte TII advances the video clock before its
+regional far call. The empty-slot helper resumes its caller through
+the next regional call or return. Native dungeon movement and
+game-driven persistent save and reload remain unverified.

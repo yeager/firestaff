@@ -1200,6 +1200,46 @@ static void first_exec_entry(const char *path,bool jp)
         }
         assert(probe.pc==0x4be7u && probe.sp==0xf5u && probe.a==expected);
         assert(ram[0x1f6u]==0x4au && ram[0x1f7u]==0x48u);
+        unsigned direct_steps=0;
+        for(unsigned i=0;i<20000u && probe.pc!=0x484bu;i++) {
+            unsigned cycles=0;
+            uint16_t before_pc=probe.pc;
+            if(before_pc==0x37a0u) {
+                uint8_t opcode;
+                assert(theron_v1_scene_cold_bus_read(&host.bus,0x37a0,&opcode));
+                assert(opcode==0x20u);
+                assert(theron_v1_scene_cold_bus_write(&host.bus,0x37a0,0x21u));
+                assert(theron_v1_native_loaded_entry_step(&host.bus,&probe,&cycles)==
+                    THERON_LOADED_ENTRY_INVALID);
+                assert(theron_v1_scene_cold_bus_write(&host.bus,0x37a0,opcode));
+            }
+            TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(
+                &host.bus,&probe,&cycles);
+            if(before_pc==0x4be7u) assert(cycles==6u);
+            if(before_pc==0x4be9u || before_pc==0x4bfau || before_pc==0x37a0u)
+                assert(cycles==7u);
+            if(r!=THERON_LOADED_ENTRY_STEP)
+                fprintf(stderr,"direct writer pc=%04x sp=%02x result=%d\n",
+                    probe.pc,probe.sp,r);
+            assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+            ++direct_steps;
+        }
+        assert(direct_steps && probe.pc==0x484bu && probe.sp==0xf7u);
+        /* The real return continues through the stage-index advance. */
+        uint16_t before_stream=(uint16_t)(ram[0x1cu]|((uint16_t)ram[0x1du]<<8));
+        for(unsigned i=0;i<16u && probe.pc!=0x40ccu;i++) {
+            unsigned cycles=0;
+            TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(
+                &host.bus,&probe,&cycles);
+            if(r!=THERON_LOADED_ENTRY_STEP)
+                fprintf(stderr,"stage advance pc=%04x sp=%02x result=%d\n",
+                    probe.pc,probe.sp,r);
+            assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        }
+        assert(probe.pc==0x40ccu && probe.sp==0xf7u);
+        assert((uint16_t)(ram[0x1cu]|((uint16_t)ram[0x1du]<<8))==
+            (uint16_t)(before_stream+2u));
+
         uint8_t tile;
         assert(theron_v1_scene_cold_bus_read(&host.bus,0x4ec2,&tile) && tile==expected);
         assert(theron_v1_scene_cold_bus_write(&host.bus,0x4ec2,old_tile));

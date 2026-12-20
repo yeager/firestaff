@@ -4176,3 +4176,7 @@ interactive native movement and a game-driven persistent save and reload.
 Continue the bank-$80 $4BE7 routine and the selected slot caller after
 its clocked copy. Native movement and persistent in-game save and reload
 remain unverified.
+
+Continue the $49FB startup handler and the selected far wrapper at
+$5DEF/$5DFB. Verify interactive native dungeon movement and game-driven
+persistent save and reload.

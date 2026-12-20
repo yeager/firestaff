@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron startup through the bank-$80 writer and selected slot continuation.
+
 - Add authenticated Theron bank disassembly and extend the native startup prologue, selected far gateway and JP bitmap continuation. Verify the prologue IRQ return and indexed startup entry.
 
 - Preserve JP Theron slot writes and expand the short BRAM record for the third slot.

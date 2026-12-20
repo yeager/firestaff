@@ -1062,7 +1062,19 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
                 hi==0xd7u && theron_v1_native_game_command_reference_gateway_frame(b,jp);
             bool exit_call=c.sp==0xf2u && lo==(jp?0x41:0x54) &&
                 hi==0xcdu && theron_v1_native_game_command_reference_exit_frame(b,jp);
-            if (!child && !reference && !draw && !exit_call && (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
+            /* Selected empty slot calls $D9FB/$DA0E with a three-byte
+             * inline argument. The JSR at the selected caller remains
+             * below this frame. */
+            uint16_t empty=jp?0xce55u:0xce68u, follow=jp?0xd9fbu:0xda0eu;
+            bool selected_empty=c.sp==0xeeu && lo==(uint8_t)(follow+2u) &&
+                hi==(uint8_t)(follow>>8u) && word(b,0x21f1u,empty+7u) &&
+                word(b,0x21f3u,jp?0x4577u:0x457du) &&
+                word(b,0x21f5u,jp?0xcca9u:0xccbcu) &&
+                word(b,0x21f7u,jp?0x4577u:0x457du) &&
+                word(b,0x21f9u,jp?0x4621u:0x4627u) &&
+                bytes(b,follow,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6) &&
+                bytes(b,empty+5u,(const uint8_t[]){0x20,(uint8_t)follow,(uint8_t)(follow>>8),0x60},4);
+            if (!child && !reference && !draw && !exit_call && !selected_empty && (lo!=(uint8_t)(caller+2u) || hi!=0xcbu ||
                 !bytes(b,caller,call,sizeof call))) return false;
         } else if (b->mpr[6]==0x6cu) {
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x01,0x86,0xbb};
@@ -1230,7 +1242,15 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             word(b,0x21ecu,jp?0x4577u:0x457du) &&
             selected_c7_helper_frame(b,jp) &&
             bytes(b,ground,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x05,0x86,0xbb},6);
-        if (!ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+        bool selected_empty_return=b->mpr[6]==0x6au && c.sp==0xecu &&
+            lo==(jp?0xfeu:0x11u) && hi==(jp?0xd9u:0xdau) &&
+            word(b,0x21efu,jp?0x4577u:0x457du) &&
+            word(b,0x21f1u,jp?0xce5cu:0xce6fu) &&
+            word(b,0x21f3u,jp?0x4577u:0x457du) &&
+            word(b,0x21f5u,jp?0xcca9u:0xccbcu) &&
+            bytes(b,jp?0xd9fbu:0xda0eu,
+                  (const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6);
+        if (!selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
                                   (lo==0x62u && hi==0xd5u) ||
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :

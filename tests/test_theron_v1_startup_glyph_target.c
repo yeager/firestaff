@@ -1,4 +1,5 @@
 #include "theron_v1_startup_selected_slot.h"
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_native_startup_ddb3.h"
 #include "theron_v1_startup_glyph_target.h"
 #include "theron_v1_startup_far_return.h"
@@ -511,6 +512,34 @@ static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
     assert(theron_v1_startup_selected_slot_step(bus,&c,jp,&cycles) && cycles==7);
    assert(c.pc==(jp?0x453au:0x4540u) && c.sp==0xeeu);
    assert(sc_word(bus,0xef,(uint16_t)((jp?0xd9fbu:0xda0eu)+2u)));
+   unsigned k=0;
+   while(c.pc!=(jp?0xd9ffu:0xda12u)) {
+    assert(++k<100 && theron_v1_native_game_command_helper_step(bus,&c,jp,&cycles));
+    assert(cycles);
+   }
+   assert(c.sp==0xeeu && sc_word(bus,0xef,jp?0x4577u:0x457du));
+   uint8_t expected=0;
+   assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)((jp?0x296fu:0x2970u)+c.x),&expected));
+   /* Exercise the alternate RTS with an index whose original table
+    * byte is zero, then restore the live caller's register and RAM. */
+   TheronV1ColdCpu saved=c;
+   uint8_t old_b9=ram[0xb9],old_bb=ram[0xbb],zero=1;
+   unsigned zi=0;
+   for(;zi<256u && zero;zi++)
+    assert(theron_v1_scene_cold_bus_read(bus,
+        (uint16_t)((jp?0x296fu:0x2970u)+zi),&zero));
+   assert(!zero); c.x=(uint8_t)(zi-1u);
+   for(unsigned j=0;j<5;j++)
+    assert(theron_v1_startup_selected_empty_step(bus,&c,jp,&cycles));
+   assert(c.pc==(jp?0xda0au:0xda1du) && c.a==0);
+   assert(theron_v1_startup_selected_empty_step(bus,&c,jp,&cycles) && cycles==7);
+   assert(c.pc==(jp?0x4578u:0x457eu) && c.sp==0xf0u);
+   c=saved; ram[0xb9]=old_b9; ram[0xbb]=old_bb;
+   for(unsigned j=0;j<5;j++)
+    assert(theron_v1_startup_selected_empty_step(bus,&c,jp,&cycles));
+   assert(c.pc==(jp?0xda0bu:0xda1eu) && c.a==expected && c.sp==0xeeu);
+   assert(theron_v1_startup_selected_empty_step(bus,&c,jp,&cycles) && cycles==7);
+   assert(c.pc==(jp?0x5b97u:0x5b99u) && c.sp==0xecu);
 
   } else {
    assert(c.a==2);
@@ -548,6 +577,27 @@ static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
    dc=(TheronV1ColdCpu){fc.core.pc,fc.a,fc.x,fc.y,fc.core.p,fc.core.sp};
    assert(theron_v1_startup_selected_slot_step(bus,&dc,jp,&cycles) && cycles==7);
    assert(dc.pc==(jp?0xce3cu:0xce4fu) && dc.sp==0xf2u);
+   TheronV1NativeLoadedTia tia={0};
+   assert(theron_v1_startup_selected_slot_tii(&tia,bus,&dc,jp,3));
+   uint8_t lo,hi;
+   assert(theron_v1_scene_cold_bus_read(bus,0x208a,&lo));
+   assert(theron_v1_scene_cold_bus_read(bus,0x208b,&hi));
+   Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+   TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+   TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0}; uint8_t control=0;
+   theron_v1_vdc_device_init(vdc);
+   assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+   assert(theron_v1_adpcm_schedule_init(&audio,44100));
+   assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+   assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+   finish_transfer(&tia,bus,&dc,&clock,&audio);
+   assert(line.master.elapsed_master==29u*3u && dc.pc==(jp?0xce43u:0xce56u));
+   uint8_t v;
+   assert(theron_v1_scene_cold_bus_read(bus,jp?0xce48u:0xce5bu,&v) && v==lo);
+   assert(theron_v1_scene_cold_bus_read(bus,jp?0xce49u:0xce5cu,&v) && v==hi);
+   assert(theron_v1_startup_selected_slot_next(bus,&dc,jp,&cycles) && cycles==7);
+   assert(dc.pc==(jp?0x5defu:0x5dfbu) && dc.sp==0xf0u);
+   free(vdc);
   }
  }
  bus->mpr[6]=old;
