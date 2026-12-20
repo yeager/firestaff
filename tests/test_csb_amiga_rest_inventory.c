@@ -145,13 +145,84 @@ done:
     return ok;
 }
 
+/* PANEL.C F0352 waits eight VBlanks before showing C203. F0353
+ * restores the action-hand panel on release. F0349/F0350 similarly
+ * own an empty-hand mouth hold when the normal page is a scroll. */
+static int check_eye_mouth(int variant)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    unsigned char layout[36] = {0};
+    int ok = 0;
+    if (!view || !profile) goto done;
+    put_be16(layout, 0xfc0d);
+    put_be16(layout + 2, 2);
+    put_be16(layout + 4, 105);
+    put_be16(layout + 6, 105);
+    put_be16(layout + 8, 545);
+    put_be16(layout + 10, 546);
+    put_be16(layout + 12, 9);
+    put_be16(layout + 14, 4);
+    put_be16(layout + 16, 16);
+    put_be16(layout + 18, 16);
+    for (int i = 0; i < 2; ++i) {
+        unsigned char *rec = layout + 20 + i * 8;
+        put_be16(rec, 1);
+        put_be16(rec + 2, 105);
+        put_be16(rec + 4, i ? 12 : 56);
+        put_be16(rec + 6, 13);
+    }
+    M11_GameView_Init(view);
+    profile->variant_id = variant;
+    profile->runtime.variant_id = variant;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =
+        (THING_TYPE_SCROLL << 10);
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->csbAmigaLayout696 = layout;
+    view->csbAmigaLayout696Size = sizeof(layout);
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->world.party.championCount = 1;
+    view->world.party.champions[0].present = 1;
+    view->world.party.champions[0].hp.current = 100;
+    view->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
+        (THING_TYPE_SCROLL << 10);
+    if (M11_GameView_HandlePointerButton(view, 16, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
+            != M11_GAME_INPUT_REDRAW || !view->dm1EyeDelayPending) goto done;
+    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 140);
+    if (view->v1EyePressActive) goto done;
+    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 20);
+    if (!view->v1EyePressActive || view->dm1EyeLookingIcon != 1) goto done;
+    if (M11_GameView_HandlePointerButtonRelease(view, 16, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
+            != M11_GAME_INPUT_REDRAW || view->v1EyePressActive ||
+        view->dm1EyeLookingIcon != 2 || view->dm1SourcePointerHidden) goto done;
+    if (M11_GameView_HandlePointerButton(view, 60, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
+            != M11_GAME_INPUT_REDRAW || !view->dm1PressingMouth ||
+        !view->v1FoodWaterPanelActive || !view->dm1SourcePointerHidden) goto done;
+    if (M11_GameView_HandlePointerButtonRelease(view, 60, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
+            != M11_GAME_INPUT_REDRAW || view->dm1PressingMouth ||
+        view->v1FoodWaterPanelActive || view->dm1SourcePointerHidden) goto done;
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "CSB Amiga eye/mouth transition failed for variant %d\n", variant);
+    free(profile);
+    free(view);
+    return ok;
+}
+
 int main(void)
 {
     const int variants[] = {CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
                             CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI};
     int ok = 1;
     for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i)
-        if (!check_candidate_inventory_keys(variants[i]) || !check_rest(variants[i]) || !check_right_click(variants[i])) ok = 0;
+        if (!check_candidate_inventory_keys(variants[i]) || !check_rest(variants[i]) ||
+            !check_right_click(variants[i]) || !check_eye_mouth(variants[i])) ok = 0;
     {
         const int other_variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
                                       CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA};

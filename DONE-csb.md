@@ -5934,3 +5934,11 @@ requires the private Japanese utility media to run.
 TEXT.C F0044 waits for scrolling only in A20ED. The S20/S21 message
 area now clears expired rows immediately while VBlank continues the scroll.
 The focused regression exercises expiry during an active scroll.
+
+## CSB Amiga eye and mouth holds (2026-12-20)
+
+PANEL.C F0352/F0353 displays C203 after eight VBlanks and C202 on
+release. The Amiga inventory now preserves those states. F0349/F0350
+also owns the empty-hand mouth hold and restores the normal panel on
+release. Public input tests cover four Amiga variants. Original-frame
+comparison remains open.

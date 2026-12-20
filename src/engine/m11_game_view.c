@@ -15743,6 +15743,13 @@ static int m11_csb_draw_amiga_inventory_face_borders(
         M11_AssetLoader_BlitRegion(border, 0, 0, 18, 18, fb, width, height,
                                    face[i].x - 1, 33 + face[i].y - 1, 12);
     }
+    /* F0352/F0353 blit C203/C202 over C546 after the source delay
+     * and on release. C202 differs from the C017 eye by one pixel. */
+    if (state->v1EyePressActive ||
+        state->dm1EyeLookingIcon == M11_CSB_NATIVE_EYE_RELEASED)
+        (void)m11_draw_dm_object_icon_index(state, fb, width, height,
+            state->v1EyePressActive ? 203 : 202,
+            face[1].x, 33 + face[1].y, 0);
     return 1;
 }
 
@@ -56420,6 +56427,11 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
         return m11_finish_v1_eye_press(state) ? M11_GAME_INPUT_REDRAW :
                                                 M11_GAME_INPUT_IGNORED;
     }
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        state->dm1PressingMouth)
+        return m11_finish_dm1_mouth_press(state) ? M11_GAME_INPUT_REDRAW :
+                                                  M11_GAME_INPUT_IGNORED;
     if (!state->v1InventoryDragActive) {
         return M11_GAME_INPUT_IGNORED;
     }
@@ -84947,6 +84959,7 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
             profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+            m11_csb_is_amiga_profile(profile) ||
             m11_csb_is_fmtowns_profile(profile))
             state->dm1EyeLookingIcon = M11_CSB_NATIVE_EYE_RELEASED;
     }
@@ -85223,6 +85236,14 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
         if (state->v1FoodWaterPanelActive ||
             (M11_GameView_UsesDm1SourceCommandQueue(state) && state->dm1VisiblePanel==M11_DM1_PANEL_FOOD)) {
             return 0;
+        }
+        /* PANEL.C F0349: an empty-hand mouth hold temporarily replaces
+         * a chest/scroll with FOOD. F0350 restores F0347 on mouse-up. */
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+            state->dm1PressingMouth = 1;
+            state->dm1IgnoreMouseMovements = 1;
+            state->dm1SourcePointerHidden = 1;
         }
         if (m11_dm1_english_input_identity(state) && M11_GameView_UsesDm1SourceCommandQueue(state)) {
             if(state->dm1NormalPanel==M11_DM1_PANEL_CHEST &&
@@ -86110,7 +86131,8 @@ static int m11_process_v1_eye_click(M11_GameViewState *state)
         state->dm1SourcePointerHidden = 1;
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
         if (!profile || (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
-                         profile->variant_id != CSB_V1_VARIANT_ST21_EN) ||
+                         profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+                         !m11_csb_is_amiga_profile(profile)) ||
             state->dm1EyeLookingIcon != M11_CSB_NATIVE_EYE_RELEASED)
             state->dm1EyeLookingIcon = 0;
         state->dm1EyeDelayRemaining = 8;
