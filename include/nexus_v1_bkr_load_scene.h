@@ -36,13 +36,37 @@ int nexus_v1_bkr_render_load_grid_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
-/* FUN_06038e30 updates CRAM entry 0x0c independently of the RHIFIX
- * animation. The direction is the retail scalar state after the last call.
- * Step once per active invocation. Invalid state is rejected unchanged. */
 typedef struct {
     uint16_t color;
     int ascending;
 } Nexus_V1_LoadControlPalettePulse;
+
+/* A Load presentation keeps the retail cursor and the two independent palette
+ * clocks together. The control bytes and initial clocks must be bound to the
+ * active layout by the caller. */
+typedef struct {
+    int valid;
+    uint8_t control[0x40];
+    Nexus_V1_SaturnBkrLoadCursor cursor;
+    Nexus_V1_LoadPaletteClock palette;
+    Nexus_V1_LoadControlPalettePulse control_pulse;
+} Nexus_V1_BkrLoadPresenter;
+
+int nexus_v1_bkr_load_presenter_init(Nexus_V1_BkrLoadPresenter *presenter,
+    const uint8_t *control, size_t control_size, const Nexus_V1_LoadPaletteClock *palette,
+    const Nexus_V1_LoadControlPalettePulse *control_pulse);
+/* Advance one active invocation. direction is -1 for no input or a cursor
+ * direction. Input repeat remains caller-owned. */
+int nexus_v1_bkr_load_presenter_step(Nexus_V1_BkrLoadPresenter *presenter, int direction);
+/* Entries are the complete logical grid in row-major order. */
+int nexus_v1_bkr_load_presenter_render(const Nexus_V1_BkrLoadPresenter *presenter,
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *entries, size_t entry_count,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
+/* FUN_06038e30 updates CRAM entry 0x0c independently of the RHIFIX
+ * animation. The direction is the retail scalar state after the last call.
+ * Step once per active invocation. Invalid state is rejected unchanged. */
 int nexus_v1_bkr_load_control_palette_step(Nexus_V1_LoadControlPalettePulse *pulse);
 
 /* Rebuild the VDP1 controls for the observed first-slot Load layout.

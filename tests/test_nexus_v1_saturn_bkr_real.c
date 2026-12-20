@@ -382,13 +382,16 @@ done:
 
 static int verify_grid_scene(const Nexus_V1_SaturnBkrLoadGrid *grid,
     const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *menu, size_t menu_size,
-    const uint8_t *font, size_t font_size)
+    const uint8_t *font, size_t font_size, const uint8_t *control, size_t control_size)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_RHIFIX_FILE");
     uint8_t *rhifix = NULL;
     size_t rhifix_size = 0;
     Nexus_V1_Vdp2SceneFrame *a = malloc(sizeof(*a)), *b = malloc(sizeof(*b));
     Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    Nexus_V1_BkrLoadPresenter presenter, saved;
+    Nexus_V1_LoadPaletteClock clock;
+    Nexus_V1_LoadControlPalettePulse pulse = {0x801dU, 1};
     int ok = 0;
     if (!a || !b || !path || !read_file(path, &rhifix, &rhifix_size)) goto done;
     for (unsigned phase = 0; phase < 32; phase += 31) {
@@ -398,6 +401,20 @@ static int verify_grid_scene(const Nexus_V1_SaturnBkrLoadGrid *grid,
                 font, font_size, rhifix, rhifix_size, phase, 0x801d, &receipt) ||
             memcmp(a, b, sizeof(*a))) goto done;
     }
+    if (!nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, 31) ||
+        !nexus_v1_bkr_load_presenter_init(&presenter, control, control_size, &clock, &pulse) ||
+        !nexus_v1_bkr_load_presenter_render(&presenter, b, entry, 1, menu, menu_size,
+            font, font_size, rhifix, rhifix_size, &receipt) || memcmp(a, b, sizeof(*a))) goto done;
+    saved = presenter;
+    if (nexus_v1_bkr_load_presenter_step(&presenter, 4) ||
+        memcmp(&presenter, &saved, sizeof(saved))) goto done;
+    for (unsigned i = 0; i < 4; ++i)
+        if (!nexus_v1_bkr_load_presenter_step(&presenter, NEXUS_BKR_CURSOR_DOWN)) goto done;
+    if (presenter.palette.displayed_index != 0 || presenter.control_pulse.color != 0x801dU ||
+        !nexus_v1_bkr_render_first_load_scene(a, entry, menu, menu_size, font, font_size,
+            rhifix, rhifix_size, 0, 0x801d, &receipt) ||
+        !nexus_v1_bkr_load_presenter_render(&presenter, b, entry, 1, menu, menu_size,
+            font, font_size, rhifix, rhifix_size, &receipt) || memcmp(a, b, sizeof(*a))) goto done;
     if (nexus_v1_bkr_render_load_grid_scene(b, grid, entry, 0, menu, menu_size,
             font, font_size, rhifix, rhifix_size, 0, 0x801d, &receipt) ||
         memcmp(a, b, sizeof(*a))) goto done;
@@ -454,7 +471,8 @@ static int verify_load_grid(const Nexus_V1_SaturnBkrEntry *entry,
         grid.origin_x != 26 || grid.origin_y != 56 ||
         !nexus_v1_saturn_bkr_compose_load_grid_nbg0(&grid, entry, 1, menu, menu_size,
             font, font_size, plane, sizeof(plane)) || memcmp(plane, reference, sizeof(plane)) ||
-        !verify_grid_scene(&grid, entry, menu, menu_size, font, font_size)) goto done;
+        !verify_grid_scene(&grid, entry, menu, menu_size, font, font_size,
+            ram + offset, size - offset)) goto done;
     invalid = grid; invalid.selected_index = 1;
     memset(plane, 0x7f, sizeof(plane));
     if (nexus_v1_saturn_bkr_compose_load_grid_nbg0(&invalid, entry, 1, menu, menu_size,

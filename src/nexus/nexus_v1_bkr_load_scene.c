@@ -361,3 +361,77 @@ int nexus_v1_bkr_render_load_grid_scene(
     return render_load_scene(output, grid, entries, entry_count, menu, menu_size,
         rlowfix, rlowfix_size, rhifix, rhifix_size, animation_index, control_color, receipt);
 }
+
+static int load_presenter_valid(const Nexus_V1_BkrLoadPresenter *p)
+{
+    Nexus_V1_SaturnBkrLoadCursor source, cursor;
+    Nexus_V1_LoadPaletteClock palette;
+    Nexus_V1_LoadControlPalettePulse pulse;
+    if (!p || !p->valid || !nexus_v1_saturn_bkr_decode_load_cursor(p->control,
+            sizeof(p->control), &source)) return 0;
+    cursor = p->cursor;
+    if (cursor.columns != source.columns || cursor.rows != source.rows ||
+        cursor.visible_columns != source.visible_columns || cursor.visible_rows != source.visible_rows ||
+        cursor.flags != source.flags || !nexus_v1_saturn_bkr_move_load_cursor(&cursor, NEXUS_BKR_CURSOR_UP))
+        return 0;
+    palette = p->palette;
+    pulse = p->control_pulse;
+    return nexus_v1_saturn_bkr_load_palette_clock_step(&palette) >= 0 &&
+        nexus_v1_bkr_load_control_palette_step(&pulse);
+}
+
+int nexus_v1_bkr_load_presenter_init(Nexus_V1_BkrLoadPresenter *presenter,
+    const uint8_t *control, size_t control_size, const Nexus_V1_LoadPaletteClock *palette,
+    const Nexus_V1_LoadControlPalettePulse *control_pulse)
+{
+    Nexus_V1_BkrLoadPresenter p = {0};
+    Nexus_V1_SaturnBkrLoadGrid grid;
+    if (!presenter || !control || control_size < sizeof(p.control) || !palette ||
+        !control_pulse || !nexus_v1_saturn_bkr_decode_load_cursor(control, control_size, &p.cursor))
+        return 0;
+    memcpy(p.control, control, sizeof(p.control));
+    p.palette = *palette;
+    p.control_pulse = *control_pulse;
+    p.valid = 1;
+    if (!load_presenter_valid(&p) || !nexus_v1_saturn_bkr_load_grid_from_cursor(
+            p.control, sizeof(p.control), &p.cursor, &grid)) return 0;
+    *presenter = p;
+    return 1;
+}
+
+int nexus_v1_bkr_load_presenter_step(Nexus_V1_BkrLoadPresenter *presenter, int direction)
+{
+    Nexus_V1_BkrLoadPresenter p;
+    if (!load_presenter_valid(presenter) || direction < -1 || direction > NEXUS_BKR_CURSOR_LEFT)
+        return 0;
+    p = *presenter;
+    if ((direction >= 0 && !nexus_v1_saturn_bkr_move_load_cursor(&p.cursor, (unsigned)direction)) ||
+        nexus_v1_saturn_bkr_load_palette_clock_step(&p.palette) < 0 ||
+        !nexus_v1_bkr_load_control_palette_step(&p.control_pulse) || !load_presenter_valid(&p))
+        return 0;
+    *presenter = p;
+    return 1;
+}
+
+int nexus_v1_bkr_load_presenter_render(const Nexus_V1_BkrLoadPresenter *presenter,
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *entries, size_t entry_count,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    Nexus_V1_SaturnBkrLoadGrid grid;
+    Nexus_V1_SaturnBkrEntry visible[NEXUS_V1_SATURN_BKR_MAX_ENTRIES];
+    const Nexus_V1_SaturnBkrLoadCursor *cursor;
+    if (receipt) memset(receipt, 0, sizeof(*receipt));
+    if (!load_presenter_valid(presenter) || !entries) return 0;
+    cursor = &presenter->cursor;
+    if (entry_count != cursor->columns * cursor->rows ||
+        !nexus_v1_saturn_bkr_load_grid_from_cursor(presenter->control, sizeof(presenter->control),
+                                                   cursor, &grid)) return 0;
+    for (unsigned row = 0; row < grid.rows; ++row)
+        for (unsigned col = 0; col < grid.columns; ++col)
+            visible[row * grid.columns + col] = entries[
+                (cursor->first_row + row) * cursor->columns + cursor->first_column + col];
+    return nexus_v1_bkr_render_load_grid_scene(output, &grid, visible, grid.columns * grid.rows,
+        menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
+        presenter->palette.displayed_index, presenter->control_pulse.color, receipt);
+}

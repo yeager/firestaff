@@ -267,6 +267,16 @@ palette phases. With the captured one-card grid it produces the same frame
 as the first-slot renderer at the tested palette phases. The fixed control
 sprites and display profile remain scoped to the observed Load layout.
 
+`Nexus_V1_BkrLoadPresenter` combines the bound control, cursor, RHIFIX clock
+and control-color pulse. Initialize it with the active control and established
+palette states, then call `nexus_v1_bkr_load_presenter_step` once per active
+invocation. The render function selects visible entries from the caller's
+logical row-major grid. The real-control test checks four successive steps,
+palette rollover and equality with the source-only first-slot renderer.
+The host still owns input repeat, card discovery, menu transitions and the
+display loop. A selection outside the current viewport cannot be rendered
+by this bounded profile.
+
 Set `FIRESTAFF_NEXUS_LOAD_CONTROL_WRAM` to the Ymir `wram-hi.bin` dump to
 compare the decoded one-card grid with the existing first-slot composition.
 The external `nexus_load_navigation_20261220` evidence includes replay logs,
