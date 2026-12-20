@@ -44,6 +44,24 @@ int main(void)
         if (m11_csb_startup_credits_keydown(view, 0, &input)) ++failures;
         view->csbState.startup_entrance_credits_active = 1;
     }
+    {
+        const int variants[] = {CSB_V1_VARIANT_AMIGA31_EN,
+            CSB_V1_VARIANT_AMIGA31_MULTI, CSB_V1_VARIANT_AMIGA35_EN,
+            CSB_V1_VARIANT_AMIGA35_MULTI};
+        view->csbState.startup_entrance_active = 1;
+        view->csbState.startup_entrance_credits_active = 0;
+        for (unsigned i = 0; i < sizeof(variants)/sizeof(variants[0]); ++i) {
+            profile->variant_id = variants[i];
+            if (!m11_csb_amiga_entrance_qualified_return_ignored(view, 1) ||
+                m11_csb_amiga_entrance_qualified_return_ignored(view, 0)) ++failures;
+            view->csbState.startup_entrance_credits_active = 1;
+            if (m11_csb_amiga_entrance_qualified_return_ignored(view, 1)) ++failures;
+            view->csbState.startup_entrance_credits_active = 0;
+        }
+        profile->variant_id = CSB_V1_VARIANT_ST20_EN;
+        if (m11_csb_amiga_entrance_qualified_return_ignored(view, 1)) ++failures;
+        profile->variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
+    }
     /* COMMAND.C G2195 binds only main Return to C200. Suppress Space
      * and keypad Enter before host input translation. F0442 credits
      * still accept either fresh key. */
