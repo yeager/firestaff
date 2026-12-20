@@ -2595,9 +2595,18 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (state->csb_native_door_floor_ornaments)
                 dm1_viewport_3d_draw_csb_f31_floor_ornament(
                     state, DM1_VIEW_SQUARE_D2C, 6, 6, 0);
-            const int *top_frame = dm1_v1_g0174_table_pc34();
-            const int *left_frame = dm1_v1_g0168_table_pc34();
-            const int *right_frame = dm1_v1_g0169_table_pc34();
+            /* MEDIA720 F0121 C730/C724/C725 resolve native A33
+             * M660 70x3 and M656 18x65. The PC tables have wider
+             * side strips and a differently sized top bar. */
+            static const int amiga_top[8] = {77, 146, 21, 23, 35, 3, 0, 0};
+            static const int amiga_left[8] = {65, 82, 21, 85, 9, 65, 0, 0};
+            static const int amiga_right[8] = {141, 158, 21, 85, 9, 65, 0, 0};
+            const int *top_frame = state->native_floor_ceiling_parity
+                ? amiga_top : dm1_v1_g0174_table_pc34();
+            const int *left_frame = state->native_floor_ceiling_parity
+                ? amiga_left : dm1_v1_g0168_table_pc34();
+            const int *right_frame = state->native_floor_ceiling_parity
+                ? amiga_right : dm1_v1_g0169_table_pc34();
             const DM1_WallFrame *fr_top  = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2C);
             const DM1_WallFrame *fr_side = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2L);
 
@@ -2782,9 +2791,18 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (state->csb_native_door_floor_ornaments)
                 dm1_viewport_3d_draw_csb_f31_floor_ornament(
                     state, DM1_VIEW_SQUARE_D1C, 9, 9, 0);
-            const int *top_frame = dm1_v1_g0177_table_pc34();
-            const int *left_frame = dm1_v1_g0170_table_pc34();
-            const int *right_frame = dm1_v1_g0171_table_pc34();
+            /* MEDIA720 F0124 C733/C726/C727 use M659 102x4
+             * and M655 25x94. G2196 is the horizontally flipped M655
+             * (DUNVIEW.C:2209), so the source callback can mirror it. */
+            static const int amiga_top[8] = {61, 162, 12, 15, 51, 4, 0, 0};
+            static const int amiga_left[8] = {44, 68, 13, 106, 13, 94, 0, 0};
+            static const int amiga_right[8] = {155, 179, 13, 106, 13, 94, 0, 0};
+            const int *top_frame = state->native_floor_ceiling_parity
+                ? amiga_top : dm1_v1_g0177_table_pc34();
+            const int *left_frame = state->native_floor_ceiling_parity
+                ? amiga_left : dm1_v1_g0170_table_pc34();
+            const int *right_frame = state->native_floor_ceiling_parity
+                ? amiga_right : dm1_v1_g0171_table_pc34();
             const DM1_WallFrame *fr_top   = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1C);
             const DM1_WallFrame *fr_side = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1L);
 
@@ -2827,6 +2845,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             dm1_viewport_3d_classify_grid_cell(d0c_cell);
 
         if (!state->fmtowns_background_parity &&
+            !state->native_floor_ceiling_parity &&
             d0c_element == DM1_VP_ELEMENT_DOOR_SIDE) {
             if (state->event73_count_thieves_eye > 0) {
                 (void)dm1_viewport_3d_draw_source_d0c_thieves_eye_door_frame(state);
@@ -2898,10 +2917,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 state, d0c_x, d0c_y);
             d0c_element = state->dungeon_aspect_grid ? d0c_cell :
                 dm1_viewport_3d_classify_grid_cell(d0c_cell);
-            /* F31 F0128 calls F0127 after both D0 side squares.
+            /* MEDIA720 F0128 calls F0127 after both D0 side squares.
              * F0127:8185-8240 draws the door-side frame here, before
              * F0115, so it covers the earlier side-square layers. */
-            if (state->fmtowns_background_parity &&
+            if ((state->fmtowns_background_parity ||
+                 state->native_floor_ceiling_parity) &&
                 d0c_element == DM1_VP_ELEMENT_DOOR_SIDE) {
                 if (state->event73_count_thieves_eye > 0) {
                     (void)dm1_viewport_3d_draw_source_d0c_thieves_eye_door_frame(state);

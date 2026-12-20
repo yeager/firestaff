@@ -5399,3 +5399,29 @@ F0116–F0118 now use the native D3 side and center frame geometry and
 allow the corresponding side-panel transactions. The focused test covers
 dispatch, clipping, mirroring and the unchanged PC frame path. Original
 interactive capture comparisons remain open.
+
+## CSB Amiga D2C and D1C frames (2026-12-20)
+
+F0121 and F0124 use native top and side frame dimensions and anchors.
+Focused raster checks cover mirrored side strips and layer order. The
+original interactive captures remain unverified.
+
+## CSB Amiga D0C layer order (2026-12-20)
+
+F0128 presents the D0C door-side frame after the D0L and D0R side squares.
+The native Amiga path now uses that order. A focused dispatch test records
+graphic requests and checks the frame is requested after both sides.
+
+## CSB FM Towns file-picker held arrows (2026-12-20)
+
+F7084 repeats the held up/down command after F7323 waits for a video blank.
+The utility picker now repeats while the pointer remains in its arrow zone
+and stops on release or at the list boundary. The standalone picker test
+covers timing, both directions, release and the last page. Live SDL hold
+behavior with matching original media remains to be verified.
+
+## CSB Amiga original door-frame dimensions (2026-12-20)
+
+The in-memory ZIP/ADF test checks M655–M660 against their native decoded
+dimensions. The local original passes this check. The complete media test
+still stops at the existing C696 floor-ornament count comparison.

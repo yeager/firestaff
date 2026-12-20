@@ -10,6 +10,12 @@
 
 - Extend native Theron startup through regional glyph transfers and compact addressing. Full dungeon play remains unverified.
 
+- Repeat held arrows at the CSB FM Towns utility file picker’s native video-blank cadence.
+
+- Correct CSB Amiga D0C door-frame presentation order.
+
+- Correct native CSB Amiga D2C and D1C door frame geometry.
+
 - Restore native CSB Amiga D3 door frame placement and side-panel composition.
 
 - Restore the CSB FM Towns English game-save disk prompt, retry/status dialogs and selection delays.
