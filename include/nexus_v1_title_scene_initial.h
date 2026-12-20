@@ -254,6 +254,11 @@ int nexus_v1_title_sound_queue_append(const uint8_t *dm, size_t dm_size,
  * requires transport integration and is rejected without modifying RAM. */
 int nexus_v1_title_state9_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, int *processed);
+/* Advance state ten after the exit sound clears. The renderer operates on
+ * staged RAM and failure leaves the original image unchanged. */
+int nexus_v1_title_state10_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed,
+    Nexus_V1_TitleState0ApplyCall call, void *context);
 /* Advance state eleven. The callback executes the source renderer call on
  * staged RAM when the sound wait completes. Queue service must be disabled
  * for that transition. Failure leaves RAM unchanged. */

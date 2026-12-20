@@ -35,7 +35,8 @@ def main():
             '{ (void)c; (void)r; (void)n; return e->call == 0x06034eba && '
             '(e->r4 == 0x0604b31c || e->r4 == 0x0604b37c); }\n'
             '__attribute__((visibility("default"))) int run(const uint8_t *d, size_t n, '
-            'uint8_t *r, size_t s, int *p) { return r[0x82d1b] == 11 ? '
+            'uint8_t *r, size_t s, int *p) { return r[0x82d1b] == 10 ? '
+            'nexus_v1_title_state10_step(d,n,r,s,1,p,render,0) : r[0x82d1b] == 11 ? '
             'nexus_v1_title_state11_step(d,n,r,s,1,p,render,0) : '
             'nexus_v1_title_state9_step(d,n,r,s,1,p); }\n')
         subprocess.run([tools[3], "-shared", "-fPIC", "-fvisibility=hidden",
@@ -50,6 +51,8 @@ def main():
                 (9, 77, 0, 0x86, 0, 0), (9, 77, 0, 0, 0, 0),
                 (9, 77, 1, 0, 1, 0), (9, 77, 1, 0, 1, 3),
                 (9, 77, 1, 0, 1, 4), (9, 77, 1, 0, 0, 0),
+                (10, 0, 0, 0, 0, 0), (10, 77, 0, 0x86, 0, 0),
+                (10, 1, 0, 0x85, 1, 3),
                 (11, 0, 0, 0, 0, 0), (11, 1, 0, 0, 0, 0),
                 (11, 0, 0, 0x85, 0, 0), (11, 2, 0, 0, 0, 0), (11, 0xffffffff, 0, 0, 0, 0)):
             fields = ((0x06082d18, state), (0x0607983c, cursor),
@@ -60,7 +63,7 @@ def main():
             for i in range(len(fields)):
                 setup += f"    mov.l addr{i},r1\n    mov.l val{i},r0\n    mov.l r0,@r1\n"
             setup += "    mov.l rowaddr,r1\n    mov.l rowvalue,r0\n    mov.w r0,@r1\n"
-            if state == 11:
+            if state in (10, 11):
                 setup += "    mov.l patchaddr,r1\n    mov.w rtsword,r0\n    mov.w r0,@r1\n"
                 setup += "    add #2,r1\n    mov #9,r0\n    mov.w r0,@r1\n"
             asm = ASSEMBLY.replace("@PENDING@", "0")
@@ -99,7 +102,8 @@ patchaddr: .long 0x06034eba
 rtsword: .word 0x000b
     .align 2
 """
-            wrapper = wrapper.replace("@ENTRY@", hex(0x060405b8 if state == 11 else 0x06040628))
+            entry = {9: 0x06040628, 10: 0x06040538, 11: 0x060405b8}[state]
+            wrapper = wrapper.replace("@ENTRY@", hex(entry))
             wrapper += f"rowvalue: .long {row:#x}\n"
             for i, (address, value) in enumerate(fields):
                 wrapper += f"addr{i}: .long {address:#x}\nval{i}: .long {value:#x}\n"

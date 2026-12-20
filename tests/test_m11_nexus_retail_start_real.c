@@ -175,6 +175,26 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                                 nexus_v1_title_session_step_frame_with_input(title, &scene_state,
                                     1, 0, 0, 0, 0, title_configuration_test_call, &count, &frame_result) &&
                                 count == 1 && title->scene_binding->scene->work_ram_high[0x82d1b] == 4;
+                            if (good) {
+                                memset(config + 0x82d18, 0, 4); config[0x82d1b] = 10;
+                                memset(config + 0x82d28, 0, 4); config[0x82d2b] = 1;
+                                good = nexus_v1_title_session_update_from_work_ram(title,
+                                    config, 0x100000u, 1, &scene_state);
+                                if (!good) fprintf(stderr, "State 10 fixture binding failed\n");
+                                good = good && !nexus_v1_title_session_step_frame_with_input(title,
+                                        &scene_state, 1, 0, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                    !memcmp(title->scene_binding->scene->work_ram_high,
+                                        config, 0x100000u) &&
+                                    nexus_v1_title_session_step_frame_with_input(title,
+                                        &scene_state, 1, 0, 0, 0, 0,
+                                        title_configuration_test_call, &count, &frame_result) &&
+                                    count == 2 &&
+                                    title->scene_binding->scene->work_ram_high[0x82d1b] == 9 &&
+                                    title->scene_binding->scene->work_ram_high[0x79b50] == 0x85;
+                                if (!good) fprintf(stderr, "State 10 dispatch failed count=%d state=%u queue=%u\n",
+                                    count, title->scene_binding->scene->work_ram_high[0x82d1b],
+                                    title->scene_binding->scene->work_ram_high[0x79b50]);
+                            }
                         }
                     }
                     free(config);

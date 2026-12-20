@@ -295,7 +295,7 @@ int nexus_v1_vdp2_scene_compose_title(
         REG(0xe8) != 0U || REG(0xe0) != 0x1536U || REG(0xec) != 0x0043U ||
         REG(0xf0) != 0x0102U || REG(0xf2) != 0x0300U ||
         REG(0xf4) != 0x0504U || REG(0xf6) != 0x0706U ||
-        (REG(0xf8) & 7U) != 4U || REG(0x100) != 0x1000U ||
+        REG(0x100) != 0x1000U ||
         (REG(0x70) & ~0x07ffU) || (REG(0x74) & ~0x07ffU) ||
         (REG(0x78) & ~7U) || (REG(0x7c) & ~7U) ||
         REG(0xac) != 0x8003U || REG(0xae) != 0xf800U) return 0;
@@ -311,13 +311,14 @@ int nexus_v1_vdp2_scene_compose_title(
         if (bus_word(input->vram + 0x7f000U + y * 2U) != 0U) return 0;
     }
     ratio = 31U - (REG(0x108) & 31U);
+    unsigned nbg_priority = REG(0xf8) & 7U;
     for (y = 0; y < NEXUS_FB_H; ++y) {
         for (x = 0; x < NEXUS_FB_W; ++x) {
             size_t p = y * NEXUS_FB_W + x;
             uint16_t sprite = input->display->words[p];
             size_t source_x = ((scroll_x + x * increment_x) >> 8U) & 511U;
             size_t source_y = ((scroll_y + y * increment_y) >> 8U) & 255U;
-            uint8_t nbg = input->vram[source_y * 512U + source_x];
+            uint8_t nbg = nbg_priority ? input->vram[source_y * 512U + source_x] : 0;
             unsigned layer_bit = 5U, shadow_priority = 0U;
             int shadow = 0;
             uint32_t composed;
@@ -337,7 +338,7 @@ int nexus_v1_vdp2_scene_compose_title(
                 unsigned sprite_ratio = 31U - ((ratio_word >> (8U * (index & 1U))) & 31U);
                 /* Sprite priority wins ties. SPCTL selects color calculation
                  * only at priority 5 in this fixed title profile. */
-                if (priority && (!nbg || priority >= 4U)) {
+                if (priority && (!nbg || priority >= nbg_priority)) {
                     back = nbg ? rgb555(bus_word(input->cram + (size_t)nbg * 2U)) :
                                  UINT32_C(0xff000000);
                     composed = priority == 5U ? blend(color, back, sprite_ratio) : rgb555(color);
@@ -364,7 +365,7 @@ int nexus_v1_vdp2_scene_compose_title(
                 }
                 ++result.direct_pixels;
             }
-            if (shadow && shadow_priority >= (nbg ? 4U : 0U) &&
+            if (shadow && shadow_priority >= (nbg ? nbg_priority : 0U) &&
                 (REG(0xe2U) & (1U << layer_bit)))
                 composed = UINT32_C(0xff000000) | ((composed >> 1U) & UINT32_C(0x007f7f7f));
             output->rgba[p] = title_color_offset(composed, r, layer_bit);

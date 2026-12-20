@@ -821,6 +821,48 @@ failed:
     return 0;
 }
 
+int nexus_v1_title_state10_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed,
+    Nexus_V1_TitleState0ApplyCall call, void *context)
+{
+    uint8_t *staged;
+    int found, slot;
+    Nexus_V1_TitleState0Event event = {0};
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (initial_long(ram + 0x82d18) != 10) { *processed = 0; return 1; }
+    if (!nexus_v1_title_sound_queue_contains(dm, dm_size, ram, ram_size, 1, 0x86, &found))
+        return 0;
+    if (found) { *processed = 1; return 1; }
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    /* 0604054C clears the selected option and the sprite priority. */
+    initial_store_word(staged + 0x82d2c, 0);
+    staged[0x9617d] = 0;
+    staged[0x961a4] |= 0x20U;
+    if (!nexus_v1_title_sound_queue_append(dm, dm_size, staged, ram_size,
+            1, 0x85, 0x10104, 31, 1, &slot)) goto failed;
+    initial_store_long(staged + 0x82d18, 9);
+    initial_store_long(staged + 0x82d14, 0);
+    initial_store_long(staged + 0x7981c, (uint32_t)initial_long(staged + 0x79818));
+    initial_store_long(staged + 0x79818, 19);
+    event = (Nexus_V1_TitleState0Event){0x06034ebaU,
+        initial_long(staged + 0x7985c) ? 0x0604b31cU : 0x0604b37cU, 0, 0, 1};
+    if (!call || !call(context, &event, staged, ram_size)) goto failed;
+    initial_store_long(staged + 0x82d28, 0);
+    memcpy(ram, staged, ram_size);
+    free(staged);
+    *processed = 1;
+    return 1;
+failed:
+    free(staged);
+    return 0;
+}
+
 int nexus_v1_title_state11_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, int *processed,
     Nexus_V1_TitleState0ApplyCall call, void *context)

@@ -473,6 +473,25 @@ int main(int argc, char **argv)
                     free(words); free(scene); goto done;
                 }
             }
+            {
+                uint8_t regs[REGISTER_BYTES];
+                unsigned bitmap_ratio = 31U - (registers.data[0x109U] & 31U);
+                memcpy(regs, registers.data, sizeof(regs));
+                scene_input.registers = regs;
+                words->words[pixel] = 0x3001U; /* Sprite priority three. */
+                for (unsigned priority = 0; priority <= 7; ++priority) {
+                    uint32_t expected = priority > 3U
+                        ? expected_sprite_over_bitmap(bitmap, sprite, bitmap_ratio)
+                        : expected_sprite_over_bitmap(sprite, 0, 32U);
+                    regs[0xf9] = (uint8_t)((regs[0xf9] & ~7U) | priority);
+                    if (!nexus_v1_vdp2_scene_compose_title(scene, &scene_input, &scene_receipt) ||
+                        scene->rgba[pixel] != expected) {
+                        fprintf(stderr, "NBG0 priority mismatch for %u\n", priority);
+                        free(words); free(scene); goto done;
+                    }
+                }
+                scene_input.registers = registers.data;
+            }
         }
         {
             uint8_t regs[REGISTER_BYTES];

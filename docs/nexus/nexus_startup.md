@@ -4596,3 +4596,14 @@ to state 4. The caller supplies the 06034EBA rendering operation before the
 staged RAM is published. The SH verifier compares the full non-stack RAM
 image across timer, queue and option cases. M11 covers the session transition
 and callback failure rollback.
+
+State 10 now waits for command 86 to leave the sound queue, clears the
+option and sprite priority, queues command 85 and selects state 9. The
+renderer callback receives command 19's selected record. The SH verifier
+also checks the timer reset and the waiting path. M11 checks callback
+failure before publication.
+
+The title compositor now uses the live NBG0 priority register, including
+priority zero during state 10. The captured frame test varies all eight
+priority values against a retail bitmap pixel and a sprite of priority three.
+The original frame still matches all 71,680 Ymir pixels.
