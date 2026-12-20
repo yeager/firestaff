@@ -5318,3 +5318,21 @@ MEDIA720. The Amiga variants now enter the button transaction without
 using the incomplete F0111 panel compositor. The focused test covers the
 four button views and verifies Atari remains unchanged. Amiga door-panel
 composition and matching original captures remain open.
+
+## CSB Amiga center door panels (2026-12-20)
+
+The three center views now use the shared MEDIA720 F0111 composition.
+A33 C696 zones, source coordinates and bitmap dimensions match the
+bounded F31 path. A synthetic transaction test covers open and closed
+doors for four Amiga profiles. Lateral views need separate zone dispatch
+and remain unverified against original captures.
+
+## CSB FM Towns English utility disk prompt and status (2026-12-20)
+
+F7137/F7178 and F7244 select the native game-save disk prompt.
+UTILE supplies the English prompt and F31's shared-drive table selects A:\.
+The prompt has no buttons. F7051 and F7243 retain the inverted choice
+for five VBlanks before continuing. English missing, loading and damaged
+status now follow the same native save validation path as Japanese.
+The trv2 M11 build and synthetic live-dispatch timing test pass.
+The original-media handoff test requires a local matching run.
