@@ -323,6 +323,13 @@ draws. The Amiga test now continues to `(3,1)` and picks up original DB8
 `0x601e` through an M11 viewport click, checking cursor, floor-chain detach
 and session snapshot. Amiga potion consumption and FM Towns pickup/consumption
 remain open.
+The original FM Towns map-24 frame at `(3,1)` exposes DB8 `0x601e` in an
+opaque floor-click zone at `(115,125)`, but M11 ignores the click. A private
+runtime-gate probe could pick it up directly; admitting FM Towns at that gate
+alone still left M11 ignored. Original SKULL.EXP has event-80 MOUSE_INPUT
+records for Rect 7, while the current Towns input route admits no event 80
+at this host pixel. Establish its source coordinate and button-mask contract
+before enabling the production M11 route.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
 830 to 730 before NEW GAME commit, then reused the original DB8 and M11
 pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves
