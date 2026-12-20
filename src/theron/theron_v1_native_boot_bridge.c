@@ -1,5 +1,6 @@
 #include "theron_v1_startup_ground_renderer.h"
 #include "theron_v1_startup_ground_glyph_loop.h"
+#include "theron_v1_native_command_scan.h"
 #include "theron_v1_startup_ground_tail.h"
 #include "theron_v1_startup_reference_far_frame.h"
 #include "theron_v1_syscard_ad_trans.h"
@@ -109,6 +110,7 @@ struct TheronV1NativeBootBridge {
     bool startup_slot_builder_active, startup_command_builder_active;
     bool startup_command_post_active;
     bool startup_command_post_mapper_active;
+    bool startup_command_scan_active;
     uint16_t startup_command_builder_return;
     bool startup_bounds_active;
     TheronV1NativeCdda cdda;
@@ -4009,8 +4011,28 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
                     &b->game.scene_tile_helper,&h->bus,&h->cpu,&cycles);
                 if (r==THERON_NATIVE_TILE_HELPER_INVALID || !cycles) return boundary(b,0);
-                if (h->cpu.pc==0xdae5u && h->cpu.sp==0xdfu)
+                if (h->cpu.pc==0xdae5u && h->cpu.sp==0xdfu) {
+                    if (!theron_v1_native_command_scan_begin(&h->bus,&h->cpu,jp))
+                        return boundary(b,0);
                     b->startup_command_post_mapper_active=false;
+                    b->startup_command_scan_active=true;
+                }
+                b->previous=p;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_command_scan_active) {
+                if (pc==0xdb0au) {
+                    if (!theron_v1_native_command_scan_transfer(&b->tia,&h->bus,&h->cpu,
+                            jp,b->speed==THERON_CPU_CLOCK_HIGH?3u:12u))
+                        return boundary(b,0);
+                    return step_loaded_tia(b,budget);
+                }
+                unsigned cycles=0;
+                if (!theron_v1_native_command_scan_step(&h->bus,&h->cpu,jp,&cycles))
+                    return boundary(b,0);
+                if (h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xe1u)
+                    b->startup_command_scan_active=false;
                 b->previous=p;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;

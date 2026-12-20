@@ -2082,3 +2082,7 @@ Both selected command paths execute the tile builder and return to their
 respective callers at $DADA or $D08F. The first path continues through its
 MPR3 mapper to $DAE5. The second reaches the $CF8F drawing call in bank
 $6F. The remaining drawing paths and live gameplay are still open.
+
+The first selected command now executes its source table scan, clocks the
+two-byte return transfer and restores the far caller. JP/US bridge tests
+cover an empty table and a matching row.

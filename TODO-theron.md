@@ -4070,8 +4070,9 @@ coverage does not establish live movement or a game-driven save and reload.
 
 Continue the selected ground wrapper after $5E52/$5E78. The first
 glyph address loop now returns to the wrapper. Continue its drawing calls.
-The first command returns from its mapper at $DAE5. The second enters
-$CF8F and needs its drawing continuation.
+The first command now scans its source table, clocks the return copy and
+resumes at $4578/$457E. The second enters $CF8F and needs its drawing
+continuation.
 
 An isolated original-game run shows movement through coordinate writes.
 The original saves automatically on stage completion. A populated record

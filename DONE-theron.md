@@ -16004,3 +16004,7 @@ The selected ground glyph loop executes its source instructions and nested
 RAM addition helper through the wrapper return. The selected command
 paths execute the tile builder, return to their distinct callers and
 continue through the first mapper or to the second drawing call.
+
+The first selected command now executes its source table scan, clocks the
+two-byte return transfer and restores the far caller. JP/US bridge tests
+cover an empty table and a matching row.

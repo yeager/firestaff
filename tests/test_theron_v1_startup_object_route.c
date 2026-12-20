@@ -880,6 +880,27 @@ static bool run(const char *path,const char *md5,bool jp)
     }
     C(h->cpu.pc==0xdae5u && h->cpu.sp==0xdfu &&
         !b.startup_command_post_mapper_active && h->bus.mpr[3]==0x74u);
+    C(b.startup_command_scan_active);
+    /* The source table selects either the empty scan or a matching row. */
+    ram[0xb9]=0; ram[0xb8]=0x35; ram[0x40]=0x11; ram[0x41]=0x35;
+    cd[12u*8192u+((jp?0x6939u:0x690du)&8191u)]=branch?3u:0u;
+    cd[12u*8192u+((jp?0x6a84u:0x6a58u)&8191u)]=0x40;
+    cd[12u*8192u+((jp?0x6a85u:0x6a59u)&8191u)]=0x20;
+    unsigned scan_steps=0;
+    while(h->cpu.pc!=0xdb0au && scan_steps++<100u) {
+     C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+     C(b.remaining>0); b.remaining=0;
+    }
+    C(scan_steps<100u && h->cpu.a==(branch?1u:0u));
+    uint8_t src0=ram[0xba],src1=ram[0xbb];
+    for(unsigned i=0;h->cpu.pc!=0xdb11u && i<100u;i++) {
+     C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+     C(!b.remaining);
+    }
+    C(h->cpu.pc==0xdb11u && ram[0x36]==src0 && ram[0x37]==src1);
+    C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+    C(h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xe1u &&
+        !b.startup_command_scan_active);
    }
   }
  }
