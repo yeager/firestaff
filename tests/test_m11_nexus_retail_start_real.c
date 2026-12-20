@@ -54,6 +54,30 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 2;
     }
+    if (getenv("FIRESTAFF_NEXUS_INTERNAL_BKR") && getenv("FIRESTAFF_NEXUS_CARTRIDGE_BKR")) {
+        static unsigned char indexed[320 * 224];
+        int nonzero = 0;
+        if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) != M11_GAME_INPUT_REDRAW ||
+            !view.nexusBkrMenu) goto backup_failed;
+        memset(indexed, 0, sizeof(indexed));
+        M11_GameView_Draw(&view, indexed, 320, 224);
+        for (size_t i = 0; i < sizeof(indexed); ++i) nonzero |= indexed[i];
+        if (!nonzero ||
+            M11_GameView_AdvanceIdleTick(&view) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) != M11_GAME_INPUT_REDRAW ||
+            !view.nexusState.title_active ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandlePointerMove(&view, 300, 184) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandlePointer(&view, 300, 184, 1) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandlePointer(&view, 200, 80, 1) != M11_GAME_INPUT_REDRAW ||
+            !view.nexusState.title_active ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) != M11_GAME_INPUT_REDRAW ||
+            view.nexusBkrMenu ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) != M11_GAME_INPUT_REDRAW)
+            goto backup_failed;
+    }
     if (getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) {
         static unsigned char previous[sizeof(pixels)];
         Nexus_TitleScreen *title = view.nexusTitleScreen;
@@ -263,4 +287,8 @@ int main(void)
     M11_GameView_Shutdown(&view);
     puts("Nexus retail debug title, menu and New Game viewport passed");
     return 0;
+backup_failed:
+    fprintf(stderr, "Nexus retail backup menu host integration failed\n");
+    M11_GameView_Shutdown(&view);
+    return 23;
 }

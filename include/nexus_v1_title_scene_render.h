@@ -7,6 +7,7 @@
 #include "nexus_v1_hud_scene.h"
 #include "nexus_v1_title_vdp1_bank.h"
 #include "nexus_v1_title_menu_publication.h"
+#include "nexus_v1_magic_surface.h"
 
 typedef struct {
     const Nexus_V1_TitleSceneTransform *nodes;
@@ -38,6 +39,9 @@ typedef struct {
     const uint8_t *gameplay_line_registers;
     size_t gameplay_line_stride, gameplay_line_count;
     int gameplay_lines_verified;
+    /* Optional retail Magic ring submitted after the scene and HUD marker.
+     * The caller establishes this order and keeps the source alive. */
+    const Nexus_V1_MagicRingOverlay *magic_ring;
 } Nexus_V1_TitleSceneRenderInput;
 
 typedef struct {

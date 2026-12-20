@@ -33,4 +33,92 @@ int nexus_v1_bkr_continue_apply_vitals(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_ChampionPool *pool);
 
+/* Apply the saved FACE.BIN indices to an already bound party in record
+ * order. Invalid indices or party bindings leave the pool unchanged. */
+int nexus_v1_bkr_continue_apply_portraits(
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool);
+
+/* Project the direct header stores from retail FUN_0602eb4c into an
+ * existing Saturn-order world context. The caller supplies the initial
+ * context and owns indirect initialization and all unmapped bytes. This
+ * projection does not restore a playable world. Failure leaves it unchanged. */
+#define NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES 0x8c6U
+int nexus_v1_bkr_continue_project_context(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, uint8_t *context, size_t context_size);
+
+/* Decode the packed context pairs using the authenticated Japanese DM.BIN
+ * flag table. FUN_06027b80 writes consecutive big-endian word pairs at
+ * context +0x64. Unwritten bytes remain unchanged. The current payload
+ * probe admits the observed descriptor layout only. Failure leaves the
+ * context unchanged. */
+int nexus_v1_bkr_continue_project_packed_context(
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload,
+    size_t payload_size, const uint8_t *dm_bin, size_t dm_size,
+    uint8_t *context, size_t context_size);
+
+/* FUN_06021844 consumes nine offset/count pairs in a saved level
+ * section. Offsets and spans are relative to the start of that section.
+ * Some consumers use different record widths. The fifth pair supplies a
+ * returned pointer and the ninth has a separate consumer. */
+#define NEXUS_V1_BKR_LEVEL_PARTS 9U
+typedef struct {
+    uint16_t offset, count, span;
+} Nexus_V1_BkrLevelPart;
+typedef struct {
+    uint16_t section_bytes, header_word;
+    Nexus_V1_BkrLevelPart parts[NEXUS_V1_BKR_LEVEL_PARTS];
+} Nexus_V1_BkrLevelLayout;
+
+/* Validate a single level section from a probed payload. Failure leaves
+ * layout unchanged. The caller owns the source bytes and their lifetime. */
+int nexus_v1_bkr_continue_level_layout(const uint8_t *section, size_t size,
+    Nexus_V1_BkrLevelLayout *layout);
+
+/* FUN_060312cc reads the ninth level part as variable-size auxiliary
+ * records followed by four-byte-aligned, 0x28-byte object records.
+ * Offsets are relative to a section beginning on a four-byte boundary. */
+typedef struct {
+    uint16_t auxiliary_offset, objects_offset, consumed_bytes;
+    uint8_t auxiliary_count, object_count;
+} Nexus_V1_BkrLevelObjects;
+int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
+    Nexus_V1_BkrLevelObjects *objects);
+
+/* Apply the direct header stores from FUN_060312cc to an existing
+ * Saturn-order object. Allocation, indirect stores and the remaining
+ * object fields are owned by the caller. Failure leaves the row unchanged. */
+#define NEXUS_V1_BKR_OBJECT_HEADER_BYTES 0x70U
+int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size);
+
+/* FUN_060226f8 sign-extends two words and copies six following bytes.
+ * The final two bytes of the 12-byte global section are not consumed here. */
+typedef struct {
+    int32_t values[2];
+    uint8_t bytes[6];
+} Nexus_V1_BkrGlobalState;
+int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
+    Nexus_V1_BkrGlobalState *state);
+
+/* FUN_06021c72 copies one byte to offset 2 of each 16-byte slot.
+ * Other slot bytes are preserved. Failure leaves the table unchanged. */
+int nexus_v1_bkr_continue_project_slot_bytes(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size);
+
+/* Project the retail timeline's eight-byte records into its 512-byte
+ * Saturn-order table. The retail loader clears unused entries. The caller
+ * owns the count and interprets the records. Failure leaves both unchanged. */
+#define NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES 0x200U
+int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
+    unsigned *record_count);
+
+/* Apply the decompiled Continue record copies to an existing Saturn-order
+ * runtime row. Unmapped bytes are preserved. This does not initialize the
+ * entire row or apply the surrounding world state. The payload is validated
+ * against its card entry before any write. */
+int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, unsigned champion,
+    uint8_t *row, size_t row_size);
+
 #endif

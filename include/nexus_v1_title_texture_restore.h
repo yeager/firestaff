@@ -12,4 +12,11 @@ Nexus_V1_SceneTextureResources *nexus_v1_title_texture_restore(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     const uint8_t *vram, size_t vram_size);
 
+/* Rebuild the title texture bank and shading tables from retail sources and
+ * the admitted pool layout. The generated descriptors must match work RAM.
+ * Other VDP1 memory, including command lists, is outside this resource. */
+Nexus_V1_SceneTextureResources *nexus_v1_title_texture_build(
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified);
+
 #endif

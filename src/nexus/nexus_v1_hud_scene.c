@@ -1,8 +1,23 @@
 #include "nexus_v1_hud_scene.h"
+#include "nexus_v1_face_bin.h"
 #include "nexus_v1_stabg_nbg2.h"
 
 #include <stdlib.h>
 #include <string.h>
+
+int nexus_v1_hud_scene_upload_party_faces(const Nexus_V1_ChampionPool *pool,
+    const uint8_t *face_data, int face_size, uint8_t *vram, unsigned vram_size,
+    uint8_t *cram, unsigned cram_size)
+{
+    Nexus_V1_FaceBinHeader header;
+    int indices[NEXUS_MAX_PARTY];
+    if (!nexus_v1_champion_party_renderable(pool) ||
+        !nexus_v1_face_bin_parse_header(face_data, face_size, &header)) return 0;
+    for (int slot = 0; slot < pool->party_count; ++slot)
+        indices[slot] = pool->champions[pool->party[slot]].portrait_index;
+    return nexus_v1_face_bin_upload_party(face_data, face_size, &header, indices,
+        (unsigned)pool->party_count, vram, vram_size, cram, cram_size);
+}
 
 static int validate_stat_bars(const Nexus_UI_Manager *ui,
     const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],

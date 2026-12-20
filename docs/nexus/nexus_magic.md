@@ -396,8 +396,21 @@ award value and initial writes for a failed skill check.
 supplied VDP1 scene and composes it with the supplied gameplay VDP2 state.
 The caller owns the two scratch surfaces and verifies that the state and
 draw order belong to the same frame. The capture test compares this path
-with composition of the corresponding Ymir framebuffer. The desktop
-presentation route remains unbound.
+with composition of the corresponding Ymir framebuffer.
+
+The gameplay session can opt into the ring with
+`nexus_v1_gameplay_session_set_magic_ring`. It owns the retail MENU.BPK
+bytes, verifies all eight palette bindings, and requires the caller to
+verify the ring's position after the scene command list. A selection of
+minus one closes the ring. Gameplay scanlines are supported when the
+compositor verifies that fixed sprite and palette registers match the
+frame state. Independent HUD scanline overrides remain unavailable.
+Desktop input dispatch and casting remain unbound.
+
+The ring compositor preserves existing pixels whose VDP1 command
+ordinals follow the ring draw at that pixel. The caller must establish
+that the scene and ring ordinals refer to the same command list.
+The six-surface regression also checks earlier and later pixel ownership.
 
 ## Champion row input bridge
 
@@ -406,6 +419,13 @@ presentation route remains unbound.
 Saturn-order champion row. The bridge reads and writes the composer,
 saved sequence, mana and attributes at their retail offsets. Direction
 edges and pointer coordinates resolve through the same selection logic.
+
+`nexus_v1_gameplay_session_magic_input` stages this operation against an
+explicitly verified active champion row and the engine's authenticated
+DM.BIN. It updates the visible selection and commits the row together.
+The caller supplies the mode and resource state. The six spell surfaces are
+supported. Control selections require additional page artwork binding.
+The desktop dispatcher still needs an owned champion-row binding.
 
 `nexus_v1_magic_composer_row_submit` applies a C press edge to the row
 and the event queue. A full queue leaves the row unchanged. The event

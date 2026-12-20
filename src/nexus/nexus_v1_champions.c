@@ -262,11 +262,10 @@ int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *out_pool,
          * startup navigation uses the separate source-row receipt. */
         c->alive = 0;
         c->roster_row_available = 1;
-        /* FACE.BIN has 20 real records, but the retail PLRD->FACE ordinal
-         * join is not proven. Keep the PLRD portrait type and leave the
-         * cross-file portrait index unknown until a Saturn consumer trace
-         * binds the two resources. */
-        c->portrait_index = -1;
+        /* FUN_0603b014 stores the PLRD ordinal at runtime +0x32,
+         * then calls FUN_060355c4 to upload that slot's FACE.BIN portrait.
+         * The face loader indexes the FACE.BIN offset table by this byte. */
+        c->portrait_index = i;
         for (j = 0; j < 30; ++j) c->inventory[j] = 0xffU;
         for (j = 0; j < NEXUS_SLOT_COUNT; ++j) c->slots[j] = -1;
         /* The 64-byte PLRD row has only 40 bytes after offset 24. The

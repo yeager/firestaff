@@ -204,9 +204,9 @@ static void magic_command_word(uint8_t *command, unsigned word, uint16_t value)
     command[word * 2U + 1U] = (uint8_t)(value >> 8U);
 }
 
-int nexus_v1_magic_ring_compose(
+int nexus_v1_magic_ring_compose_at(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
-    const uint8_t *menu, size_t menu_size, unsigned selection)
+    const uint8_t *menu, size_t menu_size, unsigned selection, uint16_t first_command)
 {
     /* Origins and source words from the paired Japanese retail command
      * traces. CMDSRCA remains a source receipt; the stepper reads the
@@ -216,7 +216,8 @@ int nexus_v1_magic_ring_compose(
         {277, 107, 0xd0c8}, {265, 101, 0xd090}, {259, 89, 0xcdb8}, {265, 77, 0xd368}
     };
     unsigned draw, slot = 0;
-    if (!output || !scratch || output == scratch || !menu || selection >= 6U)
+    if (!output || !scratch || output == scratch || !menu || selection >= 6U ||
+        first_command > UINT16_MAX - 10u)
         return 0;
     *scratch = *output;
     for (draw = 0; draw < 8U; ++draw) {
@@ -251,7 +252,7 @@ int nexus_v1_magic_ring_compose(
         input.texture_bytes = pixels;
         input.texture_size = sizeof(pixels);
         input.source_image_join_verified = 1;
-        input.command_index = (uint16_t)(draw == 7U ? 88U : 79U + draw);
+        input.command_index = (uint16_t)(first_command + (draw == 7U ? 9U : draw));
         input.local_origin_verified = 1;
         input.system_clip_verified = 1;
         input.sys_clip_h = 319;
@@ -261,6 +262,23 @@ int nexus_v1_magic_ring_compose(
             return 0;
         ++slot;
     }
+    /* Preserve scene pixels owned by commands submitted after the ring.
+     * The caller must bind both surfaces to the same command list. */
+    for (size_t p = 0; p < NEXUS_FB_W * NEXUS_FB_H; ++p) {
+        uint16_t previous = output->command_owner[p], current = scratch->command_owner[p];
+        if (previous != NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER &&
+            current != NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER && previous > current) {
+            scratch->words[p] = output->words[p];
+            scratch->command_owner[p] = previous;
+        }
+    }
     *output = *scratch;
     return 1;
+}
+
+int nexus_v1_magic_ring_compose(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *menu, size_t menu_size, unsigned selection)
+{
+    return nexus_v1_magic_ring_compose_at(output, scratch, menu, menu_size, selection, 79);
 }

@@ -86,7 +86,7 @@ source.
 | `TITLE.CG` + `TITLE.BIN` | MAPD/TIBG decoding and all five real retail images are verified. An authenticated Japanese trace binds their selection and exact word transfer to VDP2 VRAM in N,E,X,U,S order, and separately binds the complete `TITLE.CG` upload and MAPD palette to VDP2/CRAM. The final display consumer, layer placement, full composition and alignment to the cold-boot visual timeline remain unbound. See [title source audit](nexus_title.md#japanese-retail-title-vdp2-receipt). |
 | `LOGOBG.DG2` | PP pixels and a 256-entry BGR555 palette are verified. Neither occurs in the measured Japanese title-frame VDP2 memory/CRAM, so it is not admitted as the NBG0 source; no other display role is proven. |
 | `WARNING.BIN`, `GAMEOVER.BIN`, `STABG.BIN` | real surfaces are decoded and receive byte provenance; presentation is missing |
-| `FACE.BIN` | The JP retail member is verified as 45,104 bytes (`bd9ca16ea68043984e2804067b6cd66f`): 20 variable-length, 56×56 PRS3 portraits with source palettes. The PLRD roster-to-portrait ordinal and the VDP1 destination/order are still unobserved. |
+| `FACE.BIN` | The JP retail member is verified as 45,104 bytes (`bd9ca16ea68043984e2804067b6cd66f`): 20 variable-length, 56×56 PRS3 portraits with source palettes. Retail New Game and BKR import bind the runtime face index to the FACE.BIN offset table through FUN_060355c4. The complete VDP1 destination/order remains to be verified. |
 | `FONT256.S2D` | 242 CG tiles are retained in production source; Saturn page/attribute/glyph mapping is missing |
 | `MENU.BPK` | All 162 PRS3 surfaces decode to source-bound bytes. Authentic Japanese `--debug` traces bind the 512-byte PALT from the retail CD into WRAM twice, show the loader zeroing word `0x0d` at `0x0024237e`, and verify two complete ordered source-read/CRAM-write passes. A separate frame-tagged trace confirms the frame-535 256-word write to CRAM; all words match the final WRAM palette, with 255 matching the retail PALT and the cleared word `0x0d` accounting for the difference. In the Japanese Load panel, unique surface 60 is joined row by row to the 228x100 NBG0 base at `(16,112)`, surface 55 contributes a traced partial image span, and all 42 visible NBG0 color indices match captured CRAM output against the Ymir screenshot. Five Y-open Magic-window directional captures each join nine 8bpp VDP1 command sources to entries 99–106 and 144; all 31 nonzero indices in those joined surfaces match both PALT and same-run CRAM. Six paired Magic composer captures additionally bind numeric choices `0xDA`–`0xDF` to selected-state entries 107–112 and command-88 VDP1 sources/coordinates; the glyph names and full-menu coordinate/index table remain unknown. Other Load-panel pixels, complete title/menu composition, full VDP1 dispatch ownership and admitted Firestaff rendering remain open. A separate Japanese title-menu frame has 86 whole surfaces byte-resident in VDP1 VRAM, but none of 137 textured command sources starts in those ranges; see the [menu snapshot join](NEXUS_MENU_BPK_VDP1_SNAPSHOT_JOIN.md) and [the PALT transfer receipt](../../parity-evidence/verification/nexus_menu_bpk_palt_cram_transfer_20261201/README.md). |
 | Saturn Backup RAM | `nexus_v1_saturn_bkr_parse` reads hash-pinned 32 KiB card directories and block chains; the payload probe exposes the statically joined level/heading/X/Y loader tuple at `+0x10..+0x17` as a read-only receipt. Retail Continue copies it to WRAM-HI `0x06064544`; selecting saves in Firestaff and applying the tuple to the engine remain missing |
@@ -621,11 +621,10 @@ separate gates for title presentation, title-to-menu dispatch, menu surface
 presentation, New Game/Continue selection, and start-pose/level handoff. Passing
 a decoder or later handoff gate does not prove the earlier transitions.
 
-Champion portraits are a later champion-select consumer question, not evidence
-that the title menu is ready. A future champion-select capture must bind a PLRD
-row to its FACE ordinal, VDP1 command destination, palette/CRAM state, and
-displayed frame timing. Presence or hash of `FACE.BIN` alone cannot relax that
-gate.
+Retail New Game and BKR import bind the runtime face index to FACE.BIN.
+Champion-select presentation still requires the VDP1 command destination,
+palette/CRAM state and displayed frame timing. Presence or hash of FACE.BIN
+alone cannot establish that presentation.
 
 ## Title-menu evidence (2026-10-25)
 
@@ -3506,6 +3505,92 @@ The binding does not initialize the Saturn display state or texture bank.
 The caller must establish their ownership and refresh them when the scene
 changes. No automatic binding is currently installed at startup.
 
+`nexus_v1_scene_projection_axes` reproduces the projection setup at SH-2
+060896a0 for independent X and Y arguments. The routine stores the unsigned
+words as dividends and, when the signed mode at 060970e0 is at least two,
+divides the literal at 06089774 by each word after its signed 16-bit shift
+into the division register. Lower modes retain the previous scales. The native
+helper rejects zero divisors on the scale-writing path. The title initializer
+uses the helper, and the real-data gameplay test compares both scales with
+the captured globals at 060970f4 and 060970f8. The caller still owns the
+mode and axis arguments for a live startup.
+Gameplay installation and refresh now decode the projection mode from Work
+RAM. For modes of at least two, they verify both captured scales against
+the authenticated division routine before publishing the scene. Lower modes
+retain their supplied scales. A rejected update preserves the existing
+scene and frame. The real-data regression checks corrupted X and Y scales
+at installation and refresh respectively.
+The mode setter at 06089644 zero-extends its word argument, clears both
+scales and installs the supplied depth limits for modes of at least one.
+Mode zero uses the signed 32-bit extremes. Modes of at least two then
+recalculate the scales from the retained dividends. The title initializer
+at 060116ba calls this setter with mode two in the delay slot before
+supplying the title root to 060896a0. The native title initializer obtains
+the mode from that instruction. The bounded SH-2 regression checks the
+setter for modes zero, one, two and 65535.
+It also executes the title caller from 060116ba through the projection
+update with an explicit root and checks the resulting mode and depth limits.
+An independent Ymir cold boot with initialized Japanese SMPC settings
+recorded 67 writes to the mode word with zero dropped rows. At VDP1 frames
+6895 and 11514, the master SH-2 wrote mode two through 06089644, first
+from 06089038 and then from 060116b0. The trace also records 57 zero writes
+at the instruction boundary following the store at 060125d0. The final
+captured Work RAM contains mode two and both scales equal to -256000.
+These observations establish the title writes and intervening resets for
+this boot.
+The trace SHA-256 is
+`c0dde05e3a57d5389ef2814e38ed4d81de8099d0d28989e824b58dbaedfd282e`.
+Set `FIRESTAFF_NEXUS_PROJECTION_MODE_TRACE` to the trace CSV and run
+`ctest -R nexus_projection_mode_trace` to verify its identity and writers.
+`nexus_v1_gameplay_projection_initial` also reproduces the gameplay setup at
+06025226 through 06025254. It reads the center and dimensions from the
+authenticated instructions and literals, derives the root from the width and
+initializes both projection axes. The retail scene regression compares every
+stored viewport word and both scales with the captured Work RAM. The caller
+still establishes the active mode and execution of this setup.
+`scripts/verify_nexus_gameplay_projection_sh2.py DM.BIN wram-hi.bin` executes
+the bounded viewport and projection instructions from authenticated inputs.
+It compares the stored words with the capture and exercises retained scales
+and signed divisor boundaries. The SH-2 division unit is modeled at its
+register boundary. Earlier caller execution remains unverified.
+The `nexus_gameplay_projection_sh2` CTest uses
+`FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and
+`FIRESTAFF_NEXUS_GAMEPLAY_PROJECTION_RAM` for the pinned inputs.
+
+A separate initialized-SMPC Ymir cold boot records the gameplay viewport
+stores at VDP1 frame 13134. The master SH-2 entered 06025200 from
+0602e598 and wrote the center, origin, dimensions and root at
+06049af8 through 06049b04. The complete bounded trace contains 163 rows
+with zero drops. Its SHA-256 is
+`89a3d461bfe5c1c2b5352fc0bf9ebc491f7689c33c3c7402b82c38a833f52e55`.
+Set `FIRESTAFF_NEXUS_GAMEPLAY_VIEWPORT_TRACE` to the trace CSV and run
+`ctest -R nexus_gameplay_viewport_trace` to check the writer and values.
+The same boot's final Work RAM has SHA-256
+`4142765782b892dec258901be95a7648bf9bc76ffff753421ee15a2c93812f9c`.
+It contains mode two, both dividends at 256 and both scales at -256000.
+Set `FIRESTAFF_NEXUS_GAMEPLAY_COLD_PROJECTION_RAM` to this RAM capture
+and run `ctest -R nexus_gameplay_projection_cold_sh2` for the independent
+bounded SH-2 comparison against the cold-boot state.
+
+Another cold boot traced the read at 060896b4. At VDP1 frame 13134,
+the caller was 06025200, returning to 0602e5ee, with both axis arguments
+at 256. The register snapshot records the state before the read and
+therefore does not directly record the loaded mode value. The final RAM
+capture and the separate mode-write trace provide the corresponding state
+and writer evidence. Set `FIRESTAFF_NEXUS_PROJECTION_READ_TRACE_DIR` to
+the directory containing the read trace and register snapshots, then run
+`ctest -R nexus_projection_read_trace`.
+An additional boot traced the next ordinary RAM read at 060896c0.
+The preceding comparison leaves the loaded mode in R2. At frame 13134,
+R2 and the threshold in R3 both equal two, while R4 and R5 both equal
+256. The trace identifies the same gameplay caller. The read trace
+SHA-256 is
+`cffc962cc4d9092e9b1589d80731d7e4846c7e2021101163de5fa70cf2793d25`
+and the register snapshot SHA-256 is
+`001efe45256edece6828ddeadfb565d3bb33d1de7962e2ec2ed2f058d632fd96`.
+Set `FIRESTAFF_NEXUS_PROJECTION_VALUE_TRACE_DIR` to the evidence
+directory and run `ctest -R nexus_projection_value_trace`.
+
 The scene texture resource owner can copy an initialized VDP1 allocator state,
 load a verified DGN bank and replace it on a level transition. It stages the
 release and upload before publishing the new descriptors, VRAM and grid flags.
@@ -3662,6 +3747,15 @@ the source projection parameters are unchanged. A change to the source depth,
 projection scales or clipping bounds invalidates that history and the next
 render starts from the supplied source state. The owned viewport regression
 exercises a repeated refresh and an independently captured movement state.
+Refreshing the camera pitch also adjusts the live vertical step by the signed
+pitch difference. The source camera Y translation changes by eight times that
+difference. The pitched-capture regression checks the translation, repeated
+refresh and restoration of the original step. An out-of-range step rejects
+the refresh before changing the session.
+
+A pitch or depth change marks the owned viewport frame as pending until it
+has been rendered again. Retired bindings reject further view steps. The
+viewport depth-step regression covers changes, stationary input and retirement.
 
 With `native_menu` enabled, the host binding stages the reducer's selection
 and marker using the authenticated layout and verified descriptor table.
@@ -3679,12 +3773,52 @@ value for the tested session. Runtime writes can supersede it.
 source slot and height pointer from the authenticated zero-index setup path.
 The caller establishes that setup ran. Source-object contents remain owned by
 the initializer and its caller.
+`nexus_v1_title_initial_pose_pointers_apply` performs the four stores after
+the allocator returns. It takes the actual allocated slot and checks its
+alignment and RAM bounds. The real-data test compares the complete RAM image
+after restoring the stores and checks a relocated slot. The allocator and
+slot initialization remain separate operations.
+`nexus_v1_title_slot_initialize_prefix` performs the bounded stores before
+the initializer's first external call. It preserves untouched bytes and uses
+the caller's low index byte and angle word. The setup verifier accepts
+`--native-library <library>` to compare the complete native RAM image with
+the SH-2 slot stores for three caller inputs. Stack writes and external
+allocator calls remain outside the native prefix.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first
 two angles come from the source object at offsets 6 and 16. The third is
 retained from the pose. The caller must establish that the supplied work RAM
 belongs to the active title scene.
+`nexus_v1_title_pose_apply` writes the two pose angles and the intermediate
+position into owned work RAM. It rejects overlapping live inputs for the
+supported path. The camera setter remains a separate step. The SH-2 verifier
+accepts `--native-library <library>` to compare the complete RAM result of
+the pose-copy stores against the native implementation.
+`nexus_v1_title_camera_apply` executes the replacement path of the camera
+setter, retaining the first translation and updating the origin, angles and
+order. The same verifier checks the complete RAM result after poisoning the
+replaced fields. Other setter paths remain outside this operation.
+`nexus_v1_title_scene_initialize` combines projection initialization, pose
+copy and camera replacement at the admitted zero-mode boundary. It stages
+the changes and checks the resulting camera before publishing RAM. The caller
+still supplies the established allocator and loader state. The real-data test
+restores the captured image and checks that rejected calls preserve it.
+`nexus_v1_title_session_install_initial_from_source` stages this initialization
+before installing the owned source scene. The integration test checks the
+rendered menu against the authenticated reference and verifies that a failed
+initialization preserves the prior session. The caller still supplies matching
+hardware and the loader-boundary RAM.
+When VDP1 VRAM is omitted, `nexus_v1_title_texture_build` reconstructs the
+title bank and shading tables from the retail DGN, DM.BIN and pool layout.
+The first descriptor determines the reserved suffix above the bank. Every
+generated descriptor must match RAM. Contents of earlier allocations and
+command lists remain outside this reconstruction. The integration test renders
+the menu using the rebuilt bank and rejects a changed descriptor.
+`nexus_v1_title_session_install_initial_from_engine` loads the retail sources
+through the active engine file owner and runs the same initialization and
+installation path. Its integration test exercises source reconstruction and
+preservation of the previous session on an unsupported entry state.
 `nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
 binding. It rejects the path when the later camera replacement is pending.
 The caller also establishes that the earlier pose path executed. The real-data
@@ -3761,6 +3895,25 @@ setup using the runtime root word at `06049b04`. The original code supplies
 the depth limits and scale numerator. Camera, light heading, palette and
 command-buffer state remain runtime-owned. The real-data test compares the
 initial projection with the captured title state.
+
+Title scene binding checks the active projection mode and, for modes of at
+least two, recomputes both scales from the source division before publishing
+the scene. Lower modes retain their preceding scales in the SH-2 routine.
+The authenticated title binding test rejects altered scales and invalid mode
+words without changing the existing binding.
+
+At the initial loader boundary, the host also checks the mode, both dividends,
+both scales and both depth limits against the title caller's initialization.
+The root word comes from the supplied RAM at that boundary. The real-data test
+checks each altered global independently. Later scene updates use the active
+projection binding.
+
+`nexus_v1_title_initial_projection_apply` writes those globals into an owned
+high work RAM image using the authenticated source and the runtime root word.
+The caller establishes the initialization boundary and supplies a separate
+immutable DM.BIN buffer. The real-data test restores deliberately overwritten
+globals and compares the entire RAM image with the capture. Loader scheduling
+and the remaining hardware initialization still require a native owner.
 
 ### Capturing Configuration setting writes
 
@@ -3847,6 +4000,43 @@ and [VDP2 register definitions](https://www.infochunk.com/saturn/segahtml_en/har
 The source scene regression also renders with the command-derived geometry.
 Its VDP1 words and composed pixels match the existing source-scene rendering
 for the same state. Command ownership indices reflect the traced prefix.
+
+`nexus_v1_title_raster_from_viewport` derives the centered 320×224 title
+profile from the authenticated initial bounds and supplied display register
+words. The integration test compares the geometry with the recorded title
+profile and renders with it. User clipping and command ordering remain
+separately supplied. Other viewport and display modes are rejected.
+
+`nexus_v1_title_vdp1_registers_initialize` reproduces the initial VDP1
+register stores at 0608D3A6–0608D3D6 and the TVMR shadow update at
+0608D41C–0608D42C from authenticated Japanese DM.BIN. It writes the two
+shadows in owned high RAM and emits bus-order register bytes. The initial
+PTMR value is 2. This models the state after the setup call returns with the
+FBCR shadow unchanged. Later framebuffer-control writes still need their own
+source-backed transitions before this state can represent a live frame.
+The `nexus_title_vdp1_setup_sh2` test executes the bounded register
+prefixes against the authenticated code for four mode arguments. Set
+`FIRESTAFF_NEXUS_TITLE_NATIVE_LIBRARY` to a shared library exporting the
+initializer to compare its register and shadow outputs directly. The
+test models the remainder of the setup call as preserving the FBCR shadow.
+
+`nexus_v1_title_framebuffer_transition` follows the mode-two path at
+06086FFC with the alternate display path disabled. It uses the pending
+operation and the FBCR shadow in owned RAM. When required, the caller's
+verified EDSR word determines whether the operation waits or writes FBCR.
+The result reports whether the status was read and whether an FBCR write
+must be applied. The same SH-2 regression checks six pending/status cases
+against the native transition when the native library is configured.
+The alternate display path and other modes remain outside this transition.
+
+The staged title initializer also applies the stores at 060116CE–060116DE.
+These set the title angle word to 2000, clear the word at 0604BE34 and
+clear the scene gate at 0606460C. The intervening word at 0604BE32 is
+preserved. The bounded title-angle SH-2 regression checks the stores.
+The initializer also binds the five scene pointers copied by
+06089052–06089076 from the title's static structure at 0604950C. The
+source structure must match the authenticated DM.BIN bytes. The SH-2
+regression checks the pointer order.
 
 `nexus_v1_title_session_install_from_engine` reads LEV00.DGN through the
 engine's active media source and uses its authenticated DM.BIN cache. It

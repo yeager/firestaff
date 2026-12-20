@@ -2,6 +2,8 @@
 #include "nexus_v1_title_initial_angle.h"
 #include "nexus_v1_title_scene_initial.h"
 #include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 
 static uint16_t camera_word(const uint8_t *p)
 {
@@ -60,6 +62,68 @@ int nexus_v1_title_camera_seed(const uint8_t *ram, size_t size, int verified,
     return 1;
 }
 
+static int camera_ranges_overlap(uint32_t a, uint32_t an, uint32_t b, uint32_t bn)
+{
+    return a < b + bn && b < a + an;
+}
+
+static void camera_store_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
+}
+
+static void camera_store_long(uint8_t *p, uint32_t value)
+{
+    camera_store_word(p, (uint16_t)(value >> 16));
+    camera_store_word(p + 2, (uint16_t)value);
+}
+
+int nexus_v1_title_pose_apply(uint8_t *ram, size_t size, int verified)
+{
+    Nexus_V1_SceneCamera previous = {0}, pose;
+    uint32_t destination, source, height;
+    uint8_t *p;
+    if (!verified || !ram || size != 0x100000u ||
+        !nexus_v1_title_camera_seed(ram, size, verified, &previous, &pose)) return 0;
+    destination = camera_long(ram + 0x6455c);
+    source = camera_long(ram + 0x64568);
+    height = camera_long(ram + 0x64564);
+    /* Reject aliasing of the intermediate position with any live input. */
+    if (camera_ranges_overlap(0x0604be38u, 12, destination, 20) ||
+        camera_ranges_overlap(0x0604be38u, 12, source, 18) ||
+        camera_ranges_overlap(0x0604be38u, 12, height, 20) ||
+        camera_ranges_overlap(destination + 12, 4, height + 16, 4)) return 0;
+    p = ram + (destination - UINT32_C(0x06000000));
+    camera_store_word(p + 14, pose.angles[1]);
+    for (size_t i = 0; i < 3; ++i)
+        camera_store_long(ram + 0x4be38 + i * 4, (uint32_t)pose.origin_translation[i]);
+    camera_store_word(p + 12, pose.angles[0]);
+    return 1;
+}
+
+int nexus_v1_title_camera_apply(uint8_t *ram, size_t size, int verified)
+{
+    uint32_t pose;
+    const uint8_t *angles;
+    uint16_t values[3];
+    uint32_t position[3];
+    if (!verified || !ram || size != 0x100000u) return 0;
+    pose = camera_long(ram + 0x6455c);
+    if (camera_long(ram + 0x64560) != pose ||
+        !(angles = camera_pointer(ram, pose, 20)) ||
+        camera_ranges_overlap(0x06097088u, 20, pose + 12, 6)) return 0;
+    for (size_t i = 0; i < 3; ++i) {
+        position[i] = camera_long(ram + 0x4be38 + i * 4);
+        values[i] = camera_word(angles + 12 + i * 2);
+    }
+    camera_store_long(ram + 0x9709c, 0);
+    for (size_t i = 0; i < 3; ++i)
+        camera_store_long(ram + 0x97088 + i * 4, position[i]);
+    for (size_t i = 0; i < 3; ++i)
+        camera_store_word(ram + 0x97094 + i * 2, values[i]);
+    return 1;
+}
+
 int nexus_v1_title_camera_initial_pose(const uint8_t *dm, size_t dm_size,
     uint32_t entry_state, const uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneCamera *previous, Nexus_V1_SceneCamera *output)
@@ -80,4 +144,52 @@ int nexus_v1_title_camera_initial_pose(const uint8_t *dm, size_t dm_size,
     source = camera_pointer(ram, pointers.source, 18);
     if (!source || camera_word(source + 16) != angle) return 0;
     return nexus_v1_title_camera_seed(ram, size, verified, previous, output);
+}
+
+int nexus_v1_title_scene_initialize(const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, uint8_t *ram, size_t size, int verified)
+{
+    Nexus_V1_SceneCamera previous, expected, actual;
+    uintptr_t source = (uintptr_t)dm, destination = (uintptr_t)ram;
+    uint8_t *staged;
+    int ok = 0;
+    if (!verified || !dm || !ram || size != 0x100000u ||
+        (source <= destination && destination - source < dm_size) ||
+        (destination < source && source - destination < size) ||
+        !nexus_v1_scene_camera_decode(ram + 0x9707c, size - 0x9707c, &previous) ||
+        !nexus_v1_title_camera_initial_pose(dm, dm_size, entry_state, ram, size, verified,
+            &previous, &expected)) return 0;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    if (!nexus_v1_title_initial_projection_apply(dm, dm_size, staged, size, verified)) {
+        free(staged);
+        return 0;
+    }
+    /* 060116B2 passes 0604950C to 06089038. The stores at
+     * 06089052..06089076 bind its five scene pointers. */
+    if (memcmp(staged + 0x4950c, dm + 0x3950c, 24)) {
+        free(staged);
+        return 0;
+    }
+    static const unsigned source_offsets[5] = {4,12,16,8,20};
+    for (size_t i = 0; i < 5; ++i)
+        camera_store_long(staged + 0x970a0 + i*4,
+            camera_long(staged + 0x4950c + source_offsets[i]));
+    /* 060116CE..060116DE initializes the title angle and clears the
+     * adjacent word and the scene gate. The word at 0604BE32 is retained. */
+    camera_store_word(staged + 0x4be30, 0x2000);
+    camera_store_word(staged + 0x4be34, 0);
+    camera_store_long(staged + 0x6460c, 0);
+    if (nexus_v1_title_pose_apply(staged, size, verified) &&
+        nexus_v1_title_camera_apply(staged, size, verified) &&
+        nexus_v1_scene_camera_decode(staged + 0x9707c, size - 0x9707c, &actual) &&
+        !memcmp(actual.first_translation, expected.first_translation, sizeof(actual.first_translation)) &&
+        !memcmp(actual.origin_translation, expected.origin_translation, sizeof(actual.origin_translation)) &&
+        !memcmp(actual.angles, expected.angles, sizeof(actual.angles)) && actual.order == expected.order) {
+        memcpy(ram, staged, size);
+        ok = 1;
+    }
+    free(staged);
+    return ok;
 }

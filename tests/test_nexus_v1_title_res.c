@@ -154,7 +154,7 @@ static int verify_retail_plrd_rows(const char *cue_name,
             champion->wizard_level != source[22] ||
             champion->portrait_type != source[23] || champion->food != 0 ||
             champion->water != 0 || champion->gold != 0 || champion->alive != 0 ||
-            champion->portrait_index != -1 || champion->name_ascii[0] != '\0' ||
+            champion->portrait_index != row || champion->name_ascii[0] != '\0' ||
             champion->name_jp[0] != '\0') {
             fprintf(stderr,
                     "FAIL: %s::RLOWFIX.BIN PLRD row %d field/source mismatch\n",

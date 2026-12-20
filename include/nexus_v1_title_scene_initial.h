@@ -2,6 +2,7 @@
 #define NEXUS_V1_TITLE_SCENE_INITIAL_H
 
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 
 typedef struct {
     Nexus_V1_SceneClipBounds bounds;
@@ -24,6 +25,19 @@ typedef struct {
 int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
     Nexus_V1_TitleInitialPosePointers *output);
 
+/* Apply the four pointer stores after the title slot allocator returns.
+ * The caller supplies its actual return address and owns the RAM image.
+ * This operation leaves the allocator and slot contents untouched. */
+int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot);
+
+/* Execute the slot initializer's stores before its first external call.
+ * index and angle are the caller's R6 and R7 values. Untouched slot bytes
+ * and external allocator effects remain owned by the caller. */
+int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot,
+    uint32_t index, uint32_t angle);
+
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.
  * The caller must establish its ownership. Failure leaves output unchanged. */
@@ -34,6 +48,45 @@ int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
  * reproduce the title projection. Runtime writes may supersede this value. */
 int nexus_v1_title_initial_projection_from_dm(const uint8_t *dm, size_t size,
     Nexus_V1_TitleInitialProjection *output);
+
+/* Check the projection globals at the initial title caller boundary. The
+ * caller establishes the timing and ownership of the supplied work RAM. */
+int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified);
+
+/* Apply the title caller's projection globals to an owned high work RAM
+ * image at the established initialization boundary. DM.BIN must be a
+ * separate immutable source. Failure leaves RAM unchanged. */
+int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
+/* Derive the title's centered raster geometry for the verified full-screen
+ * viewport. Register words establish the supported display mode. User clip,
+ * texture ownership and command ordering remain independently owned. */
+int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
+    const Nexus_V1_SceneClipBounds *bounds, uint16_t tvmr, uint16_t fbcr,
+    uint16_t tvmd, uint16_t command_index, Nexus_V1_SceneVdp1RasterState *output);
+
+/* Execute the VDP1 register setup stores at 0608D3A6..0608D3D6 and
+ * 0608D41C..0608D42C. mode is the caller's R4. Registers are bus-order
+ * bytes and the two mode shadows are written to owned high RAM.
+ * Subsequent frame-buffer control writes remain the caller's responsibility. */
+int nexus_v1_title_vdp1_registers_initialize(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t mode,
+    uint8_t *registers, size_t registers_size);
+
+typedef struct {
+    uint16_t framebuffer_control;
+    int status_read, framebuffer_written;
+} Nexus_V1_TitleFramebufferTransition;
+
+/* Execute the mode-two path of 06086FFC with the alternate display path
+ * disabled. EDSR is the verified hardware word at 25D00010. RAM receives
+ * the source's pending and completion stores. Failure leaves both outputs
+ * unchanged. The caller applies the returned FBCR write when indicated. */
+int nexus_v1_title_framebuffer_transition(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint16_t edsr,
+    Nexus_V1_TitleFramebufferTransition *output);
 
 /* Read the initial clip and light-vector data and the shading literal from
  * authenticated Japanese DM.BIN. These are source initial values. Callers must

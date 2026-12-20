@@ -87,18 +87,42 @@ scene_done:
         if (compose) {
             Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
             Nexus_V1_SceneVdp1WordSurface *scratch = malloc(sizeof(*scratch));
+            Nexus_V1_SceneVdp1WordSurface *ordered = calloc(1, sizeof(*ordered));
             size_t i;
-            if (!surface || !scratch) { free(surface); free(scratch); return 2; }
+            if (!surface || !scratch || !ordered) {
+                free(surface); free(scratch); free(ordered); return 2;
+            }
             for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
-                surface->command_owner[i] = UINT16_MAX;
+                surface->command_owner[i] = ordered->command_owner[i] = UINT16_MAX;
             if (nexus_v1_magic_ring_compose(surface, surface, menu, sizeof(menu), selection) ||
                 nexus_v1_magic_ring_compose(surface, scratch, menu, sizeof(menu), 6U) ||
                 !nexus_v1_magic_ring_compose(surface, scratch, menu, sizeof(menu), selection)) {
-                free(surface); free(scratch); return 3;
+                free(surface); free(scratch); free(ordered); return 3;
+            }
+            /* Exercise both sides of the captured ring's command order. */
+            for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+                if (surface->command_owner[i] == UINT16_MAX) continue;
+                ordered->words[i] = 0x8123;
+                ordered->command_owner[i] = 100;
+            }
+            if (!nexus_v1_magic_ring_compose(ordered, scratch, menu, sizeof(menu), selection)) {
+                free(surface); free(scratch); free(ordered); return 3;
+            }
+            for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+                if (surface->command_owner[i] == UINT16_MAX) continue;
+                if (ordered->words[i] != 0x8123 || ordered->command_owner[i] != 100) {
+                    free(surface); free(scratch); free(ordered); return 3;
+                }
+                ordered->words[i] = 0x8123;
+                ordered->command_owner[i] = 1;
+            }
+            if (!nexus_v1_magic_ring_compose(ordered, scratch, menu, sizeof(menu), selection) ||
+                memcmp(ordered, surface, sizeof(*surface))) {
+                free(surface); free(scratch); free(ordered); return 3;
             }
             i = fwrite(surface->words, sizeof(surface->words), 1, stdout) == 1 &&
                 fwrite(surface->command_owner, sizeof(surface->command_owner), 1, stdout) == 1;
-            free(surface); free(scratch);
+            free(surface); free(scratch); free(ordered);
             return i ? 0 : 2;
         }
         if (ring) {

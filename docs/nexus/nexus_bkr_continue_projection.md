@@ -51,6 +51,17 @@ pins Japanese LEV01.DGN and checks valid saved positions, a mismatched level,
 an out-of-bounds coordinate and a blocked cell. The full Continue transition
 and other saved world fields remain unbound.
 
+## Runtime record projection
+
+`nexus_v1_bkr_continue_project_row` applies the documented retail record
+copies to an existing Saturn-order runtime row. It validates the payload and
+champion index, converts signed halfwords to longwords, and preserves bytes
+outside the observed copies. The record includes the Magic composer and saved
+sequence fields. The caller must supply the initial row state for unmapped
+bytes. The helper does not establish a complete Continue transition or bind
+the row to the desktop party. Four authenticated cards exercise the bounded
+projection in `nexus_v1_bkr_continue_projection_real`.
+
 ## Load-panel slot label
 
 `nexus_v1_saturn_bkr_format_slot_label` formats the parsed directory comment
@@ -112,6 +123,15 @@ and capture directory to reproduce the heading join. The caller must provide
 the authenticated sources and first selected card. Other VDP layers, input
 ownership and the live Continue transition remain separate work.
 
+`nexus_v1_bkr_compose_first_load_scene` rebuilds the observed NBG0 plane
+and its animated palette, then composes it with the supplied verified VDP
+state. The caller supplies the same-frame VDP1 surface, other background
+layers and back screen. The supported NBG0 bitmap is at VRAM zero with
+zero scroll and palette offset. The real-data regression compares the
+result with composition from the authenticated frame-659 VRAM, CRAM and
+registers using an empty VDP1 surface. It does not establish a complete
+native Load screen or a live Continue transition.
+
 ## Observed Load-panel NBG0 palette
 
 `nexus_v1_saturn_bkr_load_nbg0_palette` reads the Japanese MENU.BPK PALT
@@ -132,3 +152,364 @@ differ from the live CRAM. The helper is not yet connected to the live menu.
 The outline immediate can be checked against the authenticated Japanese
 DM.BIN with `scripts/verify_nexus_load_outline_source.py`. The Ghidra
 callers pass the sign-extended immediate to the border writer.
+
+## Observed Load-screen VDP1 icons
+
+`nexus_v1_bkr_rasterize_load_icon` joins the three scaled 16×16
+8-bpp sprites at command indices 11–13 to Japanese MENU.BPK entries
+90, 96 and 97 respectively. The adapter verifies the archive, decodes
+the source image and checks its bytes against the command's VRAM span.
+It preserves native VDP1 words and delegates clipping and stepping to
+the existing Ymir adapter. The caller supplies verified same-frame
+command and coordinate state.
+
+The real-data test can compare the resulting pixels with the frame-559
+VDP1 framebuffer. Set `FIRESTAFF_NEXUS_LOAD_DISPLAY_CAPTURE` to the
+directory containing the hash-pinned `vdp1-vram.bin` and
+`vdp1-fbs.bin` from the paired capture. The later command 14 outline
+overwrites the selected icon's border, which is excluded from this
+comparison. The outline, other VDP1 commands, full color composition
+and live menu dispatch remain to be bound.
+
+
+The source-only entry point
+`nexus_v1_bkr_rasterize_load_icon_source` accepts a caller-owned command
+and verified state without requiring a VRAM snapshot. The caller must
+establish the command-to-slot binding. The capture adapter additionally
+checks the source bytes against VRAM. The real-data test compares both
+paths' complete word and ownership surfaces.
+
+
+The paired display regression also composes the reconstructed first-slot
+NBG0 and source-rendered icons with frame-559 VDP2 state. It matches the
+reference composition using the captured framebuffer and VDP2 memory.
+Other VDP1 commands, including the later outline, are retained from the
+capture in this test. The matching palette phase is 3. This comparison
+does not establish native ownership of those other commands.
+The display capture directory must contain the paired VDP1 and VDP2
+VRAM, framebuffer, CRAM and register files used by the test.
+
+
+## First-slot control composition
+
+`nexus_v1_bkr_draw_first_load_controls` reproduces the observed
+frame-559 VDP1 control layout from the three retail images and the
+observed flat selection border. The command geometry is fixed to this
+layout. The caller must establish that it is active. The helper does
+not infer selection changes or emulate the SH-2 command producer.
+
+`nexus_v1_bkr_compose_first_load_controls_scene` combines these
+controls with the source-built first-slot NBG0 plane. The paired real-data
+test compares all 71,680 visible VDP1 words with the capture and compares
+the composed frame against the captured VDP1/VDP2 reference. Other VDP2
+layers and the active palette phase remain caller-owned. Live menu
+dispatch and other selections still require integration.
+
+## Source-only first-slot display
+
+`nexus_v1_bkr_render_first_load_scene` builds the observed first-slot
+display using the retail panel, font, icon and palette sources. Its bounded
+VDP2 profile uses the visible NBG0 and VDP1 layers and the black back screen.
+The frame-559 comparison checks every output pixel against the paired
+capture. The caller supplies the RHIFIX phase and the independent control
+color. This profile does not cover other selections or establish live
+menu timing.
+
+The control border uses CRAM entry 0x0c. A new 20-frame Ymir replay from the
+authentic Load-panel state records the writes at SH-2 PC 0x06038e82.
+The values rise from 0x801d to 0x801f and then descend. The decompiled
+`FUN_06038e30` updates the low five bits and reverses direction at 0 and
+31. `nexus_v1_bkr_load_control_palette_step` models one active call
+from an established scalar state. Entry 0x0d is cleared by the separate
+retail palette loader.
+
+Run `scripts/verify_nexus_load_control_palette_pulse.py` with the
+`sh2-memory-write-trace.csv` and matching bundle from the external
+`nexus_load_control_palette_pulse_20261220` evidence directory to
+verify the bounded trace.
+
+## Load label placement
+
+The source-bound label raster and 108x14 outline also accept a caller-owned
+origin through the `_at_nbg0` helpers. The first-slot wrappers retain the
+observed (26,56) origin. Bounds are checked before any writes. The real-media
+test compares translated glyphs with the traced first-slot raster and checks
+the outline and rejected coordinates. Other slot origins and selection
+ownership still require retail evidence.
+
+The active menu control pointer is stored at `0x06079e54`. In the paired
+Ymir Load replay it points to `0x0607a0d0`. The record has one column and
+one row, selection `(0,0)`, origin `(26,56)` and cell steps `(108,14)`.
+`nexus_v1_saturn_bkr_decode_load_grid` reads these fields in bus order.
+The grid compositor uses the coordinate calculation in `FUN_0603242c` to
+place each supplied label and the selected outline. It validates the complete
+grid and publishes the plane after every label succeeds. The caller must bind
+the active control and card order. Multi-card layout and live selection still
+need a paired retail capture.
+
+`nexus_v1_saturn_bkr_decode_load_cursor` also reads the logical dimensions,
+viewport origin and wrap flags. `nexus_v1_saturn_bkr_move_load_cursor` follows
+`FUN_06032266` for Up, Right, Down and Left, including the one-step viewport
+adjustments after a wrap. The caller handles input repetition, callbacks and
+global dirty flags. The captured one-card control remains selected through all
+four directions. Unit checks also exercise the decompiled wrap branches with
+logical cursor states. A multi-card retail trace is still required to verify
+the complete navigation and redraw sequence.
+
+`nexus_v1_saturn_bkr_load_grid_from_cursor` binds the moved cursor to the
+control's pixel geometry for composition. It checks the control dimensions
+and rejects a selection outside the current viewport. The caller supplies
+the corresponding visible cards in row-major order.
+
+`nexus_v1_bkr_render_load_grid_scene` carries the bound grid through the
+source-only display compositor using the observed Load control sprites and
+palette phases. With the captured one-card grid it produces the same frame
+as the first-slot renderer at the tested palette phases. The fixed control
+sprites and display profile remain scoped to the observed Load layout.
+
+`Nexus_V1_BkrLoadPresenter` combines the bound control, cursor, RHIFIX clock
+and control-color pulse. Initialize it with the active control and established
+palette states, then call `nexus_v1_bkr_load_presenter_step` once per active
+invocation. The render function selects visible entries from the caller's
+logical row-major grid. The real-control test checks four successive steps,
+palette rollover and equality with the source-only first-slot renderer.
+The host still owns input repeat, card discovery, menu transitions and the
+display loop. A selection outside the current viewport cannot be rendered
+by this bounded profile.
+
+Set `FIRESTAFF_NEXUS_LOAD_CONTROL_WRAM` to the Ymir `wram-hi.bin` dump to
+compare the decoded one-card grid with the existing first-slot composition.
+The external `nexus_load_navigation_20261220` evidence includes replay logs,
+screenshots and the `right/profile/dumps/wram-hi.bin` capture.
+
+## World context header projection
+
+Retail `FUN_0602eb4c` reads a descriptor at payload offset `0x50`.
+The descriptor points to the header at `0x60` and the champion records
+at `0x11c`. Its direct stores target the world context at `0x06080090`.
+`nexus_v1_bkr_continue_project_context` applies those stores to an existing
+Saturn-order context, including signed byte and word widening and the
+96-byte table at context offset `0x866`. Unwritten bytes remain unchanged.
+The packed-table call and subsequent initialization remain separate from
+the direct stores. Full world restoration remains unresolved.
+
+The four retail cards exercise the projection and rejection of short output
+buffers. Set `FIRESTAFF_NEXUS_BKR_CONTEXT_WRAM` to the authenticated
+`wram-hi.bin` from the external
+`nexus-bkr-continue-loader-tuple-20261030` evidence package to compare
+stable spans against the two-champion Continue run. The test verifies its
+SHA-256 first. Other context fields can change during gameplay, so the final
+dump is not used as a full initialization snapshot. This projection does not
+yet apply the context to the native game.
+
+The packed table begins at payload offset `0x118`. Retail
+`FUN_06027b80` reads a big-endian count and writes pairs of words at
+context offset `0x64` (the caller passes decimal 100 before decoding).
+An index byte is followed by a value byte when bit 6 of the corresponding
+DM.BIN flag at address `0x0604aad3` is clear. Otherwise the value is zero.
+`nexus_v1_bkr_continue_project_packed_context` checks the Japanese DM.BIN
+fingerprint, bounds the input and destination, and preserves unwritten
+words. Call it separately from the direct context projection.
+
+All four authenticated saves have zero packed entries. The nonempty
+decode follows the decompiled reader and the inverse writer
+`FUN_06027af0`, but still needs a nonempty retail save and a paired WRAM
+capture. The payload probe checks the descriptor and section bounds. Set `FIRESTAFF_NEXUS_DM_BIN` to the Japanese DM.BIN when running
+the real-data projection test to check the empty table and rejection
+paths.
+
+## Saved world and level directory
+
+The outer writer `FUN_0602233a` records the world section at header
+offset `0x28`, followed by the global section at `0x2c` and eight
+level section pairs beginning at `0x30`. Each pair contains a big-endian
+16-bit payload offset and length. The reader `FUN_0602250e` loads the
+global section through `FUN_060226f8` and copies the present level sections
+to separately allocated storage. The payload receipt exposes these spans
+without interpreting their contents.
+
+The probe checks the world descriptor, champion records, timeline size,
+contiguous section ordering and declared checksum span. The four authentic
+cards each contain one 12-byte global section and one 328-byte level section.
+Their remaining directory entries are empty. The writer supports multiple
+level sections, but an authentic save containing them is still needed for
+runtime verification. The section contents have yet to be applied to the
+native world.
+
+## Saved level section layout
+
+`FUN_06021844` reads nine offset/count pairs from a saved level
+section. `nexus_v1_bkr_continue_level_layout` bounds those pairs against
+the section's length and checks the record widths used by the traced
+consumers. The first four widths are 4, 2, 1 and 1 bytes. The sixth,
+seventh and eighth are 8, 44 and 1 bytes. The fifth supplies the function's
+returned pointer and the ninth has a separate consumer. Their count
+units remain unbound. The layout retains each span including alignment
+padding.
+
+The four authentic cards contain the same 328-byte level section.
+The real-data projection test checks all nine offsets and counts and
+rejects an oversized count. The individual records are not yet applied
+to the native world.
+
+## Timeline table projection
+
+The descriptor's end offset at payload `+0x5c` points to the input of
+`FUN_0602d5e2`. This routine clears 512 bytes at `0x06079b50` and copies
+the declared number of eight-byte records from four bytes after its input.
+The bounded projection checks the descriptor offset against the end of the
+champion records and limits copies to the declared payload span and table
+capacity. The record contents remain opaque.
+
+All four retained retail saves have zero timeline records. The two-champion
+WRAM snapshot confirms the cleared table. Nonempty timeline behavior is
+supported by the decompiled loop and still needs an authentic runtime capture.
+
+## Portrait indices
+
+Retail `FUN_0602eb4c` copies each saved record's byte `+0x06` to runtime
+`+0x32`. The loader calls `FUN_060355c4` for the slot. That routine obtains
+the slot through `FUN_06036b58` and uses `+0x32` to index the FACE.BIN
+offset table. The two-champion WRAM snapshot confirms the saved indices at
+the corresponding runtime record offsets.
+
+`nexus_v1_bkr_continue_apply_portraits` applies these indices to a party
+whose record order is already bound. It validates every index before writing.
+The indices identify portraits, and do not establish the identity or name of
+a champion. The New Game initializer `FUN_0603b014` stores its PLRD ordinal
+at the same runtime offset and calls the same face loader, so the native
+roster loader now retains the corresponding FACE.BIN index.
+
+## Cartridge slots and multiple rows
+
+Retail `FUN_06021cfc` enumerates `DMNEXUS__01` on internal backup
+memory and `DMNEXUS__01` through `DMNEXUS__04` on the cartridge.
+`nexus_v1_saturn_bkr_read_nexus_slot` reads an explicitly selected
+number and rejects missing or duplicate matching entries. The existing
+file reader continues to select slot 1.
+
+An isolated Ymir run used a cartridge directory containing slots 2–4.
+The directory names and comments were adjusted to obtain the multi-slot
+capture. The payloads were copied unchanged from retail-written saves
+and their SHA-256 digests are checked by the real-data test. Selecting
+slot 3 and accepting it displayed the four-champion party in gameplay.
+The active control in the captured WorkRAM has origin (186, 47),
+step (108, 13), four rows and selected row 2. The internal single-row
+control has a 14-pixel step. The grid compositor uses the control's
+height for the selection border.
+
+The cartridge-active renderer reconstructs both panels, the empty-cell
+text, the cartridge heading, the selected row outline and the VDP1
+controls from MENU.BPK and RLOWFIX.BIN. The empty text uses FONT012
+banks 2 and 1, glyphs 26 and 14. The active heading combines half-width
+and full-width glyphs. The active VDP1 controls use MENU.BPK entries
+90, 133 and 134. The source-owned scene matched the complete visible
+frame composed from the paired Ymir VDP1 and VDP2 capture. Four captures
+cover all selected cartridge rows, including the empty first slot.
+The source renderer is `nexus_v1_bkr_render_cartridge_load_scene`.
+
+Set `FIRESTAFF_NEXUS_MULTICARD_WRAM` to the selected-slot WorkRAM
+capture and `FIRESTAFF_NEXUS_MULTICARD_BKR` to the isolated cartridge
+image to exercise slot and geometry checks. Set
+`FIRESTAFF_NEXUS_MULTICARD_VRAM` to the paired VDP2 VRAM snapshot
+and `FIRESTAFF_NEXUS_MULTICARD_VDP1_FBS` to its VDP1 framebuffer.
+For the full scene comparison, set `FIRESTAFF_NEXUS_MULTICARD_DISPLAY`
+to a directory containing those files under their standard dump names,
+along with `vdp2-cram.bin` and `vdp2-registers.bin`. The usual
+MENU.BPK, RLOWFIX.BIN and RHIFIX.BIN variables are also required.
+Optional `FIRESTAFF_NEXUS_MULTICARD_ROW0_DISPLAY`,
+`FIRESTAFF_NEXUS_MULTICARD_ROW1_DISPLAY` and
+`FIRESTAFF_NEXUS_MULTICARD_ROW3_DISPLAY` provide the other selected rows
+in the same directory format.
+The internal-memory selection is also reconstructed by
+`nexus_v1_bkr_render_internal_load_scene`. Its heading and selected
+control layout match the paired capture. Set `FIRESTAFF_NEXUS_INTERNAL_DISPLAY`
+to the corresponding display directory to compare the complete frame.
+The live title and menu dispatch still need to bind this scene.
+
+The device-selection screen is reconstructed by
+`nexus_v1_bkr_render_device_selection_scene`. Internal memory, cartridge
+and cancel each have a distinct heading and VDP1 control ordering.
+Set `FIRESTAFF_NEXUS_DEVICE_INTERNAL_DISPLAY`,
+`FIRESTAFF_NEXUS_DEVICE_CARTRIDGE_DISPLAY` and
+`FIRESTAFF_NEXUS_DEVICE_CANCEL_DISPLAY` to paired Ymir dump directories
+for full-frame comparisons. These captures also verify that neither
+load grid's selection border is drawn on the device screen.
+The neutral device selection is device 3. It retains the panels and
+renders the three small controls without a heading or selection outline.
+Set `FIRESTAFF_NEXUS_DEVICE_NEUTRAL_DISPLAY` to its paired dump directory
+to verify the complete frame.
+
+The Load navigation reducer models the observed device and slot phases.
+Directional input selects internal, cartridge, cancel or neutral in the
+device phase. Accept enters the selected slot grid, and Back returns to
+the device phase. Accept on an empty slot leaves the grid active.
+Accept on an occupied slot returns a load request for the caller to validate
+and apply. Back on an active device or Accept on Cancel requests exit.
+The caller supplies slot availability and retains the cartridge row when
+returning to the device selector. The reducer does not restore world state.
+
+The Nexus_V1_BkrDevicePresenter binds the navigation reducer, independent
+palette clocks and source-owned scene renderers. Initialization derives
+occupancy from directory entries and checks their slot names. Rendering
+rejects changed occupancy until the caller reinitializes the presenter.
+A step advances both clocks and returns the navigation result. The caller
+owns input repeat and load-request handling. Real-data tests compare all
+supported presenter layouts against paired Ymir frames. Live title dispatch
+and complete saved-world restoration remain separate integration work.
+
+The presenter also accepts host pointer coordinates in the 320x224 display.
+Device hits use the visible VDP1 control centers, with nearest-center
+selection where enlarged controls overlap. Slot hits use the observed
+panel rectangles. Clicking a slot on the other panel switches to that
+device and requests a load only if the slot is occupied. These are host
+mouse bindings to the verified pad actions. Pointer events leave the
+palette clocks unchanged.
+
+### M11 host presentation
+
+Set FIRESTAFF_NEXUS_INTERNAL_BKR and/or FIRESTAFF_NEXUS_CARTRIDGE_BKR
+to explicit Saturn backup image paths to open the Japanese source-bound
+Load menu through Continue. The host supports keyboard navigation, mouse
+hover and clicks. MENU.BPK, RLOWFIX.BIN and RHIFIX.BIN are read from the
+selected game data. The renderer converts verified frames to an exact
+indexed palette and rejects frames exceeding 256 colors.
+
+The M11 integration currently keeps the title session active when an
+occupied slot is accepted. Complete Saturn world restoration is unavailable,
+so this action reports a load failure. The native quicksave route remains
+available when neither card path is configured. The real-media M11 test
+exercises menu presentation, navigation, rejected load and return to title.
+
+### Saved level objects
+
+`nexus_v1_bkr_continue_level_objects` bounds the ninth level part as read by
+`FUN_060312cc`. It follows the byte-sized auxiliary offset, handles the
+five- and six-byte auxiliary records, and aligns the following object stream
+as in `FUN_0602815c`. Each object occupies 0x28 bytes. The four authenticated
+retail saves contain four objects and no auxiliary records in the saved
+level. This identifies source spans and does not allocate runtime objects.
+`nexus_v1_bkr_continue_project_object_header` projects the direct type,
+state and coordinate stores into a caller-owned row. It leaves the allocation,
+indirect stores and matrix fields to the caller. Set
+`FIRESTAFF_NEXUS_BKR_OBJECT_WRAM` to the paired Ymir WorkRAM dump to compare
+these fields for the four objects against the live object pool. This capture
+was taken after the isolated leader-change save and retains the same level
+objects.
+`nexus_v1_bkr_continue_project_global` reads the two signed words and six
+bytes consumed by `FUN_060226f8` from the 12-byte global section. The same
+WorkRAM capture verifies the values at 0x06049b48 and 0x06082cfc.
+`nexus_v1_bkr_continue_project_slot_bytes` copies the byte values from
+part 7 to offset 2 of 16-byte slots as in `FUN_06021c72`.
+The paired WorkRAM verifies all 20 observed slot values at 0x060747a8.
+
+Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
+backup image to verify its card and payload hashes, roster and loader tuple.
+The image was produced by changing the party leader and saving through the
+retail menu in an isolated Ymir profile. Keep the image outside Git.
+`FIRESTAFF_NEXUS_MOVED_BKR` optionally selects a second Ymir-written image
+whose loader tuple advances from x=20 to x=21 after movement. Both captures
+retain the original level and two champions.
+`FIRESTAFF_NEXUS_RELOADED_BKR` selects the subsequent retail save after
+loading the moved card in Ymir. Its tuple retains x=21 without additional
+movement. The three private images are kept outside the repository.

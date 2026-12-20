@@ -12,6 +12,22 @@ int nexus_v1_title_camera_seed(const uint8_t *work_ram_high, size_t ram_size,
     int scene_verified, const Nexus_V1_SceneCamera *previous,
     Nexus_V1_SceneCamera *output);
 
+/* Apply the pose-copy stores at 06010CF8..06010D2E to owned work RAM.
+ * The caller establishes the active pointers and boundary. The subsequent
+ * camera setter remains separate. Failure leaves RAM unchanged. */
+int nexus_v1_title_pose_apply(uint8_t *work_ram_high, size_t ram_size, int verified);
+
+/* Apply the title camera setter's replacement path at 060892CE. The
+ * intermediate position and aliased pose pointer must already be active.
+ * First translation is retained. Failure leaves RAM unchanged. */
+int nexus_v1_title_camera_apply(uint8_t *work_ram_high, size_t ram_size, int verified);
+
+/* Initialize projection and camera at the admitted zero-mode title boundary.
+ * The loader and allocator must have established the source objects and
+ * pointers. DM.BIN is a separate immutable source. Failure preserves RAM. */
+int nexus_v1_title_scene_initialize(const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, uint8_t *work_ram_high, size_t ram_size, int verified);
+
 /* Check the completed zero-mode setup against its retail source and apply
  * the pose copy. entry_state is the long read at 0601100E before setup.
  * The caller establishes the snapshot's provenance and timing. */

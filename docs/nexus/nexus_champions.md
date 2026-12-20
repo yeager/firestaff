@@ -14,9 +14,11 @@ only the values `0`, `1`, and `2` in PLRD byte 23 across its 20 rows. The
 authenticated `FACE.BIN` (SHA-256
 `d733f50096098b5a2d15f2d355a89decd7b3777f82e515f60fee2e9ca4921e22`) contains
 20 indexed records. Byte 23 is therefore retained as `portrait_type`, not
-treated as an index into FACE.BIN. It does not establish which portrait
-belongs to each champion row. Keep `portrait_index` unknown until a Saturn
-consumer trace proves that join.
+treated as an index into FACE.BIN. Retail `FUN_0603b014` instead stores
+the PLRD ordinal at runtime `+0x32` and calls `FUN_060355c4`, which uses
+that byte to index FACE.BIN. Firestaff retains the ordinal as
+`portrait_index`. The BKR loader restores the same runtime byte from each
+saved record. Portrait placement and display timing remain separate work.
 
 Each PLRD row is 64 bytes, with a 40-byte tail after offset 24. The current
 four-byte-stride equipment reads are therefore bounded to ten values; the

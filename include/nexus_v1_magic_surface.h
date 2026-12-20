@@ -70,11 +70,26 @@ int nexus_v1_magic_ring_surface_rasterize(
     Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
 
 /* Compose the eight sprites of the observed spell-selection ring in their
- * captured VDP1 order. The selected slot must be 0..5. Output and scratch
+ * captured VDP1 order. Existing pixels with later command ordinals retain
+ * ownership. The caller must bind scene ordinals to the same VDP1 list.
+ * The selected slot must be 0..5. Output and scratch
  * must be distinct. Scratch may change on failure, while output is unchanged.
  * This only composes the ring, without publishing a menu or other layers. */
 int nexus_v1_magic_ring_compose(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
     const uint8_t *menu, size_t menu_size, unsigned selection);
+
+/* As above, with the first ring command placed in the active command list.
+ * The selected sprite is at first_command + 9. */
+int nexus_v1_magic_ring_compose_at(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *menu, size_t menu_size, unsigned selection, uint16_t first_command);
+
+typedef struct {
+    const uint8_t *menu;
+    size_t menu_size;
+    unsigned selection;
+    int after_scene_verified;
+} Nexus_V1_MagicRingOverlay;
 
 #endif
