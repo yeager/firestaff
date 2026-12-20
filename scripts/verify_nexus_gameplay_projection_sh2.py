@@ -71,7 +71,8 @@ def main():
     dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
     if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
         raise ValueError("Input identity mismatch")
-    for start, end in ((0x06025224, 0x06025256), (0x060896a0, 0x060896e6),
+    for start, end in ((0x060116ba, 0x060116ce), (0x06025224, 0x06025256),
+                       (0x06089644, 0x0608969e), (0x060896a0, 0x060896e6),
                        (0x060873c4, 0x060873e6)):
         if ram[start - BASE:end - BASE] != dm[start - CODE:end - CODE]:
             raise ValueError(f"Captured code differs at {start:08x}")
@@ -101,7 +102,19 @@ def main():
                 expected = -expected if divisor > 0 else expected
                 if m.read(address, 4) != expected & MASK:
                     raise ValueError("Signed scale mismatch")
-    print("PASS: captured gameplay viewport and projection setup, retained scales and signed divisor boundaries")
+    for mode in (0, 1, 2, 0xffff):
+        m = ProjectionMachine(ram)
+        m.write(0x060970ec, 4, 0x8000)
+        m.write(0x060970f0, 4, 0xffff)
+        m.r[4], m.r[5], m.r[6], m.r[15], m.pr = mode, (-123) & MASK, (-1) & MASK, 0x060ff000, RETURN
+        m.execute(0x06089644)
+        expected = (mode, (-123 if mode else -0x80000000), (-1 if mode else 0x7fffffff),
+                    (2000 if mode >= 2 else 0), (65536000 if mode >= 2 else 0))
+        actual = tuple(signed(m.read(a, 4), 32) for a in
+                       (0x060970e0, 0x060970fc, 0x06097100, 0x060970f4, 0x060970f8))
+        if actual != expected or (m.read(0x060970ec, 4), m.read(0x060970f0, 4)) != (0x8000, 0xffff):
+            raise ValueError("Projection mode setup mismatch")
+    print("PASS: captured gameplay viewport, projection setup, mode transitions and signed divisor boundaries")
     print("The division unit is modeled at its register boundary. Caller mode is an explicit input.")
     return 0
 

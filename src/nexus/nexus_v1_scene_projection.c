@@ -43,6 +43,29 @@ int nexus_v1_scene_projection_axes(const uint8_t *dm, size_t size, int32_t mode,
     return 1;
 }
 
+int nexus_v1_scene_projection_mode(const uint8_t *dm, size_t size, uint16_t mode,
+    int32_t depth_min, int32_t depth_max, const Nexus_V1_SceneProjectionAxes *axes,
+    Nexus_V1_SceneProjectionMode *output)
+{
+    Nexus_V1_SceneProjectionMode result = {0};
+    Nexus_V1_SceneProjectionAxes calculated;
+    if (!output || !projection_dm_verified(dm, size)) return 0;
+    /* 06089644 zero-extends the mode, resets both scales, and installs
+     * the signed depth limits only for modes of at least one. */
+    result.mode = mode;
+    result.depth_min = mode ? depth_min : INT32_MIN;
+    result.depth_max = mode ? depth_max : INT32_MAX;
+    if (mode >= 2u) {
+        if (!axes || !nexus_v1_scene_projection_axes(dm, size, mode,
+                (uint16_t)axes->dividend_x, (uint16_t)axes->dividend_y, NULL, &calculated))
+            return 0;
+        result.scale_x = calculated.scale_x;
+        result.scale_y = calculated.scale_y;
+    }
+    *output = result;
+    return 1;
+}
+
 static uint16_t projection_word(const uint8_t *p)
 {
     return (uint16_t)(((unsigned)p[0] << 8) | p[1]);

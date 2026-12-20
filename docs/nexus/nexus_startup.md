@@ -3515,6 +3515,14 @@ helper rejects zero divisors on the scale-writing path. The title initializer
 uses the helper, and the real-data gameplay test compares both scales with
 the captured globals at 060970f4 and 060970f8. The caller still owns the
 mode and axis arguments for a live startup.
+The mode setter at 06089644 zero-extends its word argument, clears both
+scales and installs the supplied depth limits for modes of at least one.
+Mode zero uses the signed 32-bit extremes. Modes of at least two then
+recalculate the scales from the retained dividends. The title initializer
+at 060116ba calls this setter with mode two in the delay slot before
+supplying the title root to 060896a0. The native title initializer obtains
+the mode from that instruction. The bounded SH-2 regression checks the
+setter for modes zero, one, two and 65535.
 `nexus_v1_gameplay_projection_initial` also reproduces the gameplay setup at
 06025226 through 06025254. It reads the center and dimensions from the
 authenticated instructions and literals, derives the root from the width and

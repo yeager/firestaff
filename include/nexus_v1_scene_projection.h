@@ -13,6 +13,18 @@ typedef struct {
     Nexus_V1_SceneProjectionAxes axes;
 } Nexus_V1_GameplayProjectionInitial;
 
+typedef struct {
+    uint16_t mode;
+    int32_t depth_min, depth_max, scale_x, scale_y;
+} Nexus_V1_SceneProjectionMode;
+
+/* Reproduce 06089644. The source retains the existing dividends and uses
+ * their low words when the new mode is at least two. Failure leaves output
+ * unchanged. */
+int nexus_v1_scene_projection_mode(const uint8_t *dm, size_t size, uint16_t mode,
+    int32_t depth_min, int32_t depth_max, const Nexus_V1_SceneProjectionAxes *axes,
+    Nexus_V1_SceneProjectionMode *output);
+
 /* Apply the SH-2 060896a0 projection setup. The caller supplies the
  * runtime mode at 060970e0 and the two unsigned word arguments. Modes below
  * two retain the previous scales. A zero divisor in the scale-writing path

@@ -75,6 +75,7 @@ int main(int argc, char **argv)
         memcmp(&previous,&projection,sizeof(projection))) return 8;
     {
         Nexus_V1_SceneProjectionAxes axes = {0}, saved_axes;
+        Nexus_V1_SceneProjectionMode configured, saved_mode;
         uint16_t x = (uint16_t)longword(ram + 0x970ec);
         uint16_t y = (uint16_t)longword(ram + 0x970f0);
         int32_t mode = (int32_t)longword(ram + 0x970e0);
@@ -93,6 +94,19 @@ int main(int argc, char **argv)
         /* Signed divisor boundary after the SHLL16 in 060873dc. */
         if (!nexus_v1_scene_projection_axes(dm, 555144, 2, 0x8000, 0xffff, NULL, &axes) ||
             axes.scale_x != 2000 || axes.scale_y != 65536000) return 16;
+        if (!nexus_v1_scene_projection_mode(dm, 555144, 0, -123, -1, NULL, &configured) ||
+            configured.mode || configured.depth_min != INT32_MIN ||
+            configured.depth_max != INT32_MAX || configured.scale_x || configured.scale_y ||
+            !nexus_v1_scene_projection_mode(dm, 555144, 1, -123, -1, NULL, &configured) ||
+            configured.depth_min != -123 || configured.depth_max != -1 ||
+            configured.scale_x || configured.scale_y ||
+            !nexus_v1_scene_projection_mode(dm, 555144, 2, projection.depth_min,
+                projection.depth_max, &axes, &configured) ||
+            configured.scale_x != axes.scale_x || configured.scale_y != axes.scale_y) return 17;
+        saved_mode = configured;
+        if (nexus_v1_scene_projection_mode(dm, 555144, 2, 0, 0, NULL, &configured) ||
+            configured.mode != saved_mode.mode || configured.scale_x != saved_mode.scale_x ||
+            configured.scale_y != saved_mode.scale_y) return 18;
     }
     saved = result;
     dm[0x87450] ^= 1;
