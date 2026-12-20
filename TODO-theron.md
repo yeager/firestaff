@@ -4079,3 +4079,9 @@ $D049. Continue $D050 and the US $C474 target at $D0B0.
 An isolated original-game run shows movement through coordinate writes.
 The original saves automatically on stage completion. A populated record
 and native game-driven save and reload remain unverified.
+
+The command drawing path now reaches the interior tile-builder entry after
+the $CE24 inline gateway and clocked $CE51 transfer. Continue the interior
+builder and its return, and the ground caller after its $C81E/$C82C inline
+gateway. Native dungeon movement and game-driven save and reload still need
+end-to-end verification.

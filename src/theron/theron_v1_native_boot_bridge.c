@@ -1,6 +1,7 @@
 #include "theron_v1_startup_ground_renderer.h"
 #include "theron_v1_startup_ground_return.h"
 #include "theron_v1_startup_ground_caller.h"
+#include "theron_v1_startup_draw_ce24.h"
 #include "theron_v1_native_command_scan.h"
 #include "theron_v1_native_command_draw.h"
 #include "theron_v1_startup_ground_tail.h"
@@ -116,6 +117,7 @@ struct TheronV1NativeBootBridge {
     bool startup_command_draw_active;
     bool startup_command_draw_builder_active;
     bool startup_command_draw_far;
+    bool startup_draw_ce24_active;
     bool startup_command_followup_far;
     bool startup_command_post_mapper_active;
     bool startup_command_scan_active;
@@ -1164,8 +1166,10 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             goto invalid;
         }
         if (r==THERON_START_FAR_CALLEE) {
-            if (b->startup_command_draw_far && c.core.pc==0xce24u)
+            if (b->startup_command_draw_far && c.core.pc==0xce24u) {
+                b->startup_draw_ce24_active=true;
                 b->startup_phase=START_IDLE;
+            }
             else if (b->startup_command_far &&
                 (c.core.pc==0xdac3u || c.core.pc==0xd07fu))
                 b->startup_phase=START_IDLE;
@@ -2895,11 +2899,55 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
-        if (b->phase==BOOT_LOADED && b->startup_ground_caller_active) {
+        if (b->phase==BOOT_LOADED && b->startup_draw_ce24_active) {
+            bool jp=b->startup_far_source.jp;
+            uint16_t pc=h->cpu.pc, helper=jp?0x453au:0x4540u;
+            uint16_t restore=jp?0x4578u:0x457eu;
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
-            if (!theron_v1_startup_ground_caller_step(&h->bus,&h->cpu,&cycles,
-                    b->startup_far_source.jp)) return boundary(b,0);
+            if (pc==0xce51u) {
+                if (!theron_v1_startup_draw_ce24_transfer_begin(&b->tia,&h->bus,&h->cpu,jp,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            if (pc>=helper && pc<=helper+61u) {
+                if (!theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,jp,&cycles))
+                    return boundary(b,0);
+            } else if (pc>=restore && pc<=restore+38u) {
+                if (!theron_v1_native_game_command_reference_restore_step(
+                        &h->bus,&h->cpu,jp,&cycles)) return boundary(b,0);
+                if (h->cpu.pc==(jp?0x4622u:0x4628u)) {
+                    b->startup_draw_ce24_active=false;
+                    b->startup_phase=START_RESTORE;
+                }
+            } else {
+                if (!theron_v1_startup_draw_ce24_step(&h->bus,&h->cpu,jp,&cycles))
+                    return boundary(b,0);
+                /* The interior tile-builder entry is a separate owner. */
+            }
+            if (!cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_ground_caller_active) {
+            bool jp=b->startup_far_source.jp;
+            uint16_t pc=h->cpu.pc, helper=jp?0x453au:0x4540u;
+            uint16_t restore=jp?0x4578u:0x457eu;
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            bool ok;
+            if (pc>=helper && pc<=helper+61u)
+                ok=theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,jp,&cycles);
+            else if (pc>=restore && pc<=restore+38u)
+                ok=theron_v1_native_game_command_reference_restore_step(&h->bus,&h->cpu,jp,&cycles);
+            else if (pc==(jp?0xc81eu:0xc82cu)) {
+                const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x02,0x85,0xbb};
+                ok=gr_caller_frame(&h->bus,jp) && gr_code(&h->bus,pc,call,sizeof call) &&
+                    h->cpu.sp==0xe9u && gr_jsr(&h->bus,&h->cpu,helper);
+                cycles=ok?7u:0u;
+            } else ok=theron_v1_startup_ground_caller_step(&h->bus,&h->cpu,&cycles,jp);
+            if (!ok || !cycles) return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

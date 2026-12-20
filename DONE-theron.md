@@ -16021,3 +16021,10 @@ The ground wrapper restores its inline context through $C811/$C81F.
 The command return resumes the timed scene and clocks the following
 palette transfer. The $CFB1 coordinate loop executes its mapper and
 negative-word selector, with JP/US source and stack checks.
+
+The $CE24 command drawing prefix now executes its inline helper, mapper,
+coordinate operations and clocked $CE51 transfer through the interior
+tile-builder call. The native bridge routes the selected ground caller
+through its inline helper as well. Original JP/US tests cover the source
+instructions, stack restoration and transfer timing. The interior builder
+and subsequent live gameplay remain separate verification steps.
