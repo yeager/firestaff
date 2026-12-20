@@ -1261,10 +1261,17 @@ activation, level-up RNG, or UI postconditions. Keep full combat XP parity open.
 slots found no active, damageable CAII owner immediately after resume; SKSAVE1
 has 205 DB4 materials with no active slot, and SKSAVE3 has two active
 high-defense records. Scheduling a think timer alone does not allocate CAII.
+The authentic SKSAVE0 push/pull body at map 11 `(7,10)` is not an activation
+witness: its AI flags are `0x0045` (bit 0 set), and its CAII byte stays `0xff`
+after arrow-1 movement, matching the `c_moverec.cpp:980-984` allocation gate.
 The positive-hit fixture explicitly invokes the source moverec activation on
-the authentic map-25 DB4 record in the retained in-memory candidate, and
-strengthens only hero 3 before commit. Find an unmodified campaign route to
-the same activation and compare its RNG, level-up and UI postconditions.
+the authentic map-25 DB4 record in the retained in-memory candidate. Separate
+tests use strengthened and unchanged saved hero stats. The timer-driven
+production `MOVE_RECORD_TO` path already invokes the CAII activation helper
+after relocation (`dm2_v1_runtime.c:10710-10734`); find an authentic moving
+DB4 with AI flags bit 0 clear and no initial slot, then verify allocation,
+timer and RNG postconditions through that path. Natural campaign activation,
+level-up and UI postconditions remain open.
 
 Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,
