@@ -240,8 +240,9 @@ targets follow the actual rendered source image, crop, mirror, scale, and
 transparency. The Macintosh retail data has no type-2 `SHOP_GLASS` surface,
 so this specific stock-navigation path cannot be exercised there. The FM
 Towns real-media census now also resolves masks for all eight type-2 panels;
-its shop click path still needs its own runtime exercise. Purchase and sale
-transactions remain unimplemented. DOS retail door, wall-control, key-hole,
+the map-24 panel's live click path is verified in DONE-dm2.md. Purchase and sale
+transactions remain unimplemented; the other seven Towns panels and merchant
+handoff remain unverified. DOS retail door, wall-control, key-hole,
 and alcove checks pass. A full Mac census run still fails its existing DB1
 stair-transition assertion.
 

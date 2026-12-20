@@ -18076,7 +18076,7 @@ static void dm2_runtime_bind_wall_ornament_plan(
         int distance, lateral, stretch_x, stretch_y, mirror_flip = 0;
         int image_field;
         int scaled_width, scaled_height;
-        int picture_offset_x, picture_offset_y;
+        int picture_offset_x = 0, picture_offset_y = 0;
         int source_x0, source_y0, source_x1, source_y1;
         if (surface->square_type != DM2_SQUARE_WALL ||
             surface->wall_ornate_gfx_index == 0u) continue;
@@ -18141,6 +18141,9 @@ static void dm2_runtime_bind_wall_ornament_plan(
                     loader, DM2_GDAT_CATEGORY_WALL_GFX,
                     surface->wall_ornate_gfx_index, image_field,
                     &selected_metadata)) {
+                DM2_V1_WallOrnateAlcoveTypeReceipt alcove;
+                DM2_V1_GdatEntryQueryReceipt overlay;
+                uint16_t colorkey = 0u;
                 surface->wall_ornate_source_image_absent = 1u;
                 viewport->wall_ornament_plan_status_code = 11u;
                 viewport->wall_ornament_plan_status_square = (int8_t)square;
@@ -18148,6 +18151,46 @@ static void dm2_runtime_bind_wall_ornament_plan(
                     surface->wall_ornate_gfx_index;
                 viewport->wall_ornament_plan_status_image_field =
                     (uint8_t)image_field;
+                /* SKWINSPX v4 skguidrw.cpp::DRAW_WALL_ORNATE reaches
+                 * SHOP_GLASS after DRAW_TEMP_PICST even when the ordinary
+                 * wall image is absent. The retail Towns shop has no base
+                 * field 1, but does have its overlay/navigation image. */
+                memset(&alcove, 0, sizeof(alcove));
+                memset(&overlay, 0, sizeof(overlay));
+                if (dm2_v1_GET_WALL_ORNATE_ALCOVE_TYPE(
+                        loader, surface->wall_ornate_gfx_index, &alcove) &&
+                    alcove.valid && alcove.alcove_type == 2u &&
+                    dm2_v1_query_gdat_entry_if_loadable(
+                        loader, DM2_GDAT_CATEGORY_WALL_GFX,
+                        surface->wall_ornate_gfx_index,
+                        DM2_GDAT_ENTRY_TYPE_IMAGE,
+                        DM2_V1_WALL_ORNATE_OVERLAY_IMAGE_FIELD,
+                        &overlay) && overlay.loadable_raw) {
+                    (void)dm2_v1_asset_load_word_value(
+                        loader, DM2_GDAT_CATEGORY_WALL_GFX,
+                        surface->wall_ornate_gfx_index,
+                        DM2_V1_WALL_ORNATE_COLORKEY_FIELD, &colorkey);
+                    if (colorkey == 0u)
+                        colorkey = viewport->gdat_scene_colorkey;
+                    memset(&receipt, 0, sizeof(receipt));
+                    receipt.alcove_type = 2u;
+                    receipt.colorkey = colorkey;
+                    stretch_x = stretch_y = stretch_by_distance[distance];
+                    if (distance == 2 && (lateral <= -2 || lateral >= 2))
+                        stretch_x = 0x72;
+                    else if (distance == 3 &&
+                             (lateral <= -2 || lateral >= 2))
+                        stretch_x = 0x4c;
+                    entry = &plan->ornaments[plan->ornament_count++];
+                    entry->view_square = square;
+                    entry->source_map_x = surface->source_map_x;
+                    entry->source_map_y = surface->source_map_y;
+                    entry->gdat_index =
+                        dm2_v1_viewport_wall_gfx_map_chip_graphic_index(
+                            surface->wall_ornate_gfx_index);
+                    entry->image_field = (uint8_t)image_field;
+                    goto shop_dispatch;
+                }
                 continue;
             }
             viewport->wall_ornament_plan_status_code = 3u;
@@ -18244,6 +18287,7 @@ static void dm2_runtime_bind_wall_ornament_plan(
             ((uint32_t)square << 24);
         plan_hash *= 16777619u;
 
+shop_dispatch:
         if (receipt.alcove_type == 2u) {
             DM2_V1_ShopGlassActuatorPair pair;
             DM2_V1_GdatEntryQueryReceipt shop_overlay;

@@ -64206,12 +64206,18 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         m11_sync_dm2_state_from_runtime(state);
         return M11_GAME_INPUT_REDRAW;
     }
-    /* PC and Mac wall targets retain the source view-cell identity. */
+    /* PC and Mac wall targets retain the rendered source view-cell identity.
+     * Towns reaches the proven SHOP_GLASS subset through its authenticated
+     * SKULL.EXP event-80 viewport rectangle. */
     if ((m11_dm2_is_mac_profile(
              (const DM2_V1_BootProfile *)state->dm2BootProfile) ||
          (state->dm2BootProfile &&
           (((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform == DM2_PLATFORM_PC_EN ||
-           ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform == DM2_PLATFORM_PC_FR))) &&
+           ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform == DM2_PLATFORM_PC_FR ||
+           (m11_dm2_is_fmtowns_profile(
+                (const DM2_V1_BootProfile *)state->dm2BootProfile) &&
+            dm2_v1_runtime_mac_shop_click_direction(
+                receipt.target_index, y) != 0)))) &&
         receipt.target_kind == 4 && receipt.rect.w > 0) {
         DM2_V1_RuntimeMacWallButtonReceipt wall_receipt;
         if (dm2_v1_runtime_activate_mac_wall_target(

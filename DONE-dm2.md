@@ -2346,3 +2346,19 @@ also opens it before returning; the two tests check its detached owner and
 slot 0 before rendering. The transition snapshots the record pool and hand
 selection for rollback if opening fails. Other right-panel timing paths remain
 unverified.
+## FM Towns SHOP_GLASS navigation (2026-12-19)
+
+The authenticated FM Towns map-24 wall panel `0x4c6e` uses WALL_GFX 114.
+Its ordinary front image field 1 is absent, while the shop overlay and
+navigation image are present. SKProject `SKWINSPX/src/v4/skguidrw.cpp`
+`DRAW_WALL_ORNATE` (lines 3604-3940) continues through `SHOP_GLASS` after
+the empty base draw; Firestaff now publishes the shop plan without inventing
+a base image. The accepted M11 frame presents the navigation hit target.
+The original-media New Game test reaches map 24 through its source
+teleporter, positions the party beside that retail panel in memory, and
+uses the authenticated Towns viewport event 80. Upper and lower M11 clicks
+move the live floor-actuator stock `129 -> 157 -> 129` after source ticks.
+The retail archive is read-only. The test also checks an empty cursor after
+the click sequence. Focused wall-ornament and shop tests, plus DOS, Mac and
+Amiga original-media regressions, pass. This proves one Towns navigation
+panel, not purchase, sale, merchant handoff, or the other seven panels.

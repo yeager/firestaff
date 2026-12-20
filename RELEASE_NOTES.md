@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Restore FM Towns DM2 shop navigation when the retail wall panel has no
+  ordinary base image; original-media clicks now cycle its live stock in
+  both directions.
+
 - Ignore Control+Return at the CSB Amiga entrance, matching the native key qualifier.
 
 - Fix overlapping memory during CSB modern asset manifest parsing.
