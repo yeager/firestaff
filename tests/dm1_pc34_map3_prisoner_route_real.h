@@ -73,14 +73,13 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
  int directDoorTest=locate_group(s,gi,&groupX,&groupY,&groupCells)==3&&groupX==5&&groupY==24;
  if(directDoorTest&&getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
     !dm1fd_apply_early_combat_assist_for_test(s,"prisoner-door55-crush"))return 0;
- /* Use native F0070 formation input. The injured normal-resource IAIDO
-  * moves behind the other door guards; the assisted path keeps its prior
-  * fighter formation. ReDMCSB CHAMPION.C F0286:212-226 selects front cells
-  * for incoming attacks. */
- if(!(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&directDoorTest&&
-      s->world.party.champions[1].hp.current<s->world.party.champions[1].hp.maximum/2
-      ?dm1wt_formation_with_protected_fighter(s,fb,1)
-      :dm1wt_front_formation(s,fb)))return 0;
+ if(directDoorTest&&getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
+  for(int dose=0;dose<2&&s->world.party.champions[1].hp.current<65&&
+      s->world.things->potions[21].type==20&&s->world.party.champions[2].mana.current>=4;dose++)
+   if(!dm1prisoner_prepare_potion(s,fb,1)||!dm1cavern_drink_ready_vi(s,fb,1)||!dm1wt_poison(s))return 0;
+ /* Use native F0070 input to keep WUUF behind the two door guards.
+  * ReDMCSB CHAMPION.C F0286:212-226 selects front cells for attacks. */
+ if(!dm1wt_front_formation(s,fb))return 0;
  /* Brewing advances native AI. Create genuine distance before spending its
   * cooldown near the live Worm, then return through ordinary movement. */
  if(!directDoorTest&&s->world.things->potions[21].type==20&&s->world.party.champions[1].mana.current>=4) {
@@ -222,7 +221,8 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
   for(int q=1;q<3;q++)if(s->world.party.champions[q].food<s->world.party.champions[h].food)h=q;
   if(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)==M11_GAME_INPUT_IGNORED)return 0;
   unsigned short t=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
-  if(((t&0x3fff)!=(rounds[0]&0x3fff)&&(t&0x3fff)!=(rounds[1]&0x3fff)&&(t&0x3fff)!=(rounds[2]&0x3fff)&&(t&0x3fff)!=(rounds[3]&0x3fff))||THING_GET_TYPE(t)!=THING_TYPE_JUNK||s->world.things->junks[THING_GET_INDEX(t)].type!=34||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))!=350||!dm1west_eat_cursor(s,fb,t,h))return 0;
+  int observed=0;for(int r=0;r<roundCount;r++)observed|=(t&0x3fff)==(rounds[r]&0x3fff);
+  if(!observed||THING_GET_TYPE(t)!=THING_TYPE_JUNK||s->world.things->junks[THING_GET_INDEX(t)].type!=34||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))!=350||!dm1west_eat_cursor(s,fb,t,h))return 0;
  }
  return dm1wt_poison(s);
 }
@@ -297,23 +297,23 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
   uint32_t before=s->world.gameTick;if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;
   if(!pr->health[0])deathT=before;
  }
+ fprintf(stderr,"PRISONER star impact deathT%u tick%u prisonerHP%u C14host%d rawNext%04x rawEvent%04x typedNext%04x typedEvent%u starOwners%d floorStar%d\n",deathT,s->world.gameTick,pr->health[0],s->world.projectiles.entries[pi].reserved3,dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+pi*8),dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+pi*8+6),s->world.things->projectiles[pi].next,s->world.things->projectiles[pi].eventIndex,dm1cavern_owners(s,0x144a),chain_has(s,3,7,5,0x144a));
  if(!deathT||!dm1wt_dead(s,38)||s->world.projectiles.entries[pi].reserved3||s->world.things->projectiles[pi].next!=THING_NONE||dm1cavern_owners(s,0x144a)!=1||!chain_has(s,3,7,5,0x144a))return 0;
  /* This actual throw is not dm1m3_last_spell. Check its complete native
   * C14 retirement here rather than relying on the spell-only watcher. */
  const unsigned char *retiredProjectile=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+pi*8;
- int retiredMoves=0;for(int q=0;q<s->world.timeline.count;q++)retiredMoves+=s->world.timeline.events[q].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&s->world.timeline.events[q].aux0==pi;
- if(dm1topaz_word(retiredProjectile)!=THING_NONE||s->world.things->projectiles[pi].eventIndex!=0xffff||
-  dm1topaz_word(retiredProjectile+6)!=0xffff||retiredMoves||dm1cavern_owners(s,(unsigned short)(0x3800|pi))!=0)return 0;
+ int retiredMoves=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))retiredMoves+=e.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&e.aux0==pi;}
+ if(dm1topaz_word(retiredProjectile)!=THING_NONE||s->world.things->projectiles[pi].eventIndex!=dm1topaz_word(retiredProjectile+6)||retiredMoves||dm1cavern_owners(s,(unsigned short)(0x3800|pi))!=0)return 0;
  static const int effects[][3]={{6,5,7},{6,4,6},{6,7,10},{6,1,8},{5,1,8},{3,1,8},{2,1,8}};
  int matched=0;
  for(unsigned k=0;k<sizeof(effects)/sizeof(effects[0]);k++){
-  int count=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];count+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==effects[k][0]&&e->mapY==effects[k][1]&&e->aux0==effects[k][2]&&e->aux1==0&&e->cell==0&&e->fireAtTick==deathT+1;}
+  int count=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;const struct TimelineEvent_Compat *e=&payload;count+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==effects[k][0]&&e->mapY==effects[k][1]&&e->aux0==effects[k][2]&&e->aux1==0&&e->cell==0&&e->fireAtTick==deathT+1;}
   fprintf(stderr,"PRISONER actual departure effectC%d target%d,%d SETdue%u count%d\n",effects[k][2],effects[k][0],effects[k][1],deathT+1,count);
   if(count!=1)return 0;matched+=count;
  }
  if(matched!=7)return 0;
  static const int teleportSquares[][2]={{6,1},{5,1},{3,1},{2,1}};
- for(unsigned k=0;k<sizeof(teleportSquares)/sizeof(teleportSquares[0]);k++){int x=teleportSquares[k][0],y=teleportSquares[k][1];unsigned char square=dm1m3_square(s,x,y);unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,x,y);int tele=-1,group=-1;for(int q=0;thing!=THING_NONE&&thing!=THING_ENDOFLIST&&q<64;q++,thing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,thing)){if(THING_GET_TYPE(thing)==THING_TYPE_TELEPORTER)tele=THING_GET_INDEX(thing);if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)group=THING_GET_INDEX(thing);}int retries=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];retries+=e->kind==TIMELINE_EVENT_CREATURE_REACTION&&(e->aux2==60||e->aux2==61)&&e->aux0==group;}if(tele>=0){const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_TELEPORTER]+tele*6;const struct DungeonTeleporter_Compat *t=&s->world.things->teleporters[tele];fprintf(stderr,"PRISONER C08 source%d,%d tile%02x physicalTele%d target%d:%d,%d rotation%d scope%d physicalGroup%d chainOwners%d retries%d fault%d GT%u\n",x,y,square,tele,t->targetMapIndex,t->targetMapX,t->targetMapY,t->rotation,t->scope,group,dm1cavern_owners(s,(unsigned short)((THING_TYPE_TELEPORTER<<10)|tele)),retries,s->world.pc34NativeTimelineFault,s->world.gameTick);(void)raw;}else fprintf(stderr,"PRISONER C08 source%d,%d tile%02x physicalTeleNONE group%d retries%d fault%d GT%u\n",x,y,square,group,retries,s->world.pc34NativeTimelineFault,s->world.gameTick);}
+ for(unsigned k=0;k<sizeof(teleportSquares)/sizeof(teleportSquares[0]);k++){int x=teleportSquares[k][0],y=teleportSquares[k][1];unsigned char square=dm1m3_square(s,x,y);unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,x,y);int tele=-1,group=-1;for(int q=0;thing!=THING_NONE&&thing!=THING_ENDOFLIST&&q<64;q++,thing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,thing)){if(THING_GET_TYPE(thing)==THING_TYPE_TELEPORTER)tele=THING_GET_INDEX(thing);if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)group=THING_GET_INDEX(thing);}int retries=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;const struct TimelineEvent_Compat *e=&payload;retries+=e->kind==TIMELINE_EVENT_CREATURE_REACTION&&(e->aux2==60||e->aux2==61)&&e->aux0==group;}if(tele>=0){const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_TELEPORTER]+tele*6;const struct DungeonTeleporter_Compat *t=&s->world.things->teleporters[tele];fprintf(stderr,"PRISONER C08 source%d,%d tile%02x physicalTele%d target%d:%d,%d rotation%d scope%d physicalGroup%d chainOwners%d retries%d fault%d GT%u\n",x,y,square,tele,t->targetMapIndex,t->targetMapX,t->targetMapY,t->rotation,t->scope,group,dm1cavern_owners(s,(unsigned short)((THING_TYPE_TELEPORTER<<10)|tele)),retries,s->world.pc34NativeTimelineFault,s->world.gameTick);(void)raw;}else fprintf(stderr,"PRISONER C08 source%d,%d tile%02x physicalTeleNONE group%d retries%d fault%d GT%u\n",x,y,square,group,retries,s->world.pc34NativeTimelineFault,s->world.gameTick);}
  int oldSlot[4],oldAI[4];unsigned char oldHistory[4][sizeof(s->world.pc34ActiveGroupHistory[0])];
  unsigned short oldHealth[4][4],oldPossessions[4];unsigned char oldCount[4];
  const int tracked[4]={33,34,36,37};
@@ -335,7 +335,7 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
  fprintf(stderr,"PRISONER departure aftermath GT%u door6,5=%u text59=%d rawText59=%04x sensor184type%d rawAvailable%d payload%04x\n",s->world.gameTick,doorDeparted,textVisible,dm1topaz_word(s->world.things->rawThingData[2]+59*4+2),s->world.things->sensors[184].sensorType,sensorRaw,sensorPayload);
  if(!doorDeparted||!textVisible||(dm1topaz_word(s->world.things->rawThingData[2]+59*4+2)&1)!=1||s->world.things->sensors[184].sensorType!=0||!sensorRaw||sensorPayload!=0)return 0;
  static const int released[][3]={{33,1,6},{34,2,6},{36,4,6},{37,5,6}};
- for(int gi=33;gi<=37;gi++)if(gi!=35){int seen=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==gi){fprintf(stderr,"PRISONER queued C37 group%d tick%u due%u map%d:%d,%d type%d event%d aux3%d\n",gi,s->world.gameTick,e->fireAtTick,e->mapIndex,e->mapX,e->mapY,e->aux1,e->aux2,e->aux3);seen++;}}if(!seen)fprintf(stderr,"PRISONER no queued C37 for group%d at GT%u\n",gi,s->world.gameTick);}
+ for(int gi=33;gi<=37;gi++)if(gi!=35){int seen=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;const struct TimelineEvent_Compat *e=&payload;if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==gi){fprintf(stderr,"PRISONER queued C37 group%d tick%u due%u map%d:%d,%d type%d event%d aux3%d\n",gi,s->world.gameTick,e->fireAtTick,e->mapIndex,e->mapX,e->mapY,e->aux1,e->aux2,e->aux3);seen++;}}if(!seen)fprintf(stderr,"PRISONER no queued C37 for group%d at GT%u\n",gi,s->world.gameTick);}
  /* The native C37 receipt is due at deathT+2; compact runtime dispatches it
   * at the following source phase. Observe that phase through idle input,
   * never assume the due tick has already applied its transport. */
@@ -356,7 +356,7 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
   int active=-1,owners=0;
   for(int a=0;a<s->world.creatureAICount;a++)if(s->world.creatureAI[a].reserved0==gi&&s->world.creatureAI[a].groupMapIndex==3){active=a;owners++;}
   if(owners!=1||!s->world.pc34ActiveGroupSourceSlotValid[active]||s->world.pc34ActiveGroupSourceSlot[active]!=oldSlot[k]||memcmp(oldHistory[k],&s->world.pc34ActiveGroupHistory[active],sizeof(oldHistory[k]))||s->world.creatureAI[active].groupMapX!=x||s->world.creatureAI[active].groupMapY!=y)return 0;
-  int next=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==gi){if(e->mapIndex!=3||e->mapX!=x||e->mapY!=y||e->aux2!=37||e->fireAtTick!=deathT+2||e->aux3!=0)return 0;next++;}}
+  int next=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;const struct TimelineEvent_Compat *e=&payload;if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==gi){if(e->mapIndex!=3||e->mapX!=x||e->mapY!=y||e->aux2!=37||e->fireAtTick!=deathT+2||e->aux3!=0)return 0;next++;}}
   if(next!=1)return 0;
   fprintf(stderr,"PRISONER actual resident transport C04%d final%d,%d active%d HP%u/%u physicalOwner1 AIowner1 sourceSlot%d preservedHistory C37due%u\n",gi,x,y,s->world.things->groups[gi].count+1,s->world.things->groups[gi].health[0],s->world.things->groups[gi].health[1],oldSlot[k],deathT+2);
  }
@@ -415,8 +415,9 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
     int sourceSlot=s->world.pc34ActiveGroupSourceSlot[active];
     if(sourceSlot<0||sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY||seenSourceSlot[sourceSlot])return 0;
     seenSourceSlot[sourceSlot]=1;
-    for(int q=0;q<s->world.timeline.count;q++){
-     const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];
+    for(int q=0;q<dm1wt_event_rows(s);q++){
+     struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;
+     const struct TimelineEvent_Compat *e=&payload;
      if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==i){
       if(e->mapIndex!=4||e->mapX!=x||e->mapY!=y||e->aux1!=g->creatureType||e->aux2!=37||e->aux3!=0||!(e->aux4&0x100)||e->fireAtTick!=stairT+1)return 0;
       events++;

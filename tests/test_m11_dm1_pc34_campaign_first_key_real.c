@@ -1592,10 +1592,11 @@ static int dm1fd_normal_katana_once(M11_GameViewState *s,unsigned char *fb,int g
     int x,y,w,h,row=-1,best=-1;
     unsigned char actions[3];
     const struct ChampionState_Compat *actor=&s->world.party.champions[1];
+    /* ReDMCSB MENU.C F0407:1623-1624 pays the action's actual stamina cost;
+     * it does not impose a one-eighth-max admission threshold. */
     if(s->actionDisabledTicks[1]||!actor->hp.current||
        (actor->inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fffu)!=0x1406u||
-       ((actor->cell+4-actor->direction)&3)>=2||
-       actor->stamina.current<actor->stamina.maximum/8)return 0;
+       ((actor->cell+4-actor->direction)&3)>=2)return 0;
     if(!M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)||
        !dm1heal_click(s,fb,x+w/2,y+h/2)||
        !M11_GameView_GetActingActionIndices(s,actions))return 0;
