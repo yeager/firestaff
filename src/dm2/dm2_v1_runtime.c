@@ -22211,12 +22211,8 @@ int dm2_v1_runtime_pickup_floor_target(
         dm2_v1_dungeon_set_first_thing(
             dungeon, rt->dungeon_level, target->map_x, target->map_y,
             (uint16_t)raw_head) != 0 ||
-        ((rt->boot->platform == DM2_PLATFORM_PC_EN ||
-          rt->boot->platform == DM2_PLATFORM_PC_FR)
-             ? dm2_runtime_set_cursor_hand_object(
-                   rt, (uint16_t)target->object_id)
-             : dm2_v1_runtime_set_leader_hand_object(
-                   (uint16_t)target->object_id)) != 0) {
+        dm2_runtime_set_cursor_hand_object(
+            rt, (uint16_t)target->object_id) != 0) {
         memcpy(pool_record, pool_link_before, 2);
         memcpy(raw_record, raw_link_before, 2);
         if (pool_predecessor) {
@@ -22228,10 +22224,8 @@ int dm2_v1_runtime_pickup_floor_target(
             (uint16_t)original_head);
         return 0;
     }
-    if (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-        rt->boot->platform == DM2_PLATFORM_PC_FR)
-        rt->session_snapshot.original_leader_hand_object =
-            (uint16_t)target->object_id;
+    rt->session_snapshot.original_leader_hand_object =
+        (uint16_t)target->object_id;
     /* The source CUT_RECORD_FROM leaves the held record detached.  The
      * dungeon mirror already wrote END; keep the in-memory pool's own link
      * identical so later hand and save reads cannot see its old successor. */

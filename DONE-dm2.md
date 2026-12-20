@@ -2154,6 +2154,14 @@ persistence and other editions remain unverified.
 
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
+Viewport floor pickup now places the detached object in the cursor for all
+editions, using the same source `TAKE_OBJECT` ownership as DOS. Its snapshot
+cursor field follows that object. The Mac original-media floor and linked
+fixtures verify pickup, placement, repick and cursor ownership. Their New
+Game session has no active champion (`active_champion_index=-1`), so they do
+not prove preservation of an occupied equipped hand. That needs a separate
+authentic Mac save fixture.
+
 DOS floor placement now clears only the cursor after appending the held
 record to the floor chain. The original-media New Game pickup and placement
 test checks the resulting floor record, empty cursor, and an occupied,
