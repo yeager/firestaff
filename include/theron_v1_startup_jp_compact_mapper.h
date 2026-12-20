@@ -2,13 +2,26 @@
 #define THERON_V1_STARTUP_JP_COMPACT_MAPPER_H
 #include "theron_v1_startup_nested_glyph.h"
 
+static inline bool gr_jp_compact_mapper_frame(TheronV1SceneColdMappedBus *b,
+ uint16_t pc,uint8_t entry_sp)
+{
+ if(!b) return false;
+ TheronV1SceneColdMappedBus frame=*b;
+ if(entry_sp==0xe6u && pc>=0x44f8u && pc<=0x44fau) {
+  uint8_t saved;
+  if(!theron_v1_scene_cold_bus_read(b,0x21ebu,&saved)) return false;
+  frame.mpr[4]=saved;
+ }
+ return gr_nested_glyph_frame(&frame,true,entry_sp);
+}
 /* $44F1 maps the JP glyph source into MPR4, then restores A and P.
  * RTS resumes the address builder at $A2DA. */
 static inline bool gr_jp_compact_mapper_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t entry_sp)
 {
  static const uint8_t code[]={0x08,0x48,0x18,0x65,0x00,0x53,0x10,0x68,0x28,0x60};
- if(!cpu || !cycles || (cpu->p&0x28u) || !gr_nested_glyph_frame(b,true,entry_sp) ||
+ if(!b || !cpu || !cycles || (cpu->p&0x28u) ||
+    !gr_jp_compact_mapper_frame(b,cpu->pc,entry_sp) ||
     !gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-4u)),0xa2d9u) ||
     !gr_code(b,0xa2d7u,(const uint8_t[]){0x20,0xf1,0x44},3) ||
     !gr_code(b,0x44f1u,code,sizeof code)) return false;

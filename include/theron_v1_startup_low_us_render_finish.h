@@ -10,7 +10,22 @@ static inline bool lus_render_finish_frame(TheronV1SceneColdMappedBus *b,
  static const uint8_t code[]={0x68,0x85,0x9f,0x68,0x8d,0x73,0x28,
   0xa2,0x05,0x73,0x09,0x2f,0x8e,0x20,0x18,0x00,0x68,0x53,0x10,
   0x68,0x53,0x20,0x8a,0x4c,0xa5,0x59};
- if(!c || (c->p&0x28u) || !lus_copy_outer(b)) return false;
+ if(!c || (c->p&0x28u) || !b || !b->bound) return false;
+ if(c->pc<=0x5e8bu) {
+  if(!lus_copy_outer(b)) return false;
+ } else {
+  /* Popped stack slots are free for IRQ entry. Retain only the live
+   * outer frame and mapped source after each mapper restoration. */
+  static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  if(b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+     b->mpr[3]!=0x6f || b->mpr[5]!=(c->pc>=0x5e91u?0x70u:0x71u) ||
+     b->mpr[6]!=0x6a || b->mpr[7]!=0 || !lus_eq(b,0x4036,0x50) ||
+     !lus_eq(b,0x2001,0xb5) || !lus_eq(b,0x2002,0xda) ||
+     !lus_eq(b,0x2003,0x63) || !lus_eq(b,0x2004,0x5e)) return false;
+  for(unsigned i=0;i<sizeof outer;i++)
+   if(!lus_eq(b,(uint16_t)(0x21efu+i),outer[i])) return false;
+ }
  for(unsigned i=0;i<sizeof code;i++)
   if(!lus_eq(b,(uint16_t)(0x5e7bu+i),code[i])) return false;
  return true;
@@ -36,6 +51,19 @@ static inline bool lus_render_finish_step(TheronV1SceneColdMappedBus *b,
  case 0x5e82:
   if(c.sp!=0xeau) return false;
   c.x=5; lus_nz(&c,c.x); c.pc+=2; n=2; break;
+ case 0x5e8b: case 0x5e8e:
+  if(c.sp!=(c.pc==0x5e8bu?0xeau:0xebu) || !lus_pop(b,&c,&c.a)) return false;
+  lus_nz(&c,c.a); ++c.pc; n=4; break;
+ case 0x5e8c: case 0x5e8f:
+  if(c.sp!=(c.pc==0x5e8cu?0xebu:0xecu) ||
+     !theron_v1_scene_cold_bus_set_mpr(b,c.pc==0x5e8cu?4u:5u,c.a)) return false;
+  c.pc+=2; n=5; break;
+ case 0x5e91:
+  if(c.sp!=0xecu) return false;
+  c.a=c.x; lus_nz(&c,c.a); ++c.pc; n=2; break;
+ case 0x5e92:
+  if(c.sp!=0xecu) return false;
+  c.pc=0x59a5u; n=4; break;
  default: return false;
  }
  *cpu=c; *cycles=n; return true;
