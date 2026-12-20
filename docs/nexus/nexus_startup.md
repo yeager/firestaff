@@ -4583,3 +4583,8 @@ the immediately following state-two check. Other admitted states use the
 existing dispatcher. M11 covers the skipped zoom, transition and next frame.
 The host still supplies the processed input-service sample and delivers
 external effects.
+
+The source sound request table at 06079B50 has 64 eight-byte entries.
+The native query and append helpers reproduce 0602DAE0 and the supported
+16-bit-value path of 0602D650. The SH verifier checks first, middle, last
+and full table cases, including the query return and all table bytes.

@@ -237,6 +237,15 @@ int nexus_v1_title_initial_sound_record(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *packet, size_t packet_size);
 
+/* Query and append to the 64-entry source sound request table at 06079B50.
+ * The append supports the source path with a 16-bit final argument. A full
+ * table reports slot -1 and leaves RAM unchanged. */
+int nexus_v1_title_sound_queue_contains(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t command, int *found);
+int nexus_v1_title_sound_queue_append(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t command,
+    uint32_t argument, uint32_t mode, uint32_t value, int *slot);
+
 /* Clear the VDP2 rectangle described by the active 060795B0 record.
  * The caller supplies the separate bus-order VRAM image. */
 int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,

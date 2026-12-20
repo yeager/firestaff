@@ -722,6 +722,47 @@ int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_sound_queue_contains(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t command, int *found)
+{
+    int result = 0;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)found, sizeof(*found)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)found, sizeof(*found)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0602DAE0 compares sign-extended bytes. Equality depends on the low byte. */
+    for (size_t i = 0; i < 64; ++i)
+        if (ram[0x79b50U + i * 8U] == (uint8_t)command) { result = 1; break; }
+    *found = result;
+    return 1;
+}
+
+int nexus_v1_title_sound_queue_append(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t command,
+    uint32_t argument, uint32_t mode, uint32_t value, int *slot)
+{
+    int result = -1;
+    if (!verified || ram_size != 0x100000U || value > 0xffffU ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0602D650 uses the first entry whose command byte is zero. */
+    for (size_t i = 0; i < 64; ++i) {
+        uint8_t *entry = ram + 0x79b50U + i * 8U;
+        if (entry[0]) continue;
+        entry[0] = (uint8_t)command;
+        entry[1] = (uint8_t)mode;
+        initial_store_word(entry + 2, (uint16_t)value);
+        initial_store_long(entry + 4, argument);
+        result = (int)i;
+        break;
+    }
+    *slot = result;
+    return 1;
+}
+
 int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *vram, size_t vram_size)
 {
