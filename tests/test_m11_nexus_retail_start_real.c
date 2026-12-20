@@ -104,6 +104,14 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                     free(saved);
                     goto done;
                 }
+                if (!nexus_v1_title_session_step_zoom_frame(title, &scene_state, 1, 0, 37,
+                        &frame_result) || frame_result.zoom_processed ||
+                    !frame_result.state2.processed || frame_result.source_state != 2 ||
+                    title->scene_binding->scene->work_ram_high[0x82d67] != 9) {
+                    fprintf(stderr, "Nexus skipped-zoom dispatch failed\n");
+                    free(saved);
+                    goto done;
+                }
             }
             ram = title->scene_binding->scene->work_ram_high;
             if (ram[0x82d0f] != 2 || ram[0x82d2e] || ram[0x82d2f] ||
