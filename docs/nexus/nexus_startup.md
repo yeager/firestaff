@@ -4246,3 +4246,10 @@ helper. It checks initial, intermediate, unity and clamp cases. The title
 compositor now samples the resulting scroll as well as zoom using the
 hardware's 8.8 precision. Its real-frame test also exercises a diagnostic
 fractional scroll across the bitmap boundary.
+
+The tick can also be applied to an owned high-work-RAM image with
+`nexus_v1_title_zoom_tick_apply`. This updates the source scale, VDP2
+shadows and display dirty state for the existing shadow-based renderer. The
+QEMU harness checks the write range and display control values, including
+pre-existing dirty values. The caller still establishes the active title
+state and tick count.

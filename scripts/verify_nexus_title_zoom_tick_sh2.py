@@ -21,6 +21,7 @@ def harness(scale, ticks):
     # The original routine is entered at 0604087a with R11 bound to its
     # scale global and the caller's tick on the stack. Stop before the
     # unrelated state-transition logic at 060408d6.
+    dirty = {1: 0, 7: 1, 2: 2, 2000: 0xffff}[ticks]
     setup = """    mov.l div_addr,r1
     mov.l jump0,r0
     mov.l r0,@r1
@@ -42,6 +43,9 @@ def harness(scale, ticks):
     add #2,r1
     mov.l finish_target,r0
     mov.l r0,@r1
+    mov.l dirty_addr,r1
+    mov.w dirty_value,r0
+    mov.w r0,@r1
     mov.l control_addr,r1
     mov.w @r1,r0
     or #1,r0
@@ -51,6 +55,11 @@ def harness(scale, ticks):
     mov.l r0,@r11
     mov.l tick_value,r0
     mov.l r0,@-r15
+    mov #4,r3
+    mov #1,r4
+    mov.l ram_base,r5
+    mov.l ram_size,r6
+    trapa #0x13
     mov.l tick_entry,r1
     jmp @r1
     nop
@@ -66,6 +75,9 @@ jump1: .long 0x00090009
 div_target: .long div_stub
 end_addr: .long 0x060408d6
 finish_target: .long finish
+dirty_addr: .long 0x06097404
+dirty_value: .word {dirty}
+    .align 2
 control_addr: .long 0x06095310
 scale_addr: .long 0x06082d38
 scale_value: .long {scale:#x}
@@ -151,7 +163,19 @@ def main():
                             "harness.o"], cwd=work, check=True, timeout=30)
             run = subprocess.run([commands[0], "./harness"], cwd=work,
                                  capture_output=True, check=True, timeout=15)
-        ram = run.stdout
+        if len(run.stdout) != 0x200000:
+            raise ValueError("Expected before and after work RAM images")
+        before, ram = run.stdout[:0x100000], run.stdout[0x100000:]
+        changed = [i for i in range(0xFE000) if before[i] != ram[i]]
+        allowed = ((0x82d38, 0x82d3c), (0x952e8, 0x952f8), (0x95310, 0x95312), (0x97400, 0x97406))
+        if any(not any(lo <= i < hi for lo, hi in allowed) for i in changed):
+            unexpected = [hex(i) for i in changed
+                          if not any(lo <= i < hi for lo, hi in allowed)]
+            raise ValueError(f"Unexpected original writes: {unexpected[:20]}")
+        dirty = {1: 0, 7: 1, 2: 2, 2000: 0xffff}[ticks]
+        if int.from_bytes(ram[0x97400:0x97404], "big") != 4 or int.from_bytes(
+                ram[0x97404:0x97406], "big") != (1 if dirty <= 1 else dirty):
+            raise ValueError(f"Unexpected display shadow control: {ram[0x97400:0x97406].hex()}")
         regs = profile(ram)
         inverse = (1 << 32) // scale
         x = (((scale - 65536) * 160) << 16) // scale

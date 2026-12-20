@@ -526,6 +526,30 @@ int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks)
+{
+    uint8_t registers[0x120] = {0};
+    uint32_t next;
+    uint16_t dirty;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size)) return 0;
+    registers[0x98] = ram[0x95310];
+    registers[0x99] = ram[0x95311];
+    if (!nexus_v1_title_zoom_tick(dm, dm_size,
+            (uint32_t)initial_long(ram + 0x82d38), ticks,
+            registers, sizeof(registers), &next)) return 0;
+    dirty = (uint16_t)(((unsigned)ram[0x97404] << 8) | ram[0x97405]);
+    /* 060851AA selects register bank 4. 060851F0 sets the dirty
+     * word when clear. The preceding selector clears a value of one. */
+    initial_store_long(ram + 0x82d38, next);
+    memcpy(ram + 0x952e8, registers + 0x70, 0x10);
+    memcpy(ram + 0x95310, registers + 0x98, 2);
+    initial_store_long(ram + 0x97400, 4);
+    if (dirty <= 1U) initial_store_word(ram + 0x97404, 1);
+    return 1;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {
