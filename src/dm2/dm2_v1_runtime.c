@@ -26592,6 +26592,210 @@ rollback:
     return committed;
 }
 
+/* SKWINDOS/dm2byg.cpp::SKW_2c1d_1bb5 walks source timerarray slots in
+ * ascending order. The live queue is tick-sorted, so select source_indices
+ * explicitly before each cure step, then compact the chosen queue slot. */
+static void dm2_runtime_cure_potion_poison(DM2_V1_RuntimeState *rt,
+                                            int hero_index, int16_t amount)
+{
+    DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+    while (rt->timer_queue.count > 0) {
+        size_t i = rt->timer_queue.count;
+        uint16_t lowest = UINT16_MAX;
+        for (size_t j = 0; j < rt->timer_queue.count; ++j) {
+            const DM2_V1_SourceTimer *candidate = &rt->timer_queue.timers[j];
+            uint16_t source_index = rt->timer_queue.source_indices[j];
+            if (candidate->type == 0x4bu &&
+                candidate->actor == (uint8_t)hero_index &&
+                (i == rt->timer_queue.count || source_index < lowest)) {
+                i = j;
+                lowest = source_index;
+            }
+        }
+        if (i == rt->timer_queue.count) return;
+        DM2_V1_SourceTimer *timer = &rt->timer_queue.timers[i];
+        int16_t value;
+        value = timer->value_a;
+        if (amount < value) {
+            timer->value_a = (int16_t)(value - amount);
+            hero->poison = (int16_t)(hero->poison - amount);
+            return;
+        }
+        amount = (int16_t)(amount - value);
+        hero->poison = (int16_t)(hero->poison - value);
+        if (i + 1u < rt->timer_queue.count) {
+            size_t tail = rt->timer_queue.count - i - 1u;
+            memmove(&rt->timer_queue.timers[i], &rt->timer_queue.timers[i + 1u],
+                    tail * sizeof(rt->timer_queue.timers[0]));
+            memmove(&rt->timer_queue.source_indices[i],
+                    &rt->timer_queue.source_indices[i + 1u],
+                    tail * sizeof(rt->timer_queue.source_indices[0]));
+            memmove(&rt->timer_queue.tickets[i], &rt->timer_queue.tickets[i + 1u],
+                    tail * sizeof(rt->timer_queue.tickets[0]));
+        }
+        --rt->timer_queue.count;
+        --hero->poisoned;
+        if (hero->poisoned == 0 || amount <= 0) return;
+    }
+}
+
+int dm2_v1_runtime_get_poison_timer_summary(uint8_t champion,
+                                            uint16_t *out_count,
+                                            int32_t *out_amount)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    uint16_t count = 0;
+    int32_t amount = 0;
+    if (!out_count || !out_amount || !rt->source_party_valid ||
+        champion >= rt->source_party.heros_in_party) return 0;
+    for (size_t i = 0; i < rt->timer_queue.count; ++i) {
+        const DM2_V1_SourceTimer *timer = &rt->timer_queue.timers[i];
+        if (timer->type != 0x4bu || timer->actor != champion) continue;
+        ++count;
+        amount += timer->value_a;
+    }
+    *out_count = count;
+    *out_amount = amount;
+    return 1;
+}
+
+int dm2_v1_runtime_get_poison_timer_slot(uint8_t champion,
+                                         uint16_t *out_source_slot,
+                                         int16_t *out_amount)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int found = 0;
+    if (!out_source_slot || !out_amount || !rt->source_party_valid ||
+        champion >= rt->source_party.heros_in_party) return 0;
+    for (size_t i = 0; i < rt->timer_queue.count; ++i) {
+        const DM2_V1_SourceTimer *timer = &rt->timer_queue.timers[i];
+        if (timer->type != 0x4bu || timer->actor != champion) continue;
+        if (found) return 0;
+        *out_source_slot = rt->timer_queue.source_indices[i];
+        *out_amount = timer->value_a;
+        found = 1;
+    }
+    return found;
+}
+
+int dm2_v1_runtime_consume_potion_from_leader_hand(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_RecordPoolSet pools_before;
+    DM2_V1_Party party_before;
+    DM2_V1_SessionState session_before;
+    DM2_V1_SourceTimerQueue timers_before;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    uint8_t *raw_before = NULL, *record, *raw_record;
+    uint32_t hand_before;
+    uint32_t inventory_before[DM2_MAX_HEROES][30];
+    uint16_t item, field = 0u, food = 0u, word, flask;
+    int hero_index, hand, kind, power, amount, committed = 0;
+
+    memset(&pools_before, 0, sizeof(pools_before));
+    if (!rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
+        !rt->boot->source_game_load_session_ready ||
+        !rt->source_party_valid || !rt->session_snapshot_valid ||
+        !rt->record_pools_valid || !rt->record_pools.valid ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !dungeon->raw_data || dungeon->raw_size <= 0) return 0;
+    hero_index = dm2_v1_runtime_get_active_champion_index();
+    hand = rt->source_party.curactmode;
+    if (hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
+        rt->source_party.curacthero != hero_index + 1 || hand < 0 || hand > 1 ||
+        rt->source_party.hero[hero_index].curHP <= 0 ||
+        rt->leader_hand_object == 0u || rt->leader_hand_object > 0xffffu ||
+        rt->leader_hand_object == 0xffffu) return 0;
+    item = (uint16_t)rt->leader_hand_object;
+    if (dm2_v1_record_handle_pool((int16_t)item) != 8 ||
+        (uint16_t)rt->source_party.hero[hero_index].item[hand] != item ||
+        !(record = dm2_v1_record_pool_address_mut(
+              &rt->record_pools, (int16_t)item)) ||
+        !(raw_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+              dungeon, item, NULL, NULL, NULL)) ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            item, &rt->record_pools, &cls1, &cls1_receipt) ||
+        !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            item, &rt->record_pools, &cls2, &cls2_receipt) ||
+        !cls2_receipt.valid) return 0;
+    /* A missing food DBSPEC word reads as zero in the DOS query path. */
+    (void)dm2_v1_query_gdat_entry_data_index(
+        loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 3, &food);
+    if (food != 0u) return 0;
+    (void)dm2_v1_query_gdat_entry_data_index(
+        loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0, &field);
+    if ((field & 1u) != 0u) return 0;
+    word = dm2_runtime_record_rd16(rt, record + 2u);
+    kind = (int)(word >> 9) - 6;
+    power = (int)(word & 0xffu);
+    if (kind != 4) return 0;
+    amount = power / 25 + 8 + power + (power / 7) * (power / 7);
+    if (amount > INT16_MAX) return 0;
+
+    if (!dm2_v1_record_pool_set_clone(&pools_before, &rt->record_pools) ||
+        !(raw_before = malloc((size_t)dungeon->raw_size))) goto done;
+    memcpy(raw_before, dungeon->raw_data, (size_t)dungeon->raw_size);
+    party_before = rt->source_party;
+    session_before = rt->session_snapshot;
+    timers_before = rt->timer_queue;
+    memcpy(inventory_before, rt->champion_inventory_objects,
+           sizeof(inventory_before));
+    hand_before = rt->leader_hand_object;
+
+    dm2_runtime_cure_potion_poison(rt, hero_index, (int16_t)amount);
+    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
+        !dm2_v1_record_pool_dealloc_record(&rt->record_pools, (int16_t)item))
+        goto rollback;
+    flask = (uint16_t)dm2_v1_record_pool_alloc_new_record(&rt->record_pools, 8u);
+    if (flask == 0xffffu ||
+        !dm2_v1_record_pool_set_itemtype(&rt->record_pools, flask, 0x14u) ||
+        dm2_v1_runtime_set_leader_hand_object(flask) != 0) goto rollback;
+    rt->session_snapshot.original_leader_hand_object = flask;
+    rt->champion_inventory_objects[hero_index][hand] = flask;
+    rt->source_party.hero[hero_index].heroflag = (int16_t)(
+        (uint16_t)rt->source_party.hero[hero_index].heroflag | 0x3800u);
+    dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot,
+        hero_index, &rt->source_party.hero[hero_index]);
+    {
+        const uint8_t *updated = dm2_v1_record_pool_address(
+            &rt->record_pools, (int16_t)item);
+        const uint8_t *new_flask = dm2_v1_record_pool_address(
+            &rt->record_pools, (int16_t)flask);
+        uint8_t *raw_flask = (uint8_t *)(uintptr_t)
+            dm2_v1_dungeon_get_thing_record(dungeon, flask, NULL, NULL, NULL);
+        int record_size = dm2_v1_record_pool_record_size(8);
+        if (!updated || !new_flask || record_size <= 0) goto rollback;
+        memcpy(raw_record, updated, (size_t)record_size);
+        if (raw_flask) memcpy(raw_flask, new_flask, (size_t)record_size);
+    }
+    committed = 1;
+    dm2_runtime_request_mouth_sound(rt, &rt->source_party.hero[hero_index]);
+    goto done;
+rollback:
+    memcpy(dungeon->raw_data, raw_before, (size_t)dungeon->raw_size);
+    dm2_v1_record_pool_set_free(&rt->record_pools);
+    rt->record_pools = pools_before;
+    memset(&pools_before, 0, sizeof(pools_before));
+    rt->source_party = party_before;
+    rt->session_snapshot = session_before;
+    rt->timer_queue = timers_before;
+    memcpy(rt->champion_inventory_objects, inventory_before,
+           sizeof(inventory_before));
+    rt->leader_hand_object = hand_before;
+done:
+    dm2_v1_record_pool_set_free(&pools_before);
+    free(raw_before);
+    return committed;
+}
+
 int dm2_v1_runtime_drink_water_from_leader_hand(void)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;

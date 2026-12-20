@@ -1760,6 +1760,21 @@ after charge exhaustion. The registered French DOS New Game input test also
 passes this path with the local French archive. These tests do not prove a
 natural floor-pickup route, French Resume or non-DOS editions.
 
+## DM2 DOS antidote mouth action (2026-12-19)
+
+The DOS event-70 M11 path now accepts DB8 potion kind 4 from a living hero's
+hand, applies `SKW_2c1d_1bb5` poison-timer cure in source-slot order, consumes
+the potion and equips a newly allocated empty DB8 flask type `0x14`. Record
+pools, hero, timer queue, raw dungeon mirror and hand selection roll back on
+transaction failure. The original `sksave2.bak` contains kind-4 DB8 `0x2000`
+in a dead hero's inventory; tests move only that in-memory record to a living
+hand. The original-media M11 test clicks the retail mouth hitbox and checks
+the flask. A separate poisoned in-memory fixture starts with two timers worth
+3 and 7 in opposite tick/source-slot order and verifies cure amount 8 leaves
+poison 2 and the second source timer worth 2. An invalid kind-10 fixture
+checks unchanged hand, hero, records and timers. The original archive is not
+modified. Other potion kinds, save/reload and non-DOS routes remain open.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the
