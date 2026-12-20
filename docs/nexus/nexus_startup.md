@@ -3857,6 +3857,12 @@ the depth limits and scale numerator. Camera, light heading, palette and
 command-buffer state remain runtime-owned. The real-data test compares the
 initial projection with the captured title state.
 
+Title scene binding checks the active projection mode and, for modes of at
+least two, recomputes both scales from the source division before publishing
+the scene. Lower modes retain their preceding scales in the SH-2 routine.
+The authenticated title binding test rejects altered scales and invalid mode
+words without changing the existing binding.
+
 ### Capturing Configuration setting writes
 
 The host Configuration controls select the visible left and right options

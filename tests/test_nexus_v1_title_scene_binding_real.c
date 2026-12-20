@@ -65,6 +65,17 @@ int main(int argc, char **argv)
         s->candidates->bank.descriptors != moved.descriptors)
         return 7;
     saved = bound;
+    /* A changed projection must not be published even when the remaining
+     * scene and descriptor data are intact. */
+    if (state.projection_mode != 2) return 11;
+    ram[0x970f7] ^= 1u;
+    if (nexus_v1_title_scene_binding_prepare(&bound,&scene,ram,0x100000,1,dm,555144,parent) ||
+        memcmp(&bound,&saved,sizeof(bound))) return 12;
+    ram[0x970f7] ^= 1u;
+    ram[0x970e0] = 0xffu;
+    if (nexus_v1_title_scene_binding_prepare(&bound,&scene,ram,0x100000,1,dm,555144,parent) ||
+        memcmp(&bound,&saved,sizeof(bound))) return 13;
+    ram[0x970e0] = 0;
     memcpy(wrong_parent,parent,sizeof(parent));
     /* Reverse every basis row to invalidate the captured light direction. */
     for (size_t i = 0; i < 12; ++i) wrong_parent[i] = -wrong_parent[i];

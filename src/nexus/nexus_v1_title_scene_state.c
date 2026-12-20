@@ -70,6 +70,7 @@ int nexus_v1_title_scene_state_decode(const uint8_t *ram, size_t size,
     if (state.shading.depth_bias <= 0 ||
         table != UINT32_C(0x25c00000) + (uint32_t)state.shading.table_base * 8U ||
         (uint32_t)state.shading.table_base * 8U > 0x80000U - 256U) return 0;
+    state.projection_mode = title_signed_long(ram + 0x970e0);
     state.dividend_x = title_signed_long(ram + 0x970ec);
     state.dividend_y = title_signed_long(ram + 0x970f0);
     state.scale_x = title_signed_long(ram + 0x970f4);
@@ -77,7 +78,8 @@ int nexus_v1_title_scene_state_decode(const uint8_t *ram, size_t size,
     state.depth_min = title_signed_long(ram + 0x970fc);
     state.depth_max = title_signed_long(ram + 0x97100);
     palette = title_long(ram + 0x95218);
-    if (state.depth_shift < 0 || state.depth_shift > 31 ||
+    if (state.projection_mode < 0 || state.projection_mode > UINT16_MAX ||
+        state.depth_shift < 0 || state.depth_shift > 31 ||
         state.depth_min >= state.depth_max || state.depth_max >= 0 ||
         !state.scale_x || !state.scale_y || state.dividend_x <= 0 || state.dividend_y <= 0 ||
         !state.bucket_count || state.bucket_count > INT16_MAX ||
