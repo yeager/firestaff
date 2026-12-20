@@ -4366,3 +4366,11 @@ before publishing the bitmap and work RAM. The remaining ten external calls
 are returned in source order for the caller to execute. The M11 real-data
 test exercises the transition and checks its state and remaining calls.
 The host input loop and the remaining external effects still need wiring.
+
+State three's first sound call fills the 24-byte descriptor at 06082D3C
+and queues an eight-byte command in the first free of 64 entries at
+060792EC. The owned session performs this operation after the TITL copies.
+A full queue retains the descriptor and returns the original error log call
+before the remaining effects. The SH verifier checks the first, middle,
+last and full queue cases, including the error log arguments. Queue
+consumption and audio playback remain separate.

@@ -375,6 +375,18 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
         }
         memmove(plan.events, plan.events + 3, 10 * sizeof(plan.events[0]));
         plan.count = 10;
+        {
+            int slot;
+            if (plan.events[0].call != 0x0603f690U ||
+                !nexus_v1_title_state3_sound(session->host.dm, session->host.dm_size,
+                    ram, 0x100000u, 1, &slot)) goto done;
+            if (slot < 0) {
+                plan.events[0] = (Nexus_V1_TitleState3Event){0x06024084U,0x06046a64U,0x2b3U,0};
+            } else {
+                memmove(plan.events, plan.events + 1, 9 * sizeof(plan.events[0]));
+                plan.count = 9;
+            }
+        }
     }
     if (plan.processed) {
         previous_bitmap = session->menu.source_nbg0_bitmap;

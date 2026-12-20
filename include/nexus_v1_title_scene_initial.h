@@ -231,6 +231,13 @@ typedef struct {
 int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState3Plan *plan);
 
+/* Queue the state-three sound command (32, 31) through the retail
+ * 64-entry command queue. The descriptor is updated even if the queue
+ * is full. A nonnegative slot identifies the queued command. A slot of
+ * minus one requires the caller to deliver the source error log. */
+int nexus_v1_title_state3_sound(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *slot);
+
 /* State four waits for the title timer. On signed timeout it requests
  * outer state eight at 06064634. The source leaves state four intact. */
 int nexus_v1_title_state4_step(const uint8_t *dm, size_t dm_size,

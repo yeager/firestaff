@@ -374,6 +374,39 @@ int main(int argc, char **argv)
     }
 
     {
+        static const int slots[] = {0, 7, 63, -1};
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        if (!owned || !expected) return 128;
+        for (size_t i = 0; i < sizeof(slots)/sizeof(slots[0]); ++i) {
+            int slot = -2;
+            memcpy(owned,ram,0x100000);
+            for (unsigned j = 0; j < 64; ++j) {
+                store_longword(owned + 0x792ec + j*8,0x11112222U);
+                store_longword(owned + 0x792f0 + j*8,0x11112222U);
+            }
+            if (slots[i] >= 0) {
+                owned[0x792ec + slots[i]*8] = 0xff;
+                owned[0x792ed + slots[i]*8] = 0xff;
+            }
+            memcpy(expected,owned,0x100000);
+            if (nexus_v1_title_state3_sound(dm,555143,owned,0x100000,1,&slot) ||
+                slot != -2 || memcmp(owned,expected,0x100000)) return 129;
+            store_longword(expected + 0x82d3c,32);
+            store_longword(expected + 0x82d40,31);
+            store_longword(expected + 0x82d44,UINT32_MAX);
+            store_longword(expected + 0x82d48,UINT32_MAX);
+            store_longword(expected + 0x82d4c,0);
+            store_longword(expected + 0x82d50,0);
+            if (slots[i] >= 0) {
+                static const uint8_t message[8] = {0,0,3,0x33,32,31,0xff,0xff};
+                memcpy(expected + 0x792ec + slots[i]*8,message,8);
+            }
+            if (!nexus_v1_title_state3_sound(dm,555144,owned,0x100000,1,&slot) ||
+                slot != slots[i] || memcmp(owned,expected,0x100000)) return 130;
+        }
+        free(owned); free(expected);
+    }
+    {
         static const struct {
             uint32_t state, timer, ticks, timeout;
         } cases[] = {{4,0,1,0},{4,1799,1,0},{4,1800,1,8},

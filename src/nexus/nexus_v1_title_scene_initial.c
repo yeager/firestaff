@@ -770,6 +770,40 @@ int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state3_sound(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *slot)
+{
+    static const uint8_t message[8] = {0,0,3,0x33,32,31,0xff,0xff};
+    int index = -1;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_dm_verified(dm, dm_size) ||
+        (uint32_t)initial_long(ram + 0x4a5dc) != 0x06020c78U ||
+        memcmp(ram + 0x3f690, dm + 0x2f690, 0x22) ||
+        memcmp(ram + 0x2075c, dm + 0x1075c, 0x14) ||
+        memcmp(ram + 0x20c78, dm + 0x10c78, 0x24)) return 0;
+    /* 0603F690 fills the command descriptor. 06020C78 then builds
+     * an eight-byte message and 0601FB3A takes the first free queue slot. */
+    initial_store_long(ram + 0x82d3c, 32);
+    initial_store_long(ram + 0x82d40, 31);
+    initial_store_long(ram + 0x82d44, UINT32_MAX);
+    initial_store_long(ram + 0x82d48, UINT32_MAX);
+    initial_store_long(ram + 0x82d4c, 0);
+    initial_store_long(ram + 0x82d50, 0);
+    for (unsigned i = 0; i < 64; ++i) {
+        uint8_t *entry = ram + 0x792ec + i * 8u;
+        if (entry[0] == 0xffU && entry[1] == 0xffU) {
+            memcpy(entry, message, sizeof(message));
+            index = (int)i;
+            break;
+        }
+    }
+    *slot = index;
+    return 1;
+}
+
 int nexus_v1_title_state4_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int *processed)
 {
