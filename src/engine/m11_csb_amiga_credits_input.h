@@ -73,6 +73,24 @@ static inline int m11_csb_amiga_credits_initial_mouse_held(
            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
 }
 
+/* INPUT.C F0543:540-546 marks Control with RCOMMAND in the
+ * normalized keycode. COMMAND.C G2195 binds only 0x4400 to C200.
+ * Credits instead samples any keyboard key through F0712. */
+static inline int m11_csb_amiga_entrance_qualified_return_ignored(
+    const M11_GameViewState *view, int control_return)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!control_return || !view || !view->active ||
+        view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !view->csbState.startup_entrance_active ||
+        view->csbState.startup_entrance_credits_active ||
+        !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
+    return profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
+}
+
 /* ReDMCSB INPUT.C F0543:528-542 rejects IEQUALIFIER_REPEAT and
  * preserves the raw key in the high byte. COMMAND.C G2195:557 binds
  * C200 to 0x4400, the main Return key. Keypad Enter and Space are unbound.

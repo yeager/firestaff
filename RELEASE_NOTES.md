@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Ignore Control+Return at the CSB Amiga entrance, matching the native key qualifier.
+
 - Fix overlapping memory during CSB modern asset manifest parsing.
 
 - Draw CSB Atari floor pits only when the source square is open.

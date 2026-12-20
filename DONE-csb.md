@@ -1,3 +1,11 @@
+## CSB Amiga qualified Return (2026-12-20)
+
+INPUT.C F0543 preserves the Control qualifier in the normalized keycode.
+COMMAND.C G2195 binds the unqualified main Return only. The CSB Amiga
+entrance now ignores Control+Return while credits still accepts keys.
+The focused regression and build pass on the build host. Physical input
+comparison remains open.
+
 ## CSB manifest parsing (2026-12-20)
 
 The manifest line trimmer now handles overlapping source and destination
