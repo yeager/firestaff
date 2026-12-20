@@ -3126,6 +3126,31 @@ int csb_v1_fmtowns_utility_load_status_open(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_japanese_empty_name_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x118e0u,
+            out_receipt->damaged, 35u) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11668u,
+            out_receipt->ok, sizeof(out_receipt->ok)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->damaged, 35u) != 0x9beedf9fu ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->ok,
+            sizeof(out_receipt->ok)) != 0x7405f6dbu) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->source_fnv1a = 0x9beedf9fu ^ 0x7405f6dbu;
+    out_receipt->valid = 1;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_missing_csb_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityMissingCsbReceipt *out_receipt)

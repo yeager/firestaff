@@ -647,6 +647,11 @@ int csb_v1_fmtowns_utility_load_status_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
 
+/* F7001's selected-champion name error uses G7081 and G7060. */
+int csb_v1_fmtowns_utility_japanese_empty_name_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
+
 int csb_v1_fmtowns_utility_japanese_file_dialog_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt *out_receipt);

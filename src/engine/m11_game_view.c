@@ -21285,6 +21285,15 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
                     state->csbFmtownsUtilityTextCursorVisible,
                     state->csbFmtownsUtilityJapanesePixels,
                     CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            if (drawn && state->csbFmtownsUtilitySaveDialogActive == 2) {
+                CSB_V1_FmtownsUtilityLoadStatusReceipt status;
+                return csb_v1_fmtowns_utility_japanese_empty_name_status_open(
+                        &state->csbFmtownsUtilityHandoffReceipt, &status) &&
+                    csb_v1_fmtowns_utility_render_japanese_load_status(
+                        &state->csbFmtownsUtilityHandoffReceipt, &status, 1,
+                        state->csbFmtownsUtilityJapanesePixels,
+                        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
+            }
             if (drawn && (state->csbFmtownsUtilitySaveDialogActive ||
                           state->csbFmtownsUtilityLoadDialogActive)) {
                 CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt dialog;
@@ -22373,6 +22382,17 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         y /= 2;
     }
     if (state->csbFmtownsUtilityJapaneseEditorActive &&
+        state->csbFmtownsUtilitySaveDialogActive == 2) {
+        if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            x >= 80 && x <= 237 && y >= 126 && y <= 143) {
+            /* F7072 restores the editor immediately after the G7060 choice. */
+            state->csbFmtownsUtilitySaveDialogActive = 0;
+            return m11_csb_redraw_fmtowns_utility(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if (state->csbFmtownsUtilityJapaneseEditorActive &&
         (state->csbFmtownsUtilitySaveDialogActive ||
          state->csbFmtownsUtilityLoadDialogActive)) {
         /* F7001 choice 1 uses the same native F7052 transaction as F31E.
@@ -22690,8 +22710,17 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if (!m11_csb_fmtowns_utility_undo_portrait(state))
             return M11_GAME_INPUT_IGNORED;
     } else if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_SAVE_CHAMPIONS) {
-        /* F7001's F31E dialogue, not a direct all-catalogue host write. */
-        state->csbFmtownsUtilitySaveDialogActive = 1;
+        /* F7001 checks the selected CMP name before offering a save.
+         * F31J's G7081 uses the ROM-bound Japanese error presentation. */
+        if (state->csbFmtownsUtilityJapaneseEditorActive &&
+            (state->csbFmtownsUtilitySelectedChampion >=
+                state->csbFmtownsUtilityParty.ChampionCount ||
+             !state->csbFmtownsUtilityParty.Champions[
+                 state->csbFmtownsUtilitySelectedChampion].Name[0])) {
+            state->csbFmtownsUtilitySaveDialogActive = 2;
+        } else {
+            state->csbFmtownsUtilitySaveDialogActive = 1;
+        }
         if (!m11_csb_redraw_fmtowns_utility(state)) {
             state->csbFmtownsUtilitySaveDialogActive = 0;
             return M11_GAME_INPUT_IGNORED;
@@ -93023,6 +93052,36 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
     }
     if (input == M12_MENU_INPUT_FREEZE_TOGGLE) {
         state->csbGameFrozen = !state->csbGameFrozen;
+        /* STARTUP2.C F0456 closes the Atari inventory chest before
+         * COMMAND.C C147 clears the viewport. F0457 redraws the inventory
+         * through F0355/F0347 on C148, reopening only the action-hand chest.
+         * Do not reopen an eye-held chest or alter other editions. */
+        const CSB_V1_BootProfile *freeze_profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (freeze_profile &&
+            (freeze_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             freeze_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            state->inventoryPanelActive) {
+            if (state->csbGameFrozen) {
+                int close_chest = 1;
+                if (freeze_profile->variant_id == CSB_V1_VARIANT_ST20_EN &&
+                    state->v1OpenChestOpenedByEye) {
+                    /* S20 F0456 tests G0424 == CHEST. F0342's eye
+                     * overlay leaves G0424 at the normal action-hand panel. */
+                    int owner = m11_inventory_champion_index(state);
+                    close_chest = freeze_profile->runtime.party_state_valid &&
+                        owner >= 0 &&
+                        owner < freeze_profile->runtime.party_state.ChampionCount &&
+                        THING_GET_TYPE(freeze_profile->runtime.party_state
+                            .Champions[owner].Slots[CSB_V1_SLOT_ACTION_HAND]) ==
+                            THING_TYPE_CONTAINER;
+                }
+                if (close_chest) DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
+            } else if (!state->v1EyePressActive && !state->dm1PressingMouth &&
+                       !state->dm1PressingClosedWall) {
+                (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state);
+            }
+        }
         if (state->csbGameFrozen) m11_csb_fmtowns_disable_menus_release(state);
         m11_csb_fmtowns_discard_after_list_change(state);
         state->csbFmtownsFrozenFrameValid = 0;

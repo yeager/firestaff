@@ -1,3 +1,7 @@
+## CSB Atari freeze and chest ownership (2026-12-20)
+
+STARTUP2.C F0456/F0457 and PANEL.C F0347 distinguish the normal action-hand chest from the eye overlay. S20 and S21 retain their different close conditions. A synthetic DB9/DB8 test exercises close and reopen across both editions, including the eye overlay. The isolated A/B test on trv2 found four failures before the change and none after it. Original interactive captures and held-eye modal ownership remain unverified.
+
 ## CSB F31J GAME save source (2026-12-20)
 
 CEDTINCE F7001 invokes F7052 for GAME in both F31 editions. The shared transaction now opens the matching language handoff and returns the source RNG state after a successful save. The original-media test uses a private save directory and checks the Japanese platform and edited name. Full original-media execution remains pending.
@@ -5916,3 +5920,11 @@ Atari Ctrl+S now reaches the existing disk menu only when COMMAND.C C140 admits 
 Atari COMMAND.C G0447/G0448/G0449 route right-clicks to the status inventory or leader inventory according to the active panel. Public pointer tests cover opening, switching and closing on ST20/ST21.
 
 F31 CEDT006.C G2305 binds F10 to Quit and Ctrl+F4 to Undo. The SDL route now preserves modifiers and keeps host quicksave, speed and quickload shortcuts from firing while the utility owns input. Focused mapping tests cover modified and unmodified keys. Interactive keyboard timing remains unverified.
+
+## CSB F31J empty champion name (2026-12-20)
+
+CEDTDATA.C G2263 and F7001 require a selected champion name before saving.
+The Japanese editor now presents the bound G7081/G7060 error and returns to
+its editor through OK or Return. Pointer and keyboard share the same route.
+The original-media integration test covers the empty-name guard, but still
+requires the private Japanese utility media to run.

@@ -7159,6 +7159,33 @@ int main(int argc, char **argv)
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
                               !view.csbFmtownsUtilitySaveDialogActive,
                           "F31J F7001 cancel returns to the editor");
+                    {
+                        char name[sizeof(view.csbFmtownsUtilityParty.Champions[0].Name)];
+                        CSB_V1_FmtownsUtilityLoadStatusReceipt error;
+                        memcpy(name, view.csbFmtownsUtilityParty.Champions[0].Name,
+                               sizeof(name));
+                        view.csbFmtownsUtilityParty.Champions[0].Name[0] = '\0';
+                        CHECK(csb_v1_fmtowns_utility_japanese_empty_name_status_open(
+                                  &view.csbFmtownsUtilityHandoffReceipt, &error) &&
+                                  error.valid,
+                              "F31J G7081 and G7060 bind to the original utility");
+                        result = M11_GameView_HandlePointerButton(
+                            &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                  view.csbFmtownsUtilitySaveDialogActive == 2,
+                              "F31J F7001 rejects an empty selected name before GAME/PORTRAIT");
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(view.csbFmtownsUtilitySaveDialogActive == 2,
+                              "F31J G7081 ignores clicks outside OK");
+                        result = M11_GameView_HandlePointerButton(
+                            &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                  !view.csbFmtownsUtilitySaveDialogActive,
+                              "F31J G7081 OK returns to the editor");
+                        memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, name,
+                               sizeof(name));
+                    }
 #ifndef _WIN32
                     /* F7001 GAME uses a private M746 destination. Original
                      * MINI.DAT and the editor's admitted media stay read-only. */

@@ -4,6 +4,9 @@
 - `DM2 DOS push/pull`: An isolated SKSAVE0 Aura of Speed cast makes the arrow-1 party and DB4 move immediate, with zero runtime ticks and conserved tile-chain handles. Natural spell availability and other immediate branches remain open.
 - `DM2 DOS combat`: Verify a WIELD hit, DB4 HP reduction and hero XP gain with unmodified SKSAVE1 hero stats and RNG seed in an isolated active-creature fixture. Natural creature activation and continuous campaign input remain open.
 - `DM2 DOS spell UI`: Display the original empty-flask failure image on the M11 right panel for the source-computed window. An authentic SKSAVE1 fixture verifies the pixels and their removal; exact source panel refresh cadence remains open.
+- Restore CSB native candidate, rest, inventory and dialog transitions.
+- Preserve CSB Atari frozen chests and use matching FM Towns utility save data.
+- Restore CSB FM Towns Japanese empty-name warning and Return dismissal.
 
 ---
 

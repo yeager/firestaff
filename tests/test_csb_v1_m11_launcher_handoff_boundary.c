@@ -11707,6 +11707,80 @@ static void test_csb_atari_rest_closes_inventory_without_media(void)
     free(profile); free(view);
 }
 
+/* STARTUP2.C F0456 closes G0426 on freeze. F0457 redraws
+ * G0423 through F0355/F0347, reopening only the action-hand container.
+ * Use synthetic DB9/DB8 records to exercise the real close/write/reopen
+ * path. A separate eye-open chest must stay closed after unfreeze. */
+static void test_csb_atari_freeze_chest_without_media(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData dungeon = {0};
+    uint8_t records[16] = {0};
+    const uint16_t chest = 9u << 10, item = 8u << 10;
+    if (!view || !profile) {
+        expect_true(0, "allocate Atari freeze chest fixture");
+        free(view); free(profile); return;
+    }
+    dungeon.raw_data = records;
+    dungeon.raw_size = sizeof(records);
+    dungeon.thing_type_counts[9] = dungeon.thing_type_counts[8] = 1;
+    dungeon.thing_data_bases[9] = 0;
+    dungeon.thing_data_bases[8] = 8;
+    records[2] = (uint8_t)item;
+    records[3] = (uint8_t)(item >> 8);
+    records[8] = 0xfe; records[9] = 0xff;
+    profile->runtime.dungeon_handle = &dungeon;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = chest;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    for (unsigned i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        view->csbGameFrozen = 0;
+        view->inventoryPanelActive = 0;
+        view->dm1InventoryChampionOrdinal = 0;
+        view->v1OpenChestThing = THING_NONE;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(view->inventoryPanelActive && view->v1OpenChestThing == chest,
+                    "Atari action-hand chest opens before freeze");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        expect_true(view->csbGameFrozen && view->inventoryPanelActive &&
+                    view->v1OpenChestThing == THING_NONE &&
+                    records[2] == (uint8_t)item && records[3] == (uint8_t)(item >> 8),
+                    "Atari F0456 closes and writes back the chest without closing inventory");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        expect_true(!view->csbGameFrozen && view->v1OpenChestThing == chest &&
+                    view->v1OpenChestSlotsValid && view->v1OpenChestSlots[0] == item,
+                    "Atari F0457 reopens the action-hand chest");
+        /* F0352/F0342 can overlay a leader-hand chest on a normal
+         * FOOD panel without changing S20 G0424. Model that reachable
+         * state explicitly; S21 closes regardless of G0424. */
+        profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+        view->v1EyePressActive = 1;
+        view->v1OpenChestOpenedByEye = 1;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        expect_true(view->csbGameFrozen &&
+                    view->v1OpenChestThing ==
+                        (variants[i] == CSB_V1_VARIANT_ST20_EN ? chest : THING_NONE),
+                    "Atari F0456 respects the edition's normal-panel chest guard");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        expect_true(!view->csbGameFrozen &&
+                    view->v1OpenChestThing ==
+                        (variants[i] == CSB_V1_VARIANT_ST20_EN ? chest : THING_NONE),
+                    "Atari F0457 does not reopen a closed eye-only chest");
+        DM1_V1_M11Runtime_CloseOpenChestPc34Compat(view);
+        view->v1EyePressActive = 0;
+        view->v1OpenChestOpenedByEye = 0;
+        profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = chest;
+    }
+    free(view); free(profile);
+}
+
 static void test_csb_inventory_source_guards_without_media(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST21_EN,
@@ -12187,6 +12261,7 @@ int main(void) {
     test_csb_amiga_title_keyboard_without_media();
     test_csb_inventory_source_guards_without_media();
     test_csb_atari_rest_closes_inventory_without_media();
+    test_csb_atari_freeze_chest_without_media();
     test_csb_atari_right_inventory_without_media();
     test_csb_atari_ctrl_s_without_media();
     expect_csb_dead_caster_clears_symbols();
