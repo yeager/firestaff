@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Support the native Theron JP nested small-font BIOS frame. Dungeon play remains unverified.
+
 - Extend native Theron JP glyph normalization and both regional tile callers. Dungeon play remains unverified.
 
 - Extend the native Theron US glyph loop and JP tile and font paths. Dungeon play remains unverified.

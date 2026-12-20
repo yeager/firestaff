@@ -2020,13 +2020,14 @@ static bool loaded_record_small_byte(TheronV1SceneColdMappedBus *b,
     return physical==0x30000u+(unsigned)ordinal*18u+c->y &&
         theron_v1_jp_font_asset_small_byte(b->jp_font,ordinal,c->y,out);
 }
+static bool loaded_jp_nested_bios_frame(TheronV1SceneColdMappedBus *,uint8_t,unsigned);
 /* SysCard $F2CC expands six groups of three packed bitmap bytes into
  * four output bytes each, then clears the remaining eight bytes. */
 static TheronV1LoadedEntryResult loaded_record_jp_small(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
-        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0)
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[7]!=0)
         return THERON_LOADED_ENTRY_INVALID;
 #define CHECK(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
 #define READ(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
@@ -2041,14 +2042,27 @@ static TheronV1LoadedEntryResult loaded_record_jp_small(
         CHECK(ret==0xf2d1 || ret==0xf2d9 || ret==0xf2eb || ret==0xf2f2);
         depth=ret==0xf2d9 ? 3u : 2u;
     } else if (cpu->pc>=0xf2d6u && cpu->pc<=0xf2e0u) depth=1u;
-    CHECK(dir_frame(b,cpu->sp,depth,0xf1c7) &&
-        dir_frame(b,cpu->sp,depth+2u,0x52fe) &&
-        dir_frame(b,cpu->sp,depth+4u,0x527c) &&
-        dir_frame(b,cpu->sp,depth+8u,0x5103) &&
-        dir_frame(b,cpu->sp,depth+14u,0x505c));
-    TheronV1SceneColdMappedBus view=*b;
-    view.mpr[3]=0x68; view.mpr[4]=0x69; view.mpr[5]=0x6a; view.mpr[6]=0x6b;
-    CHECK(loaded_loop_record_parent(&view,cpu->sp,depth+16u,true));
+    CHECK(dir_frame(b,cpu->sp,depth,0xf1c7));
+    bool nested=loaded_jp_nested_bios_frame(b,cpu->sp,depth+2u);
+    if (nested) {
+        /* $A190's TAI destination is $2F54. $F300 advances the
+         * destination pointer through the first 24 bytes; $F2FA
+         * writes the final eight bytes indexed from $2F6C. */
+        uint8_t lo,hi;
+        CHECK(READ(0x20fa,&lo) && READ(0x20fb,&hi));
+        unsigned dst=lo|((unsigned)hi<<8);
+        CHECK(dst>=0x2f54u && dst<=0x2f6cu &&
+              (cpu->pc!=0xf2ccu || dst==0x2f54u));
+    } else {
+        CHECK(b->mpr[2]==0x80 &&
+            dir_frame(b,cpu->sp,depth+2u,0x52fe) &&
+            dir_frame(b,cpu->sp,depth+4u,0x527c) &&
+            dir_frame(b,cpu->sp,depth+8u,0x5103) &&
+            dir_frame(b,cpu->sp,depth+14u,0x505c));
+        TheronV1SceneColdMappedBus view=*b;
+        view.mpr[3]=0x68; view.mpr[4]=0x69; view.mpr[5]=0x6a; view.mpr[6]=0x6b;
+        CHECK(loaded_loop_record_parent(&view,cpu->sp,depth+16u,true));
+    }
     TheronV1ColdCpu c=*cpu;
     uint8_t v,lo,hi;
     unsigned n;

@@ -1,3 +1,9 @@
+## 2026-12-20 — continue the regional tile handoff
+
+Extend the source-owned JP and US tile handoffs from the latest strict
+replay boundaries. Verify native dungeon scanout, keyboard and mouse
+movement, and game-driven save and reload on original media.
+
 ## 2026-12-19 — continue the native startup path
 
 Strict JP and US replays return from the scene initialization gate and

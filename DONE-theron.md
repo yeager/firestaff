@@ -1,3 +1,11 @@
+## 2026-12-20 — extend regional native startup
+
+Original-media tests cover the US glyph loop, JP glyph normalization,
+BIOS frame transfers and both regional tile callers. The JP small-font
+path also accepts the authenticated nested BIOS frame. Direct CLI boot
+probes pass with the original JP and US archives. Strict replay still
+stops before dungeon movement.
+
 ## 2026-12-18 — extend the regional record and idle upload
 
 The held-Run path reaches JP $5097 / US $5085 through the selected
