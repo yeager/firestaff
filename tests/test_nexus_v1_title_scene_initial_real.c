@@ -416,6 +416,17 @@ int main(int argc, char **argv)
                     !nexus_v1_title_initial_pose_setup(dm,555144,level,147456,
                         staged,0x100000,1,stack) ||
                     memcmp(staged,expected,0x100000)) return 75;
+                memcpy(staged,ram,0x100000);
+                memcpy(expected,ram,0x100000);
+                if (nexus_v1_title_scene_initialize_from_start(dm,555144,level,147456,
+                        2,staged,0x100000,1,stack) ||
+                    memcmp(staged,expected,0x100000) ||
+                    !nexus_v1_title_initial_pose_setup(dm,555144,level,147456,
+                        expected,0x100000,1,stack) ||
+                    !nexus_v1_title_scene_initialize(dm,555144,1,expected,0x100000,1) ||
+                    !nexus_v1_title_scene_initialize_from_start(dm,555144,level,147456,
+                        1,staged,0x100000,1,stack) ||
+                    memcmp(staged,expected,0x100000)) return 76;
             }
             free(expected); free(staged); free(level);
         }

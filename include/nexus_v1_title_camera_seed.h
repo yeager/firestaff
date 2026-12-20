@@ -28,6 +28,14 @@ int nexus_v1_title_camera_apply(uint8_t *work_ram_high, size_t ram_size, int ver
 int nexus_v1_title_scene_initialize(const uint8_t *dm, size_t dm_size,
     uint32_t entry_state, uint8_t *work_ram_high, size_t ram_size, int verified);
 
+/* Initialize the zero-mode title pose and camera from the live level.
+ * The caller supplies the stack position address and established scene
+ * resources. The previous camera translation remains caller-owned.
+ * Failure leaves RAM unchanged. */
+int nexus_v1_title_scene_initialize_from_start(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint32_t entry_state,
+    uint8_t *work_ram_high, size_t ram_size, int verified, uint32_t position_address);
+
 /* Check the completed zero-mode setup against its retail source and apply
  * the pose copy. entry_state is the long read at 0601100E before setup.
  * The caller establishes the snapshot's provenance and timing. */

@@ -193,3 +193,29 @@ int nexus_v1_title_scene_initialize(const uint8_t *dm, size_t dm_size,
     free(staged);
     return ok;
 }
+
+int nexus_v1_title_scene_initialize_from_start(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint32_t entry_state,
+    uint8_t *ram, size_t size, int verified, uint32_t position_address)
+{
+    uintptr_t destination = (uintptr_t)ram, level = (uintptr_t)dgn, source = (uintptr_t)dm;
+    uint8_t *staged;
+    uint32_t mode;
+    int ok;
+    if (!verified || !ram || !dgn || !dm || size != 0x100000u ||
+        (source <= destination && destination - source < dm_size) ||
+        (destination < source && source - destination < size) ||
+        (level <= destination && destination - level < dgn_size) ||
+        (destination < level && level - destination < size) ||
+        !nexus_v1_title_initial_mode(dm, dm_size, entry_state, &mode) || mode != 0)
+        return 0;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    ok = nexus_v1_title_initial_pose_setup(dm, dm_size, dgn, dgn_size,
+            staged, size, verified, position_address) &&
+        nexus_v1_title_scene_initialize(dm, dm_size, entry_state, staged, size, verified);
+    if (ok) memcpy(ram, staged, size);
+    free(staged);
+    return ok;
+}

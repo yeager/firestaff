@@ -3838,6 +3838,10 @@ SH-2 execution. The verifier includes the captured title position.
 position, zero-index slot initialization and pose publication.
 Its caller supplies the live stack address and initialized level.
 The function stages all writes and leaves RAM unchanged on failure.
+ `nexus_v1_title_scene_initialize_from_start` also applies the title
+projection and camera replacement after this setup. It requires the
+established scene resources and previous camera translation. The
+zero-mode path is checked before any writes are published.
 The established title-session path still uses its existing source state
 until the startup owner can supply those inputs.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
