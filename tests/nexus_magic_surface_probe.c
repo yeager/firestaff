@@ -16,14 +16,15 @@ int main(int argc, char **argv)
     }
     int raster = argc == 5 && strcmp(argv[1], "--raster") == 0;
     int palette_mode = argc == 4 && strcmp(argv[1], "--palette") == 0;
-    if ((!raster && !palette_mode && argc != 3) ||
-        !(f = fopen(argv[raster || palette_mode ? 2 : 1], "rb"))) return 2;
+    int ring = argc == 4 && strcmp(argv[1], "--ring") == 0;
+    if ((!raster && !palette_mode && !ring && argc != 3) ||
+        !(f = fopen(argv[raster || palette_mode || ring ? 2 : 1], "rb"))) return 2;
     if (fread(menu, 1, sizeof(menu), f) != sizeof(menu) || fgetc(f) != EOF) {
         fclose(f);
         return 2;
     }
     fclose(f);
-    selection = (unsigned)strtoul(argv[raster || palette_mode ? 3 : 2], NULL, 10);
+    selection = (unsigned)strtoul(argv[raster || palette_mode || ring ? 3 : 2], NULL, 10);
     memset(pixels, 0x5a, sizeof(pixels));
     memcpy(before, pixels, sizeof(pixels));
     /* Invalid inputs and altered retail data must leave the output intact. */
@@ -37,6 +38,40 @@ int main(int argc, char **argv)
         memcmp(before, pixels, sizeof(pixels))) return 3;
     menu[0] ^= 1U;
     if (nexus_v1_magic_surface_decode(menu, sizeof(menu), selection, pixels, sizeof(pixels))) {
+        if (ring) {
+            Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
+            Nexus_V1_SceneVdp1RasterState state = {0};
+            Nexus_V1_Vdp1YmirCaptureReceipt receipt;
+            uint8_t commands[8][32], *vram = malloc(0x80000U);
+            unsigned slot = 0, draw;
+            size_t i;
+            if (!surface || !vram || selection >= 6U ||
+                fread(vram, 1, 0x80000U, stdin) != 0x80000U ||
+                fread(commands, 1, sizeof(commands), stdin) != sizeof(commands)) {
+                free(vram); free(surface); return 2;
+            }
+            for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
+                surface->command_owner[i] = UINT16_MAX;
+            state.state_verified = 1;
+            state.sys_clip_h = 319;
+            state.sys_clip_v = 223;
+            state.single_density = 1;
+            for (draw = 0; draw < 8; ++draw) {
+                if (draw == 7) slot = selection;
+                else if (slot == selection) ++slot;
+                state.command_index = (uint16_t)(draw == 7 ? 88U : 79U + draw);
+                if (!nexus_v1_magic_ring_surface_rasterize(surface, menu, sizeof(menu),
+                        slot, commands[draw], 32, vram, 0x80000U, &state, &receipt)) {
+                    free(vram); free(surface); return 3;
+                }
+                ++slot;
+            }
+            free(vram);
+            i = fwrite(surface->words, sizeof(surface->words), 1, stdout) == 1 &&
+                fwrite(surface->command_owner, sizeof(surface->command_owner), 1, stdout) == 1;
+            free(surface);
+            return i ? 0 : 2;
+        }
         if (palette_mode) {
             uint8_t cram[0x1000], registers[0x120];
             uint16_t palette[256];

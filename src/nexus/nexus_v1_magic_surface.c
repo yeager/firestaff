@@ -31,25 +31,24 @@ int nexus_v1_magic_ring_hit(int x, int y, unsigned *selection)
     return 1;
 }
 
-int nexus_v1_magic_surface_decode(const uint8_t *menu, size_t menu_size,
-    unsigned selection, uint8_t *pixels, size_t capacity)
+static int magic_surface_decode_entry(const uint8_t *menu, size_t menu_size,
+    unsigned entry, uint8_t *pixels, size_t capacity)
 {
     /* Japanese MENU.BPK SHA-256 740ab2a864f04b89… . The runtime FNV
-     * receipt follows nexus_v1_bpk_load_panel_base. Paired Ymir command 88
-     * binds composer values 0..5 to PRS3 entries 107..112. See
+     * receipt follows nexus_v1_bpk_load_panel_base. See
      * docs/nexus/nexus_magic.md for the source and capture limits. */
     uint64_t hash = UINT64_C(14695981039346656037);
     uint8_t decoded[NEXUS_V1_MAGIC_SURFACE_BYTES];
     Nexus_V1_BpkSurfaceEntry surface;
     size_t i, written = 0;
-    if (!menu || menu_size != 89060U || selection >= 6U || !pixels ||
+    if (!menu || menu_size != 89060U || !pixels ||
         capacity < sizeof(decoded)) return 0;
     for (i = 0; i < menu_size; ++i) {
         hash ^= menu[i];
         hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x1168fc3639471580)) return 0;
-    if (nexus_v1_bpk_archive_decode_surface(menu, menu_size, 107U + selection,
+    if (nexus_v1_bpk_archive_decode_surface(menu, menu_size, entry,
             decoded, sizeof(decoded), &surface, &written) != NEXUS_V1_BPK_DECODE_OK ||
         surface.width != NEXUS_V1_MAGIC_SURFACE_WIDTH ||
         surface.height != NEXUS_V1_MAGIC_SURFACE_HEIGHT ||
@@ -57,6 +56,23 @@ int nexus_v1_magic_surface_decode(const uint8_t *menu, size_t menu_size,
         written != sizeof(decoded)) return 0;
     memcpy(pixels, decoded, sizeof(decoded));
     return 1;
+}
+
+int nexus_v1_magic_surface_decode(const uint8_t *menu, size_t menu_size,
+    unsigned selection, uint8_t *pixels, size_t capacity)
+{
+    if (selection >= 6U) return 0;
+    return magic_surface_decode_entry(menu, menu_size, 107U + selection, pixels, capacity);
+}
+
+int nexus_v1_magic_ring_surface_decode(const uint8_t *menu, size_t menu_size,
+    unsigned slot, uint8_t *pixels, size_t capacity)
+{
+    /* Paired Ymir commands 79..85 and 88 identify these exact PRS3
+     * entries in the Japanese retail spell ring. */
+    static const unsigned entries[8] = {107U, 108U, 109U, 110U, 111U, 112U, 125U, 99U};
+    if (slot >= 8U) return 0;
+    return magic_surface_decode_entry(menu, menu_size, entries[slot], pixels, capacity);
 }
 
 static uint16_t magic_bus_word(const uint8_t *p)
@@ -93,13 +109,13 @@ int nexus_v1_magic_surface_palette(
     return 1;
 }
 
-int nexus_v1_magic_surface_rasterize(
+static int magic_rasterize(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const uint8_t *menu, size_t menu_size, unsigned selection,
     const uint8_t *command_bus, size_t command_size,
     const uint8_t *vram_bus, size_t vram_size,
     const Nexus_V1_SceneVdp1RasterState *state,
-    Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt, int ring)
 {
     uint8_t pixels[NEXUS_V1_MAGIC_SURFACE_BYTES], command[32];
     Nexus_V1_Vdp1YmirCaptureInput input = {0};
@@ -114,7 +130,8 @@ int nexus_v1_magic_surface_rasterize(
         magic_bus_word(command_bus + 10U) != 0x020eU) return 0;
     source = (size_t)magic_bus_word(command_bus + 8U) * 8U;
     if (source > vram_size || sizeof(pixels) > vram_size - source ||
-        !nexus_v1_magic_surface_decode(menu, menu_size, selection, pixels, sizeof(pixels)) ||
+        !(ring ? nexus_v1_magic_ring_surface_decode(menu, menu_size, selection, pixels, sizeof(pixels))
+               : nexus_v1_magic_surface_decode(menu, menu_size, selection, pixels, sizeof(pixels))) ||
         memcmp(vram_bus + source, pixels, sizeof(pixels))) return 0;
     for (i = 0; i < sizeof(command); i += 2U) {
         command[i] = command_bus[i + 1U];
@@ -134,4 +151,28 @@ int nexus_v1_magic_surface_rasterize(
     input.sys_clip_v = state->sys_clip_v;
     input.single_density_verified = 1;
     return nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(surface, &input, receipt);
+}
+
+int nexus_v1_magic_surface_rasterize(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned selection,
+    const uint8_t *command_bus, size_t command_size,
+    const uint8_t *vram_bus, size_t vram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+{
+    return magic_rasterize(surface, menu, menu_size, selection, command_bus,
+        command_size, vram_bus, vram_size, state, receipt, 0);
+}
+
+int nexus_v1_magic_ring_surface_rasterize(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned slot,
+    const uint8_t *command_bus, size_t command_size,
+    const uint8_t *vram_bus, size_t vram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+{
+    return magic_rasterize(surface, menu, menu_size, slot, command_bus,
+        command_size, vram_bus, vram_size, state, receipt, 1);
 }

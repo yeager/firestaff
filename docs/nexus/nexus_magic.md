@@ -132,3 +132,14 @@ The host pointer helper `nexus_v1_magic_ring_hit` uses the eight observed
 sprite centers in 320×224 display coordinates. It chooses the unique nearest
 center within eight pixels and rejects ties. The radius is a host input policy.
 The helper does not open the window or dispatch a selection.
+
+## Ring composition
+
+While a spell slot is selected, the eight visible ring sprites bind to
+MENU.BPK entries 107–112, 125 and 99 in clockwise order. The latter two
+are the observed unselected control artwork. Selecting a control can change
+the menu page and its artwork. The ring raster helper accepts each actual
+VDP1 command and verifies its VRAM source against the corresponding entry.
+The capture test replays commands 79–85 and 88 in order for six selections
+and compares all resulting owned VDP1 words with the captured framebuffer.
+The caller still owns live command publication and VDP2 composition.

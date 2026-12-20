@@ -83,7 +83,7 @@ def main():
         if hit(x + 12, y + 12) != ["1", str(selection)]:
             raise SystemExit(f"Selected sprite center did not hit: {name}")
         for slot in (6, 7):
-            control = next(r for r in trace if r["frame"] == command["frame"]
+            control = next(r for r in trace if r["frame"] == commands[-1]["frame"]
                            and r["index"] == str(78 + slot))
             cx = int(control["word6"], 0) + 8
             cy = int(control["word7"], 0) + 8
@@ -117,6 +117,33 @@ def main():
                 mismatches.append((x, y, words[pos], expected))
         if mismatches:
             raise SystemExit(f"Scaled VDP1 word mismatch: {name}: "
+                             f"{len(mismatches)} pixels, first {mismatches[:4]}")
+        ring_commands = []
+        for command_index in (*range(79, 86), 88):
+            row = next(r for r in trace if r["frame"] == commands[-1]["frame"]
+                       and r["index"] == str(command_index))
+            ring_commands.append(struct.pack(">16H", *(int(row["word" + str(i)], 0)
+                                                       for i in range(16))))
+        ring = subprocess.check_output(
+            [sys.argv[1], "--ring", menu, str(selection)],
+            input=vram + b"".join(ring_commands))
+        ring_words = array("H")
+        ring_words.frombytes(ring)
+        if len(ring_words) != count * 2:
+            raise SystemExit("Invalid ring output size")
+        owners = ring_words[count:]
+        if len(set(owners) - {65535}) != 8:
+            raise SystemExit(f"Missing ring draw: {name}")
+        mismatches = []
+        for pos, owner in enumerate(owners):
+            if owner == 65535:
+                continue
+            x, y = pos % 320, pos // 320
+            expected = struct.unpack_from(">H", framebuffer, (y * 512 + x) * 2)[0]
+            if ring_words[pos] != expected:
+                mismatches.append((x, y, ring_words[pos], expected))
+        if mismatches:
+            raise SystemExit(f"Ring VDP1 word mismatch: {name}: "
                              f"{len(mismatches)} pixels, first {mismatches[:4]}")
     rejected = subprocess.run([sys.argv[1], menu, "6"], check=False)
     if rejected.returncode != 1:

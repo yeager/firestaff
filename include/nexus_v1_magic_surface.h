@@ -16,6 +16,12 @@
 int nexus_v1_magic_surface_decode(const uint8_t *menu, size_t menu_size,
     unsigned selection, uint8_t *pixels, size_t capacity);
 
+/* Decode one of the eight sprites visible in the observed spell ring.
+ * Slots 6 and 7 use the control artwork observed while a spell slot is
+ * selected. Opening another menu may change these surfaces. */
+int nexus_v1_magic_ring_surface_decode(const uint8_t *menu, size_t menu_size,
+    unsigned slot, uint8_t *pixels, size_t capacity);
+
 /* Resolve a host pointer in 320x224 Saturn display coordinates. Centers
  * follow the eight observed ring sprites. A point within eight pixels of a
  * unique nearest center selects its direction. Ties and outside points leave
@@ -41,6 +47,16 @@ int nexus_v1_magic_surface_palette(
 int nexus_v1_magic_surface_rasterize(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const uint8_t *menu, size_t menu_size, unsigned selection,
+    const uint8_t *command_bus, size_t command_size,
+    const uint8_t *vram_bus, size_t vram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
+
+/* Rasterize one observed ring sprite, selected or unselected. The caller
+ * supplies the actual command, source VRAM and submission order. */
+int nexus_v1_magic_ring_surface_rasterize(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned slot,
     const uint8_t *command_bus, size_t command_size,
     const uint8_t *vram_bus, size_t vram_size,
     const Nexus_V1_SceneVdp1RasterState *state,
