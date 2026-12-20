@@ -262,3 +262,17 @@ so the original rejects the cast. The `nexus_magic_skill_capture` test
 compares the captured registers and RAM with the helper and checks the
 threshold boundaries. It uses the same evidence environment as the
 record lookup test.
+
+## Retail effect 5 global value
+
+The class-3 effect-5 branch at 0x0602c8d8 reads a signed byte from the
+DM.BIN table at offset 0x36afc, indexed by power plus two. It adds that
+byte to the global 16-bit value at 0x060800a4. The helper
+`nexus_v1_magic_spell_effect5_add` calculates this write from the resolved
+record and the supplied retail data. Other effect state remains separate.
+
+The private `timer-effect` Ymir capture reaches record 5 after the skill
+check. With power one, the table value is 24 and the captured write at
+0x0602c8fe stores 24. The `nexus_magic_effect5_capture` test checks the
+registers, write and source file, along with the table's other power
+entries and 16-bit wraparound.

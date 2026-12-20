@@ -138,4 +138,12 @@ Nexus_V1_MagicSkillResult nexus_v1_magic_spell_skill_check(
     int skill, uint8_t aptitude, const uint8_t *rolls, size_t roll_count,
     size_t *rolls_used);
 
+/* Class 3, effect 5 in 0602c5a4 adds a signed DM.BIN table entry to
+ * the global 16-bit value at 060800a4. Return 0 for other effects or
+ * invalid input. The output is unchanged on failure. Other effect
+ * side effects remain caller-owned. */
+int nexus_v1_magic_spell_effect5_add(
+    const Nexus_V1_MagicComposer *composer, const Nexus_V1_MagicSpellRecord *record,
+    const uint8_t *dm, size_t dm_size, uint16_t value, uint16_t *updated);
+
 #endif

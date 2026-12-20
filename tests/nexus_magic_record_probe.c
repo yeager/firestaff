@@ -22,6 +22,26 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 6 && strcmp(argv[3], "--effect5") == 0) {
+        const size_t size = 0x36b05u;
+        uint8_t *dm = malloc(size);
+        uint16_t updated = 0;
+        char *end;
+        long timer = strtol(argv[5], &end, 10);
+        FILE *source = fopen(argv[4], "rb");
+        if (!result || !dm || !source || *end || timer < 0 || timer > 65535 ||
+            fread(dm, 1, size, source) != size) {
+            if (source) fclose(source);
+            free(dm);
+            return 5;
+        }
+        fclose(source);
+        result = nexus_v1_magic_spell_effect5_add(&composer, &record, dm, size,
+                                                 (uint16_t)timer, &updated);
+        free(dm);
+        printf("%d %u\n", result, (unsigned)updated);
+        return 0;
+    }
     if (argc == 6) {
         uint8_t rolls[256];
         size_t used = 0, count = 0, length = strlen(argv[5]);
