@@ -13965,16 +13965,20 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* game
         gameView->nexusState.hand_pointer_active) {
         const int up = keys &&
             ((count > SDL_SCANCODE_UP && keys[SDL_SCANCODE_UP]) ||
-             (count > SDL_SCANCODE_W && keys[SDL_SCANCODE_W]));
+             (count > SDL_SCANCODE_W && keys[SDL_SCANCODE_W]) ||
+             (count > SDL_SCANCODE_KP_8 && keys[SDL_SCANCODE_KP_8]));
         const int down = keys &&
             ((count > SDL_SCANCODE_DOWN && keys[SDL_SCANCODE_DOWN]) ||
-             (count > SDL_SCANCODE_S && keys[SDL_SCANCODE_S]));
+             (count > SDL_SCANCODE_S && keys[SDL_SCANCODE_S]) ||
+             (count > SDL_SCANCODE_KP_2 && keys[SDL_SCANCODE_KP_2]));
         const int left = keys &&
             ((count > SDL_SCANCODE_LEFT && keys[SDL_SCANCODE_LEFT]) ||
-             (count > SDL_SCANCODE_A && keys[SDL_SCANCODE_A]));
+             (count > SDL_SCANCODE_A && keys[SDL_SCANCODE_A]) ||
+             (count > SDL_SCANCODE_KP_4 && keys[SDL_SCANCODE_KP_4]));
         const int right = keys &&
             ((count > SDL_SCANCODE_RIGHT && keys[SDL_SCANCODE_RIGHT]) ||
-             (count > SDL_SCANCODE_D && keys[SDL_SCANCODE_D]));
+             (count > SDL_SCANCODE_D && keys[SDL_SCANCODE_D]) ||
+             (count > SDL_SCANCODE_KP_6 && keys[SDL_SCANCODE_KP_6]));
 
         const M12_MenuInput pointerInput =
             M11_NexusPointerInputFromDirections(up, down, left, right);
@@ -13994,9 +13998,9 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* game
     if (!keys || count <= 0) return M12_MENU_INPUT_NONE;
     for (i = 0; i < (int)(sizeof(preferred) / sizeof(preferred[0])); i++) {
         int sc = (int)preferred[i];
-        /* KP8 is a Theron convenience alias; the Theron branch above owns
-         * its held-state route, so keep this shared route unchanged. */
-        if (preferred[i] == SDL_SCANCODE_KP_8) {
+        /* Nexus owns its keypad mapping. Other games retain the shared route. */
+        if (preferred[i] == SDL_SCANCODE_KP_8 &&
+            gameView->sourceKind != M11_GAME_SOURCE_NEXUS_DGN) {
             continue;
         }
         if (sc >= 0 && sc < count && keys[sc]) {

@@ -1,5 +1,10 @@
 # Nexus V1 Input Status
 
+Desktop keypad keys 8, 2, 4 and 6 mirror forward, backward, turn-left
+and turn-right during play. In hand-pointer mode they move the pointer
+in the corresponding directions, including while held with a second
+direction. These are host aliases for the retail D-pad controls.
+
 ## Retail evidence
 
 The current input observations use the Japanese retail Saturn disc and BIOS in

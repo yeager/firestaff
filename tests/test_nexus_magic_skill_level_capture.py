@@ -36,10 +36,13 @@ def main():
     def entry(index):
         pos = 0x70 + index * 8
         return be16(pos) + int.from_bytes(row[pos + 4:pos + 8], "big", signed=True)
+    def signed_long(value):
+        value &= 0xffffffff
+        return value if value < 0x80000000 else value - 0x100000000
     def expected(index):
-        xp = entry(index)
+        xp = signed_long(entry(index))
         if index >= 4:
-            total = xp + entry((index - 4) >> 2)
+            total = signed_long(xp + entry((index - 4) >> 2))
             xp = abs(total) // 2 * (-1 if total < 0 else 1)
         level = 1
         while xp >= 500:
@@ -52,8 +55,12 @@ def main():
                  (index == 14 and equipment == 0xa4) or
                  (index == 15 and equipment == 0xa3))
         return level + int(bonus)
+    parents = set()
     for index in range(25):
         header = rhifix[0xe7c + index * 28:0xe88 + index * 28]
+        skill = header[5]
+        assert skill < 20
+        parents.add(skill if skill < 4 else (skill - 4) >> 2)
         actions = (bytes([0xda]) + header[1:4]).hex()
         result = subprocess.check_output(
             [sys.argv[1], str(paths[0]), actions, "--skill-row", str(paths[1]),
@@ -61,6 +68,9 @@ def main():
         assert int(result) == expected(header[5]), index
         if index == 0:
             assert header[5] == 15 and int(result) == int(trace["r0"], 0)
+    # Every retail spell uses the priest or wizard parent. Other skill
+    # level-up handlers remain necessary for non-spell gameplay.
+    assert parents == {2, 3}
     print("Retail skill lookup agrees with the captured result and all spell rows")
     return 0
 
