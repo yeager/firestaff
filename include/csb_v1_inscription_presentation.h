@@ -235,7 +235,7 @@ int csb_v1_fmtowns_f0107_wall_portrait_blit(
 /* F31 F0107/F0104 restores M712 from the current D1C wall before M648.
  * The native negative bitmap is the transparent 4x26 crop at (90,28). */
 int csb_v1_fmtowns_f0107_inscription_wall_patch(
-    const uint8_t *layout, size_t layout_size,
+    int variant_id, const uint8_t *layout, size_t layout_size,
     const uint8_t *wall, int wall_width, int wall_height, int wall_stride,
     uint8_t *viewport, int viewport_width, int viewport_height, int viewport_stride);
 

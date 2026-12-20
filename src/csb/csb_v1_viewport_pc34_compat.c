@@ -293,7 +293,8 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         runtime->current_level >= dungeon->level_count) return 0;
     plan_depth = (view_index == DM1_VIEW_DOOR_BUTTON_D1C) ? 0 :
         (view_index == DM1_VIEW_DOOR_BUTTON_D2C ||
-         view_index == DM1_VIEW_DOOR_TRANSACTION_D2L ? 1 : 2);
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D2L ||
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D2R ? 1 : 2);
     graphic_depth = 2 - plan_depth; /* G0693=D3, G0694=D2, G0695=D1. */
     door_word = (uint16_t)door_record[2] | ((uint16_t)door_record[3] << 8);
     door_set = (door_word & 1u)
@@ -313,6 +314,17 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         plan_depth, door_state, (door_word & 0x0020u) != 0u,
         panel_width, panel_height, blits);
     if (count <= 0) return 0;
+    if (view_index == DM1_VIEW_DOOR_TRANSACTION_D2R) {
+        /* C3770..79 share C3760..69's child offsets. C136 is
+         * (164,23), C135 is (80,24). Clip against C4 on the right. */
+        for (i = 0; i < count; ++i) {
+            blits[i].dstX += 84;
+            blits[i].dstY -= 1;
+            if (blits[i].dstX >= DM1_VIEWPORT_WIDTH) return 0;
+            if (blits[i].width > DM1_VIEWPORT_WIDTH - blits[i].dstX)
+                blits[i].width = DM1_VIEWPORT_WIDTH - blits[i].dstX;
+        }
+    }
     if (view_index == DM1_VIEW_DOOR_TRANSACTION_D2L) {
         /* C3750..59 and C3760..69 share every alignment and offset.
          * C134 is (-4,24) versus C135 (80,24). Clip the shifted
@@ -515,12 +527,14 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
      * and C3790 zones, C2000 ornament family and G0200/G0201 maps
      * on Amiga and FM Towns. The lateral Amiga views still need their
      * own zone dispatch. Do not draw a center panel for those views. */
-    if (view_index == DM1_VIEW_DOOR_TRANSACTION_D2L && !amiga_profile)
+    if ((view_index == DM1_VIEW_DOOR_TRANSACTION_D2L ||
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D2R) && !amiga_profile)
         return;
     if (amiga_profile && view_index != DM1_VIEW_DOOR_BUTTON_D3C &&
         view_index != DM1_VIEW_DOOR_BUTTON_D2C &&
         view_index != DM1_VIEW_DOOR_BUTTON_D1C &&
-        view_index != DM1_VIEW_DOOR_TRANSACTION_D2L) return;
+        view_index != DM1_VIEW_DOOR_TRANSACTION_D2L &&
+        view_index != DM1_VIEW_DOOR_TRANSACTION_D2R) return;
     if (view_index == DM1_VIEW_DOOR_BUTTON_D3R ||
         view_index == DM1_VIEW_DOOR_TRANSACTION_D3L) {
         DM1_SideDoorBlitPc34 blits[2];

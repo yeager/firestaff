@@ -6,12 +6,14 @@
 static uint8_t panel[96 * 88], ornament[16], mask[96 * 88], eye[80 * 74], button[8 * 9];
 static int panel_width = 96, panel_height = 88;
 static uint8_t native_top[70 * 3];
-static int d2l_dispatch_count;
+static int d2l_dispatch_count, d2r_dispatch_count;
 static void check_d2l_dispatch(void *user, int x, int y, int view)
 {
     (void)user;
     if (x == 2 && y == 3 && view == DM1_VIEW_DOOR_TRANSACTION_D2L)
         ++d2l_dispatch_count;
+    if (x == 4 && y == 3 && view == DM1_VIEW_DOOR_TRANSACTION_D2R)
+        ++d2r_dispatch_count;
 }
 static int provider(void *user, int graphic, const uint8_t **pixels, int *w, int *h)
 {
@@ -437,6 +439,78 @@ int main(void)
                 page[22 * DM1_VIEWPORT_WIDTH + 76]);
             ++failures;
         }
+    }
+    /* F0120 draws C731 before F0111. The native 70x3 strip
+     * is right-anchored and clipped to C4 at x=223. */
+    {
+        DM1_Viewport3DState viewport;
+        uint8_t aspect[7 * 7];
+        memset(aspect, DM1_VP_ELEMENT_CORRIDOR, sizeof(aspect));
+        aspect[3 * 7 + 4] = DM1_VP_ELEMENT_DOOR_FRONT;
+        memset(native_top, 7, sizeof(native_top));
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        dm1_viewport_3d_init(&viewport, page, DM1_VIEWPORT_WIDTH);
+        viewport.dungeon_grid = aspect;
+        viewport.dungeon_aspect_grid = aspect;
+        viewport.dungeon_width = viewport.dungeon_height = 7;
+        viewport.native_floor_ceiling_parity = true;
+        viewport.source_graphics_required = true;
+        viewport.graphic_provider_callback = provider;
+        viewport.door_front_transaction_callback = check_d2l_dispatch;
+        dm1_viewport_3d_draw_frame(&viewport, 0, 3, 5);
+        if (d2r_dispatch_count != 1 ||
+            page[22 * DM1_VIEWPORT_WIDTH + 159] == 7 ||
+            page[22 * DM1_VIEWPORT_WIDTH + 160] != 7 ||
+            page[22 * DM1_VIEWPORT_WIDTH + 223] != 7) ++failures;
+    }
+    /* C3770..79 are the D2C offsets at C136 (164,23), clipped at C4. */
+    {
+        uint8_t raw_side[256] = {0};
+        raw_side[70] = 0x9c;
+        dungeon->raw_data = raw_side;
+        dungeon->raw_size = sizeof(raw_side);
+        dungeon->level_offsets[0] = 70;
+        dungeon->square_first_thing_base = 80;
+        dungeon->square_first_thing_count = 1;
+        dungeon->thing_data_bases[0] = 90;
+        dungeon->thing_type_counts[0] = 1;
+        dungeon->map_door_set0[0] = 0;
+        runtime->party_dir = 0;
+        runtime->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        runtime->party_state.Event73CountThievesEye = 0;
+        panel_width = 64; panel_height = 61;
+        for (int y = 0; y < 61; ++y)
+            for (int x = 0; x < 64; ++x)
+                panel[y * 64 + x] = (uint8_t)((x + 3 * y) % 8);
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D2R);
+        if (page[23 * DM1_VIEWPORT_WIDTH + 164] != panel[0] ||
+            page[81 * DM1_VIEWPORT_WIDTH + 223] != panel[58 * 64 + 59] ||
+            page[22 * DM1_VIEWPORT_WIDTH + 164] != 0xee ||
+            page[23 * DM1_VIEWPORT_WIDTH + 163] != 0xee) ++failures;
+        raw_side[70] = 0x99;
+        raw_side[92] = 0x20;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D2R);
+        if (page[23 * DM1_VIEWPORT_WIDTH + 164] != panel[44 * 64] ||
+            page[39 * DM1_VIEWPORT_WIDTH + 223] != panel[60 * 64 + 59] ||
+            page[40 * DM1_VIEWPORT_WIDTH + 164] != 0xee) ++failures;
+        raw_side[92] = 0;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D2R);
+        if (page[23 * DM1_VIEWPORT_WIDTH + 164] != panel[55] ||
+            page[23 * DM1_VIEWPORT_WIDTH + 172] != panel[63] ||
+            page[23 * DM1_VIEWPORT_WIDTH + 173] != 0xee ||
+            page[23 * DM1_VIEWPORT_WIDTH + 220] != panel[0] ||
+            page[23 * DM1_VIEWPORT_WIDTH + 223] != panel[3]) ++failures;
+        runtime->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D2R);
+        if (page[23 * DM1_VIEWPORT_WIDTH + 164] != 0xee) ++failures;
     }
     /* C3750..59 have the D2C child offsets, but C134 is at
      * (-4,24). The left four source columns are outside C4. */

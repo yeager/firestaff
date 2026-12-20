@@ -5352,3 +5352,23 @@ DUNVIEW.C F0107 does not apply the F31E unreadable-text height clip to
 F31J side plaques. The CSB callback now preserves the full side plaque
 while retaining front-text dispatch. Focused tests cover direct and
 sensor-selected inscriptions.
+
+## CSB FM Towns English editor load selection (2026-12-20)
+
+F7004 delegates GAME to F7051, which asks which saved game to load.
+The English editor now opens the shared native source chooser and returns
+to the editor on cancellation. The handoff test includes the nested
+cancel route when matching original media and a save are available.
+
+## CSB Amiga D2R doors and Atari messages (2026-12-20)
+
+D2R uses the right-anchored native top frame and clips the panel at the
+viewport edge. Focused tests cover three opening states. Atari F0045
+starts scrolling without setting the separate F0046 direct-output flag.
+The message regression checks the seven source shifts and no extra copy.
+
+## CSB F31J inscription background (2026-12-20)
+
+F0107 restores the M712 wall crop in F31E only. F31J draws its text over
+the existing viewport. The synthetic raster test checks both editions.
+Matched original captures remain necessary for full presentation parity.

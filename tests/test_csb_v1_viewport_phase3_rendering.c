@@ -11124,18 +11124,24 @@ static void test_f31_inscription_wall_patch(void)
     wall[28 * 103 + 91] = 10;
     wall[53 * 103 + 93] = 4;
     check_int("inscription.patch.count", csb_v1_fmtowns_f0107_inscription_wall_patch(
-        layout, sizeof(layout), wall, 100, 60, 103, viewport, 224, 136, 230), 103);
+        CSB_V1_VARIANT_FMTOWNS_EN, layout, sizeof(layout), wall, 100, 60, 103, viewport, 224, 136, 230), 103);
     check_int("inscription.patch.first", viewport[37 * 230 + 110], 3);
     check_int("inscription.patch.transparent", viewport[37 * 230 + 111], 7);
     check_int("inscription.patch.last", viewport[62 * 230 + 113], 4);
     check_int("inscription.patch.outside", viewport[37 * 230 + 109], 7);
+    memset(viewport, 7, sizeof(viewport));
+    check_int("inscription.patch.f31j.no-restore",
+        csb_v1_fmtowns_f0107_inscription_wall_patch(
+            CSB_V1_VARIANT_FMTOWNS_JA, layout, sizeof(layout),
+            wall, 100, 60, 103, viewport, 224, 136, 230), 0);
+    check_int("inscription.patch.f31j.preserved", viewport[37 * 230 + 110], 7);
     layout[12] = 222; layout[14] = 135;
     memset(viewport, 7, sizeof(viewport));
     check_int("inscription.patch.clip", csb_v1_fmtowns_f0107_inscription_wall_patch(
-        layout, sizeof(layout), wall, 100, 60, 103, viewport, 224, 136, 230), 1);
+        CSB_V1_VARIANT_FMTOWNS_EN, layout, sizeof(layout), wall, 100, 60, 103, viewport, 224, 136, 230), 1);
     check_int("inscription.patch.clip.first", viewport[135 * 230 + 222], 3);
     check_int("inscription.patch.invalid", csb_v1_fmtowns_f0107_inscription_wall_patch(
-        layout, sizeof(layout), wall, 93, 60, 103, viewport, 224, 136, 230), 0);
+        CSB_V1_VARIANT_FMTOWNS_EN, layout, sizeof(layout), wall, 93, 60, 103, viewport, 224, 136, 230), 0);
 }
 
 static int test_portrait_wall_aspect(void *user, int x, int y, int wall, int *lines)
@@ -11235,7 +11241,7 @@ static void test_f31_native_wall_zone_geometry(void)
     wall[28 * 94 + 90] = 3;
     atlas[58 * 256 + 32] = 4;
     check_int("native.zone.wall", csb_v1_fmtowns_f0107_inscription_wall_patch(
-        layout, sizeof(layout), wall, 94, 54, 94, viewport, 224, 136, 224), 1);
+        CSB_V1_VARIANT_FMTOWNS_EN, layout, sizeof(layout), wall, 94, 54, 94, viewport, 224, 136, 224), 1);
     check_int("native.zone.wall.pixel", viewport[65 * 224 + 110], 3);
     check_int("native.zone.portrait", csb_v1_fmtowns_f0107_wall_portrait_blit(
         layout, sizeof(layout), 17, atlas, 256, 87, 256, viewport, 224, 136, 224), 1);

@@ -6644,6 +6644,23 @@ int main(void)
                   !view.csbFmtownsUtilityFilePickerActive,
               "F31E C06 LOAD CHAMPIONS opens its source GAME/PORTRAIT/CANCEL dialog");
         result = M11_GameView_HandlePointerButton(
+            &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilitySourceFromEditor,
+              "F31E F7004 GAME asks which saved game to load");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 160, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(view.csbFmtownsUtilityBound &&
+                  !view.csbFmtownsUtilityGameSourceDialogActive &&
+                  !view.csbFmtownsUtilitySourceFromEditor &&
+                  !view.csbFmtownsSwitchBound,
+              "F31E F7051 cancel returns to the editor after F7004");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 50, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        result = M11_GameView_HandlePointerButton(
             &view, 200, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   !view.csbFmtownsUtilityLoadDialogActive &&

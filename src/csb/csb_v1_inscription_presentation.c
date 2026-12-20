@@ -1714,11 +1714,14 @@ int csb_v1_fmtowns_f0107_wall_portrait_blit(
 }
 
 int csb_v1_fmtowns_f0107_inscription_wall_patch(
-    const uint8_t *layout, size_t layout_size,
+    int variant_id, const uint8_t *layout, size_t layout_size,
     const uint8_t *wall, int wall_width, int wall_height, int wall_stride,
     uint8_t *viewport, int viewport_width, int viewport_height, int viewport_stride)
 {
     int dx, dy, x, y, written = 0;
+    /* DUNVIEW.C F0107 restores M712/C735 only in MEDIA562/718
+     * (F31E), before the M648 text. F31J draws F0644 directly. */
+    if (variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return 0;
     if (!wall || !viewport || wall_width < 94 || wall_height < 54 ||
         wall_stride < wall_width || viewport_width <= 0 || viewport_width > 224 ||
         viewport_height <= 0 || viewport_height > 136 ||

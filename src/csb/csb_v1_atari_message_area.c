@@ -25,8 +25,9 @@ static void new_row(CSB_AtariMessageArea *a)
     if (a->row == 3) {
         wait_for_scroll(a);
         memset(a->new_row, 0, sizeof(a->new_row));
+        /* S20 F0045 starts the pixel scroll. G0355 is set by
+         * F0046 after direct output, independently of this counter. */
         a->scrolling_lines = 0;
-        a->scroll_pending = 1;
         for (int i = 0; i < 3; ++i) {
             a->expires[i] = a->expires[i + 1];
             a->expiry_valid[i] = a->expiry_valid[i + 1];
@@ -48,7 +49,8 @@ static void fragment(CSB_AtariMessageArea *a, const uint8_t *font,
         advance_source_vblank(a);
         ++a->prepaid_vblanks;
     }
-    int top = a->scroll_pending ? 1 : a->row * 7 + 1;
+    int staging = a->scrolling_lines >= 0;
+    int top = staging ? 1 : a->row * 7 + 1;
     for (size_t i = 0; i < n; ++i) {
         unsigned ch = (unsigned char)s[i];
         for (unsigned y = 0; y < 6; ++y) {
@@ -56,12 +58,12 @@ static void fragment(CSB_AtariMessageArea *a, const uint8_t *font,
              * sixth pixel is a spacer and remains untouched. */
             for (unsigned x = 0; x < 5; ++x) {
                 size_t px = (size_t)a->column * 6u + i * 6u + x;
-                if (px >= 320u || top + (int)y >= (a->scroll_pending ? 7 : 28))
+                if (px >= 320u || top + (int)y >= (staging ? 7 : 28))
                     continue;
                 unsigned bit = ch * 8u + 3u + x;
                 uint8_t value = (font[y * 128u + bit / 8u] &
                     (0x80u >> (bit % 8u))) ? color & 15u : 0u;
-                if (a->scroll_pending) a->new_row[top + y][px] = value;
+                if (staging) a->new_row[top + y][px] = value;
                 else a->screen[top + y][px] = value;
             }
         }

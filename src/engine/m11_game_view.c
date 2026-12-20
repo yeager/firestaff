@@ -1954,7 +1954,7 @@ static void m11_csb_fmtowns_front_inscription(
             dm1_v1_graphic_wallset0_index_pc34(DM1_WALL_D1C),
             &wall, &wall_width, &wall_height)) {
         (void)csb_v1_fmtowns_f0107_inscription_wall_patch(
-            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            profile->variant_id, profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
             wall, wall_width, wall_height, wall_width,
             pixels, width, height, stride);
     }
@@ -20968,6 +20968,7 @@ static int m11_csb_enter_fmtowns_utility(
     state->csbFmtownsUtilityGameSourceDialogActive = 1;
     state->csbFmtownsUtilityGameSaveMediumDialogActive = 0;
     state->csbFmtownsUtilityCsbDialogStage = 0;
+    state->csbFmtownsUtilitySourceFromEditor = 0;
     state->csbFmtownsUtilityJapaneseEditorActive = 0;
     state->csbFmtownsUtilityStrokeActive = 0;
     state->csbFmtownsUtilityPaletteDragActive = 0;
@@ -22235,49 +22236,11 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
             return M11_GAME_INPUT_REDRAW;
         if (x >= 80 && x <= 148 && y >= 108 && y <= 116) {
-            CSB_V1_FmtownsGameHandoffReceipt game;
-            CSB_V1_FmtownsUserSaveReceipt save;
-            CSB_V1_FmtownsStartupState save_state;
-            CSB_V1_FmtownsStartupPortraitReceipt save_portraits;
-            CSB_V1_BootProfile *profile =
-                (CSB_V1_BootProfile *)state->csbBootProfile;
-            char path[FSP_PATH_MAX];
-            int loaded = 0;
-            /* F7004 choice GAME delegates to F7051(C0_GAME_SOURCE), which
-             * opens the selected C5 slot and F2124's four portrait blocks.
-             * C06 keeps that result as editor state; it does not enter C03
-             * or substitute the active host game runtime. */
-            memset(&game, 0, sizeof(game));
-            memset(&save, 0, sizeof(save));
-            memset(&save_state, 0, sizeof(save_state));
-            memset(&save_portraits, 0, sizeof(save_portraits));
-            if (csb_v1_fmtowns_game_handoff_open(
-                    profile, CSB_FMTOWNS_SWITCH_ENGLISH, &game) &&
-                m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
-                csb_v1_fmtowns_game_user_save_open_or_restore_backup(
-                    profile, &game, path, &save) &&
-                csb_v1_fmtowns_game_load_user_save_state(&save, &save_state) &&
-                csb_v1_fmtowns_game_load_user_save_portraits(
-                    &save, &save_portraits)) {
-                csb_v1_fmtowns_utility_cmp_header_init(
-                    save.platform, save.dungeon_id,
-                    &state->csbFmtownsUtilityCmpHeader);
-                state->csbFmtownsUtilityParty = save_state.party;
-                state->csbFmtownsUtilityPortraitReceipt = save_portraits;
-                memcpy(state->csbFmtownsUtilityOriginalPortraits,
-                       save_portraits.source_bytes,
-                       sizeof(state->csbFmtownsUtilityOriginalPortraits));
-                memset(state->csbFmtownsUtilityPortraitModified, 0,
-                       sizeof(state->csbFmtownsUtilityPortraitModified));
-                state->csbFmtownsUtilityUndoAvailable = 0;
-                state->csbFmtownsUtilitySelectedChampion = 0u;
-                m11_csb_fmtowns_utility_select_name(state, 0u);
-                loaded = 1;
-            }
-            csb_v1_fmtowns_game_startup_state_free(&save_state);
+            /* F7004 calls F7051(C0_GAME_SOURCE), which first asks
+             * G7085/G7065 which saved game to load. */
             state->csbFmtownsUtilityLoadDialogActive = 0;
-            m11_set_status(state, "CSB FM TOWNS",
-                           loaded ? "GAME LOADED" : "GAME LOAD REJECTED");
+            state->csbFmtownsUtilitySourceFromEditor = 1;
+            state->csbFmtownsUtilityGameSourceDialogActive = 1;
         } else if (x >= 165 && x <= 237 && y >= 108 && y <= 116) {
             state->csbFmtownsUtilityLoadDialogActive = 0;
             if (!state->csbFmtownsUtilityPortraitCatalog.valid ||
@@ -46994,8 +46957,14 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
         if (stage == 16) {
-            /* F7051 choice 3 returns to the preceding utility step. */
+            /* F7051 choice 3 returns to its caller. F7004 remains
+             * in C06, while startup returns to SWITCHTW. */
             state->csbFmtownsUtilityCsbDialogStage = 0;
+            if (state->csbFmtownsUtilitySourceFromEditor) {
+                state->csbFmtownsUtilitySourceFromEditor = 0;
+                return m11_csb_redraw_fmtowns_utility(state)
+                    ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            }
             state->csbFmtownsUtilityBound = 0;
             memset(state->csbFmtownsUtilityPixels, 0,
                    sizeof(state->csbFmtownsUtilityPixels));
@@ -47062,6 +47031,7 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
             state->csbFmtownsUtilityTextCursorVisible = 1;
             state->csbFmtownsUtilityTextCursorVblanksRemaining = 30u;
             state->csbFmtownsUtilityCsbDialogStage = 0;
+            state->csbFmtownsUtilitySourceFromEditor = 0;
             state->csbFmtownsUtilityJapaneseEditorActive =
                 state->csbFmtownsUtilityJapaneseActive;
             (void)csb_v1_fmtowns_utility_portrait_catalog_open(

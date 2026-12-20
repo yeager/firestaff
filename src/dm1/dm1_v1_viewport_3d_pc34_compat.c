@@ -2537,9 +2537,15 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
              * The decoded source is native in both cases; G0175 owns its
              * horizontal viewport placement.  ReDMCSB DUNVIEW.C:606,
              * 7184-7191; STARTUP2.C:646-648. */
-            if (dm1_viewport_3d_draw_source_door_frame(
-                    state, 92, dm1_v1_g0175_table_pc34(), 0)) {
-                /* Exact source frame was drawn. */
+            /* MEDIA720 C731 is right-anchored at 223+6. The native
+             * 70x3 M660 bitmap starts at x=160 and clips at x=223. */
+            static const int amiga_frame[8] = {160, 223, 22, 24, 32, 3, 0, 0};
+            const int *frame = state->native_floor_ceiling_parity
+                ? amiga_frame : dm1_v1_g0175_table_pc34();
+            if (dm1_viewport_3d_draw_source_door_frame(state, 92, frame, 0)) {
+                /* F0120 draws C731 before F0111, with no F0110 button. */
+                dm1_viewport_3d_notify_door_front_transaction(
+                    state, d2r_x, d2r_y, DM1_VIEW_DOOR_TRANSACTION_D2R);
             } else if (!state->source_graphics_required && fr && bm_base) {
                 dm1_viewport_3d_draw_wall(state, bm_base + 17 * BMP_STRIDE, fr);
             }
