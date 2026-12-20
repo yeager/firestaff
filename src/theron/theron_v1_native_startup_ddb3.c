@@ -12,6 +12,19 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t
     return byte(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),(uint8_t)raw) &&
         byte(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),(uint8_t)(raw>>8));
 }
+/* $5D97/$5D99 from the selected pose bitmap. The $6A pose
+ * target and its far gateway retain their frames below the $6E child.
+ * The original JSRs, not an arbitrary matching PC, establish this frame. */
+static bool pose_outer(TheronV1SceneColdMappedBus *b,uint8_t sp,bool jp)
+{
+    return frame(b,sp,0,jp?0x4621:0x4627) && byte(b,(uint16_t)(0x2100u|(uint8_t)(sp+3u)),0x6a) &&
+        frame(b,sp,3,jp?0x5d9b:0x5d9d) && frame(b,sp,5,jp?0x5c82:0x5c84) &&
+        frame(b,sp,7,jp?0xdc2a:0xdc3d) && frame(b,sp,9,jp?0x4577:0x457d) &&
+        frame(b,sp,11,jp?0xd91du:0xd930u) &&
+        frame(b,sp,13,jp?0x4621:0x4627) &&
+        byte(b,(uint16_t)(0x2100u|(uint8_t)(sp+16u)),0x6e) &&
+        frame(b,sp,16,0xc2d9);
+}
 static bool outer(TheronV1SceneColdMappedBus *b,bool jp)
 {
     /* The selected slot keeps the $6A bank and its caller below
@@ -74,11 +87,11 @@ TheronV1StartupDdb3Result theron_v1_startup_ddb3_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
     uint8_t region,v,lo,hi; unsigned n;
-    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) || (cpu->sp!=0xe7u && cpu->sp!=0xeau && cpu->sp!=0xe8u && cpu->sp!=0xe0u && cpu->sp!=0xe9u && cpu->sp!=0xebu) ||
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) || (!pose_outer(b,cpu->sp,jp) && cpu->sp!=0xe7u && cpu->sp!=0xeau && cpu->sp!=0xe8u && cpu->sp!=0xe0u && cpu->sp!=0xe9u && cpu->sp!=0xebu) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
         b->mpr[6]!=0x6e || b->mpr[7]!=0 ||
         !rd(b,0x4036,&region) || region!=(jp?0x4a:0x50) ||
-        !outer(b,jp) || (cpu->sp==0xe7u ?
+        !pose_outer(b,cpu->sp,jp) && (!outer(b,jp) || (cpu->sp==0xe7u ?
             !(frame(b,0xe7,0,jp?0x4621:0x4627) && byte(b,0x21ea,0x6a) &&
               frame(b,0xe7,3,jp?0x5d9b:0x5d9d) &&
               (jp?theron_v1_startup_low_jp_frame(b,0xe7,5u):
@@ -87,7 +100,7 @@ TheronV1StartupDdb3Result theron_v1_startup_ddb3_step(
             !frame(b,0xeb,0,jp?0x4621:0x4627) : cpu->sp==0xe9u ?
             !frame(b,0xe9,0,jp?0x4621:0x4627) : cpu->sp==0xe0u ?
             !frame(b,0xe0,0,jp?0x4621:0x4627) :
-            cpu->sp!=(frame(b,0xe8,0,jp?0x4621:0x4627)?0xe8u:0xeau)) || !code(b)) return THERON_DDB3_INVALID;
+            cpu->sp!=(frame(b,0xe8,0,jp?0x4621:0x4627)?0xe8u:0xeau))) || !code(b)) return THERON_DDB3_INVALID;
     TheronV1ColdCpu c=*cpu;
 #define G(x) do { if (!(x)) return THERON_DDB3_INVALID; } while (0)
 #define Z(a,v) rd(b,(uint16_t)(0x2000u|(a)),(v))

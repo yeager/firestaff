@@ -2814,6 +2814,57 @@ bool theron_v1_startup_da95_step(TheronV1SceneColdMappedBus *b,
  *cpu=c; *cycles=n; return true;
 }
 
+/* The two TII instructions patch the lengths of the following glyph
+ * transfers. Their bus phases are clocked even when the destination is
+ * executable CD RAM. */
+bool theron_v1_startup_da9e_tii(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+  0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ static const uint8_t code[]={0x73,0x8a,0x20,0xb8,0xda,0x02,0x00,
+                              0x73,0x8c,0x20,0xbf,0xda,0x02,0x00};
+ if(!t || t->active || !b || !b->bound || !c || (c->p&0x28u) ||
+    c->sp!=0xee || (c->pc!=0xda9e && c->pc!=0xdaa5) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[6]!=0x6a || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
+    (ratio!=3 && ratio!=12)) return false;
+ for(unsigned i=0;i<sizeof outer;i++) if(!eq(b,(uint16_t)(0x21efu+i),outer[i])) return false;
+ for(unsigned i=0;i<sizeof code;i++) if(!eq(b,(uint16_t)(0xda9eu+i),code[i])) return false;
+ *t=(TheronV1NativeLoadedTia){.src=c->pc==0xda9e?0x208a:0x208c,
+  .dst=c->pc==0xda9e?0xdab8:0xdabf,.mode=2,.len=2,.ratio=ratio,
+  .left=17u*ratio,.cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+bool theron_v1_startup_daac_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+  0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ /* $DABD is writable, so the two bytes of the earlier TII's
+  * destination are deliberately outside this code guard. */
+ static const uint8_t code[]={0xa5,0xa1,0x69,0x09,0x8d,0xbd,0xda,0x20,0x60,0x5e};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xee || !b || !b->bound ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[6]!=0x6a || b->mpr[7]!=0 || !eq(b,0x4036,0x50)) return false;
+ for(unsigned i=0;i<sizeof outer;i++) if(!eq(b,(uint16_t)(0x21efu+i),outer[i])) return false;
+ for(unsigned i=0;i<sizeof code;i++) if(!eq(b,(uint16_t)(0xdaacu+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xdaac: if(!rd(b,0x20a1,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xdaae: {
+  uint8_t a=c.a; unsigned sum=a+9u+(c.p&1u); c.a=(uint8_t)sum;
+  c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(a^9u)&(a^c.a)&0x80u)?0x40u:0u)); nz(&c,c.a);
+  c.pc+=2; n=2; break;
+ }
+ case 0xdab0: if(!wr(b,0xdabd,c.a)) return false; c.pc+=3; n=5; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 /* JP post-outline caller. The $C100 sprite call uses the enclosing
  * bank-$69 frame; its return resumes the existing $4E7E jump. */
 bool theron_v1_startup_jp_post_outline_step(TheronV1SceneColdMappedBus *b,

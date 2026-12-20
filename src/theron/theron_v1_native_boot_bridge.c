@@ -3203,12 +3203,19 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !t->service_wait && !t->pending_master) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             bool dispatch=h->cpu.pc>=0xda6eu && h->cpu.pc<=0xda8eu;
+            if (h->cpu.pc==0xda9eu || h->cpu.pc==0xdaa5u) {
+                if (!theron_v1_startup_da9e_tii(&b->tia,&h->bus,&h->cpu,
+                    b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            bool post=h->cpu.pc==0xdaacu || h->cpu.pc==0xdaaeu || h->cpu.pc==0xdab0u;
             bool resumed=h->cpu.pc==0xda91u || h->cpu.pc==0xda93u;
             bool draw=h->cpu.pc==0xda95u || h->cpu.pc==0xda98u ||
                 h->cpu.pc==0xda9au || h->cpu.pc==0xda9cu ||
                 h->cpu.pc==0x43c2u || h->cpu.pc==0x43c5u || h->cpu.pc==0x43c7u ||
                 h->cpu.pc==0xdac3u || h->cpu.pc==0xdac5u || h->cpu.pc==0xdac7u;
-            if (!(draw ? theron_v1_startup_da95_step(&h->bus,&h->cpu,&cycles) :
+            if (!(post ? theron_v1_startup_daac_step(&h->bus,&h->cpu,&cycles) :
+                  draw ? theron_v1_startup_da95_step(&h->bus,&h->cpu,&cycles) :
                   resumed ? theron_v1_startup_da91_step(&h->bus,&h->cpu,&cycles) :
                   dispatch ? theron_v1_startup_da6e_step(&h->bus,&h->cpu,&cycles) :
                              theron_v1_startup_da3a_step(&h->bus,&h->cpu,&cycles)))
@@ -3220,7 +3227,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             } else if (h->cpu.pc==0x5d99u) {
                 b->startup_low_us_resume=false; b->startup_low_jp_deep=true;
                 b->startup_phase=START_FAR;
-            } else if (h->cpu.pc==0xda9eu || h->cpu.pc==0xdac9u ||
+            } else if (h->cpu.pc==0xdab3u || h->cpu.pc==0xdac9u ||
                        h->cpu.pc==0xdbe2u || h->cpu.pc==0xdaf1u)
                 b->startup_low_us_resume=false;
             b->previous=prior;
@@ -3501,6 +3508,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         }
         /* Low-bank JP row pixel writer and its clipping continuation. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_c100_sprite_active &&
             !(b->startup_sprite_clip_phase>=19u && b->startup_sprite_clip_phase<=21u) &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&

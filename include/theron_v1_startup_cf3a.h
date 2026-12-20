@@ -130,6 +130,8 @@ bool theron_v1_startup_bb37_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,
 bool theron_v1_startup_da3a_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 /* Selected US bitmap dispatch, stopping at its next external handoff. */
 bool theron_v1_startup_da90_return(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da9e_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_daac_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_da95_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_da91_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_da6e_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);

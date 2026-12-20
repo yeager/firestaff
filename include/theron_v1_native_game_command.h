@@ -103,6 +103,9 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,const TheronV1NativePoseFar *,unsigned *);
 /* Begin after the caller's JSR has pushed its return. The target is a
  * separate owner. After its real RTS, resume with the same state. */
+/* Nested $5D97/$5D99 from the selected pose bitmap. */
+bool theron_v1_native_pose_nested_far_begin(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,bool,const TheronV1NativePoseFar *,TheronV1NativePoseFar *);
 bool theron_v1_native_pose_far_begin(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *,bool jp,TheronV1NativePoseFar *);
 bool theron_v1_native_pose_far_step(TheronV1SceneColdMappedBus *,

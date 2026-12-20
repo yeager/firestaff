@@ -2476,6 +2476,22 @@ static bool pose_draw_sub_step(TheronV1SceneColdMappedBus *b,
         c.pc=at_wrap?(jp?0x5bc6u:0x5bc8u):wrap;
         *cpu=c; *cycles=7; return true;
     }
+    if (cpu->pc==(jp?0x5d9cu:0x5d9eu)) {
+        uint8_t d=(uint8_t)(far->entry_sp-9u),bank;
+        if (cpu->sp!=(uint8_t)(d-2u) || !rd(b,0x2000,&bank) ||
+            b->mpr[5]!=(uint8_t)(bank+8u) ||
+            !word(b,pose_stack(cpu->sp,1),(jp?0x5c73u:0x5c75u)+15u) ||
+            !word(b,pose_stack(d,1),draw+48u) ||
+            !word(b,pose_stack(d,3),jp?0x4577u:0x457du) ||
+            !word(b,pose_stack(d,5),target+49u) ||
+            !word(b,pose_stack(d,7),jp?0x4621u:0x4627u) ||
+            !pose_saved_bank(b,d,9) || !word(b,pose_stack(d,10),0xc2d9u) ||
+            !bytes(b,cpu->pc,(const uint8_t[]){0x60},1)) return false;
+        TheronV1ColdCpu c=*cpu; uint8_t lo,hi;
+        if(!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+        c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+        *cpu=c; *cycles=7; return true;
+    }
     /* The matching bitmap type calls the inline far gateway. Execute
      * both real JSRs and leave the gateway its unmodified source frame. */
     uint16_t ground=jp?0x5d97u:0x5d99u, gateway=jp?0x45ddu:0x45e3u;
@@ -2856,6 +2872,29 @@ bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *b,
     }
     *cpu=c; *cycles=n; return true;
 }
+bool theron_v1_native_pose_nested_far_begin(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c,bool jp,const TheronV1NativePoseFar *outer,TheronV1NativePoseFar *s)
+{
+    uint16_t gateway=jp?0x45ddu:0x45e3u, caller=jp?0x5d97u:0x5d99u;
+    uint8_t d,bank;
+    if (!b || !b->bound || !c || !outer || !s || s->phase || outer->phase!=2 ||
+        outer->caller!=0xc2d5u || c->pc!=gateway || (c->p&0x28u) ||
+        b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x6a ||
+        !rd(b,0x2000,&bank) || b->mpr[5]!=(uint8_t)(bank+8u)) return false;
+    d=(uint8_t)(outer->entry_sp-9u);
+    if (c->sp!=(uint8_t)(d-4u) || !word(b,pose_stack(c->sp,1),caller+2u) ||
+        !word(b,pose_stack(c->sp,3), (jp?0x5c73u:0x5c75u)+15u) ||
+        !word(b,pose_stack(d,1),(jp?0xdbfau:0xdc0du)+48u) ||
+        !word(b,pose_stack(d,3),jp?0x4577u:0x457du) ||
+        !word(b,pose_stack(d,5),(jp?0xd8ecu:0xd8ffu)+49u) ||
+        !word(b,pose_stack(d,7),jp?0x4621u:0x4627u) ||
+        !pose_saved_bank(b,d,9) || !word(b,pose_stack(d,10),0xc2d9u) ||
+        !bytes(b,caller,(const uint8_t[]){0x20,(uint8_t)gateway,0x45,0xb3,0xdd,0x60},6) ||
+        !pose_far_code(b,jp)) return false;
+    *s=(TheronV1NativePoseFar){.caller=caller,.next_pc=c->pc,.entry_sp=c->sp,
+        .saved_mpr6=0x6a,.phase=1};
+    return true;
+}
 bool theron_v1_native_pose_far_begin(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c,bool jp,TheronV1NativePoseFar *s)
 {
@@ -2892,8 +2931,9 @@ bool theron_v1_native_pose_far_step(TheronV1SceneColdMappedBus *b,
     uint8_t v,lo,hi;
     uint16_t raw=(uint16_t)(s->caller+4u);
     bool pose=s->caller==0xc2d5u;
-    uint8_t bank=pose?0x6au:0x6bu;
-    uint16_t target=pose?(jp?0xd8ecu:0xd8ffu):(jp?0xd121u:0xd12fu);
+    bool nested=s->caller==(jp?0x5d97u:0x5d99u);
+    uint8_t bank=nested?0x6eu:pose?0x6au:0x6bu;
+    uint16_t target=nested?0xddb3u:pose?(jp?0xd8ecu:0xd8ffu):(jp?0xd121u:0xd12fu);
     if (s->phase==2 && c.pc==base+0x45u) { s->phase=3; s->next_pc=c.pc; }
     if (s->phase==2 || c.pc!=s->next_pc) return false;
     if (s->phase==1) {

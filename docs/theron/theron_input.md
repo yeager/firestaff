@@ -181,7 +181,8 @@ do not establish behavior in the current native frontend.
   reaches `$D515` but takes `$D52C` around `$D588`; it records no mouse
   coordinates and has no cold media-to-RAM provenance. See the
   [branch-boundary report](../source-lock/theron-disassembly/theron-jp-d515-alternate-branch-boundary-20261101.md).
-- Run and Select have no keyboard binding (no gameplay use currently).
+- The native physical Run and Select bindings are R and Tab. Hold R during
+  startup. Earlier host-managed routes used different bindings.
 - Gamepad input follows the SDL3 gamepad mapping (D-pad, A/B buttons) where
   the selected input mode permits gamepad events.
 - Pickup uses the authenticated Track 02 object occurrence and property row

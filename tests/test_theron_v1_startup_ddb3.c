@@ -68,6 +68,31 @@ static bool run(const char *path,const char *md5,bool jp)
        cpu.sp==(uint8_t)(0xec-shift) && cycles==7 && cpu.y==0);
  CHECK(ram[0xa0]==1 && ram[0xa1]==6 && ram[0xa2]==2 && ram[0xa3]==12);
  }
+ /* Selected pose bitmap -> $5C73/$5C75 -> $5D97/$5D99.
+  * The caller frame is a controlled fixture, with the original code bank. */
+ memset(ram,0,8192);
+ {
+ const uint8_t sp=0xdc;
+ word(ram,sp,0,jp?0x4621:0x4627); ram[0x1df]=0x6a;
+ word(ram,sp,3,jp?0x5d9b:0x5d9d);
+ word(ram,sp,5,jp?0x5c82:0x5c84);
+ word(ram,sp,7,jp?0xdc2a:0xdc3d);
+ word(ram,sp,9,jp?0x4577:0x457d);
+ word(ram,sp,11,jp?0xd91d:0xd930);
+ word(ram,sp,13,jp?0x4621:0x4627); ram[0x1ec]=0x6e;
+ word(ram,sp,16,0xc2d9);
+ TheronV1ColdCpu cpu={0xddb3,0,0x42,0x77,0,sp};
+ unsigned cycles=0;
+ ram[0x1e2]^=1;
+ CHECK(theron_v1_startup_ddb3_step(&bus,&cpu,&cycles,jp)==THERON_DDB3_INVALID);
+ ram[0x1e2]^=1;
+ TheronV1StartupDdb3Result result=THERON_DDB3_STEP;
+ unsigned steps=0;
+ while(result==THERON_DDB3_STEP && steps++<100)
+     result=theron_v1_startup_ddb3_step(&bus,&cpu,&cycles,jp);
+ CHECK(result==THERON_DDB3_RETURN && cpu.pc==(jp?0x4622:0x4628) &&
+       cpu.sp==0xde && cycles==7);
+ }
  ok=true;
 done:
  if(f) fclose(f); free(track); free(ram); free(cd); return ok;

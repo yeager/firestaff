@@ -1794,6 +1794,31 @@ static void check(const char *path,const char *md5)
                                             ram[0x1e3]==0x5d &&
                                             ram[0x1e4]==(source.jp?0x82u:0x84u) &&
                                             ram[0x1e5]==0x5c);
+                                        /* Real timed nested gateway, $6E child and
+                                         * restore. Controlled empty pointers
+                                         * select the short authentic return. */
+                                        host.cpu=branch;
+                                        ram[0x36]=ram[0x37]=0xff;
+                                        for(unsigned k=0;host.cpu.pc!=
+                                            (source.jp?0x5d9cu:0x5d9eu);k++) {
+                                            assert(k<100);
+                                            uint64_t before=line.master.elapsed_master;
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if ((z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME) || line.master.elapsed_master==before)
+                                                fprintf(stderr,"nested fail jp=%d k=%u pc=%04x sp=%02x mpr6=%02x phase=%u result=%d\n",source.jp,k,host.cpu.pc,host.cpu.sp,host.bus.mpr[6],game.pose_nested_far.phase,z);
+                                            assert((z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME) &&
+                                                line.master.elapsed_master>before);
+                                        }
+                                        assert(!game.pose_nested_far.phase &&
+                                            host.bus.mpr[6]==0x6a && host.cpu.sp==0xe3);
+                                        assert(theron_v1_native_game_timed_step(&game,
+                                            THERON_CPU_CLOCK_HIGH,10000,&vector)==
+                                            THERON_NATIVE_GAME_TIMED_STEP);
+                                        assert(host.cpu.pc==(source.jp?0x5c83u:0x5c85u) &&
+                                            host.cpu.sp==0xe5);
+
 
 
 

@@ -45,7 +45,14 @@ static void check_region(const char *path,const char *md5,bool jp)
         TheronV1SceneColdHost *ph=&probe->stage.runtime.host;
         probe->stage.stage2.host=ph;
         TheronV1HostLineClock line={0};
-        TheronV1HostAudioClockBridge clock={.line=&line};
+        TheronV1HostAudioClockBridge clock={0};
+        TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); uint8_t control=0;
+        assert(vdc); theron_v1_vdc_device_init(vdc);
+        assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+        assert(theron_v1_adpcm_schedule_init(&audio,44100));
+        assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+        assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
         probe->stage.stage2.audio=&clock;
         probe->phase=BOOT_LOADED; probe->startup_ready=true;
         probe->startup_far_source=b.startup_far_source;
@@ -96,16 +103,24 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(theron_v1_startup_da91_step(&ph->bus,&ph->cpu,&cycles) && cycles==(zero?4u:2u));
             assert(ph->cpu.pc==(zero?0xdac3u:0xda95u));
             ram[9]=0x40; ram[0x7a1]=0x37;
+            ram[0x8a]=0x34; ram[0x8b]=0x12; ram[0x8c]=0x78; ram[0x8d]=0x56;
             unsigned steps=0;
-            while(ph->cpu.pc!=(zero?0xdac9u:0xda9eu) && steps++<12u) {
+            while((ph->cpu.pc!=(zero?0xdac9u:0xdab3u) || probe->tia.active) && steps++<1000u) {
                 probe->startup_low_us_resume=true; probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
-            assert(steps<12u && !probe->startup_low_us_resume &&
+            assert(steps<1000u && !probe->startup_low_us_resume && !probe->tia.active &&
                    ph->cpu.sp==0xee && ram[9]==(zero?0x42:0x41));
-            if(!zero) assert(ram[7]==0x37 && ph->cpu.a==0x41);
+            if(!zero) {
+                uint8_t lo,hi;
+                assert(ram[7]==0x37);
+                assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdab8,&lo) && lo==0x34);
+                assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdab9,&hi) && hi==0x12);
+                assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdabf,&lo) && lo==0x78);
+                assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdac0,&hi) && hi==0x56);
+            }
         }
-        memcpy(ram,saved_ram,sizeof saved_ram); free(probe);
+        memcpy(ram,saved_ram,sizeof saved_ram); free(vdc); free(probe);
     }
     ram[0]=0x68;
     if (!jp) {
@@ -674,6 +689,13 @@ static void check_region(const char *path,const char *md5,bool jp)
                             TheronV1NativeBootBridge *saved=malloc(sizeof *saved);
                             Theron_V1_VdcDevice *sv=malloc(sizeof *sv);
                             assert(saved && sv);
+                            /* Replay the observed post-draw inline return.
+                             * The low-bank pixel frame also matches this
+                             * stack, but the live C100 owner must retain it. */
+                            assert(theron_v1_selected_bitmap_read(raw,(size_t)len,md5,
+                                &probe->startup_bitmap_source));
+                            assert(theron_v1_selected_rect_address_read(raw,(size_t)len,md5,
+                                &probe->startup_rect_source));
                             *saved=*probe; *sv=*vdc;
                             TheronV1HostLineClock sl=lc;
                             TheronV1HostAudioClockBridge sa=ac;
@@ -681,6 +703,19 @@ static void check_region(const char *path,const char *md5,bool jp)
                             TheronV1VdcDisplayClock sd=dc;
                             uint8_t sr[8192],sm[8];
                             memcpy(sr,ram,sizeof sr); memcpy(sm,ph->bus.mpr,8);
+                            TheronV1ColdCpu saved_cpu=ph->cpu;
+                            probe->startup_c100_sprite_active=true;
+                            probe->startup_sprite_clip_phase=4u;
+                            probe->startup_sprite_saved_mpr5=0x70;
+                            probe->startup_sprite_resume_target=0xc146;
+                            ph->cpu.pc=0x59a3; ph->cpu.sp=0xe4; ph->cpu.p=0;
+                            ph->cpu.a=7;
+                            ram[1]=0x3f; ram[2]=0xc1; ram[3]=0xe2; ram[4]=0xc1;
+                            probe->remaining=0;
+                            assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                                THERON_BOOT_BRIDGE_STEP && ph->cpu.pc==0x59a4);
+                            ph->cpu=saved_cpu;
+                            *probe=*saved; memcpy(ram,sr,sizeof sr); memcpy(ph->bus.mpr,sm,8);
                             ph->cpu.p&=(uint8_t)~2u;
                             unsigned z=0;
                             while(probe->startup_sprite_clip_phase!=5u && z++<100u) {
