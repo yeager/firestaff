@@ -206,3 +206,17 @@ uses the host hit policy described above. Unrecognized input leaves the
 composer and selection unchanged. The caller owns active-window admission,
 physical key mapping and presentation. The capture test compares both
 input paths with direct selection for all eight slots.
+
+## Submission
+
+The Japanese manual identifies C as the spell execution input. A paired
+Ymir capture with one composed entry records event 32, arguments 0 and 0,
+from the composer callback. C with an empty composer does not queue that
+event. Both runs reset the cursor and set the row's 0x00400000 flag.
+`nexus_v1_magic_composer_submit` projects these input and queue effects.
+The retail dispatch table routes this event to offset 0x822, which calls
+0x0602c5a4. Spell acceptance, targeting and effects remain under study.
+
+Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the private
+`nexus-magic-cast-20261220` evidence directory and run
+`nexus_magic_submit_capture` to check the captured writes and input.

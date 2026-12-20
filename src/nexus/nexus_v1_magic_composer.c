@@ -1,5 +1,6 @@
 #include "nexus_v1_magic_composer.h"
 #include "nexus_v1_magic_surface.h"
+#include "nexus_v1_game.h"
 #include <limits.h>
 
 int nexus_v1_magic_direction_selection(unsigned directions, unsigned *selection)
@@ -227,4 +228,25 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_input(
     *selection = slot;
     return nexus_v1_magic_composer_select(composer, slot, saved, dm, dm_size,
         mode_flags, row_condition, resource_bypass, mana, attributes, cost);
+}
+
+int nexus_v1_magic_composer_submit(Nexus_V1_MagicComposer *composer,
+    Nexus_V1_SaturnEventQueue *queue, uint16_t previous_pad, uint16_t current_pad,
+    uint32_t *attributes)
+{
+    const uint16_t c_mask = 0x0200U;
+    const Nexus_V1_SaturnEvent event = {NEXUS_EV_DO_SPELL, 0, 0};
+    int result = 0;
+    if (!composer || !queue || !attributes || composer->cursor > 3U ||
+        queue->read_cursor >= NEXUS_V1_SATURN_EVENT_CAPACITY ||
+        queue->count > NEXUS_V1_SATURN_EVENT_CAPACITY) return -1;
+    if (!(previous_pad & c_mask) || (current_pad & c_mask)) return 0;
+    if (composer->cursor) {
+        result = nexus_v1_saturn_event_push(queue, event);
+        if (result < 0) return -1;
+        if (!result) return -2;
+    }
+    composer->cursor = 0;
+    *attributes |= UINT32_C(0x00400000);
+    return result;
 }

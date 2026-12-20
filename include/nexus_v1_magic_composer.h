@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "nexus_v1_saturn_event.h"
 
 /* Retail champion-row bytes +0x3d through +0x41. */
 typedef struct {
@@ -99,5 +100,13 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_input(
     unsigned *selection, uint8_t saved[5], const uint8_t *dm, size_t dm_size,
     uint16_t mode_flags, uint16_t row_condition, int resource_bypass,
     int32_t *mana, uint32_t *attributes, int32_t *cost);
+
+/* Handle the observed C press in the active Magic window. A nonempty
+ * composer queues EV_DO_SPELL. The cursor is reset and the row flag set
+ * on a press. Return 1 when queued, 0 for no event, -1 for invalid input
+ * or -2 for a full queue. The spell consumer remains separate. */
+int nexus_v1_magic_composer_submit(Nexus_V1_MagicComposer *composer,
+    Nexus_V1_SaturnEventQueue *queue, uint16_t previous_pad, uint16_t current_pad,
+    uint32_t *attributes);
 
 #endif
