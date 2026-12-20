@@ -4235,3 +4235,14 @@ with zero scroll. Its real-frame test checks the initial reciprocal and an
 asymmetric diagnostic against the independent NBG0 bitmap decoder using
 authenticated Ymir VRAM and sprites. The zoom values are deliberately
 varied for this test. The retained frame itself uses unity zoom.
+
+The title zoom tick at `0604087A..060408D4` writes the reciprocal zoom
+and centered NBG0 scroll using the incoming scale, then subtracts 48 times
+the tick count and clamps the scale to 1.0. The bounded implementation
+accepts scales from `0x10000` through the retail initial `0x18200`.
+`scripts/verify_nexus_title_zoom_tick_sh2.py` executes the original
+instructions under QEMU with a checked replacement for the Saturn division
+helper. It checks initial, intermediate, unity and clamp cases. The title
+compositor now samples the resulting scroll as well as zoom using the
+hardware's 8.8 precision. Its real-frame test also exercises a diagnostic
+fractional scroll across the bitmap boundary.

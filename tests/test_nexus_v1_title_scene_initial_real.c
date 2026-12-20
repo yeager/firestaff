@@ -73,6 +73,31 @@ int main(int argc, char **argv)
             memcmp(registers,expected,sizeof(registers))) return 78;
     }
     {
+        uint8_t registers[0x120], expected[0x120];
+        uint32_t next = 0xdeadbeefU;
+        memset(registers, 0x5a, sizeof(registers));
+        memcpy(expected, registers, sizeof(expected));
+        if (nexus_v1_title_zoom_tick(dm,555143,0x18200,1,registers,sizeof(registers),&next) ||
+            nexus_v1_title_zoom_tick(dm,555144,0xffff,1,registers,sizeof(registers),&next) ||
+            nexus_v1_title_zoom_tick(dm,555144,0x18201,1,registers,sizeof(registers),&next) ||
+            nexus_v1_title_zoom_tick(dm,555144,0x18200,UINT32_MAX,registers,sizeof(registers),&next) ||
+            nexus_v1_title_zoom_tick(dm,555144,0x18200,1,registers,sizeof(registers),(uint32_t *)(void *)registers) ||
+            next != 0xdeadbeefU || memcmp(registers,expected,sizeof(registers))) return 79;
+        store_longword(expected + 0x70, 0x0035e2d1);
+        store_longword(expected + 0x74, 0x0014350e);
+        store_longword(expected + 0x78, 0xa9c8);
+        store_longword(expected + 0x7c, 0xa9c8);
+        expected[0x99] &= (uint8_t)~1U;
+        if (!nexus_v1_title_zoom_tick(dm,555144,0x18200,1,registers,sizeof(registers),&next) ||
+            next != 0x181d0 || memcmp(registers,expected,sizeof(registers))) return 80;
+        if (!nexus_v1_title_zoom_tick(dm,555144,0x18200,2000,registers,sizeof(registers),&next) ||
+            next != 0x10000 || memcmp(registers,expected,sizeof(registers))) return 81;
+        if (!nexus_v1_title_zoom_tick(dm,555144,next,1,registers,sizeof(registers),&next) ||
+            next != 0x10000 || longword(registers + 0x70) || longword(registers + 0x74) ||
+            longword(registers + 0x78) != 0x10000 || longword(registers + 0x7c) != 0x10000)
+            return 82;
+    }
+    {
         uint8_t control[20], position[20], before[20];
         memset(control, 0x5a, sizeof(control));
         memset(position, 0xa5, sizeof(position));

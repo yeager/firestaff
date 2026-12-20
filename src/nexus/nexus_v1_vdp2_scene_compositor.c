@@ -280,7 +280,7 @@ int nexus_v1_vdp2_scene_compose_title(
     const uint8_t *r;
     size_t x, y;
     uint32_t back;
-    unsigned ratio, increment_x, increment_y;
+    unsigned ratio, increment_x, increment_y, scroll_x, scroll_y;
     if (!receipt) return 0;
     *receipt = result;
     if (!output || !input || !input->display || !input->display_state_verified ||
@@ -296,7 +296,7 @@ int nexus_v1_vdp2_scene_compose_title(
         REG(0xf0) != 0x0102U || REG(0xf2) != 0x0300U ||
         REG(0xf4) != 0x0504U || REG(0xf6) != 0x0706U ||
         (REG(0xf8) & 7U) != 4U || REG(0x100) != 0x1000U ||
-        REG(0x70) || REG(0x72) || REG(0x74) || REG(0x76) ||
+        (REG(0x70) & ~0x07ffU) || (REG(0x74) & ~0x07ffU) ||
         (REG(0x78) & ~7U) || (REG(0x7c) & ~7U) ||
         REG(0xac) != 0x8003U || REG(0xae) != 0xf800U) return 0;
     /* VDP2 uses the integer three bits and the upper eight fractional
@@ -304,6 +304,8 @@ int nexus_v1_vdp2_scene_compose_title(
     increment_x = ((REG(0x78) & 7U) << 8U) | (REG(0x7a) >> 8U);
     increment_y = ((REG(0x7c) & 7U) << 8U) | (REG(0x7e) >> 8U);
     if (!increment_x || !increment_y) return 0;
+    scroll_x = (REG(0x70) << 8U) | (REG(0x72) >> 8U);
+    scroll_y = (REG(0x74) << 8U) | (REG(0x76) >> 8U);
     /* Preflight the back screen so a rejected state leaves output intact. */
     for (y = 0; y < NEXUS_FB_H; ++y) {
         if (bus_word(input->vram + 0x7f000U + y * 2U) != 0U) return 0;
@@ -313,8 +315,8 @@ int nexus_v1_vdp2_scene_compose_title(
         for (x = 0; x < NEXUS_FB_W; ++x) {
             size_t p = y * NEXUS_FB_W + x;
             uint16_t sprite = input->display->words[p];
-            size_t source_x = ((x * increment_x) >> 8U) & 511U;
-            size_t source_y = ((y * increment_y) >> 8U) & 255U;
+            size_t source_x = ((scroll_x + x * increment_x) >> 8U) & 511U;
+            size_t source_y = ((scroll_y + y * increment_y) >> 8U) & 255U;
             uint8_t nbg = input->vram[source_y * 512U + source_x];
             unsigned layer_bit = 5U, shadow_priority = 0U;
             int shadow = 0;

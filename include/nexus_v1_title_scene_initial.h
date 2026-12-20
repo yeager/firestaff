@@ -128,6 +128,15 @@ int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_initial_nbg0_zoom(const uint8_t *dm, size_t dm_size,
     uint8_t *registers, size_t registers_size);
 
+/* Execute the bounded title zoom tick at 0604087A..060408D4.
+ * The caller establishes the active title state and owns the scale and
+ * register image. Register writes use the incoming scale. Failure leaves
+ * both outputs unchanged. The supported scale range is 1.0 through 1.5078125.
+ */
+int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
+    uint32_t scale, uint32_t ticks, uint8_t *registers, size_t registers_size,
+    uint32_t *next_scale);
+
 /* Derive the title's centered raster geometry for the verified full-screen
  * viewport. Register words establish the supported display mode. User clip,
  * texture ownership and command ordering remain independently owned. */

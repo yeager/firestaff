@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Verify the bounded title zoom/scroll tick against retail SH instructions.
+
+QEMU user mode lacks the Saturn division unit. The harness substitutes a
+checked signed division for the three expected inputs of this bounded path.
+It executes the original zoom, scroll and scale-decrement instructions.
+"""
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from verify_nexus_title_vdp2_init_sh2 import ASSEMBLY, LINKER, DM_HASH, digest, profile
+
+
+def harness(scale, ticks):
+    inverse = (1 << 32) // scale
+    y_arg, x_arg = (scale - 65536) * 60, (scale - 65536) * 160
+    y_result, x_result = (y_arg << 16) // scale, (x_arg << 16) // scale
+    # The original routine is entered at 0604087a with R11 bound to its
+    # scale global and the caller's tick on the stack. Stop before the
+    # unrelated state-transition logic at 060408d6.
+    setup = """    mov.l div_addr,r1
+    mov.l jump0,r0
+    mov.l r0,@r1
+    add #4,r1
+    mov.l jump1,r0
+    mov.l r0,@r1
+    add #4,r1
+    mov.l div_target,r0
+    mov.l r0,@r1
+    mov.l end_addr,r1
+    mov.w jump_pc,r0
+    mov.w r0,@r1
+    add #2,r1
+    mov.w jump_reg,r0
+    mov.w r0,@r1
+    add #2,r1
+    mov.w jump_nop,r0
+    mov.w r0,@r1
+    add #2,r1
+    mov.l finish_target,r0
+    mov.l r0,@r1
+    mov.l control_addr,r1
+    mov.w @r1,r0
+    or #1,r0
+    mov.w r0,@r1
+    mov.l scale_addr,r11
+    mov.l scale_value,r0
+    mov.l r0,@r11
+    mov.l tick_value,r0
+    mov.l r0,@-r15
+    mov.l tick_entry,r1
+    jmp @r1
+    nop
+finish:
+"""
+    marker = "    mov #4,r3"
+    asm = ASSEMBLY.replace(marker, setup + marker, 1)
+    constants = f"""
+    .align 2
+div_addr: .long 0x060873c4
+jump0: .long 0xd001402b
+jump1: .long 0x00090009
+div_target: .long div_stub
+end_addr: .long 0x060408d6
+finish_target: .long finish
+control_addr: .long 0x06095310
+scale_addr: .long 0x06082d38
+scale_value: .long {scale:#x}
+tick_value: .long {ticks:#x}
+tick_entry: .long 0x0604087a
+div_scale: .long {scale:#x}
+div_one: .long 0x10000
+div_x_arg: .long {x_arg:#x}
+div_y_arg: .long {y_arg:#x}
+div_zoom: .long {inverse:#x}
+div_x: .long {x_result:#x}
+div_y: .long {y_result:#x}
+jump_pc: .word 0xd001
+jump_reg: .word 0x402b
+jump_nop: .word 0x0009
+    .align 2
+div_stub:
+    mov.l check_scale,r0
+    cmp/eq r0,r5
+    bf invalid
+    mov.l check_one,r0
+    cmp/eq r0,r4
+    bt zoom_result
+    mov.l check_x,r0
+    cmp/eq r0,r4
+    bt x_result
+    mov.l check_y,r0
+    cmp/eq r0,r4
+    bt y_result
+invalid:
+    mov #0,r0
+    rts
+    nop
+zoom_result:
+    mov.l result_zoom,r0
+    rts
+    nop
+x_result:
+    mov.l result_x,r0
+    rts
+    nop
+y_result:
+    mov.l result_y,r0
+    rts
+    nop
+    .align 2
+check_scale: .long {scale:#x}
+check_one: .long 0x10000
+check_x: .long {x_arg:#x}
+check_y: .long {y_arg:#x}
+result_zoom: .long {inverse:#x}
+result_x: .long {x_result:#x}
+result_y: .long {y_result:#x}
+"""
+    return asm.replace('@ZOOM_QUOTIENT@', hex(inverse)).replace(
+        '.section .ram,"awx"', constants + '.section .ram,"awx"')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dm", type=Path)
+    parser.add_argument("--scratch", type=Path, required=True)
+    parser.add_argument("--qemu", default="qemu-sh4eb")
+    args = parser.parse_args()
+    dm = args.dm.resolve(strict=True)
+    data = dm.read_bytes()
+    if digest(data) != DM_HASH or data[0x30384:0x30388] != bytes.fromhex("00018200"):
+        raise ValueError("Retail source identity differs")
+    commands = [shutil.which(x) for x in
+                (args.qemu, "sh4-linux-gnu-as", "sh4-linux-gnu-ld")]
+    if not all(commands):
+        raise FileNotFoundError("QEMU and SH-4 binutils are required")
+    commands = [str(Path(x).resolve()) for x in commands]
+    for scale, ticks in ((0x18200, 1), (0x14000, 7), (0x10000, 2), (0x18200, 2000)):
+        with tempfile.TemporaryDirectory(prefix="nexus-zoom-", dir=args.scratch) as tmp:
+            work = Path(tmp)
+            (work / "dm.bin").symlink_to(dm)
+            (work / "harness.s").write_text(harness(scale, ticks))
+            (work / "link.ld").write_text(LINKER)
+            subprocess.run([commands[1], "-big", "-o", "harness.o", "harness.s"],
+                           cwd=work, check=True, timeout=30)
+            subprocess.run([commands[2], "-EB", "-T", "link.ld", "-o", "harness",
+                            "harness.o"], cwd=work, check=True, timeout=30)
+            run = subprocess.run([commands[0], "./harness"], cwd=work,
+                                 capture_output=True, check=True, timeout=15)
+        ram = run.stdout
+        regs = profile(ram)
+        inverse = (1 << 32) // scale
+        x = (((scale - 65536) * 160) << 16) // scale
+        y = (((scale - 65536) * 60) << 16) // scale
+        expected = max(65536, scale - ticks * 48)
+        if (int.from_bytes(ram[0x82d38:0x82d3c], "big") != expected or
+            int.from_bytes(regs[0x78:0x7c], "big") != inverse or
+            int.from_bytes(regs[0x7c:0x80], "big") != inverse or
+            int.from_bytes(regs[0x70:0x74], "big") != x or
+            int.from_bytes(regs[0x74:0x78], "big") != y or
+            regs[0x99] & 1):
+            raise ValueError(f"Original title zoom tick differs for {scale:x}: {ticks}")
+        print(f"PASS: scale={scale:05x} ticks={ticks} next={expected:05x} "
+              f"zoom={inverse:04x} scroll={x:08x},{y:08x}")
+
+
+if __name__ == "__main__":
+    main()

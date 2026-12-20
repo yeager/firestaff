@@ -496,6 +496,36 @@ int nexus_v1_title_initial_nbg0_zoom(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
+    uint32_t scale, uint32_t ticks, uint8_t *registers, size_t registers_size,
+    uint32_t *next_scale)
+{
+    uint32_t inverse, x, y, next;
+    uint64_t decrement;
+    if (!registers || !next_scale || registers_size < 0x120U ||
+        !initial_separate(dm, dm_size, registers, 0x120U) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)next_scale, sizeof(*next_scale)) ||
+        !initial_separate(registers, 0x120U, (const uint8_t *)next_scale, sizeof(*next_scale)) ||
+        !initial_dm_verified(dm, dm_size) ||
+        scale < UINT32_C(0x10000) || scale > UINT32_C(0x18200) ||
+        ticks > INT32_MAX / 48U) return 0;
+    /* The source divides signed 32.32 values by the incoming scale.
+     * Within this range the numerators are nonnegative. It then subtracts
+     * 48 times the tick count and clamps the scale to 1.0. */
+    inverse = (uint32_t)(UINT64_C(0x100000000) / scale);
+    x = (uint32_t)(((uint64_t)(scale - 0x10000U) * 160U << 16) / scale);
+    y = (uint32_t)((((uint64_t)(scale - 0x10000U) * 60U) << 16) / scale);
+    decrement = (uint64_t)ticks * 48U;
+    next = decrement >= scale - 0x10000U ? 0x10000U : scale - (uint32_t)decrement;
+    initial_store_long(registers + 0x70, x);
+    initial_store_long(registers + 0x74, y);
+    initial_store_long(registers + 0x78, inverse);
+    initial_store_long(registers + 0x7c, inverse);
+    registers[0x99] &= (uint8_t)~1U;
+    *next_scale = next;
+    return 1;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {
