@@ -139,3 +139,35 @@ int nexus_v1_magic_cast_row_finish(uint8_t *row, size_t row_size)
     row[0x3d] = 0;
     return 1;
 }
+
+int nexus_v1_magic_cast_row_apply_timer(uint8_t *row, size_t row_size,
+    const uint8_t *rhifix, size_t rhifix_size, const uint8_t *dm, size_t dm_size,
+    uint16_t *timer, uint8_t multiplier, uint16_t skill_value, uint8_t fixed_level,
+    uint32_t *random_state, uint32_t random_bias, Nexus_V1_MagicAwardLevels *levels)
+{
+    uint8_t next[0x116];
+    Nexus_V1_MagicComposer composer;
+    Nexus_V1_MagicSpellRecord record;
+    Nexus_V1_MagicAwardLevels result;
+    uint16_t next_timer;
+    uint32_t state;
+    if (!row || row_size < sizeof(next) || !timer || !random_state || !levels)
+        return 0;
+    memcpy(next, row, sizeof(next));
+    composer = row_composer(next);
+    state = *random_state;
+    /* 0602c8fe writes the timer before 0602ca74 clears the composer.
+     * The skill callback follows the clear at 0602caa2. */
+    if (!nexus_v1_magic_spell_record(&composer, rhifix, rhifix_size, &record) ||
+        !nexus_v1_magic_spell_effect5_add(&composer, &record, dm, dm_size,
+            *timer, &next_timer) ||
+        !nexus_v1_magic_cast_row_finish(next, sizeof(next)) ||
+        !nexus_v1_magic_spell_award(next, sizeof(next), &record, multiplier,
+            skill_value, fixed_level, &state, random_bias, &result))
+        return 0;
+    memcpy(row, next, sizeof(next));
+    *timer = next_timer;
+    *random_state = state;
+    *levels = result;
+    return 1;
+}

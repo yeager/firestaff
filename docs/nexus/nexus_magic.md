@@ -486,3 +486,15 @@ and resets the cursor at +0x3d. The successful handler performs this
 after the effect and before its skill callback. Sound and other callbacks
 remain caller-owned. Both level-up captures record the five fill writes,
 and the wizard trace also records the cursor reset.
+
+### Bounded timer cast transition
+
+`nexus_v1_magic_cast_row_apply_timer` combines the class-3 effect-5 timer
+write, successful composer cleanup and supported skill award writes. The
+caller must first complete cast preparation and supply the verified source
+data and random state at the skill callback. Sound and notifications remain
+caller-owned. Unsupported transitions leave the supplied state unchanged.
+
+`nexus_magic_timer_transition_capture` checks the combined operation using
+the timer-effect and wizard level-up captures. These are separate retail
+runs. The helper is not yet connected to the desktop gameplay dispatcher.

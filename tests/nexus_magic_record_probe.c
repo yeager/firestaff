@@ -16,7 +16,7 @@ int main(int argc, char **argv)
     uint8_t rhifix[5448];
     FILE *file;
     int result;
-    if ((argc != 3 && argc != 5 && argc != 6 && argc != 8 && argc != 10) ||
+    if ((argc != 3 && argc != 5 && argc != 6 && argc != 8 && argc != 10 && argc != 13) ||
         strlen(argv[2]) != 8) return 1;
     file = fopen(argv[1], "rb");
     if (!file || fread(rhifix, 1, sizeof(rhifix), file) != sizeof(rhifix) ||
@@ -29,6 +29,47 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 13 && strcmp(argv[3], "--timer-transition") == 0) {
+        uint8_t row[0x116];
+        uint8_t *dm = malloc(0x36b05u);
+        Nexus_V1_MagicAwardLevels levels;
+        uint16_t timer, value;
+        uint32_t state, bias;
+        unsigned long parsed[6];
+        char *end;
+        long offset = strtol(argv[5], &end, 0);
+        FILE *ram, *source;
+        if (*end || offset < 0 || !dm) { free(dm); return 16; }
+        for (int i = 0; i < 6; ++i) {
+            parsed[i] = strtoul(argv[7 + i], &end, 0);
+            if (*end) { free(dm); return 16; }
+        }
+        if (parsed[0] > 65535 || parsed[1] > 255 || parsed[2] > 65535 ||
+            parsed[3] > 255 || parsed[4] > UINT32_MAX || parsed[5] > UINT32_MAX) {
+            free(dm); return 16;
+        }
+        timer = (uint16_t)parsed[0]; value = (uint16_t)parsed[2];
+        state = (uint32_t)parsed[4]; bias = (uint32_t)parsed[5];
+        ram = fopen(argv[4], "rb"); source = fopen(argv[6], "rb");
+        if (!ram || !source || fseek(ram, offset, SEEK_SET) ||
+            fread(row, 1, sizeof(row), ram) != sizeof(row) ||
+            fread(dm, 1, 0x36b05u, source) != 0x36b05u) {
+            if (ram) fclose(ram);
+            if (source) fclose(source);
+            free(dm); return 16;
+        }
+        fclose(ram); fclose(source);
+        row[0x3d] = composer.cursor;
+        memcpy(row + 0x3e, composer.actions, 4);
+        if (!nexus_v1_magic_cast_row_apply_timer(row, sizeof(row), rhifix, sizeof(rhifix),
+                dm, 0x36b05u, &timer, (uint8_t)parsed[1], value, (uint8_t)parsed[3],
+                &state, bias, &levels)) { free(dm); return 16; }
+        free(dm);
+        printf("%u %u %d %d ", (unsigned)timer, state, levels.previous_level, levels.current_level);
+        for (size_t i = 0; i < sizeof(row); ++i) printf("%02x", row[i]);
+        putchar('\n');
+        return 0;
+    }
     if (argc == 6 && strcmp(argv[3], "--finish-row") == 0) {
         uint8_t row[0x43];
         char *end;

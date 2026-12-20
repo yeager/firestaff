@@ -42,4 +42,13 @@ int nexus_v1_magic_cast_row_reject(uint8_t *row, size_t row_size,
  * The subsequent sound and other callbacks remain caller-owned. */
 int nexus_v1_magic_cast_row_finish(uint8_t *row, size_t row_size);
 
+/* Apply the memory writes after a ready class-3 effect-5 cast. The caller
+ * supplies the verified DM.BIN and RHIFIX.BIN, the timer word and the
+ * random state at the skill callback. Sound and notification callbacks
+ * remain caller-owned. Failure leaves all outputs unchanged. */
+int nexus_v1_magic_cast_row_apply_timer(uint8_t *row, size_t row_size,
+    const uint8_t *rhifix, size_t rhifix_size, const uint8_t *dm, size_t dm_size,
+    uint16_t *timer, uint8_t multiplier, uint16_t skill_value, uint8_t fixed_level,
+    uint32_t *random_state, uint32_t random_bias, Nexus_V1_MagicAwardLevels *levels);
+
 #endif
