@@ -9,6 +9,7 @@
 #include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_startup_us_nested_address.h"
 #include "theron_v1_startup_us_nested_mapper.h"
+#include "theron_v1_startup_us_nested_rows.h"
 #include "theron_v1_startup_glyph_target.h"
 #include "theron_v1_native_collision_glyph_address.h"
 #include "theron_v1_startup_draw_ce24.h"
@@ -825,6 +826,8 @@ static bool ground_nested_glyph_step(TheronV1SceneColdMappedBus *bus,
         return gr_nested_glyph_step(bus,cpu,cycles,jp,entry_sp);
     if(cpu->pc>=(jp?0xa13cu:0xa12au) && cpu->pc<=(jp?0xa142u:0xa130u))
         return gr_nested_glyph_tail_step(bus,cpu,cycles,jp,entry_sp);
+    if(!jp && cpu->pc>=0xa156u && cpu->pc<0xa172u)
+        return gr_us_nested_rows_step(bus,cpu,cycles,entry_sp);
     if(!jp && cpu->pc>=0x44f7u && cpu->pc<=0x4500u)
         return gr_us_nested_mapper_step(bus,cpu,cycles,entry_sp);
     if(!jp && cpu->pc>=0xa132u && cpu->pc<=0xa153u)
