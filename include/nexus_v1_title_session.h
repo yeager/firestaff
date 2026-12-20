@@ -108,6 +108,14 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Result *result);
 
+/* Advance the source title confirmation state in an owned session.
+ * The caller supplies the input-service probe result and must deliver the
+ * returned external effects in order. Failed validation leaves the session
+ * and output unchanged. */
+int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint16_t buttons,
+    int probe_result, Nexus_V1_TitleState12Plan *plan);
+
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */
 int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,

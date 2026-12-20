@@ -47,6 +47,22 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         if (ram[0x82d0f] != 3 || ram[0x80af1] != 7 || ram[0x80af7] != 4 ||
             ram[0x96197] || ram[0x96199] || ram[0x9619b]) goto done;
     }
+    /* The confirmation transition is published through the same owned scene. */
+    memcpy(seed, title->scene_binding->scene->work_ram_high, 0x100000u);
+    memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 12;
+    memset(seed + 0x82d24, 0, 4);
+    memset(seed + 0x82d54, 0, 4);
+    if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu))
+        goto done;
+    {
+        Nexus_V1_TitleState12Plan plan;
+        if (!nexus_v1_title_session_step_state12(title, menu, 1, 0x800, 1, &plan) ||
+            !plan.processed || plan.count != 4 ||
+            plan.events[0].call != 0x0601ec24U || plan.events[1].call != 0x0601ebceU ||
+            plan.events[2].call != 0x06024b44U || plan.events[2].r4 != 18 ||
+            plan.events[3].call != 0x06024226U ||
+            title->scene_binding->scene->work_ram_high[0x82d0f] != 4) goto done;
+    }
     ok = 1;
 done:
     if (installed && !nexus_v1_title_session_update_from_work_ram(
