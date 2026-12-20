@@ -1743,6 +1743,19 @@ original-media tests pass after the change. The surveyed DOS
 save's DB9 records did not expose a differing class value, so this is source
 parity with regression coverage, not an observed retail visual correction.
 
+## DM2 DOS cursor-owned food and water (2026-12-19)
+
+DOS mouth event 70 reads food and charged water from the cursor. Firestaff's
+food transaction now clears only that cursor before deallocation; charged
+water retains it and spends one charge. Both accept a cursor object distinct
+from the active hero's equipped hand. Separate original `sksave2.bak`
+in-memory candidates move an existing inventory food or charged-water item
+to the cursor, then check the meter, record state, cursor, unchanged equipped
+slot and snapshot inventory mirror. DOS viewport floor pickup now places its
+detached item only in the cursor; the authenticated map-16 New Game food test
+checks the equipped slot remains unchanged after pickup and mouth consumption.
+That test sets its pose to the source square; campaign navigation remains open.
+
 ## DM2 DOS water item mouth action (2026-12-19)
 
 DOS `SKW_IS_MISCITEM_DRINK_WATER` (`SKWINDOS/dm2byb.cpp:935-948`)
@@ -2047,6 +2060,22 @@ pixel overlap, natural navigation or all editions.
 
 ## DM2 DOS floor-item creature admission (2026-12-19)
 
+Macintosh regression correction: SKProject's five-position query advances
+`table1d62b0` after a scan even for source directions 2/3, although the
+declared table has only eight rows. Firestaff now distinguishes this step-row
+bounds receipt from other invalid query receipts and admits a Macintosh floor
+click when no blocking creature was found. Other invalid receipts still
+reject, and DOS behavior is unchanged. The original Mac floor round-trip and
+linked-pile fixtures exercise direction 2 and 3 clicks; the DOS map-7 grounded
+creature fixture still rejects its click. The source out-of-bounds read has
+undefined behavior, so this safe admission rule does not prove binary parity.
+The Macintosh original archive also has map-7 `(14,11)` chain
+`0x0fe7 -> DB9 0x2402 -> DB4 0x1023`; its creature is type 84 with AI
+W10 `0x0002` and W30 `0x0000`. The Mac floor test now requires blocked=1
+for directions 2 and 3 and no DB9 click zone after an M11 draw, then restores
+its map-9 pose for the existing pickup round trip. Mac and DOS blocker tests
+both pass; other Mac creature/item combinations remain untested.
+
 SKProject `SKULLWIN/c_gui_vp.cpp:3943-4002` publishes an ordinary floor
 item click zone when its five-position creature search finds no creature,
 finds a floating creature, or finds AI W30 high-byte bit 0x20. Firestaff now
@@ -2125,6 +2154,19 @@ persistence and other editions remain unverified.
 
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
+DOS floor placement now clears only the cursor after appending the held
+record to the floor chain. The original-media New Game pickup and placement
+test checks the resulting floor record, empty cursor, and an occupied,
+different active hand slot in both the runtime and session snapshot. This
+covers the tested placement path; failed-placement rollback remains
+unverified.
+
+DOS alcove and keyhole item transfers likewise change only the cursor. The
+original-media wall test places and retrieves an alcove item through M11 and
+checks a distinct occupied action-hand slot in the runtime and snapshot after
+each click. Keyhole transfer ownership and failed wall-transaction rollback
+remain unverified by this assertion.
+
 SKWINDOS `CLICK_ITEM_SLOT` uses the cursor object in `savegamewpc.w0` and
 the hero inventory in `warrc3` as separate owners. The live click callbacks
 now preserve the active hero's equipped hand when moving an unrelated item
@@ -2136,6 +2178,15 @@ hand, and the right panel detaches up to eight children from its equipped
 chest. The eye-held cursor survey is only a preview. The short-lived
 eye-selected DB9 owner approximation has been removed. No DB9 child transfer,
 chest hitbox or save/reload parity is claimed.
+
+The inventory-slot swap now writes the selected hero slot and the cursor as
+separate owners. Its rollback also restores the cursor without rewriting the
+active action hand. An original DOS SKSAVE1 test exchanges hero 2 slot 7 while
+hero 0's hand stays unchanged, then exchanges and reverses hero 0's active
+hand slot. The WIELD miss fixture equips its test weapon explicitly; the
+separate positive WIELD hit fixture still passes its HP/XP postconditions.
+These tests establish the bounded slot transactions, not full inventory UI
+or save/reload parity.
 
 ## DM2 DOS action-hand chest owner receipt (2026-12-19)
 

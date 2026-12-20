@@ -3,6 +3,18 @@
 - Add an optional physical PCE mouse for native Theron sessions with `--theron-native-mouse`. The standard pointer remains the default.
 
 - Preserve verified archive receipts when canonical DM2 members are missing or mismatched.
+- Correct the exterior frame of the CSB FM Towns utility zoom portrait.
+
+- Correct the CSB FM Towns Japanese source chooser background and Atari message expiration during scrolling.
+
+- Correct the CSB FM Towns Japanese utility dialog background color.
+
+- Correct CSB FM Towns utility glyph spacing and native inventory-slot selection for magic maps.
+
+- Allow the CSB FM Towns utility portrait picker to reach all 200 source-supported entries.
+
+- Correct the CSB FM Towns magic-map grid origin by one pixel on each axis.
+
 - Correct CSB Amiga formation icon click bounds for the verified graphics layouts.
 
 - Use the PAL Paula clock for the CSB Amiga Swoosh prelude.

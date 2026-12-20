@@ -51,6 +51,12 @@ static int exercise_mac_retail_source_item(
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu)
         return 0;
     dm2_v1_runtime_set_position(map, pose_x, pose_y, dir);
+    if (db == 5 && ((unsigned)source_object >> 14) == 3u) {
+        int blocked = 1;
+        if (!dm2_v1_runtime_floor_item_creature_blocks_click(
+                map, item_x, item_y, 3u, &blocked) || blocked)
+            return 0;
+    }
     memset(frame, 0, 320u * 200u);
     M11_GameView_Draw(state, frame, 320, 200);
     if (same_square_pickup) {

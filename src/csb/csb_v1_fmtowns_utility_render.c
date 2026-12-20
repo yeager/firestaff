@@ -14,6 +14,7 @@ enum {
     C02_LIGHT_GRAY = 2,
     C03_DARK_BROWN = 3,
     C09_GOLD = 9,
+    C12_DARKEST_GRAY = 12,
     C15_WHITE = 15,
     C06_FONT_GLYPHS = 70,
     C06_FONT_ROWS = 6,
@@ -83,7 +84,25 @@ static void source_filled_box(C06_Box box, int width, uint8_t fill_color,
     fill((C06_Box){outer.left, outer.right, box.bottom + 1, outer.bottom}, fill_color, pixels);
 }
 
-/* ReDMCSB CEDT030.C F7338: six 5-bit rows separated by 0x46 (=70) bytes. */
+/* ReDMCSB CEDTTXT.C F7338: six rows in the 70-glyph C06 font. */
+/* F7338 copies six pixels starting at bit 3 of each eight-bit
+ * expanded glyph. The sixth pixel is bit 7 of the next glyph. F7337
+ * leaves the 16-pixel row padding in the zero-initialized G7170 buffer
+ * untouched, so the final glyph's sixth pixel is palette index zero. */
+static uint8_t c06_font_pixel(const CSB_V1_FmtownsUtilityFontReceipt *font,
+                               unsigned int row, uint8_t character,
+                               unsigned int column, uint8_t foreground,
+                               uint8_t background)
+{
+    size_t glyph = (size_t)character - 0x20u;
+    size_t offset = (size_t)row * C06_FONT_GLYPHS + glyph;
+    if (column < C06_FONT_BITS)
+        return font->source_bytes[offset] & (0x10u >> column)
+            ? foreground : background;
+    if (glyph + 1u == C06_FONT_GLYPHS) return 0u;
+    return font->source_bytes[offset + 1u] & 0x80u ? foreground : background;
+}
+
 static void text(const CSB_V1_FmtownsUtilityFontReceipt *font, int x, int y,
                  uint8_t foreground, uint8_t background,
                  const uint8_t *string, size_t max_bytes, uint8_t *pixels)
@@ -98,13 +117,12 @@ static void text(const CSB_V1_FmtownsUtilityFontReceipt *font, int x, int y,
             continue;
         }
         for (row = 0; row < C06_FONT_ROWS; ++row) {
-            uint8_t bits = font->source_bytes[(size_t)row * C06_FONT_GLYPHS +
-                                               character - 0x20u];
-            for (column = 0; column < C06_FONT_BITS; ++column) {
+            for (column = 0; column <= C06_FONT_BITS; ++column) {
                 C06_Box pixel = { x + column, x + column, y - 4 + row,
                                   y - 4 + row };
-                fill(pixel, (bits & (uint8_t)(0x10u >> column)) ? foreground :
-                     background, pixels);
+                fill(pixel, c06_font_pixel(font, (unsigned int)row, character,
+                                           (unsigned int)column, foreground,
+                                           background), pixels);
             }
         }
         x += 6;
@@ -321,8 +339,8 @@ int csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
         !fmtowns_bios_host_current_pc34()) return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
     c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
-                     C01_DARK_GRAY, C15_WHITE, pixels);
-    if (!c06_japanese_text(142, 110, C15_WHITE, C01_DARK_GRAY,
+                     C12_DARKEST_GRAY, C15_WHITE, pixels);
+    if (!c06_japanese_text(142, 110, C15_WHITE, C12_DARKEST_GRAY,
                            title, sizeof(title), pixels) ||
         !c06_japanese_button((C06_Box){160, 475, 156, 191}, dungeon_master,
                               sizeof(dungeon_master), pixels) ||
@@ -368,7 +386,7 @@ static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
         }
         if (end > start &&
             !c06_japanese_text(318 - width / 2, (baseline - 14) * 2,
-                color, C01_DARK_GRAY, message + start, end - start, pixels))
+                color, C12_DARKEST_GRAY, message + start, end - start, pixels))
             return 0;
         baseline += japanese ? 18 : 13;
         if (end >= size || !message[end]) break;
@@ -388,12 +406,12 @@ static void c06_japanese_c06_font_text(
     for (at = 0u; at < count; ++at) {
         unsigned int row, col;
         for (row = 0u; row < 6u; ++row) {
-            uint8_t bits = font->source_bytes[row*C06_FONT_GLYPHS + text_bytes[at]-0x20u];
-            for (col = 0u; col < 5u; ++col) {
+            for (col = 0u; col <= C06_FONT_BITS; ++col) {
                 int px = (x+(int)at*6+(int)col)*2;
                 int py = (baseline-4+(int)row)*2;
                 c06_japanese_fill((C06_Box){px,px+1,py,py+1},
-                    bits & (0x10u >> col) ? foreground : background, pixels);
+                    c06_font_pixel(font, row, text_bytes[at], col,
+                                   foreground, background), pixels);
             }
         }
     }
@@ -610,18 +628,10 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
             if (!c06_japanese_text((left+2)*2, (9-14)*2,
                     i == selected_index ? C09_GOLD : C15_WHITE,
                     C01_DARK_GRAY, name, name_sizes[i], pixels)) return 0;
-        } else for (x = 0u; x < name_sizes[i]; ++x) {
-            unsigned int row, col;
-            for (row = 0u; row < 6u; ++row) {
-                uint8_t bits = font->source_bytes[row*C06_FONT_GLYPHS + name[x]-0x20u];
-                for (col = 0u; col < 5u; ++col) {
-                    int px = (left+2+(int)x*6+(int)col)*2;
-                    int py = (5+(int)row)*2;
-                    c06_japanese_fill((C06_Box){px,px+1,py,py+1},
-                        bits & (0x10u >> col) ? (i == selected_index ? C09_GOLD : C15_WHITE)
-                                               : C01_DARK_GRAY, pixels);
-                }
-            }
+        } else {
+            c06_japanese_c06_font_text(font, left + 2, 9,
+                i == selected_index ? C09_GOLD : C15_WHITE,
+                C01_DARK_GRAY, name, name_sizes[i], pixels);
         }
         c06_japanese_box((C06_Box){portrait_x[i]*2,(portrait_x[i]+31)*2+1,28,85},
                          2, i == selected_index ? C15_WHITE : C00_BLACK,
@@ -745,7 +755,7 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
         handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE || !pixels ||
         pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS)
         return 0;
-    c06_japanese_box(c06_japanese_scaled_box((C06_Box){157,252,60,146}),
+    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){157,252,60,146}),
                      6, C03_DARK_BROWN, C00_BLACK, pixels);
     c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){284,305,41,171}),
                      4, C02_LIGHT_GRAY, C00_BLACK, pixels);
@@ -890,7 +900,7 @@ int csb_v1_fmtowns_utility_render_japanese_file_dialog(
     title = save ? dialog->save_title : dialog->load_title;
     title_size = save ? sizeof(dialog->save_title) : sizeof(dialog->load_title);
     c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
-                     C01_DARK_GRAY, C15_WHITE, pixels);
+                     C12_DARKEST_GRAY, C15_WHITE, pixels);
     if (!c06_japanese_dialog_title(title, title_size, C15_WHITE, pixels))
         return 0;
     for (index = 0u; index < 3u; ++index)
@@ -915,7 +925,7 @@ int csb_v1_fmtowns_utility_render_japanese_load_status(
         !fmtowns_bios_host_current_pc34()) return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
     c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
-                     C01_DARK_GRAY, C15_WHITE, pixels);
+                     C12_DARKEST_GRAY, C15_WHITE, pixels);
     if (!c06_japanese_dialog_title(damaged ? status->damaged : status->loading,
             damaged ? sizeof(status->damaged) : sizeof(status->loading),
             damaged ? 8u : C15_WHITE, pixels)) return 0;
@@ -963,7 +973,7 @@ int csb_v1_fmtowns_utility_render_japanese_missing_csb(
         return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
     c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
-                     C01_DARK_GRAY, C15_WHITE, pixels);
+                     C12_DARKEST_GRAY, C15_WHITE, pixels);
     if (!c06_japanese_dialog_title(missing->message, sizeof(missing->message),
                                    C09_GOLD, pixels) ||
         !c06_japanese_button((C06_Box){160, 297, 252, 287},
@@ -1444,7 +1454,7 @@ int csb_v1_fmtowns_utility_render_editor(
         if (!label) return 0;
         button(boxes[index], label, max_bytes, font, pixels);
     }
-    filled_box((C06_Box){157, 252, 60, 146}, 3, C03_DARK_BROWN, C00_BLACK, pixels);
+    source_filled_box((C06_Box){157, 252, 60, 146}, 3, C03_DARK_BROWN, C00_BLACK, pixels);
     for (index = 0u; index < champion_count; ++index) {
         if (!csb_v1_fmtowns_portrait_decode_planar(portraits->source_bytes[index],
                                                    CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,

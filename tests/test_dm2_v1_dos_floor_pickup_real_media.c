@@ -17,6 +17,8 @@ int main(void)
     DM2_V1_DungeonData *dungeon;
     DM2_V1_RuntimeViewportClickReceipt hit;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership;
+    DM2_V1_SessionState snapshot;
+    uint32_t equipped_before;
     uint8_t frame[320 * 200];
     int x = -1, y = -1;
 
@@ -76,6 +78,11 @@ int main(void)
         dm2_v1_runtime_get_leader_hand_object() != 0x2831u ||
         dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) == 0x2831)
         goto fail;
+    equipped_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+    if (equipped_before == 0xffffu || equipped_before == 0x2831u ||
+        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+        ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] !=
+            equipped_before) goto fail;
     dm2_v1_runtime_set_position(9, 1, 7, 0);
     view.dm2State.party_x = 1;
     view.dm2State.party_y = 7;
@@ -96,6 +103,11 @@ int main(void)
                             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
                         continue;
                     if (dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+                        dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+                            equipped_before ||
+                        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+                        ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] !=
+                            equipped_before ||
                         dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) !=
                             (uint16_t)(0x2831u | ((unsigned)cell << 14)))
                         goto fail;

@@ -5244,3 +5244,67 @@ pixels immediately left of C113/C116 for those editions. ReDMCSB
 COMMAND.C G0447 and the original C110..C116 layout establish the bounds.
 The synthetic dispatcher regression covers both rows. A31E retains its
 previous bounds until its original graphics can be checked separately.
+
+## CSB FM Towns magic-map grid origin (2026-12-20)
+
+F0636 resolves C614 to the top-left of a 1x1 zone. Original A33 and
+F31 C696 records place that origin at (135,60) in viewport coordinates.
+The F31 renderer no longer adds a second pixel to both axes. A synthetic
+public-presentation test covers Amiga and both F31 languages, and the
+original-media test expectations use the corrected coordinates. Full F31
+original-frame comparison remains open.
+
+## CSB FM Towns utility file-picker capacity (2026-12-20)
+
+F31 CEDT013.C F7152 requests up to 200 names from F7316. The utility
+portrait catalog now admits 200 entries, and a synthetic picker test scrolls
+to the final entry. The Windows and macOS handoff test targets reserve
+16 MiB of stack for their nested M11 states. A real user portrait disk with
+200 entries has not been compared against the original utility.
+
+## CSB FM Towns utility glyph spacing and map selection (2026-12-20)
+
+F7338 copies six pixels per glyph from the expanded C06 font. The renderer
+now includes the sixth pixel from the next glyph's high bit or the zeroed
+row padding. Both language paths use the same source calculation. The
+focused font probe covers synthetic high bits and the final glyph.
+
+F0347 now reads the native action-hand slot for both Amiga and F31.
+The public map test distinguishes that slot from the unrelated host
+backpack index. Full original-media UI comparison remains open.
+
+## CSB Atari D2C floor ornament regression (2026-12-20)
+
+Original C558 resolves the type-4 D2C ornament to C274 at x=96..127,
+y=80..85 with a 16-byte source stride. The existing layout test now
+checks this case in a synthetic fixture and in the original-media path.
+The synthetic test passes on Linux. The original-media path remains to be
+run with the updated test.
+
+## CSB FM Towns Japanese utility dialog backgrounds (2026-12-20)
+
+CEDTINC4 F7072 and F7070 fill the dialog and text background with C12.
+The Japanese file, status and missing-CSB dialogs now use that native color.
+A focused synthetic renderer probe checks the frame and glyph backgrounds;
+the original-media handoff test also checks the dialog fill. Full visual
+comparison with the original Japanese utility remains open.
+
+## CSB FM Towns Japanese source chooser (2026-12-20)
+
+The source chooser also uses C12 for the frame and title background.
+A synthetic renderer probe and the original-media handoff test cover
+the corrected pixels.
+
+## CSB Atari message expiration (2026-12-20)
+
+TEXT.C F0044 waits for the active message scroll before clearing an expired
+row. The Atari message area now accounts for those source VBlanks. The
+focused regression checks that subsequent VBlanks do not restore the row.
+Matched original presentation remains unverified.
+
+## CSB FM Towns zoom frame (2026-12-20)
+
+CEDT006 F7042 calls F7030 with a three-pixel exterior border around
+G2277. Both language renderers now use the source-box helper. A focused
+synthetic probe verifies all four edges and the portrait interior; the
+Japanese original-media handoff test also checks the exterior.

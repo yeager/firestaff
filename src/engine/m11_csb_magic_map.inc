@@ -265,9 +265,9 @@ static int m11_draw_csb_fmtowns_magic_map(const M11_GameViewState *state,
         ctx.panel->width != 144 || ctx.panel->height != 73 ||
         !m11_csb_map_zone(ctx.layout, ctx.layout_size, 614, 1, 1,
                           &ctx.grid_x, &ctx.grid_y)) return 0;
-    /* C614 is a type-1 top-left anchor in Amiga C696. The FMTowns
-     * source layout retains its existing one-pixel adjustment. */
-    if (!m11_csb_is_amiga_profile(boot)) { ++ctx.grid_x; ++ctx.grid_y; }
+    /* F0636 requests a 1x1 zone from F0635. C614 is a type-1
+     * top-left anchor in both A33 and F31 C696, so no additional
+     * offset is applied to the resolved viewport coordinates. */
     m11_csb_magic_map_origin(boot, &ctx.origin_x, &ctx.origin_y);
     memset(&request, 0, sizeof(request));
     request.tile.partyX = (int16_t)boot->runtime.party_x;
@@ -329,9 +329,7 @@ static int m11_csb_magic_map_scroll(const M11_GameViewState *state, int eye)
     /* F0347 reads the inventory champion's native action hand; F0342
      * instead receives the leader hand. The M11 party mirror may lag. */
     thing = eye ? DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
-        boot->runtime.party_state.Champions[index].Slots[
-            m11_csb_is_amiga_profile(boot) ? CSB_V1_SLOT_ACTION_HAND :
-            CHAMPION_SLOT_ACTION_HAND];
+        boot->runtime.party_state.Champions[index].Slots[CSB_V1_SLOT_ACTION_HAND];
     if (thing == THING_NONE || thing == THING_ENDOFLIST ||
         THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
         !csb_v1_runtime_decode_scroll_text_pc34(&boot->runtime, thing,

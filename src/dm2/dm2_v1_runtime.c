@@ -167,6 +167,8 @@ extern int dm2_v1_query_48ae_05ae_asset_loader_variant(
 static void dm2_v1_runtime_append_mac_wall_targets(
     const DM2_V1_DungeonData *dungeon, const DM2_V1_GameState *game);
 typedef struct DM2_V1_RuntimeState DM2_V1_RuntimeState;
+static int dm2_runtime_set_cursor_hand_object(DM2_V1_RuntimeState *rt,
+                                               uint32_t object);
 static void dm2_runtime_refresh_source_weather_zone(
     DM2_V1_RuntimeState *rt);
 static void dm2_runtime_refresh_map_transition_context(
@@ -2461,6 +2463,11 @@ static int dm2_runtime_resolve_g1_scene_gdat(
     /* A door tile can begin with DB1 and needs the later DB0 payload route.
      * Do not turn its terrain tag into a guessed GDAT panel index. */
     return 0;
+}
+
+int dm2_v1_runtime_set_cursor_hand_object(uint32_t object)
+{
+    return dm2_runtime_set_cursor_hand_object(&g_dm2_runtime, object);
 }
 
 static int dm2_runtime_promote_direct_g1_front_door(
@@ -7124,7 +7131,19 @@ int dm2_v1_runtime_floor_item_creature_blocks_click(
         &query, dm2_v1_table_1d2752, 4u, dm2_v1_table_1d62b0, 8u,
         dm2_v1_table_1d62d0, 4u, dm2_v1_table_1d62e0, 4u,
         dm2_v1_table_1d62e8, 4u, &handle, &receipt);
-    if (query.failed || !receipt.valid) return 0;
+    if (query.failed || !receipt.valid) {
+        /* SKProject advances table1d62b0 even after a scan step;
+         * directions 2/3 can read beyond its eight declared rows. Admit a
+         * Mac floor click when the scan found no blocking creature and the
+         * sole failure is this step-table access. Other invalid receipts
+         * remain closed. */
+        if (!query.failed && !receipt.valid &&
+            receipt.blocked_step_table_bounds && !receipt.found &&
+            handle == 0xffffu &&
+            (rt->boot->platform == DM2_PLATFORM_MAC_EN ||
+             rt->boot->platform == DM2_PLATFORM_MAC_FR)) return 1;
+        return 0;
+    }
     if (handle == 0xffffu) return 1;
     record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)handle);
     if (!record || !dm2_v1_caii_source_owner_ai_spec_def(
@@ -22192,8 +22211,12 @@ int dm2_v1_runtime_pickup_floor_target(
         dm2_v1_dungeon_set_first_thing(
             dungeon, rt->dungeon_level, target->map_x, target->map_y,
             (uint16_t)raw_head) != 0 ||
-        dm2_v1_runtime_set_leader_hand_object(
-            (uint16_t)target->object_id) != 0) {
+        ((rt->boot->platform == DM2_PLATFORM_PC_EN ||
+          rt->boot->platform == DM2_PLATFORM_PC_FR)
+             ? dm2_runtime_set_cursor_hand_object(
+                   rt, (uint16_t)target->object_id)
+             : dm2_v1_runtime_set_leader_hand_object(
+                   (uint16_t)target->object_id)) != 0) {
         memcpy(pool_record, pool_link_before, 2);
         memcpy(raw_record, raw_link_before, 2);
         if (pool_predecessor) {
@@ -22205,6 +22228,10 @@ int dm2_v1_runtime_pickup_floor_target(
             (uint16_t)original_head);
         return 0;
     }
+    if (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+        rt->boot->platform == DM2_PLATFORM_PC_FR)
+        rt->session_snapshot.original_leader_hand_object =
+            (uint16_t)target->object_id;
     /* The source CUT_RECORD_FROM leaves the held record detached.  The
      * dungeon mirror already wrote END; keep the in-memory pool's own link
      * identical so later hand and save reads cannot see its old successor. */
@@ -22369,7 +22396,7 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
         !dm2_runtime_record_chain_mirrors_complete(
             rt, dungeon, rt->dungeon_level, x, y, placed,
             &contains, NULL) || !contains ||
-        dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+        dm2_runtime_set_cursor_hand_object(rt, 0xffffu) != 0) {
         memcpy(pool_held, pool_held_link, 2);
         memcpy(raw_held, raw_held_link, 2);
         if (pool_tail) {
@@ -22784,8 +22811,8 @@ static int dm2_runtime_wall_item_transfer(DM2_V1_RuntimeState *rt,
     }
     /* TAKE_OBJECT clears the wall direction before handing over the item
      * (SKWINSPX v4 skuievnt.cpp:251-256). */
-    if (dm2_v1_runtime_set_leader_hand_object(
-            place ? 0xffffu : (item & 0x3fffu)) != 0)
+    if (dm2_runtime_set_cursor_hand_object(
+            rt, place ? 0xffffu : (item & 0x3fffu)) != 0)
         goto rollback;
     dm2_v1_record_pool_set_free(&pools_before);
     free(raw_before);
@@ -26497,8 +26524,7 @@ int dm2_v1_runtime_consume_food_from_leader_hand(void)
         return 0;
     }
     item = (uint16_t)rt->leader_hand_object;
-    if ((uint16_t)rt->source_party.hero[hero_index].item[hand] != item ||
-        !(record = dm2_v1_record_pool_address_mut(
+    if (!(record = dm2_v1_record_pool_address_mut(
               &rt->record_pools, (int16_t)item))) {
         return 0;
     }
@@ -26538,11 +26564,10 @@ int dm2_v1_runtime_consume_food_from_leader_hand(void)
     /* SKW_PLAYER_CONSUME_OBJECT removes the cursor hand before applying the
      * item's effects. The item record stays live until PROCESS_ITEM_BONUS has
      * read its GDAT properties. */
-    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+    if (dm2_runtime_set_cursor_hand_object(rt, 0xffffu) != 0) {
         goto rollback;
     }
     rt->session_snapshot.original_leader_hand_object = 0xffffu;
-    rt->champion_inventory_objects[hero_index][hand] = 0xffffu;
     {
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
         int food = hero->food + food_delta;
@@ -26958,7 +26983,6 @@ int dm2_v1_runtime_drink_water_from_leader_hand(void)
     item = (uint16_t)rt->leader_hand_object;
     db_type = dm2_v1_record_handle_pool((int16_t)item);
     if ((db_type != 5 && db_type != 6 && db_type != 10) ||
-        (uint16_t)rt->source_party.hero[hero_index].item[hand] != item ||
         !(record = dm2_v1_record_pool_address_mut(
               &rt->record_pools, (int16_t)item)) ||
         !(raw_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
@@ -26996,6 +27020,7 @@ int dm2_v1_runtime_drink_water_from_leader_hand(void)
     water = rt->source_party.hero[hero_index].water + 0x320;
     if (water > 0x800) water = 0x800;
     rt->source_party.hero[hero_index].water = (int16_t)water;
+    rt->session_snapshot.original_leader_hand_object = item;
     /* SKWINDOS/dm2byf.cpp:7240 applies the same status redraw flags to
      * charged-water consumption. */
     rt->source_party.hero[hero_index].heroflag = (int16_t)(

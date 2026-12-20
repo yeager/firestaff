@@ -191,7 +191,14 @@ static int verify_alcove(M11_GameViewState *view, DM2_V1_BootProfile *profile,
                             item = candidate;
                     }
                 if (item == 0xffffu) continue;
-                if (dm2_v1_runtime_set_leader_hand_object(item) != 0) return 0;
+                {
+                    uint32_t equipped_before =
+                        dm2_v1_runtime_get_champion_inventory_object(0, 0);
+                    DM2_V1_SessionState snapshot;
+                    if (equipped_before == 0xffffu ||
+                        equipped_before == (item & 0x3fffu) ||
+                        dm2_v1_runtime_set_cursor_hand_object(item) != 0)
+                        return 0;
                 dm2_v1_runtime_set_position(
                     map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
                 {
@@ -225,11 +232,17 @@ static int verify_alcove(M11_GameViewState *view, DM2_V1_BootProfile *profile,
                     if (hx < 0 || M11_GameView_HandlePointerButton(view, hx, hy,
                             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
                         dm2_v1_runtime_get_leader_hand_object() !=
-                            (pass ? (item & 0x3fffu) : 0xffffu)) {
+                            (pass ? (item & 0x3fffu) : 0xffffu) ||
+                        dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+                            equipped_before ||
+                        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+                        ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] !=
+                            equipped_before) {
                         fprintf(stderr, "alcove map=%d x=%d y=%d pass=%d hit=%d hand=%04x item=%04x\n",
                             map, x, y, pass, hx, (unsigned)dm2_v1_runtime_get_leader_hand_object(), item);
                         return 0;
                     }
+                }
                 }
                 }
                 return 1;

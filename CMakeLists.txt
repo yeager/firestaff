@@ -63269,6 +63269,22 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_switch_dat.c")
         SKIP_RETURN_CODE 77 LABELS "csb;atari;real_data;utility")
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_magic_map_native_grid.c")
+    add_executable(test_csb_magic_map_native_grid tests/test_csb_magic_map_native_grid.c)
+    target_include_directories(test_csb_magic_map_native_grid PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_magic_map_native_grid PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_magic_map_native_grid COMMAND test_csb_magic_map_native_grid)
+    set_tests_properties(csb_magic_map_native_grid PROPERTIES LABELS "csb;m11;magic_map")
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_picker_capacity.c")
+    add_executable(test_csb_fmtowns_picker_capacity tests/test_csb_fmtowns_picker_capacity.c)
+    target_include_directories(test_csb_fmtowns_picker_capacity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_fmtowns_picker_capacity PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_fmtowns_picker_capacity COMMAND test_csb_fmtowns_picker_capacity)
+    set_tests_properties(csb_fmtowns_picker_capacity PROPERTIES LABELS "csb;fmtowns;utility")
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handoff.c")
     add_executable(test_csb_v1_fmtowns_m11_game_handoff
         tests/test_csb_v1_fmtowns_m11_game_handoff.c)
@@ -63276,6 +63292,17 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handof
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
         firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    # The handoff test keeps multiple M11 view states in nested frames.
+    if(MINGW)
+        target_link_options(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
+            -Wl,--stack,16777216)
+    elseif(MSVC)
+        target_link_options(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
+            /STACK:16777216)
+    elseif(APPLE)
+        target_link_options(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
+            -Wl,-stack_size,0x1000000)
+    endif()
     if(NOT MSVC)
         target_compile_options(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
             -Wall -Wextra -O2)
@@ -67442,6 +67469,28 @@ add_executable(test_dm2_v1_dos_m11_chest_pointer_real_media
     tests/test_dm2_v1_dos_m11_chest_pointer_real_media.c)
 add_executable(test_dm2_v1_dos_m11_potion_antidote_real_media
     tests/test_dm2_v1_dos_m11_potion_antidote_real_media.c)
+foreach(dm2_cursor_consumable IN ITEMS food water)
+    add_executable(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+        tests/test_dm2_v1_dos_cursor_consumables_real_media.c)
+    if(dm2_cursor_consumable STREQUAL "water")
+        target_compile_definitions(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+            PRIVATE TEST_WATER=1)
+    endif()
+    target_include_directories(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+        PRIVATE firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+            PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+        COMMAND test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media)
+    set_tests_properties(dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media PROPERTIES
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        SKIP_RETURN_CODE 77
+        LABELS "dm2;dos;cursor;mouth;real-media;in-memory")
+endforeach()
 add_executable(test_dm2_v1_dos_m11_potion_cursor_real_media
     tests/test_dm2_v1_dos_m11_potion_cursor_real_media.c)
 target_include_directories(test_dm2_v1_dos_m11_potion_cursor_real_media PRIVATE

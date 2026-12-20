@@ -1,3 +1,12 @@
+2026-12-19 DM2 DOS inventory-slot ownership: the slot swap now changes only
+the clicked hero slot and the cursor, including rollback. An authentic
+SKSAVE1 test covers an unrelated hero slot and a round-trip of the active
+action-hand slot; the WIELD miss and positive HP/XP hit fixtures pass after
+the miss fixture explicitly equips its weapon. Full inventory click routing,
+other editions, and save/reload persistence remain open. Floor placement and
+alcove transfers now have separate DOS cursor-ownership tests. Keyholes,
+failed transaction rollback and other editions still need direct evidence.
+
 2026-12-19 DM2 new-game map ownership: Amiga NEW GAME had a world candidate
 without an SKSAVE mutable-map owner. Runtime incorrectly treated any candidate
 as saved tile data, so pit and stair movement looked up tiles in an empty map
@@ -1529,6 +1538,13 @@ its bounded map-16 same-square floor pickup-to-mouth food route is verified.
 The earlier adjacent `(4,4)` pose draws the direction-zero item but source
 cell 3 does not admit its click. Natural campaign navigation to the item
 remains open.
+DOS mouth event 70 now accepts cursor-only GDAT food and charged-water items;
+the former clears only the cursor while the latter keeps it and spends one
+charge. Separate SKSAVE2 candidate fixtures prove hero food/water, record
+state and unchanged equipped slot/snapshot. Viewport floor pickup now places
+the detached item only in the cursor; the authenticated map-16 New Game food
+path checks the equipped slot through pickup and mouth consumption. Campaign
+navigation to that tile, food animation and other editions remain open.
 DOS potion kinds 0–9 now use a source-shaped consumption transaction. These
 cover abilities, antidote, stamina, aura, mana, HP and injury clearing,
 and water. Direct runtime tests change the original SKSAVE2.BAK DB8 `0x2000`
@@ -4861,3 +4877,7 @@ A read-only census found six additional mixed DB4/item squares: map 20
 and map 43 `(7,8)`. A temporary private-candidate query found a creature
 on the first step at all six; their item visibility and click outcomes
 remain untested.
+Macintosh floor-click query: the bounded fallback for `table1d62b0` step-row
+overflow restores original-media direction-2/3 pickup tests, but SKProject
+itself reads outside its declared eight-row table. Exact binary behavior for
+that undefined read and other Mac item/creature combinations remains open.

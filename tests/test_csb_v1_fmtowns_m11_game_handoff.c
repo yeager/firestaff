@@ -5297,7 +5297,10 @@ int main(void)
                       pixels[84u * 640u + 570u] == 15u &&
                       pixels[88u * 640u + 574u] == 0u &&
                       pixels[102u * 640u + 572u] == 12u &&
-                      pixels[130u * 640u + 320u] == 3u &&
+                      pixels[130u * 640u + 320u] == 0u &&
+                      pixels[120u * 640u + 311u] == 3u &&
+                      pixels[200u * 640u + 511u] == 3u &&
+                      pixels[295u * 640u + 400u] == 3u &&
                       pixels[300u * 640u + 10u] == 0xaau,
                   "F31J F7042 initial panels use native swatches and preserve other pixels");
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
@@ -5326,7 +5329,7 @@ int main(void)
             CHECK(pixels && csb_v1_fmtowns_utility_render_japanese_missing_csb(
                       &utility_handoff, &missing, pixels,
                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
-                      drawn.valid && drawn.pixel_fnv1a != 0u,
+                      drawn.valid && drawn.pixel_fnv1a != 0u && pixels[190u * 640u + 400u] == 12u,
                   "F31J missing CSB retry dialog renders through TBIOS");
             free(pixels);
         }
@@ -5348,6 +5351,7 @@ int main(void)
                           &utility_handoff, &status, 1, pixels,
                           CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
                           drawn.valid && drawn.pixel_fnv1a != loading_hash &&
+                          pixels[190u * 640u + 400u] == 12u &&
                           pixels[252u * 640u + 160u] == 2u &&
                           pixels[248u * 640u + 156u] == 2u &&
                           pixels[248u * 640u + 479u] == 2u &&
@@ -5465,6 +5469,16 @@ int main(void)
                   utility_game_source.ok[0] == 0x82u &&
                   utility_game_source.ok[1] == 0xc5u,
               "F31J C06 binds its own authenticated Shift-JIS source and save-medium strings");
+        if (game_source_open && fmtowns_bios_host_current_pc34()) {
+            uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(pixels && csb_v1_fmtowns_utility_render_japanese_game_source_dialog(
+                      &utility_handoff, pixels,
+                      CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, NULL) &&
+                      pixels[140u * 640u + 400u] == 12u &&
+                      pixels[110u * 640u + 144u] == 12u,
+                  "F31J source chooser uses native frame and text background");
+            free(pixels);
+        }
     }
     memset(&utility_portrait_catalog, 0, sizeof(utility_portrait_catalog));
     CHECK(csb_v1_fmtowns_utility_portrait_catalog_open(
@@ -6011,11 +6025,29 @@ int main(void)
                           utility_frame, sizeof(utility_frame), &utility_render) &&
                       utility_frame[63u * 320u + 77u] == 0u &&
                       utility_frame[64u * 320u + 90u] == 0u &&
-                      utility_frame[62u * 320u + 76u] == 2u,
+                      utility_frame[62u * 320u + 76u] == 2u &&
+                      /* F7338's sixth column is background for retail G1103. */
+                      utility_frame[108u * 320u + 182u] == 0u,
                   "F31E F7083 draws the initial list without a selected-row inversion");
             {
+                /* Exercise F7338's next-byte high bit with a synthetic
+                 * font, including a nonzero background in the button. */
+                CSB_V1_FmtownsUtilityFontReceipt synthetic_font = utility_font;
+                synthetic_font.source_bytes['O' - 0x20u] |= 0x80u;
+                CHECK(csb_v1_fmtowns_utility_render_file_picker(
+                          &utility_handoff, &synthetic_font, &fresh_picker,
+                          utility_frame, sizeof(utility_frame), &utility_render) &&
+                      utility_frame[108u * 320u + 182u] == 15u,
+                      "F31E F7338 sixth pixel uses the next font byte's high bit");
+                CHECK(csb_v1_fmtowns_utility_render_file_picker(
+                          &utility_handoff, &utility_font, &fresh_picker,
+                          utility_frame, sizeof(utility_frame), &utility_render),
+                      "F31E restores the authentic font after the synthetic probe");
+            }
+            {
                 /* F7080: bitmap origin (77,63), G7050=3, G7051=6;
-                 * F7338 writes five glyph columns starting at baseline-4. */
+                 * F7338 copies five glyph columns and one spacing column
+                 * starting at baseline-4. */
                 unsigned char ch = (unsigned char)
                     utility_portrait_catalog.entries[0].filename[0];
                 size_t r, c;
@@ -6091,7 +6123,7 @@ int main(void)
               "F7072/F7030 draw expanded dialog and button strips");
         {
             /* F7070 centers each G7070 line using six pixels per character.
-             * F7338 draws five glyph columns, six rows, at baseline - 4.
+             * F7338 copies six columns and six rows at baseline - 4.
              * The arrow bitmap is confined to G2284, left of the title. */
             static const char *const lines[] = {"PLEASE SELECT", "A PORTRAIT"};
             static const int left[] = {163, 172};
@@ -10561,7 +10593,9 @@ int main(void)
                 }
                 CHECK(matches > 50 && mismatches == 0,
                       "F31 live inventory draws native C024 magic map panel");
-                CHECK(framebuffer[(vy + 84) * 320 + vx + 159] == 8,
+                /* F0636 C614 is (135,60) in viewport coordinates.
+                 * The party marker's 1px margin begins at (158,83). */
+                CHECK(framebuffer[(vy + 83) * 320 + vx + 158] == 8,
                       "F31 magic map marks the party square with source red");
                 /* Isolate one visible teleporter in the 7x7 view. F0029
                  * advances the source seed once for its icon. Repainting
@@ -10629,7 +10663,7 @@ int main(void)
                             uint8_t pixel = icons->pixels[((icon >> 4) * 7 + yy) *
                                 icons->width + (icon & 15) * 7 + xx];
                             if (pixel != 10u &&
-                                framebuffer[(vy + 85 + yy) * 320 + vx + 168 + xx] != pixel)
+                                framebuffer[(vy + 84 + yy) * 320 + vx + 167 + xx] != pixel)
                                 ++wrong;
                         }
                         CHECK(M11_GameView_CsbRepaintMagicMap(&view, &presentation,
@@ -10674,7 +10708,7 @@ int main(void)
                                 icons->width + (icon & 15) * 7 + xx];
                             if (pixel == 10u) continue;
                             ++compared;
-                            if (framebuffer[(vy + 85 + yy) * 320 + vx + 168 + xx] != pixel)
+                            if (framebuffer[(vy + 84 + yy) * 320 + vx + 167 + xx] != pixel)
                                 ++wrong;
                         }
                         if (bp->runtime.csbwin_random_seed != 31459u) ++wrong;
@@ -10707,7 +10741,7 @@ int main(void)
                             uint8_t pixel = icons->pixels[yy * icons->width + xx];
                             if (pixel == 10u) continue;
                             ++edge_compared;
-                            if (framebuffer[(vy + 61 + yy) * 320 + vx + 136 + xx] != pixel)
+                            if (framebuffer[(vy + 60 + yy) * 320 + vx + 135 + xx] != pixel)
                                 ++edge_wrong;
                         }
                         CHECK(edge_compared > 0 && edge_wrong == 0,
