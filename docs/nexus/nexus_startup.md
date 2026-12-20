@@ -4554,3 +4554,11 @@ and signed offsets. The source loop includes the final row. The SH comparison
 checks the captured profile, a displaced rectangle and a single longword
 against the complete VRAM image. Invalid descriptors are rejected before any
 write. Session integration still requires staged ownership of VRAM effects.
+
+The first 0603F644 transfer now has a native implementation for the active
+512-byte NBG0 descriptor. It resolves the authenticated TITL zero record and
+uses the descriptor's signed offsets with the source coordinates of eight.
+The retail routine overwrites the allocator return before calculating the
+destination. The SH verifier varies the stubbed allocator return and descriptor
+offsets and compares the entire VRAM image. The allocator's side effects
+remain caller-owned. The helper is available for staged session integration.

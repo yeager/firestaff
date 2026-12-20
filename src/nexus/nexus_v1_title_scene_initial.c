@@ -1,4 +1,5 @@
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_scene_projection.h"
 #include "nexus_v1_flat_grid_geometry.h"
 
@@ -753,6 +754,36 @@ int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,
     for (uint32_t row = 0; row <= rows; ++row)
         memset(vram + (size_t)start + (size_t)row * stride, 0, width);
     return 1;
+}
+
+int nexus_v1_title_initial_titl_load(const uint8_t *dm, size_t dm_size,
+    const uint8_t *title_bin, size_t title_size, const uint8_t *ram, size_t ram_size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    uint32_t pointer;
+    int32_t x, y;
+    int64_t column, row;
+    const uint8_t *record;
+    if (!verified || ram_size != 0x100000U || vram_size != 0x80000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, vram, vram_size) ||
+        !initial_separate(ram, ram_size, vram, vram_size) ||
+        !initial_separate(title_bin, title_size, vram, vram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    pointer = (uint32_t)initial_long(ram + 0x795b0);
+    if ((pointer & 3U) || pointer < 0x06000000U || pointer > 0x060fffe8U) return 0;
+    record = ram + (pointer - 0x06000000U);
+    /* 0603F644 supplies eight for both coordinates to 06022898.
+     * The preceding allocator return is overwritten. */
+    if ((uint32_t)initial_long(record) != 0x25e00000U ||
+        (uint32_t)initial_long(record + 4) != 512U) return 0;
+    x = (int16_t)(((unsigned)record[16] << 8) | record[17]);
+    y = (int16_t)(((unsigned)record[18] << 8) | record[19]);
+    column = 8 + (int64_t)x;
+    row = 8 + (int64_t)y;
+    if (column < 0 || column > 512 - 304 || row < 0 || row > 256 - 104) return 0;
+    return nexus_v1_title_nbg0_copy_titl(title_bin, title_size, 0,
+        (unsigned)column, (unsigned)row, vram, vram_size);
 }
 
 static const Nexus_V1_TitleState0Event title_state0_events[] = {
