@@ -3805,6 +3805,11 @@ copy and camera replacement at the admitted zero-mode boundary. It stages
 the changes and checks the resulting camera before publishing RAM. The caller
 still supplies the established allocator and loader state. The real-data test
 restores the captured image and checks that rejected calls preserve it.
+`nexus_v1_title_session_install_initial_from_source` stages this initialization
+before installing the owned source scene. The integration test checks the
+rendered menu against the authenticated reference and verifies that a failed
+initialization preserves the prior session. The caller still supplies matching
+hardware and the loader-boundary RAM.
 `nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
 binding. It rejects the path when the later camera replacement is pending.
 The caller also establishes that the earlier pose path executed. The real-data

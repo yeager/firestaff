@@ -1,6 +1,7 @@
 #include "nexus_v1_title_session.h"
 #include "nexus_v1_title_texture_restore.h"
 #include "nexus_v1_title_scene_state.h"
+#include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_scene_resources.h"
 #include <limits.h>
@@ -398,6 +399,28 @@ done:
     free(level);
     free(dgn_copy);
     free(dm_copy);
+    return ok;
+}
+
+int nexus_v1_title_session_install_initial_from_source(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, const uint8_t *ram, size_t ram_size, int verified,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    uint8_t *staged;
+    int ok;
+    if (!title || !ram || ram_size != 0x100000u || !verified || !hardware || !state)
+        return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    ok = nexus_v1_title_scene_initialize(dm, dm_size, entry_state, staged, ram_size, verified) &&
+        nexus_v1_title_session_install_from_source(title, dgn, dgn_size, dm, dm_size,
+            staged, ram_size, verified, hardware, camera_parent, scene_parent, state, capacity);
+    free(staged);
     return ok;
 }
 

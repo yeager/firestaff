@@ -4463,6 +4463,30 @@ int main(int argc, char **argv)
                                                                         &state, limits) ||
                                                                     owned.owned_scene_session != previous)
                                                                     return 225;
+                                                                {
+                                                                    uint8_t *initial = malloc(0x100000U);
+                                                                    if (!initial) return 250;
+                                                                    memcpy(initial, ram, 0x100000U);
+                                                                    memset(initial + 0x970e0, 0x5a, 4);
+                                                                    memset(initial + 0x970ec, 0x5a, 24);
+                                                                    memset(initial + 0x4be38, 0x5a, 12);
+                                                                    memset(initial + 0x97088, 0x5a, 18);
+                                                                    memset(initial + 0x9709c, 0x5a, 4);
+                                                                    if (nexus_v1_title_session_install_initial_from_source(
+                                                                            &owned, dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+                                                                            2, initial, 0x100000U, 1, &hw, parent, parent,
+                                                                            &state, limits) ||
+                                                                        owned.owned_scene_session != previous ||
+                                                                        !nexus_v1_title_session_install_initial_from_source(
+                                                                            &owned, dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+                                                                            1, initial, 0x100000U, 1, &hw, parent, parent,
+                                                                            &state, limits) || initial[0x970e0] != 0x5a ||
+                                                                        !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                            &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                        memcmp(actual, expected, sizeof(actual))) return 251;
+                                                                    free(initial);
+                                                                    previous = owned.owned_scene_session;
+                                                                }
                                                                 dgn[0] ^= 1u;
                                                                 dm[0] ^= 1u;
                                                                 {
