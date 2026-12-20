@@ -204,6 +204,25 @@ static bool run(const char *path,const char *md5,bool jp)
    CHECK(theron_v1_native_game_command_reference_restore_step(&bus,&cpu,jp,&cycles));
   CHECK(cpu.pc==(jp?0x4622:0x4628) && cpu.sp==0xe3 && cycles==7);
  }
+ /* The builder's two callers resume at distinct addresses in both regions.
+  * Execute their source prefixes through the next JSR. */
+ for(unsigned kind=0;kind<2;kind++) {
+  word(ram,0x1e5,kind?0xc46a:0xc45c);
+  ram[0x3a]=0x40; ram[0x3b]=0x20; ram[0x44]=0x35;
+  ram[0xba]=0x12; ram[0xbb]=0x34;
+  cpu=(TheronV1ColdCpu){.pc=kind?0xd08f:0xdada,.sp=0xdf};
+  cd[7u*8192u+((kind?0xd08fu:0xdadau)&8191u)]^=1;
+  CHECK(!theron_v1_native_game_command_builder_post_step(&bus,&cpu,jp,&cycles));
+  cd[7u*8192u+((kind?0xd08fu:0xdadau)&8191u)]^=1;
+  unsigned steps=0;
+  uint16_t target=kind?0xcf8fu:jp?0x44e7u:0x44edu;
+  while(cpu.pc!=target && steps++<20u)
+   CHECK(theron_v1_native_game_command_builder_post_step(&bus,&cpu,jp,&cycles));
+  CHECK(steps<20u && cpu.pc==target && cpu.sp==0xddu);
+  CHECK(ram[kind?0xb9:0xb8]==0x35);
+  CHECK(ram[0x1de]==(kind?0xa9:0xe4) && ram[0x1df]==(kind?0xd0:0xda));
+  if(kind) CHECK(ram[0x8b]==2);
+ }
  ok=true;
 done:
  if(f) fclose(f);

@@ -54,6 +54,17 @@ static void regional_tail(uint8_t *p,bool jp)
     memcpy(p,command_tail,sizeof command_tail);
     if (!jp) { p[9]=0xe3; p[29]=0x70; }
 }
+static const uint8_t builder_post_first[]={
+    0xa0,0x04,0xb1,0x3a,0x85,0xb8,0xa9,0x0c,0x20,0xe7,0x44};
+static const uint8_t builder_post_second[]={
+    0xa0,0x04,0xb1,0x3a,0x85,0xb9,0xa9,0x02,0x85,0x8b,
+    0xac,0xc7,0xca,0xb9,0xc7,0xca,0x85,0x8a,0xa5,0xb9,
+    0xa6,0xbb,0xa4,0xba,0x20,0x8f,0xcf};
+static void builder_post_code(uint8_t *code,bool jp)
+{
+    memcpy(code,builder_post_first,sizeof builder_post_first);
+    if (!jp) code[9]=0xed;
+}
 static const uint8_t copy[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
 
 static bool media(const uint8_t *track,size_t n,const char *md5,
@@ -76,6 +87,7 @@ bool theron_v1_native_game_command_source(const uint8_t *track,size_t n,const ch
     uint8_t hc[sizeof helper], ac[sizeof after_copy], tc[sizeof command_tail];
     bool jp=scene_media_jp(md5);
     regional_helper(hc,jp); regional_after(ac,jp); regional_tail(tc,jp);
+    uint8_t post_first[sizeof builder_post_first]; builder_post_code(post_first,jp);
     const uint8_t call_reference[]={0x20,jp?0x2f:0x34,0x50};
     const uint8_t reference_wrapper[]={0x44,0x03,0x4c,jp?0x42:0x47,0x51};
     const uint8_t call_type[]={0x85,0xae,0x20,jp?0x91:0x93,0x53};
@@ -99,6 +111,8 @@ bool theron_v1_native_game_command_source(const uint8_t *track,size_t n,const ch
         media(track,n,md5,0x6d,0xcd8d,store,sizeof store) &&
         media(track,n,md5,0x6f,0xdac9,(const uint8_t[]){0x73,0x36,0x20,0xba,0x20,0x02,0x00,0x73,0xcd,0x27,0x36,0x20,0x02,0x00,0x20,jp?0x42:0x47,0x51},17) &&
         media(track,n,md5,0x6f,0xd08c,(const uint8_t[]){0x20,jp?0x42:0x47,0x51},3) &&
+        media(track,n,md5,0x6f,0xdadau,post_first,sizeof post_first) &&
+        media(track,n,md5,0x6f,0xd08fu,builder_post_second,sizeof builder_post_second) &&
         media(track,n,md5,0x6e,0xc1fc,copy,sizeof copy);
 }
 
@@ -285,6 +299,64 @@ bool theron_v1_native_game_command_slot_frame(TheronV1SceneColdMappedBus *b,bool
   word(b,0x21f9u,jp?0x4621u:0x4627u) && rd(b,0x21fbu,&v) && v==0x69 &&
   word(b,0x21fcu,jp?0x4204u:0x4207u) && word(b,0x21feu,0x403fu);
 }
+bool theron_v1_native_game_command_builder_post_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
+{
+ int kind=command_far_kind(b,jp);
+ if(kind<0 || !cpu || !cycles || cpu->sp!=0xdfu || (cpu->p&0x28u)) return false;
+ uint8_t first[sizeof builder_post_first];
+ builder_post_code(first,jp);
+ const uint8_t *code=kind?builder_post_second:first;
+ unsigned size=kind?sizeof builder_post_second:sizeof first;
+ uint16_t base=kind?0xd08fu:0xdadau;
+ unsigned off=(uint16_t)(cpu->pc-base);
+ if(off>=size || !bytes(b,base,code,size)) return false;
+ TheronV1ColdCpu c=*cpu;
+ uint8_t lo,hi,v; unsigned n;
+ switch(off) {
+ case 0: c.y=4; nz(&c,c.y); c.pc+=2; n=2; break;
+ case 2:
+  if(!rd(b,0x203a,&lo) || !rd(b,0x203b,&hi) ||
+     !rd(b,(uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a)) return false;
+  nz(&c,c.a); c.pc+=2; n=7; break;
+ case 4:
+  if(!wr(b,kind?0x20b9u:0x20b8u,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 6: c.a=kind?2u:12u; nz(&c,c.a); c.pc+=2; n=2; break;
+ case 8:
+  if(kind) {
+   if(!wr(b,0x208b,c.a)) return false;
+   c.pc+=2; n=4; break;
+  }
+  /* The first caller enters the MPR3 mapper. */
+  if(!push(b,&c,(uint8_t)((c.pc+2u)>>8)) || !push(b,&c,(uint8_t)(c.pc+2u)))
+   return false;
+  c.pc=jp?0x44e7u:0x44edu; n=7; break;
+ case 10:
+  if(!kind || !rd(b,0xcac7,&c.y)) return false;
+  nz(&c,c.y); c.pc+=3; n=5; break;
+ case 13:
+  if(!kind || !rd(b,(uint16_t)(0xcac7u+c.y),&c.a)) return false;
+  nz(&c,c.a); c.pc+=3; n=5; break;
+ case 16:
+  if(!kind || !wr(b,0x208a,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 18: case 20: case 22:
+  if(!kind || !rd(b,off==18?0x20b9u:off==20?0x20bbu:0x20bau,&v))
+   return false;
+  if(off==18) c.a=v;
+  else if(off==20) c.x=v;
+  else c.y=v;
+  nz(&c,v); c.pc+=2; n=4; break;
+ case 24:
+  if(!kind || !push(b,&c,(uint8_t)((c.pc+2u)>>8)) ||
+     !push(b,&c,(uint8_t)(c.pc+2u))) return false;
+  c.pc=0xcf8fu; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 bool theron_v1_native_game_command_far_transfer_begin(TheronV1NativeLoadedTia *t,
     TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,bool jp,unsigned ratio)
 {

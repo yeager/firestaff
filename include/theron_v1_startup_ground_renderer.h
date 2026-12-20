@@ -86,7 +86,8 @@ static inline bool theron_v1_startup_ground_renderer_step(
    if(!theron_v1_scene_cold_bus_read(b,d==10?0x2001:0x2002,&v)) return false;
    if(d==10) c.x=v; else c.y=v; gr_nz(&c,v); c.pc+=2; n=4; break;
   case 14: case 17:
-   if(!gr_pop(b,&c,&c.a)) return false; gr_nz(&c,c.a); ++c.pc; n=4; break;
+   if(!gr_pop(b,&c,&c.a)) return false;
+   gr_nz(&c,c.a); ++c.pc; n=4; break;
   case 15: case 18:
    if(!theron_v1_scene_cold_bus_write(b,d==15?0x2001:0x2002,c.a)) return false;
    c.pc+=2; n=4; break;
@@ -110,7 +111,8 @@ static inline bool theron_v1_startup_ground_renderer_step(
      !gr_word(b,0x2003,w+3u) || b->mpr[5]!=(d>=7u?0x71u:0x70u)) return false;
   switch(d) {
   case 0: if(!gr_push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
-  case 1: if(!gr_push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+  case 1: if(!gr_push(b,&c,c.a)) return false;
+   ++c.pc; n=3; break;
   case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
   case 3: {
    if(!theron_v1_scene_cold_bus_read(b,0x2000,&v) || v!=0x68) return false;
@@ -120,7 +122,8 @@ static inline bool theron_v1_startup_ground_renderer_step(
   }
   case 5: if(c.a!=0x71u || !theron_v1_scene_cold_bus_set_mpr(b,5,c.a)) return false;
    c.pc+=2; n=5; break;
-  case 7: if(!gr_pop(b,&c,&c.a)) return false; gr_nz(&c,c.a); ++c.pc; n=4; break;
+  case 7: if(!gr_pop(b,&c,&c.a)) return false;
+   gr_nz(&c,c.a); ++c.pc; n=4; break;
   case 8: if(!gr_pop(b,&c,&c.p)) return false; c.p&=(uint8_t)~0x10u; ++c.pc; n=4; break;
   case 9:
    if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
@@ -138,7 +141,8 @@ static inline bool theron_v1_startup_ground_renderer_step(
   case 0: if(!gr_jsr(b,&c,h)) return false; n=7; break;
   case 3: c.a=b->mpr[5]; c.pc+=2; n=4; break;
   case 5: case 13: case 17: case 20:
-   if(!gr_push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+   if(!gr_push(b,&c,c.a)) return false;
+   ++c.pc; n=3; break;
   case 6: c.a=9; gr_nz(&c,c.a); c.pc+=2; n=2; break;
   case 8: if(!gr_jsr(b,&c,m)) return false; n=7; break;
   case 11: c.a=b->mpr[4]; c.pc+=2; n=4; break;

@@ -44,6 +44,10 @@ bool theron_v1_native_game_command_far_target_step(TheronV1SceneColdMappedBus *,
  * audio clock, deferring IRQ sampling until DONE at the next instruction. */
 bool theron_v1_native_game_command_far_transfer_begin(TheronV1NativeLoadedTia *,
     TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,bool jp,unsigned ratio);
+/* Resume either selected command after the tile builder returns.
+ * The next mapper or $CF8F call is a separate owner. */
+bool theron_v1_native_game_command_builder_post_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
 bool theron_v1_native_game_command_far_target_frame(
     TheronV1SceneColdMappedBus *,bool jp);
 #endif

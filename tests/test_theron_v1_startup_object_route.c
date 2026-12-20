@@ -372,7 +372,7 @@ static bool run(const char *path,const char *md5,bool jp)
    b.game.scene_scan_enabled=true; b.game.scene_reference_enabled=true; b.game.scene_chain_enabled=true;
   }
   if(h->cpu.pc==(jp?0x5179u:0x517eu) && h->cpu.sp==0xe3u) pointer_nested=true;
-  if(h->cpu.pc==(jp?0x44e7u:0x44edu)) mapper_seen=true;
+  if(h->cpu.pc==(jp?0x510cu:0x5111u)) mapper_seen=true;
   if(h->cpu.pc==(jp?0x5142u:0x5147u)) builder_seen=true;
   uint64_t before_master=line.master.elapsed_master;
   uint16_t before_pc=h->cpu.pc;
@@ -635,8 +635,43 @@ static bool run(const char *path,const char *md5,bool jp)
   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
   C(b.remaining==12u); b.remaining=0;
  }
- C(h->cpu.pc==(jp?0xa421u:0xa2a4u) && h->cpu.sp==0xdfu && !b.startup_ground_glyph_active);
+ C(h->cpu.pc==(jp?0xa421u:0xa2a4u) && h->cpu.sp==0xdfu && b.startup_ground_glyph_active && b.startup_ground_glyph_loop);
  C(ram[0x9d]==glyph_cpu.x && ram[0x9e]==glyph_cpu.y);
+
+ /* Exercise the shared glyph loop after the actual timed prefix. The
+  * constructed coordinates cover zero and multiple row additions. */
+ TheronV1ColdCpu saved_cpu=h->cpu;
+ uint8_t glyph_saved_ram[8192]; memcpy(glyph_saved_ram,ram,sizeof glyph_saved_ram);
+ for(unsigned rows=0;rows<=3;rows+=3) {
+  memcpy(ram,glyph_saved_ram,sizeof glyph_saved_ram); h->cpu=saved_cpu;
+  h->cpu.a=0x21; ram[0x9d]=0x19; ram[0x9e]=(uint8_t)(rows*8u+2u);
+  b.startup_ground_glyph_active=true; b.startup_ground_glyph_loop=true;
+  b.boundary=false; b.remaining=0;
+  C(theron_v1_startup_ground_glyph_loop_begin(&h->bus,&h->cpu,jp));
+  cd[9u*8192u+((h->cpu.pc)&8191u)]^=1;
+  C(!theron_v1_startup_ground_glyph_loop_begin(&h->bus,&h->cpu,jp));
+  cd[9u*8192u+((h->cpu.pc)&8191u)]^=1;
+  ram[0x1e4]^=1;
+  C(!theron_v1_startup_ground_glyph_loop_begin(&h->bus,&h->cpu,jp));
+  ram[0x1e4]^=1;
+  uint8_t l,hv,delta;
+  C(theron_v1_scene_cold_bus_read(&h->bus,(jp?0x4844:0x484a)+8,&l));
+  C(theron_v1_scene_cold_bus_read(&h->bus,(jp?0x4845:0x484b)+8,&hv));
+  C(theron_v1_scene_cold_bus_read(&h->bus,(jp?0x4842:0x4848)+8,&delta));
+  uint16_t expected=(uint16_t)((l|((unsigned)hv<<8))+0x30u+rows*delta*16u);
+  unsigned steps=0,total=0;
+  while(h->cpu.pc!=(jp?0x5e52u:0x5e78u) && steps++<200u) {
+   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+   C(b.remaining>0 && b.remaining%3u==0);
+   total+=(unsigned)(b.remaining/3u); b.remaining=0;
+  }
+  C(steps<200u && total>0 && h->cpu.sp==0xe1u &&
+    !b.startup_ground_glyph_active && !b.startup_ground_glyph_loop);
+  C(ram[0x93]==(uint8_t)expected && ram[0x94]==(uint8_t)(expected>>8));
+  C(ram[0x9d]==1 && ram[0x9e]==2 && ram[0x9f]==0x35 && ram[0xa0]==6 && ram[0xa3]==0);
+  C(h->cpu.a==6 && (!jp || h->cpu.y==3));
+ }
+ memcpy(ram,glyph_saved_ram,sizeof glyph_saved_ram); h->cpu=saved_cpu;
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
  b.boundary=false; b.remaining=0;
  memcpy(ram,saved_ram,sizeof saved_ram);
@@ -758,6 +793,9 @@ static bool run(const char *path,const char *md5,bool jp)
   w(ram,0xe6,17,jp?0x4577:0x457d); w(ram,0xe6,19,jp?0x4621:0x4627);
   ram[0x1fb]=0x69; w(ram,0xe6,22,jp?0x4204:0x4207); w(ram,0xe6,24,0x403f);
   cd[7u*8192u+(0xcac7u&8191u)]=branch?1u:0u;
+  C(theron_v1_native_scene_tile_helper_read(raw,(size_t)len,md5,&b.game.scene_tile_helper));
+  b.game.scene_scan_enabled=true; b.game.scene_reference_enabled=true;
+  ram[0x36]=0x12; ram[0x37]=0x34; ram[0x7cd]=0x56; ram[0x7ce]=0x78;
   b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
   b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_deep_far=true;
   b.startup_scene_active=true; b.startup_scene_sp=0xe6;
@@ -769,7 +807,7 @@ static bool run(const char *path,const char *md5,bool jp)
   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
   ram[0x1ed]^=1u; b.boundary=false; b.remaining=0;
   unsigned steps=0;
-  uint16_t endpoint=kind?(branch?0xd08cu:(jp?0xc46bu:0xc46bu)):0xdac9u;
+  uint16_t endpoint=kind && !branch ? 0xc46bu : (jp?0x5142u:0x5147u);
   while(h->cpu.pc!=endpoint && steps++<200u) {
    TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
    if(r!=THERON_BOOT_BRIDGE_STEP)
@@ -780,9 +818,70 @@ static bool run(const char *path,const char *md5,bool jp)
    b.remaining=0;
   }
   C(steps<200u && h->cpu.pc==endpoint);
-  if(kind && !branch) C(h->cpu.sp==0xe6u && h->bus.mpr[6]==0x6eu && !b.startup_command_far);
-  else C(h->bus.mpr[6]==0x6fu && b.startup_command_far);
-  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+  if(kind && !branch) {
+   C(h->cpu.sp==0xe6u && h->bus.mpr[6]==0x6eu && !b.startup_command_far);
+   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+  } else {
+   C(h->bus.mpr[6]==0x6fu && b.startup_command_far && h->cpu.sp==0xddu);
+   /* The first command performs both clocked TII copies. The second
+    * prepares the same builder through its nonzero branch. */
+   if(!kind) {
+    C(ram[0x0ba]==0x12 && ram[0x0bb]==0x34);
+    C(ram[0x36]==0x56 && ram[0x37]==0x78);
+   }
+   C(ram[0x1de]==(kind?0x8e:0xd9) && ram[0x1df]==(kind?0xd0:0xda));
+   /* An invalid builder return frame must not enter the helper. */
+   ram[0x1de]^=1u;
+   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+   ram[0x1de]^=1u; b.boundary=false; b.remaining=0;
+   TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(&b,32);
+   if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"command builder jp=%d kind=%u branch=%u result=%d pc=%04x sp=%02x active=%d frame=%d\n",
+       jp,kind,branch,rr,h->cpu.pc,h->cpu.sp,b.startup_command_builder_active,
+       theron_v1_native_game_command_far_target_frame(&h->bus,jp));
+   if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"mpr6=%02x far=%d phase=%d boundary=%d tag=%u p=%02x\n",
+       h->bus.mpr[6],b.startup_command_far,b.startup_phase,b.boundary,b.game.scene_tile_helper.tag,h->cpu.p);
+   C(rr==THERON_BOOT_BRIDGE_STEP);
+   C(b.startup_command_builder_active && h->cpu.pc==(jp?0x510cu:0x5111u) &&
+       h->cpu.sp==0xdbu && b.remaining==21u);
+   /* Continue the actual selected builder through its type and mapper
+    * calls. The builder owns their JSR/RTS frames until its own return. */
+   b.remaining=0;
+   unsigned n=0;
+   bool type_seen=false,mapper_seen=false,builder_resume=false;
+   uint16_t ret=kind?0xd08fu:0xdadau;
+   while(h->cpu.pc!=ret && n++<2000u) {
+    if(h->cpu.pc==(jp?0x510cu:0x5111u)) type_seen=true;
+    if(h->cpu.pc==(jp?0x44e7u:0x44edu)) mapper_seen=true;
+    if(h->cpu.pc>(jp?0x5142u:0x5147u) &&
+        h->cpu.pc<(jp?0x5179u:0x517eu) && h->cpu.sp==0xddu) builder_resume=true;
+    uint16_t at=h->cpu.pc;
+    TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(&b,32);
+    if(result!=THERON_BOOT_BRIDGE_STEP)
+     fprintf(stderr,"builder jp=%d kind=%u step=%u at=%04x sp=%02x result=%d\n",
+       jp,kind,n,at,h->cpu.sp,result);
+    C(result==THERON_BOOT_BRIDGE_STEP && b.remaining>0);
+    b.remaining=0;
+   }
+   C(n<2000u && h->cpu.pc==ret && h->cpu.sp==0xdfu &&
+       !b.startup_command_builder_active && type_seen && mapper_seen && builder_resume);
+   C(b.startup_command_post_active);
+   ram[0x3a]=0x40; ram[0x3b]=0x20; ram[0x44]=0x35;
+   uint16_t post_target=kind?0xcf8fu:jp?0x44e7u:0x44edu;
+   for(unsigned i=0;h->cpu.pc!=post_target && i<20u;i++) {
+    C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+    C(b.remaining>0); b.remaining=0;
+   }
+   C(h->cpu.pc==post_target && h->cpu.sp==0xddu && !b.startup_command_post_active);
+   if(!kind) {
+    C(b.startup_command_post_mapper_active);
+    for(unsigned i=0;h->cpu.pc!=0xdae5u && i<12u;i++) {
+     C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+     C(b.remaining>0); b.remaining=0;
+    }
+    C(h->cpu.pc==0xdae5u && h->cpu.sp==0xdfu &&
+        !b.startup_command_post_mapper_active && h->bus.mpr[3]==0x74u);
+   }
+  }
  }
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;

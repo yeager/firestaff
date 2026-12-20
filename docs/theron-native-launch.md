@@ -2070,3 +2070,15 @@ caller frame, register preservation and transfer timing.
 The command target has bounded source tests through its two RAM transfers
 and tile-builder JSR. Native live movement and a stage-completion save and
 reload remain unverified.
+
+## Selected glyph loop and command builder
+
+The selected ground glyph address loop now executes through the regional
+wrapper return at JP $5E52 and US $5E78. The bridge clocks the source
+instructions and nested RAM addition helper. Tests cover zero and multiple
+row additions and reject altered source and caller frames.
+
+Both selected command paths execute the tile builder and return to their
+respective callers at $DADA or $D08F. The first path continues through its
+MPR3 mapper to $DAE5. The second reaches the $CF8F drawing call in bank
+$6F. The remaining drawing paths and live gameplay are still open.

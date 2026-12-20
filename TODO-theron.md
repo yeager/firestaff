@@ -4068,9 +4068,10 @@ Connect the selected ground $DDB3 and command $DAC3/$D07F callees to
 their native owners, including nested calls and returns. Static scanout
 coverage does not establish live movement or a game-driven save and reload.
 
-Continue the selected ground glyph loop after $A421/$A2A4. The native
-bridge now clocks the first glyph copy and executes its short prefix.
-Connect the command transfer and tile-builder handoff after $DAC9/$D08C.
+Continue the selected ground wrapper after $5E52/$5E78. The first
+glyph address loop now returns to the wrapper. Continue its drawing calls.
+The first command returns from its mapper at $DAE5. The second enters
+$CF8F and needs its drawing continuation.
 
 An isolated original-game run shows movement through coordinate writes.
 The original saves automatically on stage completion. A populated record

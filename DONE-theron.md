@@ -15999,3 +15999,8 @@ The selected ground renderer now executes its regional wrapper, inline mapper
 and first glyph call. The native bridge clocks the glyph's RAM transfer and
 continues through the source branch to $A421/$A2A4. Public JP/US bridge tests
 check timing, stack and source corruption.
+
+The selected ground glyph loop executes its source instructions and nested
+RAM addition helper through the wrapper return. The selected command
+paths execute the tile builder, return to their distinct callers and
+continue through the first mapper or to the second drawing call.
