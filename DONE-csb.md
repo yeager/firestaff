@@ -5187,3 +5187,16 @@ new-dungeon opening. The Amiga source has a 14x26 bitmap and big-endian C696
 layout, while FM Towns retains its 14x39 bitmap and little-endian layout.
 The focused test covers both rows and padded framebuffer stride. Original
 A33 graphics were checked in an isolated source comparison.
+
+## CSB Atari ST 2.1 entrance capture comparison (2026-12-20)
+
+A headless Hatari 2.6.1 run with EmuTOS booted the original ST 2.1 disk.
+Its GRAPHICS.DAT matched the authenticated ST 2.1 fingerprint. An older
+Firestaff build rendered the same entrance with that graphics file. Of
+64,000 sampled pixels, 61,110 matched directly. The remaining 2,822 pixels
+outside the pointer area followed the capture's ten-pixel sampling grid;
+68 were near the pointer. The top C004 strip matched all 5,400 original
+pixels after correcting the sampling coordinates. This comparison checks
+one static scene with an older build and EmuTOS. Door animation, physical
+presentation and full viewport parity remain unverified. No original media
+or captures are tracked in Git.
