@@ -1,6 +1,13 @@
+## 2026-12-20 — continue the second ground helper
+
+Continue the mirrored regional caller at its mapper call. Continue the post-save descriptor
+loop after its verified return.
+Verify native dungeon movement and interactive save and reload using
+original media.
+
 ## 2026-12-20 — continue post-save initialization
 
-Continue the source-owned post-save path after the mapper chain and at BM_WRITE. Verify game-driven save and reload, native dungeon movement, and
+Continue the source-owned post-save path after the second CD descriptor and at BM_WRITE. Verify game-driven save and reload, native dungeon movement, and
 keyboard and mouse interaction through the complete startup path.
 
 ## 2026-12-20 — continue the regional tile handoff

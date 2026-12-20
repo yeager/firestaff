@@ -54,8 +54,10 @@ int main(void)
     assert(theron_v1_scene_physical_pad_mouse_update(pad,20,-35,1));
     assert(theron_v1_scene_physical_pad_write(pad,0x1ff000u,0));
     assert(theron_v1_scene_physical_pad_write(pad,0x1ff000u,3));
-    assert(pad->mouse.last_latch==30001u);
+    /* SEL-high reads latch the packet. Writes only change the lines. */
+    assert(pad->mouse.last_latch==0u);
     assert(theron_v1_scene_physical_pad_read(pad,0x1ff000u,&value));
+    assert(pad->mouse.last_latch==30001u);
     /* A transferred master-clock peripheral follows the new owner. */
     uint64_t transferred=r.line.master.elapsed_master;
     assert(theron_v1_scene_physical_pad_rebind_master_mouse(pad,

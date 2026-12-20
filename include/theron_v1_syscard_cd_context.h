@@ -74,10 +74,59 @@ static inline bool theron_v1_stage3_descriptor_source(
 }
 static inline bool theron_v1_syscard_cd_inline_source(TheronV1SceneColdMappedBus *b)
 { return theron_v1_stage3_descriptor_source(b,NULL); }
+/* Post-save startup's second descriptor enters $E009 inside a BSR.
+ * Its executing code is the $80 copy, with $81..$84 mapped above it. */
+static inline bool theron_v1_syscard_cd_save_boot_context(
+    TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+        b->mpr[2]!=0x80 || b->mpr[3]!=0x81 || b->mpr[4]!=0x82 ||
+        b->mpr[5]!=0x83 || b->mpr[6]!=0x84 || b->mpr[7]!=0) return false;
+    for(unsigned recovery=0;recovery<2;recovery++) {
+        uint16_t base=recovery ? 0x4019u : 0x4015u;
+        uint16_t loop=base+142u;
+        uint8_t v;
+        const uint8_t call[]={0x20,0x09,0xe0};
+        const uint8_t branch[]={0x44,0x3d};
+        if(!theron_v1_syscard_ad_frame(b,sp,off,(uint16_t)(loop+38u)) ||
+           !theron_v1_syscard_ad_frame(b,sp,off+2u,(uint16_t)(base+80u))) continue;
+        bool valid=true;
+        for(unsigned i=0;i<sizeof call;i++)
+            valid=valid && theron_v1_scene_cold_bus_read(b,(uint16_t)(loop+36u+i),&v) && v==call[i];
+        for(unsigned i=0;i<sizeof branch;i++)
+            valid=valid && theron_v1_scene_cold_bus_read(b,(uint16_t)(base+79u+i),&v) && v==branch[i];
+        if(valid) return true;
+    }
+    return false;
+}
+/* The CD service has popped its JSR frame and returned to CMP #0.
+ * The BSR return remains on the stack. */
+static inline bool theron_v1_syscard_cd_save_boot_return(
+    TheronV1SceneColdMappedBus *b,uint8_t sp,uint16_t pc)
+{
+    if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+        b->mpr[2]!=0x80 || b->mpr[3]!=0x81 || b->mpr[4]!=0x82 ||
+        b->mpr[5]!=0x83 || b->mpr[6]!=0x84 || b->mpr[7]!=0) return false;
+    for(unsigned recovery=0;recovery<2;recovery++) {
+        uint16_t base=recovery ? 0x4019u : 0x4015u;
+        uint16_t loop=base+142u;
+        uint8_t v;
+        const uint8_t code[]={0x20,0x09,0xe0,0xc9,0x00,0xd0,0xd5,0x60};
+        if(pc!=loop+39u || !theron_v1_syscard_ad_frame(b,sp,0,(uint16_t)(base+80u)))
+            continue;
+        bool valid=true;
+        for(unsigned i=0;i<sizeof code;i++)
+            valid=valid && theron_v1_scene_cold_bus_read(b,(uint16_t)(loop+36u+i),&v) &&
+                v==code[i];
+        if(valid) return true;
+    }
+    return false;
+}
 static inline bool theron_v1_syscard_cd_service_context(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off)
 {
-    return theron_v1_native_save_manager_cd_context(b,sp,off) ||
+    return theron_v1_syscard_cd_save_boot_context(b,sp,off) ||
+        theron_v1_native_save_manager_cd_context(b,sp,off) ||
         theron_v1_syscard_cd_reset_context(b,sp,off) ||
         (theron_v1_syscard_cd_inline_source(b) &&
          theron_v1_syscard_ad_frame(b,sp,off,0x3a06));

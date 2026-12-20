@@ -1,4 +1,6 @@
 #include "theron_v1_native_save_boot.h"
+#include "theron_v1_syscard_cd_context.h"
+#include "theron_v1_syscard_cd_init.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -177,6 +179,44 @@ static void run(const char *path,unsigned slot,bool jp)
         assert(c.pc==post+79u && c.sp==0xff && bus.mpr[2]==0x80u &&
             bus.mpr[3]==0x81u && bus.mpr[4]==0x82u &&
             bus.mpr[5]==0x83u && bus.mpr[6]==0x84u && c.a==0x84u);
+        uint8_t expected[4];
+        uint16_t table=slot==6 ? 0x40da : 0x40d6;
+        for(unsigned i=0;i<4;i++)
+            assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(table+i),&expected[i]));
+        bool service=false;
+        for(unsigned i=0;i<20u;i++) {
+            assert(theron_v1_native_save_boot_cd(&bus,&c,&ncycles,&service));
+            assert(service==(i==19u));
+        }
+        assert(c.pc==0xe009 && c.sp==0xfb &&
+            ram[0x1fc]==(uint8_t)(post+180u) && ram[0x1fd]==0x40 &&
+            ram[0x1fe]==(uint8_t)(post+80u) && ram[0x1ff]==0x40);
+        assert(ram[0xf8]==expected[3] && ram[0xfc]==expected[0] &&
+            ram[0xfe]==expected[1] && ram[0xfd]==expected[2] &&
+            ram[0xfa]==0 && ram[0xfb]==0x30 && ram[0xff]==1);
+        assert(theron_v1_syscard_cd_save_boot_context(&bus,c.sp,0));
+        for(unsigned i=0;i<4u;i++) {
+            uint8_t old=ram[0x1fc+i]; ram[0x1fc+i]^=1u;
+            assert(!theron_v1_syscard_cd_save_boot_context(&bus,c.sp,0));
+            ram[0x1fc+i]=old;
+        }
+        unsigned initcycles=0;
+        assert(theron_v1_syscard_cd_init_step(&bus,&c,&initcycles)==THERON_CD_INIT_STEP &&
+               c.pc==0xec05 && initcycles==4);
+        /* Simulate the CD service returning with the BSR frame retained. */
+        c.pc=(uint16_t)(post+181u); c.sp=0xfd; c.a=0;
+        assert(theron_v1_syscard_cd_save_boot_return(&bus,c.sp,c.pc));
+        for(unsigned i=0;i<4u;i++) {
+            unsigned next=0;
+            assert(theron_v1_native_save_boot_cd_return(&bus,&c,&ncycles,&next));
+            assert(next==(i==3u ? 2u : 0u));
+        }
+        assert(c.pc==post+101u && c.sp==0xff);
+        c.pc=(uint16_t)(post+181u); c.sp=0xfd; c.a=1;
+        unsigned next=0;
+        assert(theron_v1_native_save_boot_cd_return(&bus,&c,&ncycles,&next));
+        assert(theron_v1_native_save_boot_cd_return(&bus,&c,&ncycles,&next) &&
+            next==1u && c.pc==post+142u && c.sp==0xfd);
         bus.mpr[2]=0x80; bus.mpr[4]=0x82; bus.mpr[5]=0x83; bus.mpr[6]=0x6d;
         bus.storage.system_rom=saved_rom; bus.storage.rom_size=saved_size;
         bus.mpr[3]=saved_mpr3; c=saved_cpu;

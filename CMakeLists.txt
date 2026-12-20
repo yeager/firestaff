@@ -78562,6 +78562,11 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_motion_receipt.py")
     set_tests_properties(theron_v1_native_motion_receipt PROPERTIES
         LABELS "theron;real_data;input;motion" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_motion_receipt_us COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_MOTION_NATIVE_PROBE=$<TARGET_FILE:test_theron_v1_native_motion_receipt>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_motion_receipt_us.py")
+    set_tests_properties(theron_v1_native_motion_receipt_us PROPERTIES
+        LABELS "theron;real_data;input;motion" SKIP_RETURN_CODE 77)
 endif()
 
 # Scoped SDL relative-mode ownership for the optional native Theron mouse.

@@ -1193,8 +1193,37 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
      * The newly loaded $4000 is a different program from the cold IPL. */
     if (g->save_boot_phase==1u && cpu->pc==0x4000u)
         g->save_boot_phase=2u;
-    if (g->save_boot_phase==3u || g->save_boot_phase==5u || g->save_boot_phase==9u)
+    if (g->save_boot_phase==3u || g->save_boot_phase==5u || g->save_boot_phase==12u)
         return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+    if (g->save_boot_phase==11u) {
+        uint8_t previous=cpu->p;
+        unsigned cycles=0,next=0;
+        if(!theron_v1_native_save_boot_cd_return(&t->host->bus,cpu,&cycles,&next))
+            return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+        if(next) g->save_boot_phase=next==1u ? 10u : 12u;
+        g->previous_p=previous;
+        t->pending_master=cycles*(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+        TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);
+        if(d==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if(d!=THERON_STAGE2_TIMED_READY) goto fault;
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
+    if (g->save_boot_phase==9u || g->save_boot_phase==10u) {
+        uint8_t previous=cpu->p;
+        unsigned cycles=0;
+        bool service=false;
+        if(!theron_v1_native_save_boot_cd(&t->host->bus,cpu,&cycles,&service))
+            return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+        if(service) { g->save_boot_phase=11u; t->service_wait=true; }
+        else if(g->save_boot_phase==9u) g->save_boot_phase=10u;
+        g->previous_p=previous;
+        t->pending_master=cycles*(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+        TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);
+        if(d==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if(d!=THERON_STAGE2_TIMED_READY) goto fault;
+        if(service) { g->service_pending=true; return THERON_NATIVE_GAME_TIMED_SERVICE; }
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->save_boot_phase==8u) {
         uint8_t previous=cpu->p;
         unsigned cycles=0;

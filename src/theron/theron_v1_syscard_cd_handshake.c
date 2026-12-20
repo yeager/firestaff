@@ -22,6 +22,7 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (theron_v1_syscard_cd_save_boot_context(b,sp,off)) return true;
     if (theron_v1_syscard_cd_service_context(b,sp,off)) return true;
     if ((frame(b,sp,off,0x50,0xec) || frame(b,sp,off,0xc8,0xec)) &&
         theron_v1_syscard_cd_service_context(b,sp,off+2u)) return true;
@@ -110,6 +111,8 @@ TheronV1CdHandshakeResult theron_v1_syscard_cd_handshake_step(
     uint16_t pc=cpu->pc;
     if (pc==0xec51u || pc==0xecc9u) {
         if (!outer(b,cpu->sp,0) &&
+            !(frame(b,cpu->sp,0,0x50,0xec) &&
+              theron_v1_syscard_cd_save_boot_context(b,cpu->sp,2)) &&
             !(frame(b,cpu->sp,0,0xcf,0x40) && frame(b,cpu->sp,2,0x6b,0x40)) &&
             !(frame(b,cpu->sp,0,0xf7,0xeb) && frame(b,cpu->sp,2,0xa6,0x40)))
             return THERON_CD_HANDSHAKE_INVALID;

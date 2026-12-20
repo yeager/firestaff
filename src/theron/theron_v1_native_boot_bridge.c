@@ -41,6 +41,7 @@
 #include "theron_v1_syscard_cdda_pause_prefix.h"
 #include "theron_v1_syscard_cdda_pause_continue.h"
 #include "theron_v1_native_boot_bridge.h"
+#include "theron_v1_startup_ground_second.h"
 #include "theron_v1_native_save_manager.h"
 #include "theron_v1_host_inventory_target.h"
 #include "theron_v1_native_game_entry_io.h"
@@ -3481,8 +3482,24 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     b->startup_ground_glyph_active=true;
                     b->startup_ground_return=true;
                 }
+            } else if (b->startup_ground_cont_phase==10u) {
+                if (!gr_second_setup_step(&h->bus,&h->cpu,&cycles,jp))
+                    return boundary(b,0);
             } else if (b->startup_ground_cont_phase==8u) {
-                if (!gr_real_slot_caller_finish_step(&h->bus,&h->cpu,&cycles,jp))
+                if (h->cpu.pc==(jp?0xc85du:0xc86bu)) {
+                    const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x02,0x86,0xbb};
+                    if (h->cpu.sp!=0xe9u || !gr_caller_frame(&h->bus,jp) ||
+                        !gr_code(&h->bus,h->cpu.pc,call,sizeof call) ||
+                        !gr_jsr(&h->bus,&h->cpu,jp?0x453au:0x4540u))
+                        return boundary(b,0);
+                    cycles=7u;
+                } else if (h->cpu.pc>=(jp?0x453au:0x4540u) &&
+                           h->cpu.pc<=(jp?0x453au:0x4540u)+61u) {
+                    if (!theron_v1_native_game_command_helper_step(
+                            &h->bus,&h->cpu,jp,&cycles)) return boundary(b,0);
+                    if (h->cpu.pc==(jp?0xc861u:0xc86fu) && h->cpu.sp==0xe7u)
+                        b->startup_ground_cont_phase=10u;
+                } else if (!gr_real_slot_caller_finish_step(&h->bus,&h->cpu,&cycles,jp))
                     return boundary(b,0);
             } else return boundary(b,0);
             if (!cycles) return boundary(b,0);

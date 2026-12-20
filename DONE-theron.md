@@ -1,9 +1,29 @@
+## 2026-12-20 — extend the second ground helper
+
+The mirrored regional caller now executes its distinct setup through the
+next mapper call. Original JP and US tests cover the setup and reject
+corrupt frames. An optional US receipt test compares the native TII and pad
+adapters with two observed original movements. It requires private original
+media and the pinned reference trace.
+
+The native startup path now admits the second regional ground call and
+executes its source-qualified inline helper. Original JP and US tests
+cover the helper and reject a corrupt outer frame. The mirrored
+continuation and interactive dungeon play remain unverified.
+
+The runtime mouse regression now checks the packet latch at the SEL-high
+read, matching the physical port implementation.
+
 ## 2026-12-20 — extend post-save mapper setup
 
 The native post-save path now executes the mapper chain after the TII,
 checking copied source bytes and the authenticated $FFF5 bank value.
 Tests cover original JP and US entries with and without a System Card ROM.
-The next BSR and interactive save and reload remain unverified.
+The following BSR and second descriptor now reach the CD service with
+the source stack and mapping. Tests cover all slots with and without the
+System Card ROM. The CD return now executes the regional compare, retry
+and stack return, or advances to the next descriptor. Original-media tests
+cover the return and retry. Interactive save and reload remain unverified.
 
 ## 2026-12-20 — prioritize the active ground continuation
 

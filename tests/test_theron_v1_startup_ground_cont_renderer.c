@@ -1,5 +1,6 @@
 #include "theron_v1_startup_ground_cont_renderer.h"
 #include "theron_v1_startup_real_slot.h"
+#include "theron_v1_startup_ground_second.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
@@ -180,6 +181,24 @@ static bool run(const char *path,const char *md5,bool jp)
    CHECK(a.pc==(jp?0xc81au:0xc828u) && a.sp==0xebu);
    CHECK(gr_real_slot_caller_finish_step(&x,&a,&cycles,jp) && cycles==7 &&
          a.pc==(jp?0xc85du:0xc86bu) && a.sp==0xe9u);
+   /* The second draw caller copies two inline bytes. Its return and
+    * retained caller frame differ from the first draw caller. */
+   CHECK(gr_jsr(&x,&a,jp?0x453au:0x4540u) && a.sp==0xe7u);
+   ar[0x1ea]^=1u;
+   CHECK(!theron_v1_native_game_command_helper_step(&x,&a,jp,&cycles));
+   ar[0x1ea]^=1u;
+   count=0;
+   while(a.pc!=(jp?0xc861u:0xc86fu) && count++<80u)
+    CHECK(theron_v1_native_game_command_helper_step(&x,&a,jp,&cycles) && cycles);
+   CHECK(count<80u && a.sp==0xe7u);
+   ar[0x1ea]^=1u;
+   CHECK(!gr_second_setup_step(&x,&a,&cycles,jp));
+   ar[0x1ea]^=1u;
+   count=0;
+   while(a.pc!=(jp?0xc86cu:0xc87au) && count++<20u)
+    CHECK(gr_second_setup_step(&x,&a,&cycles,jp) && cycles);
+   CHECK(count<20u && a.sp==0xe7u && ar[7]==8 && ar[9]==0x80 &&
+         a.a==8 && a.x==0x80);
    free(vdc);
   }
   /* Restore the two source bytes modified by the caller before the next case. */

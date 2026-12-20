@@ -27,6 +27,14 @@ bool theron_v1_native_save_boot_tii(TheronV1SceneColdMappedBus *,
  * done marks the following BSR boundary. */
 bool theron_v1_native_save_boot_map(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool *done);
+/* Execute the post-copy BSR and second CD descriptor setup.
+ * service marks the live $E009 JSR handoff. */
+bool theron_v1_native_save_boot_cd(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool *service);
+/* Resume the post-save CD result. next is 1 for a retry and 2 for
+ * the following first-descriptor boundary. */
+bool theron_v1_native_save_boot_cd_return(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,unsigned *next);
 /* Post-PSG startup through the VCE clear loop. Includes $E05A, regional seed and nested $E04E BM_READ frame. After service return
  * handles the successful caller return through the $73 block-transfer boundary.
  * A nonzero BM result stops before the separate $E054 service.

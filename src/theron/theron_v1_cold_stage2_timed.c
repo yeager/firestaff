@@ -2083,7 +2083,11 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
         bool save_return=!t->cd_exec_active &&
             (t->host->cpu.pc==0xdf29u || t->host->cpu.pc==0xdd77u) &&
             theron_v1_native_save_manager_owns(&t->host->bus,t->host->cpu.pc);
+        bool save_boot_return=!t->cd_exec_active &&
+            theron_v1_syscard_cd_save_boot_return(&t->host->bus,t->host->cpu.sp,
+                t->host->cpu.pc);
         if (!ram_return && !inline_return && !reset_return && !save_return &&
+            !save_boot_return &&
             t->host->cpu.pc!=(t->cd_exec_active ? 0xebf8u : 0x40d0u)) {
             t->faulted=true; return THERON_STAGE2_TIMED_FAILED;
         }
