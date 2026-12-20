@@ -153,6 +153,7 @@ struct TheronV1NativeBootBridge {
     bool startup_low_jp_restore, startup_low_jp_resume, startup_low_jp_deep;
     bool startup_low_jp_address;
     bool startup_low_us_restore, startup_low_us_resume, startup_low_us_advanced;
+    bool startup_low_us_collision_far;
     bool startup_low_us_next_inline;
     bool startup_ba_dispatch;
     uint16_t startup_ba_dispatch_target;
@@ -1429,7 +1430,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         if (r==THERON_START_FAR_CALLEE) {
             if (c.core.pc==(b->startup_far_source.jp?0x4e2cu:0x4e31u))
                 b->startup_phase=START_IDLE;
-            else if ((b->startup_ground_glyph_far || b->startup_ground_selected_glyph_far) &&
+            else if ((b->startup_ground_glyph_far || b->startup_ground_selected_glyph_far || b->startup_low_us_collision_far) &&
                 c.core.pc==(b->startup_far_source.jp?0xda2cu:0xda67u)) {
                 b->startup_ground_glyph_target_active=true;
                 b->startup_phase=START_IDLE;
@@ -1537,6 +1538,23 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         cycles=7; b->startup_sprite_far=false; b->startup_phase=START_IDLE;
         break;
     case START_RESTORE: {
+        if (b->startup_low_us_collision_far &&
+            (c.core.pc==0x5df0u || c.core.pc==0x5df7u || c.core.pc==0x5dfau)) {
+            TheronV1ColdCpu cpu=startup_cold(c);
+            if (cpu.pc==0x5df0u) {
+                if(cpu.sp!=0xe1u || !collision_glyph_mapper_frame(&h->bus,false,0xe3u) ||
+                   !theron_v1_startup_low_us_collision_tii(&b->tia,&h->bus,&cpu,
+                       b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) goto invalid;
+                *out=THERON_BOOT_BRIDGE_STEP; return true;
+            }
+            if (!theron_v1_startup_low_us_collision_resume(&h->bus,&cpu,&cycles))
+                goto invalid;
+            c=startup_cpu(cpu);
+            if(c.core.pc==0xa294u) {
+                b->startup_low_us_collision_far=false; b->startup_phase=START_IDLE;
+            }
+            break;
+        }
         if (b->startup_ground_selected_glyph_far) {
             bool jp=b->startup_far_source.jp;
             uint16_t start=jp?0xce2eu:0xce41u, empty=jp?0xce55u:0xce68u;
@@ -1783,13 +1801,16 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         }
         cycles=startup_restore_cycles(c.core.pc,b->startup_far_source.jp);
         TheronV1StartupFarReturn r=theron_v1_startup_far_return_step(
-            &b->startup_far_source,b->startup_low_us_restore || b->startup_low_jp_deep || b->startup_low_jp_restore || b->startup_ground_outer_restore || b->startup_ground_selected_glyph_far?0x6au:b->startup_ground_glyph_far?0x6bu:b->startup_command_draw_far?0x6fu:b->startup_command_far?0x6eu:(b->startup_ground_far || b->startup_c7_far)?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
+            &b->startup_far_source,b->startup_low_us_collision_far || b->startup_low_us_restore || b->startup_low_jp_deep || b->startup_low_jp_restore || b->startup_ground_outer_restore || b->startup_ground_selected_glyph_far?0x6au:b->startup_ground_glyph_far?0x6bu:b->startup_command_draw_far?0x6fu:b->startup_command_far?0x6eu:(b->startup_ground_far || b->startup_c7_far)?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
             b->startup_object_inner_far?0x6au:b->startup_object_far?0x6du:
             b->startup_deep_far?(b->startup_nested_far?0x6cu:0x6au):(b->startup_target_far || b->startup_nested_far)?0x6au:b->startup_saved_mpr6,
             &c,h->bus.mpr,&io);
         if (r==THERON_START_FRET_INVALID) goto invalid;
         if (r==THERON_START_FRET_CALLER) {
-            if (b->startup_ground_outer_restore &&
+            if (b->startup_low_us_collision_far && c.core.pc==0x5df0u &&
+                c.core.sp==0xe1u && h->bus.mpr[6]==0x6au) {
+                b->startup_phase=START_RESTORE;
+            } else if (b->startup_ground_outer_restore &&
                 c.core.pc==(b->startup_far_source.jp?0xce0cu:0xce1fu) &&
                 c.core.sp==0xf2u && h->bus.mpr[6]==0x6au) {
                 /* Keep the restore owner until the selected BRA executes. */
@@ -3254,7 +3275,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             ((h->cpu.pc>=0xa283u && h->cpu.pc<=0xa290u) ||
-             (h->cpu.pc>=0xa291u && h->cpu.pc<=0xa2a3u) ||
+             (h->cpu.pc>=0xa291u && h->cpu.pc<=0xa2fdu) ||
              h->cpu.pc==0x5de8u) &&
             collision_glyph_direct_frame(&h->bus,false,0xe3u)) {
             unsigned cycles=0;
@@ -3263,8 +3284,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 theron_v1_collision_glyph_mapper_step(&h->bus,&h->cpu,&cycles,false,0xe3u) :
                 theron_v1_collision_glyph_address_step(&h->bus,&h->cpu,&cycles,false,0xe3u);
             if (!ok || !cycles) return boundary(b,0);
-            b->startup_low_us_resume=false;
-            b->startup_low_us_advanced=false;
+            if(h->cpu.pc==0x5debu) {
+                b->startup_low_us_collision_far=true; b->startup_phase=START_FAR;
+            }
+            /* The direct glyph's RTS has returned to the low list's BRA.
+             * The saved Y remains live until the list executes PLY. */
+            bool list_return=h->cpu.pc==0xa32cu || h->cpu.pc==0xa340u;
+            b->startup_low_us_resume=list_return;
+            b->startup_low_us_advanced=list_return;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
@@ -3363,7 +3390,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool draw=h->cpu.pc==0xda95u || h->cpu.pc==0xda98u ||
                 h->cpu.pc==0xda9au || h->cpu.pc==0xda9cu ||
                 h->cpu.pc==0x43c2u || h->cpu.pc==0x43c5u || h->cpu.pc==0x43c7u ||
-                h->cpu.pc==0xdac3u || h->cpu.pc==0xdac5u || h->cpu.pc==0xdac7u;
+                (h->cpu.pc>=0xdaf1u && h->cpu.pc<=0xdaf9u) ||
+                h->cpu.pc==0xdac1u || h->cpu.pc==0xdac3u ||
+                h->cpu.pc==0xdac5u || h->cpu.pc==0xdac7u;
             if (!(us_next_inline ? lus_glyph_inline_step(&h->bus,&h->cpu,&cycles,true) :
                   us_post_map ? lus_post_map_step(&h->bus,&h->cpu,&cycles) :
                   us_finish ? lus_render_finish_step(&h->bus,&h->cpu,&cycles) :
@@ -3408,9 +3437,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->startup_low_us_next_inline=true;
             } else if (us_next_inline && h->cpu.pc==0x5e63u) {
                 b->startup_low_us_next_inline=false;
+            } else if (h->cpu.pc==0xdaf1u) {
+                b->startup_low_us_next_inline=false;
+            } else if (h->cpu.pc==0xdb44u || h->cpu.pc==0xd974u) {
+                /* The branch or JSR has reached its next source owner. */
+                b->startup_low_us_resume=false;
             } else if (h->cpu.pc==0xa291u ||
                        h->cpu.pc==0xdac9u ||
-                       h->cpu.pc==0xdbe2u || h->cpu.pc==0xdaf1u)
+                       h->cpu.pc==0xdbe2u)
                 b->startup_low_us_resume=false;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
@@ -3562,6 +3596,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             }
             if (h->cpu.pc>=0xa242u && h->cpu.pc<=0xa250u) {
                 if (!gr_jp_pose_next_step(&h->bus,&h->cpu,&cycles,0xe6u) || !cycles)
+                    return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            /* The selected post-glyph JSR shares $A3FB with the
+             * tile caller. Its live $A4D4 return belongs to the glyph loop. */
+            if (h->cpu.pc>=0xa3fbu && h->cpu.pc<=0xa406u &&
+                h->cpu.sp==0xe0u && gr_jp_post_glyph_frame(&h->bus,0xe6u)) {
+                if (!gr_jp_post_glyph_step(&h->bus,&h->cpu,&cycles,0xe6u) || !cycles)
                     return boundary(b,0);
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);

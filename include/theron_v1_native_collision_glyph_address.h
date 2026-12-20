@@ -1,5 +1,6 @@
 #ifndef THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
 #define THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
+#include "theron_v1_startup_low_us_collision_frame.h"
 #include "theron_v1_startup_ground_glyph_loop.h"
 #include "theron_v1_startup_low_jp_tile.h"
 #include "theron_v1_startup_selected_slot.h"
@@ -321,5 +322,36 @@ static inline bool theron_v1_collision_glyph_mapper_transfer_begin(
                              .ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
  for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
  return true;
+}
+
+/* After the low-list mapper's far call, the US path performs a three-byte
+ * overlapping TII, clears the fourth byte, and returns to the address body. */
+static inline bool theron_v1_startup_low_us_collision_tii(
+ TheronV1NativeLoadedTia *t,TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c,unsigned ratio)
+{
+ if(!t || t->active || !c || c->pc!=0x5df0u || c->sp!=0xe1u ||
+    (c->p&0x28u) || (ratio!=3u && ratio!=12u) ||
+    !collision_glyph_mapper_frame(b,false,0xe3u)) return false;
+ *t=(TheronV1NativeLoadedTia){.src=0x2932,.dst=0x2931,.mode=3,
+                             .len=3,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+static inline bool theron_v1_startup_low_us_collision_resume(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xe1u ||
+    !collision_glyph_mapper_frame(b,false,0xe3u)) return false;
+ TheronV1ColdCpu c=*cpu; uint8_t lo,hi; unsigned n;
+ if(c.pc==0x5df7u) {
+  if(!theron_v1_scene_cold_bus_write(b,0x2934,0)) return false;
+  c.pc=0x5dfau; n=5;
+ } else if(c.pc==0x5dfau) {
+  if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) || (lo|((unsigned)hi<<8))!=0xa293u)
+   return false;
+  c.pc=0xa294u; n=7;
+ } else return false;
+ *cpu=c; *cycles=n; return true;
 }
 #endif

@@ -1,7 +1,6 @@
 # Theron current priorities
 
-- Continue strict cold replay at JP $59A3 and US $DA9E. Verify native movement.
-- Extend the qualified regional pose tile callers after JP $A4AB and US $DABA, including low-frame handoffs.
+- Continue strict cold replay at JP $D961 and US $D974.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify automatic stage-completion saves and cold reload using original media.
 

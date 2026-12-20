@@ -2,10 +2,14 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $A4AB at frame 3378 and US $DABA at
-frame 3141. Both remain partial with zero native position changes.
+Strict native replay reaches JP $D961 at frame 3378 and US $D974 at
+frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
+
+The JP post-glyph dispatch and US collision, list and branch paths have
+original-media bridge coverage. Duplicate native key makes preserve the
+consumed guest input state.
 
 The regional bitmap and inline paths execute their qualified nested
 returns and clocked horizontal and vertical video transfers in original-media

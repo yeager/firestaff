@@ -590,6 +590,21 @@ int main(int argc,char **argv)
         assert(theron_v1_native_frontend_pad(s,0,false));
         assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
         assert(theron_v1_native_frontend_pad(s,0,true));
+        assert(!theron_v1_native_frontend_key_make(NULL,100,THERON_PAD_I));
+        assert(!theron_v1_native_frontend_key_make(s,100,0));
+        /* Duplicate host makes cannot re-arm a consumed button. */
+        assert(theron_v1_native_frontend_key_make(s,100,THERON_PAD_I));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3e);
+        assert(theron_v1_native_frontend_key_make(s,100,THERON_PAD_I));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        theron_v1_native_frontend_key_release(s,100);
+        /* Capacity exhaustion must leave the guest input latch untouched. */
+        for(unsigned i=0;i<32u;i++)
+            assert(theron_v1_native_frontend_key_make(s,200u+i,THERON_PAD_I));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3e);
+        assert(!theron_v1_native_frontend_key_make(s,999,THERON_PAD_II));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        for(unsigned i=0;i<32u;i++) theron_v1_native_frontend_key_release(s,200u+i);
         *p=saved;
     }
     free(subchannel);

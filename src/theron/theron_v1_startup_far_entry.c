@@ -1,4 +1,5 @@
 #include "theron_v1_startup_ground_frame.h"
+#include "theron_v1_startup_low_us_collision_frame.h"
 
 
 #include "theron_v1_startup_far_entry.h"
@@ -328,7 +329,10 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     bool command_draw=caller==0xd018u;
     bool command_collision=!s->jp && caller==0x5d64u;
     bool glyph_far=caller==(s->jp?0x5de9u:0x5debu);
-    bool glyph_direct=glyph_far && (state->active ?
+    bool glyph_low=glyph_far && !s->jp &&
+        (state->active ? state->saved_mpr6==0x6au : c->core.sp==0xe1u) &&
+        lus_collision_host_frame(b);
+    bool glyph_direct=glyph_far && !glyph_low && (state->active ?
         state->saved_mpr6==0x6au : c->core.sp==0xf0u);
     const uint8_t glyph_call[]={0x20,s->jp?0xdd:0xe3,0x45,s->jp?0x2c:0x67,0xba};
     const uint8_t collision_call[]={0x20,0xe3,0x45,0x2f,0x71};
@@ -395,6 +399,15 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
             for(unsigned i=0;i<sizeof frame;i++)
                 if(b->peek(b->context,stack(c->core.sp,i+1u))!=frame[i])
                     return THERON_START_FAR_INVALID;
+        } else if (glyph_low) {
+            if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
+               mpr[3]!=0x6f || mpr[5]!=0x71 || mpr[6]!=0x6a || mpr[7]!=0 ||
+               c->core.sp!=0xe1u ||
+               !startup_object_pair(b,0xe1u,1u,0xa293u) ||
+               b->peek(b->context,0x5de8)!=0x9c || b->peek(b->context,0x5deb)!=0x20 ||
+               b->peek(b->context,0x5dec)!=0xe3 || b->peek(b->context,0x5ded)!=0x45 ||
+               b->peek(b->context,0x5dee)!=0x67 || b->peek(b->context,0x5def)!=0xba)
+                return THERON_START_FAR_INVALID;
         } else if (glyph_direct) {
             if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
                 mpr[6]!=0x6a || mpr[7]!=0 || c->core.sp!=0xf0 ||

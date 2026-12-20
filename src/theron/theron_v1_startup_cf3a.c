@@ -2794,6 +2794,14 @@ bool theron_v1_startup_da95_step(TheronV1SceneColdMappedBus *b,
  for(unsigned i=0;i<sizeof call;i++) if(!eq(b,(uint16_t)(0xda95u+i),call[i])) return false;
  for(unsigned i=0;i<sizeof mapper;i++) if(!eq(b,(uint16_t)(0x43c2u+i),mapper[i])) return false;
  for(unsigned i=0;i<sizeof zero;i++) if(!eq(b,(uint16_t)(0xdac3u+i),zero[i])) return false;
+ static const uint8_t continuation[]={0xa5,0xb9,0x29,0x02,0xf0,0x4d,
+  0xa6,0xbb,0x20,0x74,0xd9};
+ if(cpu->pc>=0xdaf1u && cpu->pc<=0xdaf9u)
+  for(unsigned i=0;i<sizeof continuation;i++)
+   if(!eq(b,(uint16_t)(0xdaf1u+i),continuation[i])) return false;
+ /* The second inline glyph may end at the source BRA before $DAF1. */
+ if(cpu->pc==0xdac1u && (!eq(b,0xdac1u,0x80) || !eq(b,0xdac2u,0x2e)))
+  return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi,v;
  switch(c.pc) {
  case 0xda95: if(!push(b,&c,0xda) || !push(b,&c,0x97)) return false;
@@ -2804,6 +2812,15 @@ bool theron_v1_startup_da95_step(TheronV1SceneColdMappedBus *b,
  case 0x43c7: if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
    (lo|((unsigned)hi<<8))!=0xda97) return false;
   c.pc=0xda98; n=7; break;
+ case 0xdac1: c.pc=0xdaf1u; n=4; break;
+ case 0xdaf1: if(!rd(b,0x20b9,&c.a)) return false;
+  nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xdaf3: c.a&=2u; nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdaf5: c.pc=(c.p&2u)?0xdb44u:0xdaf7u; n=(c.p&2u)?4u:2u; break;
+ case 0xdaf7: if(!rd(b,0x20bb,&c.x)) return false;
+  nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xdaf9: if(!push(b,&c,0xda) || !push(b,&c,0xfb)) return false;
+  c.pc=0xd974u; n=7; break;
  case 0xda98: case 0xdac3: c.a=c.pc==0xda98?1u:2u; nz(&c,c.a); c.pc+=2; n=2; break;
  case 0xda9a: case 0xdac5: if(!rd(b,0x2009,&v)) return false;
   c.a|=v; nz(&c,c.a); c.pc+=2; n=4; break;

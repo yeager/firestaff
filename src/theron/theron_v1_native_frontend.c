@@ -275,12 +275,11 @@ static uint8_t sample_mouse_keys(void *context,uint8_t held)
 
 bool theron_v1_native_frontend_key_make(TheronV1NativeFrontend *s,unsigned key,uint8_t bits)
 {
+    if (!s || s->failed || !bits) return false;
     TheronV1ScenePhysicalPad *p=s && s->mouse ? pad(s) : NULL;
     bool mouse=p && p->mouse_clock;
-    if (mouse) {
-        if (s->failed || (bits!=THERON_PAD_I && bits!=THERON_PAD_II &&
-            bits!=THERON_PAD_RUN && bits!=THERON_PAD_SELECT)) return false;
-    } else if (!theron_v1_native_frontend_key_press(s,bits)) return false;
+    if (mouse && (s->failed || (bits!=THERON_PAD_I && bits!=THERON_PAD_II &&
+            bits!=THERON_PAD_RUN && bits!=THERON_PAD_SELECT))) return false;
     unsigned free_slot=32;
     uint8_t held=0;
     for (unsigned i=0;i<32;i++) {
@@ -288,8 +287,12 @@ bool theron_v1_native_frontend_key_make(TheronV1NativeFrontend *s,unsigned key,u
         if (!s->key_controls[i].bits && free_slot==32) free_slot=i;
         held|=s->key_controls[i].bits;
     }
+    /* A repeated make must not create another pending press. Reject an
+     * untracked key before changing either the standard or mouse latch. */
+    if (free_slot==32) return false;
+    if (!mouse && !theron_v1_native_frontend_key_press(s,bits)) return false;
     if (mouse) {
-        if (free_slot==32 || !theron_v1_scene_physical_pad_mouse_key_make(p,bits))
+        if (!theron_v1_scene_physical_pad_mouse_key_make(p,bits))
             return false;
         s->key_controls[free_slot].key=key;
         s->key_controls[free_slot].bits=bits;

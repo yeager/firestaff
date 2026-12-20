@@ -63,7 +63,19 @@ static inline bool gr_jp_third_tile_step(TheronV1SceneColdMappedBus *b,
 static inline bool gr_jp_post_glyph_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
  if(sp!=0xdfu && sp!=0xddu && sp!=0xe6u) return false;
- return (sp==0xe6u?gr_low_jp_frame(b,false):
+ if(!b) return false;
+ /* The nested glyph mapper leaves MPR4 mapped to the glyph bank.
+  * Validate the enclosing frame against its saved mapping without changing
+  * the live bus. Only admit the mapping produced by $44F1. */
+ TheronV1SceneColdMappedBus outer=*b;
+ if(sp==0xe6u) {
+  uint8_t bank,saved;
+  if(!theron_v1_scene_cold_bus_read(b,0x2000,&bank) ||
+     !theron_v1_scene_cold_bus_read(b,0x21eb,&saved) ||
+     (b->mpr[4]!=saved && b->mpr[4]!=(uint8_t)(bank+12u))) return false;
+  outer.mpr[4]=saved;
+ }
+ return (sp==0xe6u?gr_low_jp_frame(&outer,false):
          sp==0xdfu?gr_outer(b,true):gr_cont_outer(b,true)) &&
   b->mpr[5]==0x71u &&
   gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),0x5e54u) &&

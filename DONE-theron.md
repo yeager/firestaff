@@ -1,3 +1,11 @@
+## 2026-12-20 — extend regional low-frame and input paths
+
+Original-media bridge tests cover the JP post-glyph dispatch and the US
+collision, list and branch paths. Native key identities now suppress
+duplicate makes and reject untracked identities without changing input.
+Strict replay reaches JP $D961 and US $D974 with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
 ## 2026-12-20 — extend low-frame address and JP object paths
 
 Original-media bridge tests cover the low-US list address and mapper
