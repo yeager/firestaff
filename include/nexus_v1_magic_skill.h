@@ -9,4 +9,22 @@
 int nexus_v1_magic_skill_level_from_row(const Nexus_V1_MagicSpellRecord *record,
     const uint8_t *row, size_t row_size, uint8_t fixed_level);
 
+typedef enum {
+    NEXUS_MAGIC_PREPARE_INVALID = -1,
+    NEXUS_MAGIC_PREPARE_UNKNOWN = 0,
+    NEXUS_MAGIC_PREPARE_NEEDS_ROLL = 1,
+    NEXUS_MAGIC_PREPARE_SKILL_FAILED = 2,
+    NEXUS_MAGIC_PREPARE_BLOCKED = 3,
+    NEXUS_MAGIC_PREPARE_READY = 4
+} Nexus_V1_MagicPrepareResult;
+
+/* Resolve the record, skill check and global cast gate in retail order.
+ * The record is published only on READY. No effect or row writes occur.
+ * rolls_used reports the number of caller-supplied RNG values consumed. */
+Nexus_V1_MagicPrepareResult nexus_v1_magic_spell_prepare(
+    const Nexus_V1_MagicComposer *composer, const uint8_t *rhifix, size_t rhifix_size,
+    const uint8_t *row, size_t row_size, uint8_t fixed_level, int global_blocked,
+    const uint8_t *rolls, size_t roll_count, size_t *rolls_used,
+    Nexus_V1_MagicSpellRecord *record);
+
 #endif

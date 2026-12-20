@@ -1,0 +1,74 @@
+"""Verify spell preparation with the retail failure and success captures."""
+import csv
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+HASHES = {
+    "RHIFIX.BIN": "472cfeb21b9023dde9d4857c6faad90b4794ee2a3195b2e100f4aedd007235e3",
+    "skill-gate/skill.csv": "3a83e4e25b2bde198fc7233da98b662a4cb4315b932cba5f2efbb946315be944",
+    "skill-gate/roll.csv": "10bcc611a7864269a58f2cf603d7cb50149d15fb0300257142735825e177a304",
+    "skill-gate/wram-hi.bin": "bf83dbbc253791a5f9c8cf14f974d27699d762e4911acf086067845910ca0adc",
+    "skill-success/skill.csv": "3c44d4a05982230c7f5d5fe97885354aed21c44b256c0d88cda715d8b0aed77c",
+    "skill-success/wram-hi.bin": "48a69cc5a22cd0562343f6db804244b43a663556de9b936d1730f07a82c6d040",
+    "timer-effect/DM.BIN": "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124",
+    "timer-effect/0602c8f8.csv": "caa6e4fe2afaa320d778a9d976d09b239ded38de7c87ea303544b898bbf98af0",
+    "timer-effect/timer-writes.csv": "be23b6c2c99893e2328a25ee59d76b619dbb35b50462d2b35fd13000b0a8e6f2",
+}
+
+
+def main():
+    root = os.environ.get("FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE")
+    if not root or len(sys.argv) != 2:
+        return 77
+    root = Path(root)
+    for name, digest in HASHES.items():
+        path = root / name
+        if not path.is_file():
+            return 77
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest, name
+    def trace(name):
+        with (root / name / "skill.csv").open(newline="") as stream:
+            return list(csv.DictReader(stream))[0]
+    fail, success = trace("skill-gate"), trace("skill-success")
+    assert int(fail["r0"], 0) == 1 and int(success["r0"], 0) == 3
+    assert int(success["r13"], 0) == 0x60c7934 + 5 * 28
+    with (root / "skill-gate/roll.csv").open(newline="") as stream:
+        roll = int(list(csv.DictReader(stream))[0]["r0"], 0)
+    def prepare(actions, capture, rolls, blocked):
+        trace_row = fail if capture == "skill-gate" else success
+        offset = int(trace_row["r14"], 0) - 0x06000000
+        return subprocess.check_output(
+            [sys.argv[1], str(root / "RHIFIX.BIN"), actions, "--prepare",
+             str(root / capture / "wram-hi.bin"), hex(offset), bytes(rolls).hex(),
+             str(blocked)], text=True).strip()
+    assert prepare("dae0e980", "skill-gate", [], 0) == "1 0 999"
+    assert prepare("dae0e980", "skill-gate", [roll], 1) == "2 1 999"
+    assert prepare("dae0e980", "skill-gate", [72], 1) == "3 1 999"
+    assert prepare("dae0e980", "skill-gate", [72], 0) == "4 1 0"
+    assert prepare("dae38080", "skill-success", [], 0) == "4 0 5"
+    assert prepare("dae38080", "skill-success", [], 1) == "3 0 999"
+    assert prepare("dae0ec80", "skill-gate", [], 0) == "0 0 999"
+    def effect5(actions, capture, rolls, blocked, value):
+        trace_row = fail if capture == "skill-gate" else success
+        offset = int(trace_row["r14"], 0) - 0x06000000
+        return subprocess.check_output(
+            [sys.argv[1], str(root / "RHIFIX.BIN"), actions, "--effect5-cast",
+             str(root / capture / "wram-hi.bin"), hex(offset), bytes(rolls).hex(),
+             str(blocked), str(root / "timer-effect/DM.BIN"), str(value)],
+            text=True).strip()
+    with (root / "timer-effect/0602c8f8.csv").open(newline="") as stream:
+        old = int(list(csv.DictReader(stream))[0]["r0"], 0)
+    with (root / "timer-effect/timer-writes.csv").open(newline="") as stream:
+        written = int(list(csv.DictReader(stream))[0]["value"], 0)
+    assert effect5("dae38080", "skill-success", [], 0, old) == f"4 0 1 {written}"
+    assert effect5("dae38080", "skill-success", [], 1, old) == f"3 0 0 {old}"
+    assert effect5("dae0e980", "skill-gate", [roll], 0, old) == f"2 1 0 {old}"
+    print("Retail spell preparation agrees with captured failure and success")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

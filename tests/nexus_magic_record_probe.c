@@ -11,7 +11,8 @@ int main(int argc, char **argv)
     uint8_t rhifix[5448];
     FILE *file;
     int result;
-    if ((argc != 3 && argc != 6) || strlen(argv[2]) != 8) return 1;
+    if ((argc != 3 && argc != 6 && argc != 8 && argc != 10) ||
+        strlen(argv[2]) != 8) return 1;
     file = fopen(argv[1], "rb");
     if (!file || fread(rhifix, 1, sizeof(rhifix), file) != sizeof(rhifix) ||
         fgetc(file) != EOF) return 2;
@@ -23,6 +24,51 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if ((argc == 8 && strcmp(argv[3], "--prepare") == 0) ||
+        (argc == 10 && strcmp(argv[3], "--effect5-cast") == 0)) {
+        uint8_t row[0x116], rolls[256];
+        size_t used = 0, count = 0, length = strlen(argv[6]);
+        Nexus_V1_MagicSpellRecord prepared = {999, {0}};
+        char *end;
+        long offset = strtol(argv[5], &end, 0);
+        int fixed;
+        FILE *ram = fopen(argv[4], "rb");
+        if (!ram || *end || offset < 0 || length % 2 || length / 2 > sizeof(rolls) ||
+            fseek(ram, offset, SEEK_SET) || fread(row, 1, sizeof(row), ram) != sizeof(row) ||
+            fseek(ram, 0x800c1, SEEK_SET) || (fixed = fgetc(ram)) == EOF) {
+            if (ram) fclose(ram);
+            return 7;
+        }
+        fclose(ram);
+        for (size_t i = 0; i < length; i += 2) {
+            unsigned value;
+            if (sscanf(argv[6] + i, "%2x", &value) != 1) return 8;
+            rolls[count++] = (uint8_t)value;
+        }
+        result = nexus_v1_magic_spell_prepare(&composer, rhifix, sizeof(rhifix),
+            row, sizeof(row), (uint8_t)fixed, atoi(argv[7]), rolls, count, &used, &prepared);
+        if (argc == 10) {
+            const size_t size = 0x36b05u;
+            uint8_t *dm = malloc(size);
+            uint16_t value = (uint16_t)strtoul(argv[9], NULL, 0), updated = value;
+            int applied = 0;
+            FILE *source = fopen(argv[8], "rb");
+            if (!dm || !source || fread(dm, 1, size, source) != size) {
+                if (source) fclose(source);
+                free(dm);
+                return 9;
+            }
+            fclose(source);
+            if (result == NEXUS_MAGIC_PREPARE_READY)
+                applied = nexus_v1_magic_spell_effect5_add(&composer, &prepared,
+                                                          dm, size, value, &updated);
+            free(dm);
+            printf("%d %zu %d %u\n", result, used, applied, (unsigned)updated);
+            return 0;
+        }
+        printf("%d %zu %u\n", result, used, prepared.index);
+        return 0;
+    }
     if (argc == 6 && strcmp(argv[3], "--skill-row") == 0) {
         uint8_t row[0x116];
         int fixed;

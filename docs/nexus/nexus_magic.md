@@ -277,6 +277,15 @@ the recorded skill result against the captured champion row and checks
 all 25 record indices against the source-derived calculation. Only the
 first index has a matching runtime skill-result trace in this capture.
 
+`nexus_v1_magic_spell_prepare` combines record lookup, the row-derived
+skill check and the global gate in the order used by the cast handler.
+It publishes a record only when all checks pass. The caller supplies
+the global gate and RNG values and remains responsible for effects and
+cleanup. The private `skill-success` trace records skill level 3 for
+record 5, which reaches the effect-5 write. The
+`nexus_magic_prepare_capture` test covers this success and the captured
+failure, plus the missing-roll and blocked cases.
+
 ## Retail effect 5 global value
 
 The class-3 effect-5 branch at 0x0602c8d8 reads a signed byte from the

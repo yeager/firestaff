@@ -84,3 +84,31 @@ Nexus_V1_MagicSkillResult nexus_v1_magic_spell_skill_check(
     }
     return NEXUS_MAGIC_SKILL_PASSED;
 }
+
+Nexus_V1_MagicPrepareResult nexus_v1_magic_spell_prepare(
+    const Nexus_V1_MagicComposer *composer, const uint8_t *rhifix, size_t rhifix_size,
+    const uint8_t *row, size_t row_size, uint8_t fixed_level, int global_blocked,
+    const uint8_t *rolls, size_t roll_count, size_t *rolls_used,
+    Nexus_V1_MagicSpellRecord *record)
+{
+    Nexus_V1_MagicSpellRecord found;
+    Nexus_V1_MagicSkillResult result;
+    int skill;
+    if (!composer || !rhifix || !row || row_size < 0x116u ||
+        !rolls_used || !record || (roll_count && !rolls))
+        return NEXUS_MAGIC_PREPARE_INVALID;
+    *rolls_used = 0;
+    if (!nexus_v1_magic_spell_record(composer, rhifix, rhifix_size, &found))
+        return NEXUS_MAGIC_PREPARE_UNKNOWN;
+    skill = nexus_v1_magic_skill_level_from_row(&found, row, row_size, fixed_level);
+    if (skill < 0) return NEXUS_MAGIC_PREPARE_INVALID;
+    result = nexus_v1_magic_spell_skill_check(composer, &found, skill, row[0x64],
+                                               rolls, roll_count, rolls_used);
+    if (result == NEXUS_MAGIC_SKILL_NEEDS_ROLL) return NEXUS_MAGIC_PREPARE_NEEDS_ROLL;
+    if (result == NEXUS_MAGIC_SKILL_FAILED) return NEXUS_MAGIC_PREPARE_SKILL_FAILED;
+    if (result != NEXUS_MAGIC_SKILL_PASSED) return NEXUS_MAGIC_PREPARE_INVALID;
+    /* 0602c6c6 checks the global at 06079b4c after the skill rolls. */
+    if (global_blocked) return NEXUS_MAGIC_PREPARE_BLOCKED;
+    *record = found;
+    return NEXUS_MAGIC_PREPARE_READY;
+}
