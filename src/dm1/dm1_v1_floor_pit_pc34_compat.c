@@ -96,6 +96,14 @@ int dm1_v1_floor_pit_square_uses_invisible_pc34(int square)
            ((square & DM1_V1_FLOOR_PIT_INVISIBLE_MASK_PC34) != 0);
 }
 
+int dm1_v1_floor_pit_source_x_pc34(int relSide, int bitmapWidth, int x)
+{
+    /* ReDMCSB DUNVIEW.C F0105:3220-3241 and F0120/F0124/F0126
+     * select the left bitmap and flip it before cropping the right zone. */
+    if (bitmapWidth <= 0 || x < 0 || x >= bitmapWidth) return -1;
+    return relSide > 0 ? bitmapWidth - 1 - x : x;
+}
+
 int dm1_v1_floor_pit_original_material_receipt_pc34(
     int relForward,
     int relSide,

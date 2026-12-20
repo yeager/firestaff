@@ -6052,3 +6052,11 @@ frozen groups, archenemies and the last creature's death. Interactive
 combat timing remains unverified. A follow-up fixture also exercises the
 real melee action through C31 dispatch, C6 attack entry and the first C38
 event, including the intervening tick and party target.
+
+
+## CSB zero-damage wake-up correction (2026-12-20)
+
+ReDMCSB CHAMPION.C F0321:1895–1907 returns through T0321004 when
+scaled damage is zero, before F0314 wakes the party at 1913–1914.
+The CSB explosion and projectile paths now preserve rest on that return.
+The live explosion regression checks zero damage and continued rest.

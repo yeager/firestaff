@@ -68559,6 +68559,30 @@ static void m11_draw_dm1_floor_pits(const M11_GameViewState* state,
         blit.dstY = pitBlit->dstY;
         blit.width = pitBlit->width;
         blit.height = pitBlit->height;
+        if (plan.relSide > 0 && m11_is_dm1_source_kind(state->sourceKind) &&
+            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            unsigned int graphic = m11_wallset_graphic_index_for_state(
+                state, (unsigned int)blit.graphicIndex);
+            const M11_AssetSlot *slot = graphic == M11_GFX_UNAVAILABLE ? NULL :
+                M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, graphic);
+            /* F0105 flips the native bitmap before F0635 clips its zone. */
+            if (slot && slot->loaded && slot->pixels) {
+                for (int y = 0; y < blit.height; ++y) {
+                    int sy = blit.srcY + y, dy = M11_VIEWPORT_Y + blit.dstY + y;
+                    if (sy < 0 || sy >= slot->height || dy < 0 || dy >= fbH) continue;
+                    for (int x = 0; x < blit.width; ++x) {
+                        int sx = dm1_v1_floor_pit_source_x_pc34(
+                            plan.relSide, (int)slot->width, blit.srcX + x);
+                        int dx = M11_VIEWPORT_X + blit.dstX + x;
+                        if (sx < 0 || dx < 0 || dx >= fbW) continue;
+                        unsigned char pixel = slot->pixels[sy * slot->width + sx];
+                        if (pixel != DM1_V1_STAIRS_TRANSPARENT_COLOR_PC34)
+                            framebuffer[dy * fbW + dx] = pixel;
+                    }
+                }
+            }
+            continue;
+        }
         (void)m11_draw_dm1_zone_blit(
             state, framebuffer, fbW, fbH, &blit,
             DM1_V1_STAIRS_TRANSPARENT_COLOR_PC34);

@@ -7243,3 +7243,6 @@ original viewport pose before claiming pixel parity.
 
 PC 3.4 teleporter field final-black transparency follows F0133. Verify the
 complete field raster against a matched original frame.
+
+Right-side PC 3.4 floor pits now follow F0105's source mirroring. Verify
+their full composition against a matched original frame.

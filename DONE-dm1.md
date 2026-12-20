@@ -9451,3 +9451,10 @@ The live DM1 PC 3.4 field pass now preserves the viewport for black source
 pixels, as specified by ReDMCSB BLITMASK.C F0133's final F0132 blit.
 Focused tests cover source transparency, mask rejection and final black
 transparency. Matched original-frame pixel parity remains open.
+
+## PC 3.4 right-side floor pits (2026-12-20)
+
+The live floor-pit pass now mirrors right-side source bitmaps before clipping,
+matching ReDMCSB DUNVIEW.C F0105 and its D3 through D0 callers. Focused
+source-coordinate tests cover right, left, center and clipped source edges.
+Exact matching original-frame pixels remain unverified.

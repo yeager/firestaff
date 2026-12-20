@@ -2718,3 +2718,9 @@ material. Cell 2 exercises the odd-width mirrored crop. Map-2 class-5 poses
 are inactive and produce zero effects. A focused blitter test covers
 padded even and odd mask rows. Original executable pixel parity, the source
 light palette transform and other editions remain unverified.
+
+## PC selected champion status (2026-12-20)
+
+The PC English and French HUD now skips the selected three-stat text for a
+dead champion, matching SKProject skguidr5.cpp:4500-4559. A focused render
+test checks the dead and living branches. Full HUD pixel parity remains open.

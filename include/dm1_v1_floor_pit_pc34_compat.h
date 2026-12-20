@@ -45,6 +45,9 @@ int dm1_v1_floor_pit_square_draws_pc34(int square);
 
 int dm1_v1_floor_pit_square_uses_invisible_pc34(int square);
 
+/* F0105 flips the full source bitmap before F0635's viewport crop. */
+int dm1_v1_floor_pit_source_x_pc34(int relSide, int bitmapWidth, int x);
+
 int dm1_v1_floor_pit_original_material_receipt_pc34(
     int relForward,
     int relSide,
