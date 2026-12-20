@@ -148,6 +148,16 @@ static bool run(const char *path,const char *md5,bool jp)
    CHECK(tr==THERON_NATIVE_TIA_DONE);
    count=0;
    while(a.pc!=(jp?0xc84cu:0xc85au) && count++<100u) {
+    if(a.pc==(jp?0x59a3u:0x59a5u)) {
+     TheronV1SceneColdMappedBus view=x;
+     TheronV1ColdCpu probe=a;
+     CHECK(gr_cont_return_resume(&x,&a,jp));
+     view.mpr[5]^=1u;
+     CHECK(!gr_cont_return_resume(&view,&probe,jp));
+     ar[0x1e8]^=1u;
+     CHECK(!gr_cont_return_resume(&x,&a,jp));
+     ar[0x1e8]^=1u;
+    }
     if(a.pc==(jp?0x5e66u:0x5e8cu)) {
      TheronV1SceneColdMappedBus view=x;
      TheronV1ColdCpu probe=a;

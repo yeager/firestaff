@@ -1,3 +1,10 @@
+## 2026-12-20 — resume the selected ground return
+
+The native bridge now resumes the timed selected ground return after the
+regional wrapper restores its mapping. Original-track tests cover the
+qualified JP and US frames and reject altered state. Dungeon movement
+remains unverified.
+
 ## 2026-12-20 — extend the post-save return through PSG
 
 The native save return now executes the authenticated fixed and six slot

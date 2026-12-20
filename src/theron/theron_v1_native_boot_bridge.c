@@ -3343,6 +3343,12 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* Resume a selected ground return reached via the loaded owner.
+         * The wrapper has already restored MPR5; preserve its live frame. */
+        if (b->phase==BOOT_LOADED && !b->startup_ground_cont_phase &&
+            gr_cont_return_resume(&h->bus,&h->cpu,b->startup_far_source.jp)) {
+            b->startup_ground_cont_phase=4u;
+        }
         if (b->phase==BOOT_LOADED && b->startup_ground_cont_phase) {
             bool jp=b->startup_far_source.jp;
             unsigned cycles=0;

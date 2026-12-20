@@ -299,6 +299,19 @@ static inline bool gr_cont_return_begin(TheronV1SceneColdMappedBus *b,
   gr_glyph_hash(b,jp?0x59a3:0x59a5,22,0xf736c13bu) &&
   gr_glyph_hash(b,jp?0xc8b7:0xc8c5,40,jp?0x2726897au:0xbba3f191);
 }
+/* A loaded caller can arrive after the wrapper's JMP instead of
+ * retaining the bridge's continuation phase. Admit only the same selected
+ * frame and source-qualified return state. */
+static inline bool gr_cont_return_resume(TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c,bool jp)
+{
+ return c && !(c->p&0x28u) && c->pc==(jp?0x59a3u:0x59a5u) &&
+  c->sp==0xe3u && b && b->bound && b->mpr[5]==0x70u &&
+  gr_cont_outer(b,jp) && gr_return_code(b,jp) &&
+  gr_glyph_hash(b,c->pc,22,0xf736c13bu) &&
+  gr_word(b,0x2001u,jp?0xc847u:0xc855u) &&
+  gr_word(b,0x2003u,jp?0x5e3du:0x5e63u);
+}
 static inline bool gr_cont_return_tii(TheronV1NativeLoadedTia *t,
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,unsigned ratio)
 {

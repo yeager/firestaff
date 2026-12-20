@@ -2215,3 +2215,8 @@ source and caller frames, and a controlled CD read through fade and PSG
 return. The next instructions at $4019 or $4015 remain a boundary.
 These tests do not establish that interactive play reaches the save UI
 or that a saved game can be reloaded.
+
+The selected ground return can also arrive from the loaded owner after the
+wrapper restores MPR5. The bridge resumes the existing timed return only
+when the regional source bytes, stack frame and VDC pointer match.
+Original-track tests cover both arrivals and reject altered frames.
