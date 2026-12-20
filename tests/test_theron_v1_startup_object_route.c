@@ -569,12 +569,15 @@ static bool run(const char *path,const char *md5,bool jp)
  ram[0x1e8]^=1u;
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
  ram[0x1e8]^=1u; b.boundary=false; b.remaining=0;
+ uint64_t tail_master=line.master.elapsed_master;
  far_steps=0;
  do {
   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
   b.remaining=0;
  } while(b.tia.active && far_steps++<100u);
  C(far_steps<100u && h->cpu.pc==(jp?0xc76bu:0xc779u) && h->cpu.sp==0xe7u);
+ /* TII costs 17 + 6 cycles per byte and CD RAM incurs no VDC wait. */
+ C(line.master.elapsed_master-tail_master==29u*3u);
  C(cd[tailcode+12u]==ram[0x8a] && cd[tailcode+13u]==ram[0x8b]);
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
  C(h->cpu.pc==(jp?0x5e3au:0x5e60u) && h->cpu.sp==0xe5u && !b.startup_ground_far);
