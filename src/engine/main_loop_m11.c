@@ -3539,6 +3539,8 @@ static struct {
 
 static unsigned int g_m11_theron_spawn_source_debug_launch_serial;
 static unsigned int g_m11_theron_event_stream_debug_launch_serial = ~0u;
+static unsigned int g_m11_unavailable_event_stream_launch_serial = ~0u;
+static int g_m11_unavailable_event_stream_source = -1;
 
 static struct {
     unsigned int launchSerial;
@@ -4281,10 +4283,17 @@ static void m11_debug_game_events(const M11_GameViewState* state) {
         const char* game = state->sourceId[0] ? state->sourceId : "unknown";
         if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
             state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) return;
-        fprintf(stderr,
-                "firestaff: game-event-stream game=%s source=native-runtime "
-                "status=unavailable reason=compatibility-tick-result-is-not-authoritative\n",
-                game);
+        /* This limitation is constant for the launch. Repeating it on every
+         * frame can fill the disk during long debug sessions. */
+        if (g_m11_unavailable_event_stream_launch_serial != g_m11_sync_launch_serial ||
+            g_m11_unavailable_event_stream_source != (int)state->sourceKind) {
+            fprintf(stderr,
+                    "firestaff: game-event-stream game=%s source=native-runtime "
+                    "status=unavailable reason=compatibility-tick-result-is-not-authoritative\n",
+                    game);
+            g_m11_unavailable_event_stream_launch_serial = g_m11_sync_launch_serial;
+            g_m11_unavailable_event_stream_source = (int)state->sourceKind;
+        }
         return;
     }
     if (g_m11_debug_health_snapshot.launchSerial != g_m11_sync_launch_serial) {

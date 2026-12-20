@@ -42,6 +42,11 @@ sleep .5
 before="$(grep -c 'input=pointer-hold point=112,158 result=1' "$home/game.log" || true)"
 sleep 1
 after="$(grep -c 'input=pointer-hold point=112,158 result=1' "$home/game.log" || true)"
+unavailable="$(grep -c 'game-event-stream game=nexus source=native-runtime status=unavailable' "$home/game.log" || true)"
+if [ "$unavailable" -ne 1 ]; then
+    echo "Expected one unavailable event-stream notice, got $unavailable" >&2
+    exit 1
+fi
 if [ "$before" -lt 3 ] || [ "$before" -ne "$after" ]; then
     grep -E 'nexus-pose|input=pointer-|nexus startup-pointer' "$home/game.log" | tail -25 >&2 || true
     echo "Unexpected held/released action counts: $before/$after" >&2

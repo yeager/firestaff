@@ -763,3 +763,5 @@ hold on the movement pad and checks that repeats stop after release. With
 `--debug`, accepted held actions emit `pointer-hold` receipts at the mapped
 source coordinates. The test uses an isolated Xvfb display and the same retail
 capture variables as the camera input test.
+The unavailable native event-stream notice is emitted once per launch, which
+keeps long Nexus debug sessions from repeatedly logging the same limitation.
