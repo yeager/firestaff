@@ -2210,9 +2210,12 @@ projectile pixel presentation. A separate local DOS SKSAVE1 probe strengthened
 only hero 3's spell skill and mana in memory, then cast YA-FUL-IR toward DB4
 `0x1091` at map25 `(3,3)`. The cast created a type-`0x1e` DB14 timer at
 `(3,4,dir0)`, but the timer disappeared after two runtime ticks without a
-creature-impact receipt. No DOS Fireball HP claim follows from that probe;
-check timer rejection, target AI flags, and boot versus direct tick ownership
-before adding a passing DOS impact regression. The distinct legacy draw-cache handoff is
+creature-impact receipt. Its authentic AI flags `0x0240` include
+`ABSORBS_MISSILE`; it is unsuitable for a Fireball damage fixture. A separate
+original DB4 `0x1012` takes the hit and queues damage in CAII, but its final
+HP does not fall in the focused 32-tick follow-up despite a due think timer.
+Trace that creature's think/HP handoff before claiming a DOS Fireball HP
+postcondition. The distinct legacy draw-cache handoff is
 still unconnected: production leaves `g_dm2_projectile_drain_count` at zero
 and does not call `dm2_v1_projectile_step_and_drain` or
 `dm2_v1_projectile_drain_to_m11`. Candidate draw rows therefore do not reach

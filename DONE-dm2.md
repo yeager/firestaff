@@ -2481,3 +2481,14 @@ full chest while holding it. The source full-chest path leaves the eight-child
 head and open state unchanged, then places the potion on the chest tile
 `(6,13)`. The test checks the cursor/snapshot and pooled/raw chest and potion
 records. Other chest subtypes and save/reload behavior remain unverified.
+
+## DOS SKSAVE1 Fireball impact fixture, 2026-12-20
+
+A separate original-media DOS SKSAVE1 fixture strengthens only hero 3's spell
+skill and mana in memory, activates authentic DB4 `0x1012` at map25 `(6,4)`,
+and casts YA-FUL-IR from `(6,5,dir0)`. The runtime queues a type-`0x1e`
+DB14 missile, records its destination hit and consumption, and puts four
+damage into the creature's CAII pending accumulator. The original save and
+the retail spell-rejection test remain unchanged. This test proves the DOS
+cast-to-impact path for this fixture; final creature HP reduction remains
+open in TODO-dm2.md.
