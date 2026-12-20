@@ -41,6 +41,8 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+- Stop drawing floor items stored on DM2 DOS wall tiles in the opening corridor. Original-media tests cover the item receipts and both presented viewport poses; wall ornaments and full original-frame parity remain open.
+
 - Match the DM2 PC selected champion HUD to the source dead-champion branch.
 
 - Correct right-side DM1 PC 3.4 floor-pit mirroring.

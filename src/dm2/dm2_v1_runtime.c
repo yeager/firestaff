@@ -8279,10 +8279,19 @@ static void dm2_runtime_admit_static_object_draw_item_material(
 }
 
 static int dm2_runtime_project_static_item(
-    int map_x, int map_y, int party_dir, int party_x, int party_y,
+    const DM2_V1_RuntimeState *rt, int map_x, int map_y,
+    int party_dir, int party_x, int party_y,
     DM2_V1_ViewportSpritePlacement *out)
 {
     if (!out) return 0;
+    /* The direct G1 weapon/container projections must obey the same
+     * SKProject DM2_DRAW_DUNGEON_TILES wall branch as the chain material
+     * builder (skguivwp.cpp:6932-7163). */
+    if (rt && rt->boot && rt->boot->dungeon_data &&
+        dm2_v1_dungeon_get_square_type(
+            (const DM2_V1_DungeonData *)rt->boot->dungeon_data,
+            rt->dungeon_level, map_x, map_y) == 0)
+        return 0;
     if (map_x == party_x && map_y == party_y) {
         /* SKProject c_gui_vp.cpp:5416 calls DRAW_STATIC_OBJECT for cell 0
          * after the distant cells. The source plan below owns final DRAW_ITEM
@@ -8323,7 +8332,7 @@ static void dm2_runtime_populate_g1_weapon_map_chip_items(
         int source_pass;
 
         if (!dm2_runtime_project_static_item(
-                material->x, material->y, party_dir, party_x, party_y,
+                rt, material->x, material->y, party_dir, party_x, party_y,
                 &placement)) {
             continue;
         }
@@ -8480,6 +8489,15 @@ static void dm2_runtime_populate_g1_static_object_materials(
             uint8_t chain_item_type = 0u;
             uint8_t chain_image_field = 0u;
             int draw_slot = 0;
+            /* SKProject SKWINSPX/src/v5/skguivwp.cpp:6932-7163
+             * DM2_DRAW_DUNGEON_TILES sends source type-0 cells to
+             * DRAW_WALL_TILE, without a DRAW_STATIC_OBJECT call. Records
+             * on wall tiles belong to wall-side handlers, not floor art. */
+            if (dm2_v1_dungeon_get_square_type(
+                    dungeon, rt->dungeon_level, x, y) == 0) {
+                if (pass == 2) break;
+                continue;
+            }
             if (pass == 2) {
                 int repeated = 0;
                 if (chain_thing < 0 || chain_thing == 0xfffe) break;
@@ -8597,7 +8615,7 @@ static void dm2_runtime_populate_g1_container_map_chip_items(
         int source_pass;
 
         if (!dm2_runtime_project_static_item(
-                material->x, material->y, party_dir, party_x, party_y,
+                rt, material->x, material->y, party_dir, party_x, party_y,
                 &placement)) {
             continue;
         }
@@ -8646,7 +8664,7 @@ static void dm2_runtime_populate_g1_misc_static_items(
         if (material->selector.category < 0x10u ||
             material->selector.category > 0x15u ||
             !dm2_runtime_project_static_item(
-                material->selector.x, material->selector.y,
+                rt, material->selector.x, material->selector.y,
                 party_dir, party_x, party_y, &placement)) continue;
         dst = &viewport->items[viewport->item_count++];
         memset(dst, 0, sizeof(*dst));

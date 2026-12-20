@@ -1416,6 +1416,16 @@ live missiles now enter the static-object tile walk. The complete
 `DM2_DRAW_DUNGEON_TILES` painter order and original-executable pixel parity
 remain open.
 
+2026-12-21 wall-tile item follow-up: the remaining small blue/brown corridor
+objects traced to 13 DB5..DB10 records on original map-0 type-0 wall tiles at
+`(0,5)`, `(2,5)` and `(3,5)`. SKProject's wall-tile branch does not call
+`DM2_DRAW_STATIC_OBJECT`; Firestaff now excludes those records from floor
+art. At `(1,8,north)` and `(1,7,north)`, the authenticated item material
+trace count is zero and the accepted presented viewport crops are updated.
+A grey wall ornament remains visible at the left edge; compare its source
+wall-side record and an aligned original-executable frame before claiming
+complete corridor pixel parity.
+
 The corridor regression now covers the full 224×136 dungeon viewport at
 both poses. The next visual parity check needs an original DOS capture with
 instrumented map coordinate and direction; compare corresponding full

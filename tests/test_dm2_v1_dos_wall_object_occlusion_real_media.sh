@@ -76,13 +76,14 @@ def crop_digest(directory, box):
     return sha256(rgb).hexdigest()
 
 # This crop contains the near-left wall that the distant blue object covered
-# before the source-pass wall replay. It is an authentic-media Firestaff
-# regression, not a claim of whole-frame original-executable pixel parity.
+# before the source-pass wall replay. Type-0 wall tiles no longer contribute
+# their DB5..DB10 records to the floor static-object pass. It is an
+# authentic-media Firestaff regression, not original-executable pixel parity.
 expected = {
     'start': ((40, 50, 100, 115),
-              '4050fa78307d09bffedd985266b6fcf92cedd4ae6bdc23f395dfa2f470da2d68'),
+              'e480b8bfeaa25e4df56c42c91f1ab5945e9f1b95317b2ad7cfdec80a8120f872'),
     'forward': ((40, 70, 100, 130),
-                '224e00d6d23e9dfbcd11d1e59c92970d1b1047c7cff5fcd31d899449f37a7b2b'),
+                '52ef98220e26ae302d216248047a625ba94a6cce0a8ed129f8c32cb68098d89a'),
 }
 for pose, (box, digest) in expected.items():
     actual = crop_digest(pose, box)
@@ -92,8 +93,8 @@ for pose, (box, digest) in expected.items():
 # overdraw outside the small near-left crops, and future wall/object changes
 # can affect the center or right side without changing those crops.
 viewport = {
-    'start': '63581c8464a9efb841fb5c5d69baed197d37120bd8cea5ded0945aadebd7835f',
-    'forward': 'e5af97bb364136abaa51ca445400d7acf97c80647e72bcef0d4177939c2881b4',
+    'start': 'a41bbf2a89a364e1ab9ba6116b0dde90a1ddb72cf8e50926258cc44628f78c96',
+    'forward': '9a2efe46579d128e69387faf9997eab69ad97cccb7a67e651e1ca898b657b451',
 }
 for pose, digest in viewport.items():
     actual = crop_digest(pose, (0, 40, 224, 176))
