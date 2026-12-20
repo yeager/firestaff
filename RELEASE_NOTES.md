@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the native CSB Atari HUD text spacer column.
+
 - Verify CSB Amiga native front-door frame anchors against original C696 data.
 
 - Preserve CSB FM Towns portrait undo across a load and restore the name cursor.

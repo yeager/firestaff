@@ -5456,3 +5456,11 @@ The original ZIP/ADF graphics test now checks the eight D3C/D2C/D1C
 C696 origins used by F0635. The local original passes. This verifies
 source-table placement and bitmap dimensions, while interactive raster
 composition still needs a matched capture.
+
+## CSB Atari HUD glyph spacing (2026-12-20)
+
+The statistics, scroll and inventory text paths now preserve the sixth
+spacer column used by ReDMCSB TEXT.C F0040. A focused test checks the
+five glyph pixels and untouched spacer with opaque text. The full
+Firestaff target and HUD test build and pass on trv2. Matched original
+HUD captures remain necessary for complete visual verification.

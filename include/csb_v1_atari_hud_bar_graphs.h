@@ -29,6 +29,12 @@ int csb_v1_atari_hud_highlight_spell_tabs(
     uint8_t *framebuffer, size_t framebuffer_size, int caster,
     unsigned living_champion_mask);
 
+/* Atari TEXT.C F0040 replaces five glyph pixels per row. The sixth
+ * column is a spacer and remains unchanged even with an opaque background. */
+void csb_v1_atari_hud_draw_char(uint8_t *framebuffer, int stride, const uint8_t *font,
+                                int x, int y, uint8_t ch,
+                                uint8_t foreground, uint8_t background);
+
 /* Atari MEDIA009 PANEL.C F0343/F0344, inclusive rectangle widths. */
 typedef struct CSB_V1_AtariFoodWaterBar {
     int width;

@@ -6499,9 +6499,9 @@ static int m11_csb_atari_st_draw_statistics(
         if (!CSB_ChampionPanel_FormatGameF0351Skill(level, i, line, sizeof(line)))
             return 0;
         for (int c = 0; line[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
                 108 + 6 * c, y - 4, (unsigned char)line[c],
-                13u, 12, 1); /* PANEL.C F0351:2059 excludes Atari. */
+                13u, 12); /* PANEL.C F0351:2059 excludes Atari. */
         y += 7;
     }
     for (int i = 0; i < 6; ++i) {
@@ -6513,14 +6513,14 @@ static int m11_csb_atari_st_draw_statistics(
         if (!CSB_ChampionPanel_FormatStatisticValue(cur, max, current, sizeof(current),
                                                     maximum, sizeof(maximum))) return 0;
         for (int c = 0; names[i][c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                108 + 6 * c, y, (unsigned char)names[i][c], 13u, 12, 1);
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
+                108 + 6 * c, y, (unsigned char)names[i][c], 13u, 12);
         for (int c = 0; current[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                174 + 6 * c, y, (unsigned char)current[c], (uint8_t)color, 12, 1);
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
+                174 + 6 * c, y, (unsigned char)current[c], (uint8_t)color, 12);
         for (int c = 0; maximum[c]; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                192 + 6 * c, y, (unsigned char)maximum[c], 13u, 12, 1);
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
+                192 + 6 * c, y, (unsigned char)maximum[c], 13u, 12);
     }
     return 1;
 }
@@ -6679,8 +6679,8 @@ static void m11_csb_atari_st_draw_scroll(
             unsigned char ch = (unsigned char)line[i];
             if (ch >= 'A' && ch <= 'Z') ch -= 64u;
             else if (ch >= '{') ch -= 96u;
-            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
-                162 - (int)(3u * len) + (int)(6u * i), y, ch, 0u, 15, 1);
+            csb_v1_atari_hud_draw_char(pixels, 320, state->originalFont.bitmap,
+                162 - (int)(3u * len) + (int)(6u * i), y, ch, 0u, 15);
         }
         if (!*p) break;
         line = p + 1;
@@ -6772,10 +6772,10 @@ static void m11_csb_atari_st_print_identity(
     const M11_FontState *font, uint8_t *pixels, int x, int top,
     const char *text, uint8_t color, uint8_t background)
 {
+    if (!font || !M11_Font_IsLoaded(font)) return;
     while (*text) {
-        (void)m11_draw_dm1_m653_cell_at_baseline(
-            font, pixels, 320, 200, x, top + 4, (unsigned char)*text,
-            color, background);
+        csb_v1_atari_hud_draw_char(pixels, 320, font->bitmap, x, top,
+            (unsigned char)*text, color, background);
         x += 6;
         ++text;
     }
@@ -6788,8 +6788,8 @@ static void m11_csb_atari_st_inventory_text(
     const M11_FontState *font, uint8_t *pixels, int x, int y, const char *text)
 {
     while (*text) {
-        (void)M11_Font_DrawChar(font, pixels, 320, 200, x, y,
-                                (unsigned char)*text++, 13u, 12, 1);
+        csb_v1_atari_hud_draw_char(pixels, 320, font->bitmap, x, y,
+                                (unsigned char)*text++, 13u, 12);
         x += 6;
     }
 }
@@ -7410,8 +7410,8 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
         for (int col = 0; col < 53 && text[col]; ++col) {
             unsigned char ch = (unsigned char)text[col];
             if (ch >= 128u || ch == '\n') break;
-            (void)m11_draw_dm1_m653_cell_at_baseline(font, pixels, width, 200,
-                col * 6, 177 + row * 7, ch, color & 15u, 0u);
+            csb_v1_atari_hud_draw_char(pixels, width, font->bitmap,
+                col * 6, 173 + row * 7, ch, color & 15u, 0u);
         }
     }
     return 1;
