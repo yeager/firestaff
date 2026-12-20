@@ -321,6 +321,26 @@ static void check_region(const char *path,const char *md5,bool jp)
                         (branch==0?0xdbcf:branch==1?0xdade:0xda7b));
                     if(branch>=2) assert(ram[9]==(branch==2?0xb0:0x40));
                 }
+                /* Exercise the three selected dispatches against the mapped
+                 * JP source, including the actual JSR/RTS stack effects. */
+                for(unsigned branch=0;branch<4;branch++) {
+                    host.cpu=resumed; host.cpu.sp=0xee; host.cpu.x=0;
+                    host.cpu.pc=branch==0?0xda7b:branch==1?0xdbcf:0xdade;
+                    ram[0xb9]=branch==2?0:2; ram[0xbb]=3;
+                    ram[0x96f+3]=0x55;
+                    count=0;
+                    while(host.cpu.pc!=0x5d97 && host.cpu.pc!=0x4578 &&
+                          host.cpu.pc!=0xd961 && host.cpu.pc!=0xdb31 && count++<10u)
+                        assert(theron_v1_startup_da7b_step(&host.bus,&host.cpu,&cycles));
+                    assert(count<10u);
+                    if(branch==0) assert(host.cpu.pc==0x5d97 && host.cpu.sp==0xec &&
+                        ram[0x1ed]==0x7d && ram[0x1ee]==0xda);
+                    if(branch==1) assert(host.cpu.pc==0x4578 && host.cpu.sp==0xf0 &&
+                        ram[0x96f+3]==0);
+                    if(branch==2) assert(host.cpu.pc==0xdb31 && host.cpu.sp==0xee);
+                    if(branch==3) assert(host.cpu.pc==0xd961 && host.cpu.sp==0xec &&
+                        ram[0x1ed]==0xe8 && ram[0x1ee]==0xda);
+                }
                 b.startup_low_jp_resume=false;
                 host.cpu=resumed;
 

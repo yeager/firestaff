@@ -26,6 +26,12 @@ The strict cold replay still stops at JP $59A0 and US $59A5. These
 additional paths have original-media tests and have yet to be reached
 by the strict cold replay.
 
+The pose draw adapter also executes the short copy tail and dispatches
+the selected lookup call. The JP bitmap continuation covers the $DA7B
+gateway and its alternate branches. The US inline prefix and rectangle
+return have original-media tests. Strict cold replay has not yet reached
+these later owners.
+
 ## Stage dispatch and current play status
 
 The native stage dispatcher executes the original $4D3F object flag path

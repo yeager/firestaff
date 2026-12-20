@@ -423,6 +423,37 @@ static bool run(const char *path,const char *md5,bool jp)
       ram[1]==0x5e && ram[2]==0x4e && ram[3]==0xd9 && ram[4]==0xba &&
       cpu.x==2 && cpu.y==0x14 && cpu.a==0x14);
    }
+   if(variant) {
+    /* Actual $BAD9 path from the inline helper, including both branch outcomes. */
+    TheronV1ColdCpu entry=cpu;
+    steps=0; clocks=0;
+    while(cpu.pc!=0xb946 && steps++<30) {
+     unsigned at=8u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_bad9_step(&bus,&cpu,&n)); cd[at]^=1;
+     ram[0x1ea]^=1; C(!theron_v1_startup_bad9_step(&bus,&cpu,&n)); ram[0x1ea]^=1;
+     C(theron_v1_startup_bad9_step(&bus,&cpu,&n) && n>0); clocks+=n;
+    }
+    C(steps<30 && cpu.pc==0xb946 && cpu.sp==0xe4 && cpu.y==5 &&
+      clocks==68 && ram[0x1e5]==0xf6 && ram[0x1e6]==0xba && ram[0x1e7]==5);
+    steps=0; clocks=0;
+    while(cpu.pc!=0xbaf7 && steps++<30) {
+     unsigned at=8u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_4e44_rect_step(&bus,&cpu,&n)); cd[at]^=1;
+     ram[0x1e5]^=1; C(!theron_v1_startup_4e44_rect_step(&bus,&cpu,&n)); ram[0x1e5]^=1;
+     ram[0x1e7]^=1; C(!theron_v1_startup_4e44_rect_step(&bus,&cpu,&n)); ram[0x1e7]^=1;
+     C(theron_v1_startup_4e44_rect_step(&bus,&cpu,&n) && n>0); clocks+=n;
+    }
+    C(steps<30 && cpu.pc==0xbaf7 && cpu.sp==0xe6 &&
+      ram[0x1e7]==5 && clocks==68);
+    cpu=entry;
+    uint8_t original=cd[0xe5f]; cd[0xe5f]=0xff;
+    steps=0; clocks=0;
+    while(cpu.pc!=0xbb37 && steps++<10) {
+     C(theron_v1_startup_bad9_step(&bus,&cpu,&n)); clocks+=n;
+    }
+    cd[0xe5f]=original;
+    C(steps==5 && cpu.pc==0xbb37 && cpu.sp==0xe7 && clocks==17);
+   }
 
 
 

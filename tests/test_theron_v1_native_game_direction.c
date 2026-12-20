@@ -1473,11 +1473,22 @@ static void check(const char *path,const char *md5)
                 assert(i<80);
                 if (status>=2 && host.cpu.pc==(uint16_t)(draw+24u)) {
                     assert(host.cpu.a==((status==4 || status==6)?0:1));
+                    unsigned expected=host.cpu.a? (source.jp?0x5be4u:0x5be6u) : draw+49u;
+                    uint8_t src0=ram[source.jp?0xdf4:0xdf5],src1=ram[source.jp?0xdf5:0xdf6];
+                    for (unsigned j=0;host.cpu.pc!=expected;j++) {
+                        assert(j<20);
+                        int ret=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                        assert(ret==THERON_NATIVE_GAME_TIMED_STEP || ret==THERON_NATIVE_GAME_TIMED_FRAME);
+                    }
+                    if (host.cpu.a) {
+                        assert(ram[0x36]==src0 && ram[0x37]==src1 && host.cpu.sp==0xe5);
+                        assert(ram[0x1e6]==(uint8_t)(draw+35u) && ram[0x1e7]==(uint8_t)((draw+35u)>>8));
+                    }
                     before=line.master.elapsed_master;
                     assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
                         &vector)==THERON_NATIVE_GAME_TIMED_SCENE_CALL);
                     assert(line.master.elapsed_master==before);
-                    host.cpu.sp+=2; host.cpu.pc=source.jp?0x4578u:0x457eu; continue;
+                    goto draw_test_done;
                 }
                 before=line.master.elapsed_master;
                 int r=theron_v1_native_game_timed_step(
@@ -1525,6 +1536,7 @@ static void check(const char *path,const char *md5)
             host.cpu.sp==0xf0 && host.bus.mpr[6]==0x6e && host.cpu.a==0x9a);
     }
 
+draw_test_done:
     free(vdc); free(cd); free(ram);
 }
 int main(void)

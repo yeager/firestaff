@@ -873,7 +873,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if ((!g->scene_main_active &&
              !(g->scene_command_reference_active && (g->scene_phase==72u || g->scene_phase==75u || g->scene_phase==77u)) &&
              !(g->save_boot_phase==2u && cpu->pc==0x4002u) &&
-             g->save_boot_phase!=8u) ||
+             g->save_boot_phase!=8u && !(g->pose_far.phase==2u && g->pose_far.caller==0xc2d5u)) ||
             g->irq.entered || g->scene_tii.ratio!=(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u)) goto fault;
         TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(
             &g->scene_tii,&t->host->bus,cpu,t->audio,budget);
@@ -1602,9 +1602,15 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint16_t off=(uint16_t)(cpu->pc-draw);
         uint16_t tail=(uint16_t)(cpu->pc-(jp?0x4578u:0x457eu));
         bool pose_root=g->pose_far.phase==2 && g->pose_far.caller==0xc2d5u;
+        if (pose_root && off==26u) {
+            unsigned ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+            if (!theron_v1_native_pose_draw_tii_begin(&g->scene_tii,&t->host->bus,
+                    cpu,jp,&g->pose_far,ratio)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
         bool pose_target=pose_root && cpu->pc>=target && cpu->pc<=target+0x32u;
         bool pose_draw=pose_root && ((off==0 || off==4 || off==6 || off==8 ||
-            off==10 || off==13 || off==15 || off==16 || off==19 || off==21) ||
+            off==10 || off==13 || off==15 || off==16 || off==19 || off==21 || off==24 || off==33) ||
             tail==0 || tail==2 || tail==4 || tail==6 || tail==9 || tail==12 ||
             tail==13 || tail==14 || tail==16 || tail==19 || tail==21 || tail==22 ||
             tail==25 || tail==27 || tail==34 || tail==36 || tail==38);

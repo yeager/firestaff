@@ -1,7 +1,7 @@
 # Theron current priorities
 
 - Reach the verified pose draw continuation from the strict JP $59A0 and US $59A5 cold paths.
-- Continue JP $DA7B and US $B946 with source-qualified nested frames.
+- Continue the JP $DA7B nested frame and US $BAF7 comparison.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify automatic stage-completion saves and cold reload using original media.
 

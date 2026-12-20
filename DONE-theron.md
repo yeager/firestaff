@@ -1,5 +1,11 @@
 ## 2026-12-20 — verify private gameplay provenance
 
+## 2026-12-20 — extend selected pose lookup and bitmap branches
+
+Original-media tests cover the timed pose copy tail, JP bitmap dispatch
+and US inline rectangle return. Strict replay remains at JP $59A0 and
+US $59A5 with zero position changes.
+
 ## 2026-12-20 — extend bounded pose and regional startup paths
 
 The timed pose draw classifier and its short transfer execute against

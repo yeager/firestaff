@@ -2934,6 +2934,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
+            theron_v1_startup_bad9_owns(&h->bus,&h->cpu)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_bad9_step(&h->bus,&h->cpu,&cycles))
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
             theron_v1_startup_4e44_body_owns(&h->bus,&h->cpu)) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
@@ -2960,13 +2972,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !t->service_wait && !t->pending_master) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
-            if (!(h->cpu.pc>=0xda5bu && h->cpu.pc<=0xda79u?
+            if (!((h->cpu.pc==0xda7bu || (h->cpu.pc>=0xdbcfu && h->cpu.pc<=0xdbd4u) ||
+                (h->cpu.pc>=0xdadeu && h->cpu.pc<=0xdae6u))?
+                theron_v1_startup_da7b_step(&h->bus,&h->cpu,&cycles):
+                h->cpu.pc>=0xda5bu && h->cpu.pc<=0xda79u?
                 theron_v1_startup_da5b_step(&h->bus,&h->cpu,&cycles):
                 h->cpu.pc>=0xda34u && h->cpu.pc<=0xda42u?
                 theron_v1_startup_da34_step(&h->bus,&h->cpu,&cycles):
                 theron_v1_startup_da27_step(&h->bus,&h->cpu,&cycles))) return boundary(b,0);
-            if (h->cpu.pc==0xda2fu || h->cpu.pc==0xdbcfu || h->cpu.pc==0xdadeu ||
-                h->cpu.pc==0xda7bu) b->startup_low_jp_resume=false;
+            if (h->cpu.pc==0xda2fu || h->cpu.pc==0x5d97u || h->cpu.pc==0xd961u ||
+                h->cpu.pc==0x4578u || h->cpu.pc==0xdb31u) b->startup_low_jp_resume=false;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

@@ -1956,6 +1956,31 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
     *cpu=c; *cycles=n; return true;
 }
 
+/* Start the draw-cache TII without retiring it. The timed owner advances
+ * its bus cycles and restores the registers before the next instruction. */
+bool theron_v1_native_pose_draw_tii_begin(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,
+    const TheronV1NativePoseFar *far,unsigned ratio)
+{
+    uint16_t draw=jp?0xdbfau:0xdc0du, target=jp?0xd8ecu:0xd8ffu;
+    if (!t || t->active || !b || !b->bound || !c || !far ||
+        far->phase!=2 || far->caller!=0xc2d5u || c->pc!=draw+26u ||
+        (c->p&0x28u) || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x6a ||
+        (ratio!=3u && ratio!=12u) || c->sp!=(uint8_t)(far->entry_sp-7u) ||
+        !word(b,pose_stack(c->sp,1),jp?0x4577u:0x457du) ||
+        !word(b,pose_stack(c->sp,3),target+49u) ||
+        !word(b,pose_stack(c->sp,5),jp?0x4621u:0x4627u) ||
+        !pose_saved_bank(b,c->sp,7) || !word(b,pose_stack(c->sp,8),0xc2d9u) ||
+        !bytes(b,draw+26u,(const uint8_t[]){0x73,jp?0xf4:0xf5,0x2d,0x36,0x20,0x02,0x00,
+            0x20,jp?0xe4:0xe6,0x5b},10)) return false;
+    uint8_t v;
+    for (unsigned j=0;j<2;j++)
+        if (!rd(b,(uint16_t)((jp?0x2df4u:0x2df5u)+j),&v)) return false;
+    *t=(TheronV1NativeLoadedTia){.src=jp?0x2df4u:0x2df5u,.dst=0x2036u,
+        .mode=3,.len=2,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+    memcpy(t->mpr,b->mpr,sizeof t->mpr);
+    return true;
+}
 /* Bounded draw prologue and the inline trampoline's register restore.
  * The following draw service is deliberately handed off after its JSR. */
 bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *b,
@@ -2026,7 +2051,7 @@ bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *b,
         tail==21 || tail==22 || tail==25 || tail==27 || tail==34 ||
         tail==36 || tail==38;
     if (!restore && off!=0 && off!=4 && off!=6 && off!=8 && off!=10 &&
-        off!=13 && off!=15 && off!=16 && off!=19 && off!=21) return false;
+        off!=13 && off!=15 && off!=16 && off!=19 && off!=21 && off!=24 && off!=33) return false;
     uint32_t h=UINT32_C(2166136261); uint8_t v,lo,hi;
     for (unsigned i=0;i<48;i++) {
         if (!rd(b,draw+i,&v)) return false;
@@ -2103,6 +2128,14 @@ bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *b,
     case 21: { uint16_t raw=draw+23u;
         if (!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
         c.pc=jp?0x58ffu:0x5901u; n=7; break; }
+    case 24:
+        if (c.p&2u) { c.pc=draw+49u; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 33: {
+        uint16_t raw=draw+35u;
+        if (!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+        c.pc=jp?0x5be4u:0x5be6u; n=7; break;
+    }
     default: return false;
     }
     *cpu=c; *cycles=n; return true;

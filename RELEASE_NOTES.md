@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend the native Theron pose copy tail and regional bitmap continuations.
+  Native dungeon movement remains unverified.
+
 - Extend the native Theron pose draw classifier and regional startup
   continuations. Verify the JP motion receipt against recorded pad input.
   Native dungeon play remains partial.
