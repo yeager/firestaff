@@ -1410,8 +1410,9 @@ opaque wall pixels after each ornament. The start and one-step-forward RGB
 crop regressions pass with accepted frames and zero fallback draws. A local
 DOSBox-X original entry capture shows the cave layout without the large
 ornament, but its source map coordinate was not instrumented; this is visual
-corroboration, not a certified pixel-parity pair. Doors, teleporter fields and
-missiles still run in separate whole-frame passes. The complete
+corroboration, not a certified pixel-parity pair. Doors and legacy projectiles
+still run in separate whole-frame passes; source teleporter fields and current
+live missiles now enter the static-object tile walk. The complete
 `DM2_DRAW_DUNGEON_TILES` painter order and original-executable pixel parity
 remain open.
 
@@ -2279,11 +2280,12 @@ without source keys retain their fallback lanes and are reported as partial.
 Reference:
 [SKProject `skguivwp.cpp`](https://github.com/gbsphenx/skproject/blob/2c59a2c5a7978923ff5c822c15c3479e4d448493/SKWINSPX/src/v5/skguivwp.cpp).
 
-2026-10-23 flying-item painter order remains open: SKProject's
+2026-10-23 flying-item painter order remains open (updated 2026-12-20): SKProject's
 `DM2_DRAW_STATIC_OBJECT` draws flying items at their source 5x5 display-order
 slot (including the creature-associated queue immediately after a creature
-draws). Firestaff currently renders its projectile plan after the complete
-indoor item/creature walk. The projectile slot snapshot retains `mapX`,
+draws). Firestaff now renders authenticated current-slot live DB14 PICST
+missiles in the indoor tile/slot walk. Its legacy projectile plan still draws
+after the complete indoor item/creature walk. The projectile slot snapshot retains `mapX`,
 `mapY`, and `cell`. Firestaff now carries those values through
 `DM2_V1_DrainedProjectile`, the runtime viewport handoff, and the projectile
 render plan. DB14's draw slot is derived independently: SKProject
@@ -2295,11 +2297,10 @@ whose source map index differs from the rendered dungeon level. The candidate
 is not source-order proof: Firestaff currently supplies F0810's movement
 direction, and its equivalence to DB14 `ObjectID.Dir()` has not been established.
 F0810's `cell` remains separate movement-state evidence and is not used as the
-5x5 draw slot. The draw rows are not yet merged into the indoor painter walk:
-`DM2_DRAW_STATIC_OBJECT` may redraw missiles from its seven-slot lookback
-after a creature is drawn, so a single sorted projectile event is not a full
-parity implementation. Keep the current pass until that source case is
-represented and tested. `dm2_v1_projectile_step_pc34_compat` verifies the drain
+5x5 draw slot. The authenticated live current-slot rows are merged into the
+indoor painter walk, but `DM2_DRAW_STATIC_OBJECT` may redraw missiles from
+its seven-slot lookback after a creature is drawn; those replay pixels and
+the legacy projectile route remain partial. `dm2_v1_projectile_step_pc34_compat` verifies the drain
 retains source map/cell fields, and
 `dm2_v1_item_projectile_rect14_render_plan` verifies map admission and the
 derived candidate draw key while asserting that source-order validity remains
@@ -2345,10 +2346,11 @@ The viewport now converts authenticated visible DB14 snapshots into a
 source-order draw-call schedule. It validates source cell/pass/display keys,
 records the current-slot call, and records the prior seven-slot calls only
 after a creature's verified material blit succeeds. The HME-242 original-media
-test checks that its live Fireball reaches a current-slot call. This schedule
-does not draw projectile pixels: the TEMP_PICST animation and ordinary item
-material paths still need verified destination transforms before they can be
-consumed. The separate legacy projectile draw-cache count remains unpopulated.
+test checks that its live Fireball reaches a current-slot call. The current
+TEMP_PICST path now draws authenticated pixels at the source slot; the
+creature-triggered lookback and ordinary item material paths still need
+verified destination transforms. The separate legacy projectile draw-cache
+count remains unpopulated.
 
 2026-10-26 SKProject source trace tightened the compositor contract. In
 `DM2_DRAW_STATIC_OBJECT`, `table1d6afe[cell]` selects one of three 25-slot

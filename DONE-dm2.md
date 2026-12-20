@@ -2662,6 +2662,19 @@ DOS M11 new-game test pass locally. This establishes that this missile's selecte
 pixels reach the screen; it does not establish exact pixel parity with an
 original executable capture or coverage for other source cells.
 
+## DOS non-center live Fireball pixels, 2026-12-20
+
+SKProject `DM2_DRAW_STATIC_OBJECT` (`SKWINSPX/src/v5/skguivwp.cpp:4365-4418`)
+draws the current DB14 missile at its source 5x5 slot. Firestaff now merges
+authenticated current-slot live missile draws with indoor item and creature
+events by source pass and display index, before that pass's teleporter field.
+The original DOS SKSAVE1 in-memory Fireball fixture shifts the party one tile
+after the cast: the same live DB14 resolves to source cell 3, pass 17, slot 7.
+It verifies an accepted frame, one source GDAT blit and every opaque pixel
+in the selected PICST destination after presentation. The original center
+pose, DOS new game and indoor order tests also pass locally. Creature-triggered
+seven-slot replays and original-executable pixel parity remain open.
+
 ## DOS visible teleporter D1C effect, 2026-12-20
 
 SKProject `DM2_DRAW_TELEPORTER_TILE` (`SKWINSPX/src/v5/skguivwp.cpp:824-967`)

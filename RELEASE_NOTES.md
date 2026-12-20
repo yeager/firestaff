@@ -12,6 +12,8 @@
 
 - Extend the packed DM2 teleporter effect to original PICST masks and mirrors, including odd-width mask crops.
 
+- Draw authenticated live DM2 Fireball pixels at their indoor source slot beyond the player tile.
+
 - Restore CSB monster reactions to physical hits and misses, including Freeze Life handling.
 
 - Restore the native CSB Atari foreground stair halves.
