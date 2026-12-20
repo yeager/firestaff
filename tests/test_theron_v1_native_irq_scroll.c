@@ -2410,8 +2410,31 @@ static void check_343f_transfer(TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu 
             while(c.pc!=0x4ca3 && steps++<30u)
                 assert(theron_v1_native_loaded_entry_step(bus,&c,&clocks)==THERON_LOADED_ENTRY_STEP && clocks);
             assert(steps<30u && c.pc==0x4ca3 && c.sp==0xf1);
-            for(unsigned j=0;j<4;j++) {
+            static const uint8_t restored[]={0x6f,0x6e,0x6d,0x81};
+            memcpy(ram+0x1b7e,restored,4);
+            for(unsigned j=0;j<4;j++)
                 assert(bus->mpr[3+j]==(uint8_t)(0x84u+j));
+            cd[(0x80u-0x68u)*8192u+0xca3u]^=1;
+            bad=c;
+            assert(theron_v1_native_loaded_entry_step(bus,&bad,&clocks)==THERON_LOADED_ENTRY_INVALID);
+            cd[(0x80u-0x68u)*8192u+0xca3u]^=1;
+            steps=0;
+            while(c.pc!=0x4ca6 && steps++<30u)
+                assert(theron_v1_native_loaded_entry_step(bus,&c,&clocks)==THERON_LOADED_ENTRY_STEP && clocks);
+            assert(steps<30u && c.pc==0x4ca6 && c.sp==0xf1);
+            ram[0x30]=0xa1; ram[0x31]=0xb2;
+            ram[0x1b86]^=1; bad=c;
+            assert(theron_v1_native_loaded_entry_step(bus,&bad,&clocks)==THERON_LOADED_ENTRY_INVALID);
+            ram[0x1b86]^=1;
+            steps=0;
+            while(c.pc!=0x3bad && steps++<8u)
+                assert(theron_v1_native_loaded_entry_step(bus,&c,&clocks)==THERON_LOADED_ENTRY_STEP && clocks);
+            assert(steps<8u && c.pc==0x3bad && c.sp==0xed &&
+                ram[0x1b7c]==0xa1 && ram[0x1b7d]==0xb2 &&
+                ram[0x1ee]==0x91 && ram[0x1ef]==0x3b &&
+                ram[0x1f0]==0xa8 && ram[0x1f1]==0x4c);
+            for(unsigned j=0;j<4;j++) {
+                assert(bus->mpr[3+j]==restored[j]);
                 assert(theron_v1_scene_cold_bus_set_mpr(bus,3+j,saved_mpr[j]));
             }
         }
@@ -2476,10 +2499,20 @@ static void check_loop4c49(const char *path,bool jp)
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(ram+0x13bfu+i,1,1,f)==1);
     }
-    for(unsigned i=0;i<6;i++) {
+    for(unsigned i=0;i<12;i++) {
         unsigned u=(jp?224u:225u)*2048u+0x1ef800u+0x4ca0u+i;
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(cd+base+0xca0u+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<30;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+(0x3b86u-0x33a1u)+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(ram+0x1b86u+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<21;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+(0x3c59u-0x33a1u)+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(ram+0x1c59u+i,1,1,f)==1);
     }
     for(unsigned i=0;i<30;i++) {
         unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+(0x3583u-0x33a1u)+i;

@@ -2402,3 +2402,6 @@ JP $BA05 and US $5BA5. Movement remains unverified.
 The $343F transfer now uses the live operands and a resumable clock.
 The bounded loop restores the dynamic source bank. JP pixel routing
 and the US empty-slot helper accept their source-qualified frames.
+
+The $4CA3 mapper and $3B86/$3B90 prefix preserve the live bank stack
+through the $3BAD handoff. Composed tests use both original tracks.

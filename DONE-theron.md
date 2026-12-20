@@ -16462,3 +16462,7 @@ and dynamic-bank loop pass the targeted original-media tests.
 The direct $4CA0 mapper now returns to $4CA3 with the saved banks
 restored. The US selected helper accepts its original alternate caller
 frame. Strict JP and US replay reach $DA40 and $DA1E respectively.
+
+The direct $4CA3 mapper and $3B86/$3B90 prefix now reach $3BAD.
+Original JP/US composed tests check the saved bank stack, cursor
+copies and the nested call frame.
