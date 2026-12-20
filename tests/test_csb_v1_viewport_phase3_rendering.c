@@ -11539,6 +11539,12 @@ static void test_csb_native_alcove_plan(void)
     check_int("alcove.plan.center.zone", p.zone, 2554);
     check_int("alcove.plan.center.scale", p.scale_index, 0);
     check_int("alcove.plan.center.shift", p.shift_index, 2);
+    check_int("alcove.plan.east", csb_v1_viewport_f0115_alcove_plan_pc34(
+        498, 14, 1, 0, &p), 1);
+    check_int("alcove.plan.east.shift", p.shift_index, 10);
+    check_int("alcove.plan.east.wrap", csb_v1_viewport_f0115_alcove_plan_pc34(
+        498, 14, 1, 4, &p), 1);
+    check_int("alcove.plan.east.wrap.shift", p.shift_index, 2);
     check_int("alcove.plan.right", csb_v1_viewport_f0115_alcove_plan_pc34(
         498, 6, 1, 4, &p), 1);
     check_int("alcove.plan.right.graphic", p.graphic, 498);

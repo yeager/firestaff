@@ -1914,7 +1914,11 @@ static int m11_draw_csb_front_inscription_at(
     else if (!m11_csb_media720_inscription_lines(state, line_x, line_y)) return 0;
     presented = receipt.source_text[0]
         ? fs_po_gettext_in_domain("csb", receipt.source_text) : NULL;
-    if (boot->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_EN &&
+    if ((boot->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         boot->runtime.variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         boot->runtime.variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         boot->runtime.variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         boot->runtime.variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
         (!presented || !presented[0] || !strcmp(presented, receipt.source_text))) {
         uint8_t glyphs[256];
         size_t size = 0u;
@@ -14812,9 +14816,10 @@ static void m11_csb_fmtowns_alcove_objects(
                     const int height = ((int)slot->height * scale + (scale >> 1)) >> 5;
                     const int shift_set = plan.scale_index >> 1;
                     int sx, sy, x, y;
-                    /* F0115 starts each alcove list at index 2, regardless of facing. */
+                    /* F0115 adds the absolute alcove cell's direction
+                     * parity to the initial shift and wraps at 14. */
                     dm1_viewport_3d_object_pile_shift_indices(
-                        2 + pile % 12, &sx, &sy);
+                        plan.shift_index, &sx, &sy);
                     ++pile;
                     if (csb_v1_media720_f0635_object_origin(
                             profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,

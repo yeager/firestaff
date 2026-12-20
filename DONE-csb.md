@@ -1,7 +1,8 @@
 ## CSB FM Towns alcove rendering (2026-12-20)
 
 The F31 wall pass now calls the native-scaled F0115 alcove object
-renderer. Focused source-order and synthetic-object checks used both
+renderer, including the direction-dependent pile shift. Focused
+source-order and synthetic-object checks used both
 original C696 language resources. The sampled original maps contained no
 matching alcove objects. Full interactive raster and click behavior
 remain unverified.
@@ -5541,3 +5542,12 @@ The Amiga statistics and status text paths preserve the sixth spacing
 column as specified by TEXT2.C F0644. The focused raster, dialog and
 dispatch tests and the host build pass on trv2. Original Japanese ROM
 glyphs and matched-screen presentation remain unverified.
+
+## CSB Amiga escaped inscription glyphs (2026-12-20)
+
+The Amiga front-wall inscription path retains the M648 glyph stream when
+host text conversion cannot represent it. ReDMCSB DUNGEON.C F0168/G0257
+defines the four-cell THE/YOU replacements; DUNVIEW.C F0107 draws them
+on D1C. A focused test covers all four Amiga variants and the full host
+build passes on trv2. Original A33 dungeon data contains four such
+escapes. Matched interactive raster comparison remains open.
