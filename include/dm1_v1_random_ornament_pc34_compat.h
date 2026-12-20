@@ -2,6 +2,7 @@
 #define FIRESTAFF_DM1_V1_RANDOM_ORNAMENT_PC34_COMPAT_H
 
 #include <stdint.h>
+#include <string.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -12,6 +13,13 @@ extern "C" {
  * existing map metadata only; an ordinal of zero means that the original
  * random gate selected no ornament.
  */
+static inline int dm1_v1_f0169_pc34_admitted(int isDm1, const char *graphicsMd5)
+{
+    return isDm1 && graphicsMd5 &&
+        (!strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") ||
+         !strcmp(graphicsMd5, "f934d97e43e1ba6e5159839acbcd0611"));
+}
+
 int dm1_v1_dungeon_get_random_ornament_index_pc34(
     uint16_t value1,
     uint16_t value2,

@@ -146,6 +146,7 @@ enum {
 #include "csb_v1_utility_flow_pc34_compat.h"
 #include "csb_v1_viewport_pc34_compat.h"
 #include "csb_v1_f0169_native.h"
+#include "dm1_v1_random_ornament_pc34_compat.h"
 #include "csb_v2_runtime.h"
 #include "csb_v2_smooth_movement.h"
 #include "dm2_v1_boot.h"
@@ -29227,6 +29228,13 @@ struct M11_ViewportCell;
  *  2. Sensor things with ornamentOrdinal 0..15 (explicit placement or
  *     explicit suppression of the random ornament)
  * Ref: ReDMCSB DUNGEON.C F0172 lines ~2189-2196. */
+/* GRAPHICS.DAT identities for the admitted IBM PC 3.4 editions. */
+static int m11_dm1_pc34_ornament_arithmetic(const M11_GameViewState *state)
+{
+    return state && dm1_v1_f0169_pc34_admitted(
+        m11_is_dm1_source_kind(state->sourceKind), state->bootAssetMd5);
+}
+
 static int m11_compute_floor_ornament_ordinal(
     const M11_GameViewState* state,
     int mapIndex,
@@ -29288,7 +29296,13 @@ static int m11_compute_floor_ornament_ordinal(
         value2 = (unsigned int)(3000 + (mapIndex << 6) +
                                 (int)map->width + (int)map->height);
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
-        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && profile &&
+        if (m11_dm1_pc34_ornament_arithmetic(state)) {
+            /* DUNGEON.C F0169 and Turbo C's 16-bit unsigned arithmetic.
+             * Wrap before both shifts, as on the original IBM PC. */
+            idx = (int)csb_v1_f0169_native_index(
+                (uint16_t)(2000 + mapX * 32 + mapY), (uint16_t)value2,
+                ornSeed, 1);
+        } else if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && profile &&
             (m11_csb_is_amiga_profile(profile) ||
              profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              profile->variant_id == CSB_V1_VARIANT_ST21_EN)) {
@@ -63241,7 +63255,15 @@ static int m11_sample_viewport_cell_for_wall_face(
                     (state->world.party.mapIndex << 6) +
                     (int)ornMap->width + (int)ornMap->height);
                 unsigned int seed = state->world.dungeon->header.ornamentRandomSeed;
-                int rndIdx = (int)((((v1 * 31417u) >> 1) + (v2 * 11u) + seed) >> 2) % 30;
+                int rndIdx;
+                if (m11_dm1_pc34_ornament_arithmetic(state)) {
+                    /* F0169 uses 16-bit unsigned intermediates on IBM PC. */
+                    rndIdx = (int)csb_v1_f0169_native_index(
+                        (uint16_t)v1, (uint16_t)v2, (uint16_t)seed, 1);
+                } else {
+                    rndIdx = (int)((((v1 * 31417u) >> 1) +
+                                    (v2 * 11u) + seed) >> 2) % 30;
+                }
                 if (rndIdx < rwoc) {
                     cell.wallOrnamentOrdinal = rndIdx + 1; /* INDEX_TO_ORDINAL */
                 }

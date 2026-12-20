@@ -7236,3 +7236,7 @@ level-10 continuations pass. The unmodified resource route and complete
 campaign remain open. The separate
 Clockwise map10 creature obstruction is addressed in the focused level-13
 entry route. Continue with the earlier plate fixture and full campaign.
+
+PC 3.4 F0169 floor and wall arithmetic now follows the 16-bit source
+width. Verify the resulting ornaments against an authenticated matching
+original viewport pose before claiming pixel parity.
