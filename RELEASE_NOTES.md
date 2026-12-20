@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Continue Theron selected glyph and composed video startup checks through geometry initialization. Preserve ADPCM end and command readback behavior.
+
+- Extend native Theron glyph and video startup checks and preserve ADPCM playback timing on rate changes.
+
 - Extend the native Theron second ground wrapper through its glyph handoff.
 
 - Extend the native Theron regional ground caller and preserve automatic CD ACK timing.

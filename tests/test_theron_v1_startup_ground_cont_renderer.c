@@ -8,6 +8,12 @@
 #include "theron_v1_startup_real_slot.h"
 #include "theron_v1_startup_ground_second.h"
 #include "theron_v1_startup_ground_second_renderer.h"
+#include "theron_v1_startup_ground_second_glyph.h"
+#include "theron_v1_startup_extra_glyph.h"
+#include "theron_v1_startup_nested_glyph.h"
+#include "theron_v1_startup_jp_nested_dispatch.h"
+#include "theron_v1_startup_us_nested_address.h"
+#include "theron_v1_native_collision_glyph_address.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
@@ -313,6 +319,78 @@ static bool run(const char *path,const char *md5,bool jp)
     CHECK(gr_second_renderer_step(&x,&a,&cycles,jp) && cycles);
    CHECK(count<100u && a.sp==0xdfu && x.mpr[5]==0x71u);
    CHECK(rd(&x,0x2001)==(jp?0x93:0xa1));
+   /* Second renderer retains its own frame through the glyph's TII
+    * and bounded arithmetic loop. */
+   CHECK(gr_second_glyph_frame(&x,jp));
+   TheronV1NativeLoadedTia glyph_tia={0};
+   ar[0x1e5]^=1u;
+   CHECK(!theron_v1_startup_ground_second_glyph_begin(&glyph_tia,&x,&a,jp,3));
+   ar[0x1e5]^=1u;
+   CHECK(theron_v1_startup_ground_second_glyph_begin(&glyph_tia,&x,&a,jp,3));
+   TheronV1NativeTiaResult glyph_result;
+   do { glyph_result=theron_v1_native_loaded_tia_step(
+       &glyph_tia,&x,&a,&clock,100000u); }
+   while(glyph_result==THERON_NATIVE_TIA_STEP || glyph_result==THERON_NATIVE_TIA_FRAME);
+   CHECK(glyph_result==THERON_NATIVE_TIA_DONE);
+   count=0;
+   while(a.pc!=(jp?0xa421u:0xa2a4u) && count++<8u)
+    CHECK(theron_v1_startup_ground_second_glyph_step(&x,&a,&cycles,jp) && cycles);
+   CHECK(count<8u && theron_v1_startup_ground_second_glyph_loop_begin(&x,&a,jp));
+   count=0;
+   while(a.pc!=(jp?0x5e52u:0x5e78u) && count++<100000u)
+    CHECK(theron_v1_startup_ground_second_glyph_loop_step(&x,&a,&cycles,jp) && cycles);
+   CHECK(count<100000u && a.sp==0xe1u);
+   ar[0x1e5]^=1u;
+   CHECK(!gr_second_glyph_return_call(&x,&a,&cycles,jp));
+   ar[0x1e5]^=1u;
+   CHECK(gr_second_glyph_return_call(&x,&a,&cycles,jp) && cycles==7u);
+   CHECK(a.pc==(jp?0xa48cu:0xa319u) && a.sp==0xdfu);
+   /* Exercise the second wrapper's actual extra glyph and nested call.
+    * The old first-wrapper frame must not be accepted for this state. */
+   CHECK(gr_nested_glyph_outer(&x,jp,0xdfu));
+   ar[0x1fb]^=1u;
+   CHECK(!gr_nested_glyph_outer(&x,jp,0xdfu));
+   ar[0x1fb]^=1u;
+   count=0;
+   while(a.pc!=(jp?0xa120u:0xa110u) && a.pc!=(jp?0x5e55u:0x5e7bu) && count++<1000u)
+    CHECK(gr_extra_glyph_step(&x,&a,&cycles,jp,0xdfu) && cycles);
+   CHECK(count<1000u);
+   CHECK(a.pc==(jp?0xa120u:0xa110u));
+   if(a.pc==(jp?0xa120u:0xa110u)) {
+    CHECK(a.sp==0xdcu && gr_nested_glyph_frame(&x,jp,0xdfu));
+    count=0;
+    while(a.pc!=(jp?0xa135u:0xa123u) && a.pc!=(jp?0xa4abu:0xa333u) && count++<100u)
+     CHECK(gr_nested_glyph_step(&x,&a,&cycles,jp,0xdfu) && cycles);
+    CHECK(count<100u);
+    if(a.pc==(jp?0xa135u:0xa123u)) {
+     TheronV1NativeLoadedTia nested={0};
+     CHECK(gr_nested_glyph_tii(&nested,&x,&a,jp,0xdfu,3));
+     TheronV1NativeTiaResult nr;
+     do { nr=theron_v1_native_loaded_tia_step(&nested,&x,&a,&clock,100000u); }
+     while(nr==THERON_NATIVE_TIA_STEP || nr==THERON_NATIVE_TIA_FRAME);
+     CHECK(nr==THERON_NATIVE_TIA_DONE);
+     while(a.pc==(jp?0xa13cu:0xa12au) || a.pc==(jp?0xa13eu:0xa12cu) ||
+           a.pc==(jp?0xa140u:0xa12eu) || a.pc==(jp?0xa142u:0xa130u))
+      CHECK(gr_nested_glyph_tail_step(&x,&a,&cycles,jp,0xdfu) && cycles);
+     /* Dispatch the selected nested glyph to its next real tile,
+      * BIOS transfer, or mapper handoff. */
+     count=0;
+     while(a.pc!=(jp?0xa2b6u:0x44f7u) && a.pc!=0xa190u &&
+           a.pc!=(jp?0x5de9u:0x5debu) && count++<1000u) {
+      if(jp && a.pc>=0xa144u && a.pc<=0xa18eu)
+       CHECK(gr_jp_nested_dispatch_step(&x,&a,&cycles,0xdfu) && cycles);
+      else if(!jp && a.pc>=0xa132u && a.pc<=0xa153u)
+       CHECK(gr_us_nested_glyph_address_step(&x,&a,&cycles,0xdfu) && cycles);
+      else if(a.pc==(jp?0x5de6u:0x5de8u))
+       CHECK(theron_v1_collision_glyph_mapper_step(&x,&a,&cycles,jp,0xdcu) && cycles);
+      else
+       CHECK(theron_v1_collision_glyph_address_step(&x,&a,&cycles,jp,0xdcu) && cycles);
+     }
+     CHECK(count>0u && count<1000u);
+     CHECK(a.pc==(jp?0xa2b6u:0x44f7u) || a.pc==0xa190u ||
+           a.pc==(jp?0x5de9u:0x5debu));
+    }
+   }
 
    /* Re-enter the alternate BCS exit with an independent CPU state. */
    CHECK(theron_v1_scene_cold_bus_set_mpr(&x,5,0x70u));
@@ -322,6 +400,22 @@ static bool run(const char *path,const char *md5,bool jp)
    while(a.pc!=(jp?0x4578u:0x457eu) && count++<12u)
     CHECK(gr_second_return_step(&x,&a,&cycles,jp) && cycles);
    CHECK(count<12u && a.sp==0xe9u);
+   /* Second local JSR return is $C81C/$C82A, with the synthetic
+    * gateway and selected caller still below it. */
+   word(ar,0x1ea,jp?0xc81c:0xc82a);
+   ar[0xd6]=0x80; ar[0x37f]=2;
+   ar[0x1ea]^=1u;
+   CHECK(!theron_v1_native_game_command_reference_restore_step(&x,&a,jp,&cycles));
+   ar[0x1ea]^=1u;
+   count=0;
+   while(a.pc!=(jp?0xc81du:0xc82bu) && count++<40u)
+    CHECK(theron_v1_native_game_command_reference_restore_step(&x,&a,jp,&cycles) && cycles);
+   CHECK(count<40u && a.sp==0xebu);
+   ar[0x1ec]^=1u;
+   CHECK(!gr_second_inline_rts(&x,&a,&cycles,jp));
+   ar[0x1ec]^=1u;
+   CHECK(gr_second_inline_rts(&x,&a,&cycles,jp) && cycles==7u &&
+         a.pc==(jp?0x4578u:0x457eu) && a.sp==0xedu);
 
 
 

@@ -43,6 +43,7 @@
 #include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_startup_ground_second.h"
 #include "theron_v1_startup_ground_second_renderer.h"
+#include "theron_v1_startup_ground_second_glyph.h"
 #include "theron_v1_native_save_manager.h"
 #include "theron_v1_host_inventory_target.h"
 #include "theron_v1_native_game_entry_io.h"
@@ -3489,7 +3490,86 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (!gr_second_renderer_step(&h->bus,&h->cpu,&cycles,jp))
                     return boundary(b,0);
                 if (h->cpu.pc==(jp?0xa47du:0xa30au))
-                    b->startup_ground_cont_phase=0u;
+                    b->startup_ground_cont_phase=13u;
+            } else if (b->startup_ground_cont_phase==13u) {
+                if (h->cpu.pc==(jp?0xa47du:0xa30au)) {
+                    if (!theron_v1_startup_ground_second_glyph_begin(
+                            &b->tia,&h->bus,&h->cpu,jp,ratio)) return boundary(b,0);
+                    return step_loaded_tia(b,budget);
+                }
+                if (!theron_v1_startup_ground_second_glyph_step(
+                        &h->bus,&h->cpu,&cycles,jp)) return boundary(b,0);
+                if (h->cpu.pc==(jp?0xa421u:0xa2a4u)) {
+                    if (!theron_v1_startup_ground_second_glyph_loop_begin(
+                            &h->bus,&h->cpu,jp)) return boundary(b,0);
+                    b->startup_ground_cont_phase=14u;
+                }
+            } else if (b->startup_ground_cont_phase==14u) {
+                if (!theron_v1_startup_ground_second_glyph_loop_step(
+                        &h->bus,&h->cpu,&cycles,jp)) return boundary(b,0);
+                if (h->cpu.pc==(jp?0x5e52u:0x5e78u) && h->cpu.sp==0xe1u)
+                    b->startup_ground_cont_phase=15u;
+            } else if (b->startup_ground_cont_phase==15u) {
+                if (!gr_second_glyph_return_call(&h->bus,&h->cpu,&cycles,jp))
+                    return boundary(b,0);
+                b->startup_ground_cont_phase=16u;
+            } else if (b->startup_ground_cont_phase==16u) {
+                /* The extra glyph retains the selected second wrapper's
+                 * return frame while it calculates its nested address. */
+                if (!gr_second_renderer_outer(&h->bus,jp) ||
+                    !gr_word(&h->bus,0x21e0u,jp?0x5e54u:0x5e7au) ||
+                    !gr_word(&h->bus,0x2001u,jp?0xc893u:0xc8a1u) ||
+                    !ground_nested_glyph_step(&h->bus,&h->cpu,&cycles,jp,0xdfu))
+                    return boundary(b,0);
+                if (h->cpu.pc==(jp?0xa120u:0xa110u) && h->cpu.sp==0xdcu)
+                    b->startup_ground_cont_phase=17u;
+                else if (h->cpu.pc==(jp?0x5e55u:0x5e7bu))
+                    b->startup_ground_cont_phase=18u;
+            } else if (b->startup_ground_cont_phase==17u) {
+                if (h->cpu.pc==(jp?0xa135u:0xa123u)) {
+                    if (!gr_nested_glyph_tii(&b->tia,&h->bus,&h->cpu,jp,0xdfu,ratio))
+                        return boundary(b,0);
+                    return step_loaded_tia(b,budget);
+                }
+                if (!ground_nested_glyph_step(&h->bus,&h->cpu,&cycles,jp,0xdfu))
+                    return boundary(b,0);
+                if (h->cpu.pc==(jp?0xa415u:0xa291u) ||
+                    h->cpu.pc==(jp?0xa144u:0xa132u) ||
+                    h->cpu.pc==(jp?0xa4abu:0xa333u))
+                    b->startup_ground_cont_phase=18u;
+            } else if (b->startup_ground_cont_phase==18u) {
+                /* The nested glyph's dispatch and address calculation
+                 * retain the second selected wrapper's stack. */
+                if (!gr_nested_glyph_frame(&h->bus,jp,0xdfu))
+                    return boundary(b,0);
+                uint16_t pc=h->cpu.pc;
+                uint16_t mapper=jp?0x5de6u:0x5de8u;
+                if (jp && pc>=0xa144u && pc<=0xa18eu) {
+                    if (!gr_jp_nested_dispatch_step(&h->bus,&h->cpu,&cycles,0xdfu))
+                        return boundary(b,0);
+                } else if (!jp && pc>=0xa132u && pc<=0xa153u) {
+                    if (!gr_us_nested_glyph_address_step(&h->bus,&h->cpu,&cycles,0xdfu))
+                        return boundary(b,0);
+                } else if ((pc>=(jp?0xa415u:0xa291u) &&
+                            pc<(jp?0xa47du:0xa2feu)) ||
+                           (pc>=(jp?0xa407u:0xa283u) &&
+                            pc<(jp?0xa415u:0xa291u))) {
+                    if (!theron_v1_collision_glyph_address_step(
+                            &h->bus,&h->cpu,&cycles,jp,0xdcu))
+                        return boundary(b,0);
+                } else if (pc==mapper) {
+                    if (!theron_v1_collision_glyph_mapper_step(
+                            &h->bus,&h->cpu,&cycles,jp,0xdcu))
+                        return boundary(b,0);
+                } else return boundary(b,0);
+                if (h->cpu.pc==(jp?0xa2b6u:0x44f7u) ||
+                    h->cpu.pc==0xa190u || h->cpu.pc==mapper+3u)
+                    b->startup_ground_cont_phase=19u;
+            } else if (b->startup_ground_cont_phase==20u) {
+                if (!gr_second_inline_rts(&h->bus,&h->cpu,&cycles,jp))
+                    return boundary(b,0);
+                /* The enclosing far gateway retains its own saved bank. */
+                b->startup_ground_cont_phase=21u;
             } else if (b->startup_ground_cont_phase==11u) {
                 if (!gr_second_return_step(&h->bus,&h->cpu,&cycles,jp))
                     return boundary(b,0);
@@ -3556,6 +3636,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                         b->startup_ground_return=false;
                         b->startup_ground_glyph_active=false;
                         b->startup_ground_caller_active=true;
+                    } else if (h->cpu.pc==(jp?0xc81du:0xc82bu) && h->cpu.sp==0xebu) {
+                        b->startup_ground_return=false;
+                        b->startup_ground_glyph_active=false;
+                        b->startup_ground_cont_phase=20u;
                     } else if (h->cpu.pc==(jp?0xc81au:0xc828u) && h->cpu.sp==0xebu) {
                         b->startup_ground_return=false;
                         b->startup_ground_glyph_active=false;

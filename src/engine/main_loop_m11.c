@@ -13585,11 +13585,11 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
                 if (add(mode,input,held,&next)) held=next;
             }
         }
-        /* The shared defaults bind Start/Back to inventory/rest. Native
-         * Theron has no such semantic commands on the standard pad, so
-         * publish Run/Select for those defaults. Remapped actions retain
-         * their existing translation. */
-        if (view->theronNativeFrontend && !port->mouse_clock) {
+        /* Publish Run/Select for the shared Start/Back defaults.
+         * The native mouse adapter also exposes these button-nibble
+         * bits, just as it does for the keyboard's Run/Select keys.
+         * Remapped actions retain their existing translation. */
+        if (view->theronNativeFrontend) {
             static const SDL_GamepadButton system_buttons[]={
                 SDL_GAMEPAD_BUTTON_START,SDL_GAMEPAD_BUTTON_BACK};
             static const TheronV1HostSystemButton system_roles[]={
@@ -13789,8 +13789,7 @@ static bool m11_theron_native_gamepad_edge(M11_GameViewState *view,
     M12_MenuInput input=m11_gamepad_button_input(map,button,1);
     uint8_t bits=0;
     bool mapped=false;
-    if (!port->mouse_clock && (button==SDL_GAMEPAD_BUTTON_START ||
-        button==SDL_GAMEPAD_BUTTON_BACK)) {
+    if (button==SDL_GAMEPAD_BUTTON_START || button==SDL_GAMEPAD_BUTTON_BACK) {
         TheronV1HostSystemButton role=button==SDL_GAMEPAD_BUTTON_START ?
             THERON_HOST_SYSTEM_START : THERON_HOST_SYSTEM_BACK;
         mapped=theron_v1_host_native_system_pad(role,input,0,&bits);

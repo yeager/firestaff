@@ -2264,3 +2264,19 @@ owner checks the copied bytes before switching execution to the destination
 bank. The $FFF5 bank value is derived from the verified System Card and
 is provided by the native service when no ROM is bound. Tests cover both
 ROM-bound and native operation. The next BSR remains a boundary.
+
+## Composed startup and input checks
+
+Original JP and US media tests now cover the loaded video initializer,
+RAM helper, geometry setup and VBlank return through $8021. The selected
+second ground renderer continues through the glyph transfer, nested
+dispatch and inline return. These checks use bounded source and stack
+validation. The enclosing gateway remains under development.
+
+ADPCM tests cover rate changes during playback, final-byte decoding,
+command readback and decoder reset on a new play command. With a native
+mouse selected, the SDL Start/Back defaults also supply Run/Select.
+
+The strict cold replay still stops in the ground return path with no
+position changes in either region. Native dungeon movement and a
+game-driven save and reload remain unverified.

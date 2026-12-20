@@ -1,4 +1,5 @@
 #include "theron_v1_adpcm_media_sector.h"
+#include "theron_v1_adpcm_dma.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
@@ -71,6 +72,85 @@ static int test_pair(const char *bin_path,const char *iso_path,int jp)
     ok=ok && !theron_v1_adpcm_load_sector(&a,bin,bn,bm,first-1,0,500,1) &&
         !theron_v1_adpcm_load_sector(&a,bin,bn,bm,lba,2047,500,2) &&
         !theron_v1_adpcm_load_sector(&a,bin,bn,bm,lba,0,65535,2);
+    /* Changing $180E during a period leaves that pending edge
+     * untouched. The new divider governs the following interval. */
+    static TheronV1AdpcmDma dma;
+    TheronV1CdDrive cd={.bound=true};
+    uint8_t enabled=0;
+    ok=ok && theron_v1_adpcm_dma_bind(&dma,&a,&enabled,44100);
+    ok=ok && theron_v1_adpcm_dma_write(&dma,0x0e,0,0);
+    ok=ok && theron_v1_adpcm_dma_write(&dma,8,0,500u&255u) &&
+        theron_v1_adpcm_dma_write(&dma,9,0,500u>>8) &&
+        theron_v1_adpcm_dma_write(&dma,0x0d,2100u,0x3c);
+    uint64_t first_edge=dma.sample_due;
+    ok=ok && first_edge>2100u+10000u;
+    ok=ok && theron_v1_adpcm_dma_write(&dma,0x0e,
+        2100u+(first_edge-2100u)/2u,15);
+    ok=ok && dma.sample_due==first_edge;
+    cd.now=first_edge-1u;
+    ok=ok && theron_v1_adpcm_dma_sync(&dma,&cd,cd.now) && !dma.low_nibble;
+    cd.now=first_edge;
+    ok=ok && theron_v1_adpcm_dma_sync(&dma,&cd,cd.now) &&
+        dma.low_nibble && dma.sample_byte==ab[0] &&
+        dma.sample_due>first_edge && dma.sample_due-first_edge<=672u;
+    /* End is detected on the byte fetch after the final low nibble,
+     * not when the last byte decrements the length to zero. */
+    theron_v1_adpcm_init(&a);
+    ok=ok && theron_v1_adpcm_write(&a,500,ab,200) &&
+        theron_v1_adpcm_dma_bind(&dma,&a,&enabled,44100) &&
+        theron_v1_adpcm_dma_write(&dma,8,0,500u&255u) &&
+        theron_v1_adpcm_dma_write(&dma,9,0,500u>>8) &&
+        theron_v1_adpcm_dma_write(&dma,0x0d,0,0x0c) &&
+        theron_v1_adpcm_dma_write(&dma,8,0,2) &&
+        theron_v1_adpcm_dma_write(&dma,9,0,0) &&
+        theron_v1_adpcm_dma_write(&dma,0x0d,0,0x50) &&
+        theron_v1_adpcm_dma_write(&dma,0x0d,0,0x60);
+    for (unsigned i=0;i<4;i++) {
+        cd.now=dma.sample_due;
+        ok=ok && theron_v1_adpcm_dma_sync(&dma,&cd,cd.now) &&
+            dma.playing && !dma.end && dma.low_nibble==!(i&1u);
+    }
+    int16_t predictor=a.predictor;
+    ok=ok && dma.length==0 && dma.read_address==502;
+    cd.now=dma.sample_due;
+    ok=ok && theron_v1_adpcm_dma_sync(&dma,&cd,cd.now) &&
+        !dma.playing && dma.end && dma.half && !a.busy &&
+        dma.read_address==503 && dma.sample_byte==ab[2] &&
+        a.predictor==predictor;
+    /* A CPU RAM read can also exhaust the shared length counter
+     * during playback. Its completion obeys stop-on-end. */
+    ok=ok && theron_v1_adpcm_dma_bind(&dma,&a,&enabled,44100) &&
+        theron_v1_adpcm_dma_write(&dma,8,0,500u&255u) &&
+        theron_v1_adpcm_dma_write(&dma,9,0,500u>>8) &&
+        theron_v1_adpcm_dma_write(&dma,0x0d,0,0x0c) &&
+        theron_v1_adpcm_dma_write(&dma,8,0,0) &&
+        theron_v1_adpcm_dma_write(&dma,9,0,0) &&
+        theron_v1_adpcm_dma_write(&dma,0x0d,0,0x50) &&
+        theron_v1_adpcm_dma_write(&dma,0x0d,0,0x60);
+    uint8_t read_buffer=0;
+    ok=ok && theron_v1_adpcm_dma_read(&dma,0x0a,0,&read_buffer);
+    cd.now=dma.read_due;
+    ok=ok && theron_v1_adpcm_dma_sync(&dma,&cd,cd.now) &&
+        dma.end && !dma.half && !dma.playing && !a.busy &&
+        dma.sample_due==0 && dma.read_address==501 && dma.read_data==ab[0];
+    /* $180D reads the last command, not the live play flag. $180C
+     * reports the live flag independently, even after automatic stop. */
+    uint8_t cmd=0,status=0;
+    ok=ok && theron_v1_adpcm_dma_read(&dma,0x0d,cd.now,&cmd) &&
+        theron_v1_adpcm_dma_read(&dma,0x0c,cd.now,&status) &&
+        cmd==0x60 && (status&9u)==1u;
+    /* A new play resets the decoder. Rewriting an already playing
+     * command must leave its predictor and step intact. */
+    ok=ok && theron_v1_adpcm_dma_write(&dma,0x0d,cd.now,0x20);
+    a.predictor=123; a.step=7;
+    ok=ok && theron_v1_adpcm_dma_write(&dma,0x0d,cd.now,0x20) &&
+        a.predictor==123 && a.step==7 &&
+        theron_v1_adpcm_dma_write(&dma,0x0d,cd.now,0) &&
+        theron_v1_adpcm_dma_write(&dma,0x0d,cd.now,0x20) &&
+        a.predictor==0 && a.step==0;
+    a.predictor=-123; a.step=8;
+    ok=ok && theron_v1_adpcm_dma_write(&dma,0x0d,cd.now,0x80) &&
+        a.predictor==0 && a.step==0;
     bin[raw]^=1;
     ok=ok && !theron_v1_adpcm_load_sector(&a,bin,bn,bm,lba,37,500,200) &&
         theron_v1_adpcm_read(&a,500,bb,200) && !memcmp(ab,bb,200);

@@ -159,4 +159,21 @@ static inline bool gr_second_return_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+
+/* The second inline return resumes at the RTS after the local JSR.
+ * Its next return is the outer synthetic gateway, still on the stack. */
+static inline bool gr_second_inline_rts(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->pc!=(jp?0xc81du:0xc82bu) ||
+    cpu->sp!=0xebu || !gr_caller_frame(b,jp) ||
+    !gr_word(b,0x21ecu,jp?0x4577u:0x457du) ||
+    !gr_code(b,jp?0xc81au:0xc828u,
+      (const uint8_t[]){0x20,jp?0x5d:0x6b,0xc8,0x60},4)) return false;
+ TheronV1ColdCpu c=*cpu; uint8_t lo,hi;
+ if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+    (lo|((unsigned)hi<<8))!=(jp?0x4577u:0x457du)) return false;
+ c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+ *cpu=c; *cycles=7u; return true;
+}
 #endif

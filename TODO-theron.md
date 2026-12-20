@@ -4148,3 +4148,11 @@ regions through live dungeon movement and game-driven save and reload.
 Continue the JP glyph copy/shift path at $A209 and the JP tile caller
 handoffs at $A33E/$A4AB. Continue the US caller at $A1BA. Verify the
 complete native startup and dungeon movement.
+
+Continue the selected second glyph nested call and the loaded startup
+after $8018. Verify the complete native dungeon, input, and game-driven
+save and reload in both regions.
+
+Continue the selected glyph dispatch and the live $801E VBlank wait.
+Strict replay still stops at the regional ground branch without a
+position change.

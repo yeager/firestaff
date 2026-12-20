@@ -60248,6 +60248,11 @@ if(BUILD_TESTING AND
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_theron_native_keyboard_binding PRIVATE SDL3::SDL3)
+    add_test(NAME theron_native_gamepad_system_route
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_gamepad_system_route.py")
+    set_tests_properties(theron_native_gamepad_system_route PROPERTIES
+        LABELS "theron;input;gamepad")
     add_test(NAME theron_native_keyboard_binding COMMAND test_theron_native_keyboard_binding)
     set_tests_properties(theron_native_keyboard_binding PROPERTIES LABELS "theron;input;keyboard")
 endif()

@@ -16338,3 +16338,25 @@ The JP BIOS glyph return now executes the source normalization through
 $A208. The compact tile caller and its second tile frame have original-media
 instruction, transfer and stack checks. Both startup stack depths use the
 same clocked transfer dispatch.
+
+The selected second ground glyph now reaches its nested source call
+through the clocked transfer and arithmetic loop. Original JP/US tests
+cover its stack frame. The loaded video initializer reaches $8018 with
+the source MPR and stack restored. ADPCM rate changes preserve the
+current playback interval and reload the divider on a new play command.
+
+The selected glyph continues through its nested transfer to the next
+source dispatch. The loaded video initializer, RAM helper and geometry
+setup reach $801E in composed original-media tests. ADPCM playback
+preserves the final byte's nibbles, stops on the following fetch and
+retains command readback independently of playback status.
+
+ADPCM decoder state now resets on a new play command and on the
+hardware reset bit. Repeated play retains the running decoder.
+
+The composed original-media startup now reaches $8021 through the
+live VBlank interrupt and controller I/O owner.
+
+Native Start/Back now reach Run/Select when the mouse port is selected.
+Both SDL input routes have a regression check. The second selected
+ground return now resumes through its inline RTS.

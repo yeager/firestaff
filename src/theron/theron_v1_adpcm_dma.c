@@ -84,10 +84,10 @@ bool theron_v1_adpcm_dma_read(TheronV1AdpcmDma *d,uint8_t port,uint64_t now,uint
         *v=d->read_data; d->read_pending=true; return true;
     case 0x0c:
         *v=(uint8_t)((d->end ? 1u : 0u)|(d->write_pending ? 4u : 0u)|
-            (d->device->busy ? 8u : 0u)|(d->read_pending ? 0x80u : 0u));
+            (d->playing ? 8u : 0u)|(d->read_pending ? 0x80u : 0u));
         return true;
     case 0x0d:
-        *v=(uint8_t)(d->control|(d->device->busy ? 0x20u : 0u)); return true;
+        *v=d->control; return true;
     default: return false;
     }
 }
@@ -103,6 +103,7 @@ bool theron_v1_adpcm_dma_write(TheronV1AdpcmDma *d,uint8_t port,uint64_t now,uin
     case 0x0d:
         if (v&0x80u) {
             if (!play_stop(d,now)) return false;
+            d->device->predictor=0; d->device->step=0;
             d->latch=d->write_address=d->read_address=d->length=0;
             /* Bit 7 resets the command and addresses. PCE Fast retains
              * the read buffer and pending RAM operations across this reset. */
@@ -114,10 +115,14 @@ bool theron_v1_adpcm_dma_write(TheronV1AdpcmDma *d,uint8_t port,uint64_t now,uin
             if (!d->playing) {
                 uint64_t next,first;
                 if (d->device->busy) return false; /* BIOS owns decoder */
-                unsigned rem=(unsigned)((sample_index(now)-d->rate_epoch)%d->divider);
-                if (!sample_deadline(now,d->divider-rem,&first) ||
+                /* A new play command reloads the full divider in
+                 * PCE Fast; it does not inherit phase from a rate write. */
+                if (!sample_deadline(now,d->divider,&first) ||
                     !sample_deadline(now,1,&next) || !pcm_event(d,next,d->device->predictor))
                     return false;
+                /* PCE Fast resets MSM5205 sample and step index on
+                 * a new play, even after an earlier stream stopped. */
+                d->device->predictor=0; d->device->step=0;
                 d->playing=true; d->device->busy=true; d->low_nibble=false;
                 d->half=false; /* A new play lowers the half-reached line. */
                 d->sample_due=first;
@@ -127,13 +132,15 @@ bool theron_v1_adpcm_dma_write(TheronV1AdpcmDma *d,uint8_t port,uint64_t now,uin
             d->write_address=(uint16_t)(d->latch-((v&1u) ? 0u : 1u));
         if (!(d->control&8u) && (v&8u))
             d->read_address=(uint16_t)(d->latch-((v&4u) ? 0u : 1u));
-        d->control=v&0x5fu;
+        d->control=v;
         if (v&0x10u) { d->length=d->latch; d->end=false; }
         return true;
     case 0x0e:
         d->divider=(uint8_t)(16u-(v&15u));
         d->rate_epoch=sample_index(now);
-        if (d->playing && !sample_deadline(now,d->divider,&d->sample_due)) return false;
+        /* PCE Fast $180E changes SampleFreq only. The running
+         * countdown is preserved; the new divider is loaded at the
+         * next playback edge, not at the register write. */
         return true;
     default: return false;
     }
@@ -158,22 +165,25 @@ bool theron_v1_adpcm_dma_sync(TheronV1AdpcmDma *d,TheronV1CdDrive *cd,uint64_t n
         uint64_t next;
         if (!sample_deadline(now,1,&next)) return false;
         if (!d->low_nibble) {
-            if (!theron_v1_adpcm_read(d->device,d->read_address,&d->sample_byte,1))
-                return false;
-            ++d->read_address;
+            /* PCE Fast ADPCM_PB_Run checks the count before fetching
+             * the next byte. The fetch still advances the address when
+             * the stop-on-end bit prevents decoding that byte. */
+            d->half=d->length<0x8000u;
+            if (!(d->control&0x10u) && !d->length) {
+                if (d->end) d->half=false;
+                d->end=true;
+                if (d->control&0x40u) { d->playing=false; d->device->busy=false; }
+            }
+            d->sample_byte=d->device->ram[d->read_address++];
             if (!(d->control&0x10u) && d->length) --d->length;
         }
-        nibble=d->low_nibble ? d->sample_byte&15u : d->sample_byte>>4;
-        if (!theron_v1_adpcm_decode_nibble(d->device,nibble,&sample)) return false;
-        d->low_nibble=!d->low_nibble;
-        d->half=d->length<0x8000u;
-        if (!(d->control&0x10u) && !d->length) {
-            d->half=false; d->end=true;
-            if (d->control&0x40u) { d->playing=false; d->device->busy=false; }
+        if (d->playing) {
+            nibble=d->low_nibble ? d->sample_byte&15u : d->sample_byte>>4;
+            if (!theron_v1_adpcm_decode_nibble(d->device,nibble,&sample)) return false;
+            d->low_nibble=!d->low_nibble;
+            /* The new predictor is audible at the next base edge. */
+            if (!pcm_event(d,next,sample)) return false;
         }
-        /* The reference emits the previous predictor before clocking
-         * the decoder. The new value is audible at the next base edge. */
-        if (!pcm_event(d,next,d->playing ? sample : 0)) return false;
         if (d->playing && !sample_deadline(now,d->divider,&d->sample_due)) return false;
         if (!d->playing) d->sample_due=0;
     }
@@ -203,7 +213,14 @@ bool theron_v1_adpcm_dma_sync(TheronV1AdpcmDma *d,TheronV1CdDrive *cd,uint64_t n
         d->half=d->length<0x8000u;
         if (!(d->control&0x10u)) {
             if (d->length) --d->length;
-            else { d->half=false; d->end=true; }
+            else {
+                d->half=false; d->end=true;
+                /* PCE Fast PCECD_Run applies LastCmd D6 here too,
+                 * when a CPU RAM read encounters an exhausted count. */
+                if (d->control&0x40u) {
+                    d->playing=false; d->device->busy=false; d->sample_due=0;
+                }
+            }
         }
     }
     if ((*d->enabled&3u) && !d->write_pending && cd->phase==THERON_CD_DATA_IN &&
