@@ -1,4 +1,5 @@
 #include "theron_v1_native_save_boot.h"
+#include <string.h>
 
 /* Track 02, user LBA $3C3 or $3C7+4*n, loaded at $4000.
  * Both editions share these entry instructions. Only the six actual
@@ -124,7 +125,7 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
         0x03,0x05,0x8d,0x02,0x00,0xa5,0xf4,0x8d,0x03,0x00,0x58,
         0x82,0xa0,0x02,0x9c,0x02,0x04,0x9c,0x03,0x04,
         0x9c,0x04,0x04,0x9c,0x05,0x04,0xca,0xd0,0xf7,0x88,0xd0,0xf4,
-        0x20,0x5a,0xe0
+        0x20,0x5a,0xe0,0xe0,0x03,0x90,0x03
     };
     if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]<0x68 ||
@@ -133,9 +134,37 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
     int slot=entry(b);
     if(slot==-2) return false;
     uint16_t base=slot==-1 ? 0x4019u : 0x4015u;
-    if(!bytes(b,base,code,sizeof code)) return false;
+    const uint8_t next[]={0x20,slot==-1 ? 0xe1 : 0xdd,0x40};
+    if(!bytes(b,base,code,sizeof code) || !bytes(b,base+50u,next,sizeof next))
+        return false;
+    if(b->storage.system_rom) {
+        static const uint8_t vector[]={0x4c,0x2d,0xf0};
+        static const uint8_t body[]={0xae,0xc2,0xfe,0xac,0xc3,0xfe,0x60};
+        if(memcmp(b->storage.system_rom+0x5a,vector,sizeof vector) ||
+           memcmp(b->storage.system_rom+0x102d,body,sizeof body) ||
+           b->storage.system_rom[0x1ec2]!=3 || b->storage.system_rom[0x1ec3]!=0)
+            return false;
+    }
     TheronV1ColdCpu c=*cpu;
     unsigned off=(uint16_t)(c.pc-base),n=0;
+    if(c.pc==0xe05a || c.pc==0xf02d || c.pc==0xf030 || c.pc==0xf033) {
+        uint8_t lo,hi;
+        if(c.sp!=0xfdu ||
+           !theron_v1_scene_cold_bus_read(b,0x21fe,&lo) ||
+           !theron_v1_scene_cold_bus_read(b,0x21ff,&hi) ||
+           (uint16_t)(lo|((unsigned)hi<<8))!=base+45u) return false;
+        switch(c.pc) {
+        case 0xe05a: c.pc=0xf02d; n=4; break;
+        case 0xf02d:
+            c.x=3; c.p&=(uint8_t)~0x82u;
+            c.pc=0xf030; n=5; break;
+        case 0xf030:
+            c.y=0; c.p=(uint8_t)((c.p&~0x82u)|2u); c.pc=0xf033; n=5; break;
+        case 0xf033:
+            c.sp=0xff; c.pc=base+46u; n=7; break;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
 #define R(a,v) theron_v1_scene_cold_bus_read(b,(a),&(v))
 #define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
     switch(off) {
@@ -167,7 +196,20 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
     case 40:
         --c.y; c.p=(uint8_t)((c.p&~0x82u)|(c.y&0x80u)|(c.y==0 ? 2u : 0u));
         ++c.pc; n=2; break;
-    default: return false;
+    case 43: {
+        if(c.sp!=0xffu) return false;
+        uint16_t raw=base+45u;
+        if(!W(0x21ff,(uint8_t)(raw>>8)) || !W(0x21fe,(uint8_t)raw)) return false;
+        c.sp=0xfdu; c.pc=0xe05a; n=7; break;
+    }
+    case 46:
+        c.p=(uint8_t)((c.p&~0x83u)|(c.x>=3u ? 1u : 0u)|
+            (((uint8_t)(c.x-3u))&0x80u)|(c.x==3u ? 2u : 0u));
+        c.pc+=2; n=2; break;
+    case 48:
+        if(!(c.p&1u)) { c.pc+=5; n=4; } else { c.pc+=2; n=2; }
+        break;
+    default: return false; /* Next regional JSR or alternate target. */
     }
 #undef R
 #undef W

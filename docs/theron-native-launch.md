@@ -2229,5 +2229,8 @@ System Card call at $4040/$4044 remains a boundary.
 
 The loaded RTS drains its clock before the selected ground return is
 admitted. A bridge test covers the handoff and a rejected stack frame.
-Disconnected physical pad ports return the PCE Fast disconnected value
-for both select levels. The connected pad and mouse retain their packets.
+
+The next post-save System Card call now executes its source-qualified
+VDC setup return and branch. The original JP and US tracks and System Card
+ROM verify the fixed and slot paths through the next regional call at
+$404B/$4047. Interactive save and reload remain unverified.

@@ -1,7 +1,6 @@
 ## 2026-12-20 — continue post-save initialization
 
-Continue the source-owned post-save path at the $4040/$4044 System Card
-call. Verify game-driven save and reload, native dungeon movement, and
+Continue the source-owned post-save path at the $404B/$4047 regional call. Verify game-driven save and reload, native dungeon movement, and
 keyboard and mouse interaction through the complete startup path.
 
 ## 2026-12-20 — continue the regional tile handoff

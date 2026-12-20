@@ -1,10 +1,15 @@
-## 2026-12-20 — drain selected returns and correct disconnected pads
+## 2026-12-20 — extend the post-save System Card return
+
+The native post-save path now executes the System Card VDC setup return
+and its branch through $404B/$4047. Original JP and US tracks and the
+System Card ROM cover the source-qualified path. Interactive save and
+reload and dungeon play remain unverified.
+
+## 2026-12-20 — drain selected returns
 
 The loaded RTS now transfers to the selected ground return after its
 clock debt drains. A bridge regression covers both regional frames.
-Disconnected pad ports now return the disconnected value at both select
-levels, matching the PCE Fast reference. Full dungeon play remains
-unverified.
+Full dungeon play remains unverified.
 
 ## 2026-12-20 — extend post-PSG initialization
 

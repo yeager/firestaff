@@ -1,6 +1,8 @@
 # Unreleased development notes
 
-- Resume native Theron ground returns after the loaded RTS and correct disconnected controller port reads.
+- Extend native Theron post-save startup through the System Card VDC setup return.
+
+- Resume native Theron ground returns after the loaded RTS.
 
 - Extend native Theron post-save startup through VDC setup and VCE clearing.
 

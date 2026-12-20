@@ -5,6 +5,8 @@
 #include <string.h>
 
 static uint8_t ram[8192],cd[THERON_COLD_BUS_CD_BYTES],backup[2048];
+static uint8_t rom[THERON_COLD_BUS_ROM_BYTES];
+static bool have_rom;
 typedef struct { unsigned count[6],vdc[4]; } PostIo;
 static bool post_io(void *context,uint32_t physical,uint8_t value)
 {
@@ -24,7 +26,8 @@ static void run(const char *path,unsigned slot,bool jp)
     assert(fread(cd+24u*8192u,1,2048,f)==2048); fclose(f);
     memset(ram,0x55,sizeof ram);
     TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=sizeof ram,
-        .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup};
+        .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup,
+        .system_rom=have_rom ? rom : NULL,.rom_size=have_rom ? sizeof rom : 0};
     uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x6d,0};
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
@@ -81,10 +84,26 @@ static void run(const char *path,unsigned slot,bool jp)
     assert(io.vdc[0]==1 && io.vdc[2]==1 && io.vdc[3]==1);
     assert(io.count[2]==1 && io.count[3]==1 && io.count[4]==512 && io.count[5]==512);
     assert((ram[0xf3]&0xc0u)==0 && ram[0xf5]==0);
+    unsigned cycles=0;
+    assert(theron_v1_native_save_boot_post_step(&bus,&c,&cycles) && cycles==7 &&
+           c.pc==0xe05a && c.sp==0xfd && ram[0x1fe]==(uint8_t)(post+45u) && ram[0x1ff]==0x40);
+    static const uint16_t pcs[]={0xf02d,0xf030,0xf033,0,0,0};
+    for(unsigned i=0;i<6;i++) {
+        if(i==0) {
+            uint8_t old=ram[0x1fe]; ram[0x1fe]^=1;
+            TheronV1ColdCpu before=c; unsigned untouched=123;
+            assert(!theron_v1_native_save_boot_post_step(&bus,&c,&untouched));
+            assert(!memcmp(&c,&before,sizeof c) && untouched==123); ram[0x1fe]=old;
+        }
+        assert(theron_v1_native_save_boot_post_step(&bus,&c,&cycles));
+        if(i<3) assert(c.pc==pcs[i]);
+        assert(cycles==(i==0 ? 4u : i==1 || i==2 ? 5u : i==3 ? 7u : 2u));
+    }
+    assert(c.pc==post+50u && c.sp==0xff && c.x==3 && c.y==0 && (c.p&3u)==3u);
     unsigned untouched=123; TheronV1ColdCpu stopped=c;
     assert(!theron_v1_native_save_boot_post_step(&bus,&c,&untouched));
     assert(!memcmp(&c,&stopped,sizeof c) && untouched==123);
-    for(unsigned i=0;i<0x2eu;i++) {
+    for(unsigned i=0;i<0x35u;i++) {
         uint8_t *p=cd+24u*8192u+(post-0x4000u)+i,old=*p;
         *p^=1u; c=(TheronV1ColdCpu){.pc=post,.sp=0xff}; stopped=c;
         assert(!theron_v1_native_save_boot_post_step(&bus,&c,&untouched));
@@ -120,6 +139,14 @@ static void run(const char *path,unsigned slot,bool jp)
 int main(int argc,char **argv)
 {
     if(argc!=3) return 77;
+    const char *syscard=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+    if(syscard) {
+        FILE *f=fopen(syscard,"rb"); assert(f && !fseek(f,0,SEEK_END));
+        long size=ftell(f);
+        assert(size==(long)sizeof rom || size==(long)sizeof rom+512L);
+        assert(!fseek(f,size-(long)sizeof rom,SEEK_SET) && fread(rom,1,sizeof rom,f)==sizeof rom);
+        fclose(f); have_rom=true;
+    }
     for(unsigned slot=0;slot<=6;slot++) run(argv[1],slot,strcmp(argv[2],"jp")==0);
     puts("original save boot prefixes: PASS");
     return 0;
