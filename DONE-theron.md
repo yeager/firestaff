@@ -16046,3 +16046,8 @@ Differential tests corrected the $CE68 loop's pointer carry and final
 branch. The $CC87 inline helper now returns through $CC8B, with both
 comparison branches checked against original opcodes. The remaining
 drawing calls are bounded handoffs.
+
+The selected ground caller executes its setup call, self-modifying
+coordinate writes and first wrapper JSR. Original JP/US differential tests
+compare registers, flags, cycles and memory through the $5E3A/$5E60
+handoff and reject damaged source or caller frames.

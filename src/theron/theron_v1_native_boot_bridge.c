@@ -1,6 +1,6 @@
 #include "theron_v1_startup_ground_renderer.h"
 #include "theron_v1_startup_ground_return.h"
-#include "theron_v1_startup_ground_caller.h"
+#include "theron_v1_startup_ground_continue.h"
 #include "theron_v1_startup_draw_ce24.h"
 #include "theron_v1_startup_draw_cc87.h"
 #include "theron_v1_native_command_scan.h"
@@ -2961,6 +2961,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 ok=theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,jp,&cycles);
             else if (pc>=restore && pc<=restore+38u)
                 ok=theron_v1_native_game_command_reference_restore_step(&h->bus,&h->cpu,jp,&cycles);
+            else if ((pc>=(jp?0xc822u:0xc830u) && pc<=(jp?0xc845u:0xc853u)) ||
+                     (pc>=(jp?0x5de1u:0x5de3u) && pc<=(jp?0x5de5u:0x5de7u)))
+                ok=theron_v1_startup_ground_continue_step(&h->bus,&h->cpu,&cycles,jp);
             else if (pc==(jp?0xc81eu:0xc82cu)) {
                 const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x02,0x85,0xbb};
                 ok=gr_caller_frame(&h->bus,jp) && gr_code(&h->bus,pc,call,sizeof call) &&

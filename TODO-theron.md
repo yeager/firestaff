@@ -4098,3 +4098,7 @@ verify the complete native route into live dungeon movement.
 
 The selected $CC87 helper and its return now reach $CC94 or $5026/$502B.
 Continue the source-owned branches and the ground caller after $C822/$C830.
+
+The selected ground caller now executes through $C845/$C853 and calls
+the $5E3A/$5E60 wrapper with its distinct stack frame. Continue that
+wrapper and verify the live native dungeon and game-driven save and reload.

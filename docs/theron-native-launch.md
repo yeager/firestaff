@@ -2123,3 +2123,8 @@ checks do not establish live movement or a game-driven save and reload.
 The $CC87 inline helper now returns to $CC8B and branches to $CC94
 or $5026/$502B. The following calls remain separate owners. Differential
 tests cover the pointer carry and both comparison branches.
+
+The selected ground caller continues from $C822/$C830 through the local
+setup and self-modifying coordinate writes to $5E3A/$5E60. This call has
+a distinct stack frame. Original-media differential tests cover the
+caller through that handoff. Its wrapper and live gameplay remain open.
