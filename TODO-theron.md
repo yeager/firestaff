@@ -4172,3 +4172,7 @@ save and reload still need end-to-end verification.
 
 Continue the selected far gateway and empty-slot follow-on. Verify
 interactive native movement and a game-driven persistent save and reload.
+
+Continue the bank-$80 $4BE7 routine and the selected slot caller after
+its clocked copy. Native movement and persistent in-game save and reload
+remain unverified.

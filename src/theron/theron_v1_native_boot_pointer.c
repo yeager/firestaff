@@ -1965,13 +1965,49 @@ bool theron_v1_native_stage_tile_owns(uint16_t pc)
     case 0x4214: case 0x4215: case 0x4217: case 0x4219: case 0x421c:
     case 0x421f: case 0x4222: case 0x4223: case 0x4224: case 0x4225:
     case 0x4228: case 0x422b: case 0x422d: case 0x4230: case 0x4232:
-    case 0x40f5: case 0x40f7: return true;
+    case 0x40f5: case 0x40f7:
+    case 0x4842: case 0x4843: case 0x4845: case 0x4848: case 0x484b:
+        return true;
     default: return false;
     }
 }
 bool theron_v1_native_stage_tile_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* $4842 is an indexed stage entry in its own right. It consumes
+     * the live stream, then calls the scroll service before advancing. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0x4842u || cpu->pc==0x4843u || cpu->pc==0x4845u ||
+         cpu->pc==0x4848u || cpu->pc==0x484bu)) {
+        static const uint8_t entry[]={0xc8,0xb1,0x1c,0x8d,0xc2,0x4e,
+            0x20,0xe7,0x4b,0x4c,0xf5,0x40};
+        uint8_t v,lo,hi;
+        if ((cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+            b->mpr[2]!=0x80 || b->mpr[3]!=0x81 || b->mpr[7]!=0 ||
+            !stage_zero_frame(b,cpu->sp,0,0xbc,0x42) ||
+            !stage_zero_frame(b,cpu->sp,2,0x9c,0x42) ||
+            !theron_v1_native_stage_root_frame(b,cpu->sp,0))
+            return false;
+        for (unsigned i=0;i<sizeof entry;i++)
+            if (!rd(b,(uint16_t)(0x4842u+i),&v) || v!=entry[i]) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x4842: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0x4843:
+            if (!rd(b,0x201c,&lo) || !rd(b,0x201d,&hi) ||
+                !rd(b,(uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=7; break;
+        case 0x4845:
+            if (!wr(b,0x4ec2,c.a)) return false;
+            c.pc+=3; n=5; break;
+        case 0x4848:
+            if (!boot_call(b,&c,0x484a,0x4be7)) return false;
+            n=7; break;
+        default: c.pc=0x40f5; n=4; break;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     static const uint8_t code[]={0xc8,0xb1,0x1c,0x44,0x03,0x4c,0xf5,0x40,
         0x8d,0xc1,0x4e,0x8d,0x7b,0x4d,0x0a,0x0a,0x18,0x6d,0x08,0x30,
         0x8d,0x09,0x30,0xa9,0x02,0x20,0x5e,0x4f,0xb0,0x01,0x60};

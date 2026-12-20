@@ -1179,6 +1179,37 @@ static void first_exec_entry(const char *path,bool jp)
     assert(ram[0x1f4u]==0x2fu && ram[0x1f5u]==0x42u);
     /* The tile helper loads the work-record offset and calls the shared
      * transfer routine with the nested stage frame still on the stack. */
+    /* Replay the observed $4842 nested entry against authentic mapped source. */
+    {
+        uint8_t saved_ram[sizeof ram],old_tile,lo,hi,expected;
+        memcpy(saved_ram,ram,sizeof ram);
+        assert(theron_v1_scene_cold_bus_read(&host.bus,0x4ec2,&old_tile));
+        static const uint8_t live_frame[]={0xbc,0x42,0x9c,0x42,0x60,0x3e,0x1d,0x40};
+        memcpy(ram+0x1f8u,live_frame,sizeof live_frame);
+        TheronV1ColdCpu probe=c;
+        probe.pc=0x4842; probe.sp=0xf7; probe.p=0; probe.a=0x72; probe.x=0x72;
+        assert(theron_v1_scene_cold_bus_read(&host.bus,0x201c,&lo));
+        assert(theron_v1_scene_cold_bus_read(&host.bus,0x201d,&hi));
+        assert(theron_v1_scene_cold_bus_read(&host.bus,
+            (uint16_t)((lo|((uint16_t)hi<<8))+(uint8_t)(probe.y+1u)),&expected));
+        static const unsigned expected_cycles[]={2,7,5,7};
+        for(unsigned i=0;i<4;i++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(&host.bus,&probe,&cycles)==
+                THERON_LOADED_ENTRY_STEP && cycles==expected_cycles[i]);
+        }
+        assert(probe.pc==0x4be7u && probe.sp==0xf5u && probe.a==expected);
+        assert(ram[0x1f6u]==0x4au && ram[0x1f7u]==0x48u);
+        uint8_t tile;
+        assert(theron_v1_scene_cold_bus_read(&host.bus,0x4ec2,&tile) && tile==expected);
+        assert(theron_v1_scene_cold_bus_write(&host.bus,0x4ec2,old_tile));
+        probe.pc=0x4842; probe.sp=0xf7;
+        ram[0x1f8u]^=1u;
+        unsigned rejected=0;
+        assert(theron_v1_native_loaded_entry_step(&host.bus,&probe,&rejected)==
+            THERON_LOADED_ENTRY_INVALID);
+        memcpy(ram,saved_ram,sizeof ram);
+    }
     unsigned transfer_prefix=0;
     for(unsigned i=0;i<8u && c.pc!=0x3114u;i++) {
         assert((c.p&4u) || (!directory_display.irq_asserted &&

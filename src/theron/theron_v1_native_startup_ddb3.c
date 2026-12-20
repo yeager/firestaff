@@ -14,6 +14,18 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint16_t
 }
 static bool outer(TheronV1SceneColdMappedBus *b,bool jp)
 {
+    /* The selected slot keeps the $6A bank and its caller below
+     * the far wrapper. This is distinct from the ground-band frame. */
+    if (frame(b,0xeb,0,jp?0x4621:0x4627) &&
+        byte(b,0x21ee,0x6a) &&
+        frame(b,0xeb,3,jp?0x5d9b:0x5d9d) &&
+        frame(b,0xeb,5,jp?0xce3b:0xce4e) &&
+        frame(b,0xf2,0,jp?0x4577:0x457d) &&
+        frame(b,0xf2,2,jp?0xcca9:0xccbc) &&
+        frame(b,0xf2,4,jp?0x4577:0x457d) &&
+        frame(b,0xf2,6,jp?0x4621:0x4627) && byte(b,0x21fb,0x69) &&
+        frame(b,0xf2,9,jp?0x4204:0x4207) && frame(b,0xf2,11,0x403f))
+        return true;
     /* The ground band's caller keeps $6B rather than the selected
      * slot's $6C bank below the far return. */
     if (frame(b,0xe0,0,jp?0x4621:0x4627) && byte(b,0x21e3,0x6b))
@@ -56,11 +68,13 @@ TheronV1StartupDdb3Result theron_v1_startup_ddb3_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
     uint8_t region,v,lo,hi; unsigned n;
-    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) || (cpu->sp!=0xeau && cpu->sp!=0xe8u && cpu->sp!=0xe0u) ||
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) || (cpu->sp!=0xeau && cpu->sp!=0xe8u && cpu->sp!=0xe0u && cpu->sp!=0xe9u && cpu->sp!=0xebu) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
         b->mpr[6]!=0x6e || b->mpr[7]!=0 ||
         !rd(b,0x4036,&region) || region!=(jp?0x4a:0x50) ||
-        !outer(b,jp) || (cpu->sp==0xe0u ?
+        !outer(b,jp) || (cpu->sp==0xebu ?
+            !frame(b,0xeb,0,jp?0x4621:0x4627) : cpu->sp==0xe9u ?
+            !frame(b,0xe9,0,jp?0x4621:0x4627) : cpu->sp==0xe0u ?
             !frame(b,0xe0,0,jp?0x4621:0x4627) :
             cpu->sp!=(frame(b,0xe8,0,jp?0x4621:0x4627)?0xe8u:0xeau)) || !code(b)) return THERON_DDB3_INVALID;
     TheronV1ColdCpu c=*cpu;

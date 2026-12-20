@@ -1,4 +1,5 @@
 #include "theron_v1_startup_selected_slot.h"
+#include "theron_v1_native_startup_ddb3.h"
 #include "theron_v1_startup_glyph_target.h"
 #include "theron_v1_startup_far_return.h"
 #include "theron_v1_startup_selected_caller.h"
@@ -454,7 +455,7 @@ static uint8_t mapped_read(void *ctx,uint16_t address)
 static void mapped_write(void *ctx,uint16_t address,uint8_t v)
 { assert(theron_v1_scene_cold_bus_write(ctx,address,v)); }
 static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
- uint8_t *cd,bool jp)
+ uint8_t *cd,bool jp,const TheronV1StartupFarSource *far)
 {
  uint16_t base=jp?0xce19u:0xce2cu;
  TheronV1ColdCpu c={base,0,0,0,0,0xf2};
@@ -506,18 +507,47 @@ static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
    assert(c.pc==empty+5u && c.sp==0xf2 && callcycles==24u);
    assert(theron_v1_scene_cold_bus_read(bus,bitaddr,&actualbit) &&
           actualbit==(uint8_t)(old|a));
+   for(unsigned i=0;i<2;i++)
+    assert(theron_v1_startup_selected_slot_step(bus,&c,jp,&cycles) && cycles==7);
+   assert(c.pc==(jp?0x453au:0x4540u) && c.sp==0xeeu);
+   assert(sc_word(bus,0xef,(uint16_t)((jp?0xd9fbu:0xda0eu)+2u)));
 
   } else {
    assert(c.a==2);
-   for(unsigned i=0;i<2;i++) {
-    assert(theron_v1_startup_selected_slot_step(bus,&c,jp,&cycles));
-    callcycles+=cycles;
-   }
-   assert(c.pc==(jp?0x45ddu:0x45e3u) && c.sp==0xee && callcycles==14u);
-   assert(sc_word(bus,0xef,jp?0x5d99u:0x5d9bu));
+   assert(theron_v1_startup_selected_slot_step(bus,&c,jp,&cycles) && cycles==7);
+   assert(c.pc==(jp?0x5d97u:0x5d99u) && c.sp==0xf0u);
    assert(sc_word(bus,0xf1,jp?0xce3bu:0xce4eu));
    assert(theron_v1_scene_cold_bus_read(bus,op1,&actual) && actual==expected);
    assert(theron_v1_scene_cold_bus_read(bus,op2,&actual) && actual==expected);
+   TheronV1SystemIrq1Cpu fc={.core={c.pc,c.p,c.sp},.a=c.a,.x=c.x,.y=c.y};
+   TheronV1HostCpuIrqBus io={.context=bus,.read=mapped_read,.peek=mapped_read,
+                             .write=mapped_write};
+   TheronV1StartupFarEntry state={0};
+   assert(theron_v1_startup_far_entry_step(far,&state,&fc,bus->mpr,&io)==THERON_START_FAR_STEP);
+   assert(fc.core.pc==(jp?0x45ddu:0x45e3u) && fc.core.sp==0xeeu);
+   unsigned count=0;
+   TheronV1StartupFarResult fr;
+   do {
+    fr=theron_v1_startup_far_entry_step(far,&state,&fc,bus->mpr,&io);
+    assert(fr!=THERON_START_FAR_INVALID && ++count<100);
+   } while(fr==THERON_START_FAR_STEP);
+   assert(fc.core.pc==0xddb3u && fc.core.sp==0xebu && bus->mpr[6]==0x6eu);
+   TheronV1ColdCpu dc={fc.core.pc,fc.a,fc.x,fc.y,fc.core.p,fc.core.sp};
+   do {
+    TheronV1StartupDdb3Result dr=theron_v1_startup_ddb3_step(bus,&dc,&cycles,jp);
+    assert(dr!=THERON_DDB3_INVALID && cycles && ++count<20000);
+   } while(dc.pc!=(jp?0x4622u:0x4628u));
+   assert(dc.sp==0xedu);
+   fc=(TheronV1SystemIrq1Cpu){.core={dc.pc,dc.p,dc.sp},.a=dc.a,.x=dc.x,.y=dc.y};
+   for(unsigned i=0;i<5;i++) {
+    TheronV1StartupFarReturn rr=theron_v1_startup_far_return_step(
+        far,0x6a,&fc,bus->mpr,&io);
+    assert(rr==(i==4?THERON_START_FRET_CALLER:THERON_START_FRET_STEP));
+   }
+   assert(fc.core.pc==(jp?0x5d9cu:0x5d9eu) && fc.core.sp==0xf0u && bus->mpr[6]==0x6au);
+   dc=(TheronV1ColdCpu){fc.core.pc,fc.a,fc.x,fc.y,fc.core.p,fc.core.sp};
+   assert(theron_v1_startup_selected_slot_step(bus,&dc,jp,&cycles) && cycles==7);
+   assert(dc.pc==(jp?0xce3cu:0xce4fu) && dc.sp==0xf2u);
   }
  }
  bus->mpr[6]=old;
@@ -641,7 +671,7 @@ static void run(const char *path,const char *md5,bool jp)
    transfer(&source,&bus,&cpu,ram,cd);
    if(sp==0xebu) selected_glyph_return(&far,&bus,&cpu,ram);
   }
-  if(sp==0xebu) selected_caller(&bus,ram,cd,jp);
+  if(sp==0xebu) selected_caller(&bus,ram,cd,jp,&far);
   if(jp || sp!=0xebu) assert(bus.mpr[6]==0x6d);
  }
  free(cd);

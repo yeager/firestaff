@@ -218,6 +218,11 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             b->peek(b->context,stack(sp,depth+13u))!=0x69u ||
             !pair(b,sp,depth+14u,s->jp?0x4204u:0x4207u) ||
             !pair(b,sp,depth+16u,0x403fu)) return THERON_START_FRET_INVALID;
+    } else if (deep && saved==0x6au &&
+        pair(b,sp,depth+2u,s->jp?0xce3bu:0xce4eu)) {
+        if ((off<=2 && b->peek(b->context,stack(sp,1))!=saved) ||
+            !theron_v1_startup_selected_slot_far_frame(b,sp,depth+3u,s->jp))
+            return THERON_START_FRET_INVALID;
     } else if (deep && saved==0x6bu) {
         /* The ground band's $5D97 call returns through a different
          * synthetic frame from the older selected-slot caller. */

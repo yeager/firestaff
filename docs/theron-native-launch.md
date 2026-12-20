@@ -2339,3 +2339,8 @@ its own authenticated return frame. A bridge test checks transfer to
 the game-owned serializer and rejects a corrupted frame. This test begins
 at the controlled handoff. Interactive save and reload still require a
 complete game-driven run.
+
+Direct JP and US `--debug` runs now pass the indexed $4842 prefix and
+reach the bank-$80 $4BE7 call. The $4BE7 bytes in that mapping differ
+from the similarly addressed bank-$82 routine. The native continuation
+requires its own source and caller-frame validation.

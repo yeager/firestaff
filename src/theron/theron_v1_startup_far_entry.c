@@ -503,6 +503,12 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                 !startup_object_parent(b,s->jp,c->core.sp,1u,kind) ||
                 (kind==2u && startup_object_byte(b,c->core.sp,1u)!=c->x))
                 return THERON_START_FAR_INVALID;
+        } else if (nested==4 && c->core.sp==0xf0u &&
+                   startup_object_pair(b,c->core.sp,1u,s->jp?0xce3bu:0xce4eu)) {
+            /* The selected slot calls $5D97/$5D99 directly. */
+            if (mpr[6]!=0x6au || mpr[3]<0x68u || mpr[3]>0x87u ||
+                !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,2u,s->jp))
+                return THERON_START_FAR_INVALID;
         } else if (nested==4 && c->core.sp==0xe5u) {
             /* The ground bitmap's second band retains its own return
              * and the synthetic trampoline above the selected scene. */

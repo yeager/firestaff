@@ -16395,3 +16395,7 @@ receipt passed the native command probe for 72 same-frame pairs.
 The final save CD handoff clears the previous serializer phase before
 reentering the loaded program. JP/US bridge tests exercise the real
 source payload and first instruction after the handoff.
+
+Direct JP/US debug launches now execute the indexed $4842 prefix and
+reach the distinct bank-$80 $4BE7 call. The selected slot gateway
+returns through its source mapper and resumes the caller.
