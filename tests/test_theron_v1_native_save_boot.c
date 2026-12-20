@@ -1,4 +1,8 @@
 #include "theron_v1_native_reset_irq.h"
+#include "theron_v1_native_cd_coordinator.h"
+#include "theron_v1_native_game_ram_irq.h"
+#include "theron_v1_native_irq_graphics.h"
+#include "theron_v1_native_irq_vdc.h"
 #include "theron_v1_scene_physical_pad.h"
 #include "theron_v1_scene_physical_video_io.h"
 #include "theron_v1_track02.h"
@@ -351,6 +355,25 @@ static bool entry_io_write(void *ctx,uint32_t physical,uint8_t value)
     return true;
 }
 
+/* Advance the same live clock after the focused VBlank fixture starts.
+ * Drain host audio so the bounded queue cannot obscure source execution. */
+static void entry_clock_advance(TheronV1HostAudioClockBridge *clock,unsigned cycles)
+{
+    uint64_t remaining=(uint64_t)cycles*3u;
+    while(remaining) {
+        uint64_t used=0;
+        TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(
+            clock,remaining,8,&used);
+        assert(used<=remaining); remaining-=used;
+        if(z==THERON_V1_CLOCK_BRIDGE_FRAME)
+            assert(theron_v1_host_audio_clock_next_frame(clock));
+        else assert(z==THERON_V1_CLOCK_BRIDGE_ADVANCED && !remaining);
+    }
+    int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+    while(clock->audio->pending)
+        assert(theron_v1_adpcm_schedule_mix(clock->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+}
+
 /* Read the actual first CD_EXEC payload. The 17 sectors fill banks
  * $80..$84, so the $8000 call comes from the same authentic transfer. */
 static void first_exec_entry(const char *path,bool jp)
@@ -360,8 +383,15 @@ static void first_exec_entry(const char *path,bool jp)
         assert(!fseek(f,(long)((jp?224u:225u)+0x3e7u+i)*2352L+16L,SEEK_SET));
         assert(fread(cd+24u*8192u+i*2048u,1,2048,f)==2048);
     }
+    /* Earlier stage-three CD data remains in work RAM after CD_EXEC.
+     * This sector supplies the vector trampoline and subsequent pointer
+     * target. Preserve its original bytes rather than constructing code. */
+    uint8_t resident[2048];
+    assert(!fseek(f,(long)((jp?224u:225u)+0x3e4u)*2352L+16L,SEEK_SET));
+    assert(fread(resident,1,sizeof resident,f)==sizeof resident);
     fclose(f);
     memset(ram,0,sizeof ram);
+    memcpy(ram+0x1800u,resident,sizeof resident);
     unsigned io_writes=0;
     TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=sizeof ram,
         .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup,
@@ -485,9 +515,17 @@ static void first_exec_entry(const char *path,bool jp)
     fclose(media_file);
     TheronV1CdMedia *media=theron_v1_cd_media_open(media_bytes,(size_t)media_size,
         jp?THERON_TRACK02_MD5_JP_BIN:THERON_TRACK02_MD5_US_BIN);
+    TheronV1GameRamIrqSource ram_irq_source={0};
+    assert(theron_v1_native_game_ram_irq_source(media_bytes,(size_t)media_size,
+        jp ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN,&ram_irq_source));
     free(media_bytes); assert(media);
     TheronV1CdDrive drive;
     assert(theron_v1_cd_drive_bind(&drive,media,&toc));
+    /* The reset's $E17C copies the Track 02 origin into the System Card
+     * address table. The focused fixture starts after that earlier reset. */
+    for(unsigned i=0;i<3u;i++)
+        assert(theron_v1_scene_cold_bus_write(&bus,(uint16_t)(0x2274u+i),
+            (uint8_t)(toc.tracks[1].start_lba>>(8u*(2u-i)))));
     directory_drive=&drive;
     directory_cpu=&c;
     for(unsigned i=0;i<200u && c.pc!=0xe913u && c.pc!=0xe95au;i++) {
@@ -664,6 +702,9 @@ static void first_exec_entry(const char *path,bool jp)
     TheronV1HostAudioClockBridge clock={0};
     assert(theron_v1_host_line_clock_bind(&line,&directory_display,&directory_control,
         0,0,directory_scan,NULL));
+    /* The focused scan frame starts at the current CD master epoch. */
+    line.master.elapsed_master=drive.now;
+    assert(theron_v1_host_line_clock_attach_cd(&line,&drive));
     assert(theron_v1_adpcm_schedule_init(&audio,44100));
     assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
     TheronV1NativeResetIrqEntry irq={0};
@@ -712,6 +753,168 @@ static void first_exec_entry(const char *path,bool jp)
         while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
     }
     assert(c.pc==0x8021u && wait_call && serviced && !irq_active);
+    /* The absent expansion-card probe uses the source-owned System Card
+     * probe and returns to the loaded setup call, with the original frame. */
+    bool probe=false, absent=false, probe_returned=false;
+    for(unsigned i=0;i<256u && c.pc!=0x383eu;i++) {
+        uint16_t pc=c.pc; uint8_t sp=c.sp; n=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r!=THERON_LOADED_ENTRY_STEP || !n)
+            fprintf(stderr,"post VBlank pc=%04x sp=%02x result=%d cycles=%u\n",pc,sp,r,n);
+        assert(r==THERON_LOADED_ENTRY_STEP && n);
+        if(pc==0x8021u) {
+            assert(c.pc==0x82f6u && c.sp==(uint8_t)(sp-2u) && n==7u);
+            probe=true;
+        }
+        if(pc==0x8329u) absent=true;
+        if(pc==0x483eu) assert(c.pc==0x383eu && c.sp==(uint8_t)(sp-2u));
+        if(pc==0x832fu) {
+            assert(c.pc==0x8024u && c.sp==(uint8_t)(sp+2u) && n==7u);
+            probe_returned=true;
+        }
+        entry_clock_advance(&clock,n);
+    }
+    assert(c.pc==0x383eu && probe && absent && probe_returned && c.sp==0xf9u);
+    assert(ram[0x1fau]==0x40u && ram[0x1fbu]==0x48u &&
+        ram[0x1fcu]==0xbbu && ram[0x1fdu]==0x40u);
+    /* The inherited $383E helper patches its transfer source, copies the
+     * live eight-byte descriptor into BIOS workspace, and calls CD_READ.
+     * Stop at the external service with the real JSR frame installed. */
+    uint8_t *opcode=ram+0x183eu, saved=*opcode;
+    TheronV1ColdCpu transfer_before=c;
+    *opcode^=1u; n=123;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&transfer_before,sizeof c) && n==0u);
+    *opcode=saved;
+    bool patched=false, copied_descriptor=false, nested_return=false;
+    for(unsigned i=0;i<32u && c.pc!=0xe009u;i++) {
+        uint16_t pc=c.pc; uint8_t sp=c.sp; n=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r!=THERON_LOADED_ENTRY_STEP || !n)
+            fprintf(stderr,"transfer pc=%04x sp=%02x result=%d cycles=%u\n",pc,sp,r,n);
+        assert(r==THERON_LOADED_ENTRY_STEP && n);
+        if(pc==0x384fu) {
+            assert(ram[0x1837u]==0x1eu && ram[0x1838u]==0x20u);
+            patched=true;
+        }
+        if(pc==0x3836u) {
+            assert(n==65u && !memcmp(ram+0xf8u,ram+0x1eu,8u));
+            copied_descriptor=true;
+        }
+        if(pc==0x3854u) {
+            assert(c.pc==0x3840u && c.sp==(uint8_t)(sp+2u));
+            nested_return=true;
+        }
+        entry_clock_advance(&clock,n);
+    }
+    assert(c.pc==0xe009u && c.sp==0xf7u && patched && copied_descriptor && nested_return);
+    assert(ram[0x1f8u]==0x42u && ram[0x1f9u]==0x38u &&
+        ram[0x1fau]==0x40u && ram[0x1fbu]==0x48u);
+    /* The same live CD bus, scan clock and IRQ owners take over the
+     * source CD_READ. Bind the timed owner to the already executed CPU. */
+    TheronV1SceneColdHost host={.bus=bus,.cpu=c,.bound=true};
+    TheronV1ColdStage2Timed timed={0};
+    TheronV1ColdCpu bind_cpu=host.cpu;
+    host.cpu.pc=0x4002u;
+    assert(theron_v1_cold_stage2_timed_bind(&timed,&host,&clock));
+    host.cpu=bind_cpu; timed.service_wait=true;
+    TheronV1NativeCdCoordinator cd_owner={0};
+    assert(theron_v1_native_cd_begin(&cd_owner,&timed));
+    uint8_t prev=host.cpu.p;
+    bool complete=false;
+    for(unsigned i=0;i<20000000u;i++) {
+        if(line.between_frames) assert(theron_v1_cold_stage2_timed_next_frame(&timed));
+        TheronV1CpuIrqSample sample={.previous_p=prev,.mask_delay=2,
+            .pending=(uint8_t)((directory_display.irq_asserted?2u:0u)|
+                (theron_v1_cd_drive_irq_pending(&drive)?1u:0u))};
+        uint8_t p=host.cpu.p;
+        bool instruction=!timed.pending_master && !cd_owner.irq_active;
+        uint16_t vector=0;
+        TheronV1NativeCdResult r=theron_v1_native_cd_step(&cd_owner,
+            THERON_CPU_CLOCK_HIGH,sample,8,&vector);
+        if(instruction) prev=p;
+        if(r==THERON_NATIVE_CD_FRAME) {
+            assert(theron_v1_cold_stage2_timed_next_frame(&timed));
+        } else if(r==THERON_NATIVE_CD_READY) {
+            complete=true; break;
+        } else if(r==THERON_NATIVE_CD_IRQ_EXTERNAL && !vector && host.cpu.pc==0x3b36u) {
+            TheronV1GameRamIrq irq={0}; bool graphics=false, done=false;
+            assert(theron_v1_native_game_ram_irq_begin(&irq,&ram_irq_source,&host));
+            for(unsigned k=0;k<200000u && !done;k++) {
+                unsigned cycles=0;
+                if(graphics && host.cpu.pc!=0x3b47u) {
+                    if(theron_v1_native_irq_vdc_tail_owns(&host.bus,&host.cpu))
+                        assert(theron_v1_native_irq_vdc_step(&host.bus,&host.cpu,&cycles));
+                    else if((host.cpu.pc>=0x4943u && host.cpu.pc<=0x4a08u) ||
+                        theron_v1_native_irq_scene_owns(&host.bus,&host.cpu))
+                        assert(theron_v1_native_irq_graphics_step(&host.bus,&host.cpu,&cycles));
+                    else {
+                        TheronV1LoadedEntryResult q=theron_v1_native_loaded_entry_step(
+                            &host.bus,&host.cpu,&cycles);
+                        if(q!=THERON_LOADED_ENTRY_STEP)
+                            fprintf(stderr,"RAM IRQ child pc=%04x result=%d\n",host.cpu.pc,q);
+                        assert(q==THERON_LOADED_ENTRY_STEP);
+                    }
+                } else {
+                    graphics=false;
+                    TheronV1GameRamIrqResult q=theron_v1_native_game_ram_irq_step(
+                        &irq,&host.bus,&host.cpu,&cycles);
+                    assert(q!=THERON_GAME_RAM_IRQ_INVALID);
+                    graphics=q==THERON_GAME_RAM_IRQ_CALL;
+                    done=q==THERON_GAME_RAM_IRQ_RETURN;
+                }
+                assert(cycles); entry_clock_advance(&clock,cycles);
+            }
+            assert(done && theron_v1_native_cd_irq_resume(&cd_owner));
+            prev=host.cpu.p;
+        } else if(r!=THERON_NATIVE_CD_STEP) {
+            fprintf(stderr,"composed CD r=%d pc=%04x sp=%02x vec=%04x phase=%u drive=%d\n",
+                r,host.cpu.pc,host.cpu.sp,vector,timed.cd_prefix_phase,drive.phase);
+            assert(r==THERON_NATIVE_CD_STEP);
+        }
+        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+        while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+    }
+    assert(complete && host.cpu.pc==0x3843u && host.cpu.sp==0xf9u &&
+        drive.phase==THERON_CD_BUS_FREE && !drive.unsupported);
+    assert(drive.active_start==toc.tracks[1].start_lba);
+    assert(drive.next_lba==drive.active_start+0x400u);
+    uint8_t expected_sector[2048];
+    assert(theron_v1_cd_media_read_sector(media,0x3ffu,expected_sector));
+    assert(!memcmp(ram+0x800u,expected_sector,sizeof expected_sector));
+    c=host.cpu;
+    unsigned resumed=0;
+    for(unsigned i=0;i<12u && c.pc!=0x4841u;i++) {
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++resumed;
+    }
+    assert(c.pc==0x4841u && c.sp==0xfbu && resumed);
+    /* Return to the live $40BC caller and execute its clear routine.
+     * The next source-owned handoff is the $40CC JSR $4AF7. */
+    unsigned post_steps=0;
+    for(unsigned i=0;i<10000u && c.pc!=0x40ccu;i++) {
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"post CD return pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++post_steps;
+    }
+    assert(c.pc==0x40ccu && c.sp==0xfdu && post_steps);
+    /* The bank setup returns to the next System Card video call. */
+    for(unsigned i=0;i<16u && c.pc!=0x40cfu;i++) {
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"post bank setup pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+    }
+    assert(c.pc==0x40cfu && c.sp==0xfdu && host.bus.mpr[3]==0x81u);
     directory_video_active=false;
     directory_cpu=NULL; directory_drive=NULL;
     theron_v1_cd_media_close(media);

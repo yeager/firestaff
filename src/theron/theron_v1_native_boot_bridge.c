@@ -129,6 +129,7 @@ struct TheronV1NativeBootBridge {
     uint8_t startup_saved_mpr6;
     unsigned startup_phase;
     bool startup_ready,startup_scene_far,startup_play_far,startup_nested_far,startup_finish_far,startup_game_far,startup_deep_far,startup_target_far;
+    bool startup_ground_outer_restore;
     bool startup_reference_far, startup_c7_far, startup_c7_child_far, startup_c7_prefix_active;
     bool startup_ground_far, startup_command_far, startup_ground_renderer_active;
     TheronV1GlyphTargetSource startup_glyph_target_source;
@@ -1420,15 +1421,28 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         cycles=7; b->startup_sprite_far=false; b->startup_phase=START_IDLE;
         break;
     case START_RESTORE: {
+        if (b->startup_ground_outer_restore &&
+            c.core.pc==(b->startup_far_source.jp?0xce0cu:0xce1fu)) {
+            if (!theron_v1_startup_selected_next_resume(&b->startup_far_source,
+                    &c,h->bus.mpr,&io)) goto invalid;
+            cycles=4; b->startup_ground_outer_restore=false;
+            b->startup_nested_far=false; b->startup_phase=START_IDLE;
+            break;
+        }
         cycles=startup_restore_cycles(c.core.pc,b->startup_far_source.jp);
         TheronV1StartupFarReturn r=theron_v1_startup_far_return_step(
-            &b->startup_far_source,b->startup_ground_glyph_far?0x6bu:b->startup_command_draw_far?0x6fu:b->startup_command_far?0x6eu:(b->startup_ground_far || b->startup_c7_far)?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
+            &b->startup_far_source,b->startup_ground_outer_restore?0x6au:b->startup_ground_glyph_far?0x6bu:b->startup_command_draw_far?0x6fu:b->startup_command_far?0x6eu:(b->startup_ground_far || b->startup_c7_far)?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
             b->startup_object_inner_far?0x6au:b->startup_object_far?0x6du:
             b->startup_deep_far?(b->startup_nested_far?0x6cu:0x6au):(b->startup_target_far || b->startup_nested_far)?0x6au:b->startup_saved_mpr6,
             &c,h->bus.mpr,&io);
         if (r==THERON_START_FRET_INVALID) goto invalid;
         if (r==THERON_START_FRET_CALLER) {
-            if (b->startup_ground_glyph_far &&
+            if (b->startup_ground_outer_restore &&
+                c.core.pc==(b->startup_far_source.jp?0xce0cu:0xce1fu) &&
+                c.core.sp==0xf2u && h->bus.mpr[6]==0x6au) {
+                /* Keep the restore owner until the selected BRA executes. */
+                b->startup_phase=START_RESTORE;
+            } else if (b->startup_ground_glyph_far &&
                 c.core.pc==(b->startup_far_source.jp?0x5deeu:0x5df0u)) {
                 b->startup_ground_glyph_far=false;
                 b->startup_phase=START_IDLE;
@@ -3570,6 +3584,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     return boundary(b,0);
                 /* The enclosing far gateway retains its own saved bank. */
                 b->startup_ground_cont_phase=21u;
+            } else if (b->startup_ground_cont_phase==21u) {
+                if (!theron_v1_native_game_command_reference_restore_step(
+                        &h->bus,&h->cpu,jp,&cycles)) return boundary(b,0);
+                if (h->cpu.pc==(jp?0x4622u:0x4628u) && h->cpu.sp==0xefu) {
+                    b->startup_ground_cont_phase=0u;
+                    b->startup_ground_outer_restore=true;
+                    b->startup_saved_mpr6=0x6au;
+                    b->startup_phase=START_RESTORE;
+                }
             } else if (b->startup_ground_cont_phase==11u) {
                 if (!gr_second_return_step(&h->bus,&h->cpu,&cycles,jp))
                     return boundary(b,0);

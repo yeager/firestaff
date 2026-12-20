@@ -213,7 +213,7 @@ int main(int argc,char **argv) {
   assert(!blank_receipt.save_record_layout_proven &&
       !blank_receipt.selected_slot_layout_proven &&
       !blank_receipt.save_body_layout_proven);
-  memcpy(invalid,blank,2048); invalid[32]=1;
+  memcpy(invalid,blank,2048); invalid[33]=1;
   sum=0; for(unsigned i=20;i<16+0x1a3u;i++) sum+=invalid[i];
   sum=(-sum)&65535u; invalid[18]=sum; invalid[19]=sum>>8;
   assert(!theron_v1_native_bram_game_valid(invalid));

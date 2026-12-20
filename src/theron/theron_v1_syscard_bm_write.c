@@ -37,6 +37,7 @@ static TheronV1BmWriteResult run(uint16_t vector,
     bool formatted=!memcmp(ram,"HUBM",4);
     unsigned record=0, offset=0, length=0;
     bool create=false;
+    unsigned grow=0;
     uint8_t payload[2032],name[12];
     if (formatted) {
         uint8_t zp[8];
@@ -79,10 +80,18 @@ static TheronV1BmWriteResult run(uint16_t vector,
              * slots and the selected-slot byte. */
             static const uint8_t theron_name[12]={0,0x0b,'D','M','S','-','S','G','.','0','0','1'};
             unsigned size=word(ram+record);
-            bool slot_body=length==0x86u && (size==0x1a9u || size==0x1a3u) &&
+            bool slot_body=length==0x86u && (size==0x1a9u || size==0x1a6u || size==0x1a3u) &&
                 (offset==0u || offset==0x88u || offset==0x110u) &&
-                offset+length<=size-16u && !memcmp(name,theron_name,12);
-            if (slot_body) goto supported_record;
+                !memcmp(name,theron_name,12);
+            if (slot_body && offset+length<=size-16u) goto supported_record;
+            /* System Card $F96D extends the JP $01A3 record by three
+             * bytes for the third $86-byte body, moving subsequent
+             * records and the terminator with $FCD3. */
+            if (slot_body && size==0x1a3u && offset==0x110u) {
+                grow=3u;
+                if (grow>limit-used-2u) return THERON_V1_BM_WRITE_UNSUPPORTED;
+                goto supported_record;
+            }
             /* The JP file manager writes $0193 bytes. If an existing
              * DMS-SG.001 record has the US $0199-byte transport layout,
              * System Card 3 retains its size and six trailing bytes.
@@ -132,6 +141,21 @@ supported_record: ;
             const uint8_t terminator[2]={0,0};
             if (ok) ok=write_bytes(b,dest+length,terminator,2) &&
                 write_bytes(b,0x8000u+record,header,sizeof header) &&
+                write_bytes(b,0x8006u,used_bytes,2);
+        }
+        if (grow) {
+            unsigned old_size=word(ram+record),used=word(ram+6);
+            unsigned start=0x8000u+record+old_size;
+            /* Move the directory suffix and its terminator backwards
+             * through the live backup window before extending the header. */
+            for (unsigned at=used+2u;ok && at>start;--at) {
+                uint8_t v;
+                ok=theron_v1_scene_cold_bus_read(b,(uint16_t)(at-1u),&v) &&
+                    theron_v1_scene_cold_bus_write(b,(uint16_t)(at-1u+grow),v);
+            }
+            uint8_t size_bytes[2]={(uint8_t)(old_size+grow),(uint8_t)((old_size+grow)>>8)};
+            uint8_t used_bytes[2]={(uint8_t)(used+grow),(uint8_t)((used+grow)>>8)};
+            if (ok) ok=write_bytes(b,0x8000u+record,size_bytes,2) &&
                 write_bytes(b,0x8006u,used_bytes,2);
         }
         if (ok) ok=write_bytes(b,dest,payload,length);

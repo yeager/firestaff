@@ -62,13 +62,26 @@ bool theron_v1_native_bram_game_valid(const uint8_t backup[THERON_NATIVE_BRAM_BY
         unsigned size=backup[pos]|((unsigned)backup[pos+1u]<<8);
         if (size<16u || size>end-pos) return false;
         if (!memcmp(backup+pos+4u,name,sizeof name)) {
-            /* The JP file manager creates a $0193-byte zero-filled
-             * placeholder ($01A3 including the header). It has no selected
-             * slot byte, so it cannot be classified as a restorable save.
-             * Preserve only this exact source-proven creation case. */
-            if (size==0x1a3u) {
-                for (unsigned i=16u;i<size;++i)
-                    if (backup[pos+i]) return false;
+            /* The JP file manager creates $0193 payload bytes.
+             * System Card expands it to $0196 when the third $86-byte
+             * body is written at $0110. Neither layout has the US
+             * $0198 selected-slot byte. */
+            if (size==0x1a3u || size==0x1a6u) {
+                const uint8_t *data=backup+pos+16u;
+                for (unsigned slot=0;slot<(size==0x1a6u ? 3u : 2u);++slot) {
+                    const uint8_t *body=data+slot*0x88u;
+                    /* The resident writer ORs one of six masks
+                     * ($01,$02,$04,$08,$10,$20) into the body byte. */
+                    if (body[0] & 0x40u) return false;
+                    if (!body[0])
+                        for (unsigned i=1;i<0x86u;++i)
+                            if (body[i]) return false;
+                    /* The two inter-slot padding bytes are never written. */
+                    if (slot<2u && (body[0x86] || body[0x87])) return false;
+                }
+                if (size==0x1a3u)
+                    for (unsigned i=0x110u;i<0x193u;++i)
+                        if (data[i]) return false;
                 pos+=size;
                 continue;
             }
@@ -84,7 +97,7 @@ bool theron_v1_native_bram_game_valid(const uint8_t backup[THERON_NATIVE_BRAM_BY
                 receipt.save_record_layout_proven &&
                 receipt.selected_slot_layout_proven &&
                 receipt.save_body_layout_proven &&
-                (receipt.save_body_campaign_valid || receipt.serialized_campaign_byte==0u) &&
+                !(receipt.serialized_campaign_byte & 0x40u) &&
                 receipt.save_slot_tail_unconsumed_padding)) return false;
         }
         pos+=size;

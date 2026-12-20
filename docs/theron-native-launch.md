@@ -2280,3 +2280,10 @@ mouse selected, the SDL Start/Back defaults also supply Run/Select.
 The strict cold replay still stops in the ground return path with no
 position changes in either region. Native dungeon movement and a
 game-driven save and reload remain unverified.
+
+The JP $01A3 BRAM record can persist its first two complete $86-byte
+slot bodies. Controlled source writer tests cover all six campaign
+mask values in JP and US. The third JP body expands the record to
+$01A6. Tests compare the resulting directory with the System Card
+routine, including a following record. A live in-game save and reload
+remains unverified.

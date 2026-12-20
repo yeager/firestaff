@@ -48,6 +48,12 @@ bool theron_v1_startup_far_source_read(const uint8_t *track,size_t size,
         memcmp(s.game_call,(const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,
             jp?0x60:0x12,jp?0xbc:0xbe},5))
         return false;
+    if (!scene_media_copy_user(track,size,md5,base+2u*8192u+((jp?0xce0cu:0xce1fu)&8191u),
+            s.selected_next_resume,sizeof s.selected_next_resume) ||
+        memcmp(s.selected_next_resume,(const uint8_t[]){0x80,0x08,0xae,jp?0x39:0x3a,0x2e,
+            0x20,jp?0xdd:0xe3,0x45,jp?0x10:0x1e,0x67,
+            0x20,jp?0xe6:0xe8,0x5d,0xa5,0xba},15))
+        return false;
     if (!scene_media_copy_user(track,size,md5,base+((jp?0x4927u:0x492du)&8191u),
             s.selected_c7_child_call,5) ||
         memcmp(s.selected_c7_child_call,(const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,jp?0xf5:0x03,jp?0x67:0x68},5) ||

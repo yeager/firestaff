@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_bm_write.h"
+#include "theron_v1_native_bram_file.h"
 #include "theron_v1_scene_cold_bank87.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_scene_physical_video_io.h"
@@ -374,6 +375,54 @@ static void regional_blank_create(const char *path)
         for(unsigned i=0;i<0x199;i++)
             assert(main_ram[0x500+i]==(i<0x193 ? 0 : 0xa5));
         assert(!memcmp(backup,created,sizeof created));
+    }
+    /* A third slot crosses the original $0193-byte allocation by three
+     * bytes. Compare the fast path against the translated BIOS, with and
+     * without a following record. The payload is from the authentic save. */
+    for(unsigned following=0;following<2;following++) {
+        uint8_t initial[2048],expected[2048];
+        memcpy(initial,created,sizeof initial);
+        if(following) {
+            unsigned pos=16u+0x1a3u, size=word(before+16);
+            memcpy(initial+pos,before+16,size);
+            memcpy(initial+pos+4,"OTHER-TEST01",12);
+            unsigned sum=0;
+            for(unsigned i=4;i<size;i++) sum+=initial[pos+i];
+            unsigned checksum=(0u-sum)&65535u;
+            initial[pos+2]=(uint8_t)checksum; initial[pos+3]=(uint8_t)(checksum>>8);
+            unsigned end=pos+size;
+            initial[6]=(uint8_t)(0x8000u+end);
+            initial[7]=(uint8_t)((0x8000u+end)>>8);
+            initial[end]=initial[end+1]=0;
+        }
+        for(unsigned fast=0;fast<2;fast++) {
+            memcpy(backup,initial,sizeof backup);
+            memset(main_ram,0,sizeof main_ram); setup();
+            memcpy(main_ram+0x400,before+20,12);
+            memcpy(main_ram+0x500,before+32,0x86);
+            const uint8_t third[]={0,0x24,0,0x25,0x86,0,0x10,1};
+            memcpy(main_ram+0xf8,third,sizeof third);
+            if(fast) {
+                TheronV1BmWriteHandoff h={0};
+                assert(theron_v1_syscard_bm_write_begin(0xe051,&cold,&h)==THERON_V1_BM_WRITE_WAIT);
+                assert(!h.return_a && !cold.backup_enabled);
+                assert(!memcmp(backup,expected,sizeof expected));
+                assert(theron_v1_native_bram_game_valid(backup));
+            } else {
+                memcpy(main_ram+0x2b5,cold.mpr,8);
+                assert(theron_v1_scene_cold_bus_set_mpr(&cold,4,0xf7));
+                assert(theron_v1_scene_cold_bus_write(&cold,0x1807,0x80));
+                assert(theron_v1_scene_cold_bus_set_backup(&cold,true));
+                cpu=(TheronV1ColdCpu){.pc=0xf958,.sp=0xff,.p=4};
+                for(unsigned i=0;cpu.pc!=0xfc7f && i<2000000u;i++) {
+                    unsigned n=0; assert(execute(&cold,&cpu,&n) && n);
+                }
+                assert(cpu.pc==0xfc7f && cpu.a==0 && cpu.sp==0xff);
+                assert(word(backup+16)==0x1a6u && word(backup+6)==word(initial+6)+3u);
+                assert(!memcmp(backup+32+0x110,before+32,0x86));
+                memcpy(expected,backup,sizeof expected);
+            }
+        }
     }
 }
 

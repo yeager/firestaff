@@ -300,3 +300,21 @@ bool theron_v1_startup_sprite_resume_step(bool jp,TheronV1SystemIrq1Cpu *c,
  uint16_t ret=pull(c,b); ret|=(uint16_t)pull(c,b)<<8u;
  c->core.pc=(uint16_t)(ret+1u); return true;
 }
+
+bool theron_v1_startup_selected_next_resume(const TheronV1StartupFarSource *s,
+    TheronV1SystemIrq1Cpu *c,const uint8_t mpr[8],const TheronV1HostCpuIrqBus *b)
+{
+    if (!s || s->tag!=UINT32_C(0x46524152) || !c || !mpr || !b || !b->peek ||
+        (c->core.p&0x28u) || c->core.pc!=(s->jp?0xce0cu:0xce1fu) ||
+        c->core.sp!=0xf2u || mpr[0]!=0xffu || mpr[1]!=0xf8u || mpr[2]!=0x68u ||
+        mpr[3]<0x68u || mpr[3]>0x87u || mpr[6]!=0x6au || mpr[7]!=0u ||
+        !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,0u,s->jp))
+        return false;
+    for (unsigned i=0;i<sizeof s->selected_next_resume;i++)
+        if (b->peek(b->context,(uint16_t)(c->core.pc+i))!=s->selected_next_resume[i])
+            return false;
+    if (s->selected_next_resume[0]!=0x80u || s->selected_next_resume[1]!=0x08u)
+        return false;
+    c->core.pc=(uint16_t)(c->core.pc+2u+s->selected_next_resume[1]);
+    return true;
+}

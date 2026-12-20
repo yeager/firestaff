@@ -4156,3 +4156,7 @@ save and reload in both regions.
 Continue the selected glyph dispatch and the live $801E VBlank wait.
 Strict replay still stops at the regional ground branch without a
 position change.
+
+Continue the composed $383E startup call and the far gateway return.
+The strict replay still requires live movement and a game-driven
+persistent save and reload.

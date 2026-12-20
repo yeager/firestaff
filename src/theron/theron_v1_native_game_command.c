@@ -1950,6 +1950,10 @@ bool theron_v1_native_game_command_reference_restore_step(
     int command_far=command_far_kind(b,jp);
     bool draw_restore=cpu && cpu->sp==0xd6u && selected_draw_outer(b,jp) &&
         bytes(b,0xce25u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x06,0x85,0xbb},6);
+    bool ground_second_outer_restore=cpu && cpu->sp==0xedu && b && b->bound &&
+        b->mpr[6]==0x6bu && selected_c7_helper_frame(b,jp) &&
+        bytes(b,jp?0xc710u:0xc71eu,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x05,0x86,0xbb},6) &&
+        bytes(b,jp?0xc7c6u:0xc7d4u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x01},4);
     bool ground_second_restore=cpu && cpu->sp==0xe9u && b && b->bound &&
         b->mpr[6]==0x6bu && word(b,0x21eau,jp?0xc81cu:0xc82au) &&
         word(b,0x21ecu,jp?0x4577u:0x457du) && selected_c7_helper_frame(b,jp) &&
@@ -1963,7 +1967,7 @@ bool theron_v1_native_game_command_reference_restore_step(
         word(b,0x21eau,jp?0xc810u:0xc81eu) &&
         word(b,0x21ecu,jp?0x4577u:0x457du) && selected_c7_helper_frame(b,jp);
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
-        !((cpu->sp==0xe1u && command_far>=0) || ground || ground_inline_restore || ground_second_restore || draw_restore ||
+        !((cpu->sp==0xe1u && command_far>=0) || ground || ground_inline_restore || ground_second_restore || ground_second_outer_restore || draw_restore ||
           (cpu->sp==0xf4u && theron_v1_native_game_command_reference_gateway_frame(b,jp)) ||
           (cpu->sp==0xf0u && theron_v1_startup_scene_draw_frame(b,jp)) ||
           (cpu->sp==0xddu && (command_far==1 || command_far==2) && word(b,0x21deu,command_far==2?0xd107u:0xd0a9u) &&
@@ -1982,9 +1986,10 @@ bool theron_v1_native_game_command_reference_restore_step(
         if (!rd(b,(uint16_t)(base+i),&v) || v!=code[i]) return false;
     }
     TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
-    /* $CF91's inline copy saves six bytes. The other selected
-     * reference gateways save seven. */
-    uint8_t length=draw_restore ? 6u : (ground_inline_restore || ground_second_restore) ? 2u : ground ? 5u : c.sp==0xddu ? 10u : c.sp==0xe1u ? (command_far==2?15u:command_far?3u:4u) : c.sp==0xedu ? 6u : c.sp==0xeau ? 9u : 7u;
+    /* The outer ground restore reloads the preceding $C7C6/$C7D4
+     * descriptor ($01). The $C710/$C71E inline $05 describes the
+     * current context, whose bytes were saved by the nested gateway. */
+    uint8_t length=draw_restore ? 6u : (ground_inline_restore || ground_second_restore) ? 2u : ground_second_outer_restore ? 1u : ground ? 5u : c.sp==0xddu ? 10u : c.sp==0xe1u ? (command_far==2?15u:command_far?3u:4u) : c.sp==0xedu ? 6u : c.sp==0xeau ? 9u : 7u;
 #define R(a,v) do { if (!rd(b,(a),&(v))) return false; } while (0)
 #define W(a,v) do { if (!wr(b,(a),(v))) return false; } while (0)
     switch ((uint16_t)(c.pc-base)) {

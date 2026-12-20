@@ -416,6 +416,23 @@ static bool run(const char *path,const char *md5,bool jp)
    ar[0x1ec]^=1u;
    CHECK(gr_second_inline_rts(&x,&a,&cycles,jp) && cycles==7u &&
          a.pc==(jp?0x4578u:0x457eu) && a.sp==0xedu);
+   /* The enclosing gateway restores the selected $C7C6/$C7D4
+    * context, whose saved descriptor has length one. The current
+    * $C710/$C71E descriptor has length five. */
+   ar[0xd6]=0x80; ar[0x37f]=1; ar[0x1f0]^=1u;
+   CHECK(!theron_v1_native_game_command_reference_restore_step(&x,&a,jp,&cycles));
+   ar[0x1f0]^=1u;
+   /* The old current-context length must not be accepted as the
+    * previous descriptor. Reach the actual LDA before testing it. */
+   for (unsigned i=0;i<3u;i++)
+    CHECK(theron_v1_native_game_command_reference_restore_step(&x,&a,jp,&cycles) && cycles);
+   CHECK(a.pc==(jp?0x457eu:0x4584u));
+   ar[0x37f]=5;
+   CHECK(!theron_v1_native_game_command_reference_restore_step(&x,&a,jp,&cycles));
+   ar[0x37f]=1; count=0;
+   while(a.pc!=(jp?0x4622u:0x4628u) && count++<40u)
+    CHECK(theron_v1_native_game_command_reference_restore_step(&x,&a,jp,&cycles) && cycles);
+   CHECK(count<40u && a.sp==0xefu);
 
 
 

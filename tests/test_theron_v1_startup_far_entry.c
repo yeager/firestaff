@@ -418,6 +418,28 @@ static void check(const char *path,const char *md5,bool jp)
             assert(rr!=THERON_START_FRET_INVALID);
         } while(rr==THERON_START_FRET_STEP);
         assert(cpu.core.pc==caller+5u && cpu.core.sp==0xf2 && mpr[6]==0x6a);
+        /* The restored bank resumes with BRA over the alternate far call. */
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+2u*8192u+((caller+5u)&8191u),memory+caller+5u,15u));
+        TheronV1SystemIrq1Cpu before=cpu;
+        for(unsigned i=0;i<15u;i++) {
+            memory[caller+5u+i]^=1;
+            assert(!theron_v1_startup_selected_next_resume(&far,&cpu,mpr,&bus));
+            assert(cpu.core.pc==before.core.pc && cpu.core.sp==before.core.sp);
+            memory[caller+5u+i]^=1;
+        }
+        for(unsigned i=0;i<13u;i++) {
+            memory[0x21f3u+i]^=1;
+            assert(!theron_v1_startup_selected_next_resume(&far,&cpu,mpr,&bus));
+            memory[0x21f3u+i]^=1;
+        }
+        mpr[6]=0x6b;
+        assert(!theron_v1_startup_selected_next_resume(&far,&cpu,mpr,&bus));
+        mpr[6]=0x6a;
+        assert(theron_v1_startup_selected_next_resume(&far,&cpu,mpr,&bus));
+        assert(cpu.core.pc==(jp?0xce16u:0xce29u) && cpu.core.sp==0xf2 &&
+            cpu.core.p==before.core.p && cpu.a==before.a && cpu.x==before.x &&
+            cpu.y==before.y && mpr[6]==0x6a);
     }
     /* Zero-selector call from the selected $6B:C7C6 body. */
     {

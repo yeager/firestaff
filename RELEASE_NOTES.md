@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve JP Theron slot writes and expand the short BRAM record for the third slot.
+
 - Continue Theron selected glyph and composed video startup checks through geometry initialization. Preserve ADPCM end and command readback behavior.
 
 - Extend native Theron glyph and video startup checks and preserve ADPCM playback timing on rate changes.

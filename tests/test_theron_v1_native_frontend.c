@@ -1873,6 +1873,11 @@ int main(int argc,char **argv)
                         fputc('\n',stderr);
                         fprintf(stderr,"WORLD stopped registers a=%02x x=%02x y=%02x\n",
                             stopped.cpu.a,stopped.cpu.x,stopped.cpu.y);
+                        fprintf(stderr,"WORLD stopped ram d6=%02x d8=%02x d9=%02x "
+                            "2313=%02x frame=",ram[0xd6],ram[0xd8],ram[0xd9],ram[0x313]);
+                        for (unsigned i=0x1e0u;i<0x200u;i++)
+                            fprintf(stderr,"%s%02x",i==0x1e0u ? "" : ",",ram[i]);
+                        fputc('\n',stderr);
                         uint8_t irq_mask,irq_status;
                         if (theron_v1_native_frontend_debug_cd_irq(s,&irq_mask,&irq_status))
                             fprintf(stderr,"WORLD cd-irq mask=%02x status=%02x latch=%02x "

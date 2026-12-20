@@ -1,4 +1,6 @@
 #include "theron_v1_native_save_manager.h"
+#include "theron_v1_native_bram_file.h"
+#include "theron_v1_syscard_bm_write.h"
 #include "theron_v1_syscard_cd_context.h"
 #include <assert.h>
 #include <stdio.h>
@@ -48,6 +50,54 @@ static unsigned expected_cycles(uint8_t op,uint16_t pc,uint16_t next)
     default: return 2;
     }
 }
+/* Exercise the JP file manager's short creation followed by the
+ * resident serializer's actual slot body. The body is produced by the
+ * original JP instructions over the authenticated RAM fixture below. */
+static bool bram_read(void *ctx,uint32_t a,uint8_t *v)
+{ (void)ctx; if(a!=0x1ff803u) return false; *v=0; return true; }
+static bool bram_write(void *ctx,uint32_t a,uint8_t v)
+{ (void)ctx; (void)a; (void)v; return true; }
+static void persisted_slot(TheronV1SceneColdMappedBus *bus,unsigned slot,bool jp,unsigned ordinal)
+{
+    uint8_t saved_ram[8192],saved_cd[8192];
+    memcpy(saved_ram,ram,sizeof ram);
+    memcpy(saved_cd,cd,sizeof saved_cd);
+    memset(backup,0,sizeof backup);
+    memcpy(backup,"HUBM",4); backup[5]=0x88; backup[6]=0x10; backup[7]=0x80;
+    /* $DC4D is the JP resident filename. $4000 supplies the zero-filled
+     * creation buffer, as in the original file-manager creation path. */
+    memset(cd,0,8192);
+    const uint8_t create[]={jp ? 0x4d : 0xff,jp ? 0xdc : 0xdd,
+        0x00,0x40,jp ? 0x93 : 0x99,0x01,0,0};
+    for(unsigned i=0;i<8;i++)
+        assert(theron_v1_scene_cold_bus_write(bus,(uint16_t)(0x20f8u+i),create[i]));
+    TheronV1BmWriteHandoff h={0};
+    assert(theron_v1_syscard_bm_write_begin(0xe051,bus,&h)==THERON_V1_BM_WRITE_WAIT);
+    assert(!h.return_a && !bus->backup_enabled);
+    assert((backup[16]|((unsigned)backup[17]<<8))==(jp ? 0x1a3u : 0x1a9u));
+    unsigned offset=(slot-1u)*0x88u;
+    const uint8_t update[]={jp ? 0x4d : 0xff,jp ? 0xdc : 0xdd,
+        0x7c,0x26,0x86,0,(uint8_t)offset,(uint8_t)(offset>>8)};
+    for(unsigned i=0;i<8;i++)
+        assert(theron_v1_scene_cold_bus_write(bus,(uint16_t)(0x20f8u+i),update[i]));
+    h=(TheronV1BmWriteHandoff){0};
+    assert(theron_v1_syscard_bm_write_begin(0xe051,bus,&h)==THERON_V1_BM_WRITE_WAIT);
+    assert(!h.return_a && !bus->backup_enabled);
+    assert(!memcmp(backup+32u+(slot-1u)*0x88u,saved_ram+0x67cu,0x86));
+    assert((backup[16]|((unsigned)backup[17]<<8))==
+        (jp ? (slot==3 ? 0x1a6u : 0x1a3u) : 0x1a9u));
+    assert(backup[32u+(slot-1u)*0x88u]==(uint8_t)(1u<<ordinal));
+    assert(theron_v1_native_bram_game_valid(backup));
+    uint8_t valid[2048]; memcpy(valid,backup,sizeof valid);
+    backup[16]^=1; assert(!theron_v1_native_bram_game_valid(backup));
+    memcpy(backup,valid,sizeof valid); backup[18]^=1;
+    assert(!theron_v1_native_bram_game_valid(backup));
+    memcpy(backup,valid,sizeof valid); backup[32u+(slot-1u)*0x88u]=jp ? 0 : 0x40; backup[33u+(slot-1u)*0x88u]=1;
+    unsigned sum=0; for(unsigned i=20;i<16+(jp ? (slot==3 ? 0x1a6u : 0x1a3u) : 0x1a9u);i++) sum+=backup[i];
+    sum=(-sum)&65535u; backup[18]=(uint8_t)sum; backup[19]=(uint8_t)(sum>>8);
+    assert(!theron_v1_native_bram_game_valid(backup));
+    memcpy(ram,saved_ram,sizeof ram); memcpy(cd,saved_cd,sizeof saved_cd);
+}
 static void run(const char *page,const char *memory,unsigned ordinal,unsigned slot,bool failed,bool jp)
 {
     load_page(page,jp); load(memory,initial,8192);
@@ -58,7 +108,8 @@ static void run(const char *page,const char *memory,unsigned ordinal,unsigned sl
     ram[0x67c]=(uint8_t)ordinal; ram[jp?0xdfc:0xdfd]=0; cd[jp?0x2b5:0x2b8]=(uint8_t)slot;
     uint8_t before[8192]; memcpy(before,ram,sizeof before);
     TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=sizeof ram,
-        .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup};
+        .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup,
+        .read_other=bram_read,.write_other=bram_write};
     uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,0x6d,0};
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
@@ -100,6 +151,8 @@ static void run(const char *page,const char *memory,unsigned ordinal,unsigned sl
                 const unsigned base[]={0xa2c,0xa7c,0xacc,0xb1c,0xb6c,0xbbc};
                 for(unsigned col=0;col<6;col++) for(unsigned i=0;i<20;i++)
                     assert(ram[0x68a+20u*col+i]==before[base[col]+4u*i-(jp?1u:0u)]);
+                if (failed && (jp || (!jp && slot==1)))
+                    persisted_slot(&bus,slot,jp,ordinal);
                 return_call(&cpu,(uint16_t)(0xdefau-delta),0);
             } else {
                 assert(calls==3 && pc+delta==0xdf26 && cpu.pc==0xe009 && cpu.sp==0xfc);

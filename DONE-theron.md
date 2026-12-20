@@ -16360,3 +16360,11 @@ live VBlank interrupt and controller I/O owner.
 Native Start/Back now reach Run/Select when the mouse port is selected.
 Both SDL input routes have a regression check. The second selected
 ground return now resumes through its inline RTS.
+
+The selected ground return now resumes the enclosing gateway. The
+composed startup test follows the authentic CD work initialization and
+vector installation through the $383E call.
+
+The JP short BRAM record preserves complete source-written slot bodies
+through persistence. Stopped-frame diagnostics expose the ground
+return's RAM context. Composed startup tests reach $40CC after CD_READ.
