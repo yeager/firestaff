@@ -540,11 +540,16 @@ int main(void)
             page[23 * DM1_VIEWPORT_WIDTH + 173] != 0xee ||
             page[23 * DM1_VIEWPORT_WIDTH + 220] != panel[0] ||
             page[23 * DM1_VIEWPORT_WIDTH + 223] != panel[3]) ++failures;
-        runtime->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
-        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
-        csb_v1_viewport_f31_door_front_transaction_pc34(
-            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D2R);
-        if (page[23 * DM1_VIEWPORT_WIDTH + 164] != 0xee) ++failures;
+        for (int edition = 0; edition < 2; ++edition) {
+            runtime->variant_id = edition ? CSB_V1_VARIANT_FMTOWNS_JA :
+                CSB_V1_VARIANT_FMTOWNS_EN;
+            raw_side[70] = 0x9c; /* closed */
+            raw_side[92] = 0;
+            memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+            csb_v1_viewport_f31_door_front_transaction_pc34(
+                cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D2R);
+            if (page[23 * DM1_VIEWPORT_WIDTH + 164] != panel[0]) ++failures;
+        }
     }
     /* C3750..59 have the D2C child offsets, but C134 is at
      * (-4,24). The left four source columns are outside C4. */
@@ -590,11 +595,16 @@ int main(void)
             page[24 * DM1_VIEWPORT_WIDTH + 5] != 0xee ||
             page[24 * DM1_VIEWPORT_WIDTH + 52] != panel[0] ||
             page[24 * DM1_VIEWPORT_WIDTH + 59] != panel[7]) ++failures;
-        runtime->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
-        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
-        csb_v1_viewport_f31_door_front_transaction_pc34(
-            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D2L);
-        if (page[24 * DM1_VIEWPORT_WIDTH] != 0xee) ++failures;
+        for (int edition = 0; edition < 2; ++edition) {
+            runtime->variant_id = edition ? CSB_V1_VARIANT_FMTOWNS_JA :
+                CSB_V1_VARIANT_FMTOWNS_EN;
+            raw_side[70] = 0x9c; /* closed */
+            raw_side[92] = 0;
+            memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+            csb_v1_viewport_f31_door_front_transaction_pc34(
+                cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D2L);
+            if (page[24 * DM1_VIEWPORT_WIDTH] != panel[4]) ++failures;
+        }
     }
     /* F0122 C732, C137 and C3780..89. Check live dispatch, clipping,
      * animated halves and the D1C-only Thieves' Eye mask. */
@@ -662,11 +672,16 @@ int main(void)
                 page[17 * DM1_VIEWPORT_WIDTH + 32] != 0xee ||
                 (x && page[17 * DM1_VIEWPORT_WIDTH + x - 1] != 0xee)) ++failures;
         }
-        runtime->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
-        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
-        csb_v1_viewport_f31_door_front_transaction_pc34(
-            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D1L);
-        if (page[17 * DM1_VIEWPORT_WIDTH] != 0xee) ++failures;
+        for (int edition = 0; edition < 2; ++edition) {
+            runtime->variant_id = edition ? CSB_V1_VARIANT_FMTOWNS_JA :
+                CSB_V1_VARIANT_FMTOWNS_EN;
+            raw_side[70] = 0x9c; /* closed */
+            raw_side[92] = 0;
+            memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+            csb_v1_viewport_f31_door_front_transaction_pc34(
+                cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D1L);
+            if (page[18 * DM1_VIEWPORT_WIDTH] != panel[64]) ++failures;
+        }
     }
     /* F0123 C734, C139 and C3800..09. Verify the right edge,
      * animated halves and the D1C-only Thieves' Eye mask. */
@@ -735,11 +750,16 @@ int main(void)
                 (visible < 32 && page[17 * DM1_VIEWPORT_WIDTH + 192 + visible] != 0xee))
                 ++failures;
         }
-        runtime->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
-        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
-        csb_v1_viewport_f31_door_front_transaction_pc34(
-            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D1R);
-        if (page[17 * DM1_VIEWPORT_WIDTH + 192] != 0xee) ++failures;
+        for (int edition = 0; edition < 2; ++edition) {
+            runtime->variant_id = edition ? CSB_V1_VARIANT_FMTOWNS_JA :
+                CSB_V1_VARIANT_FMTOWNS_EN;
+            raw_side[70] = 0x9c; /* closed */
+            raw_side[92] = 0;
+            memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+            csb_v1_viewport_f31_door_front_transaction_pc34(
+                cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D1R);
+            if (page[18 * DM1_VIEWPORT_WIDTH + 192] != panel[0]) ++failures;
+        }
     }
     /* F0116/F0117: A33 C718..721, native M658 16x43.
      * Both frame strips precede F0111; only D3R has F0110. */

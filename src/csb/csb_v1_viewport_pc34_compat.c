@@ -548,15 +548,9 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
                 cfg->viewport_pixels, cfg->viewport_stride);
         }
     }
-    /* The three center views use the same MEDIA720 C3730, C3760
-     * and C3790 zones, C2000 ornament family and G0200/G0201 maps
-     * on Amiga and FM Towns. The lateral Amiga views still need their
-     * own zone dispatch. Do not draw a center panel for those views. */
-    if ((view_index == DM1_VIEW_DOOR_TRANSACTION_D2L ||
-         view_index == DM1_VIEW_DOOR_TRANSACTION_D2R ||
-         view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ||
-         view_index == DM1_VIEW_DOOR_TRANSACTION_D1R) && !amiga_profile)
-        return;
+    /* MEDIA720 uses the same C696 door zones on Amiga and FM Towns,
+     * including the D2/D1 lateral children. F0121..F0124 dispatch
+     * those views to F0111 as well as the center views. */
     if (amiga_profile && view_index != DM1_VIEW_DOOR_TRANSACTION_D3L &&
         view_index != DM1_VIEW_DOOR_BUTTON_D3R &&
         view_index != DM1_VIEW_DOOR_BUTTON_D3C &&

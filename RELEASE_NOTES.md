@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore lateral CSB FM Towns door panels in D1 and D2 views.
+
 - Correct CSB FM Towns D3 side field width and mask selection.
 
 - Resume the CSB source clock after accepted floor and alcove transfers.

@@ -1,3 +1,10 @@
+## CSB FM Towns lateral door panels (2026-12-20)
+
+D2 and D1 side views now draw the source-defined door panels on both
+FM Towns editions. C696 geometry matches the existing Amiga compositor.
+Synthetic raster tests cover the four side views; original-scene image
+comparison remains outstanding.
+
 ## CSB FM Towns side field mask (2026-12-20)
 
 The D3 left and right field lanes use the native 83-pixel mask C071.
