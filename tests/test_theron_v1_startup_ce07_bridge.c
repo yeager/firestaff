@@ -105,13 +105,20 @@ static void check_region(const char *path,const char *md5,bool jp)
             ram[9]=0x40; ram[0x7a1]=0x37;
             ram[0x8a]=0x34; ram[0x8b]=0x12; ram[0x8c]=0x78; ram[0x8d]=0x56;
             unsigned steps=0;
-            while((ph->cpu.pc!=(zero?0xdac9u:0xa110u) || probe->tia.active) && steps++<20000u) {
+            while((ph->cpu.pc!=(zero?0xdac9u:0xa132u) || probe->tia.active) && steps++<20000u) {
                 if(ph->cpu.pc==0x5e78u) {
                     unsigned rejected=0;
                     ram[0x1eb]^=1;
                     assert(!theron_v1_startup_low_us_glyph_return_step(&ph->bus,&ph->cpu,&rejected));
                     ram[0x1eb]^=1;
                     assert(ph->cpu.sp==0xe8u && rejected==0);
+                }
+                if(ph->cpu.pc==0xa110u) {
+                    unsigned rejected=0;
+                    ram[0x1e4]^=1;
+                    assert(!gr_nested_glyph_step(&ph->bus,&ph->cpu,&rejected,false,0xe6u));
+                    ram[0x1e4]^=1;
+                    assert(ph->cpu.sp==0xe3u && rejected==0);
                 }
                 if(ph->cpu.pc==0xa319u) {
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab8,0x80));
@@ -1574,6 +1581,25 @@ static void check_region(const char *path,const char *md5,bool jp)
                                         &host.bus,&host.cpu,&cycles) && cycles);
                                 assert(host.cpu.pc==0xa120 || host.cpu.pc==0xa415 ||
                                     host.cpu.pc==0x5e55);
+                                if(host.cpu.pc==0xa120u) {
+                                    for(unsigned n=0;host.cpu.pc!=0xa135u &&
+                                        host.cpu.pc!=0xa415u && n<24;n++)
+                                        assert(gr_nested_glyph_step(&host.bus,
+                                            &host.cpu,&cycles,true,0xe6u) && cycles);
+                                    if(host.cpu.pc==0xa135u) {
+                                        assert(gr_nested_glyph_tii(&tia,&host.bus,
+                                            &host.cpu,true,0xe6u,3));
+                                        do { tile_result=theron_v1_native_loaded_tia_step(
+                                            &tia,&host.bus,&host.cpu,&clock,1000); }
+                                        while(tile_result==THERON_NATIVE_TIA_STEP);
+                                        assert(tile_result==THERON_NATIVE_TIA_DONE &&
+                                            host.cpu.pc==0xa13cu);
+                                        for(unsigned n=0;host.cpu.pc!=0xa144u && n<5;n++)
+                                            assert(gr_nested_glyph_tail_step(&host.bus,
+                                                &host.cpu,&cycles,true,0xe6u) && cycles);
+                                        assert(host.cpu.pc==0xa144u);
+                                    } else assert(host.cpu.pc==0xa415u);
+                                }
                                 memcpy(host.bus.mpr,glyph_mpr,sizeof glyph_mpr);
                                 host.cpu.pc=0x5e3d; host.cpu.sp=0xec;
                                 ram[4]^=1;

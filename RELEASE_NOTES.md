@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron nested glyph address handling and timed pose mapping. Strict gameplay remains partial.
+
 - Extend native Theron regional nested glyphs and pose dispatch. Strict gameplay remains partial.
 
 - Extend native Theron regional glyph returns and timed pose dispatch. Strict gameplay remains partial.

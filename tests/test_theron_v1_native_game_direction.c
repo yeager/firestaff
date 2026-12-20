@@ -1981,6 +1981,40 @@ static void check(const char *path,const char *md5)
                                         }
                                         assert(host.cpu.sp==(source.jp?0xdau:0xd8u));
                                         if(!source.jp) assert(ram[0x1d9]==0x55 && ram[0x1da]==0xa1);
+                                        if(source.jp) {
+                                            uint8_t lo,hi;
+                                            assert(theron_v1_scene_cold_bus_read(&host.bus,0x411d,&lo));
+                                            assert(theron_v1_scene_cold_bus_read(&host.bus,0x411e,&hi));
+                                            uint64_t ticks=line.master.elapsed_master;
+                                            for(unsigned k=0;host.cpu.pc!=0xa197u;k++) {
+                                                assert(k<110);
+                                                int z=theron_v1_native_game_timed_step(&game,
+                                                    THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                    z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(line.master.elapsed_master==ticks+(17u+6u*32u)*3u);
+                                            for(unsigned j=0;j<32;j++)
+                                                assert(ram[0xf54+j]==(j&1u?hi:lo));
+                                            assert(theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector)==
+                                                THERON_NATIVE_GAME_TIMED_STEP);
+                                            assert(host.cpu.pc==0xe060u && host.cpu.sp==0xd8u &&
+                                                ram[0x1d9]==0x99 && ram[0x1da]==0xa1);
+                                        } else {
+                                            uint8_t old=host.bus.mpr[4], bank=ram[0];
+                                            uint64_t ticks=line.master.elapsed_master;
+                                            for(unsigned k=0;host.cpu.pc!=0xa156u;k++) {
+                                                assert(k<12);
+                                                int z=theron_v1_native_game_timed_step(&game,
+                                                    THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                    z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(host.cpu.sp==0xdau && host.bus.mpr[4]==(uint8_t)(bank+12u));
+                                            assert(line.master.elapsed_master==ticks+32u*3u);
+                                            assert(old!=0);
+                                        }
                                         assert(theron_v1_native_game_timed_step(&game,
                                             THERON_CPU_CLOCK_HIGH,10000,&vector)==
                                             THERON_NATIVE_GAME_TIMED_SCENE_CALL);

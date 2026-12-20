@@ -3222,6 +3222,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                         b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
                 return step_loaded_tia(b,budget);
             }
+            if (h->cpu.pc==0xa123u) {
+                if (!gr_nested_glyph_tii(&b->tia,&h->bus,&h->cpu,false,0xe6u,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            bool nested=h->cpu.pc>=0xa110u && h->cpu.pc<=0xa122u;
+            bool nested_tail=h->cpu.pc>=0xa12au && h->cpu.pc<=0xa131u;
             bool extra_tail=(h->cpu.pc>=0xa332u && h->cpu.pc<=0xa361u) ||
                             (h->cpu.pc>=0xa277u && h->cpu.pc<=0xa282u);
             bool extra_glyph=(h->cpu.pc>=0xa319u && h->cpu.pc<0xa332u) ||
@@ -3243,7 +3250,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 h->cpu.pc==0xda9au || h->cpu.pc==0xda9cu ||
                 h->cpu.pc==0x43c2u || h->cpu.pc==0x43c5u || h->cpu.pc==0x43c7u ||
                 h->cpu.pc==0xdac3u || h->cpu.pc==0xdac5u || h->cpu.pc==0xdac7u;
-            if (!(extra_tail ? gr_us_extra_tail_step(&h->bus,&h->cpu,&cycles,0xe6u) :
+            if (!(nested ? gr_nested_glyph_step(&h->bus,&h->cpu,&cycles,false,0xe6u) :
+                  nested_tail ? gr_nested_glyph_tail_step(&h->bus,&h->cpu,&cycles,false,0xe6u) :
+                  extra_tail ? gr_us_extra_tail_step(&h->bus,&h->cpu,&cycles,0xe6u) :
                   extra_glyph ? gr_extra_glyph_step(&h->bus,&h->cpu,&cycles,false,0xe6u) :
                   glyph_return ? theron_v1_startup_low_us_glyph_return_step(&h->bus,&h->cpu,&cycles) :
                   glyph_loop ? theron_v1_startup_low_us_glyph_loop_step(&h->bus,&h->cpu,&cycles) :
@@ -3263,7 +3272,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             } else if (h->cpu.pc==0x5d99u) {
                 b->startup_low_us_resume=false; b->startup_low_jp_deep=true;
                 b->startup_phase=START_FAR;
-            } else if (h->cpu.pc==0xa110u || h->cpu.pc==0xa291u ||
+            } else if (h->cpu.pc==0xa291u || h->cpu.pc==0xa132u ||
                        h->cpu.pc==0x5e7bu || h->cpu.pc==0xdac9u ||
                        h->cpu.pc==0xdbe2u || h->cpu.pc==0xdaf1u)
                 b->startup_low_us_resume=false;
@@ -3281,12 +3290,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
                 return step_loaded_tia(b,budget);
             }
+            if (h->cpu.pc==0xa135u) {
+                if (!gr_nested_glyph_tii(&b->tia,&h->bus,&h->cpu,true,0xe6u,
+                    b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
             if (h->cpu.pc==0xda8bu || h->cpu.pc==0xda92u) {
                 if (!theron_v1_startup_da8b_tii(&b->tia,&h->bus,&h->cpu,
                     b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
                 return step_loaded_tia(b,budget);
             }
-            if (!(((h->cpu.pc==0x5e52u ||
+            if (!(((h->cpu.pc>=0xa120u && h->cpu.pc<=0xa134u) ?
+                gr_nested_glyph_step(&h->bus,&h->cpu,&cycles,true,0xe6u):
+                (h->cpu.pc>=0xa13cu && h->cpu.pc<=0xa142u) ?
+                gr_nested_glyph_tail_step(&h->bus,&h->cpu,&cycles,true,0xe6u):
+                (h->cpu.pc==0x5e52u ||
                 (h->cpu.pc>=0xa48cu && h->cpu.pc<=0xa4dau) ||
                 (h->cpu.pc>=0xa3fbu && h->cpu.pc<=0xa406u)) ?
                 theron_v1_startup_low_jp_post_step(&h->bus,&h->cpu,&cycles):
@@ -3319,7 +3337,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (h->cpu.pc==0x5d97u) {
                 b->startup_low_jp_deep=true; b->startup_phase=START_FAR;
             }
-            if (h->cpu.pc==0x5e55u || h->cpu.pc==0xa120u || h->cpu.pc==0xa415u ||
+            if (h->cpu.pc==0x5e55u || h->cpu.pc==0xa144u || h->cpu.pc==0xa415u ||
                 h->cpu.pc==0xdab0u ||
                 h->cpu.pc==0xda2fu || h->cpu.pc==0x5d97u || h->cpu.pc==0xd961u ||
                 h->cpu.pc==0x4578u || h->cpu.pc==0xdb31u) b->startup_low_jp_resume=false;
