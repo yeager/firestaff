@@ -167,6 +167,26 @@ int main(void)
         if (hits != 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
             goto fail;
     }
+    dm2_v1_runtime_set_position(40, 11, 9, 1);
+    view.dm2State.party_x = 11;
+    view.dm2State.party_y = 9;
+    view.dm2State.party_dir = 1;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    {
+        int blocked = 0, hits = 0;
+        if (dm2_v1_dungeon_get_first_thing(dungeon, 40, 11, 9) != 0x1122 ||
+            !square_contains(dungeon, 40, 11, 9, 0x54a7u) ||
+            !frame_draws_item(0x54a7u) ||
+            !dm2_v1_runtime_floor_item_creature_blocks_click(
+                40, 11, 9, 0u, &blocked) || !blocked) goto fail;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    hit.map_x == 11 && hit.map_y == 9) ++hits;
+        if (hits != 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
+            goto fail;
+    }
     dm2_v1_runtime_set_position(26, 3, 7, 0);
     view.dm2State.party_x = 3;
     view.dm2State.party_y = 7;

@@ -2214,6 +2214,12 @@ The real-media regression passes alongside the original map-20 `(5,5)` case.
 This verifies click admission for these two poses, not their pixel parity or
 the other mixed squares.
 
+Original DOS map 40 `(11,9)` adds DB4 `0x1122` before item `0x54a7`.
+The item has a material trace, the source creature query blocks a cell-0
+click, and the M11 viewport exposes no accepted target on that square.
+The same real-media regression passes; other poses and later ticks remain
+open.
+
 Macintosh regression correction: SKProject's five-position query advances
 `table1d62b0` after a scan even for source directions 2/3, although the
 declared table has only eight rows. Firestaff now distinguishes this step-row
