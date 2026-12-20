@@ -51,6 +51,37 @@ int nexus_v1_bkr_continue_project_context(const Nexus_V1_SaturnBkrEntry *entry,
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
+    unsigned *record_count)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t next[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES] = {0};
+    size_t offset, records_end;
+    uint32_t relative;
+    unsigned count;
+    if (!table || !record_count || table_size < sizeof(next) ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt))
+        return 0;
+    /* FUN_0602eb4c passes descriptor +0x0c to FUN_0602d5e2.
+     * FUN_0602d5e2 clears 0x200 bytes at 0x06079b50 and copies
+     * count eight-byte records beginning four bytes after its argument. */
+    relative = ((uint32_t)payload[0x5c] << 24) |
+        ((uint32_t)payload[0x5d] << 16) | ((uint32_t)payload[0x5e] << 8) | payload[0x5f];
+    if (relative > receipt.declared_payload_span - 0x50U) return 0;
+    offset = 0x50U + (size_t)relative;
+    records_end = receipt.champion_records_offset + receipt.champion_records_bytes;
+    if (offset != records_end || offset > receipt.declared_payload_span ||
+        4U > receipt.declared_payload_span - offset) return 0;
+    count = ((unsigned)payload[offset] << 8) | payload[offset + 1U];
+    if (count > sizeof(next) / 8U ||
+        (size_t)count * 8U > receipt.declared_payload_span - offset - 4U) return 0;
+    memcpy(next, payload + offset + 4U, (size_t)count * 8U);
+    memcpy(table, next, sizeof(next));
+    *record_count = count;
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, unsigned champion,
     uint8_t *row, size_t row_size)

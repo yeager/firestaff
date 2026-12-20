@@ -63,6 +63,19 @@ static int check_card(const char *root, const Corpus *c)
         static uint8_t expected[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];
         const unsigned char *h = bytes + 0x60;
         const char *capture = getenv("FIRESTAFF_NEXUS_BKR_CONTEXT_WRAM");
+        {
+            uint8_t timeline[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES];
+            unsigned count = 999;
+            memset(timeline, 0x5a, sizeof(timeline));
+            if (nexus_v1_bkr_continue_project_timeline(&entries[0], bytes,
+                    entries[0].payload_bytes, timeline, sizeof(timeline) - 1, &count) ||
+                count != 999) return 0;
+            for (size_t j = 0; j < sizeof(timeline); ++j) if (timeline[j] != 0x5a) return 0;
+            if (!nexus_v1_bkr_continue_project_timeline(&entries[0], bytes,
+                    entries[0].payload_bytes, timeline, sizeof(timeline), &count) ||
+                count != 0) return 0;
+            for (size_t j = 0; j < sizeof(timeline); ++j) if (timeline[j]) return 0;
+        }
         memset(context, 0x5a, sizeof(context));
         memset(expected, 0x5a, sizeof(expected));
         if (nexus_v1_bkr_continue_project_context(&entries[0], bytes,
@@ -105,6 +118,13 @@ static int check_card(const char *root, const Corpus *c)
                     digest, sizeof(digest)) ||
                 strcmp(digest, "1782568a03e5afa7ff999116b51bef7e435bffdb65f95466c57d51e6255eccda"))
                 return 0;
+            {
+                uint8_t timeline[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES];
+                unsigned count;
+                if (!nexus_v1_bkr_continue_project_timeline(&entries[0], bytes,
+                        entries[0].payload_bytes, timeline, sizeof(timeline), &count) ||
+                    memcmp(timeline, wram + 0x79b50, sizeof(timeline))) return 0;
+            }
             for (unsigned j = 0; j < sizeof(spans)/sizeof(spans[0]); ++j)
                 if (memcmp(context + spans[j][0], wram + 0x80090 + spans[j][0],
                         spans[j][1])) return 0;

@@ -41,6 +41,14 @@ int nexus_v1_bkr_continue_apply_vitals(
 int nexus_v1_bkr_continue_project_context(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *context, size_t context_size);
 
+/* Project the retail timeline's eight-byte records into its 512-byte
+ * Saturn-order table. The retail loader clears unused entries. The caller
+ * owns the count and interprets the records. Failure leaves both unchanged. */
+#define NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES 0x200U
+int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
+    unsigned *record_count);
+
 /* Apply the decompiled Continue record copies to an existing Saturn-order
  * runtime row. Unmapped bytes are preserved. This does not initialize the
  * entire row or apply the surrounding world state. The payload is validated

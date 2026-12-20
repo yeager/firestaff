@@ -256,3 +256,16 @@ stable spans against the two-champion Continue run. The test verifies its
 SHA-256 first. Other context fields can change during gameplay, so the final
 dump is not used as a full initialization snapshot. This projection does not
 yet apply the context to the native game.
+
+## Timeline table projection
+
+The descriptor's end offset at payload `+0x5c` points to the input of
+`FUN_0602d5e2`. This routine clears 512 bytes at `0x06079b50` and copies
+the declared number of eight-byte records from four bytes after its input.
+The bounded projection checks the descriptor offset against the end of the
+champion records and limits copies to the declared payload span and table
+capacity. The record contents remain opaque.
+
+All four retained retail saves have zero timeline records. The two-champion
+WRAM snapshot confirms the cleared table. Nonempty timeline behavior is
+supported by the decompiled loop and still needs an authentic runtime capture.
