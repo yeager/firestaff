@@ -15987,3 +15987,7 @@ original JP/US frame validation through $C764/$C772.
 The selected ground tail now performs its timed descriptor copy and enters
 $5E3A/$5E60. JP/US command target tests cover the $6F inline helper and
 the bounded continuation.
+
+The selected command far return now validates the caller fingerprint after
+restoring MPR6. Original JP/US tests cover the bank transition and reject
+corrupted caller bytes.

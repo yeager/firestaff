@@ -108,7 +108,8 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         uint16_t pc=pair(b,sp,depth,0xc45cu)?0xc458u:0xc466u;
         const uint8_t call[]={0x20,s->jp?0xdd:0xe3,0x45,
             pc==0xc458u?0xc3:0x7f,pc==0xc458u?0xfa:0xf0};
-        for (unsigned i=0;i<sizeof call;i++)
+        /* The caller is visible only after TAM restores MPR6. */
+        for (unsigned i=0;off>=5u && i<sizeof call;i++)
             if (b->peek(b->context,(uint16_t)(pc+i))!=call[i])
                 return THERON_START_FRET_INVALID;
     } else if (selected_direction) {

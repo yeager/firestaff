@@ -683,6 +683,48 @@ static bool run(const char *path,const char *md5,bool jp)
  routed=THERON_BOOT_BRIDGE_ERROR;
  C(step_startup_scene(&b,&routed) && routed==THERON_BOOT_BRIDGE_BOUNDARY);
  cd[(jp?0x453eu:0x4544u)&0x1fffu]^=1u;
+ /* Selected command far calls yield before the JSR. The public bridge
+  * executes the gateway, inline helper and reverse trampoline. The first
+  * target stops at its timed TII; the second has an actual RTS path. */
+ for(unsigned kind=0;kind<2;kind++) for(unsigned branch=0;branch<2;branch++) {
+  memset(&b,0,sizeof b); h=&b.stage.runtime.host; memset(ram,0,8192);
+  uint8_t cm[]={0xff,0xf8,0x68,0x75,0x69,0x6a,0x6e,0};
+  C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,cm,false));
+  C(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
+  ram[0]=0x68;
+  w(ram,0xe6,1,jp?0xcdbc:0xcdcf);
+  w(ram,0xe6,5,jp?0x4621:0x4627); ram[0x1ed]=0x6a;
+  w(ram,0xe6,8,jp?0x5d8f:0x5d91); w(ram,0xe6,10,jp?0xcdbc:0xcdcf);
+  w(ram,0xe6,13,jp?0x4577:0x457d); w(ram,0xe6,15,jp?0xcca9:0xccbc);
+  w(ram,0xe6,17,jp?0x4577:0x457d); w(ram,0xe6,19,jp?0x4621:0x4627);
+  ram[0x1fb]=0x69; w(ram,0xe6,22,jp?0x4204:0x4207); w(ram,0xe6,24,0x403f);
+  cd[7u*8192u+(0xcac7u&8191u)]=branch?1u:0u;
+  b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+  b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_deep_far=true;
+  b.startup_scene_active=true; b.startup_scene_sp=0xe6;
+  b.startup_scene_game.scene_phase=73;
+  b.startup_scene_game.scene_command_reference_active=true;
+  b.speed=THERON_CPU_CLOCK_HIGH;
+  h->cpu=(TheronV1ColdCpu){.pc=kind?0xc466:0xc458,.sp=0xe6,.a=0x12,.x=0x34,.y=0x56};
+  ram[0x1ed]^=1u;
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+  ram[0x1ed]^=1u; b.boundary=false; b.remaining=0;
+  unsigned steps=0;
+  uint16_t endpoint=kind?(branch?0xd08cu:(jp?0xc46bu:0xc46bu)):0xdac9u;
+  while(h->cpu.pc!=endpoint && steps++<200u) {
+   TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+   if(r!=THERON_BOOT_BRIDGE_STEP)
+    fprintf(stderr,"command jp=%d kind=%u branch=%u step=%u pc=%04x sp=%02x phase=%u result=%d far=%d mpr=%02x stack=%02x %02x %02x %02x %02x\n",
+       jp,kind,branch,steps,h->cpu.pc,h->cpu.sp,b.startup_phase,r,b.startup_command_far,
+       h->bus.mpr[6],ram[0x1e4],ram[0x1e5],ram[0x1e6],ram[0x1e7],ram[0x1e8]);
+   C(r==THERON_BOOT_BRIDGE_STEP);
+   b.remaining=0;
+  }
+  C(steps<200u && h->cpu.pc==endpoint);
+  if(kind && !branch) C(h->cpu.sp==0xe6u && h->bus.mpr[6]==0x6eu && !b.startup_command_far);
+  else C(h->bus.mpr[6]==0x6fu && b.startup_command_far);
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ }
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }
