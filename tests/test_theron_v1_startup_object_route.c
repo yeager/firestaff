@@ -642,7 +642,7 @@ static bool run(const char *path,const char *md5,bool jp)
   * constructed coordinates cover zero and multiple row additions. */
  TheronV1ColdCpu saved_cpu=h->cpu;
  uint8_t glyph_saved_ram[8192]; memcpy(glyph_saved_ram,ram,sizeof glyph_saved_ram);
- for(unsigned rows=0;rows<=3;rows+=3) {
+ for(unsigned rows=0;rows<=6;rows+=3) {
   memcpy(ram,glyph_saved_ram,sizeof glyph_saved_ram); h->cpu=saved_cpu;
   h->cpu.a=0x21; ram[0x9d]=0x19; ram[0x9e]=(uint8_t)(rows*8u+2u);
   b.startup_ground_glyph_active=true; b.startup_ground_glyph_loop=true;
@@ -666,10 +666,60 @@ static bool run(const char *path,const char *md5,bool jp)
    total+=(unsigned)(b.remaining/3u); b.remaining=0;
   }
   C(steps<200u && total>0 && h->cpu.sp==0xe1u &&
-    !b.startup_ground_glyph_active && !b.startup_ground_glyph_loop);
+    b.startup_ground_glyph_active && b.startup_ground_return && !b.startup_ground_glyph_loop);
   C(ram[0x93]==(uint8_t)expected && ram[0x94]==(uint8_t)(expected>>8));
   C(ram[0x9d]==1 && ram[0x9e]==2 && ram[0x9f]==0x35 && ram[0xa0]==6 && ram[0xa3]==0);
   C(h->cpu.a==6 && (!jp || h->cpu.y==3));
+  /* The inline offset lands on RTS, not the next slot's LDA.
+   * Return through the timed TII and into the original far restore. */
+  C(gr_return_begin(&h->bus,&h->cpu,jp));
+  ram[0x1e4]^=1u;
+  C(!gr_return_begin(&h->bus,&h->cpu,jp));
+  ram[0x1e4]^=1u;
+  cd[(jp?0x5e52u:0x5e78u)-0x4000u]^=1u;
+  C(!gr_return_begin(&h->bus,&h->cpu,jp));
+  cd[(jp?0x5e52u:0x5e78u)-0x4000u]^=1u;
+  for(unsigned i=0;i<24;i++) { ram[(jp?0xf2cu:0xf09u)+i]=(uint8_t)(i^0xa5); ram[0x8e + i]=0; }
+  unsigned tail=0;
+  while(h->cpu.pc!=(jp?0x4578u:0x457eu) && tail++<40u) {
+   uint16_t pc=h->cpu.pc;
+   uint64_t before=line.master.elapsed_master;
+   C(theron_v1_native_boot_bridge_step(&b,100000u)==THERON_BOOT_BRIDGE_STEP);
+   if(pc==(jp?0x5e5bu:0x5e81u))
+    C(line.master.elapsed_master-before==(17u+6u*24u)*3u);
+   b.remaining=0;
+  }
+  C(tail<40u && h->cpu.sp==0xe9u && h->bus.mpr[5]==0x70u &&
+    b.startup_ground_glyph_active && b.startup_ground_return);
+  C(ram[1]==glyph_saved_ram[0x1e6] && ram[2]==glyph_saved_ram[0x1e7]);
+  C(ram[3]==(jp?0xddu:0xebu) && ram[4]==0xc7u);
+  for(unsigned i=0;i<24;i++) C(ram[0x8e + i]==(uint8_t)(i^0xa5));
+  /* The inline gateway stored its descriptor length in the stack
+   * work area indexed by $D6. Exercise its real restore and RTS. */
+  ram[0xd6]=0x80u; ram[0x37f]=5u;
+  ram[0x1ea]^=1u;
+  C(theron_v1_native_boot_bridge_step(&b,100000u)==THERON_BOOT_BRIDGE_BOUNDARY);
+  ram[0x1ea]^=1u; b.boundary=false; b.remaining=0;
+  tail=0;
+  while(b.startup_ground_return && tail++<40u) {
+   TheronV1BootBridgeResult z=theron_v1_native_boot_bridge_step(&b,100000u);
+   C(z==THERON_BOOT_BRIDGE_STEP); b.remaining=0;
+  }
+  C(tail<40u && h->cpu.pc==(jp?0xc811u:0xc81fu) && h->cpu.sp==0xebu &&
+    !b.startup_ground_glyph_active && !b.startup_ground_return &&
+    b.startup_ground_caller_active);
+  if(rows==0) {
+   ram[jp?0xe39u:0xe3au]=2;
+   ram[0x959u+(jp?0u:1u)]=0x35;
+   for(unsigned j=0;j<3;j++) {
+    C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+    b.remaining=0;
+   }
+   C(h->cpu.pc==(jp?0xc81eu:0xc82cu) && h->cpu.sp==0xe9u &&
+     h->cpu.x==2 && h->cpu.a==0x35);
+  }
+  b.startup_ground_caller_active=false;
+  h->bus.mpr[5]=0x71u;
  }
  memcpy(ram,glyph_saved_ram,sizeof glyph_saved_ram); h->cpu=saved_cpu;
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
@@ -820,7 +870,11 @@ static bool run(const char *path,const char *md5,bool jp)
   C(steps<200u && h->cpu.pc==endpoint);
   if(kind && !branch) {
    C(h->cpu.sp==0xe6u && h->bus.mpr[6]==0x6eu && !b.startup_command_far);
-   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+   C(b.startup_scene_active && b.startup_scene_game.scene_phase==75u);
+   /* This fixture entered the far gateway directly. Its timed scene was
+    * not initialized, so stop at the verified resume handoff. */
+   b.startup_scene_active=false;
+   b.startup_scene_game.scene_phase=0;
   } else {
    C(h->bus.mpr[6]==0x6fu && b.startup_command_far && h->cpu.sp==0xddu);
    /* The first command performs both clocked TII copies. The second
@@ -901,6 +955,13 @@ static bool run(const char *path,const char *md5,bool jp)
     C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
     C(h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xe1u &&
         !b.startup_command_scan_active);
+    unsigned restore_steps=0;
+    while(b.startup_command_far && restore_steps++<100u) {
+     C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+     b.remaining=0;
+    }
+    C(restore_steps<100u && !b.startup_command_far && h->cpu.pc==0xc45du &&
+        h->cpu.sp==0xe6u && h->bus.mpr[6]==0x6eu);
    }
   }
  }

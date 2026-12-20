@@ -1,4 +1,5 @@
 #include "theron_v1_native_game_command.h"
+#include "theron_v1_native_command_draw.h"
 #include "theron_v1_startup_far_return.h"
 #include "theron_v1_startup_cf91.h"
 #include "theron_v1_dungeon_handoff.h"
@@ -222,6 +223,177 @@ static bool run(const char *path,const char *md5,bool jp)
   CHECK(ram[kind?0xb9:0xb8]==0x35);
   CHECK(ram[0x1de]==(kind?0xa9:0xe4) && ram[0x1df]==(kind?0xd0:0xda));
   if(kind) CHECK(ram[0x8b]==2);
+  if(kind) {
+   /* $D0A7 enters the bank-$6F $CF8F gateway. Use the original
+    * negative table entry, then execute both iterations and the
+    * reverse trampolines without synthesizing a callee return. */
+   cd[7u*8192u+(0xcac7u&8191u)]=2;
+   ram[0xbb]=0; cpu.x=0;
+   cd[7u*8192u+(0xcf8fu&8191u)]^=1;
+   CHECK(!theron_v1_native_game_command_second_step(&bus,&cpu,jp,&cycles));
+   cd[7u*8192u+(0xcf8fu&8191u)]^=1;
+   ram[0x1de]^=1;
+   CHECK(!theron_v1_native_game_command_second_step(&bus,&cpu,jp,&cycles));
+   ram[0x1de]^=1;
+   unsigned count=0,returns=0;
+   while((cpu.pc!=(jp?0x4578u:0x457eu) || cpu.sp!=0xe1u) && count++<500u) {
+    if(cpu.pc==0xd0aau) ++returns;
+    if(!theron_v1_native_game_command_second_step(&bus,&cpu,jp,&cycles)) {
+     fprintf(stderr,"second jp=%d step=%u pc=%04x sp=%02x p=%02x stack=%02x %02x %02x %02x %02x %02x self=%02x\n",
+       jp,count,cpu.pc,cpu.sp,cpu.p,ram[0x1da],ram[0x1db],ram[0x1dc],ram[0x1dd],ram[0x1de],ram[0x1df],
+       cd[(((jp?0x453au:0x4540u)&8191u)+0x37u)]); goto done;
+    }
+    CHECK(cycles>0);
+   }
+   CHECK(count<500u && returns==2 && cpu.sp==0xe1u &&
+         cd[7u*8192u+(0xcac7u&8191u)]==0);
+   /* Exercise the three coordinate branches using the original code and
+    * mapper, with controlled table values in test RAM. */
+   for(unsigned k=0;k<3;k++) {
+    bus.mpr[2]=0x68; bus.mpr[6]=0x6f; ram[0]=0x71;
+    word(ram,0x1dc,jp?0x4577:0x457d); word(ram,0x1de,0xd0a9);
+    cd[12u*8192u+0x16beu]=k==0?0x90:k==1?0x50:0x20;
+    cd[12u*8192u+0x16bfu]=0;
+    cpu=(TheronV1ColdCpu){0xcfb1,0x00,0x00,0,0,0xdb};
+    cd[7u*8192u+(0xcfb1u&8191u)]^=1;
+    CHECK(!theron_v1_command_draw_step(&bus,&cpu,jp,&cycles));
+    cd[7u*8192u+(0xcfb1u&8191u)]^=1;
+    unsigned steps=0;
+    while(cpu.pc!=0xd018u && steps++<100u) {
+     if(!theron_v1_command_draw_step(&bus,&cpu,jp,&cycles) || !cycles) {
+      fprintf(stderr,"draw jp=%d branch=%u pc=%04x sp=%02x p=%02x step=%u\n",
+              jp,k,cpu.pc,cpu.sp,cpu.p,steps); goto done;
+     }
+    }
+    CHECK(steps<100u && cpu.pc==0xd018u && cpu.sp==0xdbu &&
+          cpu.a==(k==0?10:k==1?6:5) &&
+          ram[0xb2]==(k==0?0x11:k==1?0x0b:0x09) &&
+          bus.mpr[3]==0x74);
+   }
+   /* The returned tile builder leaves a pointer for the two packed
+    * attribute writes and the selector branch. */
+   for(unsigned empty=0;empty<2;empty++) {
+    bus.mpr[6]=0x6f; word(ram,0x1dc,jp?0x4577:0x457d);
+    word(ram,0x1de,0xd0a9); word(ram,0x3a,0x2300);
+    ram[0x302]=0x80; ram[0x303]=1; ram[0xb2]=0x15;
+    ram[0xb5]=6; ram[0xb8]=empty?0xff:0;
+    cpu=(TheronV1ColdCpu){0xd01f,0,0,0,0,0xdb};
+    CHECK(theron_v1_command_draw_step(&bus,&cpu,jp,&cycles) &&
+          cpu.pc==(jp?0x5142u:0x5147u) && cpu.sp==0xd9 &&
+          ram[0x1da]==0x21 && ram[0x1db]==0xd0);
+    /* The separately verified tile builder returns to $D022. */
+    cpu.pc=0xd022; cpu.sp=0xdb;
+    unsigned steps=0;
+    while(cpu.pc!=0xd03au && cpu.pc!=0xd03fu && steps++<30u)
+     CHECK(theron_v1_command_draw_step(&bus,&cpu,jp,&cycles) && cycles);
+    CHECK(steps<30u && cpu.pc==(empty?0xd03fu:0xd03au) &&
+          ram[0x302]==0x95 && ram[0x303]==7);
+    steps=0;
+    while(cpu.pc!=0xd046u && steps++<100u)
+     CHECK(theron_v1_command_draw_step(&bus,&cpu,jp,&cycles) && cycles);
+    CHECK(steps<100u);
+    uint8_t facing=(uint8_t)((ram[0x37]&0x3fu)|((cpu.a&3u)<<6));
+    while(cpu.pc!=0xd049u && steps++<130u)
+     CHECK(theron_v1_command_draw_step(&bus,&cpu,jp,&cycles) && cycles);
+    CHECK(steps<130u && ram[0x37]==facing && cpu.sp==0xdbu);
+    TheronV1NativeLoadedTia transfer={0};
+    CHECK(theron_v1_command_draw_transfer(&transfer,&bus,&cpu,jp,3) &&
+          transfer.src==0x20b9 && transfer.dst==0x2045 && transfer.len==2 &&
+          transfer.left==51 && transfer.mode==3);
+   }
+   /* A negative table word calls the original selector and returns
+    * through its nested JSR before the loop branch. */
+   for(unsigned seed=0;seed<4;seed++) {
+    bus.mpr[2]=0x68; bus.mpr[6]=0x6f; ram[0]=0x71;
+    word(ram,0x1dc,jp?0x4577:0x457d); word(ram,0x1de,0xd0a9);
+    cd[12u*8192u+0x16beu]=1; cd[12u*8192u+0x16bfu]=0x80;
+    ram[0x8b9]=(uint8_t)seed; ram[0x8ba]=0x31;
+    cpu=(TheronV1ColdCpu){0xcfb1,0,0,0,0,0xdb};
+    unsigned steps=0; bool called=false;
+    while((!called || (cpu.pc!=0xcfdbu && cpu.pc!=0xcfb9u)) && steps++<100u) {
+     if(cpu.pc==0xcfd6u) called=true;
+     CHECK(theron_v1_command_draw_step(&bus,&cpu,jp,&cycles) && cycles);
+    }
+    CHECK(steps<100u && called && cpu.sp==0xdbu &&
+          ram[0x8b9]!=(uint8_t)seed && cpu.a<=1u);
+   }
+  }
+ }
+ /* Resume the actual selected command return, including both JP
+  * branch outcomes and the regional C14E caller frame. */
+ for(unsigned i=0;i<8192u;i++) {
+  size_t off=base+6u*8192u+i, physical=(off/2048u)*2352u+16u+off%2048u;
+  CHECK(physical<(size_t)len); cd[6u*8192u+i]=raw[physical];
+ }
+ bus.mpr[6]=0x6e; bus.mpr[2]=0x68; bus.mpr[3]=0x74;
+ word(ram,0x1eb,jp?0x4621:0x4627); ram[0x1ed]=0x6a;
+ word(ram,0x1ee,jp?0x5d8f:0x5d91); word(ram,0x1f0,jp?0xcdbc:0xcdcf);
+ word(ram,0x1f3,jp?0x4577:0x457d); word(ram,0x1f5,jp?0xcca9:0xccbc);
+ word(ram,0x1f7,jp?0x4577:0x457d); word(ram,0x1f9,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; word(ram,0x1fc,jp?0x4204:0x4207); word(ram,0x1fe,0x403f);
+ for(unsigned zero=0;zero<2;zero++) {
+  cpu=(TheronV1ColdCpu){.pc=jp?0xc45d:0xc46b,.sp=0xe6,.p=zero?2:0};
+  cd[6u*8192u+((jp?0xc45du:0xc46bu)&8191u)]^=1;
+  CHECK(!theron_v1_native_game_command_resume_step(&bus,&cpu,jp,&cycles));
+  cd[6u*8192u+((jp?0xc45du:0xc46bu)&8191u)]^=1;
+  ram[0x1fb]^=1;
+  CHECK(!theron_v1_native_game_command_resume_step(&bus,&cpu,jp,&cycles));
+  ram[0x1fb]^=1;
+  if(jp && !zero) {
+   CHECK(theron_v1_native_game_command_resume_step(&bus,&cpu,jp,&cycles));
+   CHECK(cpu.pc==0xc48b && cpu.sp==0xe6 && cycles==4);
+   continue;
+  }
+  for(unsigned j=0;j<20 && cpu.pc!=(jp?0xc466u:0xc474u);j++) {
+   if(cpu.pc==0xc14fu) {
+    CHECK(cpu.sp==0xe3 && ram[0x1e5]==(jp?0x61:0x6d) && ram[0x1e6]==0xc4);
+    /* The timed TII owner completes before PLP. */
+    ram[0x36]=ram[0xba]; ram[0x37]=ram[0xbb]; cpu.pc=0xc156;
+   } else CHECK(theron_v1_native_game_command_resume_step(&bus,&cpu,jp,&cycles));
+  }
+  CHECK(cpu.pc==(jp?0xc466:0xc474) && cpu.sp==0xe6 &&
+        cpu.x==ram[0xb4] && cpu.y==ram[0xb5]);
+  if(!jp) CHECK(cpu.a==2);
+  CHECK(!theron_v1_native_game_command_resume_step(&bus,&cpu,jp,&cycles));
+ }
+ if(jp) {
+  /* The second Japanese call at $C466 is the $D07F target.
+   * Keep the real $C468 return through the gateway and resume its caller. */
+  bus.mpr[6]=0x6f;
+  word(ram,0x1e2,0x4621); ram[0x1e4]=0x6e; word(ram,0x1e5,0xc46a);
+  cd[7u*8192u+(0xcac7u&8191u)]=0;
+  cpu=(TheronV1ColdCpu){.pc=0xd07f,.sp=0xe1};
+  CHECK(theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles));
+  for(unsigned j=0;cpu.pc!=0xd083u && j<40;j++)
+   CHECK(theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&cycles));
+  CHECK(cpu.pc==0xd083u && cpu.sp==0xdfu);
+  for(unsigned j=0;cpu.pc!=0x4578u && j<10;j++)
+   CHECK(theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles));
+  CHECK(cpu.pc==0x4578u && cpu.sp==0xe1u);
+  for(unsigned j=0;cpu.pc!=0x4622u && j<30;j++)
+   CHECK(theron_v1_native_game_command_reference_restore_step(&bus,&cpu,jp,&cycles));
+  CHECK(cpu.pc==0x4622u && cpu.sp==0xe3u);
+  mapped=(TheronV1SystemIrq1Cpu){.core={.pc=cpu.pc,.sp=cpu.sp,.p=cpu.p},
+                                  .a=cpu.a,.x=cpu.x,.y=cpu.y};
+  r=THERON_START_FRET_STEP;
+  for(unsigned j=0;j<5 && r==THERON_START_FRET_STEP;j++)
+   r=theron_v1_startup_far_return_step(&far,0x6e,&mapped,bus.mpr,&io);
+  CHECK(r==THERON_START_FRET_CALLER && mapped.core.pc==0xc46b &&
+        mapped.core.sp==0xe6 && bus.mpr[6]==0x6e);
+  cpu=(TheronV1ColdCpu){.pc=mapped.core.pc,.sp=mapped.core.sp,.p=mapped.core.p,
+                         .a=mapped.a,.x=mapped.x,.y=mapped.y};
+  for(unsigned j=0;j<20 && cpu.pc!=0xc474u;j++) {
+   if(cpu.pc==0xc14fu) { cpu.pc=0xc156u; }
+   else if (!theron_v1_native_game_command_resume_step(&bus,&cpu,jp,&cycles)) {
+    for(unsigned k=0;k<32;k++) fprintf(stderr,"%02x ",cd[6u*8192u+((0xc45du+k)&8191u)]);
+    fputc('\n',stderr);
+    fprintf(stderr,"next pc=%04x sp=%02x p=%02x slot=%d\n",cpu.pc,cpu.sp,cpu.p,
+      theron_v1_native_game_command_slot_frame(&bus,jp)); goto done;
+   }
+  }
+  CHECK(cpu.pc==0xc474u && cpu.sp==0xe6u && cpu.a==2 &&
+        cpu.x==ram[0xb4] && cpu.y==ram[0xb5]);
+  CHECK(!theron_v1_native_game_command_resume_step(&bus,&cpu,jp,&cycles));
  }
  ok=true;
 done:

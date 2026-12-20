@@ -800,7 +800,8 @@ static bool scene_command_tii_begin(TheronV1NativeGameTimed *g,
     const uint8_t code[]={0x73,0xba,0x20,(uint8_t)dst,(uint8_t)(dst>>8),2,0};
     uint8_t v,lo,hi;
     if (g->scene_tii.active || !g->scene_command_reference_active ||
-        g->scene_phase!=72u || (pc!=0xc44fu && pc!=0xc14fu) ||
+        (g->scene_phase!=72u && !((g->scene_phase==75u || g->scene_phase==77u) && pc==0xc14fu)) ||
+        (pc!=0xc44fu && pc!=0xc14fu) ||
         (cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u || b->mpr[6]!=0x6eu)
         return false;
     for (unsigned j=0;j<sizeof code;j++)
@@ -809,7 +810,9 @@ static bool scene_command_tii_begin(TheronV1NativeGameTimed *g,
         uint8_t sp=cpu->sp;
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+2u)),&lo) ||
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+3u)),&hi) ||
-            hi!=0xc4u || (lo!=0x61u && lo!=0x8du)) return false;
+            hi!=0xc4u || (g->scene_phase==75u || g->scene_phase==77u ?
+                lo!=(g->scene_phase==77u?0x6du:g->direction_source.jp?0x61u:0x6du) :
+                (lo!=0x61u && lo!=0x8du))) return false;
     }
     for (unsigned j=0;j<2;j++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x20bau+j),&v)) return false;
@@ -866,7 +869,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
      * device clocks cross a host frame. */
     if (g->scene_tii.active) {
         if ((!g->scene_main_active &&
-             !(g->scene_command_reference_active && g->scene_phase==72u)) ||
+             !(g->scene_command_reference_active && (g->scene_phase==72u || g->scene_phase==75u || g->scene_phase==77u))) ||
             g->irq.entered || g->scene_tii.ratio!=(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u)) goto fault;
         TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(
             &g->scene_tii,&t->host->bus,cpu,t->audio,budget);
@@ -2291,6 +2294,36 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 cpu->pc==0xc466u || cpu->pc==0xc49du) g->scene_phase=73;
             break;
         }
+        /* Resume after the selected command far return. The second
+         * far descriptor remains inline and is handed off before JSR. */
+        case 75: {
+            bool jp=g->direction_source.jp;
+            if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||
+                bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu) goto fault;
+            if (cpu->pc==0xc14fu) {
+                if (!scene_command_tii_begin(g,speed)) goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            if (!theron_v1_native_game_command_resume_step(bus,cpu,jp,&cycles)) goto fault;
+            if (cpu->pc==0xc48bu) g->scene_phase=72;
+            else if (cpu->pc==(jp?0xc466u:0xc474u)) g->scene_phase=76;
+            break;
+        }
+        case 77: {
+            bool jp=g->direction_source.jp;
+            if (!jp || !g->scene_command_reference_active ||
+                bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu) goto fault;
+            if (cpu->pc==0xc14fu) {
+                if (!scene_command_tii_begin(g,speed)) goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            if (!theron_v1_native_game_command_resume_step(bus,cpu,jp,&cycles)) goto fault;
+            if (cpu->pc==0xc474u) g->scene_phase=76;
+            break;
+        }
+        case 76:
+            /* The previous instruction's device debt has drained. */
+            return THERON_NATIVE_GAME_TIMED_SCENE_CALL;
         case 73: {
             bool jp=g->direction_source.jp;
             if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||

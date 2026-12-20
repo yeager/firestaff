@@ -16008,3 +16008,16 @@ continue through the first mapper or to the second drawing call.
 The first selected command now executes its source table scan, clocks the
 two-byte return transfer and restores the far caller. JP/US bridge tests
 cover an empty table and a matching row.
+
+The selected ground wrapper now clocks its reverse transfer and executes
+the inline continuation and actual RTS at $C7DD/$C7EB. Original JP/US
+bridge tests cover the restored pointer and source and stack rejection.
+
+The second selected command executes the $CF8F negative-table loop and
+restores the original far caller. Original JP/US gateway tests cover
+multiple iterations and damaged source and stack frames.
+
+The ground wrapper restores its inline context through $C811/$C81F.
+The command return resumes the timed scene and clocks the following
+palette transfer. The $CFB1 coordinate loop executes its mapper and
+negative-word selector, with JP/US source and stack checks.

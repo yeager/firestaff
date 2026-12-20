@@ -2086,3 +2086,17 @@ $6F. The remaining drawing paths and live gameplay are still open.
 The first selected command now executes its source table scan, clocks the
 two-byte return transfer and restores the far caller. JP/US bridge tests
 cover an empty table and a matching row.
+
+## Ground return and command drawing
+
+The ground wrapper clocks its reverse transfer, executes the actual RTS
+at $C7DD/$C7EB and restores the inline context to $C811/$C81F. The selected
+caller then loads its source table entry and calls $C81E/$C82C.
+
+The second command executes the negative-table loop and the coordinate
+calculation at $CFB1. Its drawing path validates the far gateway to
+$6E:$CE24 and the return to $D01D. The bridge clocks the tile builder's
+caller and the following two-byte transfer. The timed scene resumes
+after the first command and the Japanese second command. The US
+$C474 target and further drawing work remain open. Native movement and
+a game-driven save and reload remain unverified.

@@ -48,6 +48,12 @@ bool theron_v1_native_game_command_far_transfer_begin(TheronV1NativeLoadedTia *,
  * The next mapper or $CF8F call is a separate owner. */
 bool theron_v1_native_game_command_builder_post_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,unsigned *cycles);
+bool theron_v1_native_game_command_resume_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
 bool theron_v1_native_game_command_far_target_frame(
     TheronV1SceneColdMappedBus *,bool jp);
+/* Execute the $CF8F command loop, including its inline gateway and
+ * reverse return. The nonnegative table branch stops at $CFB1. */
+bool theron_v1_native_game_command_second_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
 #endif

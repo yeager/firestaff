@@ -783,6 +783,39 @@ static void check(const char *path,const char *md5,bool jp)
         } while(rr==THERON_START_FRET_STEP);
         assert(cpu.core.pc==caller+5u && cpu.core.sp==0xe6 && mpr[6]==0x6e);
     }
+    /* The selected drawing call retains its command-table frame. */
+    {
+        memset(memory,0,sizeof memory); memory[0x2000]=0x68;
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+7u*8192u+(0xd018u&8191u),memory+0xd018,5));
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+6u*8192u+(0xce24u&8191u),memory+0xce24,8));
+        memcpy(memory+(jp?0x45dd:0x45e3),far.wrapper,sizeof far.wrapper);
+        memory[0x21dc]=jp?0x77:0x7d; memory[0x21dd]=0x45;
+        memory[0x21de]=0xa9; memory[0x21df]=0xd0;
+        cpu=(TheronV1SystemIrq1Cpu){.core={.pc=0xd018,.sp=0xdb,.p=0}};
+        mpr[0]=0xff; mpr[1]=0xf8; mpr[2]=0x68; mpr[3]=0x74;
+        mpr[6]=0x6f; mpr[7]=0; write_count=0; entry=(TheronV1StartupFarEntry){0};
+        memory[0x21de]^=1;
+        assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+        memory[0x21de]^=1;
+        unsigned n=0;
+        do {
+            route=theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus);
+            assert(route!=THERON_START_FAR_INVALID && ++n<50);
+        } while(route==THERON_START_FAR_STEP);
+        assert(cpu.core.pc==0xce24 && cpu.core.sp==0xd6 && mpr[6]==0x6e);
+        ++cpu.core.sp; uint16_t lo=memory[0x2100u|cpu.core.sp];
+        ++cpu.core.sp; uint16_t hi=memory[0x2100u|cpu.core.sp];
+        cpu.core.pc=(uint16_t)((lo|(hi<<8u))+1u);
+        write_count=0;
+        TheronV1StartupFarReturn rr;
+        do {
+            rr=theron_v1_startup_far_return_step(&far,0x6f,&cpu,mpr,&bus);
+            assert(rr!=THERON_START_FRET_INVALID);
+        } while(rr==THERON_START_FRET_STEP);
+        assert(cpu.core.pc==0xd01d && cpu.core.sp==0xdb && mpr[6]==0x6f);
+    }
     free(raw);
     free(assets);
 }
