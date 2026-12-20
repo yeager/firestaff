@@ -12,6 +12,9 @@ bool theron_v1_startup_5d50_frame(TheronV1SceneColdMappedBus *,uint8_t sp,
 /* US selected direct JSR $DA0E retains a separate inline gateway frame. */
 bool theron_v1_startup_5d50_direct_frame(TheronV1SceneColdMappedBus *,uint8_t sp,
     unsigned offset,bool jp);
+/* JP selected bitmap dispatch through the MPR5 mapper. */
+bool theron_v1_startup_4e3b_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
 /* JP $4E2C direct-bank callee through its mapper return. */
 bool theron_v1_startup_4e2c_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);

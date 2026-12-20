@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP selected bitmap dispatch through the bank mapper.
+
 - Extend native Theron timed pose mapping and status dispatch.
 
 - Extend native Theron regional startup and the timed teleporter pose copy.

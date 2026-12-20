@@ -428,6 +428,89 @@ bool theron_v1_startup_4e2c_step(TheronV1SceneColdMappedBus *b,
  *cpu=c; *cycles=n; return true;
 }
 
+/* JP selected low-bank bitmap dispatch through the MPR5 mapper. */
+bool theron_v1_startup_4e3b_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa4,0x8a,0xd0,0x0a,0x20,0xa8,0x48,
+  0x00,0x00,0x00,0x48,0x1d,0x80,0x35,0xc0,0x01,0xd0,0x28,
+  0x20,0xa8,0x48,0x01,0x00,0x00,0x46,0x1d};
+ static const uint8_t setup[]={0xa9,0x08,0x20,0xfb,0x44,0x4c,0x20,0xb9};
+ static const uint8_t map[]={0x08,0x48,0x18,0x65,0x00,0x53,0x20,0x68,0x28,0x60};
+ static const uint8_t frame[]={0x21,0x46,0x6a,0x26,0xda,0x77,0x45,0x5c,0xce,
+  0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[5]!=0x70 || b->mpr[7]!=0 || !eq(b,0x4036,0x4a)) return false;
+ for(unsigned i=0;i<sizeof code;i++) if(!eq(b,(uint16_t)(0x4e3bu+i),code[i])) return false;
+ for(unsigned i=0;i<sizeof setup;i++) if(!eq(b,(uint16_t)(0x48a8u+i),setup[i])) return false;
+ for(unsigned i=0;i<sizeof map;i++) if(!eq(b,(uint16_t)(0x44fbu+i),map[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
+ bool in_map=c.pc>=0x44fb && c.pc<=0x4504;
+ bool in_setup=c.pc>=0x48a8 && c.pc<=0x48ad;
+ unsigned off=in_map?c.pc-0x44fbu:0;
+ unsigned extra=in_map?(off==0 || off==9?0u:off==1 || off==8?1u:2u):0u;
+ unsigned depth=in_map?4u+extra:in_setup?2u:0u;
+ if(c.sp!=(uint8_t)(0xe9u-depth)) return false;
+ for(unsigned i=0;i<sizeof frame;i++) if(!eq(b,st(c.sp,depth+i+1u),frame[i])) return false;
+ if(in_map || in_setup) {
+  if(in_map && !word(b,st(c.sp,extra+1u),0x48ac)) return false;
+  unsigned descriptor=in_map?extra+3u:1u;
+  if(!word(b,st(c.sp,descriptor),0x4e41) &&
+     !word(b,st(c.sp,descriptor),0x4e4f)) return false;
+ } else if(c.pc<0x4e3b || c.pc>0x4e4d) return false;
+ if(in_map) {
+  if(b->mpr[6]!=0x6a && b->mpr[6]!=0x69) return false;
+  switch(off) {
+  case 0: if(!push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
+  case 1: if(!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+  case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 3: {
+   if(!rd(b,0x2000,&v)) return false;
+   unsigned sum=(unsigned)c.a+v+(c.p&1u); uint8_t a=(uint8_t)sum;
+   c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(c.a^v)&(c.a^a)&0x80u)?0x40u:0u));
+   c.a=a; nz(&c,a); c.pc+=2; n=4; break;
+  }
+  case 5: if(c.a!=0x70 || !theron_v1_scene_cold_bus_set_mpr(b,5,c.a)) return false;
+   c.pc+=2; n=5; break;
+  case 7: if(!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+  case 8: if(!pop(b,&c,&c.p)) return false; ++c.pc; n=4; break;
+  case 9:
+   if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+      (uint16_t)(lo|((unsigned)hi<<8))!=0x48ac) return false;
+   c.pc=0x48ad; n=7; break;
+  default: return false;
+  }
+ } else if(in_setup) {
+  if(b->mpr[6]!=0x69) return false;
+  switch(c.pc) {
+  case 0x48a8: c.a=8; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0x48aa: if(!push(b,&c,0x48) || !push(b,&c,0xac)) return false;
+   c.pc=0x44fb; n=7; break;
+  case 0x48ad: if(b->mpr[5]!=0x70) return false; c.pc=0xb920; n=4; break;
+  default: return false;
+  }
+ } else {
+  if(b->mpr[6]!=0x69) return false;
+  switch(c.pc) {
+  case 0x4e3b: if(!rd(b,0x208a,&c.y)) return false; nz(&c,c.y); c.pc+=2; n=4; break;
+  case 0x4e3d: c.pc=(c.p&2u)?0x4e3f:0x4e49; n=(c.p&2u)?2:4; break;
+  case 0x4e3f: case 0x4e4d: {
+   uint16_t raw=(uint16_t)(c.pc+2u);
+   if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+   c.pc=0x48a8; n=7; break;
+  }
+  case 0x4e49:
+   c.p=(uint8_t)((c.p&~1u)|(c.y>=1u?1u:0u));
+   nz(&c,(uint8_t)(c.y-1u)); c.pc+=2; n=2; break;
+  case 0x4e4b: c.pc=(c.p&2u)?0x4e4d:0x4e75; n=(c.p&2u)?2:4; break;
+  default: return false;
+  }
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 static bool low_4e31_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
  const uint8_t frame[]={0x27,0x46,0x6a,0x39,0xda,0x7d,0x45,0x6f,0xce,

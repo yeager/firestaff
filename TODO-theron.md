@@ -1,5 +1,7 @@
 # Theron current priorities
 
+- Continue JP $B920 and US $B9DC, then verify native movement and game-driven save and reload.
+
 - Continue the timed pose path after $C2C4 and verify native movement and game-driven save and reload.
 
 - Continue the direct startup from the JP $4E3B and US $B9DC strict replay boundaries.

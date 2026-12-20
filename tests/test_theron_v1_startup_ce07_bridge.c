@@ -124,6 +124,21 @@ static void check_region(const char *path,const char *md5,bool jp)
         assert(count<30 && host.cpu.sp==0xe9 && host.bus.mpr[6]==0x69 &&
             host.cpu.a==1 && ram[0x18a]==0 && ram[0x18b]==0 &&
             ram[7]==3);
+        /* Both descriptor branches execute under the same far frame. */
+        TheronV1ColdCpu saved=host.cpu;
+        uint8_t saved_mpr[8],saved_ram[8192];
+        memcpy(saved_mpr,host.bus.mpr,8); memcpy(saved_ram,ram,8192);
+        for(unsigned second=0;second<2;second++) {
+            host.cpu=saved; memcpy(host.bus.mpr,saved_mpr,8); memcpy(ram,saved_ram,8192);
+            ram[0x8a]=(uint8_t)second;
+            count=0;
+            while(host.cpu.pc!=0xb920 && count++<30u) {
+                assert(theron_v1_startup_4e3b_step(&host.bus,&host.cpu,&cycles) && cycles);
+            }
+            assert(count<30 && host.cpu.sp==0xe7 && host.bus.mpr[5]==0x70 &&
+                host.bus.mpr[6]==0x69 && ram[0x1e8]==(second?0x4f:0x41) &&
+                ram[0x1e9]==0x4e);
+        }
     }
     free(raw); free(cd); free(ram);
 }
