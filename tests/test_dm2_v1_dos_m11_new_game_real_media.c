@@ -26,6 +26,41 @@ static int file_readable(const char *path)
     return 1;
 }
 
+static int dos_push_pull_two_cell_membership(
+    const DM2_V1_DungeonData *dungeon, int map,
+    int from_x, int from_y, int to_x, int to_y,
+    uint8_t membership[8192], int *out_count)
+{
+    const int cell_x[2] = {from_x, to_x};
+    const int cell_y[2] = {from_y, to_y};
+    int count = 0;
+    if (!dungeon || !membership || !out_count) return 0;
+    memset(membership, 0, 8192);
+    *out_count = 0;
+    for (int cell = 0; cell < 2; ++cell) {
+        int16_t current = (int16_t)dm2_v1_dungeon_get_first_thing(
+            dungeon, map, cell_x[cell], cell_y[cell]);
+        while (current != DM2_V1_RECORD_HANDLE_END &&
+               current != DM2_V1_RECORD_HANDLE_NULL) {
+            const uint8_t *record;
+            int record_size = 0;
+            uint16_t index = (uint16_t)current;
+            uint8_t bit = (uint8_t)(1u << (index & 7u));
+            if ((membership[index >> 3] & bit) ||
+                !(record = dm2_v1_dungeon_get_thing_record(
+                    dungeon, index, NULL, NULL, &record_size)) ||
+                record_size < 2)
+                return 0;
+            membership[index >> 3] |= bit;
+            ++count;
+            current = (int16_t)dm2_v1_dungeon_read_record_u16(
+                dungeon, record);
+        }
+    }
+    *out_count = count;
+    return 1;
+}
+
 /* End-to-end DOS push/pull check using authentic SKSAVE0 dungeon and DB4
  * records. Test-only pose, stats and hand-clear edits stay in this process;
  * the archive and user save are read-only. A rendered source viewport target
@@ -70,6 +105,11 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
     int target_screen_x = -1, target_screen_y = -1;
     int click_hits = 0, creature_hits = 0;
     int16_t destination_before = DM2_V1_RECORD_HANDLE_NULL;
+    uint8_t chain_before[8192], chain_after[8192];
+    int chain_count_before = 0, chain_count_after = 0;
+    int source_contains = 0, destination_contains = 0;
+    int verify_chain = requested_arrow == 1 && !pull_fixture &&
+        !expect_blocked && !stale_pose && !failed_lift_fixture;
     M11_GameInputResult target_click_result = M11_GAME_INPUT_IGNORED;
     uint16_t pc_parent_event = 0u;
 
@@ -261,6 +301,52 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
                                           &destination_before)) {
         fputs("push/pull destination pre-state unavailable\n", stderr);
         return 0;
+    }
+    if (verify_chain) {
+        int source_complete = dm2_v1_runtime_tile_chain_mirrors_complete(
+            11, target_x, target_y, creature_before, &source_contains);
+        int destination_complete = dm2_v1_runtime_tile_chain_mirrors_complete(
+            11, destination_x, destination_y, creature_before,
+            &destination_contains);
+        int membership_complete = dos_push_pull_two_cell_membership(
+            dungeon, 11, target_x, target_y, destination_x, destination_y,
+            chain_before, &chain_count_before);
+        if (!source_complete || !source_contains || !destination_complete ||
+            destination_contains || !membership_complete) {
+            fprintf(stderr, "FAIL: push/pull pre-move chains source=%d/%d destination=%d/%d membership=%d/%d heads=%04x/%04x\n",
+                    source_complete, source_contains, destination_complete,
+                    destination_contains, membership_complete,
+                    chain_count_before,
+                    (uint16_t)dm2_v1_dungeon_get_first_thing(
+                        dungeon, 11, target_x, target_y),
+                    (uint16_t)dm2_v1_dungeon_get_first_thing(
+                        dungeon, 11, destination_x, destination_y));
+            return 0;
+        }
+        {
+            /* Corrupt only this in-memory dungeon mirror, verify the live
+             * guard rejects a real next-link mismatch, then restore it
+             * before the retail input path runs. No archive bytes change. */
+            uint8_t *raw_body = (uint8_t *)(uintptr_t)
+                dm2_v1_dungeon_get_thing_record(
+                    dungeon, (uint16_t)creature_before, NULL, NULL, NULL);
+            uint8_t next_before[2];
+            int corrupted_accepted;
+            if (!raw_body) return 0;
+            memcpy(next_before, raw_body, sizeof(next_before));
+            raw_body[0] = 0u;
+            raw_body[1] = 0u;
+            corrupted_accepted = dm2_v1_runtime_tile_chain_mirrors_complete(
+                11, target_x, target_y, creature_before, NULL);
+            memcpy(raw_body, next_before, sizeof(next_before));
+            if (corrupted_accepted ||
+                !dm2_v1_runtime_tile_chain_mirrors_complete(
+                    11, target_x, target_y, creature_before, NULL)) {
+                fputs("FAIL: push/pull mirror guard admitted a nonterminal mismatch\n",
+                      stderr);
+                return 0;
+            }
+        }
     }
     /* Select one of the six source sectors over the rendered dungeon, then
      * click its retail GDAT arrow rectangle. */
@@ -491,6 +577,24 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
                 creature_after, creature_destination);
         return 0;
     }
+    if (verify_chain &&
+        (!dm2_v1_runtime_tile_chain_mirrors_complete(
+            11, target_x, target_y, creature_before, &source_contains) ||
+         source_contains ||
+         !dm2_v1_runtime_tile_chain_mirrors_complete(
+             11, destination_x, destination_y, creature_before,
+             &destination_contains) || !destination_contains ||
+         !dos_push_pull_two_cell_membership(
+             dungeon, 11, target_x, target_y, destination_x, destination_y,
+             chain_after, &chain_count_after) ||
+         chain_count_after != chain_count_before ||
+         memcmp(chain_before, chain_after, sizeof(chain_before)) != 0)) {
+        fputs("FAIL: push/pull changed or desynchronized the two tile chains\n",
+              stderr);
+        return 0;
+    }
+    if (verify_chain)
+        printf("PASS: authentic SKSAVE0 push/pull two-cell handles are conserved and decoded/raw next links agree\n");
     for (int h = 0; h < party_count; ++h) {
         DM2_V1_RuntimeSourceHeroStateReceipt after;
         if (!dm2_v1_runtime_get_source_hero_state((uint8_t)h, &after)) {

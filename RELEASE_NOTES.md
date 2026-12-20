@@ -1,3 +1,9 @@
+# Unreleased development notes
+
+- `DM2 DOS push/pull`: Verify the authentic SKSAVE0 arrow-1 move on its exact eighth tick and preserve the source and destination tile-chain record set across the move. Treat the saved pool's NULL and the mounted dungeon's END as equivalent terminal links in the live chain check. Command-4 pull success and broader record-chain parity remain open.
+
+---
+
 # Firestaff v3.0.600
 
 - Extend native Theron JP tile branches and US tile adjustment. Strict gameplay remains partial.

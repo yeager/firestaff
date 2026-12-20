@@ -1613,6 +1613,11 @@ int dm2_v1_runtime_creature_record_receipt(
  * dungeon/pools or coordinates are unavailable. */
 int dm2_v1_runtime_query_creature_at(
     int map, int x, int y, int16_t *out_record_handle);
+/* Check that every link in a live tile chain agrees between the decoded
+ * record pool and the original dungeon mirror. The optional result reports
+ * whether the complete chain contains the requested record handle. */
+int dm2_v1_runtime_tile_chain_mirrors_complete(
+    int map, int x, int y, int16_t record_handle, int *out_contains);
 /* SKProject CLICK_VWPT turns the front creature when an opaque creature
  * picture hit selects a non-centre lateral orientation. */
 int dm2_v1_runtime_turn_front_creature(

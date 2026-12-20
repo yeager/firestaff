@@ -10304,11 +10304,14 @@ static int dm2_runtime_record_chain_mirrors_complete(
         int raw_type = -1;
         int16_t pool_next;
         int16_t raw_next;
-        if (pool_cursor != raw_cursor ||
-            pool_cursor == DM2_V1_RECORD_HANDLE_NULL ||
-            raw_cursor == DM2_V1_RECORD_HANDLE_NULL)
+        if (pool_cursor != raw_cursor)
             return 0;
-        if (pool_cursor == DM2_V1_RECORD_HANDLE_END)
+        /* SKProject SKULLWIN/c_querydb.cpp:1486-1507 stops the tile walk at
+         * END. Firestaff's GET_CREATURE_AT treats both sentinels as exhausted.
+         * The DOS SKSAVE pool can end in NULL while the mounted dungeon
+         * mirror uses END for the same final DB4 link. */
+        if (pool_cursor == DM2_V1_RECORD_HANDLE_END ||
+            pool_cursor == DM2_V1_RECORD_HANDLE_NULL)
             return 1;
         pool_record = dm2_v1_record_pool_address(&rt->record_pools,
                                                   pool_cursor);
@@ -10320,14 +10323,18 @@ static int dm2_runtime_record_chain_mirrors_complete(
             return 0;
         raw_next = (int16_t)dm2_v1_dungeon_read_record_u16(
             dungeon, raw_record);
-        if (pool_next != raw_next)
+        if (pool_next != raw_next &&
+            !((pool_next == DM2_V1_RECORD_HANDLE_NULL ||
+               pool_next == DM2_V1_RECORD_HANDLE_END) &&
+              (raw_next == DM2_V1_RECORD_HANDLE_NULL ||
+               raw_next == DM2_V1_RECORD_HANDLE_END)))
             return 0;
         if (pool_cursor == needle && out_contains) *out_contains = 1;
         if (dm2_v1_record_handle_pool(pool_cursor) == 3 && out_has_actuator)
             *out_has_actuator = 1;
         if (pool_next == DM2_V1_RECORD_HANDLE_NULL ||
-            raw_next == DM2_V1_RECORD_HANDLE_NULL)
-            return 0;
+            pool_next == DM2_V1_RECORD_HANDLE_END)
+            return 1;
         pool_cursor = pool_next;
         raw_cursor = raw_next;
     }
@@ -23773,6 +23780,20 @@ int dm2_v1_runtime_query_creature_at(
     *out_record_handle = dm2_v1_get_creature_at(
         &rt->record_pools, dungeon, map, x, y);
     return 1;
+}
+
+int dm2_v1_runtime_tile_chain_mirrors_complete(
+    int map, int x, int y, int16_t record_handle, int *out_contains)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_DungeonData *dungeon;
+    if (out_contains) *out_contains = 0;
+    if (!rt->record_pools_valid || !rt->boot ||
+        !rt->boot->source_game_load_session_ready ||
+        !(dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data))
+        return 0;
+    return dm2_runtime_record_chain_mirrors_complete(
+        rt, dungeon, map, x, y, record_handle, out_contains, NULL);
 }
 
 /* SKWINSPX/src/v5/skevents.cpp:1778-1819 calls DM2_ROTATE_CREATURE for a
