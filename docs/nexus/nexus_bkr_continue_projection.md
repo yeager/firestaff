@@ -170,3 +170,11 @@ directory containing the hash-pinned `vdp1-vram.bin` and
 overwrites the selected icon's border, which is excluded from this
 comparison. The outline, other VDP1 commands, full color composition
 and live menu dispatch remain to be bound.
+
+
+The source-only entry point
+`nexus_v1_bkr_rasterize_load_icon_source` accepts a caller-owned command
+and verified state without requiring a VRAM snapshot. The caller must
+establish the command-to-slot binding. The capture adapter additionally
+checks the source bytes against VRAM. The real-data test compares both
+paths' complete word and ownership surfaces.

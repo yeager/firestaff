@@ -16,6 +16,21 @@ int nexus_v1_bkr_compose_first_load_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+/* Decode one observed Load icon directly from the authenticated retail
+ * archive. No emulator memory is needed. Failure leaves pixels unchanged. */
+int nexus_v1_bkr_load_icon_decode(const uint8_t *menu, size_t menu_size,
+    unsigned icon, uint8_t *pixels, size_t capacity);
+
+/* Draw from retail source pixels using a caller-owned command and verified
+ * same-frame state. The caller constructs and binds the command to the
+ * observed icon slot. Failure leaves the surface unchanged. */
+int nexus_v1_bkr_rasterize_load_icon_source(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned icon,
+    const uint8_t *command_bus, size_t command_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
+
 /* Draw an observed Load screen icon from its authenticated MENU.BPK image.
  * command_bus and vram_bus are Saturn bus order. The caller binds the
  * command index, local origin and clipping state to the same frame.

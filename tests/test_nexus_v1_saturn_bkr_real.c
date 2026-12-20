@@ -82,7 +82,7 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size)
     static const size_t addresses[] = {0x1a0U, 0x1c0U, 0x160U};
     uint8_t *data[2] = {0};
     size_t lengths[2] = {0};
-    Nexus_V1_SceneVdp1WordSurface *surface = NULL;
+    Nexus_V1_SceneVdp1WordSurface *surface = NULL, *native = NULL;
     Nexus_V1_SceneVdp1RasterState state = {0};
     Nexus_V1_Vdp1YmirCaptureReceipt receipt;
     char path[2048], digest[65];
@@ -97,7 +97,8 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size)
             strcmp(digest, hashes[i])) goto done;
     }
     surface = calloc(1, sizeof(*surface));
-    if (!surface) goto done;
+    native = calloc(1, sizeof(*native));
+    if (!surface || !native) goto done;
     state.state_verified = 1;
     state.single_density = 1;
     state.sys_clip_h = 319;
@@ -106,7 +107,10 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size)
         state.command_index = (uint16_t)(11U + icon);
         if (!nexus_v1_bkr_rasterize_load_icon(surface, menu, menu_size, icon,
                 data[0] + addresses[icon], 32, data[0], lengths[0], &state, &receipt) ||
-            !receipt.valid || receipt.pixels_written <= 0) goto done;
+            !receipt.valid || receipt.pixels_written <= 0 ||
+            !nexus_v1_bkr_rasterize_load_icon_source(native, menu, menu_size, icon,
+                data[0] + addresses[icon], 32, &state, &receipt) ||
+            memcmp(surface, native, sizeof(*surface))) goto done;
     }
     for (unsigned y = 0; y < NEXUS_FB_H; ++y) {
         for (unsigned x = 0; x < NEXUS_FB_W; ++x) {
@@ -127,13 +131,22 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size)
         }
     }
     if (!count) goto done;
+    {
+        uint8_t pixels[256], saved[256];
+        memset(pixels, 0x5a, sizeof(pixels));
+        memcpy(saved, pixels, sizeof(saved));
+        if (nexus_v1_bkr_load_icon_decode(menu, menu_size - 1U, 0, pixels, sizeof(pixels)) ||
+            memcmp(pixels, saved, sizeof(pixels)) ||
+            nexus_v1_bkr_load_icon_decode(menu, menu_size, 3, pixels, sizeof(pixels)) ||
+            memcmp(pixels, saved, sizeof(pixels))) goto done;
+    }
     state.command_index = 11;
     if (nexus_v1_bkr_rasterize_load_icon(surface, menu, menu_size, 1,
             data[0] + addresses[1], 32, data[0], lengths[0], &state, &receipt)) goto done;
     printf("PASS: %u source-bound Load icon pixels match retail VDP1 framebuffer\n", count);
     ok = 1;
 done:
-    free(data[0]); free(data[1]); free(surface);
+    free(data[0]); free(data[1]); free(surface); free(native);
     return ok;
 }
 

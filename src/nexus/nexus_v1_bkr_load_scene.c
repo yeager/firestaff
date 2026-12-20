@@ -63,46 +63,51 @@ static uint16_t bkr_bus_word(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
 }
 
-int nexus_v1_bkr_rasterize_load_icon(
-    Nexus_V1_SceneVdp1WordSurface *surface,
-    const uint8_t *menu, size_t menu_size, unsigned icon,
-    const uint8_t *command_bus, size_t command_size,
-    const uint8_t *vram_bus, size_t vram_size,
-    const Nexus_V1_SceneVdp1RasterState *state,
-    Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+int nexus_v1_bkr_load_icon_decode(const uint8_t *menu, size_t menu_size,
+    unsigned icon, uint8_t *pixels, size_t capacity)
 {
-    /* Frame 559 commands 11..13 join MENU.BPK entries 90, 96, 97.
-     * The same source join is required even if placement changes. */
+    /* Frame 559 commands 11..13 join MENU.BPK entries 90, 96, 97. */
     static const unsigned entries[3] = {90U, 96U, 97U};
-    uint8_t pixels[256], command[32];
+    uint8_t decoded[256];
     Nexus_V1_BpkSurfaceEntry image;
-    Nexus_V1_Vdp1YmirCaptureInput input = {0};
     uint64_t hash = UINT64_C(14695981039346656037);
-    size_t i, written = 0, offset;
-    if (!receipt) return 0;
-    memset(receipt, 0, sizeof(*receipt));
-    if (!surface || !menu || menu_size != 89060U || icon >= 3U ||
-        !command_bus || command_size != sizeof(command) ||
-        !vram_bus || vram_size != 0x80000U || !state ||
-        !state->state_verified || !state->single_density ||
-        state->command_index != 11U + icon ||
-        bkr_bus_word(command_bus) != 0x1501U ||
-        bkr_bus_word(command_bus + 4U) != 0x00a0U ||
-        bkr_bus_word(command_bus + 6U) != 0x6000U ||
-        bkr_bus_word(command_bus + 10U) != 0x0210U) return 0;
+    size_t i, written = 0;
+    if (!menu || menu_size != 89060U || icon >= 3U ||
+        !pixels || capacity < sizeof(decoded)) return 0;
     for (i = 0; i < menu_size; ++i) {
         hash ^= menu[i];
         hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x1168fc3639471580) ||
         nexus_v1_bpk_archive_decode_surface(menu, menu_size, entries[icon],
-            pixels, sizeof(pixels), &image, &written) != NEXUS_V1_BPK_DECODE_OK ||
+            decoded, sizeof(decoded), &image, &written) != NEXUS_V1_BPK_DECODE_OK ||
         image.width != 16U || image.height != 16U ||
         image.layout.surface_class != NEXUS_V1_BPK_SURFACE_INDEXED_8BPP ||
-        written != sizeof(pixels)) return 0;
-    offset = (size_t)bkr_bus_word(command_bus + 8U) * 8U;
-    if (offset > vram_size || sizeof(pixels) > vram_size - offset ||
-        memcmp(vram_bus + offset, pixels, sizeof(pixels))) return 0;
+        written != sizeof(decoded)) return 0;
+    memcpy(pixels, decoded, sizeof(decoded));
+    return 1;
+}
+
+int nexus_v1_bkr_rasterize_load_icon_source(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned icon,
+    const uint8_t *command_bus, size_t command_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+{
+    uint8_t pixels[256], command[32];
+    Nexus_V1_Vdp1YmirCaptureInput input = {0};
+    size_t i;
+    if (!receipt) return 0;
+    memset(receipt, 0, sizeof(*receipt));
+    if (!surface || icon >= 3U || !command_bus || command_size != sizeof(command) ||
+        !state || !state->state_verified || !state->single_density ||
+        state->command_index != 11U + icon ||
+        bkr_bus_word(command_bus) != 0x1501U ||
+        bkr_bus_word(command_bus + 4U) != 0x00a0U ||
+        bkr_bus_word(command_bus + 6U) != 0x6000U ||
+        bkr_bus_word(command_bus + 10U) != 0x0210U ||
+        !nexus_v1_bkr_load_icon_decode(menu, menu_size, icon, pixels, sizeof(pixels))) return 0;
     for (i = 0; i < sizeof(command); i += 2U) {
         command[i] = command_bus[i + 1U];
         command[i + 1U] = command_bus[i];
@@ -121,4 +126,25 @@ int nexus_v1_bkr_rasterize_load_icon(
     input.sys_clip_v = state->sys_clip_v;
     input.single_density_verified = 1;
     return nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(surface, &input, receipt);
+}
+
+int nexus_v1_bkr_rasterize_load_icon(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned icon,
+    const uint8_t *command_bus, size_t command_size,
+    const uint8_t *vram_bus, size_t vram_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+{
+    uint8_t pixels[256];
+    size_t offset;
+    if (!receipt) return 0;
+    memset(receipt, 0, sizeof(*receipt));
+    if (!command_bus || command_size != 32U || !vram_bus || vram_size != 0x80000U ||
+        !nexus_v1_bkr_load_icon_decode(menu, menu_size, icon, pixels, sizeof(pixels))) return 0;
+    offset = (size_t)bkr_bus_word(command_bus + 8U) * 8U;
+    if (offset > vram_size || sizeof(pixels) > vram_size - offset ||
+        memcmp(vram_bus + offset, pixels, sizeof(pixels))) return 0;
+    return nexus_v1_bkr_rasterize_load_icon_source(surface, menu, menu_size, icon,
+        command_bus, command_size, state, receipt);
 }
