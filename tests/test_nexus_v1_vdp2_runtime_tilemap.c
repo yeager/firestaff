@@ -780,6 +780,31 @@ static int nbg2_priority_invariant(const Nexus_V1_Vdp2CapturePlane *plane,
     return same;
 }
 
+static int nbg1_priority_invariant(const uint8_t *vram, const uint8_t *cram,
+    uint8_t *registers)
+{
+    Nexus_V1_Vdp2CapturePlane *baseline = malloc(sizeof(*baseline));
+    Nexus_V1_Vdp2CapturePlane *alternate = malloc(sizeof(*alternate));
+    Nexus_V1_Vdp2Nbg1CapturePlaneReceipt receipt;
+    uint8_t original = registers[0xf8U];
+    int same = baseline && alternate && nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
+        baseline, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+        cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, 512U,
+        NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, &receipt);
+    for (unsigned priority = 0; same && priority < 8U; ++priority) {
+        registers[0xf8U] = (uint8_t)((original & 0xf8U) | priority);
+        same = nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
+            alternate, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+            cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, 512U,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, &receipt) &&
+            !memcmp(baseline, alternate, sizeof(*baseline));
+    }
+    registers[0xf8U] = original;
+    free(alternate);
+    free(baseline);
+    return same;
+}
+
 static int run_external_ymir_capture_planes(void)
 {
     const char *vram_path = getenv("FIRESTAFF_NEXUS_YMIR_NBG2_VRAM");
@@ -816,7 +841,8 @@ static int run_external_ymir_capture_planes(void)
             plane, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
             cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, 512U,
             NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, &receipt) &&
-            receipt.written_pixels > 0 && nbg2_priority_invariant(plane, vram, cram, registers);
+            receipt.written_pixels > 0 && nbg2_priority_invariant(plane, vram, cram, registers) &&
+            nbg1_priority_invariant(vram, cram, registers);
         goto cleanup;
     }
     if (!vram || !cram || !registers || !plane ||
