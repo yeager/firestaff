@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB Amiga center-view door-panel composition.
+
 - Restore the CSB Amiga native door-button layer.
 
 - Correct CSB FM Towns utility box geometry, including dialog borders and selected color swatches.

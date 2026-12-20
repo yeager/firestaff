@@ -347,6 +347,57 @@ int main(void)
         csb_v1_viewport_f31_door_front_transaction_pc34(cfg, 0, 0, 3);
         if (page[43 * DM1_VIEWPORT_WIDTH + 167] != 0xee) ++failures;
     }
+    /* MEDIA720 C3730/C3760/C3790, clipped by C126/C127/C128.
+     * A33 GRAPHICS.DAT gives these zones. Exercise
+     * the live callback with open and closed panels for every center view. */
+    {
+        static const int variants[] = {
+            CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+            CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+        };
+        static const int xs[] = {90, 80, 64}, ys[] = {30, 24, 16};
+        static const int widths[] = {44, 64, 96}, heights[] = {38, 59, 86};
+        static const int views[] = {
+            DM1_VIEW_DOOR_BUTTON_D3C, DM1_VIEW_DOOR_BUTTON_D2C,
+            DM1_VIEW_DOOR_BUTTON_D1C
+        };
+        uint8_t raw_center[256] = {0};
+        raw_center[70] = 0x9c; /* closed front door with a thing list */
+        dungeon->raw_data = raw_center;
+        dungeon->raw_size = sizeof(raw_center);
+        dungeon->level_offsets[0] = 70;
+        dungeon->square_first_thing_base = 80;
+        dungeon->square_first_thing_count = 1;
+        dungeon->thing_data_bases[0] = 90;
+        dungeon->thing_type_counts[0] = 1;
+        dungeon->map_door_set0[0] = 0;
+        runtime->party_dir = 0;
+        runtime->party_state.Event73CountThievesEye = 0;
+        memset(panel, 1, sizeof(panel));
+        for (size_t v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+            runtime->variant_id = variants[v];
+            for (int d = 0; d < 3; ++d) {
+                panel_width = widths[d];
+                panel_height = d == 0 ? 38 : d == 1 ? 61 : 88;
+                memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+                raw_center[70] = 0x9c;
+                csb_v1_viewport_f31_door_front_transaction_pc34(cfg, 0, 0, views[d]);
+                if (page[ys[d] * DM1_VIEWPORT_WIDTH + xs[d]] != 1 ||
+                    page[(ys[d] + heights[d] - 1) * DM1_VIEWPORT_WIDTH +
+                         xs[d] + widths[d] - 1] != 1 ||
+                    page[(ys[d] - 1) * DM1_VIEWPORT_WIDTH + xs[d]] != 0xee ||
+                    page[ys[d] * DM1_VIEWPORT_WIDTH + xs[d] - 1] != 0xee) {
+                    fprintf(stderr, "Amiga center panel %d view %d mismatch\n",
+                            variants[v], d);
+                    ++failures;
+                }
+                memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+                raw_center[70] = 0x98; /* open */
+                csb_v1_viewport_f31_door_front_transaction_pc34(cfg, 0, 0, views[d]);
+                if (page[ys[d] * DM1_VIEWPORT_WIDTH + xs[d]] != 0xee) ++failures;
+            }
+        }
+    }
     free(page); free(dungeon); free(runtime); free(cfg);
     return failures ? 1 : 0;
 }

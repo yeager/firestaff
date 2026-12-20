@@ -134,7 +134,11 @@ static int csb_v1_viewport_f31_door_ornaments_pc34(
     size_t descriptor, offset, count, cells;
     if (!cfg || !(runtime = cfg->runtime_profile) ||
         (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA &&
+         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+         runtime->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+         runtime->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
+         runtime->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI) ||
         !(dungeon = runtime->dungeon_handle) || !source_panel || !out_panel ||
         !cfg->graphic_provider_callback || pw <= 0 || ph <= 0 ||
         pw > 96 || ph > 88 || depth < 0 || depth > 2 ||
@@ -457,14 +461,14 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
     uint16_t door_word;
     int door_state;
 
-    int amiga_button_only;
+    int amiga_profile;
     if (!cfg || !(runtime = cfg->runtime_profile)) return;
-    amiga_button_only =
+    amiga_profile =
         runtime->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
         runtime->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
         runtime->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
         runtime->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
-    if ((!amiga_button_only &&
+    if ((!amiga_profile &&
          runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
          runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
         !(dungeon = runtime->dungeon_handle) || runtime->current_level < 0 ||
@@ -492,10 +496,13 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
                 cfg->viewport_pixels, cfg->viewport_stride);
         }
     }
-    /* MEDIA720 Amiga and FM Towns share F0110's C1950..53 anchors,
-     * 8x9 source button and G0198/G0199 maps. The Amiga F0111 panel
-     * has a separate, still incomplete composition path. */
-    if (amiga_button_only) return;
+    /* The three center views use the same MEDIA720 C3730, C3760
+     * and C3790 zones, C2000 ornament family and G0200/G0201 maps
+     * on Amiga and FM Towns. The lateral Amiga views still need their
+     * own zone dispatch. Do not draw a center panel for those views. */
+    if (amiga_profile && view_index != DM1_VIEW_DOOR_BUTTON_D3C &&
+        view_index != DM1_VIEW_DOOR_BUTTON_D2C &&
+        view_index != DM1_VIEW_DOOR_BUTTON_D1C) return;
     if (view_index == DM1_VIEW_DOOR_BUTTON_D3R ||
         view_index == DM1_VIEW_DOOR_TRANSACTION_D3L) {
         DM1_SideDoorBlitPc34 blits[2];

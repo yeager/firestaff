@@ -5318,3 +5318,11 @@ MEDIA720. The Amiga variants now enter the button transaction without
 using the incomplete F0111 panel compositor. The focused test covers the
 four button views and verifies Atari remains unchanged. Amiga door-panel
 composition and matching original captures remain open.
+
+## CSB Amiga center door panels (2026-12-20)
+
+The three center views now use the shared MEDIA720 F0111 composition.
+A33 C696 zones, source coordinates and bitmap dimensions match the
+bounded F31 path. A synthetic transaction test covers open and closed
+doors for four Amiga profiles. Lateral views need separate zone dispatch
+and remain unverified against original captures.
