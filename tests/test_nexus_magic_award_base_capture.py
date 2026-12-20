@@ -79,6 +79,16 @@ def main():
     assert result == "1"
     assert bytes.fromhex(selected) == after[base + 0xf0:base + 0xf8]
     assert bytes.fromhex(parent) == after[base + 0x88:base + 0x90]
+    state, combined = subprocess.check_output(
+        [sys.argv[1], str(root / "RHIFIX.BIN"), "dae38080", "--spell-award",
+         str(root / "skill-gate/wram-hi.bin"), hex(base), str(value),
+         str(multiplier), "0", "0xc56"], text=True
+    ).split()
+    combined = bytes.fromhex(combined)
+    assert int(state) == 0
+    assert combined[:0x70] == before[base:base + 0x70]
+    assert combined[0xf0:0xf8] == bytes.fromhex(selected)
+    assert combined[0x88:0x90] == bytes.fromhex(parent)
     result, selected, parent = probe("dae38080", "skill-gate", 0)
     assert result == "1"
     assert bytes.fromhex(selected) == before[base + 0xf0:base + 0xf8]
