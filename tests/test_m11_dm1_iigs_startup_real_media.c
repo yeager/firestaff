@@ -2327,6 +2327,11 @@ static int check_session(const char *root, int version, const char *owner) {
             strcmp(view->dm1IigsInstallation.program_path,expected)==0 &&
             asset_file_matches_md5(expected,version==20 ? "51b9d22c7418651ee49ad77f37c80a3c" :
                 "eccc49e7b29ee233cfb10615e8ec86f3"),"startup retains exact original program owner");
+        REQUIRE(view->world.dungeon->dm1SensorEditionPolicyBound &&
+            view->world.dungeon->dm1SensorFloorC009Supported &&
+            view->world.dungeon->dm1SensorFloorC009VersionLimit==version &&
+            view->world.dungeon->dm1SensorFloorC005PartyTypeFix,
+            "native IIGS C009 version limit follows authenticated G20/G21 program");
         REQUIRE(snprintf(expected,sizeof(expected),"%s::SYSTEM/START",owner)<(int)sizeof(expected) &&
             strcmp(view->dm1IigsInstallation.start_path,expected)==0 &&
             asset_file_matches_md5(expected,"3bcae225346ac24fb1975aa6d93f0fa6"),"startup retains exact original SYSTEM/START owner");

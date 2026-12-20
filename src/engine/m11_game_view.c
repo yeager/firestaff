@@ -41620,11 +41620,17 @@ int M11_GameView_StartIigs(M11_GameViewState* state,
     if (!F0882G_WORLD_InitFromIigsDungeonDatBuffer_Compat(expanded,
             (int)expandedSize, iigsRandomSeed, metadata.creature_info, 27U,
             &state->world)) goto cleanup;
-    /* Both IIGS source revisions share the authenticated graphics bank. The
-     * source MEDIA278/346 policy is shared too: C009 has no later numeric
-     * override and C005 uses the corrected party-type operand. */
+    /* Both IIGS revisions share the graphics bank, but ReDMCSB MOVESENS.C
+     * F0276:1722-1727 selects C009's version limit from the program's
+     * MEDIA337 (G20) or MEDIA342 (G21) branch. C005 still shares its
+     * corrected party-type operand. */
     m11_bind_dm1_sensor_edition_policy(
         state, "1045a36952e64eb2bc7b4c7b2965b112");
+    failureStage = "sensor-policy";
+    if (!state->world.dungeon->dm1SensorEditionPolicyBound ||
+        !state->world.dungeon->dm1SensorFloorC009Supported) goto cleanup;
+    state->world.dungeon->dm1SensorFloorC009VersionLimit =
+        (int)metadata.program_version;
     state->active = 1;
     failureStage = "font-bind";
     if (!F0506_DUNGEON_ReserveFreshPc34Pools_Compat(state->world.dungeon,
