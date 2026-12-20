@@ -4229,3 +4229,9 @@ checked calculation for this specific input because Linux user mode does
 not provide the Saturn's SH-2 division unit. The title witness represents a
 later zoom state. The caller must establish the initial mode and timing
 before applying this projection.
+
+The title compositor samples NBG0 using the hardware's 8.8 zoom increments
+with zero scroll. Its real-frame test checks the initial reciprocal and an
+asymmetric diagnostic against the independent NBG0 bitmap decoder using
+authenticated Ymir VRAM and sprites. The zoom values are deliberately
+varied for this test. The retained frame itself uses unity zoom.
