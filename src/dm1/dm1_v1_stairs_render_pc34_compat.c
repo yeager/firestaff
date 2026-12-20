@@ -118,6 +118,13 @@ int dm1_v1_stairs_front_facing_pc34(int square, int partyDirection)
     return stairNorthSouth == partyNorthSouth;
 }
 
+int dm1_v1_stairs_is_flipped_pc34(int relSide)
+{
+    /* ReDMCSB DUNVIEW.C F0120/F0124/F0126/F0127 select F0105
+     * for the right stair bitmap, including front and side views. */
+    return relSide > 0;
+}
+
 int dm1_v1_stairs_render_plan_for_square_pc34(
     int relForward,
     int relSide,

@@ -67662,6 +67662,8 @@ static int m11_draw_dm1_zone_blit(const M11_GameViewState* state,
     return 1;
 }
 
+enum { M11_DM1_FLIP_FULL_BITMAP = 4 };
+
 static int m11_draw_dm1_zone_blit_maybe_flip(const M11_GameViewState* state,
                                              unsigned char* framebuffer,
                                              int fbW,
@@ -67706,7 +67708,9 @@ static int m11_draw_dm1_zone_blit_maybe_flip(const M11_GameViewState* state,
         }
         for (x = 0; x < blit->width; ++x) {
             int fbX = M11_VIEWPORT_X + blit->dstX + x;
-            int sx = blit->srcX + ((flipMask & 1) ? blit->width - 1 - x : x);
+            int sx = (flipMask & M11_DM1_FLIP_FULL_BITMAP) && (flipMask & 1)
+                ? (int)slot->width - 1 - (blit->srcX + x)
+                : blit->srcX + ((flipMask & 1) ? blit->width - 1 - x : x);
             int sy = blit->srcY + ((flipMask & 2) ? blit->height - 1 - y : y);
             unsigned char pixel;
             if (fbX < 0 || fbX >= fbW) {
@@ -71220,7 +71224,15 @@ static void m11_draw_dm1_stairs(const M11_GameViewState* state,
         /* F0104/F0105 preserve the already-drawn floor/wall through the
          * source bitmap's C10_COLOR_FLESH mask. Treating index 0 as the
          * key made the stair backing opaque, most visibly in HoC. */
-        (void)m11_draw_dm1_zone_blit(state, framebuffer, fbW, fbH, &blit, 10);
+        if (dm1_v1_stairs_is_flipped_pc34(plan.relSide) &&
+            m11_is_dm1_source_kind(state->sourceKind) &&
+            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            (void)m11_draw_dm1_zone_blit_maybe_flip(state, framebuffer, fbW, fbH,
+                &blit, DM1_V1_STAIRS_TRANSPARENT_COLOR_PC34,
+                1 | M11_DM1_FLIP_FULL_BITMAP);
+        } else {
+            (void)m11_draw_dm1_zone_blit(state, framebuffer, fbW, fbH, &blit, 10);
+        }
     }
 }
 

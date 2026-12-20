@@ -2753,3 +2753,9 @@ light palette transform and other editions remain unverified.
 The PC English and French HUD now skips the selected three-stat text for a
 dead champion, matching SKProject skguidr5.cpp:4500-4559. A focused render
 test checks the dead and living branches. Full HUD pixel parity remains open.
+
+## FM Towns dead champion status (2026-12-21)
+
+The Towns HUD skips health, stamina and mana strips for dead champions,
+matching SKProject SkWinCore.cpp:14684-14692. A focused raster test covers
+living and dead slots. Full original-frame parity remains open.

@@ -9458,3 +9458,10 @@ The live floor-pit pass now mirrors right-side source bitmaps before clipping,
 matching ReDMCSB DUNVIEW.C F0105 and its D3 through D0 callers. Focused
 source-coordinate tests cover right, left, center and clipped source edges.
 Exact matching original-frame pixels remain unverified.
+
+## PC 3.4 right-side stairs (2026-12-21)
+
+The live stair pass now mirrors the full native bitmap for right-side views,
+before clipping, as specified by ReDMCSB DUNVIEW.C F0105 and its callers.
+Focused tests cover right, left and center selection. Matched original-frame
+pixel parity remains open.

@@ -2,6 +2,12 @@
 
 - Stop drawing floor items stored on DM2 DOS wall tiles in the opening corridor. Original-media tests cover the item receipts and both presented viewport poses; wall ornaments and full original-frame parity remain open.
 
+- Preserve the FM Towns dead champion pane without live status strips.
+
+- Clear the dying CSB acting champion on Amiga and FM Towns, including when the action hand is empty.
+
+- Correct right-side DM1 PC 3.4 stair mirroring.
+
 - Match the DM2 PC selected champion HUD to the source dead-champion branch.
 
 - Correct right-side DM1 PC 3.4 floor-pit mirroring.

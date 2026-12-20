@@ -2925,6 +2925,8 @@ void dm2_v1_render_carried_item(DM2_V1_ViewportState *s);
 void dm2_v1_render_projectiles(DM2_V1_ViewportState *s);
 void dm2_v1_render_weather_overlay(DM2_V1_ViewportState *s);
 void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s);
+/* Draw the source-layout Towns status strips for living champions. */
+int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s);
 void dm2_v1_render_dialogue_box(DM2_V1_ViewportState *s);
 void dm2_v1_render_dialogue_open_panel(DM2_V1_ViewportState *s);
 

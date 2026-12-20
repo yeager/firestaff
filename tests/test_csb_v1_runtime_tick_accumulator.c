@@ -627,6 +627,39 @@ static void test_csb_f0319_death_clears_entry_and_faces_party(void)
           "F0319 clears the symbol entry and faces the party on death");
 }
 
+/* CHAMPION.C F0319:1568-1571 invokes MENU.C F0388 for the
+ * acting champion before dropping possessions. An empty action hand
+ * must not prevent this transition. MEDIA485 includes Amiga/F31. */
+static void test_csb_f0319_clears_dying_acting_champion(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_JA,
+        CSB_V1_VARIANT_ST21_EN
+    };
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int acting = 1; acting <= 2; ++acting) {
+            CSB_V1_RuntimeProfile profile;
+            csb_v1_runtime_init(&profile, NULL);
+            profile.variant_id = variants[v];
+            profile.party_state_valid = 1;
+            profile.party_state.ChampionCount = 2;
+            profile.champion_count = 2;
+            profile.party_state.Champions[0].CurrentHealth = 1;
+            profile.party_state.Champions[0].Attributes = 0;
+            profile.party_state.Champions[1].CurrentHealth = 100;
+            profile.acting_champion_ordinal = acting;
+            profile.champion_pending_damage[0] = 2;
+            (void)csb_v1_runtime_tick_v1(&profile);
+            int clear = acting == 1 && variants[v] != CSB_V1_VARIANT_ST21_EN;
+            CHECK(profile.party_state.Champions[0].CurrentHealth == 0 &&
+                  profile.acting_champion_ordinal == (clear ? 0 : acting) &&
+                  !!(profile.party_state.Champions[0].Attributes & 0x8000u) == clear &&
+                  !!csb_v1_runtime_take_f0388_clear_acting(&profile) == clear,
+                  "F0319 clears only the dying acting champion on MEDIA485");
+        }
+    }
+}
+
 static void test_csb_f0002_final_damage_stops_clock(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -23044,6 +23077,7 @@ int main(void)
     test_csb_f0320_damage_display_and_c12_priority();
     test_csb_f0319_reassigns_dead_caster();
     test_csb_f0319_death_clears_entry_and_faces_party();
+    test_csb_f0319_clears_dying_acting_champion();
     test_csb_f0002_final_damage_stops_clock();
     test_csb_f0319_party_dead_without_leader();
     test_csb_party_scents_decay_on_source_tick_boundaries();

@@ -30,6 +30,103 @@ static int unexpected_palette_fetch(void *user, int index, uint8_t palette[16],
     return -1;
 }
 
+/* Exercise the same boot-owned geometry, palette and font as the live HUD.
+ * Compare the actual portrait pixels at the source-defined clipped position. */
+static int check_boot_portrait(DM2_V1_BootProfile *boot)
+{
+    DM2_V1_GdatHudM11CommandPlan plan = {0};
+    DM2_V1_HudPartyState party = {0};
+    DM2_V1_ViewportState viewport;
+    DM2_V1_InterfaceHudLayout layout;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceRect rect, crop;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+    int16_t source_x = 0, source_y = 0;
+    uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    const DM2_V1_GdatHudM11Command *portrait = NULL;
+    int matching = 0, mismatching = 0, ok = 0;
+
+    memset(&layout, 0, sizeof(layout));
+    memset(&palette, 0, sizeof(palette));
+    party.champion_count = 1;
+    party.leader_index = 0;
+    party.status_hero_source_bound = 1;
+    party.champions[0].occupied = 1;
+    party.champions[0].leader = 1;
+    party.champions[0].portrait_index = 0xffu;
+    party.champions[0].portrait_type_source_bound = 1;
+    party.champions[0].state_source_bound = 1;
+    party.champions[0].stat_bar_color_source_bound = 1;
+    party.champions[0].stat_bar_color = 0;
+    party.champions[0].current_hp_source_bound = 1;
+    party.champions[0].current_hp = 100;
+    party.champions[0].stat_scale_source_bound = 1;
+    if (!dm2_v1_boot_interface_hud_layout(boot, &layout) ||
+        !dm2_v1_boot_interface_palette(boot, &palette) || !palette.hash ||
+        !dm2_v1_boot_interface_font_table(boot, &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_hud_portrait_rect(boot, 0, 0xff, &rect) ||
+        !dm2_v1_boot_gdat_hud_m11_command_plan(boot, &party, &plan))
+        goto done;
+
+    for (int i = 0; i < plan.command_count; ++i) {
+        if (plan.commands[i].kind ==
+                DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT) {
+            portrait = &plan.commands[i];
+            break;
+        }
+    }
+    if (!portrait || !portrait->pixels || !portrait->palette_hash ||
+        portrait->destination.x != rect.x || portrait->destination.y != rect.y ||
+        portrait->destination.w != rect.w || portrait->destination.h != rect.h ||
+        !dm2_v1_boot_query_blit_rect_details(boot, 173u, portrait->width,
+            portrait->height, &crop, &source_x, &source_y) ||
+        crop.x != rect.x || crop.y != rect.y ||
+        crop.w != rect.w || crop.h != rect.h ||
+        source_x < 0 || source_y < 0 ||
+        source_x + crop.w > portrait->width ||
+        source_y + crop.h > portrait->height ||
+        crop.x < 0 || crop.y < 0 ||
+        crop.x + crop.w > DM2_VP_WIDTH || crop.y + crop.h > DM2_VP_HEIGHT)
+        goto done;
+
+    memset(framebuffer, 0, sizeof(framebuffer));
+    dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+    viewport.asset_profile = boot;
+    dm2_v1_viewport_set_asset_loader(&viewport, dm2_v1_boot_asset_loader(boot));
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+    dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
+    dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
+    dm2_v1_viewport_set_gdat_interface_palette(
+        &viewport, 1, palette.hash, palette.palette16);
+    dm2_v1_viewport_set_gdat_interface_font(&viewport, font, font_hash);
+    dm2_v1_render_ui_chrome(&viewport);
+    for (int y = 0; y < crop.h; ++y) {
+        for (int x = 0; x < crop.w; ++x) {
+            uint8_t index = portrait->pixels[
+                (source_y + y) * portrait->width + source_x + x];
+            uint8_t expected = index < 16u ? portrait->palette16[index] : index;
+            if (framebuffer[(crop.y + y) * DM2_VP_WIDTH + crop.x + x] == expected)
+                ++matching;
+            else
+                ++mismatching;
+        }
+    }
+    ok = viewport.asset_hud_portrait_drawn_count == 1 &&
+        viewport.gdat_local_palette_consumed_count > 0 &&
+        matching > 0 && mismatching == 0;
+    if (!ok)
+        fprintf(stderr, "FAIL: portrait pixels %d match, %d differ, draws %d, "
+                "local palette %d\n", matching, mismatching,
+                viewport.asset_hud_portrait_drawn_count,
+                viewport.gdat_local_palette_consumed_count);
+done:
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    return ok;
+}
+
 int main(void)
 {
     {
@@ -320,6 +417,10 @@ int main(void)
         portrait_plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT].palette_hash == 0u) {
         fputs("FAIL: HeroType 255 did not retain the original GDAT default\n",
               stderr);
+        ++failures;
+    }
+    if (!check_boot_portrait(&boot)) {
+        fputs("FAIL: boot-owned portrait geometry and palette rendering\n", stderr);
         ++failures;
     }
     dm2_v1_gdat_hud_m11_command_plan_free(&portrait_plan);

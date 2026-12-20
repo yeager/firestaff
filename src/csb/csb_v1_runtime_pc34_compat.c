@@ -11529,6 +11529,21 @@ static void csb_v1_runtime_mark_champion_dead(
      * checksum/FNV-authenticated pure-stack DSA runner is admitted here. */
     (void)csb_v1_runtime_execute_csbwin_character_death_filter(
         profile, champion_index);
+    /* CHAMPION.C F0319:1568-1571 invokes MENU.C F0388:682-693
+     * before killing the acting champion on MEDIA485. F0300 can also
+     * clear it when dropping an occupied action hand, but an empty
+     * hand must not leave the dead champion as the acting owner. */
+    if (profile->acting_champion_ordinal == champion_index + 1 &&
+        (profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)) {
+        profile->party_state.Champions[champion_index].Attributes |= 0x8000u;
+        profile->acting_champion_ordinal = 0;
+        profile->f0388_clear_acting_pending = 1;
+    }
     (void)csb_v1_champion_kill(
         &profile->party_state.Champions[champion_index]);
     csb_v1_runtime_drop_dead_champion_objects_f0318(profile, champion_index);

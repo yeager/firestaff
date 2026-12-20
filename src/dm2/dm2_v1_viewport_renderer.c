@@ -11161,7 +11161,7 @@ static int dm2_v1_viewport_scene_control_command(
  * addressed by the authentic INTERFACE/0 RAW4 layout. The earlier Towns
  * early-return drew the well art but skipped the live bars that the shared
  * PC/Mac path paints after loading that same source-owned table. */
-static int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
+int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
 {
     if (!s || !s->framebuffer || !s->hud_party_valid ||
         !s->gdat_interface_hud_layout ||
@@ -11180,6 +11180,11 @@ static int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
             hero->hp_pct, hero->stamina_pct, hero->mana_pct
         };
         if (!hero->occupied) continue;
+        /* SKProject SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP:14684-14692
+         * calls DRAW_PLAYER_3STAT_HEALTH_BAR only for a living champion.
+         * A dead Towns slot retains its source death pane without overlays. */
+        if (!hero->towns_current_hp_source_bound) return 0;
+        if (hero->towns_current_hp == 0) continue;
         if (!hero->state_source_bound ||
             !hero->stat_bar_color_source_bound ||
             hero->stat_bar_color >= 16u ||
