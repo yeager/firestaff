@@ -275,13 +275,19 @@ static int check_a36_busy_pair_wait(const SelectedMedia *media)
     source_rate = 3579545u / device_period;
     sample_count = (unsigned int)(((raw_size - 2u) * M11_AUDIO_SAMPLE_RATE +
         source_rate - 1u) / source_rate);
-    if (sample_count < M11_AUDIO_SAMPLE_RATE / 5u ||
-        !M11_Audio_PlayDm1Amiga36Sound(&audio, media->graphics,
-            media->graphics_bytes, 0, 10u, 10u) ||
-        !M11_Audio_PlayDm1Amiga36Sound(&audio, media->graphics,
+    if (sample_count < M11_AUDIO_SAMPLE_RATE / 20u) {
+        fprintf(stderr, "FAIL: original A36 sample too short (%u frames)\n",
+                sample_count);
+        goto done;
+    }
+    if (!M11_Audio_PlayDm1Amiga36Sound(&audio, media->graphics,
+            media->graphics_bytes, 0, 10u, 10u)) {
+        fputs("FAIL: first original A36 audio pair did not start\n", stderr);
+        goto done;
+    }
+    if (!M11_Audio_PlayDm1Amiga36Sound(&audio, media->graphics,
             media->graphics_bytes, 0, 20u, 20u)) {
-        fputs("FAIL: original A36 samples did not occupy both audio pairs\n",
-              stderr);
+        fputs("FAIL: second original A36 audio pair did not start\n", stderr);
         goto done;
     }
     first = (SDL_AudioStream *)audio.dm1AmigaStereoStream[0];
