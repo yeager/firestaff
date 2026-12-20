@@ -9348,6 +9348,18 @@ static int dm2_runtime_ccm_randbit(void *context)
         ? (int)dm2_v1_drops_randbit(&goal->runtime->session_rng) : 0;
 }
 
+static uint32_t dm2_runtime_viewport_rand24(void *context)
+{
+    return context
+        ? dm2_v1_drops_rand24((DM2_V1_DropRng *)context) : 0u;
+}
+
+static int dm2_runtime_viewport_randbit(void *context)
+{
+    return context
+        ? (int)dm2_v1_drops_randbit((DM2_V1_DropRng *)context) : 0;
+}
+
 static int16_t dm2_runtime_ccm_rand_full(void *context)
 {
     return dm2_runtime_ccm_rand16(context, 0x7fffu);
@@ -20125,6 +20137,9 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                 (float)DM2_TIME_MINUTES_MAX);
     }
     viewport.random_seed = rt->weather.weather_seed;
+    viewport.source_rand24 = dm2_runtime_viewport_rand24;
+    viewport.source_randbit = dm2_runtime_viewport_randbit;
+    viewport.source_rand_user = &rt->session_rng;
     dm2_runtime_populate_visible_terrain(rt, &viewport, party_dir, party_x, party_y);
     dm2_runtime_populate_projectiles(&viewport, party_dir, party_x, party_y);
     /* skproject DRAW_MAP_CHIP dereferences a DB4 Creature record before it
@@ -20935,6 +20950,10 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         viewport.asset_indoor_live_missile_picst_drawn_count;
     g_dm2_frame_ownership.live_missile_picst_material_hash =
         viewport.last_indoor_live_missile_picst_plan.raw_material_hash;
+    g_dm2_frame_ownership.source_teleporter_effect_gdat_blits =
+        viewport.source_teleporter_effect_drawn_count;
+    g_dm2_frame_ownership.source_teleporter_effect_material_hash =
+        viewport.last_source_teleporter_tile_plan.effect_material_hash;
     g_dm2_frame_ownership.total_runtime_gdat_blits =
         g_dm2_frame_ownership.floor_ceiling_gdat_blits +
         g_dm2_frame_ownership.wall_gdat_blits +
@@ -20943,7 +20962,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_frame_ownership.creature_gdat_blits +
         g_dm2_frame_ownership.item_gdat_blits +
         g_dm2_frame_ownership.projectile_gdat_blits +
-        g_dm2_frame_ownership.live_missile_picst_gdat_blits;
+        g_dm2_frame_ownership.live_missile_picst_gdat_blits +
+        g_dm2_frame_ownership.source_teleporter_effect_gdat_blits;
     g_dm2_frame_ownership.total_runtime_fallback_draws =
         viewport.fallback_floor_ceiling_drawn_count +
         viewport.fallback_wall_drawn_count +

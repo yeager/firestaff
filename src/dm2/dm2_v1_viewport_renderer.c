@@ -47,6 +47,8 @@
 #include "dm2_v1_world_model.h"
 #include "dm2_v1_wall_ornament.h"
 #include "dm2_v1_skproject_core.h"
+#include "dm2_v1_viewport_tables.h"
+#include "dm2_v1_gfx_blit_pc34_compat.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -188,6 +190,7 @@ int dm2_v1_viewport_g1_tile_class_to_square_type(uint8_t tile_class)
     case 0u: return DM2_SQUARE_WALL;
     case 1u: return DM2_SQUARE_FLOOR;
     case 4u: return DM2_SQUARE_DOOR;
+    case 5u: return DM2_SQUARE_TELEPORTER;
     case 7u: return DM2_SQUARE_WALL;
     default: return -1;
     }
@@ -5143,6 +5146,10 @@ int dm2_v1_viewport_blit_teleporter_haze(
     return drawn;
 }
 
+static int dm2_v1_draw_source_teleporter_effect(
+    DM2_V1_ViewportState *s,
+    const DM2_V1_ViewportTeleporterTilePlan *plan);
+
 static void dm2_v1_render_source_teleporter_square(
     DM2_V1_ViewportState *s, int square)
 {
@@ -5159,6 +5166,22 @@ static void dm2_v1_render_source_teleporter_square(
             s->asset_loader, source.rect_id,
             source.width, source.height, &rect, NULL, NULL)) {
         dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_TELEPORTER);
+        return;
+    }
+    if (s->dungeon_level == 3 && s->party_x == 7 && s->party_y == 7 &&
+        s->party_dir == 0 &&
+        dm2_v1_viewport_skproject_cell_for_square(square) == 3) {
+        DM2_V1_ViewportTeleporterTilePlan plan;
+        if (dm2_v1_viewport_plan_teleporter_tile(s, 3,
+                DM2_GDAT_CATEGORY_TELEPORTERS, 0u, &plan) &&
+            dm2_v1_draw_source_teleporter_effect(s, &plan)) {
+            s->last_source_teleporter_tile_plan = plan;
+            ++s->source_teleporter_effect_drawn_count;
+            ++s->asset_teleporter_drawn_count;
+            return;
+        }
+        dm2_v1_block_source_material(s,
+            DM2_V1_VIEWPORT_BLOCKED_MATERIAL_TELEPORTER);
         return;
     }
     haze = dm2_v1_asset_load_image_field(s->asset_loader,
@@ -5215,6 +5238,150 @@ static int dm2_v1_render_source_teleporters_at_pass(
     return s->asset_teleporter_drawn_count != before;
 }
 
+
+int dm2_v1_viewport_plan_teleporter_tile(
+    const DM2_V1_ViewportState *s, int source_cell,
+    uint8_t category, uint8_t index,
+    DM2_V1_ViewportTeleporterTilePlan *out_plan)
+{
+    DM2_V1_GdatGfxRawMaterialReceipt effect, mask;
+    DM2_V1_InterfaceRect destination;
+    const DM2_V1_VpTeleporterCell *cell;
+    const uint8_t *raw4;
+    size_t raw4_size = 0u;
+    int16_t source_x = 0, source_y = 0;
+    uint8_t mask_selector;
+    uint16_t rect_id;
+
+    if (out_plan) memset(out_plan, 0, sizeof(*out_plan));
+    if (!s || !out_plan || !s->asset_profile || !s->asset_loader ||
+        source_cell < 0 || source_cell >= 16) return 0;
+    cell = &dm2_v1_vp_teleporter_cell[source_cell];
+    rect_id = (uint16_t)dm2_v1_vp_door_rect[source_cell];
+    mask_selector = cell->mask_field_and_mirror;
+    raw4 = dm2_v1_asset_load_typed_sized(s->asset_loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+        DM2_GDAT_ENTRY_TYPE_RAW4, 0, &raw4_size);
+    if (rect_id < 0x02beu || rect_id > 0x02cdu ||
+        !cell->input_width || !cell->input_height || !raw4 ||
+        raw4_size < 4u ||
+        !dm2_v1_boot_query_blit_rect_details(
+            (const DM2_V1_BootProfile *)s->asset_profile, rect_id,
+            cell->input_width, cell->input_height, &destination,
+            &source_x, &source_y) ||
+        !dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, category, index, 20, &effect)) return 0;
+    memset(&mask, 0, sizeof(mask));
+    if (mask_selector != 0xffu &&
+        !dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, category, index,
+            mask_selector & 0x7fu, &mask)) return 0;
+    if (destination.w <= 0 || destination.h <= 0 ||
+        destination.x < 0 || destination.y < 0 ||
+        destination.x + destination.w > DM2_GFX_BACKBUFFER_W ||
+        destination.y + destination.h > DM2_GFX_BACKBUFFER_H ||
+        source_x < 0 || source_y < 0) return 0;
+
+    out_plan->source_cell = (uint8_t)source_cell;
+    out_plan->category = category;
+    out_plan->index = index;
+    out_plan->effect_base = cell->effect_base;
+    out_plan->effect_field = 20u;
+    out_plan->mask_present = mask_selector != 0xffu;
+    out_plan->mask_field = mask_selector & 0x7fu;
+    out_plan->mask_mirror = mask_selector != 0xffu &&
+        (mask_selector & 0x80u) != 0u;
+    out_plan->input_width = cell->input_width;
+    out_plan->input_height = cell->input_height;
+    out_plan->rect_id = rect_id;
+    out_plan->source_x = source_x;
+    out_plan->source_y = source_y;
+    out_plan->destination = (DM2_V1_ViewportRect){
+        destination.x, destination.y, destination.w, destination.h};
+    out_plan->raw4_hash = dm2_v1_wall_hash_bytes(
+        2166136261u, raw4, raw4_size);
+    out_plan->effect_material_hash = effect.receipt_hash;
+    out_plan->mask_material_hash = mask.receipt_hash;
+    out_plan->valid = 1;
+    return 1;
+}
+
+static void dm2_v1_source_teleporter_palette_update(
+    void *user, const uint8_t *palette)
+{
+    if (user && palette) memcpy(user, palette, 16u);
+}
+
+static const uint8_t *dm2_v1_source_teleporter_palette_get(void *user)
+{
+    return (const uint8_t *)user;
+}
+
+static int dm2_v1_draw_source_teleporter_effect(
+    DM2_V1_ViewportState *s,
+    const DM2_V1_ViewportTeleporterTilePlan *plan)
+{
+    DM2_V1_GdatGfxRawMaterialReceipt source_material;
+    DM2_V1_BlitterState blitter;
+    DM2_V1_BlitCallbacks callbacks = {0};
+    DM2_V1_BlitRect rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint8_t *image = NULL, *packed = NULL;
+    uint32_t palette_hash = 0u;
+    int width = 0, height = 0, drawn = 0;
+    int sequence_length, random_offset;
+    size_t pixel_count;
+
+    if (!s || !plan || !plan->valid || !s->framebuffer ||
+        !s->source_rand24 || !s->source_randbit ||
+        plan->source_cell != 3u || plan->category !=
+            DM2_GDAT_CATEGORY_TELEPORTERS || plan->index != 0u ||
+        plan->mask_present || plan->source_x != 0 || plan->source_y != 0 ||
+        s->fb_stride != DM2_GFX_BACKBUFFER_W ||
+        !s->render_dungeon_backbuffer_only ||
+        !dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, plan->category, plan->index,
+            plan->effect_field, &source_material) ||
+        source_material.receipt_hash != plan->effect_material_hash)
+        return 0;
+    image = dm2_v1_asset_load_image_field(s->asset_loader,
+        plan->category, plan->index, plan->effect_field,
+        &width, &height, &format);
+    if (!image || width != 32 || height != 32 ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+         format != DM2_IMG_FMT_U8 && format != DM2_IMG_FMT_IMG9) ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            plan->category, plan->index, plan->effect_field,
+            palette, &palette_hash) || !palette_hash) goto done;
+    pixel_count = (size_t)width * (size_t)height;
+    packed = malloc(pixel_count / 2u);
+    if (!packed) goto done;
+    for (size_t i = 0u; i < pixel_count; i += 2u) {
+        if (image[i] > 15u || image[i + 1u] > 15u) goto done;
+        packed[i / 2u] = (uint8_t)((image[i] << 4) | image[i + 1u]);
+    }
+    callbacks.ctx = palette;
+    callbacks.update_blit_palette = dm2_v1_source_teleporter_palette_update;
+    callbacks.get_pal16to256 = dm2_v1_source_teleporter_palette_get;
+    dm2_v1_blit_init(&blitter, NULL, callbacks);
+    rect = (DM2_V1_BlitRect){(int16_t)plan->destination.x,
+        (int16_t)plan->destination.y, (int16_t)plan->destination.w,
+        (int16_t)plan->destination.h};
+    random_offset = (int)(s->source_rand24(s->source_rand_user) & 0xffu);
+    sequence_length = 16 * ((int)plan->effect_base +
+        (s->source_randbit(s->source_rand_user) ? 1 : 0));
+    if (sequence_length <= random_offset ||
+        sequence_length > (int)pixel_count) goto done;
+    dm2_v1_blit_specialeffects(&blitter, packed, s->framebuffer, NULL,
+        &rect, (int16_t)sequence_length, (int16_t)random_offset,
+        (int16_t)s->fb_stride, 0, palette);
+    drawn = 1;
+done:
+    free(packed);
+    dm2_v1_asset_free_pixels(image);
+    return drawn;
+}
 
 void dm2_v1_render_teleporter_fields(DM2_V1_ViewportState *s)
 {
@@ -12626,6 +12793,9 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
     s->asset_floor_ceiling_drawn_count = 0;
     s->fallback_floor_ceiling_drawn_count = 0;
     s->asset_teleporter_drawn_count = 0;
+    s->source_teleporter_effect_drawn_count = 0;
+    memset(&s->last_source_teleporter_tile_plan, 0,
+        sizeof(s->last_source_teleporter_tile_plan));
     s->blocked_material_draw_count = 0;
     s->blocked_material_mask = 0u;
     s->asset_outdoor_sky_drawn_count = 0;

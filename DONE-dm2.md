@@ -2653,3 +2653,21 @@ scale, flip and local-palette mapping. The source core, Fireball fixture and
 DOS M11 new-game test pass locally. This establishes that this missile's selected
 pixels reach the screen; it does not establish exact pixel parity with an
 original executable capture or coverage for other source cells.
+
+## DOS visible teleporter D1C effect, 2026-12-20
+
+SKProject `DM2_DRAW_TELEPORTER_TILE` (`SKWINSPX/src/v5/skguivwp.cpp:824-967`)
+uses `table1d6ce0`, RAW4 rectangle geometry, TELEPORTERS image field 20,
+and source `DM2_RAND`/`DM2_RANDBIT` inputs to the packed-4bpp special-effects
+blitter. Firestaff now follows that path for the one visible source-cell-3
+field, with the original field material and local palette. The blitter's odd
+source pixel offset also follows `SKULLWIN/c_gfx_blit.cpp`.
+
+The original DOS map-3 pose `(7,7,north)` viewing `(7,6)` exercises an
+isolated tile-class-5 teleporter. Its fixture verifies the source table row,
+RAW4 rectangle `0x2c1`, field material identity, a 32x32 indexed source image,
+an accepted frame, one reported source-material effect blit and the exact
+two-draw source RNG postcondition. Unit checks
+cover the source table, tile-class mapping and odd source pixel offset. This
+does not establish pixel parity with an original executable capture, palette
+transform parity, painter order, or support for other source cells and masks.
