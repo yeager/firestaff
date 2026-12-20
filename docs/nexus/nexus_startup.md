@@ -4684,3 +4684,5 @@ transition and rejects malformed map spans without publishing pixels.
 Callers without retained maps reconstruct the initial tables from the
 authenticated retail initialization. M11 compares that reconstruction with
 the retained session maps at the tested configuration boundary.
+The prompt adapter also initializes the retail maps when it reconstructs
+display memory without a supplied VRAM image. M11 exercises this path.

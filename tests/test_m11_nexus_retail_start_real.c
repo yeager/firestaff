@@ -50,6 +50,28 @@ static int title_configuration_rejects_bad_maps(const Nexus_TitleScreen *title,
         rgba[0] == 0x5a;
 }
 
+static int title_prompt_reconstructs_maps(const Nexus_TitleScreen *title)
+{
+    Nexus_TitleScreen staged_title;
+    Nexus_V1_TitleHostBinding host;
+    Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_Vdp2SceneInput display;
+    static uint8_t rgba[NEXUS_FB_W * NEXUS_FB_H * 4U];
+    if (!title || !title->scene_binding || !title->scene_binding->scene ||
+        !title->scene_binding->scene->display) return 0;
+    staged_title = *title;
+    host = *title->scene_binding;
+    scene = *host.scene;
+    display = *scene.display;
+    display.vram = display.cram = NULL;
+    display.vram_size = display.cram_size = 0;
+    scene.display = &display;
+    host.scene = &scene;
+    staged_title.scene_binding = &host;
+    return nexus_v1_title_host_render(&staged_title, NEXUS_V1_TITLE_PRESENTATION_PROMPT,
+        rgba, sizeof(rgba));
+}
+
 typedef struct {
     const uint8_t *dm;
     size_t dm_size;
@@ -726,6 +748,7 @@ int main(void)
             !nexus_v1_retail_title_menu_render_native_rgba(title,
                 &view.nexusState.retail_title_menu, 0, pixels, sizeof(pixels)) ||
             !title_configuration_rejects_bad_maps(title, &view.nexusState.retail_title_menu) ||
+            !title_prompt_reconstructs_maps(title) ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) != M11_GAME_INPUT_REDRAW ||
             view.nexusState.retail_title_menu.configuration_active ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) != M11_GAME_INPUT_REDRAW ||

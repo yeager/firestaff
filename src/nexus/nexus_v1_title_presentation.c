@@ -46,6 +46,8 @@ int nexus_v1_title_present_rgba(
         uint8_t *memory = calloc(1, 0x81000U);
         Nexus_V1_SceneVdp1WordSurface *blank = calloc(1, sizeof(*blank));
         if (!memory || !blank || !title || !scene->work_ram_scene_verified ||
+            !nexus_v1_title_maps_initialize(dm, dm_size, scene->work_ram_high,
+                scene->work_ram_size, scene->work_ram_scene_verified, memory, 0x80000U) ||
             !nexus_v1_title_cg_upload(title->retail_title_cg,
                 title->retail_title_cg_size, memory, 0x80000U) ||
             !nexus_v1_title_nbg0_build_bitmap(title->retail_menu_source_bytes,
