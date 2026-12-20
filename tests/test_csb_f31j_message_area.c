@@ -101,13 +101,58 @@ int main(void)
     word[37] = 0x1b; word[38] = '|'; word[39] = 'B'; word[40] = 0;
     check(csb_f31j_message_print(&a, word, sizeof(word), 6, 0),
           "wrapped ESC fragment");
-    check(((a.screen[17*224] >> 16) & 255u) == 'B' &&
+    check(((a.screen[27*224] >> 16) & 255u) == 'B' &&
           a.screen[17*224 + 8] == 0 && a.column == 18,
           "F0644 Japanese fragment skips F0952 control characters");
     csb_f31j_message_move(&a, 2, 0);
     check(a.row == 0 && a.column == 12, "F0042 cursor");
     csb_f31j_message_move(&a, 100, 1);
     check(a.column == 218 && a.row == 1, "F0042 clamps");
+    /* F0045 shifts the second expiry to the first row. F0044 clears
+     * only the row whose deadline has been reached (TEXT.C F0044–46). */
+    {
+        static const uint8_t second[] = {'\n','B',0};
+        static const uint8_t third[] = {'\n','C',0};
+        csb_f31j_message_init(&a);
+        check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, 100) &&
+              csb_f31j_message_print(&a, second, sizeof(second), 5, 101) &&
+              csb_f31j_message_print(&a, third, sizeof(third), 6, 102),
+              "three source rows");
+        render(&a);
+        check(pixels[10*224] == 5 && pixels[27*224] == 6 &&
+              a.expires[0] == 171 && a.expires[1] == 172 &&
+              a.row == 1 && a.column == 6, "scroll shifts row and deadline");
+        csb_f31j_message_expire(&a, 170); render(&a);
+        check(pixels[10*224] == 5 && pixels[27*224] == 6, "before expiry");
+        csb_f31j_message_expire(&a, 171); render(&a);
+        check(pixels[10*224] == 0 && pixels[27*224] == 6 &&
+              a.row == 1 && a.column == 6, "first row expires alone");
+        csb_f31j_message_expire(&a, 172); render(&a);
+        check(pixels[27*224] == 0 && a.row == 1 && a.column == 6,
+              "second row expires without moving cursor");
+    }
+    /* F0646 drops an ASCII break space, but Japanese uses the zero-width
+     * vertical bar. Both are chosen before the next glyph would reach 224. */
+    {
+        uint8_t latin[40], kana[31];
+        memset(latin, 'A', 36); latin[36] = ' '; latin[37] = 'B'; latin[38] = 0;
+        csb_f31j_message_init(&a);
+        check(csb_f31j_message_print(&a, latin, sizeof(latin), 4, 200),
+              "ASCII space wrap");
+        render(&a);
+        check(pixels[0] == 4 && pixels[27*224] == 4 &&
+              ((a.screen[27*224] >> 16) & 255u) == 'B' && a.column == 6,
+              "ASCII break excludes space and advances");
+        memset(kana, 'A', 27); kana[27] = '|'; kana[28] = 0x82;
+        kana[29] = 0xa0; kana[30] = 0;
+        csb_f31j_message_init(&a);
+        check(csb_f31j_message_print(&a, kana, sizeof(kana), 7, 201),
+              "Japanese bar wrap");
+        render(&a);
+        check(pixels[0] == 7 &&
+              ((a.screen[17*224] >> 16) & 255u) == 0x82 &&
+              a.column == 16, "Japanese break excludes bar and advances");
+    }
     /* F0044 treats -1 as inactive, even when game time reaches -1. */
     csb_f31j_message_init(&a);
     check(csb_f31j_message_print(&a, ascii, sizeof(ascii), 4, UINT32_MAX - 70u),
