@@ -109,4 +109,17 @@ int nexus_v1_magic_composer_submit(Nexus_V1_MagicComposer *composer,
     Nexus_V1_SaturnEventQueue *queue, uint16_t previous_pad, uint16_t current_pad,
     uint32_t *attributes);
 
+/* The first twelve bytes of a retail RHIFIX spell record. */
+typedef struct {
+    unsigned index;
+    uint8_t header[12];
+} Nexus_V1_MagicSpellRecord;
+
+/* Resolve the four composer bytes through the Japanese retail RHIFIX table.
+ * The first byte is the power selection and is excluded from the lookup key.
+ * Return 1 for a match and 0 for invalid input or an unknown sequence.
+ * The output is unchanged on failure. This does not execute the effect. */
+int nexus_v1_magic_spell_record(const Nexus_V1_MagicComposer *composer,
+    const uint8_t *rhifix, size_t rhifix_size, Nexus_V1_MagicSpellRecord *record);
+
 #endif

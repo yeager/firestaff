@@ -220,3 +220,24 @@ The retail dispatch table routes this event to offset 0x822, which calls
 Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the private
 `nexus-magic-cast-20261220` evidence directory and run
 `nexus_magic_submit_capture` to check the captured writes and input.
+
+## Retail spell lookup
+
+The Japanese RHIFIX.BIN contains 25 records at 0xe7c with a 28-byte
+stride. The first 12 bytes of each record match the loaded Ymir table at
+0x060c7934. The remaining name bytes undergo a runtime conversion.
+
+The lookup at 0x0602c3b6 packs the four composer bytes, replaces the high
+byte with 0x80 and searches the table. The first byte represents the power
+selection. The second byte must be present. The captured sequence DA E0 E9 80
+produces the key 80 E0 E9 80 and matches record zero.
+
+`nexus_v1_magic_spell_record` validates the Japanese source file and
+returns the matching record header. The event dispatcher routes
+EV_DO_SPELL through 0x06010822 to 0x0602c5a4. The lookup helper does not
+apply effects, choose targets or advance game time.
+
+Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the private
+`nexus-magic-cast-20261220` directory and run
+`nexus_magic_record_capture` to compare all records and the captured
+lookup registers.
