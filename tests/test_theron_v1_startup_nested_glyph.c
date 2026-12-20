@@ -74,7 +74,7 @@ static bool run(const char *path,const char *md5,bool jp)
   ar[0x1e4-shift]=0x69;ar[0x1e5-shift]=0x70;
   word(ar,0x100u+sp-2,jp?0xa4aa:0xa331);
   ar[0x100u+sp]=0x53;
-  word(ar,1,jp?0xc76d:0xc77b);word(ar,3,w+3);
+  word(ar,1,mode?(jp?0xc847:0xc855):(jp?0xc76d:0xc77b));word(ar,3,w+3);
   ar[7]=sample==0?0:11;ar[0x9f]=sample==1?0:4;
   memcpy(br,ar,8192);
   a=(TheronV1ColdCpu){.pc=jp?0xa120:0xa110,.sp=sp-3,.a=0x93,.x=0x75,.y=0x53,.p=1};z=a;

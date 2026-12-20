@@ -116,7 +116,7 @@ static bool run(const char *path,const char *md5,bool jp)
      memcpy(ar+0x1e8,frame,sizeof frame); ar[0x36]=0x50;
      if(mode) {ar[0x1e6]=6; ar[0x1ea]=0x27;}
      word(ar,0x100u|(uint8_t)(sp+1u),0x5e7a);
-     ar[0x100u|sp]=0x53; word(ar,1,0xc77b); word(ar,3,0x5e63);
+     ar[0x100u|sp]=0x53; word(ar,1,mode?0xc855:0xc77b); word(ar,3,0x5e63);
      memcpy(br,ar,8192);
      a=(TheronV1ColdCpu){.pc=call?0xa33c:0xa328,.sp=sp,.a=0x31,.x=0x42,.y=0x53,.p=0x03}; z=a;
      unsigned cycles=0;

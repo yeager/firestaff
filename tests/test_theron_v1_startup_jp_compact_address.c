@@ -68,7 +68,7 @@ int main(void)
   if(mode) ar[0x1e6]=6;
   word(ar,0x100+sp+1,0x5e54); ar[0x100+sp]=0x53;
   ar[0x1e4-(mode?2:0)]=0x69; ar[0x1e5-(mode?2:0)]=0x70;
-  word(ar,0x100+sp-2,0xa4aa); word(ar,1,0xc76d); word(ar,3,0x5e3d);
+  word(ar,0x100+sp-2,0xa4aa); word(ar,1,(mode?0xc847:0xc76d)); word(ar,3,0x5e3d);
   ar[0x9b]=sample*13; ar[0x9c]=sample*7; memcpy(br,ar,sizeof ar);
   a=(TheronV1ColdCpu){.pc=0xa2b6,.sp=sp-3,.a=sample,.x=sample*3,.y=sample*5,.p=sample&0xc7}; z=a;
   unsigned cycles;

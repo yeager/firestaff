@@ -117,7 +117,7 @@ int main(void)
   ar[0x1e4-(mode?2:0)]=0x69;ar[0x1e5-(mode?2:0)]=0x70;
   word(ar,(uint8_t)(sp-2),0,0xa4aa);
 
-  ar[1]=0x6d;ar[2]=0xc7;ar[3]=0x3d;ar[4]=0x5e;
+  ar[1]=mode?0x47:0x6d;ar[2]=mode?0xc8:0xc7;ar[3]=0x3d;ar[4]=0x5e;
   ar[0x92]=1+(sample&7u);ar[9]=sample*31u;ar[0x9d]=3u;ar[0x9e]=sample&7u;ar[0xa1]=8u;
   memset(ai,0,sizeof *ai);for(unsigned i=0;i<65536;i++) ai->vram[i]=(uint8_t)(i*19u+sample);
   *bi=*ai;memcpy(br,ar,sizeof ar);

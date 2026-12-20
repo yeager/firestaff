@@ -50,7 +50,7 @@ static inline bool gr_jp_post_glyph_frame(TheronV1SceneColdMappedBus *b,uint8_t 
  return (sp==0xdfu?gr_outer(b,true):gr_cont_outer(b,true)) &&
   b->mpr[5]==0x71u &&
   gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),0x5e54u) &&
-  gr_word(b,0x2001u,0xc76du) && gr_word(b,0x2003u,0x5e3du) &&
+  gr_word(b,0x2001u,sp==0xddu?0xc847u:0xc76du) && gr_word(b,0x2003u,0x5e3du) &&
   gr_return_code(b,true) && gr_glyph_hash(b,0xa496,0x45,0x16c2f20au) &&
   gr_glyph_hash(b,0xa3fb,12,0x632dedfeu);
 }
@@ -69,7 +69,6 @@ static inline bool gr_jp_post_glyph_step(TheronV1SceneColdMappedBus *b,
   if(!gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-2u)),0xa4acu)) return false;
  } else if(c.pc==0xa4a8u || c.pc==0xa4abu || c.pc==0xa4adu || c.pc==0xa4b6u || c.pc==0xa4b9u) {
   depth=1;
-  if(c.pc==0xa4abu && !gr_nested_glyph_frame(b,true,sp)) return false;
   /* The returned JSR bytes are dead and may have been overwritten by IRQ. */
  } else depth=0;
  if(c.sp!=(uint8_t)(sp-depth)) return false;

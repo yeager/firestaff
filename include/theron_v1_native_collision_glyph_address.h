@@ -18,7 +18,7 @@ static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
   gr_return_code(b,true);
  uint16_t at=(uint16_t)(0x2100u|(uint8_t)(sp+1u));
  return gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+4u)),0x5e7au) &&
-  gr_word(b,0x2001u,0xc77bu) && gr_word(b,0x2003u,0x5e63u) &&
+  gr_word(b,0x2001u,outer==0xddu?0xc855u:0xc77bu) && gr_word(b,0x2003u,0x5e63u) &&
   gr_return_code(b,false) && gr_glyph_hash(b,0xa319u,39u,0xb896d208u) &&
   gr_code(b,0xa340u,(const uint8_t[]){0x80,0xf2},2) &&
   ((gr_word(b,at,0xa32bu) &&

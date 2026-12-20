@@ -35,7 +35,7 @@ int main(void)
   if(mode) ram[0x1e6]=6;
   word(ram,0x100u+sp+1,0x5e54);ram[0x1e4-(mode?2:0)]=0x69;
   ram[0x1e5-(mode?2:0)]=0x70;word(ram,0x100u+sp-2,0xa4aa);
-  ram[0x100u+sp]=0x53;word(ram,1,0xc76d);word(ram,3,0x5e3d);
+  ram[0x100u+sp]=0x53;word(ram,1,(mode?0xc847:0xc76d));word(ram,3,0x5e3d);
   TheronV1ColdCpu cpu={.pc=0xa190,.sp=sp-3,.a=0x2f,.x=0x82,.y=8,.p=0x47};
   TheronV1ColdCpu initial=cpu;
   TheronV1NativeLoadedTia tia={0};
