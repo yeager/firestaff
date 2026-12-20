@@ -332,6 +332,39 @@ int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
     return 1;
 }
 
+Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_input(
+    Nexus_V1_Engine *engine, uint8_t *row, size_t row_size, int row_verified,
+    const Nexus_V1_MagicRingInput *input, uint16_t mode_flags,
+    int resource_bypass, int32_t *cost)
+{
+    Nexus_V1_GameplaySession *s;
+    Nexus_V1_MagicComposerResult result;
+    const uint8_t *dm;
+    size_t dm_size;
+    uint8_t next[0x131];
+    unsigned selection = UINT_MAX;
+    int32_t charged = 0;
+    if (!engine || !(s = engine->gameplay_session) || !engine->viewport ||
+        engine->viewport->source_scene != &s->binding || !s->scene.magic_ring ||
+        !row || row_size < sizeof(next) || row_verified != 1 || !input || !cost)
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+    if (!dm) return NEXUS_MAGIC_COMPOSER_INVALID;
+    memcpy(next, row, sizeof(next));
+    result = nexus_v1_magic_composer_row_input(next, sizeof(next), input, &selection,
+        dm, dm_size, mode_flags, resource_bypass, &charged);
+    if (result == NEXUS_MAGIC_COMPOSER_INVALID || selection >= 6u) {
+        if (result == NEXUS_MAGIC_COMPOSER_REJECTED && selection == UINT_MAX)
+            return result;
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    }
+    if (!nexus_v1_gameplay_session_set_magic_ring(engine, (int)selection, 1))
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    memcpy(row, next, sizeof(next));
+    *cost = charged;
+    return result;
+}
+
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)
 {
     Nexus_V1_GameplaySession *session;

@@ -419,6 +419,13 @@ Saturn-order champion row. The bridge reads and writes the composer,
 saved sequence, mana and attributes at their retail offsets. Direction
 edges and pointer coordinates resolve through the same selection logic.
 
+`nexus_v1_gameplay_session_magic_input` stages this operation against an
+explicitly verified active champion row and the engine's authenticated
+DM.BIN. It updates the visible selection and commits the row together.
+The caller supplies the mode and resource state. The six spell surfaces are
+supported. Control selections require additional page artwork binding.
+The desktop dispatcher still needs an owned champion-row binding.
+
 `nexus_v1_magic_composer_row_submit` applies a C press edge to the row
 and the event queue. A full queue leaves the row unchanged. The event
 consumer and desktop input routing remain separate.

@@ -3015,6 +3015,36 @@ int main(int argc, char **argv)
                                                                             if (!nexus_viewport_source_scene_ready(&viewport) ||
                                                                                 !nexus_v1_gameplay_session_set_magic_ring(engine, 1, 1))
                                                                                 return 193;
+                                                                            {
+                                                                                const char *path = getenv("FIRESTAFF_NEXUS_MAGIC_INPUT_RAM");
+                                                                                Nexus_V1_MagicRingInput input = {NEXUS_MAGIC_RING_POINTER, 0, 285, 79};
+                                                                                int32_t cost = -1, expected_cost = -1;
+                                                                                if (path && *path) {
+                                                                                    int size = 0;
+                                                                                    uint8_t *ram = load(path, &size), row[0x131], expected[0x131];
+                                                                                    uint16_t mode;
+                                                                                    if (!ram || size != 0x100000) return 272;
+                                                                                    mode = (uint16_t)((ram[0x800f2] << 8) | ram[0x800f3]);
+                                                                                    memcpy(row, ram + 0x7fba0, sizeof(row));
+                                                                                    memcpy(expected, row, sizeof(row));
+                                                                                    if (nexus_v1_gameplay_session_magic_input(engine, row, sizeof(row), 0,
+                                                                                            &input, mode, 0, &cost) != NEXUS_MAGIC_COMPOSER_INVALID ||
+                                                                                        cost != -1 || memcmp(row, expected, sizeof(row))) return 273;
+                                                                                    input.x = 267;
+                                                                                    input.y = 97;
+                                                                                    if (nexus_v1_gameplay_session_magic_input(engine, row, sizeof(row), 1,
+                                                                                            &input, mode, 0, &cost) != NEXUS_MAGIC_COMPOSER_INVALID ||
+                                                                                        cost != -1 || memcmp(row, expected, sizeof(row))) return 275;
+                                                                                    input.x = 285;
+                                                                                    input.y = 79;
+                                                                                    Nexus_V1_MagicComposerResult result = nexus_v1_magic_composer_row_select(
+                                                                                        expected, sizeof(expected), 0, dm, (size_t)dm_size, mode, 0, &expected_cost);
+                                                                                    if (nexus_v1_gameplay_session_magic_input(engine, row, sizeof(row), 1,
+                                                                                            &input, mode, 0, &cost) != result || cost != expected_cost ||
+                                                                                        memcmp(row, expected, sizeof(row))) return 274;
+                                                                                    free(ram);
+                                                                                }
+                                                                            }
                                                                             nexus_viewport_render(&viewport, engine);
                                                                             if (!nexus_viewport_source_scene_ready(&viewport) ||
                                                                                 !nexus_v1_gameplay_session_set_magic_ring(engine, -1, 0))
