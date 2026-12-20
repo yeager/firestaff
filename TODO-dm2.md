@@ -4886,6 +4886,32 @@ TRV2. The
 capture artifacts and temporary DOSBox-X process remained local; no game data
 was copied.
 
+2026-12-20 local DOSBox-X reference capture: a user-space DOSBox-X 2026.08.02
+under private Xvfb reached the original DOS New Game dungeon from the local
+archive. The host XGetImage backend produced a healthy 320x200 first view
+after the visible New menu selection at `(110,69)` and a later view after a
+held forward-button press at `(274,140)`. A quick arrow-key tap and a short
+click did not prove movement; the held press changed the cave artwork, and a
+short reverse press changed it again. The original first view and Firestaff's
+accepted map-0 `(1,8,north)` frame show the same cave layout, but the original
+action-hand area at the upper right contains item/panel graphics absent from
+Firestaff's first frame. The original executable's map coordinate, tick,
+panel mode and active light were not instrumented, so these captures are a
+visual reference, not a certified same-pose pixel pair. Keep the right-panel
+`DM2_UPDATE_RIGHT_PANEL` path and exact wall/object parity open. Captures and
+the extracted media stayed in ignored local scratch; the emulator and Xvfb
+processes were stopped.
+The reproducible capture route was `wait:60000 click:110,69 wait:15000
+shot:entry press:274,140 wait:500 release wait:2000 shot:forward` at fixed
+50,000 DOSBox cycles; both frames passed the raw 320x200 health gate. The
+button's held-input repeat count and final source party coordinate remain
+unverified, so `shot:forward` is a route label, not a map-coordinate claim.
+The selected-hand branch depends on `party.curacthero` and right-panel refresh
+state in SKProject `skguidrw.cpp::DM2_UPDATE_RIGHT_PANEL`. Firestaff has a
+selected-hand source collector, but New Game clears its active-hero state.
+Trace the original entry event that selects the hand before changing that
+state; the panel difference alone does not justify forcing a hero selection.
+
 2026-12-16 DM2 DOS right-panel refresh audit: `DM2_ACTIVATE_ACTION_HAND`
 synchronously calls `DM2_UPDATE_RIGHT_PANEL` in the source; Firestaff's
 `dm2_v1_UPDATE_RIGHT_PANEL` helper only maps a transmitted UI event to a mode
