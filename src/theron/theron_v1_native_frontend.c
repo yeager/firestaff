@@ -568,25 +568,26 @@ void theron_v1_native_frontend_debug_input(TheronV1NativeFrontend *s,bool enable
     s->debug_nibble_seen[0]=s->debug_nibble_seen[1]=false;
 }
 
-void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
+static void pointer_framebuffer(TheronV1NativeFrontend *s,int fx,int fy,int fw,int fh,
     bool left,bool right,bool focused)
 {
     if (!s) return;
-    int raster_x=-1, raster_y=-1;
-    if (s->viewport && x>=0 && x<320 && y>=0 && y<200) {
+    int x=-1,y=-1,raster_x=-1,raster_y=-1;
+    if (theron_v1_host_pointer_presented_point(fx,fy,fw,fh,&x,&y) && s->viewport) {
         const Theron_V1_Viewport *v=s->viewport;
-        if (v->native_projection.width) {
-            /* Use the same presented pixel as scanout, without rounding it
-             * through the normalized active coordinate a second time. */
-            if (v->native_projection.width>0 && v->native_projection.width<=1024 &&
-                v->native_projection.height>0 && v->native_projection.height<=1024 &&
+        /* Match the presenter sampling the framebuffer before converting
+         * coordinates to the legacy 320x200 world/pad coordinate space. */
+        int w=v->native_projection.width, h=v->native_projection.height;
+        if (w) {
+            if (w>0 && w<=1024 && h>0 && h<=1024 &&
                 v->native_projection.x>=-1024 && v->native_projection.x<=1024 &&
                 v->native_projection.y>=-1024 && v->native_projection.y<=1024) {
-                raster_x=x*v->native_projection.width/320-v->native_projection.x;
-                raster_y=y*v->native_projection.height/200-v->native_projection.y;
+                raster_x=(int)((uint64_t)(unsigned)fx*(unsigned)w/(unsigned)fw)-v->native_projection.x;
+                raster_y=(int)((uint64_t)(unsigned)fy*(unsigned)h/(unsigned)fh)-v->native_projection.y;
             }
         } else if (v->fb.w>0 && v->fb.w<=1024 && v->fb.h>0 && v->fb.h<=1024) {
-            raster_x=x*v->fb.w/320; raster_y=y*v->fb.h/200;
+            raster_x=(int)((uint64_t)(unsigned)fx*(unsigned)v->fb.w/(unsigned)fw);
+            raster_y=(int)((uint64_t)(unsigned)fy*(unsigned)v->fb.h/(unsigned)fh);
         }
     }
     /* The host supplies coordinates normalized over the presented image.
@@ -654,7 +655,8 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     else if (s->pointer_button_mode==POINTER_BUTTON_BLOCKED &&
         !s->pointer_left && !s->pointer_right && !s->pointer_pending)
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
-    bool moved=s->pointer_seen && (s->pointer_x!=x || s->pointer_y!=y);
+    bool moved=s->pointer_seen && (s->pointer_x!=x || s->pointer_y!=y ||
+        (inventory_mode && (s->pointer_raster_x!=raster_x || s->pointer_raster_y!=raster_y)));
     bool changed=s->pointer_seen && (moved ||
         s->pointer_left!=left || s->pointer_right!=right);
     if (!s->pointer_seen && (left || right)) changed=true;
@@ -701,22 +703,28 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
         right || (s->pointer_pending&THERON_PAD_II));
 }
 
-bool theron_v1_native_frontend_pointer_motion(TheronV1NativeFrontend *s,int x,int y,
-    bool focused)
+void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
+    bool left,bool right,bool focused)
+{
+    pointer_framebuffer(s,x,y,320,200,left,right,focused);
+}
+
+bool theron_v1_native_frontend_pointer_motion_framebuffer(TheronV1NativeFrontend *s,
+    int x,int y,int width,int height,bool focused)
 {
     if (!s || !s->bridge || s->mouse) return false;
     /* Leave/reentry is ordered with button events. A completed click owns
      * its original target until the guest reads it. A held drag still
      * follows the existing leave cancellation path. */
     if (focused && s->pointer_detached) return true;
-    if (focused && (x<0 || y<0 || x>=320 || y>=200) &&
+    if (focused && (x<0 || y<0 || x>=width || y>=height) &&
         s->pointer_pending && !s->pointer_left && !s->pointer_right) {
         s->pointer_detached=true;
         return true;
     }
     bool left=s->pointer_seen && s->pointer_left;
     bool right=s->pointer_seen && s->pointer_right;
-    theron_v1_native_frontend_pointer(s,x,y,left,right,focused);
+    pointer_framebuffer(s,x,y,width,height,left,right,focused);
     if (focused && (left || right) && !s->pointer_seen) {
         /* pointer() rejected the coordinate, including an unprojected
          * border. Remember the held buttons until their actual breaks. */
@@ -728,21 +736,27 @@ bool theron_v1_native_frontend_pointer_motion(TheronV1NativeFrontend *s,int x,in
     return true;
 }
 
-bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,int y,
-    bool right,bool down,bool focused)
+bool theron_v1_native_frontend_pointer_motion(TheronV1NativeFrontend *s,int x,int y,
+    bool focused)
+{
+    return theron_v1_native_frontend_pointer_motion_framebuffer(s,x,y,320,200,focused);
+}
+
+bool theron_v1_native_frontend_pointer_button_framebuffer(TheronV1NativeFrontend *s,
+    int x,int y,int width,int height,bool right,bool down,bool focused)
 {
     if (!s || s->failed) return false;
     if (!s->bridge) {
         /* Firmware uses the standard pad even when a mouse is selected
          * for the game. A complete title click must reach Run. */
-        if (down && focused && x>=0 && x<320 && y>=0 && y<200)
+        if (down && focused && x>=0 && x<width && y>=0 && y<height)
             (void)theron_v1_native_frontend_key_press(s,
                 right ? THERON_PAD_II : THERON_PAD_RUN);
         return true;
     }
     if (s->mouse) return false;
     if (s->pointer_detached && !focused) {
-        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+        pointer_framebuffer(s,-1,-1,width,height,false,false,false);
         return true;
     }
     if (s->pointer_detached) {
@@ -761,8 +775,14 @@ bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,in
     bool right_held=s->pointer_seen && s->pointer_right;
     if (right) right_held=down;
     else left_held=down;
-    theron_v1_native_frontend_pointer(s,x,y,left_held,right_held,focused);
+    pointer_framebuffer(s,x,y,width,height,left_held,right_held,focused);
     return true;
+}
+
+bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *s,int x,int y,
+    bool right,bool down,bool focused)
+{
+    return theron_v1_native_frontend_pointer_button_framebuffer(s,x,y,320,200,right,down,focused);
 }
 
 bool theron_v1_native_frontend_mouse_button(TheronV1NativeFrontend *s,

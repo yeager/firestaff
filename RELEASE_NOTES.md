@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron selected callers and preserve framebuffer coordinates for inventory input.
+
 - Extend native Theron selected startup frames and preserve projected inventory pointer edges.
 
 - Verify native Theron BRAM roundtrips and retain replay stop diagnostics.

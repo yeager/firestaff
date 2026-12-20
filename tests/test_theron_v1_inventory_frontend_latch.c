@@ -122,6 +122,40 @@ int main(int argc,char **argv)
     assert(theron_v1_native_frontend_pointer_button(&projected,nx,0,false,true,true));
     assert(theron_v1_native_frontend_pointer_button(&projected,nx,0,false,false,true));
     assert(read_pad(&t,&projected,true,0)==0);
+    /* SDL's content framebuffer can have more samples than 320x200.
+     * Its exact pixel 209 lands at active Y=102 in JP. The legacy
+     * normalized route rounds this to 101 and misses the marker.
+     */
+    ram[0x90e]=0;
+    ram[0xe3a+d]=(uint8_t)first.sprite_x;
+    ram[0xe7a+d]=(uint8_t)first.sprite_y;
+    TheronV1NativeFrontend exact={0};
+    exact.bridge=(TheronV1NativeBootBridge *)&t; exact.viewport=&v;
+    int fy=jp?209:195;
+    assert(76*341/640==(int)second.sprite_x);
+    assert(fy*232/400-19==(int)second.sprite_y);
+    int legacy_x,legacy_y;
+    assert(theron_v1_host_pointer_presented_point(76,fy,640,400,&legacy_x,&legacy_y));
+    TheronV1NativeFrontend legacy={0};
+    legacy.bridge=(TheronV1NativeBootBridge *)&t; legacy.viewport=&v;
+    assert(theron_v1_native_frontend_pointer_button(&legacy,legacy_x,legacy_y,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&legacy,legacy_x,legacy_y,false,false,true));
+    assert(read_pad(&t,&legacy,false,0)==0);
+    assert(theron_v1_native_frontend_pointer_motion_framebuffer(&exact,76,fy,640,400,true));
+    assert(theron_v1_native_frontend_pointer_button_framebuffer(&exact,76,fy,640,400,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button_framebuffer(&exact,76,fy,640,400,false,false,true));
+    assert(read_pad(&t,&exact,false,0)==THERON_PAD_RIGHT);
+    ram[0x90e]=1; ram[0xe3a+d]=(uint8_t)second.sprite_x;
+    ram[0xe7a+d]=(uint8_t)second.sprite_y;
+    assert(read_pad(&t,&exact,true,0)==THERON_PAD_I);
+    /* Two framebuffer pixels can share a legacy normalized coordinate.
+     * Moving a released click between them must discard its old make.
+     */
+    assert(theron_v1_native_frontend_pointer_button_framebuffer(&exact,76,fy,640,400,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button_framebuffer(&exact,76,fy,640,400,false,false,true));
+    assert(theron_v1_native_frontend_pointer_motion_framebuffer(&exact,77,fy,640,400,true));
+    assert(read_pad(&t,&exact,true,0)==0);
+    assert(theron_v1_native_frontend_pointer_motion_framebuffer(&exact,-1,-1,640,400,false));
     puts("PASS: native inventory frontend pointer latch");
     return 0;
 }

@@ -271,6 +271,17 @@ static bool run(const char *path,const char *md5,bool jp)
    }
    C(steps<40 && cpu.pc==0xb9ad && cpu.sp==0xe7 &&
      ram[1]==(variant?0x54:0x46) && ram[2]==0x4e && ram[3]==0xad && ram[4]==0xb9);
+   steps=0;
+   while(cpu.pc!=0xb946 && cpu.pc!=0xba08 && steps++<30) {
+    cd[8u*8192u+0x19adu]^=1;
+    C(!theron_v1_startup_4e44_body_step(&bus,&cpu,&n));
+    cd[8u*8192u+0x19adu]^=1;
+    C(theron_v1_startup_4e44_body_step(&bus,&cpu,&n) && n>0);
+   }
+   C(steps<30 && cpu.pc==0xb946 && cpu.sp==0xe5 &&
+     ram[0x1e6]==0xc8 && ram[0x1e7]==0xb9 &&
+     ram[0xba]==0 && ram[0xb9]==(variant?0x46:0x48) && ram[0xb8]==0x1d);
+
   }
  }
  ok=true;

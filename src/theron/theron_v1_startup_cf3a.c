@@ -214,6 +214,20 @@ bool theron_v1_startup_5d50_direct_frame(TheronV1SceneColdMappedBus *b,
   if(!eq(b,st(sp,off+i+1u),frame[i])) return false;
  return true;
 }
+/* The selected empty-slot caller resumes after the inline helper.
+ * Its fixed trampoline return precedes the selected scene frame. */
+static bool selected_empty_caller_frame(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned off,bool jp)
+{
+ if(sp!=(uint8_t)(0xeeu-off) || !word(b,st(sp,off+1u),jp?0x4577u:0x457du) ||
+    !word(b,st(sp,off+3u),jp?0xce5cu:0xce6fu)) return false;
+ const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
+  jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+  jp?0x04:0x07,0x42,0x3f,0x40};
+ for(unsigned i=0;i<sizeof outer;i++)
+  if(!eq(b,st(sp,off+5u+i),outer[i])) return false;
+ return true;
+}
 bool theron_v1_startup_5d50_target_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
@@ -236,8 +250,9 @@ bool theron_v1_startup_5d50_target_step(TheronV1SceneColdMappedBus *b,
  bool child=c.pc>=child_pc && c.pc<=child_pc+11u;
  if(child) {
   bool direct=theron_v1_startup_5d50_direct_frame(b,c.sp,2,jp);
-  if((!direct && (c.sp!=0xe4u || !word(b,st(c.sp,3),jp?0x4577u:0x457du) ||
-      !theron_v1_startup_5d50_frame(b,c.sp,4,jp))) ||
+  if((!direct && !selected_empty_caller_frame(b,c.sp,2u,jp) &&
+      (c.sp!=0xe4u || !word(b,st(c.sp,3),jp?0x4577u:0x457du) ||
+       !theron_v1_startup_5d50_frame(b,c.sp,4,jp))) ||
       !word(b,st(c.sp,1),(uint16_t)(base+18u))) return false;
   unsigned off=(uint16_t)(c.pc-child_pc);
   switch(off) {
@@ -264,7 +279,8 @@ bool theron_v1_startup_5d50_target_step(TheronV1SceneColdMappedBus *b,
  if(off==0) {
   if(c.sp!=0xe8u || !theron_v1_startup_5d50_frame(b,c.sp,0,jp)) return false;
  } else {
-  if(!theron_v1_startup_5d50_direct_frame(b,c.sp,0,jp) &&
+  if(!selected_empty_caller_frame(b,c.sp,0u,jp) &&
+     !theron_v1_startup_5d50_direct_frame(b,c.sp,0,jp) &&
      (c.sp!=0xe6u || !word(b,st(c.sp,1),jp?0x4577u:0x457du) ||
       !theron_v1_startup_5d50_frame(b,c.sp,2,jp))) return false;
  }
@@ -603,6 +619,51 @@ bool theron_v1_startup_4e44_inline_step(TheronV1SceneColdMappedBus *b,
   if(!rd(b,0x2003,&lo) || !rd(b,0x2004,&hi) ||
      (lo|((unsigned)hi<<8))!=0xb9ad) return false;
   c.pc=0xb9ad; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
+/* The low-bank inline descriptor is now in $01/$02. The bitmap
+ * body consumes its three fields and calls the rectangle helper. */
+bool theron_v1_startup_4e44_body_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+    b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
+    b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
+    !low_4e31_frame(b,0xe9,0) || c->sp!=0xe7 ||
+    c->pc<0xb9ad || c->pc>0xb9c6) return false;
+ return word(b,0x2003,0xb9ad) &&
+    (word(b,0x2001,0x4e46) || word(b,0x2001,0x4e54));
+}
+bool theron_v1_startup_4e44_body_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0x86,0xb7,0x84,0xbb,0xa0,3,0xb1,1,0x85,0xba,
+  0xc8,0xb1,1,0xf0,0x4c,0x85,0xb9,0xc8,0xb1,1,0xf0,0x45,
+  0x85,0xb8,0xc8,0x20,0x46,0xb9};
+ if(!cycles || !theron_v1_startup_4e44_body_owns(b,cpu)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!eq(b,(uint16_t)(0xb9adu+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi;
+ switch(c.pc-0xb9adu) {
+ case 0: if(!wr(b,0x20b7,c.x)) return false; c.pc+=2; n=4; break;
+ case 2: if(!wr(b,0x20bb,c.y)) return false; c.pc+=2; n=4; break;
+ case 4: c.y=3; nz(&c,c.y); c.pc+=2; n=2; break;
+ case 6: case 11: case 18:
+  if(!rd(b,0x2001,&lo) || !rd(b,0x2002,&hi) ||
+     !rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+  nz(&c,c.a); c.pc+=2; n=7; break;
+ case 8: case 15: case 22:
+  if(!wr(b,(uint16_t)(0x2000u|code[c.pc-0xb9adu+1u]),c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 10: case 17: case 24: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+ case 13: case 20:
+  if(c.p&2u) { c.pc=0xba08; n=4; } else { c.pc+=2; n=2; } break;
+ case 25:
+  if(!push(b,&c,0xb9) || !push(b,&c,0xc8)) return false;
+  c.pc=0xb946; n=7; break;
  default: return false;
  }
  *cpu=c; *cycles=n; return true;

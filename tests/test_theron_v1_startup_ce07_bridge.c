@@ -84,6 +84,20 @@ static void check_region(const char *path,const char *md5,bool jp)
     b.remaining=0;
     assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
     assert(host.cpu.pc==(jp?0xd9fb:0xda0e) && host.cpu.sp==0xf0);
+    /* The inline helper leaves its fixed return above the selected
+     * caller. Exercise the direction child and the caller through its
+     * next far JSR, with a nonempty direction mask. */
+    ram[(jp?0x2977u:0x2978u)&8191u]=1;
+    unsigned count=0;
+    while(host.cpu.pc!=(jp?0xda22u:0xda35u) && count++<100u) {
+      b.remaining=0;
+      bool ok=step_startup_scene(&b,&result);
+      if(!ok || result!=THERON_BOOT_BRIDGE_STEP)
+        fprintf(stderr,"empty failed jp=%d pc=%04x sp=%02x result=%u count=%u\n",
+          jp,host.cpu.pc,host.cpu.sp,result,count);
+      assert(ok && result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(count<100u && host.cpu.sp==0xeeu);
     free(raw); free(cd); free(ram);
 }
 int main(void)

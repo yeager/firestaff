@@ -13699,13 +13699,13 @@ bool M11_TheronSampleNativePad(const M11_GameViewState *view,
  * pointer. SDL_GetMouseState reflects the final state after event pumping. */
 static bool m11_theron_native_pointer_available(const M11_GameViewState *view);
 
-static void m11_theron_native_pointer_position(int window_x,int window_y,int *px,int *py)
+static void m11_theron_native_pointer_position(int window_x,int window_y,
+    int *px,int *py,int *width,int *height)
 {
-    int x,y,w=0,h=0;
-    *px=-1; *py=-1;
-    if (M11_Render_MapWindowToFramebuffer(window_x,window_y,&x,&y) &&
-        M11_Render_GetContentSize(&w,&h))
-        (void)theron_v1_host_pointer_presented_point(x,y,w,h,px,py);
+    *px=-1; *py=-1; *width=0; *height=0;
+    if (!M11_Render_MapWindowToFramebuffer(window_x,window_y,px,py) ||
+        !M11_Render_GetContentSize(width,height))
+        *px=*py=-1;
 }
 
 static bool m11_theron_native_pointer_button(M11_GameViewState *view,
@@ -13714,8 +13714,8 @@ static bool m11_theron_native_pointer_button(M11_GameViewState *view,
 {
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (!native) return false;
-    int px,py;
-    m11_theron_native_pointer_position(window_x,window_y,&px,&py);
+    int px,py,width,height;
+    m11_theron_native_pointer_position(window_x,window_y,&px,&py,&width,&height);
     SDL_Window *window=M11_Render_GetWindow();
     /* The button event already belongs to this window. SDL's current
      * mouse focus may reflect a later queued leave. Coordinates still
@@ -13729,8 +13729,8 @@ static bool m11_theron_native_pointer_button(M11_GameViewState *view,
         (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,
             M11_GameView_TheronNativePort(view));
     }
-    return theron_v1_native_frontend_pointer_button(native,px,py,right,down,
-        focused);
+    return theron_v1_native_frontend_pointer_button_framebuffer(native,px,py,
+        width,height,right,down,focused);
 }
 
 static bool m11_theron_native_pointer_available(const M11_GameViewState *view)
@@ -13841,21 +13841,14 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view,
         int mx=0,my=0;
 #endif
         (void)SDL_GetMouseState(&mx,&my);
-        int px=-1,py=-1;
-        int content_w=0,content_h=0;
-        if (M11_Render_MapWindowToFramebuffer((int)mx,(int)my,&px,&py)) {
-            int nx,ny;
-            if (M11_Render_GetContentSize(&content_w,&content_h) &&
-                theron_v1_host_pointer_presented_point(px,py,content_w,content_h,&nx,&ny)) {
-                px=nx; py=ny;
-            } else { px=-1; py=-1; }
-        }
+        int px=-1,py=-1,content_w=0,content_h=0;
+        m11_theron_native_pointer_position((int)mx,(int)my,&px,&py,&content_w,&content_h);
         /* Button edges are owned by the ordered SDL events. A final
          * held-state snapshot must not manufacture a make after entering
          * the window with the button already down. */
         if (SDL_GetMouseFocus()!=window) px=py=-1;
-        (void)theron_v1_native_frontend_pointer_motion(native,px,py,
-            focused && m11_theron_native_pointer_available(view));
+        (void)theron_v1_native_frontend_pointer_motion_framebuffer(native,px,py,
+            content_w,content_h,focused && m11_theron_native_pointer_available(view));
         return;
     }
     if (!m11_game_view_is_theron(view)) {
@@ -14695,15 +14688,16 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             bool motion=native_motion;
             if (!window || (motion ? ev.motion.windowID : ev.window.windowID)!=SDL_GetWindowID(window))
                 continue;
-            int px=-1,py=-1;
+            int px=-1,py=-1,width=0,height=0;
             if (motion)
-                m11_theron_native_pointer_position((int)ev.motion.x,(int)ev.motion.y,&px,&py);
+                m11_theron_native_pointer_position((int)ev.motion.x,(int)ev.motion.y,
+                    &px,&py,&width,&height);
             /* These events only update an existing gesture. Focus-loss
              * events clear it in order. SDL's current focus may already
              * reflect a later queued event, so do not query it here. */
             bool focused=true;
-            if (theron_v1_native_frontend_pointer_motion(
-                    M11_GameView_TheronNative(gameView),px,py,focused)) continue;
+            if (theron_v1_native_frontend_pointer_motion_framebuffer(
+                    M11_GameView_TheronNative(gameView),px,py,width,height,focused)) continue;
         }
         Uint32 rawWindow;
         unsigned rawUsb;

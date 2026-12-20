@@ -96,6 +96,15 @@ bool theron_v1_native_frontend_pointer_motion(TheronV1NativeFrontend *,int x,int
  * Returns false when this session does not own standard-pad pointer input. */
 bool theron_v1_native_frontend_pointer_button(TheronV1NativeFrontend *,int x,int y,
     bool right,bool down,bool focused);
+/* SDL presentation uses content framebuffer pixels. These variants retain
+ * that precision for inventory hit testing; world/pad steering continues
+ * to use the same normalized 320x200 coordinates as the legacy entry points.
+ * Coordinates outside the framebuffer cancel the gesture.
+ */
+bool theron_v1_native_frontend_pointer_motion_framebuffer(TheronV1NativeFrontend *,
+    int x,int y,int width,int height,bool focused);
+bool theron_v1_native_frontend_pointer_button_framebuffer(TheronV1NativeFrontend *,
+    int x,int y,int width,int height,bool right,bool down,bool focused);
 /* Returns false for the standard-pad configuration. */
 bool theron_v1_native_frontend_mouse_button(TheronV1NativeFrontend *,
     bool right,bool down,bool focused);
