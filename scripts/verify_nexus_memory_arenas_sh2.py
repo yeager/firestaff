@@ -41,8 +41,9 @@ def main():
         release = ctypes.CDLL(str(work / "native.so")).nexus_v1_memory_arena_free
         release.argtypes = allocate.argtypes
         release.restype = ctypes.c_int
-        for a, n, b, m in [(0x200000, 0x48000, 0x280000, 0x28000),
-                           (0x201000, 0x12347, 0x2a0000, 0x10000)]:
+        for a, n, b, m, order in [
+                (0x200000, 0x48000, 0x280000, 0x28000, (0, 1, 2, 3)),
+                (0x201000, 0x12347, 0x2a0000, 0x10000, (3, 0, 2, 1))]:
             exact = ((n >> 3) - 3 - 33 - 1) * 8
             requests = [(0, 16), (1, 31), (0, 0x100), (1, 0x200),
                         (0, 16), (1, 31), (0, 0x100), (1, 0x200),
@@ -60,7 +61,7 @@ def main():
 """
                 constants += f"request_{index}: .long {size}\nresult_{index}: .long {0x060fa000 + index*4}\n"
                 if index == 3:
-                    for old in (0, 1, 2, 3):
+                    for old in order:
                         allocations += f"""    mov.l result_{old},r2
     mov.l @r2,r4
     mov #{requests[old][0]},r5
@@ -139,7 +140,7 @@ low_dump: .long 0x00200000
                     raise ValueError(f"Allocation {index} differs: {result:x} vs {expected:x}")
                 results.append(result)
                 if index == 3:
-                    for old in (0, 1, 2, 3):
+                    for old in order:
                         if not release(low_buf, len(low), high_buf, len(high), requests[old][0], results[old]):
                             raise ValueError("Native free failed")
             if low != original[:0x100000] or high[0x798bc:0x798d0] != original[0x1798bc:0x1798d0]:
