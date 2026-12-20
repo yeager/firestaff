@@ -107,6 +107,10 @@ typedef struct {
      * transfers and lifetime. Without it the verified endpoint is rebuilt. */
     const uint8_t *source_nbg0_bitmap;
     size_t source_nbg0_bitmap_size;
+    /* Optional state-three NBG1 map, stored in Saturn bus byte order.
+     * Its initialization also clears the 64-byte area at VRAM 0x20000. */
+    const uint8_t *source_nbg1_map;
+    size_t source_nbg1_map_size;
 } Nexus_V1_TitleSceneMenuInput;
 
 typedef struct {

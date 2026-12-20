@@ -27,6 +27,7 @@ struct Nexus_V1_TitleSession {
     uint8_t *owned_dgn, *owned_dm;
     uint8_t display_vram[0x80000], display_cram[0x1000], registers[0x120];
     uint8_t title_bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
+    uint8_t title_nbg1_map[NEXUS_V1_TITLE_NBG1_MAP_BYTES];
     Nexus_V1_GameplayWorkspace *workspace;
     uint8_t *ram;
     int32_t camera_parent[12], scene_parent[12];
@@ -230,6 +231,11 @@ int nexus_v1_title_session_install(Nexus_TitleScreen *title,
             session->title_bitmap, sizeof(session->title_bitmap))) goto done;
     session->menu.source_nbg0_bitmap = session->title_bitmap;
     session->menu.source_nbg0_bitmap_size = sizeof(session->title_bitmap);
+    if (menu->source_nbg1_map) {
+        if (menu->source_nbg1_map_size != sizeof(session->title_nbg1_map)) goto done;
+        memcpy(session->title_nbg1_map, menu->source_nbg1_map, sizeof(session->title_nbg1_map));
+        session->menu.source_nbg1_map = session->title_nbg1_map;
+    } else if (menu->source_nbg1_map_size) goto done;
     if (menu->raster) {
         session->menu_raster = *menu->raster;
         /* The menu's source sprites do not read Gouraud tables. */
@@ -351,15 +357,18 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
 {
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_TitleState3Plan plan;
-    uint8_t *ram = NULL, *bitmap = NULL;
-    const uint8_t *previous_bitmap;
+    uint8_t *ram = NULL, *bitmap = NULL, *map = NULL;
+    const uint8_t *previous_bitmap, *previous_map;
     int ok = 0;
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !state || !remaining ||
         !session->host.dm || !session->ram) return 0;
     ram = malloc(0x100000u);
     bitmap = malloc(sizeof(session->title_bitmap));
-    if (!ram || !bitmap) goto done;
+    map = malloc(sizeof(session->title_nbg1_map));
+    if (!ram || !bitmap || !map) goto done;
+    if (session->menu.source_nbg1_map)
+        memcpy(map, session->title_nbg1_map, sizeof(session->title_nbg1_map));
     memcpy(ram, session->ram, 0x100000u);
     memcpy(bitmap, session->title_bitmap, sizeof(session->title_bitmap));
     if (!nexus_v1_title_state3_step(session->host.dm, session->host.dm_size,
@@ -422,19 +431,40 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
             memmove(plan.events + first, plan.events + first + 1,
                     (plan.count - first - 1) * sizeof(plan.events[0]));
             --plan.count;
+            if (plan.events[first].call != 0x060380bcU ||
+                plan.events[first].r4 != 1 || plan.events[first].r5 || plan.events[first].r6 ||
+                !nexus_v1_title_state3_nbg1_map(session->host.dm, session->host.dm_size,
+                    ram, 0x100000u, 1, map, sizeof(session->title_nbg1_map))) goto done;
+            memmove(plan.events + first, plan.events + first + 1,
+                    (plan.count - first - 1) * sizeof(plan.events[0]));
+            --plan.count;
         }
     }
     if (plan.processed) {
+        size_t previous_map_size = session->menu.source_nbg1_map_size;
         previous_bitmap = session->menu.source_nbg0_bitmap;
+        previous_map = session->menu.source_nbg1_map;
         session->menu.source_nbg0_bitmap = bitmap;
+        if (plan.count) {
+            session->menu.source_nbg1_map = map;
+            session->menu.source_nbg1_map_size = sizeof(session->title_nbg1_map);
+        }
         ok = nexus_v1_title_session_update_from_work_ram(title, ram, 0x100000u, 1, state);
         session->menu.source_nbg0_bitmap = previous_bitmap;
+        session->menu.source_nbg1_map = previous_map;
+        session->menu.source_nbg1_map_size = previous_map_size;
         if (!ok) goto done;
         memcpy(session->title_bitmap, bitmap, sizeof(session->title_bitmap));
+        if (plan.count) {
+            memcpy(session->title_nbg1_map, map, sizeof(session->title_nbg1_map));
+            session->menu.source_nbg1_map = session->title_nbg1_map;
+            session->menu.source_nbg1_map_size = sizeof(session->title_nbg1_map);
+        }
     }
     *remaining = plan;
     ok = 1;
 done:
+    free(map);
     free(bitmap);
     free(ram);
     return ok;

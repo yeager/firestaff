@@ -354,6 +354,28 @@ int main(int argc, char **argv)
         }
         free(owned); free(expected);
     }
+    {
+        uint8_t *map = malloc(NEXUS_V1_TITLE_NBG1_MAP_BYTES);
+        uint8_t *owned = malloc(0x100000);
+        if (!map || !owned) return 124;
+        memcpy(owned, ram, 0x100000);
+        memset(map, 0x5a, NEXUS_V1_TITLE_NBG1_MAP_BYTES);
+        if (nexus_v1_title_state3_nbg1_map(dm,555143,owned,0x100000,1,map,
+                NEXUS_V1_TITLE_NBG1_MAP_BYTES) ||
+            nexus_v1_title_state3_nbg1_map(dm,555144,owned,0x100000,1,map,
+                NEXUS_V1_TITLE_NBG1_MAP_BYTES - 1)) return 125;
+        owned[0x4b918] ^= 1;
+        if (nexus_v1_title_state3_nbg1_map(dm,555144,owned,0x100000,1,map,
+                NEXUS_V1_TITLE_NBG1_MAP_BYTES)) return 126;
+        for (size_t j = 0; j < NEXUS_V1_TITLE_NBG1_MAP_BYTES; ++j)
+            if (map[j] != 0x5a) return 127;
+        owned[0x4b918] ^= 1;
+        if (!nexus_v1_title_state3_nbg1_map(dm,555144,owned,0x100000,1,map,
+                NEXUS_V1_TITLE_NBG1_MAP_BYTES)) return 128;
+        for (size_t j = 0; j < NEXUS_V1_TITLE_NBG1_MAP_BYTES; j += 4)
+            if (longword(map + j) != 0x1000U) return 129;
+        free(owned); free(map);
+    }
     if (!verify_state2_apply(dm, ram)) return 105;
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);

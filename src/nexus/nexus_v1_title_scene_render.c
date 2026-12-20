@@ -1,4 +1,5 @@
 #include "nexus_v1_title_scene_render.h"
+#include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_cg.h"
 #include "nexus_v1_scene_depth_bucket.h"
@@ -411,6 +412,17 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
                     }
                 }
             }
+        }
+        if (menu->source_nbg1_map) {
+            if (menu->source_nbg1_map_size != NEXUS_V1_TITLE_NBG1_MAP_BYTES) {
+                free(memory);
+                return 0;
+            }
+            memset(memory + 0x20000U, 0, 64);
+            memcpy(memory + 0x5c000U, menu->source_nbg1_map, NEXUS_V1_TITLE_NBG1_MAP_BYTES);
+        } else if (menu->source_nbg1_map_size) {
+            free(memory);
+            return 0;
         }
         display.vram = memory;
         display.cram = memory + 0x80000U;

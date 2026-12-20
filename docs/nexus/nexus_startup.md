@@ -4387,3 +4387,9 @@ The following state-three scroll reset writes zero to the two NBG0
 scroll coordinates and selects register bank four. The SH verifier checks
 the complete work-RAM effects with four dirty-word values. Four external
 calls remain, plus the optional sound-queue diagnostic.
+
+State three initializes the NBG1 map at VRAM 0x5C000 with 4096
+big-endian pattern names and clears 64 bytes at 0x20000. The owned
+session publishes the map with its bitmap after render validation.
+The SH verifier checks both written regions and the untouched gap and
+boundaries. Three external calls remain, plus the optional sound diagnostic.

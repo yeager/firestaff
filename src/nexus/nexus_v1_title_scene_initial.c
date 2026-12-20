@@ -527,6 +527,24 @@ int nexus_v1_title_state3_nbg0_scroll_reset(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state3_nbg1_map(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *map, size_t map_size)
+{
+    if (!verified || ram_size != 0x100000U || !map ||
+        map_size != NEXUS_V1_TITLE_NBG1_MAP_BYTES ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, map, map_size) ||
+        !initial_separate(ram, ram_size, map, map_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        (uint32_t)initial_long(ram + 0x4b918) != 0x25e20000U ||
+        (uint32_t)initial_long(ram + 0x4b908) != 0x25e5c000U ||
+        (uint32_t)initial_long(ram + 0x4b944) != 0x1000U) return 0;
+    /* The original fills 4096 longwords with the table's value 0x1000. */
+    for (size_t i = 0; i < map_size; i += 4)
+        initial_store_long(map + i, 0x1000U);
+    return 1;
+}
+
 int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     uint32_t scale, uint32_t ticks, uint8_t *registers, size_t registers_size,
     uint32_t *next_scale)
