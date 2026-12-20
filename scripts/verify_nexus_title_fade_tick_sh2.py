@@ -9,8 +9,8 @@ import tempfile
 from verify_nexus_title_vdp2_init_sh2 import ASSEMBLY, LINKER, DM_HASH, digest
 
 
-def harness(mode, current, seed):
-    goal, step = (0, -32) if mode == 3 else (255, 8)
+def harness(mode, current, seed, step):
+    goal = 0 if mode == 3 else 255
     setup = """    mov.l patch_addr,r1
     mov.l return_pair,r0
     mov.l r0,@r1
@@ -69,12 +69,13 @@ def main():
     if not all(commands):
         raise FileNotFoundError("QEMU and SH-4 binutils are required")
     commands = [str(Path(x).resolve()) for x in commands]
-    for mode, current in ((3, 224), (3, 32), (4, 7), (4, 247)):
+    for mode, current, step in ((3, 224, -32), (3, 32, -32), (3, 252, -4),
+                                (3, 4, -4), (4, 7, 8), (4, 247, 8)):
         for seed in (0, 0xabcdef12):
             with tempfile.TemporaryDirectory(prefix="nexus-fade-tick-", dir=args.scratch) as tmp:
                 work = Path(tmp)
                 (work / "dm.bin").symlink_to(dm)
-                (work / "harness.s").write_text(harness(mode, current, seed))
+                (work / "harness.s").write_text(harness(mode, current, seed, step))
                 (work / "link.ld").write_text(LINKER)
                 subprocess.run([commands[1], "-big", "-o", "harness.o", "harness.s"],
                                cwd=work, check=True, timeout=30, stderr=subprocess.DEVNULL)
@@ -87,7 +88,7 @@ def main():
                 raise ValueError("Expected before and after work RAM images")
             before, after = run.stdout[:0x100000], run.stdout[0x100000:]
             expected = bytearray(before)
-            goal, step = (0, -32) if mode == 3 else (255, 8)
+            goal = 0 if mode == 3 else 255
             value = current + step
             expected[0x80af0:0x80af2] = value.to_bytes(2, "big")
             if value == goal:

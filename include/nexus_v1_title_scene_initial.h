@@ -191,7 +191,7 @@ int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_state2_sprite_priorities(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call);
 
-/* Initialize the two state-two fade profiles. This applies the descriptor and
+/* Initialize the observed title fade profiles. This applies the descriptor and
  * VDP2 color-offset shadows. Subsequent fade ticks remain separate.
  * Unsupported mode or duration leaves RAM unchanged. */
 int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
@@ -210,6 +210,26 @@ int nexus_v1_title_fade_advance(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call,
     unsigned layer);
+
+/* State three waits for the active fade, then requests three TITL
+ * resource regions and the following source calls. Resource requests
+ * represent the load, region lookup and copy as one operation. */
+typedef struct {
+    uint32_t call, r4, r5, r6;
+} Nexus_V1_TitleState3Event;
+
+typedef struct {
+    Nexus_V1_TitleState3Event events[13];
+    size_t count;
+    int processed;
+} Nexus_V1_TitleState3Plan;
+
+/* Apply the state-three control stores and return ordered external effects.
+ * A TITL event uses r4 for the resource ID and r5/r6 for the two
+ * region values. The caller must complete all effects before publishing the
+ * transition. A pending fade leaves the state unchanged. */
+int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState3Plan *plan);
 
 typedef struct {
     const uint8_t *bytes;

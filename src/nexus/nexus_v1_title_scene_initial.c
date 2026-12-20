@@ -643,15 +643,16 @@ int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t mode, uint32_t duration)
 {
     if (!verified || ram_size != 0x100000U ||
-        !((mode == 3U && duration == 32U) || (mode == 4U && duration == 8U)) ||
+        !((mode == 3U && (duration == 32U || duration == 4U)) ||
+          (mode == 4U && duration == 8U)) ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_dm_verified(dm, dm_size)) return 0;
     /* 06038D60 initializes the descriptor, sets color offset A and advances
-     * the first component after the signed division. These two source paths
+     * the first component after the signed division. These source paths
      * are checked by the SH instruction harness. */
-    initial_store_word(ram + 0x80af0, (uint16_t)(mode == 3U ? 224 : 7));
+    initial_store_word(ram + 0x80af0, (uint16_t)(mode == 3U ? (duration == 32U ? 224 : 252) : 7));
     initial_store_word(ram + 0x80af2, (uint16_t)(mode == 3U ? 0 : 255));
-    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 3U ? -32 : 8));
+    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 3U ? -(int)duration : 8));
     initial_store_word(ram + 0x80af6, (uint16_t)mode);
     ram[0x96193] |= 0x47U;
     ram[0x96195] &= 0xf8U;
@@ -673,7 +674,10 @@ int nexus_v1_title_fade_advance(const uint8_t *dm, size_t dm_size,
     goal = ((unsigned)ram[0x80af2] << 8) | ram[0x80af3];
     step = ((unsigned)ram[0x80af4] << 8) | ram[0x80af5];
     mode = ((unsigned)ram[0x80af6] << 8) | ram[0x80af7];
-    if (mode == 3U && goal == 0U && step == 0xffe0U &&
+    if (mode == 3U && goal == 0U && step == 0xfffcU &&
+        current >= 4U && current <= 252U && current % 4U == 0U)
+        next = current - 4U;
+    else if (mode == 3U && goal == 0U && step == 0xffe0U &&
         current >= 32U && current <= 224U && current % 32U == 0U)
         next = current - 32U;
     else if (mode == 4U && goal == 255U && step == 8U &&
@@ -725,6 +729,44 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     /* 06085B04 replaces the whole normal priority byte. */
     ram[0x9617d - layer] = (uint8_t)(enabled ? priority : 0);
     ram[0x961a4] |= 0x20U;
+    return 1;
+}
+
+int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState3Plan *plan)
+{
+    static const Nexus_V1_TitleState3Event calls[] = {
+        {0x0603f690,32,31,0}, {0x060388cc,0,0,0},
+        {0x06038794,0,0,0}, {0x060387f4,1,0,0},
+        {0x06038b30,0,0x10000,0x10000}, {0x06038910,0,0,0},
+        {0x060380bc,1,0,0}, {0x06085e94,0x104,0,0},
+        {0x0602da98,0xffffff85U,0,0}, {0x06038d60,3,4,0}
+    };
+    Nexus_V1_TitleState3Plan result = {0};
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (initial_long(ram + 0x82d0c) == 3) {
+        result.processed = 1;
+        if (!ram[0x80af6] && !ram[0x80af7]) {
+            /* The terminated retail region table at 0604BC30. */
+            for (size_t i = 0; i < 3; ++i) {
+                const uint8_t *p = dm + 0x3bc30 + i * 8;
+                unsigned id = ((unsigned)p[0] << 8) | p[1];
+                unsigned x = ((unsigned)p[2] << 8) | p[3];
+                unsigned y = ((unsigned)p[4] << 8) | p[5];
+                result.events[result.count++] = (Nexus_V1_TitleState3Event){
+                    0x5449544cU, id, x, y};
+            }
+            memcpy(result.events + result.count, calls, sizeof(calls));
+            result.count += sizeof(calls) / sizeof(calls[0]);
+            initial_store_long(ram + 0x82d0c, 12);
+            initial_store_long(ram + 0x82d24, 0);
+        }
+    }
+    *plan = result;
     return 1;
 }
 

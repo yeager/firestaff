@@ -60,7 +60,7 @@ def main():
     if not all(commands):
         raise FileNotFoundError("QEMU and SH-4 binutils are required")
     commands = [str(Path(x).resolve()) for x in commands]
-    for mode, duration in ((0, 0), (3, 32), (4, 8)):
+    for mode, duration in ((0, 0), (3, 32), (3, 4), (4, 8)):
         for seed in (0, 0xabcdef12):
             with tempfile.TemporaryDirectory(prefix="nexus-fade-", dir=args.scratch) as tmp:
                 work = Path(tmp)
@@ -77,7 +77,7 @@ def main():
                 raise ValueError("Expected before and after work RAM images")
             before, after = run.stdout[:0x100000], run.stdout[0x100000:]
             expected = bytearray(before)
-            descriptor = {0: bytes(8), 3: bytes.fromhex("00e00000ffe00003"),
+            descriptor = {0: bytes(8), 3: bytes.fromhex("00e00000ffe00003" if duration == 32 else "00fc0000fffc0003"),
                           4: bytes.fromhex("000700ff00080004")}[mode]
             expected[0x80af0:0x80af8] = descriptor
             expected[0x96193] |= 0x47
@@ -86,7 +86,7 @@ def main():
             expected[0x961a4] |= 4
             if after[:0xfe000] != expected[:0xfe000]:
                 diff = [hex(i) for i in range(0xfe000) if expected[i] != after[i]]
-                raise ValueError(f"Unexpected stores for mode {mode}: {diff[:20]}")
+                raise ValueError(f"Unexpected stores for mode {mode} duration {duration}: {diff[:20]}, descriptor={after[0x80af0:0x80af8].hex()}")
             print(f"PASS: mode {mode} duration {duration} seed {seed:08x}")
 
 

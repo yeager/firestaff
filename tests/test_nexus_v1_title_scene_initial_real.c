@@ -339,6 +339,41 @@ int main(int argc, char **argv)
     if (!verify_state2(dm, ram)) return 90;
     if (!verify_state2_apply(dm, ram)) return 105;
     {
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        Nexus_V1_TitleState3Plan plan, saved;
+        static const uint32_t ids[3] = {1,2,3}, xs[3] = {80,8,32}, ys[3] = {123,104,192};
+        if (!owned || !expected) return 111;
+        memcpy(owned,ram,0x100000);
+        store_longword(owned + 0x82d0c,3);
+        owned[0x80af6] = 0; owned[0x80af7] = 4;
+        store_longword(owned + 0x82d24,42);
+        memcpy(expected,owned,0x100000);
+        memset(&plan,0x5a,sizeof(plan));
+        memcpy(&saved,&plan,sizeof(plan));
+        if (nexus_v1_title_state3_step(dm,555143,owned,0x100000,1,&plan) ||
+            memcmp(&plan,&saved,sizeof(plan)) || memcmp(owned,expected,0x100000)) return 112;
+        if (!nexus_v1_title_state3_step(dm,555144,owned,0x100000,1,&plan) ||
+            !plan.processed || plan.count || memcmp(owned,expected,0x100000)) return 113;
+        owned[0x80af7] = expected[0x80af7] = 0;
+        store_longword(expected + 0x82d0c,12);
+        store_longword(expected + 0x82d24,0);
+        if (!nexus_v1_title_state3_step(dm,555144,owned,0x100000,1,&plan) ||
+            !plan.processed || plan.count != 13 || memcmp(owned,expected,0x100000)) return 114;
+        for (unsigned i = 0; i < 3; ++i)
+            if (plan.events[i].call != 0x5449544cU || plan.events[i].r4 != ids[i] ||
+                plan.events[i].r5 != xs[i] || plan.events[i].r6 != ys[i]) return 115;
+        if (plan.events[12].call != 0x06038d60U || plan.events[12].r4 != 3 ||
+            plan.events[12].r5 != 4) return 116;
+        if (!nexus_v1_title_state2_fade(dm,555144,owned,0x100000,1,3,4) ||
+            owned[0x80af1] != 252 || owned[0x80af5] != 0xfc) return 117;
+        store_longword(owned + 0x80c6c,0);
+        store_longword(owned + 0x80c5c,0);
+        if (!nexus_v1_title_fade_advance(dm,555144,owned,0x100000,1) ||
+            owned[0x80af1] != 248) return 118;
+        free(owned); free(expected);
+    }
+
+    {
         static const uint32_t offsets[5] = {0xb803c,0xb9c40,0xbb844,0xbd448,0xbf04c};
         Nexus_V1_TitleSoundTransfer transfer, saved_transfer;
         uint8_t *owned = malloc(0x100000);

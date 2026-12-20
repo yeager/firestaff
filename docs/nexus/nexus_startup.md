@@ -4324,3 +4324,11 @@ validation. The caller supplies the current menu presentation and handles
 any returned audio command. The real-data host test exercises a fade
 transition with diagnostic state-two counters and restores the capture.
 The host input loop and other title states still require integration.
+
+State three waits while the fade descriptor has a nonzero mode. When the
+fade completes, `nexus_v1_title_state3_step` stages state 12 and returns
+the three TITL resource regions followed by the source calls in order. The
+caller must complete the resource loads and other effects before publishing
+the staged RAM. The SH verifier checks the original call order and arguments
+with external routines stubbed. The final fade uses mode 3 for 4 ticks,
+which is also covered by the fade initializer and advance verifiers.
