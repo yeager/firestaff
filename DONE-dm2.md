@@ -1856,6 +1856,15 @@ actor 1 with value 12 due after 144 ticks, and mirrors the hero into the
 session snapshot. The existing kind-4 M11 pointer test still passes. Other
 potion kinds have direct runtime tests but no M11 pointer test.
 
+A separate original-media in-memory kind-6 fixture leaves the saved timer
+queue intact and drives the live runtime clock. At tick 143 after drinking,
+the actor-1 type-0x48 timer and hero power 12 remain. On tick 144, the
+timer is removed, the live hero's power reaches zero while aura type 2
+remains, and the timer dispatcher reports one successful type-0x48 dispatch.
+The 144 ticks may also advance other saved timers, mana and environment;
+this test isolates its assertions, not the whole game state. It does not
+exercise M11's presentation clock or prove save/reload behavior.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the

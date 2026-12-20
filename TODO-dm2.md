@@ -1552,8 +1552,10 @@ two and ten draws, but natural campaign paths and post-RNG transaction
 failure remain unverified.
 Kind 6 has constructed DOS evidence for a new aura-2 timer, shared timer-mask
 overlap, 16-bit power accumulation above 255, and full-queue rollback.
-Equal-tick source-slot ordering, multiple overlapping timers, expiration
-through the live M11 clock, natural acquisition, save/reload, non-DOS routes
+An independent live-runtime tick test verifies that the aura remains at
+power 12 through tick 143 and expires on tick 144, with type-0x48 dispatch.
+Equal-tick source-slot ordering, multiple overlapping timers, expiry through
+the M11 presentation loop, natural acquisition, save/reload, non-DOS routes
 and other item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
