@@ -155,8 +155,40 @@ int main(void)
             dm2_v1_runtime_get_active_champion_index() != 0)
             goto fail;
     }
+    stage = 10;
+    if (M11_GameView_HandleInput(&view,
+            M12_MENU_INPUT_CHAMPION_1_INVENTORY) != M11_GAME_INPUT_REDRAW ||
+        !view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != 0)
+        goto fail;
+    M11_GameView_Draw(&view, pixels, 320, 200);
+    stage = 11;
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        M11_GameView_HandleInput(&view,
+            M12_MENU_INPUT_CHAMPION_1_INVENTORY) != M11_GAME_INPUT_REDRAW ||
+        view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != -1)
+        goto fail;
+    stage = 12;
+    if (M11_GameView_HandleInput(&view,
+            M12_MENU_INPUT_CHAMPION_1_INVENTORY) != M11_GAME_INPUT_REDRAW ||
+        !view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != 0 ||
+        M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) !=
+            M11_GAME_INPUT_REDRAW ||
+        view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != -1)
+        goto fail;
+    stage = 13;
+    if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_IGNORED ||
+        M11_GameView_HandleInput(&view, M12_MENU_INPUT_LEADER_INVENTORY) !=
+            M11_GAME_INPUT_IGNORED ||
+        view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != -1)
+        goto fail;
     M11_GameView_Shutdown(&view);
-    puts("PASS: original Amiga map-24 pile pickup and M11 action-hand click");
+    puts("PASS: original Amiga map-24 pickup, action hand and CHARSHEET owner");
     return 0;
 fail:
     if (started) M11_GameView_Shutdown(&view);

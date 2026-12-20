@@ -2387,5 +2387,14 @@ The Amiga title original-media test now resolves the edition-specific RAW4
 blit rectangles for every actionable hand in its source party, verifies
 both hands have candidates, and selects each through M11 after establishing
 an alternate live hand selection. Mac's separate RAW4 input zones retain
-their passing original-media regression. Amiga CHARSHEET and potion mouth
-clicks remain unverified.
+their passing original-media regression. SPX v4 `skuievnt.cpp:810-821`
+dispatches inventory events `0x07..0x0a` through `INTERFACE_CHAMPION`,
+whose `skchamp.cpp:754-810` implementation stores the one-based owner and
+toggles the same hero closed. M11 now routes Amiga F1 to the corresponding
+runtime status-owner transaction. The original-media map-24 fixture opens
+and closes the CHARSHEET with F1 and Back and checks the owner after each
+command; Mac's
+separate F1 route still passes its original-media tests. Amiga mouth clicks
+remain unverified.
+The generic host inventory toggles are rejected for Amiga so they cannot
+leave the panel and native owner out of sync.

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Route DM2 Amiga F1 through its native CHARSHEET owner; verify opening and
+  closing against original media while preserving the separate Mac route.
+
 - Verify every classified CSB FM Towns image in both retail editions.
 
 - Preserve CSB Atari resting keyboard ownership without blocking pointer wake.

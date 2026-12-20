@@ -356,10 +356,14 @@ selection does not establish that the source would accept placement there.
 Verify pickup-to-place ownership only after the placement admission is known.
 The same authentic map-24 pickup fixture has one champion. The M11 action
 hand pointer now selects that hero through the source `RECTZONE_075` draw
-placement, as verified in DONE-dm2.md. Amiga F1 still lacks a native
-CHARSHEET owner, so the kind-8 potion's Amiga mouth event and HP/flask
-postconditions remain unverified. Bind the Amiga inventory route before
-claiming potion consumption.
+placement, as verified in DONE-dm2.md. Amiga F1 now selects the native
+CHARSHEET owner and a second F1 closes it in the original-media fixture.
+The host inventory toggle and leader-inventory commands remain unbound on
+Amiga, since their source event ownership has not been established.
+The kind-8 potion's Amiga mouth event and HP/flask postconditions remain
+unverified. SPX v4 uses event `0x46` and painted Rect 545 for the mouth;
+RAW4 rectangle `0x46` is an action hand, so an Amiga-specific input owner
+still needs to resolve the mouth hit before claiming potion consumption.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
 830 to 730 before NEW GAME commit, then reused the original DB8 and M11
 pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves

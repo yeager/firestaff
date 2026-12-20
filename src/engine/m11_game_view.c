@@ -53484,23 +53484,29 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 (int)(input - M12_MENU_INPUT_CHAMPION_1_INVENTORY);
             const int same_open = state->inventoryPanelActive &&
                 state->world.party.activeChampionIndex == champion_index;
-            /* The Mac source F1-F4 commands select CHARSHEET owners; they
-             * must not fall through to the DM1 HUD geometry. */
-            if (!m11_dm2_is_mac_profile(profile) || champion_index < 0 ||
+            const int amiga = m11_dm2_is_amiga_profile(profile);
+            /* SPX v4 skuievnt.cpp event 0x07..0x0a calls
+             * INTERFACE_CHAMPION; retail Mac uses its own CHARSHEET owner.
+             * Both must be resolved before the shared DM1 HUD geometry. */
+            if ((!m11_dm2_is_mac_profile(profile) && !amiga) ||
+                champion_index < 0 ||
                 champion_index >= state->world.party.championCount ||
                 !state->world.party.champions[champion_index].present) {
                 return M11_GAME_INPUT_IGNORED;
             }
-            if (!dm2_v1_runtime_select_mac_charsheet_champion(
-                    same_open ? -1 : champion_index))
+            if (!(amiga
+                      ? dm2_v1_runtime_select_status_champion(champion_index)
+                      : dm2_v1_runtime_select_mac_charsheet_champion(
+                            same_open ? -1 : champion_index)))
                 return M11_GAME_INPUT_IGNORED;
             state->mapOverlayActive = 0;
             state->world.party.activeChampionIndex = champion_index;
-            if (same_open) {
-                state->inventoryPanelActive = 0;
+            state->inventoryPanelActive = amiga
+                ? dm2_v1_runtime_get_inventory_eye_champion_index() >= 0
+                : !same_open;
+            if (!state->inventoryPanelActive) {
                 state->inventorySelectedSlot = -1;
             } else {
-                state->inventoryPanelActive = 1;
                 state->inventorySelectedSlot = 0;
             }
             return M11_GAME_INPUT_REDRAW;
@@ -53540,10 +53546,19 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         }
         if (input == M12_MENU_INPUT_BACK) {
             if (state->inventoryPanelActive) {
-                if (m11_dm2_is_mac_profile(
-                        (const DM2_V1_BootProfile *)state->dm2BootProfile))
+                const DM2_V1_BootProfile *profile =
+                    (const DM2_V1_BootProfile *)state->dm2BootProfile;
+                if (m11_dm2_is_mac_profile(profile))
                     (void)dm2_v1_runtime_select_mac_charsheet_champion(-1);
+                else if (m11_dm2_is_amiga_profile(profile)) {
+                    int owner =
+                        dm2_v1_runtime_get_inventory_eye_champion_index();
+                    if (owner >= 0 &&
+                        !dm2_v1_runtime_select_status_champion(owner))
+                        return M11_GAME_INPUT_IGNORED;
+                }
                 state->inventoryPanelActive = 0;
+                state->inventorySelectedSlot = -1;
                 return M11_GAME_INPUT_REDRAW;
             }
             m11_set_status(state, "RETURN", "BACK TO LAUNCHER");
@@ -53553,6 +53568,10 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
                 const DM2_V1_BootProfile *profile =
                     (const DM2_V1_BootProfile *)state->dm2BootProfile;
+                /* Amiga CHARSHEET ownership is event 0x07..0x0b, not this
+                 * host toggle. F1 and Back own its open/close transaction. */
+                if (m11_dm2_is_amiga_profile(profile))
+                    return M11_GAME_INPUT_IGNORED;
                 DM2_V1_QueryGdatSummaryImageReceipt summary;
                 DM2_V1_GdatGfxRawMaterialReceipt material;
                 uint8_t *frame_pixels = NULL;
@@ -53626,6 +53645,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             return M11_GAME_INPUT_REDRAW;
         }
         if (input == M12_MENU_INPUT_LEADER_INVENTORY) {
+            if (m11_dm2_is_amiga_profile(
+                    (const DM2_V1_BootProfile *)state->dm2BootProfile))
+                return M11_GAME_INPUT_IGNORED;
             state->mapOverlayActive = 0;
             M11_GameView_ToggleInventoryPanel(state);
             if (m11_dm2_is_mac_profile(
