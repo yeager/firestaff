@@ -344,12 +344,15 @@ resolves rectangles 760-763 to viewport-local `(24,115,88,21)`,
 `(112,115,88,21)`, `(112,89,72,26)`, `(40,89,72,26)`; Rect 7 offsets the
 painted viewport by `(0,40)`. The test checks a blocked boundary, cursor and
 snapshot clearance, floor-chain presence, pool/raw agreement and cell
-orientation. Other cells, occupied
-c_rwbb zones and container interactions remain unverified. SPX v4
+orientation. A second original-media fixture now verifies placement of the
+original held potion into cells 1, 2 and 3, each from an independent New Game
+session, with destination tile, orientation, cursor/snapshot and pool/raw
+agreement. Occupied c_rwbb zones, container interactions, other map poses and
+item classes remain unverified. SPX v4
 `skuievnt.cpp:519-539,602-613` gives c_rwbb zones priority over the
 rectangle fallback, and `skcore.cpp:3361-3550` applies opaque-pixel and
 container rules there. Verify those branches separately before widening
-Amiga placement coverage.
+Amiga placement coverage beyond the four tested cells and map-24 pose.
 The same authentic map-24 pickup fixture has one champion. The M11 action
 hand pointer now selects that hero through the source `RECTZONE_075` draw
 placement, as verified in DONE-dm2.md. Amiga F1 now selects the native

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Verify DM2 Amiga floor placement in all four source floor cells at the
+  original-media map-24 pose, including tile, orientation and cursor state.
+
 - Place an occupied DM2 Amiga cursor item on an unclaimed map-24 floor
   cell through the decoded source rectangles and viewport offset; verify
   the empty-flask floor chain and cursor state on original media.

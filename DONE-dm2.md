@@ -2435,6 +2435,8 @@ is consumed, an M11 click at unclaimed painted `(64,155)` appends its empty
 flask to the party tile, clears the cursor and its session snapshot, and
 preserves the expected cell orientation and pool/raw record agreement. The
 original-media fixture also rejects a point outside the rectangle without
-changing the cursor or chain. The three other placement
-cells and occupied source click zones remain unverified. Mac and DOS floor
-pickup/placement regressions pass after the shared path change.
+changing the cursor or chain. A second fixture starts independent original
+Amiga New Game sessions for cells 1, 2 and 3, picks up the original potion,
+and verifies each M11 placement destination, orientation, cursor/snapshot and
+pool/raw record. Occupied source click zones remain unverified. Mac and DOS
+floor pickup/placement regressions pass after the shared path change.
