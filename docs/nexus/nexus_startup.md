@@ -3575,6 +3575,16 @@ capture and the separate mode-write trace provide the corresponding state
 and writer evidence. Set `FIRESTAFF_NEXUS_PROJECTION_READ_TRACE_DIR` to
 the directory containing the read trace and register snapshots, then run
 `ctest -R nexus_projection_read_trace`.
+An additional boot traced the next ordinary RAM read at 060896c0.
+The preceding comparison leaves the loaded mode in R2. At frame 13134,
+R2 and the threshold in R3 both equal two, while R4 and R5 both equal
+256. The trace identifies the same gameplay caller. The read trace
+SHA-256 is
+`cffc962cc4d9092e9b1589d80731d7e4846c7e2021101163de5fa70cf2793d25`
+and the register snapshot SHA-256 is
+`001efe45256edece6828ddeadfb565d3bb33d1de7962e2ec2ed2f058d632fd96`.
+Set `FIRESTAFF_NEXUS_PROJECTION_VALUE_TRACE_DIR` to the evidence
+directory and run `ctest -R nexus_projection_value_trace`.
 
 The scene texture resource owner can copy an initialized VDP1 allocator state,
 load a verified DGN bank and replace it on a level transition. It stages the
