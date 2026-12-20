@@ -4445,3 +4445,17 @@ installation. The SH verifier `verify_nexus_title_initial_nbg1_sh2.py`
 seeds dirty VRAM and checks the original routine's 4096 pattern names and
 64-byte character clear. Full cold-start scheduling and audio delivery
 remain integration work.
+
+### Initial memory arenas
+
+The retail memory initializer at 060281C2 writes the two low-work-RAM
+arena headers and the high-work-RAM allocator globals before its file
+loading calls. `nexus_v1_memory_arenas_initialize` reproduces this prefix
+with bounded, separate memory images. The source stores arena sizes in
+eight-byte units. The later allocation and file-loading calls remain
+separate integration work.
+
+`scripts/verify_nexus_memory_arenas_sh2.py` executes the original prefix
+with dirty headers and globals and compares the native result for two
+layouts, including a size that is not a multiple of eight. It also checks
+that overlapping arenas leave both images unchanged.
