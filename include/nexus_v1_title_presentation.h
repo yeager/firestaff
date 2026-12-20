@@ -48,6 +48,7 @@ int nexus_v1_title_present_configuration_rgba(const Nexus_TitleScreen *title,
     const int32_t camera_parent[12], const int32_t scene_parent[12],
     Nexus_V1_TitleSceneTransform *transforms, size_t transform_capacity,
     Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
-    const uint8_t *title_cg, size_t title_cg_size, uint8_t *rgba, size_t capacity);
+    const uint8_t *title_cg, size_t title_cg_size,
+    const Nexus_V1_TitleSceneMenuInput *source_maps, uint8_t *rgba, size_t capacity);
 
 #endif

@@ -16,6 +16,30 @@ unsigned short G2157_;
 unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
 
+static int title_configuration_rejects_bad_maps(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state)
+{
+    Nexus_TitleScreen staged_title;
+    Nexus_V1_TitleHostBinding host;
+    Nexus_V1_TitleSceneMenuInput maps;
+    static uint8_t rgba[NEXUS_FB_W * NEXUS_FB_H * 4U];
+    if (!title || !title->scene_binding || !title->scene_binding->menu) return 0;
+    staged_title = *title;
+    host = *title->scene_binding;
+    maps = *host.menu;
+    if (!maps.source_nbg1_map || !maps.source_nbg2_map) return 0;
+    host.menu = &maps;
+    staged_title.scene_binding = &host;
+    memset(rgba, 0x5a, sizeof(rgba));
+    --maps.source_nbg1_map_size;
+    if (nexus_v1_title_host_render_configuration(&staged_title, state, rgba, sizeof(rgba)) ||
+        rgba[0] != 0x5a) return 0;
+    ++maps.source_nbg1_map_size;
+    --maps.source_nbg2_map_size;
+    return !nexus_v1_title_host_render_configuration(&staged_title, state, rgba, sizeof(rgba)) &&
+        rgba[0] == 0x5a;
+}
+
 typedef struct {
     const uint8_t *dm;
     size_t dm_size;
@@ -691,6 +715,7 @@ int main(void)
             !view.nexusState.retail_title_menu.configuration_active ||
             !nexus_v1_retail_title_menu_render_native_rgba(title,
                 &view.nexusState.retail_title_menu, 0, pixels, sizeof(pixels)) ||
+            !title_configuration_rejects_bad_maps(title, &view.nexusState.retail_title_menu) ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) != M11_GAME_INPUT_REDRAW ||
             view.nexusState.retail_title_menu.configuration_active ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) != M11_GAME_INPUT_REDRAW ||

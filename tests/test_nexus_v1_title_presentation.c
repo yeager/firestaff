@@ -38,7 +38,7 @@ int main(void)
     configuration.menu_active = configuration.configuration_active = 1;
     assert(!nexus_v1_title_present_configuration_rgba(NULL, &configuration,
         NULL, NULL, NULL, NULL, NULL, 0, 0, NULL, 0, NULL, NULL, NULL, 0,
-        &camera, &window, NULL, 0, rgba, sizeof(rgba)));
+        &camera, &window, NULL, 0, NULL, rgba, sizeof(rgba)));
     assert(!memcmp(rgba, saved, sizeof(rgba)));
     assert(!memcmp(&camera, &original_camera, sizeof(camera)));
     assert(!memcmp(&window, &original_window, sizeof(window)));

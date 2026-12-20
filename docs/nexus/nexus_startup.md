@@ -4677,3 +4677,7 @@ If its fixed sprite or back-screen constraints reject the state, the title
 scene can use the validated priority stack. Both paths match every pixel of
 the authenticated frame-8037 reference. A changed sprite priority is also
 checked for admission by the stack.
+
+Configuration rendering now receives the session's NBG1 and NBG2 name
+tables. It validates their sizes before rendering. M11 checks the configuration
+transition and rejects malformed map spans without publishing pixels.
