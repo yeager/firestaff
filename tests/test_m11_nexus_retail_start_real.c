@@ -130,6 +130,7 @@ typedef struct {
     size_t dm_size;
     unsigned count;
     int fail;
+    const uint8_t *seed;
 } TitleState2Calls;
 
 static int title_state2_test_call(void *context,
@@ -137,8 +138,16 @@ static int title_state2_test_call(void *context,
 {
     TitleState2Calls *calls = context;
     Nexus_V1_TitleSoundTransfer transfer;
+    uint32_t timer, expected;
+    if (!calls->seed) return 0;
+    timer = ((uint32_t)ram[0x82d64] << 24) | ((uint32_t)ram[0x82d65] << 16) |
+        ((uint32_t)ram[0x82d66] << 8) | ram[0x82d67];
+    expected = (((uint32_t)calls->seed[0x82d64] << 24) |
+        ((uint32_t)calls->seed[0x82d65] << 16) |
+        ((uint32_t)calls->seed[0x82d66] << 8) | calls->seed[0x82d67]) - 1U;
     if (size != 0x100000u || event->call != NEXUS_V1_TITLE_STATE2_SOUND ||
-        event->arguments != 1 || event->r4 != 1 ||
+        event->arguments != 1 || event->r4 != 1 || timer != expected ||
+        memcmp(ram + 0x82d28, calls->seed + 0x82d28, 4) ||
         !nexus_v1_title_sound_transfer(calls->dm, calls->dm_size, ram, size, 1, 1,
             &transfer) || transfer.size != 0x1c00u) return 0;
     ++calls->count;
@@ -493,7 +502,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             memset(seed + 0x82d28, 0, 8);
             {
                 TitleState2Calls calls = {title->scene_binding->dm,
-                    title->scene_binding->dm_size, 0, 1};
+                    title->scene_binding->dm_size, 0, 1, seed};
                 Nexus_V1_TitleFrameResult frame;
                 if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
                     nexus_v1_title_session_step_frame_with_calls(title, menu, 1, 1, 0, 0,
@@ -673,7 +682,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             goto done;
         {
             TitleState2Calls calls = {title->scene_binding->dm,
-                title->scene_binding->dm_size, 0, 1};
+                title->scene_binding->dm_size, 0, 1, NULL};
             Nexus_V1_TitleFrameResult frame;
             if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
                 nexus_v1_title_session_step_frame_with_calls(title, menu, 1, 0, 0, 0,

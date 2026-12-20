@@ -603,7 +603,22 @@ static int title_session_step_state2_with_calls(Nexus_TitleScreen *title,
     if (output.sound_pending && call) {
         Nexus_V1_TitleState0Event event = {NEXUS_V1_TITLE_STATE2_SOUND,
             (uint32_t)output.sound_command, 0, 0, 1};
+        uint8_t next_counter[4], next_timer[4];
+        /* The subtraction is stored before the sound call. The replacement
+         * timer and selection are stored after it. */
+        const uint8_t *timer = session->ram + 0x82d64;
+        uint32_t remaining = (((uint32_t)timer[0] << 24) | ((uint32_t)timer[1] << 16) |
+            ((uint32_t)timer[2] << 8) | timer[3]) - ticks;
+        memcpy(next_counter, staged + 0x82d28, 4);
+        memcpy(next_timer, staged + 0x82d64, 4);
+        memcpy(staged + 0x82d28, session->ram + 0x82d28, 4);
+        staged[0x82d64] = (uint8_t)(remaining >> 24);
+        staged[0x82d65] = (uint8_t)(remaining >> 16);
+        staged[0x82d66] = (uint8_t)(remaining >> 8);
+        staged[0x82d67] = (uint8_t)remaining;
         if (!call(context, &event, staged, 0x100000u)) goto done;
+        memcpy(staged + 0x82d28, next_counter, 4);
+        memcpy(staged + 0x82d64, next_timer, 4);
         output.sound_pending = 0;
     }
     if (output.processed &&
