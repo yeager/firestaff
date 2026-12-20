@@ -581,9 +581,9 @@ done:
     return ok;
 }
 
-int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
+static int title_session_step_state2_with_calls(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
-    Nexus_V1_TitleState2Result *result)
+    Nexus_V1_TitleState0ApplyCall call, void *context, Nexus_V1_TitleState2Result *result)
 {
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_TitleState2Result output;
@@ -598,6 +598,14 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     /* A newly initialized fade starts on the next frame. */
     if (!title_session_apply_state2(session->host.dm, session->host.dm_size,
             staged, ticks, mask, &output)) goto done;
+    /* The sound transfer is the final external call in the state-two path.
+     * Keep its RAM effects private until the caller accepts the transfer. */
+    if (output.sound_pending && call) {
+        Nexus_V1_TitleState0Event event = {NEXUS_V1_TITLE_STATE2_SOUND,
+            (uint32_t)output.sound_command, 0, 0, 1};
+        if (!call(context, &event, staged, 0x100000u)) goto done;
+        output.sound_pending = 0;
+    }
     if (output.processed &&
         !nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state))
         goto done;
@@ -606,6 +614,13 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
 done:
     free(staged);
     return ok;
+}
+
+int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Result *result)
+{
+    return title_session_step_state2_with_calls(title, state, ticks, mask, NULL, NULL, result);
 }
 
 int nexus_v1_title_session_sound_transfer(const Nexus_TitleScreen *title,
@@ -963,7 +978,8 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
             &output.processed);
         break;
     case 2:
-        ok = nexus_v1_title_session_step_state2(title, state, ticks, mask, &output.state2);
+        ok = title_session_step_state2_with_calls(title, state, ticks, mask, call, context,
+            &output.state2);
         output.processed = output.state2.processed;
         break;
     case 3:

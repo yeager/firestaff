@@ -125,6 +125,27 @@ static int title_state5_test_call(void *context,
 
 typedef struct { unsigned count; int fail; } TitleState12Calls;
 
+typedef struct {
+    const uint8_t *dm;
+    size_t dm_size;
+    unsigned count;
+    int fail;
+} TitleState2Calls;
+
+static int title_state2_test_call(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
+{
+    TitleState2Calls *calls = context;
+    Nexus_V1_TitleSoundTransfer transfer;
+    if (size != 0x100000u || event->call != NEXUS_V1_TITLE_STATE2_SOUND ||
+        event->arguments != 1 || event->r4 != 1 ||
+        !nexus_v1_title_sound_transfer(calls->dm, calls->dm_size, ram, size, 1, 1,
+            &transfer) || transfer.size != 0x1c00u) return 0;
+    ++calls->count;
+    ram[0x79810] ^= 0x80;
+    return !calls->fail;
+}
+
 static int title_state12_test_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
@@ -459,6 +480,28 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             /* The initial VDP2 map permits the first NBG1 transition. */
             memcpy(seed, saved, 0x100000u);
             memset(seed + 0x82d28, 0, 8);
+            {
+                TitleState2Calls calls = {title->scene_binding->dm,
+                    title->scene_binding->dm_size, 0, 1};
+                Nexus_V1_TitleFrameResult frame;
+                if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
+                    nexus_v1_title_session_step_frame_with_calls(title, menu, 1, 1, 0, 0,
+                        title_state2_test_call, &calls, &frame) || calls.count != 1 ||
+                    memcmp(title->scene_binding->scene->work_ram_high, seed, 0x100000u)) {
+                    free(saved);
+                    goto done;
+                }
+                calls.count = 0;
+                calls.fail = 0;
+                if (!nexus_v1_title_session_step_frame_with_calls(title, menu, 1, 1, 0, 0,
+                        title_state2_test_call, &calls, &frame) || calls.count != 1 ||
+                    !frame.processed || frame.state2.sound_pending ||
+                    title->scene_binding->scene->work_ram_high[0x79810] != (seed[0x79810] ^ 0x80) ||
+                    !nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu)) {
+                    free(saved);
+                    goto done;
+                }
+            }
             if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
                 !nexus_v1_title_session_step_state2(title, menu, 1, 1, &result) ||
                 !result.processed || !result.sound_pending || result.sound_command != 1) {
