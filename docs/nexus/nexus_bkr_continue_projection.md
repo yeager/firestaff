@@ -496,6 +496,9 @@ indirect stores and matrix fields to the caller. Set
 these fields for the four objects against the live object pool. This capture
 was taken after the isolated leader-change save and retains the same level
 objects.
+`nexus_v1_bkr_continue_project_global` reads the two signed words and six
+bytes consumed by `FUN_060226f8` from the 12-byte global section. The same
+WorkRAM capture verifies the values at 0x06049b48 and 0x06082cfc.
 
 Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
 backup image to verify its card and payload hashes, roster and loader tuple.

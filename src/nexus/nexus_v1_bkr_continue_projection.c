@@ -182,6 +182,21 @@ int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t re
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
+    Nexus_V1_BkrGlobalState *state)
+{
+    Nexus_V1_BkrGlobalState result;
+    if (!section || size != 12U || !state) return 0;
+    /* FUN_060226f8 stores the signed words into 32-bit globals. */
+    for (unsigned i = 0; i < 2; ++i) {
+        uint16_t word = bkr_word(section + i * 2U);
+        result.values[i] = (word & 0x8000U) ? (int32_t)word - 0x10000 : (int32_t)word;
+    }
+    memcpy(result.bytes, section + 4, sizeof(result.bytes));
+    *state = result;
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)

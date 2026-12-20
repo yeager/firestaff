@@ -61,6 +61,38 @@ static int check_object_headers(const uint8_t *part, size_t span,
     return 1;
 }
 
+static int check_global_section(const uint8_t *section, size_t size, int compare_capture)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_WRAM");
+    static uint8_t wram[0x100000];
+    Nexus_V1_BkrGlobalState state, before;
+    char digest[65];
+    memset(&state, 0x5a, sizeof(state));
+    before = state;
+    if (nexus_v1_bkr_continue_project_global(section, size - 1U, &state) ||
+        memcmp(&state, &before, sizeof(state)) ||
+        !nexus_v1_bkr_continue_project_global(section, size, &state) ||
+        memcmp(state.bytes, section + 4, sizeof(state.bytes))) return 0;
+    if (compare_capture && path && *path) {
+        FILE *f = fopen(path, "rb");
+        if (!f) return 0;
+        size_t n = fread(wram, 1, sizeof(wram), f);
+        int extra = fgetc(f);
+        fclose(f);
+        if (n != sizeof(wram) || extra != EOF ||
+            firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram), digest, sizeof(digest)) ||
+            strcmp(digest, "89ce9442beda56324e70c380902c737f0b7f9447ec4ab03dda6663cfb19ab25a") ||
+            memcmp(state.bytes, wram + 0x82cfc, sizeof(state.bytes))) return 0;
+        for (unsigned i = 0; i < 2; ++i) {
+            uint32_t value = (uint32_t)state.values[i];
+            for (unsigned j = 0; j < 4; ++j)
+                if (wram[0x49b48U + i * 4U + j] != (uint8_t)(value >> (24U - j * 8U)))
+                    return 0;
+        }
+    }
+    return 1;
+}
+
 static int check_packed_context(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload)
 {
@@ -132,6 +164,10 @@ static int check_card(const char *root, const Corpus *c)
             entries[0].payload_bytes, &payload) ||
         payload.champion_count != c->count || payload.party_leader_index != c->leader)
         return 0;
+    if (payload.global_section.offset > payload.declared_payload_span ||
+        payload.global_section.bytes > payload.declared_payload_span - payload.global_section.offset ||
+        !check_global_section(bytes + payload.global_section.offset, payload.global_section.bytes,
+                              c == &corpus[0])) return 0;
     {
         const Nexus_V1_SaturnBkrSection *level = &payload.level_sections[0];
         static const uint16_t offsets[9] = {0x28,0x48,0x4c,0x7c,0x84,0x90,0x90,0x90,0xa4};

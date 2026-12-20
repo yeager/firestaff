@@ -91,6 +91,15 @@ int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
 int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t record_size,
     uint8_t *row, size_t row_size);
 
+/* FUN_060226f8 sign-extends two words and copies six following bytes.
+ * The final two bytes of the 12-byte global section are not consumed here. */
+typedef struct {
+    int32_t values[2];
+    uint8_t bytes[6];
+} Nexus_V1_BkrGlobalState;
+int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
+    Nexus_V1_BkrGlobalState *state);
+
 /* Project the retail timeline's eight-byte records into its 512-byte
  * Saturn-order table. The retail loader clears unused entries. The caller
  * owns the count and interprets the records. Failure leaves both unchanged. */
