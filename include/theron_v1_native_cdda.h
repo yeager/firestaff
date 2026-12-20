@@ -39,6 +39,9 @@ typedef struct TheronV1NativeCdda {
     /* Next CDDA sample at which a P-W symbol is clocked. */
     uint64_t subcode_next_sample;
     bool subcode_active;
+    /* Last accepted SAPSP, in the same master clock as drive commands. */
+    uint64_t last_sapsp_tick;
+    bool sapsp_seen;
 } TheronV1NativeCdda;
 
 /* Original JP Rev 1 CUE/BIN is preferred. The historical pinned CUE

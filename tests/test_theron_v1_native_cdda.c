@@ -113,6 +113,35 @@ int main(int argc,char **argv)
     once[1]=0x80;
     command(&d,once,0);
     assert(cd.live.mode==THERON_CDDA_SEEK_PLAY && cd.play_mode==3u);
+    /* PCE Fast SAPSP refreshes its 190 ms window on every repeat, without
+     * seeking again, even if the repeated CDB requests pause. Use the actual
+     * authenticated TOC and a fresh command owner for exact clock boundaries. */
+    TheronV1NativeCdda repeat={0};
+    repeat.bound=true;
+    repeat.start[0]=toc.tracks[12].start_lba;
+    repeat.end[0]=toc.tracks[13].start_lba;
+    repeat.head_lba=repeat.start[0];
+    uint8_t sapsp[10]={0xd8,1,0x13,0,0,0,0,0,0,0x80};
+    uint8_t status=255; bool done=false;
+    const uint64_t limit=(UINT64_C(236250000)*190u+10999u)/11000u;
+    assert(theron_v1_native_cdda_command(&repeat,&toc,100,sapsp,&status,&done));
+    assert(!status && done && repeat.live.mode==THERON_CDDA_SEEK_PLAY);
+    TheronV1CddaEvent original=repeat.live;
+    sapsp[1]=0;
+    assert(theron_v1_native_cdda_command(&repeat,&toc,100+limit-1,sapsp,&status,&done));
+    assert(!status && done && repeat.live.tick==original.tick &&
+        repeat.live.sector==original.sector && repeat.live.mode==original.mode);
+    uint64_t playing=sector_tick(repeat.live.sector);
+    assert(playing>100+limit-1);
+    assert(theron_v1_native_cdda_advance(&repeat,playing,&done));
+    assert(repeat.live.mode==THERON_CDDA_PLAYING);
+    original=repeat.live;
+    assert(theron_v1_native_cdda_command(&repeat,&toc,playing+1,sapsp,&status,&done));
+    assert(repeat.live.tick==original.tick && repeat.last_sapsp_tick==playing+1);
+    assert(theron_v1_native_cdda_command(&repeat,&toc,playing+limit,sapsp,&status,&done));
+    assert(repeat.live.tick==original.tick); /* limit-1 since last repeat */
+    assert(theron_v1_native_cdda_command(&repeat,&toc,playing+2*limit,sapsp,&status,&done));
+    assert(repeat.live.mode==THERON_CDDA_SEEK_PAUSE && repeat.live.tick!=original.tick);
     theron_v1_native_cdda_close(&cd);
     assert(!d.cdda && !dma.cdda);
     theron_v1_cd_media_close(media);

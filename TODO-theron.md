@@ -1,6 +1,6 @@
 ## 2026-12-20 — continue the second ground helper
 
-Continue the mirrored regional caller at its mapper call. Continue the post-save descriptor
+Verify the mirrored bitmap return and continue its regional caller. Continue the post-save descriptor
 loop after its verified return.
 Verify native dungeon movement and interactive save and reload using
 original media.

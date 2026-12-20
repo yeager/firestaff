@@ -3485,6 +3485,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             } else if (b->startup_ground_cont_phase==10u) {
                 if (!gr_second_setup_step(&h->bus,&h->cpu,&cycles,jp))
                     return boundary(b,0);
+                if (h->cpu.pc==(jp?0xb920u:0xb9a3u) && h->cpu.sp==0xe5u)
+                    b->startup_ground_cont_phase=0u;
             } else if (b->startup_ground_cont_phase==8u) {
                 if (h->cpu.pc==(jp?0xc85du:0xc86bu)) {
                     const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x02,0x86,0xbb};

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the native Theron ground mapper and preserve CDDA playback on repeated SAPSP commands.
+
 - Extend the native Theron second ground helper and post-save CD descriptor and service return. Add an optional original US motion receipt check and correct the runtime mouse latch test. Dungeon play remains unverified.
 
 - Extend native Theron post-save mapper setup without requiring a System Card ROM.

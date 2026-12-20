@@ -472,6 +472,19 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
     } else {
         if (!address(toc,cmd,&lba)) return false;
         if (cmd[0]==0xd8u) {
+            /* PCE Fast DoNEC_PCE_SAPSP suppresses a repeated start while
+             * playing the same position within 190 ms. It refreshes the
+             * timestamp and signals transfer-done without restarting CDDA.
+             * SEEK_PLAY represents the reference's immediately playing
+             * logical state while our physical seek is still pending.
+             * Master clock is 236250000/11 Hz. */
+            const uint64_t repeat_limit=(UINT64_C(236250000)*190u+10999u)/11000u;
+            if (c->sapsp_seen && tick>=c->last_sapsp_tick &&
+                tick-c->last_sapsp_tick<repeat_limit && e.start==lba &&
+                (e.mode==THERON_CDDA_PLAYING || e.mode==THERON_CDDA_SEEK_PLAY)) {
+                c->last_sapsp_tick=tick;
+                *status=0u; *completed=true; return true;
+            }
             unsigned i=0;
             while (i<2 && c->start[i]!=lba) ++i;
             uint32_t end=0;
@@ -487,6 +500,7 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
             c->cd_active=true;
             if (!seek(c,tick,lba,end,cmd[1] ?
                 THERON_CDDA_SEEK_PLAY : THERON_CDDA_SEEK_PAUSE)) return false;
+            c->last_sapsp_tick=tick; c->sapsp_seen=true;
         } else if (cmd[0]==0xd9u) {
             /* PCE Fast switches on the complete SAPEP mode byte.
              * Unknown values select normal playback. */

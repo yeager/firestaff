@@ -1,3 +1,4 @@
+#include "theron_v1_startup_46f9_caller.h"
 #include "theron_v1_startup_ground_cont_renderer.h"
 #include "theron_v1_startup_real_slot.h"
 #include "theron_v1_startup_ground_second.h"
@@ -199,6 +200,14 @@ static bool run(const char *path,const char *md5,bool jp)
     CHECK(gr_second_setup_step(&x,&a,&cycles,jp) && cycles);
    CHECK(count<20u && a.sp==0xe7u && ar[7]==8 && ar[9]==0x80 &&
          a.a==8 && a.x==0x80);
+   ar[0]=0x68; count=0;
+   while(a.pc!=(jp?0xb920u:0xb9a3u) && count++<25u)
+    CHECK(gr_second_setup_step(&x,&a,&cycles,jp) && cycles);
+   CHECK(count<25u && a.sp==0xe5u && x.mpr[5]==0x70 && a.a==8);
+   CHECK(theron_v1_startup_row_bitmap_owns(&x,&a,jp));
+   ar[0x1ea]^=1u;
+   CHECK(!theron_v1_startup_row_bitmap_owns(&x,&a,jp));
+   ar[0x1ea]^=1u;
    free(vdc);
   }
   /* Restore the two source bytes modified by the caller before the next case. */

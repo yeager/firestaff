@@ -21,7 +21,40 @@ static inline bool gr_second_setup_step(TheronV1SceneColdMappedBus *b,
     !gr_code(b,base,code,sizeof code) || !gr_code(b,setup,sub,sizeof sub))
   return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
- if(c.pc>=setup && c.pc<=setup+4u) {
+ if(c.pc>=mapper && c.pc<=mapper+9u) {
+  static const uint8_t mapcode[]={0x08,0x48,0x18,0x65,0x00,0x53,0x20,0x68,0x28,0x60};
+  if(!gr_code(b,mapper,mapcode,sizeof mapcode) ||
+     !gr_word(b,0x21e6,(uint16_t)(base+13u))) return false;
+  unsigned off=(uint16_t)(c.pc-mapper);
+  unsigned depth=off==0||off==9?0u:off==1||off==8?1u:2u;
+  if(c.sp!=(uint8_t)(0xe5u-depth)) return false;
+  switch(off) {
+  case 0: if(!gr_push(b,&c,(uint8_t)(c.p|0x10u))) return false;
+   ++c.pc; n=3; break;
+  case 1: if(!gr_push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+  case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 3: {
+   uint8_t v;
+   if(!theron_v1_scene_cold_bus_read(b,0x2000,&v)) return false;
+   unsigned sum=c.a+v+(c.p&1u); uint8_t old=c.a;
+   c.a=(uint8_t)sum;
+   c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(old^v)&(old^c.a)&0x80u)?0x40u:0u));
+   gr_nz(&c,c.a); c.pc+=2; n=4; break;
+  }
+  case 5: if(!theron_v1_scene_cold_bus_set_mpr(b,5,c.a)) return false;
+   c.pc+=2; n=5; break;
+  case 7: if(!gr_pop(b,&c,&c.a)) return false; gr_nz(&c,c.a);
+   ++c.pc; n=4; break;
+  case 8: if(!gr_pop(b,&c,&c.p)) return false; c.p&=(uint8_t)~0x10u;
+   ++c.pc; n=4; break;
+  case 9:
+   if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+      (lo|((unsigned)hi<<8))!=base+13u) return false;
+   c.pc=base+14u; n=7; break;
+  default: return false;
+  }
+ } else if(c.pc>=setup && c.pc<=setup+4u) {
   if(c.sp!=0xe5u || !gr_word(b,0x21e6,(uint16_t)(base+8u))) return false;
   switch(c.pc-setup) {
   case 0: if(!theron_v1_scene_cold_bus_write(b,0x2007,c.a)) return false;
@@ -43,7 +76,8 @@ static inline bool gr_second_setup_step(TheronV1SceneColdMappedBus *b,
   case 4: c.x=0x80; gr_nz(&c,c.x); c.pc+=2; n=2; break;
   case 6: if(!gr_jsr(b,&c,setup)) return false; n=7; break;
   case 9: c.a=8; gr_nz(&c,c.a); c.pc+=2; n=2; break;
-  /* The mapper JSR is the next ownership boundary. */
+  case 11: if(!gr_jsr(b,&c,mapper)) return false; n=7; break;
+  case 14: if(!gr_jsr(b,&c,bitmap)) return false; n=7; break;
   default: return false;
   }
  }

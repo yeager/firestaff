@@ -1,3 +1,11 @@
+## 2026-12-20 — extend the ground mapper and CDDA commands
+
+The second regional ground caller now executes its mapper and hands off
+to the existing bitmap owner. Original JP and US tests cover the stack
+and mapping. Native CDDA preserves playback on repeated SAPSP commands
+within the source's 190 ms window. An original JP TOC test covers the
+window and timestamp refresh. Dungeon play remains unverified.
+
 ## 2026-12-20 — extend the second ground helper
 
 The mirrored regional caller now executes its distinct setup through the
