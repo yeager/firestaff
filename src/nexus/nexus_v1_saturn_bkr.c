@@ -911,7 +911,8 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
     if (!entry || !payload || !out_receipt ||
         !nexus_slot_name(entry->name) ||
         entry->payload_bytes != 20480U || payload_size != entry->payload_bytes ||
-        read_be32(payload + 0x54U) != 0x10U) return 0;
+        /* FUN_0602250e returns failure when this header byte is nonzero. */
+        payload[4] != 0U || read_be32(payload + 0x54U) != 0x10U) return 0;
 
     champion_count = payload[0x62U];
     party_leader_index = (int8_t)payload[0x61U];

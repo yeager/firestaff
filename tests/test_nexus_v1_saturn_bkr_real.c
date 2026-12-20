@@ -1238,6 +1238,12 @@ int main(void)
             if (nexus_v1_saturn_bkr_nexus_payload_probe(&entries[0], changed_payload,
                     sizeof(changed_payload), &rejected_receipt) || rejected_receipt.valid)
                 failed = 1;
+            memcpy(changed_payload, authentic_payload, sizeof(changed_payload));
+            changed_payload[4] = 1U;
+            refresh_payload_checksum(changed_payload);
+            if (nexus_v1_saturn_bkr_nexus_payload_probe(&entries[0], changed_payload,
+                    sizeof(changed_payload), &rejected_receipt) || rejected_receipt.valid)
+                failed = 1;
             /* Derive negative cases from the real payload so the regression
              * tests rejection without adding a synthetic Nexus save fixture. */
             memcpy(changed_payload, authentic_payload, sizeof(changed_payload));
