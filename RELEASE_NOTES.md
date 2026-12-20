@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Extend regional native Theron outline transfers and caller returns. Add
+  continuation diagnostics and timed pose drawing coverage. Strict gameplay
+  remains partial.
+
 - Clock the native Theron horizontal video transfers and extend regional
   caller returns. Strict replay remains partial.
 

@@ -68,13 +68,19 @@ class ReceiptTests(unittest.TestCase):
                 "mpr3=6b mpr6=69 irq=0 ram-graphics=0 vector=0000\n"
                 "WORLD bridge registers a=14 x=02 y=14 mpr=ff f8 68 6b 69 70 69 00\n"
                 "WORLD bridge zero-page 01..04=59 4e 56 ba sprite-far=0 "
-                "c7-sprite=0 scene=0 low-jp=0\n", encoding="utf-8")
+                "c7-sprite=0 scene=0 low-jp=0\n"
+                "WORLD bridge continuation ba-dispatch=1 target=4e5f "
+                "transfer=1 src=2f2c dst=20a7 index=3 len=21\n", encoding="utf-8")
             bridge = replay.replay_receipt(log)["bridge"]
         self.assertEqual(bridge["pc"], "BA56")
         self.assertEqual(bridge["registers"], {"a": "14", "x": "02", "y": "14"})
         self.assertEqual(bridge["mpr"], ["FF", "F8", "68", "6B", "69", "70", "69", "00"])
         self.assertEqual(bridge["zero_page_01_04"], ["59", "4E", "56", "BA"])
         self.assertFalse(any(bridge["owners"].values()))
+        self.assertEqual(bridge["continuation"], {
+            "ba_dispatch": True, "target": "4E5F", "transfer": True,
+            "src": "2F2C", "dst": "20A7", "index": 3, "len": 21,
+        })
         self.assertFalse(replay.valid_receipt({"bridge": bridge}, "control"))
 
     def test_cd_irq_preserves_status_and_service_counter(self):

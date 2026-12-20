@@ -1,4 +1,5 @@
 #include "theron_v1_startup_cf3a.h"
+#include "theron_v1_startup_far_return.h"
 #include "theron_v1_selected_pixel.h"
 #include "theron_v1_selected_bitmap_tail.h"
 #include "theron_v1_selected_rect_address.h"
@@ -8,6 +9,14 @@
 #include <stdlib.h>
 #include <string.h>
 #define C(x) do { if(!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); goto done; } } while(0)
+static uint8_t test_mapped_read(void *ctx,uint16_t addr)
+{
+ uint8_t v=0;
+ (void)theron_v1_scene_cold_bus_read(ctx,addr,&v);
+ return v;
+}
+static void test_mapped_write(void *ctx,uint16_t addr,uint8_t v)
+{ (void)theron_v1_scene_cold_bus_write(ctx,addr,v); }
 static void w(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
 { ram[0x100u|(uint8_t)(sp+off)]=(uint8_t)v; ram[0x100u|(uint8_t)(sp+off+1u)]=(uint8_t)(v>>8); }
 static bool test_device_write(void *ctx,uint32_t physical,uint8_t value)
@@ -534,6 +543,279 @@ static bool run(const char *path,const char *md5,bool jp)
      }
      C(cpu.pc==0xbb09 && cpu.sp==0xe6);
     }
+    /* The outer caller can select another horizontal segment or finish. */
+    cpu.pc=0xbb09; cpu.sp=0xe6; ram[0xae]=2; ram[0xb0]=1;
+    steps=0; clocks=0;
+    while(cpu.pc!=0xbb42 && steps++<12) {
+     unsigned at=8u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_bb09_step(&bus,&cpu,&n)); cd[at]^=1;
+     ram[0x1ea]^=1; C(!theron_v1_startup_bb09_step(&bus,&cpu,&n)); ram[0x1ea]^=1;
+     C(theron_v1_startup_bb09_step(&bus,&cpu,&n)); clocks+=n;
+    }
+    C(cpu.pc==0xbb42 && cpu.sp==0xe4 && ram[0x1e5]==0x16 &&
+      ram[0x1e6]==0xbb && clocks==30);
+    steps=0;
+    while(cpu.pc!=0xb962 && steps++<8)
+     C(theron_v1_startup_bb42_step(&bus,&cpu,&n));
+    C(cpu.pc==0xb962 && cpu.sp==0xe2 && ram[0x1e5]==0x16);
+    cpu.pc=0xbb17; cpu.sp=0xe6; ram[0xae]=4; ram[0xb0]=1;
+    steps=0;
+    while(cpu.pc!=0xbbe0 && steps++<12)
+     C(theron_v1_startup_bb09_step(&bus,&cpu,&n));
+    C(cpu.pc==0xbbe0 && cpu.sp==0xe4 && ram[0x1e5]==0x24 &&
+      ram[0x1e6]==0xbb && ram[0xac]==3);
+    cpu.pc=0xbb09; cpu.sp=0xe6; ram[0xae]=ram[0xb0]; steps=0;
+    while(cpu.pc!=0xbadb && steps++<8)
+     C(theron_v1_startup_bb09_step(&bus,&cpu,&n));
+    C(cpu.pc==0xbadb && cpu.sp==0xe7);
+    /* Vertical dispatch preserves the selected polygon's caller frame. */
+    cpu.pc=0xbbe0; cpu.sp=0xe4; cpu.x=2; cpu.y=3; cpu.a=4;
+    w(ram,0xe4,1,0xbb24);
+    for(unsigned i=5;i<=6;i++) {
+     ram[0x1e0+i]^=1; C(!theron_v1_startup_bbe0_owns(&bus,&cpu)); ram[0x1e0+i]^=1;
+    }
+    for(unsigned i=0;i<4;i++) {
+     unsigned at=8u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_bbe0_step(&bus,&cpu,&n)); cd[at]^=1;
+     C(theron_v1_startup_bbe0_step(&bus,&cpu,&n));
+    }
+    C(cpu.pc==0xb962 && cpu.sp==0xe2 && ram[0x1e3]==0xe8 &&
+      ram[0x1e4]==0xbb && theron_v1_startup_4e44_row_owns(&bus,&cpu));
+    cpu.pc=0xbbe9; cpu.sp=0xe4;
+    C(theron_v1_startup_bbe0_step(&bus,&cpu,&n) && cpu.pc==0xbc09 &&
+      cpu.sp==0xe2 && theron_v1_startup_bc09_owns(&bus,&cpu));
+    cpu.pc=0xbbeb; cpu.sp=0xe4; ram[0xb8]=16; ram[0xba]=8;
+    steps=0;
+    while(cpu.pc!=0xbbe9 && steps++<32) {
+     if(cpu.pc>=0xb92c && cpu.pc<=0xb939)
+      C(theron_v1_startup_4e44_row_step(&bus,&cpu,&n));
+     else C(theron_v1_startup_bbe0_step(&bus,&cpu,&n));
+    }
+    C(cpu.pc==0xbbe9 && cpu.sp==0xe4 && ram[0xb8]==16 && ram[0xba]==0);
+    cpu.pc=0xbbeb; ram[0xb8]=8; ram[0xba]=0;
+    steps=0;
+    while(cpu.pc!=0xbb25 && steps++<12)
+     C(theron_v1_startup_bbe0_step(&bus,&cpu,&n));
+    C(cpu.pc==0xbb25 && cpu.sp==0xe6);
+    /* Vertical writer's second span calls $B92C, then $B93A.
+     * Retain the actual BBE8 row-call frame under the B98B stride call. */
+    cpu=(TheronV1ColdCpu){.pc=0xbbfb,.sp=0xe4,.p=0};
+    w(ram,0xe4,1,0xbb24);
+    ram[0xb4]=0xf8; ram[0xb5]=0; ram[0xb2]=0x20; ram[0xb3]=0;
+    C(theron_v1_startup_bbe0_step(&bus,&cpu,&n) && n==7 &&
+      cpu.pc==0xb92c && cpu.sp==0xe2 && ram[0x1e3]==0xfd);
+    /* Finish the offset helper, then enter the stride helper through
+     * the row's BSR just as the vertical writer does. */
+    steps=0;
+    while(cpu.pc!=0xbbfe && steps++<8)
+     C(theron_v1_startup_4e44_row_step(&bus,&cpu,&n) && n>0);
+    C(cpu.pc==0xbbfe && cpu.sp==0xe4);
+    cpu.pc=0xbbe6;
+    C(theron_v1_startup_bbe0_step(&bus,&cpu,&n) &&
+      cpu.pc==0xb962 && cpu.sp==0xe2 &&
+      ram[0x1e3]==0xe8 && ram[0x1e4]==0xbb);
+    /* Reach B98A without substituting a legacy frame. */
+    ram[0xb6]=0; ram[0xba]=0; ram[0xbb]=8;
+    steps=0;
+    while(cpu.pc!=0xb98a && steps++<32) {
+     if(cpu.pc==0xb97b) {
+      TheronV1NativeLoadedTia ti={0};
+      C(theron_v1_startup_4e44_row_tii(&ti,&bus,&cpu,3));
+      uint8_t lo,hi;
+      C(theron_v1_scene_cold_bus_read(&bus,ti.src,&lo) &&
+        theron_v1_scene_cold_bus_read(&bus,ti.src+1u,&hi) &&
+        theron_v1_scene_cold_bus_write(&bus,ti.dst,lo) &&
+        theron_v1_scene_cold_bus_write(&bus,ti.dst+1u,hi));
+      cpu.pc+=7;
+     } else C(theron_v1_startup_4e44_row_step(&bus,&cpu,&n) && n>0);
+    }
+    C(cpu.pc==0xb98a && cpu.sp==0xe2);
+    ram[0xb4]=0xf8; ram[0xb5]=0; ram[0xb2]=0x20; ram[0xb3]=0;
+    C(theron_v1_startup_4e44_row_step(&bus,&cpu,&n) && n==8 &&
+      cpu.pc==0xb93a && cpu.sp==0xe0 &&
+      ram[0x1e1]==0x8b && ram[0x1e2]==0xb9 &&
+      ram[0x1e3]==0xe8 && ram[0x1e4]==0xbb);
+    for(unsigned i=1;i<=4;i++) {
+     ram[0x1e0+i]^=1; C(!theron_v1_startup_4e44_row_owns(&bus,&cpu));
+     ram[0x1e0+i]^=1;
+    }
+    steps=0;
+    while(cpu.pc!=0xb98c && steps++<8) {
+     unsigned at=8u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_4e44_row_step(&bus,&cpu,&n)); cd[at]^=1;
+     C(theron_v1_startup_4e44_row_step(&bus,&cpu,&n) && n>0);
+    }
+    C(cpu.pc==0xb98c && cpu.sp==0xe2 && ram[0xb4]==8 && ram[0xb5]==1);
+    /* The original inline descriptor terminates after the first polygon. */
+    uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
+    ram[1]=0x5e; ram[2]=0x4e; ram[3]=0xd9; ram[4]=0xba;
+    w(ram,0xe7,1,0x4e5e);
+    cpu=(TheronV1ColdCpu){.pc=0xbadb,.sp=0xe7,.y=5};
+    steps=0;
+    while(cpu.pc!=0xbb37 && steps++<8)
+     C(theron_v1_startup_bad9_step(&bus,&cpu,&n));
+    C(cpu.pc==0xbb37 && cpu.y==6 && cpu.sp==0xe7);
+    TheronV1NativeLoadedTia end_tia={0};
+    cd[8u*8192u+0x1b37u]^=1;
+    C(!theron_v1_startup_bb37_tii(&end_tia,&bus,&cpu,3));
+    cd[8u*8192u+0x1b37u]^=1;
+    C(theron_v1_startup_bb37_tii(&end_tia,&bus,&cpu,3) &&
+      end_tia.src==0x2f09 && end_tia.dst==0x20a7 &&
+      end_tia.len==21 && end_tia.mode==3);
+    for(unsigned i=0;i<21;i++) {
+     uint8_t v;
+     C(theron_v1_scene_cold_bus_read(&bus,0x2f09u+i,&v) &&
+       theron_v1_scene_cold_bus_write(&bus,0x20a7u+i,v));
+    }
+    cpu.pc+=7; steps=0;
+    while(cpu.pc!=0x59a5 && steps++<4)
+     C(theron_v1_startup_bb37_step(&bus,&cpu,&n));
+    C(cpu.pc==0x59a5 && cpu.a==6);
+    steps=0;
+    while(cpu.pc!=0x4e64 && steps++<16)
+     C(theron_v1_startup_4e44_jump_step(&bus,&cpu,&n));
+    C(cpu.pc==0x4e64 && cpu.sp==0xe9 && ram[3]==0x64 && ram[4]==0x4e);
+    ram[0x8b]=0x10; ram[0xe1d]=0x11;
+    steps=0;
+    while(cpu.pc!=0xbacd && steps++<12)
+     C(theron_v1_startup_4e44_post_step(&bus,&cpu,&n));
+    C(cpu.pc==0xbacd && cpu.sp==0xe7 && ram[0x1e8]==0x72 &&
+      ram[0x1e9]==0x4e);
+    end_tia.active=false;
+    C(theron_v1_startup_4e44_post_tii(&end_tia,&bus,&cpu,3));
+    cpu.pc+=7; steps=0;
+    while(cpu.pc!=0x5983 && steps++<4)
+     C(theron_v1_startup_4e44_post_step(&bus,&cpu,&n));
+    C(cpu.pc==0x5983 && cpu.sp==0xe5);
+    steps=0;
+    while(cpu.pc!=0xbad9 && steps++<40)
+     C(theron_v1_startup_4e44_inline_step(&bus,&cpu,&n));
+    C(cpu.pc==0xbad9 && cpu.sp==0xe7 && ram[1]==0x72 && ram[2]==0x4e);
+    cd[0xe73]^=1; C(!theron_v1_startup_bad9_owns(&bus,&cpu)); cd[0xe73]^=1;
+    steps=0;
+    while(cpu.pc!=0xb946 && steps++<30)
+     C(theron_v1_startup_bad9_step(&bus,&cpu,&n));
+    C(cpu.pc==0xb946 && cpu.sp==0xe4 && cpu.y==5 &&
+      ram[0xb1]==0x16 && ram[0xaf]==0x28);
+    steps=0;
+    while(cpu.pc!=0xbaf7 && steps++<30)
+     C(theron_v1_startup_4e44_rect_step(&bus,&cpu,&n));
+    C(cpu.pc==0xbaf7 && cpu.sp==0xe6);
+    C(theron_v1_startup_baf7_step(&bus,&cpu,&n) && cpu.pc==0xbaf9);
+    /* Once the polygon returns, $FF advances to the $4E78 branch. */
+    cpu.pc=0xbadb; cpu.sp=0xe7; cpu.y=5; steps=0;
+    while(cpu.pc!=0xbb37 && steps++<8)
+     C(theron_v1_startup_bad9_step(&bus,&cpu,&n));
+    C(cpu.pc==0xbb37 && cpu.y==6);
+    cpu.pc=0xbb3e; steps=0;
+    while(cpu.pc!=0x59a5 && steps++<4)
+     C(theron_v1_startup_bb37_step(&bus,&cpu,&n));
+    steps=0;
+    while(cpu.pc!=0x4e78 && steps++<16)
+     C(theron_v1_startup_4e44_jump_step(&bus,&cpu,&n));
+    C(cpu.pc==0x4e78 && ram[3]==0x78 && ram[4]==0x4e);
+    steps=0;
+    while(cpu.pc!=0x4628 && steps++<6)
+     C(theron_v1_startup_4e44_post_step(&bus,&cpu,&n));
+    C(cpu.pc==0x4628 && cpu.sp==0xeb);
+    /* Restore the nested far caller using the actual frame left by $4E31.
+     * The outer $4207 return is below $DA39, not the immediate return. */
+    TheronV1StartupFarSource far={0};
+    C(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&far));
+    TheronV1HostCpuIrqBus io={.context=&bus,.read=test_mapped_read,
+        .peek=test_mapped_read,.write=test_mapped_write};
+    TheronV1SystemIrq1Cpu fc={.core={cpu.pc,cpu.p,cpu.sp},
+        .a=cpu.a,.x=cpu.x,.y=cpu.y};
+    ram[0x1ef]^=1;
+    C(theron_v1_startup_far_return_step(&far,0x6a,&fc,bus.mpr,&io)==THERON_START_FRET_INVALID);
+    ram[0x1ef]^=1;
+    unsigned restores=0;
+    TheronV1StartupFarReturn fr;
+    do {
+     fr=theron_v1_startup_far_return_step(&far,0x6a,&fc,bus.mpr,&io);
+     C(fr!=THERON_START_FRET_INVALID);
+     ++restores;
+    } while(fr==THERON_START_FRET_STEP && restores<8);
+    C(restores==5 && fc.core.pc==0xda3a && fc.core.sp==0xee && bus.mpr[6]==0x6a);
+    cpu=(TheronV1ColdCpu){.pc=fc.core.pc,.sp=fc.core.sp,.p=fc.core.p,
+        .a=fc.a,.x=fc.x,.y=fc.y};
+    ram[0xba]=1; ram[0xbb]=7; steps=0; clocks=0;
+    while(cpu.pc!=0xda42 && steps++<8) {
+     unsigned at=2u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_da3a_step(&bus,&cpu,&n)); cd[at]^=1;
+     ram[0x1ef]^=1; C(!theron_v1_startup_da3a_step(&bus,&cpu,&n)); ram[0x1ef]^=1;
+     C(theron_v1_startup_da3a_step(&bus,&cpu,&n)); clocks+=n;
+    }
+    C(cpu.pc==0xda42 && cpu.a==2 && cpu.x==7 && clocks==12);
+    /* START_FAR charges the caller before entering the wrapper.
+     * Both US bitmap calls have a real seven-cycle JSR. */
+    C(theron_v1_startup_far_entry_cycles_p(cpu.pc,false,cpu.p)==7);
+    C(theron_v1_startup_far_entry_cycles_p(0xda35,false,cpu.p)==7);
+    TheronV1ColdCpu second_call=cpu;
+    /* The alternate zero branch updates $B9 and reaches the common
+     * dispatch without calling the second bitmap. */
+    cpu.pc=0xda3a; ram[0xba]=0; ram[0xb9]=0x04; steps=0; clocks=0;
+    while(cpu.pc!=0xda6e && steps++<8) {
+     C(theron_v1_startup_da3a_step(&bus,&cpu,&n)); clocks+=n;
+    }
+    C(cpu.pc==0xda6e && ram[0xb9]==0xa7 && clocks==22);
+    /* The second far gateway shares the descriptor and retains $DA46
+     * after the wrapper adjusts its return address. */
+    fc=(TheronV1SystemIrq1Cpu){.core={second_call.pc,second_call.p,second_call.sp},
+        .a=second_call.a,.x=second_call.x,.y=second_call.y};
+    TheronV1StartupFarEntry entry2={0};
+    TheronV1StartupFarResult fe;
+    restores=0;
+    do {
+     fe=theron_v1_startup_far_entry_step(&far,&entry2,&fc,bus.mpr,&io);
+     C(fe!=THERON_START_FAR_INVALID);
+     ++restores;
+    } while(fe==THERON_START_FAR_STEP && restores<64);
+    C(fe==THERON_START_FAR_CALLEE && fc.core.pc==0x4e31 &&
+      fc.core.sp==0xe9 && bus.mpr[6]==0x6a &&
+      ram[0x1ec]==0x6a && ram[0x1ed]==0x46 && ram[0x1ee]==0xda);
+    cpu=(TheronV1ColdCpu){.pc=fc.core.pc,.sp=fc.core.sp,.p=fc.core.p,
+        .a=fc.a,.x=fc.x,.y=fc.y};
+    ram[0x1ed]^=1; C(!theron_v1_startup_4e31_step(&bus,&cpu,&n)); ram[0x1ed]^=1;
+    C(theron_v1_startup_4e31_step(&bus,&cpu,&n) && n==4);
+    /* Compose the second bitmap return through the wrapper as well. */
+    cpu.pc=0x4e78; ram[3]=0x78; ram[4]=0x4e;
+    bus.mpr[6]=0x69; steps=0;
+    while(cpu.pc!=0x4628 && steps++<8)
+     C(theron_v1_startup_4e44_post_step(&bus,&cpu,&n) && n>0);
+    C(cpu.pc==0x4628 && cpu.sp==0xeb);
+    fc=(TheronV1SystemIrq1Cpu){.core={cpu.pc,cpu.p,cpu.sp},.a=cpu.a,.x=cpu.x,.y=cpu.y};
+    restores=0;
+    do {
+     fr=theron_v1_startup_far_return_step(&far,0x6a,&fc,bus.mpr,&io);
+     C(fr!=THERON_START_FRET_INVALID); ++restores;
+    } while(fr==THERON_START_FRET_STEP && restores<8);
+    C(restores==5 && fc.core.pc==0xda47 && fc.core.sp==0xee && bus.mpr[6]==0x6a);
+    cpu=(TheronV1ColdCpu){.pc=fc.core.pc,.sp=fc.core.sp,.p=fc.core.p,
+        .a=fc.a,.x=fc.x,.y=fc.y};
+    ram[0xb9]=1; steps=0; clocks=0;
+    while(cpu.pc!=0xda6e && steps++<8) {
+     C(theron_v1_startup_da3a_step(&bus,&cpu,&n)); clocks+=n;
+    }
+    C(cpu.pc==0xda6e && ram[0xb9]==3 && clocks==18);
+    /* Each branch uses the original selected caller frame and live
+     * indexed mask bytes. The next far call remains unexecuted. */
+    for(unsigned path=0;path<4;path++) {
+     cpu=(TheronV1ColdCpu){.pc=0xda6e,.sp=0xee,.x=2,.p=0};
+     ram[0x97a]=path==0?0:1; ram[0x97e]=0;
+     ram[0xb9]=path==1?0:1; ram[0xbb]=7; ram[0xdf4]=path==2?7:8;
+     steps=0; clocks=0;
+     while(cpu.pc!=0xdbe2 && cpu.pc!=0xdaf1 && cpu.pc!=0xda8e && steps++<20) {
+      unsigned at=2u*8192u+(cpu.pc&8191u);
+      cd[at]^=1; C(!theron_v1_startup_da6e_step(&bus,&cpu,&n)); cd[at]^=1;
+      ram[0x1ef]^=1; C(!theron_v1_startup_da6e_step(&bus,&cpu,&n)); ram[0x1ef]^=1;
+      C(theron_v1_startup_da6e_step(&bus,&cpu,&n)); clocks+=n;
+     }
+     C(steps<20 && cpu.pc==(path==0?0xdbe2:path==1?0xdaf1:0xda8e));
+     if(path>=2) C(ram[9]==(path==2?0xb0:0x40));
+    }
+    bus.mpr[6]=0x69;
+    memcpy(ram,saved_ram,sizeof saved_ram);
     cpu=record; ram[0xaf]=1; ram[0xb1]=1; steps=0; clocks=0;
     while(cpu.pc!=0xbb17 && steps++<8) {
      C(theron_v1_startup_baf7_step(&bus,&cpu,&n)); clocks+=n;

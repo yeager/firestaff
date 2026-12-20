@@ -69,12 +69,24 @@ static void check(const char *path,const char *md5)
     assert(theron_v1_scene_cold_banks68_6b_read(track,(size_t)len,md5,banks));
     TheronV1SceneColdBanks6CTo6F *more=malloc(sizeof *more); assert(more);
     assert(theron_v1_scene_cold_banks6c_6f_read(track,(size_t)len,md5,more));
+    /* Retain the original bank used by the pose draw's MPR5 mapper.
+     * Raw Track02 includes its region's pregap and sector headers. */
+    uint8_t pose_bank[8192];
+    bool raw=strcmp(md5,THERON_TRACK02_MD5_JP_BIN)==0 ||
+             strcmp(md5,THERON_TRACK02_MD5_US_BIN)==0;
+    for(unsigned sector=0;sector<4;sector++) {
+        size_t user=0x21800u+sector*2048u;
+        size_t off=raw?((source.jp?224u:225u)+user/2048u)*2352u+16u:user;
+        assert(off+2048u<=(size_t)len);
+        memcpy(pose_bank+sector*2048u,track+off,2048u);
+    }
     free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
     assert(ram && cd && vdc);
     memcpy(cd,banks->bytes,sizeof banks->bytes); free(banks);
     memcpy(cd+4u*8192u,more->bytes,sizeof more->bytes); free(more);
+    memcpy(cd+8u*8192u,pose_bank,sizeof pose_bank);
     TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,NULL,NULL,NULL};
     uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x82,0x83,0x6b,0};
     TheronV1SceneColdHost host={0};
@@ -1537,7 +1549,94 @@ static void check(const char *path,const char *md5)
                                 assert((z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME)
                                     && line.master.elapsed_master>start);
                             }
-                            if(host.cpu.pc==draw_end) assert(host.cpu.sp==0xe7);
+                            if(host.cpu.pc==draw_end) {
+                                assert(host.cpu.sp==0xe7);
+                                TheronV1ColdCpu probe=host.cpu;
+                                uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
+                                for(unsigned n=0;probe.pc!=draw_end+13u &&
+                                    probe.pc!=(source.jp?0x5c73u:0x5c75u);n++) {
+                                    unsigned cycles=0; assert(n<5);
+                                    assert(theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                        &game.pose_far,&cycles) && cycles>0);
+                                }
+                                if(probe.pc==(source.jp?0x5c73u:0x5c75u)) {
+                                    uint8_t mpr5=host.bus.mpr[5];
+                                    uint16_t endpoint=source.jp?0xb920u:0xb9a3u;
+                                    for(unsigned n=0;probe.pc!=endpoint;n++) {
+                                        unsigned cycles=0; assert(n<15);
+                                        bool ok=theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                            &game.pose_far,&cycles);
+                                        assert(ok && cycles>0);
+                                    }
+                                    assert(probe.sp==0xe1 && host.bus.mpr[5]==(uint8_t)(8u+ram[0]));
+                                    TheronV1NativeLoadedTia tii={0};
+                                    assert(theron_v1_native_pose_draw_tii_begin(&tii,&host.bus,&probe,
+                                        source.jp,&game.pose_far,3));
+                                    assert(tii.src==0x20a7 && tii.dst==(source.jp?0x2f2c:0x2f09) &&
+                                        tii.len==21 && tii.mode==3 && tii.left==51);
+                                    probe.pc+=7;
+                                    unsigned cycles=0;
+                                    assert(theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                        &game.pose_far,&cycles) && cycles==7 &&
+                                        probe.pc==(source.jp?0x5981:0x5983) && probe.sp==0xdf);
+                                    uint8_t oldlo=ram[1],oldhi=ram[2];
+                                    for(unsigned n=0;probe.pc!=endpoint+10u;n++) {
+                                        assert(n<24); cycles=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                            &game.pose_far,&cycles) && cycles>0);
+                                    }
+                                    for(unsigned n=0;probe.pc!=endpoint+10u+91u &&
+                                        probe.pc!=endpoint+10u+28u;n++) {
+                                        assert(n<40); cycles=0;
+                                        bool ok=theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                            &game.pose_far,&cycles);
+                                        assert(ok && cycles>0);
+                                    }
+                                    assert(probe.sp==0xe1 && ram[3]==(uint8_t)(endpoint+10u) &&
+                                        ram[4]==(uint8_t)((endpoint+10u)>>8) &&
+                                        ram[0x1e2]==oldlo && ram[0x1e3]==oldhi);
+                                    /* A nonempty rectangle returns to the relative BSR.
+                                     * Exercise its real stack write independently of
+                                     * the empty branch's clocked RAM transfer. */
+                                    {
+                                        TheronV1ColdCpu call=probe;
+                                        call.pc=(uint16_t)(endpoint+10u+28u);
+                                        unsigned n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,&call,
+                                            source.jp,&game.pose_far,&n) && n==8);
+                                        assert(call.pc==(source.jp?0xb8dfu:0xb962u) &&
+                                            call.sp==0xdfu);
+                                        assert(ram[0x1e0]==(uint8_t)(endpoint+10u+29u) &&
+                                            ram[0x1e1]==(uint8_t)((endpoint+10u+29u)>>8));
+                                        call=probe; call.pc=(uint16_t)(endpoint+10u+91u);
+                                        uint8_t expected[21];
+                                        for(unsigned i=0;i<21;i++)
+                                            expected[i]=ram[(source.jp?0x2f2cu:0x2f09u)-0x2000u+i];
+                                        TheronV1NativeLoadedTia transfer={0};
+                                        assert(theron_v1_native_pose_draw_tii_begin(&transfer,
+                                            &host.bus,&call,source.jp,&game.pose_far,3));
+                                        assert(transfer.mode==3 && transfer.len==21 &&
+                                            transfer.dst==0x20a7 && transfer.left==51);
+                                        for(unsigned i=0;;i++) {
+                                            assert(i<100);
+                                            TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(
+                                                &transfer,&host.bus,&call,&bridge,1000000);
+                                            assert(r!=THERON_NATIVE_TIA_ERROR);
+                                            if(r==THERON_NATIVE_TIA_DONE) break;
+                                        }
+                                        assert(!memcmp(ram+0xa7,expected,21));
+                                        assert(call.pc==(source.jp?0xb98cu:0xba0fu) &&
+                                            call.sp==0xe1);
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &call,source.jp,&game.pose_far,&n) && n==2 && call.a==6);
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &call,source.jp,&game.pose_far,&n) && n==4 &&
+                                            call.pc==(source.jp?0x59a3u:0x59a5u));
+                                    }
+                                    assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,5,mpr5));
+                                }
+                                memcpy(ram,saved_ram,sizeof saved_ram);
+                            }
                             assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,mpr));
                             ram[0x1e2]=lo; ram[0x1e3]=hi; host.cpu=saved;
                         }

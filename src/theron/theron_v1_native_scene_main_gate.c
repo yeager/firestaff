@@ -675,6 +675,90 @@ bool theron_v1_native_scene_horizontal_transfer_begin(
     return true;
 }
 
+TheronV1NativeSceneMainResult theron_v1_native_scene_vertical_step(
+    const TheronV1NativeSceneMainSource *s,TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!cpu || !cycles || (cpu->p&0x28u) ||
+        !theron_v1_native_scene_main_owns(s,b,cpu->pc)) return THERON_NATIVE_MAIN_INVALID;
+    unsigned base=s->display_pc==0x4222u ? 0xbb86u : 0xbc09u;
+    if (cpu->pc<base || cpu->pc>=base+55u) return THERON_NATIVE_MAIN_INVALID;
+    uint8_t op=s->vertical_draw[cpu->pc-base];
+    if (op==0x73u || op==0xf3u || op==0xe3u) return THERON_NATIVE_MAIN_INVALID;
+    return draw_step(s,b,cpu,cycles,1);
+}
+
+bool theron_v1_native_scene_vertical_transfer_begin(
+    const TheronV1NativeSceneMainSource *s,TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,unsigned ratio)
+{
+    if (!t || t->active || !cpu || (cpu->p&0x28u) ||
+        (ratio!=3u && ratio!=12u) ||
+        !theron_v1_native_scene_main_owns(s,b,cpu->pc) || b->mpr[5]!=0x70u)
+        return false;
+    unsigned base=s->display_pc==0x4222u ? 0xbb86u : 0xbc09u;
+    if (cpu->pc!=base+3u && cpu->pc!=base+12u &&
+        cpu->pc!=base+37u && cpu->pc!=base+46u) return false;
+    if (!matches(b,(uint16_t)base,s->vertical_draw,sizeof s->vertical_draw))
+        return false;
+    const uint8_t *p=s->vertical_draw+(cpu->pc-base);
+    uint16_t src=(uint16_t)(p[1]|((unsigned)p[2]<<8));
+    uint16_t dst=(uint16_t)(p[3]|((unsigned)p[4]<<8));
+    unsigned len=p[5]|((unsigned)p[6]<<8), mode;
+    if (p[0]==0x73u && src==0x20aau && dst==2u && len==2u) mode=0;
+    else if (p[0]==0xf3u && src==2u && dst==0x2062u && len==32u) mode=1;
+    else if (p[0]==0xe3u && src==0x2062u && dst==2u && len==32u) mode=0;
+    else return false;
+    *t=(TheronV1NativeLoadedTia){.src=src,.dst=dst,.mode=mode,.len=len,
+        .ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+    memcpy(t->mpr,b->mpr,sizeof t->mpr);
+    return true;
+}
+
+bool theron_v1_native_scene_surface_transfer_begin(
+    const TheronV1NativeSceneMainSource *s,TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,unsigned ratio)
+{
+    if (!t || t->active || !cpu || (cpu->p&0x28u) ||
+        (ratio!=3u && ratio!=12u) ||
+        !theron_v1_native_scene_main_owns(s,b,cpu->pc) || b->mpr[5]!=0x70u)
+        return false;
+    unsigned base=s->display_pc==0x4222u ? 0xb8dfu : 0xb962u;
+    if (cpu->pc!=base+25u && cpu->pc!=base+45u) return false;
+    if (!matches(b,(uint16_t)base,s->surface_address,sizeof s->surface_address))
+        return false;
+    const uint8_t *p=s->surface_address+(cpu->pc-base);
+    uint16_t src=(uint16_t)(p[1]|((unsigned)p[2]<<8));
+    uint16_t dst=(uint16_t)(p[3]|((unsigned)p[4]<<8));
+    if (p[0]!=0x73u || (cpu->pc==base+25u ? (src!=0x20aau || dst!=0x20b4u) :
+        (src!=0x20b4u || dst!=0x20aau)) || p[5]!=2u || p[6]!=0u) return false;
+    *t=(TheronV1NativeLoadedTia){.src=src,.dst=dst,.mode=3,.len=2,
+        .ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+    memcpy(t->mpr,b->mpr,sizeof t->mpr);
+    return true;
+}
+
+bool theron_v1_native_scene_outline_transfer_begin(
+    const TheronV1NativeSceneMainSource *s,TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,unsigned ratio)
+{
+    if (!t || t->active || !cpu || (cpu->p&0x28u) ||
+        (ratio!=3u && ratio!=12u) ||
+        !theron_v1_native_scene_main_owns(s,b,cpu->pc) || b->mpr[5]!=0x70u)
+        return false;
+    bool jp=s->display_pc==0x4222u;
+    uint16_t pc=jp?0xbab4u:0xbb37u, src=jp?0x2f2cu:0x2f09u;
+    if (cpu->pc!=pc || s->outline_end[0]!=0x73u ||
+        s->outline_end[1]!=(uint8_t)src || s->outline_end[2]!=0x2fu ||
+        s->outline_end[3]!=0xa7u || s->outline_end[4]!=0x20u ||
+        s->outline_end[5]!=0x15u || s->outline_end[6]!=0 ||
+        !matches(b,pc,s->outline_end,sizeof s->outline_end)) return false;
+    *t=(TheronV1NativeLoadedTia){.src=src,.dst=0x20a7u,.mode=3,.len=21,
+        .ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+    memcpy(t->mpr,b->mpr,sizeof t->mpr);
+    return true;
+}
+
 TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
     const TheronV1NativeSceneMainSource *s,TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)

@@ -68,6 +68,10 @@ def replay_receipt(log):
     bridge_zero_page = re.compile(
         r"WORLD bridge zero-page 01\.\.04=((?:[0-9a-fA-F]{2} ){3}[0-9a-fA-F]{2}) "
         r"sprite-far=([01]) c7-sprite=([01]) scene=([01]) low-jp=([01])")
+    bridge_continuation = re.compile(
+        r"WORLD bridge continuation ba-dispatch=([01]) target=([0-9a-fA-F]{4}) "
+        r"transfer=([01]) src=([0-9a-fA-F]{4}) dst=([0-9a-fA-F]{4}) "
+        r"index=(\d+) len=(\d+)")
     trace = re.compile(r"WORLD loaded trace \d+ pc=([0-9a-fA-F]+)")
     cd_irq = re.compile(r"WORLD cd-irq mask=([0-9a-fA-F]+) status=([0-9a-fA-F]+) "
                         r"latch=([0-9a-fA-F]+) service=([0-9a-fA-F]+),"
@@ -139,6 +143,13 @@ def replay_receipt(log):
                 receipt["bridge"]["owners"] = dict(zip(
                     ("sprite_far", "c7_sprite", "scene", "low_jp"),
                     (bool(int(v)) for v in match.groups()[1:])))
+            match = bridge_continuation.search(line)
+            if match and "bridge" in receipt:
+                receipt["bridge"]["continuation"] = {
+                    "ba_dispatch": bool(int(match[1])), "target": match[2].upper(),
+                    "transfer": bool(int(match[3])), "src": match[4].upper(),
+                    "dst": match[5].upper(), "index": int(match[6]), "len": int(match[7]),
+                }
             match = cd_irq.search(line)
             if match:
                 receipt["cd_irq"] = {"mask": match[1].upper(), "status": match[2].upper(),

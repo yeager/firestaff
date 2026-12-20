@@ -2,15 +2,15 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $BAC8 at frame 3377 and US $BB4B at
-frame 3140. Both remain partial with zero native position changes.
+Strict native replay reaches JP $C12D at frame 3377 and US $4E7A at
+frame 3141. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
 
 The regional bitmap and inline paths execute their qualified nested
-returns and clocked horizontal video transfers in original-media tests. The selected pose draw, lookup and
-projection paths have separate timed native tests. Strict cold replay
-has yet to reach the pose paths.
+returns and clocked horizontal and vertical video transfers in original-media
+tests. The selected pose draw, lookup and projection paths have separate
+timed native tests. Strict cold replay has yet to reach the pose paths.
 
 Private Mednafen JP and US gameplay snapshots and physical BRAM can be
 checked with the [offline provenance verifier](THERON_MEDNAFEN_SNAPSHOT.md).

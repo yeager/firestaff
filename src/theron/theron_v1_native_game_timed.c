@@ -1603,18 +1603,32 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint16_t off=(uint16_t)(cpu->pc-draw);
         uint16_t tail=(uint16_t)(cpu->pc-(jp?0x4578u:0x457eu));
         bool pose_root=g->pose_far.phase==2 && g->pose_far.caller==0xc2d5u;
-        if (pose_root && off==26u) {
+        if (pose_root && (off==26u || cpu->pc==(jp?0xb920u:0xb9a3u) ||
+                cpu->pc==(jp?0xb985u:0xba08u))) {
             unsigned ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
             if (!theron_v1_native_pose_draw_tii_begin(&g->scene_tii,&t->host->bus,
                     cpu,jp,&g->pose_far,ratio)) goto fault;
             return THERON_NATIVE_GAME_TIMED_STEP;
         }
         bool pose_target=pose_root && cpu->pc>=target && cpu->pc<=target+0x32u;
-        bool pose_draw=pose_root && ((off==0 || off==4 || off==6 || off==8 ||
-            off==10 || off==13 || off==15 || off==16 || off==19 || off==21 || off==24 || off==33) ||
+        uint16_t sub=jp?0x5c73u:0x5c75u, inner=jp?0x5cbau:0x5cbcu,
+            mapper=jp?0x44fbu:0x4501u;
+        uint16_t si=(uint16_t)(cpu->pc-inner), mi=(uint16_t)(cpu->pc-mapper);
+        uint16_t helper=jp?0x5981u:0x5983u;
+        uint16_t bitmap=jp?0xb92au:0xb9adu, rect=jp?0xb8c3u:0xb946u;
+        bool pose_sub=pose_root && ((cpu->pc>=bitmap && cpu->pc<bitmap+28u) ||
+            (cpu->pc>=rect && cpu->pc<rect+28u) ||
+            cpu->pc==bitmap+28u || cpu->pc==bitmap+98u || cpu->pc==bitmap+100u ||
+            (cpu->pc>=helper && cpu->pc<helper+34u) ||
+            cpu->pc==(jp?0xb927u:0xb9aau) || cpu->pc==sub || si==0 || si==2 || si==4 ||
+            si==6 || si==9 || mi==0 || mi==1 || mi==2 || mi==3 || mi==5 ||
+            mi==7 || mi==8 || mi==9);
+        bool pose_draw=pose_sub || (pose_root && ((off==0 || off==4 || off==6 || off==8 ||
+            off==10 || off==13 || off==15 || off==16 || off==19 || off==21 || off==24 || off==33 ||
+            off==36 || off==38 || off==40 || off==43 || off==46) ||
             tail==0 || tail==2 || tail==4 || tail==6 || tail==9 || tail==12 ||
             tail==13 || tail==14 || tail==16 || tail==19 || tail==21 || tail==22 ||
-            tail==25 || tail==27 || tail==34 || tail==36 || tail==38);
+            tail==25 || tail==27 || tail==34 || tail==36 || tail==38));
         uint16_t service=jp?0x58ffu:0x5901u, result=jp?0x58d1u:0x58d3u;
         uint16_t range=jp?0x58c6u:0x58c8u;
         uint16_t so=(uint16_t)(cpu->pc-service), ro=(uint16_t)(cpu->pc-result),

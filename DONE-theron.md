@@ -1,4 +1,9 @@
-## 2026-12-20 — verify private gameplay provenance
+## 2026-12-20 — extend regional cold replay and pose transfers
+
+Clocked vertical and outline transfers now share the device timing path.
+Original-media tests cover the regional caller returns, JP sprite setup,
+US selected bitmap dispatch and the separate timed pose path. Strict replay
+reaches JP $C12D and US $4E7A with zero native position changes.
 
 ## 2026-12-20 — clock the regional horizontal writers
 

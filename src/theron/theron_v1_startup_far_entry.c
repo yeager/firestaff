@@ -273,7 +273,7 @@ static uint8_t indirect(const TheronV1HostCpuIrqBus *b,uint8_t y)
 }
 unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp)
 {
-    if (pc==(jp?0xda22u:0xda35u) || (jp && pc==0xda2fu) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
+    if (pc==(jp?0xda22u:0xda35u) || (!jp && pc==0xda42u) || (jp && pc==0xda2fu) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
         pc==(jp?0xd839u:0xd84cu) || pc==(jp?0xd858u:0xd86bu) || pc==(jp?0x5dd3u:0x5dd5u) || pc==(jp?0x49fbu:0x4a01u) ||
         pc==(jp?0x4a01u:0x4a07u) || pc==(jp?0x4200u:0x4203u) || pc==(jp?0x420au:0x420du) || pc==0x4045u ||
         pc==(jp?0xcbb5u:0xcbc8u) ||
@@ -315,7 +315,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     uint16_t caller=state->active ? state->caller : c->core.pc;
     int command=caller==0xc458u?0:caller==0xc466u?1:caller==0xc474u && !s->jp?2:-1;
     bool selected_direct=caller==(s->jp?0xda22u:0xda35u) ||
-        (s->jp && caller==0xda2fu);
+        (s->jp && caller==0xda2fu) || (!s->jp && caller==0xda42u);
     bool command_draw=caller==0xd018u;
     bool command_collision=!s->jp && caller==0x5d64u;
     bool glyph_far=caller==(s->jp?0x5de9u:0x5debu);
@@ -369,6 +369,10 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                 s->jp?0x77:0x7d,0x45,s->jp?0xa9:0xbc,0xcc,
                 s->jp?0x77:0x7d,0x45,s->jp?0x21:0x27,0x46,0x69,
                 s->jp?0x04:0x07,0x42,0x3f,0x40};
+            if (!s->jp && caller==0xda42u)
+                for(unsigned i=0;i<sizeof s->selected_direct_call;i++)
+                    if(b->peek(b->context,(uint16_t)(caller+i))!=s->selected_direct_call[i])
+                        return THERON_START_FAR_INVALID;
             if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[6]!=0x6a ||
                 mpr[5]!=0x70 || mpr[7]!=0 || c->core.sp!=0xeeu ||
                 b->peek(b->context,0x4036u)!=(s->jp?0x4au:0x50u) ||
