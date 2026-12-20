@@ -2404,5 +2404,13 @@ an empty flask appears in the cursor, and compares its record-pool and
 raw-dungeon bytes. Adjacent and right-button clicks leave the potion
 untouched. The test does not measure positive healing because the original
 hero begins at full HP.
+SPX v4 `kskval1.h::_4976_0d9e` maps events `0x1c..0x39` to RAW4
+`0x1fb..0x218`; `skuievnt.cpp:765-769` sends event minus `0x14` to
+`CLICK_ITEM_SLOT`. M11 now resolves those Amiga inventory rectangles and
+uses the source slot transaction. Authentic RAW4 slot 0 is
+`(12,112,16,16)` and starts empty in the map-24 fixture. Clicking it
+places the original potion from the cursor, and a second click retrieves
+the same object before the mouth transaction. The other slots are not
+covered by this fixture.
 The generic host inventory toggles are rejected for Amiga so they cannot
 leave the panel and native owner out of sync.

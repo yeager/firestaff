@@ -57779,6 +57779,31 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             (const DM2_V1_BootProfile *)state->dm2BootProfile;
         DM2_V1_BootExpandedRectReceipt mouth_rect;
         memset(&mouth_rect, 0, sizeof(mouth_rect));
+        /* SPX v4 kskval1.h::_4976_0d9e maps events 0x1c..0x39 to
+         * RAW4 0x1fb..0x218 with left-button flag 2. skuievnt.cpp sends
+         * event-0x14, hence source inventory slots 8..37. */
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            dm2_v1_runtime_get_inventory_eye_champion_index() >= 0) {
+            for (int slot = 0; slot < 30; ++slot) {
+                DM2_V1_BootExpandedRectReceipt rect;
+                DM2_V1_ClickItemSlotReceipt receipt;
+                memset(&rect, 0, sizeof(rect));
+                if (!dm2_v1_boot_query_expanded_rect_receipt(profile,
+                        (uint16_t)(0x1fbu + slot), &rect) || !rect.valid ||
+                    rect.rect.w <= 0 || rect.rect.h <= 0 ||
+                    !m11_point_in_rect(x, y, rect.rect.x, rect.rect.y,
+                        rect.rect.w, rect.rect.h))
+                    continue;
+                memset(&receipt, 0, sizeof(receipt));
+                if (!dm2_v1_runtime_click_item_slot(
+                        (int16_t)(8 + slot), &receipt) || !receipt.handled ||
+                    !receipt.item_swapped)
+                    return M11_GAME_INPUT_IGNORED;
+                state->inventorySelectedSlot = slot;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
         /* SPX v4 kskval1.h::_4976_0d9e[58] maps event 0x46 to
          * 0x8221 with left-button flag 2. skuievnt.cpp dispatches it to
          * CHAMPION_CONSUME_OBJECT. RAW4 0x221, not action-hand 0x46,

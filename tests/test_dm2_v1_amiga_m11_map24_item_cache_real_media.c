@@ -208,6 +208,33 @@ int main(void)
         mouth_rect.rect.w != 16 || mouth_rect.rect.h != 16)
         goto fail;
     stage = 15;
+    {
+        DM2_V1_BootExpandedRectReceipt slot_rect;
+        memset(&slot_rect, 0, sizeof(slot_rect));
+        if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x1fbu,
+                &slot_rect) || !slot_rect.valid ||
+            slot_rect.rect.x != 12 || slot_rect.rect.y != 112 ||
+            slot_rect.rect.w != 16 || slot_rect.rect.h != 16 ||
+            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0u ||
+            M11_GameView_HandlePointerButton(&view,
+                slot_rect.rect.x + slot_rect.rect.w / 2,
+                slot_rect.rect.y + slot_rect.rect.h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0x601eu)
+            goto fail;
+        (void)M11_GameView_HandlePointerButtonRelease(&view,
+            slot_rect.rect.x + slot_rect.rect.w / 2,
+            slot_rect.rect.y + slot_rect.rect.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (M11_GameView_HandlePointerButton(&view,
+                slot_rect.rect.x + slot_rect.rect.w / 2,
+                slot_rect.rect.y + slot_rect.rect.h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0u)
+            goto fail;
+    }
     if (M11_GameView_HandlePointerButton(&view,
             mouth_rect.rect.x - 1,
             mouth_rect.rect.y + mouth_rect.rect.h / 2,
