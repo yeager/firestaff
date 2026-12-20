@@ -1,3 +1,9 @@
+## 2026-12-20 — extend second-outline drawing frames
+
+Original-media tests cover JP horizontal returns and US $5983 dispatch.
+Strict replay reaches JP $BA86 and US $B946 with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
 ## 2026-12-20 — connect US drawing and qualify input mode
 
 Original-media tests cover the US $4E7A dispatch and source-qualified
