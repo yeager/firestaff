@@ -17,14 +17,15 @@ int main(int argc, char **argv)
     int raster = argc == 5 && strcmp(argv[1], "--raster") == 0;
     int palette_mode = argc == 4 && strcmp(argv[1], "--palette") == 0;
     int ring = argc == 4 && strcmp(argv[1], "--ring") == 0;
-    if ((!raster && !palette_mode && !ring && argc != 3) ||
-        !(f = fopen(argv[raster || palette_mode || ring ? 2 : 1], "rb"))) return 2;
+    int compose = argc == 4 && strcmp(argv[1], "--compose") == 0;
+    if ((!raster && !palette_mode && !ring && !compose && argc != 3) ||
+        !(f = fopen(argv[raster || palette_mode || ring || compose ? 2 : 1], "rb"))) return 2;
     if (fread(menu, 1, sizeof(menu), f) != sizeof(menu) || fgetc(f) != EOF) {
         fclose(f);
         return 2;
     }
     fclose(f);
-    selection = (unsigned)strtoul(argv[raster || palette_mode || ring ? 3 : 2], NULL, 10);
+    selection = (unsigned)strtoul(argv[raster || palette_mode || ring || compose ? 3 : 2], NULL, 10);
     memset(pixels, 0x5a, sizeof(pixels));
     memcpy(before, pixels, sizeof(pixels));
     /* Invalid inputs and altered retail data must leave the output intact. */
@@ -38,6 +39,23 @@ int main(int argc, char **argv)
         memcmp(before, pixels, sizeof(pixels))) return 3;
     menu[0] ^= 1U;
     if (nexus_v1_magic_surface_decode(menu, sizeof(menu), selection, pixels, sizeof(pixels))) {
+        if (compose) {
+            Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
+            Nexus_V1_SceneVdp1WordSurface *scratch = malloc(sizeof(*scratch));
+            size_t i;
+            if (!surface || !scratch) { free(surface); free(scratch); return 2; }
+            for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i)
+                surface->command_owner[i] = UINT16_MAX;
+            if (nexus_v1_magic_ring_compose(surface, surface, menu, sizeof(menu), selection) ||
+                nexus_v1_magic_ring_compose(surface, scratch, menu, sizeof(menu), 6U) ||
+                !nexus_v1_magic_ring_compose(surface, scratch, menu, sizeof(menu), selection)) {
+                free(surface); free(scratch); return 3;
+            }
+            i = fwrite(surface->words, sizeof(surface->words), 1, stdout) == 1 &&
+                fwrite(surface->command_owner, sizeof(surface->command_owner), 1, stdout) == 1;
+            free(surface); free(scratch);
+            return i ? 0 : 2;
+        }
         if (ring) {
             Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
             Nexus_V1_SceneVdp1RasterState state = {0};

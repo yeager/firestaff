@@ -69,4 +69,12 @@ int nexus_v1_magic_ring_surface_rasterize(
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
 
+/* Compose the eight sprites of the observed spell-selection ring in their
+ * captured VDP1 order. The selected slot must be 0..5. Output and scratch
+ * must be distinct. Scratch may change on failure, while output is unchanged.
+ * This only composes the ring, without publishing a menu or other layers. */
+int nexus_v1_magic_ring_compose(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *menu, size_t menu_size, unsigned selection);
+
 #endif

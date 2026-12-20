@@ -131,6 +131,10 @@ def main():
         ring_words.frombytes(ring)
         if len(ring_words) != count * 2:
             raise SystemExit("Invalid ring output size")
+        composed = subprocess.check_output(
+            [sys.argv[1], "--compose", menu, str(selection)])
+        if composed != ring:
+            raise SystemExit(f"Source-composed ring differs from command replay: {name}")
         owners = ring_words[count:]
         if len(set(owners) - {65535}) != 8:
             raise SystemExit(f"Missing ring draw: {name}")

@@ -197,3 +197,70 @@ int nexus_v1_magic_ring_surface_rasterize(
     return magic_rasterize(surface, menu, menu_size, slot, command_bus,
         command_size, vram_bus, vram_size, state, receipt, 1);
 }
+
+static void magic_command_word(uint8_t *command, unsigned word, uint16_t value)
+{
+    command[word * 2U] = (uint8_t)value;
+    command[word * 2U + 1U] = (uint8_t)(value >> 8U);
+}
+
+int nexus_v1_magic_ring_compose(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *menu, size_t menu_size, unsigned selection)
+{
+    /* Origins and source words from the paired Japanese retail command
+     * traces. CMDSRCA remains a source receipt; the stepper reads the
+     * authenticated decoded pixels directly. */
+    static const uint16_t origins[8][3] = {
+        {277, 71, 0xd1a8}, {289, 77, 0xd170}, {295, 89, 0xd138}, {289, 101, 0xd100},
+        {277, 107, 0xd0c8}, {265, 101, 0xd090}, {259, 89, 0xcdb8}, {265, 77, 0xd368}
+    };
+    unsigned draw, slot = 0;
+    if (!output || !scratch || output == scratch || !menu || selection >= 6U)
+        return 0;
+    *scratch = *output;
+    for (draw = 0; draw < 8U; ++draw) {
+        uint8_t pixels[NEXUS_V1_MAGIC_SURFACE_BYTES], command[32] = {0};
+        Nexus_V1_Vdp1YmirCaptureInput input = {0};
+        Nexus_V1_Vdp1YmirCaptureReceipt receipt;
+        unsigned x, y, extent;
+        if (draw == 7U) slot = selection;
+        else if (slot == selection) ++slot;
+        if (!nexus_v1_magic_ring_surface_decode(menu, menu_size, slot, pixels, sizeof(pixels)))
+            return 0;
+        x = origins[slot][0];
+        y = origins[slot][1];
+        extent = 16U;
+        if (draw == 7U) {
+            x -= 4U;
+            y -= 4U;
+            extent = 24U;
+        }
+        /* The shared stepper takes host little-endian command words. */
+        magic_command_word(command, 0, 0x1501U);
+        magic_command_word(command, 2, 0x00a0U);
+        magic_command_word(command, 3, 0x6000U);
+        magic_command_word(command, 4, origins[slot][2]);
+        magic_command_word(command, 5, 0x020eU);
+        magic_command_word(command, 6, (uint16_t)x);
+        magic_command_word(command, 7, (uint16_t)y);
+        magic_command_word(command, 8, (uint16_t)extent);
+        magic_command_word(command, 9, (uint16_t)extent);
+        input.command = command;
+        input.command_size = sizeof(command);
+        input.texture_bytes = pixels;
+        input.texture_size = sizeof(pixels);
+        input.source_image_join_verified = 1;
+        input.command_index = (uint16_t)(draw == 7U ? 88U : 79U + draw);
+        input.local_origin_verified = 1;
+        input.system_clip_verified = 1;
+        input.sys_clip_h = 319;
+        input.sys_clip_v = 223;
+        input.single_density_verified = 1;
+        if (!nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(scratch, &input, &receipt))
+            return 0;
+        ++slot;
+    }
+    *output = *scratch;
+    return 1;
+}

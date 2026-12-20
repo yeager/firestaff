@@ -146,3 +146,10 @@ The caller still owns live command publication and VDP2 composition.
 The ring palette helper also checks PALT against CRAM for the two unselected
 control surfaces. The capture test verifies all eight joins and rejects
 altered CRAM words for each slot.
+
+The source-bound `nexus_v1_magic_ring_compose` builds the observed ring
+from the retail sprites and captured command geometry for selections 0–5.
+It preserves the caller's existing VDP1 words outside the ring. Output and
+scratch must be distinct. The test compares the result with replay of the
+actual captured commands. The caller still owns the active page, ordering
+relative to other draws, VDP2 composition and presentation.
