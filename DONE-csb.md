@@ -1,3 +1,9 @@
+## CSB Atari inventory ownership regression (2026-12-20)
+
+The two-champion pointer regression now runs for ST20 and ST21, verifying
+that opening an inventory preserves the leader and that clicking its owner
+selects that champion. Original-media pixel checks remain outstanding.
+
 ## CSB FM Towns lateral door panels (2026-12-20)
 
 D2 and D1 side views now draw the source-defined door panels on both

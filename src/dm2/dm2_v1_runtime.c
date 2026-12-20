@@ -22360,7 +22360,8 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
         (rt->boot->platform != DM2_PLATFORM_MAC_EN &&
          rt->boot->platform != DM2_PLATFORM_MAC_FR &&
          rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
+         rt->boot->platform != DM2_PLATFORM_PC_FR &&
+         rt->boot->platform != DM2_PLATFORM_AMIGA_EN) ||
         !rt->boot->source_game_load_session_ready ||
         !g_dm2_last_m11_frame.valid || !rt->source_party_valid ||
         !rt->session_snapshot_valid || !rt->record_pools_valid ||
@@ -22373,12 +22374,17 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
         !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
         !rt->boot->dm2_state ||
         !dm2_v1_boot_query_expanded_rect_receipt(rt->boot, 7u, &rect7) ||
-        !rect7.valid || rect7.rect.w != DM2_GFX_BACKBUFFER_W ||
-        rect7.rect.h != DM2_GFX_BACKBUFFER_H ||
+        !rect7.valid ||
+        (rt->boot->platform != DM2_PLATFORM_AMIGA_EN &&
+         (rect7.rect.w != DM2_GFX_BACKBUFFER_W ||
+          rect7.rect.h != DM2_GFX_BACKBUFFER_H)) ||
         screen_x < rect7.rect.x || screen_y < rect7.rect.y ||
         screen_x >= rect7.rect.x + rect7.rect.w ||
         screen_y >= rect7.rect.y + rect7.rect.h)
         return 0;
+    /* SKWINSPX v4 skuievnt.cpp:602-613 probes rectangles 760-763 after
+     * subtracting the viewport origin at :448-468. Original Amiga RAW4
+     * encodes these as FC0D nodes; Rect 7 is a 224x136 painted viewport. */
     for (int i = 0; i < 4; ++i) {
         if (!dm2_v1_boot_query_expanded_rect_receipt(
                 rt->boot, (uint16_t)(0x2f8u + i), &zone) || !zone.valid)
@@ -22478,6 +22484,7 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
             dungeon, rt->dungeon_level, x, y, (uint16_t)original_head);
         return 0;
     }
+    rt->session_snapshot.original_leader_hand_object = 0xffffu;
     rt->source_click_target_count = 0u;
     rt->source_floor_click_target_count = 0u;
     rt->source_floor_click_selection_valid = 0;

@@ -337,24 +337,22 @@ its M11 mouth click consumes the kind-8 potion, raises full-HP hero 0 by
 `maxHP / 13` without a Mac clamp, and creates a little-endian empty flask
 with pool/raw agreement. FM Towns injury RNG, other potion kinds, other hand
 positions, other floor cells and broader input geometry remain unverified.
-Amiga floor placement after that original pickup is also open. SKWINSPX v4
-`skuievnt.cpp:519-539,602-613` reaches `_121e_03ae` with an occupied hand,
-which removes the cursor object only after successful placement
-(`skcore.cpp:3624-3654`). In a private original-media probe, an M11 click at
-`(115,125)` was ignored and direct `place_hand_on_floor` also rejected it;
-the cursor and floor were unchanged. The Amiga RAW4 floor rectangles
-`0x2f8`-`0x2fb` do not intersect the viewport Rect 7 used by the PC/Mac
-placement helper. Bind placement to Amiga's frame-owned click/cell data and
-reconstruct the source `_32cb_03a6` hit decision before enabling it. An
-original-media map-24 pickup fixture measured these expanded Amiga rectangles
-in order: `(3,758,111,135)`, `(224,230,88,21)`, `(224,178,72,26)`, and
-`(3,759,111,114)`. None is a 320x200 viewport placement hitbox. The source
-`skuievnt.cpp:519-539,602-613` selects the rendered c_rwbb zone before
-`_121e_03ae`; the placement route needs that zone and its cell ownership.
-After pickup and two redraws, `(115,125)` no longer hits any item; `(114,126)`
-reliably selects another item (`0x603e`) in the same front square. That
-selection does not establish that the source would accept placement there.
-Verify pickup-to-place ownership only after the placement admission is known.
+Amiga floor placement now covers a source Rect 760 empty point on map 24:
+the held original-media potion becomes an empty flask after mouth use, and
+M11 places that flask in the party tile at painted `(64,155)`. FC0D expansion
+resolves rectangles 760-763 to viewport-local `(24,115,88,21)`,
+`(112,115,88,21)`, `(112,89,72,26)`, `(40,89,72,26)`; Rect 7 offsets the
+painted viewport by `(0,40)`. The test checks a blocked boundary, cursor and
+snapshot clearance, floor-chain presence, pool/raw agreement and cell
+orientation. A second original-media fixture now verifies placement of the
+original held potion into cells 1, 2 and 3, each from an independent New Game
+session, with destination tile, orientation, cursor/snapshot and pool/raw
+agreement. Occupied c_rwbb zones, container interactions, other map poses and
+item classes remain unverified. SPX v4
+`skuievnt.cpp:519-539,602-613` gives c_rwbb zones priority over the
+rectangle fallback, and `skcore.cpp:3361-3550` applies opaque-pixel and
+container rules there. Verify those branches separately before widening
+Amiga placement coverage beyond the four tested cells and map-24 pose.
 The same authentic map-24 pickup fixture has one champion. The M11 action
 hand pointer now selects that hero through the source `RECTZONE_075` draw
 placement, as verified in DONE-dm2.md. Amiga F1 now selects the native

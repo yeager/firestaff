@@ -5273,7 +5273,8 @@ static void *dm2_v1_boot_mac_rect_alloc(void *ctx, int32_t size, bool clear)
 }
 
 /* Retail Mac CODE(9)+0x0dbe loads INTERFACE_GENERAL/0/RAW4/0 into its
- * FC0D rectangle tree. CODE(8)'s held-hand event 0x50 probes 0x2f8..0x2fb
+ * FC0D rectangle tree. Original Amiga RAW4 has the same encoded floor rows.
+ * CODE(8)'s held-hand event 0x50 probes 0x2f8..0x2fb
  * through CODE(9)+0x02d8 (QUERY_EXPANDED_RECT + point-in-rect). The raw
  * rows are links/anchors, not screen x/y/w/h. Query with the source xrect
  * engine after converting the big-endian media words to host order. The
@@ -11192,12 +11193,14 @@ int dm2_v1_boot_query_expanded_rect_receipt(
         (((profile->platform == DM2_PLATFORM_MAC_EN ||
            profile->platform == DM2_PLATFORM_MAC_FR ||
            profile->platform == DM2_PLATFORM_PC_EN ||
-           profile->platform == DM2_PLATFORM_PC_FR) &&
+           profile->platform == DM2_PLATFORM_PC_FR ||
+           profile->platform == DM2_PLATFORM_AMIGA_EN) &&
           rect_id >= 0x2f8u && rect_id <= 0x2fbu)
             ? !dm2_v1_boot_query_placement_rect(
                   raw, raw_size, rect_id,
                   profile->platform == DM2_PLATFORM_MAC_EN ||
-                  profile->platform == DM2_PLATFORM_MAC_FR, &out_receipt->rect)
+                  profile->platform == DM2_PLATFORM_MAC_FR ||
+                  profile->platform == DM2_PLATFORM_AMIGA_EN, &out_receipt->rect)
             : (!dm2_v1_boot_expand_hud_rect(raw, raw_size, rect_id,
                                             &out_receipt->rect) &&
                !dm2_v1_boot_query_compressed_rect(

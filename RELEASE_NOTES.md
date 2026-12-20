@@ -75,6 +75,13 @@
   verify potion round trips through hand slot 0 and backpack slot 13 on
   original media.
 
+- Verify DM2 Amiga floor placement in all four source floor cells at the
+  original-media map-24 pose, including tile, orientation and cursor state.
+
+- Place an occupied DM2 Amiga cursor item on an unclaimed map-24 floor
+  cell through the decoded source rectangles and viewport offset; verify
+  the empty-flask floor chain and cursor state on original media.
+
 - Restore lateral CSB FM Towns door panels in D1 and D2 views.
 
 - Correct CSB FM Towns D3 side field width and mask selection.
