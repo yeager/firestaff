@@ -1910,6 +1910,8 @@ typedef struct M11_GameViewState {
      * PC VGA special palette. */
     uint8_t csbFmtownsEntrancePaletteRgb6[16][3];
     int csbFmtownsEntrancePaletteValid;
+    /* 0 closed, 1 Load/Cancel, 2 Japanese preliminary OK. */
+    int csbFmtownsResumeDialogActive;
     uint8_t csbFmtownsDungeonPaletteRgb6[6][16][3];
     /* F31 G8183 dungeon registers belong to the game session. LIGHT3
      * omits register 0x17, so its value survives source palette changes. */

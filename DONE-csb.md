@@ -5482,3 +5482,13 @@ pressed mouse button before starting the 1800-VBL credits timeout. The
 Amiga host path now delays the first timeout tick while the initiating
 button remains held. A focused helper test and the full host build pass
 on trv2. Physical SDL input and original-machine timing remain unverified.
+
+## CSB FM Towns missing-resume dialog and Amiga text raster (2026-12-20)
+
+F31E/J Resume now presents the source-owned missing-save dialog with
+mouse retry/cancel. The Japanese path first displays its separate
+acknowledgment. Original CHTWE/J strings pass the resource tests locally.
+The Amiga statistics and status text paths preserve the sixth spacing
+column as specified by TEXT2.C F0644. The focused raster, dialog and
+dispatch tests and the host build pass on trv2. Original Japanese ROM
+glyphs and matched-screen presentation remain unverified.

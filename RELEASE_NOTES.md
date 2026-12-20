@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Show the native CSB FM Towns missing-save Resume dialog.
+- Preserve Amiga CSB status text spacing.
+
 - Wait for the initiating mouse button before starting the CSB Amiga credits timeout.
 
 - Prevent CSB Amiga inventory misses from triggering PC34 controls.

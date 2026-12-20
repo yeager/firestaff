@@ -1,9 +1,25 @@
 #include "m11_csb_amiga_credits_input.h"
+#include "m11_csb_amiga_text.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 int main(void)
 {
+    {
+        M11_FontState font = {0};
+        unsigned char pixels[8 * 6];
+        font.loaded = 1;
+        memset(pixels, 9, sizeof(pixels));
+        for (int row = 0; row < 6; ++row) {
+            font.bitmap[row * 128 + 'A'] = 0x11;
+            font.bitmap[row * 128 + 'B'] = 0x80;
+        }
+        m11_csb_amiga_draw_text_char(&font, pixels, 8, 6, 0, 0, 'A', 13, 12, 1);
+        for (int row = 0; row < 6; ++row) {
+            const unsigned char expected[8] = {13, 12, 12, 12, 13, 9, 9, 9};
+            if (memcmp(pixels + row * 8, expected, sizeof(expected))) return 1;
+        }
+    }
     M11_GameViewState *view = calloc(1, sizeof(*view));
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
     int failures = 0;

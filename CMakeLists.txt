@@ -8632,6 +8632,7 @@ set(M11_SOURCES
     src/csb/csb_v1_fmtowns_switch.c
     src/csb/csb_v1_atari_switch_dat.c
     src/csb/csb_v1_fmtowns_game.c
+    src/csb/csb_v1_fmtowns_resume_dialog.c
     src/csb/csb_v1_fmtowns_utility_render.c
     src/csb/csb_v1_startup_runtime_surfaces_pc34_compat.c
     src/csb/csb_v1_startup_img3_decode_pc34_compat.c
@@ -63226,6 +63227,18 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_source_boxes.c")
     target_link_libraries(test_csb_fmtowns_source_boxes PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
     add_test(NAME csb_fmtowns_source_boxes COMMAND test_csb_fmtowns_source_boxes)
     set_tests_properties(csb_fmtowns_source_boxes PROPERTIES LABELS "csb;fmtowns;utility")
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_resume_dialog.c")
+    add_executable(test_csb_v1_fmtowns_resume_dialog
+        tests/test_csb_v1_fmtowns_resume_dialog.c
+        src/csb/csb_v1_fmtowns_resume_dialog.c)
+    target_include_directories(test_csb_v1_fmtowns_resume_dialog PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME csb_v1_fmtowns_resume_dialog COMMAND test_csb_v1_fmtowns_resume_dialog)
+    add_executable(test_csb_v1_fmtowns_resume_dispatch tests/test_csb_v1_fmtowns_resume_dispatch.c)
+    target_include_directories(test_csb_v1_fmtowns_resume_dispatch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_fmtowns_resume_dispatch PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_v1_fmtowns_resume_dispatch COMMAND test_csb_v1_fmtowns_resume_dispatch)
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_picker_capacity.c")
