@@ -58654,6 +58654,8 @@ add_executable(test_theron_v1_chapter_marker_production_text_gate
     src/shared/firestaff_cp932.c)
 target_include_directories(test_theron_v1_chapter_marker_production_text_gate
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(test_theron_v1_chapter_marker_production_text_gate
+    PRIVATE SDL3::SDL3)
 target_compile_definitions(test_theron_v1_chapter_marker_production_text_gate
     PRIVATE FIRESTAFF_THERON_PRODUCTION=1)
 if(NOT MSVC)
