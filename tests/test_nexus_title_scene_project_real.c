@@ -2622,6 +2622,7 @@ int main(int argc, char **argv)
                                                                     if (state.bucket_count != 512 || state.depth_shift != 10 ||
                                                                         state.shading.depth_bias != 0x80000 || state.shading.table_base != 0x1814 ||
                                                                         state.depth_min != -0x140000 || state.depth_max != -0x1999 ||
+                                                                        state.projection_mode != 2 ||
                                                                         state.scale_x != -0x3e800 || state.scale_y != -0x3e800 ||
                                                                         state.dividend_x != 256 || state.dividend_y != 256 ||
                                                                         state.palette_base != palette ||
@@ -2637,6 +2638,11 @@ int main(int argc, char **argv)
                                                                             0x9745f, 1, &state) ||
                                                                         memcmp(&state, &saved, sizeof(state))) return 195;
                                                                     previous = viewport.source_scene;
+                                                                    work_ram[0x970f7] ^= 1u;
+                                                                    if (nexus_v1_gameplay_session_install_from_work_ram(
+                                                                            engine, &binding, &seed, work_ram, (size_t)bytes) ||
+                                                                        viewport.source_scene != previous) return 291;
+                                                                    work_ram[0x970f7] ^= 1u;
                                                                     work_ram[0x970ec] ^= 0x80u;
                                                                     if (nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes) ||
@@ -2823,6 +2829,13 @@ int main(int argc, char **argv)
                                                                                 return 285;
                                                                             nexus_viewport_render(&viewport, engine);
                                                                             if (!nexus_viewport_source_scene_ready(&viewport)) return 286;
+                                                                            work_ram[0x970fb] ^= 1u;
+                                                                            if (nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                    engine, work_ram, (size_t)bytes, 1) ||
+                                                                                viewport.source_scene != installed ||
+                                                                                !nexus_viewport_source_scene_ready(&viewport))
+                                                                                return 292;
+                                                                            work_ram[0x970fb] ^= 1u;
                                                                         }
                                                                         {
                                                                             static uint8_t lines[NEXUS_FB_H][0x120];

@@ -2,6 +2,7 @@
 #include "nexus_v1_scene_texture_resources.h"
 #include "nexus_v1_scene_resources.h"
 #include "nexus_v1_scene_light.h"
+#include "nexus_v1_scene_projection.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 
 #include <stdlib.h>
@@ -63,6 +64,7 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
             (uint32_t)state.shading.table_base * 8u > 0x80000u - 256u) return 0;
     }
     /* SH-2 06089a0a..06089a22 passes pointers to these projection globals. */
+    state.projection_mode = scene_signed_long(ram + 0x970e0);
     state.dividend_x = scene_signed_long(ram + 0x970ec);
     state.dividend_y = scene_signed_long(ram + 0x970f0);
     state.scale_x = scene_signed_long(ram + 0x970f4);
@@ -70,7 +72,8 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     state.depth_min = scene_signed_long(ram + 0x970fc);
     state.depth_max = scene_signed_long(ram + 0x97100);
     palette = scene_long(ram + 0x95218);
-    if (state.depth_shift < 0 || state.depth_shift > 31 ||
+    if (state.projection_mode < 0 || state.projection_mode > UINT16_MAX ||
+        state.depth_shift < 0 || state.depth_shift > 31 ||
         state.depth_shift_base < 0 || state.depth_shift_base > 31 ||
         state.depth_min >= state.depth_max || state.depth_max >= 0 ||
         !state.scale_x || !state.scale_y || state.dividend_x <= 0 || state.dividend_y <= 0 ||
@@ -88,6 +91,18 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     state.remap_size = 0x8000u;
     *output = state;
     return 1;
+}
+
+static int gameplay_projection_verified(const uint8_t *dm, size_t size,
+    const Nexus_V1_GameplaySceneState *state)
+{
+    Nexus_V1_SceneProjectionAxes axes;
+    /* Modes below two retain the preceding scales in 060896a0. */
+    if (state->projection_mode < 2) return 1;
+    if (state->dividend_x > UINT16_MAX || state->dividend_y > UINT16_MAX ||
+        !nexus_v1_scene_projection_axes(dm, size, state->projection_mode,
+            (uint16_t)state->dividend_x, (uint16_t)state->dividend_y, NULL, &axes)) return 0;
+    return axes.scale_x == state->scale_x && axes.scale_y == state->scale_y;
 }
 
 static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
@@ -123,6 +138,7 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     if (!dm && !dm_size) dm = nexus_v1_engine_scene_dm(engine, &dm_size);
     if (!dm || dm_size < 0x3a1a0u || dm_size > INT_MAX ||
         !nexus_v1_dgn_bytes_match_canonical_md5(dm, (int)dm_size, nexus_v1_known_file_md5("DM.BIN")) ||
+        !gameplay_projection_verified(dm, dm_size, &state) ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1, state.shading.table_base,
             seed->vram, seed->vram_size)) return 0;
     binding = *source;
@@ -368,6 +384,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     if (!dm || dm_size < 0x3a1a0u || dm_size > INT_MAX ||
         !nexus_v1_dgn_bytes_match_canonical_md5(dm, (int)dm_size,
             nexus_v1_known_file_md5("DM.BIN")) ||
+        !gameplay_projection_verified(dm, dm_size, &state) ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
             state.shading.table_base, s->bank.vram_bus, s->bank.vram_size)) {
         free(owned_lines); return 0;

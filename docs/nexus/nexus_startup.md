@@ -3515,6 +3515,12 @@ helper rejects zero divisors on the scale-writing path. The title initializer
 uses the helper, and the real-data gameplay test compares both scales with
 the captured globals at 060970f4 and 060970f8. The caller still owns the
 mode and axis arguments for a live startup.
+Gameplay installation and refresh now decode the projection mode from Work
+RAM. For modes of at least two, they verify both captured scales against
+the authenticated division routine before publishing the scene. Lower modes
+retain their supplied scales. A rejected update preserves the existing
+scene and frame. The real-data regression checks corrupted X and Y scales
+at installation and refresh respectively.
 The mode setter at 06089644 zero-extends its word argument, clears both
 scales and installs the supplied depth limits for modes of at least one.
 Mode zero uses the signed 32-bit extremes. Modes of at least two then
