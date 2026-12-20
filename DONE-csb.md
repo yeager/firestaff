@@ -5577,3 +5577,15 @@ The ENDA cue also uses the PAL Paula clock. ANIM.C F1223 and ANIMSND.C
 F1231 pass a direct device period of 650. Exact duration, sample positions
 and frame-limit tests pass on trv2. Original hardware audio remains
 unmeasured.
+
+## CSB light ordering and FM Towns door input (2026-12-20)
+
+PANEL.C F0337 scans the action hand before the ready hand and sorts only
+four entries. The M11 palette query now preserves that order for the
+unsorted fifth contribution. A synthetic public-query test covers the
+threshold difference.
+
+F31 door-button input now requires a viewport page for the current
+level, position and direction. The host build and synthetic palette query pass on trv2. A local search
+finds candidate doors in original CDATA and CJDATA. Interactive
+original-media input remains unverified.

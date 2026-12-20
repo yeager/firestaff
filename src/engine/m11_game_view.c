@@ -62823,22 +62823,27 @@ static int m11_c080_drop_leader_hand(M11_GameViewState* state, int viewCell)
     return 1;
 }
 
-/* Only the last completed F31 viewport may supply C04/C05 input zones.
- * A move or turn invalidates the old page even before the next redraw. */
+/* F0377 reads C05 from the last rendered page. A button in the live
+ * dungeon cannot authorize a click on a stale or absent viewport. */
+static int m11_csb_fmtowns_viewport_current(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    if (!state || !profile || !state->csbAtariStSourceViewportValid)
+        return 0;
+    runtime = &profile->runtime;
+    return state->csbAtariStSourceViewportLevel == runtime->current_level &&
+        state->csbAtariStSourceViewportX == runtime->party_x &&
+        state->csbAtariStSourceViewportY == runtime->party_y &&
+        state->csbAtariStSourceViewportDirection == runtime->party_dir;
+}
+
 static int m11_csb_fmtowns_alcove_hit(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     int wall, int x, int y)
 {
     const M11_CSBRenderedFloorTarget *box;
-    const CSB_V1_RuntimeProfile *runtime;
-    if (!state || !profile || !state->csbAtariStSourceViewportValid)
-        return 0;
-    runtime = &profile->runtime;
-    if (state->csbAtariStSourceViewportLevel != runtime->current_level ||
-        state->csbAtariStSourceViewportX != runtime->party_x ||
-        state->csbAtariStSourceViewportY != runtime->party_y ||
-        state->csbAtariStSourceViewportDirection != runtime->party_dir)
-        return 0;
+    if (!m11_csb_fmtowns_viewport_current(state, profile)) return 0;
     box = wall ? &state->csbFmtownsSourceAlcoveWall :
                  &state->csbFmtownsSourceAlcoveClick;
     return box->valid && x >= 0 && x < 224 && y >= 0 && y < 136 &&
@@ -62953,9 +62958,10 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             : m11_csb_is_amiga_profile(profile)
                 ? m11_csb_amiga_door_button_contains(state, localX, localY)
                 : m11_csb_is_fmtowns_profile(profile)
-                ? csb_v1_fmtowns_f0377_door_button_contains(
-                    profile->fmtowns_layout696_bytes,
-                    profile->fmtowns_layout696_size, localX, localY)
+                ? (m11_csb_fmtowns_viewport_current(state, profile) &&
+                   csb_v1_fmtowns_f0377_door_button_contains(
+                       profile->fmtowns_layout696_bytes,
+                       profile->fmtowns_layout696_size, localX, localY))
                 : m11_point_in_source_box(localX, localY,
                                           kCsbDoorButtonD1CBox);
         if (doorButtonHit &&
@@ -75027,7 +75033,7 @@ static int m11_csb_runtime_palette_index(
                 icon_index <= 7) {
                 const uint16_t word = (uint16_t)record[2] |
                     ((uint16_t)record[3] << 8);
-                charges[champion_index * 2 + slot] =
+                charges[champion_index * 2 + CSB_V1_SLOT_ACTION_HAND - slot] =
                     (uint8_t)((word >> 10) & 0x0fu);
             }
         }

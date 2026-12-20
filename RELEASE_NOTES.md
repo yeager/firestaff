@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve CSB torch-light hand order and reject stale FM Towns door-button input.
+
 - Align CSB Amiga ending audio with the PAL source clock.
 
 - Render dense DM2 item piles on DOS, Macintosh, Amiga and FM Towns; pick up
