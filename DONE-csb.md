@@ -1,3 +1,17 @@
+## CSB manifest parsing (2026-12-20)
+
+The manifest line trimmer now handles overlapping source and destination
+buffers. An optimized build reproduced the previous failure on the
+formatted manifest fixture. The corrected test uses an exclusive,
+working-directory fixture and passes concurrently on the build host.
+
+## CSB Atari closed floor pits (2026-12-20)
+
+DUNGEON.C F0172 classifies closed pits as corridors. The Atari viewport
+now uses the same open-pit predicate before drawing the pit material.
+The focused regression checks all 256 square bytes on the build host.
+A matching original framebuffer capture remains outstanding.
+
 ## CSB FM Towns alcove rendering (2026-12-20)
 
 The F31 wall pass now calls the native-scaled F0115 alcove object
@@ -5625,3 +5639,38 @@ ignores keyboard commands while retaining native mouse commands and the
 separate F0442 credits input. A public M11 input test covers both editions
 and credits. The original host Quit binding reproduced before the fix;
 the minimal fixture did not reproduce Return before the fix.
+
+## CSB FM Towns swoosh cadence (2026-12-20)
+
+SWSH.C F0022 pre-decrements its delay on F31. F2255 therefore starts
+PCM and the first five palette changes after 19 VBlanks, then completes
+its ten palette changes at VBlank 23. The host now uses these boundaries
+and retains the source-length PCM wait before the 120-VBlank title delay.
+A focused source-timing test fails before and passes after the correction.
+Physical display and audio timing remain unverified.
+
+## CSBWin door timer retirement (2026-12-20)
+
+CSBWin ProcessTT_1 can finish a door without calling SetTimer again.
+The runtime now retires that source timer handle at the terminal step.
+The corrected test reflects immediate processing of a due time-zero timer
+and checks both the completed door and the empty timer pool. The focused
+A/B test passes on trv2 after reproducing the retained handle before the fix.
+
+## CSB keyboard fixture ownership (2026-12-20)
+
+The keyboard and wall-click regression fixture now supplies a living
+champion, a leader and the source-facing sensor cell. These are required
+by F0355/F0276. The original fixture failed seven assertions, and the
+corrected fixture passes against the same runtime on trv2.
+
+The C005 stairs test now sets RevertEffect for the source removal from
+the entered stair. The corrected fixture passes all ten checks on trv2.
+
+## CSB Amiga credits held-button input (2026-12-20)
+
+F0442 drains keyboard input while the initiating mouse button is held.
+The host keyboard ingress now consumes keys during that initial wait.
+Focused tests cover both buttons across all four Amiga variants and
+reproduce the early dismissal before the correction. Physical input
+presentation remains unverified.

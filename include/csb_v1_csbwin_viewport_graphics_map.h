@@ -329,6 +329,9 @@ int csb_v1_csbwin_viewport_door_is_facing(uint8_t raw_square,
  * decision; decorations and room contents remain their own source passes. */
 int csb_v1_csbwin_viewport_square_uses_stone_material(uint8_t raw_square);
 
+/* ReDMCSB F0172 converts closed pits to corridors before F0128 draws. */
+int csb_v1_csbwin_viewport_square_is_open_pit(uint8_t raw_square);
+
 /* Resolves the GRAPHICS.DAT wall slot and whether CSBWin's `MakeMirror`
  * must reflect it before its native viewport projection. */
 int csb_v1_csbwin_viewport_wall_source(uint16_t wall_set,

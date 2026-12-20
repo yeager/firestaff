@@ -24,6 +24,11 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <direct.h>
+#include <process.h>
+#define rmdir _rmdir
+#endif
 
 /* ── Test harness ───────────────────────────────────────────────── */
 
@@ -49,11 +54,36 @@ static int write_file(const char* path, const char* content) {
     return (written == len);
 }
 
-/* Helper: make a directory (returns 1 on success). */
+/* Create an exclusive fixture directory under the CTest working directory. */
+static char fixture_root[] = ".csb-v22-test-XXXXXX";
+
+static int create_fixture_root(void) {
+#ifdef _WIN32
+    char* marker = strstr(fixture_root, "XXXXXX");
+    for (int i = 0; i < 1000; ++i) {
+        snprintf(marker, 7, "%06ld", ((long)_getpid() + i) % 1000000L);
+        if (_mkdir(fixture_root) == 0) return 1;
+    }
+    return 0;
+#else
+    return mkdtemp(fixture_root) != NULL;
+#endif
+}
+
+/* Each caller retains its path until the next test completes. */
+static const char* fixture_path(const char* suffix) {
+    static char paths[16][FSP_PATH_MAX];
+    static unsigned index;
+    char* path = paths[index++ % 16];
+    if (!FSP_JoinPath(path, FSP_PATH_MAX, fixture_root, suffix)) {
+        fprintf(stderr, "Fixture path too long\n");
+        exit(1);
+    }
+    return path;
+}
+
 static int mkdir_p(const char* path) {
-    char cmd[1024];
-    snprintf(cmd, sizeof(cmd), "mkdir -p '%s'", path);
-    return (system(cmd) == 0);
+    return FSP_CreateDirectoryRecursive(path);
 }
 
 /* ── Tests ──────────────────────────────────────────────────────── */
@@ -65,7 +95,7 @@ static void test_manifest_path_from_data_dir(void) {
     (void)expected_suffix;
     /* The exact path is captured by re-running with a controlled dataDir */
     /* Use a fake dataDir that we can verify the path transformation */
-    csb_v22_set_manifest_path("/tmp/scratch/firestaff-data/csb");
+    csb_v22_set_manifest_path(fixture_path("firestaff-data/csb"));
     /* We can't read the internal static g_v22_manifest_path directly,
      * so we validate via validate_manifest on a known-good location. */
     CHECK(1, "csb_v22_set_manifest_path did not crash");
@@ -86,14 +116,14 @@ static void test_validate_manifest_missing(void) {
 }
 
 static void test_validate_manifest_empty(void) {
-    const char* path = "/tmp/scratch/csb-empty.json";
+    const char* path = fixture_path("csb-empty.json");
     CHECK(write_file(path, "{}"), "wrote empty manifest");
     int v = csb_v22_validate_manifest(path);
     CHECK(v == 0 || v == -1, "empty manifest returns 0 (partial) or -1");
 }
 
 static void test_validate_manifest_partial(void) {
-    const char* path = "/tmp/scratch/csb-partial.json";
+    const char* path = fixture_path("csb-partial.json");
     const char* content =
         "{\"manifestVersion\":\"1.0.0\",\"packId\":\"test\","
         "\"wall_shapes\":[{\"id\":\"w1\",\"source_file\":\"w1.png\",\"width\":64,\"height\":64}],"
@@ -184,7 +214,7 @@ static void test_assets_available_no_install(void) {
     /* Point to an empty manifest */
     csb_v22_set_installed(0);
     /* After set_manifest_path to a real dir with empty manifest, available should be 0 */
-    const char* path = "/tmp/scratch/csb-empty.json";
+    const char* path = fixture_path("csb-empty.json");
     write_file(path, "{}");
     /* Use validate to check the manifest is empty (no critical categories) */
     int v = csb_v22_validate_manifest(path);
@@ -192,10 +222,10 @@ static void test_assets_available_no_install(void) {
 }
 
 static void test_artpack_studio_pretty_manifest_admission(void) {
-    const char* data_dir = "/tmp/scratch/csb-v22-pretty/data/csb";
-    const char* modern_dir = "/tmp/scratch/csb-v22-pretty/assets/csb/modern";
+    const char* data_dir = fixture_path("csb-v22-pretty/data/csb");
+    const char* modern_dir = fixture_path("csb-v22-pretty/assets/csb/modern");
     const char* manifest =
-        "/tmp/scratch/csb-v22-pretty/assets/csb/modern/modern_asset_manifest.json";
+        fixture_path("csb-v22-pretty/assets/csb/modern/modern_asset_manifest.json");
     const char* content =
         "{\n"
         "  \"manifestVersion\": \"1.0.0\",\n"
@@ -229,10 +259,10 @@ static void test_artpack_studio_pretty_manifest_admission(void) {
 }
 
 static void test_route_provenance_metadata(void) {
-    const char* data_dir = "/tmp/scratch/csb-v22-provenance/data/csb";
-    const char* modern_dir = "/tmp/scratch/csb-v22-provenance/assets/csb/modern";
+    const char* data_dir = fixture_path("csb-v22-provenance/data/csb");
+    const char* modern_dir = fixture_path("csb-v22-provenance/assets/csb/modern");
     const char* manifest =
-        "/tmp/scratch/csb-v22-provenance/assets/csb/modern/modern_asset_manifest.json";
+        fixture_path("csb-v22-provenance/assets/csb/modern/modern_asset_manifest.json");
     const char* content =
         "{\n  \"routeProvenance\": [\n    {\n"
         "      \"id\": \"door_d1_01\",\n"
@@ -300,14 +330,14 @@ static void test_route_provenance_metadata(void) {
 }
 
 static void test_shape_path_stays_inside_artpack(void) {
-    const char* data_dir = "/tmp/scratch/csb-v22-path/data/csb";
+    const char* data_dir = fixture_path("csb-v22-path/data/csb");
     const char* manifest =
-        "/tmp/scratch/csb-v22-path/assets/csb/modern/modern_asset_manifest.json";
+        fixture_path("csb-v22-path/assets/csb/modern/modern_asset_manifest.json");
     char resolved[FSP_PATH_MAX];
     CHECK(mkdir_p(data_dir), "created safe-path data dir");
-    CHECK(mkdir_p("/tmp/scratch/csb-v22-path/assets/csb/modern/wall_shapes"),
+    CHECK(mkdir_p(fixture_path("csb-v22-path/assets/csb/modern/wall_shapes")),
           "created safe-path wall category");
-    CHECK(write_file("/tmp/scratch/csb-v22-path/assets/csb/modern/wall_shapes/wall.png", "x"),
+    CHECK(write_file(fixture_path("csb-v22-path/assets/csb/modern/wall_shapes/wall.png"), "x"),
           "wrote safe-path source file");
     CHECK(write_file(manifest,
         "{\n\"wall_shapes\": [\n"
@@ -335,7 +365,10 @@ static void test_shape_path_stays_inside_artpack(void) {
 /* ── Main ───────────────────────────────────────────────────────── */
 
 int main(void) {
-    mkdir_p("/tmp/scratch");
+    if (!create_fixture_root()) {
+        perror("create_fixture_root");
+        return 1;
+    }
 
     test_manifest_path_from_data_dir();
     test_manifest_path_null_safe();
@@ -351,6 +384,25 @@ int main(void) {
     test_artpack_studio_pretty_manifest_admission();
     test_route_provenance_metadata();
     test_shape_path_stays_inside_artpack();
+
+    remove(fixture_path("csb-empty.json"));
+    remove(fixture_path("csb-partial.json"));
+    remove(fixture_path("csb-v22-pretty/assets/csb/modern/modern_asset_manifest.json"));
+    remove(fixture_path("csb-v22-provenance/assets/csb/modern/modern_asset_manifest.json"));
+    remove(fixture_path("csb-v22-path/assets/csb/modern/modern_asset_manifest.json"));
+    remove(fixture_path("csb-v22-path/assets/csb/modern/wall_shapes/wall.png"));
+    rmdir(fixture_path("csb-v22-path/assets/csb/modern/wall_shapes"));
+    const char* roots[] = {"csb-v22-pretty", "csb-v22-provenance", "csb-v22-path"};
+    for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); ++i) {
+        char suffix[FSP_PATH_MAX];
+        const char* dirs[] = {"/assets/csb/modern", "/assets/csb", "/assets",
+                              "/data/csb", "/data", ""};
+        for (size_t j = 0; j < sizeof(dirs) / sizeof(dirs[0]); ++j) {
+            snprintf(suffix, sizeof(suffix), "%s%s", roots[i], dirs[j]);
+            rmdir(fixture_path(suffix));
+        }
+    }
+    rmdir(fixture_root);
 
     printf("csb_v22_modern_assets_pc34: checks=%d failures=%d\n", checks, failures);
     if (failures > 0) {

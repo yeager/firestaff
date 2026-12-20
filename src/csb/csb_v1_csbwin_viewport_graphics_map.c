@@ -93,6 +93,13 @@ int csb_v1_csbwin_viewport_door_is_facing(uint8_t raw_square,
         (unsigned int)(party_direction & 1);
 }
 
+int csb_v1_csbwin_viewport_square_is_open_pit(uint8_t raw_square)
+{
+    /* ReDMCSB DUNGEON.C F0172:2627-2647 converts a closed pit to
+     * corridor. F0119-F0124 draw a pit only for the open square aspect. */
+    return ((raw_square >> 5) & 7u) == 2u && (raw_square & 0x08u) != 0u;
+}
+
 int csb_v1_csbwin_viewport_square_uses_stone_material(uint8_t raw_square)
 {
     const unsigned int room_type = (raw_square >> 5) & 0x07u;

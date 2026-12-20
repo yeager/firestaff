@@ -321,8 +321,32 @@ open. Original Amiga and FM Towns tests also reach map-24 `(5,1)`
 through the party teleporter and present 86 item materials without blocked
 draws. The Amiga test now continues to `(3,1)` and picks up original DB8
 `0x601e` through an M11 viewport click, checking cursor, floor-chain detach
-and session snapshot. Amiga potion consumption and FM Towns pickup/consumption
-remain open.
+and session snapshot. Amiga potion consumption remains open. The FM Towns
+test now follows the same pose and picks up original
+DB8 `0x601e` through M11 at `(115,125)`, checking cursor, floor-chain detach
+and snapshot. The authenticated SKULL.EXP event-80 Rect 7 is already in the
+320x200 viewport coordinate space; a bounded input route now uses it directly
+with the source left-button bit 2. Other FM Towns event rectangles retain
+their existing coordinate treatment. An original event-118 hand click at
+`(282,45)` selects hero 0/hand 0 from formation-relative position 1, and the
+CHARSHEET toggle then exposes event 70 at masked Rect `0x8221`;
+its M11 mouth click consumes the kind-8 potion, raises full-HP hero 0 by
+`maxHP / 13` without a Mac clamp, and creates a little-endian empty flask
+with pool/raw agreement. FM Towns injury RNG, other potion kinds, other hand
+positions, other floor cells and broader input geometry remain unverified.
+Amiga floor placement after that original pickup is also open. SKWINSPX v4
+`skuievnt.cpp:519-539,602-613` reaches `_121e_03ae` with an occupied hand,
+which removes the cursor object only after successful placement
+(`skcore.cpp:3624-3654`). In a private original-media probe, an M11 click at
+`(115,125)` was ignored and direct `place_hand_on_floor` also rejected it;
+the cursor and floor were unchanged. The Amiga RAW4 floor rectangles
+`0x2f8`-`0x2fb` do not intersect the viewport Rect 7 used by the PC/Mac
+placement helper. Bind placement to Amiga's frame-owned click/cell data and
+reconstruct the source `_32cb_03a6` hit decision before enabling it. After
+pickup and two redraws, `(115,125)` no longer hits any item; `(114,126)`
+reliably selects another item (`0x603e`) in the same front square. That
+selection does not establish that the source would accept placement there.
+Verify pickup-to-place ownership only after the placement admission is known.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
 830 to 730 before NEW GAME commit, then reused the original DB8 and M11
 pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves

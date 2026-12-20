@@ -1,4 +1,5 @@
 #include "csb_v1_boot.h"
+#include "csb_test_media_fixture.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,8 +9,8 @@ int main(void)
 {
     const char *source = getenv("FIRESTAFF_CSB_ATARI_STX");
     CSB_V1_BootProfile profile;
-    if (!source || !source[0]) {
-        puts("SKIP: FIRESTAFF_CSB_ATARI_STX not set");
+    if (csb_test_media_container_missing(source)) {
+        puts("SKIP: CSB Atari media container is unavailable");
         return 77;
     }
     csb_v1_boot_profile_init(&profile);

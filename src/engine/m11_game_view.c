@@ -10322,7 +10322,9 @@ static int m11_csb_present_atari_st_runtime_viewport(
                 }
             }
         }
-        if (square_type == 2) { /* roomPIT */
+        /* DUNGEON.C F0172: a closed pit is a corridor. DUNVIEW.C
+         * F0119-F0124 draw a floor pit only for PIT_OPEN (0x08). */
+        if (csb_v1_csbwin_viewport_square_is_open_pit((uint8_t)raw_square)) {
             uint16_t graphic;
             uint8_t rect;
             int mirrored;
@@ -23062,7 +23064,7 @@ static void m11_csb_advance_fmtowns_swoosh(M11_GameViewState *state,
         /* F0710 waits for the source duration even when SFX is muted.
          * The SFX queue can additionally be behind the source clock. */
         int drained = state->csbFmtownsSwoosh.audio_started &&
-            state->csbFmtownsSwoosh.elapsed_vbl >= 20u +
+            state->csbFmtownsSwoosh.elapsed_vbl >= 19u +
                 (CSB_FMTOWNS_SWOOSH_PCM_BYTES * 60u +
                  CSB_FMTOWNS_SWOOSH_PCM_RATE - 1u) /
                 CSB_FMTOWNS_SWOOSH_PCM_RATE &&
@@ -57636,6 +57638,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (route_bound) {
             int source_slot = -1;
+            if (route.candidate.event_index == 70u &&
+                route.source_context.groupName &&
+                strcmp(route.source_context.groupName,
+                       "inventory.mouth") == 0) {
+                if (!dm2_v1_runtime_consume_potion_from_leader_hand())
+                    return M11_GAME_INPUT_IGNORED;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
             if (route.candidate.event_index == 11u) {
                 state->inventoryPanelActive = 0;
                 return M11_GAME_INPUT_REDRAW;

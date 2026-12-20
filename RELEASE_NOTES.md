@@ -28,6 +28,22 @@
 
 - Extend the native Theron second ground helper and post-save CD descriptor and service return. Add an optional original US motion receipt check and correct the runtime mouse latch test. Dungeon play remains unverified.
 
+- Render dense DM2 item piles on DOS, Macintosh, Amiga and FM Towns; pick up
+  original pile items through M11 on DOS, Macintosh and Amiga. Consume the
+  original Macintosh healing potion through the inventory mouth. Other
+  potions and Amiga/FM Towns consumption remain unverified.
+
+- Fix overlapping memory during CSB modern asset manifest parsing.
+
+- Draw CSB Atari floor pits only when the source square is open.
+
+
+- Preserve the CSB Amiga credits initial mouse-release wait.
+
+- Retire completed CSBWin door animation timers.
+
+- Correct CSB FM Towns swoosh palette and audio timing.
+
 - Restrict CSB FM Towns entrance keyboard input to the native credits path.
 
 - Select native side-wall ornament bitmaps on CSB FM Towns.
@@ -40,10 +56,10 @@
 
 - Align CSB Amiga ending audio with the PAL source clock.
 
-- Render dense DM2 item piles on DOS, Macintosh, Amiga and FM Towns; pick up
-  original pile items through M11 on DOS, Macintosh and Amiga. Consume the
-  original Macintosh healing potion through the inventory mouth. Other
-  potions and Amiga/FM Towns consumption remain unverified.
+- Render dense DM2 item piles and pick up original pile items through M11 on
+  DOS, Macintosh, Amiga and FM Towns. Consume original Macintosh and FM Towns
+  healing potions through the inventory mouth. Other potions and Amiga
+  consumption remain unverified.
 
 - Run the CSB Amiga ending on the source PAL VBlank cadence.
 

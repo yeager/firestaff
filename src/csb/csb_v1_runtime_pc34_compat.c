@@ -29315,7 +29315,9 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
     int event_index;
     CSB_V1_CSBWin512TimerSummary successor;
 
-    /* CSBWin Timer.cpp ProcessTT_DOOR changes the saved TIMER to TT_1, then
+    /* Return 2 for a completed timer, 1 for a requeued timer, 0 for an
+     * invalid or uncommitted dispatch. The caller retires completed handles.
+     * CSBWin Timer.cpp ProcessTT_DOOR changes the saved TIMER to TT_1, then
      * TIMELINE.C F0241 owns every subsequent door-animation step. Retain the
      * same source TIMER and queue slot for those successors: a plain M10 C01
      * follow-up has no CSBWin restart receipt. */
@@ -29337,7 +29339,7 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
     effect = timer->ubyte9;
     if (door_state == 5 ||
         (effect == DM1_EFFECT_SET && door_state == 0)) {
-        return 1;
+        return 2;
     }
 
     if (effect == DM1_EFFECT_CLEAR && door_state != 0 &&
@@ -29355,7 +29357,7 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
         group_blocked = csb_v1_runtime_door_hits_group(
             profile, timer->level, timer->ubyte6, timer->ubyte7, door_state);
     if (!party_blocked && !group_blocked &&
-        effect == DM1_EFFECT_CLEAR && door_state == 4) return 1;
+        effect == DM1_EFFECT_CLEAR && door_state == 4) return 2;
     {
         next_state = party_blocked ?
             ((profile->party_state_valid && profile->party_state.ChampionCount > 0)
@@ -29371,7 +29373,7 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
          (effect == DM1_EFFECT_CLEAR && (staged_square & 0x07u) == 4u))) {
         *square = staged_square;
         csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_DOOR_RATTLE);
-        return 1;
+        return 2;
     }
     memset(&next, 0, sizeof(next));
     /* F0241 increments Map_Time once on entry and again on either
@@ -41139,8 +41141,13 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         /* TT_1 is the source-owned continuation installed by ProcessTT_DOOR.
          * It must never use the shared C01 scheduler, because every later
          * animation step has to retain this TIMER's original queue receipt. */
-        (void)csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
-            profile, record, timer, timer_index, queue_slot);
+        if (csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
+                profile, record, timer, timer_index, queue_slot) == 2) {
+            /* GetNextTimerEntry already removed the source handle. A
+             * terminal ProcessTT_1 does not call SetTimer. */
+            csb_v1_runtime_retire_csbwin_dispatched_timer(
+                profile, queue_slot, timer_index);
+        }
         return 1;
     }
     if (timer->function == 7u) {

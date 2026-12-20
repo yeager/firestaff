@@ -99,7 +99,7 @@ static void csb_v22_trim(char* dst, const char* src, size_t dstSize) {
         --end; --len;
     }
     if (len >= dstSize) len = dstSize - 1U;
-    memcpy(dst, start, len);
+    memmove(dst, start, len);
     dst[len] = '\0';
 }
 

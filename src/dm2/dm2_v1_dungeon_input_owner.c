@@ -370,18 +370,37 @@ int dm2_v1_dungeon_input_owner_fmtowns_route_context(
         for (context_ordinal = 0u; context_ordinal < context_count;
              ++context_ordinal) {
             Dm2TouchClickZonePc34Compat source_context;
+            int mouth_event;
             memset(&source_context, 0, sizeof(source_context));
             if (!dm2_v1_dungeon_input_owner_fmtowns_candidate_context_at(
                     owner, ordinal, context_ordinal, &source_context) ||
                 source_context.view != source_view)
                 continue;
+            mouth_event = candidate.event_index == 70u &&
+                candidate.rect_id == 0x8221u &&
+                candidate.button_mask == 0x0002u &&
+                source_context.groupName &&
+                strcmp(source_context.groupName, "inventory.mouth") == 0;
             memset(&native_rect, 0, sizeof(native_rect));
             if (!dm2_v1_boot_query_expanded_rect_receipt(
-                    owner->boot_profile, candidate.rect_id, &native_rect) ||
-                !native_rect.valid || !dm2_v1_rect_contains(
-                    &native_rect.rect, (int16_t)(screen_x * 2),
-                    (int16_t)(screen_y * 2)))
+                    owner->boot_profile,
+                    mouth_event ? 0x0221u : candidate.rect_id,
+                    &native_rect) || !native_rect.valid)
                 continue;
+            /* SKWINSPX v5 uiinput.cpp:407 dispatches event 70.  Its
+             * authenticated 0x8221 record uses RAW4 Rect 0x221 directly
+             * in the 320x200 CHARSHEET, unlike the other Towns zones. */
+            if (mouth_event) {
+                if (native_rect.rect.x != 112 || native_rect.rect.y != 32 ||
+                    native_rect.rect.w != 16 || native_rect.rect.h != 16 ||
+                    !dm2_v1_rect_contains(&native_rect.rect,
+                        screen_x, screen_y))
+                    continue;
+            } else if (!dm2_v1_rect_contains(&native_rect.rect,
+                           (int16_t)(screen_x * 2),
+                           (int16_t)(screen_y * 2))) {
+                continue;
+            }
             out_receipt->accepted = 1;
             out_receipt->context = context;
             out_receipt->candidate = candidate;
@@ -628,7 +647,7 @@ int dm2_v1_dungeon_input_owner_route(
                 return 1;
             }
         }
-        if ((button_mask & 0x0001u) == 0u) {
+        if ((button_mask & 0x0003u) == 0u) {
             receipt.blocked_no_source_zone = 1;
             *out_receipt = receipt;
             return 0;
@@ -641,6 +660,7 @@ int dm2_v1_dungeon_input_owner_route(
              ordinal < DM2_V1_FMTOWNS_MOUSE_INPUT_RECORD_COUNT; ++ordinal) {
             DM2_V1_FmtownsMouseInputCandidate candidate;
             uint16_t source_button_mask;
+            int viewport_event80;
             if (!dm2_v1_dungeon_input_owner_fmtowns_candidate(
                     owner, ordinal, &candidate))
                 continue;
@@ -648,19 +668,34 @@ int dm2_v1_dungeon_input_owner_route(
                     owner, &candidate))
                 continue;
             source_button_mask = candidate.button_mask;
-            if ((source_button_mask & button_mask) == 0u)
+            viewport_event80 = candidate.event_index == 80u &&
+                candidate.rect_id == 7u && source_button_mask == 0x1002u &&
+                (button_mask & 0x0002u) != 0u;
+            if (!viewport_event80 &&
+                ((button_mask & 0x0001u) == 0u ||
+                 (source_button_mask & button_mask) == 0u))
                 continue;
-            /* The Towns INTERFACE_GENERAL table is 640x400 while M11's
-             * original presentation surface is 320x200.  The source
-             * renderer's 2:1 presentation contract converts host input into
-             * the authenticated native coordinate space. */
             if (!dm2_v1_boot_query_expanded_rect_receipt(
                     owner->boot_profile, candidate.rect_id, &fmtowns_rect) ||
-                !fmtowns_rect.valid ||
-                !dm2_v1_rect_contains(&fmtowns_rect.rect,
-                                      (int16_t)(screen_x * 2),
-                                      (int16_t)(screen_y * 2)))
+                !fmtowns_rect.valid)
                 continue;
+            /* SKWINSPX v5 uiinput.cpp:954-966 maps physical left to
+             * source button 2.  The authenticated SKULL.EXP viewport Rect 7
+             * is already in 320x200 coordinates.  Other Towns rectangles
+             * keep their existing 2:1 presentation transform. */
+            if (viewport_event80) {
+                if (fmtowns_rect.rect.x != 0 ||
+                    fmtowns_rect.rect.y != 40 ||
+                    fmtowns_rect.rect.w != 224 ||
+                    fmtowns_rect.rect.h != 136 ||
+                    !dm2_v1_rect_contains(&fmtowns_rect.rect,
+                        screen_x, screen_y))
+                    continue;
+            } else if (!dm2_v1_rect_contains(&fmtowns_rect.rect,
+                           (int16_t)(screen_x * 2),
+                           (int16_t)(screen_y * 2))) {
+                continue;
+            }
             receipt.accepted = 1;
             receipt.event_index = candidate.event_index;
             receipt.source_zone_index = candidate.source_record_index;

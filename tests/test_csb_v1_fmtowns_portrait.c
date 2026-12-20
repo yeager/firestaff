@@ -1,4 +1,5 @@
 #include "csb_v1_boot.h"
+#include "csb_test_media_fixture.h"
 #include "csb_v1_fmtowns_portrait.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,8 +65,8 @@ static int test_real_portraits(void) {
     const CSB_V1_BootProfile *profile;
     int decoded = 0, i;
 
-    if (!archive || !archive[0]) {
-        printf("SKIP: FIRESTAFF_CSB_FMTOWNS_ARCHIVE not set\n");
+    if (csb_test_media_container_missing(archive)) {
+        puts("SKIP: CSB FM Towns media container is unavailable");
         return 77;
     }
     memset(&launch, 0, sizeof(launch));
@@ -130,7 +131,7 @@ int main(void) {
     test_f31_planar_decode();
     test_f31_c06_header_gate();
     real_portrait_result = test_real_portraits();
-    if (real_portrait_result == 77) return 77;
+    if (real_portrait_result == 77) return g_fail > 0 ? 1 : 77;
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail > 0 ? 1 : 0;
 }
