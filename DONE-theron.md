@@ -1,3 +1,10 @@
+## 2026-12-20 — connect regional drawing gateways
+
+Original-media tests cover the JP $4E3B mapper and clocked $B920
+transfer, plus the US $DB15/$DB38/$DB3F far gateways and restored
+callers. Strict replay reaches JP $B8DF and US $4E7A with zero position
+changes. Native movement and game-driven save and reload remain unverified.
+
 ## 2026-12-20 — extend the JP far gateway
 
 The original-media bridge verifies the JP $D9BC far call, mapped entry

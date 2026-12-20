@@ -2,13 +2,15 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $4E3B at frame 3378 and US $4E7A at
+Strict native replay reaches JP $B8DF at frame 3378 and US $4E7A at
 frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
 
-The JP $D9BC far gateway and its return have original-media bridge coverage.
-The next drawing path remains under verification.
+The JP $D9BC far gateway and $4E3B dispatch have original-media bridge
+coverage, including the clocked $B920 transfer. The US $DB15/$DB38/$DB3F
+far gateways and restored callers have separate original-media coverage.
+Their callee bodies remain under verification.
 
 The low-bank division and regional quotient returns have original-media
 bridge coverage. The division is compared instruction by instruction against

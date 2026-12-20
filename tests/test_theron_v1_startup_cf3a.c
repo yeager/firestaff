@@ -1,4 +1,4 @@
-#include "theron_v1_startup_low_us_bat_dispatch.h"
+#include "theron_v1_startup_low_us_bat_loop.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_low_us_bat_after.h"
 #include "theron_v1_startup_cf3a.h"
@@ -44,6 +44,79 @@ static bool run(const char *path,const char *md5,bool jp)
  uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,0x6d,0};
  TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
  C(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+ if(!jp) {
+  bus.mpr[6]=0x6a; cd[0x36]=0x50; ram[0]=0x68;
+  const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  memcpy(ram+0x1ef,outer,sizeof outer); ram[0x1ed]=0xfb; ram[0x1ee]=0xda;
+  TheronV1ColdCpu lc={.pc=0xdb15,.sp=0xee,.p=0};
+  unsigned lc_n=0, lc_steps=0;
+  unsigned ca=2u*8192u+0x1b15u;
+  cd[ca]^=1; C(!lub_loop_step(&bus,&lc,&lc_n)); cd[ca]^=1;
+  ram[0x1f6]^=1; C(!lub_loop_step(&bus,&lc,&lc_n)); ram[0x1f6]^=1;
+  C(lub_loop_step(&bus,&lc,&lc_n) && lc_n==7 &&
+    lc.pc==0x45e3 && lc.sp==0xec && ram[0x1ed]==0x17 && ram[0x1ee]==0xdb);
+  {
+   TheronV1StartupFarSource fs={0};
+   C(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&fs));
+   TheronV1HostCpuIrqBus fio={.context=&bus,.read=test_mapped_read,
+       .peek=test_mapped_read,.write=test_mapped_write};
+   for(unsigned k=0;k<3;k++) {
+    uint16_t call=k==0?0xdb15u:k==1?0xdb38u:0xdb3fu;
+    uint16_t ret=(uint16_t)(call+4u);
+    bus.mpr[6]=0x6a;
+    ram[0x1ed]=0xfb; ram[0x1ee]=0xda;
+    TheronV1SystemIrq1Cpu fc={.core={call,0,0xee},.a=0x44,.x=0x18,.y=0x27};
+    TheronV1StartupFarEntry fe={0};
+    ram[0x1f6]^=1;
+    C(theron_v1_startup_far_entry_step(&fs,&fe,&fc,bus.mpr,&fio)==THERON_START_FAR_INVALID);
+    ram[0x1f6]^=1;
+    unsigned count=0; TheronV1StartupFarResult fr;
+    do {
+     fr=theron_v1_startup_far_entry_step(&fs,&fe,&fc,bus.mpr,&fio);
+     if(fr==THERON_START_FAR_INVALID) fprintf(stderr,"bad call=%04x pc=%04x sp=%02x p=%02x a=%02x mpr6=%02x n=%u\n",call,fc.core.pc,fc.core.sp,fc.core.p,fc.a,bus.mpr[6],count); C(fr!=THERON_START_FAR_INVALID); ++count;
+    } while(fr==THERON_START_FAR_STEP && count<64);
+    C(fr==THERON_START_FAR_CALLEE && fc.core.pc==(k==2?0xd13fu:0x4a99u) &&
+      fc.core.sp==0xe9 && bus.mpr[6]==(k==2?0x6c:0x6a) &&
+      ram[0x1ea]==0x27 && ram[0x1eb]==0x46 && ram[0x1ec]==0x6a &&
+      ram[0x1ed]==(uint8_t)ret && ram[0x1ee]==(uint8_t)(ret>>8));
+    /* Model only the target's RTS, then execute the authentic restore. */
+    fc.core.pc=0x4628; fc.core.sp=0xeb;
+    count=0; TheronV1StartupFarReturn rr;
+    do {
+     rr=theron_v1_startup_far_return_step(&fs,0x6a,&fc,bus.mpr,&fio);
+     C(rr!=THERON_START_FRET_INVALID); ++count;
+    } while(rr==THERON_START_FRET_STEP && count<8);
+    C(rr==THERON_START_FRET_CALLER && fc.core.pc==ret+1u &&
+      fc.core.sp==0xee && bus.mpr[6]==0x6a);
+   }
+  }
+  bus.mpr[6]=0x6a; ram[0x1ed]=0x17; ram[0x1ee]=0xdb;
+  /* The far gateway returns to $DB1A after consuming its inline operand. */
+  lc.pc=0xdb1a; lc.sp=0xee; ram[0xbb]=1;
+  while(lc.pc!=0xdb38 && lc_steps++<100)
+   C(lub_loop_step(&bus,&lc,&lc_n) && lc_n);
+  C(lc_steps<100 && lc.a==11 && lc.x==28);
+  C(lub_loop_step(&bus,&lc,&lc_n) && lc.pc==0x45e3 &&
+    lc.sp==0xec && ram[0x1ed]==0x3a && ram[0x1ee]==0xdb);
+  lc.pc=0xdb3d; lc.sp=0xee;
+  C(lub_loop_step(&bus,&lc,&lc_n) && lc.x==1 && lc.pc==0xdb3f);
+  C(lub_loop_step(&bus,&lc,&lc_n) && lc.pc==0x45e3 &&
+    ram[0x1ed]==0x41 && ram[0x1ee]==0xdb);
+  lc=(TheronV1ColdCpu){.pc=0xdb44,.sp=0xee,.p=0};
+  ram[0xb9]=0x20; ram[0xba]=1; lc_steps=0;
+  while(lc.pc!=0xd6af && lc_steps++<16)
+   C(lub_loop_step(&bus,&lc,&lc_n) && lc_n);
+  C(lc_steps<16 && lc.pc==0xd6af && lc.sp==0xeb &&
+    ram[0x1ee]==5 && ram[0x1ec]==0x57 && ram[0x1ed]==0xdb);
+  lc=(TheronV1ColdCpu){.pc=0xdb44,.sp=0xee,.p=0};
+  ram[0xb9]=0; lc_steps=0;
+  while(lc.pc!=0xdb68 && lc_steps++<8)
+   C(lub_loop_step(&bus,&lc,&lc_n) && lc_n);
+  C(lc_steps==3 && lc.pc==0xdb68);
+  memset(ram,0,8192); bus.mpr[6]=0x6d;
+ }
+
  w(ram,0xef,1,jp?0x4577:0x457d);
  w(ram,0xef,3,jp?0x4621:0x4627); ram[0x1f4]=0x6a;
  w(ram,0xef,6,jp?0xcc0d:0xcc20); w(ram,0xef,8,jp?0x4577:0x457d);

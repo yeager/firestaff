@@ -430,6 +430,51 @@ static void check_region(const char *path,const char *md5,bool jp)
         }
         assert(rh->cpu.pc==0x4e3b && rh->cpu.sp==0xe5 && rh->bus.mpr[6]==0x69 &&
             ram[0x8a]==4 && ram[0x8b]==0 && ram[7]==3);
+        /* The second outline gateway retains its deeper frame through
+         * the bitmap transfer and inline decoder. */
+        unsigned draw_cycles=0;
+        ram[0x1ed]^=1;
+        assert(!theron_v1_startup_4e3b_step(&rh->bus,&rh->cpu,&draw_cycles));
+        ram[0x1ed]^=1;
+        /* Follow the observed nonzero coordinate branch to its next
+         * source-owned dispatch, then exercise the zero-coordinate path. */
+        TheronV1ColdCpu outline_cpu=rh->cpu;
+        for(unsigned n=0;rh->cpu.pc!=0xba4a && rh->cpu.pc!=0x4f0e && rh->cpu.pc!=0x4ea4 && n<30;n++) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP || !route->remaining)
+                fprintf(stderr,"outline stopped %04x sp %02x p %02x mpr6 %02x result %d\n",
+                    rh->cpu.pc,rh->cpu.sp,rh->cpu.p,rh->bus.mpr[6],r);
+            assert(r==THERON_BOOT_BRIDGE_STEP && route->remaining);
+        }
+        assert(rh->cpu.pc==0xba4a || rh->cpu.pc==0x4f0e || rh->cpu.pc==0x4ea4);
+        if(rh->cpu.pc==0x4ea4) {
+            for(unsigned n=0;rh->cpu.pc!=0xb8c3 && n<100;n++) {
+                route->remaining=0;
+                TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+                if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"second BA stopped %04x sp %02x\n",rh->cpu.pc,rh->cpu.sp);
+                assert(r==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(rh->cpu.pc==0xb8c3 && rh->cpu.sp==0xe0 &&
+                ram[3]==0x56 && ram[4]==0xba);
+            ram[0x1e1]^=1;
+            assert(!theron_v1_startup_b8c3_rect_owns(&rh->bus,&rh->cpu));
+            ram[0x1e1]^=1;
+            for(unsigned n=0;rh->cpu.pc!=0xba76 && n<32;n++) {
+                route->remaining=0;
+                TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+                assert(r==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(rh->cpu.pc==0xba76 && rh->cpu.sp==0xe2);
+        }
+        rh->cpu=outline_cpu; ram[0x8a]=0;
+        for(unsigned n=0;rh->cpu.pc!=0xb92a && n<100;n++) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            assert(r==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(rh->cpu.pc==0xb92a && rh->cpu.sp==0xe3 &&
+            ram[1]==0x41 && ram[2]==0x4e && ram[3]==0x2a && ram[4]==0xb9);
         /* Resume the gateway with the actual renderer return frame.
          * Drawing itself is independently covered by the renderer tests. */
         memcpy(ram+0x1eb,next_frame,sizeof next_frame);
@@ -596,7 +641,7 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
                 assert(probe->remaining!=0);
             }
-            assert(n<8u && probe->startup_low_us_resume==(active!=0));
+            assert(n<8u && probe->startup_low_us_resume);
             assert(ph->cpu.pc==(active?0xd974u:0xdb44u));
             assert(ph->cpu.sp==(active?0xecu:0xeeu));
             if(active) {
@@ -606,6 +651,60 @@ static void check_region(const char *path,const char *md5,bool jp)
         uint8_t before_bat[8192]; memcpy(before_bat,ram,sizeof before_bat);
         /* The far gateway authenticates the full original Track02 source. */
         probe->startup_far_source=b.startup_far_source;
+        /* The low-US size loop calls three distinct inline descriptors.
+         * Run their real gateway and restore through the public bridge. */
+        for(unsigned k=0;k<3;k++) {
+            memcpy(ram+0x1ef,outer,16);
+            ram[0]=0x68; ram[0x1ed]=0xfb; ram[0x1ee]=0xda;
+            ph->bus.mpr[6]=0x6a;
+            uint16_t call=k==0?0xdb15u:k==1?0xdb38u:0xdb3fu;
+            uint16_t target=k==2?0xd13fu:0x4a99u;
+            ph->cpu=(TheronV1ColdCpu){.pc=call,.sp=0xee,.p=0};
+            probe->startup_low_us_resume=true;
+            probe->startup_low_us_restore=false;
+            probe->startup_phase=START_IDLE;
+            unsigned n=0;
+            while(ph->cpu.pc!=target && n++<80u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(probe->remaining);
+            }
+            assert(n<80u && ph->cpu.sp==0xe9 && probe->startup_low_us_restore &&
+                ph->bus.mpr[6]==(k==2?0x6c:0x6a));
+            /* The selected callee executes through its next source call.
+             * The subsequent callee is not owned by this bounded adapter. */
+            assert(probe->startup_low_us_draw_active);
+            TheronV1ColdCpu at_target=ph->cpu;
+            uint8_t target_ram[8192], old_mpr5=ph->bus.mpr[5], operands[2];
+            memcpy(target_ram,ram,sizeof target_ram);
+            assert(theron_v1_scene_cold_bus_read(&ph->bus,0x4aac,&operands[0]) &&
+                   theron_v1_scene_cold_bus_read(&ph->bus,0x4aad,&operands[1]));
+            unsigned j=0;
+            while(ph->cpu.pc!=(k==2?0x4540u:0xbacdu) && j++<40u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(probe->remaining);
+            }
+            assert(j<40u && ph->cpu.sp==0xe7u);
+            if(k==2) assert(ram[0x1e8]==0x41 && ram[0x1e9]==0xd1);
+            else assert(ph->bus.mpr[5]==0x70 && ram[0x1e8]==0xab && ram[0x1e9]==0x4a);
+            memcpy(ram,target_ram,sizeof target_ram);
+            assert(theron_v1_scene_cold_bus_set_mpr(&ph->bus,5,old_mpr5));
+            assert(theron_v1_scene_cold_bus_write(&ph->bus,0x4aac,operands[0]) &&
+                   theron_v1_scene_cold_bus_write(&ph->bus,0x4aad,operands[1]));
+            ph->cpu=at_target;
+            /* The callee's RTS is the next independent owner. */
+            ph->cpu.pc=0x4628; ph->cpu.sp=0xeb;
+            n=0;
+            while(ph->cpu.pc!=call+5u && n++<8u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(probe->remaining);
+            }
+            assert(n<8u && ph->cpu.sp==0xee && ph->bus.mpr[6]==0x6a &&
+                probe->startup_low_us_resume && !probe->startup_low_us_restore);
+        }
+        memcpy(ram,before_bat,sizeof before_bat);
         /* Compose the selected low-US JSR, inline copy and BAT prefix. */
         ph->bus.mpr[5]=0x70;
         for(unsigned pass=0;pass<2;pass++) {

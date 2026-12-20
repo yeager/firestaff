@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional drawing gateways and their clocked returns. Strict gameplay remains partial.
+
 - Extend the native Theron JP far gateway and its saved-frame return. Strict gameplay remains partial.
 
 - Extend native Theron low-bank returns, preserve short controller input and retain valid pending BRAM saves after interrupted writes. Strict gameplay remains partial.
