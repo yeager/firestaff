@@ -54,6 +54,27 @@ def main():
              str(root / source / "wram-hi.bin"), hex(base), str(score), str(multiplier)],
             text=True).strip().split()
 
+    def levels(actions, source, score, parent_index):
+        fields = subprocess.check_output(
+            [sys.argv[1], str(root / "RHIFIX.BIN"), actions, "--award-levels",
+             str(root / source / "wram-hi.bin"), hex(base), str(score), str(multiplier)],
+            text=True).split()
+        assert fields[0] == "1"
+        assert fields[:3] == probe(actions, source, score)
+        row = (root / source / "wram-hi.bin").read_bytes()
+        offset = base + 0x70 + parent_index * 8
+        entry = row[offset:offset + 8]
+        def level(entry):
+            xp = int.from_bytes(entry[4:8], "big", signed=True) + int.from_bytes(entry[:2], "big")
+            result = 1
+            while xp >= 500:
+                result += 1
+                xp //= 2
+            return result
+        assert list(map(int, fields[3:])) == [level(entry), level(bytes.fromhex(fields[2]))]
+
+    levels("dae38080", "skill-gate", value, 3)
+    levels("dae0e980", "skill-success", 16, 2)
     result, selected, parent = probe("dae38080", "skill-gate", value)
     assert result == "1"
     assert bytes.fromhex(selected) == after[base + 0xf0:base + 0xf8]

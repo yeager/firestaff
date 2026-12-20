@@ -104,6 +104,40 @@ int nexus_v1_magic_skill_award_base(const Nexus_V1_MagicSpellRecord *record,
     return 1;
 }
 
+static int award_parent_level(const uint8_t *row, unsigned parent, uint8_t fixed_level)
+{
+    const uint8_t *entry = row + 0x70u + parent * 8u;
+    uint32_t sum = skill_be32(entry + 4) + skill_be16(entry);
+    int64_t xp = sum <= INT32_MAX ? (int64_t)sum : (int64_t)sum - INT64_C(0x100000000);
+    int level = 1;
+    if (fixed_level) return level;
+    while (xp >= 500) {
+        ++level;
+        xp /= 2;
+    }
+    return level;
+}
+
+int nexus_v1_magic_skill_award_levels(const Nexus_V1_MagicSpellRecord *record,
+    uint8_t *row, size_t row_size, uint8_t multiplier, uint16_t skill_value,
+    uint8_t fixed_level, Nexus_V1_MagicAwardLevels *levels)
+{
+    unsigned index, parent;
+    Nexus_V1_MagicAwardLevels result;
+    if (!record || record->index >= 25 || record->header[0] != 0x80 ||
+        !row || row_size < 0x116u || !levels || (index = record->header[5]) >= 20u)
+        return 0;
+    /* 0603a0f2 sets 0xc000 on the parent index. This includes practice
+     * and suppresses equipment bonuses in 06039f76. */
+    parent = index < 4u ? index : (index - 4u) >> 2;
+    result.previous_level = award_parent_level(row, parent, fixed_level);
+    if (!nexus_v1_magic_skill_award_base(record, row, row_size, multiplier, skill_value))
+        return 0;
+    result.current_level = award_parent_level(row, parent, fixed_level);
+    *levels = result;
+    return 1;
+}
+
 int nexus_v1_magic_spell_skill_value(const Nexus_V1_MagicComposer *composer,
     const Nexus_V1_MagicSpellRecord *record, uint32_t random_value, uint16_t *value)
 {

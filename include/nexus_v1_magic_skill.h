@@ -21,6 +21,19 @@ int nexus_v1_magic_spell_skill_value(const Nexus_V1_MagicComposer *composer,
 int nexus_v1_magic_skill_award_base(const Nexus_V1_MagicSpellRecord *record,
     uint8_t *row, size_t row_size, uint8_t multiplier, uint16_t skill_value);
 
+typedef struct {
+    int previous_level;
+    int current_level;
+} Nexus_V1_MagicAwardLevels;
+
+/* Apply the initial writes and report the parent skill level comparison
+ * at 0603a0f8 and 0603a150. A higher current level requires the remaining
+ * retail level-up handler and its RNG callbacks. fixed_level is the byte
+ * at 060800c1. Invalid input leaves the row and levels unchanged. */
+int nexus_v1_magic_skill_award_levels(const Nexus_V1_MagicSpellRecord *record,
+    uint8_t *row, size_t row_size, uint8_t multiplier, uint16_t skill_value,
+    uint8_t fixed_level, Nexus_V1_MagicAwardLevels *levels);
+
 typedef enum {
     NEXUS_MAGIC_PREPARE_INVALID = -1,
     NEXUS_MAGIC_PREPARE_UNKNOWN = 0,

@@ -29,7 +29,8 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
-    if (argc == 8 && strcmp(argv[3], "--award-base") == 0) {
+    if (argc == 8 && (strcmp(argv[3], "--award-base") == 0 ||
+                      strcmp(argv[3], "--award-levels") == 0)) {
         uint8_t row[0x116];
         char *end;
         long offset = strtol(argv[5], &end, 0);
@@ -47,13 +48,21 @@ int main(int argc, char **argv)
             return 13;
         }
         fclose(ram);
-        result = nexus_v1_magic_skill_award_base(&record, row, sizeof(row),
-                                                 (uint8_t)multiplier, (uint16_t)value);
+        Nexus_V1_MagicAwardLevels levels = {-1, -1};
+        if (strcmp(argv[3], "--award-levels") == 0) {
+            result = nexus_v1_magic_skill_award_levels(&record, row, sizeof(row),
+                (uint8_t)multiplier, (uint16_t)value, 0, &levels);
+        } else {
+            result = nexus_v1_magic_skill_award_base(&record, row, sizeof(row),
+                (uint8_t)multiplier, (uint16_t)value);
+        }
         unsigned index = record.header[5], parent = index >= 4 ? (index - 4) / 4 : index;
         printf("%d ", result);
         for (unsigned i = 0; i < 8; ++i) printf("%02x", row[0x70 + index * 8 + i]);
         putchar(' ');
         for (unsigned i = 0; i < 8; ++i) printf("%02x", row[0x70 + parent * 8 + i]);
+        if (strcmp(argv[3], "--award-levels") == 0)
+            printf(" %d %d", levels.previous_level, levels.current_level);
         putchar('\n');
         return 0;
     }

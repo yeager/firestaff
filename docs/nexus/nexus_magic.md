@@ -422,3 +422,10 @@ writes immediately. A skill failure leaves the row intact until the caller
 runs the skill callback and invokes `nexus_v1_magic_cast_row_reject`.
 The capture test compares both preparation paths and verifies the deferred
 rejection writes.
+
+The award handler compares the parent skill level before and after the
+initial writes. `nexus_v1_magic_skill_award_levels` reports that comparison
+using the packed lookup's practice inclusion and equipment-bonus suppression.
+The captured awards verify the unchanged-level case and the initial row
+writes. A level increase still requires the remaining retail handler and
+its callbacks.
