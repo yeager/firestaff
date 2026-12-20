@@ -2127,7 +2127,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             }
             return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
         }
-        if (r==THERON_NATIVE_CD_HANDOFF) { b->previous=h->cpu.p; b->phase=BOOT_LOADED; return THERON_BOOT_BRIDGE_STEP; }
+        if (r==THERON_NATIVE_CD_HANDOFF) {
+            /* The final save boot CD_EXEC replaced its own caller and
+             * jumped into the newly loaded program. Its next game entry
+             * must not retain the old serializer's terminal phase. */
+            if (b->game.save_boot_phase==13u && h->cpu.pc==0x4000u &&
+                h->cpu.sp==0xffu && h->bus.mpr[2]==0x80u)
+                b->game.save_boot_phase=0;
+            b->previous=h->cpu.p; b->phase=BOOT_LOADED;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (r==THERON_NATIVE_CD_IRQ_EXTERNAL) {
             if (!vec && h->cpu.pc==0x3b36u && begin_ram_irq(b,BOOT_CD))
                 return THERON_BOOT_BRIDGE_STEP;

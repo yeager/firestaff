@@ -16391,3 +16391,7 @@ The selected slot path now executes both regional call branches through
 their next bounded handoffs. The main-loop save prologue transfers to
 the game serializer with a verified $4084 frame. A private JP motion
 receipt passed the native command probe for 72 same-frame pairs.
+
+The final save CD handoff clears the previous serializer phase before
+reentering the loaded program. JP/US bridge tests exercise the real
+source payload and first instruction after the handoff.

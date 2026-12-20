@@ -45,7 +45,6 @@ static void run(const char *path,const char *md5,bool jp,bool corrupt)
     size_t base=jp?0x81800u:0x82000u;
     assert(scene_media_copy_user(raw,(size_t)len,md5,base,cd,8192));
     assert(scene_media_copy_user(raw,(size_t)len,md5,base+5u*8192u,cd+5u*8192u,8192));
-    free(raw);
     TheronV1SceneColdHost *h=&b.stage.runtime.host;
     TheronV1ColdStage2Timed *t=&b.stage.stage2;
     TheronV1HostLineClock line={0}; TheronV1AdpcmSchedule audio={0};
@@ -112,6 +111,30 @@ static void run(const char *path,const char *md5,bool jp,bool corrupt)
     assert(q==THERON_NATIVE_GAME_TIMED_STEP || q==THERON_NATIVE_GAME_TIMED_FRAME);
     assert(h->cpu.pc==target+18u && h->cpu.sp==0xfa &&
         ram[0x1fe]==0x88 && ram[0x1ff]==0x40);
+    /* The final CD_EXEC replaces the caller with the same 17-sector
+     * program used at first boot. Exercise the bridge's real HANDOFF
+     * transition after its clock debt has drained. */
+    for(unsigned i=0;i<17u;i++)
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            ((jp?224u:225u)+0x3e7u+i)*2048u,cd+24u*8192u+i*2048u,2048u));
+    h->bus.mpr[2]=0x80;
+    h->cpu=(TheronV1ColdCpu){.pc=0x4000,.sp=0xff,.p=4};
+    b.phase=BOOT_CD; b.game.save_boot_phase=13;
+    b.cd=(TheronV1NativeCdCoordinator){.stage=t,.active=true};
+    t->service_wait=true; t->cd_exec_active=true; t->cd_exec_handoff=true;
+    r=theron_v1_native_boot_bridge_step(&b,32);
+    assert(r==THERON_BOOT_BRIDGE_STEP && b.phase==BOOT_LOADED &&
+        b.game.save_boot_phase==0 && !t->service_wait && !b.cd.active);
+    assert(h->cpu.pc==0x4000 && h->cpu.sp==0xff);
+    for(unsigned i=0;i<100u && h->cpu.pc==0x4000u;i++) {
+        if(line.between_frames) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        r=theron_v1_native_boot_bridge_step(&b,32);
+        assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+    }
+    assert(h->cpu.pc==0x4001 &&
+        h->cpu.sp==0xff && (h->cpu.p&4u));
+    free(raw);
+
 }
 int main(void)
 {
