@@ -67191,6 +67191,23 @@ set_tests_properties(test_dm2_v1_amiga_new_game_real_media PROPERTIES
     ENVIRONMENT "FIRESTAFF_DM2_AMIGA_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
     LABELS "dm2;amiga;new-game;real-media;in-memory;skip-safe")
 
+add_executable(test_dm2_v1_amiga_potion_injured_fixture_real_media
+    tests/test_dm2_v1_amiga_potion_injured_fixture_real_media.c)
+target_include_directories(test_dm2_v1_amiga_potion_injured_fixture_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_amiga_potion_injured_fixture_real_media PRIVATE
+    firestaff_dm2)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_amiga_potion_injured_fixture_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_amiga_potion_injured_fixture_real_media
+    COMMAND test_dm2_v1_amiga_potion_injured_fixture_real_media)
+set_tests_properties(test_dm2_v1_amiga_potion_injured_fixture_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_AMIGA_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
+    LABELS "tier2;dm2;amiga;new-game;potion;real-media;in-memory;strengthened-fixture")
+
 add_executable(test_dm2_v1_fmtowns_m11_new_game_real_media
     tests/test_dm2_v1_fmtowns_m11_new_game_real_media.c)
 target_include_directories(test_dm2_v1_fmtowns_m11_new_game_real_media PRIVATE

@@ -2493,3 +2493,16 @@ the wound owner clears that amount and reduces original DB4 HP from 30 to 26;
 the test checks the wound receipt. The original save and retail
 spell-rejection test remain unchanged. This proves the DOS cast-to-impact-to-HP
 path for this strengthened fixture, not a successful unmodified retail cast.
+
+## Amiga original potion healing and clamp fixture, 2026-12-20
+
+A separate New Game original-media fixture uses the authentic map-24 kind-8
+DB8 `0x601e` and hero 0. It changes only the hero's pre-commit HP and
+transfers the original potion from the floor chain to the leader hand in
+memory, keeping the candidate pool and both candidate/live raw record links
+consistent. Direct source-runtime consumption raises HP from 430 to 548 at
+power 15; a second fresh session clamps 829 to the original maximum 830.
+Both cases keep the no-injury RNG seed and unrelated hero stats unchanged,
+update the session snapshot, and produce an empty flask with pool/raw
+agreement. The existing M11 original-media test separately proves the
+full-HP mouth click. A naturally injured M11 route and injury RNG remain open.
