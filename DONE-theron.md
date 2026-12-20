@@ -1,3 +1,9 @@
+## 2026-12-20 — extend composed JP sprite regression
+
+The original-media bridge test now follows the alternate JP draw branch
+through the second sprite and mapper restoration. Strict cold replay
+remains partial at $59A3 in JP and $DA8E in US.
+
 ## 2026-12-20 — extend low-bank sprite and pose paths
 
 Strict native replay reaches JP $59A3 and US $DA8E with zero position

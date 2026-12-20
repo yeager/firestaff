@@ -400,6 +400,8 @@ static void check_region(const char *path,const char *md5,bool jp)
             probe->stage.stage2.host=ph; probe->stage.stage2.audio=&audio_clock;
             probe->phase=BOOT_LOADED; probe->startup_ready=true;
             probe->startup_far_source.jp=true; probe->speed=THERON_CPU_CLOCK_HIGH;
+            assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,
+                &probe->startup_far_source));
             ph->cpu=(TheronV1ColdCpu){.pc=0x4e75,.sp=0xe9,.y=y};
             assert(theron_v1_startup_jp_post_outline_step(&ph->bus,&ph->cpu,&cycles));
             assert(ph->cpu.pc==0x4e77 && cycles==2);
@@ -697,6 +699,126 @@ static void check_region(const char *path,const char *md5,bool jp)
                     assert(theron_v1_native_boot_bridge_step(probe,1000)==
                         THERON_BOOT_BRIDGE_STEP);
                     assert(ph->cpu.pc==0x4622u && ph->cpu.sp==0xebu);
+                    /* Resume the actual reverse mapper and the caller that
+                     * selected this bitmap. The restored bank is $6A. */
+                    assert(ram[0x1ec]==0x6a && ram[0x1ed]==0x26 &&
+                        ram[0x1ee]==0xda);
+                    probe->startup_low_jp_restore=true;
+                    probe->startup_phase=START_RESTORE;
+                    k=0;
+                    while(probe->startup_phase==START_RESTORE && k++<100u) {
+                        probe->remaining=0;
+                        TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            "JP restore rr=%d pc=%04x sp=%02x mpr6=%02x phase=%u\n",
+                            rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6],probe->startup_phase);
+                        assert(rr==THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<100u && ph->cpu.pc==0xda27u && ph->cpu.sp==0xeeu &&
+                        ph->bus.mpr[6]==0x6a && probe->startup_low_jp_resume);
+                    k=0;
+                    while(probe->startup_low_jp_resume && k++<100u) {
+                        probe->remaining=0;
+                        TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            "JP resume rr=%d pc=%04x sp=%02x mpr6=%02x\n",
+                            rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6]);
+                        assert(rr==THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<100u);
+                    assert(ph->cpu.pc==0xda2fu && ph->cpu.sp==0xeeu);
+                    k=0;
+                    while(ph->cpu.pc!=0x4e2cu && k++<100u) {
+                        probe->remaining=0;
+                        TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            "JP reentry rr=%d pc=%04x sp=%02x mpr6=%02x phase=%u\n",
+                            rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6],probe->startup_phase);
+                        assert(rr==THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<100u && ph->cpu.sp==0xe9u && ph->bus.mpr[6]==0x6au &&
+                        ram[0x1ed]==0x33 && ram[0x1ee]==0xda);
+                    k=0;
+                    while(ph->cpu.pc!=0xb920u && ph->cpu.pc!=0x4e75u && k++<50u) {
+                        probe->remaining=0;
+                        TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            "JP outline rr=%d pc=%04x sp=%02x mpr6=%02x phase=%u\n",
+                            rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6],probe->startup_phase);
+                        assert(rr==THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<50u && ph->bus.mpr[6]==0x69u);
+                    assert(ph->cpu.pc==0x4e75u && ph->cpu.sp==0xe9u);
+                    k=0;
+                    while(ph->cpu.pc!=0xc100u && k++<20u) {
+                        probe->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                            THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<20u && ph->cpu.sp==0xe7u &&
+                        ram[0x1e8]==0x7d && ram[0x1e9]==0x4e);
+                    k=0;
+                    while(ph->cpu.pc!=0xc12du && k++<100u) {
+                        probe->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                            THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<100u && ph->cpu.sp==0xe6u &&
+                        theron_v1_startup_jp_c100_bitmap_frame(&ph->bus));
+                    /* The next outline's first bitmap is a fresh JSR
+                     * with the same $4E7D caller. Keep the live mapper
+                     * and inline-helper frames through the handoff. */
+                    k=0;
+                    while(ph->cpu.pc!=0xb92au && k++<100u) {
+                        probe->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                            THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<100u && ph->cpu.sp==0xe4u && ram[1]==0x2f &&
+                        ram[2]==0xc1 && ram[3]==0x2a && ram[4]==0xb9 &&
+                        theron_v1_startup_b92a_owns(&ph->bus,&ph->cpu));
+                    k=0;
+                    while(ph->cpu.pc!=0xb8c3u && k++<30u) {
+                        probe->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                            THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<30u && ph->cpu.sp==0xe2u &&
+                        theron_v1_startup_b8c3_rect_owns(&ph->bus,&ph->cpu));
+                    k=0;
+                    while(ph->cpu.pc!=0x4622u && k++<200000u) {
+                        probe->remaining=0;
+                        TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            "JP second draw rr=%d pc=%04x sp=%02x mpr6=%02x phase=%u clip=%u\n",
+                            rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6],probe->startup_phase,
+                            probe->startup_sprite_clip_phase);
+                        assert(rr==THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<200000u && ph->cpu.sp==0xebu &&
+                        ph->bus.mpr[6]==0x69u && ram[0x1ec]==0x6a &&
+                        ram[0x1ed]==0x33 && ram[0x1ee]==0xda);
+                    probe->startup_low_jp_restore=true;
+                    probe->startup_phase=START_RESTORE;
+                    k=0;
+                    while(probe->startup_phase==START_RESTORE && k++<100u) {
+                        probe->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                            THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<100u && ph->cpu.pc==0xda34u &&
+                        ph->bus.mpr[6]==0x6au && probe->startup_low_jp_resume);
+                    k=0;
+                    while(probe->startup_low_jp_resume && k++<100u) {
+                        probe->remaining=0;
+                        TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            "JP second resume rr=%d pc=%04x sp=%02x phase=%u\n",
+                            rr,ph->cpu.pc,ph->cpu.sp,probe->startup_phase);
+                        assert(rr==THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<100u);
+
 
                     probe->stage.stage2.audio=&audio_clock;
                     free(vdc);
