@@ -152,4 +152,6 @@ bool theron_v1_startup_da7e_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,
 bool theron_v1_startup_da85_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_da8b_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
 bool theron_v1_startup_da99_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_bacf_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_bacf_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif

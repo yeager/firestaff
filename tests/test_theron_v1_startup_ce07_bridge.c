@@ -264,6 +264,50 @@ static void check_region(const char *path,const char *md5,bool jp)
         jp?0x04:0x07,0x42,0x3f,0x40};
     memcpy(ram+0x1f3,frame,sizeof frame);
     if(jp) {
+        /* Actual second-outline frame observed at the horizontal return.
+         * Exercise both exit and another row through the public bridge. */
+        uint8_t saved_ram[8192], saved_mpr[8];
+        memcpy(saved_ram,ram,sizeof saved_ram); memcpy(saved_mpr,host.bus.mpr,8);
+        const uint8_t frame2[]={0x21,0x46,0x6a,0xc0,0xd9,0x77,0x45,
+            0xe8,0xda,0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+            0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+        ram[0x1e1]=0x85; ram[0x1e2]=0xba;
+        memcpy(ram+0x1e6,frame2,sizeof frame2);
+        host.bus.mpr[5]=0x70; host.bus.mpr[6]=0x69;
+        TheronV1NativeBootBridge *route=calloc(1,sizeof *route); assert(route);
+        TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={.line=&line};
+        route->stage.runtime.host=host;
+        TheronV1SceneColdHost *rh=&route->stage.runtime.host;
+        route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
+        route->phase=BOOT_LOADED; route->startup_ready=true;
+        route->startup_far_source.jp=true; route->speed=THERON_CPU_CLOCK_HIGH;
+        assert(theron_v1_native_scene_main_read(raw,(size_t)len,md5,
+            &route->game.scene_main_source));
+        rh->cpu=(TheronV1ColdCpu){.pc=0xbacf,.sp=0xe0,.p=0};
+        assert(theron_v1_startup_bacf_owns(&rh->bus,&rh->cpu));
+        ram[0x1e1]^=1; assert(!theron_v1_startup_bacf_owns(&rh->bus,&rh->cpu)); ram[0x1e1]^=1;
+        size_t codeoff=8u*8192u+(0xbacfu&8191u);
+        cd[codeoff]^=1; unsigned cycles=0;
+        assert(!theron_v1_startup_bacf_step(&rh->bus,&rh->cpu,&cycles)); cd[codeoff]^=1;
+        ram[0xb9]=3; ram[0xbb]=0;
+        unsigned n=0;
+        while(rh->cpu.pc!=0xba86u && n++<30u) {
+            route->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+            assert(route->remaining);
+        }
+        assert(n<30u && rh->cpu.sp==0xe2 && rh->cpu.a==0xfbu);
+        rh->cpu=(TheronV1ColdCpu){.pc=0xbacf,.sp=0xe0,.p=0};
+        ram[0xb9]=20; ram[0xbb]=1; n=0;
+        while(rh->cpu.pc!=0xbae5u && n++<80u) {
+            route->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+            assert(route->remaining);
+        }
+        assert(n<80u && rh->cpu.sp==0xde && ram[0xb9]==13 && ram[0xbb]==0);
+        free(route); memcpy(ram,saved_ram,sizeof saved_ram); memcpy(host.bus.mpr,saved_mpr,8);
+    }
+    if(jp) {
         uint8_t saved_ram[8192],saved_mpr[8];
         memcpy(saved_ram,ram,sizeof saved_ram); memcpy(saved_mpr,host.bus.mpr,8);
         const uint8_t outer[]={0xe8,0xda,0x77,0x45,0x5c,0xce,0x77,0x45,
@@ -704,6 +748,18 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<1000u && ph->cpu.sp==0xe1u && ram[0x1e2]==0xd8 &&
                 ram[0x1e3]==0xba && !memcmp(ram+0xf09,transfer_src,21));
+            assert(theron_v1_startup_4e44_inline_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1;
+            assert(!theron_v1_startup_4e44_inline_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1;
+            n=0;
+            while(ph->cpu.pc!=0xb946u && n++<100u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(probe->remaining);
+            }
+            assert(n<100u && ph->cpu.sp==0xe0 && ram[1]==0xab && ram[2]==0x4e &&
+                ram[3]==0xd9 && ram[4]==0xba && ram[0x1e1]==0xf6 && ram[0x1e2]==0xba);
             memcpy(ram,before_bat,sizeof before_bat);
             memcpy(ph->bus.mpr,saved_mpr,8); ph->cpu=saved_cpu;
             probe->startup_low_us_resume=true;

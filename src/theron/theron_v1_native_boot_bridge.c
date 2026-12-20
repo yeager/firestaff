@@ -4101,6 +4101,35 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*ratio;
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The second outline's horizontal writer retains a deeper far frame.
+         * Resume its caller and clock its block transfers through the shared owner. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            theron_v1_startup_bacf_owns(&h->bus,&h->cpu)) {
+            const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
+            uint16_t pc=h->cpu.pc;
+            unsigned cycles=0, ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+            uint8_t prior=h->cpu.p;
+            if (pc>=0xbae5u && pc<0xbb5du) {
+                unsigned off=pc-0xbae5u;
+                if (off==3u || off==12u || off==102u || off==111u) {
+                    if (!theron_v1_native_scene_horizontal_transfer_begin(
+                        source,&b->tia,&h->bus,&h->cpu,ratio)) return boundary(b,0);
+                    return step_loaded_tia(b,budget);
+                }
+                if (theron_v1_native_scene_horizontal_step(source,&h->bus,&h->cpu,
+                        &cycles)!=THERON_NATIVE_MAIN_STEP) return boundary(b,0);
+            } else if (pc>=0xb8b7u && pc<=0xb8c2u) {
+                if (theron_v1_native_scene_main_step(source,&h->bus,&h->cpu,
+                        &cycles)!=THERON_NATIVE_MAIN_STEP) return boundary(b,0);
+            } else if (!theron_v1_startup_bacf_step(&h->bus,&h->cpu,&cycles))
+                return boundary(b,0);
+            if (!cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*ratio;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Resume the horizontal caller after the startup draw. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
