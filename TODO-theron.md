@@ -4117,3 +4117,7 @@ Continue the JP compact glyph tile helper at $A357 and the US glyph
 caller after the second VDC pass returns to $DAA3. Continue the first US
 tile helper at $A1F7. Verify native movement and game-driven save and reload
 through the complete startup path.
+
+Continue the JP tile caller after $A3FA and the glyph normalization after
+$A19A. Continue the US caller at the $A1BA/$A332 handoffs. Verify both
+regions through live dungeon movement and game-driven save and reload.

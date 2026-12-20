@@ -2,6 +2,18 @@
 #define THERON_V1_STARTUP_US_TILE_SETUP_H
 #include "theron_v1_startup_nested_glyph.h"
 
+/* Both direct tile calls use the same setup and VDC body. The second
+ * BSR at $A18A has a different saved return from the first $A178 BSR. */
+static inline bool gr_us_tile_call_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+ uint16_t at=(uint16_t)(0x2100u|(uint8_t)(sp-4u));
+ return gr_nested_glyph_frame(b,false,sp) &&
+  ((gr_word(b,at,0xa179u) &&
+    gr_code(b,0xa178u,(const uint8_t[]){0x44,0x59},2)) ||
+   (gr_word(b,at,0xa18bu) &&
+    gr_code(b,0xa18au,(const uint8_t[]){0x44,0x47},2)));
+}
+
 /* First US tile call prepares the masks and row count. The VDC setup
  * begins at $A1F7 and remains a separate clocked handoff. */
 static inline bool gr_us_nested_tile_setup_step(TheronV1SceneColdMappedBus *b,
@@ -13,8 +25,7 @@ static inline bool gr_us_nested_tile_setup_step(TheronV1SceneColdMappedBus *b,
   0xad,0x75,0x28,0xf0,0x06,0xa9,0xff,0x85,0x90,0x85,0x91,0x78,0x03,0x01
  };
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(entry_sp-5u) ||
-    !gr_nested_glyph_frame(b,false,entry_sp) ||
-    !gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-4u)),0xa179u) ||
+    !gr_us_tile_call_frame(b,entry_sp) ||
     !gr_code(b,0xa1d3u,code,sizeof code)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
  switch(c.pc) {

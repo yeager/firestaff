@@ -16124,3 +16124,9 @@ unverified.
 
 The JP compact glyph row and tile entry now reach $A357 with the
 source return frame. The original-media test compares 512 composed cases.
+
+The US glyph row loop now executes all 48 columns and the three clocked
+VDC passes through the source RTS. The JP compact tile setup and VDC
+transfer path, and the US second tile frame, have original-media tests.
+The nested JP BIOS call reuses the authenticated font owner with its
+distinct mapper and stack frame.

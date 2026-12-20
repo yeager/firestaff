@@ -39,4 +39,12 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_tile_step(
  * at $DAAC retains the second helper frame. */
 TheronV1GlyphTargetResult theron_v1_startup_glyph_adjust_step(
  const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* After the third fall-through body, RTS returns to $DA6E. This
+ * owner executes the column counter and branch through the next row or exit. */
+TheronV1GlyphTargetResult theron_v1_startup_glyph_loop_step(
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* $DA69/$DA6B/$DA74 own the row/column prologue and final RTS.
+ * HANDOFF at $DA89 starts the clocked TIA; $4628 returns to the far gateway. */
+TheronV1GlyphTargetResult theron_v1_startup_glyph_row_step(
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif
