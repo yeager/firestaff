@@ -3405,10 +3405,12 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
  * CODE(8)+0x0446 takes the first matching object and +0x025c masks its Rect
  * ID with 0x3fff before the original Mac RAW4 rectangle lookup. The event
  * dispatcher at CODE(8)+0x1ad8 sends events 20..65 as event-20 to
- * CODE(10)+0x1e3c, which subtracts eight for champion inventory slots. */
+ * CODE(10)+0x1e3c, which subtracts eight for champion inventory slots.
+ * The same view-8 chain contains record 58: event 70, Rect 0x8221, flags 2.
+ * c_input.cpp dispatches event 70 to PLAYER_CONSUME_OBJECT. */
 static int m11_dm2_mac_inventory_slot_at_pointer(
     const DM2_V1_BootProfile *profile, int x, int y, unsigned button_mask,
-    int *out_slot)
+    int *out_slot, int *out_mouth)
 {
     const uint8_t *code8 = NULL, *code10 = NULL, *data = NULL, *zero = NULL;
     size_t code8_size = 0u, code10_size = 0u, data_size = 0u, zero_size = 0u;
@@ -3417,7 +3419,9 @@ static int m11_dm2_mac_inventory_slot_at_pointer(
     size_t written = 0u, zi = 0u;
     int found = 0;
     if (out_slot) *out_slot = -1;
-    if (!profile || !out_slot || !profile->mac_application_resource ||
+    if (out_mouth) *out_mouth = 0;
+    if (!profile || !out_slot || !out_mouth ||
+        !profile->mac_application_resource ||
         !m11_dm2_is_mac_profile(profile) ||
         !(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)) return 0;
     if (dm2_v1_mac_resource_find(profile->mac_application_resource,
@@ -3475,6 +3479,12 @@ static int m11_dm2_mac_inventory_slot_at_pointer(
             y >= rect.rect.y && y < rect.rect.y + rect.rect.h) {
             if (event >= 32u && event < 28u + DM2_V1_INV_SLOT_COUNT) {
                 *out_slot = (int)event - 28;
+                found = 1;
+            } else if (record == 58u && event == 70u &&
+                       m11_dm2_mac_source_word(source) == 0x0046u &&
+                       m11_dm2_mac_source_word(source + 2u) == 0x8221u &&
+                       rect_id == 0x0221u && flags == 0x0002u) {
+                *out_mouth = 1;
                 found = 1;
             }
             break;
@@ -57646,8 +57656,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         DM2_V1_BootProfile *profile =
             (DM2_V1_BootProfile *)state->dm2BootProfile;
         int slot = -1;
+        int mouth = 0;
         if (m11_dm2_mac_inventory_slot_at_pointer(profile, x, y,
-                                                   buttonMask, &slot)) {
+                                                   buttonMask, &slot, &mouth)) {
+            if (mouth) {
+                if (!dm2_v1_runtime_consume_potion_from_leader_hand())
+                    return M11_GAME_INPUT_IGNORED;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
             DM2_V1_BootRuntimeInventoryReceipt receipt;
             int champion_index =
                 dm2_v1_runtime_get_inventory_eye_champion_index();

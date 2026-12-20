@@ -26769,17 +26769,22 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     uint32_t inventory_before[DM2_MAX_HEROES][30];
     uint16_t item, field = 0u, food = 0u, word, flask;
     int hero_index, hand, kind, power, amount, committed = 0;
+    int mac_kind8;
 
     memset(&pools_before, 0, sizeof(pools_before));
     if (!rt->boot ||
         (rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
+         rt->boot->platform != DM2_PLATFORM_PC_FR &&
+         rt->boot->platform != DM2_PLATFORM_MAC_EN &&
+         rt->boot->platform != DM2_PLATFORM_MAC_FR) ||
         !rt->boot->source_game_load_session_ready ||
         !rt->source_party_valid || !rt->session_snapshot_valid ||
         !rt->record_pools_valid || !rt->record_pools.valid ||
         !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
         !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
         !dungeon->raw_data || dungeon->raw_size <= 0) return 0;
+    mac_kind8 = rt->boot->platform == DM2_PLATFORM_MAC_EN ||
+                rt->boot->platform == DM2_PLATFORM_MAC_FR;
     hero_index = dm2_v1_runtime_get_active_champion_index();
     hand = rt->source_party.curactmode;
     if (hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
@@ -26811,6 +26816,11 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     kind = (int)((word >> 8) & 0x7fu) - 6;
     power = (int)(word & 0xffu);
     if ((kind < 0 || kind > 9))
+        return 0;
+    /* SKULLWIN/c_hero.cpp clamps HP after kind 8. Its injury RNG owner is
+     * not yet bound for Macintosh; admit the no-injury source path only. */
+    if (mac_kind8 && (kind != 8 ||
+                     rt->source_party.hero[hero_index].bodyflag != 0))
         return 0;
     /* SKWINDOS/dm2byf.cpp:7095-7099 divides before the kind switch.
      * For power 35 the signed denominator is zero. Reject before mutation. */
@@ -26931,6 +26941,10 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         int32_t water = (int32_t)hero->water + 0x640;
         hero->water = (int16_t)(water < 0x800 ? water : 0x800);
     }
+    if (mac_kind8 && rt->source_party.hero[hero_index].curHP >
+                         rt->source_party.hero[hero_index].maxHP)
+        rt->source_party.hero[hero_index].curHP =
+            rt->source_party.hero[hero_index].maxHP;
     if (dm2_runtime_set_cursor_hand_object(rt, 0xffffu) != 0 ||
         !dm2_v1_record_pool_dealloc_record(&rt->record_pools, (int16_t)item))
         goto rollback;

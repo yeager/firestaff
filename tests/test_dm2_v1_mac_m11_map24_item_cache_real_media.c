@@ -34,9 +34,13 @@ int main(void)
     const DM2_V1_AssetLoader *loader = NULL;
     DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero_before, hero_after;
+    DM2_V1_SessionState snapshot;
+    DM2_V1_BootExpandedRectReceipt mouth_rect;
     unsigned char pixels[320u * 200u];
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
     uint16_t selected = 0u;
+    uint32_t hand_slot_before = 0u;
     int click_x = -1, click_y = -1;
     int stage = 0, started = 0;
 
@@ -151,8 +155,60 @@ int main(void)
         floor_chain_contains(dungeon, selected) ||
         dm2_v1_runtime_route_viewport_click(click_x, click_y,
             &(DM2_V1_RuntimeViewportClickReceipt){0})) goto fail;
+    stage = 8;
+    hand_slot_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+    if (!dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
+        hero_before.cur_hp <= 0 ||
+        hero_before.cur_hp != hero_before.max_hp ||
+        !dm2_v1_runtime_activate_action_hand(0, 0))
+        goto fail;
+    (void)M11_GameView_HandlePointerButtonRelease(&view, click_x, click_y,
+        DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if (dm2_v1_runtime_get_active_champion_index() != 0 ||
+        dm2_v1_runtime_get_active_hand() != 0) goto fail;
+    stage = 9;
+    if (M11_GameView_HandleInput(&view,
+            M12_MENU_INPUT_CHAMPION_1_INVENTORY) != M11_GAME_INPUT_REDRAW ||
+        !view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != 0 ||
+        !dm2_v1_boot_query_expanded_rect_receipt(profile, 0x221u,
+            &mouth_rect) || !mouth_rect.valid ||
+        mouth_rect.rect.w <= 0 || mouth_rect.rect.h <= 0) goto fail;
+    if (M11_GameView_HandlePointerButton(&view,
+            mouth_rect.rect.x + mouth_rect.rect.w / 2,
+            mouth_rect.rect.y + mouth_rect.rect.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+        goto fail;
+    stage = 10;
+    if (!dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
+        hero_after.cur_hp != hero_before.max_hp ||
+        dm2_v1_runtime_get_active_champion_index() != 0 ||
+        dm2_v1_runtime_get_active_hand() != 0 ||
+        dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+            hand_slot_before ||
+        floor_chain_contains(dungeon, selected) ||
+        !dm2_v1_runtime_get_session_snapshot(&snapshot)) goto fail;
+    {
+        uint16_t flask = (uint16_t)dm2_v1_runtime_get_leader_hand_object();
+        uint8_t flask_cls1 = 0xffu, flask_cls2 = 0xffu;
+        const uint8_t *pool_record, *raw_record;
+        if (flask == 0xffffu || flask == selected ||
+            snapshot.original_leader_hand_object != flask ||
+            !dm2_v1_skproject_query_cls1_from_record_ex(flask, pools,
+                &flask_cls1, &cls1_receipt) || !cls1_receipt.valid ||
+            !dm2_v1_skproject_query_cls2_from_record(flask, pools,
+                &flask_cls2, &cls2_receipt) || !cls2_receipt.valid ||
+            flask_cls1 != 19u || flask_cls2 != 20u ||
+            !(pool_record = dm2_v1_record_pool_address(pools,
+                (int16_t)flask)) ||
+            !(raw_record = dm2_v1_dungeon_get_thing_record(dungeon,
+                flask, NULL, NULL, NULL)) ||
+            memcmp(pool_record, raw_record, 4u) != 0 ||
+            pool_record[2] != 0x14u || pool_record[3] != 0x00u)
+            goto fail;
+    }
     M11_GameView_Shutdown(&view);
-    puts("PASS: original Mac map-24 pile presents 85 items and M11 picks up kind-8 DB8 into cursor");
+    puts("PASS: original Mac map-24 kind-8 pickup and M11 mouth use yield HP clamp and empty flask");
     return 0;
 fail:
     if (started) M11_GameView_Shutdown(&view);
