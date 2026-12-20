@@ -3,6 +3,70 @@
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_world.h"
 
+#include "nexus_v1_saturn_leader.h"
+#include <string.h>
+
+static void project_word(uint8_t *out, uint16_t value)
+{
+    out[0] = (uint8_t)(value >> 8);
+    out[1] = (uint8_t)value;
+}
+
+int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, unsigned champion,
+    uint8_t *row, size_t row_size)
+{
+    static const struct { unsigned source, target, size; } copies[] = {
+        {0x00,0x2c,6}, {0x06,0x32,1}, {0x07,0x1c,1}, {0x08,0x1d,1},
+        {0x09,0x35,1}, {0x32,0x3e,6}, {0x2f,0x4c,1}, {0x30,0x3c,2},
+        {0xd0,0x34,1}, {0xd1,0x12c,6}
+    };
+    static const unsigned signed_words[][2] = {
+        {0x38,0x00}, {0x3a,0x04}, {0x3c,0x08}, {0x3e,0x0c},
+        {0x40,0x10}, {0x42,0x14}, {0x48,0x20}, {0x4a,0x24}
+    };
+    static const unsigned unsigned_words[][2] = {
+        {0x44,0x18}, {0x46,0x1a}, {0x4c,0x28}, {0x4e,0x2a},
+        {0x50,0x44}, {0x52,0x48}, {0x54,0x4a}, {0x56,0x58}, {0xd8,0x46}
+    };
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t source[0xe0], next[NEXUS_SATURN_CHAMPION_STRIDE];
+    size_t i;
+    if (!row || row_size < sizeof(next) ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        champion >= receipt.champion_count || receipt.champion_record_stride != sizeof(source))
+        return 0;
+    memcpy(source, payload + receipt.champion_records_offset + champion * sizeof(source),
+           sizeof(source));
+    memcpy(next, row, sizeof(next));
+    for (i = 0; i < sizeof(copies) / sizeof(copies[0]); ++i)
+        memcpy(next + copies[i].target, source + copies[i].source, copies[i].size);
+    for (i = 0; i < 2; ++i)
+        project_word(next + 0x36 + i * 2, source[0x0a + i]);
+    for (i = 0; i < 14; ++i) {
+        unsigned value = source[0x21 + i];
+        if (!(i & 1U) && value == 0xffU) value = 0xffffU;
+        project_word(next + 0x110 + i * 2, (uint16_t)value);
+    }
+    for (i = 0; i < 10; ++i) {
+        memcpy(next + 0x70 + i * 0x10, source + 0x58 + i * 4, 2);
+        memcpy(next + 0x78 + i * 0x10, source + 0x5a + i * 4, 2);
+        memcpy(next + 0x74 + i * 0x10, source + 0x80 + i * 8, 4);
+        memcpy(next + 0x7c + i * 0x10, source + 0x84 + i * 8, 4);
+    }
+    for (i = 0; i < sizeof(signed_words) / sizeof(signed_words[0]); ++i) {
+        const uint8_t *p = source + signed_words[i][0];
+        uint8_t *q = next + signed_words[i][1];
+        q[0] = q[1] = (p[0] & 0x80U) ? 0xffU : 0U;
+        q[2] = p[0];
+        q[3] = p[1];
+    }
+    for (i = 0; i < sizeof(unsigned_words) / sizeof(unsigned_words[0]); ++i)
+        memcpy(next + unsigned_words[i][1], source + unsigned_words[i][0], 2);
+    memcpy(row, next, sizeof(next));
+    return 1;
+}
+
 int nexus_v1_bkr_continue_pose(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_BkrContinuePose *pose)

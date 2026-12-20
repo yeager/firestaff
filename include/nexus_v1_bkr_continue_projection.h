@@ -33,4 +33,12 @@ int nexus_v1_bkr_continue_apply_vitals(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_ChampionPool *pool);
 
+/* Apply the decompiled Continue record copies to an existing Saturn-order
+ * runtime row. Unmapped bytes are preserved. This does not initialize the
+ * entire row or apply the surrounding world state. The payload is validated
+ * against its card entry before any write. */
+int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, unsigned champion,
+    uint8_t *row, size_t row_size);
+
 #endif

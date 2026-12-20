@@ -51,6 +51,17 @@ pins Japanese LEV01.DGN and checks valid saved positions, a mismatched level,
 an out-of-bounds coordinate and a blocked cell. The full Continue transition
 and other saved world fields remain unbound.
 
+## Runtime record projection
+
+`nexus_v1_bkr_continue_project_row` applies the documented retail record
+copies to an existing Saturn-order runtime row. It validates the payload and
+champion index, converts signed halfwords to longwords, and preserves bytes
+outside the observed copies. The record includes the Magic composer and saved
+sequence fields. The caller must supply the initial row state for unmapped
+bytes. The helper does not establish a complete Continue transition or bind
+the row to the desktop party. Four authenticated cards exercise the bounded
+projection in `nexus_v1_bkr_continue_projection_real`.
+
 ## Load-panel slot label
 
 `nexus_v1_saturn_bkr_format_slot_label` formats the parsed directory comment

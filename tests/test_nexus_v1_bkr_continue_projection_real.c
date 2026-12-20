@@ -58,6 +58,31 @@ static int check_card(const char *root, const Corpus *c)
             entries[0].payload_bytes, &payload) ||
         payload.champion_count != c->count || payload.party_leader_index != c->leader)
         return 0;
+    for (i = 0; i < payload.champion_count; ++i) {
+        uint8_t row[0x13c], before[0x13c];
+        const uint8_t *source = bytes + payload.champion_records_offset + i * 0xe0U;
+        memset(row, 0x5a, sizeof(row));
+        memcpy(before, row, sizeof(row));
+        if (nexus_v1_bkr_continue_project_row(&entries[0], bytes, entries[0].payload_bytes,
+                payload.champion_count, row, sizeof(row)) ||
+            nexus_v1_bkr_continue_project_row(&entries[0], bytes, entries[0].payload_bytes,
+                i, row, sizeof(row) - 1) || memcmp(row, before, sizeof(row)) ||
+            !nexus_v1_bkr_continue_project_row(&entries[0], bytes, entries[0].payload_bytes,
+                i, row, sizeof(row)) ||
+            memcmp(row + 0x3c, source + 0x30, 8) ||
+            memcmp(row + 0x12c, source + 0xd1, 6) ||
+            memcmp(row + 0x2c, source, 6) || row[0x1e] != before[0x1e] ||
+            row[0x1f] != before[0x1f] ||
+            row[0] != ((source[0x38] & 0x80U) ? 0xffU : 0U) ||
+            row[1] != row[0] || memcmp(row + 2, source + 0x38, 2))
+            return 0;
+        for (unsigned j = 0; j < 10; ++j)
+            if (memcmp(row + 0x70 + j * 0x10, source + 0x58 + j * 4, 2) ||
+                memcmp(row + 0x74 + j * 0x10, source + 0x80 + j * 8, 4) ||
+                memcmp(row + 0x78 + j * 0x10, source + 0x5a + j * 4, 2) ||
+                memcmp(row + 0x7c + j * 0x10, source + 0x84 + j * 8, 4))
+                return 0;
+    }
     {
         const char *level_dir = getenv("FIRESTAFF_NEXUS_BKR_LEVEL_DIR");
         if (level_dir && *level_dir) {
