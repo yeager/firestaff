@@ -1676,6 +1676,16 @@ All eleven push/pull original-media tests and three nearby DOS floor/chest
 checks pass. This does not prove other cells, save/reload persistence or a
 command-4 pull success.
 
+## DM2 DOS push/pull Aura of Speed immediate move (2026-12-20)
+
+An isolated authentic SKSAVE0 fixture raises one hero's spell skill and mana
+only in memory, then casts Aura of Speed through the committed runtime spell
+path. Arrow 1 moves the party and DB4 body on the click with zero runtime
+ticks, while the two affected tile chains conserve their record handles.
+The unchanged-save baseline still completes after exactly eight ticks. This
+checks the source Aura of Speed walk-delay branch in this pose; it does not
+establish natural spell availability or other immediate movement branches.
+
 ## DM2 DOS WIELD positive-hit fixture (2026-12-19)
 
 A separate SKSAVE1 test keeps the original archive and baseline miss test

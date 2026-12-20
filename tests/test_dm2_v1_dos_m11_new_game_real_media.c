@@ -73,7 +73,8 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
                                          int stale_pose,
                                          int pull_fixture,
                                          int expect_move_blocked,
-                                         int failed_lift_fixture)
+                                         int failed_lift_fixture,
+                                         int speed_aura_fixture)
 {
     DM2_V1_BootProfile *profile;
     DM2_V1_BootStartupLaunch launch;
@@ -160,6 +161,11 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
             ? hero->maxStamina / 16 + 1 : hero->maxStamina;
         max_stamina[h] = hero->maxStamina;
     }
+    if (speed_aura_fixture) {
+        candidate->party.hero[0].skill[0][3] = 65536;
+        candidate->party.hero[0].curMP = 999;
+        candidate->party.hero[0].maxMP = 999;
+    }
     if (!dm2_v1_boot_commit_sksave_resume_session(profile)) {
         fputs("push/pull setup candidate commit failed\n", stderr);
         return 0;
@@ -169,6 +175,22 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
     if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
         fputs("push/pull setup could not clear the test hand\n", stderr);
         return 0;
+    }
+    if (speed_aura_fixture) {
+        const uint8_t runes[] = {
+            DM2_RUNE_YA, DM2_RUNE_OH, DM2_RUNE_IR, DM2_RUNE_ROS, 0};
+        DM2_V1_RuntimeSpellCastReceipt cast = {0};
+        uint8_t aura = 0u;
+        if (!dm2_v1_runtime_activate_action_hand(0, 0) ||
+            !dm2_v1_runtime_set_spell_runes(0, runes, 4) ||
+            !dm2_v1_runtime_cast_spell_player(0, 0, &cast) ||
+            !cast.valid || !cast.applied || !cast.cast.cast_success ||
+            cast.cast.spell_index != 11 ||
+            !dm2_v1_runtime_get_source_aura_of_speed(&aura) || aura == 0u ||
+            aura != cast.aura_of_speed_after) {
+            fputs("push/pull Aura of Speed cast failed\n", stderr);
+            return 0;
+        }
     }
     {
         DM2_V1_SessionState session;
@@ -564,9 +586,10 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
      * PERFORM_MOVE on the terminal countdown tick. This fixed SKSAVE0
      * arrow-1 pose and in-memory hero state reach that tick after eight
      * runtime calls; the loop above also rejects any partial earlier move. */
-    if (!pull_fixture && requested_arrow == 1 && waited_ticks != 8) {
-        fprintf(stderr, "FAIL: push/pull arrow 1 moved after %d ticks, expected 8\n",
-                waited_ticks);
+    if (!pull_fixture && requested_arrow == 1 &&
+        waited_ticks != (speed_aura_fixture ? 0 : 8)) {
+        fprintf(stderr, "FAIL: push/pull arrow 1 moved after %d ticks, expected %d\n",
+                waited_ticks, speed_aura_fixture ? 0 : 8);
         return 0;
     }
     if (!moved || party_dx != dx[party_move_dir] ||
@@ -4446,12 +4469,15 @@ int main(int argc, char **argv)
          (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-pull-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-blocked-move-arrow") == 0 ||
+          strcmp(argv[1], "--push-pull-real-media-speed-aura") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-failed-lift") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0 ||
           strcmp(argv[1], "--push-pull-real-media-stale-pose") == 0))) {
         int push_pull_arrow = 1;
         int failed_lift_fixture = argc == 3 &&
             strcmp(argv[1], "--push-pull-real-media-failed-lift") == 0;
+        int speed_aura_fixture = argc == 3 &&
+            strcmp(argv[1], "--push-pull-real-media-speed-aura") == 0;
         int expect_move_blocked = argc == 3 &&
             strcmp(argv[1], "--push-pull-real-media-blocked-move-arrow") == 0;
         int pull_fixture = argc == 3 &&
@@ -4464,7 +4490,8 @@ int main(int argc, char **argv)
             strcmp(argv[1], "--push-pull-real-media-blocked-arrow") == 0;
         if (!(argc == 3 &&
               (strcmp(argv[1], "--push-pull-real-media-arrow") == 0 ||
-               pull_fixture || failed_lift_fixture || arrow_argument ||
+               pull_fixture || failed_lift_fixture || speed_aura_fixture ||
+               arrow_argument ||
                push_pull_stale_pose)) &&
             !(argc == 2 &&
               strcmp(argv[1], "--push-pull-real-media-only") == 0))
@@ -4484,7 +4511,7 @@ int main(int argc, char **argv)
         int push_pull_ok = dos_push_pull_real_media_check(
             &view, archive, framebuffer, push_pull_arrow,
             push_pull_expect_blocked, push_pull_stale_pose, pull_fixture,
-            expect_move_blocked, failed_lift_fixture);
+            expect_move_blocked, failed_lift_fixture, speed_aura_fixture);
         fprintf(stderr, "push/pull test mode returned %d\n", push_pull_ok);
         M11_GameView_Shutdown(&view);
         return push_pull_ok ? 0 : 1;

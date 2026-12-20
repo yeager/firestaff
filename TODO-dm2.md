@@ -1503,6 +1503,9 @@ pending; after 16 ticks, the party stays at the new pose and the DB4 body
 stays at its source. Add original-media tests for other countdown branches,
 stale creature, command 3 versus 4–6 ordering, stamina/RNG, turning and
 DB4 ownership before calling the handoff fully verified.
+An isolated SKSAVE0 Aura of Speed spell fixture now verifies arrow 1's
+immediate move with zero runtime ticks; natural spell availability and other
+immediate branches remain unverified.
 The authentic arrow-1 fixture now verifies the decoded and raw next links
 from both affected dungeon tile roots before and after relocation. The
 decoded DB4 pool ends this SKSAVE0 chain in NULL,
@@ -1530,7 +1533,9 @@ now makes both source calls and applies the DOS aura mutation; Aura of Speed
 skips the delay-pass query. The DOS helper has a data-free regression, and the
 local app and DM2 integration target build. The local DM2 archive is now
 available; the specific enchanted-hero and Aura of Speed cases have not been
-run against it. Verify live RNG,
+run against it for RNG and stamina receipts. An isolated SKSAVE0 spell fixture
+does verify Aura of Speed's immediate push/pull movement, without those
+receipts. Verify live RNG,
 stamina and movement receipts with a strength-enchanted hero and Aura of Speed
 before calling gameplay parity for these branches.
 
