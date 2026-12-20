@@ -2612,6 +2612,14 @@ order. Presented RGB crops at `(1,8,north)` and `(1,7,north)` pass with zero
 fallback draws, as do the DOS M11 and source wall/scene-plan tests. A local
 original DOSBox-X entry capture corroborates the cave layout, but the original
 coordinate was not instrumented, so exact pixel parity remains unproven.
+
+The authentic DOS presented-screen regression now also hashes the complete
+224×136 dungeon viewport at both `(1,8,north)` and `(1,7,north)`, beyond its
+original left-wall crops. Fresh local full-screen captures show the large
+blue overdraw absent at both poses, and the expanded regression passes. These
+are Firestaff stability baselines; an aligned original-executable frame is
+still needed to establish pixel parity.
+
 ## DOS live Fireball source pixels, 2026-12-20
 
 SKProject `DM2_DRAW_FLYING_ITEM` selects a GDAT missile field from the

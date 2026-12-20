@@ -88,5 +88,16 @@ for pose, (box, digest) in expected.items():
     actual = crop_digest(pose, box)
     if actual != digest:
         raise SystemExit(f'FAIL: DOS {pose} wall/object crop changed: {actual}')
-print('PASS: authentic-media Firestaff start and forward corridor crops are stable')
+# Also guard the whole dungeon image. The original symptom included blue
+# overdraw outside the small near-left crops, and future wall/object changes
+# can affect the center or right side without changing those crops.
+viewport = {
+    'start': '63581c8464a9efb841fb5c5d69baed197d37120bd8cea5ded0945aadebd7835f',
+    'forward': 'e5af97bb364136abaa51ca445400d7acf97c80647e72bcef0d4177939c2881b4',
+}
+for pose, digest in viewport.items():
+    actual = crop_digest(pose, (0, 40, 224, 176))
+    if actual != digest:
+        raise SystemExit(f'FAIL: DOS {pose} dungeon viewport changed: {actual}')
+print('PASS: authentic-media Firestaff start and forward dungeon viewports are stable')
 PY
