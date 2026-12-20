@@ -5384,6 +5384,14 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
             max_height, &plan);
     }
     if (has_plan && plan.graphicIndex >= 0) {
+        /* F31 F0107 (DUNVIEW.C:3608-3610, 3718-3759):
+         * only D1C increments the native bitmap index. D1L/R retain
+         * the side bitmap, with a horizontal flip for D1R. The PC34
+         * material planner uses its different D1 side convention. */
+        if (state->wall_ornament_redmcsb_sampling &&
+            (view_wall_index == DM1_V1_VIEW_WALL_D1L_RIGHT_PC34 ||
+             view_wall_index == DM1_V1_VIEW_WALL_D1R_LEFT_PC34))
+            --plan.graphicIndex;
         if (state->wall_ornament_palette_callback) {
             unsigned char palette_map[16];
             if (state->wall_ornament_palette_callback(

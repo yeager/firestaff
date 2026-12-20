@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Select native side-wall ornament bitmaps on CSB FM Towns.
+
 - Restore the CSB Amiga entrance fade-in and Atari door ornament coordinates.
 
 - Keep gameplay keys from changing movement indicators during CSB Amiga multilingual title and language selection.

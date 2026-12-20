@@ -5608,3 +5608,12 @@ and launcher tests pass on trv2. Original video comparison remains open.
 The native Atari door ornament plan now uses the G0196 coordinate-set
 indices from DUNVIEW.C:917-929. A focused test covers all 12 ornaments
 at three depths. Native frame comparison remains open.
+
+## CSB FM Towns D1 side-wall ornaments (2026-12-20)
+
+F31 F0107 retains the side bitmap for D1L/D1R and flips D1R. Only D1C
+uses the next front bitmap. The shared renderer applies this selection
+only for the F31 sampling path. A focused live-dispatch test passes on
+trv2 after failing for both F31 editions before the correction. Original
+EN/JA GRAPHICS.DAT dimensions confirm the side/front distinction.
+Matched interactive frames remain unverified.
