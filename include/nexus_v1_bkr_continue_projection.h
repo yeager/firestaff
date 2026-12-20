@@ -84,6 +84,13 @@ typedef struct {
 int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
     Nexus_V1_BkrLevelObjects *objects);
 
+/* Apply the direct header stores from FUN_060312cc to an existing
+ * Saturn-order object. Allocation, indirect stores and the remaining
+ * object fields are owned by the caller. Failure leaves the row unchanged. */
+#define NEXUS_V1_BKR_OBJECT_HEADER_BYTES 0x70U
+int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size);
+
 /* Project the retail timeline's eight-byte records into its 512-byte
  * Saturn-order table. The retail loader clears unused entries. The caller
  * owns the count and interprets the records. Failure leaves both unchanged. */

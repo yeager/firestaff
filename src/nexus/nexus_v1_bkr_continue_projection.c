@@ -161,6 +161,27 @@ int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size)
+{
+    uint8_t source[0x28];
+    if (!record || record_size < sizeof(source) || !row ||
+        row_size < NEXUS_V1_BKR_OBJECT_HEADER_BYTES) return 0;
+    /* FUN_060312cc writes these fields after allocating the object.
+     * The write through its +0x54 pointer and the later matrix stores
+     * require the live allocation and are deliberately outside this projection. */
+    memcpy(source, record, sizeof(source));
+    row[6] = source[2];
+    row[8] = source[5];
+    memcpy(row + 0x0e, source + 6, 2);
+    for (unsigned i = 0; i < 2; ++i) {
+        uint8_t *coordinate = row + 0x6c + i * 2;
+        coordinate[0] = (source[3 + i] & 0x80U) ? 0xffU : 0U;
+        coordinate[1] = source[3 + i];
+    }
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)

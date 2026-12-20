@@ -28,6 +28,39 @@ static unsigned be16(const unsigned char *p)
     return ((unsigned)p[0] << 8) | p[1];
 }
 
+static int check_object_headers(const uint8_t *part, size_t span,
+    const Nexus_V1_BkrLevelObjects *objects, int compare_capture)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_WRAM");
+    static uint8_t wram[0x100000];
+    char digest[65];
+    int captured = compare_capture && path && *path;
+    if (captured) {
+        FILE *f = fopen(path, "rb");
+        if (!f) return 0;
+        size_t n = fread(wram, 1, sizeof(wram), f);
+        int extra = fgetc(f);
+        fclose(f);
+        if (n != sizeof(wram) || extra != EOF ||
+            firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram), digest, sizeof(digest)) ||
+            strcmp(digest, "89ce9442beda56324e70c380902c737f0b7f9447ec4ab03dda6663cfb19ab25a")) return 0;
+    }
+    for (unsigned i = 0; i < objects->object_count; ++i) {
+        const uint8_t *record = part + objects->objects_offset + i * 0x28U;
+        uint8_t row[0x74], before[sizeof(row)];
+        if ((size_t)(record - part) > span || 0x28U > span - (size_t)(record - part)) return 0;
+        memset(row, 0x5a, sizeof(row));
+        if (captured) memcpy(row, wram + 0x80ce0U + i * sizeof(row), sizeof(row));
+        memcpy(before, row, sizeof(row));
+        if (nexus_v1_bkr_continue_project_object_header(record, 0x27, row, sizeof(row)) ||
+            memcmp(row, before, sizeof(row)) ||
+            !nexus_v1_bkr_continue_project_object_header(record, 0x28, row, sizeof(row))) return 0;
+        if (captured && memcmp(row, before, sizeof(row))) return 0;
+        if (row[6] != record[2] || row[8] != record[5] || memcmp(row + 0xe, record + 6, 2)) return 0;
+    }
+    return 1;
+}
+
 static int check_packed_context(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload)
 {
@@ -127,7 +160,8 @@ static int check_card(const char *root, const Corpus *c)
                 !nexus_v1_bkr_continue_level_objects(part, span, &objects) ||
                 objects.object_count != 4U || objects.auxiliary_count != 0U ||
                 objects.auxiliary_offset != 4U || objects.objects_offset != 4U ||
-                objects.consumed_bytes != span) return 0;
+                objects.consumed_bytes != span ||
+                !check_object_headers(part, span, &objects, c == &corpus[0])) return 0;
             for (unsigned j = 0; j < 4U; ++j)
                 if (memcmp(part + objects.objects_offset + j * 0x28U, first_bytes[j], 4))
                     return 0;

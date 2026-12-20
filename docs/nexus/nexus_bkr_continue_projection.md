@@ -489,6 +489,13 @@ five- and six-byte auxiliary records, and aligns the following object stream
 as in `FUN_0602815c`. Each object occupies 0x28 bytes. The four authenticated
 retail saves contain four objects and no auxiliary records in the saved
 level. This identifies source spans and does not allocate runtime objects.
+`nexus_v1_bkr_continue_project_object_header` projects the direct type,
+state and coordinate stores into a caller-owned row. It leaves the allocation,
+indirect stores and matrix fields to the caller. Set
+`FIRESTAFF_NEXUS_BKR_OBJECT_WRAM` to the paired Ymir WorkRAM dump to compare
+these fields for the four objects against the live object pool. This capture
+was taken after the isolated leader-change save and retains the same level
+objects.
 
 Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
 backup image to verify its card and payload hashes, roster and loader tuple.
