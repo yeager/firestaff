@@ -11,6 +11,12 @@ static uint32_t longword(const uint8_t *p)
         ((uint32_t)p[2] << 8) | p[3];
 }
 
+static void store_longword(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
 /* Resolve an SH-2 MOV.L @(disp,PC) instruction in the retail binary. */
 static uint32_t literal(const uint8_t *dm, size_t offset)
 {
@@ -57,6 +63,54 @@ int main(int argc, char **argv)
         pointers.angle_target != longword(ram + 0x64560) ||
         pointers.height != longword(ram + 0x64564)) return 12;
     saved_pointers = pointers;
+    {
+        static const struct {
+            uint32_t pending, operation, check;
+            uint16_t edsr;
+            int read, written, waiting;
+        } cases[] = {
+            {1,0,1,0,1,0,1}, {1,0,1,2,1,1,0}, {1,0,0,0,0,1,0},
+            {0,0,1,2,0,0,0}, {0,2,1,0,1,0,1}, {0,2,1,2,1,1,0}
+        };
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        Nexus_V1_TitleFramebufferTransition result, saved;
+        if (!staged || !expected) return 43;
+        for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+            memcpy(staged, ram, 0x100000);
+            staged[0x97424] = 0; staged[0x97425] = 2;
+            staged[0x972c0] = staged[0x972c1] = 0;
+            staged[0x972be] = 0; staged[0x972bf] = 0x10;
+            store_longword(staged + 0x97434, cases[i].pending);
+            store_longword(staged + 0x967fc, cases[i].operation);
+            store_longword(staged + 0x9747c, cases[i].check);
+            store_longword(staged + 0x97438, 0x1234);
+            memcpy(expected, staged, 0x100000);
+            if (cases[i].pending) store_longword(expected + 0x967fc, 2);
+            if (cases[i].waiting || cases[i].written) {
+                store_longword(expected + 0x97434, 0);
+                store_longword(expected + 0x97438, cases[i].waiting ? 1 : 0);
+                if (cases[i].written) store_longword(expected + 0x967fc, 0);
+            }
+            memset(&result, 0x5a, sizeof(result));
+            memcpy(&saved, &result, sizeof(saved));
+            if (nexus_v1_title_framebuffer_transition(dm,555144,staged,0x100000,0,
+                    cases[i].edsr,&result) || memcmp(&result,&saved,sizeof(result)) ||
+                nexus_v1_title_framebuffer_transition(dm,555143,staged,0x100000,1,
+                    cases[i].edsr,&result) || memcmp(&result,&saved,sizeof(result)) ||
+                !nexus_v1_title_framebuffer_transition(dm,555144,staged,0x100000,1,
+                    cases[i].edsr,&result) ||
+                result.status_read != cases[i].read ||
+                result.framebuffer_written != cases[i].written ||
+                result.framebuffer_control != (cases[i].written ? 0x13 : 0) ||
+                memcmp(staged,expected,0x100000)) return 44;
+        }
+        staged[0x97425] = 3;
+        memcpy(expected, staged, 0x100000);
+        memcpy(&saved, &result, sizeof(saved));
+        if (nexus_v1_title_framebuffer_transition(dm,555144,staged,0x100000,1,2,&result) ||
+            memcmp(staged,expected,0x100000) || memcmp(&result,&saved,sizeof(result))) return 45;
+        free(expected); free(staged);
+    }
     {
         uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
         uint8_t registers[32], saved[32];

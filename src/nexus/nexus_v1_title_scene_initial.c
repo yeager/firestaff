@@ -234,3 +234,44 @@ int nexus_v1_title_vdp1_registers_initialize(const uint8_t *dm, size_t dm_size,
     initial_store_word(registers + 10, 0xffff);
     return 1;
 }
+
+static uint16_t initial_word(const uint8_t *p)
+{
+    return (uint16_t)(((unsigned)p[0] << 8) | p[1]);
+}
+
+int nexus_v1_title_framebuffer_transition(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint16_t edsr,
+    Nexus_V1_TitleFramebufferTransition *output)
+{
+    Nexus_V1_TitleFramebufferTransition result = {0};
+    uint32_t pending;
+    if (!verified || ram_size != 0x100000u || !output ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)output, sizeof(*output)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)output, sizeof(*output)) ||
+        !initial_dm_verified(dm, dm_size) ||
+        initial_word(ram + 0x97424) != 2 || initial_word(ram + 0x972c0) != 0)
+        return 0;
+    /* 0608700C..06087020 sets the pending operation when 06097434
+     * is nonzero. 060870A2 tests the resulting operation. */
+    pending = (uint32_t)initial_long(ram + 0x967fc);
+    if (initial_long(ram + 0x97434)) {
+        pending = 2;
+        initial_store_long(ram + 0x967fc, pending);
+    }
+    if (pending) {
+        result.status_read = initial_long(ram + 0x9747c) != 0;
+        if (result.status_read && !(edsr & 2u)) {
+            initial_store_long(ram + 0x97438, 1);
+        } else {
+            result.framebuffer_control = initial_word(ram + 0x972be) | 3u;
+            result.framebuffer_written = 1;
+            initial_store_long(ram + 0x967fc, 0);
+            initial_store_long(ram + 0x97438, 0);
+        }
+        initial_store_long(ram + 0x97434, 0);
+    }
+    *output = result;
+    return 1;
+}

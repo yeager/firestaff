@@ -75,6 +75,19 @@ int nexus_v1_title_vdp1_registers_initialize(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t mode,
     uint8_t *registers, size_t registers_size);
 
+typedef struct {
+    uint16_t framebuffer_control;
+    int status_read, framebuffer_written;
+} Nexus_V1_TitleFramebufferTransition;
+
+/* Execute the mode-two path of 06086FFC with the alternate display path
+ * disabled. EDSR is the verified hardware word at 25D00010. RAM receives
+ * the source's pending and completion stores. Failure leaves both outputs
+ * unchanged. The caller applies the returned FBCR write when indicated. */
+int nexus_v1_title_framebuffer_transition(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint16_t edsr,
+    Nexus_V1_TitleFramebufferTransition *output);
+
 /* Read the initial clip and light-vector data and the shading literal from
  * authenticated Japanese DM.BIN. These are source initial values. Callers must
  * establish that they remain active before using them for a live scene.

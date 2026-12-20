@@ -4021,6 +4021,15 @@ prefixes against the authenticated code for four mode arguments. Set
 initializer to compare its register and shadow outputs directly. The
 test models the remainder of the setup call as preserving the FBCR shadow.
 
+`nexus_v1_title_framebuffer_transition` follows the mode-two path at
+06086FFC with the alternate display path disabled. It uses the pending
+operation and the FBCR shadow in owned RAM. When required, the caller's
+verified EDSR word determines whether the operation waits or writes FBCR.
+The result reports whether the status was read and whether an FBCR write
+must be applied. The same SH-2 regression checks six pending/status cases
+against the native transition when the native library is configured.
+The alternate display path and other modes remain outside this transition.
+
 `nexus_v1_title_session_install_from_engine` reads LEV00.DGN through the
 engine's active media source and uses its authenticated DM.BIN cache. It
 installs the same owned session from the verified hardware and RAM inputs.
