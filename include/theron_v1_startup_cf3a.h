@@ -23,6 +23,8 @@ bool theron_v1_startup_b920_inline_owns(TheronV1SceneColdMappedBus *,const Thero
 bool theron_v1_startup_b920_inline_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_b92a_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_startup_b92a_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_4e2c_pixel_frame(TheronV1SceneColdMappedBus *);
+bool theron_v1_startup_b959_call(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_b8c3_rect_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_startup_b8c3_rect_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_b920_row_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
@@ -78,4 +80,10 @@ bool theron_v1_startup_4e44_jump_owns(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *);
 bool theron_v1_startup_4e44_jump_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_4e44_post_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
+bool theron_v1_startup_4e44_post_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_4e44_post_tii(TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
 #endif

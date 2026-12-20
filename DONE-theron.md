@@ -1,3 +1,7 @@
+## 2026-12-20 — extend pose and bitmap handoffs
+
+The timed pose trampoline and target reach the draw call with source-qualified ownership. The JP bitmap path reaches $BA4A and US startup reaches $59A5. Original-media and timed tests pass. Strict replay remains partial.
+
 ## 2026-12-20 — extend regional bitmap rows
 
 The JP row setup reaches $B959 and the US selected dispatch reaches $59A5. Original-media tests and strict replay cover the handoffs. Interactive native movement remains unverified.

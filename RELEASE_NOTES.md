@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron pose far-call ownership and regional bitmap handoffs.
+
 - Extend native Theron regional bitmap row and dispatch paths.
 
 - Extend native Theron regional bitmap, pose and ground handoffs.

@@ -2,13 +2,16 @@
 
 ## Current verification status
 
-The JP bitmap path reaches $B959 through the original row setup. The US path
-reaches $59A5. The latest strict replay reports zero position changes.
-Original-media tests cover the regional bitmap transfers, timed pose and
-ground handoffs, composed BRAM roundtrips, and SDL inventory pointer mapping.
-Interactive native movement and the complete game-driven save and reload
-remain unverified. The original manual describes automatic saves after
-clearing a stage, with no mid-stage game saves.
+The JP bitmap path reaches $BA4A and the US path reaches $59A5 in strict
+replay. Both remain partial with zero position changes. The selected pose far
+trampoline and target execute through the draw handoff with source-qualified
+stack and clock ownership. Original-media tests cover the regional paths,
+composed BRAM roundtrips and SDL inventory pointer mapping.
+
+An isolated Mednafen 1.32.1 US capture reached a visible dungeon. Keyboard
+input changed the dungeon view. The original manual describes automatic
+saves on stage completion and no mid-stage game saves. The complete native
+movement and game-driven stage save and reload remain unverified.
 
 ## Stage dispatch and current play status
 

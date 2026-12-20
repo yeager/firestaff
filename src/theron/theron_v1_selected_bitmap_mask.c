@@ -17,7 +17,7 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
 {
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
-    bool low=s && !s->jp && theron_v1_startup_4e44_pixel_frame(b);
+    bool low=s && (s->jp ? theron_v1_startup_4e2c_pixel_frame(b) : theron_v1_startup_4e44_pixel_frame(b));
     unsigned shift=low?8u:glyph?(unsigned)((int)glyph_sp-0xdf):
         (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
     uint8_t lo=0,hi=0;

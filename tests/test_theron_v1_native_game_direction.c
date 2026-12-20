@@ -243,6 +243,7 @@ static void check(const char *path,const char *md5)
             line.master.elapsed_master==before+21u);
         /* The far wrapper is a separate owner. Exercise the source's
          * post-return branch with an explicitly controlled return state. */
+        memset(&game.pose_far,0,sizeof game.pose_far); /* Controlled post-return fixture. */
         host.cpu.pc=0xc2da; host.cpu.sp=0xeb;
         assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
             &vector)==THERON_NATIVE_GAME_TIMED_STEP);
@@ -266,6 +267,7 @@ static void check(const char *path,const char *md5)
         assert(host.cpu.pc==(source.jp?0x45ddu:0x45e3u) && host.cpu.sp==0xe5 &&
             ram[0x1e6]==(source.jp?0x64:0x66) && ram[0x1e7]==0x5d);
         /* Return stack after the separate far wrapper has restored MPR6. */
+        memset(&game.pose_far,0,sizeof game.pose_far); /* Controlled post-return fixture. */
         host.cpu.pc=source.jp?0x5d67:0x5d69; host.cpu.sp=0xe7;
         assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
             &vector)==THERON_NATIVE_GAME_TIMED_STEP);
@@ -1314,6 +1316,166 @@ static void check(const char *path,const char *md5)
         assert(host.cpu.pc==(source.jp?0x50f1:0x50f6) && n==7 &&
             ram[0x1f0]==0xc2 && ram[0x1ef]==0x41);
     }
+
+    /* Selected pose/status far calls execute the authentic writable trampoline.
+     * The callee is controlled here; its RTS is checked separately. */
+    for (unsigned status=0;status<2;status++) {
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,2,0x68));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
+        memset(ram,0,8192);
+        ram[0]=0x68;
+        uint16_t caller=status?(source.jp?0x5d62u:0x5d64u):0xc2d5u;
+        uint16_t base=source.jp?0x45ddu:0x45e3u;
+        uint16_t target=status?(source.jp?0xd121u:0xd12fu):
+                               (source.jp?0xd8ecu:0xd8ffu);
+        if (status) { ram[0x1f1]=0x14; ram[0x1f2]=0xc7; }
+        host.cpu=(TheronV1ColdCpu){caller,0x53,0x21,0x76,0x04,0xf0};
+        unsigned n=0;
+        assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
+        assert(host.cpu.pc==base && host.cpu.sp==0xee && n==7);
+        TheronV1NativePoseFar far={0};
+        assert(theron_v1_native_pose_far_begin(&host.bus,&host.cpu,source.jp,&far));
+        const unsigned clocks[]={4,4,4,4,4,4,2,2,3,2,3,3,4,3,2,7,5,2,7,2,2,5,7,2,2,2,2,2,4,2,4,5,4,4,7};
+        for (unsigned i=0;i<sizeof clocks/sizeof clocks[0];i++) {
+            assert(theron_v1_native_pose_far_step(&host.bus,&host.cpu,source.jp,&far,&n));
+            assert(n==clocks[i]);
+        }
+        assert(host.cpu.pc==target && host.cpu.sp==0xeb &&
+            host.bus.mpr[6]==(status?0x6b:0x6a) &&
+            ram[0x1ec]==(uint8_t)(base+0x44u) &&
+            ram[0x1ed]==(uint8_t)((base+0x44u)>>8) &&
+            ram[0x1ee]==0x6e && host.cpu.a==0x53 && host.cpu.y==0x76);
+        /* Model only the target's RTS, using its actual stacked word. */
+        host.cpu.sp+=2; host.cpu.pc=base+0x45u; host.cpu.a=0x9a;
+        ram[0x1ee]^=1u;
+        assert(!theron_v1_native_pose_far_step(&host.bus,&host.cpu,source.jp,&far,&n));
+        assert(far.phase==2 && host.cpu.pc==base+0x45u);
+        ram[0x1ee]^=1u;
+        for (unsigned i=0;i<5;i++) {
+            const unsigned rc[]={4,4,5,4,7};
+            assert(theron_v1_native_pose_far_step(&host.bus,&host.cpu,source.jp,&far,&n));
+            assert(n==rc[i]);
+        }
+        assert(!far.phase && host.cpu.pc==caller+5u && host.cpu.sp==0xf0 &&
+            host.bus.mpr[6]==0x6e && host.cpu.a==0x9a);
+        /* A corrupted wrapper must not begin a new invocation. */
+        host.cpu.pc=base; host.cpu.sp=0xee;
+        size_t off=(base&8191u);
+        cd[off]^=1u;
+        assert(!theron_v1_native_pose_far_begin(&host.bus,&host.cpu,source.jp,&far));
+        cd[off]^=1u;
+    }
+
+
+    /* Compose the selected pose target against the original bank. The draw
+     * callee is a controlled boundary; no visible rendering is asserted. */
+    for (unsigned old=0;old<4;old++) for (unsigned next=0;next<4;next++)
+    for (unsigned count=0;count<=4;count++) {
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,1,0xf8));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,2,0x68));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6a));
+        memset(ram,0,8192);
+        ram[0]=0x68; ram[0x3f]=(uint8_t)old; ram[0xda]=(uint8_t)count;
+        ram[0x8a]=0x55;
+        for (unsigned i=0;i<4;i++) {
+            ram[(source.jp?0x947:0x948)+i]=(uint8_t)i;
+            ram[(source.jp?0x943:0x944)+i]=(uint8_t)(3-i);
+        }
+        ram[0x1ec]=source.jp?0x21:0x27; ram[0x1ed]=0x46;
+        ram[0x1ee]=0x6e; ram[0x1ef]=0xd9; ram[0x1f0]=0xc2;
+        TheronV1NativePoseFar far={.caller=0xc2d5,.entry_sp=0xee,
+            .saved_mpr6=0x6e,.phase=2};
+        uint16_t base=source.jp?0xd8ecu:0xd8ffu;
+        uint16_t draw=source.jp?0xdbfau:0xdc0du;
+        host.cpu=(TheronV1ColdCpu){base,(uint8_t)next,0x81,0x44,0x04,0xeb};
+        unsigned n=0,steps=0;
+        while (host.cpu.pc!=draw) {
+            assert(steps++<100);
+            assert(theron_v1_native_pose_target_step(&host.bus,&host.cpu,source.jp,&far,&n));
+        }
+        assert(n==7 && host.cpu.sp==0xe9 && host.bus.mpr[6]==0x6a);
+        assert(ram[0x3f]==next);
+        if (old!=next) assert(ram[0x8a]==((next+4u-old)&3u));
+        else assert(ram[0x8a]==0x55);
+        for (unsigned i=0;i<4;i++) {
+            unsigned delta=(next+4u-old)&3u;
+            assert(ram[(source.jp?0x947:0x948)+i]==
+                (old!=next && i<count ? (i+delta)&3u : i));
+            assert(ram[(source.jp?0x943:0x944)+i]==
+                (old!=next && i<count ? (3u-i+delta)&3u : 3u-i));
+        }
+        /* The draw's real return leaves the target's RTS and far frame. */
+        host.cpu.sp+=2; host.cpu.pc=base+50u;
+        assert(theron_v1_native_pose_target_step(&host.bus,&host.cpu,source.jp,&far,&n));
+        assert(n==7 && host.cpu.pc==(source.jp?0x4622u:0x4628u) && host.cpu.sp==0xed);
+        /* Source and stack mutations cannot enter the target. */
+        host.cpu.pc=base; host.cpu.sp=0xeb;
+        size_t off=2u*8192u+(base&8191u);
+        cd[off]^=1u;
+        assert(!theron_v1_native_pose_target_step(&host.bus,&host.cpu,source.jp,&far,&n));
+        cd[off]^=1u; ram[0x1ee]^=1u;
+        assert(!theron_v1_native_pose_target_step(&host.bus,&host.cpu,source.jp,&far,&n));
+        ram[0x1ee]^=1u;
+    }
+
+    /* Public timed routing keeps wrapper ownership across the banked
+     * target handoff. The target RTS is controlled. */
+    for (unsigned status=0;status<2;status++) {
+        TheronV1ColdStage2Timed timed={.host=&host,.audio=&bridge,.bound=true};
+        TheronV1NativeGameTimed game={.timed=&timed,.bound=true,.sample=command_sample,
+            .direction_source=source,.direction_enabled=true};
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,2,0x68));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
+        memset(ram,0,8192); ram[0]=0x68;
+        if (status) { ram[0x1f1]=0x14; ram[0x1f2]=0xc7; }
+        uint16_t caller=status?(source.jp?0x5d62u:0x5d64u):0xc2d5u;
+        uint16_t base=source.jp?0x45ddu:0x45e3u;
+        uint16_t target=status?(source.jp?0xd121u:0xd12fu):
+                               (source.jp?0xd8ecu:0xd8ffu);
+        host.cpu=(TheronV1ColdCpu){caller,0x53,0x21,0x76,0x04,0xf0};
+        uint16_t vector=0;
+        uint64_t before=line.master.elapsed_master;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+            &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host.cpu.pc==base && game.pose_far.phase==1 &&
+            line.master.elapsed_master==before+21u && !vector);
+        for (unsigned i=0;host.cpu.pc!=target;i++) {
+            assert(i<40);
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        }
+        assert(game.pose_far.phase==2 && host.cpu.sp==0xeb &&
+            host.bus.mpr[6]==(status?0x6b:0x6a));
+        if (!status) {
+            uint16_t draw=source.jp?0xdbfau:0xdc0du;
+            for (unsigned i=0;host.cpu.pc!=draw;i++) {
+                assert(i<100);
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                    &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+            }
+            before=line.master.elapsed_master;
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                &vector)==THERON_NATIVE_GAME_TIMED_SCENE_CALL);
+            assert(line.master.elapsed_master==before && host.cpu.pc==draw);
+            /* The draw callee returns to the target's RTS. */
+            host.cpu.sp+=2; host.cpu.pc=target+0x32u; host.cpu.a=0x9a;
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+            assert(host.cpu.pc==(source.jp?0x4622u:0x4628u));
+        } else {
+            before=line.master.elapsed_master;
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                &vector)==THERON_NATIVE_GAME_TIMED_SCENE_CALL);
+            assert(line.master.elapsed_master==before && host.cpu.pc==target);
+            host.cpu.sp+=2; host.cpu.pc=base+0x45u; host.cpu.a=0x9a;
+        }
+        for (unsigned i=0;i<5;i++)
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(!game.pose_far.phase && host.cpu.pc==caller+5u &&
+            host.cpu.sp==0xf0 && host.bus.mpr[6]==0x6e && host.cpu.a==0x9a);
+    }
+
     free(vdc); free(cd); free(ram);
 }
 int main(void)

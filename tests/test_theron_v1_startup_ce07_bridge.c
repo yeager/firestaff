@@ -5,6 +5,10 @@
 
 static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static bool test_read_io(void *ctx,uint32_t addr,uint8_t *v)
+{ (void)ctx; (void)addr; *v=0; return true; }
+static bool test_write_io(void *ctx,uint32_t addr,uint8_t v)
+{ (void)ctx; (void)addr; (void)v; return true; }
 static void check_region(const char *path,const char *md5,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -21,6 +25,8 @@ static void check_region(const char *path,const char *md5,bool jp)
     TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
     uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x73,0x70,0x6a,0};
     assert(theron_v1_scene_cold_bus_bind(&host.bus,&storage,mpr,false));
+    host.bus.storage.read_other=test_read_io;
+    host.bus.storage.write_other=test_write_io;
     assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
     cd[0x36]=jp?0x4a:0x50;
     const uint8_t frame[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
@@ -193,7 +199,10 @@ static void check_region(const char *path,const char *md5,bool jp)
             do { tr=theron_v1_native_loaded_tia_step(&tia,&host.bus,&host.cpu,&clock,1000); }
             while(tr==THERON_NATIVE_TIA_STEP);
             assert(tr==THERON_NATIVE_TIA_DONE && host.cpu.pc==0xb959);
+            TheronV1ColdCpu row_end=host.cpu; uint8_t row_ram[8192]; memcpy(row_ram,ram,8192);
             host.cpu=bitmap_start; host.cpu.pc=0xb937; host.cpu.p|=2;
+            ram[1]=second?0x4f:0x41; ram[2]=0x4e;
+            ram[3]=0x2a; ram[4]=0xb9;
             assert(theron_v1_startup_b92a_step(&host.bus,&host.cpu,&cycles) &&
                 host.cpu.pc==0xb985 && cycles==4);
             memcpy(source,ram+0xf2c,21);
@@ -205,6 +214,55 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(theron_v1_startup_b985_step(&host.bus,&host.cpu,&cycles) && cycles==2);
             assert(theron_v1_startup_b985_step(&host.bus,&host.cpu,&cycles) &&
                 cycles==4 && host.cpu.pc==0x59a3 && host.cpu.a==6);
+            TheronV1SelectedBitmapSource bitmap;
+            TheronV1SelectedRectAddressSource rect;
+            assert(theron_v1_selected_bitmap_read(raw,(size_t)len,md5,&bitmap));
+            assert(theron_v1_selected_rect_address_read(raw,(size_t)len,md5,&rect));
+            count=0;
+            while(host.cpu.pc!=0x4e47 && host.cpu.pc!=0x4e55 && count++<30u)
+                assert(theron_v1_selected_bitmap_tail_step(&rect,&bitmap,&host.bus,&host.cpu,&cycles) && cycles);
+            assert(count<30 && host.cpu.sp==0xe9 &&
+                host.cpu.pc==(second?0x4e55:0x4e47));
+            assert(theron_v1_startup_4e3b_step(&host.bus,&host.cpu,&cycles));
+            if(second) {
+                assert(host.cpu.pc==0x4e57 && host.cpu.a==2);
+                assert(theron_v1_startup_4e3b_step(&host.bus,&host.cpu,&cycles));
+                assert(host.cpu.pc==0xba4a && host.cpu.sp==0xe7 &&
+                    ram[0x1e8]==0x59 && ram[0x1e9]==0x4e);
+            } else {
+                assert(host.cpu.pc==0x4e7e);
+                assert(theron_v1_startup_4e3b_step(&host.bus,&host.cpu,&cycles));
+                assert(host.cpu.pc==0x4f0e && host.cpu.sp==0xe9);
+            }
+            /* Replay the nonempty row's actual pixel call and clipping return. */
+            host.cpu=row_end; memcpy(ram,row_ram,8192);
+            assert(theron_v1_startup_b959_call(&host.bus,&host.cpu,&cycles) &&
+                cycles==8 && host.cpu.pc==0xb9a1 && host.cpu.sp==0xe5);
+            TheronV1SelectedPixelSource pixel;
+            assert(theron_v1_selected_pixel_read(raw,(size_t)len,md5,&pixel));
+            count=0;
+            while(host.cpu.pc!=0xb95b && count++<10000u) {
+                if(host.cpu.pc==0xb9bc || host.cpu.pc==0xb9c5) {
+                    assert(theron_v1_selected_pixel_transfer_begin(&tia,&pixel,&host.bus,&host.cpu,3));
+                    do { tr=theron_v1_native_loaded_tia_step(&tia,&host.bus,&host.cpu,&clock,1000); }
+                    while(tr==THERON_NATIVE_TIA_STEP);
+                    assert(tr==THERON_NATIVE_TIA_DONE);
+                } else if (host.cpu.pc>=0xb9cd && host.cpu.pc<=0xba04) {
+                    if(host.cpu.pc==0xb9f3 || host.cpu.pc==0xb9fc) {
+                        assert(theron_v1_selected_bitmap_transfer_begin(&bitmap,&tia,&host.bus,&host.cpu,3));
+                        do { tr=theron_v1_native_loaded_tia_step(&tia,&host.bus,&host.cpu,&clock,1000); }
+                        while(tr==THERON_NATIVE_TIA_STEP);
+                        assert(tr==THERON_NATIVE_TIA_DONE);
+                    } else assert(theron_v1_selected_bitmap_mask_step(&bitmap,&host.bus,&host.cpu,&cycles));
+                } else assert(theron_v1_selected_pixel_step(&pixel,&host.bus,&host.cpu,&cycles) && cycles);
+            }
+            assert(count<10000 && host.cpu.sp==0xe7);
+            count=0;
+            do {
+                assert(theron_v1_selected_bitmap_tail_step(&rect,&bitmap,&host.bus,&host.cpu,&cycles) && cycles);
+            } while(host.cpu.pc!=0xb948 && host.cpu.pc!=0xb959 &&
+                host.cpu.pc!=0xb985 && count++<100u);
+            assert(count<100 && host.cpu.sp==0xe7);
             free(vdc);
         }
     }

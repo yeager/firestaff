@@ -1,6 +1,6 @@
 # Theron current priorities
 
-- Continue JP $B959 and US $59A5 and integrate the source-qualified far gateway.
+- Continue JP $BA4A and US $59A5 and implement the selected pose draw callee.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify automatic stage-completion saves and cold reload using original media.
 

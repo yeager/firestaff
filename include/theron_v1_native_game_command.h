@@ -86,4 +86,20 @@ bool theron_v1_native_game_command_collision_transfer_begin(
 /* Source-qualified US collision body after the inline helper returns. */
 bool theron_v1_native_game_command_collision_body_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* A single invocation of the selected pose inline far trampoline. */
+typedef struct {
+    uint16_t caller,next_pc;
+    uint8_t entry_sp,saved_mpr6,phase;
+} TheronV1NativePoseFar;
+/* Clock one selected $6A:$D8EC/$D8FF instruction while the pose far
+ * invocation is active. The draw JSR is executed and leaves a separate
+ * callee boundary. Resume at the target's RTS after the real draw return. */
+bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,const TheronV1NativePoseFar *,unsigned *);
+/* Begin after the caller's JSR has pushed its return. The target is a
+ * separate owner. After its real RTS, resume with the same state. */
+bool theron_v1_native_pose_far_begin(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,bool jp,TheronV1NativePoseFar *);
+bool theron_v1_native_pose_far_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,TheronV1NativePoseFar *,unsigned *);
 #endif
