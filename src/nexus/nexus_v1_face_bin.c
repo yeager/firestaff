@@ -121,6 +121,37 @@ int nexus_v1_face_bin_decode_portrait(const uint8_t *data, int data_size,
     return 1;
 }
 
+int nexus_v1_face_bin_prepare_slot(const uint8_t *data, int data_size,
+    const Nexus_V1_FaceBinHeader *header, int portrait_index, unsigned slot,
+    Nexus_V1_FaceBinSlot *out)
+{
+    Nexus_V1_FaceBinPortrait portrait;
+    Nexus_V1_FaceBinSlot prepared;
+    const uint8_t *palette;
+    if (!out || !data || data_size <= 0 || !header || !header->valid ||
+        header->file_size > (uint32_t)data_size ||
+        header->portrait_count > NEXUS_FACE_BIN_PORTRAIT_COUNT ||
+        portrait_index < 0 || portrait_index >= header->portrait_count ||
+        (uint32_t)header->offsets[portrait_index] + 128U > header->file_size ||
+        slot >= 4U || !nexus_v1_face_bin_decode_portrait(
+            data, data_size, header, portrait_index, &portrait)) return 0;
+    palette = data + header->offsets[portrait_index];
+    for (unsigned i = 0; i < NEXUS_FACE_BIN_PALETTE_COLORS; ++i)
+        prepared.palette[i] = read_be16(palette + i * 2U);
+    for (unsigned tile = 0; tile < NEXUS_FACE_BIN_TILE_COUNT; ++tile)
+        for (unsigned y = 0; y < 8U; ++y)
+            for (unsigned x = 0; x < 8U; ++x) {
+                unsigned px = (tile % 7U) * 8U + x;
+                unsigned py = (tile / 7U) * 8U + y;
+                uint8_t pixel = portrait.pixels[py * 56U + px];
+                if (pixel >= NEXUS_FACE_BIN_PALETTE_COLORS) return 0;
+                prepared.tiles[tile * 64U + y * 8U + x] =
+                    (uint8_t)(pixel | (slot << 6U));
+            }
+    *out = prepared;
+    return 1;
+}
+
 int nexus_v1_face_bin_decode_all(const uint8_t *data, int data_size,
                                  Nexus_V1_FaceBinDecodeResult *out) {
     Nexus_V1_FaceBinHeader header;

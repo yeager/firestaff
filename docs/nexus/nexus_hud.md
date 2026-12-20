@@ -87,7 +87,7 @@ launcher or engine production path calls these functions.
 | Movement arrows | Sprite bitmap | Diagnostic-only hard-coded rectangles |
 | Messages | Bottom text line | Diagnostic queue; no Nexus event owner |
 | Food/water warnings | Numeric text | Diagnostic-only icon blocks |
-| Champion portraits | GDAT portrait sprites | FACE.BIN route blocked pending capture |
+| Champion portraits | FACE.BIN | Retail face indices and per-slot tile staging are bound. Display placement and timing remain open. |
 | Stamina/mana bars | Text in DM1 | Tracked (not rendered) |
 | Panel system | Right-side dynamic panels | Single HUD overlay |
 
@@ -439,3 +439,15 @@ The register CSVs are named `cost-registers.csv` and
 `ymir-stat-regs-full-603625c-20261219` on TRV2 respectively.
 Pass `--cost-registers <file> --mana-registers <file>` to the verifier
 to check the pinned snapshots.
+
+## Retail portrait slot staging
+
+Retail `FUN_060355c4` reads the champion slot's runtime face index at
+`+0x32`, looks up the FACE.BIN record and stages its decoded pixels in
+tile order. It ORs the party slot into the upper two bits of each pixel.
+The native `nexus_v1_face_bin_prepare_slot` helper prepares those 49 tiles
+and the 64 source palette words. The real-media test checks all 20 portraits
+in all four slots against the decoded source and its palette bytes.
+
+This preparation does not establish a VDP1 draw command, clipping,
+palette upload timing or a complete HUD presentation route.

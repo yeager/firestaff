@@ -35,6 +35,19 @@ typedef struct {
     Nexus_V1_FaceBinPortrait portraits[NEXUS_FACE_BIN_PORTRAIT_COUNT];
 } Nexus_V1_FaceBinDecodeResult;
 
+/* Retail FUN_060355c4 stages one 56x56 portrait in 8x8 tile order,
+ * ORing the party slot into the upper two bits of each pixel. The palette
+ * words remain in Saturn order as numeric values. Display placement and
+ * palette upload timing are caller-owned. */
+typedef struct {
+    uint16_t palette[NEXUS_FACE_BIN_PALETTE_COLORS];
+    uint8_t tiles[NEXUS_FACE_BIN_PORTRAIT_WIDTH * NEXUS_FACE_BIN_PORTRAIT_HEIGHT];
+} Nexus_V1_FaceBinSlot;
+
+int nexus_v1_face_bin_prepare_slot(const uint8_t *data, int data_size,
+    const Nexus_V1_FaceBinHeader *header, int portrait_index, unsigned slot,
+    Nexus_V1_FaceBinSlot *out);
+
 int nexus_v1_face_bin_parse_header(const uint8_t *data, int data_size,
                                    Nexus_V1_FaceBinHeader *out);
 

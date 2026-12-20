@@ -94,6 +94,35 @@ static int test_real_decode(void) {
             printf("  FAIL portrait %d: not valid\n", i);
             free(data); return 1;
         }
+        {
+            Nexus_V1_FaceBinSlot prepared, sentinel;
+            memset(&sentinel, 0x5a, sizeof(sentinel));
+            prepared = sentinel;
+            if (nexus_v1_face_bin_prepare_slot(data, size, &hdr, i, 4U, &prepared) ||
+                memcmp(&prepared, &sentinel, sizeof(prepared))) {
+                free(data); return 1;
+            }
+            for (unsigned slot = 0; slot < 4U; ++slot) {
+                if (!nexus_v1_face_bin_prepare_slot(data, size, &hdr, i, slot, &prepared)) {
+                    free(data); return 1;
+                }
+                for (unsigned j = 0; j < 64U; ++j) {
+                    const uint8_t *word = data + hdr.offsets[i] + j * 2U;
+                    if (prepared.palette[j] != (uint16_t)((word[0] << 8) | word[1])) {
+                        free(data); return 1;
+                    }
+                }
+                for (unsigned y = 0; y < 56U; ++y)
+                    for (unsigned x = 0; x < 56U; ++x) {
+                        unsigned tile = (y / 8U) * 7U + x / 8U;
+                        unsigned offset = tile * 64U + (y % 8U) * 8U + x % 8U;
+                        if (prepared.tiles[offset] !=
+                            (uint8_t)(p->pixels[y * 56U + x] | (slot << 6U))) {
+                            free(data); return 1;
+                        }
+                    }
+            }
+        }
         printf("  PASS portrait %2d: hash=0x%08X pal[0]=0x%08X\n",
                i, p->pixel_hash, p->palette_rgba[0]);
     }
