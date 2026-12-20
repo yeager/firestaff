@@ -4453,10 +4453,36 @@ static void m11_debug_game_events(const M11_GameViewState* state) {
     }
 }
 
+static int m11_debug_nexus_champion(const Nexus_V1_Engine *engine)
+{
+    int leader;
+    if (!engine) return -1;
+    leader = engine->champions.leader_index;
+    if (leader < 0 || leader >= engine->champions.party_count || leader >= 4)
+        return -1;
+    return engine->champions.party[leader];
+}
+
 static void m11_debug_game_action(const M11_GameViewState* state,
                                   M12_MenuInput input,
                                   M11_GameInputResult result) {
     if (!state || !state->debugMovementTraceEnabled || !state->active) return;
+    if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN && state->nexusEngine &&
+        state->nexusEngine->game.saturn_live_pose_bound) {
+        const Nexus_V1_GameState *game = &state->nexusEngine->game;
+        fprintf(stderr,
+                "firestaff: game-action game=nexus tick=%u input=%s result=%d "
+                "action=\"%s\" outcome=\"%s\" party=%d,%d dir=%d "
+                "active-champion=%d\n",
+                (unsigned)game->tick_count, m11_debug_input_name(input), (int)result,
+                state->lastAction[0] ? state->lastAction : "(none)",
+                state->lastOutcome[0] ? state->lastOutcome : "(none)",
+                game->party_x, game->party_y, game->party_dir,
+                m11_debug_nexus_champion(state->nexusEngine));
+        m11_debug_native_game_state(state, 1);
+        m11_debug_game_events(state);
+        return;
+    }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
         state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
         fprintf(stderr,
@@ -4494,6 +4520,23 @@ static void m11_debug_game_pointer(const M11_GameViewState* state,
                                    int sourceY,
                                    M11_GameInputResult result) {
     if (!state || !state->debugMovementTraceEnabled || !state->active) return;
+    if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN && state->nexusEngine &&
+        state->nexusEngine->game.saturn_live_pose_bound) {
+        const Nexus_V1_GameState *game = &state->nexusEngine->game;
+        fprintf(stderr,
+                "firestaff: game-action game=nexus tick=%u input=%s point=%d,%d "
+                "result=%d action=\"%s\" outcome=\"%s\" party=%d,%d dir=%d "
+                "active-champion=%d\n",
+                (unsigned)game->tick_count, eventName ? eventName : "pointer",
+                sourceX, sourceY, (int)result,
+                state->lastAction[0] ? state->lastAction : "(none)",
+                state->lastOutcome[0] ? state->lastOutcome : "(none)",
+                game->party_x, game->party_y, game->party_dir,
+                m11_debug_nexus_champion(state->nexusEngine));
+        m11_debug_native_game_state(state, 1);
+        m11_debug_game_events(state);
+        return;
+    }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
         state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
         fprintf(stderr,

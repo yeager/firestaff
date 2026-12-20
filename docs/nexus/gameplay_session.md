@@ -214,8 +214,9 @@ appearance against the original.
 
 With `--debug`, the native Nexus pose receipt reports the level, cell,
 cardinal direction, continuous heading, height, subcell offsets and most
-recent travel status. The compatibility game-action receipt can retain its
-original cardinal direction while the continuous camera turns.
+recent travel status. The game-action receipt uses the native cell and
+cardinal direction after the pose is bound. The cardinal direction can remain
+unchanged while the continuous camera turns.
 
 Run `tests/test_nexus_v1_runtime_camera_input.sh <firestaff> <writable-dir>`
 with `FIRESTAFF_NEXUS_CUE`, `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR` and
