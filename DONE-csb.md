@@ -1,3 +1,20 @@
+## CSB Atari frame-owned clicks and door timing (2026-12-20)
+
+Atari floor and C05 click geometry now requires the current view's completed
+F0128 frame. Invalidated or provisional pages cannot authorize old hit boxes.
+A valid Atari door click resumes one CSB source pass, with C10 due on that
+pass, matching CLIKVIEW.C F0377 and GAMELOOP.C F0002. Other variants retain
+their existing timing. The runtime clock regression covers four directions;
+interactive pointer timing remains to be verified on original hardware.
+
+## CSB Atari viewport page ownership (2026-12-20)
+
+The Atari presenter retains the last completed F0128 page during the F0002
+input wait, even if COMMAND.C changes the party pose. A new source frame
+replaces it. A synthetic regression and an original-media boundary test
+cover the retained page and RNG ownership. Early mouse-triggered source
+frames and interactive timing remain under review.
+
 ## CSB FM Towns retail graphics batch verification (2026-12-20)
 
 The original-media graphics regression now decodes every classified image

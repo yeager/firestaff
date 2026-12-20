@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Retain the completed CSB Atari viewport page during the source input wait.
+
+- Reject stale CSB Atari viewport clicks and resume the source pass after a door-button click.
+
 - Route DM2 Amiga inventory slots through the original input rectangles;
   verify potion round trips through hand slot 0 and backpack slot 13 on
   original media.

@@ -7142,6 +7142,8 @@ static void expect_atari_mini_object_view(
  * three adjacent corridor squares. Change only its square byte, preserving
  * the original Thing chain. */
 extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);
+extern int M11_GameView_TestPresentCsbAtariCachedViewport(
+    M11_GameViewState *, unsigned char *);
 
 static void expect_atari_mini_teleporter_field(
     M11_GameViewState *view, CSB_V1_DungeonData *dungeon,
@@ -7207,6 +7209,35 @@ static void expect_atari_mini_teleporter_field(
     expect_true(profile->runtime.csbwin_random_seed == frame_seed &&
                     memcmp(visible, repaint, sizeof(visible)) == 0,
                 "Atari host repaint reuses the source frame without RNG");
+    {
+        const uint32_t saved_time = profile->runtime.game_time;
+        const int saved_dir = profile->runtime.party_dir;
+        uint8_t *page = malloc(sizeof(view->csbAtariStSourceViewport));
+        expect_true(page != NULL, "Atari source-page snapshot");
+        if (page) {
+            memcpy(page, view->csbAtariStSourceViewport,
+                   sizeof(view->csbAtariStSourceViewport));
+            /* A turn can occur in the input wait after F0128. */
+            profile->runtime.party_dir = (saved_dir + 1) & 3;
+            memset(repaint, 0, sizeof(repaint));
+            expect_true(M11_GameView_TestPresentCsbAtariCachedViewport(view, repaint) &&
+                memcmp(repaint + 33 * 320 + 48, page, 224) == 0 &&
+                profile->runtime.csbwin_random_seed == frame_seed,
+                "Atari input wait presents the last source page");
+            profile->runtime.game_time = saved_time + 1u;
+            M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+            expect_true(view->csbAtariStSourceViewportValid == 1 &&
+                view->csbAtariStSourceViewportDirection == profile->runtime.party_dir &&
+                view->csbAtariStSourceViewportTime == saved_time + 1u,
+                "Atari next source frame commits the changed pose");
+            profile->runtime.game_time = saved_time;
+            profile->runtime.party_dir = saved_dir;
+            view->csbAtariStSourceViewportValid = 0;
+            M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+            profile->runtime.csbwin_random_seed = frame_seed;
+            free(page);
+        }
+    }
     {
         const uint32_t saved_time = profile->runtime.game_time;
         const int saved_resting = view->resting;
@@ -7294,6 +7325,21 @@ static void expect_atari_mini_teleporter_field(
     view->inventoryPanelActive = old_inventory;
     expect_true(changed > 0u && memcmp(invisible, closed, sizeof(closed)) == 0,
         "Atari F0113 paints the original D3C field only when open and visible");
+}
+
+/* Publish the fixture pose through the source frame before testing input.
+ * Keep independent raster comparisons on their original RNG seed. */
+static void prepare_atari_mini_click_frame(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    uint32_t seed;
+    int seed_valid;
+    if (!profile) return;
+    seed = profile->runtime.csbwin_random_seed;
+    seed_valid = profile->runtime.csbwin_random_seed_valid;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    profile->runtime.csbwin_random_seed = seed;
+    profile->runtime.csbwin_random_seed_valid = seed_valid;
 }
 
 static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
@@ -7409,6 +7455,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
     profile->runtime.party_dir = 2;
     if (matched > 0) {
         memset(without_weapon, 0, sizeof(without_weapon));
+        prepare_atari_mini_click_frame(view);
         M11_GameView_Draw(view, without_weapon, 320, 200);
         const int click_result = M11_GameView_HandlePointerButton(
             view, 198, 140, DM1_V1_MOUSE_MASK_LEFT_PC34);
@@ -7416,6 +7463,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view) ==
                 (unsigned short)thing &&
             atari_mini_square_chain_empty(candidate, 6, 21, 18);
+        view->csbAtariStSourceViewportValid = 0;
     }
     profile->runtime.party_y = 18;
     profile->runtime.party_dir = 0;
@@ -7742,9 +7790,12 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
         csb_v1_dungeon_set_current(candidate);
         csb_v1_dungeon_set_current_level(7);
         memset(alcove_with, 0, sizeof(alcove_with));
-        M11_GameView_Draw(view, alcove_with, 320, 200);
+        prepare_atari_mini_click_frame(view);
+        /* Draw clears receipts before copying the cached source page. */
         memset(&alcove_receipt, 0, sizeof(alcove_receipt));
-        M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&alcove_receipt);
+        if (view->csbAtariStSourceViewportValid == 1)
+            M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&alcove_receipt);
+        M11_GameView_Draw(view, alcove_with, 320, 200);
         /* ReDMCSB DUNVIEW.C F0107 publishes G0205's D1C C05 rectangle;
          * CLIKVIEW.C F0377 routes an in-zone click to the wall sensor. Use
          * the authentic G0194/G0205 entry selected by this original sensor,
@@ -7769,6 +7820,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                     view, viewport_x + click_x, viewport_y + click_y,
                     DM1_V1_MOUSE_MASK_LEFT_PC34);
             }
+            view->csbAtariStSourceViewportValid = 0;
         }
         expect_true(found_ornament &&
                         c05_outside_click == M11_GAME_INPUT_IGNORED &&
@@ -11887,7 +11939,55 @@ static void test_fmtowns_native_acting_owner_without_media(void) {
 }
 
 
+
+/* F0002 keeps the completed Atari page during its input wait even
+ * after a movement changes the party pose. No original data is needed. */
+static void check_atari_presented_page_during_input_wait(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    unsigned char *pixels = calloc(320u * 200u, 1);
+    expect_true(view && profile && pixels, "Atari page fixture allocation");
+    if (!view || !profile || !pixels) goto done;
+    view->csbBootProfile = profile;
+    view->csbAtariStSourceViewportValid = 1;
+    view->csbAtariStSourceViewportTime = 100;
+    view->csbAtariStSourceViewportLevel = 1;
+    view->csbAtariStSourceViewportX = 4;
+    view->csbAtariStSourceViewportY = 5;
+    view->csbAtariStSourceViewportDirection = 0;
+    memset(view->csbAtariStSourceViewport, 7,
+           sizeof(view->csbAtariStSourceViewport));
+    for (int i = 0; i < 2; ++i) {
+        profile->variant_id = i ? CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_ST20_EN;
+        profile->runtime.game_time = 101;
+        profile->runtime.current_level = 1;
+        profile->runtime.party_x = 5;
+        profile->runtime.party_y = 5;
+        profile->runtime.party_dir = 1;
+        memset(pixels, 0, 320u * 200u);
+        expect_true(M11_GameView_TestPresentCsbAtariCachedViewport(view, pixels) &&
+                  pixels[33 * 320 + 48] == 7 &&
+                  pixels[(33 + 135) * 320 + 48 + 223] == 7,
+              "Atari presents the completed page during input wait");
+    }
+    /* A new source frame replaces the page; the next paint sees it. */
+    memset(view->csbAtariStSourceViewport, 9,
+           sizeof(view->csbAtariStSourceViewport));
+    view->csbAtariStSourceViewportTime = 101;
+    view->csbAtariStSourceViewportX = 5;
+    view->csbAtariStSourceViewportDirection = 1;
+    expect_true(M11_GameView_TestPresentCsbAtariCachedViewport(view, pixels) &&
+              pixels[33 * 320 + 48] == 9,
+          "Atari presents the replacement source page");
+done:
+    free(pixels);
+    free(profile);
+    free(view);
+}
+
 int main(void) {
+    check_atari_presented_page_during_input_wait();
     test_csb_amiga_title_keyboard_without_media();
     test_csb_inventory_source_guards_without_media();
     expect_csb_dead_caster_clears_symbols();

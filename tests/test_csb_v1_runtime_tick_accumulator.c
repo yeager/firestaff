@@ -8194,6 +8194,26 @@ static void test_f0377_door_button_requires_front_aspect(void)
                       profile.timeline_queue.eventCount == 0,
                   "F0244 ignores the destroyed door after F0377 queues C10");
         }
+        if (front && door_state == 4) {
+            /* ST F0377 executes at displayed T, and the next F0261
+             * runs at T+1. The runtime has already advanced to T+1. */
+            csb_v1_runtime_init(&profile, NULL);
+            profile.dungeon_handle = &dungeon;
+            profile.current_level = 0;
+            profile.party_x = 1 - dx[dir];
+            profile.party_y = 1 - dy[dir];
+            profile.party_dir = dir;
+            profile.champion_count = 1;
+            profile.leader_index = 0;
+            profile.party_state.LeaderHandThing = 0xffffu;
+            profile.game_time = 101u;
+            profile.timeline_queue.gameTick = 101u;
+            CHECK(csb_v1_runtime_trigger_front_door_button_at_wait_pc34(&profile) == 1,
+                  "ST F0377 queues the button at the next source pass");
+            CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      (raw[real_format_square_offset(1, 1)] & 7u) == 3u,
+                  "ST F0377 dispatches C10 on the first resumed source pass");
+        }
         dungeon.raw_data = NULL;
         csb_v1_dungeon_set_current(NULL);
     }

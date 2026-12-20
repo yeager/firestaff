@@ -2065,12 +2065,18 @@ static M11_Dm1FloorItemHostPresentationReceipt
 static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_floor_click_bounds[4];
 static const M11_GameViewState *s_m11_csb_atari_click_owner;
 
+static int m11_csb_atari_frame_click_owned(const M11_GameViewState *state)
+{
+    return csb_v1_atari_frame_click_owned(state, s_m11_csb_atari_click_owner,
+        state ? state->csbAtariStSourceViewportValid : 0);
+}
+
 int M11_GameView_GetCsbAtariFloorClickBounds(
     const M11_GameViewState *state, int view_cell,
     int *x, int *y, int *width, int *height)
 {
     const CSB_V1_AtariF0115ClickBounds *box;
-    if (!state || state != s_m11_csb_atari_click_owner ||
+    if (!m11_csb_atari_frame_click_owned(state) ||
         view_cell < 0 || view_cell >= 4 || !x || !y || !width || !height)
         return 0;
     box = &s_m11_csb_atari_floor_click_bounds[view_cell];
@@ -2091,7 +2097,7 @@ int M11_GameView_GetCsbAtariViAltarClickBounds(
     const M11_GameViewState *state, int *x, int *y, int *width, int *height)
 {
     const CSB_V1_AtariF0115ClickBounds *box = &s_m11_csb_atari_c05_click_zone[0];
-    if (!state || state != s_m11_csb_atari_click_owner ||
+    if (!m11_csb_atari_frame_click_owned(state) ||
         !s_m11_csb_atari_facing_vi_altar || !box->valid ||
         !x || !y || !width || !height) return 0;
     *x = box->left;
@@ -2113,9 +2119,10 @@ static void m11_csb_atari_c05_set_zone(int left, int right,
         right - left + 1, bottom - top + 1);
 }
 
-static int m11_csb_atari_c05_contains(int x, int y)
+static int m11_csb_atari_c05_contains(const M11_GameViewState *state, int x, int y)
 {
-    return csb_v1_atari_f0115_click_bounds_contains(
+    return m11_csb_atari_frame_click_owned(state) &&
+        csb_v1_atari_f0115_click_bounds_contains(
         s_m11_csb_atari_c05_click_zone, 0, x, y);
 }
 /* ReDMCSB DUNVIEW.C F0115 publishes a click rectangle and pile-top THING
@@ -12490,15 +12497,20 @@ static int m11_csb_present_atari_st_cached_viewport(
     /* F0002 retains the last F0128 page while resting or in inventory.
      * The inventory compositor replaces this viewport with C017. A long
      * pause must not fall through to a fresh host-side preview. */
-    if (state->csbAtariStSourceViewportValid &&
-        (state->resting || state->world.partyIsResting ||
-         runtime->csbwin_party_sleeping || state->inventoryPanelActive ||
-         ((runtime->game_time == state->csbAtariStSourceViewportTime ||
-           runtime->game_time == state->csbAtariStSourceViewportTime + 1u) &&
-          runtime->current_level == state->csbAtariStSourceViewportLevel &&
-          runtime->party_x == state->csbAtariStSourceViewportX &&
-          runtime->party_y == state->csbAtariStSourceViewportY &&
-          runtime->party_dir == state->csbAtariStSourceViewportDirection))) {
+    /* Valid 1 is the last completed F0128 page. COMMAND.C can move
+     * the party during F0002's input wait without drawing a new page.
+     * Only the next source-frame callback replaces it. Valid 2 is a
+     * provisional handoff page and still requires the original pose check. */
+    if (state->csbAtariStSourceViewportValid == 1 ||
+        (state->csbAtariStSourceViewportValid == 2 &&
+         (state->resting || state->world.partyIsResting ||
+          runtime->csbwin_party_sleeping || state->inventoryPanelActive ||
+          ((runtime->game_time == state->csbAtariStSourceViewportTime ||
+            runtime->game_time == state->csbAtariStSourceViewportTime + 1u) &&
+           runtime->current_level == state->csbAtariStSourceViewportLevel &&
+           runtime->party_x == state->csbAtariStSourceViewportX &&
+           runtime->party_y == state->csbAtariStSourceViewportY &&
+           runtime->party_dir == state->csbAtariStSourceViewportDirection)))) {
         memset(framebuffer, 0, (size_t)width * (size_t)height);
         for (int y = 0; y < 136; ++y)
             memcpy(framebuffer + (size_t)(y + 33) * width + 48,
@@ -63051,6 +63063,8 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         m11_select_mirror_candidate_by_ordinal(state, mirrorOrdinal)) {
         return M11_GAME_INPUT_REDRAW;
     }
+    const int atari_frame_owned = atariSt &&
+        m11_csb_atari_frame_click_owned(state);
     if (!atariSt) {
         renderedViewCell = m11_csb_rendered_floor_target_at(
             localX, localY, m11_csb_is_fmtowns_profile(profile));
@@ -63065,7 +63079,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         for (viewCell = 0; viewCell < 4; ++viewCell) {
             unsigned short grabbed = THING_NONE;
             const int hit = atariSt
-                ? csb_v1_atari_f0115_click_bounds_contains(
+                ? atari_frame_owned && csb_v1_atari_f0115_click_bounds_contains(
                     s_m11_csb_atari_floor_click_bounds, viewCell,
                     localX, localY)
                 : renderedViewCell == viewCell;
@@ -63097,7 +63111,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         }
         if ((m11_csb_is_fmtowns_profile(profile) &&
              m11_csb_fmtowns_alcove_hit(state, profile, 0, localX, localY)) ||
-            (atariSt && s_m11_csb_atari_facing_alcove &&
+            (atari_frame_owned && s_m11_csb_atari_facing_alcove &&
              s_m11_csb_atari_alcove_target.valid &&
              localX >= s_m11_csb_atari_alcove_target.x &&
              localX < s_m11_csb_atari_alcove_target.x + s_m11_csb_atari_alcove_target.w &&
@@ -63132,7 +63146,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             return M11_GAME_INPUT_IGNORED;
         static const int kCsbDoorButtonD1CBox[4] = { 160, 175, 44, 52 };
         const int doorButtonHit = atariSt
-            ? m11_csb_atari_c05_contains(localX, localY)
+            ? m11_csb_atari_c05_contains(state, localX, localY)
             : m11_csb_is_amiga_profile(profile)
                 ? m11_csb_amiga_door_button_contains(state, localX, localY)
                 : m11_csb_is_fmtowns_profile(profile)
@@ -63148,6 +63162,11 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                 THING_NONE)) {
             m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
             m11_set_status(state, "CSB", "DOOR SWITCH");
+            /* CLIKVIEW.C F0377 sets StopWaiting after queuing C10.
+             * GAMELOOP.C F0002 resumes at T+1 and presents a source frame.
+             * The regular tick owns the clock, timeline and panel hook. */
+            if (atariSt)
+                return M11_GameView_AdvanceIdleTick(state);
             return M11_GAME_INPUT_REDRAW;
         }
     }
@@ -63181,9 +63200,9 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
     /* F0377 checks front-wall fountain before the throw lane. For an
      * occupied hand, the source's two front-floor drop boxes take precedence.
      * The fountain flag and C05 rectangle belong to the same F0107 frame. */
-    if (((atariSt && state == s_m11_csb_atari_click_owner &&
+    if (((atari_frame_owned &&
           s_m11_csb_atari_facing_fountain &&
-          m11_csb_atari_c05_contains(localX, localY)) ||
+          m11_csb_atari_c05_contains(state, localX, localY)) ||
          ((m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile)) &&
           m11_csb_fmtowns_fountain_contains(state, profile, localX, localY))) &&
         !(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE &&
@@ -63217,7 +63236,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         };
         int cell;
         if (s_m11_csb_atari_facing_alcove &&
-            m11_csb_atari_c05_contains(localX, localY) &&
+            m11_csb_atari_c05_contains(state, localX, localY) &&
             csb_v1_runtime_drop_leader_hand_into_alcove_pc34(
                 &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
                 s_m11_csb_atari_facing_vi_altar)) {
@@ -63412,7 +63431,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
      * rather than treating the broad C05 ornament rectangle as a synthetic
      * mirror target. */
     if (!(atariSt
-              ? m11_csb_atari_c05_contains(localX, localY)
+              ? m11_csb_atari_c05_contains(state, localX, localY)
               : m11_point_in_source_box(localX, localY,
                                         g_wallOrnamentBox))) {
         return M11_GAME_INPUT_IGNORED;
@@ -105246,6 +105265,13 @@ int M11_GameView_TestPresentCsbSourceViewport(
     M11_GameViewState *state, unsigned char *pixels)
 {
     return m11_render_csb_boot_viewport(state, pixels, 320, 200, 0, NULL);
+}
+
+/* Test the Atari presentation path without changing the boot-render seam. */
+int M11_GameView_TestPresentCsbAtariCachedViewport(
+    M11_GameViewState *state, unsigned char *pixels)
+{
+    return m11_csb_present_atari_st_cached_viewport(state, pixels, 320, 200);
 }
 
 int M11_GameView_TestCsbFmtownsFloorTargetAt(int x, int y)

@@ -3691,6 +3691,9 @@ int csb_v1_runtime_trigger_front_wall_ornament_click_from_boot_profile_pc34(
  * requesting SOUND_SWITCH and queuing C10 EVENT_DOOR with EFFECT_TOGGLE. */
 int csb_v1_runtime_trigger_front_door_button_click_pc34(
     CSB_V1_RuntimeProfile *profile);
+/* Atari F0377 runs during the displayed frame, before GameTime advances. */
+int csb_v1_runtime_trigger_front_door_button_at_wait_pc34(
+    CSB_V1_RuntimeProfile *profile);
 int csb_v1_runtime_trigger_front_door_button_click_from_boot_profile_pc34(
     void *boot_profile,
     unsigned short leader_hand_thing);
