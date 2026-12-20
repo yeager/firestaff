@@ -24,6 +24,12 @@ typedef struct {
 int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
     Nexus_V1_TitleInitialPosePointers *output);
 
+/* Apply the four pointer stores after the title slot allocator returns.
+ * The caller supplies its actual return address and owns the RAM image.
+ * This operation leaves the allocator and slot contents untouched. */
+int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot);
+
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.
  * The caller must establish its ownership. Failure leaves output unchanged. */

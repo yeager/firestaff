@@ -3774,6 +3774,11 @@ value for the tested session. Runtime writes can supersede it.
 source slot and height pointer from the authenticated zero-index setup path.
 The caller establishes that setup ran. Source-object contents remain owned by
 the initializer and its caller.
+`nexus_v1_title_initial_pose_pointers_apply` performs the four stores after
+the allocator returns. It takes the actual allocated slot and checks its
+alignment and RAM bounds. The real-data test compares the complete RAM image
+after restoring the stores and checks a relocated slot. The allocator and
+slot initialization remain separate operations.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first

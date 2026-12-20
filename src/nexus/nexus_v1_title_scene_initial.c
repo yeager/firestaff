@@ -21,6 +21,20 @@ static int initial_dm_verified(const uint8_t *dm, size_t size)
     return hash == UINT64_C(0x8d82bb551f4c5b67);
 }
 
+static int initial_separate(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size)
+{
+    uintptr_t source = (uintptr_t)dm, destination = (uintptr_t)ram;
+    return dm && ram && !((source <= destination && destination - source < dm_size) ||
+        (destination < source && source - destination < ram_size));
+}
+
+static void initial_store_long(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
 int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
     Nexus_V1_TitleInitialPosePointers *output)
 {
@@ -36,6 +50,22 @@ int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
     result.angle_target = result.pose;
     result.height = result.source + 40u;
     *output = result;
+    return 1;
+}
+
+int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot)
+{
+    Nexus_V1_TitleInitialPosePointers pointers;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        allocated_slot < UINT32_C(0x06000000) || allocated_slot > UINT32_C(0x060fffd7) ||
+        (allocated_slot & 3u) ||
+        !nexus_v1_title_initial_pose_pointers(dm, dm_size, &pointers)) return 0;
+    initial_store_long(ram + 0x64568, allocated_slot);
+    initial_store_long(ram + 0x6455c, pointers.pose);
+    initial_store_long(ram + 0x64560, pointers.angle_target);
+    initial_store_long(ram + 0x64564, allocated_slot + 40u);
     return 1;
 }
 
@@ -90,21 +120,13 @@ int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_s
         initial_long(ram + 0x97100) == p.depth_max;
 }
 
-static void initial_store_long(uint8_t *p, uint32_t v)
-{
-    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
-}
-
 int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified)
 {
     Nexus_V1_TitleInitialProjection p;
-    uintptr_t source = (uintptr_t)dm, destination = (uintptr_t)ram;
     uint16_t root;
-    if (!verified || !dm || !ram || ram_size != 0x100000u ||
-        (source <= destination && destination - source < dm_size) ||
-        (destination < source && source - destination < ram_size)) return 0;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size)) return 0;
     root = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
     if (!nexus_v1_title_initial_projection(dm, dm_size, root, &p)) return 0;
     initial_store_long(ram + 0x970e0, p.mode);

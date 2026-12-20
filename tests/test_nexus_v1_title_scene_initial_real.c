@@ -56,6 +56,26 @@ int main(int argc, char **argv)
         pointers.angle_target != longword(ram + 0x64560) ||
         pointers.height != longword(ram + 0x64564)) return 12;
     saved_pointers = pointers;
+    {
+        uint8_t *staged = malloc(0x100000), *before = malloc(0x100000);
+        uint32_t slot = longword(ram + 0x64568);
+        if (!staged || !before || slot != pointers.source) return 25;
+        memcpy(staged, ram, 0x100000);
+        memset(staged + 0x6455c, 0x5a, 16);
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,0,slot) ||
+            nexus_v1_title_initial_pose_pointers_apply(dm,555143,staged,0x100000,1,slot) ||
+            nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,1,slot+1) ||
+            nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,1,0x060ffffcu) ||
+            memcmp(staged,before,0x100000)) return 26;
+        if (!nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,1,slot) ||
+            memcmp(staged,ram,0x100000)) return 27;
+        if (!nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,1,slot+4) ||
+            longword(staged + 0x64568) != slot+4 ||
+            longword(staged + 0x64564) != slot+44 ||
+            longword(staged + 0x6455c) != pointers.pose) return 28;
+        free(before); free(staged);
+    }
     root_word = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
     if (!nexus_v1_title_initial_projection(dm,555144,root_word,&projection) ||
         projection.depth_min != -0x140000 || projection.depth_max != -0x1999 ||
