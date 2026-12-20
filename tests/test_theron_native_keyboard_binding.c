@@ -17,6 +17,21 @@ int main(void)
     uint8_t title_bits=0;
     assert(theron_native_keyboard_motion(SDL_SCANCODE_Q,false,&title_bits));
     assert(title_bits==THERON_PAD_LEFT);
+    /* Turn uses II+direction on a pad. On a mouse, II is a
+     * mouse button, so neither the direction nor the chord may leak. */
+    const SDL_Scancode motions[]={SDL_SCANCODE_Q,SDL_SCANCODE_E,
+        SDL_SCANCODE_W,SDL_SCANCODE_A};
+    for (unsigned i=0;i<sizeof motions/sizeof motions[0];++i) {
+        uint8_t pad=0xff, mouse=0xff;
+        assert(theron_native_keyboard_motion_for_device(motions[i],true,false,&pad));
+        assert(pad!=0);
+        assert(theron_native_keyboard_motion_for_device(motions[i],true,true,&mouse));
+        assert(mouse==0);
+    }
+    uint8_t attack=0xff;
+    assert(!theron_native_keyboard_motion_for_device(SDL_SCANCODE_SPACE,true,true,&attack));
+    assert(theron_native_keyboard_button_i(SDL_SCANCODE_SPACE,true,&attack));
+    assert(attack==THERON_PAD_I);
     check(SDL_SCANCODE_KP_8,false,0);
     M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD,0,SDL_SCANCODE_J);
     M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD,1,SDL_SCANCODE_K);

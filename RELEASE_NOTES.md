@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron product returns and prevent keyboard turns from triggering mouse clicks. Strict gameplay remains partial.
+
 - Extend native Theron product handoffs, held mouse input and BRAM temporary-file recovery. Strict gameplay remains partial.
 
 - Extend native Theron regional startup paths and guard duplicate input events. Strict gameplay remains partial.

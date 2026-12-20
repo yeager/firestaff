@@ -49,6 +49,17 @@ static inline bool theron_native_keyboard_motion(int scancode, bool dungeon, uin
     default: return false;
     }
 }
+/* A turn binding includes Button II on a standard pad. A physical
+ * mouse has no direction nibble, so forwarding that chord would turn a
+ * keyboard turn into a mouse click. Keep ownership of the key while
+ * suppressing its entire pad motion in mouse mode. */
+static inline bool theron_native_keyboard_motion_for_device(
+    int scancode, bool dungeon, bool mouse, uint8_t *bits)
+{
+    if (!theron_native_keyboard_motion(scancode,dungeon,bits)) return false;
+    if (mouse) *bits=0;
+    return true;
+}
 /* The shared Attack binding already supplies Button I on Space in the
  * dungeon. Preserve that physical mapping when Attack is rebound.
  * Other native button aliases remain available independently. */

@@ -1,3 +1,4 @@
+#include "theron_v1_startup_low_us_product.h"
 #include <string.h>
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_startup_nested_glyph.h"
@@ -22210,8 +22211,9 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
         dir_frame(b,cpu->sp,0,jp?0x515fu:0x5164u) &&
         theron_v1_startup_cf91_nested_frame(b,jp);
     bool low_jp=jp && loaded_low_jp_product_frame(b,cpu->sp);
+    bool low_us=!jp && lub_product_frame(b,cpu->sp);
     if (!cycles || (cpu->p&0x28u) || off>=sizeof code ||
-        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose && !low_jp))
+        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose && !low_jp && !low_us))
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t op=code[off],len=1;
     switch (op) {
@@ -22276,6 +22278,9 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (b && b->bound && cpu && cpu->pc>=0x59bbu && cpu->pc<=0x5a44u &&
+        lub_product_frame(b,cpu->sp))
+        return loaded_startup_first_product(b,cpu,cycles,false);
     if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
         loaded_low_jp_product_frame(b,cpu->sp)) {
         uint8_t region;

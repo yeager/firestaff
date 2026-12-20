@@ -13596,7 +13596,8 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
          * startup and play, including while Return is used for Button I. */
         if (view->theronNativeFrontend) {
             uint8_t bit=0;
-            if (theron_native_keyboard_motion(sc,mode==THERON_HOST_PAD_DUNGEON,&bit)) {
+            if (theron_native_keyboard_motion_for_device(sc,mode==THERON_HOST_PAD_DUNGEON,
+                port->mouse_clock!=NULL,&bit)) {
                 held|=bit;
                 continue;
             }
@@ -13761,7 +13762,9 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,boo
     TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
         THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
     uint8_t bits=0;
-    if (theron_native_keyboard_motion(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
+    TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
+    if (theron_native_keyboard_motion_for_device(scancode,mode==THERON_HOST_PAD_DUNGEON,
+            port && port->mouse_clock,&bits)) {
         if (!bits) return true;
     } else if (theron_native_keyboard_button_i(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
         if (!bits) return true;

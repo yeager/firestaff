@@ -194,6 +194,36 @@ static void check_region(const char *path,const char *md5,bool jp)
         assert(product_steps<3000u && rh->cpu.sp==0xe7u &&
                ram[0x1e8]==0 && ram[0x1e9]==0x78 && ram[0x1ea]==0xd9);
         assert(ram[0x1a]==0 && ram[0x1b]==0x19 && ram[0x1c]==0 && ram[0x1d]==0);
+        /* Continue from the authenticated product return. */
+        assert(rh->cpu.pc==0xd9dcu && rh->cpu.sp==0xe7u);
+        ram[0x1e9]^=1; assert(!gr_low_jp_product_return_owns(&rh->bus,&rh->cpu));
+        ram[0x1e9]^=1; ram[0x1e8]=3;
+        ram[0x1a]=0x12; ram[0x1b]=0x34; ram[0x1c]=0x56; ram[0x1d]=0x78;
+        Theron_V1_VdcDevice *dv=calloc(1,sizeof *dv); assert(dv);
+        TheronV1VdcDisplayClock dd={0}; TheronV1AdpcmSchedule da={0}; uint8_t ctrl=0;
+        theron_v1_vdc_device_init(dv);
+        assert(theron_v1_vdc_display_frame_begin(&dd,dv));
+        assert(theron_v1_adpcm_schedule_init(&da,44100));
+        assert(theron_v1_host_line_clock_bind(&line,&dd,&ctrl,0,0,scan,NULL));
+        assert(theron_v1_host_audio_clock_bind(&clock,&line,&da));
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(!route->tia.active && rh->cpu.pc==0xd9e3u && rh->cpu.sp==0xe7u &&
+            !memcmp(ram+0x0d,ram+0x1a,4));
+        for(unsigned n=0;rh->cpu.pc!=0xd9eeu && n<8;n++) {
+            route->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(route,1000)==
+                THERON_BOOT_BRIDGE_STEP && route->remaining);
+        }
+        assert(rh->cpu.pc==0xd9eeu && rh->cpu.sp==0xe8u && rh->cpu.x==3 &&
+            ram[0x11]==ram[0x97f+3] && ram[0x12]==ram[0x983+3]);
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==
+            THERON_BOOT_BRIDGE_STEP && route->remaining==21);
+        assert(rh->cpu.pc==0x5abdu && rh->cpu.sp==0xe6u &&
+            ram[0x1e7]==0xf0 && ram[0x1e8]==0xd9 &&
+            ram[0x1e9]==0x78 && ram[0x1ea]==0xd9);
+        free(dv);
         free(route); memcpy(ram,saved_ram,sizeof saved_ram); memcpy(host.bus.mpr,saved_mpr,8);
     }
 
@@ -291,7 +321,15 @@ static void check_region(const char *path,const char *md5,bool jp)
         uint8_t saved[8192]; memcpy(saved,ram,sizeof saved);
         TheronV1NativeBootBridge *probe=calloc(1,sizeof *probe); assert(probe);
         TheronV1HostLineClock line={0};
-        TheronV1HostAudioClockBridge clock={.line=&line};
+        TheronV1HostAudioClockBridge clock={0};
+        TheronV1AdpcmSchedule audio={0};
+        TheronV1VdcDisplayClock display={0};
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); uint8_t control=0;
+        assert(vdc); theron_v1_vdc_device_init(vdc);
+        assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+        assert(theron_v1_adpcm_schedule_init(&audio,44100));
+        assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+        assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
         probe->stage.runtime.host=host;
         TheronV1SceneColdHost *ph=&probe->stage.runtime.host;
         probe->stage.stage2.host=ph; probe->stage.stage2.audio=&clock;
@@ -392,6 +430,35 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(ph->cpu.pc==(pass==3?0x45e3u:0x59bbu) &&
                    ph->cpu.sp==(pass==3?0xe8u:0xe5u) &&
                    !probe->startup_low_us_resume && probe->remaining==21u);
+            if(pass!=3) {
+                assert(lub_product_frame(&ph->bus,ph->cpu.sp));
+                ram[0x1e6]^=1; assert(!lub_product_frame(&ph->bus,ph->cpu.sp)); ram[0x1e6]^=1;
+                unsigned k=0;
+                while(ph->cpu.pc!=0xd9efu && k++<10000u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(k<10000u && ph->cpu.sp==0xe7u);
+                /* Check the post-product call frame using the real source.
+                 * The transfer is clocked separately from the instruction owner. */
+                assert(lub_post_product_frame(&ph->bus));
+                TheronV1NativeLoadedTia transfer={0};
+                assert(lub_post_product_tii(&transfer,&ph->bus,&ph->cpu,3));
+                assert(transfer.src==0x201a && transfer.dst==0x200d &&
+                       transfer.len==4 && transfer.mode==3);
+                uint8_t bytes[4]; memcpy(bytes,ram+0x1a,4);
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(!probe->tia.active && ph->cpu.pc==0xd9f6u &&
+                       !memcmp(ram+0x0d,bytes,4));
+                unsigned npost=0;
+                while(ph->cpu.pc!=0x5abfu && npost++<12u) {
+                    unsigned cpost=0;
+                    assert(lub_post_product_step(&ph->bus,&ph->cpu,&cpost) && cpost);
+                }
+                assert(npost<12u && ph->cpu.sp==0xe6u &&
+                       ram[0x1e7]==0x03 && ram[0x1e8]==0xda);
+            }
         }
         memcpy(ram,before_bat,sizeof before_bat);
         ram[0xb9]=old_b9; ram[0xbb]=old_bb;
@@ -410,7 +477,7 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(n<20u && ph->cpu.pc==(empty?0x5e78u:0xa110u));
             assert(ph->cpu.sp==(empty?0xe8u:0xe3u));
         }
-        free(probe); memcpy(ram,saved,sizeof saved);
+        free(vdc); free(probe); memcpy(ram,saved,sizeof saved);
       }
 
         /* Actual low US bitmap, $DA8E -> $5D99 -> $DDB3 ->

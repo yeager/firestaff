@@ -1,4 +1,5 @@
 #include "theron_v1_native_bram_file.h"
+#include "theron_v1_srm_classifier.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,28 @@ static void check_original_payload(const char *path)
     bad[0x12]=(uint8_t)checksum; bad[0x13]=(uint8_t)(checksum>>8);
     assert(theron_v1_native_bram_formatted(bad,&empty) && !empty);
     assert(!theron_v1_native_bram_game_valid(bad));
+    /* The original writer emits 1 << ordinal. The restore consumer
+     * independently rejects masked values >= 7. Physical BRAM must
+     * preserve every writer output, including those rejected by restore. */
+    uint8_t writer[THERON_NATIVE_BRAM_BYTES];
+    unsigned selected=original[0x20u+0x198u];
+    assert(selected<3u);
+    assert(!theron_v1_pce_bram_campaign_byte_restorable(0));
+    for (unsigned ordinal=0;ordinal<6;ordinal++) {
+        uint8_t mask=(uint8_t)(1u<<ordinal);
+        memcpy(writer,original,sizeof writer);
+        writer[0x20u+selected*0x88u]=mask;
+        checksum=0;
+        for (unsigned i=0x14;i<0x10u+size;++i) checksum+=writer[i];
+        checksum=(-checksum)&0xffffu;
+        writer[0x12]=(uint8_t)checksum; writer[0x13]=(uint8_t)(checksum>>8);
+        assert(theron_v1_pce_bram_campaign_byte_restorable(mask)==(ordinal<3u));
+        assert(theron_v1_native_bram_formatted(writer,&empty) && !empty);
+        assert(theron_v1_native_bram_game_valid(writer));
+        assert(theron_v1_native_bram_store(path,writer));
+        assert(theron_v1_native_bram_load(path,loaded,&exists) && exists &&
+            !memcmp(writer,loaded,sizeof writer));
+    }
     /* The card directory may contain duplicate names. A later record
      * becomes visible to BM_READ if the first is deleted. Validate all
      * named records before accepting the physical image. */

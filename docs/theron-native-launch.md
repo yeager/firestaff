@@ -2,10 +2,15 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $D9DC at frame 3378 and US $59BB at
+Strict native replay reaches JP $5ABD at frame 3378 and US $5ABF at
 frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
+
+The regional product transfers and call handoffs have original-media
+bridge coverage. Keyboard turn bindings preserve physical mouse buttons.
+BRAM tests retain the writer’s campaign masks independently of restore
+eligibility.
 
 The JP coordinate setup and shared product, and the US size and product
 call handoffs have original-media bridge coverage. The classification helper

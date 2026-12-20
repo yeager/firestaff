@@ -1,3 +1,12 @@
+## 2026-12-20 — extend regional product returns
+
+Original-media bridge tests cover the JP and US product transfers and
+their call handoffs. BRAM tests preserve the writer's six campaign masks
+while checking restore eligibility separately. Keyboard turn bindings
+no longer leak mouse clicks when the physical mouse is selected.
+Strict replay reaches JP $5ABD and US $5ABF with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
 ## 2026-12-20 — extend regional product and input paths
 
 Original-media bridge tests cover the JP coordinate setup and shared
