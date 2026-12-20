@@ -5244,3 +5244,12 @@ pixels immediately left of C113/C116 for those editions. ReDMCSB
 COMMAND.C G0447 and the original C110..C116 layout establish the bounds.
 The synthetic dispatcher regression covers both rows. A31E retains its
 previous bounds until its original graphics can be checked separately.
+
+## CSB FM Towns magic-map grid origin (2026-12-20)
+
+F0636 resolves C614 to the top-left of a 1x1 zone. Original A33 and
+F31 C696 records place that origin at (135,60) in viewport coordinates.
+The F31 renderer no longer adds a second pixel to both axes. A synthetic
+public-presentation test covers Amiga and both F31 languages, and the
+original-media test expectations use the corrected coordinates. Full F31
+original-frame comparison remains open.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct the CSB FM Towns magic-map grid origin by one pixel on each axis.
+
 - Correct CSB Amiga formation icon click bounds for the verified graphics layouts.
 
 - Use the PAL Paula clock for the CSB Amiga Swoosh prelude.

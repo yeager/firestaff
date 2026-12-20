@@ -10561,7 +10561,9 @@ int main(void)
                 }
                 CHECK(matches > 50 && mismatches == 0,
                       "F31 live inventory draws native C024 magic map panel");
-                CHECK(framebuffer[(vy + 84) * 320 + vx + 159] == 8,
+                /* F0636 C614 is (135,60) in viewport coordinates.
+                 * The party marker's 1px margin begins at (158,83). */
+                CHECK(framebuffer[(vy + 83) * 320 + vx + 158] == 8,
                       "F31 magic map marks the party square with source red");
                 /* Isolate one visible teleporter in the 7x7 view. F0029
                  * advances the source seed once for its icon. Repainting
@@ -10629,7 +10631,7 @@ int main(void)
                             uint8_t pixel = icons->pixels[((icon >> 4) * 7 + yy) *
                                 icons->width + (icon & 15) * 7 + xx];
                             if (pixel != 10u &&
-                                framebuffer[(vy + 85 + yy) * 320 + vx + 168 + xx] != pixel)
+                                framebuffer[(vy + 84 + yy) * 320 + vx + 167 + xx] != pixel)
                                 ++wrong;
                         }
                         CHECK(M11_GameView_CsbRepaintMagicMap(&view, &presentation,
@@ -10674,7 +10676,7 @@ int main(void)
                                 icons->width + (icon & 15) * 7 + xx];
                             if (pixel == 10u) continue;
                             ++compared;
-                            if (framebuffer[(vy + 85 + yy) * 320 + vx + 168 + xx] != pixel)
+                            if (framebuffer[(vy + 84 + yy) * 320 + vx + 167 + xx] != pixel)
                                 ++wrong;
                         }
                         if (bp->runtime.csbwin_random_seed != 31459u) ++wrong;
@@ -10707,7 +10709,7 @@ int main(void)
                             uint8_t pixel = icons->pixels[yy * icons->width + xx];
                             if (pixel == 10u) continue;
                             ++edge_compared;
-                            if (framebuffer[(vy + 61 + yy) * 320 + vx + 136 + xx] != pixel)
+                            if (framebuffer[(vy + 60 + yy) * 320 + vx + 135 + xx] != pixel)
                                 ++edge_wrong;
                         }
                         CHECK(edge_compared > 0 && edge_wrong == 0,

@@ -265,9 +265,9 @@ static int m11_draw_csb_fmtowns_magic_map(const M11_GameViewState *state,
         ctx.panel->width != 144 || ctx.panel->height != 73 ||
         !m11_csb_map_zone(ctx.layout, ctx.layout_size, 614, 1, 1,
                           &ctx.grid_x, &ctx.grid_y)) return 0;
-    /* C614 is a type-1 top-left anchor in Amiga C696. The FMTowns
-     * source layout retains its existing one-pixel adjustment. */
-    if (!m11_csb_is_amiga_profile(boot)) { ++ctx.grid_x; ++ctx.grid_y; }
+    /* F0636 requests a 1x1 zone from F0635. C614 is a type-1
+     * top-left anchor in both A33 and F31 C696, so no additional
+     * offset is applied to the resolved viewport coordinates. */
     m11_csb_magic_map_origin(boot, &ctx.origin_x, &ctx.origin_y);
     memset(&request, 0, sizeof(request));
     request.tile.partyX = (int16_t)boot->runtime.party_x;
