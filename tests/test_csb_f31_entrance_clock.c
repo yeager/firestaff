@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
+#include "dm1_v1_mouse_routes_pc34_compat.h"
 
 int main(void)
 {
@@ -48,6 +49,25 @@ int main(void)
                 ++failures;
         }
         if (!finished) ++failures;
+        /* F0442 drains input until the C203 initiating LEFT is released.
+         * Holding it must neither expire nor dismiss the credits. */
+        s->csbState.startup_entrance_credits_active = 1;
+        s->csbState.startup_entrance_credits_remaining_ticks = 1800;
+        s->csbFmtownsCreditsVblankPhase = 0u;
+        s->csbFmtownsCreditsInputPending = -1;
+        (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_ACCEPT);
+        (void)M11_GameView_HandlePointerButton(s, 0, 0, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        (void)M11_GameView_AdvanceIdleTick(s);
+        if (!s->csbState.startup_entrance_credits_active ||
+            s->csbState.startup_entrance_credits_remaining_ticks != 1800 ||
+            s->csbFmtownsCreditsInputPending != -1) ++failures;
+        (void)M11_GameView_HandlePointerButtonRelease(s, 0, 0,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (s->csbFmtownsCreditsInputPending != 0) ++failures;
+        (void)M11_GameView_AdvanceIdleTick(s);
+        (void)M11_GameView_AdvanceIdleTick(s);
+        if (!s->csbState.startup_entrance_credits_active ||
+            s->csbState.startup_entrance_credits_remaining_ticks >= 1800) ++failures;
         /* F0442 uses 1800 video blanks, or input sampled after a blank.
          * The independent Timer-A phase must remain untouched. */
         s->csbState.startup_entrance_active = 1;

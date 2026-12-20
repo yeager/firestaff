@@ -101,6 +101,12 @@ int csb_v1_amiga_a35m_appb_decode_language_selection(
     const uint8_t *data, size_t size, uint8_t *indexed_pixels,
     size_t indexed_pixel_capacity, CSB_V1_AmigaAppbSelectionReceipt *out);
 
+/* Apply the selected native APPB option bitmap to the existing selection
+ * page. The caller must authenticate the corresponding APPB.FTL first. */
+int csb_v1_amiga_appb_blit_language_choice(
+    const uint8_t *data, size_t size, int a35m, unsigned int language_index,
+    uint8_t *pixels, size_t capacity);
+
 #ifdef __cplusplus
 }
 #endif

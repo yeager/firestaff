@@ -10592,6 +10592,8 @@ static void check_amiga_language_graphics_rollback(CSB_V1_BootProfile *profile)
     free(copy);
 }
 
+static void expect_amiga_appb_choice_frame(M11_GameViewState *view);
+
 static void run_real_amiga31_selected_package_handoff_if_available(void) {
     const char *data_dir = getenv("FIRESTAFF_CSB_AMIGA_DATA_DIR");
     if (!data_dir || !data_dir[0]) {
@@ -10773,6 +10775,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
                 profile->amiga_language_index == 0u &&
                 profile->runtime.state == CSB_STATE_GAME,
                 "A31M English APPB press hands off through KAOS.FTL to C03_GAME");
+    expect_amiga_appb_choice_frame(&view);
     expect_amiga_language_graphics(profile, 0u);
     profile = (const CSB_V1_BootProfile *)view.csbBootProfile;
     expect_true(profile != NULL &&
@@ -10940,6 +10943,21 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     M12_StartupMenu_Destroy(&menu);
 }
 
+/* A native APPB option is displayed once before the entrance. The source
+ * does not wait after SWITCH.C F1288's blit. */
+static void expect_amiga_appb_choice_frame(M11_GameViewState *view)
+{
+    uint8_t framebuffer[320u * 200u];
+    expect_true(view->csbAmigaAppbChoicePending,
+                "APPB choice is pending presentation");
+    memset(framebuffer, 0, sizeof(framebuffer));
+    M11_GameView_Draw(view, framebuffer, 320, 200);
+    expect_true(!view->csbAmigaAppbChoicePending &&
+                    memcmp(framebuffer, view->csbAmigaTitlPixels,
+                           sizeof(framebuffer)) == 0,
+                "APPB presents the selected source raster once");
+}
+
 /* A35M starts in APPB's C08_LANG program, not A31M's APPA/TITL chain.
  * ReDMCSB COMPILE.H:287-298; SWITCH.C F1288; SWITCHDA.C:1111-1127. */
 static void run_real_amiga35_selected_package_handoff_if_available(void) {
@@ -11077,6 +11095,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                 profile->amiga_language_index == 0u &&
                 profile->runtime.state == CSB_STATE_GAME,
                 "A35M English APPB press hands off through KAOS.FTL to C03_GAME");
+    expect_amiga_appb_choice_frame(&view);
     expect_amiga_language_graphics(profile, 0u);
     {
         CSB_V1_AmigaGraphicsItem item;

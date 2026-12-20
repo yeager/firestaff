@@ -1,3 +1,9 @@
+## CSB native startup and resume verification
+
+Verify the Amiga ENDA-to-APPB host restart with matching original media
+and compare the FM Towns damaged-save dialog against an original capture.
+Focused dispatch and text tests do not establish full interactive parity.
+
 ## CSB remaining native handoff checks
 
 Investigate the remaining F31 English/Japanese and Atari original-media

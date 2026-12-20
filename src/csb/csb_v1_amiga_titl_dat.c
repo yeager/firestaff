@@ -397,3 +397,40 @@ int csb_v1_amiga_a35m_appb_decode_language_selection(
     }
     return 1;
 }
+
+int csb_v1_amiga_appb_blit_language_choice(
+    const uint8_t *data, size_t size, int a35m, unsigned int language_index,
+    uint8_t *pixels, size_t capacity)
+{
+    /* SWITCHDA.C G3305/G3306 orders French, English, German. SWITCH.C
+     * F1288 expands the selected bitmap and blits it without transparency. */
+    static const size_t offsets[2][3] = {
+        {0x0db2u, 0x0dc4u, 0x0f04u},
+        {0x4056u, 0x4070u, 0x4118u}
+    };
+    static const unsigned int option_for_language[3] = {1u, 0u, 2u};
+    static const unsigned int zones[2][3][4] = {
+        {{68u, 28u, 62u, 44u}, {68u, 79u, 62u, 44u}, {68u, 130u, 62u, 44u}},
+        {{138u, 136u, 32u, 23u}, {122u, 62u, 32u, 23u}, {194u, 91u, 32u, 23u}}
+    };
+    uint8_t bitmap[62u * 44u] = {0};
+    unsigned int option, x, y, width, height;
+    uint16_t decoded_width, decoded_height;
+    size_t offset;
+
+    if (!data || !pixels || capacity < 320u * 200u || language_index > 2u ||
+        (a35m != 0 && a35m != 1)) return 0;
+    option = option_for_language[language_index];
+    offset = offsets[a35m][option];
+    x = zones[a35m][option][0];
+    y = zones[a35m][option][1];
+    width = zones[a35m][option][2];
+    height = zones[a35m][option][3];
+    if (offset >= size || !redmcsb_amiga_graphic_apply(
+            data + offset, size - offset, bitmap, sizeof(bitmap),
+            &decoded_width, &decoded_height, NULL) ||
+        decoded_width != width || decoded_height != height) return 0;
+    for (unsigned int row = 0u; row < height; ++row)
+        memcpy(pixels + (y + row) * 320u + x, bitmap + row * width, width);
+    return 1;
+}

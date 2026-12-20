@@ -30,6 +30,11 @@
 
 - Extend native Theron startup through regional glyph transfers and compact addressing. Full dungeon play remains unverified.
 
+- Present the selected CSB Amiga APPB language bitmap before the entrance.
+
+- Restore CSB Amiga ending-to-APPB handoff and stop when APPB media is unavailable.
+- Show the CSB FM Towns damaged-save acknowledgment and honor the initial credits mouse release.
+
 - Show the native CSB FM Towns missing-save Resume dialog.
 - Preserve Amiga CSB status text spacing.
 
