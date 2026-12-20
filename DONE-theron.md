@@ -1,3 +1,11 @@
+## 2026-12-20 — clock the low-JP tile transfer
+
+The JP compact caller executes its source-qualified transfer through the
+device clock. Original-media bridge tests cover the transfer and the US
+second glyph copy and return. Strict replay reaches JP $A4AB and US $DABA
+with zero position changes. Native movement and game-driven save and
+reload remain unverified.
+
 ## 2026-12-20 — extend low-frame caller returns
 
 The JP low-object gateway returns through its regional trampoline in

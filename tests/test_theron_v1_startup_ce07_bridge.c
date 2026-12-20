@@ -39,7 +39,14 @@ static void check_region(const char *path,const char *md5,bool jp)
         uint8_t saved[8192]; memcpy(saved,ram,sizeof saved);
         TheronV1NativeBootBridge *probe=calloc(1,sizeof *probe); assert(probe);
         TheronV1HostLineClock line={0};
-        TheronV1HostAudioClockBridge clock={.line=&line};
+        TheronV1HostAudioClockBridge clock={0};
+        TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); uint8_t control=0;
+        assert(vdc); theron_v1_vdc_device_init(vdc);
+        assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+        assert(theron_v1_adpcm_schedule_init(&audio,44100));
+        assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+        assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
         probe->stage.runtime.host=host;
         TheronV1SceneColdHost *ph=&probe->stage.runtime.host;
         probe->stage.stage2.host=ph; probe->stage.stage2.audio=&clock;
@@ -81,6 +88,11 @@ static void check_region(const char *path,const char *md5,bool jp)
             probe->remaining=0;
             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             assert(ph->cpu.pc==0xa300u && probe->startup_low_jp_resume);
+            ph->cpu.pc=0xa336u; ph->cpu.sp=0xe3u; probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,32)==THERON_BOOT_BRIDGE_STEP);
+            assert(!probe->tia.active && ph->cpu.pc==0xa33du &&
+                   probe->tia.src==0x2095u && probe->tia.dst==0x2093u &&
+                   probe->tia.len==2u);
         } else {
             /* Resume the separately authenticated US row owner at its mapper exit. */
             ph->cpu.pc=0xa156u; ph->cpu.sp=0xe3u; ph->bus.mpr[4]=0x74u;
@@ -92,7 +104,7 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(k<1000u && ph->cpu.sp==0xe1u);
         }
-        free(probe); memcpy(ram,saved,sizeof saved);
+        free(vdc); free(probe); memcpy(ram,saved,sizeof saved);
     }
     if (!jp) {
       {
@@ -200,11 +212,18 @@ static void check_region(const char *path,const char *md5,bool jp)
             ram[9]=0x40; ram[0x7a1]=0x37;
             ram[0x8a]=0x34; ram[0x8b]=0x12; ram[0x8c]=0x78; ram[0x8d]=0x56;
             unsigned steps=0, vdc_entries=0, caller_transfers=0;
-            bool advanced=false, next_inline=false;
+            bool advanced=false, next_inline=false, copy_seen=false;
+            uint8_t copy_expected[24];
+            probe->startup_low_us_resume=true;
             while(((zero?ph->cpu.pc!=0xdac9u:
-                       (!advanced || (ph->cpu.pc!=0xa110u && ph->cpu.pc!=0xa291u &&
-                                       (!next_inline || ph->cpu.pc!=0xa30au)))) ||
+                       (!advanced || (next_inline ? ph->cpu.pc!=0xa311u :
+                                      (ph->cpu.pc!=0xa110u && ph->cpu.pc!=0xa291u)))) ||
                     probe->tia.active) && steps++<20000u) {
+                if(next_inline && ph->cpu.pc==0xa30au && !probe->tia.active) {
+                    for(unsigned j=0;j<sizeof copy_expected;j++)
+                        assert(theron_v1_scene_cold_bus_read(&ph->bus,(uint16_t)(0x208eu+j),&copy_expected[j]));
+                    copy_seen=true;
+                }
                 if(ph->cpu.pc==0x5e78u) {
                     unsigned rejected=0;
                     ram[0x1eb]^=1;
@@ -213,6 +232,14 @@ static void check_region(const char *path,const char *md5,bool jp)
                     assert(ph->cpu.sp==0xe8u && rejected==0);
                 }
                 if(ph->cpu.pc==0x5e7bu) {
+                    /* The next inline descriptor is also valid at the same
+                     * wrapper's finish; unrelated pointers are rejected. */
+                    uint8_t saved=ram[1];
+                    ram[1]=0xbc;
+                    assert(lus_render_finish_frame(&ph->bus,&ph->cpu));
+                    ram[1]=0xbd;
+                    assert(!lus_render_finish_frame(&ph->bus,&ph->cpu));
+                    ram[1]=saved;
                     assert(ram[0x1e7]==0x7au && ram[0x1e8]==0x5eu);
                     unsigned rejected=0;
                     ram[0x1ef]^=1;
@@ -341,19 +368,25 @@ static void check_region(const char *path,const char *md5,bool jp)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab9,0x20));
                     ram[0x80]=0x41;
                 }
-                probe->startup_low_us_resume=true; probe->remaining=0;
+                probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(steps<20000u && probe->startup_low_us_resume==!zero && !probe->tia.active &&
                    ph->cpu.sp==(zero?0xeeu:0xe6u) && ram[9]==(zero?0x42:0x41));
             if(!zero) {
                 uint8_t lo,hi;
-                assert(ram[7]==0x37 && ph->bus.mpr[5]==0x71 &&
+                assert(copy_seen);
+                for(unsigned j=0;j<sizeof copy_expected;j++) {
+                    uint8_t value;
+                    assert(theron_v1_scene_cold_bus_read(&ph->bus,(uint16_t)(0x2f09u+j),&value));
+                    assert(value==copy_expected[j]);
+                }
+                assert(ph->bus.mpr[5]==0x71 &&
                     ph->bus.mpr[4]==0x70 &&
                     ram[1]==0xbc && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe6u);
                 assert(vdc_entries>=3 && caller_transfers>=2 &&
                        advanced && !probe->startup_low_us_advanced &&
-                       next_inline && !probe->startup_low_us_next_inline && ph->cpu.pc==0xa30au && ph->bus.mpr[4]==0x70u &&
+                       next_inline && !probe->startup_low_us_next_inline && ph->cpu.pc==0xa311u && ph->bus.mpr[4]==0x70u &&
                        ph->bus.mpr[5]==0x71u);
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab8,0x34));
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab9,0x12));

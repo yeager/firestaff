@@ -21,7 +21,7 @@ static inline bool lus_render_finish_frame(TheronV1SceneColdMappedBus *b,
   if(b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
      b->mpr[3]!=0x6f || b->mpr[5]!=(c->pc>=0x5e91u?0x70u:0x71u) ||
      b->mpr[6]!=0x6a || b->mpr[7]!=0 || !lus_eq(b,0x4036,0x50) ||
-     !lus_eq(b,0x2001,0xb5) || !lus_eq(b,0x2002,0xda) ||
+     (!lus_eq(b,0x2001,0xb5) && !lus_eq(b,0x2001,0xbc)) || !lus_eq(b,0x2002,0xda) ||
      !lus_eq(b,0x2003,0x63) || !lus_eq(b,0x2004,0x5e)) return false;
   for(unsigned i=0;i<sizeof outer;i++)
    if(!lus_eq(b,(uint16_t)(0x21efu+i),outer[i])) return false;

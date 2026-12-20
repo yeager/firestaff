@@ -3248,6 +3248,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* A nested glyph may return to the low wrapper after its owner
+         * released the resume flag. Reclaim only its authenticated frame. */
+        if (b->phase==BOOT_LOADED && !b->startup_low_us_resume &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0x5e7bu && h->cpu.sp==0xe8u &&
+            lus_render_finish_frame(&h->bus,&h->cpu))
+            b->startup_low_us_resume=true;
         if (b->phase==BOOT_LOADED && b->startup_low_us_resume &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master) {
@@ -3505,6 +3513,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (h->cpu.pc==0xa336u) {
+                if (!gr_jp_tile_caller_transfer(&b->tia,&h->bus,&h->cpu,0xe6u,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
             }
             if ((h->cpu.pc>=0xa2feu && h->cpu.pc<=0xa33du) ||
                 (h->cpu.pc>=0xa407u && h->cpu.pc<=0xa414u)) {

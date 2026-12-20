@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron tile transfers and US glyph copy returns. Strict gameplay remains partial.
+
 - Extend native Theron low-frame caller returns. Strict gameplay remains partial.
 
 - Extend native Theron row and renderer handoffs and require source-qualified US movement evidence. Strict gameplay remains partial.
