@@ -16478,3 +16478,10 @@ reached JP $B8F8 and US $45E3 with zero position changes.
 Original-media tests cover selected nested bitmap frames, the US direct
 gateway and populated BRAM writes through the cold startup service. The
 strict replay reached JP $DA48 and US $4E4E with zero position changes.
+
+## 2026-12-20 — verify composed BRAM roundtrip
+
+Original regional fixtures exercise the native serializer, timed BRAM read
+and write, file persistence and cold readback. The strict replay reached
+JP $5BA3 and US $5983 with zero position changes. Replay receipts retain
+stop stack, registers and memory mappings for diagnosis.

@@ -267,7 +267,13 @@ int main(void)
   assert(theron_v1_selected_bitmap_body_step(&s,&bus,&cpu,&cycles) && cycles);
   /* The bitmap helper consumed its JSR. The second glyph resumes at
    * $DA48 after the bitmap's indirect jump, then restores MPR5. */
-  cpu.pc=0xda48; cpu.sp=(uint8_t)(sp+2u);
+  /* The rectangle helper restored the earlier $01/$02 before
+   * jumping to $DA48. $03/$04 retain the actual return target. */
+  word(ram,1,0x1234); word(ram,3,0xda48);
+  cpu.pc=0x59b6; cpu.sp=(uint8_t)(sp+2u);
+  assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));
+  assert(cpu.pc==0xda48 && cycles==7);
+  cpu.sp=(uint8_t)(sp+2u);
   assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));
   assert(cpu.pc==0xda49 && cpu.sp==(uint8_t)(sp+3u) && cpu.a==(nested?0x71:0x70) && cycles==4);
   assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));

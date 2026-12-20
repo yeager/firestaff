@@ -1,6 +1,7 @@
 #ifndef THERON_V1_STARTUP_CF3A_H
 #define THERON_V1_STARTUP_CF3A_H
 #include "theron_v1_scene_cold_host.h"
+#include "theron_v1_native_loaded_entry.h"
 /* Bank $6D, following the first object far return. Executes one source
  * instruction up to $CF57 (next far JSR) or the $4622/$4628 return. */
 bool theron_v1_startup_cf3a_step(TheronV1SceneColdMappedBus *,
@@ -12,6 +13,15 @@ bool theron_v1_startup_5d50_frame(TheronV1SceneColdMappedBus *,uint8_t sp,
 bool theron_v1_startup_5d50_direct_frame(TheronV1SceneColdMappedBus *,uint8_t sp,
     unsigned offset,bool jp);
 /* US $4E31 direct-bank callee, through its mapper return and branch. */
+/* US selected bitmap call prefix, through the MPR5 mapper. */
+bool theron_v1_startup_4e44_bitmap_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
+bool theron_v1_startup_4e44_bitmap_begin(TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned ratio);
+bool theron_v1_startup_4e44_bitmap_call(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_startup_4e44_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_startup_4e31_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_startup_5d50_target_step(TheronV1SceneColdMappedBus *,

@@ -51,7 +51,13 @@ def replay_receipt(log):
     stopped = re.compile(r"WORLD stopped frame=(\d+) result=(-?\d+) pc=([0-9a-fA-F]+) "
                          r"sp=([0-9a-fA-F]+) p=([0-9a-fA-F]+) "
                          r"mpr3=([0-9a-fA-F]+) mpr6=([0-9a-fA-F]+)"
-                         r"(?: vector=([0-9a-fA-F]+))?")
+                         r"(?: vector=([0-9a-fA-F]+))?"
+                         r"(?: stack=([0-9a-fA-F]{2}(?:,[0-9a-fA-F]{2})*))?")
+    stopped_registers = re.compile(
+        r"WORLD stopped registers a=([0-9a-fA-F]{2}) x=([0-9a-fA-F]{2}) y=([0-9a-fA-F]{2})")
+    stopped_mapping = re.compile(
+        r"WORLD code pc=([0-9a-fA-F]{4}) a=[0-9a-fA-F]{2} x=[0-9a-fA-F]{2} "
+        r"y=[0-9a-fA-F]{2} mpr=([0-9a-fA-F]{2}(?:,[0-9a-fA-F]{2}){7})")
     trace = re.compile(r"WORLD loaded trace \d+ pc=([0-9a-fA-F]+)")
     cd_irq = re.compile(r"WORLD cd-irq mask=([0-9a-fA-F]+) status=([0-9a-fA-F]+) "
                         r"latch=([0-9a-fA-F]+) service=([0-9a-fA-F]+),"
@@ -94,6 +100,15 @@ def replay_receipt(log):
                                    "mpr6": match[7].upper()}
                 if match[8]:
                     receipt["stop"]["vector"] = match[8].upper()
+                if match[9]:
+                    receipt["stop"]["stack"] = match[9].upper().split(",")[:32]
+            match = stopped_registers.search(line)
+            if match and "stop" in receipt:
+                receipt["stop"]["registers"] = dict(zip(("a", "x", "y"),
+                                                        (v.upper() for v in match.groups())))
+            match = stopped_mapping.search(line)
+            if match and "stop" in receipt and match[1].upper() == receipt["stop"]["pc"]:
+                receipt["stop"]["mpr"] = match[2].upper().split(",")
             match = cd_irq.search(line)
             if match:
                 receipt["cd_irq"] = {"mask": match[1].upper(), "status": match[2].upper(),

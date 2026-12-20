@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify native Theron BRAM roundtrips and retain replay stop diagnostics.
+
 - Extend native Theron nested glyph and US startup paths and permit validated cold BRAM writes.
 
 - Extend native Theron row dispatch, selected bitmap and regional startup continuations.

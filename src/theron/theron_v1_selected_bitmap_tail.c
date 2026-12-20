@@ -65,7 +65,8 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
     if (glyph && c->pc==(uint16_t)0xda40u) return false;
     if (glyph && (glyph_sp==0xe8u || glyph_sp==0xdbu) &&
         (c->pc==0xda48u || c->pc==0xda49u || c->pc==0xda4bu) &&
-        eq(b,0x2001,0x42) && eq(b,0x2002,0xda) &&
+        ((eq(b,0x2001,0x42) && eq(b,0x2002,0xda)) ||
+         (eq(b,0x2003,0x48) && eq(b,0x2004,0xda))) &&
         eq(b,0xda48,0x68) && eq(b,0xda49,0x53) &&
         eq(b,0xda4a,0x20) && eq(b,0xda4b,0x60)) {
         uint8_t expected=(uint8_t)(glyph_sp+(c->pc==0xda48u?2u:3u));

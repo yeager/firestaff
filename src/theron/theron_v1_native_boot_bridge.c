@@ -2833,6 +2833,42 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The low-bank US bitmap call has its own gateway frame.
+         * Its block transfer uses the shared device clock. */
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            theron_v1_startup_4e44_bitmap_owns(&h->bus,&h->cpu)) {
+            if (h->cpu.pc==0xb9a3u) {
+                if (!theron_v1_startup_4e44_bitmap_begin(&b->tia,&h->bus,&h->cpu,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_4e44_bitmap_call(&h->bus,&h->cpu,&cycles))
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* $4E44/$4E4E select a bitmap call under the low-bank
+         * $DA35 gateway frame. */
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u &&
+            (h->cpu.pc==0x4e44u || h->cpu.pc==0x4e4eu ||
+             h->cpu.pc==0x4e50u || h->cpu.pc==0x4e52u ||
+             (h->cpu.pc>=0x48aeu && h->cpu.pc<=0x48b3u) ||
+             (h->cpu.pc>=0x4501u && h->cpu.pc<=0x450au))) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (theron_v1_startup_4e44_step(&h->bus,&h->cpu,&cycles) && cycles) {
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
         /* The low-bank target of $DA35 retains its $4627/$6A
          * gateway frame while executing through the mapper return. */
         if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&

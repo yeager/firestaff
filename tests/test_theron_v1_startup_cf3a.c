@@ -209,6 +209,53 @@ static bool run(const char *path,const char *md5,bool jp)
      ram[0x8b]==3 && ram[7]==6);
   }
  }
+ if(!jp) {
+  const uint8_t frame[]={0x27,0x46,0x6a,0x39,0xda,0x7d,0x45,0x6f,0xce,
+   0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  for(unsigned variant=0;variant<3;variant++) {
+   bus.mpr[2]=0x68; bus.mpr[5]=0x70; bus.mpr[6]=0x69;
+   memcpy(ram+0x1ea,frame,sizeof frame); ram[0]=0x68;
+   cpu=(TheronV1ColdCpu){.pc=variant?0x4e4e:0x4e44,.sp=0xe9,
+       .y=variant==2?2:1,.p=0};
+   steps=0;
+   while(cpu.pc!=0xb9a3 && cpu.pc!=0x4e7a && steps++<30) {
+    unsigned codeaddr=cpu.pc&8191u;
+    cd[codeaddr]^=1; C(!theron_v1_startup_4e44_step(&bus,&cpu,&n)); cd[codeaddr]^=1;
+    C(theron_v1_startup_4e44_step(&bus,&cpu,&n) && n>0);
+   }
+   C(steps<30);
+   if(variant==2) C(cpu.pc==0x4e7a && cpu.sp==0xe9);
+   else {
+    C(cpu.pc==0xb9a3 && cpu.sp==0xe7 && bus.mpr[5]==0x70 &&
+      ram[0x1e8]==(variant?0x54:0x46) && ram[0x1e9]==0x4e);
+   }
+  }
+ }
+ if(!jp) {
+  /* Bank $70's bitmap source is separate from the bank $68 caller. */
+  size_t base=0x82000u;
+  for(unsigned i=0;i<8192;i++) {
+   size_t o=base+8u*8192u+i, physical=o/2048u*2352u+16u+o%2048u;
+   C(physical<(size_t)len); cd[8u*8192u+i]=raw[physical];
+  }
+  const uint8_t frame[]={0x46,0x4e,0x27,0x46,0x6a,0x39,0xda,0x7d,0x45,0x6f,0xce,
+   0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  bus.mpr[2]=0x68; bus.mpr[5]=0x70; bus.mpr[6]=0x69;
+  memcpy(ram+0x1e8,frame,sizeof frame);
+  cpu=(TheronV1ColdCpu){.pc=0xb9a3,.sp=0xe7,.p=0};
+  TheronV1NativeLoadedTia tia={0};
+  for(unsigned i=0;i<sizeof frame;i++) {
+   ram[0x1e8+i]^=1; C(!theron_v1_startup_4e44_bitmap_owns(&bus,&cpu)); ram[0x1e8+i]^=1;
+  }
+  cd[8u*8192u+0x19a3]^=1;
+  C(!theron_v1_startup_4e44_bitmap_begin(&tia,&bus,&cpu,3)); cd[8u*8192u+0x19a3]^=1;
+  C(theron_v1_startup_4e44_bitmap_begin(&tia,&bus,&cpu,3) &&
+    tia.active && tia.src==0x20a7 && tia.dst==0x2f09 && tia.len==21 &&
+    tia.mode==3 && tia.left==51);
+  cpu.pc=0xb9aa; tia.active=false;
+  C(theron_v1_startup_4e44_bitmap_call(&bus,&cpu,&n) && n==7 &&
+    cpu.pc==0x5983 && cpu.sp==0xe5 && ram[0x1e6]==0xac && ram[0x1e7]==0xb9);
+ }
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

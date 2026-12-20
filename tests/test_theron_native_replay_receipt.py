@@ -33,7 +33,8 @@ class ReceiptTests(unittest.TestCase):
             )
             receipt = replay.replay_receipt(log)
         self.assertEqual(receipt["stop"], {"frame": 3160, "result": 3, "pc": "4029",
-                                          "sp": "FB", "p": "01", "mpr3": "81", "mpr6": "6B"})
+                                          "sp": "FB", "p": "01", "mpr3": "81", "mpr6": "6B",
+                                          "stack": ["2A", "43"]})
         self.assertEqual(receipt["recent_pcs"], [f"{0x4000+i:04X}" for i in range(2, 10)])
         self.assertFalse(replay.valid_receipt(receipt, "control"))
 
@@ -44,6 +45,20 @@ class ReceiptTests(unittest.TestCase):
                            "mpr3=81 mpr6=6b vector=fff6 stack=ca,f3\n", encoding="utf-8")
             receipt = replay.replay_receipt(log)
         self.assertEqual(receipt["stop"]["vector"], "FFF6")
+
+    def test_stop_preserves_registers_and_mapping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD stopped frame=20 result=3 pc=da48 sp=de p=01 "
+                           "mpr3=6b mpr6=6a stack=21,46\n"
+                           "WORLD stopped registers a=42 x=58 y=06\n"
+                           "WORLD code pc=da48 a=42 x=58 y=06 "
+                           "mpr=ff,f8,68,6b,69,71,6a,00 bytes=??\n",
+                           encoding="utf-8")
+            stop = replay.replay_receipt(log)["stop"]
+        self.assertEqual(stop["stack"], ["21", "46"])
+        self.assertEqual(stop["registers"], {"a": "42", "x": "58", "y": "06"})
+        self.assertEqual(stop["mpr"], ["FF", "F8", "68", "6B", "69", "71", "6A", "00"])
 
     def test_cd_irq_preserves_status_and_service_counter(self):
         with tempfile.TemporaryDirectory() as directory:
