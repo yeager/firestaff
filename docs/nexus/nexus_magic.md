@@ -187,3 +187,7 @@ The dispatcher case at DM.BIN offset 0x75e tests the enable word at
 the handler returns. The paired RAM captures show enable 2 and active
 changing from 0 to 1 after the Y press. The dispatch helper resolves the
 requested action. The handlers and context flag updates remain separate.
+
+A second capture presses Y twice. Writes to 0x06079ae8 originate in
+0x0602a106 and 0x0602a1cc, changing the active value to 1 and then 0.
+The test checks both handler writes and their frame numbers.

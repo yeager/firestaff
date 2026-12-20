@@ -9,6 +9,8 @@ import sys
 
 DM_SHA = "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124"
 FILES = {
+    "toggle/dumps/sh2-memory-write-trace.csv": "3fdc6cb8579c706b1d6d173d13fb7656f261640716c822153652db60b0aab600",
+    "toggle/dumps/smpc-input-trace.csv": "7a73353ded73ea7d1246f301cf92bfeade64733e62e1ce03669c56e1149d89fc",
     "fast-control/dumps/sh2-memory-write-trace.csv": "a5dee5f06f69926e7d13209cea60fbc1ae2bdaab92d64bb7e6dc31ba319c2f34",
     "fast-control/dumps/smpc-input-trace.csv": "90df29814c7563e025c61d12629848071f099e453e92b37a4d2cb4113e771674",
     "fast-y/dumps/sh2-memory-write-trace.csv": "996345a3a3159a893c20e3377d8d37a1bb9745d8eed74953636915da5ab81e99",
@@ -57,6 +59,10 @@ def main():
     pointer = struct.unpack_from(">I", image, 0x3adc4 + 4 * 21)[0]
     offset = pointer - 0x6010000
     assert image[offset:offset + 11] == b"EV_GO_SPELL"
+    toggles = rows("toggle/dumps/sh2-memory-write-trace.csv")
+    assert [(int(r["caller_target"], 0), int(r["value"], 0)) for r in toggles] == [
+        (0x602a106, 1), (0x602a1cc, 0)]
+    assert [int(r["vdp1_frame"]) for r in toggles] == [6, 12]
     before = (root / "fast-control/dumps/wram-hi.bin").read_bytes()
     after = (root / "fast-y/dumps/wram-hi.bin").read_bytes()
     assert hashlib.sha256(before).hexdigest() == "88df09e24d69acf2f4673502ae10e298e903a1e766ab78853f7d7e0467061023"
