@@ -342,8 +342,13 @@ which removes the cursor object only after successful placement
 the cursor and floor were unchanged. The Amiga RAW4 floor rectangles
 `0x2f8`-`0x2fb` do not intersect the viewport Rect 7 used by the PC/Mac
 placement helper. Bind placement to Amiga's frame-owned click/cell data and
-reconstruct the source `_32cb_03a6` hit decision before enabling it. After
-pickup and two redraws, `(115,125)` no longer hits any item; `(114,126)`
+reconstruct the source `_32cb_03a6` hit decision before enabling it. An
+original-media map-24 pickup fixture measured these expanded Amiga rectangles
+in order: `(3,758,111,135)`, `(224,230,88,21)`, `(224,178,72,26)`, and
+`(3,759,111,114)`. None is a 320x200 viewport placement hitbox. The source
+`skuievnt.cpp:519-539,602-613` selects the rendered c_rwbb zone before
+`_121e_03ae`; the placement route needs that zone and its cell ownership.
+After pickup and two redraws, `(115,125)` no longer hits any item; `(114,126)`
 reliably selects another item (`0x603e`) in the same front square. That
 selection does not establish that the source would accept placement there.
 Verify pickup-to-place ownership only after the placement admission is known.
