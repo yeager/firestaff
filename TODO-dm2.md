@@ -5160,3 +5160,10 @@ other tile passes, clipping and animation variants remain partial. Compare
 indexed/RGB output with an instrumented original executable before claiming
 full projectile or dungeon pixel parity. The two malformed neighboring DB4
 chains in DOS SKSAVE1 remain separate from this valid DB14 evidence.
+2026-12-21 replay-fixture probe: the authenticated DOS Fireball fixture draws
+one current-slot missile but places its woundable DB4 on the next tile, so it
+cannot verify creature-triggered replay pixels. Casting from the DB4 tile
+failed before missile creation. A test-only candidate move of that DB4 onto
+the caster tile was rejected by the destination-chain guard. No saved media
+was changed. Establish an admitted same-cell live missile/creature pose before
+enabling the recorded seven-slot replay calls in the painter.
