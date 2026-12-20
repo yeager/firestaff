@@ -172,20 +172,25 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         goto done;
     {
         Nexus_V1_TitleState12Plan plan;
+        Nexus_V1_TitleFrameResult frame_result;
         /* An unsupported active fade must not publish the confirmation. */
         uint8_t saved_step = seed[0x80af5];
         seed[0x80af5] = 9;
         if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu))
             goto done;
         memset(&plan, 0x5a, sizeof(plan));
-        if (nexus_v1_title_session_step_state12(title, menu, 1, 0x800, 1, &plan) ||
+        memset(&frame_result, 0x5a, sizeof(frame_result));
+        if (nexus_v1_title_session_step_frame(title, menu, 1, 0, 0x800, 1, &frame_result) ||
             title->scene_binding->scene->work_ram_high[0x82d0f] != 12 ||
             title->scene_binding->scene->work_ram_high[0x80af5] != 9 ||
-            ((const unsigned char *)&plan)[0] != 0x5a) goto done;
+            ((const unsigned char *)&frame_result)[0] != 0x5a) goto done;
         seed[0x80af5] = saved_step;
         if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu))
             goto done;
-        if (!nexus_v1_title_session_step_state12(title, menu, 1, 0x800, 1, &plan) ||
+        if (!nexus_v1_title_session_step_frame(title, menu, 1, 0, 0x800, 1, &frame_result))
+            goto done;
+        plan = frame_result.state12;
+        if (frame_result.source_state != 12 || !frame_result.processed ||
             !plan.processed || plan.count != 4 ||
             plan.events[0].call != 0x0601ec24U || plan.events[1].call != 0x0601ebceU ||
             plan.events[2].call != 0x06024b44U || plan.events[2].r4 != 18 ||
@@ -194,10 +199,10 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             title->scene_binding->scene->work_ram_high[0x80af1] != 15) goto done;
     }
     {
-        int processed = 0;
+        Nexus_V1_TitleFrameResult frame_result;
         const uint8_t *ram;
-        if (!nexus_v1_title_session_step_state4(title, menu, 1800, &processed) ||
-            !processed) goto done;
+        if (!nexus_v1_title_session_step_frame(title, menu, 1800, 0, 0, 0, &frame_result) ||
+            frame_result.source_state != 4 || !frame_result.processed) goto done;
         ram = title->scene_binding->scene->work_ram_high;
         if (ram[0x82d26] != 7 || ram[0x82d27] != 9 || ram[0x64637] != 8 ||
             ram[0x82d0f] != 4 || ram[0x80af1] != 23) goto done;
@@ -216,8 +221,11 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu))
             goto done;
         for (unsigned tick = 0; tick < 2; ++tick) {
-            if (!nexus_v1_title_session_step_state3(title, menu, &remaining) ||
-                !remaining.processed || remaining.count) goto done;
+            Nexus_V1_TitleFrameResult frame_result;
+            if (!nexus_v1_title_session_step_frame(title, menu, 1, 0, 0, 0, &frame_result) ||
+                frame_result.source_state != 3 || !frame_result.processed) goto done;
+            remaining = frame_result.state3;
+            if (!remaining.processed || remaining.count) goto done;
             ram = title->scene_binding->scene->work_ram_high;
             if (ram[0x82d0f] != 3 || ram[0x80af1] != 4 - 4*tick ||
                 ram[0x80af7] != (tick ? 0 : 3)) goto done;
@@ -263,10 +271,15 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         memset(seed + 0x82d28, 0, 8);
         memset(seed + 0x82d64, 0, 4);
         seed[0x80af6] = seed[0x80af7] = 0;
-        if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
-            !nexus_v1_title_session_step_state2(title, menu, 1, 1, &result) ||
-            !result.processed || !result.sound_pending || result.sound_command != 1)
-            goto done;
+        {
+            Nexus_V1_TitleFrameResult frame_result;
+            if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
+                !nexus_v1_title_session_step_frame(title, menu, 1, 1, 0, 0, &frame_result) ||
+                frame_result.source_state != 2 || !frame_result.processed) goto done;
+            result = frame_result.state2;
+            if (!result.processed || !result.sound_pending || result.sound_command != 1)
+                goto done;
+        }
         ram = title->scene_binding->scene->work_ram_high;
         if (ram[0x95299] != 2 || ram[0x80af7] != 3) goto done;
         {

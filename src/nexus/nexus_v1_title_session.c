@@ -738,6 +738,45 @@ done:
     return ok;
 }
 
+int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleFrameResult *result)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_V1_TitleFrameResult output = {0};
+    const uint8_t *p;
+    int ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !session->ram || !state || !result)
+        return 0;
+    p = session->ram + 0x82d0c;
+    output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+        ((uint32_t)p[2] << 8) | p[3];
+    switch (output.source_state) {
+    case 2:
+        ok = nexus_v1_title_session_step_state2(title, state, ticks, mask, &output.state2);
+        output.processed = output.state2.processed;
+        break;
+    case 3:
+        ok = nexus_v1_title_session_step_state3(title, state, &output.state3);
+        output.processed = output.state3.processed;
+        break;
+    case 4:
+        ok = nexus_v1_title_session_step_state4(title, state, ticks, &output.processed);
+        break;
+    case 12:
+        ok = nexus_v1_title_session_step_state12(title, state, ticks, buttons,
+            probe_result, &output.state12);
+        output.processed = output.state12.processed;
+        break;
+    default:
+        return 0;
+    }
+    if (!ok) return 0;
+    *result = output;
+    return 1;
+}
+
 int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified,

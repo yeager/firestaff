@@ -4484,3 +4484,11 @@ using diagnostic input on the retained retail scene. The caller still owns
 the active source state and frame scheduling. The retained bitmap represents
 the frame-8037 endpoint, so this does not establish cold-start timing or
 pixel parity for the earlier zoom frames.
+
+The owned session also dispatches source states 2, 3, 4 and 12 through
+`nexus_v1_title_session_step_frame`. The original checks these handlers in
+reverse order. The dispatcher therefore handles a transition to a higher
+state on the next frame. It returns pending sound and external effects to
+the caller. The M11 retail test exercises the dispatch for each supported
+state, including a fade wait. Zoom, other states and delivery of external
+effects still require scheduling by the caller.

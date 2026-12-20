@@ -158,6 +158,23 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint16_t buttons,
     int probe_result, Nexus_V1_TitleState12Plan *plan);
 
+typedef struct {
+    uint32_t source_state;
+    int processed;
+    Nexus_V1_TitleState2Result state2;
+    Nexus_V1_TitleState3Plan state3;
+    Nexus_V1_TitleState12Plan state12;
+} Nexus_V1_TitleFrameResult;
+
+/* Dispatch one frame of the admitted source states 2, 3, 4 and 12.
+ * Effects in the result must be delivered before the next frame. The source
+ * checks these states in reverse order, so a transition to a higher state is
+ * handled on the next frame. Zoom and menu input are scheduled separately.
+ * Unsupported states and failed validation leave the result unchanged. */
+int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleFrameResult *result);
+
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */
 int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
