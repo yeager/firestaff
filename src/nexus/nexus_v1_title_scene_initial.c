@@ -661,6 +661,35 @@ int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_fade_advance(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    unsigned current, goal, step, mode, next;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        initial_long(ram + 0x80c6c) || initial_long(ram + 0x80c5c)) return 0;
+    current = ((unsigned)ram[0x80af0] << 8) | ram[0x80af1];
+    goal = ((unsigned)ram[0x80af2] << 8) | ram[0x80af3];
+    step = ((unsigned)ram[0x80af4] << 8) | ram[0x80af5];
+    mode = ((unsigned)ram[0x80af6] << 8) | ram[0x80af7];
+    if (mode == 3U && goal == 0U && step == 0xffe0U &&
+        current >= 32U && current <= 224U && current % 32U == 0U)
+        next = current - 32U;
+    else if (mode == 4U && goal == 255U && step == 8U &&
+             current >= 7U && current <= 247U && current % 8U == 7U)
+        next = current + 8U;
+    else return 0;
+    initial_store_word(ram + 0x80af0, (uint16_t)next);
+    ram[0x96193] |= 0x47U;
+    ram[0x96195] &= 0xf8U;
+    for (size_t i = 0; i < 3; ++i)
+        initial_store_word(ram + 0x96196 + i * 2, (uint16_t)next);
+    ram[0x961a4] |= 4U;
+    if (next == goal) initial_store_word(ram + 0x80af6, 0);
+    return 1;
+}
+
 int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call,
     unsigned layer)

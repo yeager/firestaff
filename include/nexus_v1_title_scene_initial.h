@@ -197,6 +197,13 @@ int nexus_v1_title_state2_sprite_priorities(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t mode, uint32_t duration);
 
+/* Advance the active title fade descriptor and its color-offset shadows.
+ * The caller handles the preceding sprite update at 0603EBF0 separately.
+ * Other animation and fade work must be inactive. Unsupported descriptors
+ * leave RAM unchanged. A completed fade sets its mode to zero. */
+int nexus_v1_title_fade_advance(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Apply the normal-background enable or disable call for the two verified
  * retail title configurations. The source configuration and VRAM mode must
  * match the supported profile. Failure leaves RAM unchanged. */

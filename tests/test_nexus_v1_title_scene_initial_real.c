@@ -233,6 +233,47 @@ int main(int argc, char **argv)
         }
         free(owned); free(expected);
     }
+    {
+        static const unsigned cases[4][5] = {
+            {3,224,0,0xffe0,192}, {3,32,0,0xffe0,0},
+            {4,7,255,8,15}, {4,247,255,8,255}
+        };
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        if (!owned || !expected) return 101;
+        for (unsigned i = 0; i < 4; ++i) {
+            unsigned mode = cases[i][0], next = cases[i][4];
+            memcpy(owned,ram,0x100000);
+            store_longword(owned + 0x80c6c,0);
+            store_longword(owned + 0x80c5c,0);
+            for (unsigned j = 0; j < 4; ++j) {
+                unsigned v = cases[i][j == 3 ? 0 : j + 1];
+                owned[0x80af0 + j*2] = (uint8_t)(v >> 8);
+                owned[0x80af1 + j*2] = (uint8_t)v;
+            }
+            memset(owned + 0x96192,0xab,16);
+            owned[0x961a4] = 0x81;
+            memcpy(expected,owned,0x100000);
+            if (nexus_v1_title_fade_advance(dm,555143,owned,0x100000,1) ||
+                memcmp(owned,expected,0x100000)) return 102;
+            expected[0x80af0] = (uint8_t)(next >> 8);
+            expected[0x80af1] = (uint8_t)next;
+            if (next == cases[i][2]) expected[0x80af6] = expected[0x80af7] = 0;
+            expected[0x96193] |= 0x47;
+            expected[0x96195] &= 0xf8;
+            for (unsigned j = 0; j < 3; ++j) {
+                expected[0x96196 + j*2] = (uint8_t)(next >> 8);
+                expected[0x96197 + j*2] = (uint8_t)next;
+            }
+            expected[0x961a4] |= 4;
+            if (!nexus_v1_title_fade_advance(dm,555144,owned,0x100000,1) ||
+                memcmp(owned,expected,0x100000)) return 103;
+            owned[0x80af5] ^= 1;
+            memcpy(expected,owned,0x100000);
+            if (nexus_v1_title_fade_advance(dm,555144,owned,0x100000,1) ||
+                memcmp(owned,expected,0x100000)) return 104;
+        }
+        free(owned); free(expected);
+    }
     if (!verify_state2(dm, ram)) return 90;
     {
         uint8_t registers[0x120], expected[0x120];
