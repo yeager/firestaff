@@ -1830,6 +1830,24 @@ would clear it. The test checks the source hero snapshot, empty flask and
 pool/raw mirror. The archive is unchanged. Natural acquisition, save/reload,
 post-RNG transaction failure and other editions remain unverified.
 
+## DM2 DOS timed aura potion (2026-12-19)
+
+DOS potion kind 6 now applies `SKW_2c1d_0009`'s aura-2 path to the living
+drinker. At power 0, `wordrg22=8`, aura power is 12 and a type-0x48 timer
+expires after 144 ticks. A changed aura clears the prior power and strips
+the drinker's bit from overlapping enchantment timers. If any of the four
+hero slots retains power above 50, the new power is quartered while the
+timer duration remains based on the original value. The DOS hero's power
+uses 16-bit accumulation, unlike the existing SPX spell path's byte cast.
+
+The original-media test changes only an in-memory copy of `sksave2.bak`
+DB8 `0x2000`. It checks a new timer's mask, value and due tick; stripping
+one bit from a shared existing timer; power 250 to 253 without byte wrap;
+the empty flask and hero snapshot; and unchanged hand, hero, DB8 bytes and
+enchantment timers when a full queue rejects the new timer. The archive is
+unchanged. Equal-tick source-slot ordering, multiple overlaps, timer expiry
+through live gameplay, natural acquisition and other editions remain open.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the

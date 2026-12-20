@@ -1529,10 +1529,9 @@ its bounded map-16 same-square floor pickup-to-mouth food route is verified.
 The earlier adjacent `(4,4)` pose draws the direction-zero item but source
 cell 3 does not admit its click. Natural campaign navigation to the item
 remains open.
-DOS potion kinds 0–5 (abilities, antidote and stamina), 7 (mana), 8
-(HP and injury clearing) and 9 (water)
-now pass a source-shaped
-event-70 transaction:
+DOS potion kinds 0–9 now pass a source-shaped event-70 transaction. These
+cover abilities, antidote, stamina, aura, mana, HP and injury clearing,
+and water:
 the original SKSAVE2.BAK DB8 `0x2000` is transferred only in memory from its
 dead owner to a living hand, consumed through M11's retail mouth hitbox, and
 replaced by an empty DB8 flask type `0x14`. A separate in-memory poisoned
@@ -1550,8 +1549,11 @@ its broader campaign behavior remains unverified. Kind 8 now uses the live
 source RNG for injury clearing; its in-memory fixture verifies zero, one,
 two and ten draws, but natural campaign paths and post-RNG transaction
 failure remain unverified.
-Potion kind 6,
-save/reload, non-DOS routes and other item-use branches remain open.
+Kind 6 has constructed DOS evidence for a new aura-2 timer, shared timer-mask
+overlap, 16-bit power accumulation above 255, and full-queue rollback.
+Equal-tick source-slot ordering, multiple overlapping timers, expiration
+through the live M11 clock, natural acquisition, save/reload, non-DOS routes
+and other item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's
