@@ -476,3 +476,9 @@ and compares the resulting framebuffer in all four bar groups with the
 original captured VRAM composition. Set `FIRESTAFF_NEXUS_HUD_PARTIAL_CAPTURE_DIR`
 alongside the frame-300 scene test inputs to run this check. The comparison
 covers the bar rectangles, and retains the scene test's VDP1 surface.
+
+When live stat geometry is supplied, HUD composition now requires a complete
+bar group for each party slot. An invalid value or unsupported palette rejects
+the frame without changing the output or receipt, preventing stale captured
+bars from being presented as current values. The partial-capture scene test
+checks this failure behavior alongside the four-slot pixel comparison.

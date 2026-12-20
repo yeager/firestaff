@@ -446,9 +446,14 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     scene = *input->scene;
     scene.display = &ws->display; scene.vram = ws->vram; scene.cram = ws->cram;
     memset(ws->stat_indices, 0, sizeof(ws->stat_indices));
-    ws->stat_indices_valid = input->stat_pool && input->stat_rects &&
-        nexus_v1_hud_build_stat_indices(input->ui, input->stat_rects,
-            input->stat_pool, &scene, ws->stat_indices, sizeof(ws->stat_indices)) > 0;
+    ws->stat_indices_valid = 0;
+    if (input->stat_pool && input->stat_rects && input->stat_pool->party_count > 0) {
+        int drawn = nexus_v1_hud_build_stat_indices(input->ui, input->stat_rects,
+            input->stat_pool, &scene, ws->stat_indices, sizeof(ws->stat_indices));
+        /* A partially built overlay would leave stale captured bars visible. */
+        if (drawn != input->stat_pool->party_count) goto done;
+        ws->stat_indices_valid = 1;
+    }
     if (input->line_registers || input->line_register_stride ||
         input->line_register_count || input->line_registers_verified) {
         if (!input->line_registers_verified || input->nbg0_rows || input->nbg0_row_count ||

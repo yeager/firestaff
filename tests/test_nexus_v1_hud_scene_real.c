@@ -86,6 +86,17 @@ static int verify_partial_composition(const char *dir, const Nexus_V1_Vdp2SceneI
                 size_t p = (18U+y)*NEXUS_FB_W + 17U + slot*64U + x;
                 if (actual->rgba[p] != reference->rgba[p]) goto done;
             }
+    {
+        Nexus_V1_HudSceneReceipt previous;
+        pool.champions[pool.party[0]].max_health = 0;
+        memset(actual, 0x55, sizeof(*actual));
+        memset(&receipt, 0x55, sizeof(receipt));
+        previous = receipt;
+        if (nexus_v1_hud_scene_compose(actual, &hud, &receipt) ||
+            memcmp(&receipt, &previous, sizeof(receipt))) goto done;
+        for (size_t i = 0; i < sizeof(*actual); ++i)
+            if (((const uint8_t *)actual)[i] != 0x55) goto done;
+    }
     ok = 1;
 done:
     free(actual); free(reference); free(vram); free(ram);
