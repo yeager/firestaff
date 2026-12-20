@@ -15123,12 +15123,30 @@ static const uint16_t s_amiga_dungeon_palette_rgb4[6][16] = {
  * never through VGA DAC6 rounding. Bank0 preserves the immutable UI copy;
  * banks1..6 own dungeon rows0..5 so later F0093 changes cannot recolor UI.
  * A36's external driver band is separate. */
+static int m11_amiga_encode_runtime_framebuffer(
+    unsigned char* framebuffer, int width, int height,
+    int dungeonLevel, int nonDungeonView)
+{
+    int x, y;
+    if (!framebuffer || width < 320 || height < 200 ||
+        dungeonLevel < 0 || dungeonLevel > 5) return 0;
+    for (y = 0; y < 200; ++y) {
+        const int level = !nonDungeonView && y >= 31 && y < 170
+            ? dungeonLevel + 1 : 0;
+        for (x = 0; x < 320; ++x) {
+            framebuffer[y * width + x] =
+                M11_FB_ENCODE(framebuffer[y * width + x], level);
+        }
+    }
+    return 1;
+}
+
 static int m11_dm1_amiga_apply_runtime_palette(
     unsigned char* framebuffer, int width, int height,
     int dungeonLevel, int nonDungeonView)
 {
     uint8_t rgb4[256][3];
-    int raw, x, y;
+    int raw;
     if (!framebuffer || width < 320 || height < 200 ||
         dungeonLevel < 0 || dungeonLevel > 5) return 0;
     for (raw = 0; raw < 256; ++raw) {
@@ -15140,15 +15158,8 @@ static int m11_dm1_amiga_apply_runtime_palette(
         rgb4[raw][2] = (uint8_t)(source & 15u);
     }
     if (M11_Render_SetIndexedPaletteRgb4(rgb4) != M11_RENDER_OK) return 0;
-    for (y = 0; y < 200; ++y) {
-        const int level = !nonDungeonView && y >= 31 && y < 170
-            ? dungeonLevel + 1 : 0;
-        for (x = 0; x < 320; ++x) {
-            framebuffer[y * width + x] =
-                M11_FB_ENCODE(framebuffer[y * width + x], level);
-        }
-    }
-    return 1;
+    return m11_amiga_encode_runtime_framebuffer(
+        framebuffer, width, height, dungeonLevel, nonDungeonView);
 }
 
 /* DUNVIEW.C F0093 restores colors 9/10 from G0220 sets 8/12,
@@ -15174,7 +15185,7 @@ static int m11_csb_amiga_apply_runtime_palette(
         !csb_v1_f0093_pc34_graphics558_receipt(&graphics) ||
         !csb_v1_f0093_build_replacement_palette_for_profile_pc34(
             &map, &graphics, palette_profile, &owners)) return 0;
-    if (!m11_dm1_amiga_apply_runtime_palette(
+    if (!m11_amiga_encode_runtime_framebuffer(
             framebuffer, width, height, level, non_dungeon_view)) return 0;
     for (color = 0; color < 256; ++color) {
         const int row = color >> M11_FB_LEVEL_SHIFT;

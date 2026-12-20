@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Avoid a redundant indexed palette conversion on each CSB Amiga gameplay frame.
+
 - Restore CSB FM Towns entrance keyboard commands for Return and Ctrl+Q.
 
 - Align the CSB FM Towns Japanese inventory base with C007 and retain Atari credits input until the first VBlank.
