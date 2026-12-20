@@ -474,6 +474,15 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
     int party_dx = dm2_v1_runtime_get_party_x() - party_start_x;
     int party_dy = dm2_v1_runtime_get_party_y() - party_start_y;
     int party_move_dir = (fixture_dir + command_for_arrow[requested_arrow] - 3) & 3;
+    /* SKProject v5 skmove.cpp:197-347 and startend.cpp:900-907 reenter
+     * PERFORM_MOVE on the terminal countdown tick. This fixed SKSAVE0
+     * arrow-1 pose and in-memory hero state reach that tick after eight
+     * runtime calls; the loop above also rejects any partial earlier move. */
+    if (!pull_fixture && requested_arrow == 1 && waited_ticks != 8) {
+        fprintf(stderr, "FAIL: push/pull arrow 1 moved after %d ticks, expected 8\n",
+                waited_ticks);
+        return 0;
+    }
     if (!moved || party_dx != dx[party_move_dir] ||
         party_dy != dy[party_move_dir]) {
         fprintf(stderr, "FAIL: push/pull arrow %d did not move party and body (party=%d,%d source=%d destination=%d)\n",
