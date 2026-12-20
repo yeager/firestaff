@@ -62,6 +62,13 @@ int main(int argc, char **argv)
         projection.scale_x != -0x3e800 || projection.scale_y != -0x3e800 ||
         projection.dividend_x != 0x100 || projection.dividend_y != 0x100 ||
         projection.mode != 2) return 7;
+    if (projection.mode != longword(ram + 0x970e0) ||
+        (uint32_t)projection.depth_min != longword(ram + 0x970fc) ||
+        (uint32_t)projection.depth_max != longword(ram + 0x97100) ||
+        (uint32_t)projection.dividend_x != longword(ram + 0x970ec) ||
+        (uint32_t)projection.dividend_y != longword(ram + 0x970f0) ||
+        (uint32_t)projection.scale_x != longword(ram + 0x970f4) ||
+        (uint32_t)projection.scale_y != longword(ram + 0x970f8)) return 19;
     if (!nexus_v1_title_initial_projection_from_dm(dm,555144,&static_projection) ||
         static_projection.depth_min != projection.depth_min ||
         static_projection.depth_max != projection.depth_max ||
