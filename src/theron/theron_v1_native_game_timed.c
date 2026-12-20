@@ -1,6 +1,7 @@
 #include "theron_v1_native_save_boot.h"
 #include "theron_v1_native_save_manager.h"
 #include "theron_v1_native_game_command.h"
+#include "theron_v1_startup_5be4.h"
 #include "theron_v1_native_game_timed.h"
 #include <string.h>
 #include "theron_v1_syscard_vblank_wait.h"
@@ -1620,10 +1621,11 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             co=(uint16_t)(cpu->pc-range);
         bool pose_service=pose_root && (so==0 || so==2 || so==4 || so==6 || so==8 || so==10 || so==12 || so==14 ||
             co==0 || co==1 || co==3 || co==5 || co==7 || co==9 || ro==0 || ro==2 || ro==3 || ro==5);
+        bool pose_lookup=pose_root && theron_v1_startup_5be4_pose_owns(&t->host->bus,cpu,jp);
         bool pose_helper=pose_root && theron_v1_native_game_command_helper_owns(
             &t->host->bus,cpu->pc,jp);
         if (g->pose_far.phase==2 && cpu->pc!=restore && !pose_target &&
-            !pose_draw && !pose_service && !pose_helper)
+            !pose_draw && !pose_service && !pose_lookup && !pose_helper)
             return THERON_NATIVE_GAME_TIMED_SCENE_CALL;
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
         uint64_t maximum=(pose_helper || (pose_draw && tail==27u)?209u:7u)*ratio;
@@ -1633,7 +1635,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             goto fault;
         uint8_t previous=cpu->p;
         unsigned cycles=0;
-        bool stepped=pose_helper ?
+        bool stepped=pose_lookup ? theron_v1_startup_5be4_step(&t->host->bus,cpu,&cycles,jp) :
+            pose_helper ?
             theron_v1_native_game_command_helper_step(&t->host->bus,cpu,jp,&cycles) :
             (pose_draw || pose_service) ? theron_v1_native_pose_draw_step(&t->host->bus,cpu,jp,&g->pose_far,&cycles) :
             pose_target ? theron_v1_native_pose_target_step(&t->host->bus,cpu,jp,&g->pose_far,&cycles) :

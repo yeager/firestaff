@@ -1,3 +1,4 @@
+#include "theron_v1_startup_5be4.h"
 #include "theron_v1_native_game_direction.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_native_game_timed.h"
@@ -1483,6 +1484,19 @@ static void check(const char *path,const char *md5)
                     if (host.cpu.a) {
                         assert(ram[0x36]==src0 && ram[0x37]==src1 && host.cpu.sp==0xe5);
                         assert(ram[0x1e6]==(uint8_t)(draw+35u) && ram[0x1e7]==(uint8_t)((draw+35u)>>8));
+                    }
+                    if (host.cpu.a) {
+                        assert(theron_v1_startup_5be4_pose_owns(&host.bus,&host.cpu,source.jp));
+                        ram[0x1e6]^=1u;
+                        assert(!theron_v1_startup_5be4_pose_owns(&host.bus,&host.cpu,source.jp));
+                        ram[0x1e6]^=1u;
+                        for (unsigned j=0;host.cpu.pc!=(source.jp?0x53efu:0x53f1u);j++) {
+                            assert(j<20);
+                            int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                            assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                        }
+                        assert(host.cpu.sp==0xe1);
+                        expected=source.jp?0x53ef:0x53f1;
                     }
                     before=line.master.elapsed_master;
                     assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,

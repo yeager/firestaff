@@ -1,5 +1,11 @@
 ## 2026-12-20 — verify private gameplay provenance
 
+## 2026-12-20 — extend pose lookup and regional gateway returns
+
+Original-media tests cover the selected pose lookup child and JP nested
+far return, plus the US bitmap comparison. Strict cold replay remains
+partial at JP $59A0 and US $59A5.
+
 ## 2026-12-20 — extend selected pose lookup and bitmap branches
 
 Original-media tests cover the timed pose copy tail, JP bitmap dispatch

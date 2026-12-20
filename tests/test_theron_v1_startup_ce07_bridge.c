@@ -1,3 +1,4 @@
+#include "theron_v1_startup_ground_frame.h"
 /* Exercise the private startup dispatcher with the actual selected frame.
  * The bridge owns this state, so include its implementation in this test. */
 #include "../src/theron/theron_v1_native_boot_bridge.c"
@@ -335,6 +336,38 @@ static void check_region(const char *path,const char *md5,bool jp)
                     assert(count<10u);
                     if(branch==0) assert(host.cpu.pc==0x5d97 && host.cpu.sp==0xec &&
                         ram[0x1ed]==0x7d && ram[0x1ee]==0xda);
+                    if(branch==0) {
+                        memset(&b.startup_far,0,sizeof b.startup_far);
+                        b.startup_low_jp_deep=true; b.startup_phase=START_FAR;
+                        unsigned n=0;
+                        while(b.startup_phase==START_FAR && n++<100u) {
+                            b.remaining=0;
+                            assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
+                        }
+                        assert(n<100 && host.cpu.pc==0xddb3 && host.cpu.sp==0xe7 &&
+                            host.bus.mpr[6]==0x6e);
+                        assert(theron_v1_startup_low_jp_frame(&host.bus,host.cpu.sp,5));
+                        ram[0x1ed]^=1;
+                        assert(!theron_v1_startup_low_jp_frame(&host.bus,host.cpu.sp,5));
+                        ram[0x1ed]^=1;
+                        TheronV1StartupDdb3Result dr;
+                        n=0;
+                        do {
+                            dr=theron_v1_startup_ddb3_step(&host.bus,&host.cpu,&cycles,true);
+                            assert(dr!=THERON_DDB3_INVALID && ++n<2000u);
+                        } while(dr!=THERON_DDB3_RETURN);
+                        assert(host.cpu.pc==0x4622 && host.cpu.sp==0xe9);
+                        b.startup_phase=START_RESTORE; n=0;
+                        while(b.startup_phase==START_RESTORE && n++<20u) {
+                            b.remaining=0;
+                            assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
+                        }
+                        assert(n<20 && host.cpu.pc==0x5d9c && host.cpu.sp==0xec &&
+                            host.bus.mpr[6]==0x6a);
+                        assert(theron_v1_startup_da7b_return(&host.bus,&host.cpu,&cycles) &&
+                            host.cpu.pc==0xda7e && host.cpu.sp==0xee);
+                        b.startup_low_jp_deep=false;
+                    }
                     if(branch==1) assert(host.cpu.pc==0x4578 && host.cpu.sp==0xf0 &&
                         ram[0x96f+3]==0);
                     if(branch==2) assert(host.cpu.pc==0xdb31 && host.cpu.sp==0xee);

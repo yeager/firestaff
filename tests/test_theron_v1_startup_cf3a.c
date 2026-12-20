@@ -445,6 +445,22 @@ static bool run(const char *path,const char *md5,bool jp)
     }
     C(steps<30 && cpu.pc==0xbaf7 && cpu.sp==0xe6 &&
       ram[0x1e7]==5 && clocks==68);
+    TheronV1ColdCpu record=cpu;
+    ram[0xaf]=2; ram[0xb1]=1; ram[0xb0]=3;
+    steps=0; clocks=0;
+    while(cpu.pc!=0xbb42 && steps++<20) {
+     unsigned at=8u*8192u+(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_baf7_step(&bus,&cpu,&n)); cd[at]^=1;
+     ram[0x1ea]^=1; C(!theron_v1_startup_baf7_step(&bus,&cpu,&n)); ram[0x1ea]^=1;
+     C(theron_v1_startup_baf7_step(&bus,&cpu,&n)); clocks+=n;
+    }
+    C(steps<20 && clocks==38 && cpu.sp==0xe4 && cpu.x==1 && cpu.y==3 &&
+      ram[0xad]==2 && ram[0x1e5]==8 && ram[0x1e6]==0xbb);
+    cpu=record; ram[0xaf]=1; ram[0xb1]=1; steps=0; clocks=0;
+    while(cpu.pc!=0xbb17 && steps++<8) {
+     C(theron_v1_startup_baf7_step(&bus,&cpu,&n)); clocks+=n;
+    }
+    C(steps==3 && cpu.sp==0xe6 && clocks==12);
     cpu=entry;
     uint8_t original=cd[0xe5f]; cd[0xe5f]=0xff;
     steps=0; clocks=0;

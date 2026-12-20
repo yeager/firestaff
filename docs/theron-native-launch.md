@@ -32,6 +32,12 @@ gateway and its alternate branches. The US inline prefix and rectangle
 return have original-media tests. Strict cold replay has not yet reached
 these later owners.
 
+The selected pose lookup wrapper reaches its first nested child. The JP
+$DA7B gateway returns through its qualified far frame, and the US $BAF7
+comparison has bounded source ownership. These paths are verified with
+original media in controlled tests. Strict cold replay still stops before
+these paths.
+
 ## Stage dispatch and current play status
 
 The native stage dispatcher executes the original $4D3F object flag path

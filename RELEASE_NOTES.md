@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend the native Theron pose lookup and regional bitmap return paths.
+  Strict native dungeon movement remains unverified.
+
 - Extend the native Theron pose copy tail and regional bitmap continuations.
   Native dungeon movement remains unverified.
 
