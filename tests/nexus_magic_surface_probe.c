@@ -1,4 +1,5 @@
 #include "nexus_v1_magic_surface.h"
+#include "nexus_v1_magic_scene.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,16 +65,16 @@ int main(int argc, char **argv)
                     (uint16_t)(((uint16_t)fb[offset] << 8U) | fb[offset + 1U]);
                 surface->command_owner[i] = UINT16_MAX;
             }
-            if (!nexus_v1_magic_ring_compose(surface, scratch, menu, sizeof(menu), selection))
-                goto scene_done;
             input.vram = vram; input.vram_size = 0x80000U;
             input.cram = cram; input.cram_size = 0x1000U;
             input.registers = registers; input.registers_size = sizeof(registers);
             input.display_state_verified = 1;
             input.display = reference;
             if (!nexus_v1_vdp2_scene_compose_gameplay(expected, &input, &receipt)) goto scene_done;
-            input.display = surface;
-            if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+            if (nexus_v1_magic_ring_compose_scene(actual, &input, reference, scratch,
+                    menu, sizeof(menu), selection, &receipt) ||
+                !nexus_v1_magic_ring_compose_scene(actual, &input, surface, scratch,
+                    menu, sizeof(menu), selection, &receipt) ||
                 memcmp(actual, expected, sizeof(*actual))) goto scene_done;
             ok = 1;
 scene_done:

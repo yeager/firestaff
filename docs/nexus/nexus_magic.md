@@ -387,3 +387,12 @@ remain separate. The private `spell-award-base` trace and
 `nexus_magic_award_base_capture` compare the selected practice and XP
 and the parent XP against a retail cast. A second capture checks the
 award value and initial writes for a failed skill check.
+
+## Ring scene composition
+
+`nexus_v1_magic_ring_compose_scene` overlays the source-bound ring on a
+supplied VDP1 scene and composes it with the supplied gameplay VDP2 state.
+The caller owns the two scratch surfaces and verifies that the state and
+draw order belong to the same frame. The capture test compares this path
+with composition of the corresponding Ymir framebuffer. The desktop
+presentation route remains unbound.
