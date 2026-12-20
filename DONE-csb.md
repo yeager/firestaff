@@ -5304,11 +5304,17 @@ Matched original presentation remains unverified.
 
 ## CSB FM Towns utility box raster (2026-12-20)
 
-CEDT006 F7029/F7030 expand only negative-width boxes. Positive widths
-paint inclusive strips inward, and the zoom portrait subsequently covers
-the complete zoom box. The earlier exterior-border interpretation was
-incorrect. Both language paths now use the same source geometry, including
-the negative-width dialog and selected swatch. A synthetic CTest checks
-every F31J initial-panel pixel against the source-coordinate oracle.
-Focused Japanese dialog probes and the Linux build pass. Full original
-interactive comparison remains open.
+CEDT006 F7029/F7030 shrink the line box for negative widths and then
+expand the fill strips outside it for either sign. Both language paths
+now use the same source geometry, including the negative-width dialog
+and selected swatch. A synthetic CTest checks every F31J initial-panel
+pixel against the source-coordinate oracle. Focused Japanese dialog
+probes and the Linux build pass. Full interactive comparison remains open.
+
+## CSB Amiga door-button layer (2026-12-20)
+
+DUNVIEW.C F0110 uses the shared C1950–53 anchors and C453 button on
+MEDIA720. The Amiga variants now enter the button transaction without
+using the incomplete F0111 panel compositor. The focused test covers the
+four button views and verifies Atari remains unchanged. Amiga door-panel
+composition and matching original captures remain open.

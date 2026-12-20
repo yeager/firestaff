@@ -55,28 +55,30 @@ static void fill(C06_Box box, uint8_t color, uint8_t *pixels)
             pixels[(size_t)y * CSB_V1_FMTOWNS_UTILITY_SCREEN_WIDTH + x] = color;
 }
 
-/* CEDT006.C F7029/F7030: negative widths expand the box first.
- * The four inclusive fill strips run inward from the line box. */
+/* CEDT006.C F7029/F7030 first shrinks the line box for a negative
+ * width, then expands it by the absolute width. Fill strips occupy the
+ * expanded area outside the line box. Scale is two on the F31J surface. */
 static void draw_source_box(C06_Box box, int width, int scale,
                             uint8_t fill_color, uint8_t line_color,
                             uint8_t *pixels,
                             void (*paint)(C06_Box, uint8_t, uint8_t *))
 {
-    int thickness;
+    C06_Box outer;
     if (width < 0) {
-        box.left += width * scale;
-        box.right -= width * scale;
-        box.top += width * scale;
-        box.bottom -= width * scale;
+        box.left -= width * scale;
+        box.right += width * scale;
+        box.top -= width * scale;
+        box.bottom += width * scale;
         width = -width;
     }
     paint(box, line_color, pixels);
     if (!width) return;
-    thickness = (width + 1) * scale;
-    paint((C06_Box){box.left, box.left + thickness - 1, box.top, box.bottom}, fill_color, pixels);
-    paint((C06_Box){box.right - thickness + 1, box.right, box.top, box.bottom}, fill_color, pixels);
-    paint((C06_Box){box.left, box.right, box.top, box.top + thickness - 1}, fill_color, pixels);
-    paint((C06_Box){box.left, box.right, box.bottom - thickness + 1, box.bottom}, fill_color, pixels);
+    outer = (C06_Box){box.left - width * scale, box.right + width * scale,
+                      box.top - width * scale, box.bottom + width * scale};
+    paint((C06_Box){outer.left, box.left - 1, outer.top, outer.bottom}, fill_color, pixels);
+    paint((C06_Box){box.right + 1, outer.right, outer.top, outer.bottom}, fill_color, pixels);
+    paint((C06_Box){outer.left, outer.right, outer.top, box.top - 1}, fill_color, pixels);
+    paint((C06_Box){outer.left, outer.right, box.bottom + 1, outer.bottom}, fill_color, pixels);
 }
 
 static void source_filled_box(C06_Box box, int width, uint8_t fill_color,

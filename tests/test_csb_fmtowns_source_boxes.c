@@ -8,13 +8,13 @@ static int box_pixel(int x, int y, int l, int r, int t, int b,
                      int width, int fill, int line, int previous)
 {
     if (width < 0) {
-        l += width; r -= width; t += width; b -= width;
+        l -= width; r += width; t -= width; b += width;
         width = -width;
     }
-    if (x < l || x > r || y < t || y > b) return previous;
-    if (width && (x <= l + width || x >= r - width ||
-                  y <= t + width || y >= b - width)) return fill;
-    return line;
+    if (x >= l && x <= r && y >= t && y <= b) return line;
+    if (width && x >= l-width && x <= r+width &&
+        y >= t-width && y <= b+width) return fill;
+    return previous;
 }
 
 int main(void)

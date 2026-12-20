@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the CSB Amiga native door-button layer.
+
 - Correct CSB FM Towns utility box geometry, including dialog borders and selected color swatches.
 
 - Correct the CSB FM Towns Japanese source chooser background and Atari message expiration during scrolling.
