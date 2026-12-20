@@ -42,6 +42,15 @@ int nexus_v1_vdp2_scene_registers_from_shadow(
 int nexus_v1_vdp2_scene_registers_match_shadow(const uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, const uint8_t *registers, size_t registers_size);
 
+/* Project the BGON and priority effects of 06038848/060388a0 onto a
+ * bus-order register image. This covers those fields only. Other screen
+ * settings and the game's work-RAM bookkeeping remain the caller's
+ * responsibility. The priority is read from the live game configuration.
+ * Failure leaves the register image unchanged. */
+int nexus_v1_vdp2_scene_project_normal_display(
+    const uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
+    unsigned layer, int enabled, uint8_t *registers, size_t registers_size);
+
 /* Compose the bounded 320x224 title profile with NBG0 bitmap and type-6
  * sprites. Sprite priority comes from the priority registers. Priority 5
  * uses the selected color calculation ratio. Normal shadows respect SDCTL

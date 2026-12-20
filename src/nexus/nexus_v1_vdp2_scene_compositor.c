@@ -42,6 +42,36 @@ int nexus_v1_vdp2_scene_registers_match_shadow(const uint8_t *ram, size_t ram_si
                expected, sizeof(expected)) && !memcmp(expected, registers, sizeof(expected));
 }
 
+int nexus_v1_vdp2_scene_project_normal_display(
+    const uint8_t *ram, size_t ram_size, int verified, unsigned layer,
+    int enabled, uint8_t *registers, size_t registers_size)
+{
+    uint32_t priority;
+    uint16_t bgon;
+    unsigned offset;
+    const uint8_t *p;
+    if (!ram || ram_size != 0x100000U || !verified || layer >= 4U ||
+        (enabled != 0 && enabled != 1) || !registers || registers_size < 0x120U)
+        return 0;
+    /* 06038794 reads the configured priority at 0604b94c + 4*layer.
+     * 060387f4 supplies zero to 06085b04 instead. */
+    p = ram + 0x4b94cU + layer * 4U;
+    priority = ((uint32_t)p[0] << 24U) | ((uint32_t)p[1] << 16U) |
+               ((uint32_t)p[2] << 8U) | p[3];
+    if (priority > 7U) return 0;
+    if (!enabled) priority = 0;
+    bgon = bus_word(registers + 0x20U);
+    if (enabled) bgon |= (uint16_t)(1U << layer);
+    else bgon &= (uint16_t)~(1U << layer);
+    registers[0x20] = (uint8_t)(bgon >> 8U);
+    registers[0x21] = (uint8_t)bgon;
+    /* 06085b04 replaces the selected priority nibble. */
+    offset = 0xf8U + (layer ^ 1U);
+    registers[offset] = (uint8_t)((registers[offset] & 0xf0U) |
+                                  (priority & 0x0fU));
+    return 1;
+}
+
 static uint32_t rgb555(uint16_t word)
 {
     return UINT32_C(0xff000000) | ((uint32_t)(word & 31U) << 19U) |

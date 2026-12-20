@@ -103,6 +103,8 @@ clear_palette: .long 0x06038a24
 display_vdp2: .long 0x06038848
 ram_base: .long 0x06000000
 ram_size: .long 0x00100000
+normal_enable: .long 0x06038848
+normal_disable: .long 0x060388a0
 .section .ram,"awx"
 .space 0x10000
 .incbin "dm.bin"
@@ -139,6 +141,52 @@ def profile(ram):
     return bytes(result)
 
 
+def display_control_harness():
+    """Capture each original display-control call after initial setup."""
+    write = """    mov #4,r3
+    mov #1,r4
+    mov.l ram_base,r5
+    mov.l ram_size,r6
+    trapa #0x13
+"""
+    calls = ""
+    for operation in ("normal_disable", "normal_enable"):
+        for layer in range(4):
+            calls += f"    mov.l {operation},r1\n    mov #{layer},r4\n    jsr @r1\n    nop\n"
+            calls += write
+    return ASSEMBLY.replace(write, write + calls, 1)
+
+
+def verify_display_controls(output):
+    """Check BGON and priority effects against executed retail instructions."""
+    size = 0x100000
+    if len(output) != size * 9:
+        raise ValueError("Unexpected SH execution output size")
+    previous = profile(output[:size])
+    if digest(previous) != PROFILE_HASH:
+        raise ValueError("Original initialization register profile differs")
+    for step in range(8):
+        layer = step % 4
+        enabled = step >= 4
+        ram = output[step * size:(step + 1) * size]
+        priority_offset = 0x4b94c + layer * 4
+        priority = int.from_bytes(ram[priority_offset:priority_offset + 4], "big")
+        if priority > 7:
+            raise ValueError("Invalid retail normal-background priority")
+        expected = bytearray(previous)
+        if enabled:
+            expected[0x21] |= 1 << layer
+        else:
+            expected[0x21] &= ~(1 << layer)
+        offset = 0xf8 + (layer ^ 1)
+        expected[offset] = (expected[offset] & 0xf0) | (priority if enabled else 0)
+        current = profile(output[(step + 1) * size:(step + 2) * size])
+        if current != expected:
+            raise ValueError(f"Original display-control projection differs at step {step}")
+        previous = current
+    return profile(output[:size])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
@@ -166,7 +214,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="nexus-vdp2-", dir=args.scratch) as directory:
         work = Path(directory)
         (work / "dm.bin").symlink_to(dm)
-        (work / "harness.s").write_text(ASSEMBLY)
+        (work / "harness.s").write_text(display_control_harness())
         (work / "link.ld").write_text(LINKER)
         subprocess.run([tools[1], "-big", "-o", "harness.o", "harness.s"],
                        cwd=work, check=True, timeout=30)
@@ -174,10 +222,9 @@ def main():
                        cwd=work, check=True, timeout=30)
         run = subprocess.run([tools[0], "./harness"], cwd=work, capture_output=True,
                              check=True, timeout=15)
-    actual = profile(run.stdout)
-    if digest(actual) != PROFILE_HASH:
-        raise ValueError("Original initialization register profile differs")
+    actual = verify_display_controls(run.stdout)
     print("PASS: original VDP2 initialization profile", digest(actual))
+    print("PASS: eight original normal-background display-control transitions")
     if comparison is not None:
         differences = [(offset, actual[offset:offset + 2], comparison[offset:offset + 2])
                        for register, _, size in BANKS

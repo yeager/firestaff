@@ -4203,3 +4203,12 @@ scratch directory private. The comparison covers only the four transferred
 register banks and reports eleven differing words at the retained title
 witness. These differences require later title setup. The check cannot
 establish hardware timing, resource loading, or a complete boot sequence.
+
+The harness also executes the original normal-background enable and disable
+functions for all four layers. It checks the resulting BGON and priority
+words against the source configuration at 0604B94C. The native
+`nexus_v1_vdp2_scene_project_normal_display` projects these two fields into
+a register image. It leaves other screen configuration and work-RAM
+bookkeeping to the caller. It is not yet a complete title initialization
+path. The paired real-data shadow test checks the native projection on four
+authenticated captures.

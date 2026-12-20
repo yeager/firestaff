@@ -16,6 +16,7 @@ static int read_exact(const char *path, uint8_t *out, size_t size)
 int main(int argc, char **argv)
 {
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
+    static const unsigned priorities[4] = {4, 4, 4, 7};
     if (argc != 3 || !read_exact(argv[1], ram, sizeof(ram)) ||
         !read_exact(argv[2], expected, sizeof(expected))) return 1;
     /* Preserve only hardware status, counters, reserved and unused words. */
@@ -25,7 +26,30 @@ int main(int argc, char **argv)
     memcpy(actual + 0x120, expected + 0x120, sizeof(actual) - 0x120);
     if (!nexus_v1_vdp2_scene_registers_from_shadow(ram, sizeof(ram), 1,
             actual, sizeof(actual)) || memcmp(actual, expected, sizeof(actual))) return 2;
+    /* Retail initialization followed by 060388a0/06038848 was executed
+     * independently on SH-4. Check each projected BGON and priority change. */
+    for (unsigned layer = 0; layer < 4; ++layer) {
+        unsigned offset = 0xf8U + (layer ^ 1U);
+        for (int enabled = 0; enabled <= 1; ++enabled) {
+            memcpy(actual, expected, sizeof(actual));
+            memcpy(saved, expected, sizeof(saved));
+            if (enabled) saved[0x21] |= (uint8_t)(1U << layer);
+            else saved[0x21] &= (uint8_t)~(1U << layer);
+            saved[offset] = (uint8_t)((saved[offset] & 0xf0U) |
+                                     (enabled ? priorities[layer] : 0U));
+            if (!nexus_v1_vdp2_scene_project_normal_display(ram, sizeof(ram), 1,
+                    layer, enabled, actual, sizeof(actual)) ||
+                memcmp(actual, saved, sizeof(actual))) return 5;
+        }
+    }
     memcpy(saved, actual, sizeof(saved));
+    if (nexus_v1_vdp2_scene_project_normal_display(ram, sizeof(ram), 0,
+            0, 1, actual, sizeof(actual)) ||
+        nexus_v1_vdp2_scene_project_normal_display(ram, sizeof(ram), 1,
+            4, 1, actual, sizeof(actual)) ||
+        nexus_v1_vdp2_scene_project_normal_display(ram, sizeof(ram), 1,
+            0, 2, actual, sizeof(actual)) ||
+        memcmp(actual, saved, sizeof(actual))) return 6;
     if (nexus_v1_vdp2_scene_registers_from_shadow(ram, sizeof(ram), 0,
             actual, sizeof(actual)) ||
         nexus_v1_vdp2_scene_registers_from_shadow(ram, sizeof(ram) - 1, 1,
