@@ -6037,3 +6037,12 @@ Thieves Eye comparisons remain unverified.
 DUNVIEW.C F0127 C19 now draws the two native stair halves at D0C
 before the ceiling and object layers. The original-media fixture checks
 up and down projections. Interactive comparison remains open.
+
+## CSB melee group reaction (2026-12-20)
+
+PROJEXPL.C F0231 now requests the GROUP.C F0209 C31 reaction after
+physical hits and misses when the group survives. The shared adjacent
+reaction scheduler preserves the one-tick delay, source priority and
+Freeze Life exception for archenemies. Focused tests cover hits, misses,
+frozen groups, archenemies and the last creature's death. Interactive
+combat timing remains unverified.

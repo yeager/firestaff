@@ -4512,23 +4512,22 @@ static int csb_v1_runtime_party_destination_is_blocked(
     return csb_v1_runtime_square_has_group(dungeon, level, map_x, map_y);
 }
 
-static void csb_v1_runtime_schedule_party_bump_group_reaction(
+static int csb_v1_runtime_schedule_party_adjacent_group_reaction(
     CSB_V1_RuntimeProfile *profile,
     int level,
     int map_x,
-    int map_y,
-    CSB_V1_InputCommandRuntimeResult *result)
+    int map_y)
 {
     struct DM1_Event_V1 event;
     int thing, guard, movement_ticks;
     const struct CreatureBehaviorProfile_Compat *creature = NULL;
 
-    if (!profile || !result || !profile->dungeon_handle ||
+    if (!profile || !profile->dungeon_handle ||
         level != profile->current_level || level < 0 || level > 255 ||
-        map_x < 0 || map_x > 255 || map_y < 0 || map_y > 255) return;
+        map_x < 0 || map_x > 255 || map_y < 0 || map_y > 255) return 0;
 
-    /* CLIKMENU.C F0366 calls F0209 with the negative C31 creation
-     * request. GROUP.C resolves the group and rejects that request while
+    /* CLIKMENU.C F0366 and PROJEXPL.C F0231 call F0209 with the
+     * negative C31 request. GROUP.C rejects it while
      * Freeze Life is active, except for an archenemy. */
     thing = csb_v1_dungeon_get_first_thing(profile->dungeon_handle,
                                            level, map_x, map_y);
@@ -4538,7 +4537,7 @@ static void csb_v1_runtime_schedule_party_bump_group_reaction(
         int type, size;
         data = csb_v1_dungeon_get_thing_record(profile->dungeon_handle,
             (uint16_t)thing, &type, NULL, &size);
-        if (!data || size < 2) return;
+        if (!data || size < 2) return 0;
         if (type == 4 && size >= 16) {
             creature = CREATURE_GetProfile_Compat((int)data[4]);
             movement_ticks = csb_v1_runtime_creature_movement_ticks(
@@ -4550,7 +4549,7 @@ static void csb_v1_runtime_schedule_party_bump_group_reaction(
     }
     if (!creature || (profile->party_state_valid &&
         profile->party_state.FreezeLifeTicks &&
-        !(creature->attributes & DM1_ATTR_ARCHENEMY))) return;
+        !(creature->attributes & DM1_ATTR_ARCHENEMY))) return 0;
 
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(level, profile->game_time + 1u);
@@ -4558,9 +4557,7 @@ static void csb_v1_runtime_schedule_party_bump_group_reaction(
     event.priority = (uint8_t)(255 - movement_ticks);
     event.b_mapX = (uint8_t)map_x;
     event.b_mapY = (uint8_t)map_y;
-    if (dm1v1_event_add(&profile->timeline_queue, &event) >= 0) {
-        result->movement_group_reaction_scheduled = 1;
-    }
+    return dm1v1_event_add(&profile->timeline_queue, &event) >= 0;
 }
 
 static int csb_v1_runtime_sample_destination_square(
@@ -26158,6 +26155,13 @@ int csb_v1_runtime_perform_melee_action(
             csb_v1_runtime_decrement_stamina_f0325(
                 profile, champion_index, stamina_cost);
         }
+        /* PROJEXPL.C F0231:1546-1549 requests C31 after a hit or
+         * miss unless the entire group died. F0209 schedules it one tick
+         * later and suppresses it during Freeze Life except for archenemies. */
+        if (combat.outcome != COMBAT_OUTCOME_NO_ACTION &&
+            !(combat.damageApplied >= (int)hp && creature_count == 1))
+            (void)csb_v1_runtime_schedule_party_adjacent_group_reaction(
+                profile, profile->current_level, target_x, target_y);
         if (out_result) {
             out_result->hit_group = 1;
             out_result->group_thing = (uint16_t)thing;
@@ -44330,12 +44334,11 @@ int csb_v1_runtime_process_input_queue(
                                    local_result.movement_destination_x,
                                    local_result.movement_destination_y)) {
                         local_result.movement_blocked_by_group = 1;
-                        csb_v1_runtime_schedule_party_bump_group_reaction(
-                            profile,
-                            local_result.old_party_level,
-                            local_result.movement_destination_x,
-                            local_result.movement_destination_y,
-                            &local_result);
+                        local_result.movement_group_reaction_scheduled =
+                            csb_v1_runtime_schedule_party_adjacent_group_reaction(
+                                profile, local_result.old_party_level,
+                                local_result.movement_destination_x,
+                                local_result.movement_destination_y);
                     }
                     csb_v1_runtime_discard_input_pc34(profile, queue);
                 }

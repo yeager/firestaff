@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB monster reactions to physical hits and misses, including Freeze Life handling.
+
 - Restore the native CSB Atari foreground stair halves.
 
 - Restore CSB Atari foreground side-door frames and open floor pits in ReDMCSB draw order.
