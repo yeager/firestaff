@@ -91,6 +91,9 @@ int CSB_V1_InputCommandBridge_EnqueueMenuInputPc34Compat(
             menuInput, x, y, &event)) {
         return 0;
     }
+    if ((profile->variant_id==CSB_V1_VARIANT_FMTOWNS_EN ||
+         profile->variant_id==CSB_V1_VARIANT_FMTOWNS_JA) &&
+        profile->input_command_queue.count>=4u) return 0;
     /* Source-lock: ReDMCSB COMMAND.C:729-812 F0361 writes the keyboard
      * row into the shared G2153_i_QueuedCommands ring, capping regular
      * C001..C006 bursts at the source C5 (5) cap of
@@ -134,8 +137,11 @@ int CSB_V1_InputCommandBridge_ProcessMenuInputPc34Compat(
      * is rejected by the shared V1 input command queue helper and the
      * bridge surfaces that as `mapped=1, dispatched=0` so the caller
      * can decide whether to drain. */
-    enqueued = DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
-        &profile->input_command_queue, event);
+    enqueued = !((profile->variant_id==CSB_V1_VARIANT_FMTOWNS_EN ||
+                  profile->variant_id==CSB_V1_VARIANT_FMTOWNS_JA) &&
+                 profile->input_command_queue.count>=4u) &&
+        DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
+            &profile->input_command_queue, event);
     if (!enqueued) {
         if (outResult) *outResult = local;
         return 0;

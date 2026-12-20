@@ -1,3 +1,16 @@
+## CSB FM Towns input ordering and Amiga entrance handoff (2026-12-20)
+
+F31E/J champion icon presses, releases and modal commands now share the
+source queue. COMMAND.C F0357/F0360/F0380 govern retained releases, pending
+clicks and dispatch across disk, rest and freeze boundaries. Frozen and
+resting input can be serviced without advancing the world clock. Focused
+public M11 tests cover both language variants and blocked movement.
+
+Amiga F0438 does not call F0710 under MEDIA493. The final entrance
+composite now hands off immediately while the already-started PCM continues.
+The focused M11 test covers A31/A35 with a synthetic sound record. Interactive
+original-hardware timing and complete input parity remain unverified.
+
 ## CSB native HUD origin and Atari credits input (2026-12-20)
 
 F31J C696 places C007 at (0,31), while F31E uses (0,33). The normal

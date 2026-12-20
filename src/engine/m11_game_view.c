@@ -135,6 +135,7 @@ enum {
 #include "dungeon_decompressor_ftl.h"
 #include "csb_v1_f0093_replacement_palette_pc34_compat.h"
 #include "csb_v1_input_command_bridge_pc34_compat.h"
+#include "csb_v1_f31_input_owner.h"
 #include "csb_v1_magic_rune_cost_pc34_compat.h"
 #include "csb_v1_command_input_geometry_pc34_compat.h"
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
@@ -24934,6 +24935,8 @@ static int m11_csb_apply_boot_runtime_receipt(
     /* A new boot or original-save handoff cannot reuse the previous
      * campaign's source page, even when its pose and clock happen to match. */
     state->csbAtariStSourceViewportValid = 0;
+    state->csbFmtownsChampionBoundArmed = 0;
+    state->csbFmtownsHeldChampionIconOrdinal = 0;
     state->csbBootProfile = receipt->profile;
     /* ReDMCSB F0022 is a native sync-count wait on the supported CSB
      * platforms: Atari F022/Vsync, Amiga M526/WaitTOF, and Towns DELAY.
@@ -46673,10 +46676,21 @@ static M11_GameInputResult m11_enqueue_source_mouse(M11_GameViewState *,int,int,
 static M11_GameInputResult m11_enqueue_desktop_release(M11_GameViewState *,int,int,int);
 static M11_GameInputResult m11_enqueue_terminal_mouse(M11_GameViewState *,int,int,int);
 
+static M11_GameInputResult m11_csb_fmtowns_source_command(
+    M11_GameViewState *state, int command, int x, int y);
 static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* state) {
     int mouthRedraw;
     if(m11_dm1_loss_owner(state))return M11_GAME_INPUT_IGNORED;
-    /* COMMAND.C C147 stops G0301 until C148 restores it. */
+    /* C147 stops game time, but GAMELOOP still services F0380 while
+     * waiting. C145 similarly retains the resting input lists. */
+    if (state && state->active && !M11_GameView_IsPaused(state) &&
+        state->sourceKind==M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        (state->csbGameFrozen || state->resting)) {
+        CSB_V1_BootProfile *p=(CSB_V1_BootProfile *)state->csbBootProfile;
+        if(p->runtime.input_command_queue.count || p->runtime.input_command_queue.pendingClickPresent)
+            return m11_csb_fmtowns_source_command(state,0,0,0);
+    }
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbGameFrozen)
         return M11_GAME_INPUT_IGNORED;
@@ -47033,26 +47047,13 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 enum { CSB_AMIGA_ENTRANCE_RATTLE = 3 }; /* C03_SOUND_DOOR_RATTLE_ENTRANCE */
                 int *step = &state->csbState.startup_entrance_opening_step;
                 int *debt = &state->csbState.startup_entrance_opening_delay_ticks;
-                if (*step == 64 && *debt < 0) {
-                    /* Negative debt holds the remaining F0710 source VBlanks. */
-                    ++*debt;
-                } else if (*step < 64) {
-                    if (m11_csb_amiga_entrance_tick(step, debt))
-                        m11_csb_emit_amiga_entrance_sound(state, CSB_AMIGA_ENTRANCE_RATTLE);
-                    if (*step >= 64 &&
-                        (m11_csb_is_amiga_a35e_profile(csb_profile) ||
-                         m11_csb_is_amiga_a35m_profile(csb_profile))) {
-                        CsbV1AmigaSoundPayload payload = {0};
-                        if (m11_csb_load_amiga_sound_payload(csb_profile,
-                                CSB_AMIGA_ENTRANCE_RATTLE, &payload)) {
-                            *debt = -m11_csb_amiga_entrance_sound_wait_vbl(
-                                (unsigned int)payload.byteCount, payload.spec.period,
-                                FIRESTAFF_AMG_AMIGA_PAL_CLOCK_HZ / 2u);
-                            csb_v1_audio_runtime_amiga_sound_payload_free(&payload);
-                        }
-                    }
-                }
-                if (*step >= 64 && *debt >= 0) {
+                if (*step < 64 &&
+                    m11_csb_amiga_entrance_tick(step, debt))
+                    m11_csb_emit_amiga_entrance_sound(state, CSB_AMIGA_ENTRANCE_RATTLE);
+                /* ENTRANCE.C F0438 calls F0710 only for MEDIA493,
+                 * which excludes Amiga. The final PCM continues after
+                 * the source hands off to the dungeon. */
+                if (*step >= 64) {
                     state->csbState.startup_entrance_opening_active = 0;
                     state->csbState.startup_entrance_active = 0;
                     state->csbState.startup_entrance_dismissed = 1;
@@ -47508,6 +47509,14 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
     }
     if (!m11_apply_tick(state, CMD_NONE, "WAIT")) {
         return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
+    if(state->sourceKind==M11_GAME_SOURCE_CSB_BOOT &&
+       m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+       !state->gameWon && !state->csbState.startup_title_active &&
+       !state->csbState.startup_entrance_active) {
+        CSB_V1_BootProfile *p=(CSB_V1_BootProfile *)state->csbBootProfile;
+        if(p->runtime.input_command_queue.count || p->runtime.input_command_queue.pendingClickPresent)
+            (void)m11_csb_fmtowns_source_command(state,-1,0,0);
     }
     return M11_GAME_INPUT_REDRAW;
 }
@@ -51823,6 +51832,189 @@ int M11_GameView_CancelMirrorCandidate(M11_GameViewState* state) {
     return 1;
 }
 
+static int m11_csb_native_champion_icon_pointer(M11_GameViewState *state,
+    int icon_index, unsigned int *held_icon_ordinal, int platform_kind,
+    M11_GameInputResult *out_result);
+/* F0456 calls F0703 directly after drawing disabled menus. The queued
+ * C129 remains owned by F0380 and becomes a no-op if already released. */
+static void m11_csb_fmtowns_disable_menus_release(M11_GameViewState *state)
+{
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile))
+        return;
+    unsigned int *held = &state->csbFmtownsHeldChampionIconOrdinal;
+    if (*held) {
+        M11_GameInputResult ignored;
+        (void)m11_csb_native_champion_icon_pointer(state, (int)*held - 1, held, 2, &ignored);
+    }
+    state->csbFmtownsChampionBoundArmed = 0;
+}
+/* COMMAND.C C145/C147/C148 install their new input lists before
+ * F0357. F0360 must hit-test the pending raw click against that list. */
+static int m11_csb_fmtowns_modal_pending_mouse(void *user, int x, int y, int buttons,
+    struct Dm1V1QueuedCommandPc34Compat *out)
+{
+    M11_GameViewState *state=(M11_GameViewState *)user;
+    if(!state || !out) return 0;
+    /* F0433/F0424 uses the viewport dialog's C210..C213 boxes.
+     * Raw events owned by this adapter are champion-icon clicks at
+     * x=281..319, y=0..28, outside every dialog box. */
+    if(state->csbDiskMenuActive) return 0;
+    if(!state->csbGameFrozen && !state->resting)
+        return CsbF31ResolveChampionMouse(state->csbBootProfile
+            ? &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime : NULL,
+            x,y,buttons,out);
+    if(x<0 || x>=320 || y<0 || y>=200) return 0;
+    int command=0;
+    if(state->csbGameFrozen && (buttons & (DM1_V1_BUTTON_LEFT|DM1_V1_BUTTON_RIGHT)))
+        command=148;
+    else if(state->resting &&
+        ((buttons==DM1_V1_BUTTON_LEFT && x<224 && y>=33 && y<=168) ||
+         buttons==DM1_V1_BUTTON_RIGHT))
+        command=146;
+    if(!command) return 0;
+    out->command=command; out->x=x; out->y=y;
+    memset(&out->desktop,0,sizeof(out->desktop));
+    return 1;
+}
+static void m11_csb_fmtowns_discard_after_list_change(M11_GameViewState *state)
+{
+    if(!state || state->sourceKind!=M11_GAME_SOURCE_CSB_BOOT ||
+       !m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile))
+        return;
+    CSB_V1_BootProfile *profile=(CSB_V1_BootProfile *)state->csbBootProfile;
+    CsbF31DiscardInputResolved(&profile->runtime.input_command_queue,
+        m11_csb_fmtowns_modal_pending_mouse,state);
+}
+static void m11_csb_show_save_disk_menu(M11_GameViewState *state);
+static M11_GameInputResult m11_csb_handle_source_keyboard_impl(
+    M11_GameViewState *state, M12_MenuInput input, int dequeued);
+static M11_GameInputResult m11_csb_apply_command_bridge_receipt(
+    M11_GameViewState *state, const CSB_V1_InputCommandBridgeResult *bridge,
+    unsigned int first_post_c040_tick, int advance_clock)
+{
+        if (bridge->mapped) {
+            if (first_post_c040_tick != 0u) {
+                CSB_V1_StartupRuntimeAssetSession_PC34 *session =
+                    (CSB_V1_StartupRuntimeAssetSession_PC34 *)
+                        state->csbStartupRuntimeAssetSession;
+                session->source_tick = first_post_c040_tick;
+                state->csbState.c040_clear_live_hud_ready = 0;
+                state->csbState.c040_clear_source_tick = 0u;
+                state->csbState.c040_clear_session_generation = 0u;
+            }
+            /* ReDMCSB GAMELOOP.C:124-155 advances game time before the
+             * command wait loop ages G0491/G0495 action locks.  The CSB
+             * bridge consumes one mapped command per input, so advance the
+             * M11 action-effect clock one tick before the receipt-driven
+             * cooldown pass; otherwise a SHOOT/THROW lock materialized at
+             * the current tick can never expire on the CSB route. */
+            if (advance_clock) m11_decrement_action_disabled_ticks(state);
+            /* ReDMCSB GAMELOOP.C processes TIMELINE.C's due queue before
+             * the next command surface is exposed.  The CSB input route
+             * must consume due C11 receipts through the same source-locked
+             * dispatch as the DM1 tick path, otherwise the action re-enable
+             * (and SHOOT's ready-hand refill, TIMELINE.C:1597-1607) never
+             * closes on this route. */
+            if (advance_clock) {
+                struct TickResult_Compat timelineResult;
+                memset(&timelineResult, 0, sizeof(timelineResult));
+                (void)F0887_ORCH_DispatchTimelineEvents_Compat(
+                    &state->world, &timelineResult);
+                state->lastTickResult = timelineResult;
+                M11_GameView_ProcessTickEmissions(state);
+            }
+            m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+            if (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+                bridge->queue_result.dequeued &&
+                bridge->queue_result.command>=125 && bridge->queue_result.command<=129) {
+                int command=bridge->queue_result.command;
+                unsigned int *held=&state->csbFmtownsHeldChampionIconOrdinal;
+                int icon=command==129 ? (int)*held-1 : command-125;
+                M11_GameInputResult ignored;
+                if(icon>=0 && icon<4) {
+                    (void)m11_csb_native_champion_icon_pointer(state,icon,held,2,&ignored);
+                    state->csbFmtownsChampionBoundArmed=(*held!=0);
+                }
+            }
+            if(m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+               bridge->queue_result.dequeued) {
+                M12_MenuInput modal=M12_MENU_INPUT_NONE;
+                switch(bridge->queue_result.command) {
+                    case 140: modal=M12_MENU_INPUT_DISK_MENU; break;
+                    case 145: modal=M12_MENU_INPUT_REST_TOGGLE; break;
+                    case 146: modal=M12_MENU_INPUT_ACCEPT; break;
+                    case 147: case 148: modal=M12_MENU_INPUT_FREEZE_TOGGLE; break;
+                }
+                if(modal!=M12_MENU_INPUT_NONE)
+                    return m11_csb_handle_source_keyboard_impl(state,modal,1);
+            }
+            if (bridge->runtime_result.runtime_transition_failed) {
+                const char* transition =
+                    bridge->runtime_result.teleporter_transition_applied
+                        ? "teleporter"
+                        : bridge->runtime_result.stair_transition_applied
+                              ? "stairs"
+                              : bridge->runtime_result.pit_fall_applied
+                                    ? "pit"
+                                    : "unknown";
+                fprintf(stderr,
+                        "firestaff: game-transition game=csb "
+                        "result=destination-groups-failed type=%s "
+                        "from-level=%d to-level=%d party=%d,%d\n",
+                        transition,
+                        bridge->runtime_result.old_party_level,
+                        bridge->runtime_result.new_party_level,
+                        state->world.party.mapX,
+                        state->world.party.mapY);
+                m11_set_status(state, "CSB", "DESTINATION GROUPS FAILED");
+                return M11_GAME_INPUT_REDRAW;
+            }
+            if (bridge->runtime_result.movement_timing_applied) {
+                state->world.disabledMovementTicks =
+                    bridge->runtime_result.disabled_movement_ticks_after;
+                state->world.projectileDisabledMovementTicks = 0;
+            }
+            if (bridge->is_turn && bridge->runtime_state_changed) {
+                m11_set_status(state, "CSB", "FACING UPDATED");
+            } else if (bridge->queue_result.dispatchedMove) {
+                m11_set_status(state, "CSB", "MOVE QUEUED");
+            } else if (bridge->queue_result.movementDisabledGate) {
+                m11_set_status(state, "CSB", "MOVEMENT COOLDOWN");
+            } else if (bridge->queue_result.dequeued) {
+                m11_set_status(state, "CSB", "INPUT CONSUMED");
+            } else {
+                m11_set_status(state, "CSB", "INPUT QUEUED");
+            }
+            return M11_GAME_INPUT_REDRAW;
+        }
+    return M11_GAME_INPUT_IGNORED;
+}
+static M11_GameInputResult m11_csb_fmtowns_source_command(
+    M11_GameViewState *state, int command, int x, int y)
+{
+    CSB_V1_BootProfile *profile;
+    CSB_V1_InputCommandBridgeResult bridge;
+    struct Dm1V1InputCommandQueuePc34Compat *q;
+    if(!state || state->sourceKind!=M11_GAME_SOURCE_CSB_BOOT) return M11_GAME_INPUT_IGNORED;
+    profile=(CSB_V1_BootProfile *)state->csbBootProfile;
+    if(!m11_csb_is_fmtowns_profile(profile)) return M11_GAME_INPUT_IGNORED;
+    q=&profile->runtime.input_command_queue;
+    if(command>0 && !CsbF31EnqueueChampionMouse(q,command,x,y))
+        return M11_GAME_INPUT_IGNORED;
+    if(command>0 && q->locked) return M11_GAME_INPUT_REDRAW;
+    memset(&bridge,0,sizeof(bridge));
+    bridge.mapped=1;
+    if(csb_v1_runtime_process_input_queue(&profile->runtime,q,
+        state->world.disabledMovementTicks,state->world.projectileDisabledMovementTicks,
+        state->world.lastProjectileDisabledMovementDirection,&bridge.runtime_result)<0)
+        return M11_GAME_INPUT_IGNORED;
+    bridge.queue_result=bridge.runtime_result.queue_result;
+    bridge.runtime_state_changed=bridge.runtime_result.runtime_state_changed;
+    bridge.is_turn=bridge.queue_result.dispatchedTurn;
+    bridge.is_forward_move=bridge.queue_result.command==DM1_V1_COMMAND_MOVE_FORWARD;
+    return m11_csb_apply_command_bridge_receipt(state,&bridge,0u,0);
+}
 static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* state,
                                                           M12_MenuInput input);
 
@@ -52403,6 +52595,8 @@ static void m11_csb_show_save_disk_menu(M11_GameViewState* state) {
     state->csbDiskMenuActive = 1;
     state->csbDiskMenuSelectedChoice = 1;
     state->csbDiskMenuStage = M11_CSB_SAVE_DISK_MENU_MAIN;
+    /* F0424 installs the dialog list before F0357. */
+    m11_csb_fmtowns_discard_after_list_change(state);
     m11_set_status(state, "CSB", "DISK MENU");
     snprintf(state->inspectTitle, sizeof(state->inspectTitle), "CSB DISK MENU");
     snprintf(state->inspectDetail, sizeof(state->inspectDetail),
@@ -55855,6 +56049,19 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
             return M11_GAME_INPUT_REDRAW;
         }
     }
+    if(state && state->sourceKind==M11_GAME_SOURCE_CSB_BOOT &&
+       state->csbFmtownsChampionBoundArmed && state->csbFmtownsHeldChampionIconOrdinal &&
+       m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        CSB_V1_BootProfile *p=(CSB_V1_BootProfile *)state->csbBootProfile;
+        CsbF31ChampionBound bound={state->csbFmtownsChampionBoundArmed};
+        int was_armed=bound.armed;
+        state->pointerPositionKnown=1;state->pointerX=x;state->pointerY=y;
+        int queued=CsbF31Move(&bound,&p->runtime.input_command_queue,x,y);
+        state->csbFmtownsChampionBoundArmed=bound.armed;
+        if(was_armed && !bound.armed && queued)
+            return m11_csb_fmtowns_source_command(state,0,x,y);
+        if(!bound.armed) return M11_GAME_INPUT_REDRAW;
+    }
     if (M11_GameView_Dm1OriginalFrozen(state))return M11_GAME_INPUT_IGNORED;
     M12_MenuInput previous_theron_control = M12_MENU_INPUT_NONE;
     M12_MenuInput current_theron_control = M12_MENU_INPUT_NONE;
@@ -56496,9 +56703,9 @@ static int m11_csb_fmtowns_top_row_pointer(
         else if (x >= 301 && x <= 319 && y >= 15) icon_index = 2;
         else if (x >= 281 && x <= 299 && y >= 15) icon_index = 3;
         if (icon_index >= 0) {
-            return m11_csb_native_champion_icon_pointer(
-                state, icon_index, &state->csbFmtownsHeldChampionIconOrdinal,
-                2, out_result);
+            *out_result = m11_csb_fmtowns_source_command(
+                state, 125 + icon_index, x, y);
+            return 1;
         }
         for (slot = 0; slot < CHAMPION_MAX_PARTY; ++slot) {
             if (x >= bar_left[slot] && x <= bar_left[slot] + 23) {
@@ -92635,7 +92842,13 @@ static int m11_csb_preflight_first_post_c040_input(
 }
 
 static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* state,
-                                                          M12_MenuInput input) {
+                                                          M12_MenuInput input)
+{
+    return m11_csb_handle_source_keyboard_impl(state,input,0);
+}
+
+static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState* state,
+                                                          M12_MenuInput input, int dequeued) {
     int championIndex = -1;
     CSB_V1_InputCommandBridgeResult bridge;
 
@@ -92643,13 +92856,41 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
         return M11_GAME_INPUT_IGNORED;
     }
 
+    if(!dequeued && m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        int command=0;
+        /* G0460 accepts Return/C146 and Esc/C147 while resting.
+         * G0461 accepts only Esc/C148 while frozen, including when
+         * the saved input lists belong to the resting party. */
+        if(input==M12_MENU_INPUT_FREEZE_TOGGLE && !state->csbDiskMenuActive)
+            command=state->csbGameFrozen ? 148 : 147;
+        else if(input==M12_MENU_INPUT_ACCEPT && state->resting && !state->csbGameFrozen)
+            command=146;
+        else if(!state->csbGameFrozen && !state->resting && !state->csbDiskMenuActive) {
+            if(input==M12_MENU_INPUT_DISK_MENU) command=140;
+            else if(input==M12_MENU_INPUT_REST_TOGGLE) command=145;
+        }
+        if(command) {
+            CSB_V1_BootProfile *p=(CSB_V1_BootProfile *)state->csbBootProfile;
+            if(!CsbF31EnqueueCommand(&p->runtime.input_command_queue,command,0,0))
+                return M11_GAME_INPUT_IGNORED;
+            return m11_csb_fmtowns_source_command(state,0,0,0);
+        }
+    }
+
     /* ReDMCSB COMMAND.C:245-260 / 263-305 / 308-310 / 708-717:
      * CSB routes F1-F4 to champion inventories, Ctrl-S to the disk/save
      * menu, Escape to C147 freeze and C148 unfreeze, and Return to C146
      * wake while resting.  Handle those before the generic DM1 quit and
      * movement paths so CSB keeps its own keyboard contract. */
+    if(dequeued && input==M12_MENU_INPUT_DISK_MENU) {
+        const CSB_V1_BootProfile *p=(const CSB_V1_BootProfile *)state->csbBootProfile;
+        if(!p || !p->runtime.party_state_valid || !p->runtime.party_state.ChampionCount ||
+           state->candidateMirrorPanelActive) return M11_GAME_INPUT_IGNORED;
+    }
     if (input == M12_MENU_INPUT_FREEZE_TOGGLE) {
         state->csbGameFrozen = !state->csbGameFrozen;
+        if (state->csbGameFrozen) m11_csb_fmtowns_disable_menus_release(state);
+        m11_csb_fmtowns_discard_after_list_change(state);
         state->csbFmtownsFrozenFrameValid = 0;
         /* F31 COMMAND.C C147/C148 calls MUSIC.C F0740/F0738.
          * Preserve a pause requested by the music setting itself. */
@@ -92679,6 +92920,7 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
     }
 
     if (input == M12_MENU_INPUT_DISK_MENU) {
+        m11_csb_fmtowns_disable_menus_release(state);
         state->mapOverlayActive = 0;
         state->inventoryPanelActive = 0;
         state->spellPanelOpen = 0;
@@ -92732,11 +92974,15 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
         state->mapOverlayActive = 0;
         state->inventoryPanelActive = 0;
         state->spellPanelOpen = 0;
+        m11_csb_fmtowns_disable_menus_release(state);
         /* MENU.C F0390:751-754 cancels the F0389 snapshot before painting. */
         M11_GameView_ClearActingChampion(state);
         state->resting = 1;
         state->world.partyIsResting = 1;
         state->world.lifecycle.rest.isResting = 1;
+        if(m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile))
+            ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_party_sleeping=1;
+        m11_csb_fmtowns_discard_after_list_change(state);
         m11_log_event(state, M11_COLOR_LIGHT_BLUE, "T%u: RESTING",
                       (unsigned int)state->world.gameTick);
         m11_set_status(state, "REST", "PARTY IS RESTING");
@@ -92781,6 +93027,15 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
         /* GAMELOOP.C advances G0313 and ages G0310/G0311 once per
          * source tick, before its keyboard wait loop. Multiple F0380
          * commands may be consumed in that loop without advancing time. */
+        if(m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+            CSB_V1_BootProfile *p=(CSB_V1_BootProfile *)state->csbBootProfile;
+            struct Dm1V1InputCommandQueuePc34Compat *q=&p->runtime.input_command_queue;
+            if(q->count>=4u) {
+                struct Dm1V1InputEventPc34Compat event;
+                if(CSB_V1_InputCommandBridge_MenuInputToEventPc34Compat(input,0,0,&event))
+                    return m11_csb_fmtowns_source_command(state,0,0,0);
+            }
+        }
         memset(&bridge, 0, sizeof(bridge));
         if (CSB_V1_InputCommandBridge_ProcessMenuInputFromBootProfilePc34Compat(
                 state->csbBootProfile,
@@ -92828,77 +93083,8 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
                     runtime->runtime_state_changed,
                     runtime->unsupported_runtime_command);
         }
-        if (bridge.mapped) {
-            if (first_post_c040_tick != 0u) {
-                CSB_V1_StartupRuntimeAssetSession_PC34 *session =
-                    (CSB_V1_StartupRuntimeAssetSession_PC34 *)
-                        state->csbStartupRuntimeAssetSession;
-                session->source_tick = first_post_c040_tick;
-                state->csbState.c040_clear_live_hud_ready = 0;
-                state->csbState.c040_clear_source_tick = 0u;
-                state->csbState.c040_clear_session_generation = 0u;
-            }
-            /* ReDMCSB GAMELOOP.C:124-155 advances game time before the
-             * command wait loop ages G0491/G0495 action locks.  The CSB
-             * bridge consumes one mapped command per input, so advance the
-             * M11 action-effect clock one tick before the receipt-driven
-             * cooldown pass; otherwise a SHOOT/THROW lock materialized at
-             * the current tick can never expire on the CSB route. */
-            m11_decrement_action_disabled_ticks(state);
-            /* ReDMCSB GAMELOOP.C processes TIMELINE.C's due queue before
-             * the next command surface is exposed.  The CSB input route
-             * must consume due C11 receipts through the same source-locked
-             * dispatch as the DM1 tick path, otherwise the action re-enable
-             * (and SHOOT's ready-hand refill, TIMELINE.C:1597-1607) never
-             * closes on this route. */
-            {
-                struct TickResult_Compat timelineResult;
-                memset(&timelineResult, 0, sizeof(timelineResult));
-                (void)F0887_ORCH_DispatchTimelineEvents_Compat(
-                    &state->world, &timelineResult);
-                state->lastTickResult = timelineResult;
-                M11_GameView_ProcessTickEmissions(state);
-            }
-            m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
-            if (bridge.runtime_result.runtime_transition_failed) {
-                const char* transition =
-                    bridge.runtime_result.teleporter_transition_applied
-                        ? "teleporter"
-                        : bridge.runtime_result.stair_transition_applied
-                              ? "stairs"
-                              : bridge.runtime_result.pit_fall_applied
-                                    ? "pit"
-                                    : "unknown";
-                fprintf(stderr,
-                        "firestaff: game-transition game=csb "
-                        "result=destination-groups-failed type=%s "
-                        "from-level=%d to-level=%d party=%d,%d\n",
-                        transition,
-                        bridge.runtime_result.old_party_level,
-                        bridge.runtime_result.new_party_level,
-                        state->world.party.mapX,
-                        state->world.party.mapY);
-                m11_set_status(state, "CSB", "DESTINATION GROUPS FAILED");
-                return M11_GAME_INPUT_REDRAW;
-            }
-            if (bridge.runtime_result.movement_timing_applied) {
-                state->world.disabledMovementTicks =
-                    bridge.runtime_result.disabled_movement_ticks_after;
-                state->world.projectileDisabledMovementTicks = 0;
-            }
-            if (bridge.is_turn && bridge.runtime_state_changed) {
-                m11_set_status(state, "CSB", "FACING UPDATED");
-            } else if (bridge.queue_result.dispatchedMove) {
-                m11_set_status(state, "CSB", "MOVE QUEUED");
-            } else if (bridge.queue_result.movementDisabledGate) {
-                m11_set_status(state, "CSB", "MOVEMENT COOLDOWN");
-            } else if (bridge.queue_result.dequeued) {
-                m11_set_status(state, "CSB", "INPUT CONSUMED");
-            } else {
-                m11_set_status(state, "CSB", "INPUT QUEUED");
-            }
-            return M11_GAME_INPUT_REDRAW;
-        }
+        return m11_csb_apply_command_bridge_receipt(
+            state, &bridge, first_post_c040_tick, 1);
     }
 
     return M11_GAME_INPUT_IGNORED;
@@ -103691,6 +103877,7 @@ int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     int restoreDm1SaveInventory=m11_dm1_english_input_identity(state) &&
         state->dm1SaveDiskMenuStage!=M11_DM1_SAVE_DISK_MENU_NONE;
     if(restoreDm1SaveInventory && m11_source_queue_boundary_unavailable(state))return 0;
+    int restoreCsbDiskInput=state->csbDiskMenuActive;
     state->dialogOverlayActive = 0;
     state->returnToMenuConfirmActive = 0;
     state->quitGuardActive = 0;
@@ -103698,6 +103885,8 @@ int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     state->csbDiskMenuActive = 0;
     state->csbDiskMenuSelectedChoice = 0;
     state->csbDiskMenuStage = M11_CSB_SAVE_DISK_MENU_NONE;
+    /* F0424 restores the previous lists and calls F0357 again. */
+    if(restoreCsbDiskInput) m11_csb_fmtowns_discard_after_list_change(state);
     state->dm2MacOpenGameActive = 0;
     state->dm2MacOpenGamePage = 0;
     state->dm2StartupSaveSelectActive = 0;

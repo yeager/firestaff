@@ -12017,7 +12017,69 @@ done:
     free(view);
 }
 
+/* ENTRANCE.C F0438 ends at C432's last composite. Its F0710 call
+ * is guarded by MEDIA493, which excludes Amiga. Keep the final sound
+ * playing while ownership passes to the dungeon, including on A35. */
+static void test_csb_amiga_entrance_handoff_without_sound_wait(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+    };
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_StartupRuntimeAssetSession_PC34 *session = calloc(1, sizeof(*session));
+    /* Synthetic GRAPHICS.DAT table: C673 has a 2-byte header and
+     * 2269 PCM bytes. This makes the former A35 wait reachable. */
+    const size_t graphics_size = 300000u;
+    uint8_t *graphics = calloc(graphics_size, 1u);
+    if (!view || !profile || !session || !graphics) {
+        expect_true(0, "allocate synthetic Amiga entrance handoff");
+        free(graphics);
+        free(session);
+        free(profile);
+        free(view);
+        return;
+    }
+    graphics[0] = 0x80u;
+    graphics[1] = 0x01u;
+    graphics[2] = 700u >> 8;
+    graphics[3] = 700u & 255u;
+    graphics[4u + 2u * 673u] = 2271u >> 8;
+    graphics[5u + 2u * 673u] = 2271u & 255u;
+    graphics[4u + 2u * 700u + 2u * 673u] = 2271u >> 8;
+    graphics[5u + 2u * 700u + 2u * 673u] = 2271u & 255u;
+    profile->media_graphics_bytes = graphics;
+    profile->media_graphics_size = graphics_size;
+    strcpy(profile->graphics_path, "synthetic");
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->csbStartupRuntimeAssetSession = session;
+    view->csbStartupExpectedPackageIdentity = 1u;
+    session->csbStartupPackageIdentity = 1u;
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        view->csbState.startup_entrance_active = 1;
+        view->csbState.startup_entrance_opening_active = 1;
+        view->csbState.startup_entrance_dismissed = 0;
+        view->csbState.startup_entrance_opening_step = 63;
+        view->csbState.startup_entrance_opening_delay_ticks = 20;
+        expect_true(M11_GameView_AdvanceIdleTick(view) == M11_GAME_INPUT_REDRAW &&
+                    view->csbState.startup_entrance_opening_step == 64 &&
+                    !view->csbState.startup_entrance_opening_active &&
+                    !view->csbState.startup_entrance_active &&
+                    view->csbState.startup_entrance_dismissed,
+                    "Amiga F0438 hands off immediately after its final composite");
+    }
+    free(graphics);
+    free(session);
+    free(profile);
+    free(view);
+}
+
 int main(void) {
+    test_csb_amiga_entrance_handoff_without_sound_wait();
     check_csb_atari_drop_source_tick();
     check_atari_presented_page_during_input_wait();
     test_csb_amiga_title_keyboard_without_media();

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Preserve CSB FM Towns champion and modal command ordering through the native input queue.
+- Hand off the CSB Amiga entrance immediately after its final composite without waiting for the rattle to finish.
+
 - Preserve native CSB Amiga scroll text spacing and restore Atari ST cursor artwork and zones.
 
 - Avoid a redundant indexed palette conversion on each CSB Amiga gameplay frame.

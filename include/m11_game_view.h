@@ -2053,6 +2053,7 @@ typedef struct M11_GameViewState {
      * IODRV 32x32 cursor bitmap is a distinct source owner.  Do not share
      * its transient pointer state with the Amiga sprite route. */
     unsigned int csbFmtownsHeldChampionIconOrdinal;
+    int csbFmtownsChampionBoundArmed;
     /* APPB.FTL follows A31M's 606-VBL TITL sequence. This flag has a
      * separate owner because SWITCH.C F1288 waits for mouse-button release
      * before APPA.C chooses the KAOS program. */

@@ -62774,6 +62774,19 @@ endif()
     add_test(NAME csb_v2_hud_overlay_pc34
              COMMAND test_csb_v2_hud_overlay_pc34)
 
+    add_executable(test_csb_v1_f31_input_owner
+        tests/test_csb_v1_f31_input_owner.c)
+    target_include_directories(test_csb_v1_f31_input_owner PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_f31_input_owner PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_f31_input_owner COMMAND test_csb_v1_f31_input_owner)
+    add_executable(test_csb_v1_m11_f31_input_owner
+        tests/test_csb_v1_m11_f31_input_owner.c)
+    target_include_directories(test_csb_v1_m11_f31_input_owner PRIVATE include)
+    target_link_libraries(test_csb_v1_m11_f31_input_owner PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_v1_m11_f31_input_owner COMMAND test_csb_v1_m11_f31_input_owner)
+
     add_executable(test_csb_v1_f0070_champion_formation_pc34_compat
         tests/test_csb_v1_f0070_champion_formation_pc34_compat.c
     )

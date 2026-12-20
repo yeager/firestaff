@@ -19,6 +19,7 @@
 /* Source sound ordinals vary across editions. */
 #include "csb_v1_legacy_input_queue_v1.h"
 #include "csb_v1_runtime_pc34_compat.h"
+#include "csb_v1_f31_input_owner.h"
 #include "dm1_v1_early_runtime_f0019_f0028_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_v1_group_targeting_f0175_f0178_pc34_compat.h"
@@ -31921,10 +31922,21 @@ int csb_v1_runtime_wake_f0314_pc34(
         profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return 0;
+    if (!awake_resolver &&
+        (profile->variant_id==CSB_V1_VARIANT_FMTOWNS_EN ||
+         profile->variant_id==CSB_V1_VARIANT_FMTOWNS_JA)) {
+        awake_resolver=CsbF31ResolveChampionMouse;
+        user=profile;
+    }
     if (!atari &&
         q->pendingClickPresent && !q->pendingClickCommand && !awake_resolver)
         return 0;
     profile->csbwin_party_sleeping = 0;
+    if (profile->variant_id==CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id==CSB_V1_VARIANT_FMTOWNS_JA) {
+        CsbF31DiscardInputResolved(q,awake_resolver,user);
+        return 1;
+    }
     if (atari) {
         q->count = 0;
         q->pendingClickPresent = 0;
@@ -44085,6 +44097,11 @@ static void csb_v1_runtime_discard_input_pc34(
     /* CLIKMENU.C F0366:317-323 calls F0357. Atari
      * resets the queue; MEDIA622 retains only C129, while
      * MEDIA728 also retains C254. Keep this policy CSB-local. */
+    if (profile->variant_id==CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id==CSB_V1_VARIANT_FMTOWNS_JA) {
+        CsbF31DiscardInputResolved(queue,CsbF31ResolveChampionMouse,(void *)profile);
+        return;
+    }
     if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
         profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
         profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
@@ -44138,6 +44155,21 @@ int csb_v1_runtime_process_input_queue(
      * preserves that C001/C002 vs C003-C006 split before this CSB runtime
      * adapter applies only the state transition that has a CSB profile
      * boundary today. */
+    if ((profile->variant_id==CSB_V1_VARIANT_FMTOWNS_EN ||
+         profile->variant_id==CSB_V1_VARIANT_FMTOWNS_JA) &&
+        !CsbF31PrepareDispatch(queue,profile->party_dir,
+            disabled_movement_ticks,projectile_disabled_movement_ticks,
+            last_projectile_disabled_movement_direction))
+        return -1;
+
+    if (profile->variant_id==CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id==CSB_V1_VARIANT_FMTOWNS_JA) {
+        local_result.queue_result=
+            DM1_V1_InputCommandQueue_ProcessOneWithPendingResolverPc34Compat(
+                queue,profile->party_dir,disabled_movement_ticks,
+                projectile_disabled_movement_ticks,last_projectile_disabled_movement_direction,
+                CsbF31ResolveChampionMouse,(void *)profile);
+    } else {
     local_result.queue_result =
         DM1_V1_InputCommandQueue_ProcessOnePc34Compat(
             queue,
@@ -44145,6 +44177,7 @@ int csb_v1_runtime_process_input_queue(
             disabled_movement_ticks,
             projectile_disabled_movement_ticks,
             last_projectile_disabled_movement_direction);
+    }
 
     /* Publish every dequeue outcome, including the empty-queue C000 result,
      * so csb_v1_runtime_get_last_input_dispatch never reports a stale
@@ -44331,6 +44364,17 @@ int csb_v1_runtime_process_input_queue(
                 profile,
                 &local_result);
         }
+        break;
+    case DM1_V1_COMMAND_CHAMPION_ICON_TOP_LEFT:
+    case DM1_V1_COMMAND_CHAMPION_ICON_TOP_RIGHT:
+    case DM1_V1_COMMAND_CHAMPION_ICON_BOTTOM_RIGHT:
+    case DM1_V1_COMMAND_CHAMPION_ICON_BOTTOM_LEFT:
+    case DM1_V1_COMMAND_RELEASE_CHAMPION_ICON:
+        /* F31 F0380 dispatches F0070/F0703 at the UI owner. The receipt
+         * retains the command until M11 applies the champion transaction. */
+        if(profile->variant_id!=CSB_V1_VARIANT_FMTOWNS_EN &&
+           profile->variant_id!=CSB_V1_VARIANT_FMTOWNS_JA)
+            local_result.unsupported_runtime_command=1;
         break;
     default:
         local_result.unsupported_runtime_command = 1;
