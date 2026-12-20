@@ -36,7 +36,7 @@ int main(void)
     const DM2_V1_AssetLoader *loader;
     DM2_V1_RuntimeViewportClickReceipt click;
     DM2_V1_SessionState snapshot;
-    const uint8_t *raw_chest, *pool_chest;
+    const uint8_t *raw_chest, *pool_chest, *raw_tail, *pool_tail;
     uint8_t pixels[320u * 200u];
     uint16_t child_head, tail;
     int click_x = -1, click_y = -1;
@@ -135,8 +135,28 @@ int main(void)
         !pools || !loader ||
         !(pool_chest = dm2_v1_record_pool_address(pools, 0x240e)) ||
         memcmp(pool_chest, raw_chest, 4u) != 0) goto fail;
+    (void)M11_GameView_HandlePointerButtonRelease(&view, click_x, click_y,
+        DM1_V1_MOUSE_MASK_LEFT_PC34);
+    M11_GameView_Draw(&view, pixels, 320, 200);
+    stage = 7;
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_route_viewport_click(94, 129, &click) ||
+        !click.accepted || click.target_kind != 1u ||
+        (((uint16_t)click.object_id & 0x3fffu) != 0x240eu) ||
+        M11_GameView_HandlePointerButton(&view, 94, 129,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+        snapshot.original_leader_hand_object != 0xffffu ||
+        dm2_v1_dungeon_read_record_u16(dungeon, raw_chest + 2) != child_head ||
+        !child_chain_contains(dungeon, child_head, tail) ||
+        !(raw_tail = dm2_v1_dungeon_get_thing_record(
+            dungeon, tail, NULL, NULL, NULL)) ||
+        !(pool_tail = dm2_v1_record_pool_address(pools, (int16_t)tail)) ||
+        memcmp(pool_tail, raw_tail, 2u) != 0 ||
+        memcmp(pool_chest, raw_chest, 4u) != 0) goto fail;
     M11_GameView_Shutdown(&view);
-    puts("PASS: original Amiga floor chest opens and yields its last child");
+    puts("PASS: original Amiga floor chest opens and round-trips its last child");
     return 0;
 fail:
     if (started) M11_GameView_Shutdown(&view);

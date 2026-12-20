@@ -102,8 +102,9 @@
 
 - Present CSB Atari ST titles with the source VBlank palette fades and 18 zoom steps.
 
-- Open an original DM2 Amiga floor chest and withdraw its last child through
-  rendered viewport clicks, with pooled and raw record state kept in sync.
+- Open an original DM2 Amiga floor chest, withdraw its last child and insert
+  that item again through rendered viewport clicks, with pooled and raw
+  record state kept in sync.
 
 - Let an occupied DM2 Amiga floor click fall through to its decoded cell
   rectangle when the rendered object is not a chest; verify the original

@@ -2454,5 +2454,8 @@ its child list. A second rendered click takes the last child from that list
 into the cursor. The original-media test checks the raw dungeon chain, the
 cursor snapshot and pooled/raw chest agreement. Mac and DOS floor pickup
 tests, plus the Amiga floor-cell test, pass after the shared dispatch change.
-Held-item insertion, empty chests, click rejection rollback, other Amiga
-chests and save/reload behavior remain unverified.
+The same original-media test withdraws the last child, then clicks the open
+chest while holding that child. It verifies the original chain and empty
+cursor/snapshot after insertion. Empty chests, a closed-chest held click,
+full-chest rejection, rollback failures, other Amiga chests and save/reload
+behavior remain unverified.
