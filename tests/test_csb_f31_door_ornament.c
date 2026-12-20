@@ -24,6 +24,8 @@ static void check_d2l_dispatch(void *user, int x, int y, int view)
         ++d3r_dispatch_count;
 }
 static uint8_t native_center_d3[10 * 42];
+static uint8_t native_side_d2c[18 * 65];
+static uint8_t native_side_d1c[25 * 94];
 static int provider(void *user, int graphic, const uint8_t **pixels, int *w, int *h)
 {
     (void)user;
@@ -32,6 +34,12 @@ static int provider(void *user, int graphic, const uint8_t **pixels, int *w, int
     }
     if (graphic == 90) {
         *pixels = native_side_d3; *w = 16; *h = 43; return 1;
+    }
+    if (graphic == 88) {
+        *pixels = native_side_d2c; *w = 18; *h = 65; return 1;
+    }
+    if (graphic == 87) {
+        *pixels = native_side_d1c; *w = 25; *h = 94; return 1;
     }
     if (graphic == 91) {
         *pixels = native_top_d1; *w = 102; *h = 4; return 1;
@@ -838,6 +846,64 @@ int main(void)
         if (page[27 * DM1_VIEWPORT_WIDTH + 64] != 3 ||
             page[27 * DM1_VIEWPORT_WIDTH + 128] != 4 ||
             page[27 * DM1_VIEWPORT_WIDTH + 82] == 3) ++failures;
+    }
+    /* F0121 C730/C724/C725 use the native 70x3 top and 18x65
+     * side pair. The right side mirrors M656 after the top is drawn. */
+    {
+        DM1_Viewport3DState viewport;
+        uint8_t aspect[7 * 7];
+        memset(aspect, DM1_VP_ELEMENT_CORRIDOR, sizeof(aspect));
+        aspect[3 * 7 + 3] = DM1_VP_ELEMENT_DOOR_FRONT;
+        memset(native_top, 7, sizeof(native_top));
+        memset(native_side_d2c, 3, sizeof(native_side_d2c));
+        native_side_d2c[17] = 4;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        dm1_viewport_3d_init(&viewport, page, DM1_VIEWPORT_WIDTH);
+        viewport.dungeon_grid = aspect;
+        viewport.dungeon_aspect_grid = aspect;
+        viewport.dungeon_width = viewport.dungeon_height = 7;
+        viewport.native_floor_ceiling_parity = true;
+        viewport.source_graphics_required = true;
+        viewport.graphic_provider_callback = provider;
+        dm1_viewport_3d_draw_frame(&viewport, 0, 3, 5);
+        if (page[21 * DM1_VIEWPORT_WIDTH + 77] != 3 ||
+            page[21 * DM1_VIEWPORT_WIDTH + 82] != 4 ||
+            page[21 * DM1_VIEWPORT_WIDTH + 83] != 7 ||
+            page[21 * DM1_VIEWPORT_WIDTH + 141] != 4 ||
+            page[21 * DM1_VIEWPORT_WIDTH + 158] != 3 ||
+            page[85 * DM1_VIEWPORT_WIDTH + 65] != 3 ||
+            page[85 * DM1_VIEWPORT_WIDTH + 158] != 3 ||
+            page[86 * DM1_VIEWPORT_WIDTH + 65] == 3 ||
+            page[20 * DM1_VIEWPORT_WIDTH + 83] == 7) ++failures;
+    }
+    /* F0124 C733/C726/C727 use the native 102x4 top and 25x94
+     * side pair. The right side mirrors M655 and overlays the top. */
+    {
+        DM1_Viewport3DState viewport;
+        uint8_t aspect[7 * 7];
+        memset(aspect, DM1_VP_ELEMENT_CORRIDOR, sizeof(aspect));
+        aspect[4 * 7 + 3] = DM1_VP_ELEMENT_DOOR_FRONT;
+        memset(native_top_d1, 7, sizeof(native_top_d1));
+        memset(native_side_d1c, 3, sizeof(native_side_d1c));
+        native_side_d1c[24] = 4;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        dm1_viewport_3d_init(&viewport, page, DM1_VIEWPORT_WIDTH);
+        viewport.dungeon_grid = aspect;
+        viewport.dungeon_aspect_grid = aspect;
+        viewport.dungeon_width = viewport.dungeon_height = 7;
+        viewport.native_floor_ceiling_parity = true;
+        viewport.source_graphics_required = true;
+        viewport.graphic_provider_callback = provider;
+        dm1_viewport_3d_draw_frame(&viewport, 0, 3, 5);
+        if (page[12 * DM1_VIEWPORT_WIDTH + 61] != 7 ||
+            page[12 * DM1_VIEWPORT_WIDTH + 162] != 7 ||
+            page[13 * DM1_VIEWPORT_WIDTH + 44] != 3 ||
+            page[13 * DM1_VIEWPORT_WIDTH + 68] != 4 ||
+            page[13 * DM1_VIEWPORT_WIDTH + 155] != 4 ||
+            page[13 * DM1_VIEWPORT_WIDTH + 179] != 3 ||
+            page[106 * DM1_VIEWPORT_WIDTH + 179] != 3 ||
+            page[107 * DM1_VIEWPORT_WIDTH + 44] == 3 ||
+            page[12 * DM1_VIEWPORT_WIDTH + 60] == 7) ++failures;
     }
     free(page); free(dungeon); free(runtime); free(cfg);
     return failures ? 1 : 0;

@@ -5399,3 +5399,9 @@ F0116–F0118 now use the native D3 side and center frame geometry and
 allow the corresponding side-panel transactions. The focused test covers
 dispatch, clipping, mirroring and the unchanged PC frame path. Original
 interactive capture comparisons remain open.
+
+## CSB Amiga D2C and D1C frames (2026-12-20)
+
+F0121 and F0124 use native top and side frame dimensions and anchors.
+Focused raster checks cover mirrored side strips and layer order. The
+original interactive captures remain unverified.
