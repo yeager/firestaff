@@ -88,7 +88,7 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size,
     static const size_t sizes[] = {0x80000U, 0x80000U, 0x80000U, 0x1000U, 512U};
     uint8_t *data[5] = {0};
     size_t lengths[5] = {0};
-    Nexus_V1_SceneVdp1WordSurface *surface = NULL, *native = NULL;
+    Nexus_V1_SceneVdp1WordSurface *surface = NULL, *native = NULL, *controls = NULL;
     Nexus_V1_SceneVdp1RasterState state = {0};
     Nexus_V1_Vdp1YmirCaptureReceipt receipt;
     Nexus_V1_Vdp2SceneFrame *actual = NULL, *expected_frame = NULL;
@@ -107,7 +107,8 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size,
     }
     surface = calloc(1, sizeof(*surface));
     native = calloc(1, sizeof(*native));
-    if (!surface || !native) goto done;
+    controls = calloc(1, sizeof(*controls));
+    if (!surface || !native || !controls) goto done;
     state.state_verified = 1;
     state.single_density = 1;
     state.sys_clip_h = 319;
@@ -139,7 +140,22 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size,
             ++count;
         }
     }
-    if (!count) goto done;
+    if (!count || !nexus_v1_bkr_draw_first_load_controls(controls, menu, menu_size)) goto done;
+    for (unsigned y = 0; y < NEXUS_FB_H; ++y) {
+        for (unsigned x = 0; x < NEXUS_FB_W; ++x) {
+            size_t pos = y * NEXUS_FB_W + x;
+            size_t bus = (y * 512U + x) * 2U;
+            uint16_t captured = (uint16_t)(((uint16_t)data[1][bus] << 8U) | data[1][bus + 1U]);
+            if (controls->words[pos] != captured) {
+                fprintf(stderr, "Source controls mismatch at %u,%u: %04x != %04x\n",
+                    x, y, controls->words[pos], captured);
+                goto done;
+            }
+        }
+    }
+    *native = *controls;
+    if (nexus_v1_bkr_draw_first_load_controls(controls, menu, menu_size - 1U) ||
+        memcmp(controls, native, sizeof(*controls))) goto done;
     /* Retain the captured later commands and other sprites while replacing
      * only the independently verified icon pixels with source-rendered words. */
     for (unsigned y = 0; y < NEXUS_FB_H; ++y) {
@@ -177,7 +193,10 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size,
         if (phase == 32U || !nexus_v1_bkr_compose_first_load_scene(actual, &display, entry,
                 menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
                 phase, &composition) || memcmp(actual, expected_frame, sizeof(*actual))) goto done;
-        printf("PASS: source Load NBG0 and icon composition match frame 559 (palette phase %u)\n", phase);
+        if (!nexus_v1_bkr_compose_first_load_controls_scene(actual, &display, entry,
+                menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
+                phase, &composition) || memcmp(actual, expected_frame, sizeof(*actual))) goto done;
+        printf("PASS: source Load controls and NBG0 match frame 559 composition (palette phase %u)\n", phase);
     }
     {
         uint8_t pixels[256], saved[256];
@@ -195,7 +214,7 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size,
     ok = 1;
 done:
     for (unsigned i = 0; i < 5; ++i) free(data[i]);
-    free(surface); free(native); free(actual); free(expected_frame);
+    free(surface); free(native); free(controls); free(actual); free(expected_frame);
     return ok;
 }
 

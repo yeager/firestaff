@@ -148,3 +148,98 @@ int nexus_v1_bkr_rasterize_load_icon(
     return nexus_v1_bkr_rasterize_load_icon_source(surface, menu, menu_size, icon,
         command_bus, command_size, state, receipt);
 }
+
+static void bkr_command_bus(const uint16_t words[16], uint8_t bus[32])
+{
+    for (unsigned i = 0; i < 16U; ++i) {
+        bus[2U * i] = (uint8_t)(words[i] >> 8U);
+        bus[2U * i + 1U] = (uint8_t)words[i];
+    }
+}
+
+int nexus_v1_bkr_draw_first_load_controls(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size)
+{
+    /* Frame 559, command rows 11..14 in the paired Japanese Ymir trace.
+     * Source addresses describe the observed commands. The source adapter
+     * resolves their pixels directly from MENU.BPK. The border is the
+     * observed flat polyline around the first selected control. */
+    static const uint16_t commands[4][16] = {
+        {0x1501,0x0038,0x00a0,0x6000,0xd5a0,0x0210,0x0114,0x00c0,
+         0x0010,0x0010,0xffe3,0x0028,0xffaa,0x0028,0,0},
+        {0x1501,0x002c,0x00a0,0x6000,0xd420,0x0210,0x0104,0x00b0,
+         0x0010,0x0010,0x001c,0x0028,0xffe3,0x0028,0,0},
+        {0x1501,0x0030,0x00a0,0x6000,0xd3e0,0x0210,0x0120,0x00ac,
+         0x0018,0x0018,0xff5d,0x0021,0xff8b,0x0021,0,0},
+        {0x1005,0x003c,0x00e0,0x700c,0x8a4c,0x0318,0x011f,0x00ab,
+         0x0139,0x00ab,0x0139,0x00c5,0x011f,0x00c5,0,0}
+    };
+    Nexus_V1_SceneVdp1WordSurface *scratch;
+    Nexus_V1_SceneVdp1RasterState state = {0};
+    Nexus_V1_Vdp1YmirCaptureReceipt receipt;
+    uint8_t bus[32], command[32];
+    int ok = 0;
+    if (!surface) return 0;
+    scratch = malloc(sizeof(*scratch));
+    if (!scratch) return 0;
+    *scratch = *surface;
+    state.state_verified = 1;
+    state.single_density = 1;
+    state.sys_clip_h = 319;
+    state.sys_clip_v = 223;
+    for (unsigned icon = 0; icon < 3U; ++icon) {
+        state.command_index = (uint16_t)(11U + icon);
+        bkr_command_bus(commands[icon], bus);
+        if (!nexus_v1_bkr_rasterize_load_icon_source(scratch, menu, menu_size,
+                icon, bus, sizeof(bus), &state, &receipt)) goto done;
+    }
+    {
+        Nexus_V1_Vdp1YmirCaptureInput input = {0};
+        bkr_command_bus(commands[3], bus);
+        for (unsigned i = 0; i < sizeof(command); i += 2U) {
+            command[i] = bus[i + 1U];
+            command[i + 1U] = bus[i];
+        }
+        input.command = command;
+        input.command_size = sizeof(command);
+        input.command_index = 14U;
+        input.local_origin_verified = 1;
+        input.system_clip_verified = 1;
+        input.sys_clip_h = 319;
+        input.sys_clip_v = 223;
+        input.single_density_verified = 1;
+        if (!nexus_v1_vdp1_ymir_rasterize_source_polyline_words(
+                scratch, &input, 1, &receipt)) goto done;
+    }
+    *surface = *scratch;
+    ok = 1;
+done:
+    free(scratch);
+    return ok;
+}
+
+int nexus_v1_bkr_compose_first_load_controls_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *display,
+    const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    Nexus_V1_SceneVdp1WordSurface *controls;
+    Nexus_V1_Vdp2SceneInput bound;
+    int ok;
+    if (receipt) memset(receipt, 0, sizeof(*receipt));
+    if (!output || !display || !receipt) return 0;
+    controls = calloc(1, sizeof(*controls));
+    if (!controls) return 0;
+    ok = nexus_v1_bkr_draw_first_load_controls(controls, menu, menu_size);
+    if (ok) {
+        bound = *display;
+        bound.display = controls;
+        ok = nexus_v1_bkr_compose_first_load_scene(output, &bound, entry,
+            menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
+            animation_index, receipt);
+    }
+    free(controls);
+    return ok;
+}

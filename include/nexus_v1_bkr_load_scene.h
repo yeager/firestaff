@@ -16,6 +16,22 @@ int nexus_v1_bkr_compose_first_load_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+/* Rebuild the VDP1 controls for the observed first-slot Load layout.
+ * The layout and flat border follow the paired Japanese retail frame 559.
+ * The caller must establish that this layout is active. Failure leaves the
+ * supplied surface unchanged. Other VDP1 state remains the caller's concern. */
+int nexus_v1_bkr_draw_first_load_controls(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size);
+
+/* Compose the observed first-slot layout with source-owned VDP1 controls.
+ * The caller supplies verified VDP2 state and binds the active layout. */
+int nexus_v1_bkr_compose_first_load_controls_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *display,
+    const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
 /* Decode one observed Load icon directly from the authenticated retail
  * archive. No emulator memory is needed. Failure leaves pixels unchanged. */
 int nexus_v1_bkr_load_icon_decode(const uint8_t *menu, size_t menu_size,

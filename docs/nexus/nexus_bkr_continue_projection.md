@@ -188,3 +188,19 @@ capture in this test. The matching palette phase is 3. This comparison
 does not establish native ownership of those other commands.
 The display capture directory must contain the paired VDP1 and VDP2
 VRAM, framebuffer, CRAM and register files used by the test.
+
+
+## First-slot control composition
+
+`nexus_v1_bkr_draw_first_load_controls` reproduces the observed
+frame-559 VDP1 control layout from the three retail images and the
+observed flat selection border. The command geometry is fixed to this
+layout. The caller must establish that it is active. The helper does
+not infer selection changes or emulate the SH-2 command producer.
+
+`nexus_v1_bkr_compose_first_load_controls_scene` combines these
+controls with the source-built first-slot NBG0 plane. The paired real-data
+test compares all 71,680 visible VDP1 words with the capture and compares
+the composed frame against the captured VDP1/VDP2 reference. Other VDP2
+layers and the active palette phase remain caller-owned. Live menu
+dispatch and other selections still require integration.
