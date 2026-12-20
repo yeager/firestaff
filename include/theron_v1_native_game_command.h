@@ -91,6 +91,7 @@ typedef struct {
     uint16_t caller,next_pc;
     uint8_t entry_sp,saved_mpr6,phase;
 } TheronV1NativePoseFar;
+bool theron_v1_native_pose_jp_bios_frame(TheronV1SceneColdMappedBus *,uint8_t,unsigned);
 /* Clock one selected $6A:$D8EC/$D8FF instruction while the pose far
  * invocation is active. The draw JSR is executed and leaves a separate
  * callee boundary. Resume at the target's RTS after the real draw return. */

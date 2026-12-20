@@ -52,6 +52,8 @@ This release covers the changes since v3.0.500. Original game media, saves and f
 
 - Align the CSB FM Towns Japanese inventory base with C007 and retain Atari credits input until the first VBlank.
 
+- Extend native Theron nested glyphs and timed pose BIOS handling. Strict gameplay remains partial.
+
 ## User-facing changes
 
 - `Dungeon Master DOS`: Extend the normal-resource original-media replay through the map 3 Door55/Door54 route and prisoner release. Native input retires the generated Worms, uses paid potions, and transports four source-owned resident groups. A separate resource-assisted Hall-of-Champions replay reaches authenticated END phase 4.

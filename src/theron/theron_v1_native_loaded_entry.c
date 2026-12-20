@@ -2126,6 +2126,7 @@ static TheronV1LoadedEntryResult loaded_record_jp_small(
 static bool loaded_jp_nested_bios_frame(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned depth)
 {
+    if (theron_v1_native_pose_jp_bios_frame(b,sp,depth)) return true;
     if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
         b->mpr[2]!=0x68 || b->mpr[3]!=0x6b || b->mpr[7]!=0 ||
         !dir_frame(b,sp,depth,0xa199)) return false;
@@ -2167,7 +2168,7 @@ static TheronV1LoadedEntryResult loaded_record_jp_font(
             !dir_frame(b,cpu->sp,6,0x5103) || !dir_frame(b,cpu->sp,12,0x505c) ||
             !loaded_loop_record_parent(&caller_view,cpu->sp,14,true))
             return THERON_LOADED_ENTRY_INVALID;
-    } else if (cpu->pc==0xf12c && (b->mpr[5]!=0x71 || b->mpr[6]!=0x6b))
+    } else if (cpu->pc==0xf12c && (b->mpr[5]!=0x71 || (b->mpr[6]!=0x6b && b->mpr[6]!=0x6a)))
         return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
 #define READ(a,out) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(out))) return THERON_LOADED_ENTRY_INVALID; } while (0)
@@ -24709,7 +24710,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return loaded_record_jp_small(b,cpu,cycles);
     if (cpu && b && cpu->pc>=0xf12cu && cpu->pc<=0xf1e2u)
         return loaded_record_jp_font(b,cpu,cycles);
-    if (cpu && b && (b->mpr[3]==0x68 || (b->mpr[2]==0x68 && b->mpr[3]==0x6b)) &&
+    if (cpu && b && (b->mpr[3]==0x68 || (b->mpr[2]==0x68 && b->mpr[3]==0x6b) ||
+         theron_v1_native_pose_jp_bios_frame(b,cpu->sp,
+             (cpu->pc>=0xf1e3u && cpu->pc<=0xf27du)?2u:0u)) &&
         (cpu->pc==0xe060u || cpu->pc==0xf124u || cpu->pc==0xf127u ||
          cpu->pc==0xf129u || cpu->pc==0xf12bu ||
          (cpu->pc>=0xf1e3u && cpu->pc<=0xf27du)))

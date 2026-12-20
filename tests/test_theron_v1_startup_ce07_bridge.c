@@ -105,13 +105,20 @@ static void check_region(const char *path,const char *md5,bool jp)
             ram[9]=0x40; ram[0x7a1]=0x37;
             ram[0x8a]=0x34; ram[0x8b]=0x12; ram[0x8c]=0x78; ram[0x8d]=0x56;
             unsigned steps=0;
-            while((ph->cpu.pc!=(zero?0xdac9u:0xa132u) || probe->tia.active) && steps++<20000u) {
+            while((ph->cpu.pc!=(zero?0xdac9u:0xa1d3u) || probe->tia.active) && steps++<20000u) {
                 if(ph->cpu.pc==0x5e78u) {
                     unsigned rejected=0;
                     ram[0x1eb]^=1;
                     assert(!theron_v1_startup_low_us_glyph_return_step(&ph->bus,&ph->cpu,&rejected));
                     ram[0x1eb]^=1;
                     assert(ph->cpu.sp==0xe8u && rejected==0);
+                }
+                if(ph->cpu.pc==0xa132u) {
+                    unsigned rejected=0;
+                    ram[0x1e4]^=1;
+                    assert(!gr_us_nested_glyph_address_step(&ph->bus,&ph->cpu,&rejected,0xe6u));
+                    ram[0x1e4]^=1;
+                    assert(ph->cpu.sp==0xe3u && rejected==0);
                 }
                 if(ph->cpu.pc==0xa110u) {
                     unsigned rejected=0;
@@ -129,13 +136,14 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(steps<20000u && !probe->startup_low_us_resume && !probe->tia.active &&
-                   ph->cpu.sp==(zero?0xee:0xe3) && ram[9]==(zero?0x42:0x41));
+                   ph->cpu.sp==(zero?0xee:0xe1) && ram[9]==(zero?0x42:0x41));
             if(!zero) {
                 uint8_t lo,hi;
                 assert(ram[7]==0x37 && ph->bus.mpr[5]==0x71 &&
+                    ph->bus.mpr[4]==0x74 && ram[0x1e2]==0x79 && ram[0x1e3]==0xa1 &&
                     ram[0x1e4]==0x31 && ram[0x1e5]==0xa3 &&
                     ram[0x1e7]==0x7a && ram[0x1e8]==0x5e &&
-                    ram[1]==0xb5 && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe3);
+                    ram[1]==0xb5 && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe1);
                 for(unsigned k=0;k<5;k++) assert(ram[0xf09+k]==ram[0x8e + k]);
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab8,0x34));
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab9,0x12));
@@ -1600,6 +1608,40 @@ static void check_region(const char *path,const char *md5,bool jp)
                                         assert(host.cpu.pc==0xa144u);
                                     } else assert(host.cpu.pc==0xa415u);
                                 }
+                                if(host.cpu.pc==0xa415u) {
+                                    assert(collision_glyph_address_frame(&host.bus,true,0xe3u));
+                                    for(unsigned n=0;host.cpu.pc!=0x5de6u && n<160;n++)
+                                        assert(theron_v1_collision_glyph_address_step(
+                                            &host.bus,&host.cpu,&cycles,true,0xe3u) && cycles);
+                                    assert(host.cpu.pc==0x5de6u);
+                                } else if(host.cpu.pc==0xa144u) {
+                                    for(unsigned n=0;host.cpu.pc!=0xa2b6u &&
+                                        host.cpu.pc!=0xa190u && n<64;n++)
+                                        assert(gr_jp_nested_dispatch_step(&host.bus,
+                                            &host.cpu,&cycles,0xe6u) && cycles);
+                                    assert(host.cpu.pc==0xa2b6u || host.cpu.pc==0xa190u);
+                                }
+                                /* Exercise both source-qualified low wrapper
+                                 * frames even when the data-dependent glyph
+                                 * selects the other branch. */
+                                ram[0x1e4]=0xb8; ram[0x1e5]=0xa4;
+                                host.cpu.pc=0xa415; host.cpu.sp=0xe3;
+                                assert(collision_glyph_address_frame(&host.bus,true,0xe3u));
+                                ram[0x1e4]^=1;
+                                assert(!collision_glyph_address_frame(&host.bus,true,0xe3u));
+                                ram[0x1e4]^=1;
+                                for(unsigned n=0;host.cpu.pc!=0x5de6u && n<160;n++)
+                                    assert(theron_v1_collision_glyph_address_step(
+                                        &host.bus,&host.cpu,&cycles,true,0xe3u) && cycles);
+                                assert(host.cpu.pc==0x5de6u);
+                                ram[0x1e0]=0x2e; ram[0x1e1]=0xa1;
+                                ram[0x1e4]=0xaa; ram[0x1e5]=0xa4;
+                                host.cpu.pc=0xa144; host.cpu.sp=0xe3; host.cpu.x=0;
+                                for(unsigned n=0;host.cpu.pc!=0xa2b6u &&
+                                    host.cpu.pc!=0xa190u && n<64;n++)
+                                    assert(gr_jp_nested_dispatch_step(&host.bus,
+                                        &host.cpu,&cycles,0xe6u) && cycles);
+                                assert(host.cpu.pc==0xa2b6u || host.cpu.pc==0xa190u);
                                 memcpy(host.bus.mpr,glyph_mpr,sizeof glyph_mpr);
                                 host.cpu.pc=0x5e3d; host.cpu.sp=0xec;
                                 ram[4]^=1;

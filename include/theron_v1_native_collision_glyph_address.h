@@ -1,6 +1,7 @@
 #ifndef THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
 #define THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
 #include "theron_v1_startup_ground_glyph_loop.h"
+#include "theron_v1_startup_low_jp_tile.h"
 #include "theron_v1_startup_selected_slot.h"
 #include "theron_v1_startup_ground_cont_renderer.h"
 
@@ -9,6 +10,12 @@
 static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
  bool jp,uint8_t sp)
 {
+ /* The low-JP wrapper has its own live return and saved mapper banks. */
+ if(jp && sp==0xe3u)
+  return gr_low_jp_frame(b,false) &&
+   gr_word(b,0x21e4u,0xa4b8u) && gr_word(b,0x21e7u,0x5e54u) &&
+   gr_code(b,0xa4b5u,(const uint8_t[]){0x5a,0x20,0x15,0xa4},4) &&
+   gr_return_code(b,true);
  /* The optional glyph wrapper saves A and, in JP, X before
   * calling the same address body. These bytes remain live until RTS. */
  if((jp && sp==0xe5u) || (!jp && sp==0xe6u)) {
@@ -88,6 +95,16 @@ static inline bool collision_glyph_address_frame(TheronV1SceneColdMappedBus *b,
     (const uint8_t[]){0x20,jp?0x18:0x99,jp?0xa4:0xa2},3);
  }
  if(collision_glyph_direct_frame(b,jp,glyph_sp)) return true;
+ /* A nested $A120 call retains both its own return and the
+  * enclosing extra-glyph return above the low-JP wrapper. */
+ if(jp && glyph_sp==0xe3u)
+  return gr_low_jp_frame(b,false) && b->mpr[5]==0x71u &&
+   gr_word(b,0x21e0u,0xa12eu) && gr_word(b,0x21e4u,0xa4aau) &&
+   gr_word(b,0x21e7u,0x5e54u) &&
+   gr_code(b,0xa12cu,(const uint8_t[]){0x20,0x15,0xa4},3) &&
+   gr_code(b,0xa4a7u,(const uint8_t[]){0x5a,0x20,0x20,0xa1},4) &&
+   gr_return_code(b,true);
+
  if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
     b->mpr[2]!=0x68 || b->mpr[5]!=0x71 || b->mpr[6]!=0x6b ||
     b->mpr[7]!=0 || (glyph_sp!=0xdcu && glyph_sp!=0xdfu && glyph_sp!=0xddu))

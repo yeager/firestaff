@@ -150,6 +150,7 @@ struct TheronV1NativeBootBridge {
     bool startup_ground_glyph_target_active, startup_ground_glyph_post_active, startup_ground_glyph_vdc_active;
     bool startup_ground_glyph_far, startup_ground_selected_glyph_far;
     bool startup_low_jp_restore, startup_low_jp_resume, startup_low_jp_deep;
+    bool startup_low_jp_address;
     bool startup_low_us_restore, startup_low_us_resume;
     bool startup_ba_dispatch;
     uint16_t startup_ba_dispatch_target;
@@ -3227,6 +3228,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                         b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
                 return step_loaded_tia(b,budget);
             }
+            bool us_address=h->cpu.pc>=0xa132u && h->cpu.pc<=0xa153u;
+            bool us_mapper=h->cpu.pc>=0x44f7u && h->cpu.pc<=0x4500u;
+            bool us_rows=h->cpu.pc>=0xa156u && h->cpu.pc<=0xa171u;
+            bool us_tile=h->cpu.pc>=0xa172u && h->cpu.pc<=0xa178u;
             bool nested=h->cpu.pc>=0xa110u && h->cpu.pc<=0xa122u;
             bool nested_tail=h->cpu.pc>=0xa12au && h->cpu.pc<=0xa131u;
             bool extra_tail=(h->cpu.pc>=0xa332u && h->cpu.pc<=0xa361u) ||
@@ -3250,7 +3255,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 h->cpu.pc==0xda9au || h->cpu.pc==0xda9cu ||
                 h->cpu.pc==0x43c2u || h->cpu.pc==0x43c5u || h->cpu.pc==0x43c7u ||
                 h->cpu.pc==0xdac3u || h->cpu.pc==0xdac5u || h->cpu.pc==0xdac7u;
-            if (!(nested ? gr_nested_glyph_step(&h->bus,&h->cpu,&cycles,false,0xe6u) :
+            if (!(us_address ? gr_us_nested_glyph_address_step(&h->bus,&h->cpu,&cycles,0xe6u) :
+                  us_mapper ? gr_us_nested_mapper_step(&h->bus,&h->cpu,&cycles,0xe6u) :
+                  us_rows ? gr_us_nested_rows_step(&h->bus,&h->cpu,&cycles,0xe6u) :
+                  us_tile ? gr_us_nested_tile_entry_step(&h->bus,&h->cpu,&cycles,0xe6u) :
+                  nested ? gr_nested_glyph_step(&h->bus,&h->cpu,&cycles,false,0xe6u) :
                   nested_tail ? gr_nested_glyph_tail_step(&h->bus,&h->cpu,&cycles,false,0xe6u) :
                   extra_tail ? gr_us_extra_tail_step(&h->bus,&h->cpu,&cycles,0xe6u) :
                   extra_glyph ? gr_extra_glyph_step(&h->bus,&h->cpu,&cycles,false,0xe6u) :
@@ -3272,7 +3281,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             } else if (h->cpu.pc==0x5d99u) {
                 b->startup_low_us_resume=false; b->startup_low_jp_deep=true;
                 b->startup_phase=START_FAR;
-            } else if (h->cpu.pc==0xa291u || h->cpu.pc==0xa132u ||
+            } else if (h->cpu.pc==0xa291u || h->cpu.pc==0xa1d3u ||
                        h->cpu.pc==0x5e7bu || h->cpu.pc==0xdac9u ||
                        h->cpu.pc==0xdbe2u || h->cpu.pc==0xdaf1u)
                 b->startup_low_us_resume=false;
@@ -3300,7 +3309,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
                 return step_loaded_tia(b,budget);
             }
-            if (!(((h->cpu.pc>=0xa120u && h->cpu.pc<=0xa134u) ?
+            if (!((b->startup_low_jp_address &&
+                ((h->cpu.pc>=0xa415u && h->cpu.pc<=0xa47cu) ||
+                 (h->cpu.pc>=0xa407u && h->cpu.pc<=0xa414u))) ?
+                theron_v1_collision_glyph_address_step(&h->bus,&h->cpu,&cycles,true,0xe3u):
+                (h->cpu.pc>=0xa144u && h->cpu.pc<=0xa18eu) ?
+                gr_jp_nested_dispatch_step(&h->bus,&h->cpu,&cycles,0xe6u):
+                ((h->cpu.pc>=0xa120u && h->cpu.pc<=0xa134u) ?
                 gr_nested_glyph_step(&h->bus,&h->cpu,&cycles,true,0xe6u):
                 (h->cpu.pc>=0xa13cu && h->cpu.pc<=0xa142u) ?
                 gr_nested_glyph_tail_step(&h->bus,&h->cpu,&cycles,true,0xe6u):
@@ -3337,7 +3352,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (h->cpu.pc==0x5d97u) {
                 b->startup_low_jp_deep=true; b->startup_phase=START_FAR;
             }
-            if (h->cpu.pc==0x5e55u || h->cpu.pc==0xa144u || h->cpu.pc==0xa415u ||
+            if (h->cpu.pc==0xa415u) b->startup_low_jp_address=true;
+            if (h->cpu.pc==0x5de6u ||
+                h->cpu.pc==0xa2b6u || h->cpu.pc==0xa190u) {
+                b->startup_low_jp_address=false;
+                b->startup_low_jp_resume=false;
+            }
+            if (h->cpu.pc==0x5e55u ||
                 h->cpu.pc==0xdab0u ||
                 h->cpu.pc==0xda2fu || h->cpu.pc==0x5d97u || h->cpu.pc==0xd961u ||
                 h->cpu.pc==0x4578u || h->cpu.pc==0xdb31u) b->startup_low_jp_resume=false;
