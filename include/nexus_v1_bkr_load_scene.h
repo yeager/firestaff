@@ -52,6 +52,13 @@ int nexus_v1_bkr_render_internal_load_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+int nexus_v1_bkr_render_device_selection_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned device,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
 typedef struct {
     uint16_t color;
     int ascending;

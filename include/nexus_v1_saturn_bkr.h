@@ -188,6 +188,14 @@ int nexus_v1_saturn_bkr_compose_internal_load_nbg0(
     const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
     uint8_t *nbg0, size_t nbg0_size);
 
+/* Device 0 selects internal memory, 1 selects the cartridge and 2 selects
+ * Cancel. The device-selection phase has no slot outline. */
+int nexus_v1_saturn_bkr_compose_device_selection_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned device,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
 /* Draw the six Japanese glyphs of the observed Load heading from the
  * authenticated FONT012 bank in RLOWFIX. The source glyph order and
  * placement are bound to the frame-536 writer trace. Zero is transparent. */

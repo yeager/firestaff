@@ -376,3 +376,12 @@ The internal-memory selection is also reconstructed by
 control layout match the paired capture. Set `FIRESTAFF_NEXUS_INTERNAL_DISPLAY`
 to the corresponding display directory to compare the complete frame.
 The live title and menu dispatch still need to bind this scene.
+
+The device-selection screen is reconstructed by
+`nexus_v1_bkr_render_device_selection_scene`. Internal memory, cartridge
+and cancel each have a distinct heading and VDP1 control ordering.
+Set `FIRESTAFF_NEXUS_DEVICE_INTERNAL_DISPLAY`,
+`FIRESTAFF_NEXUS_DEVICE_CARTRIDGE_DISPLAY` and
+`FIRESTAFF_NEXUS_DEVICE_CANCEL_DISPLAY` to paired Ymir dump directories
+for full-frame comparisons. These captures also verify that neither
+load grid's selection border is drawn on the device screen.

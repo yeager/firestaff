@@ -207,16 +207,27 @@ static int draw_load_controls(Nexus_V1_SceneVdp1WordSurface *surface,
         {0x1005,0x003c,0x00e0,0x700c,0xcbb8,0x0210,0x00ff,0x00ab,
          0x0119,0x00ab,0x0119,0x00c5,0x00ff,0x00c5,0,0}
     };
-    static const unsigned entries[3][3] = {
-        {90U, 96U, 97U}, {90U, 133U, 134U}, {134U, 90U, 133U}
+    static const uint16_t cancel_commands[4][16] = {
+        {0x1501,0x0038,0x00a0,0x6000,0xcb78,0x0210,0x0124,0x00b0,
+         0x0010,0x0010,0xff5d,0x0021,0xff8b,0x0021,0,0},
+        {0x1501,0x0034,0x00a0,0x6000,0xd5a0,0x0210,0x0110,0x00bc,
+         0x0018,0x0018,0x0139,0x00c5,0x011f,0x00c5,0,0},
+        {0x1501,0x0030,0x00a0,0x6000,0xcbb8,0x0210,0x0104,0x00b0,
+         0x0010,0x0010,0x001c,0x0028,0xffe3,0x0028,0,0},
+        {0x1005,0x003c,0x00e0,0x700c,0xd5a0,0x0210,0x010f,0x00bb,
+         0x0129,0x00bb,0x0129,0x00d5,0x010f,0x00d5,0,0}
     };
-    const uint16_t (*active_commands)[16] = layout == 2U ? internal_commands : commands;
+    static const unsigned entries[4][3] = {
+        {90U, 96U, 97U}, {90U, 133U, 134U}, {134U, 90U, 133U}, {134U, 90U, 133U}
+    };
+    const uint16_t (*active_commands)[16] = layout == 2U ? internal_commands :
+        layout == 3U ? cancel_commands : commands;
     Nexus_V1_SceneVdp1WordSurface *scratch;
     Nexus_V1_SceneVdp1RasterState state = {0};
     Nexus_V1_Vdp1YmirCaptureReceipt receipt;
     uint8_t bus[32], command[32];
     int ok = 0;
-    if (!surface || layout > 2U) return 0;
+    if (!surface || layout > 3U) return 0;
     scratch = malloc(sizeof(*scratch));
     if (!scratch) return 0;
     *scratch = *surface;
@@ -224,7 +235,10 @@ static int draw_load_controls(Nexus_V1_SceneVdp1WordSurface *surface,
     state.single_density = 1;
     state.sys_clip_h = 319;
     state.sys_clip_v = 223;
-    for (unsigned icon = 0; icon < 3U; ++icon) {
+    for (unsigned i = 0; i < 3U; ++i) {
+        /* Cancel's command links visit the small left icon before the
+         * enlarged Cancel icon, which overlaps it. */
+        unsigned icon = layout == 3U && i != 0U ? 3U - i : i;
         state.command_index = (uint16_t)(11U + icon);
         bkr_command_bus(active_commands[icon], bus);
         if (!rasterize_load_icon_entry(scratch, menu, menu_size, icon,
@@ -273,6 +287,12 @@ int nexus_v1_bkr_draw_internal_load_controls(
     return draw_load_controls(surface, menu, menu_size, 2U);
 }
 
+static int draw_cancel_load_controls(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size)
+{
+    return draw_load_controls(surface, menu, menu_size, 3U);
+}
+
 int nexus_v1_bkr_compose_first_load_controls_scene(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *display,
     const Nexus_V1_SaturnBkrEntry *entry,
@@ -304,6 +324,13 @@ static void bkr_write_bus_word(uint8_t *p, uint16_t word)
     p[0] = (uint8_t)(word >> 8U);
     p[1] = (uint8_t)word;
 }
+
+enum {
+    BKR_SCENE_INTERNAL_SLOT = 4,
+    BKR_SCENE_INTERNAL_DEVICE = 5,
+    BKR_SCENE_CARTRIDGE_DEVICE = 6,
+    BKR_SCENE_CANCEL_DEVICE = 7
+};
 
 int nexus_v1_bkr_load_control_palette_step(Nexus_V1_LoadControlPalettePulse *pulse)
 {
@@ -357,7 +384,9 @@ static int render_load_scene(
     if (!b) return 0;
     if (!nexus_v1_saturn_bkr_load_nbg0_palette(menu, menu_size, rhifix, rhifix_size,
             animation_index, palette, 256U) ||
-        !(cartridge ? (selected == 4U
+        !(cartridge ? (selected == BKR_SCENE_CANCEL_DEVICE
+                          ? draw_cancel_load_controls(&b->controls, menu, menu_size)
+                          : (selected == BKR_SCENE_INTERNAL_SLOT || selected == BKR_SCENE_INTERNAL_DEVICE)
                           ? nexus_v1_bkr_draw_internal_load_controls(&b->controls, menu, menu_size)
                           : nexus_v1_bkr_draw_cartridge_load_controls(&b->controls, menu, menu_size)) :
                       nexus_v1_bkr_draw_first_load_controls(&b->controls, menu, menu_size))) goto done;
@@ -366,7 +395,11 @@ static int render_load_scene(
         uint8_t *plane = malloc(NEXUS_FB_W * NEXUS_FB_H);
         if (!plane) goto done;
         int composed;
-        if (cartridge && selected == 4U)
+        if (cartridge && selected >= BKR_SCENE_INTERNAL_DEVICE)
+            composed = nexus_v1_saturn_bkr_compose_device_selection_nbg0(entry, cartridge,
+                selected - BKR_SCENE_INTERNAL_DEVICE, menu, menu_size, rlowfix, rlowfix_size,
+                plane, NEXUS_FB_W * NEXUS_FB_H);
+        else if (cartridge && selected == BKR_SCENE_INTERNAL_SLOT)
             composed = nexus_v1_saturn_bkr_compose_internal_load_nbg0(entry, cartridge,
                 menu, menu_size, rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H);
         else if (cartridge)
@@ -457,9 +490,25 @@ int nexus_v1_bkr_render_internal_load_scene(
         if (receipt) memset(receipt, 0, sizeof(*receipt));
         return 0;
     }
-    return render_load_scene(output, NULL, internal, 0, cartridge, 4U,
+    return render_load_scene(output, NULL, internal, 0, cartridge, BKR_SCENE_INTERNAL_SLOT,
         menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
         animation_index, control_color, receipt);
+}
+
+int nexus_v1_bkr_render_device_selection_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned device,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    if (!cartridge || device > 2U) {
+        if (receipt) memset(receipt, 0, sizeof(*receipt));
+        return 0;
+    }
+    return render_load_scene(output, NULL, internal, 0, cartridge,
+        BKR_SCENE_INTERNAL_DEVICE + device, menu, menu_size, rlowfix, rlowfix_size,
+        rhifix, rhifix_size, animation_index, control_color, receipt);
 }
 
 static int load_presenter_valid(const Nexus_V1_BkrLoadPresenter *p)

@@ -448,9 +448,20 @@ static int render_internal_heading_nbg0(
         111U, 30U, font, font_size, nbg0, nbg0_size);
 }
 
+static int render_cancel_heading_nbg0(
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size)
+{
+    static const BkrFontGlyph glyphs[] = {
+        {1U,97U}, {1U,151U}, {1U,164U}, {1U,111U}, {1U,159U}
+    };
+    return render_bound_glyphs_nbg0(glyphs, sizeof(glyphs) / sizeof(glyphs[0]),
+        111U, 30U, font, font_size, nbg0, nbg0_size);
+}
+
 static int compose_device_load_nbg0(
     const Nexus_V1_SaturnBkrEntry *internal,
     const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned selected, int internal_active,
+    int highlight_slot,
     const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
     uint8_t *nbg0, size_t nbg0_size)
 {
@@ -496,7 +507,8 @@ static int compose_device_load_nbg0(
             plane[y * 320U + 293U] = panel[(y - 29U) * 128U + 117U];
         }
     }
-    if (ok) ok = internal_active
+    if (ok) ok = internal_active == 2 ? render_cancel_heading_nbg0(font, font_size, plane, size) :
+        internal_active
         ? render_internal_heading_nbg0(font, font_size, plane, size)
         : nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(font, font_size, plane, size);
     if (ok) ok = internal
@@ -510,7 +522,7 @@ static int compose_device_load_nbg0(
                   font, font_size, plane, size)
             : nexus_v1_saturn_bkr_render_empty_slot_nbg0(186U, y, font, font_size, plane, size);
     }
-    if (ok) ok = internal_active
+    if (ok && highlight_slot) ok = internal_active
         ? render_slot_border_rect(26U, 56U, 14U, 0x83U, plane, size)
         : render_slot_border_rect(186U, 47U + selected * 13U, 13U, 0x83U, plane, size);
     if (ok) memcpy(nbg0, plane, size);
@@ -524,7 +536,7 @@ int nexus_v1_saturn_bkr_compose_cartridge_load_nbg0(
     const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
     uint8_t *nbg0, size_t nbg0_size)
 {
-    return compose_device_load_nbg0(internal, cartridge, selected, 0,
+    return compose_device_load_nbg0(internal, cartridge, selected, 0, 1,
         menu, menu_size, font, font_size, nbg0, nbg0_size);
 }
 
@@ -534,7 +546,19 @@ int nexus_v1_saturn_bkr_compose_internal_load_nbg0(
     const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
     uint8_t *nbg0, size_t nbg0_size)
 {
-    return compose_device_load_nbg0(internal, cartridge, 0U, 1,
+    return compose_device_load_nbg0(internal, cartridge, 0U, 1, 1,
+        menu, menu_size, font, font_size, nbg0, nbg0_size);
+}
+
+int nexus_v1_saturn_bkr_compose_device_selection_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned device,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    if (device > 2U) return 0;
+    return compose_device_load_nbg0(internal, cartridge, 0U,
+        device == 2U ? 2 : device == 0U, 0,
         menu, menu_size, font, font_size, nbg0, nbg0_size);
 }
 
