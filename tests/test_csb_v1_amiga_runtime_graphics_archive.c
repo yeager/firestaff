@@ -10,6 +10,7 @@
 #include "firestaff_amiga_adf.h"
 #include "firestaff_zip_extract.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -313,6 +314,18 @@ int main(void)
     if (!archive || !archive[0]) {
         puts("SKIP: CSB Amiga archive is not configured");
         return 77;
+    }
+    {
+        FILE *media = fopen(archive, "rb");
+        if (!media) {
+            if (errno == ENOENT || errno == ENOTDIR) {
+                puts("SKIP: CSB Amiga archive does not exist");
+                return 77;
+            }
+            perror("FAIL: cannot open CSB Amiga archive");
+            return 1;
+        }
+        fclose(media);
     }
     memset(&graphics, 0, sizeof(graphics));
     if (firestaff_zip_extract_by_suffix(archive, "Chaos Strikes Back (FTL) A.adf",
