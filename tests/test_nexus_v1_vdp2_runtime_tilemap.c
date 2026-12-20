@@ -1,4 +1,5 @@
 #include "nexus_v1_vdp2_tilemap_capture_compositor.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 #include "firestaff_x68k_media_receipt.h"
 
 #include <limits.h>
@@ -215,6 +216,63 @@ typedef struct {
     int expected_nbg2_pixels;
 } YmirPriorityStackCapture;
 
+/* Probe the title compositor with the authenticated three-layer image.
+ * NBG0 uses per-character priority, so bit zero comes from BMPNA. */
+static int title_nbg0_priority_probe(const uint8_t *fbs, const uint8_t *vram,
+    const uint8_t *cram, uint8_t *registers)
+{
+    Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
+    Nexus_V1_Vdp2SceneFrame *first = malloc(sizeof(*first)), *next = malloc(sizeof(*next));
+    Nexus_V1_Vdp2SceneReceipt a, b;
+    Nexus_V1_Vdp2SceneInput input;
+    uint8_t original = registers[0xf9];
+    int ok = 0, stage = 0;
+    if (!surface || !first || !next) goto done;
+    for (size_t y = 0; y < NEXUS_FB_H; ++y)
+        for (size_t x = 0; x < NEXUS_FB_W; ++x) {
+            size_t p = (y * 512U + x) * 2U;
+            surface->words[y * NEXUS_FB_W + x] = (uint16_t)((fbs[p] << 8U) | fbs[p + 1U]);
+        }
+    input = (Nexus_V1_Vdp2SceneInput){surface, vram, cram, registers, 0x80000U, 0x1000U, 512U, 1};
+    {
+        uint8_t original_bgon = registers[0x21];
+        static const uint8_t masks[] = {0, 1, 2, 3, 4, 5, 6, 7};
+        for (size_t i = 0; i < sizeof(masks); ++i) {
+            unsigned mask = masks[i];
+            registers[0x21] = (uint8_t)mask;
+            stage = 10 + (int)i;
+            if (!nexus_v1_vdp2_scene_compose_title_nbg1(first, &input, &a) ||
+                (!!a.nbg0_pixels != !!(mask & 1U)) ||
+                (!!a.nbg1_pixels != !!(mask & 2U)) ||
+                (!!a.nbg2_pixels != !!(mask & 4U))) {
+                registers[0x21] = original_bgon;
+                goto done;
+            }
+        }
+        registers[0x21] = original_bgon;
+    }
+    registers[0xf9] = (uint8_t)(original & 0xf8U);
+    stage = 1;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(first, &input, &a) || a.nbg0_pixels) goto done;
+    registers[0xf9] |= 1U;
+    stage = 2;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(next, &input, &b) ||
+        memcmp(first, next, sizeof(*first)) || b.nbg0_pixels) goto done;
+    registers[0xf9] = (uint8_t)((original & 0xf8U) | 6U);
+    stage = 3;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(first, &input, &a) || !a.nbg0_pixels) goto done;
+    registers[0xf9] |= 1U;
+    stage = 4;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(next, &input, &b) ||
+        memcmp(first, next, sizeof(*first)) || a.nbg0_pixels != b.nbg0_pixels) goto done;
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "FAIL: title NBG0 priority probe stage %d\n", stage);
+    registers[0xf9] = original;
+    free(next); free(first); free(surface);
+    return ok;
+}
+
 static int run_external_ymir_priority_stack_capture(
     const YmirPriorityStackCapture *capture)
 {
@@ -292,6 +350,8 @@ static int run_external_ymir_priority_stack_capture(
                 goto cleanup;
         }
     }
+    if (registers[0x21] == 7U && !(registers[0x2d] & 0x20U) &&
+        !title_nbg0_priority_probe(vdp1_display, vram, cram, registers)) goto cleanup;
     /* With SPCTL type 6 and the sprite window enabled, 0x8000 and
      * 0x0000 both expose the underlying layers. Probe a visible RGB sprite. */
     {
@@ -760,6 +820,51 @@ cleanup:
     return ok;
 }
 
+static int nbg2_priority_invariant(const Nexus_V1_Vdp2CapturePlane *plane,
+    const uint8_t *vram, const uint8_t *cram, uint8_t *registers)
+{
+    Nexus_V1_Vdp2CapturePlane *alternate = malloc(sizeof(*alternate));
+    uint8_t original = registers[0xfbU];
+    int same = alternate != NULL;
+    for (unsigned priority = 0; same && priority < 8U; ++priority) {
+        Nexus_V1_Vdp2Nbg2CapturePlaneReceipt receipt;
+        registers[0xfbU] = (uint8_t)((original & 0xf8U) | priority);
+        same = nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
+            alternate, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+            cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, 512U,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, &receipt) &&
+            !memcmp(plane, alternate, sizeof(*plane));
+    }
+    registers[0xfbU] = original;
+    free(alternate);
+    return same;
+}
+
+static int nbg1_priority_invariant(const uint8_t *vram, const uint8_t *cram,
+    uint8_t *registers)
+{
+    Nexus_V1_Vdp2CapturePlane *baseline = malloc(sizeof(*baseline));
+    Nexus_V1_Vdp2CapturePlane *alternate = malloc(sizeof(*alternate));
+    Nexus_V1_Vdp2Nbg1CapturePlaneReceipt receipt;
+    uint8_t original = registers[0xf8U];
+    int same = baseline && alternate && nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
+        baseline, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+        cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, 512U,
+        NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, &receipt);
+    for (unsigned priority = 0; same && priority < 8U; ++priority) {
+        registers[0xf8U] = (uint8_t)((original & 0xf8U) | priority);
+        same = nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
+            alternate, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+            cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, 512U,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, &receipt) &&
+            !memcmp(baseline, alternate, sizeof(*baseline));
+    }
+    registers[0xf8U] = original;
+    free(alternate);
+    free(baseline);
+    return same;
+}
+
 static int run_external_ymir_capture_planes(void)
 {
     const char *vram_path = getenv("FIRESTAFF_NEXUS_YMIR_NBG2_VRAM");
@@ -784,6 +889,22 @@ static int run_external_ymir_capture_planes(void)
     cram = read_exact_bytes(cram_path, NEXUS_V1_SATURN_VDP2_CRAM_BYTES);
     registers = read_exact_bytes(registers_path, 512U);
     plane = (Nexus_V1_Vdp2CapturePlane *)malloc(sizeof(*plane));
+    /* Frame 300 provides an independent authenticated priority probe. */
+    if (vram && cram && registers && plane &&
+        bytes_have_sha256(vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+            "6a5660371b4814156efdb6d62f80b884b2515b1014b075366666aa1d071dd711") &&
+        bytes_have_sha256(cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES,
+            "faf2c8f3adbd4d89a562e28b744f772683cbbc822e0413e2088298a51a35f85a") &&
+        bytes_have_sha256(registers, 512U,
+            "e26d0632deaad24ae9672eff670536749cf86ae34fdf39b7ad8e06999ee9d607")) {
+        ok = nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
+            plane, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+            cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES, registers, 512U,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, &receipt) &&
+            receipt.written_pixels > 0 && nbg2_priority_invariant(plane, vram, cram, registers) &&
+            nbg1_priority_invariant(vram, cram, registers);
+        goto cleanup;
+    }
     if (!vram || !cram || !registers || !plane ||
         !bytes_have_sha256(vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
             "148eebc95b80465a278b7f6d9c1025ee378ec6d288563de3e52ba8af986d94cc") ||
@@ -842,6 +963,8 @@ static int run_external_ymir_capture_planes(void)
         }
     }
     if (!checked_nbg2_colour) goto cleanup;
+    /* A layer's decoded pixels do not depend on its composition priority. */
+    if (!nbg2_priority_invariant(plane, vram, cram, registers)) goto cleanup;
     if (!write_capture_plane(output_path, plane)) goto cleanup;
     if (!nexus_v1_vdp2_capture_decode_ymir_nbg0_bitmap_plane(
             plane, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,

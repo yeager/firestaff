@@ -132,7 +132,7 @@ int main(void)
         expect_int("sample.d2r2.maskPresent", sample.maskPresent, 1);
         expect_int("sample.d2r2.maskFlip", sample.maskFlip, 1);
         expect_int("sample.d2r2.maskX", sample.maskX, 8);
-        expect_int("sample.d2r2.maskY", sample.maskY, 12);
+        expect_int("sample.d2r2.maskY", sample.maskY, 25);
         expect_int("sample.d2r2.transparent", sample.transparentColor, 0x0a);
         expect_int("sample.d2r2.tick3", dm1_v1_field_bitmap_sample_pc34(&plan, 3, 0, 0, 256, 128, 32, 16, &sample), 1);
         expect_int("sample.d2r2.tick3.fieldX", sample.fieldX, 80);
@@ -151,7 +151,15 @@ int main(void)
         fieldPixels[3 * 256 + 55] = 0x0a;
         expect_int("pixel.d2r2.transparent", dm1_v1_field_bitmap_pixel_pc34(&plan, 0, 7, 51,
                    fieldPixels, 256, 128, 256,
-                   maskPixels, 32, 16, 32, &pixel), 0);
+                   maskPixels, 64, 64, 64, &pixel), 0);
+        /* F0133's final F0132 also skips black, even when the source
+         * transparent color is 10. Preserve the underlying viewport. */
+        fieldPixels[3 * 256 + 55] = 0;
+        expect_int("pixel.d2r2.black_sample", dm1_v1_field_bitmap_pixel_pc34(&plan, 0, 7, 51,
+                   fieldPixels, 256, 128, 256,
+                   maskPixels, 64, 64, 64, &pixel), 1);
+        expect_int("pixel.d2r2.black_final", dm1_v1_field_final_pixel_visible_pc34(pixel), 0);
+        expect_int("pixel.d2r2.color_final", dm1_v1_field_final_pixel_visible_pc34(1), 1);
         fieldPixels[3 * 256 + 55] = 0x22;
         expect_int("pixel.d2r2.no_mask_asset", dm1_v1_field_bitmap_pixel_pc34(&plan, 0, 7, 51,
                    fieldPixels, 256, 128, 256,

@@ -9435,3 +9435,19 @@ AI owner, source slot and history preserved. The party is alive at map3
 `(7,3,S)`. The runner reaped its child and checked unchanged archive,
 binary and profile hashes. Resident combat and the map4 stair handoff
 remain open under normal resources.
+
+## PC 3.4 random ornament arithmetic (2026-12-20)
+
+The live floor and wall selectors now use 16-bit unsigned intermediates for
+the authenticated DM1 PC 3.4 graphics identities. ReDMCSB DUNGEON.C F0169
+and the Turbo C build configuration establish the arithmetic width.
+Focused vectors cover wrapping and edition admission. The local PC 3.4
+archive has ornament seed 99 and 14 maps. Exact rendered pixels at a
+matched original pose remain unverified.
+
+## PC 3.4 teleporter field compositing (2026-12-20)
+
+The live DM1 PC 3.4 field pass now preserves the viewport for black source
+pixels, as specified by ReDMCSB BLITMASK.C F0133's final F0132 blit.
+Focused tests cover source transparency, mask rejection and final black
+transparency. Matched original-frame pixel parity remains open.

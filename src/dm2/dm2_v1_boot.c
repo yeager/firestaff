@@ -11271,29 +11271,39 @@ int dm2_v1_boot_query_scale_rect(
         out_rect, NULL, NULL, NULL);
 }
 
-int dm2_v1_boot_query_blit_rect_details(
-    const DM2_V1_BootProfile *profile, uint16_t rect_id,
+int dm2_v1_boot_query_blit_rect_from_loader(
+    const DM2_V1_AssetLoader *loader, uint16_t rect_id,
     int source_width, int source_height, DM2_V1_InterfaceRect *out_rect,
     int16_t *out_source_x, int16_t *out_source_y)
 {
-    const DM2_V1_BootGraphicsDat *gfx;
     const uint8_t *raw;
     size_t raw_size = 0u;
 
     if (out_rect) memset(out_rect, 0, sizeof(*out_rect));
     if (out_source_x) *out_source_x = 0;
     if (out_source_y) *out_source_y = 0;
-    if (!profile || !profile->graphics_dat || !out_rect || rect_id == 0u ||
+    if (!loader || !out_rect || rect_id == 0u ||
         source_width <= 0 || source_height <= 0) return 0;
-    gfx = (const DM2_V1_BootGraphicsDat *)profile->graphics_dat;
     raw = dm2_v1_asset_load_typed_sized(
-        &gfx->loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+        loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
         DM2_GDAT_ENTRY_TYPE_RAW4, 0, &raw_size);
     return raw && raw_size >= 4u &&
         dm2_v1_boot_query_blit_image_rect(raw, raw_size, rect_id, -1,
                                           source_width, source_height,
                                           out_rect, NULL,
                                           out_source_x, out_source_y);
+}
+
+int dm2_v1_boot_query_blit_rect_details(
+    const DM2_V1_BootProfile *profile, uint16_t rect_id,
+    int source_width, int source_height, DM2_V1_InterfaceRect *out_rect,
+    int16_t *out_source_x, int16_t *out_source_y)
+{
+    const DM2_V1_BootGraphicsDat *gfx =
+        profile ? (const DM2_V1_BootGraphicsDat *)profile->graphics_dat : NULL;
+    return dm2_v1_boot_query_blit_rect_from_loader(
+        gfx ? &gfx->loader : NULL, rect_id, source_width, source_height,
+        out_rect, out_source_x, out_source_y);
 }
 
 int dm2_v1_boot_query_temp_picst_rect(

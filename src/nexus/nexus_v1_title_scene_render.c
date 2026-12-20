@@ -1,4 +1,5 @@
 #include "nexus_v1_title_scene_render.h"
+#include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_cg.h"
 #include "nexus_v1_scene_depth_bucket.h"
@@ -284,7 +285,20 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         gameplay.draws = result.draws;
         *gameplay_receipt = gameplay;
     } else {
-        if (!nexus_v1_vdp2_scene_compose_title(frame, &display, &result.composition)) return 0;
+        if (display.registers && display.registers_size >= 0x22U &&
+            display.registers[0x20] == 0 && display.registers[0x21] <= 7 &&
+            display.registers[0x21] != 1) {
+            if (!nexus_v1_vdp2_scene_compose_title_nbg1(frame, &display,
+                    &result.composition)) return 0;
+        } else if (!nexus_v1_vdp2_scene_compose_title(frame, &display,
+                       &result.composition)) {
+            /* The priority stack also supports valid title profiles whose
+             * sprite registers or back screen differ from the fast path. */
+            if (!display.registers || display.registers_size < 0x22U ||
+                display.registers[0x20] || display.registers[0x21] != 1U ||
+                !nexus_v1_vdp2_scene_compose_title_nbg1(frame, &display,
+                    &result.composition)) return 0;
+        }
         *title_receipt = result;
     }
     return 1;
@@ -325,6 +339,13 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
             menu->descriptors || menu->descriptor_size || menu->descriptors_verified)) ||
         ((!menu->source_nbg0) && (menu->back_table_dm || menu->back_table_dm_size))) return 0;
     if (menu->source_display_only) {
+        /* An enabled tile layer must have source-owned map bytes. */
+        if (input->work_ram_high && input->work_ram_size == 0x100000U &&
+            (input->work_ram_high[0x95299] & 2U) && !menu->source_nbg1_map)
+            return 0;
+        if (input->work_ram_high && input->work_ram_size == 0x100000U &&
+            (input->work_ram_high[0x95299] & 4U) && !menu->source_nbg2_map)
+            return 0;
         bound_menu = *menu;
         if (menu->publication) {
             if (!nexus_v1_title_menu_publication_display(menu->publication, &published)) return 0;
@@ -353,15 +374,33 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
             display.registers_size = sizeof(registers);
             display.vram_size = 0x80000U;
             display.cram_size = 0x1000U;
+            /* Establish the retail initial VRAM state before applying the
+             * session's retained bitmap, maps and sprite palettes. */
+            if (!nexus_v1_title_maps_initialize(menu->back_table_dm,
+                    menu->back_table_dm_size, input->work_ram_high,
+                    input->work_ram_size, input->work_ram_scene_verified,
+                    memory, 0x80000U)) {
+                free(memory);
+                return 0;
+            }
         } else {
             memcpy(memory, display.vram, 0x80000U);
             memcpy(memory + 0x80000U, display.cram, 0x1000U);
         }
+        if (menu->source_nbg0_bitmap &&
+            (!menu->source_nbg0 || menu->source_nbg0_bitmap_size !=
+                NEXUS_V1_TITLE_NBG0_BITMAP_BYTES)) {
+            free(memory);
+            return 0;
+        }
+        if (menu->source_nbg0_bitmap)
+            memcpy(memory, menu->source_nbg0_bitmap, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
         if ((menu->title_cg &&
              !nexus_v1_title_cg_upload(menu->title_cg, menu->title_cg_size, memory, 0x80000U)) ||
             (menu->source_nbg0 &&
-            (!nexus_v1_title_nbg0_build_bitmap(menu->title_bin, menu->title_size,
-                memory, 0x80000U) ||
+            ((!menu->source_nbg0_bitmap &&
+              !nexus_v1_title_nbg0_build_bitmap(menu->title_bin, menu->title_size,
+                    memory, 0x80000U)) ||
             !nexus_v1_title_nbg0_build_palette(menu->title_bin, menu->title_size,
                     memory + 0x80000U, 0x1000U))) ||
             ((menu->back_table_dm || menu->back_table_dm_size) &&
@@ -402,6 +441,28 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
                     }
                 }
             }
+        }
+        if (menu->source_nbg1_map) {
+            if (menu->source_nbg1_map_size != NEXUS_V1_TITLE_NBG1_MAP_BYTES) {
+                free(memory);
+                return 0;
+            }
+            memset(memory + 0x20000U, 0, 64);
+            memcpy(memory + 0x5c000U, menu->source_nbg1_map, NEXUS_V1_TITLE_NBG1_MAP_BYTES);
+        } else if (menu->source_nbg1_map_size) {
+            free(memory);
+            return 0;
+        }
+        if (menu->source_nbg2_map) {
+            if (menu->source_nbg2_map_size != NEXUS_V1_TITLE_NBG2_MAP_BYTES) {
+                free(memory);
+                return 0;
+            }
+            memset(memory + 0x64000U, 0, 64);
+            memcpy(memory + 0x60000U, menu->source_nbg2_map, NEXUS_V1_TITLE_NBG2_MAP_BYTES);
+        } else if (menu->source_nbg2_map_size) {
+            free(memory);
+            return 0;
         }
         display.vram = memory;
         display.cram = memory + 0x80000U;

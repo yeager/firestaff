@@ -128,6 +128,42 @@ int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_initial_nbg0_zoom(const uint8_t *dm, size_t dm_size,
     uint8_t *registers, size_t registers_size);
 
+/* Apply the state-three NBG0 unit zoom call at 06038B30.
+ * The VDP2 shadow and dirty-bank fields are updated in owned work RAM. */
+int nexus_v1_title_state3_nbg0_zoom(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
+/* Apply 06038910(0, 0, 0) to the NBG0 scroll shadow. */
+int nexus_v1_title_state3_nbg0_scroll_reset(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
+#define NEXUS_V1_TITLE_NBG1_MAP_BYTES 0x4000u
+#define NEXUS_V1_TITLE_NBG2_MAP_BYTES 0x4000u
+/* Apply 060380BC to one normal background in a complete VDP2 VRAM image. */
+int nexus_v1_title_normal_map_initialize(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, unsigned layer,
+    uint8_t *vram, size_t vram_size);
+/* Apply the complete 06038108 map initialization, including the fourth map. */
+int nexus_v1_title_maps_initialize(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *vram, size_t vram_size);
+/* The VDP2 initializer and state three both call 060380BC with layer one. */
+int nexus_v1_title_nbg1_map_initialize(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *map, size_t map_size);
+
+/* Project 060380BC(1, 0, 0). The caller also clears 64 bytes at
+ * VDP2 VRAM 0x20000 when applying the resulting map at 0x5C000. */
+int nexus_v1_title_state3_nbg1_map(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *map, size_t map_size);
+
+/* Apply the state-three VDP2 color-control call 06085E94(0x104, 0). */
+int nexus_v1_title_state3_color_control(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
+/* Apply 0602DA98(-123) to the 64-entry active sound table. */
+int nexus_v1_title_state3_sound_stop(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Execute the bounded title zoom tick at 0604087A..060408D4.
  * The caller establishes the active title state and owns the scale and
  * register image. Register writes use the incoming scale. Failure leaves
@@ -171,6 +207,94 @@ typedef struct {
 } Nexus_V1_TitleState2Event;
 
 typedef struct {
+    uint32_t call, r4, r5, r6;
+    unsigned arguments;
+} Nexus_V1_TitleState0Event;
+
+typedef int (*Nexus_V1_TitleState0ApplyCall)(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *staged, size_t ram_size);
+
+typedef struct {
+    Nexus_V1_TitleState0Event events[9];
+    size_t count;
+    int processed;
+} Nexus_V1_TitleState0Plan;
+
+/* Apply the direct stores in 060402C6..0604032E. The caller establishes
+ * the state-zero branch after the preceding frame services. Execute the
+ * returned calls in order before publishing the staged RAM. arguments bits
+ * 0, 1 and 2 identify known R4, R5 and R6 values. External effects remain
+ * the caller's responsibility. Failure leaves RAM and plan unchanged. */
+int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState0Plan *plan);
+
+/* Apply the direct reset stores of 06024248. The caller must then invoke
+ * 06023CD8 with R4 zero and the stack argument 06046CA8. */
+int nexus_v1_title_event_queue_reset(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
+/* Apply the title's 06085E94 color-ratio call with mask 0x104 and
+ * value 31 to the VDP2 shadow. */
+int nexus_v1_title_initial_color_ratio(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
+/* Apply the direct stores preceding the title sound dispatch at 0603F690.
+ * The caller then dispatches 21 with the record address 06082D3C. */
+int nexus_v1_title_initial_sound_record(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t command, uint32_t argument);
+
+/* Build the eight-byte transport packet for the admitted title record.
+ * The caller owns delivery and its return status. */
+int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *packet, size_t packet_size);
+
+/* Query and append to the 64-entry source sound request table at 06079B50.
+ * The append supports the source path with a 16-bit final argument. A full
+ * table reports slot -1 and leaves RAM unchanged. */
+int nexus_v1_title_sound_queue_contains(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t command, int *found);
+int nexus_v1_title_sound_queue_append(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t command,
+    uint32_t argument, uint32_t mode, uint32_t value, int *slot);
+
+/* Advance source state nine for the disabled sound-service profile.
+ * The source's queued sound requests remain in work RAM. An enabled service
+ * requires transport integration and is rejected without modifying RAM. */
+int nexus_v1_title_state9_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed);
+/* Advance state ten after the exit sound clears. The renderer operates on
+ * staged RAM and failure leaves the original image unchanged. */
+int nexus_v1_title_state10_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed,
+    Nexus_V1_TitleState0ApplyCall call, void *context);
+/* Advance state eleven. The callback executes the source renderer call on
+ * staged RAM when the sound wait completes. Queue service must be disabled
+ * for that transition. Failure leaves RAM unchanged. */
+int nexus_v1_title_state11_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed,
+    Nexus_V1_TitleState0ApplyCall call, void *context);
+
+/* Clear the VDP2 rectangle described by the active 060795B0 record.
+ * The caller supplies the separate bus-order VRAM image. */
+int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *vram, size_t vram_size);
+
+/* Finish 0603F644 for the title's 512-byte NBG0 descriptor. The caller owns
+ * the allocator side effects. The authenticated TITL record is copied into
+ * separate bus-order VRAM. Failure leaves VRAM unchanged. */
+int nexus_v1_title_initial_titl_load(const uint8_t *dm, size_t dm_size,
+    const uint8_t *title_bin, size_t title_size, const uint8_t *ram, size_t ram_size,
+    int verified, uint8_t *vram, size_t vram_size);
+
+/* Execute the state-zero branch in source order. The callback applies each
+ * external call to staged RAM and returns nonzero on success. It must not
+ * publish effects outside that RAM. Failure leaves the supplied RAM unchanged.
+ * The caller owns hardware and resource effects represented by the calls. */
+int nexus_v1_title_state0_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified,
+    Nexus_V1_TitleState0ApplyCall call, void *context, int *processed);
+
+typedef struct {
     Nexus_V1_TitleState2Event events[5];
     size_t count;
     int processed;
@@ -184,6 +308,136 @@ typedef struct {
 int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Plan *plan);
+
+/* Execute the sprite-priority shadow writes of a state-two reset or clear
+ * event. The caller executes events in the returned order. Other shadow
+ * bits remain unchanged. Failure leaves RAM unchanged. */
+int nexus_v1_title_state2_sprite_priorities(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call);
+
+/* Initialize the observed title fade profiles. This applies the descriptor and
+ * VDP2 color-offset shadows. Subsequent fade ticks remain separate.
+ * Unsupported mode or duration leaves RAM unchanged. */
+int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t mode, uint32_t duration);
+
+/* Advance the four title sprite animation descriptors at 0603EBF0.
+ * Active frame pointers must address aligned work-RAM words outside the
+ * descriptor table. Invalid pointers leave RAM unchanged. */
+int nexus_v1_title_sprite_tick(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
+/* Advance the active title fade descriptor and its color-offset shadows.
+ * The caller handles the following sprite update at 0603EBF0 separately.
+ * Other animation and fade work must be inactive. Unsupported descriptors
+ * leave RAM unchanged. A completed fade sets its mode to zero. */
+int nexus_v1_title_fade_advance(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
+/* Apply the normal-background enable or disable call for the two verified
+ * retail title configurations. The source configuration and VRAM mode must
+ * match the supported profile. Failure leaves RAM unchanged. */
+int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call,
+    unsigned layer);
+
+/* State three waits for the active fade, then requests three TITL
+ * resource regions and the following source calls. Resource requests
+ * represent the load, region lookup and copy as one operation. */
+typedef struct {
+    uint32_t call, r4, r5, r6;
+} Nexus_V1_TitleState3Event;
+
+typedef struct {
+    Nexus_V1_TitleState3Event events[13];
+    size_t count;
+    int processed;
+} Nexus_V1_TitleState3Plan;
+
+/* Apply the state-three control stores and return ordered external effects.
+ * A TITL event uses r4 for the resource ID and r5/r6 for the two
+ * region values. The caller must complete all effects before publishing the
+ * transition. A pending fade leaves the state unchanged. */
+int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState3Plan *plan);
+
+/* Queue the state-three sound command (32, 31) through the retail
+ * 64-entry command queue. The descriptor is updated even if the queue
+ * is full. A nonnegative slot identifies the queued command. A slot of
+ * minus one requires the caller to deliver the source error log. */
+int nexus_v1_title_state3_sound(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *slot);
+
+/* State four waits for the title timer. On signed timeout it requests
+ * outer state eight at 06064634. The source leaves state four intact. */
+int nexus_v1_title_state4_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int *processed);
+
+/* State five waits for the fade to finish. The callback owns the sound
+ * initialization and display changes on staged RAM.
+ * The queue reset requires the disabled sound-service profile. */
+int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed,
+    Nexus_V1_TitleState0ApplyCall call, void *context);
+
+/* State six waits for the sound transition and fade, then initializes
+ * the next source fade on staged RAM. */
+int nexus_v1_title_state6_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed);
+
+/* State seven returns to title initialization after the fade completes.
+ * The sound request is placed in the retail packet queue. */
+int nexus_v1_title_state7_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed);
+
+/* State twelve advances the signed timer and handles the title confirmation
+ * input. The probe result is the result of source call 0601EC24 when the
+ * pending word is zero. Only event 06024B44 has a specified R4 argument.
+ * Complete the ordered effects before publishing the updated RAM. */
+typedef struct {
+    uint32_t call, r4;
+} Nexus_V1_TitleState12Event;
+
+typedef struct {
+    Nexus_V1_TitleState12Event events[4];
+    size_t count;
+    int processed;
+} Nexus_V1_TitleState12Plan;
+
+/* Apply the bounded menu selection and disabled-sound queue operations
+ * returned by state twelve. Unsupported calls leave RAM unchanged. */
+int nexus_v1_title_state12_local_effect(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t call, uint32_t argument);
+
+int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan);
+
+typedef struct {
+    const uint8_t *bytes;
+    size_t size;
+    uint32_t destination;
+} Nexus_V1_TitleSoundTransfer;
+
+/* Resolve a state-two sound command to its loaded source data. The returned
+ * bytes borrow the work RAM and remain valid while that image is unchanged.
+ * The sound transport and driver execution remain the caller's responsibility.
+ * Unsupported commands or invalid bank pointers leave the output unchanged. */
+int nexus_v1_title_sound_transfer(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, int32_t command,
+    Nexus_V1_TitleSoundTransfer *transfer);
+
+typedef struct {
+    int processed, sound_pending;
+    int32_t sound_command;
+} Nexus_V1_TitleState2Result;
+
+/* Apply the state-two stores and supported display effects transactionally.
+ * A pending sound command must be delivered to the audio transport by the
+ * caller. Failure leaves RAM and the result unchanged. */
+int nexus_v1_title_state2_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Result *result);
 
 /* Derive the title's centered raster geometry for the verified full-screen
  * viewport. Register words establish the supported display mode. User clip,

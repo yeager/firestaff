@@ -424,8 +424,11 @@ elapsed-time input and per-champion cost inputs before it can use the clock.
 
 The initializer at `06035166` writes zero to the accumulator, countdown and
 phase cells. The bounded clock accepts that state. Its first wrap expires the
-zero countdown and reloads it to seven for a delta of one. The initializer's
-use on the New Game route and any later writes still require a paired trace.
+zero countdown and reloads it to seven for a delta of one. The verifier also
+checks direct calls from the conditional reset at `0602e5ac` and `0602e5d2`
+and the BKR champion import routine at `0602eb72`. These references establish
+use in those paths. New Game timing and subsequent writes still require a
+paired trace.
 
 Run the clock verifier with `--timers <directory> --accum <directory>` to
 check the two additional complete write traces. They are retained on TRV2
@@ -469,3 +472,22 @@ portrait before writing any destination, so an invalid later slot leaves
 both memory views unchanged. The real-roster test checks selection and
 failure behavior. The caller supplies the source bytes and owns the timing
 and display references. This helper does not yet submit a visible HUD layer.
+
+The HUD scene regression also composes the pinned partial-health capture
+through the live party-stat overlay. It removes the original NBG0 bar pixels
+and compares the resulting framebuffer in all four bar groups with the
+original captured VRAM composition. Set `FIRESTAFF_NEXUS_HUD_PARTIAL_CAPTURE_DIR`
+alongside the frame-300 scene test inputs to run this check. The comparison
+covers the bar rectangles, and retains the scene test's VDP1 surface.
+
+When live stat geometry is supplied, HUD composition now requires a complete
+bar group for each party slot. An invalid value or unsupported palette rejects
+the frame without changing the output or receipt, preventing stale captured
+bars from being presented as current values. The partial-capture scene test
+checks this failure behavior alongside the four-slot pixel comparison.
+
+The live stat-index and RGBA helpers validate every party member's stat
+values before writing any pixels. An invalid final slot leaves the entire
+output unchanged. The full-profile helpers retain their partial-group
+behavior. The real-data test covers both the invalid final slot and the
+pinned partial-health capture.

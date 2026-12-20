@@ -27,7 +27,7 @@ typedef struct {
 
 typedef struct {
     int valid;
-    unsigned int direct_pixels, palette_pixels, nbg0_pixels;
+    unsigned int direct_pixels, palette_pixels, nbg0_pixels, nbg1_pixels, nbg2_pixels;
 } Nexus_V1_Vdp2SceneReceipt;
 
 /* Copy the game's VDP2 register shadows into a bus-order display image.
@@ -59,7 +59,8 @@ int nexus_v1_vdp2_scene_project_nbg0_format(
     uint8_t *registers, size_t registers_size);
 
 /* Compose the bounded 320x224 title profile with a zoomed NBG0 bitmap and
- * type-6 sprites. NBG0 scroll must be zero and both zoom increments nonzero.
+ * type-6 sprites. NBG0 scroll uses 11.8 precision and both zoom increments
+ * must be nonzero.
  * Sprite priority comes from the priority registers. Priority 5
  * uses the selected color calculation ratio. Normal shadows respect SDCTL
  * and sprite priority. Color offsets are applied after composition.
@@ -67,6 +68,15 @@ int nexus_v1_vdp2_scene_project_nbg0_format(
  * The caller supplies live display state and establishes source ownership.
  * Output is unchanged on failure. No presentation permission is implied. */
 int nexus_v1_vdp2_scene_compose_title(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    Nexus_V1_Vdp2SceneReceipt *receipt);
+
+/* Compose the title's normal-background layer combinations, including
+ * intervals with only the back screen and sprites visible.
+ * The dual-layer profile admits the title's sprite priority registers.
+ * The caller supplies same-state bitmap, map, character data and CRAM.
+ * Unsupported register profiles leave the output unchanged. */
+int nexus_v1_vdp2_scene_compose_title_nbg1(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneReceipt *receipt);
 /* Build NBG0 accumulators from bus-order register snapshots taken at

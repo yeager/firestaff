@@ -3,6 +3,7 @@
 
 #include "nexus_v1_gameplay_workspace.h"
 #include "nexus_v1_title_host_binding.h"
+#include "nexus_v1_title_scene_initial.h"
 
 /* Own the render workspace, decoded binding, pose, menu and a copy of the
  * admitted work RAM. Hardware bank, raster, packet, display and grid flags
@@ -98,6 +99,120 @@ int nexus_v1_title_session_install_initial_from_engine(Nexus_TitleScreen *title,
 int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
     const uint8_t *ram, size_t ram_size, int scene_verified,
     const Nexus_V1_RetailTitleMenuState *state);
+
+/* Advance the source zoom and its following transition in the owned session.
+ * The caller establishes the active zoom path and supplies the signed input
+ * sample read by the source. Samples above 36 skip the zoom. A successful
+ * call reports whether the zoom ran. Failed validation changes no session
+ * state or output. The caller schedules the subsequent state handler. */
+int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks,
+    int16_t input_sample, int *processed);
+
+/* Render the source scene without menu sprites. Successful rendering advances
+ * the owned camera and window. Failure leaves them and RGBA unchanged. */
+int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
+    uint8_t *rgba, size_t capacity);
+
+/* Execute state zero and publish after render validation. The session handles
+ * the admitted NBG0 clear and TITL transfer, fade, normal layers and zoom.
+ * The session resets the queue and skips its disabled sound service. The
+ * callback handles enabled queue service, allocator and sound bookkeeping on
+ * staged RAM only. It also receives clear and resource boundaries for observation. */
+int nexus_v1_title_session_step_state0(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_TitleState0ApplyCall call, void *context, int *processed);
+
+/* Advance the source state-two path in the owned session. The caller supplies
+ * the current menu presentation and must deliver any returned sound command.
+ * An existing fade advances once before the state handler. Do not separately
+ * advance the fade during state two. The session publishes the updated RAM
+ * only after render validation.
+ * Other title states and the audio transport remain separate. */
+int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Result *result);
+
+/* Resolve a pending title sound command against the current owned work RAM.
+ * The returned bytes remain valid until the next session update or clear.
+ * The caller owns delivery to the sound transport. */
+int nexus_v1_title_session_sound_transfer(const Nexus_TitleScreen *title,
+    int32_t command, Nexus_V1_TitleSoundTransfer *transfer);
+
+/* Advance the state-three wait and fade, or apply the TITL transfers and
+ * publish RAM and bitmap after render validation. Remaining external effects
+ * are returned in source order. Do not separately advance the fade during
+ * the state-three wait. */
+int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_TitleState3Plan *remaining);
+
+/* Advance one active fade frame and its sprite animation in the owned
+ * session. An inactive fade reports processed=0. Unsupported state leaves
+ * the session unchanged. */
+int nexus_v1_title_session_advance_fade(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, int *processed);
+
+/* Advance the source title wait state in the owned session. A timeout
+ * updates the outer state in work RAM. An active fade advances once before
+ * the handler. Failed validation is atomic. */
+int nexus_v1_title_session_step_state4(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, int *processed);
+
+/* Advance the source title confirmation state in an owned session.
+ * The caller supplies the input-service probe result and must deliver the
+ * returned external effects in order. An active fade advances once before
+ * the handler. Failed validation leaves the session
+ * and output unchanged. */
+int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint16_t buttons,
+    int probe_result, Nexus_V1_TitleState12Plan *plan);
+
+typedef struct {
+    uint32_t source_state;
+    int processed, zoom_processed;
+    Nexus_V1_TitleState2Result state2;
+    Nexus_V1_TitleState3Plan state3;
+    Nexus_V1_TitleState12Plan state12;
+} Nexus_V1_TitleFrameResult;
+
+/* With a callback, state twelve executes its ordered effects on staged RAM.
+ * Bounded selection and disabled-sound queue operations are handled locally.
+ * Other calls go to the callback. A failed callback leaves the session
+ * unchanged. Without a callback, state twelve returns its effect plan. */
+
+/* Execute the admitted zoom branch and the following state-two check in one
+ * frame. The caller establishes the source branch and supplies its processed
+ * input and mask. A transition to state two can run its handler immediately.
+ * Sound delivery remains with the caller. Failure publishes no changes. */
+int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    int16_t input_sample, Nexus_V1_TitleFrameResult *result);
+
+/* Dispatch one frame of the admitted source states 2, 3, 4, 9, 11 and 12.
+ * Effects in the result must be delivered before the next frame. The source
+ * checks these states in reverse order, so a transition to a higher state is
+ * handled on the next frame. Zoom and menu input are scheduled separately.
+ * Unsupported states and failed validation leave the result unchanged. */
+int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleFrameResult *result);
+
+/* Dispatch a frame with resource and hardware callbacks for state zero
+ * and the state-eleven renderer call. The callback follows the staged-RAM
+ * contract of step_state0. */
+int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
+    void *context, Nexus_V1_TitleFrameResult *result);
+
+/* Dispatch the admitted title states with the processed signed input sample.
+ * State one runs the zoom gate and the following state-two check in source
+ * order. The caller supplies the input-service results and delivers effects.
+ * Failure leaves the session and result unchanged. */
+int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    int16_t input_sample, uint16_t buttons, int probe_result,
+    Nexus_V1_TitleState0ApplyCall call, void *context, Nexus_V1_TitleFrameResult *result);
 
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */

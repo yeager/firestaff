@@ -4792,25 +4792,16 @@ support.
   against SKProject and original-media captures. Verify outdoor HUD and input
   ownership separately. Scripted DOS arrival and the Amiga stat-bar regression
   cover only the tested paths.
-- Active teleporter fields remain blocked in a source-authenticated scene.
-  SKProject `DM2_DRAW_TELEPORTER_TILE` (`SKWINSPX/src/v5/skguivwp.cpp:824+`)
-  selects RAW4 rectangles `0x2be..0x2cd` through `table1d6cc0`, then consumes
-  per-view-cell effect, field/flip and width/height bytes from `table1d6ce0`.
-  The width/height bytes are inputs to `QUERY_BLIT_RECT(NULL, ...)`, whose
-  outputs may become clipped source offsets. Existing Firestaff
-  RAW4 helpers can resolve geometry, but the teleporter renderer currently
-  receives neither the source view selector/state nor the per-cell source
-  values and has no RAW4 loader input. Thread those authenticated inputs and
-  the source effect/palette path through the scene renderer before removing
-  the active-scene gate; the old `placements[]` rectangles are not valid
-  parity evidence. The source also loads image field `0x14` and its palette,
-  then calls `DM2_blit_specialeffects` with a 16-multiple source sequence
-  derived from per-cell byte 0 and source `DM2_RAND`/`DM2_RANDBIT`.
-  Firestaff has a packed-4bpp special-effects blitter, while the active
-  viewport uses decoded 8bpp images; converting that source/mask format and
-  owning the RNG state are required before drawing an authenticated field.
-  The DOS map-41 teleporter at `(6,22)` has an existing movement fixture;
-  use its north neighbor as the first visible-tile geometry and pixel fixture.
+- Verify native teleporter field pixels and interactive visibility against an
+  instrumented original. The source-owned renderer resolves per-cell RAW4
+  geometry and uses TELEPORTERS/0/0x14 with the native mask and flip. Local
+  DOS and FM Towns probes verify all 16 source crops are (0,0), and a
+  synthetic dispatch test covers geometry, mask and random-state advancement.
+  Full framebuffer parity, light/palette behavior, RNG cadence and
+  moving/hidden teleporter cases remain open. The legacy map-chip path is
+  still used outside source-authenticated scenes. The DOS map-41 teleporter
+  at (6,22) has an existing movement fixture and is a candidate for a
+  matched original-frame comparison.
 - Amiga inventory graphics are decoded, but pointer-to-slot input remains
   unresolved. SKProject v5 `uiinput.cpp` maps already-decoded events 20..65
   to inventory slots; it does not define Amiga pointer coordinates or their

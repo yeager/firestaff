@@ -31,6 +31,12 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+- Preserve the underlying viewport through black DM1 PC 3.4 teleporter field pixels.
+
+- Correct DM1 PC 3.4 random wall and floor ornament arithmetic.
+
+- Restore DM2 source-owned teleporter haze, native masks and per-cell placement. Full original-frame parity remains unverified.
+
 - Restore CSB monster reactions to physical hits and misses, including Freeze Life handling.
 
 - Restore the native CSB Atari foreground stair halves.

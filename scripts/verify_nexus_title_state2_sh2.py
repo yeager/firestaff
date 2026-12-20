@@ -5,12 +5,41 @@ External display and sound routines are replaced by call-recording stubs.
 The trace establishes calls and arguments, not their hardware effects.
 """
 import argparse
+import ctypes
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
 from verify_nexus_title_vdp2_init_sh2 import ASSEMBLY, LINKER, DM_HASH, digest
+
+
+class Event(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("call", "r4", "r5")]
+
+
+class Plan(ctypes.Structure):
+    _fields_ = [("events", Event * 5), ("count", ctypes.c_size_t),
+                ("processed", ctypes.c_int)]
+
+
+def build_native(work, compiler):
+    root = Path(__file__).resolve().parents[1]
+    (work / "native.c").write_text(
+        '#include "nexus_v1_title_scene_initial.h"\n'
+        '__attribute__((visibility("default"))) int run(const uint8_t *d, size_t n, '
+        'uint8_t *r, size_t s, uint32_t t, uint32_t m, Nexus_V1_TitleState2Plan *p) { '
+        'return nexus_v1_title_state2_step(d,n,r,s,1,t,m,p); }\n')
+    subprocess.run([compiler, "-shared", "-fPIC", "-fvisibility=hidden",
+                    "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
+                    "native.c", str(root / "src/nexus/nexus_v1_title_scene_initial.c"),
+                    "-o", "native.so"], cwd=work, check=True)
+    library = ctypes.CDLL(str(work / "native.so"))
+    native = library.run
+    native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                       ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(Plan)]
+    native.restype = ctypes.c_int
+    return native
 
 TARGETS = ((0x06038d60, 1), (0x060388cc, 2), (0x06038794, 3),
            (0x060387f4, 4), (0x06038908, 5), (0x0603f5ee, 6))
@@ -64,7 +93,17 @@ finish:
 """
     stubs = ""
     for _, ident in TARGETS:
-        stubs += f"stub_{ident}:\n    mov #{ident},r0\n    bra record\n    nop\n"
+        stubs += f"stub_{ident}:\n"
+        if ident == 6:
+            stubs += """    mov.l trace_base,r1
+    mov.l timer_addr,r2
+    mov.l @r2,r0
+    mov.l r0,@(4,r1)
+    mov.l counter_addr,r2
+    mov.l @r2,r0
+    mov.l r0,@(8,r1)
+"""
+        stubs += f"    mov #{ident},r0\n    bra record\n    nop\n"
     stubs += """record:
     mov.l trace_base,r1
     mov.l @r1,r2
@@ -89,7 +128,7 @@ jump_nop: .word 0x0009
     .align 2
 trace_base: .long 0x060f0000
 trace_start: .long 0x060f0010
-state_addr: .long 0x06082d0c
+state_addr: .long 0x06082d18
 timer_addr: .long 0x06082d64
 counter_addr: .long 0x06082d28
 word_addr: .long 0x06082d2e
@@ -117,7 +156,7 @@ def main():
     if digest(dm.read_bytes()) != DM_HASH:
         raise ValueError("Retail source identity differs")
     commands = [shutil.which(x) for x in
-                (args.qemu, "sh4-linux-gnu-as", "sh4-linux-gnu-ld")]
+                (args.qemu, "sh4-linux-gnu-as", "sh4-linux-gnu-ld", "cc")]
     if not all(commands):
         raise FileNotFoundError("QEMU and SH-4 binutils are required")
     commands = [str(Path(x).resolve()) for x in commands]
@@ -137,6 +176,13 @@ def main():
                             "harness.o"], cwd=work, check=True, timeout=30)
             run = subprocess.run([commands[0], "./harness"], cwd=work,
                                  capture_output=True, check=False, timeout=15)
+            native = build_native(work, commands[3])
+            native_ram = ctypes.create_string_buffer(run.stdout[:0x100000], 0x100000)
+            dm_bytes = ctypes.create_string_buffer(dm.read_bytes())
+            plan = Plan()
+            if not native(dm_bytes, dm.stat().st_size, native_ram, 0x100000, case[2], case[4],
+                          ctypes.byref(plan)):
+                raise ValueError(f"Native state-two step rejected {case}")
         if run.returncode:
             raise ValueError(f"QEMU exit {run.returncode}, stdout={len(run.stdout)}, stderr={run.stderr[:300]!r}")
         if len(run.stdout) != 0x200000:
@@ -155,7 +201,7 @@ def main():
                     put(0x82d64, 30)
                     if word == 4:
                         trace = [(1, 4, 8)]
-                        put(0x82d0c, 3)
+                        put(0x82d18, 3)
                     else:
                         trace = [(2, None, None), (3, 0, None), (4, 1, None)]
                         put(0x82d28, counter ^ mask)
@@ -165,6 +211,10 @@ def main():
                     word = (word + 1) & 0xffff
                     trace.append((6, word if word < 0x8000 else word - 0x10000, None))
                     put(0x82d2e, word, 2)
+                    # The sound call observes the subtracted timer and the
+                    # previous selection before the following stores.
+                    put(0xf0004, remaining & 0xffffffff)
+                    put(0xf0008, counter)
                     put(0x82d64, 10)
                     put(0x82d28, counter ^ mask)
         ptr = int.from_bytes(after[0xf0000:0xf0004], "big") - 0x06000000
@@ -179,6 +229,19 @@ def main():
                 a[0] != e[0] or any(v is not None and (v & 0xffffffff) != a[i]
                 for i, v in enumerate(e[1:], 1)) for a, e in zip(actual, trace)):
             raise ValueError(f"Unexpected calls for {case}: {actual}")
+        ids = dict(TARGETS)
+        native_trace = [(ids.get(e.call), e.r4, e.r5) for e in plan.events[:plan.count]]
+        if not plan.processed == (state == 2) or len(native_trace) != len(trace) or any(
+                a[0] != e[0] or any(v is not None and (v & 0xffffffff) != a[i]
+                                   for i, v in enumerate(e[1:], 1))
+                for a, e in zip(native_trace, trace)):
+            raise ValueError(f"Native calls differ for {case}: {native_trace}")
+        native_expected = bytearray(before)
+        for offset in (0x82d18, 0x82d28, 0x82d2e, 0x82d64):
+            size = 2 if offset == 0x82d2e else 4
+            native_expected[offset:offset+size] = after[offset:offset+size]
+        if native_ram.raw != native_expected:
+            raise ValueError(f"Native RAM stores differ for {case}")
         expected[0xf0000:ptr] = after[0xf0000:ptr]
         if after[:0xfe000] != expected[:0xfe000]:
             diff = [hex(i) for i in range(0xfe000) if expected[i] != after[i]]

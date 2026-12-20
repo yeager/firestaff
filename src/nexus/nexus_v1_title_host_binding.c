@@ -200,7 +200,7 @@ int nexus_v1_title_host_render_configuration(const Nexus_TitleScreen *title,
         &b->camera, b->position, b->angles, b->height_offset, b->vertical_step,
         b->dm, b->dm_size, b->camera_parent, b->scene_parent, b->transforms,
         b->transform_capacity, &b->camera, &b->window, title_cg,
-        title_cg_size, rgba, capacity);
+        title_cg_size, b->menu, rgba, capacity);
 }
 
 int nexus_v1_title_host_render_menu(const Nexus_TitleScreen *title,

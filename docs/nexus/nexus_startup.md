@@ -4281,3 +4281,450 @@ The original state-two display calls include sprite priority reset and
 clear operations. `scripts/verify_nexus_title_sprite_priorities_sh2.py`
 checks their shadow writes under QEMU. The reset uses the source order
 1, 2, 3, 0, 5, 4, 7, 6 in bus byte order.
+
+The state-two sprite priority and normal display operations have bounded
+native implementations. The normal display helper accepts the two verified
+retail layer configurations with VRAM mode zero and priorities through seven.
+It updates the display shadows and dirty flags. Other configurations are
+rejected before any writes.
+`scripts/verify_nexus_title_normal_display_sh2.py` checks the original
+enable and disable routines against seeded work-RAM images for both layers.
+The caller must still execute the remaining planned effects in source order.
+
+The state-two fade initializer supports the two observed calls, mode 3 for
+32 ticks and mode 4 for 8 ticks. It writes the initial fade descriptor and
+color-offset A shadows. The original routines were executed under QEMU
+with two different seeded shadow images by
+`scripts/verify_nexus_title_fade_sh2.py`. The fade tick and audio call remain
+separate.
+
+The active fade descriptor advances in steps of minus 32, minus 4 or plus 8
+for the observed profiles. The native helper updates the color-offset shadows and
+clears the mode at the target. It requires the other fade controls to be
+inactive. The following sprite update at 0603EBF0 remains a separate effect.
+`scripts/verify_nexus_title_fade_tick_sh2.py` checks the original descriptor
+path with that sprite call stubbed, including both completion boundaries.
+
+`nexus_v1_title_state2_apply` stages the state-two stores and supported
+display operations together. It publishes the work RAM only after every
+operation succeeds. The result carries a pending source sound command for
+the caller to deliver through the audio transport. It does not play audio.
+The active fade can subsequently be advanced with `nexus_v1_title_fade_advance`.
+
+The title sound transfer resolver follows the loaded command pointer table
+at 06082D08. For the five observed commands it validates the two source
+dimensions and returns the borrowed 7168-byte payload and sound RAM
+destination. The SH verifier checks the original transfer arguments against
+the captured RAM for all five commands. The sound mailbox, driver and SCSP
+execution remain separate from this resolver.
+
+The owned title session exposes `nexus_v1_title_session_step_state2` to
+apply the state-two path and publish the resulting RAM after render
+validation. The caller supplies the current menu presentation and handles
+any returned audio command. The real-data host test exercises a fade
+transition with diagnostic state-two counters and restores the capture.
+The host input loop and other title states still require integration.
+
+State three waits while the fade descriptor has a nonzero mode. When the
+fade completes, `nexus_v1_title_state3_step` stages state 12 and returns
+the three TITL resource regions followed by the source calls in order. The
+caller must complete the resource loads and other effects before publishing
+the staged RAM. The SH verifier checks the original call order and arguments
+with external routines stubbed. The final fade uses mode 3 for 4 ticks,
+which is also covered by the fade initializer and advance verifiers.
+
+State twelve advances the signed 32-bit timer and requests outer state eight
+when the timer exceeds 1800. Before timeout, confirmation bit 0800 selects
+state four. When the pending longword is zero, the source probes the input
+service and conditionally calls its companion before the two final calls.
+The native step returns these effects in source order. The caller supplies
+the probe result and must deliver the effects. The SH verifier checks the
+timer, branch, stores and call order with external routines stubbed.
+
+State four also advances the signed timer and requests outer state eight
+after 1800. It retains the inner state. The SH verifier covers the gate,
+timeout and signed wrap cases. Both steps can publish their RAM through the
+owned title session after render validation. The real-data M11 test exercises
+confirmation followed by timeout. The source effects and host input loop
+still require runtime integration.
+
+The NBG0 title bitmap builder now resolves the four TITL records through
+the authenticated TITLE.BIN directory. Each transfer uses the PP dimensions,
+skips the 512-byte prefix and copies packed rows to the source region's
+coordinates at a 512-byte destination stride. The incremental
+`nexus_v1_title_nbg0_copy_titl` entry point preserves other bitmap bytes and
+rejects invalid regions before writing. The full builder uses the same
+resolution and copy path. The real-data test compares both paths against all
+131072 NBG0 bytes in the Japanese Ymir endpoint, including the later
+921-byte transfer. The state-three resource events can use this operation once
+the live display state is wired to the title dispatcher. Transfer timing and
+the remaining external calls still need that integration.
+
+The owned title session now retains its NBG0 bitmap. State three applies
+the three TITL transfers to a staged copy and validates the resulting render
+before publishing the bitmap and work RAM. The remaining ten external calls
+are returned in source order for the caller to execute. The M11 real-data
+test exercises the transition and checks its state and remaining calls.
+The host input loop and the remaining external effects still need wiring.
+
+State three's first sound call fills the 24-byte descriptor at 06082D3C
+and queues an eight-byte command in the first free of 64 entries at
+060792EC. The owned session performs this operation after the TITL copies.
+A full queue retains the descriptor and returns the original error log call
+before the remaining effects. The SH verifier checks the first, middle,
+last and full queue cases, including the error log arguments. Queue
+consumption and audio playback remain separate.
+
+State three also applies the sprite-priority reset, NBG0 enable, NBG1
+disable and unit NBG0 zoom in source order. The normal-display projection
+checks the captured map addresses and uses the live title configuration.
+The SH verifier accepts the authenticated work-RAM capture through
+`--work-ram`. The VDP2 verifier covers the unit zoom through
+`--unit-zoom`. Five external calls remain in the returned plan, with an
+additional diagnostic call when the sound queue is full.
+
+The following state-three scroll reset writes zero to the two NBG0
+scroll coordinates and selects register bank four. The SH verifier checks
+the complete work-RAM effects with four dirty-word values. Four external
+calls remain, plus the optional sound-queue diagnostic.
+
+State three initializes the NBG1 map at VRAM 0x5C000 with 4096
+big-endian pattern names and clears 64 bytes at 0x20000. The owned
+session publishes the map with its bitmap after render validation.
+The SH verifier checks both written regions and the untouched gap and
+boundaries. Three external calls remain, plus the optional sound diagnostic.
+
+The state-three VDP2 color-control call now updates the control word,
+ratio byte and transfer flags in the owned session. The SH verifier checks
+all work-RAM stores for three initial register patterns. Two external
+calls remain, with the optional sound diagnostic.
+
+The state-three sound cancellation clears the matching command byte in
+each of the 64 active sound entries. The SH verifier checks matching and
+nonmatching entries. The session also applies the final mode-three,
+four-tick fade initializer. All state-three effects are now applied, with
+only the optional sound-queue diagnostic returned to the caller.
+
+The owned session exposes one fade frame through
+`nexus_v1_title_session_advance_fade`. It stages the four sprite animation
+descriptors and the fade update before validating the rendered scene.
+The sprite verifier executes the original instructions with active, delayed,
+inactive and completed descriptors. Frame pointers are restricted to aligned
+work-RAM ranges outside the descriptor table. The caller still schedules
+this operation and delivers audio transport effects.
+
+The owned session advances an existing fade and its sprite animation when
+stepping states two, four and twelve. State three advances them while waiting
+for its fade to finish. A fade initialized by a state handler begins
+advancing on the next step. Callers must avoid separately advancing the same
+frame. The real-data M11 test checks the state transitions and fade values
+with diagnostic counter values. Live runtime scheduling and audio transport
+still require integration.
+
+The owned session can resolve a pending title sound command with
+`nexus_v1_title_session_sound_transfer`. The returned payload borrows the
+current work RAM and expires on the next session update. M11 verifies the
+source address, length, destination and rejection of an unsupported command
+against the retained retail data. Audio delivery remains the caller's
+responsibility.
+
+The title compositor now accepts the NBG1-only interval with cleared
+sprite priorities and the title background priorities. It uses the existing
+VDP2 priority, color calculation and offset implementation with the
+source-owned tile map and character bytes. The session rejects an enabled
+NBG1 layer when its map has not been supplied.
+
+M11 checks the state-two switch using the initial map and after state three
+publishes it again, and verifies the resulting back-screen color. The frame-8037 real-data test
+projects the title registers over captured VRAM and checks visible
+characters against the independent NBG1 decoder. It also checks rejection
+of unsupported sprite priorities. This projection is a diagnostic test.
+The retail VDP2 initializer at 06037BD8 calls 060380BC for layer one before
+the title state machine. The owned session now initializes the NBG1 map at
+installation. The SH verifier `verify_nexus_title_initial_nbg1_sh2.py`
+seeds dirty VRAM and checks the original routine's 4096 pattern names and
+64-byte character clear. Full cold-start scheduling and audio delivery
+remain integration work.
+
+### Initial memory arenas
+
+The retail memory initializer at 060281C2 writes the two low-work-RAM
+arena headers and the high-work-RAM allocator globals before its file
+loading calls. `nexus_v1_memory_arenas_initialize` reproduces this prefix
+with bounded, separate memory images. The source stores arena sizes in
+eight-byte units. The later allocation and file-loading calls remain
+separate integration work.
+
+`scripts/verify_nexus_memory_arenas_sh2.py` executes the original prefix
+with dirty headers and globals and compares the native result for two
+layouts, including a size that is not a multiple of eight. It also checks
+that overlapping arenas leave both images unchanged.
+
+The allocation routine at 060281F4 now walks the source circular free list,
+splits from the end of a block and retains the arena cursor. The node's
+eight-byte header is included in the requested allocation. The native
+implementation rejects malformed lists and invalid requests before writes.
+The SH comparison covers both arenas, rounding, an exhausted request and an
+exact fit. The free routine at 0602825A reinserts nodes and coalesces adjacent
+blocks. The comparison frees allocations in both arenas and verifies the
+resulting lists and subsequent allocations. The file loader remains to be
+connected to these operations.
+
+### Owned title scene and zoom
+
+The owned title session can render its source scene without menu sprites.
+It reconstructs VDP2 memory from the retained title bitmap, character data,
+palette, back table and NBG1 map, then renders the VDP1 scene into that
+display. The live work-RAM shadows control the display registers.
+
+`nexus_v1_title_session_step_zoom` applies the verified zoom and transition
+to staged work RAM and publishes it after scene validation. Input above 36
+skips the zoom. M11 exercises the skip, zoom, transition and failure path
+using diagnostic input on the retained retail scene. The caller still owns
+the active source state and frame scheduling. The retained bitmap represents
+the frame-8037 endpoint, so this does not establish cold-start timing or
+pixel parity for the earlier zoom frames.
+
+The owned session also dispatches source states 2, 3, 4 and 12 through
+`nexus_v1_title_session_step_frame`. The original checks these handlers in
+reverse order. The dispatcher therefore handles a transition to a higher
+state on the next frame. It returns pending sound and external effects to
+the caller. The M11 retail test exercises the dispatch for each supported
+state, including a fade wait. Zoom, other states and delivery of external
+effects still require scheduling by the caller.
+
+`nexus_v1_title_session_step_zoom_frame` combines the admitted zoom branch
+and the immediately following state-two check in one staged update. The
+state-two check also runs when the input gate skips zoom. The M11 test
+checks a transition that executes the first state-two display effects in
+the same frame. The caller must establish the active branch and deliver the
+returned sound command.
+
+The source dispatcher loads its state word from 06082D18. The word at
+06082D0C holds the menu selection. The owned session and the SH comparisons
+use these separate locations. State zero now exposes its direct stores and
+nine ordered external calls through `nexus_v1_title_state0_step`. The caller
+still needs to execute those calls and establish their effects before
+publishing the staged state.
+
+The fade implementation also supports the observed mode-one, duration-two
+profile. Its signed color offset advances toward zero. The SH tick comparison
+checks the first step and completion, and the native test checks the
+corresponding RAM writes.
+
+The first state-zero call, 06024248, resets the event queue cursor and count.
+Its pending pointer and associated owner are cleared only when the pointer
+is nonzero. `nexus_v1_title_event_queue_reset` applies these direct stores.
+The caller still owns the subsequent 06023CD8 call with stack argument
+06046CA8. The SH comparison covers both pending-pointer branches.
+
+`nexus_v1_title_state0_apply` executes the state-zero stores and call
+callbacks in source order on staged RAM. The SH comparison checks the RAM
+at each call boundary and verifies that a failed callback leaves the
+original RAM unchanged. Callbacks still own the resource and hardware
+effects and must keep their changes within the staged image.
+
+The owned session dispatches state zero through
+`nexus_v1_title_session_step_frame_with_calls`. It applies the fade, normal
+background configuration, initial zoom and color ratios locally. The caller supplies the
+remaining resource, queue, sound and hardware operations. The M11 test uses
+retained resources and records those calls as diagnostic inputs.
+The SH comparison for 06085E94 checks the selected ratio and dirty-flag
+stores against three initial shadow values.
+
+The session also prepares the six-word title sound record at 06082D3C
+before requesting dispatch 21 through 0602075C. The SH comparison verifies
+the record stores with the dispatch stubbed. Sound dispatch and transport
+remain caller-owned.
+For dispatch 21, `nexus_v1_title_initial_sound_packet` reconstructs the
+eight-byte packet passed to 0601FB3A. The SH comparison checks the packet
+against the original handler with the transport stubbed. Invalid records
+leave the output unchanged.
+
+The title compositor now admits the initial simultaneous NBG0 bitmap and NBG1
+tilemap, with source sprite priorities. It accepts sign-extended color-offset
+words and ignores the low eight bits of the NBG0 fractional scroll registers
+when sampling. The frame-8037 test checks the dual-layer profile and equivalent
+signed offsets using a diagnostic projection over captured data. Full cold-start
+pixel parity still requires the resource calls and a matching emulator capture.
+
+The separate VDP2 clear helper reconstructs 06023080 from the active
+060795B0 descriptor. It clears width bytes per row using the descriptor stride
+and signed offsets. The source loop includes the final row. The SH comparison
+checks the captured profile, a displaced rectangle and a single longword
+against the complete VRAM image. Invalid descriptors are rejected before any
+write. Session integration still requires staged ownership of VRAM effects.
+
+The first 0603F644 transfer now has a native implementation for the active
+512-byte NBG0 descriptor. It resolves the authenticated TITL zero record and
+uses the descriptor's signed offsets with the source coordinates of eight.
+The retail routine overwrites the allocator return before calculating the
+destination. The SH verifier varies the stubbed allocator return and descriptor
+offsets and compares the entire VRAM image. The allocator's side effects
+remain caller-owned. The helper is available for staged session integration.
+
+The owned state-zero session now stages the observed NBG0 clear and initial
+TITL transfer in a separate VRAM image. It publishes the retained bitmap only
+after render validation succeeds. The callback still receives both boundaries
+and owns allocator bookkeeping, queue and sound effects. The session admits
+the captured 512-byte-stride clear descriptor. Other clear profiles require
+a persistent owner for the affected VRAM regions. M11 exercises this path.
+
+State zero also applies the queue cursor, count and pending-pointer reset.
+The retained start image has the sound-service flag at 0604BE24 cleared.
+The retail 06023CD8 returns immediately in this case, as checked by the SH
+comparison without a stub. An enabled service still invokes the caller's
+queue callback. M11 checks the reset and rejection of a failed transfer before
+the session publishes its staged RAM.
+
+The input-aware frame dispatcher accepts the processed signed input sample
+alongside the button mask. It schedules state one through the zoom gate and
+the immediately following state-two check. Other admitted states use the
+existing dispatcher. M11 covers the skipped zoom, transition and next frame.
+The host still supplies the processed input-service sample and delivers
+external effects.
+
+The source sound request table at 06079B50 has 64 eight-byte entries.
+The native query and append helpers reproduce 0602DAE0 and the supported
+16-bit-value path of 0602D650. The SH verifier checks first, middle, last
+and full table cases, including the query return and all table bytes.
+
+The configuration handler now covers title states 9 and 11. State 9 follows
+the retail sound-queue guards, timer, editing flag and option row. State 11
+handles the sprite priority change, queued sound requests and the transition
+to state 4. The caller supplies the 06034EBA rendering operation before the
+staged RAM is published. The SH verifier compares the full non-stack RAM
+image across timer, queue and option cases. M11 covers the session transition
+and callback failure rollback.
+
+State 10 now waits for command 86 to leave the sound queue, clears the
+option and sprite priority, queues command 85 and selects state 9. The
+renderer callback receives command 19's selected record. The SH verifier
+also checks the timer reset and the waiting path. M11 checks callback
+failure before publication.
+
+The title compositor now uses the live NBG0 priority register, including
+priority zero during state 10. The captured frame test varies all eight
+priority values against a retail bitmap pixel and a sprite of priority three.
+The original frame still matches all 71,680 Ymir pixels.
+
+State 5 waits for the fade word to clear and stages the transition to state
+6. Its callback owns the two sound initialization calls. The native path
+restores sprite priorities, enables NBG0–2 and initializes the fade. The
+disabled sound-service profile is required for queue scheduling. The SH
+verifier checks the complete work-RAM transition with the sound calls stubbed.
+M11 checks callback order and rollback.
+
+`scripts/verify_nexus_title_display_sh2.py` compares enabling and disabling
+each of the three backgrounds with the retail routines using three shadow
+register seeds. NBG2 priority uses PRINB. The NBG0 bank selection also
+reproduces the retail division diagnostic and VDP dirty flag. The title
+composition path accepts the three enabled normal backgrounds and reports
+NBG2 pixels separately. Full title-frame parity still requires matching VDP1
+and VRAM ownership.
+
+NBG1 and NBG2 plane decoding now accepts all priority values. Composition
+applies the live priority separately. The authenticated Ymir frame-300
+probe verifies that changing NBG1 and NBG2 priorities leaves their decoded
+pixels intact.
+
+State 7 waits for the fade to complete, then returns to state 0 and queues
+the retail sound packet for command 32, argument 39. The native path
+requires the original sound routines and an available packet slot.
+The SH comparison executes the original sound dispatch and queue copy,
+including the last free slot. A full queue is rejected atomically.
+
+State 6 waits for at least two sound-transition entries and a completed
+fade, resets the event queue and initializes fade mode 2 before state 7.
+The SH comparison covers signed counts, fade waits and the outer-state
+variation with the original fade routine executing. Fade initialization
+also covers mode 1 with duration 4.
+
+The normal-background map initializer now models the retail 060380BC writes
+to VDP2 VRAM. NBG0 clears 256 character bytes and 0x1000 map bytes. NBG1
+and NBG2 each clear 64 character bytes and fill 0x4000 map bytes with
+big-endian longwords. The title session retains the NBG2 map and supplies it
+to both scene and menu composition. The default session starts the map from
+zeroed storage, so preceding VRAM contents still need independent validation
+for full boot parity.
+
+`scripts/verify_nexus_title_normal_map_sh2.py` compares the entire 512 KiB
+VRAM image against the original routine for all three layers and three initial
+patterns. Supply the authenticated Japanese DM.BIN, a scratch directory,
+QEMU SH-4, SH binutils and a C compiler. M11 exercises the retail title,
+menu and New Game path with the retained map.
+
+The same verifier also compares the complete 06038108 initialization. Its
+fourth map fills 0x1000 bytes with 0x0f00 words and clears 32 bytes at
+0x7e000. The complete initializer is available for future VRAM reconstruction.
+The current title session retains the first two tile maps and reconstructs
+the back screen separately.
+
+NBG0 composition now follows Ymir's per-character priority rule. SFPRMD
+selects the mode, PRINA supplies the upper priority bits, and BMPNA supplies
+the low bit. The bitmap decoder accepts all PRINA values. The frame-300
+probe checks equal output for priority pairs when BMPNA bit 5 is clear, and
+the frame-8037 test still matches all 71,680 reference pixels.
+
+Title composition also accepts normal-layer masks 0, 4, 5 and 6 through
+the priority stack. The frame-300 test checks each enabled layer against
+the authenticated capture, and M11 exercises the corresponding session
+dispatch. The stack accepts live priority registers for all eight masks.
+Other VDP2 modes remain subject to the existing profile checks.
+
+For NBG0-only frames, the title scene first tries the bounded bitmap path.
+If its fixed sprite or back-screen constraints reject the state, the title
+scene can use the validated priority stack. Both paths match every pixel of
+the authenticated frame-8037 reference. A changed sprite priority is also
+checked for admission by the stack.
+
+Configuration rendering now receives the session's NBG1 and NBG2 name
+tables. It validates their sizes before rendering. M11 checks the configuration
+transition and rejects malformed map spans without publishing pixels.
+Callers without retained maps reconstruct the initial tables from the
+authenticated retail initialization. M11 compares that reconstruction with
+the retained session maps at the tested configuration boundary.
+The prompt adapter also initializes the retail maps when it reconstructs
+display memory without a supplied VRAM image. M11 exercises this path.
+
+Complete map initialization validates the retail DM identity and all three
+normal-layer configurations before writing VRAM. It performs the same ordered
+writes without allocating a second VRAM image. The real-data regression checks
+that corruption of any layer configuration leaves VRAM unchanged. The SH-2
+comparison checks the complete VRAM result with three initial byte patterns.
+Source-only scene, menu and configuration rendering now start from that
+complete initialized VRAM state before applying the retained title data.
+The retail M11 startup and menu regression passes with this reconstruction.
+
+The session advances an active fade while states 5, 6 and 7 wait. It retains
+each intermediate frame before dispatching the state handler. The fade tick
+also supports the mode-1 duration-4 and mode-2 duration-8 descriptors used by
+these transitions. The SH-2 tick verifier covers initial and completion steps
+for both profiles. M11 checks the waiting frame and the state 6 and 7 exits.
+Sound queue consumption remains dependent on the audio service.
+
+State 12 can execute its ordered effects through the frame dispatcher when a
+callback is supplied. The selection store for argument 18 and the queue reset
+with the sound service disabled are applied locally. Other effects are passed
+to the callback on staged RAM. Without a callback the dispatcher returns the
+original effect plan. The SH-2 verifier
+`scripts/verify_nexus_title_state12_effects_sh2.py` compares the two local
+operations with the retail instructions. M11 checks callback failure rollback
+and successful publication of the selection and queue stores.
+
+The frame dispatcher accepts state-two sound transfers and the state-three
+full-queue diagnostic through its optional callback. Both run against staged
+RAM. A rejected callback leaves the owned session unchanged. Without a callback,
+the existing state-two pending sound and state-three diagnostic plan remain
+available to callers. The sound callback observes the subtracted timer and
+previous selection, as in the retail SH-2 routine.
+
+The state-two and state-three SH-2 verifiers compare native control stores and
+ordered requests with execution of the authenticated DM.BIN. State three
+represents each three-call TITL operation as a single resource request. The
+verifiers exercise bounded paths and do not establish full hardware parity.
+
+The state-four verifier also compares the native timer and timeout stores
+against the retail SH-2 execution, including signed and wrapping timer values.
+The state-three diagnostic callback marks both R4 and R5 as known in the
+argument mask. M11 covers acceptance and rollback for that callback.

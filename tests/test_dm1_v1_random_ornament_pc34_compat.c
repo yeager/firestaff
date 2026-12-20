@@ -1,4 +1,5 @@
 #include "dm1_v1_random_ornament_pc34_compat.h"
+#include "csb_v1_f0169_native.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -10,6 +11,39 @@ static void expect_int(const char *name, int actual, int expected)
     if (actual != expected) {
         fprintf(stderr, "FAIL %s: got %d, expected %d\n", name, actual, expected);
         ++g_failures;
+    }
+}
+
+static void test_f0169_pc34_unsigned_intermediates(void)
+{
+    /* DUNGEON.C F0169 compiled by 16-bit Turbo C. These expected values
+     * wrap the product and sum before their respective shifts. */
+    static const struct {
+        unsigned short a, b, seed;
+        unsigned expected;
+    } vectors[] = {
+        { 2000, 3000, 0, 14 },
+        { 2123, 3079, 0x1234, 24 },
+        { 2135, 3191, 0xbeef, 26 },
+        { 0, 0, 0, 0 },
+        { 65535, 65535, 65535, 1 },
+        { 32768, 5958, 0x8000, 18 }
+    };
+    expect_int("PC34 English DM1", dm1_v1_f0169_pc34_admitted(
+        1, "fa6b1aa29e191418713bf2cda93d962e"), 1);
+    expect_int("PC34 multilingual DM1", dm1_v1_f0169_pc34_admitted(
+        1, "f934d97e43e1ba6e5159839acbcd0611"), 1);
+    expect_int("Other game", dm1_v1_f0169_pc34_admitted(
+        0, "fa6b1aa29e191418713bf2cda93d962e"), 0);
+    expect_int("Other DM1 platform", dm1_v1_f0169_pc34_admitted(
+        1, "b3cfd84e44cdf07ce2eeba47e87f772b"), 0);
+    expect_int("Missing identity", dm1_v1_f0169_pc34_admitted(1, NULL), 0);
+    size_t i;
+    for (i = 0; i < sizeof(vectors) / sizeof(vectors[0]); ++i) {
+        expect_int("F0169 PC34 native arithmetic",
+            (int)csb_v1_f0169_native_index(vectors[i].a, vectors[i].b,
+                                         vectors[i].seed, 1),
+            (int)vectors[i].expected);
     }
 }
 
@@ -100,6 +134,7 @@ static void test_f0171_pc34_wall_aspect_order_and_out_of_bounds_alcove_gate(void
 
 int main(void)
 {
+    test_f0169_pc34_unsigned_intermediates();
     test_f0169_source_formula();
     test_f0170_source_gate_and_ordinal();
     test_f0149_uses_only_supplied_current_map_indices();
