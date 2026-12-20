@@ -26737,10 +26737,14 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     word = dm2_runtime_record_rd16(rt, record + 2u);
     kind = (int)(word >> 9) - 6;
     power = (int)(word & 0xffu);
-    if ((kind < 0 || kind > 5) && kind != 7 && kind != 9) return 0;
+    if ((kind < 0 || kind > 5) && kind != 7 && kind != 8 && kind != 9)
+        return 0;
     /* SKWINDOS/dm2byf.cpp:7095-7099 divides before the kind switch.
      * For power 35 the signed denominator is zero. Reject before mutation. */
     if (power == 35) return 0;
+    /* Injury removal consumes the session RNG and is not yet bound here. */
+    if (kind == 8 && rt->source_party.hero[hero_index].bodyflag != 0)
+        return 0;
     amount = power / 25 + 8 + power + (power / 7) * (power / 7);
     if (kind == 4 && amount > INT16_MAX) return 0;
 
@@ -26790,6 +26794,16 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         if (mana > 0x384) mana = 0x384;
         if (mana > hero->maxMP) mana -= (mana - max_prior) / 2;
         hero->curMP = (int16_t)mana;
+    } else if (kind == 8) {
+        /* SKWINDOS/dm2byf.cpp:7095-7099,7160-7165. With no body injuries
+         * the source skips its RNG loop; HP has no maximum-HP clamp. */
+        DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+        int32_t denominator = 32 - (7 * (power + 1) + 7) / 8;
+        int32_t quotient = (511 - power) / denominator;
+        int32_t wordrg6 = quotient >= 0 ? quotient / 2 :
+                           -((-quotient + 1) / 2);
+        if (wordrg6 == 0) goto rollback;
+        hero->curHP = (int16_t)(hero->curHP + hero->maxHP / wordrg6);
     } else {
         /* SKWINDOS/dm2byf.cpp:7188-7190, potion kind 9. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];

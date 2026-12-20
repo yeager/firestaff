@@ -1813,6 +1813,19 @@ only an in-memory copy of `sksave2.bak` DB8 `0x2000`; successful cases check
 the empty flask, session snapshot and pool/raw mirror. This is bounded DOS
 evidence, not a claim about natural acquisition, save/reload or other editions.
 
+## DM2 DOS uninjured HP potion (2026-12-19)
+
+The DOS potion transaction now accepts kind 8 only when the champion's
+`bodyflag` is zero. It applies the source's `curHP += maxHP / wordrg6`
+without a max-HP cap. The separate original-media test changes only an
+in-memory copy of `sksave2.bak` DB8 `0x2000` to kind 8 at power 0. It checks
+HP 100 to 120 and 155 to 175 with maxHP 160, empty-flask replacement and
+the source hero snapshot. An injured fixture checks rejection with unchanged
+hand, observed hero fields, snapshot champion bytes, and pool/raw DB8 bytes.
+The original archive remains unchanged. Injury clearing consumes source RNG
+and remains unsupported; natural acquisition, save/reload and other editions
+are also unverified.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the
