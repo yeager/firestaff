@@ -413,3 +413,10 @@ The private capture test compares direct, directional and pointer
 selections against six retail input traces and checks the submitted row
 and queued event. The caller must provide an authentic row and verified
 mode and resource state.
+
+The row event bridge also prepares a spell using the composer and skill
+state from the same row. Unknown and blocked casts apply the rejection
+writes immediately. A skill failure leaves the row intact until the caller
+runs the skill callback and invokes `nexus_v1_magic_cast_row_reject`.
+The capture test compares both preparation paths and verifies the deferred
+rejection writes.

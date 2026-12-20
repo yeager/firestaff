@@ -100,3 +100,33 @@ int nexus_v1_magic_composer_row_submit(uint8_t *row, size_t row_size,
     row_put_long(row + 0x54, attributes);
     return result;
 }
+
+Nexus_V1_MagicCastEventResult nexus_v1_magic_cast_row_prepare(
+    const Nexus_V1_SaturnEvent *event, uint8_t *row, size_t row_size,
+    const uint8_t *rhifix, size_t rhifix_size, uint8_t fixed_level,
+    int global_blocked, const uint8_t *random_values, size_t random_count,
+    size_t *consumed, Nexus_V1_MagicSpellRecord *record,
+    uint16_t *skill_value, Nexus_V1_MagicFeedback *feedback)
+{
+    Nexus_V1_MagicComposer composer;
+    Nexus_V1_MagicCastEventResult result;
+    if (!row || row_size < 0x116u) return NEXUS_MAGIC_CAST_EVENT_INVALID;
+    composer = row_composer(row);
+    result = nexus_v1_magic_cast_event_prepare(event, &composer, rhifix, rhifix_size,
+        row, row_size, fixed_level, global_blocked, random_values, random_count,
+        consumed, record, skill_value, feedback);
+    if (result == NEXUS_MAGIC_CAST_EVENT_UNKNOWN || result == NEXUS_MAGIC_CAST_EVENT_BLOCKED)
+        row_put_composer(row, &composer);
+    return result;
+}
+
+int nexus_v1_magic_cast_row_reject(uint8_t *row, size_t row_size,
+    Nexus_V1_MagicRejectionReason reason, Nexus_V1_MagicFeedback *feedback)
+{
+    Nexus_V1_MagicComposer composer;
+    if (!row || row_size < 0x42u) return 0;
+    composer = row_composer(row);
+    if (!nexus_v1_magic_spell_reject(&composer, reason, feedback)) return 0;
+    row_put_composer(row, &composer);
+    return 1;
+}

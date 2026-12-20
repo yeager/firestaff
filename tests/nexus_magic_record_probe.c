@@ -3,6 +3,7 @@
 #include "nexus_v1_magic_target.h"
 #include "nexus_v1_magic_feedback.h"
 #include "nexus_v1_magic_cast_event.h"
+#include "nexus_v1_magic_row.h"
 #include "nexus_v1_game.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -107,7 +108,7 @@ int main(int argc, char **argv)
         printf("%d %d %d %zu\n", result, target.index, target.global, target.offset);
         return 0;
     }
-    if ((argc == 8 && (strcmp(argv[3], "--prepare") == 0 || strcmp(argv[3], "--prepare-rng") == 0 || strcmp(argv[3], "--cast-event") == 0 || strcmp(argv[3], "--cast-event-ignore") == 0)) ||
+    if ((argc == 8 && (strcmp(argv[3], "--prepare") == 0 || strcmp(argv[3], "--prepare-rng") == 0 || strcmp(argv[3], "--cast-event") == 0 || strcmp(argv[3], "--cast-event-ignore") == 0 || strcmp(argv[3], "--row-cast-event") == 0)) ||
         (argc == 10 && strcmp(argv[3], "--effect5-cast") == 0)) {
         uint8_t row[0x116], rolls[256];
         size_t used = 0, count = 0, length = strlen(argv[6]);
@@ -128,15 +129,36 @@ int main(int argc, char **argv)
             if (sscanf(argv[6] + i, "%2x", &value) != 1) return 8;
             rolls[count++] = (uint8_t)value;
         }
-        if (strcmp(argv[3], "--cast-event") == 0 || strcmp(argv[3], "--cast-event-ignore") == 0) {
+        if (strcmp(argv[3], "--cast-event") == 0 || strcmp(argv[3], "--cast-event-ignore") == 0 || strcmp(argv[3], "--row-cast-event") == 0) {
             Nexus_V1_SaturnEvent event = {NEXUS_EV_DO_SPELL, 0, 0};
             Nexus_V1_MagicFeedback feedback = {999, 999};
             uint16_t value = 999;
             composer.cursor = 3;
             if (strcmp(argv[3], "--cast-event-ignore") == 0) event.id = NEXUS_EV_GO_SPELL;
-            result = nexus_v1_magic_cast_event_prepare(&event, &composer,
-                rhifix, sizeof(rhifix), row, sizeof(row), (uint8_t)fixed,
-                atoi(argv[7]), rolls, count, &used, &prepared, &value, &feedback);
+            if (strcmp(argv[3], "--row-cast-event") == 0) {
+                uint8_t before[sizeof(row)];
+                row[0x3d] = composer.cursor;
+                memcpy(row + 0x3e, composer.actions, 4);
+                memcpy(before, row, sizeof(row));
+                result = nexus_v1_magic_cast_row_prepare(&event, row, sizeof(row),
+                    rhifix, sizeof(rhifix), (uint8_t)fixed, atoi(argv[7]), rolls,
+                    count, &used, &prepared, &value, &feedback);
+                if (memcmp(row, before, 0x3d) ||
+                    memcmp(row + 0x42, before + 0x42, sizeof(row) - 0x42)) return 11;
+                composer.cursor = row[0x3d];
+                memcpy(composer.actions, row + 0x3e, 4);
+                if (result == NEXUS_MAGIC_CAST_EVENT_SKILL_FAILED) {
+                    Nexus_V1_MagicFeedback deferred = feedback;
+                    if (!nexus_v1_magic_cast_row_reject(row, sizeof(row),
+                            NEXUS_MAGIC_REJECT_SKILL, &deferred) ||
+                        row[0x3d] || memcmp(row + 0x3e, "\x80\x80\x80\x80", 4) ||
+                        deferred.duration != 120 || deferred.code != 1) return 12;
+                }
+            } else {
+                result = nexus_v1_magic_cast_event_prepare(&event, &composer,
+                    rhifix, sizeof(rhifix), row, sizeof(row), (uint8_t)fixed,
+                    atoi(argv[7]), rolls, count, &used, &prepared, &value, &feedback);
+            }
             printf("%d %zu %u %u %u %u %u ", result, used, prepared.index,
                    (unsigned)value, (unsigned)feedback.duration,
                    (unsigned)feedback.code, (unsigned)composer.cursor);
