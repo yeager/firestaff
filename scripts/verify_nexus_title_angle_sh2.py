@@ -35,6 +35,15 @@ def main():
     for start, end in ((0x060110ac,0x06011100),(0x06021092,0x0602109a)):
         if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
             raise ValueError(f"Code differs at {start:08x}")
+    m = AngleMachine(ram)
+    m.run(0x060116ce, {0x060116da})
+    m.plain(0x060116de)  # RTS delay slot
+    expected_stores = [(0x060116d4, 0x0604be30, 2, 0x2000),
+                       (0x060116d6, 0x0604be34, 2, 0),
+                       (0x060116de, 0x0606460c, 4, 0)]
+    if m.stores != expected_stores:
+        raise ValueError("Title initialization flag stores differ")
+    print("PASS: title angle and scene gate initialization stores")
     for mode, boundary in ((0,0x06011100),(1,0x06011140),
                            (2,0x06011120),(3,0x0601112c)):
         m = AngleMachine(ram)

@@ -145,6 +145,9 @@ int main(int argc, char **argv)
         memcpy(staged, ram, 0x100000);
         memset(staged + 0x970e0, 0x5a, 4);
         memset(staged + 0x970ec, 0x5a, 24);
+        memset(staged + 0x4be30, 0x5a, 2);
+        memset(staged + 0x4be34, 0x5a, 2);
+        memset(staged + 0x6460c, 0x5a, 4);
         memset(staged + pose_offset + 12, 0x5a, 4);
         memset(staged + 0x4be38, 0x5a, 12);
         memset(staged + 0x97088, 0x5a, 18);

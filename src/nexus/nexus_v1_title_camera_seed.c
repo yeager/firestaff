@@ -162,8 +162,16 @@ int nexus_v1_title_scene_initialize(const uint8_t *dm, size_t dm_size,
     staged = malloc(size);
     if (!staged) return 0;
     memcpy(staged, ram, size);
-    if (nexus_v1_title_initial_projection_apply(dm, dm_size, staged, size, verified) &&
-        nexus_v1_title_pose_apply(staged, size, verified) &&
+    if (!nexus_v1_title_initial_projection_apply(dm, dm_size, staged, size, verified)) {
+        free(staged);
+        return 0;
+    }
+    /* 060116CE..060116DE initializes the title angle and clears the
+     * adjacent word and the scene gate. The word at 0604BE32 is retained. */
+    camera_store_word(staged + 0x4be30, 0x2000);
+    camera_store_word(staged + 0x4be34, 0);
+    camera_store_long(staged + 0x6460c, 0);
+    if (nexus_v1_title_pose_apply(staged, size, verified) &&
         nexus_v1_title_camera_apply(staged, size, verified) &&
         nexus_v1_scene_camera_decode(staged + 0x9707c, size - 0x9707c, &actual) &&
         !memcmp(actual.first_translation, expected.first_translation, sizeof(actual.first_translation)) &&

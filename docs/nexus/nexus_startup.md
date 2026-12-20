@@ -4030,6 +4030,11 @@ must be applied. The same SH-2 regression checks six pending/status cases
 against the native transition when the native library is configured.
 The alternate display path and other modes remain outside this transition.
 
+The staged title initializer also applies the stores at 060116CE–060116DE.
+These set the title angle word to 2000, clear the word at 0604BE34 and
+clear the scene gate at 0606460C. The intervening word at 0604BE32 is
+preserved. The bounded title-angle SH-2 regression checks the stores.
+
 `nexus_v1_title_session_install_from_engine` reads LEV00.DGN through the
 engine's active media source and uses its authenticated DM.BIN cache. It
 installs the same owned session from the verified hardware and RAM inputs.
