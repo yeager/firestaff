@@ -1,5 +1,9 @@
 ## 2026-12-20 — extend regional cold replay and pose transfers
 
+The JP sprite setup reaches $B92A through its distinct caller frame.
+The US selected far call now receives its instruction cycles and reaches
+$4E7A. Strict replay remains partial with zero native position changes.
+
 Clocked vertical and outline transfers now share the device timing path.
 Original-media tests cover the regional caller returns, JP sprite setup,
 US selected bitmap dispatch and the separate timed pose path. Strict replay

@@ -778,6 +778,29 @@ static bool run(const char *path,const char *md5,bool jp)
         .a=fc.a,.x=fc.x,.y=fc.y};
     ram[0x1ed]^=1; C(!theron_v1_startup_4e31_step(&bus,&cpu,&n)); ram[0x1ed]^=1;
     C(theron_v1_startup_4e31_step(&bus,&cpu,&n) && n==4);
+    /* A second bitmap return can select the US $4E7A sprite call.
+     * The saved pointer still identifies the second descriptor. */
+    cpu=(TheronV1ColdCpu){.pc=0x4e7a,.sp=0xe9,.y=2,.p=0};
+    bus.mpr[6]=0x69;
+    ram[3]=0x78; ram[4]=0x4e; ram[0x8b]=0x34;
+    steps=0; clocks=0;
+    while(cpu.pc!=0xc100 && steps++<8) {
+     unsigned at=(cpu.pc&8191u);
+     cd[at]^=1; C(!theron_v1_startup_4e44_post_step(&bus,&cpu,&n)); cd[at]^=1;
+     C(theron_v1_startup_4e44_post_step(&bus,&cpu,&n)); clocks+=n;
+    }
+    C(cpu.pc==0xc100 && cpu.sp==0xe7 && cpu.x==0x34 &&
+      ram[0x1e8]==0x82 && ram[0x1e9]==0x4e && clocks==15);
+    cpu=(TheronV1ColdCpu){.pc=0x4e7a,.sp=0xe9,.y=3,.p=0};
+    steps=0;
+    while(cpu.pc!=0x4e8a && steps++<8)
+     C(theron_v1_startup_4e44_post_step(&bus,&cpu,&n));
+    C(cpu.pc==0x4e8a && cpu.sp==0xe9);
+    cpu=(TheronV1ColdCpu){.pc=0x4e7a,.sp=0xe9,.y=4,.p=0};
+    steps=0;
+    while(cpu.pc!=0x4ea3 && steps++<8)
+     C(theron_v1_startup_4e44_post_step(&bus,&cpu,&n));
+    C(cpu.pc==0x4ea3 && cpu.sp==0xe9);
     /* Compose the second bitmap return through the wrapper as well. */
     cpu.pc=0x4e78; ram[3]=0x78; ram[4]=0x4e;
     bus.mpr[6]=0x69; steps=0;

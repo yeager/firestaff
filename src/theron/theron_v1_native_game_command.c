@@ -2270,6 +2270,62 @@ static bool pose_draw_sub_step(TheronV1SceneColdMappedBus *b,
     *cpu=c; *cycles=n; return true;
 }
 
+/* The empty bitmap jumps into the shared inline-exit helper. It computes
+ * the continuation from the live zero-page pointer and restores its caller's
+ * pointer before the indirect JMP. Keep the saved pose frame in place. */
+static bool pose_bitmap_inline_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
+    bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
+{
+    uint16_t helper=jp?0x59a3u:0x59a5u, inner=jp?0x5cbau:0x5cbcu,
+        sub=jp?0x5c73u:0x5c75u, draw=jp?0xdbfau:0xdc0du,
+        target=jp?0xd8ecu:0xd8ffu, bitmap=jp?0xb92au:0xb9adu;
+    unsigned off=(uint16_t)(cpu->pc-helper);
+    bool ret=cpu->pc==inner+17u;
+    if(!ret && off!=0 && off!=1 && off!=3 && off!=5 && off!=7 &&
+       off!=9 && off!=11 && off!=13 && off!=14 && off!=16 &&
+       off!=17 && off!=19) return false;
+    unsigned popped=ret?2u:off>=17u?2u:off>=14u?1u:0u;
+    uint8_t anchor=(uint8_t)(far->entry_sp-13u),bank;
+    if(cpu->sp!=(uint8_t)(anchor+popped) || b->mpr[1]!=0xf8 ||
+       b->mpr[2]!=0x68 || b->mpr[6]!=0x6a || !rd(b,0x2000,&bank) ||
+       b->mpr[5]!=(uint8_t)(bank+8u) || b->mpr[5]<0x68 || b->mpr[5]>0x87 ||
+       !word(b,pose_stack(anchor,3),sub+2u) ||
+       !word(b,pose_stack(anchor,5),draw+48u) ||
+       !word(b,pose_stack(anchor,7),jp?0x4577u:0x457du) ||
+       !word(b,pose_stack(anchor,9),target+49u) ||
+       !word(b,pose_stack(anchor,11),jp?0x4621u:0x4627u) ||
+       !pose_saved_bank(b,anchor,13) || !word(b,pose_stack(anchor,14),0xc2d9u) ||
+       !bytes(b,helper,(const uint8_t[]){0x18,0x65,0x01,0x85,0x03,0x90,0x02,
+          0xe6,0x02,0xa5,0x02,0x85,0x04,0x68,0x85,0x01,0x68,0x85,0x02,
+          0x6c,0x03,0x20},22) || !bytes(b,inner+17u,(const uint8_t[]){0x60},1))
+        return false;
+    if(off==0 && (!word(b,0x2001u,inner+11u) || !word(b,0x2003u,bitmap)))
+        return false;
+    if((off==19u || ret) && !word(b,0x2003u,inner+17u)) return false;
+    TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
+    if(ret) {
+        if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+           (uint16_t)(lo|((unsigned)hi<<8))!=sub+2u) return false;
+        c.pc=sub+3u; n=7;
+    } else switch(off) {
+    case 0: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 1: if(!rd(b,0x2001,&v)) return false; adc(&c,v); c.pc+=2; n=4; break;
+    case 3: if(!wr(b,0x2003,c.a)) return false; c.pc+=2; n=4; break;
+    case 5: if(!(c.p&1u)) { c.pc+=4; n=4; } else { c.pc+=2; n=2; } break;
+    case 7: if(!rd(b,0x2002,&v)) return false; ++v; nz(&c,v);
+        if(!wr(b,0x2002,v)) return false; c.pc+=2; n=6; break;
+    case 9: if(!rd(b,0x2002,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
+    case 11: if(!wr(b,0x2004,c.a)) return false; c.pc+=2; n=4; break;
+    case 13: case 16: if(!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+    case 14: case 17: if(!wr(b,off==14?0x2001:0x2002,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 19: if(!rd(b,0x2003,&lo) || !rd(b,0x2004,&hi)) return false;
+        c.pc=(uint16_t)(lo|((unsigned)hi<<8)); n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}
+
 bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
 {
@@ -2300,6 +2356,7 @@ bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *b,
         }
         *cpu=c; return true;
     }
+    if(pose_bitmap_inline_step(b,cpu,jp,far,cycles)) return true;
     if(pose_bitmap_body_step(b,cpu,jp,far,cycles)) return true;
     if(pose_draw_sub_step(b,cpu,jp,far,cycles)) return true;
     uint16_t service=jp?0x58ffu:0x5901u, result=jp?0x58d1u:0x58d3u;

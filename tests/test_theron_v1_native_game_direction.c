@@ -1632,6 +1632,19 @@ static void check(const char *path,const char *md5)
                                         n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
                                             &call,source.jp,&game.pose_far,&n) && n==4 &&
                                             call.pc==(source.jp?0x59a3u:0x59a5u));
+                                        /* The inline exit restores the saved caller pointer
+                                         * and returns through the live $5C73/$5C75 frame. */
+                                        for(unsigned i=0;call.pc!=(source.jp?0x5c76u:0x5c78u);i++) {
+                                            assert(i<16); n=0;
+                                            bool ok=theron_v1_native_pose_draw_step(&host.bus,
+                                                &call,source.jp,&game.pose_far,&n);
+                                            if(!ok) fprintf(stderr,"inline pc=%04x sp=%02x p=%02x ram=%02x%02x %02x%02x\n",
+                                                call.pc,call.sp,call.p,ram[2],ram[1],ram[4],ram[3]);
+                                            assert(ok && n>0);
+                                        }
+                                        assert(call.sp==0xe5 && ram[1]==oldlo && ram[2]==oldhi &&
+                                            ram[3]==(uint8_t)(source.jp?0x5ccbu:0x5ccdu) && ram[4]==0x5c);
+
                                     }
                                     assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,5,mpr5));
                                 }

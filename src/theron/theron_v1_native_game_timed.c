@@ -1620,6 +1620,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             (cpu->pc>=rect && cpu->pc<rect+28u) ||
             cpu->pc==bitmap+28u || cpu->pc==bitmap+98u || cpu->pc==bitmap+100u ||
             (cpu->pc>=helper && cpu->pc<helper+34u) ||
+            (cpu->pc>=(jp?0x59a3u:0x59a5u) && cpu->pc<=(jp?0x59b8u:0x59bau)) ||
+            cpu->pc==(jp?0x5ccbu:0x5ccdu) ||
             cpu->pc==(jp?0xb927u:0xb9aau) || cpu->pc==sub || si==0 || si==2 || si==4 ||
             si==6 || si==9 || mi==0 || mi==1 || mi==2 || mi==3 || mi==5 ||
             mi==7 || mi==8 || mi==9);

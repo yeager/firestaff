@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend the JP sprite setup and US selected far-call timing. Cover the
+  native pose inline return. Strict replay remains partial.
+
 - Extend regional native Theron outline transfers and caller returns. Add
   continuation diagnostics and timed pose drawing coverage. Strict gameplay
   remains partial.
