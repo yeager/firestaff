@@ -480,3 +480,17 @@ occupied slot is accepted. Complete Saturn world restoration is unavailable,
 so this action reports a load failure. The native quicksave route remains
 available when neither card path is configured. The real-media M11 test
 exercises menu presentation, navigation, rejected load and return to title.
+
+### Saved level objects
+
+`nexus_v1_bkr_continue_level_objects` bounds the ninth level part as read by
+`FUN_060312cc`. It follows the byte-sized auxiliary offset, handles the
+five- and six-byte auxiliary records, and aligns the following object stream
+as in `FUN_0602815c`. Each object occupies 0x28 bytes. The four authenticated
+retail saves contain four objects and no auxiliary records in the saved
+level. This identifies source spans and does not allocate runtime objects.
+
+Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
+backup image to verify its card and payload hashes, roster and loader tuple.
+The image was produced by changing the party leader and saving through the
+retail menu in an isolated Ymir profile. Keep the image outside Git.

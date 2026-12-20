@@ -74,6 +74,16 @@ typedef struct {
 int nexus_v1_bkr_continue_level_layout(const uint8_t *section, size_t size,
     Nexus_V1_BkrLevelLayout *layout);
 
+/* FUN_060312cc reads the ninth level part as variable-size auxiliary
+ * records followed by four-byte-aligned, 0x28-byte object records.
+ * Offsets are relative to a section beginning on a four-byte boundary. */
+typedef struct {
+    uint16_t auxiliary_offset, objects_offset, consumed_bytes;
+    uint8_t auxiliary_count, object_count;
+} Nexus_V1_BkrLevelObjects;
+int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
+    Nexus_V1_BkrLevelObjects *objects);
+
 /* Project the retail timeline's eight-byte records into its 512-byte
  * Saturn-order table. The retail loader clears unused entries. The caller
  * owns the count and interprets the records. Failure leaves both unchanged. */

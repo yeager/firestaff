@@ -130,6 +130,37 @@ int nexus_v1_bkr_continue_level_layout(const uint8_t *section, size_t size,
     return 1;
 }
 
+int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
+    Nexus_V1_BkrLevelObjects *objects)
+{
+    Nexus_V1_BkrLevelObjects result;
+    size_t cursor, i;
+    if (!section || !objects || size < 4U || size > UINT16_MAX) return 0;
+    /* FUN_060312cc starts at byte 3's offset, consumes five bytes per
+     * auxiliary record and one more when bit 7 is set. FUN_0602815c
+     * aligns the object stream to four bytes. */
+    result.object_count = section[0];
+    result.auxiliary_count = section[1];
+    result.auxiliary_offset = section[3];
+    cursor = result.auxiliary_offset;
+    if (cursor < 4U || cursor > size) return 0;
+    for (i = 0; i < result.auxiliary_count; ++i) {
+        size_t bytes;
+        if (cursor >= size) return 0;
+        bytes = (section[cursor] & 0x80U) ? 6U : 5U;
+        if (bytes > size - cursor) return 0;
+        cursor += bytes;
+    }
+    cursor = (cursor + 3U) & ~(size_t)3U;
+    if (cursor > size || (size_t)result.object_count > (size - cursor) / 0x28U)
+        return 0;
+    result.objects_offset = (uint16_t)cursor;
+    cursor += (size_t)result.object_count * 0x28U;
+    result.consumed_bytes = (uint16_t)cursor;
+    *objects = result;
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)

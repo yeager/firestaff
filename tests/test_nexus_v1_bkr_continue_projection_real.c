@@ -113,6 +113,25 @@ static int check_card(const char *root, const Corpus *c)
         for (unsigned j = 0; j < 9U; ++j)
             if (layout.parts[j].offset != offsets[j] || layout.parts[j].count != counts[j])
                 return 0;
+        {
+            const uint8_t *part = bytes + level->offset + layout.parts[8].offset;
+            size_t span = layout.parts[8].span;
+            Nexus_V1_BkrLevelObjects objects, before_objects;
+            static const uint8_t first_bytes[4][4] = {
+                {1,15,1,9}, {1,15,1,7}, {1,15,1,0x26}, {1,15,1,0x24}
+            };
+            memset(&objects, 0x5a, sizeof(objects));
+            before_objects = objects;
+            if (nexus_v1_bkr_continue_level_objects(part, span - 1U, &objects) ||
+                memcmp(&objects, &before_objects, sizeof(objects)) ||
+                !nexus_v1_bkr_continue_level_objects(part, span, &objects) ||
+                objects.object_count != 4U || objects.auxiliary_count != 0U ||
+                objects.auxiliary_offset != 4U || objects.objects_offset != 4U ||
+                objects.consumed_bytes != span) return 0;
+            for (unsigned j = 0; j < 4U; ++j)
+                if (memcmp(part + objects.objects_offset + j * 0x28U, first_bytes[j], 4))
+                    return 0;
+        }
         memcpy(damaged, bytes + level->offset, sizeof(damaged));
         before = layout;
         damaged[6] = 0xffU;
