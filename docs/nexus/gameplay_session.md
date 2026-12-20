@@ -264,6 +264,10 @@ commands. The writer preserves packet fields owned by the allocator and linker.
 The caller still supplies the active coordinates and command order. The
 regression checks the user-clip fields against the cold capture coordinates
 and verifies that a changed source literal leaves the packet untouched.
+Executed control packets update the shared raster state in bus byte order.
+Local coordinates use signed 13-bit values and clip coordinates use unsigned
+13-bit values. The regression checks that a local-coordinate update preserves
+the preceding user clip and that skipped commands leave the state unchanged.
 
 Scene refresh also derives VDP1 geometry and the even/odd coordinate selector
 from the current RAM shadows. Unsupported register modes reject the refresh

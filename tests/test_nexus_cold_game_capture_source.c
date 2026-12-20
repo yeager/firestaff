@@ -5,6 +5,7 @@
 #include "nexus_v1_scene_texture_resources.h"
 #include "nexus_v1_scene_resources.h"
 #include "nexus_v1_scene_vdp1_packet.h"
+#include "nexus_v1_vdp1_raster_state.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,8 +60,10 @@ static int check_raster(const char *directory, const uint8_t *ram, size_t size,
     uint8_t *dm;
     FILE *file;
     Nexus_V1_SceneVdp1RasterState raster, unchanged;
+    Nexus_V1_SceneVdp1RasterState control_state = {0}, saved_control;
     uint8_t packet[32], expected[32];
     const uint16_t coordinates[4] = {0, 0, 320, 224};
+    const uint16_t local_coordinates[4] = {0x1fff, 112, 0, 0};
     uint16_t tvmd;
     int n, ok;
     if (!directory || !*directory) return 1;
@@ -88,7 +91,21 @@ static int check_raster(const char *directory, const uint8_t *ram, size_t size,
     expected[22] = 0; expected[23] = 0xe0;
     ok = ok && nexus_v1_scene_vdp1_control_fields(dm, 555144u, 1,
         NEXUS_V1_VDP1_USER_CLIP, coordinates, packet, sizeof(packet)) &&
-        !memcmp(packet, expected, sizeof(packet));
+        !memcmp(packet, expected, sizeof(packet)) &&
+        nexus_v1_vdp1_raster_apply_control(packet, sizeof(packet), &control_state) &&
+        control_state.user_clip_verified && control_state.user_clip_x1 == 320 &&
+        control_state.user_clip_y1 == 224 &&
+        nexus_v1_scene_vdp1_control_fields(dm, 555144u, 1,
+            NEXUS_V1_VDP1_LOCAL_COORDINATE, local_coordinates, packet, sizeof(packet)) &&
+        nexus_v1_vdp1_raster_apply_control(packet, sizeof(packet), &control_state) &&
+        control_state.local_x == -1 && control_state.local_y == 112 &&
+        control_state.user_clip_x1 == 320;
+    memcpy(packet, expected, sizeof(packet));
+    saved_control = control_state;
+    packet[0] |= 0x40u;
+    ok = ok && !nexus_v1_vdp1_raster_apply_control(packet, sizeof(packet), &control_state) &&
+        !memcmp(&saved_control, &control_state, sizeof(control_state));
+    memcpy(packet, expected, sizeof(packet));
     dm[0x738fc] ^= 1u;
     ok = ok && !nexus_v1_scene_vdp1_control_fields(dm, 555144u, 1,
         NEXUS_V1_VDP1_USER_CLIP, coordinates, packet, sizeof(packet)) &&

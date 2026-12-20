@@ -5,6 +5,7 @@
 #include "nexus_v1_vdp2_normal_maps.h"
 #include "nexus_v1_vdp2_normal_format.h"
 #include "nexus_v1_scene_vdp1_packet.h"
+#include "nexus_v1_vdp1_raster_state.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -1771,10 +1772,8 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
             local, local_packet, sizeof(local_packet))) return 0;
     raster.state_verified = raster.single_density = raster.even_odd_verified = 1;
     raster.even_odd_coord_select = (fbcr >> 4) & 1u;
-    raster.local_x = ((unsigned)local_packet[12] << 8) | local_packet[13];
-    raster.local_y = ((unsigned)local_packet[14] << 8) | local_packet[15];
-    raster.sys_clip_h = ((unsigned)system_packet[20] << 8) | system_packet[21];
-    raster.sys_clip_v = ((unsigned)system_packet[22] << 8) | system_packet[23];
+    if (!nexus_v1_vdp1_raster_apply_control(system_packet, sizeof(system_packet), &raster) ||
+        !nexus_v1_vdp1_raster_apply_control(local_packet, sizeof(local_packet), &raster)) return 0;
     raster.command_index = command_index;
     *output = raster;
     return 1;
