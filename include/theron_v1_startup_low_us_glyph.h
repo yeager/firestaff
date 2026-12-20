@@ -49,7 +49,7 @@ static inline bool lus_glyph_inline_step(
     (!lus_eq(b,0x21ed,(uint8_t)raw) || !lus_eq(b,0x21ee,(uint8_t)(raw>>8))))) return false;
  if(pc==0x5983 && (!lus_eq(b,0x21eb,0x62) || !lus_eq(b,0x21ec,0x5e)))
   return false;
- TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi,v;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
  switch(pc) {
  case 0xdab3: case 0xdaba:
   if(pc!=caller || !lus_push(b,&c,(uint8_t)(raw>>8)) || !lus_push(b,&c,(uint8_t)raw)) return false;

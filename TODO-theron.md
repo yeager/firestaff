@@ -4220,3 +4220,6 @@ movement and game-driven persistent save and reload.
 
 Continue strict replay at JP $4EC3 and US $BA08. Verify interactive native
 movement and game-driven persistent save and reload from a cold launch.
+
+Continue strict replay at JP $4EFA and US $BA08. Verify interactive native
+movement and game-driven persistent save and reload.

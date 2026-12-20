@@ -4041,7 +4041,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         }
         /* Finish the startup outline and retain the indirect-dispatch
          * provenance while its saved pointer is restored. */
-        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+        if ((b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             (theron_v1_startup_4e2c_pixel_frame(&h->bus) ||
@@ -4052,7 +4052,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
               (startup_jp_stack_word(&h->bus,0x2001,0x4e59) ||
                startup_jp_stack_word(&h->bus,0x2001,0x4e6d) ||
                startup_jp_stack_word(&h->bus,0x2001,0x4ea6)) &&
-              startup_jp_stack_word(&h->bus,0x2003,0xba56)) ||
+              startup_jp_stack_word(&h->bus,0x2003,0xba56))) ||
              b->startup_ba_dispatch) {
             const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
             uint16_t pc=h->cpu.pc;
@@ -4429,7 +4429,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
              h->cpu.pc==0x4e9eu || h->cpu.pc==0x4ea0u || h->cpu.pc==0x4ea2u || h->cpu.pc==0x4ea4u ||
              h->cpu.pc==0x4eb4u || h->cpu.pc==0x4eb6u || h->cpu.pc==0x4eb9u ||
              h->cpu.pc==0x4ebcu || h->cpu.pc==0x4ebeu || h->cpu.pc==0x4ec1u ||
-             (startup_jp_stack_word(&h->bus,0x21e4,0x4ec2) &&
+             ((h->cpu.pc==0x4ec3u || h->cpu.pc==0x4ec5u ||
+               h->cpu.pc==0x4ec8u || h->cpu.pc==0x4ecau ||
+               h->cpu.pc==0x4eccu || h->cpu.pc==0x4ecfu ||
+               h->cpu.pc==0x4ed1u || h->cpu.pc==0x4ed4u ||
+               h->cpu.pc==0x4ed7u || h->cpu.pc==0x4ed9u ||
+               h->cpu.pc==0x4edbu) &&
+              theron_v1_startup_jp_shape_frame(&h->bus)) ||
+             (theron_v1_startup_jp_shape_frame(&h->bus) &&
               ((h->cpu.pc>=0x4f11u && h->cpu.pc<=0x4f2bu) ||
                h->cpu.pc==0x4f33u || h->cpu.pc==0x4f3bu ||
                (h->cpu.pc>=0x59a3u && h->cpu.pc<=0x59b6u) ||

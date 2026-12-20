@@ -20625,7 +20625,7 @@ static TheronV1LoadedEntryResult loaded_startup_low_5be4(
         !loaded_startup_d73b_frame(b,true) ||
         !loaded_startup_d676_hash(b,0x5bc6u,38,UINT32_C(0x9e648c38)))
         return THERON_LOADED_ENTRY_INVALID;
-    TheronV1ColdCpu c=*cpu; uint8_t v,lo,hi; unsigned n;
+    TheronV1ColdCpu c=*cpu; uint8_t lo,hi; unsigned n;
 #define R(a,v) theron_v1_scene_cold_bus_read(b,(a),&(v))
 #define G(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
     switch(pc) {
@@ -22313,6 +22313,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             if (dir_frame(b,cpu->sp,d,returns[i]))
                 return loaded_item_callback_body(b,cpu,cycles);
     }
+    if (cpu && cpu->pc>=0x45ddu && cpu->pc<=0x4b36u &&
+        theron_v1_startup_bram_message_owns(b,cpu))
+        return theron_v1_startup_bram_message_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     /* The low scene's $5ABD/$5ABF divide is called from bank $6A.
      * Its logical address also occurs in other mapped banks. */
     if (b && b->bound && cpu && b->mpr[2]==0x68u && b->mpr[3]==0x6fu &&

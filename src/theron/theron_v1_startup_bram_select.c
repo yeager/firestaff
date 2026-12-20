@@ -146,3 +146,187 @@ bool theron_v1_startup_bram_space_step(TheronV1SceneColdMappedBus *b,
     }
     *cpu=c;*cycles=n;return true;
 }
+
+static bool message_region(TheronV1SceneColdMappedBus *b,bool *jp)
+{
+    uint8_t lo,hi;
+    if (!rd(b,0x45de,&lo) || !rd(b,0x45df,&hi)) return false;
+    *jp=hi==0x4b && lo==0x21;
+    return *jp || (hi==0x4a && lo==0xbc);
+}
+static bool message_main_pc(uint16_t pc)
+{
+    switch(pc) {
+    case 0x45dd: case 0x45e0: case 0x45e2: case 0x45e5:
+    case 0x45e8: case 0x45ea: case 0x45ed:
+    case 0x45f0: case 0x45f2: case 0x45f5: return true;
+    default: return false;
+    }
+}
+static bool message_helper_pc(uint16_t pc,bool jp)
+{
+    uint16_t base=jp ? 0x4b21 : 0x4abc;
+    if (pc>=base && pc<=base+21u) {
+        switch(pc-base) {
+        case 0: case 3: case 4: case 5: case 8: case 11:
+        case 12: case 15: case 18: case 21: return true;
+        default: break;
+        }
+    }
+    switch(pc) {
+    case 0x4619: case 0x461a: case 0x461b: case 0x461c:
+    case 0x461e: case 0x4620: case 0x4622: case 0x4624:
+    case 0x4626: case 0x4629: case 0x462a: case 0x462c:
+    case 0x462f: case 0x4630: case 0x4632: case 0x4635:
+    case 0x4636: case 0x4638: case 0x463b:
+    case 0x465c: case 0x465e: case 0x4661: case 0x4663:
+    case 0x4666: case 0x4668: case 0x466b: case 0x466d:
+    case 0x4670: case 0x4673: return true;
+    default: return false;
+    }
+}
+static bool message_nested_frame(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,uint16_t pc,bool jp)
+{
+    uint16_t base=jp ? 0x4b21 : 0x4abc;
+    unsigned off=0;
+    if (!message_main_pc(pc)) {
+        uint16_t ret=0;
+        if (pc>=base && pc<=base+21u) ret=0x45df;
+        else {
+            static const uint16_t descriptor[]={0x45e4,0x45ec,0x45f4};
+            static const uint16_t draw[]={0x45e7,0x45ef,0x45f7};
+            const uint16_t *r=pc<0x465c ? descriptor : draw;
+            bool found=false;
+            for(unsigned i=0;i<3;i++) if(frame(b,sp,0,r[i])) found=true;
+            if(!found) return false;
+        }
+        if(ret && !frame(b,sp,0,ret)) return false;
+        off=2;
+    }
+    return frame(b,sp,off,0x42be) &&
+        theron_v1_native_stage_root_frame(b,sp,off+2u);
+}
+bool theron_v1_startup_bram_message_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *cpu)
+{
+    bool jp;
+    return b && b->bound && cpu && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x80 && b->mpr[7]==0 && message_region(b,&jp) &&
+        (message_main_pc(cpu->pc) || message_helper_pc(cpu->pc,jp)) &&
+        message_nested_frame(b,cpu->sp,cpu->pc,jp);
+}
+static bool message_bytes(TheronV1SceneColdMappedBus *b,uint16_t addr,
+    const uint8_t *bytes,unsigned size)
+{
+    uint8_t v;
+    for(unsigned i=0;i<size;i++)
+        if (!rd(b,(uint16_t)(addr+i),&v) || v!=bytes[i]) return false;
+    return true;
+}
+bool theron_v1_startup_bram_message_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t main_code[]={
+        0x20,0xbc,0x4a,0xa9,3,0x20,0x19,0x46,0x20,0x5c,0x46,
+        0xa9,4,0x20,0x19,0x46,0x20,0x5c,0x46,
+        0xa9,5,0x20,0x19,0x46,0x20,0x5c,0x46,
+        0x20,0xd2,0x4a,0x20,0xd2,0x4a};
+    static const uint8_t save_code[]={
+        0xad,0x5b,0x47,0x0a,0xaa,0xad,0x6c,0x47,0x9d,0x5c,0x47,
+        0xe8,0xad,0x6d,0x47,0x9d,0x5c,0x47,0xee,0x5b,0x47,0x60};
+    static const uint8_t descriptor[]={
+        0x0a,0x0a,0xa8,0xa9,0x3c,0x85,0,0xa9,0x46,0x85,1,
+        0xb1,0,0x8d,0x68,0x47,0xc8,0xb1,0,0x8d,0x69,0x47,
+        0xc8,0xb1,0,0x8d,0x48,0x47,0xc8,0xb1,0,0x8d,0x49,0x47,0x60};
+    static const uint8_t draw_code[]={
+        0xa9,0x1e,0x8d,0x4c,0x47,0xa9,0x0f,0x8d,0x46,0x47,
+        0xa9,0x0c,0x8d,0x47,0x47,0xa9,2,0x8d,0x50,0x47,0x20,0x9e,0x47,0x60};
+    bool jp;
+    if (!cpu || !cycles || (cpu->p&0x28u) ||
+        !theron_v1_startup_bram_message_owns(b,cpu) || !message_region(b,&jp))
+        return false;
+    uint16_t base=jp ? 0x4b21 : 0x4abc;
+    uint8_t main[sizeof main_code],draw[sizeof draw_code];
+    for(unsigned i=0;i<sizeof main;i++) main[i]=main_code[i];
+    for(unsigned i=0;i<sizeof draw;i++) draw[i]=draw_code[i];
+    if(jp) {
+        main[1]=0x21;main[2]=0x4b;
+        main[28]=0x37;main[29]=0x4b;main[31]=0x37;main[32]=0x4b;
+        draw[21]=0x9d;
+    }
+    if (!message_bytes(b,0x45dd,main,sizeof main) ||
+        !message_bytes(b,base,save_code,sizeof save_code) ||
+        !message_bytes(b,0x4619,descriptor,sizeof descriptor) ||
+        !message_bytes(b,0x465c,draw,sizeof draw)) return false;
+    TheronV1ColdCpu c=*cpu;
+    uint16_t pc=c.pc;
+    uint8_t lo,hi;
+    unsigned n=0;
+    if (pc==0x45dd || pc==0x45e2 || pc==0x45ea || pc==0x45f2 ||
+        pc==0x45e5 || pc==0x45ed || pc==0x45f5 || pc==0x4670) {
+        uint16_t target=pc==0x45dd ? base : pc==0x4670 ? (jp ? 0x479d : 0x479e) :
+            (pc==0x45e2 || pc==0x45ea || pc==0x45f2) ? 0x4619 : 0x465c;
+        uint16_t ret=(uint16_t)(pc+2u);
+        if (!select_push(b,&c,(uint8_t)(ret>>8)) || !select_push(b,&c,(uint8_t)ret))
+            return false;
+        c.pc=target;n=7;
+    } else if (pc==0x45e0 || pc==0x45e8 || pc==0x45f0) {
+        c.a=pc==0x45e0 ? 3 : pc==0x45e8 ? 4 : 5;
+        select_nz(&c,c.a);c.pc+=2;n=2;
+    } else if (pc>=base && pc<=base+21u) {
+        switch(pc-base) {
+        case 0: if (!rd(b,0x475b,&c.a) || c.a>=8) return false;
+            select_nz(&c,c.a);c.pc+=3;n=5;break;
+        case 3: c.p=(uint8_t)((c.p&~1u)|(c.a>>7));c.a<<=1;
+            select_nz(&c,c.a);++c.pc;n=2;break;
+        case 4: c.x=c.a;select_nz(&c,c.x);++c.pc;n=2;break;
+        case 5: case 12:
+            if(!rd(b,pc-base==5 ? 0x476c : 0x476d,&c.a)) return false;
+            select_nz(&c,c.a);c.pc+=3;n=5;break;
+        case 8: case 15:
+            if(!wr(b,(uint16_t)(0x475cu+c.x),c.a)) return false;
+            c.pc+=3;n=5;break;
+        case 11: ++c.x;select_nz(&c,c.x);++c.pc;n=2;break;
+        case 18: if(!rd(b,0x475b,&c.a)) return false;
+            /* INC does not modify A. */
+            { uint8_t v=(uint8_t)(c.a+1u);
+              if(!wr(b,0x475b,v)) return false;
+              select_nz(&c,v); }
+            c.a=cpu->a;c.pc+=3;n=7;break;
+        case 21: goto ret;
+        default: return false;
+        }
+    } else if (pc==0x4619 || pc==0x461a) {
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7));c.a<<=1;select_nz(&c,c.a);
+        ++c.pc;n=2;
+    } else if(pc==0x461b) { c.y=c.a;select_nz(&c,c.y);++c.pc;n=2; }
+    else if(pc==0x461c || pc==0x4620 || pc==0x465c || pc==0x4661 ||
+            pc==0x4666 || pc==0x466b) {
+        c.a=pc==0x461c ? 0x3c : pc==0x4620 ? 0x46 : pc==0x465c ? 0x1e :
+            pc==0x4661 ? 0x0f : pc==0x4666 ? 0x0c : 2;
+        select_nz(&c,c.a);c.pc+=2;n=2;
+    } else if(pc==0x461e || pc==0x4622) {
+        if(!wr(b,pc==0x461e ? 0x2000 : 0x2001,c.a)) return false;
+        c.pc+=2;n=4;
+    } else if(pc==0x4624 || pc==0x462a || pc==0x4630 || pc==0x4636) {
+        if(!rd(b,0x2000,&lo) || !rd(b,0x2001,&hi) ||
+            !rd(b,(uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a)) return false;
+        select_nz(&c,c.a);c.pc+=2;n=7;
+    } else if(pc==0x4629 || pc==0x462f || pc==0x4635) {
+        ++c.y;select_nz(&c,c.y);++c.pc;n=2;
+    } else if(pc==0x4626 || pc==0x462c || pc==0x4632 || pc==0x4638 ||
+        pc==0x465e || pc==0x4663 || pc==0x4668 || pc==0x466d) {
+        uint16_t dest=pc==0x4626 ? 0x4768 : pc==0x462c ? 0x4769 :
+            pc==0x4632 ? 0x4748 : pc==0x4638 ? 0x4749 :
+            pc==0x465e ? 0x474c : pc==0x4663 ? 0x4746 :
+            pc==0x4668 ? 0x4747 : 0x4750;
+        if(!wr(b,dest,c.a)) return false;
+        c.pc+=3;n=5;
+    } else if(pc==0x463b || pc==0x4673) {
+ret:
+        if(!select_pop(b,&c,&lo) || !select_pop(b,&c,&hi)) return false;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);n=7;
+    } else return false;
+    *cpu=c;*cycles=n;return true;
+}

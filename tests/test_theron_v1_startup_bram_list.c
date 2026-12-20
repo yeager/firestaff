@@ -140,6 +140,30 @@ static void region(const char *track,bool jp)
  assert(h.cpu.pc==0x42bc && h.cpu.sp==0xd7 && h.cpu.a==4);
  assert(theron_v1_startup_bram_space_step(&h.bus,&h.cpu,&cycles) &&
         h.cpu.pc==0x45dd && h.cpu.sp==0xd5);
+ /* Source-owned message setup retains the real outer JSR and prepares
+  * the first draw. The renderer at the target is deliberately separate. */
+ uint8_t depth=read_at(&h.bus,0x475b);
+ uint8_t ptrlo=read_at(&h.bus,0x476c),ptrhi=read_at(&h.bus,0x476d);
+ n=0;
+ uint16_t draw=jp ? 0x479d : 0x479e;
+ while(h.cpu.pc!=draw && n++<100)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==draw && h.cpu.sp==0xd1 &&
+        read_at(&h.bus,0x475b)==(uint8_t)(depth+1u) &&
+        read_at(&h.bus,0x475c+2u*depth)==ptrlo &&
+        read_at(&h.bus,0x475d+2u*depth)==ptrhi &&
+        read_at(&h.bus,0x4768)==read_at(&h.bus,0x4648) &&
+        read_at(&h.bus,0x4769)==read_at(&h.bus,0x4649) &&
+        read_at(&h.bus,0x4748)==read_at(&h.bus,0x464a) &&
+        read_at(&h.bus,0x4749)==read_at(&h.bus,0x464b) &&
+        read_at(&h.bus,0x474c)==0x1e && read_at(&h.bus,0x4750)==2 &&
+        read_at(&h.bus,0x21d2)==0x72 && read_at(&h.bus,0x21d3)==0x46);
+ assert(!theron_v1_startup_bram_message_owns(&h.bus,&h.cpu));
+ h.cpu=(TheronV1ColdCpu){.pc=0x45dd,.sp=0xd5};
+ stack(5,0x42be);stack(7,0x401d);
+ op=read_at(&h.bus,0x45e1);write_at(&h.bus,0x45e1,(uint8_t)(op^1));
+ assert(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles));
+ write_at(&h.bus,0x45e1,op);
  /* Boundary values on either side of the source comparison. */
  for(unsigned low=0x9a;low<=0x9b;low++) {
   h.cpu=(TheronV1ColdCpu){.pc=0x4515,.sp=0xd5};

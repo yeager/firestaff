@@ -16774,3 +16774,9 @@ Original-media tests cover the populated BRAM service handoff and selected
 callback delay. The delay dispatch was compared with the previous implementation
 over 8,192 controlled cases across both regional tracks. Strict replay reached
 JP $4EC3 and US $BA08 with zero position changes.
+
+## 2026-12-21 — BRAM message prefix and regional bitmap returns
+
+Original-media tests cover the populated BRAM message prefix, JP outline
+returns and US outline continuation. Strict replay reached JP $4EFA and US
+$BA08 with zero position changes.
