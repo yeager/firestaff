@@ -1520,6 +1520,7 @@ int dm2_v1_runtime_last_spell_failure_gdat_receipt(
 const char *dm2_v1_runtime_status_scope(void);
 const char *dm2_v1_runtime_status_message(void);
 int dm2_v1_runtime_last_spell_failure_class(void);
+int dm2_v1_runtime_spell_failure_panel_window(void);
 /* Run one DM2_UPDATE_WEATHER(0) frame update against the session-owned weather
  * chain and bind the resulting live DistantEnvironment slots to the runtime.
  * `out_slots` must point to an array of at least 3 elements when non-NULL;

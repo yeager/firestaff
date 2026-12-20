@@ -4355,6 +4355,142 @@ static int dos_unnamed_save_items_real_media_check(M11_GameViewState *view,
     return 1;
 }
 
+static int dos_spell_flask_failure_view_check(
+    M11_GameViewState *view, const char *archive, uint8_t *framebuffer)
+{
+    DM2_V1_BootProfile *profile = view
+        ? (DM2_V1_BootProfile *)view->dm2BootProfile : NULL;
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_RuntimeSpellFailureGdatReceipt image = {0};
+    DM2_V1_QueryGdatSummaryImageReceipt summary = {0};
+    DM2_V1_GdatRaw4BlitPlacement placement = {0};
+    const DM2_V1_AssetLoader *loader;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t baseline[M11_FB_BYTES];
+    uint8_t *pixels = NULL;
+    char save[1024];
+    int width = 0, height = 0, matched = 0, changed = 0, cleared = 0;
+    int ok = 0, stage = 0;
+
+    if (!profile || !archive || !framebuffer ||
+        snprintf(save, sizeof(save), "%s::data/sksave1.dat", archive) >=
+            (int)sizeof(save)) return 0;
+    launch.profile = profile;
+    stage = 1;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save) ||
+        !(candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+            profile->game_load_runtime_session_candidate) ||
+        candidate->party.heros_in_party < 1 ||
+        candidate->party.hero[0].curHP <= 0) goto done;
+    /* Match the separate SKSAVE1 no-flask transaction fixture. Only the
+     * retained candidate changes; the original archive stays read-only. */
+    candidate->party.hero[0].curMP = 999;
+    candidate->party.hero[0].maxMP = 999;
+    for (int major = 0; major < 5; ++major)
+        for (int minor = 0; minor < 4; ++minor)
+            candidate->party.hero[0].skill[major][minor] = 1000000;
+    candidate->party.hero[0].item[0] = -1;
+    candidate->party.hero[0].item[1] = -1;
+    candidate->leader_hand_record = -1;
+    stage = 2;
+    if (!dm2_v1_boot_commit_sksave_resume_session(profile)) goto done;
+    view->dm2State.startup_menu_active = 0;
+    view->dm2State.level_loaded = 1;
+    view->dm2State.party_x = dm2_v1_runtime_get_party_x();
+    view->dm2State.party_y = dm2_v1_runtime_get_party_y();
+    view->dm2State.party_dir = dm2_v1_runtime_get_party_dir();
+    view->dm1SpellCasting.magicCasterIndex = 0;
+    if (!dm2_v1_runtime_activate_action_hand(0, 0)) goto done;
+    stage = 3;
+    if (!M11_GameView_OpenSpellPanel(view)) goto done;
+    stage = 4;
+    memset(framebuffer, 0, M11_FB_BYTES);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memcpy(baseline, framebuffer, sizeof(baseline));
+    view->spellBuffer.runeCount = 3;
+    view->spellBuffer.runes[0] = DM2_RUNE_YA;
+    view->spellBuffer.runes[1] = DM2_RUNE_YA;
+    view->spellBuffer.runes[2] = DM2_RUNE_BRO;
+    stage = 5;
+    if (!M11_GameView_CastSpell(view) ||
+        dm2_v1_runtime_last_spell_failure_class() != 0x30 ||
+        !view->dm2SpellFailureImageActive ||
+        view->inspectTitle[0] != '\0' ||
+        view->inspectDetail[0] != '\0' ||
+        view->dm2SpellFailureImageExpiresTick <=
+            dm2_v1_runtime_get_tick_count() ||
+        !dm2_v1_runtime_last_spell_failure_gdat_receipt(&image) ||
+        !image.valid || image.destination_rect != 0x5c) goto done;
+    stage = 6;
+    loader = dm2_v1_boot_asset_loader(profile);
+    if (!loader || !dm2_v1_query_gdat_summary_image_receipt(
+            loader, image.category, image.entry_index, image.image_field,
+            &summary) || !summary.accepted ||
+        (summary.metadata.bits_per_pixel != 4u &&
+         summary.metadata.bits_per_pixel != 8u) ||
+        !(pixels = dm2_v1_asset_load_image_field(
+            loader, image.category, image.entry_index, image.image_field,
+            &width, &height, &format)) ||
+        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, image.destination_rect, width, height, &placement) ||
+        placement.destination.x < 0 || placement.destination.y < 0 ||
+        placement.source_x < 0 || placement.source_y < 0 ||
+        placement.source_x + placement.destination.w > width ||
+        placement.source_y + placement.destination.h > height ||
+        placement.destination.x + placement.destination.w > M11_FB_WIDTH ||
+        placement.destination.y + placement.destination.h > M11_FB_HEIGHT)
+        goto done;
+    stage = 7;
+    memset(framebuffer, 0, M11_FB_BYTES);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    for (int y = 0; y < placement.destination.h; ++y) {
+        for (int x = 0; x < placement.destination.w; ++x) {
+            uint8_t source = pixels[(size_t)(placement.source_y + y) *
+                (size_t)width + (size_t)(placement.source_x + x)];
+            if (summary.metadata.bits_per_pixel == 4u && source >= 16u)
+                goto done;
+            uint8_t expected = summary.metadata.bits_per_pixel == 8u
+                ? source : summary.palette16[source];
+            size_t offset = (size_t)(placement.destination.y + y) *
+                M11_FB_WIDTH + (size_t)(placement.destination.x + x);
+            if (framebuffer[offset] != expected) goto done;
+            ++matched;
+            changed += baseline[offset] != framebuffer[offset];
+        }
+    }
+    if (matched < 100 || changed < 10) goto done;
+    stage = 8;
+    while (dm2_v1_runtime_get_tick_count() <
+           view->dm2SpellFailureImageExpiresTick)
+        dm2_v1_runtime_tick();
+    memset(framebuffer, 0, M11_FB_BYTES);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (view->dm2SpellFailureImageActive) goto done;
+    for (int y = 0; y < placement.destination.h; ++y) {
+        for (int x = 0; x < placement.destination.w; ++x) {
+            uint8_t source = pixels[(size_t)(placement.source_y + y) *
+                (size_t)width + (size_t)(placement.source_x + x)];
+            if (summary.metadata.bits_per_pixel == 4u && source >= 16u)
+                goto done;
+            uint8_t expected = summary.metadata.bits_per_pixel == 8u
+                ? source : summary.palette16[source];
+            size_t offset = (size_t)(placement.destination.y + y) *
+                M11_FB_WIDTH + (size_t)(placement.destination.x + x);
+            cleared += framebuffer[offset] != expected;
+        }
+    }
+    if (cleared < 10) goto done;
+    ok = 1;
+done:
+    dm2_v1_asset_free_pixels(pixels);
+    if (!ok) fprintf(stderr,
+        "FAIL: DOS SKSAVE1 no-flask M11 image pixels/lifetime (stage=%d matched=%d changed=%d cleared=%d active=%d)\n",
+        stage, matched, changed, cleared,
+        view ? view->dm2SpellFailureImageActive : -1);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -4451,6 +4587,13 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && strcmp(argv[1], "--wall-generator-real-media-only") == 0) {
         int ok = dos_wall_generator_real_media_check(&view, archive);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 &&
+        strcmp(argv[1], "--spell-flask-failure-real-media-only") == 0) {
+        int ok = dos_spell_flask_failure_view_check(
+            &view, archive, framebuffer);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }

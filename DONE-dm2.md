@@ -2289,6 +2289,17 @@ receipt. The ordinary SKSAVE1 spell test remains unchanged. This establishes
 the bounded failure transaction; M11 pixel presentation and source panel
 lifetime remain open.
 
+## DM2 DOS no-flask spell image in M11 (2026-12-20)
+
+The M11 caster now consumes the runtime's class-0x30 failure image and
+source-computed panel window. Its accepted DM2 frame draws the original
+INTERFACE_GENERAL/5 field `0x0b` with the GDAT palette at RAW4 rect `0x5c`,
+without a synthetic failure status string. A new authentic SKSAVE1 fixture
+casts YA–YA–BRO through M11, matches every visible image pixel to the local
+original media, and confirms the image disappears at window expiry. The
+existing runtime no-flask test and DOS M11 spell/new-game tests pass. Exact
+source right-panel refresh cadence and other platforms remain unverified.
+
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
 Viewport floor pickup now places the detached object in the cursor for all

@@ -20547,6 +20547,13 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;push-pull;speed-aura;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_spell_flask_failure_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --spell-flask-failure-real-media-only)
+    set_tests_properties(dm2_v1_dos_m11_spell_flask_failure_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;spell;flask;hud;resume;real-media;in-memory;skip-safe")
     add_test(NAME dm2_v1_dos_wall_generator_real_media
         COMMAND test_dm2_v1_dos_m11_new_game_real_media
             --wall-generator-real-media-only)
