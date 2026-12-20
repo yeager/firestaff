@@ -2397,9 +2397,10 @@ command; Mac's
 separate F1 route still passes its original-media tests. SPX v4
 `kskval1.h::_4976_0d9e[58]` maps mouth event `0x46` to input rectangle
 `0x8221` with left-button flag 2; `skuievnt.cpp:854-855` dispatches it
-to `CHAMPION_CONSUME_OBJECT`. Authentic Amiga GRAPHICS.DAT resolves RAW4
-`0x221` to `(112,32,16,16)`. The map-24 original-media fixture clicks
-that rectangle after F1, verifies HP remains at its original maximum and
+to `CHAMPION_CONSUME_OBJECT`. Authentic Amiga GRAPHICS.DAT expands RAW4
+`0x221` to `(112,32,16,16)` and places the painted mouth at
+`(56,16,16,16)`. The map-24 original-media fixture clicks that screen
+rectangle after F1, verifies HP remains at its original maximum and
 an empty flask appears in the cursor, and compares its record-pool and
 raw-dungeon bytes. Adjacent and right-button clicks leave the potion
 untouched. The test does not measure positive healing because the original
@@ -2407,12 +2408,17 @@ hero begins at full HP.
 SPX v4 `kskval1.h::_4976_0d9e` maps events `0x1c..0x39` to RAW4
 `0x1fb..0x218`; `skuievnt.cpp:765-769` sends event minus `0x14` to
 `CLICK_ITEM_SLOT`. M11 now resolves those Amiga inventory rectangles and
-uses the source slot transaction. Authentic RAW4 slot 0 is
-`(12,112,16,16)` and starts empty in the map-24 fixture. Clicking it
-places the original potion from the cursor, and a second click retrieves
-the same object. Backpack slot 13 is also empty at `(132,72,16,16)` in
-the retail frame and passes the same round trip before the mouth
-transaction. The other slots are not covered by this fixture.
+uses the source slot transaction. Authentic RAW4 slot 0 expands to
+`(12,112,16,16)` and blits at `(6,56,16,16)`; it starts empty in the
+map-24 fixture. Clicking the screen rectangle places the original potion
+from the cursor, and a second click retrieves the same object. The source
+item-icon renderer now accepts Amiga GDAT and RAW4 blit placement. The
+original-media frame changes pixels inside hand slot 0 when the potion is
+placed and restores the empty pixels after retrieval. Backpack slot 13
+expands to `(132,72,16,16)` and blits
+at `(66,36,16,16)`. All 16 original empty backpack slots pass the same
+round trip before the mouth transaction. The other 13 slots and other
+Amiga item icon classes are not covered by this fixture.
 SPX v4 `skuievnt.cpp:823-827` sends leader-inventory event `0x52` to
 `INTERFACE_CHAMPION(glbChampionLeader)`. Firestaff now reads the guarded
 source event-hero leader rather than the snapshot fallback, then toggles

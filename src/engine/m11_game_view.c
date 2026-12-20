@@ -57805,7 +57805,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         const DM2_V1_BootProfile *profile =
             (const DM2_V1_BootProfile *)state->dm2BootProfile;
         DM2_V1_BootExpandedRectReceipt mouth_rect;
+        DM2_V1_InterfaceRect mouth_blit;
         memset(&mouth_rect, 0, sizeof(mouth_rect));
+        memset(&mouth_blit, 0, sizeof(mouth_blit));
         /* SPX v4 kskval1.h::_4976_0d9e maps events 0x1c..0x39 to
          * RAW4 0x1fb..0x218 with left-button flag 2. skuievnt.cpp sends
          * event-0x14, hence source inventory slots 8..37. */
@@ -57813,13 +57815,18 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             dm2_v1_runtime_get_inventory_eye_champion_index() >= 0) {
             for (int slot = 0; slot < 30; ++slot) {
                 DM2_V1_BootExpandedRectReceipt rect;
+                DM2_V1_InterfaceRect blit;
                 DM2_V1_ClickItemSlotReceipt receipt;
                 memset(&rect, 0, sizeof(rect));
+                memset(&blit, 0, sizeof(blit));
                 if (!dm2_v1_boot_query_expanded_rect_receipt(profile,
                         (uint16_t)(0x1fbu + slot), &rect) || !rect.valid ||
                     rect.rect.w <= 0 || rect.rect.h <= 0 ||
-                    !m11_point_in_rect(x, y, rect.rect.x, rect.rect.y,
-                        rect.rect.w, rect.rect.h))
+                    !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                        (uint16_t)(0x1fbu + slot), rect.rect.w,
+                        rect.rect.h, &blit) ||
+                    !m11_point_in_rect(x, y, blit.x, blit.y,
+                        blit.w, blit.h))
                     continue;
                 memset(&receipt, 0, sizeof(receipt));
                 if (!dm2_v1_runtime_click_item_slot(
@@ -57841,9 +57848,12 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 profile, 0x0221u, &mouth_rect) && mouth_rect.valid &&
             mouth_rect.rect.x == 112 && mouth_rect.rect.y == 32 &&
             mouth_rect.rect.w == 16 && mouth_rect.rect.h == 16 &&
-            m11_point_in_rect(x, y, mouth_rect.rect.x,
-                mouth_rect.rect.y, mouth_rect.rect.w,
-                mouth_rect.rect.h)) {
+            dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x0221u,
+                mouth_rect.rect.w, mouth_rect.rect.h, &mouth_blit) &&
+            mouth_blit.x == 56 && mouth_blit.y == 16 &&
+            mouth_blit.w == 16 && mouth_blit.h == 16 &&
+            m11_point_in_rect(x, y, mouth_blit.x,
+                mouth_blit.y, mouth_blit.w, mouth_blit.h)) {
             if (!dm2_v1_runtime_consume_food_from_leader_hand() &&
                 !dm2_v1_runtime_drink_water_from_leader_hand() &&
                 !dm2_v1_runtime_consume_potion_from_leader_hand())
@@ -99672,11 +99682,12 @@ static void m11_draw_dm2_source_inventory_icons(
         framebuffer_width <= 0 || framebuffer_height <= 0) return;
     profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
     champion = dm2_v1_runtime_get_inventory_eye_champion_index();
-    /* Each DOS language profile supplies its own authenticated RAW4 table;
-     * the rectangle IDs are source ordinals, not shared screen coordinates. */
+    /* Each edition supplies its own authenticated RAW4 table. Amiga icon
+     * destinations use QUERY_BLIT_RECT, as do its pointer hit rectangles. */
     if (!profile ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
-         profile->platform != DM2_PLATFORM_PC_FR) ||
+         profile->platform != DM2_PLATFORM_PC_FR &&
+         !m11_dm2_is_amiga_profile(profile)) ||
         champion < 0 || champion >= 4) return;
 
     /* SKProject DRAW_ITEM_ICON (skguidrw.cpp:2445-2462) restores each
@@ -99686,7 +99697,8 @@ static void m11_draw_dm2_source_inventory_icons(
      * CHARSHEET/0/1 survey frame drawn by the caller. */
     memset(&charsheet_summary, 0, sizeof(charsheet_summary));
     memset(&charsheet_material, 0, sizeof(charsheet_material));
-    if (dm2_v1_query_gdat_summary_image_receipt(
+    if (!m11_dm2_is_amiga_profile(profile) &&
+        dm2_v1_query_gdat_summary_image_receipt(
             loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0,
             &charsheet_summary) && charsheet_summary.accepted &&
         charsheet_summary.colors == 16u &&
