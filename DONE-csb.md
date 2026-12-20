@@ -5996,3 +5996,10 @@ F0267 invokes F0191 on the original source map before dropping the
 fallen group's possessions at the destination. The runtime now carries
 that source position to the smoke effect separately from the drop and
 unlink transaction. A lethal teleporter-to-pit fixture checks both maps.
+
+## CSB held keyboard movement (2026-12-20)
+
+ReDMCSB GAMELOOP.C:150-219 owns CSB's input wait. Held movement now
+samples on the CSB idle tick, and SDL autorepeat no longer independently
+dispatches movement or turns. The focused cadence and default WASD/QE
+mapping test passes on trv2. Interactive keyboard timing remains unverified.

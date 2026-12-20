@@ -60506,6 +60506,10 @@ if(BUILD_TESTING AND
     endif()
     add_test(NAME m11_gamepad_csb_input_bridge
              COMMAND test_m11_gamepad_csb_input_bridge)
+    add_test(NAME csb_keyboard_motion_cadence
+             COMMAND test_m11_gamepad_csb_input_bridge --csb-controls)
+    set_tests_properties(csb_keyboard_motion_cadence PROPERTIES
+        LABELS "csb;input;regression")
     set_tests_properties(m11_gamepad_csb_input_bridge PROPERTIES
         LABELS "csb;theron;input;gamepad;steamdeck")
 endif()

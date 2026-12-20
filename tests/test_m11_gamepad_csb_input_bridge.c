@@ -11,6 +11,7 @@
 #include "input_remap_m11.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static int failures;
 
@@ -28,11 +29,28 @@ static void expect_button(const M12_GamepadMap *map, SDL_GamepadButton button,
     CHECK(M11_GamepadActionToMenuInput(action, 1) == expected);
 }
 
-int main(void) {
+static void check_csb_keyboard_cadence(void) {
+    CHECK(!M11_InputHeldMotionSampleReady(1, 1, 199, 200));
+    CHECK(M11_InputHeldMotionSampleReady(1, 0, 200, 200));
+    CHECK(!M11_InputHeldMotionSampleReady(1, 1, 200, 0));
+    CHECK(M11_InputHeldMotionSampleReady(0, 1, 0, 200));
+    CHECK(!M11_InputHeldMotionSampleReady(0, 0, 200, 200));
+    CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_W) == M11_ACTION_MOVE_FORWARD);
+    CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_S) == M11_ACTION_MOVE_BACKWARD);
+    CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_A) == M11_ACTION_STRAFE_LEFT);
+    CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_D) == M11_ACTION_STRAFE_RIGHT);
+    CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_Q) == M11_ACTION_TURN_LEFT);
+    CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_E) == M11_ACTION_TURN_RIGHT);
+}
+
+int main(int argc, char **argv) {
     M12_GamepadMap map;
     M12_GamepadStatus status = {0};
 
     M11_Input_SetDefaults();
+    check_csb_keyboard_cadence();
+    if (argc == 2 && strcmp(argv[1], "--csb-controls") == 0)
+        return failures ? 1 : 0;
     M12_GamepadMap_SetDefaults(&map);
     CHECK(map.enabled == 1);
     CHECK(M11_GamepadEnabledForInputMode(0, 1) == 1);
