@@ -1,5 +1,7 @@
 # Firestaff v3.0.600
 
+- Extend native Theron JP pose tile calls and timed transfers. Strict gameplay remains partial.
+
 This release covers the changes since v3.0.500. Original game media, saves and firmware remain user supplied and are excluded from release assets.
 
 - Extend native Theron nested glyph address handling and timed pose mapping. Strict gameplay remains partial.
