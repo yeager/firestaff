@@ -5980,3 +5980,12 @@ CEDT001.C F7004 inverts the selected GAME, PORTRAIT or CANCEL box,
 waits five VBlanks and restores the editor before continuing. Both F31
 languages now share the choice clock and defer the next dialog. Full
 original-media interaction remains unverified.
+
+## CSB F31 portrait name normalization (2026-12-20)
+
+CEDT001.C F7002 clears a name or title whose first byte is not an ASCII
+letter and terminates the fixed-width fields at seven and nineteen bytes.
+The F31 import now preserves the raw portrait separately from these fields.
+The media-backed regression covers invalid initials and full-width names.
+A short local production-loader check also passed with an in-memory copy
+of an original CMP record. Full UI interaction remains unverified.

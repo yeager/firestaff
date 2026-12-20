@@ -6097,6 +6097,41 @@ int main(int argc, char **argv)
                         fread(load_file, 1u, sizeof(load_file), load_handle) ==
                             sizeof(load_file);
                     if (load_handle) fclose(load_handle);
+                    if (load_read) {
+                        CSB_V1_FmtownsUtilityPortraitCatalogEntry *entry =
+                            &copied_catalog.entries[load_index];
+                        CSB_V1_FmtownsUtilityPortraitCatalogEntry saved_entry = *entry;
+                        CSB_V1_PartyState normalized = mini_party;
+                        CSB_V1_FmtownsStartupPortraitReceipt normalized_portraits = mini_portraits;
+                        /* F7002 accepts the CMP header but clears non-letter
+                         * initial bytes and terminates the fixed-width fields.
+                         * The file and its original catalogue receipt stay intact. */
+                        memset(load_file + 16u, 'A', 8u);
+                        memset(load_file + 24u, 'T', 20u);
+                        load_file[16u] = '7';
+                        load_file[24u] = 0x82u;
+                        entry->source_bytes = load_file;
+                        entry->source_bytes_size = sizeof(load_file);
+                        entry->source_fnv1a = fnv1a(load_file, sizeof(load_file));
+                        CHECK(csb_v1_fmtowns_utility_load_portrait(
+                                  &copied_catalog, (uint16_t)load_index, &normalized,
+                                  0u, &normalized_portraits, NULL) &&
+                                  normalized.Champions[0].Name[0] == 0 &&
+                                  normalized.Champions[0].Title[0] == 0,
+                              "F7002 clears fields with non-letter initial bytes");
+                        load_file[16u] = 'a';
+                        load_file[24u] = 't';
+                        entry->source_fnv1a = fnv1a(load_file, sizeof(load_file));
+                        CHECK(csb_v1_fmtowns_utility_load_portrait(
+                                  &copied_catalog, (uint16_t)load_index, &normalized,
+                                  0u, &normalized_portraits, NULL) &&
+                                  memcmp(normalized.Champions[0].Name, "aAAAAAA", 7u) == 0 &&
+                                  normalized.Champions[0].Name[7] == 0 &&
+                                  memcmp(normalized.Champions[0].Title, "tTTTTTTTTTTTTTTTTTT", 19u) == 0 &&
+                                  normalized.Champions[0].Title[19] == 0,
+                              "F7002 preserves case and terminates full-width fields");
+                        *entry = saved_entry;
+                    }
                     CHECK(load_read &&
                               csb_v1_fmtowns_utility_load_portrait(
                                   &copied_catalog, (uint16_t)load_index,
