@@ -4428,8 +4428,16 @@ source address, length, destination and rejection of an unsupported command
 against the retained retail data. Audio delivery remains the caller's
 responsibility.
 
-A diagnostic state-two transition that enables NBG1 currently fails render
-validation in the owned session. The title compositor accepts the NBG0-only
-profile. The NBG1 display profile and its source-owned VRAM must be connected
-before this transition can be published. The session retains its previous
-state on failure.
+The title compositor now accepts the NBG1-only interval with cleared
+sprite priorities and the title background priorities. It uses the existing
+VDP2 priority, color calculation and offset implementation with the
+source-owned tile map and character bytes. The session rejects an enabled
+NBG1 layer when its map has not been supplied.
+
+M11 checks the state-two switch after state three publishes the map and
+verifies the resulting back-screen color. The frame-8037 real-data test
+projects the title registers over captured VRAM and checks visible
+characters against the independent NBG1 decoder. It also checks rejection
+of unsupported sprite priorities. This projection is a diagnostic test.
+The initial NBG1 VRAM contents before the first state-three initialization
+still need source verification for the cold-start route.

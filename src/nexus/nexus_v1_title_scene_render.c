@@ -285,7 +285,12 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         gameplay.draws = result.draws;
         *gameplay_receipt = gameplay;
     } else {
-        if (!nexus_v1_vdp2_scene_compose_title(frame, &display, &result.composition)) return 0;
+        if (display.registers && display.registers_size >= 0x22U &&
+            display.registers[0x20] == 0 && display.registers[0x21] == 2) {
+            if (!nexus_v1_vdp2_scene_compose_title_nbg1(frame, &display,
+                    &result.composition)) return 0;
+        } else if (!nexus_v1_vdp2_scene_compose_title(frame, &display,
+                       &result.composition)) return 0;
         *title_receipt = result;
     }
     return 1;
@@ -326,6 +331,10 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
             menu->descriptors || menu->descriptor_size || menu->descriptors_verified)) ||
         ((!menu->source_nbg0) && (menu->back_table_dm || menu->back_table_dm_size))) return 0;
     if (menu->source_display_only) {
+        /* An enabled tile layer must have source-owned map bytes. */
+        if (input->work_ram_high && input->work_ram_size == 0x100000U &&
+            (input->work_ram_high[0x95299] & 2U) && !menu->source_nbg1_map)
+            return 0;
         bound_menu = *menu;
         if (menu->publication) {
             if (!nexus_v1_title_menu_publication_display(menu->publication, &published)) return 0;

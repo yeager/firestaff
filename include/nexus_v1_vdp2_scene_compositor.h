@@ -27,7 +27,7 @@ typedef struct {
 
 typedef struct {
     int valid;
-    unsigned int direct_pixels, palette_pixels, nbg0_pixels;
+    unsigned int direct_pixels, palette_pixels, nbg0_pixels, nbg1_pixels;
 } Nexus_V1_Vdp2SceneReceipt;
 
 /* Copy the game's VDP2 register shadows into a bus-order display image.
@@ -68,6 +68,13 @@ int nexus_v1_vdp2_scene_project_nbg0_format(
  * The caller supplies live display state and establishes source ownership.
  * Output is unchanged on failure. No presentation permission is implied. */
 int nexus_v1_vdp2_scene_compose_title(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    Nexus_V1_Vdp2SceneReceipt *receipt);
+
+/* Compose the title's NBG1-only interval with cleared sprite priorities.
+ * The caller supplies the same-state NBG1 map, character data and CRAM.
+ * Unsupported register profiles leave the output unchanged. */
+int nexus_v1_vdp2_scene_compose_title_nbg1(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneReceipt *receipt);
 /* Build NBG0 accumulators from bus-order register snapshots taken at

@@ -1302,6 +1302,7 @@ static int compose_verified_priority_stack(
     const Nexus_V1_Vdp2Nbg2LineState *nbg2_rows, size_t nbg2_row_count,
     Nexus_V1_Vdp2GameplayWorkspace *workspace,
     const uint8_t *nbg0_overlay,
+    int title_nbg1,
     Nexus_V1_Vdp2YmirPriorityStackReceipt *out_receipt)
 {
     Nexus_V1_Vdp2YmirPriorityStackReceipt receipt;
@@ -1350,12 +1351,14 @@ static int compose_verified_priority_stack(
         (STACK_REG(0x114U) & ~0x01ffU) || (STACK_REG(0x116U) & ~0x01ffU) ||
         (STACK_REG(0x118U) & ~0x01ffU) || (STACK_REG(0x11aU) & ~0x01ffU) ||
         (STACK_REG(0x11cU) & ~0x01ffU) || (STACK_REG(0x11eU) & ~0x01ffU) ||
-        STACK_REG(0xf8U) != 0x0404U ||
-        STACK_REG(0xfaU) != 0x0004U || sfprmd != 0x0015U ||
+        (title_nbg1 ? (STACK_REG(0x20U) != 2U || STACK_REG(0xf8U) != 0x0400U ||
+            STACK_REG(0xf0U) || STACK_REG(0xf2U) || STACK_REG(0xf4U) || STACK_REG(0xf6U))
+            : (STACK_REG(0xf8U) != 0x0404U || STACK_REG(0xf0U) != 0x0102U ||
+               STACK_REG(0xf2U) != 0x0300U || STACK_REG(0xf4U) != 0x0504U ||
+               STACK_REG(0xf6U) != 0x0706U)) ||
+        STACK_REG(0xfaU) != (title_nbg1 ? 0x0000U : 0x0004U) || sfprmd != 0x0015U ||
         (ccctl & ~0x0347U) || (STACK_REG(0xeeU) & ~0x003fU) ||
-        spctl != 0x1536U || STACK_REG(0xf0U) != 0x0102U ||
-        STACK_REG(0xf2U) != 0x0300U || STACK_REG(0xf4U) != 0x0504U ||
-        STACK_REG(0xf6U) != 0x0706U ||
+        spctl != 0x1536U ||
         (STACK_REG(0x90U) & 0xf800U) || (STACK_REG(0x92U) & 0xf800U)) {
         goto cleanup;
     }
@@ -1697,7 +1700,7 @@ int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
     return compose_verified_priority_stack(plane, fbs, fbs_size, vram, vram_size,
         cram, cram_size, registers, registers_size, order,
         original_ymir_capture_verified, original_ymir_capture_verified,
-        vdp1_framebuffer_verified, NULL, 0U, NULL, 0U, NULL, 0U, NULL, NULL, receipt);
+        vdp1_framebuffer_verified, NULL, 0U, NULL, 0U, NULL, 0U, NULL, NULL, 0, receipt);
 }
 
 static int compose_gameplay(
@@ -1741,7 +1744,7 @@ static int compose_gameplay(
             input->cram, input->cram_size, input->registers, input->registers_size,
             NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1,
             rows, row_count, nbg1_rows, nbg1_row_count, nbg2_rows, nbg2_row_count, workspace,
-            nbg0_overlay, &stack_receipt)) {
+            nbg0_overlay, 0, &stack_receipt)) {
         goto done;
     }
     memcpy(output->rgba, plane->rgba_buffer, sizeof(output->rgba));
@@ -1755,6 +1758,46 @@ static int compose_gameplay(
     ok = 1;
 done:
     if (!workspace) { free(plane); free(fbs); }
+    *receipt = result;
+    return ok;
+}
+
+int nexus_v1_vdp2_scene_compose_title_nbg1(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    Nexus_V1_Vdp2SceneReceipt *receipt)
+{
+    Nexus_V1_Vdp2GameplayWorkspace *workspace;
+    Nexus_V1_Vdp2YmirPriorityStackReceipt stack;
+    Nexus_V1_Vdp2SceneReceipt result = {0};
+    int ok = 0;
+    if (!receipt) return 0;
+    *receipt = result;
+    if (!output || !input || !input->display || !input->display_state_verified ||
+        !input->vram || !input->cram || !input->registers) return 0;
+    workspace = nexus_v1_vdp2_gameplay_workspace_create();
+    if (!workspace) return 0;
+    memset(workspace->fbs, 0, sizeof(workspace->fbs));
+    for (size_t y = 0; y < NEXUS_FB_H; ++y) {
+        for (size_t x = 0; x < NEXUS_FB_W; ++x) {
+            uint16_t word = input->display->words[y * NEXUS_FB_W + x];
+            size_t offset = (y * 512U + x) * 2U;
+            workspace->fbs[offset] = (uint8_t)(word >> 8U);
+            workspace->fbs[offset + 1U] = (uint8_t)word;
+        }
+    }
+    if (compose_verified_priority_stack(&workspace->plane, workspace->fbs,
+            sizeof(workspace->fbs), input->vram, input->vram_size,
+            input->cram, input->cram_size, input->registers, input->registers_size,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1,
+            NULL, 0, NULL, 0, NULL, 0, workspace, NULL, 1, &stack)) {
+        memcpy(output->rgba, workspace->plane.rgba_buffer, sizeof(output->rgba));
+        result.valid = 1;
+        result.nbg1_pixels = (unsigned)stack.nbg1_pixels;
+        result.palette_pixels = (unsigned)stack.vdp1_cram_pixels;
+        result.direct_pixels = (unsigned)(stack.vdp1_rgb_pixels + stack.back_pixels);
+        ok = 1;
+    }
+    nexus_v1_vdp2_gameplay_workspace_destroy(workspace);
     *receipt = result;
     return ok;
 }

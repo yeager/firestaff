@@ -16,6 +16,61 @@
 #define REGISTER_BYTES 512U
 #define RGBX_BYTES (FRAME_PIXELS * 4U)
 
+/* Project the title NBG1 register profile over authentic VRAM. Move one
+ * existing character into the visible map for a nontransparent sample. */
+static int verify_title_nbg1(const Nexus_V1_Vdp2SceneInput *input)
+{
+    Nexus_V1_Vdp2SceneInput projected = *input;
+    Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
+    Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
+    Nexus_V1_Vdp2Nbg1CapturePlaneReceipt decoded;
+    Nexus_V1_Vdp2SceneReceipt composed;
+    uint8_t regs[REGISTER_BYTES], *vram = malloc(VRAM_BYTES);
+    size_t character = 0, visible = 0;
+    int ok = 0;
+    if (!frame || !plane || !vram || input->registers_size < sizeof(regs)) goto done;
+    memcpy(regs, input->registers, sizeof(regs));
+    memcpy(vram, input->vram, VRAM_BYTES);
+    regs[0x20] = 0; regs[0x21] = 2;
+    memset(regs + 0xf0, 0, 8);
+    regs[0xf8] = 4; regs[0xf9] = 0;
+    regs[0xfa] = regs[0xfb] = 0;
+    regs[0xec] = regs[0xed] = 0;
+    regs[0x110] = regs[0x111] = 0;
+    /* Select a nonzero 4-bpp character from the captured title bitmap. */
+    for (character = 0; character < 0x20000U; character += 32U) {
+        size_t i;
+        for (i = 0; i < 32U && !vram[character + i]; ++i) {}
+        if (i != 32U) break;
+    }
+    if (character == 0x20000U) goto done;
+    vram[0x5c000] = vram[0x5c001] = 0;
+    vram[0x5c002] = (uint8_t)((character >> 5U) >> 8U);
+    vram[0x5c003] = (uint8_t)(character >> 5U);
+    projected.registers = regs;
+    projected.vram = vram;
+    if (!nexus_v1_vdp2_scene_decode_nbg1(plane, &projected, &decoded) ||
+        !nexus_v1_vdp2_scene_compose_title_nbg1(frame, &projected, &composed) ||
+        !composed.valid || composed.nbg1_pixels != (unsigned)decoded.written_pixels)
+        goto done;
+    for (size_t i = 0; i < FRAME_PIXELS; ++i) {
+        if (!plane->index_buffer[i]) continue;
+        ++visible;
+        if (frame->rgba[i] != plane->rgba_buffer[i]) goto done;
+    }
+    if (!visible) goto done;
+    regs[0xf0] = 1;
+    frame->rgba[0] = UINT32_C(0x5a5a5a5a);
+    if (nexus_v1_vdp2_scene_compose_title_nbg1(frame, &projected, &composed) ||
+        frame->rgba[0] != UINT32_C(0x5a5a5a5a)) goto done;
+    ok = 1;
+done:
+    free(vram);
+    free(plane);
+    free(frame);
+    return ok;
+}
+
 /* Ymir expands RGB555 by shifting each channel by three before blending. */
 static uint32_t expected_sprite_over_bitmap(uint16_t sprite, uint16_t bitmap,
                                             unsigned ratio)
@@ -283,6 +338,10 @@ int main(int argc, char **argv)
             free(words); free(scene); goto done;
         }
         scene_input.display_state_verified = 1;
+        if (!verify_title_nbg1(&scene_input)) {
+            fprintf(stderr, "title NBG1 composition differs from the tile decoder\n");
+            free(words); free(scene); goto done;
+        }
         if (!verify_title_zoom(&scene_input)) {
             fprintf(stderr, "title zoom differs from independent NBG0 decoder\n");
             free(words); free(scene); goto done;

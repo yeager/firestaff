@@ -199,6 +199,39 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             remaining.count != 1 || remaining.events[0].call != 0x06024084U ||
             remaining.events[0].r4 != 0x06046a64U || remaining.events[0].r5 != 0x2b3U)
             goto done;
+        /* State three has published the source NBG1 map. Exercise the
+         * state-two switch back to that layer with diagnostic counters. */
+        ram = title->scene_binding->scene->work_ram_high;
+        memcpy(seed, ram, 0x100000u);
+        memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 2;
+        memset(seed + 0x82d28, 0, 8);
+        memset(seed + 0x82d64, 0, 4);
+        seed[0x80af6] = seed[0x80af7] = 0;
+        if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
+            !nexus_v1_title_session_step_state2(title, menu, 1, 1, &result) ||
+            !result.processed || !result.sound_pending || result.sound_command != 1)
+            goto done;
+        ram = title->scene_binding->scene->work_ram_high;
+        if (ram[0x95299] != 2 || ram[0x80af7] != 3) goto done;
+        {
+            uint8_t *rgba = malloc((size_t)NEXUS_FB_W * NEXUS_FB_H * 4U);
+            if (!rgba) goto done;
+            if (!nexus_v1_title_session_render_menu(title, menu, rgba,
+                    (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U)) {
+                free(rgba);
+                goto done;
+            }
+            /* The initialized map points at the cleared character.
+             * The back screen receives the active white color offset. */
+            for (size_t i = 0; i < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++i) {
+                if (rgba[4*i] != 255 || rgba[4*i+1] != 255 ||
+                    rgba[4*i+2] != 255 || rgba[4*i+3] != 255) {
+                    free(rgba);
+                    goto done;
+                }
+            }
+            free(rgba);
+        }
     }
     ok = 1;
 done:
