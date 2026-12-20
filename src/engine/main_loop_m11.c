@@ -13970,7 +13970,8 @@ static void m11_nexus_record_pointer_press(M11_GameViewState *view, int x, int y
             (uint32_t)((uint64_t)SDL_GetTicks() * 60u / 1000u));
 }
 
-static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* gameView) {
+static M12_MenuInput m11_held_motion_input_from_keyboard(
+    M11_GameViewState* gameView, int *csbLastHeldIndex) {
     int count = 0;
     int i;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -14062,13 +14063,18 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* game
 
     if (!keys || count <= 0) return M12_MENU_INPUT_NONE;
     for (i = 0; i < (int)(sizeof(preferred) / sizeof(preferred[0])); i++) {
-        int sc = (int)preferred[i];
+        const int countPreferred = (int)(sizeof(preferred) / sizeof(preferred[0]));
+        /* CSB consumes one movement command per wait. Rotate among held
+         * keys so forward does not indefinitely starve a held turn/strafe. */
+        const int index = m11_game_view_is_csb(gameView) && csbLastHeldIndex
+            ? M11_InputHeldMotionCandidateIndex(*csbLastHeldIndex, i, countPreferred) : i;
+        int sc = (int)preferred[index];
         if (!m11_game_view_is_csb(gameView) &&
-            (preferred[i] == SDL_SCANCODE_INSERT ||
-             preferred[i] == SDL_SCANCODE_DELETE ||
-             preferred[i] == SDL_SCANCODE_HELP)) continue;
+            (preferred[index] == SDL_SCANCODE_INSERT ||
+             preferred[index] == SDL_SCANCODE_DELETE ||
+             preferred[index] == SDL_SCANCODE_HELP)) continue;
         /* Nexus owns its keypad mapping. Other games retain the shared route. */
-        if (preferred[i] == SDL_SCANCODE_KP_8 &&
+        if (preferred[index] == SDL_SCANCODE_KP_8 &&
             gameView->sourceKind != M11_GAME_SOURCE_NEXUS_DGN) {
             continue;
         }
@@ -14076,25 +14082,28 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* game
             if (m11_game_view_is_csb(gameView)) {
                 M12_MenuInput nativeInput = M12_MENU_INPUT_NONE;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-                int key = (int)SDL_GetKeyFromScancode(preferred[i], SDL_GetModState(), true);
+                int key = (int)SDL_GetKeyFromScancode(preferred[index], SDL_GetModState(), true);
 #else
-                int key = (int)SDL_GetKeyFromScancode(preferred[i]);
+                int key = (int)SDL_GetKeyFromScancode(preferred[index]);
 #endif
                 /* Home turns right in CSB's native table. Use the same
                  * adapter on held keys as on keydown, including Insert and
                  * the Amiga Delete/Help keys. */
                 if (m11_csb_sdl_key_to_menu_input(gameView, key, 0, &nativeInput) &&
                     m11_csb_held_motion_token((int)nativeInput))
+                {
+                    if (csbLastHeldIndex) *csbLastHeldIndex = index;
                     return nativeInput;
+                }
             }
             if (m11_game_view_is_dm2_mac(gameView)) {
                 M12_MenuInput macInput = M12_MENU_INPUT_NONE;
                 SDL_KeyboardEvent keyEvent;
                 memset(&keyEvent, 0, sizeof(keyEvent));
-                keyEvent.scancode = preferred[i];
+                keyEvent.scancode = preferred[index];
                 keyEvent.mod = SDL_GetModState();
                 keyEvent.key = SDL_GetKeyFromScancode(
-                    preferred[i], keyEvent.mod, true);
+                    preferred[index], keyEvent.mod, true);
                 if (m11_dm2_mac_sdl_key_to_menu_input(
                         gameView, &keyEvent, &macInput) &&
                     (macInput == M12_MENU_INPUT_UP ||
@@ -14109,18 +14118,22 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* game
             }
             M12_MenuInput input =
                 m11_game_view_is_dm1(gameView)
-                    ? M11_DM1V1_NavigationInputFromScancode((int)preferred[i])
+                    ? M11_DM1V1_NavigationInputFromScancode((int)preferred[index])
                     : gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN
-                    ? M11_NexusMovementInputFromScancode((int)preferred[i])
+                    ? M11_NexusMovementInputFromScancode((int)preferred[index])
                     : M12_MENU_INPUT_NONE;
             if (input == M12_MENU_INPUT_NONE) {
-                input = m11_motion_input_from_scancode(preferred[i]);
+                input = m11_motion_input_from_scancode(preferred[index]);
             }
             if (input != M12_MENU_INPUT_NONE) {
+                if (m11_game_view_is_csb(gameView) && csbLastHeldIndex)
+                    *csbLastHeldIndex = index;
                 return input;
             }
         }
     }
+    if (m11_game_view_is_csb(gameView) && csbLastHeldIndex)
+        *csbLastHeldIndex = -1;
     return M12_MENU_INPUT_NONE;
 }
 
@@ -16686,6 +16699,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     int useModern = 0;
     int quitRequested = 0;
     uint32_t idleAccumulatorMs = 0;
+    int csbLastHeldIndex = -1;
     Nexus_V1_FrameClock nexusFrameClock = {0};
     M12_GamepadMap gamepadMap;
     M12_GamepadStatus gamepadStatus;
@@ -18331,7 +18345,7 @@ native_end_return_to_menu:
             if (input == M12_MENU_INPUT_NONE) {
                 if (!M11_GameView_Dm1RawKeyboardSourceMode(&gameView) &&
                     !M11_GameView_Dm1RawKeyboardOwnsInput(&gameView))
-                    input = m11_held_motion_input_from_keyboard(&gameView);
+                    input = m11_held_motion_input_from_keyboard(&gameView, &csbLastHeldIndex);
             }
             if (input == M12_MENU_INPUT_NONE) {
                 input = m11_held_motion_input_from_gamepad(&gameView,

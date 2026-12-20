@@ -5997,6 +5997,13 @@ fallen group's possessions at the destination. The runtime now carries
 that source position to the smoke effect separately from the drop and
 unlink transaction. A lethal teleporter-to-pit fixture checks both maps.
 
+## CSB simultaneous held movement keys (2026-12-20)
+
+The CSB host sampler rotates among held movement keys once per source wait.
+Holding forward no longer indefinitely suppresses a held turn or strafe.
+A data-free test checks rotation and wraparound. Interactive feel remains
+unverified.
+
 ## CSB native held turn keys (2026-12-20)
 
 Held Home, Insert and Amiga Delete/Help now use the same native mapping as
