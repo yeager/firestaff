@@ -402,6 +402,52 @@ static void check_region(const char *path,const char *md5,bool jp)
                 THERON_BOOT_BRIDGE_STEP && route->remaining);
         }
         assert(rh->cpu.pc==0xd9bau && ram[0x8b6]==0x19);
+        /* $D9BA calls the same low-bank renderer through a second
+         * gateway, with the $DAE8 outer return retained. */
+        const uint8_t next_frame[]={0x77,0x45,0xe8,0xda,0x77,0x45,0x5c,0xce,
+            0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+        memcpy(ram+0x1eb,next_frame,sizeof next_frame);
+        rh->bus.mpr[3]=0x6f; rh->bus.mpr[5]=0x70; rh->bus.mpr[6]=0x6a;
+        route->startup_far_source=b.startup_far_source; ram[0]=0x68;
+        rh->cpu=(TheronV1ColdCpu){.pc=0xd9ba,.sp=0xea,.p=2};
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP &&
+            rh->cpu.pc==0xd9bc && rh->cpu.a==4);
+        ram[0x1ed]^=1;
+        TheronV1SystemIrq1Cpu fc=startup_cpu(rh->cpu);
+        StartupBus fb={&rh->bus,false};
+        TheronV1HostCpuIrqBus fio={.context=&fb,.read=startup_read,.peek=startup_read,.write=startup_write};
+        TheronV1StartupFarEntry fs={0};
+        assert(theron_v1_startup_far_entry_step(&route->startup_far_source,&fs,&fc,
+            rh->bus.mpr,&fio)==THERON_START_FAR_INVALID);
+        ram[0x1ed]^=1;
+        for(unsigned n=0;rh->cpu.pc!=0x4e3bu && n<100;n++) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"new far stopped %04x sp %02x phase %u\n",
+                rh->cpu.pc,rh->cpu.sp,route->startup_phase);
+            assert(r==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(rh->cpu.pc==0x4e3b && rh->cpu.sp==0xe5 && rh->bus.mpr[6]==0x69 &&
+            ram[0x8a]==4 && ram[0x8b]==0 && ram[7]==3);
+        /* Resume the gateway with the actual renderer return frame.
+         * Drawing itself is independently covered by the renderer tests. */
+        memcpy(ram+0x1eb,next_frame,sizeof next_frame);
+        ram[0x1e8]=0x6a; ram[0x1e9]=0xc0; ram[0x1ea]=0xd9;
+        rh->bus.mpr[6]=0x69;
+        rh->cpu=(TheronV1ColdCpu){.pc=0x4622,.sp=0xe7,.p=0};
+        for(unsigned n=0;rh->cpu.pc!=0x4578 && n<16;n++) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"return stopped %04x sp %02x phase %u\n",
+                rh->cpu.pc,rh->cpu.sp,route->startup_phase);
+            assert(r==THERON_BOOT_BRIDGE_STEP && route->remaining);
+        }
+        assert(rh->cpu.pc==0x4578 && rh->cpu.sp==0xec && rh->bus.mpr[6]==0x6a);
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==
+            THERON_BOOT_BRIDGE_STEP && route->remaining);
+        assert(rh->cpu.pc==0x457a);
         free(dv);
         free(route); memcpy(ram,saved_ram,sizeof saved_ram); memcpy(host.bus.mpr,saved_mpr,8);
     }

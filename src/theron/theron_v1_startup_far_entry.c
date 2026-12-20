@@ -283,7 +283,7 @@ static uint8_t indirect(const TheronV1HostCpuIrqBus *b,uint8_t y)
 }
 unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp)
 {
-    if ((!jp && pc==0xd9cfu) || pc==(jp?0xda22u:0xda35u) || (!jp && pc==0xda42u) || (jp && pc==0xda2fu) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
+    if ((!jp && pc==0xd9cfu) || (jp && pc==0xd9bcu) || pc==(jp?0xda22u:0xda35u) || (!jp && pc==0xda42u) || (jp && pc==0xda2fu) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
         pc==(jp?0xd839u:0xd84cu) || pc==(jp?0xd858u:0xd86bu) || pc==(jp?0x5dd3u:0x5dd5u) || pc==(jp?0x49fbu:0x4a01u) ||
         pc==(jp?0x4a01u:0x4a07u) || pc==(jp?0x4200u:0x4203u) || pc==(jp?0x420au:0x420du) || pc==0x4045u ||
         pc==(jp?0xcbb5u:0xcbc8u) ||
@@ -325,7 +325,8 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     uint16_t caller=state->active ? state->caller : c->core.pc;
     int command=caller==0xc458u?0:caller==0xc466u?1:caller==0xc474u && !s->jp?2:-1;
     bool low_bat=!s->jp && caller==0xd9cfu;
-    bool selected_direct=low_bat || caller==(s->jp?0xda22u:0xda35u) ||
+    bool low_jp_next=s->jp && caller==0xd9bcu;
+    bool selected_direct=low_bat || low_jp_next || caller==(s->jp?0xda22u:0xda35u) ||
         (s->jp && caller==0xda2fu) || (!s->jp && caller==0xda42u);
     bool command_draw=caller==0xd018u;
     bool command_collision=!s->jp && caller==0x5d64u;
@@ -376,7 +377,20 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     if (!state->active) {
         if (state->next_pc || c->core.pc!=caller ||
             b->peek(b->context,0x2000u)!=0x68u) return THERON_START_FAR_INVALID;
-        if (low_bat) {
+        if (low_jp_next) {
+            static const uint8_t frame[]={0x77,0x45,0xe8,0xda,0x77,0x45,0x5c,0xce,
+                0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+            const uint8_t code[]={0xa9,4,0x20,0xdd,0x45,0x2c,0x0e,0xa6,0xbb,0x60};
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[3]!=0x6f || mpr[5]!=0x70 ||
+                mpr[6]!=0x6a || mpr[7]!=0 || c->core.sp!=0xea ||
+                b->peek(b->context,0x4036)!=0x4a) return THERON_START_FAR_INVALID;
+            for(unsigned i=0;i<sizeof frame;i++)
+                if(b->peek(b->context,(uint16_t)(0x21ebu+i))!=frame[i])
+                    return THERON_START_FAR_INVALID;
+            for(unsigned i=0;i<sizeof code;i++)
+                if(b->peek(b->context,(uint16_t)(0xd9bau+i))!=code[i])
+                    return THERON_START_FAR_INVALID;
+        } else if (low_bat) {
             static const uint8_t frame[]={0x7d,0x45,0xfb,0xda,0x7d,0x45,0x6f,0xce,
                 0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
             if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[5]!=0x70 || mpr[6]!=0x6a ||

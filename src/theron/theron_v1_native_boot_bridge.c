@@ -1219,6 +1219,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             h->cpu.sp==0xffu && !b->startup_finish_far && !b->startup_play_far &&
             !b->startup_scene_far && !b->startup_nested_far) {
             b->startup_phase=START_GAME_ENTRY;
+        } else if (b->startup_far_source.jp && h->cpu.pc==0x4622u &&
+            h->cpu.sp==0xe7u && h->bus.mpr[6]==0x69u &&
+            startup_jp_eq(&h->bus,0x21e8,0x6a) &&
+            startup_jp_stack_word(&h->bus,0x21e9,0xd9c0u)) {
+            b->startup_saved_mpr6=0x6au; b->startup_phase=START_RESTORE;
         } else if (b->startup_game_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
             b->startup_phase=START_RESTORE;
         } else if (b->startup_finish_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
@@ -1939,6 +1944,9 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                  (b->startup_play_far && c.core.pc==(b->startup_far_source.jp?0x5da2u:0x5da4u)))) {
                 b->startup_nested_far=false; b->startup_phase=START_IDLE;
             }
+            else if (b->startup_far_source.jp && c.core.pc==0xd9c1u &&
+                c.core.sp==0xeau && h->bus.mpr[6]==0x6au)
+                b->startup_phase=START_IDLE;
             else if (b->startup_play_far && c.core.pc==(b->startup_far_source.jp?0x4205u:0x4208u)) {
                 b->startup_play_far=false; b->startup_phase=START_SCENE_REFRESH;
             } else if (b->startup_scene_far && c.core.pc==0x415eu) {
@@ -4302,6 +4310,45 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             uint8_t prior=h->cpu.p;
             if (!theron_v1_startup_jp_outline_next_step(&h->bus,&h->cpu,&cycles))
                 return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The second outline far call retains an additional $DAE8
+         * return below the inline gateway's fixed $4577 frame. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u && h->bus.mpr[6]==0x6au &&
+            h->cpu.sp==0xeau &&
+            (h->cpu.pc==0xd9bau || h->cpu.pc==0xd9bcu ||
+             h->cpu.pc==0xd9c1u || h->cpu.pc==0xd9c3u)) {
+            static const uint8_t frame[]={0x77,0x45,0xe8,0xda,0x77,0x45,0x5c,0xce,
+                0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+            const uint8_t code[]={0xa9,4,0x20,0xdd,0x45,0x2c,0x0e,0xa6,0xbb,0x60};
+            if (h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 ||
+                h->bus.mpr[3]!=0x6f || h->bus.mpr[5]!=0x70 ||
+                h->bus.mpr[7]!=0 || !startup_jp_eq(&h->bus,0x4036,0x4a))
+                return boundary(b,0);
+            for(unsigned i=0;i<sizeof frame;i++)
+                if(!startup_jp_eq(&h->bus,(uint16_t)(0x21ebu+i),frame[i])) return boundary(b,0);
+            for(unsigned i=0;i<sizeof code;i++)
+                if(!startup_jp_eq(&h->bus,(uint16_t)(0xd9bau+i),code[i])) return boundary(b,0);
+            if(h->cpu.pc==0xd9bcu) {
+                b->startup_phase=START_FAR;
+                if(!step_startup_scene(b,&q)) return boundary(b,0);
+                return q;
+            }
+            uint8_t prior=h->cpu.p; unsigned cycles;
+            if(h->cpu.pc==0xd9bau) {
+                h->cpu.a=4; h->cpu.p=(uint8_t)(h->cpu.p&~0x82u);
+                h->cpu.pc+=2; cycles=2;
+            } else if(h->cpu.pc==0xd9c1u) {
+                h->cpu.x=startup_read(&((StartupBus){&h->bus,false}),0x20bb);
+                h->cpu.p=(uint8_t)((h->cpu.p&~0x82u)|(h->cpu.x&0x80u)|(h->cpu.x?0:2));
+                h->cpu.pc+=2; cycles=4;
+            } else {
+                h->cpu.pc=0x4578u; h->cpu.sp+=2; cycles=7;
+            }
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

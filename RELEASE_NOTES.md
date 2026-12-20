@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the native Theron JP far gateway and its saved-frame return. Strict gameplay remains partial.
+
 - Extend native Theron low-bank returns, preserve short controller input and retain valid pending BRAM saves after interrupted writes. Strict gameplay remains partial.
 
 - Extend native Theron product returns and prevent keyboard turns from triggering mouse clicks. Strict gameplay remains partial.

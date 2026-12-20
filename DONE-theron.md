@@ -1,3 +1,11 @@
+## 2026-12-20 — extend the JP far gateway
+
+The original-media bridge verifies the JP $D9BC far call, mapped entry
+and return with its distinct saved frame. Strict replay reaches JP
+$4E3B and US $4E7A with zero position changes. The pcrecomp converter
+also reproduces both original track projections. Native movement and
+game-driven save and reload remain unverified.
+
 ## 2026-12-20 — extend low-bank returns and preserve native input
 
 Original-media tests cover the low-bank division instruction sequence,

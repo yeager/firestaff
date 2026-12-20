@@ -20871,8 +20871,19 @@ static TheronV1LoadedEntryResult loaded_startup_target_return(
     bool slot=b->mpr[6]==0x6bu && cpu->sp==0xf1u && theron_v1_startup_slot_frame(b,jp);
     bool first=b->mpr[6]==0x6du && cpu->sp==0xf1u &&
         loaded_startup_first_child_frame(b,jp);
+    /* The second outline far call retains the first gateway's synthetic
+     * return and the $DAE8 quotient caller below the fixed trampoline. */
+    static const uint8_t next_frame[]={0xe8,0xda,0x77,0x45,0x5c,0xce,0x77,0x45,
+        0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+    bool next=jp && b->mpr[6]==0x6au && cpu->sp==0xecu;
+    if(next) for(unsigned i=0;i<sizeof next_frame;i++) {
+        uint8_t v;
+        if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21edu+i),&v) ||
+            v!=next_frame[i]) next=false;
+    }
+
     if (!cycles || (cpu->p&0x28u) ||
-        ((cf02 || far5d50 || slot || first || selected_c7 || low_d73b) ? false : nested ? (!d55f && (cpu->sp!=0xf1u ||
+        ((cf02 || far5d50 || slot || first || selected_c7 || low_d73b || next) ? false : nested ? (!d55f && (cpu->sp!=0xf1u ||
           !(loaded_startup_nested_frame(b,jp,0) || loaded_startup_nested_frame(b,jp,1)))) :
           (cpu->sp!=0xf8u || !loaded_startup_target_frame(b,jp))))
         return THERON_LOADED_ENTRY_INVALID;

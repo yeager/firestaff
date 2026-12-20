@@ -2,10 +2,13 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $D9BA at frame 3378 and US $4E7A at
+Strict native replay reaches JP $4E3B at frame 3378 and US $4E7A at
 frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
+
+The JP $D9BC far gateway and its return have original-media bridge coverage.
+The next drawing path remains under verification.
 
 The low-bank division and regional quotient returns have original-media
 bridge coverage. The division is compared instruction by instruction against
@@ -1361,6 +1364,13 @@ against the original Track 02 BINs. The known JP and US projections retain
 224 and 225 leading pregap sectors respectively. The verifier checks the
 original BIN hashes and the canonical ISO hashes after those sectors.
 It creates temporary files and removes them after verification.
+
+The JP and US projections were rechecked on 2026-12-20 with the converter
+from [yeager/pcrecomp](https://github.com/yeager/pcrecomp) at
+`6d55c2b293c657fb37ef3bd559e7e206ee1915b6`. The converter SHA-256 was
+`57ea0f4d47b3f469af85f9bad2057c360175d8611d2235edc28b99e78f0f44b3`.
+Both original track and projected ISO hashes matched. The PC lifters target
+x86 and do not provide a HuC6280 native runtime.
 
 ```sh
 python3 scripts/verify_theron_pcrecomp_projection.py \

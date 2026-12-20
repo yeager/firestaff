@@ -381,9 +381,15 @@ bool theron_v1_startup_4e2c_step(TheronV1SceneColdMappedBus *b,
  unsigned off=in_map?c.pc-0x4505u:0;
  unsigned extra=in_map?(off==0 || off==9?0u:off==1 || off==8?1u:2u):0u;
  unsigned depth=in_map?2u+extra:0u;
- if(c.sp!=(uint8_t)(0xe9u-depth)) return false;
- for(unsigned i=0;i<sizeof frame;i++) if(!eq(b,st(c.sp,depth+i+1u),frame[i]) &&
-    !(i==3u && eq(b,st(c.sp,depth+i+1u),0x33))) return false;
+ static const uint8_t next_frame[]={0x21,0x46,0x6a,0xc0,0xd9,0x77,0x45,
+  0xe8,0xda,0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,0x45,
+  0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ bool next=c.sp==(uint8_t)(0xe5u-depth);
+ if(!next && c.sp!=(uint8_t)(0xe9u-depth)) return false;
+ const uint8_t *f=next?next_frame:frame;
+ unsigned size=next?sizeof next_frame:sizeof frame;
+ for(unsigned i=0;i<size;i++) if(!eq(b,st(c.sp,depth+i+1u),f[i]) &&
+    !(!next && i==3u && eq(b,st(c.sp,depth+i+1u),0x33))) return false;
  if(in_map) {
   if(!word(b,st(c.sp,extra+1u),0x4e3au) ||
      (b->mpr[6]!=0x6a && b->mpr[6]!=0x69)) return false;

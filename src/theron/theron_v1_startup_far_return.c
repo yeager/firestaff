@@ -75,7 +75,8 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
      * Its saved $6A precedes the complete selected outer frame. */
     bool low_direct=s->jp && saved==0x6au &&
         (pair(b,c->core.sp,off<=2?2u:1u,0xda26u) ||
-         pair(b,c->core.sp,off<=2?2u:1u,0xda33u));
+         pair(b,c->core.sp,off<=2?2u:1u,0xda33u) ||
+         pair(b,c->core.sp,off<=2?2u:1u,0xd9c0u));
     bool glyph_direct=saved==0x6au &&
         pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x5dedu:0x5defu);
     bool command_draw=saved==0x6fu &&
@@ -168,6 +169,21 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
                 return THERON_START_FRET_INVALID;
         for(unsigned i=0;off>=5 && i<sizeof code;i++)
             if(b->peek(b->context,(uint16_t)(call+i))!=code[i])
+                return THERON_START_FRET_INVALID;
+    } else if (low_direct && pair(b,c->core.sp,off<=2?2u:1u,0xd9c0u)) {
+        static const uint8_t outer[]={0x77,0x45,0xe8,0xda,0x77,0x45,0x5c,0xce,
+            0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+        const uint8_t code[]={0xa9,4,0x20,0xdd,0x45,0x2c,0x0e,0xa6,0xbb,0x60};
+        if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 || mpr[5]!=0x70 ||
+           mpr[7]!=0 || mpr[6]!=(off<=3?0x69:0x6a) ||
+           c->core.sp!=(off<=2?0xe7:0xe8) ||
+           (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6a))
+            return THERON_START_FRET_INVALID;
+        for(unsigned i=0;i<sizeof outer;i++)
+            if(b->peek(b->context,(uint16_t)(0x21ebu+i))!=outer[i])
+                return THERON_START_FRET_INVALID;
+        for(unsigned i=0;off>=5 && i<sizeof code;i++)
+            if(b->peek(b->context,(uint16_t)(0xd9bau+i))!=code[i])
                 return THERON_START_FRET_INVALID;
     } else if (low_direct) {
         unsigned d=off<=2?2u:1u;
