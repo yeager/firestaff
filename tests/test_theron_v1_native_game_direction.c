@@ -1925,6 +1925,13 @@ static void check(const char *path,const char *md5)
                                         for(unsigned k=0;host.cpu.pc!=nested &&
                                             host.cpu.pc!=direct && host.cpu.pc!=finished;k++) {
                                             assert(k<100);
+                                            /* Exercise the nested address branch with controlled
+                                             * RAM data; instruction bytes remain original. */
+                                            if(host.cpu.pc==(source.jp?0xa496u:0xa31bu)) {
+                                                ram[0x99]=0; ram[0x9a]=0x2b;
+                                                ram[0xb00]=0x20; ram[0xb20]=2; ram[0xb21]=3;
+                                                ram[7]=0;
+                                            }
                                             int z=theron_v1_native_game_timed_step(&game,
                                                 THERON_CPU_CLOCK_HIGH,10000,&vector);
                                             if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
@@ -1933,7 +1940,34 @@ static void check(const char *path,const char *md5)
                                             assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
                                                 z==THERON_NATIVE_GAME_TIMED_FRAME);
                                         }
-                                        assert(host.cpu.sp==0xdau || host.cpu.sp==0xdbu || host.cpu.sp==0xdfu);
+                                        assert(host.cpu.pc==nested && host.cpu.sp==0xdau);
+                                        uint16_t block=source.jp?0xa135u:0xa123u;
+                                        for(unsigned k=0;host.cpu.pc!=block;k++) {
+                                            assert(k<20 && host.cpu.pc!=direct);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        uint8_t a=ram[0x93], b=ram[0x94];
+                                        uint64_t ticks=line.master.elapsed_master;
+                                        uint16_t handoff=source.jp?0xa144u:0xa132u;
+                                        for(unsigned k=0;host.cpu.pc!=handoff;k++) {
+                                            assert(k<30);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"nested fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",
+                                                    source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            if(host.cpu.pc==block+7u) {
+                                                assert(line.master.elapsed_master==ticks+29u*3u);
+                                                assert(ram[0x95]==a && ram[0x96]==b);
+                                            }
+                                        }
+                                        assert(host.cpu.sp==0xdau);
+
 
 
 
