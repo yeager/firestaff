@@ -297,6 +297,24 @@ static bool run(const char *path,const char *md5,bool jp)
    }
    CHECK(count<100000u && a.sp==0xe7u);
    CHECK(!theron_v1_selected_bitmap_tail_owns(&bitmap,&x,&a));
+   /* Continue through the new caller's index and inline gateway. */
+   ar[0xbb]=0; ar[0x0cfb+(jp?0:1)]=1;
+   ar[0x1ea]^=1u;
+   CHECK(!gr_second_return_step(&x,&a,&cycles,jp));
+   ar[0x1ea]^=1u;
+   count=0;
+   while(a.pc!=(jp?0x5e3au:0x5e60u) && count++<40u)
+    CHECK(gr_second_return_step(&x,&a,&cycles,jp) && cycles);
+   CHECK(count<40u && a.sp==0xe5u && rd(&x,0x21e6)==(jp?0x93:0xa1));
+   CHECK(rd(&x,jp?0xc894:0xc8a2)==0x0f);
+   /* Re-enter the alternate BCS exit with an independent CPU state. */
+   a=(TheronV1ColdCpu){.pc=jp?0xc880u:0xc88eu,.sp=0xe7u};
+   ar[0xba]=4;
+   count=0;
+   while(a.pc!=(jp?0x4578u:0x457eu) && count++<12u)
+    CHECK(gr_second_return_step(&x,&a,&cycles,jp) && cycles);
+   CHECK(count<12u && a.sp==0xe9u);
+
 
 
 

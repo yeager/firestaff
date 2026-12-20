@@ -83,4 +83,80 @@ static inline bool gr_second_setup_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* Resume the second bitmap caller. The two stores modify the inline
+ * descriptor and its following byte in mapped CD RAM. */
+static inline bool gr_second_return_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ uint16_t base=jp?0xc877u:0xc885u, index=jp?0x5b8du:0x5b8fu;
+ uint16_t descriptor=base+29u, value=base+47u;
+ const uint8_t prefix[]={0x64,0xba,0xa9,0x0f,0x8d,
+  (uint8_t)descriptor,(uint8_t)(descriptor>>8),0xa6,0xbb,0xa5,0xba,
+  0xc9,0x04,0xb0,0x1f,0x20,(uint8_t)index,(uint8_t)(index>>8),
+  0xb9,jp?0xfb:0xfc,0x2c,0xf0,0x17,0x8d,(uint8_t)value,
+  (uint8_t)(value>>8),0x20,jp?0x3a:0x60,0x5e};
+ static const uint8_t index_code[]={0x0a,0x0a,0x85,0x8a,0x8a,0x18,0x65,0x8a,0xa8,0x60};
+ if(!cpu || !cycles || (cpu->p&0x28u) || !gr_caller_frame(b,jp) ||
+    !gr_word(b,0x21e8,jp?0x4577:0x457d) ||
+    !gr_word(b,0x21ea,jp?0xc81c:0xc82a) ||
+    !gr_code(b,base,prefix,sizeof prefix) || !gr_eq(b,base+46u,0x60))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
+ if(c.pc>=index && c.pc<=index+9u) {
+  if(c.sp!=0xe5u || !gr_word(b,0x21e6,(uint16_t)(base+17u)) ||
+     !gr_code(b,index,index_code,sizeof index_code)) return false;
+  switch(c.pc-index) {
+  case 0: case 1:
+   c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1; gr_nz(&c,c.a);
+   ++c.pc; n=2; break;
+  case 2: if(!theron_v1_scene_cold_bus_write(b,0x208a,c.a)) return false;
+   c.pc+=2; n=4; break;
+  case 4: c.a=c.x; gr_nz(&c,c.a); ++c.pc; n=2; break;
+  case 5: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 6: {
+   if(!theron_v1_scene_cold_bus_read(b,0x208a,&v)) return false;
+   uint8_t old=c.a; unsigned sum=c.a+v+(c.p&1u); c.a=(uint8_t)sum;
+   c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(old^v)&(old^c.a)&0x80u)?0x40u:0u));
+   gr_nz(&c,c.a); c.pc+=2; n=4; break;
+  }
+  case 8: c.y=c.a; gr_nz(&c,c.y); ++c.pc; n=2; break;
+  case 9:
+   if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
+   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+  default: return false;
+  }
+ } else {
+  if(c.sp!=0xe7u || (c.pc>=base+7u && c.pc!=base+46u &&
+      !gr_eq(b,descriptor,0x0f))) return false;
+  switch((uint16_t)(c.pc-base)) {
+  case 0: if(!theron_v1_scene_cold_bus_write(b,0x20ba,0)) return false;
+   c.pc+=2; n=4; break;
+  case 2: c.a=0x0f; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+  case 4: if(!theron_v1_scene_cold_bus_write(b,descriptor,c.a)) return false;
+   c.pc+=3; n=5; break;
+  case 7: if(!theron_v1_scene_cold_bus_read(b,0x20bb,&c.x)) return false;
+   gr_nz(&c,c.x); c.pc+=2; n=4; break;
+  case 9: if(!theron_v1_scene_cold_bus_read(b,0x20ba,&c.a)) return false;
+   gr_nz(&c,c.a); c.pc+=2; n=4; break;
+  case 11: c.p=(uint8_t)((c.p&~1u)|(c.a>=4u));
+   gr_nz(&c,(uint8_t)(c.a-4u)); c.pc+=2; n=2; break;
+  case 13: if(c.p&1u) { c.pc=base+46u; n=4; } else { c.pc+=2; n=2; } break;
+  case 15: if(!gr_jsr(b,&c,index)) return false; n=7; break;
+  case 18: if(!theron_v1_scene_cold_bus_read(b,
+    (uint16_t)((jp?0x2cfbu:0x2cfcu)+c.y),&c.a)) return false;
+   gr_nz(&c,c.a); c.pc+=3; n=5; break;
+  case 21: if(c.p&2u) { c.pc=base+46u; n=4; } else { c.pc+=2; n=2; } break;
+  case 23: if(!theron_v1_scene_cold_bus_write(b,value,c.a)) return false;
+   c.pc+=3; n=5; break;
+  case 26: if(!gr_jsr(b,&c,jp?0x5e3au:0x5e60u)) return false; n=7; break;
+  case 46:
+   if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+      (lo|((unsigned)hi<<8))!=(jp?0x4577u:0x457du)) return false;
+   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+  default: return false;
+  }
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

@@ -1,3 +1,10 @@
+## 2026-12-20 — extend the regional ground caller
+
+The second ground caller now executes its guarded self-modifying
+prefix and index loop, then returns or hands off to the next wrapper.
+Original JP and US tests cover both paths. The CD drive also retains
+its automatic ACK timer across manual ACK writes, matching PCE Fast.
+
 ## 2026-12-20 — stop CDDA on drive reset
 
 The native CD drive now stops audio on the rising reset edge, matching

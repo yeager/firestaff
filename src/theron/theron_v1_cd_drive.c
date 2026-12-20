@@ -405,8 +405,10 @@ bool theron_v1_cd_drive_write(void *ctx,uint32_t addr,uint8_t v)
         return true;
     case 0x1ff801u: d->db=v; return true;
     case 0x1ff802u:
+        /* PCE Fast PCECD_Write changes ACK immediately, but does not
+         * cancel ClearACKDelay. Its expiry can clear a subsequently
+         * reasserted manual ACK, without changing the port latch. */
         d->port2=v; d->ack=(v&0x80u)!=0;
-        if (!d->ack) d->ack_pending=false;
         return settle(d);
     case 0x1ff804u:
         /* PCE Fast PCECD_Drive_Run calls VirtualReset on the rising

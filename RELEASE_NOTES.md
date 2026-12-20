@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the native Theron regional ground caller and preserve automatic CD ACK timing.
+
 - Stop native Theron CDDA playback when the drive is reset.
 
 - Route native Theron loaded CD controller selection to its source-owned handler.

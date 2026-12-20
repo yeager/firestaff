@@ -5,7 +5,7 @@ passed. Continue loaded startup after $804B and verify interactive dungeon play.
 
 ## 2026-12-20 — continue the second ground helper
 
-Continue the mirrored regional caller after $C877/$C885. Continue the $E900 CD_GET_DIR controller handshake after $E933. Continue the post-save descriptor
+Continue the mirrored regional wrapper at $5E3A/$5E60 and verify dungeon play. Continue the $E900 CD_GET_DIR controller handshake after $E933. Continue the post-save descriptor
 loop after its verified return.
 Verify native dungeon movement and interactive save and reload using
 original media.

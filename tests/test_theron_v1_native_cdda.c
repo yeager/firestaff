@@ -286,6 +286,25 @@ int main(int argc,char **argv)
     assert(!d.sector_pending && d.phase==THERON_CD_BUS_FREE);
     assert(theron_v1_cd_drive_advance(&d,due-d.now+1u));
     assert(!(d.irq_flags&0x70u) && d.phase==THERON_CD_BUS_FREE);
+    /* Manual ACK writes do not cancel the 45-tick auto-ACK timer.
+     * Exercise the overlap using actual Track 02 bytes. */
+    wr(&d,4,0); wr(&d,0,0);
+    for (unsigned i=0;i<6;i++) {
+        assert(rd(&d,0)==0xd0); wr(&d,1,read_cmd[i]); ack(&d);
+    }
+    assert(d.sector_pending);
+    assert(theron_v1_cd_drive_advance(&d,d.sector_due-d.now));
+    uint8_t sector_data[2048];
+    assert(theron_v1_cd_media_read_sector(media,0,sector_data));
+    assert(rd(&d,8)==sector_data[0] && d.ack_pending && d.ack);
+    uint64_t clear_at=d.ack_due;
+    wr(&d,2,0x60); assert(rd(&d,1)==sector_data[1] && d.ack_pending);
+    wr(&d,2,0xe0); assert(d.ack && d.ack_pending);
+    assert(theron_v1_cd_drive_advance(&d,clear_at-d.now-1u));
+    assert(d.ack && d.ack_pending);
+    assert(theron_v1_cd_drive_advance(&d,1));
+    assert(!d.ack && !d.ack_pending && rd(&d,2)==0xe0 &&
+        rd(&d,0)==0xc8 && rd(&d,1)==sector_data[2]);
     theron_v1_native_cdda_close(&cd);
     assert(!d.cdda && !dma.cdda);
     theron_v1_cd_media_close(media);
