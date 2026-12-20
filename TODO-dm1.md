@@ -10,6 +10,81 @@ reference for sensor ordering, not a matching original-media pixel oracle.
 
 ## Normal-resource PC34 continuation after prisoner release (2026-12-20)
 
+A local original-media continuation from the same prisoner release reached a
+previously hidden controller gate: the finite Vi preparation was attempted at
+map 3 `(4,3,E)`, where the nearest resident Worm was three squares away, even
+though the gate required four. Moving that preparation to `(3,3,E)` preserved
+the original flask, Katana, mana payment and native input receipts. Deferring
+the next approach until the real Katana cooldown expired then reached tick
+31129 with all three champions alive and certified damage to resident groups
+33 and 36. At `(10,6,N)`, IAIDO had 78/775 stamina, below the controller's
+one-eighth action threshold, while groups 33 and 36 occupied adjacent squares;
+no safe edge was found. A separate local trial that removed the stamina
+threshold from the combat loop failed earlier at tick 30915: the shared
+Katana test helper still enforced the same threshold at 95/775 stamina, so
+no source action was attempted. ReDMCSB `MENU.C` F0407:1623-1624 deducts
+stamina for the actual action without this test-only one-eighth gate. These
+are controller diagnostics, not a passing map 4
+handoff or evidence that the game engine needs a combat rule change. The next
+route must preserve finite food and stamina or find a genuine bypass before
+the residents close the stair approach.
+
+A source-driven follow-up removed that gate from both the combat loop and the
+shared Katana input helper. Original-media replay then accepted a real action
+at 89/775 stamina (damage 5, native player-attack receipt) and further actions
+at lower stamina. The route still failed at tick 31071: group 33 blocked the
+only retreat at map3 `(11,4)`, group 36 attacked from `(11,3)`, and IAIDO died
+after the genuine prepared Vi dose had already been consumed. This proves the
+low-stamina action is available but does not make the current two-Worm corner
+survivable. The next tactic should avoid entering that cul-de-sac while both
+groups remain live, or use source-paid ranged damage before contact.
+
+Reference cross-check: Greatstone's [DOS PC 3.4 level-four map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_4.html)
+places the map-3 down stair at `(6,8)` immediately behind the portcullis at
+`(6,7)`; its other adjacent tiles are walls. The observed four resident
+transports and later occupied stair approach must therefore be solved in that
+same narrow corridor. The matching [DMWeb creature-generator reference](http://dmweb.free.fr/community/documentation/dungeon-master-and-chaos-strikes-back/creature-generators/)
+describes generated HP separately from these original resident groups; the
+controller must not treat a generated Worm's easy retirement as resident
+combat proof. ReDMCSB `CHAMPION.C` F0331:2387-2412 charges food and water
+during stamina recovery, which explains why a long idle or repeated kiting
+loop is not a free resource solution. ReDMCSB `MENU.C` F0401:967-984 checks
+actual fear resistance against the source random draw; at the observed skill
+and resistance, the available War Cry and Calm actions do not guarantee a
+fleeing Worm. A diagnostic run that removed the controller's contact-edge
+avoidance reached the same tick-31129 frontier, so that single guard was not
+the reason the stair remained blocked.
+
+A further controller trial selected the original resident actually occupying
+the requested waypoint before falling back to the nearest resident. The
+normal-resource replay reached tick 32920. It authenticated both native deaths
+of resident group 36 through the existing melee/death/ownership ledger, and
+the stair path became temporarily open several times, but subsequent real AI
+movement closed it again before the party crossed. IAIDO died at map3 `(9,2)`
+after group 34 attacked during a real Katana cooldown; CHANI and WUUF had
+already fallen below zero food. This longer run shows that targeting the
+waypoint occupant is useful, but still does not establish a surviving native
+map-4 handoff. The next controller attempt should preserve an exit from the
+northern cul-de-sacs and obtain authentic food before extended resident
+combat, or find a genuine earlier passage while the stair path is open.
+
+A read-only map/source cross-check found another controller mismatch:
+Greatstone marks map3 `(6,5)` as a trick wall; the prisoner-release receipt
+proves its open bit, and ReDMCSB `CLIKMENU.C` F0366 admits open/imaginary fake
+walls for party movement. The controller's side searches had filtered that
+tile out after F0702 had already accepted it. Including source-passable fake
+walls in those searches is correct, but the normal replay still reached the
+same tick-32920 death; this was not the missing stair route by itself.
+
+A bounded original-media Fireball diagnostic at map3 `(0,3,S)` found resident
+group 33 at `(0,5)`. CHANI's actual Lo Ful Ir cost 13 mana, created one
+authenticated native C14 and hit both Worms after the real flight, changing
+their HP from 147/152 to 143/148. That is eight total HP for the paid cast,
+so this specific low-power ranged tactic cannot economically retire the
+roughly 300-HP group before the current food/stamina frontier. The diagnostic
+code was removed after observation; no spell damage was inserted into the
+resident lifetime ledger or counted as a passing campaign result.
+
 The focused original-media replay now passes the previous map 3 west-food
 checkpoint, the generated Door55 Worm's two native deaths, the original
 Door54 button and the original prisoner release with all three champions alive.
@@ -275,8 +350,19 @@ remains unverified with corrected Luck. Continuous native FUSE/END, normal resou
 native startup and physical SDL remain open. Optional unreachable hunts
 remain deferred coverage.
 
-Apple IIGS 2.0/2.1 still need program-identity selection of C009 limit 20/21:
-they share one graphics hash, whose existing limit 34 is not corrected here.
+Apple IIGS 2.0/2.1 C009 now selects limit 20/21 from the authenticated
+G20/G21 program identity at native startup. Both revisions share one graphics
+hash, so graphics identity alone cannot select this limit. ReDMCSB
+`MOVESENS.C F0276:1722-1727` defines the two numeric branches. The original
+media startup regression checks the bound limit for both revisions.
+A focused original-media startup check passed for G20 and G21 with
+`SDL_AUDIODRIVER=dummy`. The complete IIGS startup regression now also passes
+for both original disk images. Its earlier stair-torch pixel assertion used
+the first of two wall sensors; ReDMCSB `DUNGEON.C F0172:2600-2624` lets the
+later same-face storage sensor replace that ornament. The corrected test
+checks the visible second graphic, both raw map ornament indices, and every
+opaque/transparent pixel in the native D1C box. Physical display and audio
+parity remain separate work.
 
 The combined ABI64 runtime passes 15 focused targets, including English Giggler
 theft/inventory, PC sensor priorities,
@@ -7068,6 +7154,55 @@ HP53/45/1; WUUF dies during the following approach at31189, and strict
 survival/ending guards fail. Extend the controller's ordinary recovery and
 combat tactics. This failed controller run does not establish an engine
 balance defect or a completed unassisted campaign.
+
+A current native PC34 normal-resource replay against the available local M11
+build stops earlier at map1 `(20,22)`, tick4777, in the real Copper corridor
+Mummy encounter. Splitting the Copper route's composite assertion identifies
+`dm1copper_mummies` as the failing step. A second original-media diagnostic
+shows IAIDO at HP0 on its fifth encounter turn, with Mummy6 still alive at
+three-creature count0 and HP7/7/21. The preceding native receipt records a
+12-point Mummy6 hit against IAIDO at tick4757 (HP34 to22); the remaining
+damage sequence during the encounter still needs capture. Replan this
+controller's retreat and healing before assigning an engine fault. The
+earlier map3 records remain historical runs.
+
+2026-12-20 follow-up: source-safe retreat before Vi and direct Katana use
+carry the native normal-resource replay through Copper/fountain at tick5431
+with HP62/48/40. Early Mummy9 trials after a rebase accidentally linked an
+older test object; their apparent failures do not describe the current route.
+With the correct test object, actual F0070 formation moves, paid Vi doses,
+a bounded F0702-approved cooldown retreat and a real CHANI Fireball,
+the original-media campaign passes the first map2 descent, central chest,
+Matrix Gold, first exit lock and the finite Time resource trip. The latter
+returns at tick9137 with six newly recovered food slices and live party.
+
+The native PC34 timeline stores events in physical slots; generic
+`timeline.events` is not a complete census. Using `F0731_TIMELINE_NativeSlotLookup_Compat`
+for the source C37 re-entry, delayed Matrix events, and Cavern generator
+checks advances the same replay through the original floor544 Trolin
+allocation at tick9294. The generated group0 has one physical owner, type16,
+count1, HP20, and a 960-tick generator cooldown. The next source audit found that `F0215_PROJECTILE_Delete` retains the old
+`EventIndex` after freeing a C14, and a current-map C04 raw byte5 contains an
+`ACTIVE_GROUP` source slot rather than the typed packed `cells` value.
+Correcting those test assertions let the same genuine replay kill Mummy18,
+pass the second guard, and reach the later Cavern Gold approach. It now stops
+at tick10627, map2 `(18,28,W)`, when CHANI dies fighting the moving four-member
+Trolin19 group after a real Vi dose raised her to HP54. Inspect the live
+retreat and survival tactics; no full DM1 completion is claimed.
+
+Later original-media normal-resource replays pass the four Gold exits, the
+map3 arrival, its first supply floor, and its first Gold gate. The route then
+passes the Wasp25 fight, both original button doors, and a paid Des Ew hit
+that kills Ghost32 through native FF83, C15, and C25 events. A successful
+Fireball command phase can restore one mana after the 13-mana payment, so the
+test admits the native post-phase 11–13 mana decrease. Native physical C25
+slots then prove Ghost32's type40 smoke attack sequence 110 → 70 → 30 and
+complete retirement. The same replay picks up the unique original Teowand,
+passes the west-food plate's native C05 and first-free two-Worm birth, retires
+both generated Worms through the real Door57 timing, observes three actual
+Rounds, and consumes the original ration with all champions alive. The
+prisoner-release continuation and campaign ending remain unverified in this
+normal-resource replay.
 
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
