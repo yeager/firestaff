@@ -5997,6 +5997,12 @@ fallen group's possessions at the destination. The runtime now carries
 that source position to the smoke effect separately from the drop and
 unlink transaction. A lethal teleporter-to-pit fixture checks both maps.
 
+## CSB native held turn keys (2026-12-20)
+
+Held Home, Insert and Amiga Delete/Help now use the same native mapping as
+keydown. This preserves CSB's Home-to-turn-right behavior across repeats.
+The native keyboard mapping test and application build pass on trv2.
+
 ## CSB held keyboard movement (2026-12-20)
 
 ReDMCSB GAMELOOP.C:150-219 owns CSB's input wait. Held movement now

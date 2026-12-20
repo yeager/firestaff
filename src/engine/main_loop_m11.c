@@ -14006,6 +14006,9 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* game
         SDL_SCANCODE_KP_3,
         SDL_SCANCODE_KP_4,
         SDL_SCANCODE_KP_6,
+        SDL_SCANCODE_INSERT,
+        SDL_SCANCODE_DELETE,
+        SDL_SCANCODE_HELP,
         SDL_SCANCODE_X,
         SDL_SCANCODE_Z,
         SDL_SCANCODE_C,
@@ -14060,12 +14063,30 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* game
     if (!keys || count <= 0) return M12_MENU_INPUT_NONE;
     for (i = 0; i < (int)(sizeof(preferred) / sizeof(preferred[0])); i++) {
         int sc = (int)preferred[i];
+        if (!m11_game_view_is_csb(gameView) &&
+            (preferred[i] == SDL_SCANCODE_INSERT ||
+             preferred[i] == SDL_SCANCODE_DELETE ||
+             preferred[i] == SDL_SCANCODE_HELP)) continue;
         /* Nexus owns its keypad mapping. Other games retain the shared route. */
         if (preferred[i] == SDL_SCANCODE_KP_8 &&
             gameView->sourceKind != M11_GAME_SOURCE_NEXUS_DGN) {
             continue;
         }
         if (sc >= 0 && sc < count && keys[sc]) {
+            if (m11_game_view_is_csb(gameView)) {
+                M12_MenuInput nativeInput = M12_MENU_INPUT_NONE;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+                int key = (int)SDL_GetKeyFromScancode(preferred[i], SDL_GetModState(), true);
+#else
+                int key = (int)SDL_GetKeyFromScancode(preferred[i]);
+#endif
+                /* Home turns right in CSB's native table. Use the same
+                 * adapter on held keys as on keydown, including Insert and
+                 * the Amiga Delete/Help keys. */
+                if (m11_csb_sdl_key_to_menu_input(gameView, key, 0, &nativeInput) &&
+                    m11_csb_held_motion_token((int)nativeInput))
+                    return nativeInput;
+            }
             if (m11_game_view_is_dm2_mac(gameView)) {
                 M12_MenuInput macInput = M12_MENU_INPUT_NONE;
                 SDL_KeyboardEvent keyEvent;
