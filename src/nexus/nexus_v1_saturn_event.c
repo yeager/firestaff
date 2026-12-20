@@ -1,4 +1,5 @@
 #include "nexus_v1_saturn_event.h"
+#include "nexus_v1_game.h"
 
 static int queue_valid(const Nexus_V1_SaturnEventQueue *queue) {
     return queue && queue->read_cursor < NEXUS_V1_SATURN_EVENT_CAPACITY &&
@@ -25,6 +26,53 @@ int nexus_v1_saturn_event_pop(Nexus_V1_SaturnEventQueue *queue,
     --queue->count;
     queue->read_cursor = (queue->read_cursor + 1) %
                          NEXUS_V1_SATURN_EVENT_CAPACITY;
+    return 1;
+}
+
+int nexus_v1_saturn_magic_open(Nexus_V1_SaturnEventQueue *queue,
+                                uint16_t previous_pad, uint16_t current_pad) {
+    const uint16_t y_mask = 0x0020U;
+    const Nexus_V1_SaturnEvent event = {NEXUS_EV_GO_SPELL, 0, 0};
+    if (!queue_valid(queue)) return -1;
+    if (!(previous_pad & y_mask) || (current_pad & y_mask)) return 0;
+    return nexus_v1_saturn_event_push(queue, event);
+}
+
+Nexus_V1_MagicDispatch nexus_v1_saturn_magic_dispatch(
+    const Nexus_V1_SaturnEvent *event, uint16_t enable_word, uint32_t active) {
+    /* DM.BIN 0x75e tests the word at 0x06080090 and the long at
+     * 0x06079ae8. Its two calls resolve to 0x0602a106 and 0x0602a1cc. */
+    if (!event) return NEXUS_V1_MAGIC_DISPATCH_INVALID;
+    if (event->id != NEXUS_EV_GO_SPELL || !enable_word)
+        return NEXUS_V1_MAGIC_DISPATCH_IGNORE;
+    return active ? NEXUS_V1_MAGIC_DISPATCH_EXIT : NEXUS_V1_MAGIC_DISPATCH_ENTER;
+}
+
+int nexus_v1_saturn_magic_window_apply(
+    Nexus_V1_MagicWindowState *state, const Nexus_V1_SaturnEvent *event,
+    uint16_t enable_word, uint32_t entry_object, uint32_t exit_auxiliary) {
+    Nexus_V1_MagicWindowState next;
+    Nexus_V1_MagicDispatch action;
+    if (!state || !event) return -1;
+    action = nexus_v1_saturn_magic_dispatch(event, enable_word, state->active);
+    if (action == NEXUS_V1_MAGIC_DISPATCH_IGNORE) return 0;
+    if (action == NEXUS_V1_MAGIC_DISPATCH_ENTER && !entry_object) return -1;
+    next = *state;
+    next.saved_mode = state->mode;
+    if (action == NEXUS_V1_MAGIC_DISPATCH_ENTER) {
+        next.mode = 2;
+        next.flags |= 0xc0U;
+        next.object_address = entry_object;
+        next.active = 1;
+    } else {
+        next.mode = state->saved_mode;
+        next.flags &= ~UINT32_C(0x80);
+        if (exit_auxiliary) next.flags |= 0xa6U;
+        next.flags |= 0x40U;
+        next.active = 0;
+        next.object_address = 0;
+    }
+    *state = next;
     return 1;
 }
 

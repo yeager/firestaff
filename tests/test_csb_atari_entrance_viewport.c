@@ -6,6 +6,14 @@ int main(void)
 {
     unsigned char page[320 * 200], screen[400 * 200], expected[400 * 200];
     int failures = 0;
+    /* F0441's delay leaves the pointer visible. F0438 hides it only
+     * during the moving-door sequence, and the handoff restores it. */
+    if (m11_csb_atari_st_entrance_pointer_hidden(1, 0, 0) ||
+        m11_csb_atari_st_entrance_pointer_hidden(1, 1, 0) ||
+        !m11_csb_atari_st_entrance_pointer_hidden(1, 1, 1) ||
+        !m11_csb_atari_st_entrance_pointer_hidden(1, 1, 31) ||
+        m11_csb_atari_st_entrance_pointer_hidden(0, 0, 32) ||
+        m11_csb_atari_st_entrance_pointer_hidden(0, 1, 32)) ++failures;
     {
         M11_CsbAtariEntranceDoors closed = m11_csb_atari_st_entrance_doors(0);
         int left_width = 101, right_x = 109, right_width = 123;

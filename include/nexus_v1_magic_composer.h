@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "nexus_v1_saturn_event.h"
 
 /* Retail champion-row bytes +0x3d through +0x41. */
 typedef struct {
@@ -77,5 +78,64 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_select(
     const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
     uint16_t row_condition, int resource_bypass, int32_t *mana,
     uint32_t *attributes, int32_t *cost);
+
+typedef enum {
+    NEXUS_MAGIC_RING_DIRECTION,
+    NEXUS_MAGIC_RING_POINTER
+} Nexus_V1_MagicRingInputKind;
+
+typedef struct {
+    Nexus_V1_MagicRingInputKind kind;
+    unsigned directions;
+    int x;
+    int y;
+} Nexus_V1_MagicRingInput;
+
+/* Resolve a direction edge or pointer click and apply the ring selection.
+ * An unrecognized input returns REJECTED without changing selection or
+ * composer state. A resolved selection is reported even if mana is rejected.
+ * Pointer coordinates use the host's 320x224 display space. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_input(
+    Nexus_V1_MagicComposer *composer, const Nexus_V1_MagicRingInput *input,
+    unsigned *selection, uint8_t saved[5], const uint8_t *dm, size_t dm_size,
+    uint16_t mode_flags, uint16_t row_condition, int resource_bypass,
+    int32_t *mana, uint32_t *attributes, int32_t *cost);
+
+/* Handle the observed C press in the active Magic window. A nonempty
+ * composer queues EV_DO_SPELL. The cursor is reset and the row flag set
+ * on a press. Return 1 when queued, 0 for no event, -1 for invalid input
+ * or -2 for a full queue. The spell consumer remains separate. */
+int nexus_v1_magic_composer_submit(Nexus_V1_MagicComposer *composer,
+    Nexus_V1_SaturnEventQueue *queue, uint16_t previous_pad, uint16_t current_pad,
+    uint32_t *attributes);
+
+/* The first twelve bytes of a retail RHIFIX spell record. */
+typedef struct {
+    unsigned index;
+    uint8_t header[12];
+} Nexus_V1_MagicSpellRecord;
+
+/* Resolve the four composer bytes through the Japanese retail RHIFIX table.
+ * The first byte is the power selection and is excluded from the lookup key.
+ * Return 1 for a match and 0 for invalid input or an unknown sequence.
+ * The output is unchanged on failure. This does not execute the effect. */
+int nexus_v1_magic_spell_record(const Nexus_V1_MagicComposer *composer,
+    const uint8_t *rhifix, size_t rhifix_size, Nexus_V1_MagicSpellRecord *record);
+
+typedef enum {
+    NEXUS_MAGIC_SKILL_INVALID = -1,
+    NEXUS_MAGIC_SKILL_NEEDS_ROLL = 0,
+    NEXUS_MAGIC_SKILL_FAILED = 1,
+    NEXUS_MAGIC_SKILL_PASSED = 2
+} Nexus_V1_MagicSkillResult;
+
+/* The skill check in 0602c5a4, before the separate global cast gate.
+ * The record comes from spell_record. Skill is the result of the retail
+ * skill lookup and aptitude is the champion-row byte at +0x64. Rolls are
+ * supplied by the caller's RNG in order. Only consumed rolls are counted. */
+Nexus_V1_MagicSkillResult nexus_v1_magic_spell_skill_check(
+    const Nexus_V1_MagicComposer *composer, const Nexus_V1_MagicSpellRecord *record,
+    int skill, uint8_t aptitude, const uint8_t *rolls, size_t roll_count,
+    size_t *rolls_used);
 
 #endif

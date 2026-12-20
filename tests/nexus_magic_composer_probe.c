@@ -43,7 +43,26 @@ static int apply_probe(int argc, char **argv)
     memcpy(composer.actions, bytes + 1, 4);
     mana = (int32_t)strtol(argv[8], NULL, 10);
     attributes = (uint32_t)strtoul(argv[9], NULL, 10);
-    if (strcmp(argv[1], "--select") == 0) {
+    if (strcmp(argv[1], "--select") == 0 &&
+        (argv[4][0] == 'p' || argv[4][0] == 'd')) {
+        Nexus_V1_MagicRingInput input = {0};
+        unsigned selection = 255;
+        if (argv[4][0] == 'p') {
+            input.kind = NEXUS_MAGIC_RING_POINTER;
+            if (sscanf(argv[4], "p:%d:%d", &input.x, &input.y) != 2) {
+                free(dm); return 2;
+            }
+        } else {
+            input.kind = NEXUS_MAGIC_RING_DIRECTION;
+            if (sscanf(argv[4], "d:%u", &input.directions) != 1) {
+                free(dm); return 2;
+            }
+        }
+        result = nexus_v1_magic_composer_input(&composer, &input, &selection,
+            saved_ptr, dm, (size_t)size, (uint16_t)strtoul(argv[5], NULL, 10),
+            (uint16_t)strtoul(argv[6], NULL, 10), atoi(argv[7]), &mana,
+            &attributes, &cost);
+    } else if (strcmp(argv[1], "--select") == 0) {
         result = nexus_v1_magic_composer_select(&composer,
             (unsigned)strtoul(argv[4], NULL, 10), saved_ptr, dm, (size_t)size,
             (uint16_t)strtoul(argv[5], NULL, 10),

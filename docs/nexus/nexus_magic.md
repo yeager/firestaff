@@ -94,3 +94,171 @@ confirmed Ymir execution of that branch.
 
 Keep the diagnostic source-study file out of gameplay. Do not substitute DM1
 tables or synthetic item/spell data for missing retail joins.
+
+## Selected source surfaces
+
+The six Japanese retail selections are bound to MENU.BPK PRS3 entries
+107–112 by paired Ymir VDP1 command 88 and VRAM captures. The
+`nexus_v1_magic_surface_decode` helper validates the retail package identity
+and decodes the corresponding 16×14 indexed source into caller-owned memory.
+It leaves the output unchanged on failure. The captured sprite has a
+VDP1 color-bank selection and VDP2 CRAM. The decode helper supplies no
+palette, placement or ordering.
+
+Set `FIRESTAFF_NEXUS_MAGIC_MENU_BPK` to the Japanese retail MENU.BPK and
+`FIRESTAFF_NEXUS_MAGIC_SURFACE_EVIDENCE` to the directory containing the
+six capture archives, then run `nexus_magic_surface_capture`. The test
+checks archive identities, composer values, command source addresses and
+decoded bytes against the corresponding VDP1 VRAM ranges. The evidence
+receipt is `nexus-menu-action-surface-bindings-20261029.md` on the evidence
+disk. English and French surface bindings remain unverified.
+
+
+The companion `nexus_v1_magic_surface_rasterize` verifies the decoded
+source against the command's VRAM span and rasterizes the observed zoom-point-5
+scaled sprite into native VDP1 words. The caller supplies the command and
+verified clipping state. The same six captures check every written word
+against Ymir's framebuffer. The test also rejects a modified VRAM span
+without changing the destination. This path does not publish the live menu
+or compose VDP2 colors.
+
+The companion palette join compares the nontransparent indices used by each
+selected surface with the source PALT words and same-state VDP2 CRAM. It
+requires the captured type-6, zero-offset register profile. Unused entries
+remain zero. The six-capture test checks the joined words and rejects a
+modified CRAM entry. VDP2 priority and color calculation remain separate.
+
+The host pointer helper `nexus_v1_magic_ring_hit` uses the eight observed
+sprite centers in 320×224 display coordinates. It chooses the unique nearest
+center within eight pixels and rejects ties. The radius is a host input policy.
+The helper does not open the window or dispatch a selection.
+
+## Ring composition
+
+While a spell slot is selected, the eight visible ring sprites bind to
+MENU.BPK entries 107–112, 125 and 99 in clockwise order. The latter two
+are the observed unselected control artwork. Selecting a control can change
+the menu page and its artwork. The ring raster helper accepts each actual
+VDP1 command and verifies its VRAM source against the corresponding entry.
+The capture test replays commands 79–85 and 88 in order for six selections
+and compares all resulting owned VDP1 words with the captured framebuffer.
+The caller still owns live command publication and VDP2 composition.
+The ring palette helper also checks PALT against CRAM for the two unselected
+control surfaces. The capture test verifies all eight joins and rejects
+altered CRAM words for each slot.
+
+The source-bound `nexus_v1_magic_ring_compose` builds the observed ring
+from the retail sprites and captured command geometry for selections 0–5.
+It preserves the caller's existing VDP1 words outside the ring. Output and
+scratch must be distinct. The test compares the result with replay of the
+actual captured commands. The caller still owns the active page, ordering
+relative to other draws, VDP2 composition and presentation.
+
+The capture test also composites the source ring over the captured VDP1
+framebuffer and compares the resulting VDP2 scene with the captured
+framebuffer's composition. This checks integration with the existing VDP2
+compositor for the six captured states. Other scene pixels still come from
+the capture. The ring path uses caller-owned scratch for its intermediate
+draws.
+
+## Gameplay entry
+
+A paired Japanese retail Ymir capture from a gameplay checkpoint records
+an active-low Y press (pad bit 0x20). The control has no queue writes.
+The Y run queues (21, 0, 0) at frame 5, and the dispatcher reads the
+corresponding table entry at frame 6. The authenticated DM.BIN names
+event 21 `EV_GO_SPELL` and resolves it to file offset 0x75e.
+
+`nexus_v1_saturn_magic_open` queues that event on a Y press edge. The
+caller must establish the gameplay context. This helper does not yet
+execute the retail handler or publish the Magic window.
+
+Set `FIRESTAFF_NEXUS_MAGIC_ENTRY_EVIDENCE` to the capture directory and
+`FIRESTAFF_NEXUS_MAGIC_COMPOSER_DM` to the Japanese retail DM.BIN.
+The `nexus_magic_entry_capture` test authenticates both inputs and
+checks the pad, queue, dispatch and C helper against the captured values.
+The private evidence receipt is `nexus-magic-entry-20261220` on the
+evidence disk.
+
+The dispatcher case at DM.BIN offset 0x75e tests the enable word at
+0x06080090 and the active long at 0x06079ae8. Ghidra analysis of
+`FUN_060100fa` identifies calls to 0x0602a106 for entry and
+0x0602a1cc for exit. The caller updates bit 7 of the context flags after
+the handler returns. The paired RAM captures show enable 2 and active
+changing from 0 to 1 after the Y press. The dispatch helper resolves the
+requested action. The handlers and context flag updates remain separate.
+
+A second capture presses Y twice. Writes to 0x06079ae8 originate in
+0x0602a106 and 0x0602a1cc, changing the active value to 1 and then 0.
+The test checks both handler writes and their frame numbers.
+
+The window-state helper projects the five observed global fields for
+mode, flags, saved mode, object address and active state. A wider Ymir
+write trace checks the final value of each field for entry and exit.
+The caller supplies the entry object and auxiliary exit flag. Other
+handler calls, object mutations and context flag updates remain separate.
+
+## Host ring input
+
+`nexus_v1_magic_composer_input` resolves a direction edge or pointer click
+and delegates to the same source-bound composer selection. The pointer
+uses the host hit policy described above. Unrecognized input leaves the
+composer and selection unchanged. The caller owns active-window admission,
+physical key mapping and presentation. The capture test compares both
+input paths with direct selection for all eight slots.
+
+## Submission
+
+The Japanese manual identifies C as the spell execution input. A paired
+Ymir capture with one composed entry records event 32, arguments 0 and 0,
+from the composer callback. C with an empty composer does not queue that
+event. Both runs reset the cursor and set the row's 0x00400000 flag.
+`nexus_v1_magic_composer_submit` projects these input and queue effects.
+The retail dispatch table routes this event to offset 0x822, which calls
+0x0602c5a4. Spell acceptance, targeting and effects remain under study.
+
+Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the private
+`nexus-magic-cast-20261220` evidence directory and run
+`nexus_magic_submit_capture` to check the captured writes and input.
+
+## Retail spell lookup
+
+The Japanese RHIFIX.BIN contains 25 records at 0xe7c with a 28-byte
+stride. The first 12 bytes of each record match the loaded Ymir table at
+0x060c7934. The remaining name bytes undergo a runtime conversion.
+
+The lookup at 0x0602c3b6 packs the four composer bytes, replaces the high
+byte with 0x80 and searches the table. The first byte represents the power
+selection. The second byte must be present. The captured sequence DA E0 E9 80
+produces the key 80 E0 E9 80 and matches record zero.
+
+`nexus_v1_magic_spell_record` validates the Japanese source file and
+returns the matching record header. The event dispatcher routes
+EV_DO_SPELL through 0x06010822 to 0x0602c5a4. The lookup helper does not
+apply effects, choose targets or advance game time.
+
+Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the private
+`nexus-magic-cast-20261220` directory and run
+`nexus_magic_record_capture` to compare all records and the captured
+lookup registers.
+
+## Retail spell skill check
+
+The handler at 0x0602c5a4 obtains the selected champion's skill for the
+record's skill byte at +0x05. It compares that result with the selected
+power (one through six) plus the record's requirement at +0x04. If the
+difference exceeds one, the handler draws up to difference minus one
+random values. Each value's low seven bits must be at most the champion's
+byte at +0x64 plus 15, capped at 115. A failed draw takes the cleanup
+path. A separate global gate and the effect handler follow this check.
+
+`nexus_v1_magic_spell_skill_check` accepts the skill, aptitude and ordered
+random values from its caller. It reports how many values it consumed and
+leaves the global gate and effect execution to the caller.
+
+The private `skill-gate` capture contains the Ymir skill result of 1, the
+champion aptitude of 57 and the random value 126. The threshold is 72,
+so the original rejects the cast. The `nexus_magic_skill_capture` test
+compares the captured registers and RAM with the helper and checks the
+threshold boundaries. It uses the same evidence environment as the
+record lookup test.

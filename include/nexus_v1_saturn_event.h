@@ -28,6 +28,42 @@ int nexus_v1_saturn_event_push(Nexus_V1_SaturnEventQueue *queue,
 int nexus_v1_saturn_event_pop(Nexus_V1_SaturnEventQueue *queue,
                               Nexus_V1_SaturnEvent *output);
 
+/* Queue the observed gameplay EV_GO_SPELL on a Saturn Y press edge.
+ * Pad words are active low. The caller admits the gameplay context.
+ * Return values follow nexus_v1_saturn_event_push. */
+int nexus_v1_saturn_magic_open(Nexus_V1_SaturnEventQueue *queue,
+                                uint16_t previous_pad, uint16_t current_pad);
+
+typedef enum {
+    NEXUS_V1_MAGIC_DISPATCH_INVALID = -1,
+    NEXUS_V1_MAGIC_DISPATCH_IGNORE = 0,
+    NEXUS_V1_MAGIC_DISPATCH_ENTER = 1,
+    NEXUS_V1_MAGIC_DISPATCH_EXIT = 2
+} Nexus_V1_MagicDispatch;
+
+/* Resolve the EV_GO_SPELL case using the retail enable word and active
+ * value. Execute the requested handler before setting or clearing bit 7
+ * in the caller's context flags. Other events are ignored here. */
+Nexus_V1_MagicDispatch nexus_v1_saturn_magic_dispatch(
+    const Nexus_V1_SaturnEvent *event, uint16_t enable_word, uint32_t active);
+
+/* Projection of the five observed window globals. Addresses are Saturn
+ * addresses. The caller supplies the object returned by the entry routine
+ * and the exit auxiliary flag. Other handler calls and writes are separate. */
+typedef struct {
+    uint32_t mode;
+    uint32_t flags;
+    uint32_t saved_mode;
+    uint32_t object_address;
+    uint32_t active;
+} Nexus_V1_MagicWindowState;
+
+/* Apply the observed global writes for EV_GO_SPELL. Return 1 when applied,
+ * 0 for an ignored event, and -1 for invalid arguments. */
+int nexus_v1_saturn_magic_window_apply(
+    Nexus_V1_MagicWindowState *state, const Nexus_V1_SaturnEvent *event,
+    uint16_t enable_word, uint32_t entry_object, uint32_t exit_auxiliary);
+
 /* Resolve the relative case target in the early retail dispatcher.
  * The caller must authenticate DM.BIN before use. The result is a file
  * offset, and does not establish the behavior of the target routine.

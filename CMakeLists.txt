@@ -67296,6 +67296,70 @@ add_executable(test_dm2_v1_dos_potion_water_real_media
     tests/test_dm2_v1_dos_potion_water_real_media.c)
 add_executable(test_dm2_v1_dos_potion_ability_real_media
     tests/test_dm2_v1_dos_potion_ability_real_media.c)
+add_executable(test_dm2_v1_dos_potion_stamina_mana_real_media
+    tests/test_dm2_v1_dos_potion_stamina_mana_real_media.c)
+add_executable(test_dm2_v1_dos_potion_hp_injury_real_media
+    tests/test_dm2_v1_dos_potion_hp_injury_real_media.c)
+add_executable(test_dm2_v1_dos_potion_aura_real_media
+    tests/test_dm2_v1_dos_potion_aura_real_media.c)
+add_executable(test_dm2_v1_dos_potion_aura_expiry_real_media
+    tests/test_dm2_v1_dos_potion_aura_expiry_real_media.c)
+target_include_directories(test_dm2_v1_dos_potion_aura_expiry_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_potion_aura_expiry_real_media PRIVATE
+    firestaff_dm2)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_potion_aura_expiry_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_potion_aura_expiry_real_media
+    COMMAND test_dm2_v1_dos_potion_aura_expiry_real_media)
+set_tests_properties(dm2_v1_dos_potion_aura_expiry_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;potion;aura;timer;expiry;real-media;in-memory")
+target_include_directories(test_dm2_v1_dos_potion_aura_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_potion_aura_real_media PRIVATE
+    firestaff_dm2)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_potion_aura_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_potion_aura_real_media
+    COMMAND test_dm2_v1_dos_potion_aura_real_media)
+set_tests_properties(dm2_v1_dos_potion_aura_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;potion;aura;timer;real-media;in-memory")
+target_include_directories(test_dm2_v1_dos_potion_hp_injury_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_potion_hp_injury_real_media PRIVATE
+    firestaff_dm2)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_potion_hp_injury_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_potion_hp_injury_real_media
+    COMMAND test_dm2_v1_dos_potion_hp_injury_real_media)
+set_tests_properties(dm2_v1_dos_potion_hp_injury_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;potion;hp;injury;real-media;in-memory")
+target_include_directories(test_dm2_v1_dos_potion_stamina_mana_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_potion_stamina_mana_real_media PRIVATE
+    firestaff_dm2)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_potion_stamina_mana_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_potion_stamina_mana_real_media
+    COMMAND test_dm2_v1_dos_potion_stamina_mana_real_media)
+set_tests_properties(dm2_v1_dos_potion_stamina_mana_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;potion;stamina;mana;real-media;in-memory")
 target_include_directories(test_dm2_v1_dos_potion_ability_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_potion_ability_real_media PRIVATE
@@ -67357,6 +67421,22 @@ add_executable(test_dm2_v1_dos_m11_chest_pointer_real_media
     tests/test_dm2_v1_dos_m11_chest_pointer_real_media.c)
 add_executable(test_dm2_v1_dos_m11_potion_antidote_real_media
     tests/test_dm2_v1_dos_m11_potion_antidote_real_media.c)
+add_executable(test_dm2_v1_dos_m11_potion_aura_real_media
+    tests/test_dm2_v1_dos_m11_potion_aura_real_media.c)
+target_include_directories(test_dm2_v1_dos_m11_potion_aura_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_m11_potion_aura_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_m11_potion_aura_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_m11_potion_aura_real_media
+    COMMAND test_dm2_v1_dos_m11_potion_aura_real_media)
+set_tests_properties(dm2_v1_dos_m11_potion_aura_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;potion;aura;m11;pointer;real-media;in-memory")
 target_include_directories(test_dm2_v1_dos_m11_potion_antidote_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_m11_potion_antidote_real_media PRIVATE
@@ -77457,6 +77537,44 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_ymir_depth_shift.py)
     set_tests_properties(nexus_ymir_depth_shift PROPERTIES
         LABELS "nexus;camera;raster;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_executable(nexus_magic_record_probe tests/nexus_magic_record_probe.c)
+    target_link_libraries(nexus_magic_record_probe PRIVATE firestaff_nexus)
+    add_test(NAME nexus_magic_record_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_record_capture.py
+            $<TARGET_FILE:nexus_magic_record_probe>)
+    set_tests_properties(nexus_magic_record_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_magic_skill_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_skill_capture.py
+            $<TARGET_FILE:nexus_magic_record_probe>)
+    set_tests_properties(nexus_magic_skill_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_executable(nexus_magic_submit_probe tests/nexus_magic_submit_probe.c)
+    target_link_libraries(nexus_magic_submit_probe PRIVATE firestaff_nexus)
+    add_test(NAME nexus_magic_submit_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_submit_capture.py
+            $<TARGET_FILE:nexus_magic_submit_probe>)
+    set_tests_properties(nexus_magic_submit_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_executable(nexus_magic_entry_probe tests/nexus_magic_entry_probe.c)
+    target_link_libraries(nexus_magic_entry_probe PRIVATE firestaff_nexus)
+    add_test(NAME nexus_magic_entry_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_entry_capture.py
+            $<TARGET_FILE:nexus_magic_entry_probe>)
+    set_tests_properties(nexus_magic_entry_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_executable(nexus_magic_surface_probe tests/nexus_magic_surface_probe.c)
+    target_link_libraries(nexus_magic_surface_probe PRIVATE firestaff_nexus)
+    add_test(NAME nexus_magic_surface_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_surface_capture.py
+            $<TARGET_FILE:nexus_magic_surface_probe>)
+    set_tests_properties(nexus_magic_surface_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_executable(nexus_magic_composer_probe tests/nexus_magic_composer_probe.c)
     target_link_libraries(nexus_magic_composer_probe PRIVATE firestaff_nexus)
     add_test(NAME nexus_magic_composer_capture

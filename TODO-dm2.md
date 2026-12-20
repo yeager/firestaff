@@ -1529,11 +1529,13 @@ its bounded map-16 same-square floor pickup-to-mouth food route is verified.
 The earlier adjacent `(4,4)` pose draws the direction-zero item but source
 cell 3 does not admit its click. Natural campaign navigation to the item
 remains open.
-DOS potion kinds 0–4 (abilities and antidote) and 9 (water) now pass a source-shaped
-event-70 transaction:
-the original SKSAVE2.BAK DB8 `0x2000` is transferred only in memory from its
-dead owner to a living hand, consumed through M11's retail mouth hitbox, and
-replaced by an empty DB8 flask type `0x14`. A separate in-memory poisoned
+DOS potion kinds 0–9 now use a source-shaped consumption transaction. These
+cover abilities, antidote, stamina, aura, mana, HP and injury clearing,
+and water. Direct runtime tests change the original SKSAVE2.BAK DB8 `0x2000`
+only in memory, transfer it from its dead owner to a living hand, consume it,
+and check the empty DB8 flask type `0x14`. Separate M11 retail mouth pointer
+tests pass for kinds 4 and 6. The other kinds have direct runtime tests only.
+A separate in-memory poisoned
 fixture checks cure amount 8 across two timers in source-slot order despite
 opposite tick order, leaving poison 2 and one timer of value 2. Invalid kind
 10 is rejected without changing hand, hero, timers or records. A separate
@@ -1541,8 +1543,20 @@ in-memory kind-9 variant checks +1600 water and saturation at 2048 with the
 same flask replacement. Both original archives and the baseline save remain
 unchanged. A distinct in-memory DB8 variant tests kinds 0–3 at power 0 and
 255 and checks the four source ability indices, the 220 cap, and flask state.
-Potion kinds 5–8,
-save/reload, non-DOS routes and other item-use branches remain open.
+The source computes a shared signed divisor before dispatch; power 35
+would divide by zero, so Firestaff rejects it before mutation for all kinds.
+The kind-5 test includes the DOS/x86 negative-divisor outcome at power 36;
+its broader campaign behavior remains unverified. Kind 8 now uses the live
+source RNG for injury clearing; its in-memory fixture verifies zero, one,
+two and ten draws, but natural campaign paths and post-RNG transaction
+failure remain unverified.
+Kind 6 has constructed DOS evidence for a new aura-2 timer, shared timer-mask
+overlap, 16-bit power accumulation above 255, and full-queue rollback.
+An independent live-runtime tick test verifies that the aura remains at
+power 12 through tick 143 and expires on tick 144, with type-0x48 dispatch.
+Equal-tick source-slot ordering, multiple overlapping timers, expiry through
+the M11 presentation loop, natural acquisition, save/reload, non-DOS routes
+and other item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's

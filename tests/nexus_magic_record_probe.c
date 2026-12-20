@@ -1,0 +1,52 @@
+#include "nexus_v1_magic_composer.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char **argv)
+{
+    Nexus_V1_MagicComposer composer = {0};
+    Nexus_V1_MagicSpellRecord record;
+    uint8_t rhifix[5448];
+    FILE *file;
+    int result;
+    if ((argc != 3 && argc != 6) || strlen(argv[2]) != 8) return 1;
+    file = fopen(argv[1], "rb");
+    if (!file || fread(rhifix, 1, sizeof(rhifix), file) != sizeof(rhifix) ||
+        fgetc(file) != EOF) return 2;
+    fclose(file);
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned value;
+        if (sscanf(argv[2] + i * 2, "%2x", &value) != 1) return 3;
+        composer.actions[i] = (uint8_t)value;
+    }
+    memset(&record, 0, sizeof(record));
+    result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 6) {
+        uint8_t rolls[256];
+        size_t used = 0, count = 0, length = strlen(argv[5]);
+        char *end;
+        long skill = strtol(argv[3], &end, 10);
+        if (*end || skill < 0 || skill > 10000) return 3;
+        long aptitude = strtol(argv[4], &end, 10);
+        if (*end || aptitude < 0 || aptitude > 255) return 3;
+        if (length % 2 || length / 2 > sizeof(rolls)) return 3;
+        for (size_t i = 0; i < length; i += 2) {
+            unsigned value;
+            if (sscanf(argv[5] + i, "%2x", &value) != 1) return 3;
+            rolls[count++] = (uint8_t)value;
+        }
+        if (!result) return 4;
+        result = nexus_v1_magic_spell_skill_check(&composer, &record, (int)skill,
+            (uint8_t)aptitude, rolls, count, &used);
+        printf("%d %zu\n", result, used);
+        return 0;
+    }
+    printf("%d", result);
+    if (result) {
+        printf(" %u ", record.index);
+        for (unsigned i = 0; i < sizeof(record.header); ++i) printf("%02x", record.header[i]);
+    }
+    putchar('\n');
+    return 0;
+}

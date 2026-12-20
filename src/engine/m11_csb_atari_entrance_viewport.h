@@ -33,6 +33,14 @@ static inline M11_CsbAtariEntranceDoors m11_csb_atari_st_entrance_doors(int step
     return doors;
 }
 
+/* ENTRANCE.C F0441 waits 20 VBlanks before hiding the pointer for
+ * F0438. The first moving frame is step 1; step 0 is the visible delay. */
+static inline int m11_csb_atari_st_entrance_pointer_hidden(
+    int entrance_active, int opening_active, int opening_step)
+{
+    return entrance_active && opening_active && opening_step > 0;
+}
+
 /* BASE.C:975-986 copies G0296 to screen + 5280 bytes (0,33).
  * M11's private working page retains its (48,33) aperture. */
 static inline void m11_csb_atari_st_present_viewport(
