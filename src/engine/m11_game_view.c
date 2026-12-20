@@ -53658,8 +53658,23 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         }
         if (input == M12_MENU_INPUT_LEADER_INVENTORY) {
             if (m11_dm2_is_amiga_profile(
-                    (const DM2_V1_BootProfile *)state->dm2BootProfile))
-                return M11_GAME_INPUT_IGNORED;
+                    (const DM2_V1_BootProfile *)state->dm2BootProfile)) {
+                int leader =
+                    dm2_v1_runtime_get_source_leader_champion_index();
+                /* SPX v4 skuievnt.cpp:823-827 event 0x52 invokes
+                 * INTERFACE_CHAMPION(glbChampionLeader). The runtime
+                 * source leader is independent of the host active hero. */
+                if (leader < 0 || !dm2_v1_runtime_select_status_champion(
+                        leader))
+                    return M11_GAME_INPUT_IGNORED;
+                state->mapOverlayActive = 0;
+                state->world.party.activeChampionIndex = leader;
+                state->inventoryPanelActive =
+                    dm2_v1_runtime_get_inventory_eye_champion_index() >= 0;
+                state->inventorySelectedSlot =
+                    state->inventoryPanelActive ? 0 : -1;
+                return M11_GAME_INPUT_REDRAW;
+            }
             state->mapOverlayActive = 0;
             M11_GameView_ToggleInventoryPanel(state);
             if (m11_dm2_is_mac_profile(

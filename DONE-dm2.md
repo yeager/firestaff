@@ -2413,5 +2413,9 @@ places the original potion from the cursor, and a second click retrieves
 the same object. Backpack slot 13 is also empty at `(132,72,16,16)` in
 the retail frame and passes the same round trip before the mouth
 transaction. The other slots are not covered by this fixture.
-The generic host inventory toggles are rejected for Amiga so they cannot
-leave the panel and native owner out of sync.
+SPX v4 `skuievnt.cpp:823-827` sends leader-inventory event `0x52` to
+`INTERFACE_CHAMPION(glbChampionLeader)`. Firestaff now reads the guarded
+source event-hero leader rather than the snapshot fallback, then toggles
+the native CHARSHEET owner. The original-media fixture opens and closes
+the sole hero's inventory with that command and checks the owner after
+each step. The general host inventory toggle remains rejected on Amiga.

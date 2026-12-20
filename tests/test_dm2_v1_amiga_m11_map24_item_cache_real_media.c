@@ -44,6 +44,8 @@ int main(void)
     int stage = 0, started = 0;
 
     if (!root || !root[0]) return 77;
+    if (dm2_v1_runtime_get_source_leader_champion_index() != -1)
+        goto fail;
     memset(&assets, 0, sizeof(assets));
     memset(selected, 0, sizeof(selected));
     M12_AssetStatus_ScanGame(&assets, root, "dm2");
@@ -188,8 +190,16 @@ int main(void)
     stage = 13;
     if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
             M11_GAME_INPUT_IGNORED ||
+        view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != -1)
+        goto fail;
+    if (dm2_v1_runtime_get_source_leader_champion_index() != 0 ||
         M11_GameView_HandleInput(&view, M12_MENU_INPUT_LEADER_INVENTORY) !=
-            M11_GAME_INPUT_IGNORED ||
+            M11_GAME_INPUT_REDRAW ||
+        !view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != 0 ||
+        M11_GameView_HandleInput(&view, M12_MENU_INPUT_LEADER_INVENTORY) !=
+            M11_GAME_INPUT_REDRAW ||
         view.inventoryPanelActive ||
         dm2_v1_runtime_get_inventory_eye_champion_index() != -1)
         goto fail;

@@ -4,6 +4,9 @@
 
 - Reject stale CSB Atari viewport clicks and resume the source pass after a door-button click.
 
+- Route DM2 Amiga leader-inventory input through the source leader and
+  CHARSHEET owner; verify its open and close states on original media.
+
 - Route DM2 Amiga inventory slots through the original input rectangles;
   verify potion round trips through hand slot 0 and backpack slot 13 on
   original media.

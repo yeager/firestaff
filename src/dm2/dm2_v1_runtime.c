@@ -29475,6 +29475,19 @@ int dm2_v1_runtime_get_inventory_eye_champion_index(void) {
     return rt->source_v1e0976 - 1;
 }
 
+int dm2_v1_runtime_get_source_leader_champion_index(void)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int hero = rt->source_event_hero_index;
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        hero < 0 || hero >= rt->source_party.heros_in_party ||
+        rt->source_party.heros_in_party > DM2_MAX_HEROES ||
+        rt->source_party.hero[hero].curHP <= 0 ||
+        rt->source_party.hero[hero].heroflag == 0)
+        return -1;
+    return hero;
+}
+
 int dm2_v1_runtime_select_leader_at_position(int relative_position)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;

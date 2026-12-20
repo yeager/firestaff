@@ -359,8 +359,9 @@ The same authentic map-24 pickup fixture has one champion. The M11 action
 hand pointer now selects that hero through the source `RECTZONE_075` draw
 placement, as verified in DONE-dm2.md. Amiga F1 now selects the native
 CHARSHEET owner and a second F1 closes it in the original-media fixture.
-The host inventory toggle and leader-inventory commands remain unbound on
-Amiga, since their source event ownership has not been established.
+The host inventory toggle remains unbound on Amiga. The leader-inventory
+command now follows source event `0x52`, while the general host toggle has
+no verified SPX v4 event owner.
 The original kind-8 potion's Amiga mouth event now consumes it through the
 source `0x8221` input record; HP remains at its original maximum and the
 cursor holds an empty flask with pool/raw agreement. SPX v4 event `0x46`
