@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Show the source champion name for held CSB F31J bones, using the Japanese text mode.
+
 - Preserve the underlying viewport through black DM1 PC 3.4 teleporter field pixels.
 
 - Correct DM1 PC 3.4 random wall and floor ornament arithmetic.

@@ -1,3 +1,7 @@
+## CSB F31J held champion bones (2026-12-20)
+
+OBJECT.C F0034 selects ESC followed by the referenced champion's name for held bones on F31J. The live M11 name accessor now uses the bones' source charge index and the CSB party name. A data-free M11 regression passes on trv2 and covers the F31E and ordinary-name routes. The original-media handoff test also checks the name receipt. Original Japanese font pixel comparison remains dependent on the local ROM.
+
 ## CSB Atari freeze and chest ownership (2026-12-20)
 
 STARTUP2.C F0456/F0457 and PANEL.C F0347 distinguish the normal action-hand chest from the eye overlay. S20 and S21 retain their different close conditions. A synthetic DB9/DB8 test exercises close and reopen across both editions, including the eye overlay. The isolated A/B test on trv2 found four failures before the change and none after it. Original interactive captures and held-eye modal ownership remain unverified.

@@ -85012,6 +85012,29 @@ int DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(const M11_GameViewState*
     thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
     if (thing == THING_NONE || thing == THING_ENDOFLIST) return 0;
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        const CSB_V1_BootProfile *profile = state->csbBootProfile;
+        /* OBJECT.C F0034:255-259 (MEDIA571) replaces the F31J bones
+         * label with ESC followed by the named champion, without M564's
+         * object name. The ESC selects F0818's Japanese ANK font too. */
+        if (profile && profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA &&
+            csb_v1_runtime_object_icon_index(&profile->runtime, thing) == 147) {
+            int size = 0;
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                profile->runtime.dungeon_handle, thing, NULL, NULL, &size);
+            unsigned index;
+            size_t length = 0;
+            if (!record || size < 4 || !profile->runtime.party_state_valid ||
+                outSize < 2) return 0;
+            index = record[3] >> 6;
+            if (index >= CSB_V1_MAX_CHAMPIONS) return 0;
+            while (length < CHAMPION_NAME_LENGTH &&
+                   profile->runtime.party_state.Champions[index].Name[length]) ++length;
+            if (!length || length + 2u > (size_t)outSize) return 0;
+            out[0] = 0x1b;
+            memcpy(out + 1, profile->runtime.party_state.Champions[index].Name, length);
+            out[length + 1u] = '\0';
+            return 1;
+        }
         /* Same CSB handoff boundary as the icon accessor: preserve the raw
          * CSBWin/ReDMCSB leader-hand thing and show only a CSB-owned runtime
          * name resolved from CSB dungeon records. */
