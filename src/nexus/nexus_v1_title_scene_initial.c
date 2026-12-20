@@ -763,6 +763,123 @@ int nexus_v1_title_sound_queue_append(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state9_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed)
+{
+    uint8_t *staged;
+    int found, slot;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (initial_long(ram + 0x82d18) != 9) { *processed = 0; return 1; }
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    if (!nexus_v1_title_sound_queue_contains(dm, dm_size, staged, ram_size, 1, 0x85, &found))
+        goto failed;
+    if (found) goto publish;
+    if (!initial_long(staged + 0x82d28)) {
+        /* 06024226 resets the cursor and count, then marks one pending item. */
+        if (initial_long(staged + 0x4be24)) goto failed;
+        initial_store_long(staged + 0x82d28, 1);
+        initial_store_long(staged + 0x79810, 0);
+        initial_store_long(staged + 0x79814, 0);
+        initial_store_long(staged + 0x7983c, 1);
+        goto publish;
+    }
+    if (!initial_long(staged + 0x7983c)) {
+        if (!nexus_v1_title_sound_queue_contains(dm, dm_size, staged, ram_size, 1, 0x86, &found))
+            goto failed;
+        if (found) goto publish;
+        initial_store_long(staged + 0x82d28, 3);
+        initial_store_long(staged + 0x82d18, 11);
+        goto publish;
+    }
+    if (initial_long(staged + 0x82d14)) {
+        int16_t row = (int16_t)(((unsigned)staged[0x82d2c] << 8) | staged[0x82d2d]);
+        if (row < 0 || row > 4) goto failed;
+        if (row == 4) {
+            if (initial_long(staged + 0x4be24) ||
+                !nexus_v1_title_sound_queue_append(dm, dm_size, staged, ram_size,
+                    1, 0x86, 0x10104, 0, 1, &slot) ||
+                !nexus_v1_title_event_queue_reset(dm, dm_size, staged, ram_size, 1))
+                goto failed;
+        } else {
+            staged[0x82cfc + (unsigned)row] ^= 1U;
+        }
+        initial_store_long(staged + 0x82d14, 0);
+    }
+publish:
+    memcpy(ram, staged, ram_size);
+    free(staged);
+    *processed = 1;
+    return 1;
+failed:
+    free(staged);
+    return 0;
+}
+
+int nexus_v1_title_state11_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed,
+    Nexus_V1_TitleState0ApplyCall call, void *context)
+{
+    uint8_t *staged;
+    uint32_t timer;
+    int slot, found;
+    Nexus_V1_TitleState0Event event = {0};
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (initial_long(ram + 0x82d18) != 11) { *processed = 0; return 1; }
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    timer = (uint32_t)initial_long(staged + 0x82d28);
+    if (timer) {
+        --timer;
+        initial_store_long(staged + 0x82d28, timer);
+        if (timer) goto publish;
+        /* 06085B04(4,4) sets the low byte of sprite priority word two. */
+        staged[0x9617d] = 4;
+        staged[0x961a4] |= 0x20U;
+        if (!nexus_v1_title_sound_queue_append(dm, dm_size, staged, ram_size,
+                1, 0x85, 0x10104, 31, 1, &slot) ||
+            !nexus_v1_title_sound_queue_append(dm, dm_size, staged, ram_size,
+                1, 0x83, 7, 2, 2, &slot)) goto failed;
+    } else {
+        if (!nexus_v1_title_sound_queue_contains(dm, dm_size, staged, ram_size, 1, 0x85, &found))
+            goto failed;
+        if (!found) {
+            /* 06024B44(18) records the previous queue command and
+             * selects the source record for the subsequent renderer call. */
+            initial_store_long(staged + 0x82d18, 4);
+            initial_store_long(staged + 0x82d24, 0);
+            initial_store_long(staged + 0x7981c, (uint32_t)initial_long(staged + 0x79818));
+            initial_store_long(staged + 0x79818, 18);
+            event = (Nexus_V1_TitleState0Event){0x06034ebaU,
+                initial_long(staged + 0x7985c) ? 0x0604b31cU : 0x0604b37cU, 0, 0, 1};
+            if (!call || !call(context, &event, staged, ram_size) ||
+                initial_long(staged + 0x4be24)) goto failed;
+            /* The following 06024226 call leaves one pending queue item. */
+            initial_store_long(staged + 0x79810, 0);
+            initial_store_long(staged + 0x79814, 0);
+            initial_store_long(staged + 0x7983c, 1);
+        }
+    }
+publish:
+    memcpy(ram, staged, ram_size);
+    free(staged);
+    *processed = 1;
+    return 1;
+failed:
+    free(staged);
+    return 0;
+}
+
 int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *vram, size_t vram_size)
 {

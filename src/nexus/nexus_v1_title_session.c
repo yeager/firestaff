@@ -923,6 +923,21 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
     case 4:
         ok = nexus_v1_title_session_step_state4(title, state, ticks, &output.processed);
         break;
+    case 9:
+    case 11: {
+        uint8_t *staged = malloc(0x100000u);
+        if (!staged) return 0;
+        memcpy(staged, session->ram, 0x100000u);
+        ok = output.source_state == 9
+            ? nexus_v1_title_state9_step(session->host.dm, session->host.dm_size,
+                staged, 0x100000u, 1, &output.processed)
+            : nexus_v1_title_state11_step(session->host.dm, session->host.dm_size,
+                staged, 0x100000u, 1, &output.processed, call, context);
+        if (ok && output.processed)
+            ok = nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state);
+        free(staged);
+        break;
+    }
     case 12:
         ok = nexus_v1_title_session_step_state12(title, state, ticks, buttons,
             probe_result, &output.state12);

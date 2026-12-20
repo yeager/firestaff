@@ -203,6 +203,9 @@ typedef struct {
     unsigned arguments;
 } Nexus_V1_TitleState0Event;
 
+typedef int (*Nexus_V1_TitleState0ApplyCall)(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *staged, size_t ram_size);
+
 typedef struct {
     Nexus_V1_TitleState0Event events[9];
     size_t count;
@@ -246,6 +249,18 @@ int nexus_v1_title_sound_queue_append(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t command,
     uint32_t argument, uint32_t mode, uint32_t value, int *slot);
 
+/* Advance source state nine for the disabled sound-service profile.
+ * The source's queued sound requests remain in work RAM. An enabled service
+ * requires transport integration and is rejected without modifying RAM. */
+int nexus_v1_title_state9_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed);
+/* Advance state eleven. The callback executes the source renderer call on
+ * staged RAM when the sound wait completes. Queue service must be disabled
+ * for that transition. Failure leaves RAM unchanged. */
+int nexus_v1_title_state11_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed,
+    Nexus_V1_TitleState0ApplyCall call, void *context);
+
 /* Clear the VDP2 rectangle described by the active 060795B0 record.
  * The caller supplies the separate bus-order VRAM image. */
 int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,
@@ -262,8 +277,6 @@ int nexus_v1_title_initial_titl_load(const uint8_t *dm, size_t dm_size,
  * external call to staged RAM and returns nonzero on success. It must not
  * publish effects outside that RAM. Failure leaves the supplied RAM unchanged.
  * The caller owns hardware and resource effects represented by the calls. */
-typedef int (*Nexus_V1_TitleState0ApplyCall)(void *context,
-    const Nexus_V1_TitleState0Event *event, uint8_t *staged, size_t ram_size);
 int nexus_v1_title_state0_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified,
     Nexus_V1_TitleState0ApplyCall call, void *context, int *processed);

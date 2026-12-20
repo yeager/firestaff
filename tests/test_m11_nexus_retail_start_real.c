@@ -45,6 +45,17 @@ static int title_state0_test_call(void *context,
     return 1;
 }
 
+static int title_configuration_test_call(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
+{
+    int *count = context;
+    (void)ram;
+    if (size != 0x100000u || event->call != 0x06034eba ||
+        (event->r4 != 0x0604b31c && event->r4 != 0x0604b37c)) return 0;
+    ++*count;
+    return 1;
+}
+
 /* Exercise the owned session against the authenticated title capture.
  * The state-two counters are diagnostic inputs to the retail code path. */
 static int verify_title_state2_session(Nexus_TitleScreen *title,
@@ -129,6 +140,48 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                     memcmp(updated + 0x7983c, (const uint8_t[8]){0}, 4)) {
                     fprintf(stderr, "Nexus state-zero session stores differ\n");
                     free(saved); goto done;
+                }
+                {
+                    uint8_t *config = malloc(0x100000u);
+                    int count = 0, good = config != NULL;
+                    if (good) {
+                        memcpy(config, seed, 0x100000u);
+                        memset(config + 0x82d18, 0, 4); config[0x82d1b] = 9;
+                        memset(config + 0x82d28, 0, 4); config[0x82d2b] = 77;
+                        memset(config + 0x82d14, 0, 4);
+                        memset(config + 0x7983c, 0, 4);
+                        memset(config + 0x4be24, 0, 4);
+                        for (size_t i = 0; i < 64; ++i) config[0x79b50 + i * 8] = 0;
+                        good = nexus_v1_title_session_update_from_work_ram(title, config,
+                            0x100000u, 1, &scene_state) &&
+                            nexus_v1_title_session_step_frame_with_input(title, &scene_state,
+                                1, 0, 0, 0, 0, title_configuration_test_call, &count, &frame_result) &&
+                            frame_result.source_state == 9 &&
+                            title->scene_binding->scene->work_ram_high[0x82d1b] == 11;
+                        for (int i = 0; good && i < 3; ++i)
+                            good = nexus_v1_title_session_step_frame_with_input(title, &scene_state,
+                                1, 0, 0, 0, 0, title_configuration_test_call, &count, &frame_result);
+                        if (good) {
+                            updated = title->scene_binding->scene->work_ram_high;
+                            good = updated[0x79b50] == 0x85 && updated[0x79b58] == 0x83;
+                            memcpy(config, updated, 0x100000u);
+                            for (size_t i = 0; i < 64; ++i) config[0x79b50 + i * 8] = 0;
+                            good = good && nexus_v1_title_session_update_from_work_ram(title,
+                                config, 0x100000u, 1, &scene_state) &&
+                                !nexus_v1_title_session_step_frame_with_input(title, &scene_state,
+                                    1, 0, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                !memcmp(title->scene_binding->scene->work_ram_high,
+                                    config, 0x100000u) &&
+                                nexus_v1_title_session_step_frame_with_input(title, &scene_state,
+                                    1, 0, 0, 0, 0, title_configuration_test_call, &count, &frame_result) &&
+                                count == 1 && title->scene_binding->scene->work_ram_high[0x82d1b] == 4;
+                        }
+                    }
+                    free(config);
+                    if (!good) {
+                        fprintf(stderr, "Nexus configuration state dispatch failed\n");
+                        free(saved); goto done;
+                    }
                 }
                 seed[0x82d1b] = 1;
                 if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u,

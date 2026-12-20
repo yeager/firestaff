@@ -4588,3 +4588,11 @@ The source sound request table at 06079B50 has 64 eight-byte entries.
 The native query and append helpers reproduce 0602DAE0 and the supported
 16-bit-value path of 0602D650. The SH verifier checks first, middle, last
 and full table cases, including the query return and all table bytes.
+
+The configuration handler now covers title states 9 and 11. State 9 follows
+the retail sound-queue guards, timer, editing flag and option row. State 11
+handles the sprite priority change, queued sound requests and the transition
+to state 4. The caller supplies the 06034EBA rendering operation before the
+staged RAM is published. The SH verifier compares the full non-stack RAM
+image across timer, queue and option cases. M11 covers the session transition
+and callback failure rollback.
