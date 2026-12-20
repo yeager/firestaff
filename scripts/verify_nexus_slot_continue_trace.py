@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare native slot initialization with the authenticated Ymir New Game trace."""
+"""Compare native slot initialization with the authenticated Ymir Continue trace."""
 
 import argparse
 import csv
