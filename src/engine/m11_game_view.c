@@ -22124,6 +22124,34 @@ static M11_GameInputResult m11_csb_fmtowns_utility_quit(M11_GameViewState *state
     return M11_GAME_INPUT_REDRAW;
 }
 
+/* F7000 writes the selected portrait to the language-bound writable
+ * medium. Both C06 editions share the same transaction and undo boundary. */
+static M11_GameInputResult m11_csb_fmtowns_utility_save_portrait(M11_GameViewState *state)
+{
+    char saved_path[FSP_PATH_MAX];
+    int saved = csb_v1_fmtowns_utility_save_selected_portrait(
+        &state->csbFmtownsUtilitySaveMappingReceipt,
+        &state->csbFmtownsUtilityCmpHeader,
+        &state->csbFmtownsUtilityParty,
+        &state->csbFmtownsUtilityPortraitReceipt,
+        state->csbFmtownsUtilitySelectedChampion,
+        saved_path, sizeof(saved_path));
+    state->csbFmtownsUtilitySaveDialogActive = 0;
+    if (!saved) {
+        m11_set_status(state, "CSB FM TOWNS", "CMP SAVE REJECTED");
+    } else {
+        uint16_t champion = state->csbFmtownsUtilitySelectedChampion;
+        memcpy(state->csbFmtownsUtilityOriginalPortraits[champion],
+               state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
+               CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES);
+        state->csbFmtownsUtilityPortraitModified[champion] = 0u;
+        state->csbFmtownsUtilityUndoAvailable = 0;
+        m11_set_status(state, "CSB FM TOWNS", "CHAMPION SAVED");
+    }
+    return m11_csb_redraw_fmtowns_utility(state)
+        ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+}
+
 static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     M11_GameViewState *state, int x, int y, int button_mask)
 {
@@ -22234,6 +22262,13 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             }
             if (x >= 160 && x <= 475 && y >= 252 && y <= 287) {
                 state->csbFmtownsUtilityGameSourceDialogActive = 0;
+                /* F7051 returns to F7004 when invoked from C06. Keep the
+                 * Japanese editor and its font surface alive for that caller. */
+                if (state->csbFmtownsUtilitySourceFromEditor) {
+                    state->csbFmtownsUtilitySourceFromEditor = 0;
+                    return m11_csb_redraw_fmtowns_utility(state)
+                        ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+                }
                 state->csbFmtownsUtilityBound = 0;
                 state->csbFmtownsUtilityJapaneseActive = 0;
                 free(state->csbFmtownsUtilityJapanesePixels);
@@ -22287,6 +22322,13 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                 return M11_GAME_INPUT_IGNORED;
             }
             return M11_GAME_INPUT_REDRAW;
+        }
+        /* F7001 choice 2 writes the selected CMP to the dedicated
+         * writable portrait medium through the language-bound mapping. */
+        if (state->csbFmtownsUtilitySaveDialogActive &&
+            (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            x >= 165 && x <= 237 && y >= 101 && y <= 118) {
+            return m11_csb_fmtowns_utility_save_portrait(state);
         }
         /* G2261 F31J choice 2 opens F7082 for a champion portrait.
          * The save side uses a separate write transaction. */
@@ -22442,26 +22484,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             m11_set_status(state, "CSB FM TOWNS",
                            saved ? "GAME SAVED" : "GAME SAVE REJECTED");
         } else if (x >= 165 && x <= 237 && y >= 108 && y <= 116) {
-            char saved_path[FSP_PATH_MAX];
-            int saved = csb_v1_fmtowns_utility_save_selected_portrait(
-                &state->csbFmtownsUtilitySaveMappingReceipt,
-                &state->csbFmtownsUtilityCmpHeader,
-                &state->csbFmtownsUtilityParty,
-                &state->csbFmtownsUtilityPortraitReceipt,
-                state->csbFmtownsUtilitySelectedChampion,
-                saved_path, sizeof(saved_path));
-            state->csbFmtownsUtilitySaveDialogActive = 0;
-            if (!saved) {
-                m11_set_status(state, "CSB FM TOWNS", "CMP SAVE REJECTED");
-            } else {
-                uint16_t champion = state->csbFmtownsUtilitySelectedChampion;
-                memcpy(state->csbFmtownsUtilityOriginalPortraits[champion],
-                       state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
-                       CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES);
-                state->csbFmtownsUtilityPortraitModified[champion] = 0u;
-                state->csbFmtownsUtilityUndoAvailable = 0;
-                m11_set_status(state, "CSB FM TOWNS", "CHAMPION SAVED");
-            }
+            return m11_csb_fmtowns_utility_save_portrait(state);
         } else if (x >= 123 && x <= 196 && y >= 128 && y <= 136) {
             state->csbFmtownsUtilitySaveDialogActive = 0;
         } else return M11_GAME_INPUT_REDRAW;
@@ -93009,6 +93032,12 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
     }
 
     if (input == M12_MENU_INPUT_DISK_MENU) {
+        /* COMMAND.C:2338-2353 replaces G0458 with G0460 while
+         * resting. G0460 admits only C146 (Return) and C147 (Escape);
+         * the Amiga C140/Ctrl-S command is unavailable until waking. */
+        if (state->resting && m11_csb_is_amiga_profile(
+                (const CSB_V1_BootProfile *)state->csbBootProfile))
+            return M11_GAME_INPUT_IGNORED;
         m11_csb_fmtowns_disable_menus_release(state);
         state->mapOverlayActive = 0;
         state->inventoryPanelActive = 0;

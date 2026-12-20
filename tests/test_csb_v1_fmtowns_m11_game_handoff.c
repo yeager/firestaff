@@ -7159,6 +7159,55 @@ int main(int argc, char **argv)
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
                               !view.csbFmtownsUtilitySaveDialogActive,
                           "F31J F7001 cancel returns to the editor");
+#ifndef _WIN32
+                    {
+                        char dir[] = "firestaff-csb-f31j-portrait-XXXXXX";
+                        char root[FSP_PATH_MAX], path[FSP_PATH_MAX], portraits[FSP_PATH_MAX];
+                        char original_name[sizeof(view.csbFmtownsUtilityParty.Champions[0].Name)];
+                        const char *old_root = getenv("FIRESTAFF_ORIGINALS_DIR");
+                        char *saved_root = old_root ? strdup(old_root) : NULL;
+                        int ready = (!old_root || saved_root) && mkdtemp(dir) != NULL;
+                        CHECK(ready, "F31J portrait test allocates a private medium");
+                        if (ready) {
+                            snprintf(root, sizeof(root), "%s/data", dir);
+                            snprintf(portraits, sizeof(portraits), "%s/portraits", dir);
+                            snprintf(path, sizeof(path), "%s/TESTNAME.CMP", portraits);
+                            ready = test_set_env("FIRESTAFF_ORIGINALS_DIR", root);
+                            CHECK(ready, "F31J portrait test selects its private medium");
+                            if (ready) {
+                                memcpy(original_name, view.csbFmtownsUtilityParty.Champions[0].Name,
+                                       sizeof(original_name));
+                                memset(view.csbFmtownsUtilityParty.Champions[0].Name, 0,
+                                       sizeof(original_name));
+                                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "TESTNAME", 8u);
+                                csb_v1_fmtowns_utility_cmp_header_init(
+                                    1u, 8u, &view.csbFmtownsUtilityCmpHeader);
+                                view.csbFmtownsUtilitySelectedChampion = 0u;
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                          view.csbFmtownsUtilitySaveDialogActive,
+                                      "F31J F7001 opens before saving a portrait");
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 400, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                {
+                                    FILE *file = fopen(path, "rb");
+                                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                              !view.csbFmtownsUtilitySaveDialogActive && file,
+                                          "F31J F7001 PORTRAIT writes the private medium");
+                                    if (file) fclose(file);
+                                }
+                                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name,
+                                       original_name, sizeof(original_name));
+                                (void)test_set_env("FIRESTAFF_ORIGINALS_DIR", saved_root);
+                            }
+                            remove(path);
+                            rmdir(portraits);
+                            rmdir(dir);
+                        }
+                        free(saved_root);
+                    }
+#endif
                     result = M11_GameView_HandlePointerButton(
                         &view, 100, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
@@ -7175,6 +7224,10 @@ int main(int argc, char **argv)
                         &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     (void)M11_GameView_TickSessionTimerMs(&view, 84u);
                     (void)M11_GameView_AdvanceIdleTick(&view);
+                    CHECK(view.csbFmtownsUtilityJapaneseEditorActive &&
+                              !view.csbFmtownsUtilitySourceFromEditor &&
+                              !view.csbFmtownsUtilityGameSourceDialogActive,
+                          "F31J F7051 cancel returns to the editor");
                     result = M11_GameView_HandlePointerButton(
                         &view, 100, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&

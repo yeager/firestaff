@@ -55,6 +55,17 @@ static int check_rest(int variant)
         view, 194, 39, DM1_V1_MOUSE_MASK_LEFT_PC34);
     ok = result == M11_GAME_INPUT_REDRAW && view->resting &&
          !view->inventoryPanelActive && view->v1OpenChestThing == THING_NONE;
+    if (ok) {
+        /* G0460 replaces the normal keyboard list while resting.
+         * Ctrl-S cannot open C140; Return still wakes the party. */
+        ok = M11_GameView_HandleInput(view, M12_MENU_INPUT_DISK_MENU) ==
+                 M11_GAME_INPUT_IGNORED &&
+             view->resting && !view->csbDiskMenuActive;
+        if (ok) {
+            (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_ACCEPT);
+            ok = !view->resting && !view->csbDiskMenuActive;
+        }
+    }
 done:
     if (!ok) fprintf(stderr, "CSB Amiga rest transition failed for variant %d\n", variant);
     free(profile);
