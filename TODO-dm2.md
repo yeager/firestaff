@@ -362,10 +362,10 @@ CHARSHEET owner and a second F1 closes it in the original-media fixture.
 The host inventory toggle and leader-inventory commands remain unbound on
 Amiga, since their source event ownership has not been established.
 The original kind-8 potion's Amiga mouth event now consumes it through the
-source `0x8221` input record; full HP remains clamped and the cursor holds
-an empty flask with pool/raw agreement. SPX v4 event `0x46` is distinct
-from RAW4 rectangle `0x46`, which is an action hand. The original hero starts
-at full HP, so numerical healing for an injured hero, injury RNG, food/water,
+source `0x8221` input record; HP remains at its original maximum and the
+cursor holds an empty flask with pool/raw agreement. SPX v4 event `0x46`
+is distinct from RAW4 rectangle `0x46`, which is an action hand. The original
+hero starts at full HP, so numerical healing for an injured hero, injury RNG, food/water,
 other potion kinds and other Amiga inventory slots remain unverified.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
 830 to 730 before NEW GAME commit, then reused the original DB8 and M11

@@ -1,7 +1,7 @@
 # Unreleased development notes
 
 - Consume the original DM2 Amiga kind-8 potion through its source mouth
-  rectangle and verify the full-HP clamp and empty flask on original media.
+  rectangle and verify maximum HP and an empty flask on original media.
 
 - Route DM2 Amiga F1 through its native CHARSHEET owner; verify opening and
   closing against original media while preserving the separate Mac route.

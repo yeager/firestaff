@@ -2399,9 +2399,10 @@ separate F1 route still passes its original-media tests. SPX v4
 `0x8221` with left-button flag 2; `skuievnt.cpp:854-855` dispatches it
 to `CHAMPION_CONSUME_OBJECT`. Authentic Amiga GRAPHICS.DAT resolves RAW4
 `0x221` to `(112,32,16,16)`. The map-24 original-media fixture clicks
-that rectangle after F1, verifies a full-HP clamp and an empty flask in
-the cursor, and compares its record-pool and raw-dungeon bytes. Adjacent
-and right-button clicks leave the potion untouched. The test does not
-measure positive healing because the original hero begins at full HP.
+that rectangle after F1, verifies HP remains at its original maximum and
+an empty flask appears in the cursor, and compares its record-pool and
+raw-dungeon bytes. Adjacent and right-button clicks leave the potion
+untouched. The test does not measure positive healing because the original
+hero begins at full HP.
 The generic host inventory toggles are rejected for Amiga so they cannot
 leave the panel and native owner out of sync.
