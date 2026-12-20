@@ -329,6 +329,7 @@ static bool run(const char *path,const char *md5,bool jp)
   for(unsigned variant=0;variant<2;variant++) {
    bus.mpr[2]=0x68; bus.mpr[5]=0x70; bus.mpr[6]=0x69;
    memcpy(ram+0x1ea,outer,sizeof outer);
+   w(ram,0xe7,1,variant?0x4e54:0x4e46);
    ram[1]=variant?0x54:0x46; ram[2]=0x4e; ram[3]=0xad; ram[4]=0xb9;
    ram[0xb1]=2; ram[0xba]=1; ram[0xad]=1; ram[0xb9]=1; ram[0xb8]=1;
    cpu=(TheronV1ColdCpu){.pc=0xb9dc,.sp=0xe7,.p=0};
@@ -374,6 +375,17 @@ static bool run(const char *path,const char *md5,bool jp)
     }
    }
    C(steps<2000 && cpu.pc==0x59a5 && cpu.sp==0xe7 && (arithmetic || zeros));
+   steps=0; unsigned clocks=0;
+   while(cpu.pc!=0x4e4c && cpu.pc!=0x4e5a && steps++<20) {
+    unsigned at=0x19a5u+(cpu.pc-0x59a5u);
+    cd[at]^=1; C(!theron_v1_startup_4e44_jump_step(&bus,&cpu,&n)); cd[at]^=1;
+    ram[0x1ea]^=1; C(!theron_v1_startup_4e44_jump_step(&bus,&cpu,&n)); ram[0x1ea]^=1;
+    C(theron_v1_startup_4e44_jump_step(&bus,&cpu,&n) && n>0); clocks+=n;
+   }
+   C(steps<20 && clocks==45 && cpu.pc==(variant?0x4e5a:0x4e4c) &&
+     cpu.sp==0xe9 && ram[1]==(variant?0x54:0x46) && ram[2]==0x4e &&
+     ram[3]==(variant?0x5a:0x4c) && ram[4]==0x4e);
+
 
   }
  }

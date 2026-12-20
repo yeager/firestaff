@@ -1,3 +1,7 @@
+## 2026-12-20 — extend regional bitmap rows
+
+The JP row setup reaches $B959 and the US selected dispatch reaches $59A5. Original-media tests and strict replay cover the handoffs. Interactive native movement remains unverified.
+
 ## 2026-12-20 — extend regional bitmap and pose paths
 
 The JP bitmap dispatch reaches $B8C3 and US pixel and mask execution reaches $59A5. The timed pose and ground paths preserve the source far-call frames. Original-media tests and strict replay cover the handoffs. Movement remains unverified.

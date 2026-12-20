@@ -2,14 +2,13 @@
 
 ## Current verification status
 
-The JP bitmap path reaches $B8C3 through its source mapper and transfer. US selected pixel and mask paths reach $59A5. The timed pose and ground callers retain their original stack frames through the far gateway handoff.
-
-The JP $4E3B selected bitmap path now executes its bank mapper and reaches $B920. Original-media tests cover both inline descriptors and reject corrupted source or caller state.
-
-The timed $C2AF pose copy now continues through its original bank mapper and status branch. Paired regional tests cover the mapper return and both status paths.
-
-The latest completed strict replay reached JP $B8C3 and US $59A5 with zero position changes. Bounded original-media tests cover regional startup, selected bitmap frames, composed BRAM save and reload, and framebuffer inventory pointer coordinates through the SDL mapping adapter. The SDL test exercises a letterboxed window and native pad reads with a controlled source cursor. Interactive dungeon movement and the complete game-driven save and reload path remain unverified.
-
+The JP bitmap path reaches $B959 through the original row setup. The US path
+reaches $59A5. The latest strict replay reports zero position changes.
+Original-media tests cover the regional bitmap transfers, timed pose and
+ground handoffs, composed BRAM roundtrips, and SDL inventory pointer mapping.
+Interactive native movement and the complete game-driven save and reload
+remain unverified. The original manual describes automatic saves after
+clearing a stage, with no mid-stage game saves.
 
 ## Stage dispatch and current play status
 

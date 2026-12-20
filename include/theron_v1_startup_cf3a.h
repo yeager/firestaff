@@ -23,6 +23,16 @@ bool theron_v1_startup_b920_inline_owns(TheronV1SceneColdMappedBus *,const Thero
 bool theron_v1_startup_b920_inline_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_b92a_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_startup_b92a_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_b8c3_rect_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_b8c3_rect_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_b920_row_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_b920_row_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_b920_row_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_b985_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_b985_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_b985_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 /* JP $4E2C direct-bank callee through its mapper return. */
 bool theron_v1_startup_4e2c_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
@@ -63,4 +73,9 @@ bool theron_v1_startup_5d50_target_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
 bool theron_v1_startup_5d50_resume(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* US bank-$68 jump helper reached from the bank-$70 bitmap tail. */
+bool theron_v1_startup_4e44_jump_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
+bool theron_v1_startup_4e44_jump_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
 #endif
