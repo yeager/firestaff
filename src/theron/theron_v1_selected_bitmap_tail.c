@@ -28,8 +28,10 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
 {
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !c ||
         (c->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
-        b->mpr[2]!=0x68 || b->mpr[5]!=0x70 || b->mpr[6]!=0x6b ||
-        !theron_v1_selected_bitmap_frame(b,s->jp)) return false;
+        b->mpr[2]!=0x68 || b->mpr[5]!=0x70) return false;
+    uint8_t glyph_sp;
+    if (!theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp) &&
+        (b->mpr[6]!=0x6b || !theron_v1_selected_bitmap_frame(b,s->jp))) return false;
     const uint8_t code[]={0xa5,0xad,0x18,0x65,0xb1,0x38,0xe9,0x08,0x90,0x0b,
         0xf0,0x09,0x85,0xad,0x64,0xb1,0x20,s->jp?0xb7:0x3a,s->jp?0xb8:0xb9,
         0x80,0xe9,0xa5,0xb8,0x18,0x65,0xba,0x38,0xe9,0x08,0x90,0x0b,
@@ -50,12 +52,24 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
     uint16_t d=delta(s->jp),q=(uint16_t)(c->pc-d), hp=s->jp?0x59a3:0x59a5;
     /* The inline zero-size exit lands on the child RTS, with the
      * selected far trampoline still at the top of the stack. */
-    unsigned shift=theron_v1_selected_bitmap_stack_offset(b,s->jp);
+    uint8_t glyph_sp=0;
+    bool glyph=theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
+    unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
+        theron_v1_selected_bitmap_stack_offset(b,s->jp);
+    if (glyph && c->pc==(uint16_t)0xda40u) return false;
+    if (glyph && q>=0xb946u && q<=0xb959u) return c->sp==glyph_sp;
     if (c->pc==(uint16_t)(theron_v1_selected_bitmap_caller(b,s->jp)+6u))
         return c->sp==0xe1u+shift && raw(b,c->sp,shift?
             theron_v1_selected_bitmap_ground_return(b,s->jp):(s->jp?0x4621u:0x4627u));
     if (q>=0xb95bu && q<=0xb98eu) return c->sp==0xdfu+shift;
     if (c->pc>=hp && c->pc<=hp+19u) return true;
+    if (glyph && q>=0xb8a9u && q<=0xb8c2u &&
+        c->sp==(uint8_t)(glyph_sp-4u))
+        return (raw(b,c->sp,0xb8f4u) || raw(b,c->sp,0xb908u)) &&
+            eq(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+3u)),0x47) &&
+            eq(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+4u)),0xb9);
+    if (glyph && q>=0xb8dfu && q<=0xb91fu && c->sp==(uint8_t)(glyph_sp-2u))
+        return raw(b,c->sp,0xb947u);
     if (q>=0xb8a9u && q<=0xb8c2u && c->sp==0xddu+shift)
         return raw(b,c->sp,(uint16_t)(0xb96du+d)) ||
             raw(b,c->sp,(uint16_t)(0xb982u+d));
@@ -69,11 +83,20 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
         return false;
     TheronV1ColdCpu c=*cpu; uint16_t d=delta(s->jp),q=(uint16_t)(c.pc-d);
     uint16_t hp=s->jp?0x59a3:0x59a5;
-    if (q>=0xb8a9u && q<=0xb8c2u)
+    if ((q>=0xb8a9u && q<=0xb8c2u) ||
+        (q>=0xb8dfu && q<=0xb91fu))
         return theron_v1_selected_rect_address_step(r,b,cpu,cycles);
-    unsigned shift=theron_v1_selected_bitmap_stack_offset(b,s->jp);
-    uint16_t caller=theron_v1_selected_bitmap_caller(b,s->jp);
+    uint8_t glyph_sp=0;
+    bool glyph=theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
+    unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
+        theron_v1_selected_bitmap_stack_offset(b,s->jp);
+    uint16_t caller=glyph?0xda3au:theron_v1_selected_bitmap_caller(b,s->jp);
     unsigned n=0; uint8_t v,lo,hi;
+    if (glyph && q>=0xb946u && q<=0xb959u) {
+        /* $B952 is a timed TII. The caller must start it separately. */
+        if(q==0xb952u) return false;
+        return theron_v1_selected_rect_address_step(r,b,cpu,cycles);
+    }
     if (c.pc==(uint16_t)(caller+6u)) {
         uint16_t pc=c.pc;
         if (c.sp!=0xe1u+shift || (!shift && !eq(b,(uint16_t)(pc-1u),0x28u)) || !eq(b,pc,0x60u) ||
@@ -152,8 +175,11 @@ bool theron_v1_selected_bitmap_zero_begin(const TheronV1SelectedBitmapSource *s,
     TheronV1NativeLoadedTia *t,TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c,unsigned ratio)
 {
-    uint16_t caller=b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0;
-    unsigned shift=b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0;
+    uint8_t glyph_sp=0;
+    bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
+    uint16_t caller=glyph?0xda3au:(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
+    unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
+        (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
     if (!t || t->active || (ratio!=3 && ratio!=12) || !valid(s,b,c) ||
         c->sp!=0xdfu+shift || c->pc!=(s->jp?0xb985u:0xba08u) ||
         !eq(b,0x2001,(uint8_t)caller) || !eq(b,0x2002,(uint8_t)(caller>>8))) return false;
@@ -162,5 +188,36 @@ bool theron_v1_selected_bitmap_zero_begin(const TheronV1SelectedBitmapSource *s,
         if (!rd(b,(uint16_t)(src+i),&v)) return false;
     *t=(TheronV1NativeLoadedTia){.src=src,.dst=0x20a7,.mode=2u,
         .len=21,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+    memcpy(t->mpr,b->mpr,sizeof t->mpr); return true;
+}
+
+/* The glyph's two-byte RAM copy is interrupt-atomic and clocked by the
+ * same device scheduler as the zero-size copy. */
+bool theron_v1_selected_bitmap_glyph_tii_begin(
+    const TheronV1SelectedBitmapSource *s,TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+    uint8_t sp, code[7]; uint16_t src,dst;
+    if (!t || t->active || (ratio!=3 && ratio!=12) || !valid(s,b,c) ||
+        !theron_v1_selected_bitmap_glyph_frame(b,s->jp,&sp) ||
+        !eq(b,0x2001,0x3a) || !eq(b,0x2002,0xda)) return false;
+    switch(c->pc) {
+    case 0xb952:
+        if(c->sp!=sp) return false;
+        src=0x20aa; dst=0x20b4; break;
+    case 0xb8f8:
+        if(c->sp!=(uint8_t)(sp-2u) || !raw(b,c->sp,0xb947)) return false;
+        src=0x20aa; dst=0x20b4; break;
+    case 0xb90c:
+        if(c->sp!=(uint8_t)(sp-2u) || !raw(b,c->sp,0xb947)) return false;
+        src=0x20b4; dst=0x20aa; break;
+    default: return false;
+    }
+    const uint8_t expected[]={0x73,(uint8_t)src,(uint8_t)(src>>8),
+        (uint8_t)dst,(uint8_t)(dst>>8),2,0};
+    for(unsigned i=0;i<sizeof code;i++)
+        if(!rd(b,(uint16_t)(c->pc+i),&code[i]) || code[i]!=expected[i]) return false;
+    *t=(TheronV1NativeLoadedTia){.src=src,.dst=dst,.mode=3,
+        .len=2,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
     memcpy(t->mpr,b->mpr,sizeof t->mpr); return true;
 }

@@ -20,7 +20,7 @@ static bool indirect(TheronV1SceneColdMappedBus *b,uint8_t y,uint8_t *v)
 }
 /* The glyph far caller enters the same bitmap body with its saved
  * mapper and return chain below the saved X/Y. */
-static bool glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t *anchor)
+bool theron_v1_selected_bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t *anchor)
 {
     if (!b || !b->bound || !jp || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
         b->mpr[2]!=0x68 || b->mpr[5]!=0x70 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
@@ -45,7 +45,7 @@ bool theron_v1_selected_bitmap_glyph_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *cpu,bool jp)
 {
     uint8_t anchor;
-    if(!cpu || (cpu->p&0x28u) || !glyph_frame(b,jp,&anchor) ||
+    if(!cpu || (cpu->p&0x28u) || !theron_v1_selected_bitmap_glyph_frame(b,jp,&anchor) ||
        !eq(b,0x2001,0x3a) || !eq(b,0x2002,0xda)) return false;
     return (cpu->sp==anchor && cpu->pc>=0xb92a && cpu->pc<=0xb945) ||
            (cpu->sp==(uint8_t)(anchor-2u) && cpu->pc>=0xb8c3 && cpu->pc<=0xb8de);
@@ -55,7 +55,7 @@ bool theron_v1_selected_bitmap_body_step(const TheronV1SelectedBitmapSource *s,
 {
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_owns(b,cpu,s->jp) &&
-        glyph_frame(b,s->jp,&glyph_sp);
+        theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
     unsigned shift=b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0;
     uint8_t anchor=glyph?glyph_sp:(uint8_t)(0xdfu+shift);
     uint16_t caller=glyph?0xda3au:(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);

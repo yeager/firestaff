@@ -2,6 +2,23 @@
 #include "theron_v1_scene_media_internal.h"
 #include <string.h>
 #define TAG UINT32_C(0x474c5431)
+/* Source and destination of each consecutive $DABF..$DB4A TII. */
+static const uint16_t tile_src[]={
+ 0x25a2,0x2590,0x25a4,0x2580,0x25a6,0x2570,0x25a8,0x2560,0x25aa,0x2550,
+ 0x25ac,0x2540,0x25ae,0x2530,0x25b0,0x2520,0x25b2,0x2510,0x25b4,0x2500};
+static const uint16_t tile_dst[]={
+ 0x25a0,0x25a2,0x2590,0x25a4,0x2580,0x25a6,0x2570,0x25a8,0x2560,0x25aa,
+ 0x2550,0x25ac,0x2540,0x25ae,0x2530,0x25b0,0x2520,0x25b2,0x2510,0x25b4};
+static void tile_op(uint8_t code[7],unsigned i)
+{
+ code[0]=0x73; code[1]=(uint8_t)tile_src[i]; code[2]=(uint8_t)(tile_src[i]>>8);
+ code[3]=(uint8_t)tile_dst[i]; code[4]=(uint8_t)(tile_dst[i]>>8);
+ code[5]=2; code[6]=0;
+}
+static const uint8_t tile_tail[]={
+ 0x78,0x03,0x00,0x8e,0x02,0x00,0x8c,0x03,0x00,0x03,0x02,
+ 0xe3,0x02,0x25,0x02,0x00,0xa0,0x00,0x58,0x60};
+
 static const uint8_t jp_code[]={0x43,0x20,0x48,0xa9,0x0b,0x85,0x07,0xa9,
                                 0x08,0x20,0xfb,0x44,0x20,0x20,0xb9};
 static const uint8_t us_code[]={0xa2,0x06,0xda,0x62,0x48,0x44,0x1b};
@@ -29,9 +46,18 @@ bool theron_v1_startup_glyph_target_read(const uint8_t *raw,size_t n,const char 
       memcmp(buf,post,sizeof post) ||
       !scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xdaacu&8191u),buf,sizeof target) ||
       memcmp(buf,target,sizeof target)) return false;
+  for (unsigned i=0;i<sizeof tile_src/sizeof *tile_src;i++) {
+   uint8_t want[7],got[7]; tile_op(want,i);
+   if (!scene_media_copy_user(raw,n,md5,base+5u*8192u+((0xdabfu+7u*i)&8191u),
+                              got,sizeof got) || memcmp(want,got,sizeof got)) return false;
+  }
   static const uint8_t tail[]={0xf3,0x02,0x00,0x00,0x25,0xa0,0x00,0x58,0x73};
   if (!scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xdab7u&8191u),buf,sizeof tail) ||
       memcmp(buf,tail,sizeof tail)) return false;
+  uint8_t tail_code[sizeof tile_tail];
+  if (!scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xdb4bu&8191u),
+                             tail_code,sizeof tail_code) ||
+      memcmp(tail_code,tile_tail,sizeof tile_tail)) return false;
   uint8_t v;
   if (!scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xda79u&8191u),&v,1) || v ||
       !scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xda81u&8191u),&v,1) || v)
@@ -313,4 +339,76 @@ bool theron_v1_startup_glyph_vdc_tai_begin(TheronV1NativeLoadedTia *t,
                             .ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
  memcpy(t->mpr,b->mpr,sizeof t->mpr);
  return true;
+}
+
+static bool glyph_tile_state(const TheronV1GlyphTargetSource *s,
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool returned)
+{
+ if(!s || s->tag!=TAG || s->jp || !b || !b->bound || !c || (c->p&0x28u) ||
+    c->a!=0x65 || c->x!=0x40 || c->y!=0x65) return false;
+ if(!returned) return glyph_vdc_frame(b,c);
+ return b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x68 &&
+        b->mpr[5]==0x71 && b->mpr[6]==0x6d && b->mpr[7]==0 &&
+        frame(b,false,(uint8_t)(c->sp+4u)) && word(b,c->sp,1,0xda6d) &&
+        eq(b,stack(c->sp,3),0) && eq(b,stack(c->sp,4),6);
+}
+bool theron_v1_startup_glyph_tile_transfer_begin(TheronV1NativeLoadedTia *t,
+ const TheronV1GlyphTargetSource *s,TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c,unsigned ratio)
+{
+ if(!t || t->active || (ratio!=3u && ratio!=12u) ||
+    !glyph_tile_state(s,b,c,false) || !glyph_vdc_code(b)) return false;
+ uint16_t src,dst; unsigned len,mode;
+ if(c->pc==0xdb56u) {
+  if(!(c->p&4u) || !b->storage.write_other ||
+     !bytes(b,0xdb4bu,tile_tail,sizeof tile_tail)) return false;
+  src=0x2502; dst=2; len=0xa0; mode=0;
+ } else {
+  unsigned off=(uint16_t)(c->pc-0xdabfu);
+  if(off%7u || off/7u>=sizeof tile_src/sizeof *tile_src) return false;
+  unsigned i=off/7u; uint8_t code[7]; tile_op(code,i);
+  if(!bytes(b,c->pc,code,sizeof code)) return false;
+  src=tile_src[i]; dst=tile_dst[i]; len=2; mode=3;
+ }
+ *t=(TheronV1NativeLoadedTia){.src=src,.dst=dst,.mode=mode,.len=len,
+                              .ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ memcpy(t->mpr,b->mpr,sizeof t->mpr);
+ return true;
+}
+TheronV1GlyphTargetResult theron_v1_startup_glyph_tile_step(
+ const TheronV1GlyphTargetSource *s,TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cpu || !cycles || !glyph_tile_state(s,b,cpu,cpu->pc==0xdaa1u) ||
+    !bytes(b,0xdb4bu,tile_tail,sizeof tile_tail) || !bytes(b,0xdaa1u,(const uint8_t[]){0x44,0x00,0x8a},3) ||
+    !b->storage.write_other) return THERON_GLYPH_TARGET_INVALID;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xdb4b: c.p|=4u; ++c.pc; n=2; break;
+ case 0xdb4c: case 0xdb54:
+  if(!b->storage.write_other(b->storage.other_context,0x1fe000u,
+                            c.pc==0xdb4c?0u:2u)) return THERON_GLYPH_TARGET_INVALID;
+  c.pc+=2; n=4; break;
+ case 0xdb4e: case 0xdb51:
+  if(!wr(b,c.pc==0xdb4e?2u:3u,c.pc==0xdb4e?c.x:c.y))
+   return THERON_GLYPH_TARGET_INVALID;
+  c.pc+=3; n=6; break;
+ case 0xdb5d: if(!(c.p&4u)) return THERON_GLYPH_TARGET_INVALID;
+  c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+ case 0xdb5e: {
+  uint8_t lo,hi;
+  if(!word(b,c.sp,1,0xdaa0u) || !pop(b,&c,&lo) || !pop(b,&c,&hi))
+   return THERON_GLYPH_TARGET_INVALID;
+  c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+ }
+ case 0xdaa1: {
+  uint16_t ret=(uint16_t)(c.pc+1u);
+  if(!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
+   return THERON_GLYPH_TARGET_INVALID;
+  c.pc=0xdaa3; n=8; break;
+ }
+ default: return THERON_GLYPH_TARGET_INVALID;
+ }
+ *cpu=c; *cycles=n;
+ return (c.pc==0xdb56u || c.pc==0xdaa3u)?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP;
 }

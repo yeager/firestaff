@@ -16109,3 +16109,8 @@ cover the dispatch branches and VDC transfer.
 The US glyph row loop reaches the first tile BSR at $A178, leaving
 its return frame at $A1D3. The source-bound test compares the entry
 instructions with the original bytes and stack effects.
+
+The JP glyph bitmap tail executes its clocked copies and rectangle
+addressing through $B9A1 or the empty $DA40 exit. The US VDC helper
+executes its twenty RAM copies, VDC transfer and return to $DAA3.
+Original-media tests cover the distinct caller frames and clocks.

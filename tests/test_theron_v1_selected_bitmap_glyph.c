@@ -1,4 +1,4 @@
-#include "theron_v1_selected_bitmap_prefix.h"
+#include "theron_v1_selected_bitmap_tail.h"
 #include "theron_v1_scene_media_internal.h"
 #ifdef NDEBUG
 #undef NDEBUG
@@ -9,6 +9,8 @@
 #include <string.h>
 static void word(uint8_t *r,unsigned off,uint16_t v)
 { r[off]=(uint8_t)v; r[off+1]=(uint8_t)(v>>8); }
+bool glyph_test_scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
 int main(void)
 {
  const char *path=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
@@ -17,12 +19,22 @@ int main(void)
  long n=ftell(f); assert(n>0 && !fseek(f,0,SEEK_SET));
  uint8_t *raw=malloc(n),*cd=calloc(1,262144),ram[8192]={0},backup[2048]={0};
  assert(raw && cd && fread(raw,1,n,f)==(size_t)n); fclose(f);
- TheronV1SelectedBitmapSource s;
+ TheronV1SelectedBitmapSource s; TheronV1SelectedRectAddressSource rect;
  assert(theron_v1_selected_bitmap_read(raw,n,THERON_TRACK02_MD5_JP_BIN,&s));
+ assert(theron_v1_selected_rect_address_read(raw,n,THERON_TRACK02_MD5_JP_BIN,&rect));
  for(unsigned i=0;i<9;i++)
   assert(scene_media_copy_user(raw,n,THERON_TRACK02_MD5_JP_BIN,
          0x81800u+i*8192u,cd+i*8192u,8192));
  free(raw);
+ Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+ TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+ TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0}; uint8_t control=0;
+ extern bool glyph_test_scan(void *,TheronV1HostScanEvent,unsigned,int);
+ theron_v1_vdc_device_init(vdc);
+ assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+ assert(theron_v1_adpcm_schedule_init(&audio,44100));
+ assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,glyph_test_scan,NULL));
+ assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
  uint8_t mpr[]={0xff,0xf8,0x68,0x6b,0x75,0x70,0x6d,0};
  TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
  TheronV1SceneColdMappedBus bus;
@@ -69,9 +81,30 @@ int main(void)
      if(!theron_v1_selected_bitmap_body_step(&s,&bus,&cpu,&cycles)) { fprintf(stderr,"FAIL pc=%04x sp=%02x mode=%u k=%u\n",cpu.pc,cpu.sp,mode,k); abort(); }
     assert(cpu.pc==0xb946 && cpu.sp==sp);
    } else assert(cpu.sp==sp);
+   if(cpu.pc==0xb946 || cpu.pc==0xb985) {
+    unsigned guard=0;
+    while(cpu.pc!=0xb9a1 && cpu.pc!=0xda40 && guard++<300) {
+     TheronV1NativeLoadedTia tia={0};
+     if(cpu.pc==0xb952 || cpu.pc==0xb8f8 || cpu.pc==0xb90c || cpu.pc==0xb985) {
+      bool ok=cpu.pc==0xb985 ?
+       theron_v1_selected_bitmap_zero_begin(&s,&tia,&bus,&cpu,3) :
+       theron_v1_selected_bitmap_glyph_tii_begin(&s,&tia,&bus,&cpu,3);
+      assert(ok);
+      uint64_t before=line.master.elapsed_master;
+      TheronV1NativeTiaResult tr;
+      do { tr=theron_v1_native_loaded_tia_step(&tia,&bus,&cpu,&clock,1000); }
+      while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+      assert(tr==THERON_NATIVE_TIA_DONE);
+      assert(line.master.elapsed_master-before==(17u+6u*(tia.len))*3u);
+     } else {
+      assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles) && cycles);
+     }
+    }
+    assert(guard<300 && (cpu.pc==0xb9a1 || cpu.pc==0xda40));
+   }
    memcpy(ram,saved,sizeof saved);
    memcpy(cd+off+3,original,3);
   }
  }
- free(cd); puts("PASS: authentic JP glyph bitmap body"); return 0;
+ free(vdc); free(cd); puts("PASS: authentic JP glyph bitmap body"); return 0;
 }

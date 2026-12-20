@@ -82,10 +82,14 @@ static bool rts(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
 bool theron_v1_selected_rect_address_step(const TheronV1SelectedRectAddressSource *s,
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    uint8_t glyph_sp=0;
+    bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
     if (!s || s->tag!=TAG || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[2]!=0x68u || b->mpr[5]!=0x70u ||
-        b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp)) return false;
-    unsigned shift=theron_v1_selected_bitmap_stack_offset(b,s->jp);
+        (!glyph && (b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp))))
+        return false;
+    unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
+        theron_v1_selected_bitmap_stack_offset(b,s->jp);
     unsigned delta=s->jp?0u:0x83u;
     uint16_t pc=cpu->pc, q=(uint16_t)(pc-delta);
     bool ar=q>=0xb8a9u && q<=0xb8c2u;

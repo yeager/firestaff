@@ -27,4 +27,12 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_vdc_step(
  const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_glyph_vdc_tai_begin(TheronV1NativeLoadedTia *,
  const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+/* $DABF starts twenty RAM TII instructions. Begin each transfer with
+ * glyph_tile_transfer_begin and advance it with the shared clocked owner.
+ * At $DB4B use glyph_tile_step for the VDC write setup, $DB56 TIA,
+ * CLI/RTS and $DAA1 BSR. The final handoff is $DAA3. */
+bool theron_v1_startup_glyph_tile_transfer_begin(TheronV1NativeLoadedTia *,
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+TheronV1GlyphTargetResult theron_v1_startup_glyph_tile_step(
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif
