@@ -7240,3 +7240,6 @@ entry route. Continue with the earlier plate fixture and full campaign.
 PC 3.4 F0169 floor and wall arithmetic now follows the 16-bit source
 width. Verify the resulting ornaments against an authenticated matching
 original viewport pose before claiming pixel parity.
+
+PC 3.4 teleporter field final-black transparency follows F0133. Verify the
+complete field raster against a matched original frame.

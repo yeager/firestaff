@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the underlying viewport through black DM1 PC 3.4 teleporter field pixels.
+
 - Correct DM1 PC 3.4 random wall and floor ornament arithmetic.
 
 - Restore DM2 source-owned teleporter haze, native masks and per-cell placement. Full original-frame parity remains unverified.

@@ -67737,6 +67737,7 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
     int dstH;
     int fieldStartUnitDelta;
     int fieldYPhase;
+    int pc34FinalBlackTransparent;
     if (!state || !state->assetsAvailable || !framebuffer || !plan ||
         plan->dstW <= 0 || plan->dstH <= 0) {
         return 0;
@@ -67770,6 +67771,8 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
         &state->world.masterRng, 2);
     fieldYPhase = F0732_COMBAT_RngRandom_Compat(
         &state->world.masterRng, 32);
+    pc34FinalBlackTransparent = m11_is_dm1_source_kind(state->sourceKind) &&
+        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5);
     for (y = 0; y < dstH; ++y) {
         int fbY = M11_VIEWPORT_Y + dstY + y;
         int x;
@@ -67793,6 +67796,10 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
                     &pixel)) {
                 continue;
             }
+            /* BLITMASK.C F0133: the final F0132 uses C00_COLOR_BLACK
+             * as transparency, after the source-color and mask passes. */
+            if (pc34FinalBlackTransparent &&
+                !dm1_v1_field_final_pixel_visible_pc34(pixel)) continue;
             framebuffer[fbY * fbW + fbX] = pixel;
         }
     }
