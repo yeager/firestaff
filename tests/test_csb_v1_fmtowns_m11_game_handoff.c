@@ -5703,6 +5703,30 @@ int main(void)
                     if (csb_v1_fmtowns_utility_file_picker_open(
                             &view.csbFmtownsUtilityPortraitCatalog, 0u,
                             &view.csbFmtownsUtilityFilePicker)) {
+                        /* F31J uses a doubled native C06 surface. The last
+                         * physical pixel remains in the source arrow box. */
+                        int previous_japanese_editor =
+                            view.csbFmtownsUtilityJapaneseEditorActive;
+                        view.csbFmtownsUtilityJapaneseEditorActive = 1;
+                        view.csbFmtownsUtilityFilePicker.hold_command =
+                            CSB_V1_FMTOWNS_FILE_PICKER_UP;
+                        (void)M11_GameView_HandlePointerMove(&view, 303, 197);
+                        CHECK(view.csbFmtownsUtilityFilePicker.hold_command ==
+                                  CSB_V1_FMTOWNS_FILE_PICKER_UP,
+                              "F31J held arrow retains its doubled boundary");
+                        (void)M11_GameView_HandlePointerMove(&view, 304, 197);
+                        CHECK(!view.csbFmtownsUtilityFilePicker.hold_command,
+                              "F31J leaving the arrow cancels hold");
+                        view.csbFmtownsUtilityJapaneseEditorActive =
+                            previous_japanese_editor;
+                        view.csbFmtownsUtilityFilePicker.hold_command =
+                            CSB_V1_FMTOWNS_FILE_PICKER_DOWN;
+                        view.csbFmtownsUtilityFilePicker.hold_vblank_phase = 123u;
+                        M11_GameView_SetPauseReason(&view, M11_GAME_PAUSE_REASON_FOCUS, 1);
+                        CHECK(!view.csbFmtownsUtilityFilePicker.hold_command &&
+                                  !view.csbFmtownsUtilityFilePicker.hold_vblank_phase,
+                              "focus pause cancels a held C06 arrow");
+                        M11_GameView_SetPauseReason(&view, M11_GAME_PAUSE_REASON_FOCUS, 0);
                         disk_result = M11_GameView_HandlePointerButton(
                             &view, 200, 110, DM1_V1_MOUSE_MASK_LEFT_PC34);
                         CHECK(disk_result == M11_GAME_INPUT_REDRAW &&

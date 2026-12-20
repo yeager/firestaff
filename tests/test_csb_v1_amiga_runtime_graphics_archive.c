@@ -10,6 +10,7 @@
 #include "firestaff_amiga_adf.h"
 #include "firestaff_zip_extract.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -212,8 +213,9 @@ static int verify_original_floor_ornament_zones(
                     layout.decompressedByteCount, graphic, zone,
                     (int)width, (int)height, &x, &y);
             if (!resolved) {
-                /* The two far D3L2/D3R2 zones are explicit no-draw records
-                 * in the original MEDIA720 C696 layout (COORD.C F0635). */
+                /* C1500/C1501 are centered outside C4. F0635 retains a
+                 * one-pixel sliver for the two 40-pixel source graphics;
+                 * narrower graphics in these far lanes are fully clipped. */
                 if (view > 1) {
                     fprintf(stderr,
                         "FAIL: Amiga C696 missing F0108 selector %d view %d\n",
@@ -222,13 +224,19 @@ static int verify_original_floor_ornament_zones(
                 }
                 ++source_null;
             } else {
+                if (view < 2 &&
+                    (selector > 1 || width != 40u || height != 6u ||
+                     x != (view == 0 ? -39 : 223) || y != 66)) {
+                    fputs("FAIL: unexpected clipped Amiga floor ornament\n", stderr);
+                    return 0;
+                }
                 ++placements;
             }
         }
     }
     printf("PASS: original Amiga C696 resolves %u F0108 placements; "
            "%u far-lane placements match source NULL\n", placements, source_null);
-    if (placements != 81u || source_null != 18u) return 0;
+    if (placements != 85u || source_null != 14u) return 0;
 
     /* ReDMCSB DEFS.H MEDIA720 M639/M749-M753 binds the C15 recursive
      * footprint layer to graphics 379-384. G0102[15] remains zero-initialized
@@ -261,7 +269,7 @@ static int verify_original_floor_ornament_zones(
     }
     printf("PASS: original Amiga C696 resolves %u C15 footprint placements; "
            "%u far-lane placements match source NULL\n", placements, source_null);
-    return placements == 9u && source_null == 2u;
+    return placements == 11u && source_null == 0u;
 }
 
 static int verify_original_object_zones(
@@ -286,6 +294,13 @@ static int verify_original_object_zones(
                     layout.decompressedByteCount, 2500 + row * 4 + cell,
                     (int)width, (int)height, 0, 0, &x, &y)) {
                 ++placements;
+                /* C2500 is bottom-center aligned. F0635 retains the
+                 * last source row at viewport y=0 after clipping. */
+                if (row == 0 && cell == 0 &&
+                    (width != 47u || height != 27u || x != -24 || y != -26)) {
+                    fputs("FAIL: unexpected clipped Amiga object\n", stderr);
+                    return 0;
+                }
                 if (x < -640 || x > 224 || y < -400 || y > 136) {
                     fputs("FAIL: authentic Amiga C696 object anchor escaped viewport bounds\n",
                           stderr);
@@ -298,7 +313,7 @@ static int verify_original_object_zones(
     }
     printf("PASS: original Amiga C696 resolves %u C2500 object placements; "
            "%u source-null zones\n", placements, source_null);
-    return placements == 61u && source_null == 339u;
+    return placements == 63u && source_null == 337u;
 }
 
 int main(void)
@@ -313,6 +328,18 @@ int main(void)
     if (!archive || !archive[0]) {
         puts("SKIP: CSB Amiga archive is not configured");
         return 77;
+    }
+    {
+        FILE *media = fopen(archive, "rb");
+        if (!media) {
+            if (errno == ENOENT || errno == ENOTDIR) {
+                puts("SKIP: CSB Amiga archive does not exist");
+                return 77;
+            }
+            perror("FAIL: cannot open CSB Amiga archive");
+            return 1;
+        }
+        fclose(media);
     }
     memset(&graphics, 0, sizeof(graphics));
     if (firestaff_zip_extract_by_suffix(archive, "Chaos Strikes Back (FTL) A.adf",
