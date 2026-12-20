@@ -1,3 +1,9 @@
+## 2026-12-20 — prioritize the active ground continuation
+
+The native bridge now retains the active ground return when the selected
+bitmap tail also recognizes its helper. A focused bridge test covers the
+overlap. Original-media replay is still needed to verify the next boundary.
+
 ## 2026-12-20 — schedule the post-save transfer
 
 The successful native BM_READ return now reaches the clocked TII after

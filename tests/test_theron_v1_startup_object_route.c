@@ -1062,6 +1062,11 @@ static bool run(const char *path,const char *md5,bool jp)
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
  C(b.phase==BOOT_LOADED && b.startup_ground_cont_phase==4u &&
    b.previous==0x04 && h->cpu.pc==(jp?0x59a3:0x59a5) && h->cpu.sp==0xe3);
+ /* The bitmap tail also recognizes this helper address. The selected ground
+  * return owns it while phase 4 is active. */
+ b.startup_play_far=true;
+ b.startup_bitmap_source.jp=jp;
+ C(theron_v1_selected_bitmap_tail_owns(&b.startup_bitmap_source,&h->bus,&h->cpu));
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP &&
    h->cpu.pc==(jp?0x59a4:0x59a6) && b.remaining==6);
  ok=true;

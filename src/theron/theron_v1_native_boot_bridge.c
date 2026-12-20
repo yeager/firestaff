@@ -3061,6 +3061,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_play_far &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !b->startup_ground_glyph_active &&
+            b->startup_ground_cont_phase!=4u &&
             h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
             theron_v1_selected_bitmap_tail_owns(&b->startup_bitmap_source,&h->bus,&h->cpu)) {
             if (h->cpu.pc==(b->startup_far_source.jp?0xb985u:0xba08u)) {

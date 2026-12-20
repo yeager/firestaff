@@ -2254,3 +2254,7 @@ After a successful BM_READ return the post-save path executes the source
 VDC mapping and schedules the clocked TII from $4000 to $6000. The slot
 and recovery lengths differ. Tests cover both lengths against original
 tracks and the System Card. The following instruction remains a boundary.
+
+The active ground continuation takes priority over the selected bitmap
+tail when both recognize the shared return helper. A bridge regression
+covers this overlap. Full native movement remains unverified.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Prioritize the active native Theron ground return over the bitmap tail.
+
 - Schedule the native Theron post-save transfer after BM_READ.
 
 - Preserve the native Theron post-save BM_READ wrapper frame and successful return.
