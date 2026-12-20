@@ -232,6 +232,26 @@ int main(int argc, char **argv)
             longword(staged + 0x6455c) != pointers.pose) return 28;
         free(before); free(staged);
     }
+    {
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        uint32_t slot = 0, original = longword(ram + 0x64568);
+        if (!staged || !expected) return 46;
+        memcpy(staged, ram, 0x100000);
+        memset(staged + original - 0x06000000u, 0x5a, 20);
+        memcpy(expected, staged, 0x100000);
+        if (nexus_v1_title_zero_slot_prepare(dm,555144,staged,0x100000,0,0xabcd,&slot) ||
+            nexus_v1_title_zero_slot_prepare(dm,555143,staged,0x100000,1,0xabcd,&slot) ||
+            slot || memcmp(staged,expected,0x100000)) return 47;
+        staged[0x18920] ^= 1;
+        if (nexus_v1_title_zero_slot_prepare(dm,555144,staged,0x100000,1,0xabcd,&slot) ||
+            slot) return 48;
+        staged[0x18920] ^= 1;
+        if (!nexus_v1_title_slot_initialize_prefix(dm,555144,expected,0x100000,1,
+                original,0,0xabcd) ||
+            !nexus_v1_title_zero_slot_prepare(dm,555144,staged,0x100000,1,0xabcd,&slot) ||
+            slot != original || memcmp(staged,expected,0x100000)) return 49;
+        free(expected); free(staged);
+    }
     root_word = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
     if (!nexus_v1_title_initial_projection(dm,555144,root_word,&projection) ||
         projection.depth_min != -0x140000 || projection.depth_max != -0x1999 ||

@@ -2,6 +2,7 @@
 #include "nexus_v1_scene_projection.h"
 
 #include <limits.h>
+#include <string.h>
 
 static int32_t initial_long(const uint8_t *p)
 {
@@ -86,6 +87,34 @@ int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
     p[16] = (uint8_t)(angle >> 8); p[17] = (uint8_t)angle;
     p[18] = p[19] = 0;
     p[8] = p[9] = p[10] = p[11] = p[12] = p[13] = 0;
+    return 1;
+}
+
+int nexus_v1_title_zero_slot_prepare(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t angle, uint32_t *slot)
+{
+    uint32_t address;
+    if (!verified || !slot || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06018890..060188AE takes the zero-index branch after adding
+     * the signed terminal word at 06018918 to the base at 06018920.
+     * The initializer at 06018930 makes external calls after its prefix. */
+    if (memcmp(ram + 0x18890, dm + 0x8890, 0x20) ||
+        memcmp(ram + 0x18918, dm + 0x8918, 0x0c) ||
+        memcmp(ram + 0x18930, dm + 0x8930, 0x30)) return 0;
+    {
+        int64_t resolved = (int64_t)(uint32_t)initial_long(ram + 0x18920) +
+            (int16_t)(((unsigned)ram[0x18918] << 8) | ram[0x18919]);
+        if (resolved < UINT32_C(0x06000000) || resolved > UINT32_C(0x060fffec))
+            return 0;
+        address = (uint32_t)resolved;
+    }
+    if (!nexus_v1_title_slot_initialize_prefix(dm, dm_size, ram, ram_size,
+            verified, address, 0, angle)) return 0;
+    *slot = address;
     return 1;
 }
 

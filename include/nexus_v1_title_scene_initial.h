@@ -38,6 +38,13 @@ int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t slot,
     uint32_t index, uint32_t angle);
 
+/* Resolve the zero-index allocator branch and apply its initializer prefix.
+ * The active code and allocator literals must match DM.BIN. The caller owns
+ * the RAM image and must perform the subsequent external calls before
+ * publishing the pose pointers. Failure leaves RAM and slot unchanged. */
+int nexus_v1_title_zero_slot_prepare(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t angle, uint32_t *slot);
+
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.
  * The caller must establish its ownership. Failure leaves output unchanged. */

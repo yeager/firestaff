@@ -3784,6 +3784,11 @@ the caller's low index byte and angle word. The setup verifier accepts
 `--native-library <library>` to compare the complete native RAM image with
 the SH-2 slot stores for three caller inputs. Stack writes and external
 allocator calls remain outside the native prefix.
+The zero-index preparation operation checks the active allocator code and
+literals against DM.BIN, resolves the slot and applies the prefix. It leaves
+the subsequent external calls and pose-pointer publication to the caller.
+The setup verifier compares the resulting RAM with the bounded SH-2 execution
+for three angles on two authenticated title captures.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first
