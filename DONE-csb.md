@@ -5200,3 +5200,16 @@ pixels after correcting the sampling coordinates. This comparison checks
 one static scene with an older build and EmuTOS. Door animation, physical
 presentation and full viewport parity remain unverified. No original media
 or captures are tracked in Git.
+
+## CSB Atari ST 2.1 FTL prelude (2026-12-20)
+
+The selected ST 2.1 disk now supplies SWOOSH.IMG before ANIMATE.SCR. The
+bounded decoder and palette command reader follow the original 68k program
+and ReDMCSB SWSH.C. A Hatari capture matched all 64,000 active pixels after
+the palette sequence. The original executes 17 palette writes and waits for
+30 VBLs before starting START.PRG. An opt-in original-media test checks the
+decoded raster and command sequence without storing game data in Git.
+
+The host uses the existing PAL 50 Hz timing policy. US TOS can run the same
+disk at 60 Hz. Physical audio, display cadence and complete interactive
+startup parity remain unverified.
