@@ -146,6 +146,14 @@ int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
 
+/* Execute the zoom tick and the following transition through 060408F8.
+ * The caller establishes the active source path, initialized display flag
+ * and zero R13. The transition occurs for a signed sample at most 32 when
+ * the gate at 06082D18 equals one. Processing at 060408FA remains separate.
+ * A skipped or invalid tick leaves RAM unchanged and returns zero. */
+int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
+
 /* Derive the title's centered raster geometry for the verified full-screen
  * viewport. Register words establish the supported display mode. User clip,
  * texture ownership and command ordering remain independently owned. */

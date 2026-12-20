@@ -550,6 +550,22 @@ int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample)
+{
+    if (!nexus_v1_title_zoom_tick_apply(dm, dm_size, ram, ram_size,
+            verified, ticks, input_sample)) return 0;
+    /* 060408D6..060408F8 follows the zoom call even when the
+     * processed input prevents the transition. R13 is zero on this path. */
+    if (input_sample <= 32 && initial_long(ram + 0x82d18) == 1) {
+        initial_store_long(ram + 0x82d0c, 2);
+        initial_store_word(ram + 0x82d2e, 0xffff);
+        initial_store_long(ram + 0x82d64, 0);
+        initial_store_long(ram + 0x82d28, 0);
+    }
+    return 1;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {

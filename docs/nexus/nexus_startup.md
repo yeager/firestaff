@@ -4258,3 +4258,12 @@ The original input gate at `0604085A..06040860` is checked before the tick. A si
 input word above 36 skips the zoom. QEMU checks 36, 37 and a negative
 input as well as the zoom arithmetic. The caller supplies the processed
 input sample and establishes the initialized display flag.
+
+The following title transition at 060408D6..060408F8 tests the signed
+input against 32 and the gate at 06082D18 against one. On the supported
+zero-R13 path it selects state 2 and clears the two source counters.
+`nexus_v1_title_zoom_step_apply` combines this with the preceding zoom
+write. The original instructions are checked by
+`scripts/verify_nexus_title_zoom_transition_sh2.py` at both input and
+gate boundaries. The subsequent state processing remains unimplemented
+by this helper.

@@ -122,6 +122,39 @@ int main(int argc, char **argv)
         free(owned); free(expected);
     }
     {
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        if (!owned || !expected) return 86;
+        memcpy(owned, ram, 0x100000);
+        store_longword(owned + 0x82d38, 0x18200);
+        store_longword(owned + 0x82d18, 1);
+        owned[0x97404] = owned[0x97405] = 0;
+        memcpy(expected, owned, 0x100000);
+        if (nexus_v1_title_zoom_step_apply(dm,555144,owned,0x100000,1,1,37) ||
+            memcmp(owned,expected,0x100000)) return 87;
+        store_longword(expected + 0x82d38, 0x181d0);
+        store_longword(expected + 0x952e8, 0x0035e2d1);
+        store_longword(expected + 0x952ec, 0x0014350e);
+        store_longword(expected + 0x952f0, 0xa9c8);
+        store_longword(expected + 0x952f4, 0xa9c8);
+        expected[0x95311] &= (uint8_t)~1U;
+        store_longword(expected + 0x97400, 4);
+        expected[0x97404] = 0; expected[0x97405] = 1;
+        store_longword(expected + 0x82d0c, 2);
+        expected[0x82d2e] = expected[0x82d2f] = 0xff;
+        store_longword(expected + 0x82d64, 0);
+        store_longword(expected + 0x82d28, 0);
+        if (!nexus_v1_title_zoom_step_apply(dm,555144,owned,0x100000,1,1,32) ||
+            memcmp(owned,expected,0x100000)) return 88;
+        memcpy(owned, ram, 0x100000);
+        store_longword(owned + 0x82d38, 0x18200);
+        store_longword(owned + 0x82d18, 2);
+        memcpy(expected, owned, 0x100000);
+        if (!nexus_v1_title_zoom_tick_apply(dm,555144,expected,0x100000,1,1,32) ||
+            !nexus_v1_title_zoom_step_apply(dm,555144,owned,0x100000,1,1,32) ||
+            memcmp(owned,expected,0x100000)) return 89;
+        free(owned); free(expected);
+    }
+    {
         uint8_t control[20], position[20], before[20];
         memset(control, 0x5a, sizeof(control));
         memset(position, 0xa5, sizeof(position));
