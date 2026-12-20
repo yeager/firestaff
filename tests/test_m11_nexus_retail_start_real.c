@@ -953,6 +953,16 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 4;
     }
+    /* The source-capture New Game route can start before a host party is
+     * selected. Camera input must reach the pose owner in this state too. */
+    heading = view.nexusEngine->game.saturn_live_heading;
+    if (view.nexusEngine->champions.party_count != 0 ||
+        M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_LEFT) != M11_GAME_INPUT_REDRAW ||
+        view.nexusEngine->game.saturn_live_heading == heading) {
+        fprintf(stderr, "Nexus source camera input before recruitment failed\n");
+        M11_GameView_Shutdown(&view);
+        return 5;
+    }
     heading = view.nexusEngine->game.saturn_live_heading;
     if (view.nexusEngine->champions.party_count != 0 ||
         nexus_v1_champion_recruit(&view.nexusEngine->champions, 0) < 0 ||
