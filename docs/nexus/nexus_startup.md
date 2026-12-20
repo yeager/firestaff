@@ -4562,3 +4562,10 @@ The retail routine overwrites the allocator return before calculating the
 destination. The SH verifier varies the stubbed allocator return and descriptor
 offsets and compares the entire VRAM image. The allocator's side effects
 remain caller-owned. The helper is available for staged session integration.
+
+The owned state-zero session now stages the observed NBG0 clear and initial
+TITL transfer in a separate VRAM image. It publishes the retained bitmap only
+after render validation succeeds. The callback still receives both boundaries
+and owns allocator bookkeeping, queue and sound effects. The session admits
+the captured 512-byte-stride clear descriptor. Other clear profiles require
+a persistent owner for the affected VRAM regions. M11 exercises this path.

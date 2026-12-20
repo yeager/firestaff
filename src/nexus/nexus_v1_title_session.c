@@ -462,6 +462,8 @@ typedef struct {
     size_t dm_size;
     Nexus_V1_TitleState0ApplyCall call;
     void *context;
+    struct Nexus_V1_TitleSession *session;
+    uint8_t *vram;
 } TitleState0SessionCalls;
 
 static int title_session_state0_call(void *context,
@@ -469,6 +471,29 @@ static int title_session_state0_call(void *context,
 {
     TitleState0SessionCalls *calls = context;
     switch (event->call) {
+    case 0x06023080: {
+        static const uint8_t descriptor[20] = {
+            0x25,0xe0,0x00,0x00, 0x00,0x00,0x02,0x00,
+            0x00,0x00,0x01,0x40, 0x00,0x00,0x00,0xe0,
+            0x00,0x00,0x00,0x00
+        };
+        uint32_t pointer = ((uint32_t)ram[0x795b0] << 24) |
+            ((uint32_t)ram[0x795b1] << 16) | ((uint32_t)ram[0x795b2] << 8) | ram[0x795b3];
+        /* This session retains the observed NBG0 rectangle. Other hardware
+         * profiles require a larger persistent VRAM owner. */
+        return pointer >= 0x06000000U && pointer <= 0x060fffecU &&
+            !(pointer & 3U) && !memcmp(ram + (pointer - 0x06000000U), descriptor, sizeof(descriptor)) &&
+            nexus_v1_title_initial_vram_clear(calls->dm, calls->dm_size,
+                ram, size, 1, calls->vram, 0x80000U) &&
+            calls->call && calls->call(calls->context, event, ram, size);
+    }
+    case 0x0603f644:
+        /* The callback owns allocator bookkeeping. The transfer itself
+         * is applied to the staged display image. */
+        return calls->call && calls->call(calls->context, event, ram, size) &&
+            nexus_v1_title_initial_titl_load(calls->dm, calls->dm_size,
+                calls->session->menu.title_bin, calls->session->menu.title_size,
+                ram, size, 1, calls->vram, 0x80000U);
     case 0x0603f690: {
         const Nexus_V1_TitleState0Event dispatch = {0x0602075c,21,0x06082d3c,0,3};
         return calls->call && nexus_v1_title_initial_sound_record(calls->dm,
@@ -499,22 +524,34 @@ int nexus_v1_title_session_step_state0(Nexus_TitleScreen *title,
 {
     struct Nexus_V1_TitleSession *session;
     TitleState0SessionCalls calls;
-    uint8_t *staged;
+    uint8_t *staged, *vram;
     int result, ok = 0;
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !state || !processed ||
         !session->host.dm || !session->ram) return 0;
     staged = malloc(0x100000u);
-    if (!staged) return 0;
+    vram = calloc(1, 0x80000u);
+    if (!staged || !vram) { free(staged); free(vram); return 0; }
     memcpy(staged, session->ram, 0x100000u);
-    calls = (TitleState0SessionCalls){session->host.dm, session->host.dm_size, call, context};
+    memcpy(vram, session->title_bitmap, sizeof(session->title_bitmap));
+    calls = (TitleState0SessionCalls){session->host.dm, session->host.dm_size,
+        call, context, session, vram};
     if (!nexus_v1_title_state0_apply(calls.dm, calls.dm_size, staged, 0x100000u,
             1, title_session_state0_call, &calls, &result)) goto done;
-    if (result && !nexus_v1_title_session_update_from_work_ram(title, staged,
-            0x100000u, 1, state)) goto done;
+    if (result) {
+        const uint8_t *previous = session->menu.source_nbg0_bitmap;
+        int published;
+        session->menu.source_nbg0_bitmap = vram;
+        published = nexus_v1_title_session_update_from_work_ram(title, staged,
+            0x100000u, 1, state);
+        session->menu.source_nbg0_bitmap = previous;
+        if (!published) goto done;
+        memcpy(session->title_bitmap, vram, sizeof(session->title_bitmap));
+    }
     *processed = result;
     ok = 1;
 done:
+    free(vram);
     free(staged);
     return ok;
 }
