@@ -2579,7 +2579,9 @@ int M11_Audio_RenderCsbAmigaEndaPcm(
     const uint64_t sourcePeriodRateNumerator =
         (uint64_t)M11_AUDIO_CSB_AMIGA_ANIM_DEVICE_PERIOD *
         M11_AUDIO_SAMPLE_RATE;
-    const uint64_t sourceClockHz = 3579545u;
+    /* ANIM.C F1223 calls F1248 with period 650 directly.
+     * The CSB ENDA scheduler uses PAL VBlanks. */
+    const uint64_t sourceClockHz = FIRESTAFF_AMG_AMIGA_PAL_CLOCK_HZ / 2u;
     size_t frames;
     size_t frame;
     unsigned int left = ((unsigned int)leftVolume + 1u) >> 2u;
@@ -2616,7 +2618,9 @@ int M11_Audio_PlayCsbAmigaEndaPcm(
     const uint64_t sourcePeriodRateNumerator =
         (uint64_t)M11_AUDIO_CSB_AMIGA_ANIM_DEVICE_PERIOD *
         M11_AUDIO_SAMPLE_RATE;
-    const uint64_t sourceClockHz = 3579545u;
+    /* ANIM.C F1223 calls F1248 with period 650 directly.
+     * The CSB ENDA scheduler uses PAL VBlanks. */
+    const uint64_t sourceClockHz = FIRESTAFF_AMG_AMIGA_PAL_CLOCK_HZ / 2u;
     size_t frameCapacity;
     size_t frameCount = 0u;
     float* stereo;

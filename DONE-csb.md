@@ -5572,3 +5572,8 @@ during playback, independent of the gameplay speed setting. ReDMCSB
 ANIM.C F1204/F1205 and VBLANK.C F0577 own the source waits. The focused
 M11 test and host build pass on trv2. Physical presentation timing
 remains unverified.
+
+The ENDA cue also uses the PAL Paula clock. ANIM.C F1223 and ANIMSND.C
+F1231 pass a direct device period of 650. Exact duration, sample positions
+and frame-limit tests pass on trv2. Original hardware audio remains
+unmeasured.
