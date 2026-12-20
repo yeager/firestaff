@@ -27,6 +27,7 @@
 #include "dm2_v1_door_mechanics.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_perform_move.h"
+#include "dm2_v1_party.h"
 #include "dm2_v1_pressure_plate.h"
 #include "dm2_v1_push_pull_pending.h"
 #include "dm2_v1_shop_price.h"
@@ -26736,7 +26737,7 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     word = dm2_runtime_record_rd16(rt, record + 2u);
     kind = (int)(word >> 9) - 6;
     power = (int)(word & 0xffu);
-    if (kind != 4 && kind != 9) return 0;
+    if ((kind < 0 || kind > 4) && kind != 9) return 0;
     amount = power / 25 + 8 + power + (power / 7) * (power / 7);
     if (kind == 4 && amount > INT16_MAX) return 0;
 
@@ -26750,7 +26751,17 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
            sizeof(inventory_before));
     hand_before = rt->leader_hand_object;
 
-    if (kind == 4) {
+    if (kind >= 0 && kind <= 3) {
+        /* SKWINDOS/dm2byf.cpp:7108-7122. */
+        static const int16_t ability_by_kind[4] = {
+            DM2_ABILITY_DEXTERITY, DM2_ABILITY_STRENGTH,
+            DM2_ABILITY_WIZARDRY, DM2_ABILITY_VITALITY
+        };
+        int16_t delta = (int16_t)(kind == 1 ? power / 0x23 + 5 :
+                                  power / 25 + 8);
+        dm2_v1_hero_2c1d_0300(&rt->source_party.hero[hero_index],
+                              ability_by_kind[kind], delta);
+    } else if (kind == 4) {
         dm2_runtime_cure_potion_poison(rt, hero_index, (int16_t)amount);
     } else {
         /* SKWINDOS/dm2byf.cpp:7188-7190, potion kind 9. */

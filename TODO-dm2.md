@@ -1529,7 +1529,7 @@ its bounded map-16 same-square floor pickup-to-mouth food route is verified.
 The earlier adjacent `(4,4)` pose draws the direction-zero item but source
 cell 3 does not admit its click. Natural campaign navigation to the item
 remains open.
-DOS potion kinds 4 (antidote) and 9 (water) now pass a source-shaped
+DOS potion kinds 0–4 (abilities and antidote) and 9 (water) now pass a source-shaped
 event-70 transaction:
 the original SKSAVE2.BAK DB8 `0x2000` is transferred only in memory from its
 dead owner to a living hand, consumed through M11's retail mouth hitbox, and
@@ -1539,7 +1539,9 @@ opposite tick order, leaving poison 2 and one timer of value 2. Invalid kind
 10 is rejected without changing hand, hero, timers or records. A separate
 in-memory kind-9 variant checks +1600 water and saturation at 2048 with the
 same flask replacement. Both original archives and the baseline save remain
-unchanged. Potion kinds 0–3 and 5–8,
+unchanged. A distinct in-memory DB8 variant tests kinds 0–3 at power 0 and
+255 and checks the four source ability indices, the 220 cap, and flask state.
+Potion kinds 5–8,
 save/reload, non-DOS routes and other item-use branches remain open.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate

@@ -1787,6 +1787,18 @@ The original archive remains unchanged. This establishes only the DOS
 kind-9 transaction for that constructed state; natural potion acquisition,
 save/reload, other potion kinds and other editions remain open.
 
+## DM2 DOS ability potions (2026-12-19)
+
+The DOS potion transaction now handles kinds 0–3 through the existing
+`dm2_v1_hero_2c1d_0300` ability adjustment: dexterity, strength, wizardry,
+and vitality respectively. Kinds 0, 2, and 3 use `power / 25 + 8`; kind 1
+uses `power / 35 + 5`. A separate original-media test changes only the
+in-memory `sksave2.bak` DB8 `0x2000` kind and power. It checks each kind at
+powers 0 and 255, including the 220 ability cap, unchanged neighboring hero
+fields, empty flask type, source snapshot and pool/raw mirror. This verifies
+constructed DOS states only; natural acquisition, save/reload and other
+editions remain open.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the
