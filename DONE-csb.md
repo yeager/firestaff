@@ -5997,6 +5997,13 @@ fallen group's possessions at the destination. The runtime now carries
 that source position to the smoke effect separately from the drop and
 unlink transaction. A lethal teleporter-to-pit fixture checks both maps.
 
+## CSB Atari D0C ceiling pit (2026-12-20)
+
+DUNVIEW.C F0127 calls F0112 after the floor/stairs pass and before F0115.
+The Atari live viewport now draws the nearest ceiling pit at that boundary.
+The application build and focused host test pass on trv2. Original-frame
+comparison remains open.
+
 ## CSB simultaneous held movement keys (2026-12-20)
 
 The CSB host sampler rotates among held movement keys once per source wait.

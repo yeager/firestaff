@@ -10729,8 +10729,14 @@ static int m11_csb_present_atari_st_runtime_viewport(
                 state, dungeon, &profile->runtime, viewport,
                 source_function, 0u) < 0) return 0;
     }
-    /* F0127 owns D0C, which has no wall material command. Keep its F0115
-     * transaction after F0125/F0126, as in ReDMCSB's F0128 tail. */
+    /* ReDMCSB DUNVIEW.C F0127:8284-8293 draws the D0C ceiling pit
+     * after the floor/stairs and before the F0115 object layers. */
+    if (!m11_csb_atari_st_draw_ceiling_pit(
+            state, dungeon, profile->runtime.current_level,
+            profile->runtime.party_dir, profile->runtime.party_x,
+            profile->runtime.party_y, CSB_V1_CSBWIN_VIEWPORT_WALL_F0,
+            0, 0, &layout, viewport, VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
+    /* F0127 owns D0C's F0115 transaction after F0125/F0126. */
     if (m11_csb_atari_st_draw_scheduled_cell(
             state, dungeon, &profile->runtime, viewport, 127u, 0u) < 0) {
         return 0;

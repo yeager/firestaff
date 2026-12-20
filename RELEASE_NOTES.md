@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the CSB Atari nearest ceiling-pit pass before foreground objects.
+
 - Rotate CSB held movement keys fairly so a held forward key does not starve turns or strafing.
 
 - `DM2 DOS push/pull`: Verify the authentic SKSAVE0 arrow-1 move on its exact eighth tick and preserve the source and destination tile-chain record set across the move. Treat the saved pool's NULL and the mounted dungeon's END as equivalent terminal links in the live chain check. Command-4 pull success and broader record-chain parity remain open.
