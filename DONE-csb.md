@@ -1,3 +1,19 @@
+## CSB Amiga status hand frames (2026-12-20)
+
+The Amiga runtime now draws the native C033–C035 status frames for living
+champions, with C12 transparency and the original candidate and inventory
+ownership guards. A synthetic production-renderer regression covers wounded,
+acting, candidate and inventory states. Full original-media visual parity
+still requires an interactive check.
+
+## CSB native candidate status frames (2026-12-20)
+
+CHAMDRAW.C F0291:540-547 skips the non-inventory candidate's status
+frames. The Atari and FM Towns status panel now applies that guard while
+retaining other champions' frames. Isolated A/B rendering of the live
+panel passed on the build host. The original-media regressions require
+matching media and were skipped on that host.
+
 ## CSB Amiga qualified Return (2026-12-20)
 
 INPUT.C F0543 preserves the Control qualifier in the normalized keycode.

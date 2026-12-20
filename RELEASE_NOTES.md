@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Restore native Amiga CSB status hand frames and their ownership rules.
+
+- Suppress the matching candidate status frames in CSB Atari and FM Towns.
+
 - Restore FM Towns DM2 shop navigation when the retail wall panel has no
   ordinary base image; original-media clicks now cycle its live stock in
   both directions.

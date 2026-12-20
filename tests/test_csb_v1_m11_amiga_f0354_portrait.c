@@ -28,6 +28,8 @@ static void put16_be(unsigned char *p, unsigned int v)
 
 int m11_csb_blit_amiga_shield_border(const M11_AssetSlot *, unsigned char *,
                                       int, int, int);
+int m11_csb_draw_amiga_status_hand_frames(M11_GameViewState *,
+    const CSB_V1_BootProfile *, unsigned char *, int, int);
 int m11_csb_paint_amiga_status_box(const M11_AssetSlot *, unsigned char *,
                                     int, int, int, int);
 
@@ -42,6 +44,49 @@ int main(void)
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
     unsigned char frame[320 * 200];
     CHECK(view && profile);
+    /* F0291 status frames are independent of the slot icon. Exercise the
+     * production pass with synthetic C033..C035, including C12 transparency. */
+    {
+        unsigned char pixels[3][18 * 18];
+        memset(pixels, 12, sizeof(pixels));
+        for (int j = 0; j < 3; ++j) pixels[j][0] = (unsigned char)(3 + j);
+        view->assetLoader.initialized = 1;
+        view->assetLoader.cacheUsed = 3;
+        for (int j = 0; j < 3; ++j) {
+            M11_AssetSlot *slot = &view->assetLoader.cache[j];
+            slot->loaded = 1; slot->graphicIndex = 33u + (unsigned)j;
+            slot->width = 18; slot->height = 18; slot->pixels = pixels[j];
+        }
+        profile->runtime.party_state_valid = 1;
+        profile->runtime.party_state.ChampionCount = 4;
+        for (int i = 0; i < 4; ++i)
+            profile->runtime.party_state.Champions[i].CurrentHealth = 100;
+        profile->runtime.party_state.Champions[0].Wounds = 1;
+        profile->runtime.acting_champion_ordinal = 2;
+        profile->runtime.candidate_champion_ordinal = 3;
+        memset(frame, 0xEE, sizeof(frame));
+        CHECK(m11_csb_draw_amiga_status_hand_frames(view, profile, frame, 320, 200));
+        CHECK(frame[9 * 320 + 3] == 4); /* wounded ready */
+        CHECK(frame[9 * 320 + 23] == 3); /* normal action */
+        CHECK(frame[9 * 320 + 72] == 3); /* normal ready */
+        CHECK(frame[9 * 320 + 92] == 5); /* acting action */
+        CHECK(frame[9 * 320 + 210] == 3 && frame[9 * 320 + 230] == 3); /* fourth */
+        CHECK(frame[9 * 320 + 73] == 0xEE); /* transparent */
+        CHECK(frame[9 * 320 + 141] == 0xEE); /* candidate suppressed */
+        view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+        view->inventoryPanelActive = 1;
+        view->dm1InventoryChampionOrdinal = 2;
+        view->world.party.championCount = 3;
+        view->world.party.champions[1].present = 1;
+        memset(frame, 0xEE, sizeof(frame));
+        CHECK(m11_csb_draw_amiga_status_hand_frames(view, profile, frame, 320, 200));
+        CHECK(frame[9 * 320 + 72] == 0xEE); /* inventory owns hands */
+        CHECK(frame[9 * 320 + 3] == 4);
+        memset(&view->assetLoader, 0, sizeof(view->assetLoader));
+        memset(view, 0, sizeof(*view));
+        memset(profile, 0, sizeof(*profile));
+    }
+
     /* F0292/F0291: only the selected Atari CSB champion's slots move
      * from the status box to the inventory viewport. */
     view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
