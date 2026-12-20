@@ -233,6 +233,22 @@ int main(void)
             if (!frame_draws_item((uint16_t)hidden[i][3])) goto fail;
         }
     }
+    for (int dir = 0; dir < 4; ++dir) {
+        int blocked = 0;
+        dm2_v1_runtime_set_position(43, 7, 8, dir);
+        view.dm2State.party_x = 7;
+        view.dm2State.party_y = 8;
+        view.dm2State.party_dir = dir;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        if (dm2_v1_dungeon_get_square_type(dungeon, 43, 7, 8) != 1 ||
+            dm2_v1_dungeon_get_first_thing(dungeon, 43, 7, 8) != 0xe80du ||
+            !square_contains(dungeon, 43, 7, 8, 0x1030u) ||
+            (frame_draws_item(0xe80du) != (dir >= 2)) ||
+            (dm2_v1_viewport_static_object_display_index(0,
+                dm2_v1_viewport_object_5x5_pos(3, dir)) >= 0) != (dir >= 2) ||
+            !dm2_v1_runtime_floor_item_creature_blocks_click(
+                43, 7, 8, 0u, &blocked) || !blocked) goto fail;
+    }
     dm2_v1_runtime_set_position(26, 3, 7, 0);
     view.dm2State.party_x = 3;
     view.dm2State.party_y = 7;

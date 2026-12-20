@@ -2769,3 +2769,11 @@ test checks the dead and living branches. Full HUD pixel parity remains open.
 The Towns HUD skips health, stamina and mana strips for dead champions,
 matching SKProject SkWinCore.cpp:14684-14692. A focused raster test covers
 living and dead slots. Full original-frame parity remains open.
+
+## DOS map-43 center-cell floor item (2026-12-21)
+
+The original-media map-43 `(7,8)` fixture retains DB10 `0xe80d` ahead of
+DB4 `0x1030`. Across all four party facings, its item material trace follows
+the source 15-slot center-cell orientation gate: absent north/east, present
+south/west. The creature blocks center-cell pickup in every facing. This
+verifies record retention and draw eligibility, not original-frame pixels.

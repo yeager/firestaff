@@ -5153,8 +5153,12 @@ clicks, and no accepted item click zone appears. Map 39 `(21,8)` and map 42
 their records resolve to 5×5 position 16, outside SKProject's 15-slot
 center-cell walk; original-media tests confirm the records remain present
 but produce no item traces from facing east and do render from facing north.
-Other facings, pixel parity, map 43 `(7,8)` and later tick behavior remain
-unverified.
+Map 43 `(7,8)` is also an original-media floor square: DB10 `0xe80d`
+precedes DB4 `0x1030`. The item is absent from center-cell material traces
+facing north/east because its direction-3 record resolves outside the
+15-slot source walk, and present facing south/west. The creature blocks
+center-cell pickup in all four facings. Pixel parity and later tick behavior
+remain unverified.
 Macintosh floor-click query: the bounded fallback for `table1d62b0` step-row
 overflow restores original-media direction-2/3 pickup tests, but SKProject
 itself reads outside its declared eight-row table. Exact binary behavior for
