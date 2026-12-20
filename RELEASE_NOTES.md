@@ -21,6 +21,11 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+- Restore CSB Atari foreground side-door frames and open floor pits in ReDMCSB draw order.
+
+- Restore the CSB Atari nearest ceiling-pit pass before foreground objects.
+
+- Rotate CSB held movement keys fairly so a held forward key does not starve turns or strafing.
 
 - `DM2 DOS push/pull`: Verify the authentic SKSAVE0 arrow-1 move on its exact eighth tick and preserve the source and destination tile-chain record set across the move. Treat the saved pool's NULL and the mounted dungeon's END as equivalent terminal links in the live chain check. Command-4 pull success and broader record-chain parity remain open.
 - `DM2 DOS push/pull`: An isolated SKSAVE0 Aura of Speed cast makes the arrow-1 party and DB4 move immediate, with zero runtime ticks and conserved tile-chain handles. Natural spell availability and other immediate branches remain open.

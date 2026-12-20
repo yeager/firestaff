@@ -7144,6 +7144,138 @@ extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);
 extern int M11_GameView_TestPresentCsbAtariCachedViewport(
     M11_GameViewState *, unsigned char *);
 
+/* ReDMCSB DUNVIEW.C F0127 calls F0112 after the current square's
+ * geometry and before F0115. Exercise the actual Atari source-frame owner
+ * with the same original graphics as the surrounding fixture. Synthetic
+ * maps isolate the one upper square without altering original media. */
+static void expect_atari_f0c_geometry(M11_GameViewState *view,
+                                          CSB_V1_BootProfile *profile,
+                                          const CSB_V1_DungeonData *original)
+{
+    CSB_V1_DungeonData *fixture;
+    CSB_V1_RuntimeProfile saved;
+    CSB_V1_CSBWinViewportLayout022e layout;
+    uint8_t squares[242], closed[224 * 136];
+    const CSB_V1_CSBWinViewportProjectionRectangle *rect;
+    int changed = 0, old_inventory;
+
+    if (!view || !profile || !original ||
+        !csb_v1_csbwin_viewport_layout_022e_read_graphics_dat(
+            profile->graphics_path, &layout) || !layout.valid) {
+        expect_true(0, "Atari F0C original graphics layout is available");
+        return;
+    }
+    fixture = malloc(sizeof(*fixture));
+    if (!fixture) {
+        expect_true(0, "Atari F0C fixture allocation");
+        return;
+    }
+    *fixture = *original; /* Borrow metadata; never free its owned members. */
+    memset(squares, 0x20, 121);      /* current map: corridor */
+    memset(squares + 121, 0x40, 121); /* upper map: closed pit */
+    fixture->raw_data = squares;
+    fixture->raw_size = sizeof(squares);
+    fixture->square_bytes = 1;
+    fixture->level_count = 2;
+    for (int i = 0; i < 2; ++i) {
+        fixture->level_offsets[i] = i * 121;
+        fixture->level_widths[i] = fixture->level_heights[i] = 11;
+        fixture->map_levels[i] = 1 - i;
+        fixture->map_offset_x[i] = fixture->map_offset_y[i] = 0;
+        fixture->map_floor_set[i] = original->map_floor_set[0];
+        fixture->map_wall_set[i] = original->map_wall_set[0];
+        fixture->map_floor_ornament_count[i] = 0;
+        fixture->map_random_floor_ornament_count[i] = 0;
+        fixture->map_wall_ornament_count[i] = 0;
+        fixture->map_random_wall_ornament_count[i] = 0;
+    }
+    saved = profile->runtime;
+    old_inventory = view->inventoryPanelActive;
+    view->inventoryPanelActive = 0;
+    profile->runtime.dungeon_handle = fixture;
+    profile->runtime.current_level = 0;
+    profile->runtime.party_x = profile->runtime.party_y = 5;
+    profile->runtime.party_dir = 0;
+    profile->runtime.party_state.Event73CountThievesEye = 0;
+    view->csbAtariStSourceViewportValid = 0;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    if (!view->csbAtariStSourceViewportValid) {
+        expect_true(0, "Atari F0C closed source frame is admitted");
+        goto done;
+    }
+    memcpy(closed, view->csbAtariStSourceViewport, sizeof(closed));
+    /* One open upper pit directly above the party, no other upper pits. */
+    squares[121 + 5 * 11 + 5] = 0x48;
+    profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+    profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+    view->csbAtariStSourceViewportValid = 0;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    expect_true(view->csbAtariStSourceViewportValid,
+                "Atari F0C open source frame is admitted");
+    rect = &layout.ceiling_pit_rectangles[1]; /* native C068, F0C */
+    if (view->csbAtariStSourceViewportValid) {
+        for (int y = rect->y1; y <= rect->y2 && y < 136; ++y)
+            for (int x = rect->x1; x <= rect->x2 && x < 224; ++x)
+                changed += closed[y * 224 + x] !=
+                           view->csbAtariStSourceViewport[y * 224 + x];
+    }
+    expect_true(changed > 0, "Atari F0C open upper pit paints C068");
+    /* The only difference was above F0C; no other view may change. */
+    if (changed > 0) {
+        for (int y = 0; y < 136; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (x < rect->x1 || x > rect->x2 ||
+                    y < rect->y1 || y > rect->y2)
+                    if (closed[y * 224 + x] !=
+                        view->csbAtariStSourceViewport[y * 224 + x])
+                        changed = -1;
+        expect_true(changed > 0, "Atari F0C changes stay inside C068");
+    }
+    if (changed > 0) {
+        int frame_changed = 0, outside = 0;
+        squares[121 + 5 * 11 + 5] = 0x40;
+        squares[5 * 11 + 5] = 0x80; /* door side, axis matches direction 0 */
+        profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+        profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+        view->csbAtariStSourceViewportValid = 0;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+        expect_true(view->csbAtariStSourceViewportValid,
+                    "Atari F0C side-door source frame is admitted");
+        if (view->csbAtariStSourceViewportValid) {
+            for (int y = 0; y < 136; ++y)
+                for (int x = 0; x < 224; ++x)
+                    if (closed[y * 224 + x] !=
+                        view->csbAtariStSourceViewport[y * 224 + x]) {
+                        if (x >= 96 && x <= 127 && y <= 122) ++frame_changed;
+                        else ++outside;
+                    }
+            expect_true(frame_changed > 0 && outside == 0,
+                        "Atari F0C side-door paints only G0172");
+        }
+    }
+    squares[5 * 11 + 5] = 0x48; /* open, visible pit under the party */
+    profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+    profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+    view->csbAtariStSourceViewportValid = 0;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    expect_true(view->csbAtariStSourceViewportValid,
+                "Atari F0C floor-pit source frame is admitted");
+    if (view->csbAtariStSourceViewportValid) {
+        int pit_changed = 0;
+        rect = &layout.floor_pit_rectangles[1];
+        for (int y = rect->y1; y <= rect->y2 && y < 136; ++y)
+            for (int x = rect->x1; x <= rect->x2 && x < 224; ++x)
+                pit_changed += closed[y * 224 + x] !=
+                               view->csbAtariStSourceViewport[y * 224 + x];
+        expect_true(pit_changed > 0, "Atari F0C open pit paints G0150");
+    }
+done:
+    profile->runtime = saved;
+    view->inventoryPanelActive = old_inventory;
+    view->csbAtariStSourceViewportValid = 0;
+    free(fixture);
+}
+
 static void expect_atari_mini_teleporter_field(
     M11_GameViewState *view, CSB_V1_DungeonData *dungeon,
     CSB_V1_BootProfile *profile)
@@ -7387,6 +7519,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
     }
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
     if (profile) {
+        expect_atari_f0c_geometry(view, profile, candidate);
         expect_atari_mini_teleporter_field(view, candidate, profile);
         expect_atari_mini_random_wall_ornament(view, candidate, profile);
     } else {

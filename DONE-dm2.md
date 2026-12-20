@@ -2542,6 +2542,12 @@ the test checks the wound receipt. The original save and retail
 spell-rejection test remain unchanged. This proves the DOS cast-to-impact-to-HP
 path for this strengthened fixture, not a successful unmodified retail cast.
 
+The viewport-plan extension of this fixture now confirms that its live DB14
+also reaches the center-tile source current-slot draw call at pass 20. Two
+other visible DB4 roots in the loaded save have `0xffff` next links, so the
+viewport marks their source-chain scans partial while retaining the valid
+Fireball event. This does not yet prove any projectile pixels were drawn.
+
 ## Amiga original potion healing and clamp fixture, 2026-12-20
 
 A separate New Game original-media fixture uses the authentic map-24 kind-8
@@ -2593,3 +2599,16 @@ crop regression protects that exact pose; the existing wall, item, creature
 and M11 real-media tests pass. The result establishes the wall/object order
 for this pose, not complete per-tile ordering of doors, ornaments, missiles
 or pixel parity with an original DOS executable capture.
+
+## DOS start-corridor wall ornament occlusion, 2026-12-20
+
+The accepted authentic DOS start frame at map 0 `(1,8,north)` still showed a
+large blue distant wall ornament over the nearer cave wall. A temporary
+diagnostic without wall ornaments isolated that pass; it was removed. Source
+wall ornaments now follow their SKProject tile pass order, and nearer opaque
+wall pixels are restored after each ornament using the pre-ornament frame.
+The legacy path without a source wall replay retains its previous square
+order. Presented RGB crops at `(1,8,north)` and `(1,7,north)` pass with zero
+fallback draws, as do the DOS M11 and source wall/scene-plan tests. A local
+original DOSBox-X entry capture corroborates the cave layout, but the original
+coordinate was not instrumented, so exact pixel parity remains unproven.

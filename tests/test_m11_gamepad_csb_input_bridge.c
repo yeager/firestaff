@@ -30,6 +30,18 @@ static void expect_button(const M12_GamepadMap *map, SDL_GamepadButton button,
 }
 
 static void check_csb_keyboard_cadence(void) {
+    int last = -1;
+    const int held[] = {1, 0, 0, 1, 0, 1};
+    const int expected[] = {0, 3, 5, 0, 3, 5};
+    for (int step = 0; step < 6; ++step) {
+        for (int offset = 0; offset < 6; ++offset) {
+            int index = M11_InputHeldMotionCandidateIndex(last, offset, 6);
+            if (index < 0 || index >= 6) { CHECK(0); break; }
+            if (held[index]) { last = index; break; }
+        }
+        CHECK(last == expected[step]);
+    }
+    CHECK(M11_InputHeldMotionCandidateIndex(-1, 0, 0) == -1);
     CHECK(!M11_InputHeldMotionSampleReady(1, 1, 199, 200));
     CHECK(M11_InputHeldMotionSampleReady(1, 0, 200, 200));
     CHECK(!M11_InputHeldMotionSampleReady(1, 1, 200, 0));

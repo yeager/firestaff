@@ -651,6 +651,14 @@ int M11_InputHeldMotionSampleReady(int useElapsedClock, int sourceReady,
     return useElapsedClock ? intervalMs != 0 && elapsedMs >= intervalMs : sourceReady;
 }
 
+int M11_InputHeldMotionCandidateIndex(int last, int offset, int count)
+{
+    if (count <= 0 || last < -1 || last >= count || offset < 0 || offset >= count)
+        return -1;
+    int start = (last + 1) % count;
+    return offset >= count - start ? offset - (count - start) : start + offset;
+}
+
 int M11_InputSourceSupportsHeldMotion(const char* sourceId, int active)
 {
     if (!active || !sourceId) return 0;
