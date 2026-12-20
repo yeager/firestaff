@@ -5272,3 +5272,11 @@ focused font probe covers synthetic high bits and the final glyph.
 F0347 now reads the native action-hand slot for both Amiga and F31.
 The public map test distinguishes that slot from the unrelated host
 backpack index. Full original-media UI comparison remains open.
+
+## CSB Atari D2C floor ornament regression (2026-12-20)
+
+Original C558 resolves the type-4 D2C ornament to C274 at x=96..127,
+y=80..85 with a 16-byte source stride. The existing layout test now
+checks this case in a synthetic fixture and in the original-media path.
+The synthetic test passes on Linux. The original-media path remains to be
+run with the updated test.
