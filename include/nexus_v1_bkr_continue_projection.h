@@ -38,6 +38,14 @@ int nexus_v1_bkr_continue_apply_vitals(
 int nexus_v1_bkr_continue_apply_portraits(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool);
 
+/* Validate the card payload and apply its verified party fields and pose
+ * together. The caller binds the authenticated level and roster in retail
+ * record order. This does not restore the remaining world state. Failure
+ * leaves both destinations unchanged. */
+int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const Nexus_V1_Level *loaded_level,
+    int loaded_level_index, Nexus_V1_ChampionPool *pool, Nexus_V1_BkrContinuePose *pose);
+
 /* Project the direct header stores from retail FUN_0602eb4c into an
  * existing Saturn-order world context. The caller supplies the initial
  * context and owns indirect initialization and all unmapped bytes. This
@@ -84,11 +92,29 @@ typedef struct {
 int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
     Nexus_V1_BkrLevelObjects *objects);
 
+/* Direct scratch-record stores in FUN_06021926. Bytes +2..+5 come from
+ * indirect callbacks and remain unchanged. index is the record ordinal. */
+#define NEXUS_V1_BKR_LEVEL_SCRATCH_BYTES 16U
+int nexus_v1_bkr_continue_project_level_scratch(const uint8_t *record, size_t size,
+    size_t index, uint8_t *scratch, size_t scratch_size);
+
 /* Apply the direct header stores from FUN_060312cc to an existing
  * Saturn-order object. Allocation, indirect stores and the remaining
  * object fields are owned by the caller. Failure leaves the row unchanged. */
 #define NEXUS_V1_BKR_OBJECT_HEADER_BYTES 0x70U
 int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size);
+
+/* FUN_060312cc copies four optional byte pairs to words at +0x5c.
+ * A first byte of 0xff preserves that pair. The remaining object bytes
+ * and allocation state are caller-owned. */
+int nexus_v1_bkr_continue_project_object_pairs(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size);
+
+/* Apply the direct +0x0c flag store in FUN_060312cc. Return 1 when the
+ * caller must also update the pointed-to flags and dispatch the callback,
+ * 0 for the skipped branch, or -1 for invalid arguments. */
+int nexus_v1_bkr_continue_project_object_flag(const uint8_t *record, size_t record_size,
     uint8_t *row, size_t row_size);
 
 /* FUN_060226f8 sign-extends two words and copies six following bytes.
@@ -105,6 +131,24 @@ int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
 int nexus_v1_bkr_continue_project_slot_bytes(const uint8_t *section, size_t size,
     size_t count, uint8_t *table, size_t table_size);
 
+/* FUN_060219e6 fills successive blank (first byte 0x20) 20-byte slots
+ * with the saved byte and unsigned byte-to-word pair. The caller supplies
+ * the current Saturn-order slot table. Failure leaves it unchanged. */
+#define NEXUS_V1_BKR_ENTITY_SLOT_BYTES 20U
+int nexus_v1_bkr_continue_project_entity_pairs(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size);
+
+/* FUN_06021a22 consumes one byte for each 0x12 or 0x22 slot.
+ * The type-0x12 callback remains the caller's responsibility. */
+int nexus_v1_bkr_continue_project_entity_states(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size);
+
+/* FUN_06021ac4 updates 16-byte entries preceding the 0xff terminator.
+ * The 0x60 source branch requires an indirect callback and is rejected. */
+#define NEXUS_V1_BKR_LEVEL_ENTRY_BYTES 16U
+int nexus_v1_bkr_continue_project_level_states(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size);
+
 /* Project the retail timeline's eight-byte records into its 512-byte
  * Saturn-order table. The retail loader clears unused entries. The caller
  * owns the count and interprets the records. Failure leaves both unchanged. */
@@ -112,6 +156,12 @@ int nexus_v1_bkr_continue_project_slot_bytes(const uint8_t *section, size_t size
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count);
+
+/* FUN_0602d650 called by the flagged object path appends an eight-byte
+ * event to the first free timeline slot. object_flags is the source pointer
+ * from object +0x58. Return 1 on append, 0 when full, or -1 on invalid input. */
+int nexus_v1_bkr_continue_append_object_event(uint8_t *table, size_t table_size,
+    uint32_t object_flags);
 
 /* Apply the decompiled Continue record copies to an existing Saturn-order
  * runtime row. Unmapped bytes are preserved. This does not initialize the

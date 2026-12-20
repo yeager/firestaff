@@ -7,6 +7,8 @@ from pathlib import Path
 from verify_nexus_title_camera_sh2 import Machine, BASE, CODE, DM_HASH, signed
 
 RAM_HASHES = {
+    # Authenticated Japanese retail title/menu frame 8037.
+    "35d111b479c41dfe8bd24ec598c250231f85fcb5500122adb451b690d1eccaad",
     "f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39",
     "84f75085d95d00c241b5f7b3c749cf5e261443a7a6474e29241d82c79845d82a",
     "bd54f62e57055e59794a4f6772edf47398aba72d04800a910c220ebaa8b52d52",
@@ -21,14 +23,20 @@ class SetupMachine(Machine):
     def plain(self, pc):
         op = self.read(pc, 2)
         n, m, d = (op >> 8) & 15, (op >> 4) & 15, op & 15
-        if op >> 8 == 0x80:
+        if op >> 8 == 0x88:
+            self.t = self.r[0] == (op & 255)
+        elif op >> 8 == 0x80:
             addr = (self.r[m] + d) & 0xffffffff
             self.write(addr, 1, self.r[0])
             self.stores.append((pc, addr, 1, self.r[0] & 255))
-        elif op >> 12 == 0 and d == 4:
+        elif op >> 12 == 0 and d in (4, 5):
             addr = (self.r[0] + self.r[n]) & 0xffffffff
-            self.write(addr, 1, self.r[m])
-            self.stores.append((pc, addr, 1, self.r[m] & 255))
+            width = 1 if d == 4 else 2
+            self.write(addr, width, self.r[m])
+            self.stores.append((pc, addr, width, self.r[m] & ((1 << (width * 8)) - 1)))
+        elif op >> 12 == 2 and d == 0:
+            self.write(self.r[n], 1, self.r[m])
+            self.stores.append((pc, self.r[n], 1, self.r[m] & 255))
         else:
             super().plain(pc)
 
@@ -48,6 +56,10 @@ def main():
         native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                            ctypes.c_int, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32]
         native.restype = ctypes.c_int
+        prepare = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_title_zero_slot_prepare
+        prepare.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                            ctypes.c_int, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32)]
+        prepare.restype = ctypes.c_int
         for index, angle in ((0, 0), (0x5678, 0x1234abcd), (0xffffffff, 0xffffffff)):
             machine = SetupMachine(ram)
             machine.r[4], machine.r[6], machine.r[7] = SLOT, index, angle
@@ -65,6 +77,64 @@ def main():
             if destination.raw != expected:
                 raise ValueError(f"Native slot prefix differs for {index:x}, {angle:x}")
         print("PASS: native slot stores match SH-2 for three caller inputs")
+        for angle in (0, 0x1234abcd, 0xffffffff):
+            machine = SetupMachine(ram)
+            machine.r[4], machine.r[6] = 0, angle
+            machine.r[15], machine.pr = 0x060ff000, 0x060ff100
+            machine.run(0x06018890, {0x060188c8})
+            if machine.r[4] != SLOT:
+                raise ValueError("Unexpected zero-index slot")
+            machine.run(0x06018930, {0x06018960})
+            expected = bytearray(ram)
+            for pc, addr, width, value in machine.stores:
+                if SLOT <= addr < SLOT + 20:
+                    offset = addr - BASE
+                    expected[offset:offset+width] = value.to_bytes(width, "big")
+            source = ctypes.create_string_buffer(dm)
+            destination = ctypes.create_string_buffer(ram, len(ram))
+            slot = ctypes.c_uint32()
+            if not prepare(source, len(dm), destination, len(ram), 1, angle, ctypes.byref(slot)):
+                raise ValueError("Native zero-index preparation rejected")
+            if slot.value != SLOT or destination.raw != expected:
+                raise ValueError(f"Native zero-index preparation differs for {angle:x}")
+        print("PASS: native zero-index allocation and prefix match SH-2")
+        copy_position = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_title_slot_copy_position
+        copy_position.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+                                  ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32, ctypes.c_uint32]
+        copy_position.restype = ctypes.c_int
+        position_source = int.from_bytes(ram[0x6455c:0x64560], "big")
+        machine = SetupMachine(ram)
+        machine.r[4], machine.r[5], machine.r[6], machine.r[7] = SLOT, position_source, 0, 0x8000
+        machine.r[15], machine.pr = 0x060ff000, 0x060ff100
+        machine.run(0x06018930, {0x0601897c})
+        expected = bytearray(ram)
+        for pc, addr, width, value in machine.stores:
+            if SLOT + 40 <= addr < SLOT + 60:
+                offset = addr - BASE
+                expected[offset:offset+width] = value.to_bytes(width, "big")
+        source = ctypes.create_string_buffer(dm)
+        destination = ctypes.create_string_buffer(ram, len(ram))
+        if not copy_position(source, len(dm), destination, len(ram), 1, SLOT, position_source):
+            raise ValueError("Native position copy rejected")
+        if destination.raw != expected:
+            raise ValueError("Native position copy differs from SH-2")
+        print("PASS: native zero-index position copy matches SH-2")
+        finish = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_title_slot_finish_zero
+        finish.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                           ctypes.c_int, ctypes.c_uint32]
+        finish.restype = ctypes.c_int
+        machine = SetupMachine(ram)
+        machine.r[12], machine.r[13], machine.r[14] = 0, 0, SLOT
+        machine.run(0x06018982, {0x060189f6})
+        expected = bytearray(ram)
+        for pc, addr, width, value in machine.stores:
+            if SLOT <= addr < SLOT + 64:
+                offset = addr - BASE
+                expected[offset:offset+width] = value.to_bytes(width, "big")
+        destination = ctypes.create_string_buffer(ram, len(ram))
+        if not finish(source, len(dm), destination, len(ram), 1, SLOT) or destination.raw != expected:
+            raise ValueError("Native zero-index completion differs from SH-2")
+        print("PASS: native zero-index completion matches SH-2")
     for start, end in ((0x0601f584, 0x0601f5b6),
                        (0x06018890, 0x060188cc),
                        (0x06018930, 0x06018960)):

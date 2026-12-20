@@ -19,6 +19,18 @@ typedef struct {
     uint32_t pose, angle_target, source, height;
 } Nexus_V1_TitleInitialPosePointers;
 
+/* Apply the title-mode-zero control stores at 060110E2..0601111E.
+ * The caller supplies the existing 20-byte control record. Unwritten bytes
+ * retain their values. Failure leaves the record unchanged. */
+int nexus_v1_title_initial_control(const uint8_t *dm, size_t dm_size,
+    uint8_t *control, size_t control_size);
+
+/* Construct the position argument passed through 06021076..06021098.
+ * Bytes 5..7 of the caller's stack record are retained. The control record
+ * and destination must be separate. */
+int nexus_v1_title_initial_position(const uint8_t *dm, size_t dm_size,
+    const uint8_t *control, size_t control_size, uint8_t *position, size_t position_size);
+
 /* Resolve the zero-index title setup's initial global pointers from DM.BIN.
  * The caller establishes that the setup ran. This does not initialize the
  * source object's fields or establish its current ownership. */
@@ -31,12 +43,61 @@ int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
 int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot);
 
+/* Finish 0601F5A0..0601F602 for the zero-flag position path.
+ * The slot must contain the position fields used by the coordinate conversion
+ * at slot + 40. The slot initializer may have changed other fields.
+ * The caller owns the live RAM and the angle passed to 0601F584.
+ * Failure leaves RAM unchanged. */
+int nexus_v1_title_initial_pose_publish(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot,
+    const uint8_t *position, size_t position_size, uint16_t angle);
+
 /* Execute the slot initializer's stores before its first external call.
  * index and angle are the caller's R6 and R7 values. Untouched slot bytes
  * and external allocator effects remain owned by the caller. */
 int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t slot,
     uint32_t index, uint32_t angle);
+
+/* Resolve the zero-index allocator branch and apply its initializer prefix.
+ * The active code and allocator literals must match DM.BIN. The caller owns
+ * the RAM image and must perform the subsequent external calls before
+ * publishing the pose pointers. Failure leaves RAM and slot unchanged. */
+int nexus_v1_title_zero_slot_prepare(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t angle, uint32_t *slot);
+
+/* Copy the five position words at 06018968..0601897A for index zero.
+ * The caller supplies the live R5 source address and allocated slot.
+ * The subsequent external call is outside this operation. */
+int nexus_v1_title_slot_copy_position(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot, uint32_t source);
+
+/* Resolve the slot's terrain height through the active LEV00 grid.
+ * The live grid's relevant fields must match the authenticated level.
+ * Writes only slot + 56 on success. */
+int nexus_v1_title_slot_resolve_height(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t slot);
+
+/* Finish the zero-index slot after the terrain-height call returns.
+ * The caller owns the slot and establishes the completed call boundary. */
+int nexus_v1_title_slot_finish_zero(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot);
+
+/* Execute the supported zero-index slot initialization as one transaction.
+ * The caller supplies the live position source and active level. This does
+ * not publish the later pose pointers. */
+int nexus_v1_title_slot_initialize_zero(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t source, uint32_t angle, uint32_t *slot);
+
+/* Execute the title-mode-zero control, position, slot and pose setup.
+ * The caller owns an initialized level and supplies the live stack address
+ * of the 20-byte position argument. The stack bytes not written by the
+ * original code are retained. Failure leaves RAM unchanged. */
+int nexus_v1_title_initial_pose_setup(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t position_address);
 
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.
@@ -59,6 +120,70 @@ int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_s
  * separate immutable source. Failure leaves RAM unchanged. */
 int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
+
+/* Project the initial title-mode-zero NBG0 zoom call at 06040388.
+ * The caller establishes the mode-zero initialization boundary. Registers
+ * use Saturn bus byte order. Other screen state and game bookkeeping remain
+ * independently owned. Failure leaves the register image unchanged. */
+int nexus_v1_title_initial_nbg0_zoom(const uint8_t *dm, size_t dm_size,
+    uint8_t *registers, size_t registers_size);
+
+/* Execute the bounded title zoom tick at 0604087A..060408D4.
+ * The caller establishes the active title state and owns the scale and
+ * register image. Register writes use the incoming scale. Failure leaves
+ * both outputs unchanged. The supported scale range is 1.0 through 1.5078125.
+ */
+int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
+    uint32_t scale, uint32_t ticks, uint8_t *registers, size_t registers_size,
+    uint32_t *next_scale);
+
+/* Apply the same tick to owned high work RAM and its VDP2 shadows.
+ * The caller establishes the active title state, completed input processing
+ * and initialized zoom display flag. A signed input sample above 36 skips
+ * the zoom at 0604085A..06040860. A skipped or invalid tick returns zero and
+ * leaves RAM unchanged. The resulting shadows can be consumed by
+ * nexus_v1_vdp2_scene_registers_from_shadow. */
+int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
+
+/* Execute the zoom tick and the following transition through 060408F8.
+ * The caller establishes the active source path, initialized display flag
+ * and zero R13. The transition occurs for a signed sample at most 32 when
+ * the gate at 06082D18 equals one. Processing at 060408FA remains separate.
+ * A skipped or invalid tick leaves RAM unchanged and returns zero. */
+int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
+
+/* External calls made by the bounded state-two path. Their hardware and
+ * audio effects must be executed in order by the caller. */
+typedef enum {
+    NEXUS_V1_TITLE_STATE2_FADE = 0x06038d60,
+    NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES = 0x060388cc,
+    NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL = 0x06038794,
+    NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL = 0x060387f4,
+    NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES = 0x06038908,
+    NEXUS_V1_TITLE_STATE2_SOUND = 0x0603f5ee
+} Nexus_V1_TitleState2Call;
+
+typedef struct {
+    Nexus_V1_TitleState2Call call;
+    uint32_t r4, r5;
+} Nexus_V1_TitleState2Event;
+
+typedef struct {
+    Nexus_V1_TitleState2Event events[5];
+    size_t count;
+    int processed;
+} Nexus_V1_TitleState2Plan;
+
+/* Apply the source's state-two RAM stores and return its ordered external
+ * calls. The caller establishes the active path and the R9 mask. Arguments
+ * are meaningful for FADE (R4/R5), ENABLE/DISABLE_NORMAL (R4) and SOUND (R4).
+ * External effects remain the caller's responsibility. Failure leaves RAM
+ * and the plan unchanged. */
+int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Plan *plan);
 
 /* Derive the title's centered raster geometry for the verified full-screen
  * viewport. Register words establish the supported display mode. User clip,

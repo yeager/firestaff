@@ -3784,6 +3784,71 @@ the caller's low index byte and angle word. The setup verifier accepts
 `--native-library <library>` to compare the complete native RAM image with
 the SH-2 slot stores for three caller inputs. Stack writes and external
 allocator calls remain outside the native prefix.
+The zero-index preparation operation checks the active allocator code and
+literals against DM.BIN, resolves the slot and applies the prefix. It leaves
+the subsequent external calls and pose-pointer publication to the caller.
+The setup verifier compares the resulting RAM with the bounded SH-2 execution
+for three angles on two authenticated title captures.
+`nexus_v1_title_slot_copy_position` copies the five longwords following the
+prefix from the caller's live source into the allocated slot at offset 40.
+It requires disjoint source and destination ranges. The SH-2 verifier checks
+this copy up to the call at 0601897E. The called routine and its effects
+remain separate.
+`nexus_v1_title_slot_resolve_height` implements the supported terrain
+height call at that boundary. It follows the active level and grid pointers,
+checks the selected live height and direction fields against retail LEV00,
+and writes the result at slot +56. Other live grid flags may differ from
+the disk image. The initial title session applies this operation to its
+staged RAM before initializing the camera. The real-data test checks the
+captured flat title grid, changed unrelated flags and rejected height changes.
+`nexus_v1_title_slot_finish_zero` reproduces the stores after the height
+call returns. The SH-2 verifier checks this branch on both title captures.
+`nexus_v1_title_slot_initialize_zero` stages allocation, position copying,
+height resolution and the final stores as one operation. It requires the
+live position source and level, and leaves pose-pointer publication separate.
+A Ymir Continue trace observes the shared zero-index initializer at frame 409,
+including the terrain-height call and the stores after it. Run
+`scripts/verify_nexus_slot_continue_trace.py CAPTURE DM.BIN LEV01.DGN
+--native-library LIBRARY` with the retained capture and a native library
+containing the title initialization and grid functions. The verifier uses the
+observed position words as the caller input and compares the native stores
+and terrain result with the trace. A paired Ymir read trace and register
+snapshots identify the live source address for the slot. The verifier restores
+the observed words at that address for the native comparison. This witnesses
+the Continue call path.
+`nexus_v1_title_initial_control` projects the title-mode-zero control
+record from 060110E2..0601111E. The record starts at grid coordinates
+32,39 with the heading word from DM.BIN. The later camera can move away
+from this initial cell. `nexus_v1_title_initial_position` reproduces the
+position argument assembled at 06021076..06021090, including the vertical
+constant at 06021128. Unwritten stack bytes remain caller-owned.
+Run `scripts/verify_nexus_title_start_sh2.py DM.BIN WRAM
+--native-library LIBRARY` to compare both operations against bounded SH-2
+execution with three retained-byte inputs.
+`nexus_v1_title_initial_pose_publish` executes the zero-flag publication
+path at 0601F5A0..0601F602, including the coordinate conversion at
+0601ABC0 and fixed multiplication at 060873B0. The slot initializer
+can overwrite the height and other position bytes before publication.
+The original position supplies the vertical coordinate. The caller
+supplies the angle and owns the active work RAM.
+Run `scripts/verify_nexus_title_publish_sh2.py DM.BIN WRAM
+--native-library LIBRARY` to compare the publication stores against
+SH-2 execution. The verifier includes the captured title position.
+`nexus_v1_title_initial_pose_setup` composes the control, stack
+position, zero-index slot initialization and pose publication.
+Its caller supplies the live stack address and initialized level.
+The function stages all writes and leaves RAM unchanged on failure.
+ `nexus_v1_title_scene_initialize_from_start` also applies the title
+projection and camera replacement after this setup. It requires the
+established scene resources and previous camera translation. The
+zero-mode path is checked before any writes are published.
+The established title-session path still uses its existing source state
+until the startup owner can supply those inputs.
+`nexus_v1_title_session_install_start_from_source` exposes the new
+zero-mode path to a session owner. The real-data integration test checks
+that it renders visible output and preserves the previous session on an
+invalid stack address. The initial image has no independently captured
+pixel reference yet.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first
@@ -4116,3 +4181,103 @@ The replay is retained on TRV2 in
 Run `ctest -R nexus_cold_game_clock` with
 `FIRESTAFF_NEXUS_COLD_CLOCK_DUMP_DIR` pointing to that directory and
 `FIRESTAFF_NEXUS_DATA_DIR` pointing to the retail corpus.
+
+### Independent execution of the initial VDP2 setup
+
+`scripts/verify_nexus_title_vdp2_init_sh2.py` executes the authenticated
+Japanese retail DM.BIN initialization on a big-endian SH-4 user emulator.
+It requires QEMU's `qemu-sh4eb` and the SH-4 GNU assembler and linker. Supply
+the private DM.BIN and a writable scratch directory with sufficient space.
+For comparison, optionally supply the authenticated title HUD work RAM.
+
+```sh
+python3 scripts/verify_nexus_title_vdp2_init_sh2.py /path/to/DM.BIN \
+  --scratch /path/to/private/scratch --compare-ram /path/to/title-hud-wram.bin
+```
+
+The harness uses ordinary mapped memory for hardware and a live stack for
+the original memory and VDP2 initializers. It skips asset loading and VDP1
+synchronization and replaces the VBlank wait with a NOP. The temporary
+executable contains retail data and is removed after execution. Keep the
+scratch directory private. The comparison covers only the four transferred
+register banks and reports eleven differing words at the retained title
+witness. These differences require later title setup. The check cannot
+establish hardware timing, resource loading, or a complete boot sequence.
+
+The harness also executes the original normal-background enable and disable
+functions for all four layers. It checks the resulting BGON and priority
+words against the source configuration at 0604B94C. The native
+`nexus_v1_vdp2_scene_project_normal_display` projects these two fields into
+a register image. It leaves other screen configuration and work-RAM
+bookkeeping to the caller. It is not yet a complete title initialization
+path. The paired real-data shadow test checks the native projection on four
+authenticated captures.
+
+The same harness executes the NBG0 format setup with both the initialized
+configuration and deliberately varied diagnostic inputs. The native
+`nexus_v1_vdp2_scene_project_nbg0_format` projects CHCTLA, PNCN0 and the
+NBG0 portion of PLSZ from the live configuration at 06080AF8. It preserves
+other fields. This projection covers the format fields only, and still
+requires the remaining map, scroll, cycle and display state.
+
+The initial mode-zero title call at 06040150 supplies the scale at 06040384
+to both NBG0 axes. `nexus_v1_title_initial_nbg0_zoom` reads that value from
+authenticated DM.BIN and projects the reciprocal and associated control bit
+into a bus-order register image. The SH harness executes the original caller's
+zoom operation with seeded registers. Its division helper is replaced with a
+checked calculation for this specific input because Linux user mode does
+not provide the Saturn's SH-2 division unit. The title witness represents a
+later zoom state. The caller must establish the initial mode and timing
+before applying this projection.
+
+The title compositor samples NBG0 using the hardware's 8.8 zoom increments
+with zero scroll. Its real-frame test checks the initial reciprocal and an
+asymmetric diagnostic against the independent NBG0 bitmap decoder using
+authenticated Ymir VRAM and sprites. The zoom values are deliberately
+varied for this test. The retained frame itself uses unity zoom.
+
+The title zoom tick at `0604087A..060408D4` writes the reciprocal zoom
+and centered NBG0 scroll using the incoming scale, then subtracts 48 times
+the tick count and clamps the scale to 1.0. The bounded implementation
+accepts scales from `0x10000` through the retail initial `0x18200`.
+`scripts/verify_nexus_title_zoom_tick_sh2.py` executes the original
+instructions under QEMU with a checked replacement for the Saturn division
+helper. It checks initial, intermediate, unity and clamp cases. The title
+compositor now samples the resulting scroll as well as zoom using the
+hardware's 8.8 precision. Its real-frame test also exercises a diagnostic
+fractional scroll across the bitmap boundary.
+
+The tick can also be applied to an owned high-work-RAM image with
+`nexus_v1_title_zoom_tick_apply`. This updates the source scale, VDP2
+shadows and display dirty state for the existing shadow-based renderer. The
+QEMU harness checks the write range and display control values, including
+pre-existing dirty values. The caller still establishes the active title
+state and tick count.
+
+The original input gate at `0604085A..06040860` is checked before the tick. A signed
+input word above 36 skips the zoom. QEMU checks 36, 37 and a negative
+input as well as the zoom arithmetic. The caller supplies the processed
+input sample and establishes the initialized display flag.
+
+The following title transition at 060408D6..060408F8 tests the signed
+input against 32 and the gate at 06082D18 against one. On the supported
+zero-R13 path it selects state 2 and clears the two source counters.
+`nexus_v1_title_zoom_step_apply` combines this with the preceding zoom
+write. The original instructions are checked by
+`scripts/verify_nexus_title_zoom_transition_sh2.py` at both input and
+gate boundaries. The subsequent state processing remains unimplemented
+by this helper.
+
+The bounded state-two step at 060408FA..060409B8 reproduces the source
+countdown, counter, state and word stores. It returns an ordered plan of
+external display and sound calls. The caller must execute these effects and
+ensure their state dependencies are satisfied. The plan does not emulate
+those routines. `scripts/verify_nexus_title_state2_sh2.py` runs the original
+branch code with call-recording stubs and checks both RAM stores and call
+arguments. Cases cover pending and expired timers, state changes, word wrap
+and signed sound arguments.
+
+The original state-two display calls include sprite priority reset and
+clear operations. `scripts/verify_nexus_title_sprite_priorities_sh2.py`
+checks their shadow writes under QEMU. The reset uses the source order
+1, 2, 3, 0, 5, 4, 7, 6 in bus byte order.

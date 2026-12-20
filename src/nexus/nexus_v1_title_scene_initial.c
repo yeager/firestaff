@@ -1,7 +1,10 @@
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_scene_projection.h"
+#include "nexus_v1_flat_grid_geometry.h"
 
 #include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 
 static int32_t initial_long(const uint8_t *p)
 {
@@ -33,6 +36,46 @@ static void initial_store_long(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
     p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
+static void initial_store_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
+}
+
+int nexus_v1_title_initial_control(const uint8_t *dm, size_t dm_size,
+    uint8_t *control, size_t control_size)
+{
+    if (!control || control_size < 20u ||
+        !initial_separate(dm, dm_size, control, 20u) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 060110E2..060110FA initializes the title-mode-zero control.
+     * 060110FA reads the heading word at 0601114C. */
+    initial_store_word(control + 0, 0);
+    initial_store_word(control + 2, (uint16_t)(((unsigned)dm[0x114c] << 8) | dm[0x114d]));
+    initial_store_word(control + 4, 0x20);
+    initial_store_word(control + 6, 0x27);
+    control[8] = 0;
+    initial_store_long(control + 12, 0);
+    initial_store_long(control + 16, 0);
+    return 1;
+}
+
+int nexus_v1_title_initial_position(const uint8_t *dm, size_t dm_size,
+    const uint8_t *control, size_t control_size, uint8_t *position, size_t position_size)
+{
+    if (!control || control_size < 20u || !position || position_size < 20u ||
+        !initial_separate(dm, dm_size, position, 20u) ||
+        !initial_separate(control, 20u, position, 20u) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06021076..06021090 writes the stack position. The vertical
+     * constant at 06021128 belongs to the caller's source record. */
+    memcpy(position, control + 4, 4);
+    position[4] = control[8];
+    memcpy(position + 8, control + 12, 4);
+    memcpy(position + 12, control + 16, 4);
+    memcpy(position + 16, dm + 0x11128, 4);
+    return 1;
 }
 
 int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
@@ -69,6 +112,66 @@ int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size
     return 1;
 }
 
+static int32_t initial_signed_word(const uint8_t *p)
+{
+    unsigned value = ((unsigned)p[0] << 8) | p[1];
+    return value < 0x8000u ? (int32_t)value : (int32_t)value - 0x10000;
+}
+
+static uint32_t initial_pose_axis(const uint8_t *grid, const uint8_t *offset)
+{
+    /* 0601ABC0 uses a low-word multiply for the grid coordinate and
+     * 060873B0 returns bits 16..47 of the signed 64-bit product. */
+    int64_t product = (int64_t)initial_long(offset) * 0x400;
+    return (uint32_t)((int64_t)initial_signed_word(grid) * 0x14000) +
+        (uint32_t)((uint64_t)product >> 16) + UINT32_C(0xa000);
+}
+
+int nexus_v1_title_initial_pose_publish(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot,
+    const uint8_t *position, size_t position_size, uint16_t angle)
+{
+    Nexus_V1_TitleInitialPosePointers pointers;
+    uint8_t *pose;
+    size_t slot_offset, pose_offset;
+    uint32_t x, z, y;
+    if (!verified || !position || position_size < 20u || position[4] ||
+        ram_size != 0x100000u || !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(ram, ram_size, position, 20u) ||
+        !nexus_v1_title_initial_pose_pointers(dm, dm_size, &pointers) ||
+        allocated_slot != pointers.source || allocated_slot < UINT32_C(0x06000000) ||
+        allocated_slot > UINT32_C(0x060fffc4) ||
+        pointers.pose != UINT32_C(0x060792b0)) return 0;
+    slot_offset = allocated_slot - UINT32_C(0x06000000);
+    pose_offset = pointers.pose - UINT32_C(0x06000000);
+    /* The called coordinate conversion and fixed multiply must be active. */
+    if (memcmp(ram + 0x1f5a0, dm + 0xf5a0, 0x64) ||
+        memcmp(ram + 0x1f6c0, dm + 0xf6c0, 0x10) ||
+        memcmp(ram + 0x1abc0, dm + 0xabc0, 0x64) ||
+        memcmp(ram + 0x873b0, dm + 0x773b0, 0x12) ||
+        memcmp(ram + slot_offset + 40u, position, 4u) ||
+        memcmp(ram + slot_offset + 48u, position + 8, 8u)) return 0;
+    x = initial_pose_axis(position, position + 8);
+    z = initial_pose_axis(position + 2, position + 12);
+    y = (uint32_t)initial_long(position + 16);
+    pose = ram + pose_offset;
+    /* 0601F5A0 publishes the pointers and clears the global flag. */
+    initial_store_long(ram + 0x64568, allocated_slot);
+    initial_store_long(ram + 0x6455c, pointers.pose);
+    initial_store_long(ram + 0x64560, pointers.angle_target);
+    ram[0x64571] = 0;
+    initial_store_long(ram + 0x64564, allocated_slot + 40u);
+    initial_store_word(pose + 12, 0);
+    initial_store_word(pose + 14, angle);
+    initial_store_long(pose + 16, 0);
+    /* 0601ABC0 converts the slot position, then 0601F5D0 copies Y. */
+    initial_store_long(pose, x);
+    initial_store_long(pose + 8, z);
+    initial_store_long(pose + 4, y);
+    initial_store_long(ram + 0x6456c, UINT32_MAX);
+    return 1;
+}
+
 int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t slot,
     uint32_t index, uint32_t angle)
@@ -87,6 +190,219 @@ int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
     p[18] = p[19] = 0;
     p[8] = p[9] = p[10] = p[11] = p[12] = p[13] = 0;
     return 1;
+}
+
+int nexus_v1_title_zero_slot_prepare(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t angle, uint32_t *slot)
+{
+    uint32_t address;
+    if (!verified || !slot || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06018890..060188AE takes the zero-index branch after adding
+     * the signed terminal word at 06018918 to the base at 06018920.
+     * The initializer at 06018930 makes external calls after its prefix. */
+    if (memcmp(ram + 0x18890, dm + 0x8890, 0x20) ||
+        memcmp(ram + 0x18918, dm + 0x8918, 0x0c) ||
+        memcmp(ram + 0x18930, dm + 0x8930, 0x30)) return 0;
+    {
+        int64_t resolved = (int64_t)(uint32_t)initial_long(ram + 0x18920) +
+            (int16_t)(((unsigned)ram[0x18918] << 8) | ram[0x18919]);
+        if (resolved < UINT32_C(0x06000000) || resolved > UINT32_C(0x060fffec))
+            return 0;
+        address = (uint32_t)resolved;
+    }
+    if (!nexus_v1_title_slot_initialize_prefix(dm, dm_size, ram, ram_size,
+            verified, address, 0, angle)) return 0;
+    *slot = address;
+    return 1;
+}
+
+int nexus_v1_title_slot_copy_position(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot, uint32_t source)
+{
+    uint32_t destination;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        slot < UINT32_C(0x06000000) || slot > UINT32_C(0x060fffc4) ||
+        source < UINT32_C(0x06000000) || source > UINT32_C(0x060fffec) ||
+        ((slot | source) & 3u)) return 0;
+    destination = slot + 40u;
+    /* Restrict to independent inputs. The retail instructions interleave
+     * five longword loads and stores, so overlapping ranges can differ. */
+    if ((destination <= source && source - destination < 20u) ||
+        (source < destination && destination - source < 20u) ||
+        memcmp(ram + 0x18960, dm + 0x8960, 0x1c)) return 0;
+    for (size_t i = 0; i < 5; ++i)
+        memcpy(ram + (destination - UINT32_C(0x06000000)) + i*4,
+            ram + (source - UINT32_C(0x06000000)) + i*4, 4);
+    return 1;
+}
+
+int nexus_v1_title_slot_finish_zero(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot)
+{
+    uint8_t *p;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        slot < UINT32_C(0x06000000) || slot > UINT32_C(0x060fffbc) ||
+        (slot & 3u) || memcmp(ram + 0x18982, dm + 0x8982, 0x4a) ||
+        memcmp(ram + 0x18a44, dm + 0x8a44, 4)) return 0;
+    /* 06018982..060189CA clears the temporary position fields and
+     * selects the index-zero state after the terrain-height call. */
+    p = ram + (slot - UINT32_C(0x06000000));
+    p[44] = 0;
+    initial_store_long(p + 0x18, 0);
+    initial_store_long(p + 0x1c, 0);
+    initial_store_long(p + 0x14, 0);
+    initial_store_word(p + 0x2e, 0xffff);
+    initial_store_word(p + 0x0e, 0x24);
+    p[2] = 0;
+    initial_store_long(p + 0x20, (uint32_t)initial_long(dm + 0x8a44));
+    p[0] = 2;
+    return 1;
+}
+
+static int initial_title_level_verified(const uint8_t *dgn, size_t size)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (!dgn || size != 147456u) return 0;
+    for (size_t i = 0; i < size; ++i) {
+        hash ^= dgn[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash == UINT64_C(0xe715281f66445610);
+}
+
+int nexus_v1_title_slot_resolve_height(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t slot)
+{
+    uint32_t pointer_address, level_address, grid_address, disk_level, disk_grid;
+    uint32_t x, z, indices[2], count = 1;
+    const uint8_t *placement, *cell;
+    int32_t height;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dgn, dgn_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        !initial_title_level_verified(dgn, dgn_size) ||
+        slot < UINT32_C(0x06000000) || slot > UINT32_C(0x060fffc4) ||
+        (slot & 3u) ||
+        memcmp(ram + 0x18890, dm + 0x8890, 0x20) ||
+        memcmp(ram + 0x18918, dm + 0x8918, 0x0c) ||
+        (uint32_t)((uint32_t)initial_long(dm + 0x8920) +
+            (((unsigned)dm[0x8918] << 8) | dm[0x8919])) != slot ||
+        memcmp(ram + 0x1ac18, dm + 0xac18, 4) ||
+        memcmp(ram + 0x1ac76, dm + 0xac76, 0x124)) return 0;
+    /* 0601ABA2 follows the current level pointer and its relocated grid.
+     * 0601AC76 reads only the height and direction flags of the selected
+     * cell and, for a step, its neighbour. Other live flags can change. */
+    pointer_address = (uint32_t)initial_long(ram + 0x1ac18);
+    if (pointer_address < UINT32_C(0x06000000) ||
+        pointer_address > UINT32_C(0x060ffffc) || (pointer_address & 3u)) return 0;
+    level_address = (uint32_t)initial_long(ram + (pointer_address - UINT32_C(0x06000000)));
+    if (level_address < UINT32_C(0x06000000) ||
+        level_address > UINT32_C(0x060fffe8) || (level_address & 3u)) return 0;
+    level_address -= UINT32_C(0x06000000);
+    grid_address = (uint32_t)initial_long(ram + level_address + 0x14);
+    if (ram[level_address + 2] != 64 || ram[level_address + 3] != 64 ||
+        grid_address < UINT32_C(0x06000000) ||
+        grid_address > UINT32_C(0x060f8000) || (grid_address & 3u)) return 0;
+    grid_address -= UINT32_C(0x06000000);
+    disk_level = (uint32_t)(((unsigned)dgn[12] << 8) | dgn[13]) * 2048u;
+    disk_grid = disk_level + (uint32_t)initial_long(dgn + disk_level + 0x14);
+    if (disk_grid > dgn_size || 32768u > dgn_size - disk_grid ||
+        (slot - UINT32_C(0x06000000) < grid_address + 32768u &&
+         grid_address < slot - UINT32_C(0x06000000) + 60u)) return 0;
+    placement = ram + (slot - UINT32_C(0x06000000)) + 40;
+    x = ((uint32_t)placement[0] << 8) | placement[1];
+    z = ((uint32_t)placement[2] << 8) | placement[3];
+    if (x >= 64u || z >= 64u) return 0;
+    indices[0] = z * 64u + x;
+    cell = dgn + disk_grid + indices[0] * 8u;
+    if (cell[1] & 0x20u) {
+        if ((cell[1] & 0x10u) ? z < 63u : x < 63u)
+            indices[count++] = indices[0] + ((cell[1] & 0x10u) ? 64u : 1u);
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint8_t *live = ram + grid_address + indices[i] * 8u;
+        const uint8_t *disk = dgn + disk_grid + indices[i] * 8u;
+        if (((live[1] ^ disk[1]) & 0x30u) ||
+            ((live[2] ^ disk[2]) & 3u) || live[3] != disk[3]) return 0;
+    }
+    if (!nexus_v1_grid_placement_height(dgn, dgn_size, placement, 16, &height)) return 0;
+    initial_store_long(ram + (slot - UINT32_C(0x06000000)) + 56, (uint32_t)height);
+    return 1;
+}
+
+int nexus_v1_title_slot_initialize_zero(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t source, uint32_t angle, uint32_t *slot)
+{
+    uint8_t *staged;
+    uint32_t address;
+    int ok;
+    if (!verified || !slot || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dgn, dgn_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(dgn, dgn_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)slot, sizeof(*slot))) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    ok = nexus_v1_title_zero_slot_prepare(dm, dm_size, staged, ram_size, verified, angle, &address) &&
+        nexus_v1_title_slot_copy_position(dm, dm_size, staged, ram_size, verified, address, source) &&
+        nexus_v1_title_slot_resolve_height(dm, dm_size, dgn, dgn_size, staged, ram_size, verified, address) &&
+        nexus_v1_title_slot_finish_zero(dm, dm_size, staged, ram_size, verified, address);
+    if (ok) {
+        memcpy(ram, staged, ram_size);
+        *slot = address;
+    }
+    free(staged);
+    return ok;
+}
+
+int nexus_v1_title_initial_pose_setup(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t position_address)
+{
+    uint8_t *staged, position[20];
+    uint32_t slot;
+    uint16_t angle;
+    size_t stack;
+    int ok;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dgn, dgn_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        position_address < UINT32_C(0x060f0000) ||
+        position_address > UINT32_C(0x060fffec) || (position_address & 3u) ||
+        memcmp(ram + 0x110e2, dm + 0x10e2, 0x3e) ||
+        memcmp(ram + 0x21076, dm + 0x11076, 0x1c)) return 0;
+    stack = position_address - UINT32_C(0x06000000);
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    ok = nexus_v1_title_initial_control(dm, dm_size, staged + 0x64544, 20) &&
+        nexus_v1_title_initial_position(dm, dm_size, staged + 0x64544, 20,
+            staged + stack, 20);
+    angle = (uint16_t)(((unsigned)staged[0x64546] << 8) | staged[0x64547]);
+    if (ok) {
+        memcpy(position, staged + stack, sizeof(position));
+        ok = nexus_v1_title_slot_initialize_zero(dm, dm_size, dgn, dgn_size,
+            staged, ram_size, verified, position_address, angle, &slot) &&
+            nexus_v1_title_initial_pose_publish(dm, dm_size, staged, ram_size,
+                verified, slot, position, sizeof(position), angle);
+    }
+    if (ok) memcpy(ram, staged, ram_size);
+    free(staged);
+    return ok;
 }
 
 int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
@@ -159,6 +475,152 @@ int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_initial_nbg0_zoom(const uint8_t *dm, size_t dm_size,
+    uint8_t *registers, size_t registers_size)
+{
+    uint32_t scale, inverse;
+    if (!registers || registers_size < 0x120U ||
+        !initial_separate(dm, dm_size, registers, 0x120U) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06040150's initial state calls 06038B30(0, scale, scale).
+     * 06085456 uses the signed 32.32 division at 060873C4 to obtain
+     * the 16.16 reciprocal. The source scale is within the clamp limits. */
+    scale = (uint32_t)initial_long(dm + 0x30384);
+    if (scale != UINT32_C(0x00018200) ||
+        (uint32_t)initial_long(dm + 0x30388) != UINT32_C(0x06038b30))
+        return 0;
+    inverse = (uint32_t)(UINT64_C(0x100000000) / scale);
+    initial_store_long(registers + 0x78, inverse);
+    initial_store_long(registers + 0x7c, inverse);
+    registers[0x99] &= (uint8_t)~1U;
+    return 1;
+}
+
+int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
+    uint32_t scale, uint32_t ticks, uint8_t *registers, size_t registers_size,
+    uint32_t *next_scale)
+{
+    uint32_t inverse, x, y, next;
+    uint64_t decrement;
+    if (!registers || !next_scale || registers_size < 0x120U ||
+        !initial_separate(dm, dm_size, registers, 0x120U) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)next_scale, sizeof(*next_scale)) ||
+        !initial_separate(registers, 0x120U, (const uint8_t *)next_scale, sizeof(*next_scale)) ||
+        !initial_dm_verified(dm, dm_size) ||
+        scale < UINT32_C(0x10000) || scale > UINT32_C(0x18200) ||
+        ticks > INT32_MAX / 48U) return 0;
+    /* The source divides signed 32.32 values by the incoming scale.
+     * Within this range the numerators are nonnegative. It then subtracts
+     * 48 times the tick count and clamps the scale to 1.0. */
+    inverse = (uint32_t)(UINT64_C(0x100000000) / scale);
+    x = (uint32_t)(((uint64_t)(scale - 0x10000U) * 160U << 16) / scale);
+    y = (uint32_t)((((uint64_t)(scale - 0x10000U) * 60U) << 16) / scale);
+    decrement = (uint64_t)ticks * 48U;
+    next = decrement >= scale - 0x10000U ? 0x10000U : scale - (uint32_t)decrement;
+    initial_store_long(registers + 0x70, x);
+    initial_store_long(registers + 0x74, y);
+    initial_store_long(registers + 0x78, inverse);
+    initial_store_long(registers + 0x7c, inverse);
+    registers[0x99] &= (uint8_t)~1U;
+    *next_scale = next;
+    return 1;
+}
+
+int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample)
+{
+    uint8_t registers[0x120] = {0};
+    uint32_t next;
+    uint16_t dirty;
+    if (!verified || ram_size != 0x100000U || input_sample > 36 ||
+        !initial_separate(dm, dm_size, ram, ram_size)) return 0;
+    registers[0x98] = ram[0x95310];
+    registers[0x99] = ram[0x95311];
+    if (!nexus_v1_title_zoom_tick(dm, dm_size,
+            (uint32_t)initial_long(ram + 0x82d38), ticks,
+            registers, sizeof(registers), &next)) return 0;
+    dirty = (uint16_t)(((unsigned)ram[0x97404] << 8) | ram[0x97405]);
+    /* 060851AA selects register bank 4. 060851F0 sets the dirty
+     * word when clear. The preceding selector clears a value of one. */
+    initial_store_long(ram + 0x82d38, next);
+    memcpy(ram + 0x952e8, registers + 0x70, 0x10);
+    memcpy(ram + 0x95310, registers + 0x98, 2);
+    initial_store_long(ram + 0x97400, 4);
+    if (dirty <= 1U) initial_store_word(ram + 0x97404, 1);
+    return 1;
+}
+
+int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample)
+{
+    if (!nexus_v1_title_zoom_tick_apply(dm, dm_size, ram, ram_size,
+            verified, ticks, input_sample)) return 0;
+    /* 060408D6..060408F8 follows the zoom call even when the
+     * processed input prevents the transition. R13 is zero on this path. */
+    if (input_sample <= 32 && initial_long(ram + 0x82d18) == 1) {
+        initial_store_long(ram + 0x82d0c, 2);
+        initial_store_word(ram + 0x82d2e, 0xffff);
+        initial_store_long(ram + 0x82d64, 0);
+        initial_store_long(ram + 0x82d28, 0);
+    }
+    return 1;
+}
+
+static void title_state2_event(Nexus_V1_TitleState2Plan *plan,
+    Nexus_V1_TitleState2Call call, uint32_t r4, uint32_t r5)
+{
+    plan->events[plan->count++] = (Nexus_V1_TitleState2Event){call, r4, r5};
+}
+
+int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Plan *plan)
+{
+    Nexus_V1_TitleState2Plan result = {0};
+    uint32_t remaining, counter;
+    uint16_t word;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if ((uint32_t)initial_long(ram + 0x82d0c) == 2U) {
+        result.processed = 1;
+        remaining = (uint32_t)initial_long(ram + 0x82d64) - ticks;
+        initial_store_long(ram + 0x82d64, remaining);
+        /* CMP/PL tests the signed result of the wrapping subtraction. */
+        if (!remaining || remaining > INT32_MAX) {
+            counter = (uint32_t)initial_long(ram + 0x82d28);
+            word = (uint16_t)(((unsigned)ram[0x82d2e] << 8) | ram[0x82d2f]);
+            if (mask & counter) {
+                initial_store_long(ram + 0x82d64, 30);
+                if (word == 4U) {
+                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_FADE, 4, 8);
+                    initial_store_long(ram + 0x82d0c, 3);
+                } else {
+                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES, 0, 0);
+                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 0, 0);
+                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL, 1, 0);
+                    initial_store_long(ram + 0x82d28, counter ^ mask);
+                }
+            } else {
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_FADE, 3, 32);
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES, 0, 0);
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL, 0, 0);
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 1, 0);
+                word = (uint16_t)(word + 1U);
+                initial_store_word(ram + 0x82d2e, word);
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_SOUND,
+                    word < 0x8000U ? word : (uint32_t)word | 0xffff0000U, 0);
+                initial_store_long(ram + 0x82d64, 10);
+                initial_store_long(ram + 0x82d28, counter ^ mask);
+            }
+        }
+    }
+    *plan = result;
+    return 1;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {
@@ -204,11 +666,6 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
     raster.command_index = command_index;
     *output = raster;
     return 1;
-}
-
-static void initial_store_word(uint8_t *p, uint16_t value)
-{
-    p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
 }
 
 int nexus_v1_title_vdp1_registers_initialize(const uint8_t *dm, size_t dm_size,
