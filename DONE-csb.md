@@ -5419,3 +5419,9 @@ The utility picker now repeats while the pointer remains in its arrow zone
 and stops on release or at the list boundary. The standalone picker test
 covers timing, both directions, release and the last page. Live SDL hold
 behavior with matching original media remains to be verified.
+
+## CSB Amiga original door-frame dimensions (2026-12-20)
+
+The in-memory ZIP/ADF test checks M655–M660 against their native decoded
+dimensions. The local original passes this check. The complete media test
+still stops at the existing C696 floor-ornament count comparison.

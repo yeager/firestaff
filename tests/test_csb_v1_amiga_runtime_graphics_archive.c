@@ -127,6 +127,32 @@ static int verify_original_unreadable_inscription_clip(
     return 1;
 }
 
+static int verify_original_door_frame_dimensions(
+    const unsigned char *graphics, size_t size)
+{
+    /* ReDMCSB DUNVIEW.C F0096 binds M655-M660 to the native
+     * MEDIA720 A33 wall-set-zero door-frame records (indices 87-92).
+     * These dimensions are the decoded bitmap dimensions, before blitting. */
+    static const uint16_t dimensions[6][2] = {
+        {25u, 94u}, {18u, 65u}, {10u, 42u},
+        {16u, 43u}, {102u, 4u}, {70u, 3u}
+    };
+    unsigned char pixels[640u * 400u];
+    for (unsigned int i = 0u; i < 6u; ++i) {
+        uint16_t width = 0u, height = 0u;
+        if (!csb_v1_amiga_graphics_decode_item(graphics, size,
+                (uint16_t)(87u + i), pixels, sizeof(pixels),
+                &width, &height) ||
+            width != dimensions[i][0] || height != dimensions[i][1]) {
+            fprintf(stderr, "FAIL: original Amiga M%u frame %ux%u\n",
+                    655u + i, (unsigned int)width, (unsigned int)height);
+            return 0;
+        }
+    }
+    puts("PASS: original Amiga M655-M660 door-frame dimensions");
+    return 1;
+}
+
 static int verify_original_stair_zones(const unsigned char *graphics, size_t size)
 {
     static const int zones[] = {811, 812, 824, 825};
@@ -335,6 +361,7 @@ int main(void)
         !decode_range(graphics.bytes, graphics.size, 259u, 384u, "wall") ||
         !verify_original_unreadable_inscription_clip(graphics.bytes,
                                                       graphics.size) ||
+        !verify_original_door_frame_dimensions(graphics.bytes, graphics.size) ||
         !verify_original_stair_zones(graphics.bytes, graphics.size) ||
         !verify_original_floor_ornament_zones(graphics.bytes,
                                                graphics.size) ||
