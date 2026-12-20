@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Draw CSB FM Towns alcove contents in the native wall pass.
+
 - Correct CSB Amiga inscription layering and Atari animated-door mask ordering.
 
 - Preserve the native CSB Amiga dead-champion HUD graphic.

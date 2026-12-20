@@ -1,3 +1,11 @@
+## CSB FM Towns alcove rendering (2026-12-20)
+
+The F31 wall pass now calls the native-scaled F0115 alcove object
+renderer. Focused source-order and synthetic-object checks used both
+original C696 language resources. The sampled original maps contained no
+matching alcove objects. Full interactive raster and click behavior
+remain unverified.
+
 ## CSB native viewport layer order (2026-12-20)
 
 Amiga front inscriptions now draw in the F0107 wall pass so nearer
