@@ -105,13 +105,20 @@ static void check_region(const char *path,const char *md5,bool jp)
             ram[9]=0x40; ram[0x7a1]=0x37;
             ram[0x8a]=0x34; ram[0x8b]=0x12; ram[0x8c]=0x78; ram[0x8d]=0x56;
             unsigned steps=0;
-            while((ph->cpu.pc!=(zero?0xdac9u:0xa1d3u) || probe->tia.active) && steps++<20000u) {
+            while((ph->cpu.pc!=(zero?0xdac9u:0xa1f7u) || probe->tia.active) && steps++<20000u) {
                 if(ph->cpu.pc==0x5e78u) {
                     unsigned rejected=0;
                     ram[0x1eb]^=1;
                     assert(!theron_v1_startup_low_us_glyph_return_step(&ph->bus,&ph->cpu,&rejected));
                     ram[0x1eb]^=1;
                     assert(ph->cpu.sp==0xe8u && rejected==0);
+                }
+                if(ph->cpu.pc==0xa1d3u) {
+                    unsigned rejected=0;
+                    ram[0x1e2]^=1;
+                    assert(!gr_us_nested_tile_setup_step(&ph->bus,&ph->cpu,&rejected,0xe6u));
+                    ram[0x1e2]^=1;
+                    assert(ph->cpu.sp==0xe1u && rejected==0);
                 }
                 if(ph->cpu.pc==0xa132u) {
                     unsigned rejected=0;
@@ -144,7 +151,8 @@ static void check_region(const char *path,const char *md5,bool jp)
                     ram[0x1e4]==0x31 && ram[0x1e5]==0xa3 &&
                     ram[0x1e7]==0x7a && ram[0x1e8]==0x5e &&
                     ram[1]==0xb5 && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe1);
-                for(unsigned k=0;k<5;k++) assert(ram[0xf09+k]==ram[0x8e + k]);
+                for(unsigned k=0;k<2;k++) assert(ram[0xf09+k]==ram[0x8e + k]);
+                assert((uint8_t)(ram[0x90]^ram[0x91])==0xffu && ram[0x92]<=8u);
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab8,0x34));
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab9,0x12));
                 assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdab8,&lo) && lo==0x34);

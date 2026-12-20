@@ -1651,6 +1651,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint16_t helper=jp?0x5981u:0x5983u;
         uint16_t bitmap=jp?0xb92au:0xb9adu, rect=jp?0xb8c3u:0xb946u;
         bool pose_sub=pose_root && ((jp && cpu->pc==0xa197u) ||
+            (jp && cpu->pc>=0xa19au && cpu->pc<=0xa208u) ||
+            (!jp && cpu->pc>=0xa1d3u && cpu->pc<0xa1f7u) ||
             (!jp && cpu->pc>=0xa156u && cpu->pc<=0xa178u) ||
             (!jp && cpu->pc>=0x44f7u && cpu->pc<=0x4500u) || (jp && cpu->pc>=0xa144u && cpu->pc<=0xa18eu) ||
             (!jp && cpu->pc>=0xa132u && cpu->pc<=0xa153u) || (cpu->pc>=(jp?0xa120u:0xa110u) && cpu->pc<=(jp?0xa143u:0xa131u)) || (cpu->pc>=(jp?0xa48cu:0xa319u) && cpu->pc<=(jp?0xa4bau:0xa341u)) ||

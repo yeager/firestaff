@@ -2054,6 +2054,15 @@ static void check(const char *path,const char *md5)
                                                     assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
                                                 }
                                                 assert(host.cpu.sp==0xdau && host.bus.mpr[5]==0x71u && host.bus.mpr[6]==0x6au);
+                                                uint64_t ticks=line.master.elapsed_master;
+                                                for(unsigned k=0;host.cpu.pc!=0xa209u;k++) {
+                                                    assert(k<20000u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                        fprintf(stderr,"jp normalize fail k=%u pc=%04x sp=%02x z=%d\n",k,host.cpu.pc,host.cpu.sp,z);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                assert(host.cpu.sp==0xdau && line.master.elapsed_master>ticks);
                                                 host.bus.jp_font=NULL; free(card);
                                             }
                                         } else {
@@ -2086,6 +2095,15 @@ static void check(const char *path,const char *md5)
                                             }
                                             assert(host.cpu.sp==0xd8u && ram[0x1d9]==0x79u &&
                                                    ram[0x1da]==0xa1u);
+                                            uint64_t setup_ticks=line.master.elapsed_master;
+                                            for(unsigned k=0;host.cpu.pc!=0xa1f7u;k++) {
+                                                assert(k<40u);
+                                                int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                    fprintf(stderr,"us setup fail k=%u pc=%04x sp=%02x z=%d\n",k,host.cpu.pc,host.cpu.sp,z);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(host.cpu.sp==0xd8u && line.master.elapsed_master>setup_ticks);
                                         }
 
 
