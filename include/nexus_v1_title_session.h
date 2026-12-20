@@ -116,8 +116,9 @@ int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
 
 /* Execute state zero and publish after render validation. The session handles
  * the admitted NBG0 clear and TITL transfer, fade, normal layers and zoom.
- * The callback handles queue, allocator and sound bookkeeping on staged RAM
- * only. It also receives the clear and resource boundaries for observation. */
+ * The session resets the queue and skips its disabled sound service. The
+ * callback handles enabled queue service, allocator and sound bookkeeping on
+ * staged RAM only. It also receives clear and resource boundaries for observation. */
 int nexus_v1_title_session_step_state0(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state,
     Nexus_V1_TitleState0ApplyCall call, void *context, int *processed);

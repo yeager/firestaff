@@ -102,7 +102,18 @@ def main():
                            ctypes.c_size_t, ctypes.c_int]
         native.restype = ctypes.c_int
         for pending in (0, 0x06081234):
-            (work / "h.s").write_text(ASSEMBLY.replace("@PENDING@", hex(pending)))
+            # Run the real 06023CD8 with its service flag disabled.
+            stub = """    mov.l external,r1
+    mov.l return_pair,r0
+    mov.l r0,@r1
+"""
+            setup = """    mov.l disabled,r1
+    mov #0,r0
+    mov.l r0,@r1
+"""
+            asm = ASSEMBLY.replace("@PENDING@", hex(pending)).replace(stub, setup)
+            asm = asm.replace(".section .ram", "disabled: .long 0x0604be24\n.section .ram")
+            (work / "h.s").write_text(asm)
             subprocess.run([tools[1], "-big", "-o", "h.o", "h.s"], cwd=work, check=True)
             subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "h", "h.o"],
                            cwd=work, check=True, stderr=subprocess.DEVNULL)

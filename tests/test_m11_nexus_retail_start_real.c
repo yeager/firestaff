@@ -17,23 +17,22 @@ unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
 
 typedef struct {
-    const uint8_t *dm;
-    size_t dm_size, count;
+    size_t count;
+    int fail_transfer;
 } TitleState0TestCalls;
 
-/* The fixture retains the loaded resources. Record the remaining calls and
- * apply the queue's direct stores without delivering hardware effects. */
+/* Record the remaining calls without delivering hardware effects. */
 static int title_state0_test_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
     static const uint32_t expected[] = {
-        0x06024248, 0x06023080, 0x0603f644, 0x0602075c
+        0x06023080, 0x0603f644, 0x0602075c
     };
     TitleState0TestCalls *calls = context;
     if (calls->count >= sizeof(expected) / sizeof(expected[0]) ||
         event->call != expected[calls->count++]) return 0;
-    if (event->call == 0x06024248)
-        return nexus_v1_title_event_queue_reset(calls->dm, calls->dm_size, ram, size, 1);
+    if (calls->fail_transfer && event->call == 0x0603f644) return 0;
+    (void)size;
     if (event->call == 0x0602075c &&
         (event->r4 != 21 || event->r5 != 0x06082d3c || ram[0x82d3f] != 32 ||
          ram[0x82d43] != 39)) return 0;
@@ -88,24 +87,38 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             }
             installed = 1;
             {
-                TitleState0TestCalls calls = {title->scene_binding->dm,
-                    title->scene_binding->dm_size, 0};
+                TitleState0TestCalls calls = {0, 1};
                 const uint8_t *updated;
                 Nexus_V1_TitleFrameResult frame_result;
                 memset(seed + 0x82d18, 0, 4);
+                seed[0x797ac] = 0x06; seed[0x797ad] = 0x08;
+                seed[0x797ae] = 0x12; seed[0x797af] = 0x34;
+                memset(seed + 0x79810, 0x55, 8);
+                memset(seed + 0x7983c, 0x55, 4);
                 if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u,
                         1, &scene_state)) { free(saved); goto done; }
+                if (nexus_v1_title_session_step_frame_with_calls(title, &scene_state,
+                        1, 0, 0, 0, title_state0_test_call, &calls, &frame_result) ||
+                    calls.count != 2 ||
+                    memcmp(title->scene_binding->scene->work_ram_high, seed, 0x100000u)) {
+                    fprintf(stderr, "Nexus state-zero failure published staged RAM\n");
+                    free(saved); goto done;
+                }
+                calls = (TitleState0TestCalls){0, 0};
                 processed = -1;
                 if (!nexus_v1_title_session_step_frame_with_calls(title, &scene_state,
                         1, 0, 0, 0, title_state0_test_call, &calls, &frame_result) ||
-                    frame_result.source_state || !frame_result.processed || calls.count != 4) {
+                    frame_result.source_state || !frame_result.processed || calls.count != 3) {
                     fprintf(stderr, "Nexus state-zero session failed after %zu callbacks\n", calls.count);
                     free(saved); goto done;
                 }
                 updated = title->scene_binding->scene->work_ram_high;
                 if (updated[0x82d1b] != 1 || updated[0x80af6] ||
                     updated[0x80af7] != 1 || updated[0x82d39] != 1 ||
-                    updated[0x82d3a] != 0x82) {
+                    updated[0x82d3a] != 0x82 ||
+                    memcmp(updated + 0x797ac, (const uint8_t[8]){0}, 4) ||
+                    memcmp(updated + 0x79810, (const uint8_t[8]){0}, 8) ||
+                    memcmp(updated + 0x7983c, (const uint8_t[8]){0}, 4)) {
                     fprintf(stderr, "Nexus state-zero session stores differ\n");
                     free(saved); goto done;
                 }

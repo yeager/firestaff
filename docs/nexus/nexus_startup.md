@@ -4569,3 +4569,10 @@ after render validation succeeds. The callback still receives both boundaries
 and owns allocator bookkeeping, queue and sound effects. The session admits
 the captured 512-byte-stride clear descriptor. Other clear profiles require
 a persistent owner for the affected VRAM regions. M11 exercises this path.
+
+State zero also applies the queue cursor, count and pending-pointer reset.
+The retained start image has the sound-service flag at 0604BE24 cleared.
+The retail 06023CD8 returns immediately in this case, as checked by the SH
+comparison without a stub. An enabled service still invokes the caller's
+queue callback. M11 checks the reset and rejection of a failed transfer before
+the session publishes its staged RAM.

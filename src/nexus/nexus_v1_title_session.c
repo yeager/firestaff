@@ -471,6 +471,12 @@ static int title_session_state0_call(void *context,
 {
     TitleState0SessionCalls *calls = context;
     switch (event->call) {
+    case 0x06024248:
+        if (!nexus_v1_title_event_queue_reset(calls->dm, calls->dm_size, ram, size, 1))
+            return 0;
+        /* 06023CD8 returns immediately when the sound service is disabled. */
+        if (!(ram[0x4be24] || ram[0x4be25] || ram[0x4be26] || ram[0x4be27])) return 1;
+        return calls->call && calls->call(calls->context, event, ram, size);
     case 0x06023080: {
         static const uint8_t descriptor[20] = {
             0x25,0xe0,0x00,0x00, 0x00,0x00,0x02,0x00,
