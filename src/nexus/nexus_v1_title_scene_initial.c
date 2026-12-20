@@ -703,6 +703,24 @@ int nexus_v1_title_initial_sound_record(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *packet, size_t packet_size)
+{
+    static const uint8_t record[24] = {
+        0,0,0,32, 0,0,0,39, 0xff,0xff,0xff,0xff,
+        0xff,0xff,0xff,0xff, 0,0,0,0, 0,0,0,0
+    };
+    static const uint8_t data[8] = {0,0,3,0x33,32,39,0xff,0xff};
+    if (!verified || ram_size != 0x100000U || packet_size < sizeof(data) ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, packet, sizeof(data)) ||
+        !initial_separate(ram, ram_size, packet, sizeof(data)) ||
+        !initial_dm_verified(dm, dm_size) || memcmp(ram + 0x82d3c, record, sizeof(record)))
+        return 0;
+    memcpy(packet, data, sizeof(data));
+    return 1;
+}
+
 static const Nexus_V1_TitleState0Event title_state0_events[] = {
     {0x06024248,0,0,0,0}, {0x06023080,0,0,0,0}, {0x0603f644,0,0,0,0},
     {0x0603f690,32,39,0,3}, {0x06038d60,1,2,0,3},
