@@ -1,6 +1,7 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 
 #include <string.h>
+#include <stdlib.h>
 
 static uint16_t bus_word(const uint8_t *p)
 {
@@ -321,4 +322,43 @@ int nexus_v1_vdp2_scene_rgba_bytes(const Nexus_V1_Vdp2SceneFrame *frame,
         rgba[i * 4U + 3U] = (uint8_t)(color >> 24U);
     }
     return 1;
+}
+
+int nexus_v1_vdp2_scene_indexed(const Nexus_V1_Vdp2SceneFrame *frame,
+    uint8_t *indices, size_t capacity, uint8_t rgb[256][3], unsigned *color_count)
+{
+    const size_t count = NEXUS_FB_W * NEXUS_FB_H;
+    uint32_t colors[256];
+    int table[512];
+    uint8_t *staged;
+    unsigned used = 0;
+    if (!frame || !indices || capacity < count || !rgb || !color_count) return 0;
+    staged = malloc(count);
+    if (!staged) return 0;
+    for (unsigned i = 0; i < 512U; ++i) table[i] = -1;
+    for (size_t i = 0; i < count; ++i) {
+        uint32_t color = frame->rgba[i];
+        unsigned slot = ((color ^ (color >> 11U) ^ (color >> 19U)) * 2654435761U) >> 23U;
+        if ((color >> 24U) != 255U) goto failed;
+        while (table[slot] >= 0 && colors[table[slot]] != color) slot = (slot + 1U) & 511U;
+        if (table[slot] < 0) {
+            if (used == 256U) goto failed;
+            colors[used] = color;
+            table[slot] = (int)used++;
+        }
+        staged[i] = (uint8_t)table[slot];
+    }
+    memset(rgb, 0, 256U * 3U);
+    for (unsigned i = 0; i < used; ++i) {
+        rgb[i][0] = (uint8_t)(colors[i] >> 16U);
+        rgb[i][1] = (uint8_t)(colors[i] >> 8U);
+        rgb[i][2] = (uint8_t)colors[i];
+    }
+    memcpy(indices, staged, count);
+    *color_count = used;
+    free(staged);
+    return 1;
+failed:
+    free(staged);
+    return 0;
 }

@@ -791,6 +791,37 @@ static int verify_cartridge_scene_at(const char *root, unsigned selected,
         fprintf(stderr, "Load scene %u differences: %zu\n", selected, differences);
         goto done;
     }
+    {
+        uint8_t rgb[256][3], *indices = malloc(NEXUS_FB_W * NEXUS_FB_H);
+        unsigned count = 0;
+        if (!indices || !nexus_v1_vdp2_scene_indexed(actual, indices,
+                NEXUS_FB_W * NEXUS_FB_H, rgb, &count)) {
+            free(indices);
+            goto done;
+        }
+        for (size_t i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+            const uint8_t *c = rgb[indices[i]];
+            uint32_t value = UINT32_C(0xff000000) | ((uint32_t)c[0] << 16U) |
+                ((uint32_t)c[1] << 8U) | c[2];
+            if (indices[i] >= count || value != actual->rgba[i]) {
+                free(indices);
+                goto done;
+            }
+        }
+        {
+            uint32_t saved = actual->rgba[0];
+            unsigned saved_count = count;
+            uint8_t first = indices[0];
+            actual->rgba[0] &= UINT32_C(0x00ffffff);
+            if (nexus_v1_vdp2_scene_indexed(actual, indices, NEXUS_FB_W * NEXUS_FB_H,
+                    rgb, &count) || indices[0] != first || count != saved_count) {
+                free(indices);
+                goto done;
+            }
+            actual->rgba[0] = saved;
+        }
+        free(indices);
+    }
     ok = 1;
 done:
     for (unsigned i = 0; i < 4U; ++i) free(data[i]);
