@@ -1,15 +1,5 @@
-/* Source: skproject SKWIN/SkWinCore.cpp DRAW_CHAMPION_PICTURE,
- * QUERY_GDAT_IMAGE_LOCALPAL.
- *
- * Provenance: introduced against the callback-provider route.  Re-anchored
- * 2026-07-21 after 5c21e5561 ("Fix DM2 scene local palette ownership"):
- * under source_materials_required the champion portrait is owned by the
- * boot-owned HUD M11 command plan, whose CHAMPION_PORTRAIT command carries
- * decoded pixels plus the local palette of its own CHAMPIONS/HeroType/0
- * lookup; the provider callback is no longer consulted.  The fixture below
- * builds a minimal synthetic plan with the same receipt discipline the
- * real-data builder proves against canonical GRAPHICS.DAT
- * (test_dm2_v1_gdat_hud_m11_command_real_data.c). */
+/* A synthetic command cannot substitute for boot-owned HUD geometry,
+ * palette and font. The real-media command test covers positive rendering. */
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_viewport_renderer.h"
 
@@ -89,7 +79,6 @@ static uint8_t portrait_pixels[4] = { 1, 0, 2, 3 };
 static const uint8_t portrait_raw_bytes[4] = { 0x12u, 0x34u, 0x56u, 0x78u };
 static uint8_t interface_font_rows[6 * 128];
 static uint8_t interface_palette16[16];
-static DM2_V1_InterfaceHudLayout interface_hud_layout;
 
 /* The HUD M11 plan is only admitted complete: command_count must cover the
  * indoor HUD family minimum (DM2_V1_GDAT_HUD_M11_COMMAND_MAX minus the four
@@ -154,10 +143,7 @@ static void setup_hud(DM2_V1_ViewportState *viewport,
     dm2_v1_viewport_set_asset_palette_provider(
         viewport, fetch_portrait_local_palette, trace);
     dm2_v1_viewport_set_source_materials_required(viewport, 1);
-    /* skproject draws the live champion overlay only once the original
-     * INTERFACE_GENERAL geometry, palette and dt07 font rows are owned. */
-    dm2_v1_viewport_set_gdat_interface_hud_layout(viewport,
-                                                  &interface_hud_layout);
+    /* Deliberately omit the boot-owned layout and asset profile. */
     dm2_v1_viewport_set_gdat_interface_palette(
         viewport, 1, 0x1a7ef00du, interface_palette16);
     dm2_v1_viewport_set_gdat_interface_font(viewport, interface_font_rows,
@@ -176,48 +162,33 @@ int main(void)
 
     memset(interface_font_rows, 0, sizeof(interface_font_rows));
     memset(interface_palette16, 0, sizeof(interface_palette16));
-    memset(&interface_hud_layout, 0, sizeof(interface_hud_layout));
-    interface_hud_layout.valid = 1;
-    interface_hud_layout.portrait_valid_mask = 1u;
-    interface_hud_layout.name_valid_mask = 1u;
-    interface_hud_layout.status_valid_mask[0] = 0x07u;
 
     build_hud_plan(&hud_plan, 1);
     memset(framebuffer, 0, sizeof(framebuffer));
     memset(&trace, 0, sizeof(trace));
     setup_hud(&viewport, framebuffer, &trace, &hud_plan);
     dm2_v1_render_ui_chrome(&viewport);
-    printf("  DEBUG: fetches=%d pal_fetches=%d has_0x31=%d portrait_drawn=%d plan_consumed=%d fallback=%d blocked=0x%x\n",
-           trace.asset_fetches, trace.palette_fetches,
-           framebuffer_contains(framebuffer, 0x31u),
-           viewport.asset_hud_portrait_drawn_count,
-           viewport.gdat_hud_material_plan_consumed_count,
-           viewport.fallback_hud_portrait_drawn_count,
-           viewport.blocked_material_mask);
-    CHECK("HUD portrait consumes its matching source IMG3 palette",
-          trace.asset_fetches == 0 && trace.palette_fetches == 0 &&
-              framebuffer_contains(framebuffer, 0x31u) &&
-              viewport.asset_hud_portrait_drawn_count == 1 &&
-              viewport.gdat_hud_material_plan_consumed_count == 1 &&
+    CHECK("missing boot geometry blocks the synthetic portrait",
+          viewport.asset_profile == NULL &&
+              viewport.gdat_interface_hud_layout == NULL &&
+              trace.asset_fetches == 0 && trace.palette_fetches == 0 &&
+              viewport.asset_hud_portrait_drawn_count == 0 &&
               viewport.fallback_hud_portrait_drawn_count == 0 &&
               (viewport.blocked_material_mask &
-               DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT) == 0u);
+               DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE) != 0u &&
+              !framebuffer_contains(framebuffer, 0x31u));
 
-    /* Fail-closed re-anchor: a CHAMPION_PORTRAIT command without its local
-     * palette receipt (palette_hash 0) is rejected by the plan command gate,
-     * so the portrait blocks before any pixel or provider fetch. */
     build_hud_plan(&hud_plan, 0);
     memset(framebuffer, 0x7e, sizeof(framebuffer));
     memset(&trace, 0, sizeof(trace));
     setup_hud(&viewport, framebuffer, &trace, &hud_plan);
     dm2_v1_render_ui_chrome(&viewport);
-    CHECK("source-required HUD portrait fails closed without its palette",
+    CHECK("missing palette cannot bypass the missing boot geometry",
           trace.asset_fetches == 0 && trace.palette_fetches == 0 &&
               viewport.asset_hud_portrait_drawn_count == 0 &&
-              viewport.gdat_hud_material_plan_consumed_count == 0 &&
               viewport.fallback_hud_portrait_drawn_count == 0 &&
               (viewport.blocked_material_mask &
-               DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT) != 0u &&
+               DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE) != 0u &&
               !framebuffer_contains(framebuffer, 0x31u));
 
     printf("DM2 HUD portrait local palette gate: %d/%d passed\n",

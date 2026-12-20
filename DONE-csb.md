@@ -6060,3 +6060,12 @@ ReDMCSB CHAMPION.C F0321:1895–1907 returns through T0321004 when
 scaled damage is zero, before F0314 wakes the party at 1913–1914.
 The CSB explosion and projectile paths now preserve rest on that return.
 The live explosion regression checks zero damage and continued rest.
+
+
+## CSB acting champion cleanup on death (2026-12-21)
+
+CHAMPION.C F0319:1568–1571 calls MENU.C F0388 before dropping
+possessions when the dying champion owns the action area on MEDIA485.
+The CSB runtime now clears that owner and requests the action-hand redraw
+for Amiga and FM Towns. A synthetic tick regression checks matching and
+nonmatching owners and the Atari ST 2.1 source branch.

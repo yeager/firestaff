@@ -31,11 +31,50 @@ static int selected_status_block_count(int selected, int hp)
     return viewport.blocked_material_draw_count;
 }
 
+static int test_towns_status_strips(void)
+{
+    static DM2_V1_ViewportState viewport;
+    static uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    DM2_V1_InterfaceHudLayout layout;
+    DM2_V1_HudPartyState party;
+
+    memset(&layout, 0, sizeof(layout));
+    memset(&party, 0, sizeof(party));
+    layout.valid = 1;
+    layout.status_valid_mask[0] = 7u;
+    for (int stat = 0; stat < 3; ++stat) {
+        layout.status[0][stat] = (DM2_V1_InterfaceRect){
+            20, (int16_t)(20 + stat * 8), 20, 4
+        };
+    }
+    party.champion_count = 1;
+    party.champions[0].occupied = 1;
+    party.champions[0].state_source_bound = 1;
+    party.champions[0].stat_bar_color_source_bound = 1;
+    party.champions[0].stat_bar_color = 7;
+    party.champions[0].towns_current_hp_source_bound = 1;
+    party.champions[0].stamina_pct = 100;
+    party.champions[0].mana_pct = 100;
+    memset(framebuffer, 0x7e, sizeof(framebuffer));
+    dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
+    viewport.gdat_interface_palette_ready = 1;
+    viewport.gdat_interface_palette_hash = 1u;
+    for (int i = 0; i < 16; ++i) viewport.gdat_interface_palette16[i] = (uint8_t)i;
+    if (!dm2_v1_render_fmtowns_status_bars(&viewport) ||
+        framebuffer[14 * DM2_VP_WIDTH + 10] != 0x7eu) return 0;
+    viewport.hud_party.champions[0].towns_current_hp = 1;
+    return dm2_v1_render_fmtowns_status_bars(&viewport) &&
+        framebuffer[14 * DM2_VP_WIDTH + 10] == 7u;
+}
+
 int main(void)
 {
     int unselected = selected_status_block_count(0, 0);
     if (selected_status_block_count(1, 0) != unselected ||
-        selected_status_block_count(1, 1) != unselected + 1) {
+        selected_status_block_count(1, 1) != unselected + 1 ||
+        !test_towns_status_strips()) {
         fputs("FAIL: selected champion 3-stat text ownership\n", stderr);
         return 1;
     }

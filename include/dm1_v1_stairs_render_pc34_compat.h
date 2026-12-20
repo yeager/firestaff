@@ -61,6 +61,9 @@ int dm1_v1_stairs_render_plan_for_square_pc34(
 
 int dm1_v1_stairs_square_is_up_pc34(int square);
 
+/* F0105 uses the left native bitmap for every right-hand stair view. */
+int dm1_v1_stairs_is_flipped_pc34(int relSide);
+
 int dm1_v1_stairs_original_material_receipt_pc34(
     int relForward,
     int relSide,
