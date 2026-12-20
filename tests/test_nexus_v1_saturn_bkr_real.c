@@ -994,9 +994,10 @@ static int verify_load_palette_clock(void)
         !nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, 32U);
 }
 
-static int verify_extra_leader_save(void)
+static int verify_extra_save(const char *variable, const char *image_hash,
+    const char *payload_hash, unsigned leader, unsigned x)
 {
-    const char *path = getenv("FIRESTAFF_NEXUS_EXTRA_BKR");
+    const char *path = getenv(variable);
     uint8_t *image = NULL, payload[20480];
     size_t size = 0;
     char digest[65];
@@ -1005,19 +1006,19 @@ static int verify_extra_leader_save(void)
     if (!path || !*path) return 1;
     if (!read_file(path, &image, &size) || size != 32768U ||
         firestaff_x68k_media_receipt_sha256_hex(image, size, digest, sizeof(digest)) ||
-        strcmp(digest, "fb86b8b24579d395685d90c0f936b66327e332a383a538f3ce0ebf194354eadd")) goto done;
+        strcmp(digest, image_hash)) goto done;
     if (!nexus_v1_saturn_bkr_read_nexus_slot(path, 1, payload, sizeof(payload), &receipt)) goto done;
     if (firestaff_x68k_media_receipt_sha256_hex(payload, sizeof(payload), digest, sizeof(digest))) goto done;
     if (!receipt.valid || receipt.nexus_payload.champion_count != 2U ||
-        receipt.nexus_payload.party_leader_index != 1U ||
+        receipt.nexus_payload.party_leader_index != leader ||
         !receipt.nexus_payload.loader_tuple.valid ||
         receipt.nexus_payload.loader_tuple.level != 1U ||
         receipt.nexus_payload.loader_tuple.heading != 0x4000U ||
-        receipt.nexus_payload.loader_tuple.x != 20U ||
+        receipt.nexus_payload.loader_tuple.x != x ||
         receipt.nexus_payload.loader_tuple.y != 26U ||
-        strcmp(digest, "251bab8f934b862f45b6c107d15dc2b5dcde18b99a0dcbe4a0198a18389036b7")) goto done;
+        strcmp(digest, payload_hash)) goto done;
     ok = 1;
-    puts("PASS: Ymir-written two-champion leader-1 save");
+    printf("PASS: Ymir-written two-champion save (%s)\n", variable);
 done:
     free(image);
     return ok;
@@ -1434,8 +1435,13 @@ int main(void)
          file_index < sizeof(corpus) / sizeof(corpus[0]); ++file_index) {
         free(payloads[file_index]);
     }
-    if (!verify_extra_leader_save()) {
-        fprintf(stderr, "FAIL: Ymir-written leader save\n");
+    if (!verify_extra_save("FIRESTAFF_NEXUS_EXTRA_BKR",
+            "fb86b8b24579d395685d90c0f936b66327e332a383a538f3ce0ebf194354eadd",
+            "251bab8f934b862f45b6c107d15dc2b5dcde18b99a0dcbe4a0198a18389036b7", 1U, 20U) ||
+        !verify_extra_save("FIRESTAFF_NEXUS_MOVED_BKR",
+            "6ec96e4b6e7f3f8cca3bfb92be07d6c595f31076af908282f7aa13f0841fde3a",
+            "362573934cb7468811323a4311fdf649184b71c7c5d0a49963f6a878c1df6ca4", 0U, 21U)) {
+        fprintf(stderr, "FAIL: Ymir-written additional save\n");
         failed = 1;
     }
     if (!verify_multicard_slots()) {

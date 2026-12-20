@@ -501,3 +501,6 @@ Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
 backup image to verify its card and payload hashes, roster and loader tuple.
 The image was produced by changing the party leader and saving through the
 retail menu in an isolated Ymir profile. Keep the image outside Git.
+`FIRESTAFF_NEXUS_MOVED_BKR` optionally selects a second Ymir-written image
+whose loader tuple advances from x=20 to x=21 after movement. Both captures
+retain the original level and two champions.
