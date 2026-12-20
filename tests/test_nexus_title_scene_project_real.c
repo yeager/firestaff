@@ -2301,6 +2301,30 @@ int main(int argc, char **argv)
                                                                 &with_ring, &work, &hud, &gameplay, &hud_receipt) ||
                                                             !gameplay.composition.valid) return 189;
                                                         expected_hud = pipeline_frame;
+                                                        {
+                                                            static uint8_t lines[NEXUS_FB_H][0x120];
+                                                            for (size_t y = 0; y < NEXUS_FB_H; ++y)
+                                                                memcpy(lines[y], with_ring.display->registers, sizeof(lines[y]));
+                                                            with_ring.gameplay_line_registers = &lines[0][0];
+                                                            with_ring.gameplay_line_stride = sizeof(lines[0]);
+                                                            with_ring.gameplay_line_count = NEXUS_FB_H;
+                                                            with_ring.gameplay_lines_verified = 1;
+                                                            memset(a.camera, 0, sizeof(a.camera));
+                                                            memset(a.screen, 0, sizeof(a.screen));
+                                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                                !nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                    &with_ring, &work, &hud, &gameplay, &hud_receipt) ||
+                                                                memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud))) return 276;
+                                                            lines[NEXUS_FB_H - 1][0xe6] ^= 1U;
+                                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                                nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                    &with_ring, &work, &hud, &gameplay, &hud_receipt)) return 277;
+                                                            with_ring.gameplay_line_registers = NULL;
+                                                            with_ring.gameplay_line_stride = with_ring.gameplay_line_count = 0;
+                                                            with_ring.gameplay_lines_verified = 0;
+                                                        }
                                                         ring.selection = 1;
                                                         memset(a.camera, 0, sizeof(a.camera));
                                                         memset(a.screen, 0, sizeof(a.screen));

@@ -58,8 +58,9 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         hud->nbg2_lines || hud->nbg2_line_count || hud->line_registers ||
         hud->line_register_stride || hud->line_register_count ||
         hud->line_registers_verified)) return 0;
-    /* Ring palette and priority are verified against static display state. */
-    if (in && in->magic_ring && (gameplay_lines || (hud && (hud->nbg0_rows ||
+    /* Gameplay scanline composition verifies fixed sprite and palette
+     * registers against the frame state. Independent HUD lanes are unbound. */
+    if (in && in->magic_ring && ((hud && (hud->nbg0_rows ||
         hud->nbg0_row_count || hud->nbg0_rows_verified || hud->nbg1_rows ||
         hud->nbg1_row_count || hud->nbg2_lines || hud->nbg2_line_count ||
         hud->line_registers || hud->line_register_stride || hud->line_register_count ||

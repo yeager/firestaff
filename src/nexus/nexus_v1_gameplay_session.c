@@ -306,8 +306,11 @@ int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
         return 1;
     }
     if (after_scene_verified != 1) return 0;
-    if (s->scene.gameplay_line_registers || s->scene.gameplay_line_stride ||
-        s->scene.gameplay_line_count || s->scene.gameplay_lines_verified ||
+    if (((s->scene.gameplay_line_registers || s->scene.gameplay_line_stride ||
+          s->scene.gameplay_line_count || s->scene.gameplay_lines_verified) &&
+         (!s->owned_lines || s->scene.gameplay_line_registers != s->owned_lines ||
+          s->scene.gameplay_line_stride != 0x120U ||
+          s->scene.gameplay_line_count != NEXUS_FB_H || !s->scene.gameplay_lines_verified)) ||
         s->hud.line_registers || s->hud.line_register_stride || s->hud.line_register_count ||
         s->hud.line_registers_verified || s->hud.nbg0_rows || s->hud.nbg0_row_count ||
         s->hud.nbg0_rows_verified || s->hud.nbg1_rows || s->hud.nbg1_row_count ||
@@ -445,7 +448,6 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     if (replace_lines) {
         if (!display) return 0;
         if (lines) {
-            if (s->scene.magic_ring) return 0;
             Nexus_V1_Vdp2YmirNbg0RowState row0[NEXUS_FB_H], row1[NEXUS_FB_H];
             Nexus_V1_Vdp2Nbg2LineState row2[NEXUS_FB_H];
             size_t y;

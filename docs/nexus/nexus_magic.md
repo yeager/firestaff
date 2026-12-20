@@ -402,9 +402,10 @@ The gameplay session can opt into the ring with
 `nexus_v1_gameplay_session_set_magic_ring`. It owns the retail MENU.BPK
 bytes, verifies all eight palette bindings, and requires the caller to
 verify the ring's position after the scene command list. A selection of
-minus one closes the ring. Scanline overrides are rejected while the ring
-is active until their palette and priority behavior is verified. Desktop
-input dispatch and casting remain unbound.
+minus one closes the ring. Gameplay scanlines are supported when the
+compositor verifies that fixed sprite and palette registers match the
+frame state. Independent HUD scanline overrides remain unavailable.
+Desktop input dispatch and casting remain unbound.
 
 The ring compositor preserves existing pixels whose VDP1 command
 ordinals follow the ring draw at that pixel. The caller must establish
