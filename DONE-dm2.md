@@ -2410,7 +2410,8 @@ SPX v4 `kskval1.h::_4976_0d9e` maps events `0x1c..0x39` to RAW4
 uses the source slot transaction. Authentic RAW4 slot 0 is
 `(12,112,16,16)` and starts empty in the map-24 fixture. Clicking it
 places the original potion from the cursor, and a second click retrieves
-the same object before the mouth transaction. The other slots are not
-covered by this fixture.
+the same object. Backpack slot 13 is also empty at `(132,72,16,16)` in
+the retail frame and passes the same round trip before the mouth
+transaction. The other slots are not covered by this fixture.
 The generic host inventory toggles are rejected for Amiga so they cannot
 leave the panel and native owner out of sync.

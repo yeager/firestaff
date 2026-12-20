@@ -1,7 +1,8 @@
 # Unreleased development notes
 
 - Route DM2 Amiga inventory slots through the original input rectangles;
-  verify a potion round trip through slot 0 on original media.
+  verify potion round trips through hand slot 0 and backpack slot 13 on
+  original media.
 
 - Consume the original DM2 Amiga kind-8 potion through its source mouth
   rectangle and verify maximum HP and an empty flask on original media.
