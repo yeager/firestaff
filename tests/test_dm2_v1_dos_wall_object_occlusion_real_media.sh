@@ -65,5 +65,5 @@ digest = sha256(rgb).hexdigest()
 expected = '0dc3dc27d73ef6c02bd3019d92acd5e350f9fa73efff700fe6a27a954d429322'
 if digest != expected:
     raise SystemExit(f'FAIL: DOS wall/object occlusion crop changed: {digest}')
-print('PASS: authentic DOS near wall covers distant source objects')
+print('PASS: authentic-media Firestaff corridor crop is stable')
 PY
