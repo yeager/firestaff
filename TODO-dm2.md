@@ -309,11 +309,12 @@ After source-positioned M11 action-hand selection and inventory-panel
 opening, the original kind-8 potion reaches the M11 mouth event, raises
 hero HP from 830 to 893 and becomes an empty flask in the cursor. Other
 potion kinds and natural campaign arrival at map 41 remain unverified.
-An original Macintosh test takes the same teleporter and presents 85
-item materials with an accepted M11 frame and no blocked draws at map-24
-`(5,1)`. Original Amiga and FM Towns tests also reach map-24 `(5,1)`
+An original Macintosh test takes the same teleporter, presents 85 item
+materials at map-24 `(5,1)`, and picks up original kind-8 DB8 `0xa01d`
+through M11 at `(3,1)` with floor-chain detachment. Mac potion consumption
+remains unverified. Original Amiga and FM Towns tests also reach map-24 `(5,1)`
 through the party teleporter and present 86 item materials without blocked
-draws. Mac, Amiga and FM Towns pickup/consumption remain open.
+draws. Amiga and FM Towns pickup/consumption remain open.
 Natural campaign navigation to map 19's water square, exact source zone
 admission across all view cells, multiple dense visible squares that exceed
 the global 256-item bound, and other platform cases remain open. SKProject

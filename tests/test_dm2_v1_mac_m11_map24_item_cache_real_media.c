@@ -2,10 +2,23 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_v1_skproject_core.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int floor_chain_contains(const DM2_V1_DungeonData *dungeon,
+                                uint16_t object)
+{
+    int link = dm2_v1_dungeon_get_first_thing(dungeon, 24, 2, 1);
+    for (int count = 0; count < 256 && link >= 0 && link != 0xfffe; ++count) {
+        if (((uint16_t)link & 0x3fffu) == (object & 0x3fffu)) return 1;
+        link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link);
+    }
+    return 0;
+}
 
 int main(void)
 {
@@ -16,7 +29,15 @@ int main(void)
     DM2_V1_DungeonData *dungeon;
     DM2_V1_ViewportM11FrameReceipt receipt;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_DungeonData *live_dungeon = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
     unsigned char pixels[320u * 200u];
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    uint16_t selected = 0u;
+    int click_x = -1, click_y = -1;
     int stage = 0, started = 0;
 
     if (!retail || !retail[0]) return 77;
@@ -85,8 +106,53 @@ int main(void)
         receipt.item_material_plan_command_count != 85 ||
         dm2_v1_runtime_last_item_material_trace_count() != 85 ||
         ownership.item_gdat_blits != 85) goto fail;
+    for (int target_x = 4; target_x >= 3; --target_x) {
+        int moved = 0;
+        for (int retry = 0; retry < 32; ++retry) {
+            if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
+            dm2_v1_runtime_tick();
+        }
+        stage = 6;
+        if (!moved || dm2_v1_runtime_get_party_x() != target_x ||
+            dm2_v1_runtime_get_party_y() != 1) goto fail;
+        M11_GameView_Draw(&view, pixels, 320, 200);
+    }
+    if (!dm2_v1_runtime_live_missile_selector_context(
+            &live_dungeon, &pools, &loader) || live_dungeon != dungeon ||
+        !pools || !loader || !floor_chain_contains(dungeon, 0xa01du) ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            0xa01du, pools, &cls1, &cls1_receipt) || !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            0xa01du, pools, &cls2, &cls2_receipt) || !cls2_receipt.valid ||
+        cls1 != 19u || cls2 != 14u) goto fail;
+    {
+        const uint8_t *record = dm2_v1_record_pool_address(pools, (int16_t)0xa01du);
+        if (!record || !pools->source_words_big_endian ||
+            record[2] != 0x8eu || record[3] != 0x0fu) goto fail;
+    }
+    stage = 7;
+    for (int y = 40; y < 176 && click_x < 0; ++y)
+        for (int x = 0; x < 224; ++x) {
+            DM2_V1_RuntimeViewportClickReceipt hit;
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1u &&
+                ((uint16_t)hit.object_id & 0x3fffu) == 0x201du) {
+                click_x = x;
+                click_y = y;
+                selected = (uint16_t)hit.object_id;
+                break;
+            }
+        }
+    if (click_x < 0 || selected != 0xa01du ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+        M11_GameView_HandlePointerButton(&view, click_x, click_y,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() != selected ||
+        floor_chain_contains(dungeon, selected) ||
+        dm2_v1_runtime_route_viewport_click(click_x, click_y,
+            &(DM2_V1_RuntimeViewportClickReceipt){0})) goto fail;
     M11_GameView_Shutdown(&view);
-    puts("PASS: original Mac map-41 teleporter reaches map-24 pile and presents 85 GDAT item materials");
+    puts("PASS: original Mac map-24 pile presents 85 items and M11 picks up kind-8 DB8 into cursor");
     return 0;
 fail:
     if (started) M11_GameView_Shutdown(&view);

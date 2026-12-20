@@ -2074,8 +2074,10 @@ campaign arrival at map 41, allocation-failure behavior, or other potion kinds.
 
 A separate original Macintosh NEW GAME test takes the same map-41 party
 teleporter and walks to map-24 `(5,1)`. M11 accepts a frame with 85 item
-materials, 85 item traces and no blocked draws. It verifies the dense-pile
-rendering gate for that edition, not Mac pickup or potion consumption.
+materials, 85 item traces and no blocked draws. From `(3,1)`, a source-admitted
+M11 click picks up original DB8 `0xa01d` (class 19/14, `W2=0x8e0f`) into the
+cursor and removes it from the floor chain. This verifies dense-pile rendering
+and one natural Mac pickup, not Mac potion consumption.
 Original Amiga and FM Towns NEW GAME tests also take the map-41 party
 teleporter and reach map-24 `(5,1)`. Each accepts an M11 frame with 86
 item material commands and traces and no blocked draws. These tests cover
