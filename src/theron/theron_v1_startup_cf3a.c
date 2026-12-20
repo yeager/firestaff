@@ -2488,11 +2488,13 @@ bool theron_v1_startup_bb4b_owns(TheronV1SceneColdMappedBus *b,
  return b && b->bound && c && !(c->p&0x28u) && b->mpr[0]==0xff &&
   b->mpr[1]==0xf8 && b->mpr[2]==0x68 && b->mpr[5]==0x70 &&
   b->mpr[6]==0x69 && b->mpr[7]==0 && eq(b,0x4036,0x50) &&
-  low_4e31_frame(b,0xe9,0) && c->sp==0xe4 &&
-  (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) &&
   word(b,0x2003,0xbad9) &&
-  us_selected_descriptor(b) &&
-  (c->pc==0xbb4b || c->pc==0xbb4d || c->pc==0xbb4e || c->pc==0xbb50);
+  (c->pc==0xbb4b || c->pc==0xbb4d || c->pc==0xbb4e || c->pc==0xbb50) &&
+  ((c->sp==0xe4 && low_4e31_frame(b,0xe9,0) &&
+    (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) && us_selected_descriptor(b)) ||
+   (c->sp==0xe0 && word(b,0x21e1,0xbb08) && word(b,0x21e4,0xdab5) &&
+    us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
+    eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31)));
 }
 bool theron_v1_startup_bb4b_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)

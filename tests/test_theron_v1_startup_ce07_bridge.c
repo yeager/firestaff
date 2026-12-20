@@ -819,6 +819,17 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(probe->remaining || probe->tia.active==false);
             }
             assert(n<200u && ph->cpu.sp==0xe0u && first_copy && second_copy);
+            assert(theron_v1_startup_bb4b_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1;
+            assert(!theron_v1_startup_bb4b_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1;
+            n=0;
+            while(ph->cpu.pc!=0xbb68u && n++<8u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(probe->remaining);
+            }
+            assert(n<8u && ph->cpu.sp==0xdeu && ram[0x1df]==0x51 && ram[0x1e0]==0xbb);
             memcpy(ram,before_bat,sizeof before_bat);
             memcpy(ph->bus.mpr,saved_mpr,8); ph->cpu=saved_cpu;
             probe->startup_low_us_resume=true;
