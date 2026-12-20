@@ -3791,6 +3791,11 @@ the two pose destinations to alias and the source to be separate. The first
 two angles come from the source object at offsets 6 and 16. The third is
 retained from the pose. The caller must establish that the supplied work RAM
 belongs to the active title scene.
+`nexus_v1_title_pose_apply` writes the two pose angles and the intermediate
+position into owned work RAM. It rejects overlapping live inputs for the
+supported path. The camera setter remains a separate step. The SH-2 verifier
+accepts `--native-library <library>` to compare the complete RAM result of
+the pose-copy stores against the native implementation.
 `nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
 binding. It rejects the path when the later camera replacement is pending.
 The caller also establishes that the earlier pose path executed. The real-data

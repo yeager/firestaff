@@ -12,6 +12,11 @@ int nexus_v1_title_camera_seed(const uint8_t *work_ram_high, size_t ram_size,
     int scene_verified, const Nexus_V1_SceneCamera *previous,
     Nexus_V1_SceneCamera *output);
 
+/* Apply the pose-copy stores at 06010CF8..06010D2E to owned work RAM.
+ * The caller establishes the active pointers and boundary. The subsequent
+ * camera setter remains separate. Failure leaves RAM unchanged. */
+int nexus_v1_title_pose_apply(uint8_t *work_ram_high, size_t ram_size, int verified);
+
 /* Check the completed zero-mode setup against its retail source and apply
  * the pose copy. entry_state is the long read at 0601100E before setup.
  * The caller establishes the snapshot's provenance and timing. */

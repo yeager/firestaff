@@ -1,5 +1,6 @@
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_scene_projection.h"
+#include "nexus_v1_title_camera_seed.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,6 +57,21 @@ int main(int argc, char **argv)
         pointers.angle_target != longword(ram + 0x64560) ||
         pointers.height != longword(ram + 0x64564)) return 12;
     saved_pointers = pointers;
+    {
+        uint8_t *staged = malloc(0x100000), *before = malloc(0x100000);
+        if (!staged || !before) return 32;
+        memcpy(staged, ram, 0x100000);
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_pose_apply(staged,0x100000,0) ||
+            nexus_v1_title_pose_apply(staged,0xfffff,1) ||
+            memcmp(staged,before,0x100000)) return 33;
+        /* An overlapping source cannot use the bounded copy path. */
+        memcpy(staged + 0x64568, staged + 0x6455c, 4);
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_pose_apply(staged,0x100000,1) ||
+            memcmp(staged,before,0x100000)) return 34;
+        free(before); free(staged);
+    }
     {
         uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
         static const uint8_t prefix[20] = {

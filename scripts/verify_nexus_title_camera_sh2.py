@@ -5,6 +5,7 @@ The source object is read from the captured global. The replacement/addition
 argument is an explicit input. The test does not establish historical execution.
 """
 import argparse
+import ctypes
 import hashlib
 from pathlib import Path
 
@@ -136,6 +137,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
     parser.add_argument("ram", type=Path)
+    parser.add_argument("--native-library", type=Path)
     args = parser.parse_args()
     dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
     if (hashlib.sha256(dm).hexdigest() != DM_HASH or
@@ -163,6 +165,20 @@ def main():
     m.r[8] = source
     m.r[3] = pose  # 06010cf4..cf6 loads the second destination pointer.
     m.run(0x06010cf8,{0x06010d30})
+    if args.native_library:
+        native = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_title_pose_apply
+        native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        native.restype = ctypes.c_int
+        destination = ctypes.create_string_buffer(ram, len(ram))
+        if not native(destination, len(ram), 1):
+            raise ValueError("Native pose copy rejected")
+        expected = bytearray(ram)
+        for pc, addr, width, value in m.stores:
+            offset = addr - BASE
+            expected[offset:offset+width] = value.to_bytes(width, "big")
+        if destination.raw != expected:
+            raise ValueError("Native pose stores differ from SH-2")
+        print("PASS: native pose stores match the complete SH-2 RAM result")
     if (m.read(pose+12,2),m.read(pose+14,2),m.read(pose+16,2)) != (
             first_angle,second_angle,third_angle):
         raise ValueError("Pose angle source mismatch")
