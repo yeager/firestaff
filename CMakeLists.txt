@@ -63212,6 +63212,22 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_switch_dat.c")
         SKIP_RETURN_CODE 77 LABELS "csb;atari;real_data;utility")
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_magic_map_native_grid.c")
+    add_executable(test_csb_magic_map_native_grid tests/test_csb_magic_map_native_grid.c)
+    target_include_directories(test_csb_magic_map_native_grid PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_magic_map_native_grid PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_magic_map_native_grid COMMAND test_csb_magic_map_native_grid)
+    set_tests_properties(csb_magic_map_native_grid PROPERTIES LABELS "csb;m11;magic_map")
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_picker_capacity.c")
+    add_executable(test_csb_fmtowns_picker_capacity tests/test_csb_fmtowns_picker_capacity.c)
+    target_include_directories(test_csb_fmtowns_picker_capacity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_fmtowns_picker_capacity PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_fmtowns_picker_capacity COMMAND test_csb_fmtowns_picker_capacity)
+    set_tests_properties(csb_fmtowns_picker_capacity PROPERTIES LABELS "csb;fmtowns;utility")
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handoff.c")
     add_executable(test_csb_v1_fmtowns_m11_game_handoff
         tests/test_csb_v1_fmtowns_m11_game_handoff.c)
@@ -63219,6 +63235,17 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handof
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
         firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    # The handoff test keeps multiple M11 view states in nested frames.
+    if(MINGW)
+        target_link_options(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
+            -Wl,--stack,16777216)
+    elseif(MSVC)
+        target_link_options(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
+            /STACK:16777216)
+    elseif(APPLE)
+        target_link_options(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
+            -Wl,-stack_size,0x1000000)
+    endif()
     if(NOT MSVC)
         target_compile_options(test_csb_v1_fmtowns_m11_game_handoff PRIVATE
             -Wall -Wextra -O2)
