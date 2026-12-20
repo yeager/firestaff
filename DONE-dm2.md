@@ -2206,6 +2206,14 @@ pixel overlap, natural navigation or all editions.
 
 ## DM2 DOS floor-item creature admission (2026-12-19)
 
+The original DOS map-20 `(16,4)` chain supplies a second same-square
+creature/item check: DB4 `0x1129` precedes DB8 `0xa051` and `0xa052`. Both
+items have drawn material traces, the source creature query reports a block,
+and the M11 viewport has no accepted floor-item click target on that square.
+The real-media regression passes alongside the original map-20 `(5,5)` case.
+This verifies click admission for these two poses, not their pixel parity or
+the other mixed squares.
+
 Macintosh regression correction: SKProject's five-position query advances
 `table1d62b0` after a scan even for source directions 2/3, although the
 declared table has only eight rows. Firestaff now distinguishes this step-row

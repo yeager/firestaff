@@ -142,6 +142,31 @@ int main(void)
         if (hits != 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
             goto fail;
     }
+    dm2_v1_runtime_set_position(20, 16, 4, 1);
+    view.dm2State.party_x = 16;
+    view.dm2State.party_y = 4;
+    view.dm2State.party_dir = 1;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    {
+        int blocked = -1;
+        int hits = 0;
+        /* A second original mixed square has two visible DB8s behind its
+         * grounded DB4. SKProject c_gui_vp.cpp:3943-4002 suppresses the
+         * ordinary floor click when the five-position creature query hits. */
+        if (dm2_v1_dungeon_get_first_thing(dungeon, 20, 16, 4) != 0x1129 ||
+            !square_contains(dungeon, 20, 16, 4, 0xa051u) ||
+            !square_contains(dungeon, 20, 16, 4, 0xa052u) ||
+            !frame_draws_item(0xa051u) || !frame_draws_item(0xa052u) ||
+            !dm2_v1_runtime_floor_item_creature_blocks_click(
+                20, 16, 4, 0u, &blocked) || !blocked) goto fail;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    hit.map_x == 16 && hit.map_y == 4) ++hits;
+        if (hits != 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
+            goto fail;
+    }
     dm2_v1_runtime_set_position(26, 3, 7, 0);
     view.dm2State.party_x = 3;
     view.dm2State.party_y = 7;
