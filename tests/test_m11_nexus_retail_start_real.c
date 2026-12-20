@@ -68,6 +68,16 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             uint32_t table = ((uint32_t)ram[0x82d08] << 24) |
                 ((uint32_t)ram[0x82d09] << 16) | ((uint32_t)ram[0x82d0a] << 8) | ram[0x82d0b];
             uint32_t source;
+            /* Verify the source command independently of the NBG1 rendering
+             * transition, which still needs its display profile connected. */
+            memcpy(seed, saved, 0x100000u);
+            memset(seed + 0x82d28, 0, 8);
+            if (!nexus_v1_title_state2_apply(title->scene_binding->dm,
+                    title->scene_binding->dm_size, seed, 0x100000u, 1, 1, 1, &result) ||
+                !result.processed || !result.sound_pending || result.sound_command != 1) {
+                free(saved);
+                goto done;
+            }
             if (table < 0x06000000u || table > 0x060ffff8u) {
                 free(saved);
                 goto done;
@@ -76,7 +86,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             source = ((uint32_t)ram[table+4] << 24) | ((uint32_t)ram[table+5] << 16) |
                      ((uint32_t)ram[table+6] << 8) | ram[table+7];
             if (source < 0x06000000u || source > 0x060fe3fcu ||
-                !nexus_v1_title_session_sound_transfer(title, 1, &transfer) ||
+                !nexus_v1_title_session_sound_transfer(title, result.sound_command, &transfer) ||
                 transfer.size != 0x1c00u || transfer.destination != 0x25e5c000u ||
                 transfer.bytes != ram + (source - 0x06000000u) + 4u ||
                 nexus_v1_title_session_sound_transfer(title, 5, &transfer)) {
