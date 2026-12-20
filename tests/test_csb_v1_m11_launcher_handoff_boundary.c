@@ -7269,6 +7269,29 @@ static void expect_atari_f0c_geometry(M11_GameViewState *view,
                                view->csbAtariStSourceViewport[y * 224 + x];
         expect_true(pit_changed > 0, "Atari F0C open pit paints G0150");
     }
+    for (int up = 0; up <= 1; ++up) {
+        int left_changed = 0, right_changed = 0, outside = 0;
+        squares[5 * 11 + 5] = up ? 0x6c : 0x68;
+        profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+        profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+        view->csbAtariStSourceViewportValid = 0;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+        expect_true(view->csbAtariStSourceViewportValid,
+                    "Atari F0C front-stair source frame is admitted");
+        if (!view->csbAtariStSourceViewportValid) continue;
+        for (int y = 0; y < 136; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (closed[y * 224 + x] !=
+                    view->csbAtariStSourceViewport[y * 224 + x]) {
+                    if (y >= (up ? 58 : 76) && y <= (up ? 101 : 135) && x < 32)
+                        ++left_changed;
+                    else if (y >= (up ? 58 : 76) && y <= (up ? 101 : 135) && x >= 192)
+                        ++right_changed;
+                    else ++outside;
+                }
+        expect_true(left_changed && right_changed && !outside,
+                    "Atari F0C front stairs paint both native halves");
+    }
 done:
     profile->runtime = saved;
     view->inventoryPanelActive = old_inventory;

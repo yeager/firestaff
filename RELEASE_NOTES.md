@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the native CSB Atari foreground stair halves.
+
 - Restore CSB Atari foreground side-door frames and open floor pits in ReDMCSB draw order.
 
 - Restore the CSB Atari nearest ceiling-pit pass before foreground objects.
