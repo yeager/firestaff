@@ -38,3 +38,48 @@ int nexus_v1_scene_vdp1_link(uint32_t target_byte_offset, uint16_t *link)
     *link = (uint16_t)(target_byte_offset >> 3);
     return 1;
 }
+
+static void control_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+int nexus_v1_scene_vdp1_control_fields(const uint8_t *dm, size_t size,
+    int verified, Nexus_V1_Vdp1ControlCommand command,
+    const uint16_t coordinates[4], uint8_t *packet, size_t packet_size)
+{
+    uint16_t control;
+    if (!verified || !dm || size < 0x73900u || !coordinates || !packet ||
+        packet_size < NEXUS_V1_VDP1_PACKET_BYTES) return 0;
+    /* Retail writers at 060837be, 060837fc and 06083832.
+     * The literal words are read from DM.BIN at 060838f8..060838fc. */
+    if (dm[0x738f8] != 0x10 || dm[0x738f9] != 0x0a ||
+        dm[0x738fa] != 0x10 || dm[0x738fb] != 0x09 ||
+        dm[0x738fc] != 0x10 || dm[0x738fd] != 0x08) return 0;
+    switch (command) {
+    case NEXUS_V1_VDP1_USER_CLIP:
+        control = 0x1008;
+        if (dm[0x73862] != 0x81 || dm[0x73862 + 1] != 0x4a) return 0;
+        break;
+    case NEXUS_V1_VDP1_SYSTEM_CLIP:
+        control = 0x1009;
+        if (dm[0x73824] != 0x81 || dm[0x73824 + 1] != 0x4a) return 0;
+        break;
+    case NEXUS_V1_VDP1_LOCAL_COORDINATE:
+        control = 0x100a;
+        if (dm[0x737e6] != 0x81 || dm[0x737e6 + 1] != 0x46) return 0;
+        break;
+    default: return 0;
+    }
+    control_word(packet, control);
+    if (command != NEXUS_V1_VDP1_SYSTEM_CLIP) {
+        control_word(packet + 12, coordinates[0]);
+        control_word(packet + 14, coordinates[1]);
+    }
+    if (command != NEXUS_V1_VDP1_LOCAL_COORDINATE) {
+        control_word(packet + 20, coordinates[2]);
+        control_word(packet + 22, coordinates[3]);
+    }
+    return 1;
+}

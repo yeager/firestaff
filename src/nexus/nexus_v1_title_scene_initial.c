@@ -4,6 +4,7 @@
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_vdp2_normal_maps.h"
 #include "nexus_v1_vdp2_normal_format.h"
+#include "nexus_v1_scene_vdp1_packet.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -1748,6 +1749,8 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
 {
     Nexus_V1_TitleSceneInitialConstants initial;
     Nexus_V1_SceneVdp1RasterState raster = {0};
+    uint8_t system_packet[32] = {0}, local_packet[32] = {0};
+    uint16_t system[4], local[4];
     if (!bounds || !output || (tvmr & 7u) || (fbcr & 8u) ||
         (tvmd & 0x80f7u) != 0x8000u ||
         !nexus_v1_title_scene_initial_constants(dm, dm_size, &initial) ||
@@ -1756,12 +1759,22 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
         bounds->right - bounds->left != NEXUS_FB_W ||
         bounds->bottom - bounds->top != NEXUS_FB_H ||
         bounds->left != -bounds->right || bounds->top != -bounds->bottom) return 0;
+    system[0] = system[1] = 0;
+    system[2] = (uint16_t)(bounds->right - bounds->left - 1);
+    system[3] = (uint16_t)(bounds->bottom - bounds->top - 1);
+    local[0] = (uint16_t)-bounds->left;
+    local[1] = (uint16_t)-bounds->top;
+    local[2] = local[3] = 0;
+    if (!nexus_v1_scene_vdp1_control_fields(dm, dm_size, 1, NEXUS_V1_VDP1_SYSTEM_CLIP,
+            system, system_packet, sizeof(system_packet)) ||
+        !nexus_v1_scene_vdp1_control_fields(dm, dm_size, 1, NEXUS_V1_VDP1_LOCAL_COORDINATE,
+            local, local_packet, sizeof(local_packet))) return 0;
     raster.state_verified = raster.single_density = raster.even_odd_verified = 1;
     raster.even_odd_coord_select = (fbcr >> 4) & 1u;
-    raster.local_x = -bounds->left;
-    raster.local_y = -bounds->top;
-    raster.sys_clip_h = bounds->right - bounds->left - 1;
-    raster.sys_clip_v = bounds->bottom - bounds->top - 1;
+    raster.local_x = ((unsigned)local_packet[12] << 8) | local_packet[13];
+    raster.local_y = ((unsigned)local_packet[14] << 8) | local_packet[15];
+    raster.sys_clip_h = ((unsigned)system_packet[20] << 8) | system_packet[21];
+    raster.sys_clip_v = ((unsigned)system_packet[22] << 8) | system_packet[23];
     raster.command_index = command_index;
     *output = raster;
     return 1;

@@ -258,6 +258,13 @@ User clipping, palette selection and command ordering remain independently
 bound. The cold-game regression checks the derived 160,112 origin and 319,223
 system clip and starts a native scene from the verified debug capture.
 
+The viewport raster derivation uses the retail VDP1 control-field writers at
+`060837be`, `060837fc` and `06083832` for local, system and user clipping
+commands. The writer preserves packet fields owned by the allocator and linker.
+The caller still supplies the active coordinates and command order. The
+regression checks the user-clip fields against the cold capture coordinates
+and verifies that a changed source literal leaves the packet untouched.
+
 Scene refresh also derives VDP1 geometry and the even/odd coordinate selector
 from the current RAM shadows. Unsupported register modes reject the refresh
 before changing the installed scene. The cold-game regression exercises a

@@ -25,4 +25,19 @@ int nexus_v1_scene_vdp1_packet(const Nexus_V1_SceneTextureFace *face,
  * when the address is outside VDP1 VRAM or unaligned. */
 int nexus_v1_scene_vdp1_link(uint32_t target_byte_offset, uint16_t *link);
 
+typedef enum {
+    NEXUS_V1_VDP1_USER_CLIP = 8,
+    NEXUS_V1_VDP1_SYSTEM_CLIP = 9,
+    NEXUS_V1_VDP1_LOCAL_COORDINATE = 10
+} Nexus_V1_Vdp1ControlCommand;
+
+/* Apply the fields written by the retail SH-2 control-command writers.
+ * Coordinates are raw words in AX, AY, CX, CY order. System clipping uses
+ * CX and CY, and local coordinates use AX and AY. Other packet words remain
+ * untouched for the command allocator and linker. The caller verifies DM.BIN
+ * and owns the destination packet. Failure leaves the packet unchanged. */
+int nexus_v1_scene_vdp1_control_fields(const uint8_t *dm, size_t dm_size,
+    int dm_verified, Nexus_V1_Vdp1ControlCommand command,
+    const uint16_t coordinates[4], uint8_t *packet, size_t packet_size);
+
 #endif

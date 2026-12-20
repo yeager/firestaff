@@ -4,6 +4,7 @@
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_scene_texture_resources.h"
 #include "nexus_v1_scene_resources.h"
+#include "nexus_v1_scene_vdp1_packet.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,6 +59,8 @@ static int check_raster(const char *directory, const uint8_t *ram, size_t size,
     uint8_t *dm;
     FILE *file;
     Nexus_V1_SceneVdp1RasterState raster, unchanged;
+    uint8_t packet[32], expected[32];
+    const uint16_t coordinates[4] = {0, 0, 320, 224};
     uint16_t tvmd;
     int n, ok;
     if (!directory || !*directory) return 1;
@@ -77,6 +80,19 @@ static int check_raster(const char *directory, const uint8_t *ram, size_t size,
         nexus_v1_gameplay_raster_from_work_ram(dm, 555144u, ram, size, 1, tvmd, &raster) &&
         raster.local_x == 160 && raster.local_y == 112 && raster.sys_clip_h == 319 &&
         raster.sys_clip_v == 223 && !raster.user_clip_verified;
+    memset(packet, 0x5a, sizeof(packet));
+    memcpy(expected, packet, sizeof(packet));
+    expected[0] = 0x10; expected[1] = 0x08;
+    expected[12] = expected[13] = expected[14] = expected[15] = 0;
+    expected[20] = 1; expected[21] = 0x40;
+    expected[22] = 0; expected[23] = 0xe0;
+    ok = ok && nexus_v1_scene_vdp1_control_fields(dm, 555144u, 1,
+        NEXUS_V1_VDP1_USER_CLIP, coordinates, packet, sizeof(packet)) &&
+        !memcmp(packet, expected, sizeof(packet));
+    dm[0x738fc] ^= 1u;
+    ok = ok && !nexus_v1_scene_vdp1_control_fields(dm, 555144u, 1,
+        NEXUS_V1_VDP1_USER_CLIP, coordinates, packet, sizeof(packet)) &&
+        !memcmp(packet, expected, sizeof(packet));
     free(dm);
     return ok;
 }
