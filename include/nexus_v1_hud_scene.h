@@ -7,6 +7,12 @@
 #include "nexus_v1_ui_surfaces.h"
 #include "nexus_v1_champion_panel.h"
 
+/* Stage the active party's source portraits into VDP2 memory. All party
+ * records and destination spans are checked before any writes occur. */
+int nexus_v1_hud_scene_upload_party_faces(const Nexus_V1_ChampionPool *pool,
+    const uint8_t *face_data, int face_size, uint8_t *vram, unsigned vram_size,
+    uint8_t *cram, unsigned cram_size);
+
 /* Draw only complete, full stat groups whose retail raster is verified.
  * The caller supplies the authenticated DM.BIN panel rectangles. Partial
  * groups remain unchanged until their fill calculation is source-bound. */

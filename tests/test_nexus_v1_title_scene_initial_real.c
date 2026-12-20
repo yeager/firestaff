@@ -1,4 +1,6 @@
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_scene_projection.h"
+#include "nexus_v1_title_camera_seed.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,6 +9,12 @@ static uint32_t longword(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
+}
+
+static void store_longword(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
 }
 
 /* Resolve an SH-2 MOV.L @(disp,PC) instruction in the retail binary. */
@@ -55,12 +63,218 @@ int main(int argc, char **argv)
         pointers.angle_target != longword(ram + 0x64560) ||
         pointers.height != longword(ram + 0x64564)) return 12;
     saved_pointers = pointers;
+    {
+        static const struct {
+            uint32_t pending, operation, check;
+            uint16_t edsr;
+            int read, written, waiting;
+        } cases[] = {
+            {1,0,1,0,1,0,1}, {1,0,1,2,1,1,0}, {1,0,0,0,0,1,0},
+            {0,0,1,2,0,0,0}, {0,2,1,0,1,0,1}, {0,2,1,2,1,1,0}
+        };
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        Nexus_V1_TitleFramebufferTransition result, saved;
+        if (!staged || !expected) return 43;
+        for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+            memcpy(staged, ram, 0x100000);
+            staged[0x97424] = 0; staged[0x97425] = 2;
+            staged[0x972c0] = staged[0x972c1] = 0;
+            staged[0x972be] = 0; staged[0x972bf] = 0x10;
+            store_longword(staged + 0x97434, cases[i].pending);
+            store_longword(staged + 0x967fc, cases[i].operation);
+            store_longword(staged + 0x9747c, cases[i].check);
+            store_longword(staged + 0x97438, 0x1234);
+            memcpy(expected, staged, 0x100000);
+            if (cases[i].pending) store_longword(expected + 0x967fc, 2);
+            if (cases[i].waiting || cases[i].written) {
+                store_longword(expected + 0x97434, 0);
+                store_longword(expected + 0x97438, cases[i].waiting ? 1 : 0);
+                if (cases[i].written) store_longword(expected + 0x967fc, 0);
+            }
+            memset(&result, 0x5a, sizeof(result));
+            memcpy(&saved, &result, sizeof(saved));
+            if (nexus_v1_title_framebuffer_transition(dm,555144,staged,0x100000,0,
+                    cases[i].edsr,&result) || memcmp(&result,&saved,sizeof(result)) ||
+                nexus_v1_title_framebuffer_transition(dm,555143,staged,0x100000,1,
+                    cases[i].edsr,&result) || memcmp(&result,&saved,sizeof(result)) ||
+                !nexus_v1_title_framebuffer_transition(dm,555144,staged,0x100000,1,
+                    cases[i].edsr,&result) ||
+                result.status_read != cases[i].read ||
+                result.framebuffer_written != cases[i].written ||
+                result.framebuffer_control != (cases[i].written ? 0x13 : 0) ||
+                memcmp(staged,expected,0x100000)) return 44;
+        }
+        staged[0x97425] = 3;
+        memcpy(expected, staged, 0x100000);
+        memcpy(&saved, &result, sizeof(saved));
+        if (nexus_v1_title_framebuffer_transition(dm,555144,staged,0x100000,1,2,&result) ||
+            memcmp(staged,expected,0x100000) || memcmp(&result,&saved,sizeof(result))) return 45;
+        free(expected); free(staged);
+    }
+    {
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        uint8_t registers[32], saved[32];
+        static const uint8_t words[12] = {0,0, 0,0, 0,2, 0x80,0, 0,0, 0xff,0xff};
+        if (!staged || !expected || literal(dm,0x7d3b8) != 0x25d00004 ||
+            literal(dm,0x7d3be) != 0x25d00002 ||
+            literal(dm,0x7d420) != 0x25d00000) return 40;
+        memcpy(staged, ram, 0x100000);
+        memcpy(expected, ram, 0x100000);
+        memset(registers, 0x5a, sizeof(registers));
+        memcpy(saved, registers, sizeof(saved));
+        if (nexus_v1_title_vdp1_registers_initialize(dm,555144,staged,0x100000,0,0,
+                registers,sizeof(registers)) ||
+            nexus_v1_title_vdp1_registers_initialize(dm,555143,staged,0x100000,1,0,
+                registers,sizeof(registers)) ||
+            nexus_v1_title_vdp1_registers_initialize(dm,555144,staged,0x100000,1,0,
+                registers,11) || memcmp(staged,expected,0x100000) ||
+            memcmp(registers,saved,sizeof(saved))) return 41;
+        expected[0x972bc] = 0; expected[0x972bd] = 5;
+        expected[0x972be] = expected[0x972bf] = 0;
+        saved[0] = 0; saved[1] = 5;
+        memcpy(saved + 2, words + 2, 10);
+        if (!nexus_v1_title_vdp1_registers_initialize(dm,555144,staged,0x100000,1,0x105,
+                registers,sizeof(registers)) || memcmp(staged,expected,0x100000) ||
+            memcmp(registers,saved,sizeof(saved))) return 42;
+        free(expected); free(staged);
+    }
+    {
+        uint8_t *staged = malloc(0x100000), *before = malloc(0x100000);
+        size_t pose_offset = pointers.pose - 0x06000000u;
+        if (!staged || !before) return 36;
+        memcpy(staged, ram, 0x100000);
+        memset(staged + 0x970a0, 0x5a, 20);
+        memset(staged + 0x970e0, 0x5a, 4);
+        memset(staged + 0x970ec, 0x5a, 24);
+        memset(staged + 0x4be30, 0x5a, 2);
+        memset(staged + 0x4be34, 0x5a, 2);
+        memset(staged + 0x6460c, 0x5a, 4);
+        memset(staged + pose_offset + 12, 0x5a, 4);
+        memset(staged + 0x4be38, 0x5a, 12);
+        memset(staged + 0x97088, 0x5a, 18);
+        memset(staged + 0x9709c, 0x5a, 4);
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_scene_initialize(dm,555144,1,staged,0x100000,0) ||
+            nexus_v1_title_scene_initialize(dm,555143,1,staged,0x100000,1) ||
+            nexus_v1_title_scene_initialize(dm,555144,2,staged,0x100000,1) ||
+            memcmp(staged,before,0x100000)) return 37;
+        staged[0x4950c] ^= 1u;
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_scene_initialize(dm,555144,1,staged,0x100000,1) ||
+            memcmp(staged,before,0x100000)) return 46;
+        staged[0x4950c] ^= 1u;
+        if (!nexus_v1_title_scene_initialize(dm,555144,1,staged,0x100000,1)) return 38;
+        if (memcmp(staged,ram,0x100000)) {
+            for (size_t i = 0; i < 0x100000; ++i) if (staged[i] != ram[i]) {
+                fprintf(stderr,"Title initialization mismatch at %zx: %02x vs %02x\n", i, staged[i], ram[i]);
+                break;
+            }
+            return 39;
+        }
+        free(before); free(staged);
+    }
+    {
+        uint8_t *staged = malloc(0x100000), *before = malloc(0x100000);
+        if (!staged || !before) return 32;
+        memcpy(staged, ram, 0x100000);
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_pose_apply(staged,0x100000,0) ||
+            nexus_v1_title_pose_apply(staged,0xfffff,1) ||
+            memcmp(staged,before,0x100000)) return 33;
+        /* An overlapping source cannot use the bounded copy path. */
+        memcpy(staged + 0x64568, staged + 0x6455c, 4);
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_pose_apply(staged,0x100000,1) ||
+            memcmp(staged,before,0x100000)) return 34;
+        staged[0x64560] ^= 1u;
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_camera_apply(staged,0x100000,1) ||
+            nexus_v1_title_camera_apply(staged,0xfffff,1) ||
+            nexus_v1_title_camera_apply(staged,0x100000,0) ||
+            memcmp(staged,before,0x100000)) return 35;
+        free(before); free(staged);
+    }
+    {
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        static const uint8_t prefix[20] = {
+            0x5a,0x78,0x5a,0,0,0,0,0,0,0,0,0,0,0,0x5a,0x5a,0xab,0xcd,0,0
+        };
+        uint32_t slot = longword(ram + 0x64568);
+        if (!staged || !expected) return 29;
+        memcpy(staged, ram, 0x100000);
+        memset(staged + (slot - 0x06000000u), 0x5a, sizeof(prefix));
+        memcpy(expected, staged, 0x100000);
+        if (nexus_v1_title_slot_initialize_prefix(dm,555144,staged,0x100000,1,slot+1,0,0) ||
+            nexus_v1_title_slot_initialize_prefix(dm,555143,staged,0x100000,1,slot,0,0) ||
+            memcmp(staged,expected,0x100000)) return 30;
+        memcpy(expected + (slot - 0x06000000u), prefix, sizeof(prefix));
+        if (!nexus_v1_title_slot_initialize_prefix(dm,555144,staged,0x100000,1,
+                slot,0x5678,0x1234abcdu) || memcmp(staged,expected,0x100000)) return 31;
+        free(expected); free(staged);
+    }
+    {
+        uint8_t *staged = malloc(0x100000), *before = malloc(0x100000);
+        uint32_t slot = longword(ram + 0x64568);
+        if (!staged || !before || slot != pointers.source) return 25;
+        memcpy(staged, ram, 0x100000);
+        memset(staged + 0x6455c, 0x5a, 16);
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,0,slot) ||
+            nexus_v1_title_initial_pose_pointers_apply(dm,555143,staged,0x100000,1,slot) ||
+            nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,1,slot+1) ||
+            nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,1,0x060ffffcu) ||
+            memcmp(staged,before,0x100000)) return 26;
+        if (!nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,1,slot) ||
+            memcmp(staged,ram,0x100000)) return 27;
+        if (!nexus_v1_title_initial_pose_pointers_apply(dm,555144,staged,0x100000,1,slot+4) ||
+            longword(staged + 0x64568) != slot+4 ||
+            longword(staged + 0x64564) != slot+44 ||
+            longword(staged + 0x6455c) != pointers.pose) return 28;
+        free(before); free(staged);
+    }
     root_word = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
     if (!nexus_v1_title_initial_projection(dm,555144,root_word,&projection) ||
         projection.depth_min != -0x140000 || projection.depth_max != -0x1999 ||
         projection.scale_x != -0x3e800 || projection.scale_y != -0x3e800 ||
         projection.dividend_x != 0x100 || projection.dividend_y != 0x100 ||
         projection.mode != 2) return 7;
+    if (projection.mode != longword(ram + 0x970e0) ||
+        (uint32_t)projection.depth_min != longword(ram + 0x970fc) ||
+        (uint32_t)projection.depth_max != longword(ram + 0x97100) ||
+        (uint32_t)projection.dividend_x != longword(ram + 0x970ec) ||
+        (uint32_t)projection.dividend_y != longword(ram + 0x970f0) ||
+        (uint32_t)projection.scale_x != longword(ram + 0x970f4) ||
+        (uint32_t)projection.scale_y != longword(ram + 0x970f8)) return 19;
+    if (!nexus_v1_title_initial_projection_matches_ram(dm,555144,ram,0x100000,1) ||
+        nexus_v1_title_initial_projection_matches_ram(dm,555144,ram,0xfffff,1) ||
+        nexus_v1_title_initial_projection_matches_ram(dm,555144,ram,0x100000,0)) return 20;
+    {
+        static const size_t globals[] = {0x970e0,0x970ec,0x970f0,0x970f4,
+                                         0x970f8,0x970fc,0x97100};
+        for (size_t i = 0; i < sizeof(globals)/sizeof(globals[0]); ++i) {
+            ram[globals[i] + 3] ^= 1u;
+            if (nexus_v1_title_initial_projection_matches_ram(dm,555144,ram,0x100000,1)) return 21;
+            ram[globals[i] + 3] ^= 1u;
+        }
+    }
+    {
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        static const size_t globals[] = {0x970e0,0x970ec,0x970f0,0x970f4,
+                                         0x970f8,0x970fc,0x97100};
+        if (!staged || !expected) return 22;
+        memcpy(staged, ram, 0x100000);
+        for (size_t i = 0; i < sizeof(globals)/sizeof(globals[0]); ++i)
+            memset(staged + globals[i], 0x5a, 4);
+        memcpy(expected, staged, 0x100000);
+        if (nexus_v1_title_initial_projection_apply(dm,555144,staged,0x100000,0) ||
+            nexus_v1_title_initial_projection_apply(dm,555143,staged,0x100000,1) ||
+            nexus_v1_title_initial_projection_apply(dm,555144,staged,0xfffff,1) ||
+            memcmp(staged,expected,0x100000)) return 23;
+        if (!nexus_v1_title_initial_projection_apply(dm,555144,staged,0x100000,1) ||
+            memcmp(staged,ram,0x100000) ||
+            !nexus_v1_title_initial_projection_matches_ram(dm,555144,staged,0x100000,1)) return 24;
+        free(expected); free(staged);
+    }
     if (!nexus_v1_title_initial_projection_from_dm(dm,555144,&static_projection) ||
         static_projection.depth_min != projection.depth_min ||
         static_projection.depth_max != projection.depth_max ||
@@ -72,6 +286,41 @@ int main(int argc, char **argv)
     previous = projection;
     if (nexus_v1_title_initial_projection(dm,555144,0,&projection) ||
         memcmp(&previous,&projection,sizeof(projection))) return 8;
+    {
+        Nexus_V1_SceneProjectionAxes axes = {0}, saved_axes;
+        Nexus_V1_SceneProjectionMode configured, saved_mode;
+        uint16_t x = (uint16_t)longword(ram + 0x970ec);
+        uint16_t y = (uint16_t)longword(ram + 0x970f0);
+        int32_t mode = (int32_t)longword(ram + 0x970e0);
+        if (mode < 2 || !nexus_v1_scene_projection_axes(dm, 555144, mode, x, y, NULL, &axes) ||
+            axes.dividend_x != x || axes.dividend_y != y ||
+            (uint32_t)axes.scale_x != longword(ram + 0x970f4) ||
+            (uint32_t)axes.scale_y != longword(ram + 0x970f8)) return 13;
+        saved_axes = axes;
+        if (!nexus_v1_scene_projection_axes(dm, 555144, 1, 0, y, &axes, &axes) ||
+            axes.dividend_x || axes.dividend_y != y || axes.scale_x != saved_axes.scale_x ||
+            axes.scale_y != saved_axes.scale_y) return 14;
+        saved_axes = axes;
+        if (nexus_v1_scene_projection_axes(dm, 555144, 2, 0, y, NULL, &axes) ||
+            memcmp(&axes, &saved_axes, sizeof(axes)) ||
+            nexus_v1_scene_projection_axes(dm, 555143, 2, x, y, NULL, &axes)) return 15;
+        /* Signed divisor boundary after the SHLL16 in 060873dc. */
+        if (!nexus_v1_scene_projection_axes(dm, 555144, 2, 0x8000, 0xffff, NULL, &axes) ||
+            axes.scale_x != 2000 || axes.scale_y != 65536000) return 16;
+        if (!nexus_v1_scene_projection_mode(dm, 555144, 0, -123, -1, NULL, &configured) ||
+            configured.mode || configured.depth_min != INT32_MIN ||
+            configured.depth_max != INT32_MAX || configured.scale_x || configured.scale_y ||
+            !nexus_v1_scene_projection_mode(dm, 555144, 1, -123, -1, NULL, &configured) ||
+            configured.depth_min != -123 || configured.depth_max != -1 ||
+            configured.scale_x || configured.scale_y ||
+            !nexus_v1_scene_projection_mode(dm, 555144, 2, projection.depth_min,
+                projection.depth_max, &axes, &configured) ||
+            configured.scale_x != axes.scale_x || configured.scale_y != axes.scale_y) return 17;
+        saved_mode = configured;
+        if (nexus_v1_scene_projection_mode(dm, 555144, 2, 0, 0, NULL, &configured) ||
+            configured.mode != saved_mode.mode || configured.scale_x != saved_mode.scale_x ||
+            configured.scale_y != saved_mode.scale_y) return 18;
+    }
     saved = result;
     dm[0x87450] ^= 1;
     if (nexus_v1_title_scene_initial_constants(dm,555144,&result) ||

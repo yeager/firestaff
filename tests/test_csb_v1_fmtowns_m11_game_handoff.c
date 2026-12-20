@@ -1415,6 +1415,40 @@ static int f31_check_leader_hand_name(M11_GameViewState *view)
     return wrong == 0;
 }
 
+/* PANEL.C F0347 expands C017 into C007. F31J's C696 places C007 at
+ * (0,31), two rows above F31E. Exercise M11_GameView_Draw after the normal
+ * inventory pointer transition, without replacing the live receipt. The
+ * upper-right sample excludes C568's music button and dynamic slot/text
+ * lanes. Decode C017 independently from the authenticated original bytes. */
+static int f31_check_japanese_live_inventory_origin(M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_StartupRuntimeAssetSession_PC34 *session;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    uint8_t panel[224 * 136], frame[320 * 200];
+    int shifted_differences = 0;
+    if (!view || !(profile = view->csbBootProfile)) return 0;
+    if (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return 1;
+    session = (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
+        view->csbStartupRuntimeAssetSession;
+    if (!view->inventoryPanelActive || view->candidateMirrorPanelActive ||
+        !session || session->direct_resume_loaded ||
+        !csb_v1_fmtowns_graphics_decode_item(profile->fmtowns_graphics_bytes,
+            profile->fmtowns_graphics_size, 17u, panel, sizeof(panel), &receipt) ||
+        !receipt.valid || receipt.width != 224 || receipt.height != 136) return 0;
+    memset(frame, 0x5a, sizeof(frame));
+    M11_GameView_Draw(view, frame, 320, 200);
+    for (int y = 2; y < 6; ++y) {
+        for (int x = 190; x < 219; ++x) {
+            uint8_t expected = panel[y * 224 + x];
+            if (frame[(31 + y) * 320 + x] != expected) return 0;
+            if (expected != panel[(y - 2) * 224 + x]) ++shifted_differences;
+        }
+    }
+    /* Ensure these authentic pixels distinguish y=31 from y=33. */
+    return shifted_differences > 0;
+}
+
 static int f31_check_inventory_status_portrait(M11_GameViewState *view)
 {
     CSB_V1_FmtownsStartupPortraitReceipt portraits;
@@ -9701,6 +9735,8 @@ int main(void)
               "F31 F0622 uses the native party invisibility count");
         CHECK(f31_check_formation_icon(&view),
               "F31 F0288/F0622 place and hide native C028 in formation cells");
+        CHECK(f31_check_japanese_live_inventory_origin(&view),
+              "F31J normal live C017 uses the C696 viewport origin");
         CHECK(f31_check_inventory_status_portrait(&view),
               "F31 F0354 presents the selected original C175 portrait");
         CHECK(f31_check_native_black_inventory_portrait(&view),

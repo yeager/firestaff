@@ -208,4 +208,9 @@ int nexus_v1_vdp2_scene_render_gameplay_rows(
  * The output buffer must not overlap the frame. */
 int nexus_v1_vdp2_scene_rgba_bytes(const Nexus_V1_Vdp2SceneFrame *frame,
                                   uint8_t *rgba, size_t capacity);
+/* Convert an opaque frame to an exact 256-color host palette and indices.
+ * The buffers must not overlap. Rejects excess colors or nonopaque pixels
+ * without changing either output. */
+int nexus_v1_vdp2_scene_indexed(const Nexus_V1_Vdp2SceneFrame *frame,
+    uint8_t *indices, size_t capacity, uint8_t rgb[256][3], unsigned *color_count);
 #endif

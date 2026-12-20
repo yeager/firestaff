@@ -1,3 +1,26 @@
+## CSB native HUD origin and Atari credits input (2026-12-20)
+
+F31J C696 places C007 at (0,31), while F31E uses (0,33). The normal
+C017/C040 inventory receipt now publishes at the profile viewport origin.
+Atari ST retains a key until the first credits VBlank, including the
+boundary immediately after the fade. Mouse buttons are sampled after that
+VBlank. Focused regressions cover both paths.
+Interactive original-hardware comparison remains open.
+
+## CSB Atari entrance credits pointer (2026-12-20)
+
+ENTRANCE.C F0442 hides the pointer before the credits fade and F0441
+restores it after the entrance returns. The focused state test covers
+the delay, opening, credits and fades. Physical cursor timing remains
+unverified.
+
+## CSB Atari wall ornament geometry and palette (2026-12-20)
+
+ST20/ST21 C558 G0205 and G0198 now match the native geometry and
+normalized D3 palette. Focused tests cover the corrected entries; an
+original-media audit and sanitizer checks passed. Matched in-game
+presentation remains unverified.
+
 ## CSB Atari inventory ownership regression (2026-12-20)
 
 The two-champion pointer regression now runs for ST20 and ST21, verifying
@@ -5814,3 +5837,12 @@ DUNVIEW.C F0116–F0118 omits the far-pit bitmap when M554 is set.
 The Atari map now uses M754/M755 for the visible D3 views and skips
 the invisible ones. A focused regression failed before and passed after
 the correction on trv2. Matched original pixels remain unverified.
+
+## CSB Atari wall portraits (2026-12-20)
+
+F0107 now draws the C026 portrait after the D1C wall ornament, using
+the C558 G0109 box and the source C01 transparency. F0172 excludes
+back-face sensors on ST20/ST21 while preserving F31 behavior. Tests cover
+all directions, atlas clipping and transparency. The ST21 original contains
+the expected C026 atlas and C127 sensors. Matched in-game pixels remain
+unverified.

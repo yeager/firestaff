@@ -23,6 +23,75 @@ typedef struct {
     uint32_t allocated_block_count;
 } Nexus_V1_SaturnBkrEntry;
 
+/* Geometry decoded from the retail menu control record used by
+ * FUN_0603242c. Coordinates are NBG0 pixels. */
+typedef struct {
+    unsigned columns, rows, selected_index;
+    unsigned origin_x, origin_y, step_x, step_y;
+} Nexus_V1_SaturnBkrLoadGrid;
+
+/* Decode the active Load control's bus-order record. The caller establishes
+ * that this is the Load control for the current frame. */
+int nexus_v1_saturn_bkr_decode_load_grid(const uint8_t *control, size_t size,
+    Nexus_V1_SaturnBkrLoadGrid *grid);
+
+/* Logical fields used by the retail menu cursor handler. */
+typedef struct {
+    unsigned column, row, first_column, first_row;
+    unsigned visible_columns, visible_rows, columns, rows, flags;
+} Nexus_V1_SaturnBkrLoadCursor;
+
+enum {
+    NEXUS_BKR_CURSOR_UP = 0, NEXUS_BKR_CURSOR_RIGHT = 1,
+    NEXUS_BKR_CURSOR_DOWN = 2, NEXUS_BKR_CURSOR_LEFT = 3
+};
+
+int nexus_v1_saturn_bkr_decode_load_cursor(const uint8_t *control, size_t size,
+    Nexus_V1_SaturnBkrLoadCursor *cursor);
+/* Apply one direction as in FUN_06032266, including wrapping and scrolling.
+ * Callback dispatch and global dirty flags remain caller-owned. */
+int nexus_v1_saturn_bkr_move_load_cursor(Nexus_V1_SaturnBkrLoadCursor *cursor,
+    unsigned direction);
+
+enum {
+    NEXUS_BKR_DEVICE_INTERNAL = 0, NEXUS_BKR_DEVICE_CARTRIDGE = 1,
+    NEXUS_BKR_DEVICE_CANCEL = 2, NEXUS_BKR_DEVICE_NEUTRAL = 3
+};
+enum {
+    NEXUS_BKR_LOAD_DEVICE = 0, NEXUS_BKR_LOAD_SLOT = 1, NEXUS_BKR_LOAD_EXIT = 2
+};
+enum {
+    NEXUS_BKR_LOAD_ACCEPT = 4, NEXUS_BKR_LOAD_BACK = 5
+};
+enum {
+    NEXUS_BKR_LOAD_INVALID = -1, NEXUS_BKR_LOAD_UNCHANGED = 0,
+    NEXUS_BKR_LOAD_REDRAW = 1, NEXUS_BKR_LOAD_REQUEST = 2,
+    NEXUS_BKR_LOAD_EXIT_REQUEST = 3
+};
+typedef struct {
+    unsigned phase, device, cartridge_row;
+    unsigned internal_mask, cartridge_mask;
+} Nexus_V1_BkrLoadNavigation;
+
+/* Bind the available retail slots and the current device and cartridge row.
+ * The masks use bit zero for slot 1. Device availability remains caller-owned. */
+int nexus_v1_bkr_load_navigation_init(Nexus_V1_BkrLoadNavigation *navigation,
+    unsigned device, unsigned cartridge_row, unsigned internal_mask, unsigned cartridge_mask);
+/* Directions use NEXUS_BKR_CURSOR_* or LOAD_ACCEPT/LOAD_BACK. A load request
+ * identifies the selected device and row without applying its payload. */
+int nexus_v1_bkr_load_navigation_step(Nexus_V1_BkrLoadNavigation *navigation, unsigned input);
+/* Bind a moved cursor to the control's pixel geometry. A cursor outside
+ * the current viewport is rejected until the viewport reaches it. */
+int nexus_v1_saturn_bkr_load_grid_from_cursor(const uint8_t *control, size_t size,
+    const Nexus_V1_SaturnBkrLoadCursor *cursor, Nexus_V1_SaturnBkrLoadGrid *grid);
+
+/* Compose all active cells in the control's row-major order. The caller
+ * supplies the entries bound to those cells. Failure leaves NBG0 unchanged. */
+int nexus_v1_saturn_bkr_compose_load_grid_nbg0(
+    const Nexus_V1_SaturnBkrLoadGrid *grid, const Nexus_V1_SaturnBkrEntry *entries,
+    size_t entry_count, const uint8_t *menu, size_t menu_size,
+    const uint8_t *rlowfix, size_t rlowfix_size, uint8_t *nbg0, size_t nbg0_size);
+
 typedef struct {
     int valid;
     uint32_t image_bytes;
@@ -40,7 +109,13 @@ typedef struct {
     uint16_t y;
 } Nexus_V1_SaturnBkrLoaderTupleReceipt;
 
-/* Bounded receipt for the retail DMNEXUS__01 payload. Champion records stay
+/* A source-relative section in the retail save payload. Zero length denotes
+ * an absent section. Section contents remain owned by the caller. */
+typedef struct {
+    uint32_t offset, bytes;
+} Nexus_V1_SaturnBkrSection;
+
+/* Bounded receipt for a retail DMNEXUS__01 through DMNEXUS__04 payload. Champion records stay
  * opaque apart from fields supported by retail decompilation and authentic
  * payload/WorkRAM captures. */
 typedef struct {
@@ -48,6 +123,9 @@ typedef struct {
     uint32_t payload_bytes;
     uint32_t champion_count;
     uint32_t party_leader_index;
+    /* Retail FUN_0602eb4c copies record +0x06 to runtime +0x32,
+     * the FACE.BIN index used by FUN_060355c4. */
+    uint8_t champion_face_index[NEXUS_V1_SATURN_BKR_MAX_PARTY];
     /* Retail BKR byte +0x09 maps to champion runtime +0x35. Its domain
      * meaning is unresolved; keep the byte opaque until its consumer is bound. */
     union {
@@ -66,6 +144,10 @@ typedef struct {
     uint32_t champion_record_stride;
     uint32_t champion_records_bytes;
     uint32_t declared_payload_span;
+    /* FUN_0602233a writes the world, a 12-byte global section and
+     * up to eight level sections into the payload directory. */
+    Nexus_V1_SaturnBkrSection world_section, global_section;
+    Nexus_V1_SaturnBkrSection level_sections[8];
     /* Retail Continue copies the two payload dwords at +0x10/+0x14 into an
      * eight-byte loader tuple. This receipt preserves those decoded halves;
      * it does not apply them to the Firestaff engine. */
@@ -96,6 +178,21 @@ int nexus_v1_saturn_bkr_format_slot_label(
 size_t nexus_v1_saturn_bkr_encode_slot_label(
     const Nexus_V1_SaturnBkrEntry *entry, uint8_t *out, size_t capacity);
 
+/* Draw the source-bound glyphs at a caller-owned origin. The caller must
+ * establish the active layout and slot origin. Zero glyph pixels remain
+ * transparent. Invalid bounds or sources leave the plane unchanged. */
+int nexus_v1_saturn_bkr_render_slot_label_at_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry, unsigned origin_x, unsigned origin_y,
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
+/* Draw the observed 108x14 outline at a caller-owned origin. The caller
+ * establishes the selected slot and color. Invalid bounds leave the plane
+ * unchanged. */
+int nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+    unsigned origin_x, unsigned origin_y, uint8_t color_index,
+    uint8_t *nbg0, size_t nbg0_size);
+
 /* Draw the source-bound Load label into a 320x224 NBG0 index plane.
  * Requires the authenticated Japanese RLOWFIX.BIN. The retail trace places
  * the first 6x12 glyph at (26,56), with a six-pixel advance. Index zero is
@@ -104,6 +201,37 @@ size_t nexus_v1_saturn_bkr_encode_slot_label(
 int nexus_v1_saturn_bkr_render_slot_label_nbg0(
     const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
+/* Draw the captured empty-cell text or active cartridge heading from the
+ * authenticated Japanese RLOWFIX FONT012 resources. */
+int nexus_v1_saturn_bkr_render_empty_slot_nbg0(unsigned x, unsigned y,
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size);
+int nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size);
+
+/* Compose the observed cartridge-active layout. Null entries denote empty
+ * slots. Cartridge entries are indexed by retail slot number minus one.
+ * The selected slot is zero-based. Failure leaves NBG0 unchanged. */
+int nexus_v1_saturn_bkr_compose_cartridge_load_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned selected,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
+/* Compose the observed internal-memory selection with both device panels. */
+int nexus_v1_saturn_bkr_compose_internal_load_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4],
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
+/* Device 0 selects internal memory, 1 selects the cartridge, 2 selects
+ * Cancel and 3 denotes the neutral selection. No slot outline is drawn. */
+int nexus_v1_saturn_bkr_compose_device_selection_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned device,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
     uint8_t *nbg0, size_t nbg0_size);
 
 /* Draw the six Japanese glyphs of the observed Load heading from the
@@ -184,6 +312,19 @@ int nexus_v1_saturn_bkr_probe_nexus_file(
 int nexus_v1_saturn_bkr_read_nexus_file(
     const char *path,
     uint8_t *payload_out, size_t payload_capacity,
+    Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt);
+
+/* Read and validate all Nexus slots from one bounded card snapshot. Bit zero
+ * denotes slot 1. An empty valid card succeeds with mask zero. Duplicate or
+ * malformed Nexus entries fail and clear the outputs. Entry offsets refer
+ * to the parsed snapshot's payload storage and are metadata only. */
+int nexus_v1_saturn_bkr_read_nexus_directory(
+    const char *path, Nexus_V1_SaturnBkrEntry entries[4], unsigned *mask);
+
+/* Read an explicitly selected retail slot (1 through 4). Each slot must
+ * have exactly one matching directory entry and a valid payload. */
+int nexus_v1_saturn_bkr_read_nexus_slot(
+    const char *path, unsigned slot, uint8_t *payload_out, size_t payload_capacity,
     Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt);
 
 #ifdef __cplusplus

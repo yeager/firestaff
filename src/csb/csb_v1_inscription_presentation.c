@@ -1681,7 +1681,7 @@ int csb_v1_fmtowns_media720_wall_ornament_geometry(
 
 static void csb_v1_front_square(const CSB_V1_RuntimeProfile *runtime, int *x, int *y);
 
-int csb_v1_fmtowns_front_wall_portrait_index(const CSB_V1_RuntimeProfile *runtime)
+int csb_v1_front_wall_portrait_index(const CSB_V1_RuntimeProfile *runtime)
 {
     const CSB_V1_DungeonData *dungeon;
     uint16_t thing;
@@ -1703,13 +1703,22 @@ int csb_v1_fmtowns_front_wall_portrait_index(const CSB_V1_RuntimeProfile *runtim
         if (!record || size < 2) return -1;
         if (type == THING_TYPE_SENSOR && size >= 4) {
             unsigned data = (unsigned)record[2] | ((unsigned)record[3] << 8);
-            /* F0172: C127 publishes M040_DATA without a face restriction
-             * for MEDIA720 F31. Later portrait sensors replace earlier ones. */
-            if ((data & 0x7fu) == 127u) selected = (int)(data >> 7);
+            const int atari = runtime->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                              runtime->variant_id == CSB_V1_VARIANT_ST21_EN;
+            /* F0172 MEDIA020 ignores the back face (relative cell 0).
+             * MEDIA720 F31 has no such guard. Later sensors replace earlier ones. */
+            if ((data & 0x7fu) == 127u &&
+                (!atari || ((((thing >> 14) - runtime->party_dir) & 3) != 0)))
+                selected = (int)(data >> 7);
         }
         thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing);
     }
     return guard >= 4096 ? -1 : selected;
+}
+
+int csb_v1_fmtowns_front_wall_portrait_index(const CSB_V1_RuntimeProfile *runtime)
+{
+    return csb_v1_front_wall_portrait_index(runtime);
 }
 
 int csb_v1_fmtowns_f0107_wall_portrait_blit(

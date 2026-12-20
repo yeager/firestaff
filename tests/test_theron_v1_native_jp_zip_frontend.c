@@ -220,11 +220,11 @@ static void check_pointer_target_bounds(void)
     TheronV1NativeFrontend s={0}; s.viewport=&vp;
     s.bridge=(TheronV1NativeBootBridge *)&s;
     TheronV1HostPointerCursor cursor={150,100,true};
-    assert(pointer_target_supported(&s,221,46));
-    assert(pointer_target_supported(&s,221,181));
-    assert(!pointer_target_supported(&s,222,100));
-    assert(!pointer_target_supported(&s,150,45));
-    assert(!pointer_target_supported(&s,150,182));
+    assert(pointer_target_supported(&s,221,46,221,46));
+    assert(pointer_target_supported(&s,221,181,221,181));
+    assert(!pointer_target_supported(&s,222,100,222,100));
+    assert(!pointer_target_supported(&s,150,45,150,45));
+    assert(!pointer_target_supported(&s,150,182,150,182));
     theron_v1_native_frontend_pointer(&s,230,100,true,false,true);
     assert(sample_pointer_pad_read(&s,0,cursor,true)==0);
     assert(!s.pointer_pending && s.pointer_button_mode==POINTER_BUTTON_BLOCKED);
@@ -239,9 +239,9 @@ static void check_pointer_target_bounds(void)
     theron_v1_native_frontend_pointer(&s,230,100,false,true,true);
     assert(sample_pointer_pad_read(&s,0,(TheronV1HostPointerCursor){0},true)==THERON_PAD_II);
     vp.fb.w=256; vp.fb.h=232;
-    assert(pointer_target_supported(&s,276,40));
-    assert(!pointer_target_supported(&s,278,40));
-    assert(!pointer_target_supported(&s,150,157));
+    assert(pointer_target_supported(&s,276,40,276,40));
+    assert(!pointer_target_supported(&s,278,40,278,40));
+    assert(!pointer_target_supported(&s,150,157,150,157));
 }
 
 /* Host-only event state. A focus loss followed by regain before the next

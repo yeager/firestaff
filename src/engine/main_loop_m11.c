@@ -1956,6 +1956,19 @@ static M11_GameInputResult m11_current_mouse_AdvanceIdleTick(M11_GameViewState *
         if (m11_csb_amiga_credits_initial_mouse_held(view, source_buttons))
             return M11_GAME_INPUT_IGNORED;
     }
+    if (m11_csb_atari_st_credits_waiting_for_mouse(view) &&
+        view->csbState.startup_entrance_credits_remaining_ticks == 1800) {
+        M11_GameInputResult result = M11_GameView_AdvanceIdleTick(view);
+        /* F0442 waits a VBlank before sampling the button level. */
+        if (m11_csb_atari_st_credits_waiting_for_mouse(view)) {
+            SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
+            int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |
+                                 ((buttons & SDL_BUTTON_LMASK) ? DM1_V1_MOUSE_MASK_LEFT_PC34 : 0);
+            if (m11_csb_atari_st_credits_sample_mouse(view, source_buttons) ==
+                M11_GAME_INPUT_REDRAW) return M11_GAME_INPUT_REDRAW;
+        }
+        return result;
+    }
     if (m11_csb_atari_st_credits_waiting_for_mouse(view)) {
         SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
         int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |
@@ -1989,7 +2002,9 @@ static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
         m11_csb_atari_st_entrance_pointer_hidden(
             gameView->csbState.startup_entrance_active,
             gameView->csbState.startup_entrance_opening_active,
-            gameView->csbState.startup_entrance_opening_step);
+            gameView->csbState.startup_entrance_opening_step,
+            gameView->csbState.startup_entrance_credits_active,
+            gameView->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE);
 
     shouldHide = csbAtariEntrancePointerHidden ||
         m11_csb_amiga_entrance_pointer_hidden(gameView) ||

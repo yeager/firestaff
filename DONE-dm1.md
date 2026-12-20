@@ -9322,3 +9322,38 @@ crop tests cover the changed geometry. The renderer compiles on trv2.
 
 F20 HUD bars now leave the framebuffer unchanged for the 0/0 case, as in
 CHAMDRAW.C F0287. A focused sanitizer test covers the empty values.
+
+## Amiga 3.6 entrance audio fixture, 2026-12-20
+
+The original-media entrance test now uses a 50 ms lower bound for its busy
+stereo-pair fixture. The authentic graphic 671 sample produces 3541 frames
+(about 74 ms at 48 kHz), so the former 200 ms threshold rejected the media
+before playback. The test now reports sample-length and first/second playback
+failures separately. It passed three consecutive runs with SDL dummy audio.
+This verifies the focused F0709 busy-pair wait, not campaign audio parity.
+
+## Focused DM1 original-media audit and Clockwise route, 2026-12-20
+
+Eight configured mirror lifecycle tests pass without skips, including Amiga
+demo, Atari, Amiga 2.0 FR/DE and 3.6, and FM Towns EN/JA variants. Focused
+PC34 mirror equipment, door125 button and route, door132 west face, level8
+pit plate, legacy graphics corpus and FM Towns graphics tests also pass.
+The existing 713-record PC34 asset census covers archive records, not exact
+rendered pixels at every pose or complete interaction parity.
+
+The original PC34 level-13 campaign entry test now clears a live creature
+group at map10 `(0,1)` through its native combat helper before moving north
+from `(0,2)` onto the first Clockwise pad. At tick 9676 the previous straight
+UP step was blocked by that group although input dispatch succeeded. The
+focused test passes after this route correction. Earlier plate continuations
+and a complete normal-resource campaign remain open.
+
+## PC34 plate continuation item recovery, 2026-12-20
+
+The focused original-media M11 level-10 east plate and Zoooom Door125 tests
+recover original chest `0x6405` from map8 `(19,3)` through ordinary UI floor
+input after it leaves the inventory during a refill tick. If that pickup
+displaces the earlier weight on plate `(20,3)`, the fixture retrieves and
+replaces the original item through ordinary inventory and floor input. It
+checks unique ownership at both steps. Both focused tests pass. This does
+not establish an unassisted full campaign or all plate interactions.

@@ -376,12 +376,15 @@ The original kind-8 potion's Amiga mouth event now consumes it through the
 source `0x8221` input record; HP remains at its original maximum and the
 cursor holds an empty flask with pool/raw agreement. SPX v4 event `0x46`
 is distinct from RAW4 rectangle `0x46`, which is an action hand. The original
-hero starts at full HP, so numerical healing for an injured hero, injury RNG,
-food/water and other potion kinds remain unverified. The SPX v4 inventory
-slot range is now bound using source blit placement. Hand slot 0 and all 16
-backpack slots pass potion round trips on original Amiga media; the other
-13 slots remain unverified. The original potion icon appears in hand slot 0
-after placement and its pixels return to the empty state after retrieval;
+hero starts at full HP. A separate original-media in-memory fixture now
+proves numerical healing and the maximum-HP clamp for that kind-8 potion;
+its direct runtime consume does not prove a naturally injured M11 click.
+Injury RNG, food/water and other potion kinds remain unverified. The SPX v4
+inventory slot range is now bound using source blit placement. Hand slot 0
+and all 16 backpack slots pass potion round trips on original Amiga media;
+the other 13 slots remain unverified. The original potion icon appears in
+hand slot 0 after placement and its pixels return to the empty state after
+retrieval;
 other Amiga item icon classes, inventory positions and pixel-perfect
 comparison with an original Amiga capture remain unverified.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
@@ -1666,6 +1669,10 @@ its broader campaign behavior remains unverified. Kind 8 now uses the live
 source RNG for injury clearing; its in-memory fixture verifies zero, one,
 two and ten draws, but natural campaign paths and post-RNG transaction
 failure remain unverified.
+The Amiga New Game original-media kind-8 power-15 candidate now verifies
+injury clearing at seed 0 and retention after nine draws at seed 227, matching
+SPX v4's zero-draw first pass. Natural injury and M11 mouth-click coverage for
+an injured hero, other powers, and Mac/Towns injury handling remain open.
 Kind 6 has constructed DOS evidence for a new aura-2 timer, shared timer-mask
 overlap, 16-bit power accumulation above 255, and full-queue rollback.
 An independent live-runtime tick test verifies that the aura remains at
@@ -2206,7 +2213,18 @@ the source 0x1e timer into a real HoC creature, checks applied HP damage, and
 then observes the queued wound. The FM Towns original-media test also checks
 the source Fireball cast, active DB14/timer ownership, G1 chain reachability,
 and admission into the center-cell compositor plan. These checks do not prove
-projectile pixel presentation. The distinct legacy draw-cache handoff is
+projectile pixel presentation. A separate local DOS SKSAVE1 probe strengthened
+only hero 3's spell skill and mana in memory, then cast YA-FUL-IR toward DB4
+`0x1091` at map25 `(3,3)`. The cast created a type-`0x1e` DB14 timer at
+`(3,4,dir0)`, but the timer disappeared after two runtime ticks without a
+creature-impact receipt. Its authentic AI flags `0x0240` include
+`ABSORBS_MISSILE`; it is unsuitable for a Fireball damage fixture. A separate
+original DB4 `0x1012` takes the hit and queues damage in CAII, but its AI row
+has armor `0xff`, so the source think path does not wound it. A woundable
+original DB4 `0x1106` proves the DOS cast-to-impact-to-HP handoff in a
+strengthened in-memory fixture. An unmodified retail DOS successful cast,
+other creatures, and edition parity remain open. The distinct legacy
+draw-cache handoff is
 still unconnected: production leaves `g_dm2_projectile_drain_count` at zero
 and does not call `dm2_v1_projectile_step_and_drain` or
 `dm2_v1_projectile_drain_to_m11`. Candidate draw rows therefore do not reach
@@ -4990,3 +5008,17 @@ Macintosh floor-click query: the bounded fallback for `table1d62b0` step-row
 overflow restores original-media direction-2/3 pickup tests, but SKProject
 itself reads outside its declared eight-row table. Exact binary behavior for
 that undefined read and other Mac item/creature combinations remains open.
+
+DM2 Amiga floor chests: original-media opening, last-child withdrawal and
+reinsertion are verified for map-14 DB9 `0x240e`. A held click on that closed
+chest places an original potion on its tile. The same eight-child chest can
+be emptied through original-media clicks, including its final single-child
+cut and an empty-chest click. Verify rollback failures, other empty chests,
+chest subtypes and save/reload behavior. A held potion
+click on this open eight-child chest is verified to place the potion on its
+tile without modifying the child list; other full-chest variants remain
+untested. SPX v4
+requires GDAT image field `0x48` to be loadable for this path, yet the Amiga
+loader's direct query rejects that field while the painted chest click target
+exists; reconcile the loader/source discrepancy before claiming the exact
+image eligibility gate.

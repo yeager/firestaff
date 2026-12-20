@@ -22,6 +22,14 @@
 - Correct native Theron shared-helper ownership and expose live pointer
   context in debug boundary output. Strict gameplay remains partial.
 
+- Align the CSB FM Towns Japanese inventory base with C007 and retain Atari credits input until the first VBlank.
+
+- Hide the CSB Atari ST pointer throughout entrance credits and both fades.
+
+- Correct CSB Atari ST wall ornament geometry and D3 palette entries from native media.
+
+- Restore CSB Atari ST champion portraits on decorated front walls.
+
 - Extend the native Theron pose lookup and regional bitmap return paths.
   Strict native dungeon movement remains unverified.
 
@@ -120,6 +128,13 @@
 
 - Present CSB Atari ST titles with the source VBlank palette fades and 18 zoom steps.
 
+- Open an original DM2 Amiga floor chest, withdraw its last child and insert
+  that item again through rendered viewport clicks, with pooled and raw
+  record state kept in sync. A held click on the closed chest places the item
+  on its floor tile. Repeated clicks can empty the original eight-child chest
+  without taking the chest itself; clicking it while full places the held item
+  on its floor tile.
+
 - Let an occupied DM2 Amiga floor click fall through to its decoded cell
   rectangle when the rendered object is not a chest; verify the original
   map-24 map-container case.
@@ -156,6 +171,10 @@
 
 - Consume the original DM2 Amiga kind-8 potion through its source mouth
   rectangle and verify maximum HP and an empty flask on original media.
+
+- Match the Amiga kind-8 potion injury-clearing random sequence, including its
+  zero-draw first pass; an original-media in-memory fixture verifies both
+  clearing and retention for the original power-15 potion.
 
 - Route DM2 Amiga F1 through its native CHARSHEET owner; verify opening and
   closing against original media while preserving the separate Mac route.

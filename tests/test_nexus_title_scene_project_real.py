@@ -64,6 +64,11 @@ def main():
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError(f"Unexpected scene display SHA-256: {path}")
     next_scene_ram = os.environ.get("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM")
+    pitch_scene_ram = os.environ.get("FIRESTAFF_NEXUS_SCENE_PITCH_WORK_RAM")
+    if pitch_scene_ram and hashlib.sha256(Path(pitch_scene_ram).read_bytes()).hexdigest() != (
+        "52595f642c9ae4c8dd51d0b18fc51539474b02ec2b0381ff024b3dcb4a4c4cca"
+    ):
+        raise ValueError(f"Unexpected pitched scene RAM SHA-256: {pitch_scene_ram}")
     if next_scene_ram and hashlib.sha256(Path(next_scene_ram).read_bytes()).hexdigest() != (
         "56da81bd326ccf9483a71e8517b2d6ca76a3e7de0079f8a622f6b4893571d535"
     ):

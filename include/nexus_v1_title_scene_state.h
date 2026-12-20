@@ -11,6 +11,7 @@ typedef struct {
     Nexus_V1_SceneClipBounds bounds;
     int32_t direction[3];
     int32_t depth_min, depth_max, scale_x, scale_y, dividend_x, dividend_y;
+    int32_t projection_mode;
     int32_t near_depth, depth_shift;
     uint32_t bucket_count, palette_base, root_child;
     uint16_t palette_index_base, material_base, descriptor_count;

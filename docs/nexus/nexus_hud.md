@@ -87,7 +87,7 @@ launcher or engine production path calls these functions.
 | Movement arrows | Sprite bitmap | Diagnostic-only hard-coded rectangles |
 | Messages | Bottom text line | Diagnostic queue; no Nexus event owner |
 | Food/water warnings | Numeric text | Diagnostic-only icon blocks |
-| Champion portraits | GDAT portrait sprites | FACE.BIN route blocked pending capture |
+| Champion portraits | FACE.BIN | Retail face indices and per-slot tile staging are bound. Display placement and timing remain open. |
 | Stamina/mana bars | Text in DM1 | Tracked (not rendered) |
 | Panel system | Right-side dynamic panels | Single HUD overlay |
 
@@ -439,3 +439,33 @@ The register CSVs are named `cost-registers.csv` and
 `ymir-stat-regs-full-603625c-20261219` on TRV2 respectively.
 Pass `--cost-registers <file> --mana-registers <file>` to the verifier
 to check the pinned snapshots.
+
+## Retail portrait slot staging
+
+Retail `FUN_060355c4` reads the champion slot's runtime face index at
+`+0x32`, looks up the FACE.BIN record and stages its decoded pixels in
+tile order. It ORs the party slot into the upper two bits of each pixel.
+The native `nexus_v1_face_bin_prepare_slot` helper prepares those 49 tiles
+and the 64 source palette words. The real-media test checks all 20 portraits
+in all four slots against the decoded source and its palette bytes.
+
+This preparation does not establish visible VDP2 pattern references,
+clipping, palette upload timing or a complete HUD presentation route.
+
+`nexus_v1_face_bin_upload_slot` writes the prepared tile span into the
+byte-addressed VDP2 VRAM view at `0x23c80 + slot * 0xc40` and the source
+palette into canonical CRAM at `0x400 + slot * 0x80`. The caller owns CRAM
+mirroring and upload timing. The authentic two-champion Ymir capture verifies
+all 3,136 bytes of portrait 02 at the first destination and the palettes for
+portraits 02 and 03 at the first two destinations. The four-slot layout is
+also tested against the decoded source. Resident bytes alone do not establish
+visible pattern references or portrait placement. The optional
+`FIRESTAFF_NEXUS_FACE_CAPTURE_DIR` test setting points to the capture dump
+directory for the byte comparison.
+
+`nexus_v1_hud_scene_upload_party_faces` resolves the current party's
+portrait indices from the champion pool. The batch upload prepares every
+portrait before writing any destination, so an invalid later slot leaves
+both memory views unchanged. The real-roster test checks selection and
+failure behavior. The caller supplies the source bytes and owns the timing
+and display references. This helper does not yet submit a visible HUD layer.

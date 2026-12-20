@@ -121,6 +121,86 @@ int nexus_v1_face_bin_decode_portrait(const uint8_t *data, int data_size,
     return 1;
 }
 
+int nexus_v1_face_bin_prepare_slot(const uint8_t *data, int data_size,
+    const Nexus_V1_FaceBinHeader *header, int portrait_index, unsigned slot,
+    Nexus_V1_FaceBinSlot *out)
+{
+    Nexus_V1_FaceBinPortrait portrait;
+    Nexus_V1_FaceBinSlot prepared;
+    const uint8_t *palette;
+    if (!out || !data || data_size <= 0 || !header || !header->valid ||
+        header->file_size > (uint32_t)data_size ||
+        header->portrait_count > NEXUS_FACE_BIN_PORTRAIT_COUNT ||
+        portrait_index < 0 || portrait_index >= header->portrait_count ||
+        (uint32_t)header->offsets[portrait_index] + 128U > header->file_size ||
+        slot >= 4U || !nexus_v1_face_bin_decode_portrait(
+            data, data_size, header, portrait_index, &portrait)) return 0;
+    palette = data + header->offsets[portrait_index];
+    for (unsigned i = 0; i < NEXUS_FACE_BIN_PALETTE_COLORS; ++i)
+        prepared.palette[i] = read_be16(palette + i * 2U);
+    for (unsigned tile = 0; tile < NEXUS_FACE_BIN_TILE_COUNT; ++tile)
+        for (unsigned y = 0; y < 8U; ++y)
+            for (unsigned x = 0; x < 8U; ++x) {
+                unsigned px = (tile % 7U) * 8U + x;
+                unsigned py = (tile / 7U) * 8U + y;
+                uint8_t pixel = portrait.pixels[py * 56U + px];
+                if (pixel >= NEXUS_FACE_BIN_PALETTE_COLORS) return 0;
+                prepared.tiles[tile * 64U + y * 8U + x] =
+                    (uint8_t)(pixel | (slot << 6U));
+            }
+    *out = prepared;
+    return 1;
+}
+
+static int slot_fits(unsigned slot, unsigned vram_size, unsigned cram_size)
+{
+    unsigned tile_offset, palette_offset;
+    if (slot >= 4U) return 0;
+    tile_offset = NEXUS_FACE_VDP2_TILE_BASE + slot * NEXUS_FACE_VDP2_TILE_STRIDE;
+    palette_offset = NEXUS_FACE_VDP2_PALETTE_BASE + slot * NEXUS_FACE_VDP2_PALETTE_STRIDE;
+    return tile_offset <= vram_size && sizeof(((Nexus_V1_FaceBinSlot *)0)->tiles) <= vram_size - tile_offset &&
+        palette_offset <= cram_size && sizeof(((Nexus_V1_FaceBinSlot *)0)->palette) <= cram_size - palette_offset;
+}
+
+static void write_slot(const Nexus_V1_FaceBinSlot *prepared, unsigned slot,
+                       uint8_t *vram, uint8_t *cram)
+{
+    unsigned tile_offset = NEXUS_FACE_VDP2_TILE_BASE + slot * NEXUS_FACE_VDP2_TILE_STRIDE;
+    unsigned palette_offset = NEXUS_FACE_VDP2_PALETTE_BASE + slot * NEXUS_FACE_VDP2_PALETTE_STRIDE;
+    memcpy(vram + tile_offset, prepared->tiles, sizeof(prepared->tiles));
+    for (unsigned i = 0; i < NEXUS_FACE_BIN_PALETTE_COLORS; ++i) {
+        cram[palette_offset + i * 2U] = (uint8_t)(prepared->palette[i] >> 8U);
+        cram[palette_offset + i * 2U + 1U] = (uint8_t)prepared->palette[i];
+    }
+}
+
+int nexus_v1_face_bin_upload_slot(const uint8_t *data, int data_size,
+    const Nexus_V1_FaceBinHeader *header, int portrait_index, unsigned slot,
+    uint8_t *vram, unsigned vram_size, uint8_t *cram, unsigned cram_size)
+{
+    Nexus_V1_FaceBinSlot prepared;
+    if (!vram || !cram || !slot_fits(slot, vram_size, cram_size) ||
+        !nexus_v1_face_bin_prepare_slot(data, data_size, header, portrait_index, slot,
+                                         &prepared)) return 0;
+    write_slot(&prepared, slot, vram, cram);
+    return 1;
+}
+
+int nexus_v1_face_bin_upload_party(const uint8_t *data, int data_size,
+    const Nexus_V1_FaceBinHeader *header, const int *portrait_indices, unsigned count,
+    uint8_t *vram, unsigned vram_size, uint8_t *cram, unsigned cram_size)
+{
+    Nexus_V1_FaceBinSlot prepared[4];
+    if (!portrait_indices || !vram || !cram || count == 0 || count > 4U) return 0;
+    for (unsigned slot = 0; slot < count; ++slot)
+        if (!slot_fits(slot, vram_size, cram_size) ||
+            !nexus_v1_face_bin_prepare_slot(data, data_size, header,
+                portrait_indices[slot], slot, &prepared[slot])) return 0;
+    for (unsigned slot = 0; slot < count; ++slot)
+        write_slot(&prepared[slot], slot, vram, cram);
+    return 1;
+}
+
 int nexus_v1_face_bin_decode_all(const uint8_t *data, int data_size,
                                  Nexus_V1_FaceBinDecodeResult *out) {
     Nexus_V1_FaceBinHeader header;

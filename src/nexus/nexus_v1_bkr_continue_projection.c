@@ -1,7 +1,303 @@
 #include "nexus_v1_bkr_continue_projection.h"
 #include "nexus_v1_game.h"
+#include "nexus_v1_face_bin.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_world.h"
+
+#include "nexus_v1_saturn_leader.h"
+#include <stdlib.h>
+#include <string.h>
+
+static void project_word(uint8_t *out, uint16_t value)
+{
+    out[0] = (uint8_t)(value >> 8);
+    out[1] = (uint8_t)value;
+}
+
+static void project_signed_word(uint8_t *out, const uint8_t *source)
+{
+    out[0] = out[1] = (source[0] & 0x80U) ? 0xffU : 0U;
+    out[2] = source[0];
+    out[3] = source[1];
+}
+
+int nexus_v1_bkr_continue_project_context(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, uint8_t *context, size_t context_size)
+{
+    /* FUN_0602eb4c reads the header through the descriptor at payload
+     * +0x50. Its direct stores target the context at 0x06080090. */
+    static const struct { unsigned source, target, size; } copies[] = {
+        {0x08,0x34,6}, {0x0e,0x48,10}, {0x18,0x52,15},
+        {0x28,0x1c,2}, {0x2b,0x1e,1}, {0x00,0x1f,1},
+        {0x03,0x10,1}, {0x04,0x41,3}, {0x30,0x12,10},
+        {0x3a,0x32,2}, {0x50,0x62,2}, {0x56,0x864,1},
+        {0x58,0x866,0x60}
+    };
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t source[0xb8];
+    size_t i;
+    if (!context || context_size < NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        receipt.champion_records_offset != 0x11cU ||
+        receipt.declared_payload_span < 0x60U + sizeof(source)) return 0;
+    /* Copy first so overlapping input and output cannot change later reads. */
+    memcpy(source, payload + 0x60U, sizeof(source));
+    for (i = 0; i < sizeof(copies) / sizeof(copies[0]); ++i)
+        memcpy(context + copies[i].target, source + copies[i].source, copies[i].size);
+    project_word(context, (uint16_t)(int16_t)(int8_t)source[2]);
+    project_signed_word(context + 4, source + 0x2c);
+    project_signed_word(context + 8, source + 0x2e);
+    context[0x0c] = context[0x0d] = context[0x0e] =
+        (source[1] & 0x80U) ? 0xffU : 0U;
+    context[0x0f] = source[1];
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_packed_context(
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload,
+    size_t payload_size, const uint8_t *dm_bin, size_t dm_size,
+    uint8_t *context, size_t context_size)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t pairs[0x800];
+    uint64_t fingerprint = UINT64_C(1469598103934665603);
+    size_t cursor = 0x11aU, end, i;
+    unsigned count;
+    if (!context || context_size < NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES ||
+        !dm_bin || dm_size != 555144U ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt))
+        return 0;
+    /* The table at 0x0604aad3 belongs to this authenticated DM.BIN.
+     * Each packed index is a byte, so all 256 flag positions must fit. */
+    for (i = 0; i < dm_size; ++i) {
+        fingerprint ^= dm_bin[i];
+        fingerprint *= UINT64_C(1099511628211);
+    }
+    if (fingerprint != UINT64_C(0x8d82bb551f4c5b67)) return 0;
+    end = receipt.champion_records_offset;
+    if (end < cursor || end > receipt.declared_payload_span) return 0;
+    count = ((unsigned)payload[0x118] << 8) | payload[0x119];
+    if (count > sizeof(pairs) / 4U ||
+        count > (NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES - 0x64U) / 4U)
+        return 0;
+    for (i = 0; i < count; ++i) {
+        unsigned index, value = 0;
+        if (cursor >= end) return 0;
+        index = payload[cursor++];
+        if (!(dm_bin[0x3aad3U + index] & 0x40U)) {
+            if (cursor >= end) return 0;
+            value = payload[cursor++];
+        }
+        pairs[i * 4U] = pairs[i * 4U + 2U] = 0U;
+        pairs[i * 4U + 1U] = (uint8_t)index;
+        pairs[i * 4U + 3U] = (uint8_t)value;
+    }
+    memcpy(context + 0x64U, pairs, (size_t)count * 4U);
+    return 1;
+}
+
+static uint16_t bkr_word(const uint8_t *p)
+{
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+int nexus_v1_bkr_continue_level_layout(const uint8_t *section, size_t size,
+    Nexus_V1_BkrLevelLayout *layout)
+{
+    /* Record widths used by the respective FUN_06021844 consumers.
+     * Zero marks the two parts whose units are not yet established. */
+    static const unsigned widths[NEXUS_V1_BKR_LEVEL_PARTS] =
+        {4U, 2U, 1U, 1U, 0U, 8U, 0x2cU, 1U, 0U};
+    Nexus_V1_BkrLevelLayout result;
+    unsigned i;
+    if (!section || !layout || size < 0x28U || size > UINT16_MAX ||
+        bkr_word(section) != size) return 0;
+    memset(&result, 0, sizeof(result));
+    result.section_bytes = (uint16_t)size;
+    result.header_word = bkr_word(section + 2U);
+    for (i = 0; i < NEXUS_V1_BKR_LEVEL_PARTS; ++i) {
+        const uint8_t *pair = section + 4U + i * 4U;
+        Nexus_V1_BkrLevelPart *part = &result.parts[i];
+        unsigned end = i + 1U < NEXUS_V1_BKR_LEVEL_PARTS
+            ? bkr_word(pair + 4U) : (unsigned)size;
+        part->offset = bkr_word(pair);
+        part->count = bkr_word(pair + 2U);
+        if (part->offset < 0x28U || part->offset > end || end > size ||
+            (widths[i] && part->count > (end - part->offset) / widths[i]))
+            return 0;
+        part->span = (uint16_t)(end - part->offset);
+    }
+    *layout = result;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
+    Nexus_V1_BkrLevelObjects *objects)
+{
+    Nexus_V1_BkrLevelObjects result;
+    size_t cursor, i;
+    if (!section || !objects || size < 4U || size > UINT16_MAX) return 0;
+    /* FUN_060312cc starts at byte 3's offset, consumes five bytes per
+     * auxiliary record and one more when bit 7 is set. FUN_0602815c
+     * aligns the object stream to four bytes. */
+    result.object_count = section[0];
+    result.auxiliary_count = section[1];
+    result.auxiliary_offset = section[3];
+    cursor = result.auxiliary_offset;
+    if (cursor < 4U || cursor > size) return 0;
+    for (i = 0; i < result.auxiliary_count; ++i) {
+        size_t bytes;
+        if (cursor >= size) return 0;
+        bytes = (section[cursor] & 0x80U) ? 6U : 5U;
+        if (bytes > size - cursor) return 0;
+        cursor += bytes;
+    }
+    cursor = (cursor + 3U) & ~(size_t)3U;
+    if (cursor > size || (size_t)result.object_count > (size - cursor) / 0x28U)
+        return 0;
+    result.objects_offset = (uint16_t)cursor;
+    cursor += (size_t)result.object_count * 0x28U;
+    result.consumed_bytes = (uint16_t)cursor;
+    *objects = result;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size)
+{
+    uint8_t source[0x28];
+    if (!record || record_size < sizeof(source) || !row ||
+        row_size < NEXUS_V1_BKR_OBJECT_HEADER_BYTES) return 0;
+    /* FUN_060312cc writes these fields after allocating the object.
+     * The write through its +0x54 pointer and the later matrix stores
+     * require the live allocation and are deliberately outside this projection. */
+    memcpy(source, record, sizeof(source));
+    row[6] = source[2];
+    row[8] = source[5];
+    memcpy(row + 0x0e, source + 6, 2);
+    for (unsigned i = 0; i < 2; ++i) {
+        uint8_t *coordinate = row + 0x6c + i * 2;
+        coordinate[0] = (source[3 + i] & 0x80U) ? 0xffU : 0U;
+        coordinate[1] = source[3 + i];
+    }
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
+    Nexus_V1_BkrGlobalState *state)
+{
+    Nexus_V1_BkrGlobalState result;
+    if (!section || size != 12U || !state) return 0;
+    /* FUN_060226f8 stores the signed words into 32-bit globals. */
+    for (unsigned i = 0; i < 2; ++i) {
+        uint16_t word = bkr_word(section + i * 2U);
+        result.values[i] = (word & 0x8000U) ? (int32_t)word - 0x10000 : (int32_t)word;
+    }
+    memcpy(result.bytes, section + 4, sizeof(result.bytes));
+    *state = result;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_slot_bytes(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size)
+{
+    uint8_t *source;
+    if (!section || !table || count > size || count > table_size / 16U) return 0;
+    if (!count) return 1;
+    /* Copy first so overlapping source and destination remain safe. */
+    source = malloc(count);
+    if (!source) return 0;
+    memcpy(source, section, count);
+    for (size_t i = 0; i < count; ++i) table[i * 16U + 2U] = source[i];
+    free(source);
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
+    unsigned *record_count)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t next[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES] = {0};
+    size_t offset, records_end;
+    uint32_t relative;
+    unsigned count;
+    if (!table || !record_count || table_size < sizeof(next) ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt))
+        return 0;
+    /* FUN_0602eb4c passes descriptor +0x0c to FUN_0602d5e2.
+     * FUN_0602d5e2 clears 0x200 bytes at 0x06079b50 and copies
+     * count eight-byte records beginning four bytes after its argument. */
+    relative = ((uint32_t)payload[0x5c] << 24) |
+        ((uint32_t)payload[0x5d] << 16) | ((uint32_t)payload[0x5e] << 8) | payload[0x5f];
+    if (relative > receipt.declared_payload_span - 0x50U) return 0;
+    offset = 0x50U + (size_t)relative;
+    records_end = receipt.champion_records_offset + receipt.champion_records_bytes;
+    if (offset != records_end || offset > receipt.declared_payload_span ||
+        4U > receipt.declared_payload_span - offset) return 0;
+    count = ((unsigned)payload[offset] << 8) | payload[offset + 1U];
+    if (count > sizeof(next) / 8U ||
+        (size_t)count * 8U > receipt.declared_payload_span - offset - 4U) return 0;
+    memcpy(next, payload + offset + 4U, (size_t)count * 8U);
+    memcpy(table, next, sizeof(next));
+    *record_count = count;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, unsigned champion,
+    uint8_t *row, size_t row_size)
+{
+    static const struct { unsigned source, target, size; } copies[] = {
+        {0x00,0x2c,6}, {0x06,0x32,1}, {0x07,0x1c,1}, {0x08,0x1d,1},
+        {0x09,0x35,1}, {0x32,0x3e,6}, {0x2f,0x4c,1}, {0x30,0x3c,2},
+        {0xd0,0x34,1}, {0xd1,0x12c,6}
+    };
+    static const unsigned signed_words[][2] = {
+        {0x38,0x00}, {0x3a,0x04}, {0x3c,0x08}, {0x3e,0x0c},
+        {0x40,0x10}, {0x42,0x14}, {0x48,0x20}, {0x4a,0x24}
+    };
+    static const unsigned unsigned_words[][2] = {
+        {0x44,0x18}, {0x46,0x1a}, {0x4c,0x28}, {0x4e,0x2a},
+        {0x50,0x44}, {0x52,0x48}, {0x54,0x4a}, {0x56,0x58}, {0xd8,0x46}
+    };
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t source[0xe0], next[NEXUS_SATURN_CHAMPION_STRIDE];
+    size_t i;
+    if (!row || row_size < sizeof(next) ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        champion >= receipt.champion_count || receipt.champion_record_stride != sizeof(source))
+        return 0;
+    memcpy(source, payload + receipt.champion_records_offset + champion * sizeof(source),
+           sizeof(source));
+    memcpy(next, row, sizeof(next));
+    for (i = 0; i < sizeof(copies) / sizeof(copies[0]); ++i)
+        memcpy(next + copies[i].target, source + copies[i].source, copies[i].size);
+    for (i = 0; i < 2; ++i)
+        project_word(next + 0x36 + i * 2, source[0x0a + i]);
+    for (i = 0; i < 14; ++i) {
+        unsigned value = source[0x21 + i];
+        if (!(i & 1U) && value == 0xffU) value = 0xffffU;
+        project_word(next + 0x110 + i * 2, (uint16_t)value);
+    }
+    for (i = 0; i < 10; ++i) {
+        memcpy(next + 0x70 + i * 0x10, source + 0x58 + i * 4, 2);
+        memcpy(next + 0x78 + i * 0x10, source + 0x5a + i * 4, 2);
+        memcpy(next + 0x74 + i * 0x10, source + 0x80 + i * 8, 4);
+        memcpy(next + 0x7c + i * 0x10, source + 0x84 + i * 8, 4);
+    }
+    for (i = 0; i < sizeof(signed_words) / sizeof(signed_words[0]); ++i) {
+        const uint8_t *p = source + signed_words[i][0];
+        uint8_t *q = next + signed_words[i][1];
+        q[0] = q[1] = (p[0] & 0x80U) ? 0xffU : 0U;
+        q[2] = p[0];
+        q[3] = p[1];
+    }
+    for (i = 0; i < sizeof(unsigned_words) / sizeof(unsigned_words[0]); ++i)
+        memcpy(next + unsigned_words[i][1], source + unsigned_words[i][0], 2);
+    memcpy(row, next, sizeof(next));
+    return 1;
+}
 
 int nexus_v1_bkr_continue_pose(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
@@ -37,7 +333,7 @@ int nexus_v1_bkr_continue_resolve_pose(
     return 1;
 }
 
-int nexus_v1_bkr_continue_apply_vitals(
+static int bkr_continue_party_valid(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_ChampionPool *pool)
 {
@@ -54,6 +350,26 @@ int nexus_v1_bkr_continue_apply_vitals(
         for (j = 0; j < i; ++j)
             if (pool->party[j] == index) return 0;
     }
+    return 1;
+}
+
+int nexus_v1_bkr_continue_apply_portraits(
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool)
+{
+    uint32_t i;
+    if (!bkr_continue_party_valid(payload, pool)) return 0;
+    for (i = 0; i < payload->champion_count; ++i)
+        if (payload->champion_face_index[i] >= NEXUS_FACE_BIN_PORTRAIT_COUNT) return 0;
+    for (i = 0; i < payload->champion_count; ++i)
+        pool->champions[pool->party[i]].portrait_index = payload->champion_face_index[i];
+    return 1;
+}
+
+int nexus_v1_bkr_continue_apply_vitals(
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool)
+{
+    uint32_t i;
+    if (!bkr_continue_party_valid(payload, pool)) return 0;
     for (i = 0; i < payload->champion_count; ++i) {
         Nexus_V1_Champion *champion = &pool->champions[pool->party[i]];
         champion->health = payload->champion_health_current[i];

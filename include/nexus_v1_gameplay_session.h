@@ -3,6 +3,7 @@
 
 #include "nexus_v1_gameplay_workspace.h"
 #include "nexus_v1_viewport.h"
+#include "nexus_v1_magic_row.h"
 
 typedef struct Nexus_V1_GameplaySession Nexus_V1_GameplaySession;
 
@@ -11,7 +12,7 @@ typedef struct {
     Nexus_V1_SceneLight light;
     Nexus_V1_SceneShadeState shading;
     Nexus_V1_SceneClipBounds bounds;
-    int32_t depth_min, depth_max, scale_x, scale_y, dividend_x, dividend_y;
+    int32_t depth_min, depth_max, scale_x, scale_y, dividend_x, dividend_y, projection_mode;
     int32_t near_depth, depth_shift, depth_shift_base;
     uint32_t bucket_count, palette_base;
     uint16_t palette_index_base, material_base, descriptor_count;
@@ -116,6 +117,19 @@ int nexus_v1_gameplay_session_update_from_capture_scanlines(Nexus_V1_Engine *eng
     const uint8_t *work_ram_high, size_t size, int scene_verified,
     const Nexus_V1_Vdp2SceneInput *display, const uint8_t *line_registers,
     size_t stride, size_t count, int lines_verified);
+/* Open or change the retail Magic ring. A selection of -1 closes it.
+ * Opening requires verified scene/marker/ring ordering and matching display
+ * palette state. The session owns the retail MENU.BPK bytes. */
+int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
+    int selection, int after_scene_verified);
+/* Apply input to a caller-owned, verified active champion row. The session
+ * must have an open ring. The six verified spell surfaces are supported.
+ * Control-page selections remain unavailable until their artwork is bound.
+ * Invalid input leaves the row, selection and cost unchanged. */
+Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_input(
+    Nexus_V1_Engine *engine, uint8_t *row, size_t row_size, int row_verified,
+    const Nexus_V1_MagicRingInput *input, uint16_t mode_flags,
+    int resource_bypass, int32_t *cost);
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine);
 
 #endif

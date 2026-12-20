@@ -51,11 +51,19 @@ int main(void)
         if (memcmp(frame, image, 320u * 200u)) ++failures;
         for (int i = 0; i < 8; ++i) (void)M11_GameView_AdvanceIdleTick(s);
         if (s->csbState.startup_entrance_credits_remaining_ticks != 1800) ++failures;
+        /* A click released before the first VBlank cannot dismiss credits. */
         (void)M11_GameView_HandlePointerButton(s, 0, 0, 1);
+        if (s->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE) ++failures;
+        (void)M11_GameView_AdvanceIdleTick(s);
+        if (m11_csb_atari_st_credits_sample_mouse(s, 0) != M11_GAME_INPUT_IGNORED ||
+            s->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE) ++failures;
+        /* A button held through the first VBlank is sampled by the host. */
+        if (m11_csb_atari_st_credits_sample_mouse(s, 1) != M11_GAME_INPUT_REDRAW)
+            ++failures;
         for (int i = 0; i < 16; ++i) (void)M11_GameView_AdvanceIdleTick(s);
         if (s->csbState.startup_entrance_credits_active) ++failures;
         (void)M11_GameView_HandlePointerButton(s, 293, 199, 2);
-        for (int i = 0; i < 16; ++i) (void)M11_GameView_AdvanceIdleTick(s);
+        for (int i = 0; i < 17; ++i) (void)M11_GameView_AdvanceIdleTick(s);
         (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_ACCEPT);
         for (int i = 0; i < 16; ++i) (void)M11_GameView_AdvanceIdleTick(s);
         if (s->csbState.startup_entrance_credits_active ||
@@ -107,6 +115,7 @@ int main(void)
             for (int i = 0; i < 16; ++i)
                 (void)M11_GameView_AdvanceIdleTick(s);
             if (!m11_csb_atari_st_credits_waiting_for_mouse(s)) ++failures;
+            (void)M11_GameView_AdvanceIdleTick(s);
             if (held) {
                 if (m11_csb_atari_st_credits_sample_mouse(s, 2) !=
                     M11_GAME_INPUT_REDRAW ||
@@ -123,6 +132,23 @@ int main(void)
                 (void)M11_GameView_AdvanceIdleTick(s);
             if (s->csbState.startup_entrance_credits_active) ++failures;
         }
+        /* F0442:1066-1072 waits for a VBlank before checking the
+         * keyboard buffer, even after the palette has reached full color. */
+        (void)M11_GameView_HandlePointerButton(s, 250, 190, 2);
+        for (int i = 0; i < 16; ++i) (void)M11_GameView_AdvanceIdleTick(s);
+        if (!s->csbState.startup_entrance_credits_active ||
+            s->csbState.startup_entrance_credits_remaining_ticks != 1800 ||
+            s->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE) ++failures;
+        (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_NONE);
+        if (s->csbAtariStCreditsKeyPending) ++failures;
+        (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_ACCEPT);
+        if (!s->csbAtariStCreditsKeyPending ||
+            s->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE) ++failures;
+        (void)M11_GameView_AdvanceIdleTick(s);
+        if (s->csbAtariStCreditsKeyPending ||
+            s->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_OUT) ++failures;
+        for (int i = 0; i < 16; ++i) (void)M11_GameView_AdvanceIdleTick(s);
+        if (s->csbState.startup_entrance_credits_active) ++failures;
         M11_AssetLoader_Shutdown(&s->assetLoader);
     }
     fprintf(stderr, "Atari credits fade failures %d\n", failures);

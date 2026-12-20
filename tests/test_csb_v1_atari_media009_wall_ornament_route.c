@@ -1,6 +1,28 @@
 #include "csb_v1_atari_media009_wall_ornament_route.h"
+#include "csb_v1_atari_st_wall_ornament_data.h"
 int main(void)
 {
+    /* Original ST20/ST21 C558 G0205, including the native source byte widths. */
+    {
+        static const unsigned char expected[][8] = {
+            { 5, 6, 147, 157, 34, 56, 8, 23 },
+            { 7, 2, 0, 83, 25, 75, 48, 51 },
+            { 7, 3, 74, 149, 25, 75, 48, 51 },
+            { 7, 4, 139, 223, 25, 75, 48, 51 }
+        };
+        for (unsigned i = 0; i < sizeof(expected)/sizeof(expected[0]); ++i)
+            for (unsigned j = 0; j < 6; ++j)
+                if (csb_atari_st_g0205[expected[i][0]][expected[i][1]][j] !=
+                    expected[i][j+2]) return 8;
+    }
+    /* ST20/ST21 C558 G0198, normalized from native color values / 10. */
+    {
+        static const unsigned char expected[16] = {
+            0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 0, 13
+        };
+        for (unsigned i = 0; i < 16; ++i)
+            if (csb_atari_st_g0198_d3[i] != expected[i]) return 9;
+    }
     /* F0172: all physical walls and only closed fake walls accept
      * explicit wall ornaments. Other square types must remain excluded. */
     for (int square = 0; square < 256; ++square) {
@@ -50,6 +72,21 @@ int main(void)
         if (r.source_view != i || r.bitmap_increment != 0 ||
             r.flip_horizontal != (i == 11) ||
             r.presentation != (i == 12 ? 2 : 1)) return 2;
+    }
+    /* C026 crop, C01 transparency, destination box and stride. */
+    {
+        unsigned char atlas[260 * 87], view[230 * 136];
+        for (unsigned i = 0; i < sizeof(atlas); ++i) atlas[i] = 1;
+        for (unsigned i = 0; i < sizeof(view); ++i) view[i] = 7;
+        atlas[58 * 260 + 224] = 3;
+        atlas[86 * 260 + 255] = 10;
+        if (csb_v1_atari_st_f0107_wall_portrait_blit(
+                23, atlas, 256, 87, 260, view, 224, 136, 230) != 2 ||
+            view[35 * 230 + 96] != 3 || view[63 * 230 + 127] != 10 ||
+            view[35 * 230 + 97] != 7 || view[35 * 230 + 224] != 7 ||
+            csb_v1_atari_st_f0107_wall_portrait_blit(
+                24, atlas, 256, 87, 260, view, 224, 136, 230) != 0)
+            return 7;
     }
     return 0;
 }

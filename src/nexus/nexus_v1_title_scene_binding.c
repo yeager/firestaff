@@ -1,6 +1,20 @@
 #include "nexus_v1_title_scene_binding.h"
+#include "nexus_v1_scene_projection.h"
 
+#include <limits.h>
 #include <string.h>
+
+static int title_projection_verified(const uint8_t *dm, size_t size,
+    const Nexus_V1_TitleSceneState *state)
+{
+    Nexus_V1_SceneProjectionAxes axes;
+    /* Modes below two retain the preceding scales in 060896a0. */
+    if (state->projection_mode < 2) return 1;
+    if (state->dividend_x > UINT16_MAX || state->dividend_y > UINT16_MAX ||
+        !nexus_v1_scene_projection_axes(dm, size, state->projection_mode,
+            (uint16_t)state->dividend_x, (uint16_t)state->dividend_y, NULL, &axes)) return 0;
+    return axes.scale_x == state->scale_x && axes.scale_y == state->scale_y;
+}
 
 const Nexus_V1_TitleSceneRenderInput *nexus_v1_title_scene_binding_apply(
     Nexus_V1_TitleSceneBinding *binding)
@@ -27,6 +41,7 @@ int nexus_v1_title_scene_binding_prepare(Nexus_V1_TitleSceneBinding *output,
         !camera_parent ||
         !nexus_v1_title_scene_state_decode(ram, ram_size, verified, dm, dm_size,
             &binding.state) ||
+        !title_projection_verified(dm, dm_size, &binding.state) ||
         !nexus_v1_scene_light_direction(&binding.state.light, &binding.state.camera,
             dm, dm_size, camera_parent, direction) ||
         memcmp(direction, binding.state.direction, sizeof(direction)) ||

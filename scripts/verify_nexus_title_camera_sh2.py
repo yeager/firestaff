@@ -5,6 +5,7 @@ The source object is read from the captured global. The replacement/addition
 argument is an explicit input. The test does not establish historical execution.
 """
 import argparse
+import ctypes
 import hashlib
 from pathlib import Path
 
@@ -136,6 +137,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
     parser.add_argument("ram", type=Path)
+    parser.add_argument("--native-library", type=Path)
     args = parser.parse_args()
     dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
     if (hashlib.sha256(dm).hexdigest() != DM_HASH or
@@ -163,6 +165,20 @@ def main():
     m.r[8] = source
     m.r[3] = pose  # 06010cf4..cf6 loads the second destination pointer.
     m.run(0x06010cf8,{0x06010d30})
+    if args.native_library:
+        native = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_title_pose_apply
+        native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        native.restype = ctypes.c_int
+        destination = ctypes.create_string_buffer(ram, len(ram))
+        if not native(destination, len(ram), 1):
+            raise ValueError("Native pose copy rejected")
+        expected = bytearray(ram)
+        for pc, addr, width, value in m.stores:
+            offset = addr - BASE
+            expected[offset:offset+width] = value.to_bytes(width, "big")
+        if destination.raw != expected:
+            raise ValueError("Native pose stores differ from SH-2")
+        print("PASS: native pose stores match the complete SH-2 RAM result")
     if (m.read(pose+12,2),m.read(pose+14,2),m.read(pose+16,2)) != (
             first_angle,second_angle,third_angle):
         raise ValueError("Pose angle source mismatch")
@@ -174,10 +190,24 @@ def main():
             raise ValueError("Pose copy mismatch")
     # Execute the replacement path of the camera setter. The stack argument
     # controls replacement versus addition and is explicitly zero here.
+    # Poison only the fields this path replaces, retaining the first translation.
+    for address, width in ((0x06097088,12),(0x06097094,6),(0x0609709c,4)):
+        m.write(address,width,(1 << (width*8))-1)
+        if args.native_library:
+            ctypes.memset(ctypes.addressof(destination) + address - BASE, 0xff, width)
     m.r[4],m.r[5],m.r[6],m.r[7] = 1,0x0604be38,pose+12,0
     m.r[15],m.pr = 0x060ff000,0x060ff100
     m.write(m.r[15],4,0)
     m.run(0x060892ce,{0x060ff100})
+    if args.native_library:
+        camera_apply = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_title_camera_apply
+        camera_apply.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        camera_apply.restype = ctypes.c_int
+        expected = bytearray(destination.raw)
+        expected[0x97088:0x970a0] = m.read(0x06097088,24).to_bytes(24,"big")
+        if not camera_apply(destination,len(ram),1) or destination.raw != expected:
+            raise ValueError("Native camera replacement differs from SH-2")
+        print("PASS: native camera replacement matches SH-2 RAM")
     for i in range(3):
         if m.read(0x06097088+i*4,4) != m.read(0x0604be38+i*4,4):
             raise ValueError("Camera origin mismatch")

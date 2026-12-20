@@ -22,6 +22,9 @@ typedef struct {
     char comment[11];
 } SaturnBkrEntryWork;
 
+static int render_slot_border_rect(unsigned origin_x, unsigned origin_y,
+    unsigned height, uint8_t color_index, uint8_t *nbg0, size_t nbg0_size);
+
 static uint16_t read_be16(const uint8_t *bytes)
 {
     return (uint16_t)(((uint16_t)bytes[0] << 8) | bytes[1]);
@@ -38,6 +41,188 @@ static int32_t read_be_s16(const uint8_t *bytes)
 {
     uint32_t value = read_be16(bytes);
     return (value & 0x8000U) != 0U ? (int32_t)value - 0x10000 : (int32_t)value;
+}
+
+/* FUN_06021cfc enumerates one internal slot and four cartridge slots. */
+static int nexus_slot_name(const char name[12])
+{
+    return name && memcmp(name, "DMNEXUS__0", 10U) == 0 &&
+        name[10] >= '1' && name[10] <= '4' && name[11] == '\0'
+        ? name[10] - '0' : 0;
+}
+
+static int load_grid_valid(const Nexus_V1_SaturnBkrLoadGrid *g)
+{
+    return g && g->columns && g->rows &&
+        g->columns <= NEXUS_V1_SATURN_BKR_MAX_ENTRIES / g->rows &&
+        g->selected_index < g->columns * g->rows &&
+        g->step_x == 108U && (g->step_y == 13U || g->step_y == 14U) &&
+        g->origin_x <= 320U - 108U && g->origin_y <= 224U - g->step_y &&
+        g->columns - 1U <= (320U - 108U - g->origin_x) / g->step_x &&
+        g->rows - 1U <= (224U - g->step_y - g->origin_y) / g->step_y;
+}
+
+static int load_cursor_valid(const Nexus_V1_SaturnBkrLoadCursor *c)
+{
+    return c && c->columns && c->rows &&
+        c->columns <= NEXUS_V1_SATURN_BKR_MAX_ENTRIES / c->rows &&
+        c->visible_columns && c->visible_columns <= c->columns &&
+        c->visible_rows && c->visible_rows <= c->rows &&
+        c->column < c->columns && c->row < c->rows &&
+        c->first_column <= c->columns - c->visible_columns &&
+        c->first_row <= c->rows - c->visible_rows;
+}
+
+int nexus_v1_saturn_bkr_decode_load_cursor(const uint8_t *control, size_t size,
+    Nexus_V1_SaturnBkrLoadCursor *cursor)
+{
+    Nexus_V1_SaturnBkrLoadCursor c;
+    if (!control || size < 0x40U || !cursor) return 0;
+    c.column = read_be32(control); c.row = read_be32(control + 4U);
+    c.first_column = read_be32(control + 0x0cU); c.first_row = read_be32(control + 0x10U);
+    c.visible_columns = read_be32(control + 0x14U); c.visible_rows = read_be32(control + 0x18U);
+    c.columns = read_be32(control + 0x1cU); c.rows = read_be32(control + 0x20U);
+    c.flags = read_be32(control + 0x3cU);
+    if (!load_cursor_valid(&c)) return 0;
+    *cursor = c;
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_move_load_cursor(Nexus_V1_SaturnBkrLoadCursor *cursor,
+    unsigned direction)
+{
+    Nexus_V1_SaturnBkrLoadCursor c;
+    if (!load_cursor_valid(cursor) || direction > NEXUS_BKR_CURSOR_LEFT) return 0;
+    c = *cursor;
+    switch (direction) {
+    case NEXUS_BKR_CURSOR_UP:
+        if (c.row) --c.row;
+        else if (c.flags & 4U) c.row = c.rows - 1U;
+        break;
+    case NEXUS_BKR_CURSOR_RIGHT:
+        if (c.column + 1U < c.columns) ++c.column;
+        else if (c.flags & 2U) c.column = 0;
+        break;
+    case NEXUS_BKR_CURSOR_DOWN:
+        if (c.row + 1U < c.rows) ++c.row;
+        else if (c.flags & 4U) c.row = 0;
+        break;
+    case NEXUS_BKR_CURSOR_LEFT:
+        if (c.column) --c.column;
+        else if (c.flags & 2U) c.column = c.columns - 1U;
+        break;
+    }
+    /* Retail adjusts each viewport origin by one step per input. */
+    if (c.row < c.first_row) --c.first_row;
+    if (c.first_row + c.visible_rows <= c.row) ++c.first_row;
+    if (c.column < c.first_column) --c.first_column;
+    if (c.first_column + c.visible_columns <= c.column) ++c.first_column;
+    if (!load_cursor_valid(&c)) return 0;
+    *cursor = c;
+    return 1;
+}
+
+static int load_navigation_valid(const Nexus_V1_BkrLoadNavigation *n)
+{
+    return n && n->phase <= NEXUS_BKR_LOAD_EXIT &&
+        n->device <= NEXUS_BKR_DEVICE_NEUTRAL && n->cartridge_row < 4U &&
+        !(n->internal_mask & ~1U) && !(n->cartridge_mask & ~15U) &&
+        (n->phase != NEXUS_BKR_LOAD_SLOT || n->device <= NEXUS_BKR_DEVICE_CARTRIDGE);
+}
+
+int nexus_v1_bkr_load_navigation_init(Nexus_V1_BkrLoadNavigation *navigation,
+    unsigned device, unsigned cartridge_row, unsigned internal_mask, unsigned cartridge_mask)
+{
+    Nexus_V1_BkrLoadNavigation n = {NEXUS_BKR_LOAD_DEVICE, device, cartridge_row,
+        internal_mask, cartridge_mask};
+    if (!navigation || !load_navigation_valid(&n)) return 0;
+    *navigation = n;
+    return 1;
+}
+
+int nexus_v1_bkr_load_navigation_step(Nexus_V1_BkrLoadNavigation *navigation, unsigned input)
+{
+    Nexus_V1_BkrLoadNavigation n;
+    if (!load_navigation_valid(navigation) || input > NEXUS_BKR_LOAD_BACK)
+        return NEXUS_BKR_LOAD_INVALID;
+    n = *navigation;
+    if (n.phase == NEXUS_BKR_LOAD_EXIT) return NEXUS_BKR_LOAD_UNCHANGED;
+    if (n.phase == NEXUS_BKR_LOAD_DEVICE) {
+        if (input <= NEXUS_BKR_CURSOR_LEFT) {
+            static const unsigned devices[] = {NEXUS_BKR_DEVICE_NEUTRAL,
+                NEXUS_BKR_DEVICE_CARTRIDGE, NEXUS_BKR_DEVICE_CANCEL, NEXUS_BKR_DEVICE_INTERNAL};
+            if (n.device == devices[input]) return NEXUS_BKR_LOAD_UNCHANGED;
+            n.device = devices[input];
+        } else if (input == NEXUS_BKR_LOAD_BACK) {
+            if (n.device == NEXUS_BKR_DEVICE_NEUTRAL) return NEXUS_BKR_LOAD_UNCHANGED;
+            n.phase = NEXUS_BKR_LOAD_EXIT;
+            *navigation = n;
+            return NEXUS_BKR_LOAD_EXIT_REQUEST;
+        } else {
+            if (n.device == NEXUS_BKR_DEVICE_NEUTRAL) return NEXUS_BKR_LOAD_UNCHANGED;
+            if (n.device == NEXUS_BKR_DEVICE_CANCEL) {
+                n.phase = NEXUS_BKR_LOAD_EXIT;
+                *navigation = n;
+                return NEXUS_BKR_LOAD_EXIT_REQUEST;
+            }
+            n.phase = NEXUS_BKR_LOAD_SLOT;
+        }
+    } else {
+        if (input == NEXUS_BKR_LOAD_BACK) {
+            n.phase = NEXUS_BKR_LOAD_DEVICE;
+        } else if (input == NEXUS_BKR_LOAD_ACCEPT) {
+            unsigned mask = n.device == NEXUS_BKR_DEVICE_INTERNAL ? n.internal_mask : n.cartridge_mask;
+            unsigned row = n.device == NEXUS_BKR_DEVICE_INTERNAL ? 0U : n.cartridge_row;
+            return (mask & (1U << row)) ? NEXUS_BKR_LOAD_REQUEST : NEXUS_BKR_LOAD_UNCHANGED;
+        } else if (n.device == NEXUS_BKR_DEVICE_CARTRIDGE &&
+                   (input == NEXUS_BKR_CURSOR_UP || input == NEXUS_BKR_CURSOR_DOWN)) {
+            Nexus_V1_SaturnBkrLoadCursor cursor = {0, n.cartridge_row, 0, 0, 1, 4, 1, 4, 5};
+            if (!nexus_v1_saturn_bkr_move_load_cursor(&cursor, input))
+                return NEXUS_BKR_LOAD_INVALID;
+            n.cartridge_row = cursor.row;
+        } else {
+            return NEXUS_BKR_LOAD_UNCHANGED;
+        }
+        if (n.phase == navigation->phase && n.cartridge_row == navigation->cartridge_row)
+            return NEXUS_BKR_LOAD_UNCHANGED;
+    }
+    *navigation = n;
+    return NEXUS_BKR_LOAD_REDRAW;
+}
+
+int nexus_v1_saturn_bkr_load_grid_from_cursor(const uint8_t *control, size_t size,
+    const Nexus_V1_SaturnBkrLoadCursor *cursor, Nexus_V1_SaturnBkrLoadGrid *grid)
+{
+    Nexus_V1_SaturnBkrLoadGrid g;
+    Nexus_V1_SaturnBkrLoadCursor source;
+    int32_t x, y, sx, sy;
+    if (!grid || !load_cursor_valid(cursor) ||
+        !nexus_v1_saturn_bkr_decode_load_cursor(control, size, &source) ||
+        cursor->columns != source.columns || cursor->rows != source.rows ||
+        cursor->visible_columns != source.visible_columns || cursor->visible_rows != source.visible_rows ||
+        cursor->flags != source.flags || cursor->column < cursor->first_column ||
+        cursor->row < cursor->first_row ||
+        cursor->column - cursor->first_column >= cursor->visible_columns ||
+        cursor->row - cursor->first_row >= cursor->visible_rows) return 0;
+    g.columns = cursor->visible_columns; g.rows = cursor->visible_rows;
+    sx = read_be_s16(control + 0x24U); sy = read_be_s16(control + 0x26U);
+    x = read_be_s16(control + 0x28U); y = read_be_s16(control + 0x2aU);
+    if (sx <= 0 || sy <= 0 || x < 0 || y < 0) return 0;
+    g.selected_index = (cursor->row - cursor->first_row) * g.columns +
+        (cursor->column - cursor->first_column);
+    g.origin_x = (unsigned)x; g.origin_y = (unsigned)y;
+    g.step_x = (unsigned)sx; g.step_y = (unsigned)sy;
+    if (!load_grid_valid(&g)) return 0;
+    *grid = g;
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_decode_load_grid(const uint8_t *control, size_t size,
+    Nexus_V1_SaturnBkrLoadGrid *grid)
+{
+    Nexus_V1_SaturnBkrLoadCursor cursor;
+    return nexus_v1_saturn_bkr_decode_load_cursor(control, size, &cursor) &&
+        nexus_v1_saturn_bkr_load_grid_from_cursor(control, size, &cursor, grid);
 }
 
 static int block_range_valid(uint32_t block, uint32_t block_count)
@@ -207,8 +392,8 @@ size_t nexus_v1_saturn_bkr_encode_slot_label(
     return n;
 }
 
-int nexus_v1_saturn_bkr_render_slot_label_nbg0(
-    const Nexus_V1_SaturnBkrEntry *entry,
+int nexus_v1_saturn_bkr_render_slot_label_at_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry, unsigned origin_x, unsigned origin_y,
     const uint8_t *rlowfix, size_t rlowfix_size,
     uint8_t *nbg0, size_t nbg0_size)
 {
@@ -228,7 +413,8 @@ int nexus_v1_saturn_bkr_render_slot_label_nbg0(
      * f2686bf3d6b971c5eaa613b2619b7e1bb7958a8045876296a83509f137be18b0 */
     if (hash != UINT64_C(0x502ca7bf4563457b)) return 0;
     count = strlen(label);
-    if (count > 32U || 26U + count * 6U > 320U) return 0;
+    if (count > 32U || origin_x > 320U || origin_y > 224U ||
+        count * 6U > 320U - origin_x || 12U > 224U - origin_y) return 0;
     for (i = 0; i < count; ++i) {
         unsigned char ch = (unsigned char)label[i];
         if (!((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
@@ -242,11 +428,207 @@ int nexus_v1_saturn_bkr_render_slot_label_nbg0(
             for (x = 0; x < 6U; ++x) {
                 /* The retail NBG0 writer emits the packed 2bpp value. */
                 uint8_t value = (uint8_t)(3U - glyphs[i][y * 6U + x]);
-                if (value) nbg0[(56U + y) * 320U + 26U + i * 6U + x] = value;
+                if (value) nbg0[(origin_y + y) * 320U + origin_x + i * 6U + x] = value;
             }
         }
     }
     return 1;
+}
+
+int nexus_v1_saturn_bkr_render_slot_label_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    return nexus_v1_saturn_bkr_render_slot_label_at_nbg0(entry, 26U, 56U,
+        rlowfix, rlowfix_size, nbg0, nbg0_size);
+}
+
+typedef struct {
+    uint16_t bank, index;
+} BkrFontGlyph;
+
+static int render_bound_glyphs_nbg0(const BkrFontGlyph *glyphs, size_t count,
+    unsigned x, unsigned y, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    static const size_t offsets[3] = {0xc0U, 0x1c2cU, 0x3f78U};
+    static const size_t sizes[3] = {0x1b6cU, 0x234cU, 0x63fcU};
+    uint8_t pixels[16][144];
+    uint64_t hash = UINT64_C(14695981039346656037);
+    unsigned width[16], total = 0;
+    if (!glyphs || !count || count > 16U || !font || font_size != 72332U ||
+        !nbg0 || nbg0_size < 320U * 224U || x > 320U || y > 224U - 12U)
+        return 0;
+    for (size_t i = 0; i < font_size; ++i) {
+        hash ^= font[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x502ca7bf4563457b)) return 0;
+    for (size_t i = 0; i < count; ++i) {
+        unsigned bank = glyphs[i].bank;
+        if (bank > 2U) return 0;
+        width[i] = bank ? 12U : 6U;
+        total += width[i];
+        if (total > 320U - x ||
+            !nexus_v1_font012_decode_glyph(font + offsets[bank], sizes[bank],
+                bank, glyphs[i].index, pixels[i], sizeof(pixels[i]))) return 0;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        for (unsigned row = 0; row < 12U; ++row)
+            for (unsigned col = 0; col < width[i]; ++col) {
+                uint8_t value = (uint8_t)(3U - pixels[i][row * width[i] + col]);
+                if (value) nbg0[(y + row) * 320U + x + col] = value;
+            }
+        x += width[i];
+    }
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_render_empty_slot_nbg0(unsigned x, unsigned y,
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size)
+{
+    /* Retail empty-cell text 空き uses FONT012 banks 2 and 1. */
+    static const BkrFontGlyph glyphs[] = {{2U, 26U}, {1U, 14U}};
+    return render_bound_glyphs_nbg0(glyphs, 2U, x, y, font, font_size, nbg0, nbg0_size);
+}
+
+int nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size)
+{
+    /* Captured active cartridge heading, including the half-width text. */
+    static const BkrFontGlyph glyphs[] = {
+        {0U,193U}, {0U,13U}, {0U,222U}, {0U,256U}, {0U,217U}, {0U,206U},
+        {0U,50U}, {0U,33U}, {0U,45U}, {2U,240U}, {2U,505U}
+    };
+    return render_bound_glyphs_nbg0(glyphs, sizeof(glyphs) / sizeof(glyphs[0]),
+        111U, 30U, font, font_size, nbg0, nbg0_size);
+}
+
+static int render_internal_heading_nbg0(
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size)
+{
+    static const BkrFontGlyph glyphs[] = {
+        {2U,59U}, {2U,20U}, {0U,50U}, {0U,33U}, {0U,45U},
+        {1U,83U}, {2U,240U}, {2U,505U}
+    };
+    return render_bound_glyphs_nbg0(glyphs, sizeof(glyphs) / sizeof(glyphs[0]),
+        111U, 30U, font, font_size, nbg0, nbg0_size);
+}
+
+static int render_cancel_heading_nbg0(
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size)
+{
+    static const BkrFontGlyph glyphs[] = {
+        {1U,97U}, {1U,151U}, {1U,164U}, {1U,111U}, {1U,159U}
+    };
+    return render_bound_glyphs_nbg0(glyphs, sizeof(glyphs) / sizeof(glyphs[0]),
+        111U, 30U, font, font_size, nbg0, nbg0_size);
+}
+
+static int compose_device_load_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned selected, int internal_active,
+    int highlight_slot,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    const size_t size = 320U * 224U;
+    uint8_t *plane;
+    uint8_t panel[9728];
+    Nexus_V1_BpkSurfaceEntry surface;
+    size_t written = 0;
+    int ok;
+    if (!cartridge || selected >= 4U || (internal_active && selected != 0U) ||
+        !nbg0 || nbg0_size < size ||
+        (internal && nexus_slot_name(internal->name) != 1)) return 0;
+    for (unsigned i = 0; i < 4U; ++i)
+        if (cartridge[i] && nexus_slot_name(cartridge[i]->name) != (int)i + 1)
+            return 0;
+    plane = calloc(size, 1U);
+    if (!plane) return 0;
+    ok = nexus_v1_bpk_load_panel_base(menu, menu_size, plane, size) &&
+        nexus_v1_bpk_archive_decode_surface(menu, menu_size, 57U, panel, sizeof(panel),
+            &surface, &written) == NEXUS_V1_BPK_DECODE_OK &&
+        surface.width == 128U && surface.height == 76U && written == sizeof(panel);
+    if (ok) {
+        /* The first-slot base excludes its selection outline. Restore the
+         * unselected background from entry 57. The row separator is clipped
+         * one pixel inside each edge in the retail writer. */
+        for (unsigned y = 56U; y < 70U; ++y)
+            for (unsigned x = 26U; x < 134U; ++x) {
+                unsigned sy = y == 68U && (x == 26U || x == 133U) ? 67U : y;
+                plane[y * 320U + x] = panel[(sy - 28U) * 128U + x - 16U];
+            }
+    }
+    if (ok) {
+        ok = nexus_v1_bpk_archive_decode_surface(menu, menu_size, 58U, panel, sizeof(panel),
+            &surface, &written) == NEXUS_V1_BPK_DECODE_OK &&
+            surface.width == 128U && surface.height == 76U && written == sizeof(panel);
+    }
+    if (ok) {
+        /* The cartridge separators end inside the cell edges. The adjacent
+         * source row supplies the background at those clipped endpoints. */
+        for (unsigned i = 0; i < 4U; ++i) {
+            unsigned y = 58U + i * 13U;
+            plane[y * 320U + 186U] = panel[(y - 29U) * 128U + 10U];
+            plane[y * 320U + 293U] = panel[(y - 29U) * 128U + 117U];
+        }
+    }
+    if (ok) ok = internal_active == 3 ? 1 :
+        internal_active == 2 ? render_cancel_heading_nbg0(font, font_size, plane, size) :
+        internal_active
+        ? render_internal_heading_nbg0(font, font_size, plane, size)
+        : nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(font, font_size, plane, size);
+    if (ok) ok = internal
+        ? nexus_v1_saturn_bkr_render_slot_label_at_nbg0(internal, 26U, 56U,
+              font, font_size, plane, size)
+        : nexus_v1_saturn_bkr_render_empty_slot_nbg0(26U, 56U, font, font_size, plane, size);
+    for (unsigned i = 0; ok && i < 4U; ++i) {
+        unsigned y = 47U + i * 13U;
+        ok = cartridge[i]
+            ? nexus_v1_saturn_bkr_render_slot_label_at_nbg0(cartridge[i], 186U, y,
+                  font, font_size, plane, size)
+            : nexus_v1_saturn_bkr_render_empty_slot_nbg0(186U, y, font, font_size, plane, size);
+    }
+    if (ok && highlight_slot) ok = internal_active
+        ? render_slot_border_rect(26U, 56U, 14U, 0x83U, plane, size)
+        : render_slot_border_rect(186U, 47U + selected * 13U, 13U, 0x83U, plane, size);
+    if (ok) memcpy(nbg0, plane, size);
+    free(plane);
+    return ok;
+}
+
+int nexus_v1_saturn_bkr_compose_cartridge_load_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned selected,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    return compose_device_load_nbg0(internal, cartridge, selected, 0, 1,
+        menu, menu_size, font, font_size, nbg0, nbg0_size);
+}
+
+int nexus_v1_saturn_bkr_compose_internal_load_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4],
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    return compose_device_load_nbg0(internal, cartridge, 0U, 1, 1,
+        menu, menu_size, font, font_size, nbg0, nbg0_size);
+}
+
+int nexus_v1_saturn_bkr_compose_device_selection_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned device,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    if (device > 3U) return 0;
+    return compose_device_load_nbg0(internal, cartridge, 0U,
+        device == 3U ? 3 : device == 2U ? 2 : device == 0U, 0,
+        menu, menu_size, font, font_size, nbg0, nbg0_size);
 }
 
 int nexus_v1_saturn_bkr_render_load_heading_nbg0(
@@ -276,20 +658,35 @@ int nexus_v1_saturn_bkr_render_load_heading_nbg0(
     return 1;
 }
 
+static int render_slot_border_rect(unsigned origin_x, unsigned origin_y,
+    unsigned height, uint8_t color_index, uint8_t *nbg0, size_t nbg0_size)
+{
+    size_t x, y;
+    if (!nbg0 || nbg0_size < 320U * 224U || (height != 13U && height != 14U) ||
+        origin_x > 320U - 108U || origin_y > 224U - height) return 0;
+    for (x = origin_x; x < origin_x + 108U; ++x) {
+        nbg0[origin_y * 320U + x] = color_index;
+        nbg0[(origin_y + height - 1U) * 320U + x] = color_index;
+    }
+    for (y = origin_y; y < origin_y + height; ++y) {
+        nbg0[y * 320U + origin_x] = color_index;
+        nbg0[y * 320U + origin_x + 107U] = color_index;
+    }
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+    unsigned origin_x, unsigned origin_y, uint8_t color_index,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    return render_slot_border_rect(origin_x, origin_y, 14U, color_index, nbg0, nbg0_size);
+}
+
 int nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
     uint8_t color_index, uint8_t *nbg0, size_t nbg0_size)
 {
-    size_t x, y;
-    if (!nbg0 || nbg0_size < 320U * 224U) return 0;
-    for (x = 26U; x <= 133U; ++x) {
-        nbg0[56U * 320U + x] = color_index;
-        nbg0[69U * 320U + x] = color_index;
-    }
-    for (y = 56U; y <= 69U; ++y) {
-        nbg0[y * 320U + 26U] = color_index;
-        nbg0[y * 320U + 133U] = color_index;
-    }
-    return 1;
+    return nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+        26U, 56U, color_index, nbg0, nbg0_size);
 }
 
 int nexus_v1_saturn_bkr_load_palette_clock_after_write(
@@ -346,6 +743,37 @@ int nexus_v1_saturn_bkr_load_nbg0_palette(
     words[0x83U] = read_be16(rhifix + 0x1140U + animation_index * 2U);
     memcpy(out, words, sizeof(words));
     return 1;
+}
+
+int nexus_v1_saturn_bkr_compose_load_grid_nbg0(
+    const Nexus_V1_SaturnBkrLoadGrid *grid, const Nexus_V1_SaturnBkrEntry *entries,
+    size_t entry_count, const uint8_t *menu, size_t menu_size,
+    const uint8_t *rlowfix, size_t rlowfix_size, uint8_t *nbg0, size_t nbg0_size)
+{
+    const size_t plane_size = 320U * 224U;
+    uint8_t *scratch;
+    int ok;
+    unsigned selected_x, selected_y;
+    if (!load_grid_valid(grid) || !entries || entry_count != grid->columns * grid->rows ||
+        !nbg0 || nbg0_size < plane_size) return 0;
+    scratch = calloc(plane_size, 1U);
+    if (!scratch) return 0;
+    ok = nexus_v1_bpk_load_panel_base(menu, menu_size, scratch, plane_size) &&
+        nexus_v1_saturn_bkr_render_load_heading_nbg0(rlowfix, rlowfix_size,
+                                                     scratch, plane_size);
+    for (size_t i = 0; ok && i < entry_count; ++i) {
+        unsigned x = grid->origin_x + (unsigned)(i % grid->columns) * grid->step_x;
+        unsigned y = grid->origin_y + (unsigned)(i / grid->columns) * grid->step_y;
+        ok = nexus_v1_saturn_bkr_render_slot_label_at_nbg0(&entries[i], x, y,
+                                                           rlowfix, rlowfix_size, scratch, plane_size);
+    }
+    selected_x = grid->origin_x + (grid->selected_index % grid->columns) * grid->step_x;
+    selected_y = grid->origin_y + (grid->selected_index / grid->columns) * grid->step_y;
+    if (ok) ok = render_slot_border_rect(
+        selected_x, selected_y, grid->step_y, 0x83U, scratch, plane_size);
+    if (ok) memcpy(nbg0, scratch, plane_size);
+    free(scratch);
+    return ok;
 }
 
 int nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
@@ -473,46 +901,72 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
     Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
     uint32_t champion_count;
     int32_t party_leader_index;
-    uint32_t records_offset = 0x0CCU + 0x50U;
-    uint32_t records_stride = 0x0E0U;
-    uint32_t declared_span;
-    uint32_t records_bytes;
+    uint32_t records_offset, records_stride = 0x0e0U;
+    uint32_t declared_span, records_bytes, timeline_offset, world_bytes;
+    uint32_t cursor, relative, timeline_count;
+    unsigned section;
 
     memset(&receipt, 0, sizeof(receipt));
     if (out_receipt) *out_receipt = receipt;
     if (!entry || !payload || !out_receipt ||
-        memcmp(entry->name, "DMNEXUS__01", sizeof("DMNEXUS__01")) != 0 ||
+        !nexus_slot_name(entry->name) ||
         entry->payload_bytes != 20480U || payload_size != entry->payload_bytes ||
-        read_be32(payload + 0x54U) != 0x10U ||
-        read_be32(payload + 0x58U) != 0xCCU) {
-        return 0;
-    }
+        /* FUN_0602250e returns failure when this header byte is nonzero. */
+        payload[4] != 0U || read_be32(payload + 0x54U) != 0x10U) return 0;
 
     champion_count = payload[0x62U];
     party_leader_index = (int8_t)payload[0x61U];
-    declared_span = read_be16(payload + 0x0AU);
+    declared_span = read_be16(payload + 0x0aU);
     if (champion_count == 0U || champion_count > 4U ||
-        party_leader_index < 0 ||
-        (uint32_t)party_leader_index >= champion_count ||
-        declared_span != 0x274U + champion_count * records_stride) {
-        return 0;
-    }
-    /* Retail FUN_0602268a sums bytes from +4 through the declared span.
-     * FUN_06022668 compares the low word with the stored word at +2. */
+        party_leader_index < 0 || (uint32_t)party_leader_index >= champion_count ||
+        declared_span > payload_size || declared_span < 0x120U) return 0;
+    /* FUN_0602268a sums bytes from +4 through the declared span. */
     {
         uint32_t checksum = 0U;
-        uint32_t i;
-        if (declared_span > payload_size) return 0;
-        for (i = 4U; i < declared_span; ++i) checksum += payload[i];
+        for (uint32_t i = 4U; i < declared_span; ++i) checksum += payload[i];
         if ((uint16_t)checksum != read_be16(payload + 2U)) return 0;
     }
+    /* FUN_0602233a records the world at +0x50. FUN_0602e7b4
+     * stores record and timeline offsets relative to that base. */
+    if (read_be16(payload + 0x28U) != 0x50U) return 0;
+    world_bytes = read_be16(payload + 0x2aU);
+    if (world_bytes < 0xd0U || world_bytes > declared_span - 0x50U) return 0;
+    relative = read_be32(payload + 0x58U);
+    if (relative < 0xccU || relative > world_bytes) return 0;
+    records_offset = 0x50U + relative;
     records_bytes = champion_count * records_stride;
-    if (records_offset > payload_size ||
-        records_bytes > payload_size - records_offset ||
-        records_offset + records_bytes > declared_span ||
-        declared_span > payload_size) {
-        return 0;
+    if (records_bytes > 0x50U + world_bytes - records_offset) return 0;
+    relative = read_be32(payload + 0x5cU);
+    if (relative > world_bytes) return 0;
+    timeline_offset = 0x50U + relative;
+    if (timeline_offset != records_offset + records_bytes ||
+        timeline_offset > 0x50U + world_bytes ||
+        4U > 0x50U + world_bytes - timeline_offset) return 0;
+    timeline_count = read_be16(payload + timeline_offset);
+    if (timeline_count > 64U ||
+        timeline_count * 8U != 0x50U + world_bytes - timeline_offset - 4U) return 0;
+    receipt.world_section.offset = 0x50U;
+    receipt.world_section.bytes = world_bytes;
+    cursor = 0x50U + world_bytes;
+    /* The global section is followed by the eight level directory pairs.
+     * The retail writer appends each present section in directory order. */
+    for (section = 0U; section < 9U; ++section) {
+        size_t at = 0x2cU + section * 4U;
+        uint32_t offset = read_be16(payload + at);
+        uint32_t bytes = read_be16(payload + at + 2U);
+        Nexus_V1_SaturnBkrSection *out = section == 0U
+            ? &receipt.global_section : &receipt.level_sections[section - 1U];
+        if (!bytes) {
+            if (offset) return 0;
+            continue;
+        }
+        if (offset != cursor || bytes > declared_span - cursor ||
+            (section == 0U && bytes != 12U)) return 0;
+        out->offset = offset;
+        out->bytes = bytes;
+        cursor += bytes;
     }
+    if (!receipt.global_section.bytes || cursor != declared_span) return 0;
 
     receipt.valid = 1;
     receipt.payload_bytes = (uint32_t)payload_size;
@@ -530,6 +984,7 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
         uint32_t champion;
         for (champion = 0U; champion < champion_count; ++champion) {
             uint32_t record_offset = records_offset + champion * records_stride;
+            receipt.champion_face_index[champion] = payload[record_offset + 0x06U];
             receipt.champion_byte_09_runtime_35[champion] =
                 payload[record_offset + 0x09U];
             receipt.champion_health_current[champion] =
@@ -554,8 +1009,62 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
     return 1;
 }
 
+int nexus_v1_saturn_bkr_read_nexus_directory(
+    const char *path, Nexus_V1_SaturnBkrEntry entries[4], unsigned *mask)
+{
+    Nexus_V1_SaturnBkrEntry parsed[NEXUS_V1_SATURN_BKR_MAX_ENTRIES];
+    Nexus_V1_SaturnBkrEntry slots[4] = {{0}};
+    Nexus_V1_SaturnBkrNexusPayloadReceipt payload_receipt;
+    Nexus_V1_SaturnBkrReceipt card;
+    FILE *file = NULL;
+    uint8_t *image = NULL, *storage = NULL;
+    long length;
+    size_t size;
+    unsigned found = 0U;
+    int ok = 0;
+
+    if (entries) memset(entries, 0, sizeof(slots));
+    if (mask) *mask = 0U;
+    if (!path || !*path || !entries || !mask || !(file = fopen(path, "rb")))
+        goto done;
+    if (fseek(file, 0L, SEEK_END) != 0 || (length = ftell(file)) <= 0 ||
+        (unsigned long)length > NEXUS_V1_SATURN_BKR_MAX_IMAGE_BYTES ||
+        fseek(file, 0L, SEEK_SET) != 0) goto done;
+    size = (size_t)length;
+    image = malloc(size);
+    storage = malloc(size);
+    if (!image || !storage || fread(image, 1U, size, file) != size ||
+        fgetc(file) != EOF || ferror(file) ||
+        !nexus_v1_saturn_bkr_parse(image, size, parsed,
+            NEXUS_V1_SATURN_BKR_MAX_ENTRIES, storage, size, &card) || !card.valid)
+        goto done;
+    for (uint32_t i = 0U; i < card.entry_count; ++i) {
+        const Nexus_V1_SaturnBkrEntry *entry = &parsed[i];
+        int slot = nexus_slot_name(entry->name);
+        unsigned bit;
+        if (!slot) continue;
+        bit = 1U << (unsigned)(slot - 1);
+        if ((found & bit) || entry->payload_offset > card.payload_bytes ||
+            entry->payload_bytes > card.payload_bytes - entry->payload_offset ||
+            !nexus_v1_saturn_bkr_nexus_payload_probe(entry,
+                storage + entry->payload_offset, entry->payload_bytes, &payload_receipt))
+            goto done;
+        slots[slot - 1] = *entry;
+        found |= bit;
+    }
+    memcpy(entries, slots, sizeof(slots));
+    *mask = found;
+    ok = 1;
+done:
+    if (file) fclose(file);
+    free(storage);
+    free(image);
+    return ok;
+}
+
 static int saturn_bkr_read_nexus_file_internal(
     const char *path,
+    unsigned slot,
     uint8_t *payload_out, size_t payload_capacity,
     Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt)
 {
@@ -572,7 +1081,7 @@ static int saturn_bkr_read_nexus_file_internal(
 
     memset(&receipt, 0, sizeof(receipt));
     if (out_receipt) *out_receipt = receipt;
-    if (!path || !path[0] || !out_receipt ||
+    if (!path || !path[0] || !out_receipt || slot < 1U || slot > 4U ||
         ((payload_out == NULL) != (payload_capacity == 0U)) ||
         !(file = fopen(path, "rb")))
         goto done;
@@ -599,8 +1108,7 @@ static int saturn_bkr_read_nexus_file_internal(
     {
         uint32_t i;
         for (i = 0U; i < receipt.card.entry_count; ++i) {
-            if (memcmp(entries[i].name, "DMNEXUS__01",
-                       sizeof("DMNEXUS__01")) == 0) {
+            if (nexus_slot_name(entries[i].name) == (int)slot) {
                 nexus_entry_index = i;
                 ++nexus_entry_count;
             }
@@ -645,7 +1153,19 @@ int nexus_v1_saturn_bkr_read_nexus_file(
         return 0;
     }
     return saturn_bkr_read_nexus_file_internal(
-        path, payload_out, payload_capacity, out_receipt);
+        path, 1U, payload_out, payload_capacity, out_receipt);
+}
+
+int nexus_v1_saturn_bkr_read_nexus_slot(
+    const char *path, unsigned slot, uint8_t *payload_out, size_t payload_capacity,
+    Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt)
+{
+    if (!payload_out || !payload_capacity || !out_receipt) {
+        if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    return saturn_bkr_read_nexus_file_internal(
+        path, slot, payload_out, payload_capacity, out_receipt);
 }
 
 int nexus_v1_saturn_bkr_probe_nexus_file(
@@ -653,5 +1173,5 @@ int nexus_v1_saturn_bkr_probe_nexus_file(
     Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt)
 {
     return saturn_bkr_read_nexus_file_internal(
-        path, NULL, 0U, out_receipt);
+        path, 1U, NULL, 0U, out_receipt);
 }

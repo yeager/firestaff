@@ -28,6 +28,142 @@ static unsigned be16(const unsigned char *p)
     return ((unsigned)p[0] << 8) | p[1];
 }
 
+static int check_object_headers(const uint8_t *part, size_t span,
+    const Nexus_V1_BkrLevelObjects *objects, int compare_capture)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_WRAM");
+    static uint8_t wram[0x100000];
+    char digest[65];
+    int captured = compare_capture && path && *path;
+    if (captured) {
+        FILE *f = fopen(path, "rb");
+        if (!f) return 0;
+        size_t n = fread(wram, 1, sizeof(wram), f);
+        int extra = fgetc(f);
+        fclose(f);
+        if (n != sizeof(wram) || extra != EOF ||
+            firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram), digest, sizeof(digest)) ||
+            strcmp(digest, "89ce9442beda56324e70c380902c737f0b7f9447ec4ab03dda6663cfb19ab25a")) return 0;
+    }
+    for (unsigned i = 0; i < objects->object_count; ++i) {
+        const uint8_t *record = part + objects->objects_offset + i * 0x28U;
+        uint8_t row[0x74], before[sizeof(row)];
+        if ((size_t)(record - part) > span || 0x28U > span - (size_t)(record - part)) return 0;
+        memset(row, 0x5a, sizeof(row));
+        if (captured) memcpy(row, wram + 0x80ce0U + i * sizeof(row), sizeof(row));
+        memcpy(before, row, sizeof(row));
+        if (nexus_v1_bkr_continue_project_object_header(record, 0x27, row, sizeof(row)) ||
+            memcmp(row, before, sizeof(row)) ||
+            !nexus_v1_bkr_continue_project_object_header(record, 0x28, row, sizeof(row))) return 0;
+        if (captured && memcmp(row, before, sizeof(row))) return 0;
+        if (row[6] != record[2] || row[8] != record[5] || memcmp(row + 0xe, record + 6, 2)) return 0;
+    }
+    return 1;
+}
+
+static int check_global_section(const uint8_t *section, size_t size, int compare_capture)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_WRAM");
+    static uint8_t wram[0x100000];
+    Nexus_V1_BkrGlobalState state, before;
+    char digest[65];
+    memset(&state, 0x5a, sizeof(state));
+    before = state;
+    if (nexus_v1_bkr_continue_project_global(section, size - 1U, &state) ||
+        memcmp(&state, &before, sizeof(state)) ||
+        !nexus_v1_bkr_continue_project_global(section, size, &state) ||
+        memcmp(state.bytes, section + 4, sizeof(state.bytes))) return 0;
+    if (compare_capture && path && *path) {
+        FILE *f = fopen(path, "rb");
+        if (!f) return 0;
+        size_t n = fread(wram, 1, sizeof(wram), f);
+        int extra = fgetc(f);
+        fclose(f);
+        if (n != sizeof(wram) || extra != EOF ||
+            firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram), digest, sizeof(digest)) ||
+            strcmp(digest, "89ce9442beda56324e70c380902c737f0b7f9447ec4ab03dda6663cfb19ab25a") ||
+            memcmp(state.bytes, wram + 0x82cfc, sizeof(state.bytes))) return 0;
+        for (unsigned i = 0; i < 2; ++i) {
+            uint32_t value = (uint32_t)state.values[i];
+            for (unsigned j = 0; j < 4; ++j)
+                if (wram[0x49b48U + i * 4U + j] != (uint8_t)(value >> (24U - j * 8U)))
+                    return 0;
+        }
+    }
+    return 1;
+}
+
+static int check_slot_bytes(const uint8_t *section, size_t size, size_t count, int compare_capture)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_WRAM");
+    static uint8_t wram[0x100000];
+    uint8_t table[20U * 16U], before[sizeof(table)];
+    char digest[65];
+    if (count != 20U || size != count) return 0;
+    memset(table, 0x5a, sizeof(table));
+    memcpy(before, table, sizeof(table));
+    if (nexus_v1_bkr_continue_project_slot_bytes(section, size - 1U, count, table, sizeof(table)) ||
+        nexus_v1_bkr_continue_project_slot_bytes(section, size, count, table, sizeof(table) - 1U) ||
+        memcmp(table, before, sizeof(table)) ||
+        !nexus_v1_bkr_continue_project_slot_bytes(section, size, count, table, sizeof(table))) return 0;
+    for (size_t i = 0; i < sizeof(table); ++i)
+        if (table[i] != (i % 16U == 2U ? section[i / 16U] : before[i])) return 0;
+    if (compare_capture && path && *path) {
+        FILE *f = fopen(path, "rb");
+        if (!f) return 0;
+        size_t n = fread(wram, 1, sizeof(wram), f);
+        int extra = fgetc(f);
+        fclose(f);
+        if (n != sizeof(wram) || extra != EOF ||
+            firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram), digest, sizeof(digest)) ||
+            strcmp(digest, "89ce9442beda56324e70c380902c737f0b7f9447ec4ab03dda6663cfb19ab25a")) return 0;
+        for (size_t i = 0; i < count; ++i)
+            if (table[i * 16U + 2U] != wram[0x747a8U + i * 16U + 2U]) return 0;
+    }
+    return 1;
+}
+
+static int check_packed_context(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_DM_BIN");
+    static uint8_t dm[555144], changed[20480];
+    uint8_t context[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];
+    uint8_t before[sizeof(context)];
+    FILE *f;
+    if (!path || !*path) return 1;
+    if (!(f = fopen(path, "rb"))) return 0;
+    size_t n = fread(dm, 1, sizeof(dm), f);
+    int extra = fgetc(f);
+    fclose(f);
+    if (n != sizeof(dm) || extra != EOF) return 0;
+    memset(context, 0x5a, sizeof(context));
+    memcpy(before, context, sizeof(context));
+    /* All authenticated cards have an empty packed table. */
+    if (be16(payload + 0x118) != 0 ||
+        !nexus_v1_bkr_continue_project_packed_context(entry, payload,
+            entry->payload_bytes, dm, sizeof(dm), context, sizeof(context)) ||
+        memcmp(context, before, sizeof(context))) return 0;
+    dm[0] ^= 1U;
+    if (nexus_v1_bkr_continue_project_packed_context(entry, payload,
+            entry->payload_bytes, dm, sizeof(dm), context, sizeof(context)) ||
+        memcmp(context, before, sizeof(context))) return 0;
+    dm[0] ^= 1U;
+    /* Damage the authentic stream and repair its checksum to exercise
+     * truncation rejection after the retail checksum gate. */
+    memcpy(changed, payload, sizeof(changed));
+    changed[0x118] = 0xffU;
+    changed[0x119] = 0xffU;
+    uint32_t sum = 0;
+    for (unsigned i = 4; i < be16(changed + 0x0a); ++i) sum += changed[i];
+    changed[2] = (uint8_t)(sum >> 8);
+    changed[3] = (uint8_t)sum;
+    if (nexus_v1_bkr_continue_project_packed_context(entry, changed,
+            sizeof(changed), dm, sizeof(dm), context, sizeof(context)) ||
+        memcmp(context, before, sizeof(context))) return 0;
+    return 1;
+}
+
 static int check_card(const char *root, const Corpus *c)
 {
     static unsigned char image[32768], storage[32768];
@@ -58,6 +194,154 @@ static int check_card(const char *root, const Corpus *c)
             entries[0].payload_bytes, &payload) ||
         payload.champion_count != c->count || payload.party_leader_index != c->leader)
         return 0;
+    if (payload.global_section.offset > payload.declared_payload_span ||
+        payload.global_section.bytes > payload.declared_payload_span - payload.global_section.offset ||
+        !check_global_section(bytes + payload.global_section.offset, payload.global_section.bytes,
+                              c == &corpus[0])) return 0;
+    {
+        const Nexus_V1_SaturnBkrSection *level = &payload.level_sections[0];
+        static const uint16_t offsets[9] = {0x28,0x48,0x4c,0x7c,0x84,0x90,0x90,0x90,0xa4};
+        static const uint16_t counts[9] = {8,1,46,8,3,0,0,20,164};
+        Nexus_V1_BkrLevelLayout layout, before;
+        uint8_t damaged[0x148];
+        if (level->bytes != sizeof(damaged) ||
+            level->offset > payload.declared_payload_span ||
+            level->bytes > payload.declared_payload_span - level->offset ||
+            !nexus_v1_bkr_continue_level_layout(bytes + level->offset, level->bytes, &layout) ||
+            layout.header_word != 8U) return 0;
+        for (unsigned j = 0; j < 9U; ++j)
+            if (layout.parts[j].offset != offsets[j] || layout.parts[j].count != counts[j])
+                return 0;
+        if (!check_slot_bytes(bytes + level->offset + layout.parts[7].offset,
+                layout.parts[7].span, layout.parts[7].count, c == &corpus[0])) return 0;
+        {
+            const uint8_t *part = bytes + level->offset + layout.parts[8].offset;
+            size_t span = layout.parts[8].span;
+            Nexus_V1_BkrLevelObjects objects, before_objects;
+            static const uint8_t first_bytes[4][4] = {
+                {1,15,1,9}, {1,15,1,7}, {1,15,1,0x26}, {1,15,1,0x24}
+            };
+            memset(&objects, 0x5a, sizeof(objects));
+            before_objects = objects;
+            if (nexus_v1_bkr_continue_level_objects(part, span - 1U, &objects) ||
+                memcmp(&objects, &before_objects, sizeof(objects)) ||
+                !nexus_v1_bkr_continue_level_objects(part, span, &objects) ||
+                objects.object_count != 4U || objects.auxiliary_count != 0U ||
+                objects.auxiliary_offset != 4U || objects.objects_offset != 4U ||
+                objects.consumed_bytes != span ||
+                !check_object_headers(part, span, &objects, c == &corpus[0])) return 0;
+            for (unsigned j = 0; j < 4U; ++j)
+                if (memcmp(part + objects.objects_offset + j * 0x28U, first_bytes[j], 4))
+                    return 0;
+        }
+        memcpy(damaged, bytes + level->offset, sizeof(damaged));
+        before = layout;
+        damaged[6] = 0xffU;
+        damaged[7] = 0xffU;
+        if (nexus_v1_bkr_continue_level_layout(damaged, sizeof(damaged), &layout) ||
+            memcmp(&layout, &before, sizeof(layout))) return 0;
+    }
+    if (!check_packed_context(&entries[0], bytes)) return 0;
+    {
+        static uint8_t context[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];
+        static uint8_t expected[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];
+        const unsigned char *h = bytes + 0x60;
+        const char *capture = getenv("FIRESTAFF_NEXUS_BKR_CONTEXT_WRAM");
+        {
+            uint8_t timeline[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES];
+            unsigned count = 999;
+            memset(timeline, 0x5a, sizeof(timeline));
+            if (nexus_v1_bkr_continue_project_timeline(&entries[0], bytes,
+                    entries[0].payload_bytes, timeline, sizeof(timeline) - 1, &count) ||
+                count != 999) return 0;
+            for (size_t j = 0; j < sizeof(timeline); ++j) if (timeline[j] != 0x5a) return 0;
+            if (!nexus_v1_bkr_continue_project_timeline(&entries[0], bytes,
+                    entries[0].payload_bytes, timeline, sizeof(timeline), &count) ||
+                count != 0) return 0;
+            for (size_t j = 0; j < sizeof(timeline); ++j) if (timeline[j]) return 0;
+        }
+        memset(context, 0x5a, sizeof(context));
+        memset(expected, 0x5a, sizeof(expected));
+        if (nexus_v1_bkr_continue_project_context(&entries[0], bytes,
+                entries[0].payload_bytes, context, sizeof(context) - 1) ||
+            memcmp(context, expected, sizeof(context))) return 0;
+        if (!nexus_v1_bkr_continue_project_context(&entries[0], bytes,
+                entries[0].payload_bytes, context, sizeof(context))) return 0;
+        memcpy(expected + 0x34, h + 8, 6);
+        memcpy(expected + 0x48, h + 0x0e, 10);
+        memcpy(expected + 0x52, h + 0x18, 15);
+        memcpy(expected + 0x1c, h + 0x28, 2);
+        expected[0x1e] = h[0x2b]; expected[0x1f] = h[0];
+        expected[0x10] = h[3]; memcpy(expected + 0x41, h + 4, 3);
+        memcpy(expected + 0x12, h + 0x30, 10);
+        memcpy(expected + 0x32, h + 0x3a, 2);
+        memcpy(expected + 0x62, h + 0x50, 2);
+        expected[0x864] = h[0x56]; memcpy(expected + 0x866, h + 0x58, 0x60);
+        expected[0] = (h[2] & 0x80) ? 0xff : 0; expected[1] = h[2];
+        for (unsigned j = 0; j < 2; ++j) {
+            unsigned off = 4 + j * 4, src = 0x2c + j * 2;
+            expected[off] = expected[off + 1] = (h[src] & 0x80) ? 0xff : 0;
+            memcpy(expected + off + 2, h + src, 2);
+        }
+        expected[0x0c] = expected[0x0d] = expected[0x0e] =
+            (h[1] & 0x80) ? 0xff : 0;
+        expected[0x0f] = h[1];
+        if (memcmp(context, expected, sizeof(context))) return 0;
+        if (capture && *capture && c == &corpus[0]) {
+            static uint8_t wram[0x100000];
+            static const unsigned spans[][2] = {
+                {0x34,6}, {0x48,10}, {0x52,15}, {0x1c,4}, {0x62,2}
+            };
+            FILE *dump = fopen(capture, "rb");
+            if (!dump) return 0;
+            size_t nread = fread(wram, 1, sizeof(wram), dump);
+            int extra = fgetc(dump);
+            fclose(dump);
+            if (nread != sizeof(wram) || extra != EOF ||
+                firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram),
+                    digest, sizeof(digest)) ||
+                strcmp(digest, "1782568a03e5afa7ff999116b51bef7e435bffdb65f95466c57d51e6255eccda"))
+                return 0;
+            for (unsigned j = 0; j < payload.champion_count; ++j)
+                if (wram[0x7fba0U + j * 0x13cU + 0x32U] !=
+                    payload.champion_face_index[j]) return 0;
+            {
+                uint8_t timeline[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES];
+                unsigned count;
+                if (!nexus_v1_bkr_continue_project_timeline(&entries[0], bytes,
+                        entries[0].payload_bytes, timeline, sizeof(timeline), &count) ||
+                    memcmp(timeline, wram + 0x79b50, sizeof(timeline))) return 0;
+            }
+            for (unsigned j = 0; j < sizeof(spans)/sizeof(spans[0]); ++j)
+                if (memcmp(context + spans[j][0], wram + 0x80090 + spans[j][0],
+                        spans[j][1])) return 0;
+        }
+    }
+    for (i = 0; i < payload.champion_count; ++i) {
+        uint8_t row[0x13c], before[0x13c];
+        const uint8_t *source = bytes + payload.champion_records_offset + i * 0xe0U;
+        memset(row, 0x5a, sizeof(row));
+        memcpy(before, row, sizeof(row));
+        if (nexus_v1_bkr_continue_project_row(&entries[0], bytes, entries[0].payload_bytes,
+                payload.champion_count, row, sizeof(row)) ||
+            nexus_v1_bkr_continue_project_row(&entries[0], bytes, entries[0].payload_bytes,
+                i, row, sizeof(row) - 1) || memcmp(row, before, sizeof(row)) ||
+            !nexus_v1_bkr_continue_project_row(&entries[0], bytes, entries[0].payload_bytes,
+                i, row, sizeof(row)) ||
+            memcmp(row + 0x3c, source + 0x30, 8) ||
+            memcmp(row + 0x12c, source + 0xd1, 6) ||
+            memcmp(row + 0x2c, source, 6) || row[0x1e] != before[0x1e] ||
+            row[0x1f] != before[0x1f] ||
+            row[0] != ((source[0x38] & 0x80U) ? 0xffU : 0U) ||
+            row[1] != row[0] || memcmp(row + 2, source + 0x38, 2))
+            return 0;
+        for (unsigned j = 0; j < 10; ++j)
+            if (memcmp(row + 0x70 + j * 0x10, source + 0x58 + j * 4, 2) ||
+                memcmp(row + 0x74 + j * 0x10, source + 0x80 + j * 8, 4) ||
+                memcmp(row + 0x78 + j * 0x10, source + 0x5a + j * 4, 2) ||
+                memcmp(row + 0x7c + j * 0x10, source + 0x84 + j * 8, 4))
+                return 0;
+    }
     {
         const char *level_dir = getenv("FIRESTAFF_NEXUS_BKR_LEVEL_DIR");
         if (level_dir && *level_dir) {
@@ -124,6 +408,21 @@ static int check_card(const char *root, const Corpus *c)
         pool.party[i] = (int)(c->count - 1 - i);
         pool.champions[i].health = 100 + (int)i;
         pool.champions[i].mana = 200 + (int)i;
+    }
+    {
+        Nexus_V1_ChampionPool portraits = pool, wanted = pool;
+        Nexus_V1_SaturnBkrNexusPayloadReceipt bad = payload;
+        for (i = 0; i < c->count; ++i) {
+            unsigned index = bytes[0x11cU + i * 0xe0U + 6U];
+            if (payload.champion_face_index[i] != index || index >= 20U) return 0;
+            wanted.champions[wanted.party[i]].portrait_index = (int)index;
+        }
+        if (!nexus_v1_bkr_continue_apply_portraits(&payload, &portraits) ||
+            memcmp(&portraits, &wanted, sizeof(portraits))) return 0;
+        portraits = pool;
+        bad.champion_face_index[c->count - 1U] = 255U;
+        if (nexus_v1_bkr_continue_apply_portraits(&bad, &portraits) ||
+            memcmp(&portraits, &pool, sizeof(pool))) return 0;
     }
     expected = pool;
     for (i = 0; i < c->count; ++i) {

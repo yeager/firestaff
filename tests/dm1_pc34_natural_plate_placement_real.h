@@ -66,6 +66,31 @@ static int dm1fd_place_native_six_plate_items(
         int newLauncher = 0;
         M11_Dm1FloorItemHostPresentationReceipt receipt;
 
+        if (i == 5 && !dm1fd_inventory_has_thing(s, sourceItems[i])) {
+            int floorX = -1, floorY = -1;
+            DM1_NATIVE_PLATE_REQUIRE(s,
+                find_floor_thing(s, 8, sourceItems[i], &floorX, &floorY) &&
+                floorX == 19 && floorY == 3 &&
+                dm1cavern_owners(s, sourceItems[i]) == 1 &&
+                dm1fd_recover_floor_item(s, fb, 8, sourceItems[i]) &&
+                dm1fd_inventory_has_thing(s, sourceItems[i]),
+                "ordinary UI recovers the original sixth weight from the prior plate square");
+            if (!chain_has(s, 8, 20, 3, sourceItems[2])) {
+                DM1_NATIVE_PLATE_REQUIRE(s,
+                    dm1fd_inventory_has_thing(s, sourceItems[2]) &&
+                    dm1fd_walk_with_native_route_combat(s, fb, 8, 19, 3) &&
+                    dm1fd_face_with_test_refill(s, 1) &&
+                    dm1gem_retrieve(s, fb, sourceItems[2]),
+                    "ordinary UI retrieves the third plate weight displaced during recovery");
+                M11_GameView_Draw(s, fb, 320, 200);
+                DM1_NATIVE_PLATE_REQUIRE(s,
+                    dm1heal_click(s, fb, 120, 133) &&
+                    chain_has(s, 8, 20, 3, sourceItems[2]) &&
+                    dm1cavern_owners(s, sourceItems[2]) == 1,
+                    "ordinary floor input restores the original third plate weight");
+            }
+        }
+
         DM1_NATIVE_PLATE_REQUIRE(s,
             dm1cavern_owners(s, sourceItems[i]) == 1 &&
             dm1fd_inventory_has_thing(s, sourceItems[i]),

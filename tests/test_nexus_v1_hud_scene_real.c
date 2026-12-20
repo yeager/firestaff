@@ -108,7 +108,7 @@ int main(void)
     {
         const char *dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
         char path[4096];
-        uint8_t *dm = malloc(555144), *roster = malloc(74980);
+        uint8_t *dm = malloc(555144), *roster = malloc(72332);
         uint8_t *indices = calloc(NEXUS_FB_W * NEXUS_FB_H, 1);
         Nexus_PanelRect bars[12], inv[4], equip[8];
         Nexus_V1_ChampionPool pool = {0};
@@ -119,9 +119,10 @@ int main(void)
         }
         if (ok) {
             n = snprintf(path, sizeof(path), "%s/RLOWFIX.BIN", dir);
-            ok = n > 0 && (size_t)n < sizeof(path) && read_file(path, roster, 74980) &&
+            ok = n > 0 && (size_t)n < sizeof(path) && read_file(path, roster, 72332) &&
+                fingerprint(roster, 72332) == UINT64_C(0x502ca7bf4563457b) &&
                 !nexus_v1_champion_panel_parse_dm_bin(dm, 555144, bars, inv, equip) &&
-                nexus_v1_champions_init_from_rlowfix(&pool, roster, 74980);
+                nexus_v1_champions_init_from_rlowfix(&pool, roster, 72332);
         }
         if (ok) for (int row = 0; row < pool.champion_count && count < 4; ++row) {
             const Nexus_V1_Champion *c = &pool.champions[row];

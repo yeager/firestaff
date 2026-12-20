@@ -33,12 +33,16 @@ static inline M11_CsbAtariEntranceDoors m11_csb_atari_st_entrance_doors(int step
     return doors;
 }
 
-/* ENTRANCE.C F0441 waits 20 VBlanks before hiding the pointer for
- * F0438. The first moving frame is step 1; step 0 is the visible delay. */
+/* F0441 hides the pointer after its switch delay for F0438.
+ * F0442 hides it before the credits fade, and F0441 shows it again only
+ * after the entrance has been redrawn and faded in. */
 static inline int m11_csb_atari_st_entrance_pointer_hidden(
-    int entrance_active, int opening_active, int opening_step)
+    int entrance_active, int opening_active, int opening_step,
+    int credits_active, int credits_transition)
 {
-    return entrance_active && opening_active && opening_step > 0;
+    return entrance_active &&
+        ((opening_active && opening_step > 0) ||
+         credits_active || credits_transition);
 }
 
 /* BASE.C:975-986 copies G0296 to screen + 5280 bytes (0,33).

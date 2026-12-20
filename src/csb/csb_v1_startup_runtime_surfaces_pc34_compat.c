@@ -1226,12 +1226,14 @@ int csb_v1_boot_startup_runtime_hud_frame_rasterize_pc34(
     return 0;
 }
 
-int csb_v1_boot_startup_runtime_hud_panel_blit_from_session_pc34(
+int csb_v1_boot_startup_runtime_hud_panel_blit_at_origin_from_session_pc34(
     CSB_V1_StartupRuntimeAssetSession_PC34 *session,
     int draw_resurrect_panel,
     unsigned char *destination,
     int destination_width,
     int destination_height,
+    int origin_x,
+    int origin_y,
     CSB_V1_StartupRuntimeHudPanelReceipt_PC34 *out_receipt)
 {
     enum {
@@ -1261,9 +1263,11 @@ int csb_v1_boot_startup_runtime_hud_panel_blit_from_session_pc34(
     plan.title_special_palette = -1;
     plan.special_palette = -1;
     if (!session || !destination || !out_receipt ||
+        origin_x < 0 || origin_y < 0 ||
         destination_width < CSB_V1_STARTUP_HUD_INVENTORY_WIDTH_PC34 ||
-        destination_height < CSB_V1_STARTUP_HUD_SCREEN_Y_PC34 +
-            CSB_V1_STARTUP_HUD_INVENTORY_HEIGHT_PC34 ||
+        destination_height < CSB_V1_STARTUP_HUD_INVENTORY_HEIGHT_PC34 ||
+        origin_x > destination_width - CSB_V1_STARTUP_HUD_INVENTORY_WIDTH_PC34 ||
+        origin_y > destination_height - CSB_V1_STARTUP_HUD_INVENTORY_HEIGHT_PC34 ||
         !csb_v1_boot_startup_complete_timeline_receipt_from_session_pc34(
             session, &timeline) ||
         !timeline.valid || !timeline.terminal_f0807_complete ||
@@ -1313,15 +1317,19 @@ int csb_v1_boot_startup_runtime_hud_panel_blit_from_session_pc34(
         return 0;
     }
 
-    /* Copy only PANEL.C's source-owned 224x136 region after F0347/F0346
+    /* ReDMCSB PANEL.C F0347/F0346 (2376-2448) composes in the viewport.
+     * COORD.C F0635/F0638 resolves C007 from GRAPHICS.DAT C696, at
+     * (0,33) for F31E and (0,31) for F31J. The intermediate raster uses
+     * (0,33) as its internal origin; publish it at the selected C007 origin.
+     * Copy only PANEL.C's source-owned 224x136 region after F0347/F0346
      * accepts the exact C017/C040 receipt. The dungeon page behind it remains
      * the M11 viewport result; no host panel or generated HUD substitute is
      * introduced. */
     for (row = 0; row < CSB_V1_STARTUP_HUD_INVENTORY_HEIGHT_PC34; ++row) {
         memcpy(destination +
-                   (size_t)(CSB_V1_STARTUP_HUD_SCREEN_Y_PC34 + row) *
+                   (size_t)(origin_y + row) *
                        (size_t)destination_width +
-                   CSB_V1_STARTUP_HUD_SCREEN_X_PC34,
+                   (size_t)origin_x,
                raster.pixels +
                    (size_t)(CSB_V1_STARTUP_HUD_SCREEN_Y_PC34 + row) *
                        CSB_V1_STARTUP_RUNTIME_RASTER_WIDTH_PC34 +
@@ -1331,6 +1339,17 @@ int csb_v1_boot_startup_runtime_hud_panel_blit_from_session_pc34(
     csb_v1_boot_startup_runtime_raster_release_pc34(&raster);
     *out_receipt = receipt;
     return 1;
+}
+
+int csb_v1_boot_startup_runtime_hud_panel_blit_from_session_pc34(
+    CSB_V1_StartupRuntimeAssetSession_PC34 *session,
+    int draw_resurrect_panel, unsigned char *destination,
+    int destination_width, int destination_height,
+    CSB_V1_StartupRuntimeHudPanelReceipt_PC34 *out_receipt)
+{
+    return csb_v1_boot_startup_runtime_hud_panel_blit_at_origin_from_session_pc34(
+        session, draw_resurrect_panel, destination, destination_width,
+        destination_height, 0, 33, out_receipt);
 }
 
 static int csb_v1_startup_frame_title_phase_mask_pc34(

@@ -11285,6 +11285,31 @@ static void test_f31_wall_portrait(void)
     raw[172] = 0;
     check_int("portrait.sensor.none",
         csb_v1_fmtowns_front_wall_portrait_index(&runtime), -1);
+    /* F0172 MEDIA020 ignores the back face; MEDIA720 does not. Rotate
+     * the same two C127 sensors through all four party directions. */
+    for (int dir = 0; dir < 4; ++dir) {
+        static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+        memset(raw + 100, 0, 49);
+        raw[100 + (3 + dx[dir]) * 7 + 3 + dy[dir]] = 0x10;
+        runtime.party_dir = dir;
+        raw[150] = 0; raw[151] = (uint8_t)(0x0c | (((dir + 1) & 3) << 6));
+        raw[170] = 1; raw[171] = (uint8_t)(0x0c | (dir << 6));
+        raw[172] = 127; raw[173] = 0;
+        raw[178] = 0xfe; raw[179] = 0xff;
+        raw[180] = (uint8_t)((17u << 7) | 127u);
+        raw[181] = (uint8_t)(((17u << 7) | 127u) >> 8);
+        runtime.variant_id = CSB_V1_VARIANT_ST20_EN;
+        check_int("portrait.st20.back_ignored", csb_v1_front_wall_portrait_index(&runtime), 0);
+        runtime.variant_id = CSB_V1_VARIANT_ST21_EN;
+        check_int("portrait.st21.back_ignored", csb_v1_front_wall_portrait_index(&runtime), 0);
+        runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        check_int("portrait.f31e.back_selected", csb_v1_fmtowns_front_wall_portrait_index(&runtime), 17);
+        runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+        check_int("portrait.f31j.back_selected", csb_v1_fmtowns_front_wall_portrait_index(&runtime), 17);
+        runtime.variant_id = CSB_V1_VARIANT_ST21_EN;
+        raw[171] = (uint8_t)(0x0c | (((dir + 3) & 3) << 6));
+        check_int("portrait.st21.last_visible", csb_v1_front_wall_portrait_index(&runtime), 17);
+    }
     memset(grid, 0x20, sizeof(grid)); memset(aspects, 1, sizeof(aspects));
     memset(screen, 0x55, sizeof(screen));
     grid[2 * 7 + 3] = 0; aspects[2 * 7 + 3] = 0;

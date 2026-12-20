@@ -2,6 +2,7 @@
 #include "nexus_v1_scene_texture_resources.h"
 #include "nexus_v1_scene_resources.h"
 #include "nexus_v1_scene_light.h"
+#include "nexus_v1_scene_projection.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 
 #include <stdlib.h>
@@ -63,6 +64,7 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
             (uint32_t)state.shading.table_base * 8u > 0x80000u - 256u) return 0;
     }
     /* SH-2 06089a0a..06089a22 passes pointers to these projection globals. */
+    state.projection_mode = scene_signed_long(ram + 0x970e0);
     state.dividend_x = scene_signed_long(ram + 0x970ec);
     state.dividend_y = scene_signed_long(ram + 0x970f0);
     state.scale_x = scene_signed_long(ram + 0x970f4);
@@ -70,7 +72,8 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     state.depth_min = scene_signed_long(ram + 0x970fc);
     state.depth_max = scene_signed_long(ram + 0x97100);
     palette = scene_long(ram + 0x95218);
-    if (state.depth_shift < 0 || state.depth_shift > 31 ||
+    if (state.projection_mode < 0 || state.projection_mode > UINT16_MAX ||
+        state.depth_shift < 0 || state.depth_shift > 31 ||
         state.depth_shift_base < 0 || state.depth_shift_base > 31 ||
         state.depth_min >= state.depth_max || state.depth_max >= 0 ||
         !state.scale_x || !state.scale_y || state.dividend_x <= 0 || state.dividend_y <= 0 ||
@@ -88,6 +91,18 @@ int nexus_v1_gameplay_scene_state_decode(const uint8_t *ram, size_t size,
     state.remap_size = 0x8000u;
     *output = state;
     return 1;
+}
+
+static int gameplay_projection_verified(const uint8_t *dm, size_t size,
+    const Nexus_V1_GameplaySceneState *state)
+{
+    Nexus_V1_SceneProjectionAxes axes;
+    /* Modes below two retain the preceding scales in 060896a0. */
+    if (state->projection_mode < 2) return 1;
+    if (state->dividend_x > UINT16_MAX || state->dividend_y > UINT16_MAX ||
+        !nexus_v1_scene_projection_axes(dm, size, state->projection_mode,
+            (uint16_t)state->dividend_x, (uint16_t)state->dividend_y, NULL, &axes)) return 0;
+    return axes.scale_x == state->scale_x && axes.scale_y == state->scale_y;
 }
 
 static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
@@ -123,6 +138,7 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     if (!dm && !dm_size) dm = nexus_v1_engine_scene_dm(engine, &dm_size);
     if (!dm || dm_size < 0x3a1a0u || dm_size > INT_MAX ||
         !nexus_v1_dgn_bytes_match_canonical_md5(dm, (int)dm_size, nexus_v1_known_file_md5("DM.BIN")) ||
+        !gameplay_projection_verified(dm, dm_size, &state) ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1, state.shading.table_base,
             seed->vram, seed->vram_size)) return 0;
     binding = *source;
@@ -246,6 +262,8 @@ struct Nexus_V1_GameplaySession {
     size_t capture_descriptor_size;
     Nexus_V1_GameplayWorkspace *workspace;
     Nexus_V1_SceneTextureResources *textures;
+    Nexus_V1_MagicRingOverlay magic_ring;
+    uint8_t *magic_menu;
 };
 
 static void session_destroy(Nexus_V1_GameplaySession *session)
@@ -256,7 +274,98 @@ static void session_destroy(Nexus_V1_GameplaySession *session)
     free(session->remap);
     free(session->capture_descriptors);
     free(session->owned_lines);
+    free(session->magic_menu);
     free(session);
+}
+
+static int gameplay_magic_palette(const Nexus_V1_MagicRingOverlay *ring,
+    const uint8_t *cram, size_t cram_size, const uint8_t *registers, size_t registers_size)
+{
+    uint16_t palette[256];
+    if (!ring || !ring->menu || ring->selection >= 6u || !ring->after_scene_verified) return 0;
+    for (unsigned slot = 0; slot < 8u; ++slot)
+        if (!nexus_v1_magic_ring_surface_palette(ring->menu, ring->menu_size, slot,
+                cram, cram_size, registers, registers_size, palette, 256)) return 0;
+    return 1;
+}
+
+int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
+    int selection, int after_scene_verified)
+{
+    Nexus_V1_GameplaySession *s;
+    Nexus_V1_MagicRingOverlay ring;
+    uint8_t *loaded = NULL;
+    int size = 0;
+    if (!engine || !(s = engine->gameplay_session) || !engine->viewport ||
+        engine->viewport->source_scene != &s->binding ||
+        engine->viewport->source_scene_frame_valid < 0 || selection < -1 || selection >= 6)
+        return 0;
+    if (selection < 0) {
+        s->scene.magic_ring = NULL;
+        engine->viewport->source_scene_frame_valid = 0;
+        return 1;
+    }
+    if (after_scene_verified != 1) return 0;
+    if (((s->scene.gameplay_line_registers || s->scene.gameplay_line_stride ||
+          s->scene.gameplay_line_count || s->scene.gameplay_lines_verified) &&
+         (!s->owned_lines || s->scene.gameplay_line_registers != s->owned_lines ||
+          s->scene.gameplay_line_stride != 0x120U ||
+          s->scene.gameplay_line_count != NEXUS_FB_H || !s->scene.gameplay_lines_verified)) ||
+        s->hud.line_registers || s->hud.line_register_stride || s->hud.line_register_count ||
+        s->hud.line_registers_verified || s->hud.nbg0_rows || s->hud.nbg0_row_count ||
+        s->hud.nbg0_rows_verified || s->hud.nbg1_rows || s->hud.nbg1_row_count ||
+        s->hud.nbg2_lines || s->hud.nbg2_line_count) return 0;
+    if (!s->magic_menu) {
+        loaded = nexus_v1_read_file(engine, "MENU.BPK", &size);
+        if (!loaded || size <= 0) { free(loaded); return 0; }
+    }
+    ring.menu = loaded ? loaded : s->magic_menu;
+    ring.menu_size = loaded ? (size_t)size : s->magic_ring.menu_size;
+    ring.selection = (unsigned)selection;
+    ring.after_scene_verified = 1;
+    if (!gameplay_magic_palette(&ring, s->display_cram, sizeof(s->display_cram),
+            s->display_registers, sizeof(s->display_registers))) {
+        free(loaded);
+        return 0;
+    }
+    if (loaded) s->magic_menu = loaded;
+    s->magic_ring = ring;
+    s->scene.magic_ring = &s->magic_ring;
+    engine->viewport->source_scene_frame_valid = 0;
+    return 1;
+}
+
+Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_input(
+    Nexus_V1_Engine *engine, uint8_t *row, size_t row_size, int row_verified,
+    const Nexus_V1_MagicRingInput *input, uint16_t mode_flags,
+    int resource_bypass, int32_t *cost)
+{
+    Nexus_V1_GameplaySession *s;
+    Nexus_V1_MagicComposerResult result;
+    const uint8_t *dm;
+    size_t dm_size;
+    uint8_t next[0x131];
+    unsigned selection = UINT_MAX;
+    int32_t charged = 0;
+    if (!engine || !(s = engine->gameplay_session) || !engine->viewport ||
+        engine->viewport->source_scene != &s->binding || !s->scene.magic_ring ||
+        !row || row_size < sizeof(next) || row_verified != 1 || !input || !cost)
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+    if (!dm) return NEXUS_MAGIC_COMPOSER_INVALID;
+    memcpy(next, row, sizeof(next));
+    result = nexus_v1_magic_composer_row_input(next, sizeof(next), input, &selection,
+        dm, dm_size, mode_flags, resource_bypass, &charged);
+    if (result == NEXUS_MAGIC_COMPOSER_INVALID || selection >= 6u) {
+        if (result == NEXUS_MAGIC_COMPOSER_REJECTED && selection == UINT_MAX)
+            return result;
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    }
+    if (!nexus_v1_gameplay_session_set_magic_ring(engine, (int)selection, 1))
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    memcpy(row, next, sizeof(next));
+    *cost = charged;
+    return result;
 }
 
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)
@@ -284,6 +393,11 @@ static int gameplay_projection_matches(const Nexus_V1_GameplaySession *s,
         bounds->top == state->bounds.top && bounds->bottom == state->bounds.bottom;
 }
 
+static int32_t gameplay_signed_pitch(uint16_t pitch)
+{
+    return pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
+}
+
 static int gameplay_session_update(Nexus_V1_Engine *engine,
     const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display,
     int replace_lines, const uint8_t *lines, size_t stride, size_t count, int lines_verified)
@@ -298,6 +412,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     uint8_t *owned_lines = NULL;
     const uint8_t *dm;
     size_t dm_size, offset, bytes;
+    int32_t vertical_step;
     int gameplay_light = 1;
     if (!engine || !(s = engine->gameplay_session) || !engine->viewport ||
         engine->viewport->source_scene != &s->binding ||
@@ -319,6 +434,11 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         state.material_base != s->bank.first || state.descriptor_count != s->bank.count ||
         state.bucket_count != s->binding.workspace->queue->bucket_count ||
         !s->bank.descriptors) return 0;
+    /* Preserve the source pitch contribution to the live camera's Y position.
+     * The viewport's video-step path adds the signed pitch delta in the same way. */
+    vertical_step = (int32_t)s->binding.vertical_step +
+        gameplay_signed_pitch(state.camera.angles[0]) - gameplay_signed_pitch(s->binding.tilt[0]);
+    if (vertical_step < INT16_MIN || vertical_step > INT16_MAX) return 0;
     if (!replace_lines && (s->scene.gameplay_line_registers || s->scene.gameplay_line_stride ||
         s->scene.gameplay_line_count || s->scene.gameplay_lines_verified ||
         s->hud.line_registers || s->hud.line_register_stride || s->hud.line_register_count ||
@@ -345,6 +465,12 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         if (!nexus_v1_vdp2_scene_registers_from_shadow(ram, size, verified,
                 shadow_registers, sizeof(shadow_registers))) { free(owned_lines); return 0; }
     }
+    if (s->scene.magic_ring && !gameplay_magic_palette(s->scene.magic_ring,
+            display ? display->cram : s->display_cram, sizeof(s->display_cram),
+            display ? display->registers : shadow_registers, sizeof(s->display_registers))) {
+        free(owned_lines);
+        return 0;
+    }
     offset = 0x4be44u + (size_t)state.material_base * 10u;
     bytes = (size_t)state.descriptor_count * 10u;
     if (offset > size || bytes > size - offset ||
@@ -357,6 +483,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     if (!dm || dm_size < 0x3a1a0u || dm_size > INT_MAX ||
         !nexus_v1_dgn_bytes_match_canonical_md5(dm, (int)dm_size,
             nexus_v1_known_file_md5("DM.BIN")) ||
+        !gameplay_projection_verified(dm, dm_size, &state) ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
             state.shading.table_base, s->bank.vram_bus, s->bank.vram_size)) {
         free(owned_lines); return 0;
@@ -426,6 +553,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     s->light = state.light;
     s->binding.tilt[0] = state.camera.angles[0];
     s->binding.tilt[2] = state.camera.angles[2];
+    s->binding.vertical_step = (int16_t)vertical_step;
     s->binding.light = gameplay_light ? NULL : &s->light;
     return 1;
 }
@@ -464,7 +592,8 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
         !seed->scene_state_verified || !seed->vram || !seed->level_header ||
         seed->level_header_size < 10u ||
         !source->camera_parent || !source->scene_parent || !source->hud ||
-        !source->scene->candidates || !source->scene->bank || !source->scene->raster ||
+        source->scene->magic_ring || !source->scene->candidates ||
+        !source->scene->bank || !source->scene->raster ||
         !source->scene->packet || !source->scene->display ||
         !source->scene->display->display_state_verified ||
         !source->scene->display->display || !source->scene->display->vram ||

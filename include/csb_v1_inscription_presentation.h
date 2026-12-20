@@ -226,6 +226,8 @@ int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
 
 /* F0172 publishes the last C127 sensor's portrait ordinal for this wall. */
 int csb_v1_fmtowns_front_wall_portrait_index(const CSB_V1_RuntimeProfile *runtime);
+/* F0172 portrait selection for native Atari and FM Towns. */
+int csb_v1_front_wall_portrait_index(const CSB_V1_RuntimeProfile *runtime);
 /* F0107 blits one 32x29 C026 cell into C737 with C01 transparent. */
 int csb_v1_fmtowns_f0107_wall_portrait_blit(
     const uint8_t *layout, size_t layout_size, int portrait_index,

@@ -2440,6 +2440,74 @@ Amiga New Game sessions for cells 1, 2 and 3, picks up the original potion,
 and verifies each M11 placement destination, orientation, cursor/snapshot and
 pool/raw record. Cell 2 also verifies a placement through the opaque source
 click zone of original DB9 map container `0x6405` (type 1). The source chest
-guard recognizes authentic DB9 `0x2402`; chest interaction remains open.
+guard recognizes authentic DB9 `0x2402`; interaction with that specific chest
+remains unverified.
 Mac and DOS floor pickup/placement regressions pass after the shared path
 change.
+
+## DM2 Amiga floor chest opening and withdrawal (2026-12-19)
+
+The original Amiga New Game DB9 chest `0x240e` on map 14 at `(6,13)` has an
+opaque source viewport target from party pose `(5,13,1)`. An empty-hand M11
+click at `(94,129)` opens its record bit 0 without taking the chest or moving
+its child list. A second rendered click takes the last child from that list
+into the cursor. The original-media test checks the raw dungeon chain, the
+cursor snapshot and pooled/raw chest agreement. Mac and DOS floor pickup
+tests, plus the Amiga floor-cell test, pass after the shared dispatch change.
+The same original-media test withdraws the last child, then clicks the open
+chest while holding that child. It verifies the original chain and empty
+cursor/snapshot after insertion. Empty chests, full-chest rejection, rollback
+failures, other Amiga chests and save/reload
+behavior remain unverified.
+
+A separate original-media session picks up potion `0x601e` on map 24, then
+clicks the closed map-14 chest while holding it. Following SPX v4
+`skcore.cpp:3475-3490,3624-3653`, the click places the potion on the chest
+tile `(6,13)` instead of inserting it. The fixture checks the chest open bit
+and child head remain unchanged, the cursor/snapshot clear, the party tile
+remains empty of that item, and the pooled/raw item and chest records agree.
+
+A separate original-media fixture opens the same chest with its eight original
+children. It withdraws the last child repeatedly and places each child on
+the chest tile through a non-chest floor pixel `(180,130)`. The final cut
+leaves the chest head at END in the raw and pooled records; a further click
+on the empty open chest leaves the cursor empty. Each transfer checks the
+floor chain, cursor and snapshot. This proves the single-child and empty
+cases for this chest, not all chest subtypes or save/reload behavior.
+
+A further independent original-media session opens this chest with all eight
+children intact, picks up the original map-24 potion `0x601e`, and clicks the
+full chest while holding it. The source full-chest path leaves the eight-child
+head and open state unchanged, then places the potion on the chest tile
+`(6,13)`. The test checks the cursor/snapshot and pooled/raw chest and potion
+records. Other chest subtypes and save/reload behavior remain unverified.
+
+## DOS SKSAVE1 Fireball impact fixture, 2026-12-20
+
+A separate original-media DOS SKSAVE1 fixture strengthens only hero 3's spell
+skill and mana in memory, activates authentic DB4 `0x1106` at map2 `(15,7)`,
+and casts YA-FUL-IR from `(15,8,dir0)`. The runtime queues a type-`0x1e`
+DB14 missile, records its destination hit and consumption, and puts four
+damage into the creature's CAII pending accumulator. Following source ticks,
+the wound owner clears that amount and reduces original DB4 HP from 30 to 26;
+the test checks the wound receipt. The original save and retail
+spell-rejection test remain unchanged. This proves the DOS cast-to-impact-to-HP
+path for this strengthened fixture, not a successful unmodified retail cast.
+
+## Amiga original potion healing and clamp fixture, 2026-12-20
+
+A separate New Game original-media fixture uses the authentic map-24 kind-8
+DB8 `0x601e` and hero 0. It changes only the hero's pre-commit HP and
+transfers the original potion from the floor chain to the leader hand in
+memory, keeping the candidate pool and both candidate/live raw record links
+consistent. Direct source-runtime consumption raises HP from 430 to 548 at
+power 15; a second fresh session clamps 829 to the original maximum 830.
+Both cases keep the no-injury RNG seed and unrelated hero stats unchanged,
+update the session snapshot, and produce an empty flask with pool/raw
+agreement. Two further fresh original-media candidate sessions give hero 0 an
+in-memory injury before consuming that same power-15 potion. Seed 0 clears the
+injury after one draw; seed 227 retains it after nine draws and ends at
+`0xf527037a`. The latter checks the SPX v4 zero-draw first pass and ten-pass
+limit: an extra first draw would clear that injury. The existing M11
+original-media test separately proves the full-HP mouth click. A naturally
+injured M11 route and other Amiga potion powers remain open.

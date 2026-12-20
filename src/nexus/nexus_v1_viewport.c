@@ -8,13 +8,21 @@
 #include <string.h>
 #include <stdio.h>
 
+static void viewport_scene_pending(Nexus_Viewport *vp)
+{
+    vp->source_scene_frame_valid = 0;
+    vp->source_scene_status = NEXUS_VIEWPORT_SCENE_WAITING;
+    memset(&vp->last_dgn_render_receipt, 0, sizeof(vp->last_dgn_render_receipt));
+}
+
 int nexus_viewport_advance_scene_depth(Nexus_Viewport *vp)
 {
-    if (!vp || !vp->depth_history.valid ||
+    if (!vp || !vp->source_scene || vp->source_scene_frame_valid < 0 || !vp->depth_history.valid ||
         (vp->depth_history.current == vp->depth_history.next &&
          vp->depth_history.current_shift == vp->depth_history.next_shift)) return 0;
     vp->depth_history.current = vp->depth_history.next;
     vp->depth_history.current_shift = vp->depth_history.next_shift;
+    viewport_scene_pending(vp);
     return 1;
 }
 
@@ -24,7 +32,7 @@ int nexus_viewport_step_gameplay_view(Nexus_Viewport *vp, int selector)
     uint16_t pitch;
     int32_t before, after, step;
     int result;
-    if (!vp || !(binding = vp->source_scene)) return -1;
+    if (!vp || vp->source_scene_frame_valid < 0 || !(binding = vp->source_scene)) return -1;
     /* A video edge advances the bucket origin even when the camera stops.
      * Rendering the same edge again must retain the origin already selected. */
     pitch = binding->tilt[0];
@@ -42,6 +50,7 @@ int nexus_viewport_step_gameplay_view(Nexus_Viewport *vp, int selector)
     nexus_viewport_advance_scene_depth(vp);
     binding->tilt[0] = pitch;
     binding->vertical_step = (int16_t)step;
+    viewport_scene_pending(vp);
     return 1;
 }
 

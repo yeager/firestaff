@@ -1,4 +1,5 @@
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_scene_projection.h"
 
 #include <limits.h>
 
@@ -20,6 +21,20 @@ static int initial_dm_verified(const uint8_t *dm, size_t size)
     return hash == UINT64_C(0x8d82bb551f4c5b67);
 }
 
+static int initial_separate(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size)
+{
+    uintptr_t source = (uintptr_t)dm, destination = (uintptr_t)ram;
+    return dm && ram && !((source <= destination && destination - source < dm_size) ||
+        (destination < source && source - destination < ram_size));
+}
+
+static void initial_store_long(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
 int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
     Nexus_V1_TitleInitialPosePointers *output)
 {
@@ -38,12 +53,49 @@ int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
     return 1;
 }
 
+int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot)
+{
+    Nexus_V1_TitleInitialPosePointers pointers;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        allocated_slot < UINT32_C(0x06000000) || allocated_slot > UINT32_C(0x060fffd7) ||
+        (allocated_slot & 3u) ||
+        !nexus_v1_title_initial_pose_pointers(dm, dm_size, &pointers)) return 0;
+    initial_store_long(ram + 0x64568, allocated_slot);
+    initial_store_long(ram + 0x6455c, pointers.pose);
+    initial_store_long(ram + 0x64560, pointers.angle_target);
+    initial_store_long(ram + 0x64564, allocated_slot + 40u);
+    return 1;
+}
+
+int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot,
+    uint32_t index, uint32_t angle)
+{
+    uint8_t *p;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        slot < UINT32_C(0x06000000) || slot > UINT32_C(0x060fffec) ||
+        (slot & 3u) || !initial_dm_verified(dm, dm_size)) return 0;
+    p = ram + (slot - UINT32_C(0x06000000));
+    /* 06018944..0601895C. Bytes at offsets zero and two are retained. */
+    p[1] = (uint8_t)index;
+    p[3] = p[4] = p[5] = 0;
+    p[6] = p[7] = 0;
+    p[16] = (uint8_t)(angle >> 8); p[17] = (uint8_t)angle;
+    p[18] = p[19] = 0;
+    p[8] = p[9] = p[10] = p[11] = p[12] = p[13] = 0;
+    return 1;
+}
+
 int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
     uint16_t root_word, Nexus_V1_TitleInitialProjection *output)
 {
     Nexus_V1_TitleInitialProjection p;
     uint16_t max_word;
-    int32_t numerator;
+    Nexus_V1_SceneProjectionAxes axes = {root_word, root_word, 0, 0};
+    Nexus_V1_SceneProjectionMode mode;
     if (!output || !root_word || !initial_dm_verified(dm, size)) return 0;
     /* 060116ba loads the signed depth limit, 060116bc the minimum.
      * 060896a0 divides the fixed numerator at 06089774 by each axis
@@ -51,10 +103,13 @@ int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
     max_word = (uint16_t)(((unsigned)dm[0x16e2] << 8) | dm[0x16e3]);
     p.depth_max = max_word <= INT16_MAX ? (int32_t)max_word : (int32_t)max_word - 65536;
     p.depth_min = initial_long(dm + 0x1768);
-    numerator = initial_long(dm + 0x79774);
-    p.dividend_x = p.dividend_y = root_word;
-    p.scale_x = p.scale_y = numerator / (int32_t)root_word;
-    p.mode = 2; /* MOV #2,R4 in the title caller's JSR delay slot. */
+    /* The delay slot at 060116c2 selects mode two before 06089644.
+     * The subsequent 060896a0 call supplies the title root for both axes. */
+    if (!nexus_v1_scene_projection_mode(dm, size, dm[0x16c3],
+            p.depth_min, p.depth_max, &axes, &mode)) return 0;
+    p.dividend_x = root_word; p.dividend_y = root_word;
+    p.scale_x = mode.scale_x; p.scale_y = mode.scale_y;
+    p.mode = mode.mode;
     *output = p;
     return 1;
 }
@@ -66,6 +121,42 @@ int nexus_v1_title_initial_projection_from_dm(const uint8_t *dm, size_t size,
     if (!initial_dm_verified(dm, size)) return 0;
     root_word = (uint16_t)(((unsigned)dm[0x39b04] << 8) | dm[0x39b05]);
     return nexus_v1_title_initial_projection(dm, size, root_word, output);
+}
+
+int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified)
+{
+    Nexus_V1_TitleInitialProjection p;
+    uint16_t root;
+    if (!verified || !ram || ram_size != 0x100000u) return 0;
+    root = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
+    if (!nexus_v1_title_initial_projection(dm, dm_size, root, &p)) return 0;
+    return (uint32_t)initial_long(ram + 0x970e0) == p.mode &&
+        initial_long(ram + 0x970ec) == p.dividend_x &&
+        initial_long(ram + 0x970f0) == p.dividend_y &&
+        initial_long(ram + 0x970f4) == p.scale_x &&
+        initial_long(ram + 0x970f8) == p.scale_y &&
+        initial_long(ram + 0x970fc) == p.depth_min &&
+        initial_long(ram + 0x97100) == p.depth_max;
+}
+
+int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    Nexus_V1_TitleInitialProjection p;
+    uint16_t root;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size)) return 0;
+    root = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
+    if (!nexus_v1_title_initial_projection(dm, dm_size, root, &p)) return 0;
+    initial_store_long(ram + 0x970e0, p.mode);
+    initial_store_long(ram + 0x970ec, (uint32_t)p.dividend_x);
+    initial_store_long(ram + 0x970f0, (uint32_t)p.dividend_y);
+    initial_store_long(ram + 0x970f4, (uint32_t)p.scale_x);
+    initial_store_long(ram + 0x970f8, (uint32_t)p.scale_y);
+    initial_store_long(ram + 0x970fc, (uint32_t)p.depth_min);
+    initial_store_long(ram + 0x97100, (uint32_t)p.depth_max);
+    return 1;
 }
 
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
@@ -86,6 +177,101 @@ int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     for (size_t i = 0; i < 3; ++i)
         result.light_vector[i] = initial_long(dm + 0x87440 + i*4);
     result.depth_bias = initial_long(dm + 0x7f450);
+    *output = result;
+    return 1;
+}
+
+int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
+    const Nexus_V1_SceneClipBounds *bounds, uint16_t tvmr, uint16_t fbcr,
+    uint16_t tvmd, uint16_t command_index, Nexus_V1_SceneVdp1RasterState *output)
+{
+    Nexus_V1_TitleSceneInitialConstants initial;
+    Nexus_V1_SceneVdp1RasterState raster = {0};
+    if (!bounds || !output || (tvmr & 7u) || (fbcr & 8u) ||
+        (tvmd & 0x80f7u) != 0x8000u ||
+        !nexus_v1_title_scene_initial_constants(dm, dm_size, &initial) ||
+        bounds->left != initial.bounds.left || bounds->right != initial.bounds.right ||
+        bounds->top != initial.bounds.top || bounds->bottom != initial.bounds.bottom ||
+        bounds->right - bounds->left != NEXUS_FB_W ||
+        bounds->bottom - bounds->top != NEXUS_FB_H ||
+        bounds->left != -bounds->right || bounds->top != -bounds->bottom) return 0;
+    raster.state_verified = raster.single_density = raster.even_odd_verified = 1;
+    raster.even_odd_coord_select = (fbcr >> 4) & 1u;
+    raster.local_x = -bounds->left;
+    raster.local_y = -bounds->top;
+    raster.sys_clip_h = bounds->right - bounds->left - 1;
+    raster.sys_clip_v = bounds->bottom - bounds->top - 1;
+    raster.command_index = command_index;
+    *output = raster;
+    return 1;
+}
+
+static void initial_store_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
+}
+
+int nexus_v1_title_vdp1_registers_initialize(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t mode,
+    uint8_t *registers, size_t registers_size)
+{
+    uintptr_t r = (uintptr_t)registers, h = (uintptr_t)ram, d = (uintptr_t)dm;
+    if (!verified || ram_size != 0x100000u || !registers || registers_size < 12 ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        (r <= h && h - r < 12) || (h < r && r - h < ram_size) ||
+        (r <= d && d - r < 12) || (d < r && r - d < dm_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0608D3AC clears FBCR's shadow. 0608D3C2..D3D6
+     * writes FBCR, PTMR, EWDR, EWLR and EWRR. The later
+     * 0608D426 stores R4 & 7 in the TVMR shadow. */
+    initial_store_word(ram + 0x972be, 0);
+    initial_store_word(ram + 0x972bc, (uint16_t)(mode & 7u));
+    initial_store_word(registers + 0, (uint16_t)(mode & 7u));
+    initial_store_word(registers + 2, 0);
+    initial_store_word(registers + 4, 2);
+    initial_store_word(registers + 6, 0x8000);
+    initial_store_word(registers + 8, 0);
+    initial_store_word(registers + 10, 0xffff);
+    return 1;
+}
+
+static uint16_t initial_word(const uint8_t *p)
+{
+    return (uint16_t)(((unsigned)p[0] << 8) | p[1]);
+}
+
+int nexus_v1_title_framebuffer_transition(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint16_t edsr,
+    Nexus_V1_TitleFramebufferTransition *output)
+{
+    Nexus_V1_TitleFramebufferTransition result = {0};
+    uint32_t pending;
+    if (!verified || ram_size != 0x100000u || !output ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)output, sizeof(*output)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)output, sizeof(*output)) ||
+        !initial_dm_verified(dm, dm_size) ||
+        initial_word(ram + 0x97424) != 2 || initial_word(ram + 0x972c0) != 0)
+        return 0;
+    /* 0608700C..06087020 sets the pending operation when 06097434
+     * is nonzero. 060870A2 tests the resulting operation. */
+    pending = (uint32_t)initial_long(ram + 0x967fc);
+    if (initial_long(ram + 0x97434)) {
+        pending = 2;
+        initial_store_long(ram + 0x967fc, pending);
+    }
+    if (pending) {
+        result.status_read = initial_long(ram + 0x9747c) != 0;
+        if (result.status_read && !(edsr & 2u)) {
+            initial_store_long(ram + 0x97438, 1);
+        } else {
+            result.framebuffer_control = initial_word(ram + 0x972be) | 3u;
+            result.framebuffer_written = 1;
+            initial_store_long(ram + 0x967fc, 0);
+            initial_store_long(ram + 0x97438, 0);
+        }
+        initial_store_long(ram + 0x97434, 0);
+    }
     *output = result;
     return 1;
 }

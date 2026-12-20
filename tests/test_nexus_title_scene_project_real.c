@@ -12,6 +12,7 @@
 #include "nexus_v1_title_session.h"
 #include "nexus_v1_title_capture_source.h"
 #include "nexus_v1_title_texture_restore.h"
+#include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_vdp1_raster_state.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_nbg0_source.h"
@@ -29,6 +30,7 @@
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_projection.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_vdp1_raster.h"
 #include "nexus_v1_vdp1_ymir_stepper_internal.h"
@@ -2280,6 +2282,60 @@ int main(int argc, char **argv)
                                                         hud.marker_command_index = 80;
                                                         raster_a = raster_b;
                                                     }
+                                                    {
+                                                        Nexus_V1_MagicRingOverlay ring = {
+                                                            menu, (size_t)menu_size, 0, 0};
+                                                        Nexus_V1_TitleSceneRenderInput with_ring = game_scene;
+                                                        int saved_after = hud.marker_after_scene;
+                                                        hud.marker_after_scene = 1;
+                                                        with_ring.magic_ring = &ring;
+                                                        if (nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                &with_ring, &work, &hud, &gameplay, &hud_receipt))
+                                                            return 188;
+                                                        ring.after_scene_verified = 1;
+                                                        memset(a.camera, 0, sizeof(a.camera));
+                                                        memset(a.screen, 0, sizeof(a.screen));
+                                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                            !nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                &with_ring, &work, &hud, &gameplay, &hud_receipt) ||
+                                                            !gameplay.composition.valid) return 189;
+                                                        expected_hud = pipeline_frame;
+                                                        {
+                                                            static uint8_t lines[NEXUS_FB_H][0x120];
+                                                            for (size_t y = 0; y < NEXUS_FB_H; ++y)
+                                                                memcpy(lines[y], with_ring.display->registers, sizeof(lines[y]));
+                                                            with_ring.gameplay_line_registers = &lines[0][0];
+                                                            with_ring.gameplay_line_stride = sizeof(lines[0]);
+                                                            with_ring.gameplay_line_count = NEXUS_FB_H;
+                                                            with_ring.gameplay_lines_verified = 1;
+                                                            memset(a.camera, 0, sizeof(a.camera));
+                                                            memset(a.screen, 0, sizeof(a.screen));
+                                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                                !nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                    &with_ring, &work, &hud, &gameplay, &hud_receipt) ||
+                                                                memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud))) return 276;
+                                                            lines[NEXUS_FB_H - 1][0xe6] ^= 1U;
+                                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                                nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                    &with_ring, &work, &hud, &gameplay, &hud_receipt)) return 277;
+                                                            with_ring.gameplay_line_registers = NULL;
+                                                            with_ring.gameplay_line_stride = with_ring.gameplay_line_count = 0;
+                                                            with_ring.gameplay_lines_verified = 0;
+                                                        }
+                                                        ring.selection = 1;
+                                                        memset(a.camera, 0, sizeof(a.camera));
+                                                        memset(a.screen, 0, sizeof(a.screen));
+                                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                            !nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                &with_ring, &work, &hud, &gameplay, &hud_receipt) ||
+                                                            !memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
+                                                            return 190;
+                                                        hud.marker_after_scene = saved_after;
+                                                    }
                                                     for (pose = 0; pose < 2; ++pose) {
                                                         memset(a.camera, 0, sizeof(a.camera));
                                                         memset(a.screen, 0, sizeof(a.screen));
@@ -2571,6 +2627,27 @@ int main(int argc, char **argv)
                                                                         !nexus_v1_gameplay_scene_state_decode(work_ram,
                                                                             (size_t)bytes, 1, &state)) return 193;
                                                                     {
+                                                                        Nexus_V1_SceneProjectionAxes axes;
+                                                                        Nexus_V1_GameplayProjectionInitial initial;
+                                                                        int32_t mode = (int32_t)longword(work_ram + 0x970e0);
+                                                                        if (mode != 2 || !nexus_v1_scene_projection_axes(dm,
+                                                                                (size_t)dm_size, mode,
+                                                                                (uint16_t)state.dividend_x,
+                                                                                (uint16_t)state.dividend_y, NULL, &axes) ||
+                                                                            axes.scale_x != state.scale_x || axes.scale_y != state.scale_y ||
+                                                                            !nexus_v1_gameplay_projection_initial(dm, (size_t)dm_size,
+                                                                                mode, NULL, &initial) ||
+                                                                            initial.center_x != ((unsigned)work_ram[0x49af8] << 8 | work_ram[0x49af9]) ||
+                                                                            initial.center_y != ((unsigned)work_ram[0x49afa] << 8 | work_ram[0x49afb]) ||
+                                                                            initial.origin_x != ((unsigned)work_ram[0x49afc] << 8 | work_ram[0x49afd]) ||
+                                                                            initial.origin_y != ((unsigned)work_ram[0x49afe] << 8 | work_ram[0x49aff]) ||
+                                                                            initial.width != ((unsigned)work_ram[0x49b00] << 8 | work_ram[0x49b01]) ||
+                                                                            initial.height != ((unsigned)work_ram[0x49b02] << 8 | work_ram[0x49b03]) ||
+                                                                            initial.root != ((unsigned)work_ram[0x49b04] << 8 | work_ram[0x49b05]) ||
+                                                                            initial.axes.scale_x != state.scale_x || initial.axes.scale_y != state.scale_y)
+                                                                            return 290;
+                                                                    }
+                                                                    {
                                                                         Nexus_V1_ScenePoolLayout layout, saved_layout;
                                                                         if (!nexus_v1_scene_pool_layout_from_work_ram(
                                                                                 work_ram, (size_t)bytes, 1, &layout) ||
@@ -2600,6 +2677,7 @@ int main(int argc, char **argv)
                                                                     if (state.bucket_count != 512 || state.depth_shift != 10 ||
                                                                         state.shading.depth_bias != 0x80000 || state.shading.table_base != 0x1814 ||
                                                                         state.depth_min != -0x140000 || state.depth_max != -0x1999 ||
+                                                                        state.projection_mode != 2 ||
                                                                         state.scale_x != -0x3e800 || state.scale_y != -0x3e800 ||
                                                                         state.dividend_x != 256 || state.dividend_y != 256 ||
                                                                         state.palette_base != palette ||
@@ -2615,6 +2693,11 @@ int main(int argc, char **argv)
                                                                             0x9745f, 1, &state) ||
                                                                         memcmp(&state, &saved, sizeof(state))) return 195;
                                                                     previous = viewport.source_scene;
+                                                                    work_ram[0x970f7] ^= 1u;
+                                                                    if (nexus_v1_gameplay_session_install_from_work_ram(
+                                                                            engine, &binding, &seed, work_ram, (size_t)bytes) ||
+                                                                        viewport.source_scene != previous) return 291;
+                                                                    work_ram[0x970f7] ^= 1u;
                                                                     work_ram[0x970ec] ^= 0x80u;
                                                                     if (nexus_v1_gameplay_session_install_from_work_ram(
                                                                             engine, &binding, &seed, work_ram, (size_t)bytes) ||
@@ -2801,6 +2884,13 @@ int main(int argc, char **argv)
                                                                                 return 285;
                                                                             nexus_viewport_render(&viewport, engine);
                                                                             if (!nexus_viewport_source_scene_ready(&viewport)) return 286;
+                                                                            work_ram[0x970fb] ^= 1u;
+                                                                            if (nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                    engine, work_ram, (size_t)bytes, 1) ||
+                                                                                viewport.source_scene != installed ||
+                                                                                !nexus_viewport_source_scene_ready(&viewport))
+                                                                                return 292;
+                                                                            work_ram[0x970fb] ^= 1u;
                                                                         }
                                                                         {
                                                                             static uint8_t lines[NEXUS_FB_H][0x120];
@@ -2840,6 +2930,50 @@ int main(int argc, char **argv)
                                                                                     engine, work_ram, (size_t)bytes, 1, &display,
                                                                                     NULL, 0, 0, 0) ||
                                                                                 installed->scene->gameplay_line_registers) return 283;
+                                                                        }
+                                                                        {
+                                                                            const char *path = getenv("FIRESTAFF_NEXUS_SCENE_PITCH_WORK_RAM");
+                                                                            if (path && *path) {
+                                                                                Nexus_V1_GameplaySceneState pitched;
+                                                                                int size = 0;
+                                                                                uint8_t *ram = load(path, &size);
+                                                                                int16_t original_step = installed->vertical_step;
+                                                                                int32_t original_y = installed->camera.origin_translation[1];
+                                                                                int32_t old_pitch = state.camera.angles[0] < 0x8000u
+                                                                                    ? state.camera.angles[0] : (int32_t)state.camera.angles[0] - 0x10000;
+                                                                                int32_t new_pitch, step;
+                                                                                if (state.camera.angles[0] != 0 ||
+                                                                                    nexus_viewport_step_gameplay_view(&viewport, 1) != 1 ||
+                                                                                    nexus_viewport_source_scene_ready(&viewport)) return 289;
+                                                                                nexus_viewport_render(&viewport, engine);
+                                                                                if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                    (int64_t)installed->camera.origin_translation[1] - original_y != 0x80 * 8 ||
+                                                                                    nexus_viewport_step_gameplay_view(&viewport, 0) != 1 ||
+                                                                                    nexus_viewport_source_scene_ready(&viewport)) return 289;
+                                                                                nexus_viewport_render(&viewport, engine);
+                                                                                if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                    installed->camera.origin_translation[1] != original_y ||
+                                                                                    installed->vertical_step != original_step) return 289;
+                                                                                if (!ram || size != 0x100000 ||
+                                                                                    !nexus_v1_gameplay_scene_state_decode(ram, (size_t)size, 1, &pitched)) return 287;
+                                                                                new_pitch = pitched.camera.angles[0] < 0x8000u
+                                                                                    ? pitched.camera.angles[0] : (int32_t)pitched.camera.angles[0] - 0x10000;
+                                                                                step = (int32_t)original_step + new_pitch - old_pitch;
+                                                                                if (new_pitch == old_pitch ||
+                                                                                    (int64_t)pitched.camera.origin_translation[1] - state.camera.origin_translation[1] !=
+                                                                                        (int64_t)(new_pitch - old_pitch) * 8 ||
+                                                                                    !nexus_v1_gameplay_session_update_from_work_ram(engine, ram, (size_t)size, 1) ||
+                                                                                    installed->vertical_step != step) return 288;
+                                                                                nexus_viewport_render(&viewport, engine);
+                                                                                if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                    (int64_t)installed->camera.origin_translation[1] - original_y !=
+                                                                                        (int64_t)(new_pitch - old_pitch) * 8 ||
+                                                                                    !nexus_v1_gameplay_session_update_from_work_ram(engine, ram, (size_t)size, 1) ||
+                                                                                    installed->vertical_step != step ||
+                                                                                    !nexus_v1_gameplay_session_update_from_work_ram(engine, work_ram, (size_t)bytes, 1) ||
+                                                                                    installed->vertical_step != original_step) return 288;
+                                                                                free(ram);
+                                                                            }
                                                                         }
                                                                         {
                                                                             size_t descriptor = 0x4be44u + (size_t)state.material_base * 10u;
@@ -2886,6 +3020,62 @@ int main(int argc, char **argv)
                                                                         if (!nexus_v1_gameplay_session_install_capture(
                                                                                 engine, &profile, &seed, work_ram, (size_t)bytes))
                                                                             return 271;
+                                                                        {
+                                                                            char saved_dir[sizeof(engine->data_dir)];
+                                                                            int saved_source = engine->source;
+                                                                            const char *separator = strrchr(stabg_path, '/');
+                                                                            size_t n;
+                                                                            memcpy(saved_dir, engine->data_dir, sizeof(saved_dir));
+                                                                            if (!separator || (n = (size_t)(separator - stabg_path)) >=
+                                                                                sizeof(engine->data_dir)) return 191;
+                                                                            memcpy(engine->data_dir, stabg_path, n);
+                                                                            engine->data_dir[n] = 0;
+                                                                            engine->source = NEXUS_SRC_EXTRACTED;
+                                                                            if (nexus_v1_gameplay_session_set_magic_ring(engine, 0, 0) ||
+                                                                                nexus_v1_gameplay_session_set_magic_ring(engine, 6, 1) ||
+                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, 0, 1))
+                                                                                return 192;
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, 1, 1))
+                                                                                return 193;
+                                                                            {
+                                                                                const char *path = getenv("FIRESTAFF_NEXUS_MAGIC_INPUT_RAM");
+                                                                                Nexus_V1_MagicRingInput input = {NEXUS_MAGIC_RING_POINTER, 0, 285, 79};
+                                                                                int32_t cost = -1, expected_cost = -1;
+                                                                                if (path && *path) {
+                                                                                    int size = 0;
+                                                                                    uint8_t *ram = load(path, &size), row[0x131], expected[0x131];
+                                                                                    uint16_t mode;
+                                                                                    if (!ram || size != 0x100000) return 272;
+                                                                                    mode = (uint16_t)((ram[0x800f2] << 8) | ram[0x800f3]);
+                                                                                    memcpy(row, ram + 0x7fba0, sizeof(row));
+                                                                                    memcpy(expected, row, sizeof(row));
+                                                                                    if (nexus_v1_gameplay_session_magic_input(engine, row, sizeof(row), 0,
+                                                                                            &input, mode, 0, &cost) != NEXUS_MAGIC_COMPOSER_INVALID ||
+                                                                                        cost != -1 || memcmp(row, expected, sizeof(row))) return 273;
+                                                                                    input.x = 267;
+                                                                                    input.y = 97;
+                                                                                    if (nexus_v1_gameplay_session_magic_input(engine, row, sizeof(row), 1,
+                                                                                            &input, mode, 0, &cost) != NEXUS_MAGIC_COMPOSER_INVALID ||
+                                                                                        cost != -1 || memcmp(row, expected, sizeof(row))) return 275;
+                                                                                    input.x = 285;
+                                                                                    input.y = 79;
+                                                                                    Nexus_V1_MagicComposerResult result = nexus_v1_magic_composer_row_select(
+                                                                                        expected, sizeof(expected), 0, dm, (size_t)dm_size, mode, 0, &expected_cost);
+                                                                                    if (nexus_v1_gameplay_session_magic_input(engine, row, sizeof(row), 1,
+                                                                                            &input, mode, 0, &cost) != result || cost != expected_cost ||
+                                                                                        memcmp(row, expected, sizeof(row))) return 274;
+                                                                                    free(ram);
+                                                                                }
+                                                                            }
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, -1, 0))
+                                                                                return 194;
+                                                                            engine->source = saved_source;
+                                                                            memcpy(engine->data_dir, saved_dir, sizeof(saved_dir));
+                                                                        }
                                                                         {
                                                                             const char *directory = getenv("FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR");
                                                                             if (directory && *directory) {
@@ -4384,6 +4574,105 @@ int main(int argc, char **argv)
                                                                         &state, limits) ||
                                                                     owned.owned_scene_session != previous)
                                                                     return 225;
+                                                                {
+                                                                    uint8_t *initial = malloc(0x100000U);
+                                                                    if (!initial) return 250;
+                                                                    memcpy(initial, ram, 0x100000U);
+                                                                    memset(initial + 0x970e0, 0x5a, 4);
+                                                                    memset(initial + 0x970ec, 0x5a, 24);
+                                                                    memset(initial + 0x4be38, 0x5a, 12);
+                                                                    memset(initial + 0x97088, 0x5a, 18);
+                                                                    memset(initial + 0x9709c, 0x5a, 4);
+                                                                    if (nexus_v1_title_session_install_initial_from_source(
+                                                                            &owned, dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+                                                                            2, initial, 0x100000U, 1, &hw, parent, parent,
+                                                                            &state, limits) ||
+                                                                        owned.owned_scene_session != previous ||
+                                                                        !nexus_v1_title_session_install_initial_from_source(
+                                                                            &owned, dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+                                                                            1, initial, 0x100000U, 1, &hw, parent, parent,
+                                                                            &state, limits) || initial[0x970e0] != 0x5a ||
+                                                                        !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                            &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                        memcmp(actual, expected, sizeof(actual))) return 251;
+                                                                    free(initial);
+                                                                    previous = owned.owned_scene_session;
+                                                                }
+                                                                {
+                                                                    Nexus_V1_SceneTextureResources *built =
+                                                                        nexus_v1_title_texture_build(dgn, (size_t)dgn_size,
+                                                                            dm, (size_t)dm_size, ram, 0x100000U, 1);
+                                                                    Nexus_V1_SceneBankCandidateState candidates = {0};
+                                                                    Nexus_V1_SceneVdp1Bank bank;
+                                                                    Nexus_V1_SceneVdp1RasterState raster = {0};
+                                                                    const Nexus_V1_GridTextureFlags *flags;
+                                                                    const Nexus_V1_LoaderBases *bases;
+                                                                    Nexus_V1_TitleSceneHardware generated = hw;
+                                                                    const char *bundle = getenv("FIRESTAFF_NEXUS_TITLE_CAMERA_BUNDLE");
+                                                                    char register_path[4096];
+                                                                    uint8_t *registers, *registers2;
+                                                                    int register_size, register_size2, path_size;
+                                                                    Nexus_V1_SceneVdp1RasterState derived, saved_raster;
+                                                                    if (!bundle || !*bundle) return 258;
+                                                                    path_size = snprintf(register_path, sizeof(register_path),
+                                                                        "%s/vdp1-registers.bin", bundle);
+                                                                    if (path_size < 0 || (size_t)path_size >= sizeof(register_path) ||
+                                                                        !(registers = load(register_path, &register_size)) ||
+                                                                        register_size < 4) return 258;
+                                                                    path_size = snprintf(register_path, sizeof(register_path),
+                                                                        "%s/vdp2-registers.bin", bundle);
+                                                                    if (path_size < 0 || (size_t)path_size >= sizeof(register_path) ||
+                                                                        !(registers2 = load(register_path, &register_size2)) ||
+                                                                        register_size2 < 2) return 258;
+                                                                    memset(&derived, 0x5a, sizeof(derived));
+                                                                    saved_raster = derived;
+                                                                    if (nexus_v1_title_raster_from_viewport(dm, (size_t)dm_size,
+                                                                            &scene.candidates->bounds, 0x0007, 0, 0x8000,
+                                                                            hw.raster.command_index, &derived) ||
+                                                                        memcmp(&derived, &saved_raster, sizeof(derived)) ||
+                                                                        !nexus_v1_title_raster_from_viewport(dm, (size_t)dm_size,
+                                                                            &scene.candidates->bounds,
+                                                                            (uint16_t)((registers[0] << 8) | registers[1]),
+                                                                            (uint16_t)((registers[2] << 8) | registers[3]),
+                                                                            (uint16_t)((registers2[0] << 8) | registers2[1]),
+                                                                            hw.raster.command_index, &derived) ||
+                                                                        derived.local_x != hw.raster.local_x ||
+                                                                        derived.local_y != hw.raster.local_y ||
+                                                                        derived.sys_clip_h != hw.raster.sys_clip_h ||
+                                                                        derived.sys_clip_v != hw.raster.sys_clip_v) return 259;
+                                                                    free(registers);
+                                                                    free(registers2);
+                                                                    derived.user_clip_verified = hw.raster.user_clip_verified;
+                                                                    derived.user_clip_x0 = hw.raster.user_clip_x0;
+                                                                    derived.user_clip_y0 = hw.raster.user_clip_y0;
+                                                                    derived.user_clip_x1 = hw.raster.user_clip_x1;
+                                                                    derived.user_clip_y1 = hw.raster.user_clip_y1;
+                                                                    generated.raster = derived;
+                                                                    if (!built || !nexus_v1_scene_texture_resources_bind(built,
+                                                                            &candidates, &bank, &raster, &flags, &bases)) return 252;
+                                                                    /* The initial installer rebuilds the bank when no VRAM is supplied. */
+                                                                    generated.vdp1_vram = NULL;
+                                                                    generated.vdp1_vram_size = 0;
+                                                                    if (bank.vram_size != 0x80000U) return 255;
+                                                                    if (!nexus_v1_title_session_install_initial_from_source(&owned,
+                                                                            dgn, (size_t)dgn_size, dm, (size_t)dm_size, 1,
+                                                                            ram, 0x100000U, 1, &generated, parent, parent,
+                                                                            &state, limits)) return 253;
+                                                                    nexus_v1_scene_texture_resources_destroy(built);
+                                                                    {
+                                                                        size_t descriptor = 0x4be44U +
+                                                                            (size_t)scene.bank->first * 10U;
+                                                                        ram[descriptor] ^= 1u;
+                                                                        built = nexus_v1_title_texture_build(dgn, (size_t)dgn_size,
+                                                                            dm, (size_t)dm_size, ram, 0x100000U, 1);
+                                                                        ram[descriptor] ^= 1u;
+                                                                        if (built) { nexus_v1_scene_texture_resources_destroy(built); return 256; }
+                                                                    }
+                                                                    if (!nexus_v1_retail_title_menu_render_native_rgba(
+                                                                            &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                        memcmp(actual, expected, sizeof(actual))) return 254;
+                                                                    previous = owned.owned_scene_session;
+                                                                }
                                                                 dgn[0] ^= 1u;
                                                                 dm[0] ^= 1u;
                                                                 {
@@ -4464,6 +4753,22 @@ int main(int argc, char **argv)
                                                                                 &owned, &state, 0, actual, sizeof(actual)) ||
                                                                             memcmp(actual, expected, sizeof(actual)))
                                                                             return 232;
+                                                                        {
+                                                                            Nexus_V1_TitleSceneHardware generated = hw;
+                                                                            struct Nexus_V1_TitleSession *prior = owned.owned_scene_session;
+                                                                            generated.vdp1_vram = NULL;
+                                                                            generated.vdp1_vram_size = 0;
+                                                                            if (nexus_v1_title_session_install_initial_from_engine(
+                                                                                    &owned, engine, 2, ram, 0x100000U, 1,
+                                                                                    &generated, parent, parent, &state, limits) ||
+                                                                                owned.owned_scene_session != prior ||
+                                                                                !nexus_v1_title_session_install_initial_from_engine(
+                                                                                    &owned, engine, 1, ram, 0x100000U, 1,
+                                                                                    &generated, parent, parent, &state, limits) ||
+                                                                                !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                                    &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                                memcmp(actual, expected, sizeof(actual))) return 257;
+                                                                        }
                                                                         {
                                                                             const char *capture_dir =
                                                                                 getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR");
