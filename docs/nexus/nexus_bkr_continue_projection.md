@@ -123,6 +123,15 @@ and capture directory to reproduce the heading join. The caller must provide
 the authenticated sources and first selected card. Other VDP layers, input
 ownership and the live Continue transition remain separate work.
 
+`nexus_v1_bkr_compose_first_load_scene` rebuilds the observed NBG0 plane
+and its animated palette, then composes it with the supplied verified VDP
+state. The caller supplies the same-frame VDP1 surface, other background
+layers and back screen. The supported NBG0 bitmap is at VRAM zero with
+zero scroll and palette offset. The real-data regression compares the
+result with composition from the authenticated frame-659 VRAM, CRAM and
+registers using an empty VDP1 surface. It does not establish a complete
+native Load screen or a live Continue transition.
+
 ## Observed Load-panel NBG0 palette
 
 `nexus_v1_saturn_bkr_load_nbg0_palette` reads the Japanese MENU.BPK PALT

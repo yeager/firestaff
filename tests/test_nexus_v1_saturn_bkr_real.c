@@ -1,5 +1,6 @@
 #include "nexus_v1_saturn_bkr.h"
 #include "nexus_v1_bpk_capture_compositor.h"
+#include "nexus_v1_bkr_load_scene.h"
 #include "firestaff_x68k_media_receipt.h"
 
 #include <stdio.h>
@@ -68,6 +69,84 @@ static int read_file(const char *path, uint8_t **out, size_t *out_size)
     *out = bytes;
     *out_size = (size_t)end;
     return 1;
+}
+
+static int verify_load_scene(const Nexus_V1_SaturnBkrEntry *entry)
+{
+    const char *root = getenv("FIRESTAFF_NEXUS_LOAD_SCENE_CAPTURE");
+    const char *paths[6] = {
+        NULL, NULL, NULL, getenv("FIRESTAFF_NEXUS_MENU_BPK_FILE"),
+        getenv("FIRESTAFF_NEXUS_RLOWFIX_FILE"), getenv("FIRESTAFF_NEXUS_RHIFIX_FILE")
+    };
+    const char *names[3] = {"vdp2-vram.bin", "vdp2-cram.bin", "vdp2-registers.bin"};
+    const char *hashes[3] = {
+        "1fee56a536e09babb178a12f3aa4709a668e7bbef09c06c2ed4ed934222720d2",
+        "9df22fefcdfc4560ac2b537588e76c3f6a7ba1037a4879848773aeba76da3564",
+        "a0d1c9644f59eddfaafb149bc46ce8a9b30860bdf3931163c360f8046475c7ec"
+    };
+    static const size_t sizes[3] = {0x80000U, 0x1000U, 512U};
+    uint8_t *data[6] = {0};
+    size_t lengths[6] = {0};
+    Nexus_V1_SceneVdp1WordSurface *sprites = NULL;
+    Nexus_V1_Vdp2SceneFrame *actual = NULL, *expected = NULL;
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    Nexus_V1_Vdp2SceneInput display = {0};
+    char path[2048], digest[65];
+    int ok = 0;
+    if (!root || !*root) return 1;
+    for (unsigned i = 0; i < 6; ++i) {
+        if (i < 3) {
+            int n = snprintf(path, sizeof(path), "%s/%s", root, names[i]);
+            if (n < 0 || (size_t)n >= sizeof(path)) goto done;
+        } else {
+            if (!paths[i] || strlen(paths[i]) >= sizeof(path)) goto done;
+            strcpy(path, paths[i]);
+        }
+        if (!read_file(path, &data[i], &lengths[i])) goto done;
+        if (i < 3 && (lengths[i] != sizes[i] ||
+            firestaff_x68k_media_receipt_sha256_hex(data[i], lengths[i], digest, sizeof(digest)) ||
+            strcmp(digest, hashes[i]))) goto done;
+    }
+    sprites = calloc(1, sizeof(*sprites));
+    actual = malloc(sizeof(*actual));
+    expected = malloc(sizeof(*expected));
+    if (!sprites || !actual || !expected) goto done;
+    display.display = sprites;
+    display.display_state_verified = 1;
+    display.vram = data[0]; display.vram_size = lengths[0];
+    display.cram = data[1]; display.cram_size = lengths[1];
+    display.registers = data[2]; display.registers_size = lengths[2];
+    if (!nexus_v1_vdp2_scene_compose_gameplay(expected, &display, &receipt) ||
+        !nexus_v1_bkr_compose_first_load_scene(actual, &display, entry,
+            data[3], lengths[3], data[4], lengths[4], data[5], lengths[5], 31, &receipt) ||
+        memcmp(actual, expected, sizeof(*actual))) goto done;
+    if (nexus_v1_bkr_compose_first_load_scene(actual, &display, entry,
+            data[3], lengths[3], data[4], lengths[4], data[5], lengths[5], 32, &receipt) ||
+        memcmp(actual, expected, sizeof(*actual))) goto done;
+    {
+        uint8_t registers[512];
+        memcpy(registers, data[2], sizeof(registers));
+        display.registers = registers;
+        registers[0x71] ^= 1U;
+        if (nexus_v1_bkr_compose_first_load_scene(actual, &display, entry,
+                data[3], lengths[3], data[4], lengths[4], data[5], lengths[5], 31, &receipt) ||
+            memcmp(actual, expected, sizeof(*actual))) goto done;
+        registers[0x71] ^= 1U;
+        registers[0x2d] ^= 1U;
+        if (nexus_v1_bkr_compose_first_load_scene(actual, &display, entry,
+                data[3], lengths[3], data[4], lengths[4], data[5], lengths[5], 31, &receipt) ||
+            memcmp(actual, expected, sizeof(*actual))) goto done;
+        display.registers = data[2];
+    }
+    display.display_state_verified = 0;
+    if (nexus_v1_bkr_compose_first_load_scene(actual, &display, entry,
+            data[3], lengths[3], data[4], lengths[4], data[5], lengths[5], 31, &receipt) ||
+        memcmp(actual, expected, sizeof(*actual))) goto done;
+    ok = 1;
+done:
+    for (unsigned i = 0; i < 6; ++i) free(data[i]);
+    free(sprites); free(actual); free(expected);
+    return ok;
 }
 
 static int verify_load_palette(const uint8_t *menu, size_t menu_size,
@@ -301,6 +380,10 @@ int main(void)
             image, image_size, entries, NEXUS_V1_SATURN_BKR_MAX_ENTRIES,
             payload, image_size, &receipt);
         if (parse_valid && receipt.entry_count == 1U) {
+            if (file_index == 0 && !verify_load_scene(&entries[0])) {
+                fprintf(stderr, "FAIL: retail Load scene composition\n");
+                failed = 1;
+            }
             /* Frame 6 retail writes from FUN_06039ab8, including terminator. */
             static const uint8_t captured_glyphs[] = {
                 0xe0, 0x01, 0x06, 0x07, 0xe0, 0x34, 0xe0, 0x34,
