@@ -485,6 +485,43 @@ done:
     return ok;
 }
 
+static int verify_multicard_grid(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_MULTICARD_WRAM");
+    static uint8_t plane[320 * 224];
+    uint8_t *ram = NULL;
+    size_t size = 0, offset;
+    uint32_t pointer;
+    Nexus_V1_SaturnBkrLoadGrid grid;
+    int ok = 0;
+    if (!path || !*path) return 1;
+    if (!read_file(path, &ram, &size) || size != 0x100000U) goto done;
+    pointer = ((uint32_t)ram[0x79e54] << 24) | ((uint32_t)ram[0x79e55] << 16) |
+        ((uint32_t)ram[0x79e56] << 8) | ram[0x79e57];
+    if (pointer < 0x06000000U || pointer > 0x060fffd4U) goto done;
+    offset = pointer - 0x06000000U;
+    if (!nexus_v1_saturn_bkr_decode_load_grid(ram + offset, size - offset, &grid) ||
+        grid.columns != 1 || grid.rows != 4 || grid.selected_index != 2 ||
+        grid.origin_x != 186 || grid.origin_y != 47 ||
+        grid.step_x != 108 || grid.step_y != 13) goto done;
+    /* Geometry exercise with a single real label repeated. The captured
+     * control establishes the rectangle independently of the cell contents. */
+    {
+        Nexus_V1_SaturnBkrEntry entries[4] = {*entry, *entry, *entry, *entry};
+        if (!nexus_v1_saturn_bkr_compose_load_grid_nbg0(&grid, entries, 4,
+                menu, menu_size, font, font_size, plane, sizeof(plane))) goto done;
+    }
+    for (unsigned y = 73; y < 86; ++y)
+        for (unsigned x = 186; x < 294; ++x)
+            if ((x == 186 || x == 293 || y == 73 || y == 85) &&
+                plane[y * 320U + x] != 0x83U) goto done;
+    ok = 1;
+done:
+    free(ram);
+    return ok;
+}
+
 static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_RLOWFIX_FILE");
@@ -560,7 +597,8 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
                 if (!nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
                         entry, menu, menu_size, font, size,
                         plane, sizeof(plane))) ok = 0;
-            if (menu && !verify_load_grid(entry, menu, menu_size, font, size, plane)) ok = 0;
+                if (menu && !verify_load_grid(entry, menu, menu_size, font, size, plane)) ok = 0;
+                if (menu && !verify_multicard_grid(entry, menu, menu_size, font, size)) ok = 0;
             }
             if (menu && !verify_load_palette(menu, menu_size, plane, sizeof(plane)))
                 ok = 0;
@@ -623,6 +661,33 @@ static int verify_load_palette_clock(void)
     clock.calls_until_write = 4U;
     return nexus_v1_saturn_bkr_load_palette_clock_step(&clock) == -1 &&
         !nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, 32U);
+}
+
+static int verify_multicard_slots(void)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_MULTICARD_BKR");
+    static const unsigned expected_corpus[3] = {1U, 2U, 3U};
+    uint8_t payload[20480];
+    Nexus_V1_SaturnBkrNexusFileReceipt receipt;
+    char digest[65];
+    if (!path || !*path) return 1;
+    /* The isolated Ymir cart contains unmodified retail payloads under
+     * the directory names enumerated by FUN_06021cfc. */
+    for (unsigned slot = 2; slot <= 4; ++slot) {
+        const CorpusFile *item = &corpus[expected_corpus[slot - 2U]];
+        if (!nexus_v1_saturn_bkr_read_nexus_slot(path, slot, payload,
+                sizeof(payload), &receipt) || !receipt.valid ||
+            receipt.nexus_payload.champion_count != item->champion_count ||
+            receipt.nexus_payload.party_leader_index != item->party_leader_index ||
+            firestaff_x68k_media_receipt_sha256_hex(payload, sizeof(payload),
+                digest, sizeof(digest)) || strcmp(digest, item->payload_sha256))
+            return 0;
+    }
+    if (nexus_v1_saturn_bkr_read_nexus_slot(path, 1, payload, sizeof(payload), &receipt) ||
+        nexus_v1_saturn_bkr_read_nexus_slot(path, 0, payload, sizeof(payload), &receipt) ||
+        nexus_v1_saturn_bkr_read_nexus_slot(path, 5, payload, sizeof(payload), &receipt) ||
+        receipt.valid) return 0;
+    return 1;
 }
 
 int main(void)
@@ -967,6 +1032,10 @@ int main(void)
     for (file_index = 0U;
          file_index < sizeof(corpus) / sizeof(corpus[0]); ++file_index) {
         free(payloads[file_index]);
+    }
+    if (!verify_multicard_slots()) {
+        fprintf(stderr, "FAIL: retail Nexus cartridge slot selection\n");
+        failed = 1;
     }
     if (failed) return 1;
     puts("Nexus Saturn BKR real-data parser: PASS (4 authenticated images)");

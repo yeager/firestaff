@@ -81,7 +81,7 @@ typedef struct {
     uint16_t y;
 } Nexus_V1_SaturnBkrLoaderTupleReceipt;
 
-/* Bounded receipt for the retail DMNEXUS__01 payload. Champion records stay
+/* Bounded receipt for a retail DMNEXUS__01 through DMNEXUS__04 payload. Champion records stay
  * opaque apart from fields supported by retail decompilation and authentic
  * payload/WorkRAM captures. */
 typedef struct {
@@ -243,6 +243,12 @@ int nexus_v1_saturn_bkr_probe_nexus_file(
 int nexus_v1_saturn_bkr_read_nexus_file(
     const char *path,
     uint8_t *payload_out, size_t payload_capacity,
+    Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt);
+
+/* Read an explicitly selected retail slot (1 through 4). Each slot must
+ * have exactly one matching directory entry and a valid payload. */
+int nexus_v1_saturn_bkr_read_nexus_slot(
+    const char *path, unsigned slot, uint8_t *payload_out, size_t payload_capacity,
     Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt);
 
 #ifdef __cplusplus

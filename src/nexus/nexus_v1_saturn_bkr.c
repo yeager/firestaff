@@ -45,10 +45,10 @@ static int load_grid_valid(const Nexus_V1_SaturnBkrLoadGrid *g)
     return g && g->columns && g->rows &&
         g->columns <= NEXUS_V1_SATURN_BKR_MAX_ENTRIES / g->rows &&
         g->selected_index < g->columns * g->rows &&
-        g->step_x == 108U && g->step_y == 14U &&
-        g->origin_x <= 320U - 108U && g->origin_y <= 224U - 14U &&
+        g->step_x == 108U && (g->step_y == 13U || g->step_y == 14U) &&
+        g->origin_x <= 320U - 108U && g->origin_y <= 224U - g->step_y &&
         g->columns - 1U <= (320U - 108U - g->origin_x) / g->step_x &&
-        g->rows - 1U <= (224U - 14U - g->origin_y) / g->step_y;
+        g->rows - 1U <= (224U - g->step_y - g->origin_y) / g->step_y;
 }
 
 static int load_cursor_valid(const Nexus_V1_SaturnBkrLoadCursor *c)
@@ -392,22 +392,28 @@ int nexus_v1_saturn_bkr_render_load_heading_nbg0(
     return 1;
 }
 
-int nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
-    unsigned origin_x, unsigned origin_y, uint8_t color_index,
-    uint8_t *nbg0, size_t nbg0_size)
+static int render_slot_border_rect(unsigned origin_x, unsigned origin_y,
+    unsigned height, uint8_t color_index, uint8_t *nbg0, size_t nbg0_size)
 {
     size_t x, y;
-    if (!nbg0 || nbg0_size < 320U * 224U ||
-        origin_x > 320U - 108U || origin_y > 224U - 14U) return 0;
+    if (!nbg0 || nbg0_size < 320U * 224U || (height != 13U && height != 14U) ||
+        origin_x > 320U - 108U || origin_y > 224U - height) return 0;
     for (x = origin_x; x < origin_x + 108U; ++x) {
         nbg0[origin_y * 320U + x] = color_index;
-        nbg0[(origin_y + 13U) * 320U + x] = color_index;
+        nbg0[(origin_y + height - 1U) * 320U + x] = color_index;
     }
-    for (y = origin_y; y < origin_y + 14U; ++y) {
+    for (y = origin_y; y < origin_y + height; ++y) {
         nbg0[y * 320U + origin_x] = color_index;
         nbg0[y * 320U + origin_x + 107U] = color_index;
     }
     return 1;
+}
+
+int nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+    unsigned origin_x, unsigned origin_y, uint8_t color_index,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    return render_slot_border_rect(origin_x, origin_y, 14U, color_index, nbg0, nbg0_size);
 }
 
 int nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
@@ -497,8 +503,8 @@ int nexus_v1_saturn_bkr_compose_load_grid_nbg0(
     }
     selected_x = grid->origin_x + (grid->selected_index % grid->columns) * grid->step_x;
     selected_y = grid->origin_y + (grid->selected_index / grid->columns) * grid->step_y;
-    if (ok) ok = nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
-        selected_x, selected_y, 0x83U, scratch, plane_size);
+    if (ok) ok = render_slot_border_rect(
+        selected_x, selected_y, grid->step_y, 0x83U, scratch, plane_size);
     if (ok) memcpy(nbg0, scratch, plane_size);
     free(scratch);
     return ok;
@@ -621,6 +627,15 @@ done:
     return ok;
 }
 
+/* FUN_06021cfc enumerates one internal slot and four cartridge slots.
+ * The retail filename template changes its last digit from '1' to '4'. */
+static int nexus_slot_name(const char name[12])
+{
+    return name && memcmp(name, "DMNEXUS__0", 10U) == 0 &&
+        name[10] >= '1' && name[10] <= '4' && name[11] == '\0'
+        ? name[10] - '0' : 0;
+}
+
 int nexus_v1_saturn_bkr_nexus_payload_probe(
     const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size,
@@ -637,7 +652,7 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
     memset(&receipt, 0, sizeof(receipt));
     if (out_receipt) *out_receipt = receipt;
     if (!entry || !payload || !out_receipt ||
-        memcmp(entry->name, "DMNEXUS__01", sizeof("DMNEXUS__01")) != 0 ||
+        !nexus_slot_name(entry->name) ||
         entry->payload_bytes != 20480U || payload_size != entry->payload_bytes ||
         read_be32(payload + 0x54U) != 0x10U ||
         read_be32(payload + 0x58U) != 0xCCU) {
@@ -713,6 +728,7 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
 
 static int saturn_bkr_read_nexus_file_internal(
     const char *path,
+    unsigned slot,
     uint8_t *payload_out, size_t payload_capacity,
     Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt)
 {
@@ -729,7 +745,7 @@ static int saturn_bkr_read_nexus_file_internal(
 
     memset(&receipt, 0, sizeof(receipt));
     if (out_receipt) *out_receipt = receipt;
-    if (!path || !path[0] || !out_receipt ||
+    if (!path || !path[0] || !out_receipt || slot < 1U || slot > 4U ||
         ((payload_out == NULL) != (payload_capacity == 0U)) ||
         !(file = fopen(path, "rb")))
         goto done;
@@ -756,8 +772,7 @@ static int saturn_bkr_read_nexus_file_internal(
     {
         uint32_t i;
         for (i = 0U; i < receipt.card.entry_count; ++i) {
-            if (memcmp(entries[i].name, "DMNEXUS__01",
-                       sizeof("DMNEXUS__01")) == 0) {
+            if (nexus_slot_name(entries[i].name) == (int)slot) {
                 nexus_entry_index = i;
                 ++nexus_entry_count;
             }
@@ -802,7 +817,19 @@ int nexus_v1_saturn_bkr_read_nexus_file(
         return 0;
     }
     return saturn_bkr_read_nexus_file_internal(
-        path, payload_out, payload_capacity, out_receipt);
+        path, 1U, payload_out, payload_capacity, out_receipt);
+}
+
+int nexus_v1_saturn_bkr_read_nexus_slot(
+    const char *path, unsigned slot, uint8_t *payload_out, size_t payload_capacity,
+    Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt)
+{
+    if (!payload_out || !payload_capacity || !out_receipt) {
+        if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    return saturn_bkr_read_nexus_file_internal(
+        path, slot, payload_out, payload_capacity, out_receipt);
 }
 
 int nexus_v1_saturn_bkr_probe_nexus_file(
@@ -810,5 +837,5 @@ int nexus_v1_saturn_bkr_probe_nexus_file(
     Nexus_V1_SaturnBkrNexusFileReceipt *out_receipt)
 {
     return saturn_bkr_read_nexus_file_internal(
-        path, NULL, 0U, out_receipt);
+        path, 1U, NULL, 0U, out_receipt);
 }

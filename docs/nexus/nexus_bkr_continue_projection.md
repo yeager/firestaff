@@ -329,3 +329,27 @@ The indices identify portraits, and do not establish the identity or name of
 a champion. The New Game initializer `FUN_0603b014` stores its PLRD ordinal
 at the same runtime offset and calls the same face loader, so the native
 roster loader now retains the corresponding FACE.BIN index.
+
+## Cartridge slots and multiple rows
+
+Retail `FUN_06021cfc` enumerates `DMNEXUS__01` on internal backup
+memory and `DMNEXUS__01` through `DMNEXUS__04` on the cartridge.
+`nexus_v1_saturn_bkr_read_nexus_slot` reads an explicitly selected
+number and rejects missing or duplicate matching entries. The existing
+file reader continues to select slot 1.
+
+An isolated Ymir run used a cartridge directory containing slots 2–4.
+The directory names and comments were adjusted to obtain the multi-slot
+capture. The payloads were copied unchanged from retail-written saves
+and their SHA-256 digests are checked by the real-data test. Selecting
+slot 3 and accepting it displayed the four-champion party in gameplay.
+The active control in the captured WorkRAM has origin (186, 47),
+step (108, 13), four rows and selected row 2. The internal single-row
+control has a 14-pixel step. The grid compositor uses the control's
+height for the selection border.
+
+Set `FIRESTAFF_NEXUS_MULTICARD_WRAM` to the selected-slot WorkRAM
+capture and `FIRESTAFF_NEXUS_MULTICARD_BKR` to the isolated cartridge
+image to exercise these paths. The current grid compositor still
+requires a supplied label for every cell. Empty cells, device headings,
+and live menu dispatch remain to be bound.
