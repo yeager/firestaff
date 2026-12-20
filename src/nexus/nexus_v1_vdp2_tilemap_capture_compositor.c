@@ -1307,7 +1307,7 @@ static int compose_verified_priority_stack(
     const Nexus_V1_Vdp2Nbg2LineState *nbg2_rows, size_t nbg2_row_count,
     Nexus_V1_Vdp2GameplayWorkspace *workspace,
     const uint8_t *nbg0_overlay,
-    int title_nbg1,
+    int title_profile,
     Nexus_V1_Vdp2YmirPriorityStackReceipt *out_receipt)
 {
     Nexus_V1_Vdp2YmirPriorityStackReceipt receipt;
@@ -1357,15 +1357,19 @@ static int compose_verified_priority_stack(
         !color_offset_word_valid(STACK_REG(0x114U)) || !color_offset_word_valid(STACK_REG(0x116U)) ||
         !color_offset_word_valid(STACK_REG(0x118U)) || !color_offset_word_valid(STACK_REG(0x11aU)) ||
         !color_offset_word_valid(STACK_REG(0x11cU)) || !color_offset_word_valid(STACK_REG(0x11eU)) ||
-        (title_nbg1 == 2 ? (STACK_REG(0x20U) != 3U || STACK_REG(0xf8U) != 0x0404U ||
+        (title_profile == 3 ? (STACK_REG(0x20U) != 7U ||
+            (STACK_REG(0xf0U) & ~0x0707U) || (STACK_REG(0xf2U) & ~0x0707U) ||
+            (STACK_REG(0xf4U) & ~0x0707U) || (STACK_REG(0xf6U) & ~0x0707U) ||
+            (STACK_REG(0xf8U) & ~0x0707U) || (STACK_REG(0xfaU) & ~0x0007U))
+         : title_profile == 2 ? (STACK_REG(0x20U) != 3U || STACK_REG(0xf8U) != 0x0404U ||
             (STACK_REG(0xf0U) & ~0x0707U) || (STACK_REG(0xf2U) & ~0x0707U) ||
             (STACK_REG(0xf4U) & ~0x0707U) || (STACK_REG(0xf6U) & ~0x0707U))
-         : title_nbg1 ? (STACK_REG(0x20U) != 2U || STACK_REG(0xf8U) != 0x0400U ||
+         : title_profile ? (STACK_REG(0x20U) != 2U || STACK_REG(0xf8U) != 0x0400U ||
             STACK_REG(0xf0U) || STACK_REG(0xf2U) || STACK_REG(0xf4U) || STACK_REG(0xf6U))
             : (STACK_REG(0xf8U) != 0x0404U || STACK_REG(0xf0U) != 0x0102U ||
                STACK_REG(0xf2U) != 0x0300U || STACK_REG(0xf4U) != 0x0504U ||
                STACK_REG(0xf6U) != 0x0706U)) ||
-        STACK_REG(0xfaU) != (title_nbg1 ? 0x0000U : 0x0004U) || sfprmd != 0x0015U ||
+        (title_profile != 3 && STACK_REG(0xfaU) != (title_profile ? 0x0000U : 0x0004U)) || sfprmd != 0x0015U ||
         (ccctl & ~0x0347U) || (STACK_REG(0xeeU) & ~0x003fU) ||
         spctl != 0x1536U ||
         (STACK_REG(0x90U) & 0xf800U) || (STACK_REG(0x92U) & 0xf800U)) {
@@ -1801,10 +1805,13 @@ int nexus_v1_vdp2_scene_compose_title_nbg1(
             NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1,
             NULL, 0, NULL, 0, NULL, 0, workspace, NULL,
             input->registers_size >= 0x22U && read_register16_ordered(input->registers,
-                0x20U, NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG) == 3U ? 2 : 1, &stack)) {
+                0x20U, NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG) == 7U ? 3 :
+                read_register16_ordered(input->registers, 0x20U,
+                    NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG) == 3U ? 2 : 1, &stack)) {
         memcpy(output->rgba, workspace->plane.rgba_buffer, sizeof(output->rgba));
         result.valid = 1;
         result.nbg1_pixels = (unsigned)stack.nbg1_pixels;
+        result.nbg2_pixels = (unsigned)stack.nbg2_pixels;
         result.nbg0_pixels = (unsigned)stack.nbg0_pixels;
         result.palette_pixels = (unsigned)stack.vdp1_cram_pixels;
         result.direct_pixels = (unsigned)(stack.vdp1_rgb_pixels + stack.back_pixels);

@@ -59,12 +59,10 @@ static int title_configuration_test_call(void *context,
 static int title_state5_test_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
-    static const uint32_t calls[] = {0x060289dc, 0x06027342,
-        0x06038794, 0x06038794, 0x06038794};
+    static const uint32_t calls[] = {0x060289dc, 0x06027342};
     int *index = context;
     (void)ram;
-    if (size != 0x100000u || *index >= 5 || event->call != calls[*index] ||
-        (*index >= 2 && *index <= 4 && event->r4 != (uint32_t)(*index - 2))) return 0;
+    if (size != 0x100000u || *index >= 2 || event->call != calls[*index]) return 0;
     ++*index;
     return 1;
 }
@@ -221,7 +219,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                                     nexus_v1_title_session_step_frame_with_input(title,
                                         &scene_state, 1, 0, 0, 0, 0,
                                         title_state5_test_call, &effects, &frame_result) &&
-                                    effects == 5 &&
+                                    effects == 2 &&
                                     title->scene_binding->scene->work_ram_high[0x82d1b] == 6 &&
                                     title->scene_binding->scene->work_ram_high[0x7983f] == 1;
                             }

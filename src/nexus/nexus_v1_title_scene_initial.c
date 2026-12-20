@@ -1252,17 +1252,19 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call,
     unsigned layer)
 {
-    /* The two live title configurations checked against 060846F2. */
-    static const uint8_t configs[2][32] = {
+    /* The live title configurations checked against 060846F2. */
+    static const uint8_t configs[3][32] = {
         {[1]=1,[5]=1,[6]=1,[12]=0x25,[13]=0xe0,[16]=0x25,[17]=0xe0,
          [20]=0x25,[21]=0xe0,[24]=0x25,[25]=0xe0},
         {[12]=0x25,[13]=0xe5,[14]=0xc0,[16]=0x25,[17]=0xe5,[18]=0xc0,
-         [20]=0x25,[21]=0xe5,[22]=0xc0,[24]=0x25,[25]=0xe5,[26]=0xc0}
+         [20]=0x25,[21]=0xe5,[22]=0xc0,[24]=0x25,[25]=0xe5,[26]=0xc0},
+        {[5]=1,[12]=0x25,[13]=0xe6,[16]=0x25,[17]=0xe6,
+         [20]=0x25,[21]=0xe6,[24]=0x25,[25]=0xe6}
     };
     uint8_t *config;
     uint32_t priority;
     int enabled;
-    if (!verified || ram_size != 0x100000U || layer > 1U ||
+    if (!verified || ram_size != 0x100000U || layer > 2U ||
         (call != NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL &&
          call != NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL) ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
@@ -1272,19 +1274,27 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     if (memcmp(config + 1, configs[layer] + 1, 31) ||
         ram[0x96148] || ram[0x96149] || priority > 7U) return 0;
     enabled = call == NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL;
+    /* 06084E16 divides by the selected VRAM bank. Bank zero records
+     * the retail arithmetic diagnostic in 06082EA8. */
+    if (config[6] == 1U) initial_store_long(ram + 0x82ea8, 0x44eU);
     config[0] = (uint8_t)enabled;
     if (enabled) ram[0x95299] |= (uint8_t)(1U << layer);
     else ram[0x95299] &= (uint8_t)~(1U << layer);
     /* Character format, pattern name, plane size and map selection. */
     if (!layer) ram[0x952a1] = (uint8_t)((ram[0x952a1] & 0x80U) | 0x13U);
-    else ram[0x952a0] &= 0xc0U;
+    else if (layer == 1U) ram[0x952a0] &= 0xc0U;
+    else ram[0x952a3] = (uint8_t)((ram[0x952a3] & 0xfcU) | 2U);
     initial_store_word(ram + 0x952a8 + layer * 2, 0);
-    ram[0x952b3] &= (uint8_t)(layer ? 0xf3U : 0xfcU);
-    ram[0x952b5] &= (uint8_t)(layer ? 0x0fU : 0xf0U);
-    memset(ram + 0x952b8 + layer * 4, layer ? 0x17 : 0, 4);
-    /* 06085B04 replaces the whole normal priority byte. */
-    ram[0x9617d - layer] = (uint8_t)(enabled ? priority : 0);
+    ram[0x952b3] &= (uint8_t)(layer == 2U ? 0xcfU : layer ? 0xf3U : 0xfcU);
+    if (layer == 2U) ram[0x952b4] &= 0xf0U;
+    else ram[0x952b5] &= (uint8_t)(layer ? 0x0fU : 0xf0U);
+    memset(ram + 0x952b8 + layer * 4, layer == 2U ? 0x18 : layer ? 0x17 : 0, 4);
+    /* NBG2 uses the low byte of PRINB, while NBG0/1 use PRINA. */
+    ram[layer == 2U ? 0x9617f : 0x9617d - layer] =
+        (uint8_t)(enabled ? priority : 0);
     ram[0x961a4] |= 0x20U;
+    if (layer == 0U && !ram[0x97404] && !ram[0x97405])
+        initial_store_word(ram + 0x97404, 1);
     return 1;
 }
 
@@ -1388,9 +1398,7 @@ int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
     uint8_t *staged;
     Nexus_V1_TitleState0Event event;
     static const Nexus_V1_TitleState0Event effects[] = {
-        {0x060289dcU, 0, 0, 0, 0}, {0x06027342U, 0, 0, 0, 0},
-        {0x06038794U, 0, 0, 0, 1},
-        {0x06038794U, 1, 0, 0, 1}, {0x06038794U, 2, 0, 0, 1}
+        {0x060289dcU, 0, 0, 0, 0}, {0x06027342U, 0, 0, 0, 0}
     };
     if (!verified || ram_size != 0x100000U ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
@@ -1404,22 +1412,21 @@ int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
     if (!staged) return 0;
     memcpy(staged, ram, ram_size);
     for (size_t i = 0; i < sizeof(effects) / sizeof(effects[0]); ++i) {
-        if (i == 2) {
-            initial_store_long(staged + 0x82d18, 6);
-            if (initial_long(staged + 0x4be24)) goto failed;
-            /* 06024226 schedules one pending item before the disabled
-             * sound service returns. */
-            initial_store_long(staged + 0x79810, 0);
-            initial_store_long(staged + 0x79814, 0);
-            initial_store_long(staged + 0x7983c, 1);
-            /* 060388CC restores the menu's sprite priorities. */
-            if (!nexus_v1_title_state2_sprite_priorities(dm, dm_size, staged,
-                    ram_size, 1, NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES))
-                goto failed;
-        }
         event = effects[i];
         if (!call(context, &event, staged, ram_size)) goto failed;
     }
+    initial_store_long(staged + 0x82d18, 6);
+    if (initial_long(staged + 0x4be24)) goto failed;
+    /* 06024226 schedules one pending item before the disabled
+     * sound service returns. */
+    initial_store_long(staged + 0x79810, 0);
+    initial_store_long(staged + 0x79814, 0);
+    initial_store_long(staged + 0x7983c, 1);
+    if (!nexus_v1_title_state2_sprite_priorities(dm, dm_size, staged,
+            ram_size, 1, NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES)) goto failed;
+    for (unsigned layer = 0; layer < 3; ++layer)
+        if (!nexus_v1_title_state2_normal_display(dm, dm_size, staged, ram_size, 1,
+                NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, layer)) goto failed;
     if (!nexus_v1_title_state2_fade(dm, dm_size, staged, ram_size, 1, 1, 4))
         goto failed;
     /* The source tail call 06028692 records the new sound address. */

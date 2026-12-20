@@ -4609,11 +4609,19 @@ priority values against a retail bitmap pixel and a sprite of priority three.
 The original frame still matches all 71,680 Ymir pixels.
 
 State 5 waits for the fade word to clear and stages the transition to state
-6. Its callback owns the sound initialization and display operations
-in source order. The fade is initialized in the native implementation. The disabled sound-service profile is required for the
-queue scheduling step. The SH verifier checks the waiting and transition RAM
-effects with those external operations stubbed. M11 checks callback order
-and rollback.
+6. Its callback owns the two sound initialization calls. The native path
+restores sprite priorities, enables NBG0–2 and initializes the fade. The
+disabled sound-service profile is required for queue scheduling. The SH
+verifier checks the complete work-RAM transition with the sound calls stubbed.
+M11 checks callback order and rollback.
+
+`scripts/verify_nexus_title_display_sh2.py` compares enabling and disabling
+each of the three backgrounds with the retail routines using three shadow
+register seeds. NBG2 priority uses PRINB. The NBG0 bank selection also
+reproduces the retail division diagnostic and VDP dirty flag. The title
+composition path accepts the three enabled normal backgrounds and reports
+NBG2 pixels separately. Full title-frame parity still requires matching VDP1
+and VRAM ownership.
 
 State 7 waits for the fade to complete, then returns to state 0 and queues
 the retail sound packet for command 32, argument 39. The native path

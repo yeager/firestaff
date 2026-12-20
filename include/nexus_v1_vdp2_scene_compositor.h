@@ -27,7 +27,7 @@ typedef struct {
 
 typedef struct {
     int valid;
-    unsigned int direct_pixels, palette_pixels, nbg0_pixels, nbg1_pixels;
+    unsigned int direct_pixels, palette_pixels, nbg0_pixels, nbg1_pixels, nbg2_pixels;
 } Nexus_V1_Vdp2SceneReceipt;
 
 /* Copy the game's VDP2 register shadows into a bus-order display image.
