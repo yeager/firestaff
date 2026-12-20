@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct native Theron low-frame handoffs. Strict gameplay remains partial.
+
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.

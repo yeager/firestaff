@@ -123,9 +123,13 @@ static inline bool gr_low_jp_dispatch_step(TheronV1SceneColdMappedBus *b,
   return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
  switch(c.pc) {
- case 0xdb31: case 0xdb55: case 0xdb70:
+ case 0xdb31: case 0xdb55: case 0xdb5e: case 0xdb70:
   if(!theron_v1_scene_cold_bus_read(b,c.pc==0xdb55?0x20ba:0x20b9,&c.a)) return false;
   gr_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xdb60: c.a|=0x40u; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdb62:
+  if(!theron_v1_scene_cold_bus_write(b,0x20b9,c.a)) return false;
+  c.pc+=2; n=4; break;
  case 0xdb33: case 0xdb72:
   c.a&=c.pc==0xdb33?0x20u:0x04u; gr_nz(&c,c.a); c.pc+=2; n=2; break;
  case 0xdb35: case 0xdb3b: case 0xdb57: case 0xdb74: {
@@ -155,6 +159,60 @@ static inline bool gr_low_jp_dispatch_step(TheronV1SceneColdMappedBus *b,
   if(!theron_v1_scene_cold_bus_write(b,0x208a,c.a)) return false;
   c.pc+=2; n=4; break;
  default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+/* The $DB5B local call preserves X around the $5B97 predicate.
+ * A nonzero predicate reaches the separate far call at $D695. */
+static inline bool gr_low_jp_local_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t call[]={0x20,0x8e,0xd6,0xa5,0xb9,0x09,0x40,0x85,0xb9};
+ static const uint8_t body[]={0xda,0x20,0x97,0x5b,0xa8,0xf0,0x05,
+  0x20,0xdd,0x45,0xed,0x92,0xfa,0x60};
+ static const uint8_t predicate[]={0x8a,0x1a,0xa8,0xc5,0xdb,0xd0,0x03,
+  0xa9,0x01,0x60,0x62,0x60};
+ if(!cpu || !cycles || (cpu->p&0x28u) || !gr_low_jp_return_outer(b) ||
+    b->mpr[5]!=0x70u || !gr_code(b,0xdb5b,call,sizeof call) ||
+    !gr_code(b,0xd68e,body,sizeof body) || !gr_code(b,0x5b97,predicate,sizeof predicate))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi,v;
+ if(c.pc==0xdb5bu) {
+  if(c.sp!=0xeeu || !gr_jsr(b,&c,0xd68e)) return false;
+  n=7;
+ } else {
+  uint8_t depth=c.pc==0xd68eu || c.pc==0xd69bu ? 2u :
+   c.pc>=0x5b97u && c.pc<=0x5ba2u ? 5u : 3u;
+  if(c.sp!=(uint8_t)(0xeeu-depth) ||
+     !gr_word(b,0x21edu,0xdb5du)) return false;
+  if(depth==5u && !gr_word(b,0x21eau,0xd691u)) return false;
+  switch(c.pc) {
+  case 0xd68e: if(!gr_push(b,&c,c.x)) return false; ++c.pc; n=3; break;
+  case 0xd68f: if(!gr_jsr(b,&c,0x5b97)) return false; n=7; break;
+  case 0xd692: c.y=c.a; gr_nz(&c,c.y); ++c.pc; n=2; break;
+  case 0xd693: c.pc=(c.p&2u)?0xd69au:0xd695u; n=(c.p&2u)?4:2; break;
+  case 0xd69a: if(!gr_pop(b,&c,&c.x)) return false;
+   gr_nz(&c,c.x); ++c.pc; n=4; break;
+  case 0xd69b:
+   if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+      (lo|((unsigned)hi<<8))!=0xdb5du) return false;
+   c.pc=0xdb5eu; n=7; break;
+  case 0x5b97: c.a=c.x; gr_nz(&c,c.a); ++c.pc; n=2; break;
+  case 0x5b98: ++c.a; gr_nz(&c,c.a); ++c.pc; n=2; break;
+  case 0x5b99: c.y=c.a; gr_nz(&c,c.y); ++c.pc; n=2; break;
+  case 0x5b9a:
+   if(!theron_v1_scene_cold_bus_read(b,0x20db,&v)) return false;
+   c.p=(uint8_t)((c.p&~1u)|(c.a>=v)); gr_nz(&c,(uint8_t)(c.a-v));
+   c.pc+=2; n=4; break;
+  case 0x5b9c: c.pc=(c.p&2u)?0x5b9eu:0x5ba1u; n=(c.p&2u)?2:4; break;
+  case 0x5b9e: c.a=1; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0x5ba1: c.a=0; ++c.pc; n=2; break;
+  case 0x5ba0: case 0x5ba2:
+   if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+      (lo|((unsigned)hi<<8))!=0xd691u) return false;
+   c.pc=0xd692u; n=7; break;
+  default: return false;
+  }
  }
  *cpu=c; *cycles=n; return true;
 }

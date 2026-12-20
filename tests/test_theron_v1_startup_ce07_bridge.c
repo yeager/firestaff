@@ -44,6 +44,7 @@ static void check_region(const char *path,const char *md5,bool jp)
         TheronV1SceneColdHost *ph=&probe->stage.runtime.host;
         probe->stage.stage2.host=ph; probe->stage.stage2.audio=&clock;
         probe->phase=BOOT_LOADED; probe->startup_ready=true;
+        probe->startup_ground_selected_glyph_far=true;
         probe->startup_far_source.jp=jp; probe->speed=THERON_CPU_CLOCK_HIGH;
         ph->bus.mpr[3]=0x6f; ph->bus.mpr[4]=0x70;
         ph->bus.mpr[5]=0x71; ph->bus.mpr[6]=0x6a;
@@ -66,7 +67,7 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             assert(probe->remaining!=0);
         }
-        assert(n<80u && ph->cpu.sp==0xe3);
+        assert(n<80u && ph->cpu.sp==0xe3 && !probe->startup_ground_selected_glyph_far);
         if(jp) assert(ph->bus.mpr[4]==0x74);
         free(probe); memcpy(ram,saved,sizeof saved);
     }
@@ -2282,6 +2283,25 @@ static void check_region(const char *path,const char *md5,bool jp)
                                             path==3?0xdb85u:0xdb76u));
                                         if(path<2) assert(host.cpu.sp==0xedu &&
                                             host.cpu.a==(path?5u:1u));
+                                        if(path==2) {
+                                            TheronV1ColdCpu local=host.cpu;
+                                            for(unsigned match=0;match<2;match++) {
+                                                host.cpu=local; ram[0xdb]=match?1:0;
+                                                for(unsigned n=0;n<16 && host.cpu.pc!=0xdb5eu &&
+                                                    host.cpu.pc!=0xd695u;n++)
+                                                    assert(gr_low_jp_local_step(
+                                                        &host.bus,&host.cpu,&cycles) && cycles);
+                                                assert(host.cpu.pc==(match?0xd695u:0xdb5eu));
+                                                assert(host.cpu.sp==(match?0xebu:0xeeu));
+                                                if(!match) {
+                                                    for(unsigned n=0;n<12 && host.cpu.pc!=0xdb85u;n++)
+                                                        assert(gr_low_jp_dispatch_step(
+                                                            &host.bus,&host.cpu,&cycles) && cycles);
+                                                    assert(host.cpu.pc==0xdb85u &&
+                                                        (ram[0xb9]&0x40u));
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                                 host.cpu=rest_return; memcpy(ram,last_ram,sizeof last_ram); memcpy(host.bus.mpr,last_mpr,8); ram[0x9d]=1;

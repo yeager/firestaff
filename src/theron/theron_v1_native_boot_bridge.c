@@ -3215,7 +3215,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
          * these calls independently of other uses of the same code. */
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
             !b->startup_sprite_clip_phase && !b->startup_ground_glyph_active &&
-            !b->startup_ground_glyph_far && !b->startup_ground_selected_glyph_far &&
+            !b->startup_ground_glyph_far &&
             !b->startup_low_jp_resume && !b->startup_low_us_resume && !b->startup_scene_active &&
             !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
             ((b->startup_far_source.jp &&
@@ -3228,6 +3228,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             ((b->startup_far_source.jp && h->cpu.pc>=0x44f1u && h->cpu.pc<=0x44fau &&
               gr_jp_compact_mapper_frame(&h->bus,h->cpu.pc,0xe6u)) ||
              gr_nested_glyph_frame(&h->bus,b->startup_far_source.jp,0xe6u))) {
+            /* The selected gateway has already returned if the live
+             * frame is the low renderer's frame. */
+            b->startup_ground_selected_glyph_far=false;
             bool jp=b->startup_far_source.jp;
             if (!jp && h->cpu.pc==0xa123u) {
                 if (!gr_nested_glyph_tii(&b->tia,&h->bus,&h->cpu,false,0xe6u,
@@ -3387,11 +3390,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !t->service_wait && !t->pending_master) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
+            if (h->cpu.pc==0xdb5bu ||
+                (h->cpu.pc>=0xd68eu && h->cpu.pc<=0xd69bu && h->cpu.pc!=0xd695u) ||
+                (h->cpu.pc>=0x5b97u && h->cpu.pc<=0x5ba2u)) {
+                if (!gr_low_jp_local_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                    return boundary(b,0);
+                if (h->cpu.pc==0xd695u) b->startup_low_jp_resume=false;
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if ((h->cpu.pc>=0xdb31u && h->cpu.pc<=0xdb41u) ||
                 (h->cpu.pc>=0xdb55u && h->cpu.pc<=0xdb74u)) {
                 if (!gr_low_jp_dispatch_step(&h->bus,&h->cpu,&cycles) || !cycles)
                     return boundary(b,0);
-                if (h->cpu.pc==0xdb42u || h->cpu.pc==0xdb5bu ||
+                if (h->cpu.pc==0xdb42u ||
                     h->cpu.pc==0xdb76u || h->cpu.pc==0xdb85u)
                     b->startup_low_jp_resume=false;
                 b->previous=prior;
