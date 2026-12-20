@@ -1516,7 +1516,10 @@ handle across the two cells. It rejects a temporary in-memory nonterminal
 link mismatch and restores the original bytes before input. The alternate
 `(8,10,W)` command-4 pose has no
 opaque front-body hit; `(7,9,S)` renders the body but rejects arrow 2 at
-preview. A command-4 success fixture therefore remains open, as do other
+preview. A diagnostic `(7,11,N)` pose also has no admitted opaque front-body
+hit in the authentic SKSAVE0 viewport. A command-4 success fixture therefore
+needs a different saved body or a route with a suitable party step; it remains
+open, as do other
 record chains and source-to-runtime save persistence.
 
 2026-12-19 DM2 movement RNG order (source-backed, original-media check open):
