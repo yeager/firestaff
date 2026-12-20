@@ -120,6 +120,41 @@ static void region(const char *track,bool jp)
   assert(theron_v1_startup_bram_select_step(&h.bus,&h.cpu,&cycles) && cycles);
  assert(h.cpu.pc==0x42b1 && h.cpu.sp==0xd7 && h.cpu.a==8 &&
         read_at(&h.bus,0x45c2)==8 && read_at(&h.bus,0x45c3)==0);
+ /* Execute the real caller to BM_FREE. Its separately owned BIOS
+  * service returns the free-byte count in $FC/$FD. Model that service
+  * result from the authentic BRAM header for this caller-only test. */
+ assert(theron_v1_startup_bram_space_step(&h.bus,&h.cpu,&cycles) && cycles==7 &&
+        h.cpu.pc==0x4512 && h.cpu.sp==0xd5);
+ assert(theron_v1_startup_bram_space_step(&h.bus,&h.cpu,&cycles) && cycles==7 &&
+        h.cpu.pc==0xe04b && h.cpu.sp==0xd3);
+ assert(!theron_v1_startup_bram_space_step(&h.bus,&h.cpu,&cycles));
+ unsigned free_bytes=(unsigned)(bram[4]|(bram[5]<<8))-
+     (unsigned)(bram[6]|(bram[7]<<8))-0x12u;
+ assert(free_bytes==0x635u);
+ write_at(&h.bus,0x20fc,(uint8_t)free_bytes);
+ write_at(&h.bus,0x20fd,(uint8_t)(free_bytes>>8));
+ h.cpu.sp+=2;h.cpu.pc=0x4515;
+ n=0;
+ while(h.cpu.pc!=0x42bc && n++<20)
+  assert(theron_v1_startup_bram_space_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x42bc && h.cpu.sp==0xd7 && h.cpu.a==4);
+ assert(theron_v1_startup_bram_space_step(&h.bus,&h.cpu,&cycles) &&
+        h.cpu.pc==0x45dd && h.cpu.sp==0xd5);
+ /* Boundary values on either side of the source comparison. */
+ for(unsigned low=0x9a;low<=0x9b;low++) {
+  h.cpu=(TheronV1ColdCpu){.pc=0x4515,.sp=0xd5};
+  stack(5,0x42b3);stack(7,0x401d);
+  write_at(&h.bus,0x20fc,(uint8_t)low);write_at(&h.bus,0x20fd,1);
+  n=0;
+  while(h.cpu.pc!=0x42bc && h.cpu.pc!=0x42b6 && n++<20)
+   assert(theron_v1_startup_bram_space_step(&h.bus,&h.cpu,&cycles) && cycles);
+  assert(h.cpu.pc==(low==0x9a ? 0x42b6 : 0x42bc));
+ }
+ h.cpu=(TheronV1ColdCpu){.pc=0x42b1,.sp=0xd7};
+ stack(7,0x401d);
+ op=read_at(&h.bus,0x4513);write_at(&h.bus,0x4513,(uint8_t)(op^1));
+ assert(!theron_v1_startup_bram_space_step(&h.bus,&h.cpu,&cycles));
+ write_at(&h.bus,0x4513,op);
  h.cpu=(TheronV1ColdCpu){.pc=0x42cd,.sp=0xd5};
  op=read_at(&h.bus,0x426b);
  write_at(&h.bus,0x426b,(uint8_t)(op^1));

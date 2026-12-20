@@ -300,18 +300,33 @@ static bool bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
  }
  return false;
 }
+/* The second US outline calls the same bitmap initializer. Its
+ * inline descriptor replaces the normal row return on the stack. */
+static bool bitmap_outline_frame(TheronV1SceneColdMappedBus *b,bool jp)
+{
+ static const uint8_t outer[]={0x27,0x46,0x6a,0xd3,0xd9,0x7d,0x45,0xfb,
+  0xda,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,
+  0x46,0x69,0x07,0x42,0x3f,0x40};
+ if(jp || b->mpr[3]!=0x6f || b->mpr[5]!=0x70 || b->mpr[6]!=0x69 ||
+    !sw(b,0xe3,1,0x4ec7) || !eq(b,0x4036,0x50) ||
+    !eq(b,0x4f30,0x20) || !eq(b,0x4f31,0xae) || !eq(b,0x4f32,0x48)) return false;
+ for(unsigned k=0;k<sizeof outer;k++)
+  if(!eq(b,(uint16_t)(0x21e6u+k),outer[k])) return false;
+ return true;
+}
 static bool bitmap_row_mapping(TheronV1SceneColdMappedBus *b,bool jp)
 {
  uint8_t anchor; uint16_t raw;
  return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
   b->mpr[2]==0x68 && b->mpr[7]==0 &&
   ((b->mpr[3]==0x6b && b->mpr[5]==0x70 && b->mpr[6]==0x6b) ||
-   bitmap_glyph_frame(b,jp,&anchor,&raw));
+   bitmap_glyph_frame(b,jp,&anchor,&raw) || bitmap_outline_frame(b,jp));
 }
 static bool bitmap_row_frame(TheronV1SceneColdMappedBus *b,bool jp,
     uint8_t *anchor,uint16_t *raw)
 {
  if(bitmap_glyph_frame(b,jp,anchor,raw)) return true;
+ if(bitmap_outline_frame(b,jp)) { *anchor=0xe1; *raw=0x4f32; return true; }
  /* The second selected ground caller retains its inline gateway and
   * preceding JSR frame beneath the bitmap's return. */
  uint16_t ground=jp?0xc861u:0xc86fu;

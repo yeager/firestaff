@@ -24681,6 +24681,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return theron_v1_native_stage_restart_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (b && b->bound && b->mpr[2]==0x80u &&
+        theron_v1_startup_bram_space_owns(b,cpu->pc))
+        return theron_v1_startup_bram_space_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->bound && b->mpr[2]==0x80u &&
         theron_v1_startup_bram_select_owns(b,cpu->pc))
         return theron_v1_startup_bram_select_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;

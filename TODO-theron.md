@@ -4214,3 +4214,6 @@ inline glyph calls at JP $DA40 and US $DA1E.
 
 Continue the JP $B920 and US $4F30 strict replay boundaries. Verify native
 dungeon movement and a game-driven persistent save and reload.
+
+Continue strict replay at JP $4EC3 and US $B9AD. Verify interactive native
+movement and game-driven persistent save and reload.

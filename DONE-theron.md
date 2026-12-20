@@ -16761,3 +16761,9 @@ reached JP $4E3B and US $B9DC with zero position changes.
 Original-media tests cover the regional startup handlers and rendering and
 selection of populated BRAM menu entries. Strict replay reached JP $B920
 and US $4F30 with zero position changes.
+
+## 2026-12-21 — regional drawing and selected bitmap continuation
+
+Original-media public bridge tests cover the JP nested drawing return and US
+outline continuation. Strict replay reached JP $4EC3 and US $B9AD with zero
+position changes.

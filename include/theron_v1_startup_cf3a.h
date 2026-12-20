@@ -15,6 +15,7 @@ bool theron_v1_startup_5d50_direct_frame(TheronV1SceneColdMappedBus *,uint8_t sp
 /* JP selected bitmap dispatch through the MPR5 mapper. */
 bool theron_v1_startup_4e3b_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_startup_jp_shape_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_jp_c100_bitmap_frame(TheronV1SceneColdMappedBus *);
 uint16_t theron_v1_startup_jp_c100_bitmap_caller(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_b920_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
@@ -95,6 +96,10 @@ bool theron_v1_startup_5d50_target_step(TheronV1SceneColdMappedBus *,
 bool theron_v1_startup_5d50_resume(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
 /* US bank-$68 jump helper reached from the bank-$70 bitmap tail. */
+bool theron_v1_startup_4f30_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
+bool theron_v1_startup_4f30_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_4f16_owns(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *);
 bool theron_v1_startup_4f16_step(TheronV1SceneColdMappedBus *,
