@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Align the CSB FM Towns Japanese inventory base with C007 and retain Atari credits input until the first VBlank.
+
+- Hide the CSB Atari ST pointer throughout entrance credits and both fades.
+
 - Correct CSB Atari ST wall ornament geometry and D3 palette entries from native media.
 
 - Restore CSB Atari ST champion portraits on decorated front walls.

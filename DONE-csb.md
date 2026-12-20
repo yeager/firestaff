@@ -1,3 +1,19 @@
+## CSB native HUD origin and Atari credits input (2026-12-20)
+
+F31J C696 places C007 at (0,31), while F31E uses (0,33). The normal
+C017/C040 inventory receipt now publishes at the profile viewport origin.
+Atari ST retains a key until the first credits VBlank, including the
+boundary immediately after the fade. Mouse buttons are sampled after that
+VBlank. Focused regressions cover both paths.
+Interactive original-hardware comparison remains open.
+
+## CSB Atari entrance credits pointer (2026-12-20)
+
+ENTRANCE.C F0442 hides the pointer before the credits fade and F0441
+restores it after the entrance returns. The focused state test covers
+the delay, opening, credits and fades. Physical cursor timing remains
+unverified.
+
 ## CSB Atari wall ornament geometry and palette (2026-12-20)
 
 ST20/ST21 C558 G0205 and G0198 now match the native geometry and

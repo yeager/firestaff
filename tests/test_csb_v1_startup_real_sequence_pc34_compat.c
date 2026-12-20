@@ -578,6 +578,29 @@ int main(void)
                   &session.surfaces.surfaces[
                       CSB_V1_STARTUP_RUNTIME_SURFACE_HUD_INVENTORY_PC34]),
           "first live HUD consumes the real F0807 C017 panel raster");
+
+    {
+        int row;
+        int matches = 1;
+        const CSB_V1_StartupRuntimeSurface_PC34 *surface =
+            &session.surfaces.surfaces[
+                CSB_V1_STARTUP_RUNTIME_SURFACE_HUD_INVENTORY_PC34];
+        memset(hud_panel_pixels, 0xff, sizeof(hud_panel_pixels));
+        if (!csb_v1_boot_startup_runtime_hud_panel_blit_at_origin_from_session_pc34(
+                &session, 0, hud_panel_pixels, 320, 200, 0, 31, &hud_panel)) {
+            matches = 0;
+        }
+        for (row = 0; row < 136 && matches; ++row) {
+            matches = memcmp(hud_panel_pixels + (31 + row) * 320,
+                             surface->pixels + row * 224, 224) == 0;
+        }
+        check(matches && hud_panel_pixels[30 * 320] == 0xff &&
+              hud_panel_pixels[167 * 320] == 0xff,
+              "C017 supports the F31J viewport origin without touching adjacent rows");
+        check(!csb_v1_boot_startup_runtime_hud_panel_blit_at_origin_from_session_pc34(
+                  &session, 0, hud_panel_pixels, 320, 200, 97, 31, &hud_panel),
+              "HUD rejects an origin outside the destination");
+    }
     check(!csb_v1_boot_startup_door_opening_capture_from_session_pc34(
               &session, 200u, &opening_capture),
           "F0438 door capture rejects after the F0807 HUD transition");

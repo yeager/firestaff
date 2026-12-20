@@ -1735,6 +1735,15 @@ int csb_v1_boot_terminal_ui_state_host_raster_pc34(
     const CSB_V1_StartupRuntimeAssetFrame_PC34 *frame,
     int include_resurrection_panel,
     CSB_V1_StartupRuntimeRaster_PC34 *out_raster);
+int csb_v1_boot_startup_runtime_hud_panel_blit_at_origin_from_session_pc34(
+    CSB_V1_StartupRuntimeAssetSession_PC34 *session,
+    int draw_resurrect_panel,
+    unsigned char *destination,
+    int destination_width,
+    int destination_height,
+    int origin_x,
+    int origin_y,
+    CSB_V1_StartupRuntimeHudPanelReceipt_PC34 *out_receipt);
 int csb_v1_boot_startup_runtime_hud_panel_blit_from_session_pc34(
     CSB_V1_StartupRuntimeAssetSession_PC34 *session,
     int draw_resurrect_panel,

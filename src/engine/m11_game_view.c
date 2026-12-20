@@ -13635,6 +13635,7 @@ static int m11_draw_csb_v1_inventory_surface(
     int framebufferHeight)
 {
     const CSB_V1_StartupRuntimeAssetSession_PC34 *session;
+    int viewport_x = 0, viewport_y = 33;
     CSB_V1_StartupRuntimeHudPanelReceipt_PC34 receipt;
 
     if (!state || !framebuffer || !m11_csb_startup_package_identity_current(state) ||
@@ -13788,10 +13789,13 @@ static int m11_draw_csb_v1_inventory_surface(
     /* CSB owns the C017/C040 composition and M11 receives only its completed
      * source receipt. This leaves M11 responsible for the viewport beneath
      * PANEL.C's rectangle, not for any startup asset or transparency rule. */
-    if (!csb_v1_boot_startup_runtime_hud_panel_blit_from_session_pc34(
+    if (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile))
+        csb_v1_boot_viewport_origin_pc34(
+            (const CSB_V1_BootProfile *)state->csbBootProfile, &viewport_x, &viewport_y);
+    if (!csb_v1_boot_startup_runtime_hud_panel_blit_at_origin_from_session_pc34(
             (CSB_V1_StartupRuntimeAssetSession_PC34 *)session,
             state->candidateMirrorPanelActive ? 1 : 0, framebuffer,
-            framebufferWidth, framebufferHeight, &receipt) || !receipt.valid ||
+            framebufferWidth, framebufferHeight, viewport_x, viewport_y, &receipt) || !receipt.valid ||
         !receipt.c017_presented ||
         (state->candidateMirrorPanelActive && !receipt.c040_presented)) {
         return 0;
@@ -52981,6 +52985,12 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 return M11_GAME_INPUT_IGNORED;
             if (state->csbState.startup_entrance_credits_active) {
                 if (input == M12_MENU_INPUT_NONE) return M11_GAME_INPUT_IGNORED;
+                /* F0442 waits one VBlank before testing the keyboard
+                 * buffer. Retain a key received before that first wait. */
+                if (state->csbState.startup_entrance_credits_remaining_ticks == 1800) {
+                    state->csbAtariStCreditsKeyPending = 1;
+                    return M11_GAME_INPUT_REDRAW;
+                }
                 state->csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
                 state->csbEntranceCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
@@ -57247,6 +57257,10 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)
                 return M11_GAME_INPUT_IGNORED;
             if (state->csbState.startup_entrance_credits_active) {
+                /* F0442 samples the mouse only after its first VBlank.
+                 * The host idle poll will observe a button still held then. */
+                if (state->csbState.startup_entrance_credits_remaining_ticks == 1800)
+                    return M11_GAME_INPUT_IGNORED;
                 if ((buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
                                    DM1_V1_MOUSE_MASK_RIGHT_PC34)) == 0)
                     return M11_GAME_INPUT_IGNORED;
