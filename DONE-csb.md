@@ -1,3 +1,7 @@
+## CSB F31J GAME save source (2026-12-20)
+
+CEDTINCE F7001 invokes F7052 for GAME in both F31 editions. The shared transaction now opens the matching language handoff and returns the source RNG state after a successful save. The original-media test uses a private save directory and checks the Japanese platform and edited name. Full original-media execution remains pending.
+
 ## CSB Amiga rest keys and F31J utility transitions (2026-12-20)
 
 COMMAND.C G0460 limits resting input to wake and freeze. CEDT001 F7001/F7004 and CEDTINCD F7051 govern the F31J portrait write and return to the editor after source cancellation. The portrait write uses the existing language-bound writable medium. The Amiga input regression runs without media. The F31J integrated test requires the original CD and font ROM and remains unverified on the build host.

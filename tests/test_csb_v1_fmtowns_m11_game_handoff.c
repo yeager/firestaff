@@ -7160,6 +7160,64 @@ int main(int argc, char **argv)
                               !view.csbFmtownsUtilitySaveDialogActive,
                           "F31J F7001 cancel returns to the editor");
 #ifndef _WIN32
+                    /* F7001 GAME uses a private M746 destination. Original
+                     * MINI.DAT and the editor's admitted media stay read-only. */
+                    {
+                        char dir[] = "firestaff-csb-f31j-game-XXXXXX";
+                        char path[FSP_PATH_MAX], backup[FSP_PATH_MAX];
+                        const char *old_path = getenv("FIRESTAFF_QUICKSAVE_PATH");
+                        char *saved_path = old_path ? strdup(old_path) : NULL;
+                        int ready = (!old_path || saved_path) && mkdtemp(dir) != NULL;
+                        CHECK(ready, "F31J GAME allocates a private save medium");
+                        if (ready) {
+                            CSB_V1_FmtownsGameHandoffReceipt game;
+                            CSB_V1_FmtownsUserSaveReceipt save;
+                            CSB_V1_FmtownsStartupState loaded;
+                            const CSB_V1_BootProfile *bp =
+                                (const CSB_V1_BootProfile *)view.csbBootProfile;
+                            int n = snprintf(path, sizeof(path), "%s/CSBGAME.DAT", dir);
+                            int m = snprintf(backup, sizeof(backup), "%s/CSBGAME.BAK", dir);
+                            int selected = n > 0 && (size_t)n < sizeof(path) &&
+                                m > 0 && (size_t)m < sizeof(backup) &&
+                                test_set_env("FIRESTAFF_QUICKSAVE_PATH", path);
+                            CHECK(selected, "F31J GAME binds only the private save slot");
+                            memset(&game, 0, sizeof(game));
+                            memset(&save, 0, sizeof(save));
+                            memset(&loaded, 0, sizeof(loaded));
+                            if (selected) {
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                          view.csbFmtownsUtilitySaveDialogActive,
+                                      "F31J F7001 opens before GAME");
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                          !view.csbFmtownsUtilitySaveDialogActive &&
+                                          strcmp(view.lastOutcome, "GAME SAVED") == 0,
+                                      "F31J F7001 GAME executes F7052");
+                                CHECK(csb_v1_fmtowns_game_handoff_open(
+                                          bp, CSB_FMTOWNS_SWITCH_JAPANESE, &game) &&
+                                          csb_v1_fmtowns_game_user_save_open(
+                                              bp, &game, path, &save) &&
+                                          save.valid && save.platform == 8u &&
+                                          csb_v1_fmtowns_game_load_user_save_state(
+                                              &save, &loaded) && loaded.valid &&
+                                          memcmp(loaded.party.Champions[0].Name,
+                                              view.csbFmtownsUtilityParty.Champions[0].Name,
+                                              sizeof(loaded.party.Champions[0].Name)) == 0,
+                                      "F31J GAME is a Japanese F0435-readable save with the edited name");
+                                csb_v1_fmtowns_game_startup_state_free(&loaded);
+                            }
+                            (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", saved_path);
+                            if (selected) {
+                                remove(path);
+                                remove(backup);
+                            }
+                            rmdir(dir);
+                        }
+                        free(saved_path);
+                    }
                     {
                         char dir[] = "firestaff-csb-f31j-portrait-XXXXXX";
                         char root[FSP_PATH_MAX], path[FSP_PATH_MAX], portraits[FSP_PATH_MAX];

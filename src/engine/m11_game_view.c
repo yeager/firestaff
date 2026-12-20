@@ -22152,6 +22152,74 @@ static M11_GameInputResult m11_csb_fmtowns_utility_save_portrait(M11_GameViewSta
         ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
 }
 
+/* F7001 choice 1 calls F7052(C0_GAME_SOURCE) in both F31 editions.
+ * The handoff and portrait receipt must belong to the same executable.
+ * Keep the edited party in a private runtime, never the active dungeon. */
+static void m11_csb_fmtowns_utility_save_game(M11_GameViewState *state)
+{
+    CSB_V1_FmtownsGameHandoffReceipt game;
+    CSB_V1_FmtownsStartupState startup;
+    CSB_V1_BootProfile save_profile;
+    CSB_V1_BootProfile *profile =
+        (CSB_V1_BootProfile *)state->csbBootProfile;
+    char path[FSP_PATH_MAX];
+    FILE *existing = NULL;
+    int saved = 0;
+    /* F7001 choice 1 calls F7052 with C0_GAME_SOURCE.  Rebuild its
+     * source GAME from verified MINI.DAT in a private runtime: C06
+     * must never serialize whichever C03 session happens to be open.
+     * F7052 then receives C06's edited champion array and its raw
+     * encoded portraits on the native M746 medium. */
+    memset(&game, 0, sizeof(game));
+    memset(&startup, 0, sizeof(startup));
+    save_profile = *profile;
+    memset(&save_profile.runtime, 0, sizeof(save_profile.runtime));
+    if (csb_v1_fmtowns_game_handoff_open(
+            profile, state->csbFmtownsUtilityJapaneseEditorActive
+                ? CSB_FMTOWNS_SWITCH_JAPANESE : CSB_FMTOWNS_SWITCH_ENGLISH,
+            &game) &&
+        csb_v1_fmtowns_game_load_startup_state(&game, &startup) &&
+        csb_v1_fmtowns_game_apply_startup_state(
+            &startup, &save_profile.runtime) &&
+        csb_v1_runtime_set_party_state(
+            &save_profile.runtime, &state->csbFmtownsUtilityParty) == 0 &&
+        profile->runtime.csbwin_random_seed_valid &&
+        m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
+        dm1_v1_save_prepare_parent_directory_pc34(path)) {
+        const char *name = strrchr(path, '/');
+        name = name ? name + 1 : path;
+        save_profile.runtime.csbwin_random_seed =
+            profile->runtime.csbwin_random_seed;
+        save_profile.runtime.csbwin_random_seed_valid = 1;
+        existing = fopen(path, "rb");
+        if (strcmp(name, "CSBGAME.DAT") == 0) {
+            if (existing) {
+                fclose(existing);
+                existing = NULL;
+                saved = csb_v1_fmtowns_game_write_utility_user_save(
+                    &save_profile, &game,
+                    &state->csbFmtownsUtilityPortraitReceipt, path);
+            } else {
+                saved = csb_v1_fmtowns_game_create_utility_user_save_from_startup(
+                    &save_profile, &game,
+                    &state->csbFmtownsUtilityPortraitReceipt, path);
+            }
+        }
+    }
+    if (existing) fclose(existing);
+    /* F7052 consumes the shared source RNG even with a private dungeon. */
+    if (saved) profile->runtime.csbwin_random_seed =
+        save_profile.runtime.csbwin_random_seed;
+    if (save_profile.runtime.dungeon_handle) {
+        csb_v1_dungeon_free(save_profile.runtime.dungeon_handle);
+        free(save_profile.runtime.dungeon_handle);
+    }
+    csb_v1_fmtowns_game_startup_state_free(&startup);
+    state->csbFmtownsUtilitySaveDialogActive = 0;
+    m11_set_status(state, "CSB FM TOWNS",
+                   saved ? "GAME SAVED" : "GAME SAVE REJECTED");
+}
+
 static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     M11_GameViewState *state, int x, int y, int button_mask)
 {
@@ -22307,6 +22375,15 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     if (state->csbFmtownsUtilityJapaneseEditorActive &&
         (state->csbFmtownsUtilitySaveDialogActive ||
          state->csbFmtownsUtilityLoadDialogActive)) {
+        /* F7001 choice 1 uses the same native F7052 transaction as F31E.
+         * Coordinates are already in the logical Japanese dialog space. */
+        if (state->csbFmtownsUtilitySaveDialogActive &&
+            (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            x >= 80 && x <= 148 && y >= 101 && y <= 118) {
+            m11_csb_fmtowns_utility_save_game(state);
+            return m11_csb_redraw_fmtowns_utility(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
         /* F7004 choice 1 calls F7051(C0_GAME_SOURCE), as in F31E.
          * The Japanese surface has already been converted to logical pixels. */
         if (state->csbFmtownsUtilityLoadDialogActive &&
@@ -22427,62 +22504,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
             return M11_GAME_INPUT_REDRAW;
         if (x >= 80 && x <= 148 && y >= 108 && y <= 116) {
-            CSB_V1_FmtownsGameHandoffReceipt game;
-            CSB_V1_FmtownsStartupState startup;
-            CSB_V1_BootProfile save_profile;
-            CSB_V1_BootProfile *profile =
-                (CSB_V1_BootProfile *)state->csbBootProfile;
-            char path[FSP_PATH_MAX];
-            FILE *existing = NULL;
-            int saved = 0;
-            /* F7001 choice 1 calls F7052 with C0_GAME_SOURCE.  Rebuild its
-             * source GAME from verified MINI.DAT in a private runtime: C06
-             * must never serialize whichever C03 session happens to be open.
-             * F7052 then receives C06's edited champion array and its raw
-             * encoded portraits on the native M746 medium. */
-            memset(&game, 0, sizeof(game));
-            memset(&startup, 0, sizeof(startup));
-            save_profile = *profile;
-            memset(&save_profile.runtime, 0, sizeof(save_profile.runtime));
-            if (csb_v1_fmtowns_game_handoff_open(
-                    profile, CSB_FMTOWNS_SWITCH_ENGLISH, &game) &&
-                csb_v1_fmtowns_game_load_startup_state(&game, &startup) &&
-                csb_v1_fmtowns_game_apply_startup_state(
-                    &startup, &save_profile.runtime) &&
-                csb_v1_runtime_set_party_state(
-                    &save_profile.runtime, &state->csbFmtownsUtilityParty) == 0 &&
-                profile->runtime.csbwin_random_seed_valid &&
-                m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
-                dm1_v1_save_prepare_parent_directory_pc34(path)) {
-                const char *name = strrchr(path, '/');
-                name = name ? name + 1 : path;
-                save_profile.runtime.csbwin_random_seed =
-                    profile->runtime.csbwin_random_seed;
-                save_profile.runtime.csbwin_random_seed_valid = 1;
-                existing = fopen(path, "rb");
-                if (strcmp(name, "CSBGAME.DAT") == 0) {
-                    if (existing) {
-                        fclose(existing);
-                        existing = NULL;
-                        saved = csb_v1_fmtowns_game_write_utility_user_save(
-                            &save_profile, &game,
-                            &state->csbFmtownsUtilityPortraitReceipt, path);
-                    } else {
-                        saved = csb_v1_fmtowns_game_create_utility_user_save_from_startup(
-                            &save_profile, &game,
-                            &state->csbFmtownsUtilityPortraitReceipt, path);
-                    }
-                }
-            }
-            if (existing) fclose(existing);
-            if (save_profile.runtime.dungeon_handle) {
-                csb_v1_dungeon_free(save_profile.runtime.dungeon_handle);
-                free(save_profile.runtime.dungeon_handle);
-            }
-            csb_v1_fmtowns_game_startup_state_free(&startup);
-            state->csbFmtownsUtilitySaveDialogActive = 0;
-            m11_set_status(state, "CSB FM TOWNS",
-                           saved ? "GAME SAVED" : "GAME SAVE REJECTED");
+            m11_csb_fmtowns_utility_save_game(state);
         } else if (x >= 165 && x <= 237 && y >= 108 && y <= 116) {
             return m11_csb_fmtowns_utility_save_portrait(state);
         } else if (x >= 123 && x <= 196 && y >= 128 && y <= 136) {
