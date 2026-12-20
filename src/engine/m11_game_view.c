@@ -52738,6 +52738,20 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         return m11_dm2_handle_preselection_input(state, input);
     }
 
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbState.startup_title_active && state->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+            /* ANIM.C presents TITL without a break instruction. SWITCH.C
+             * F1288 drains queued input and accepts only mouse presses in
+             * its language zones. Do not mark gameplay arrows for keys
+             * while either native screen owns input. */
+            return M11_GAME_INPUT_IGNORED;
+        }
+    }
+
     if (!state->gameWon && !state->mapOverlayActive &&
         !state->inventoryPanelActive) {
         m11_mark_v1_movement_arrow_visual(state, input);

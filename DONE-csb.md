@@ -5589,3 +5589,11 @@ F31 door-button input now requires a viewport page for the current
 level, position and direction. The host build and synthetic palette query pass on trv2. A local search
 finds candidate doors in original CDATA and CJDATA. Interactive
 original-media input remains unverified.
+
+## CSB Amiga title input ownership (2026-12-20)
+
+A31M/A35M TITL and APPB no longer mark gameplay movement arrows on
+keyboard input. SWITCH.C F1288 accepts language selection through mouse
+zones. The public input regression covers both variants and screens on
+trv2. F31E/J stale/current door-button receipts also pass a media-free
+public pointer test on trv2. Visual capture remains open.

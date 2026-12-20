@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Keep gameplay keys from changing movement indicators during CSB Amiga multilingual title and language selection.
+
 - Preserve CSB torch-light hand order and reject stale FM Towns door-button input.
 
 - Align CSB Amiga ending audio with the PAL source clock.
