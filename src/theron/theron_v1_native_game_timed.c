@@ -788,6 +788,38 @@ static int joy_step(TheronV1NativeGameTimed *g,TheronV1CpuClockSpeed speed,uint6
     return g->joy_remaining ? 0 : (int)g->joy_boundary;
 }
 
+/* Two-byte command copies use the same resumable RAM transfer clock
+ * as the outline. The CPU remains at the TII until the transfer completes. */
+static bool scene_command_tii_begin(TheronV1NativeGameTimed *g,
+    TheronV1CpuClockSpeed speed)
+{
+    TheronV1ColdStage2Timed *t=g->timed;
+    TheronV1SceneColdMappedBus *b=&t->host->bus;
+    const TheronV1ColdCpu *cpu=&t->host->cpu;
+    uint16_t pc=cpu->pc, dst=pc==0xc44fu ? 0x27cdu : 0x2036u;
+    const uint8_t code[]={0x73,0xba,0x20,(uint8_t)dst,(uint8_t)(dst>>8),2,0};
+    uint8_t v,lo,hi;
+    if (g->scene_tii.active || !g->scene_command_reference_active ||
+        g->scene_phase!=72u || (pc!=0xc44fu && pc!=0xc14fu) ||
+        (cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u || b->mpr[6]!=0x6eu)
+        return false;
+    for (unsigned j=0;j<sizeof code;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(pc+j),&v) || v!=code[j]) return false;
+    if (pc==0xc14fu) {
+        uint8_t sp=cpu->sp;
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+2u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+3u)),&hi) ||
+            hi!=0xc4u || (lo!=0x61u && lo!=0x8du)) return false;
+    }
+    for (unsigned j=0;j<2;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x20bau+j),&v)) return false;
+    unsigned ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+    g->scene_tii=(TheronV1NativeLoadedTia){.src=0x20bau,.dst=dst,.mode=3,
+        .len=2,.ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+    memcpy(g->scene_tii.mpr,b->mpr,sizeof g->scene_tii.mpr);
+    return true;
+}
+
 /* The outline's final TII copies the live pixel buffer back to $20A7.
  * Its destination is ordinary main RAM, so there is no VDC steal. */
 static bool scene_outline_tii_begin(TheronV1NativeGameTimed *g,
@@ -833,8 +865,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     /* A block transfer is indivisible to IRQ arbitration, even when its
      * device clocks cross a host frame. */
     if (g->scene_tii.active) {
-        if (!g->scene_main_active || g->irq.entered ||
-            g->scene_tii.ratio!=(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u)) goto fault;
+        if ((!g->scene_main_active &&
+             !(g->scene_command_reference_active && g->scene_phase==72u)) ||
+            g->irq.entered || g->scene_tii.ratio!=(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u)) goto fault;
         TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(
             &g->scene_tii,&t->host->bus,cpu,t->audio,budget);
         if (r==THERON_NATIVE_TIA_ERROR) goto fault;
@@ -2242,7 +2275,29 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
                 !theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
             if (cpu->pc==0xc29bu || cpu->pc==0xc44fu || cpu->pc==0xc45fu ||
-                cpu->pc==0xc14eu) {
+                cpu->pc==0xc14eu) g->scene_phase=72;
+            break;
+        }
+        case 72: {
+            bool jp=g->direction_source.jp;
+            if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||
+                bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu) goto fault;
+            if (cpu->pc==0xc44fu || cpu->pc==0xc14fu) {
+                if (!scene_command_tii_begin(g,speed)) goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            if (!theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
+            if (cpu->pc==(jp?0x4f6eu:0x4f73u) || cpu->pc==0xc458u ||
+                cpu->pc==0xc466u || cpu->pc==0xc49du) g->scene_phase=73;
+            break;
+        }
+        case 73: {
+            bool jp=g->direction_source.jp;
+            if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||
+                bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
+                !theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
+            if (cpu->pc==(jp?0x44e7u:0x44edu) || cpu->pc==(jp?0x4fa6u:0x4fabu) ||
+                cpu->pc==(jp?0x45ddu:0x45e3u) || cpu->pc==0xc4a3u) {
                 g->scene_command_reference_active=false;
                 g->scene_phase=0;
             }

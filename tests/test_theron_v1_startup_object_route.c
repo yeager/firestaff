@@ -452,6 +452,39 @@ static bool run(const char *path,const char *md5,bool jp)
  h->cpu=(TheronV1ColdCpu){.pc=0xc1e5,.sp=0xe4,.p=2};
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
  C(h->cpu.pc==0xc1f7 && h->cpu.sp==0xe4 && b.remaining==12);
+ /* Ground bitmap uses the same $B920/$B9A3 body with a distinct
+  * $4997/$499D inline return and an extra trampoline frame. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,
+   (uint8_t[]){0xff,0xf8,0x68,0x74,0x75,0x70,0x6b,0},false));
+ C(theron_v1_selected_bitmap_read(raw,(size_t)len,md5,&b.startup_bitmap_source));
+ cd[0x36]=jp?0x4a:0x50;
+ w(ram,0xe3,1,jp?0x4997:0x499d); w(ram,0xe3,3,jp?0xc745:0xc753);
+ w(ram,0xe3,5,jp?0x4577:0x457d); w(ram,0xe3,7,jp?0xc810:0xc81e);
+ w(ram,0xe3,9,jp?0x4577:0x457d); w(ram,0xe3,11,jp?0x4621:0x4627);
+ ram[0x1f0]=0x6a; w(ram,0xe3,14,jp?0xce0b:0xce1e);
+ w(ram,0xe3,16,jp?0x4577:0x457d); w(ram,0xe3,18,jp?0xcca9:0xccbc);
+ w(ram,0xe3,20,jp?0x4577:0x457d); w(ram,0xe3,22,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; w(ram,0xe3,25,jp?0x4204:0x4207); w(ram,0xe3,27,0x403f);
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_play_far=true;
+ b.startup_far_source.jp=jp; b.speed=THERON_CPU_CLOCK_HIGH;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0xb920:0xb9a3,.sp=0xe3};
+ ram[0x1e6]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1e6]^=1u; b.boundary=false; b.remaining=0;
+ unsigned ground_steps=0;
+ while(h->cpu.pc!=(jp?0xb92a:0xb9ad) && ground_steps++<35u) {
+  uint16_t pc=h->cpu.pc; uint8_t sp=h->cpu.sp;
+  TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(&b,32);
+  if(rr!=THERON_BOOT_BRIDGE_STEP || !b.remaining)
+   fprintf(stderr,"ground jp=%d step=%u pc=%04x sp=%02x result=%d rem=%llu\n",jp,ground_steps,pc,sp,rr,(unsigned long long)b.remaining);
+  C(rr==THERON_BOOT_BRIDGE_STEP && b.remaining>0);
+  b.remaining=0;
+ }
+ C(ground_steps<35u && h->cpu.sp==0xe3 && ram[1]==(jp?0x97:0x9d) && ram[2]==0x49);
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP && b.remaining==12);
  /* The selected C7 bitmap shares the older bitmap's instruction PCs.
   * Its qualified JSR must be dispatched before the generic bitmap owner. */
  memset(&b,0,sizeof b); h=&b.stage.runtime.host;

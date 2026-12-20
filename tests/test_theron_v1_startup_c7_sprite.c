@@ -345,14 +345,34 @@ static void run(const char *path,const char *md5,bool jp)
      do {
       gr=theron_v1_startup_c7_prefix_step(&prefix,&io,&c,bus.mpr,&cycles);
       assert(gr!=THERON_START_C7_INVALID && cycles && ++band_steps<30);
-     } while(gr==THERON_START_C7_STEP);
-     assert(gr==THERON_START_C7_GROUND_RECT_CALL && c.core.pc==(jp?0x48a8u:0x48aeu) &&
+     } while(gr==THERON_START_C7_STEP && c.core.pc!=(jp?0x48a8u:0x48aeu));
+     assert(gr==THERON_START_C7_STEP && c.core.pc==(jp?0x48a8u:0x48aeu) &&
        c.core.sp==0xe3u && c.y==8 && peek(&bus,0x2007u)==8 &&
        peek(&bus,jp?0x4998u:0x499eu)==0 &&
        peek(&bus,jp?0x4999u:0x499fu)==bx &&
        peek(&bus,jp?0x499bu:0x49a1u)==bw &&
        peek(&bus,jp?0x499cu:0x49a2u)==8);
 
+     /* The selected ground mapper preserves A/P and returns before JMP
+      * to the bitmap. Reject mutations of its actual source and frame. */
+     for(unsigned i=0;i<sizeof prefix.ground_rect_map;i++) {
+      unsigned at=((jp?0x44fbu:0x4501u)&8191u)+i; cd[at]^=1;
+      assert(theron_v1_startup_c7_prefix_step(&prefix,&io,&c,bus.mpr,&cycles)
+        ==THERON_START_C7_INVALID);
+      cd[at]^=1;
+     }
+     gr=theron_v1_startup_c7_prefix_step(&prefix,&io,&c,bus.mpr,&cycles);
+     assert(gr==THERON_START_C7_STEP && cycles==2 && c.a==8);
+     uint8_t rect_p=c.core.p;
+     unsigned rect_steps=0, rect_cycles=0;
+     do {
+      gr=theron_v1_startup_c7_prefix_step(&prefix,&io,&c,bus.mpr,&cycles);
+      assert(gr!=THERON_START_C7_INVALID && cycles && ++rect_steps<20);
+      rect_cycles+=cycles;
+     } while(gr==THERON_START_C7_STEP);
+     assert(gr==THERON_START_C7_GROUND_BITMAP_CALL && c.core.pc==(jp?0xb920u:0xb9a3u) &&
+       c.core.sp==0xe3u && c.a==8 && c.core.p==rect_p && bus.mpr[5]==0x70u &&
+       rect_cycles==43u);
      for(unsigned i=0;i<4;i++) assert(peek(&bus,(uint16_t)(0x20b7u+i))==expected_flags[i]);
      assert(peek(&bus,0x21e6)==(jp?0x45:0x53) && peek(&bus,0x21e7)==0xc7);
     }

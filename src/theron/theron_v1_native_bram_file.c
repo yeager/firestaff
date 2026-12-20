@@ -62,6 +62,16 @@ bool theron_v1_native_bram_game_valid(const uint8_t backup[THERON_NATIVE_BRAM_BY
         unsigned size=backup[pos]|((unsigned)backup[pos+1u]<<8);
         if (size<16u || size>end-pos) return false;
         if (!memcmp(backup+pos+4u,name,sizeof name)) {
+            /* The JP file manager creates a $0193-byte zero-filled
+             * placeholder ($01A3 including the header). It has no selected
+             * slot byte, so it cannot be classified as a restorable save.
+             * Preserve only this exact source-proven creation case. */
+            if (size==0x1a3u) {
+                for (unsigned i=16u;i<size;++i)
+                    if (backup[pos+i]) return false;
+                pos+=size;
+                continue;
+            }
             if (size!=THERON_V1_PCE_BRAM_RECORD_BYTES) return false;
             uint8_t view[THERON_NATIVE_BRAM_BYTES]={0};
             memcpy(view,backup,16u);

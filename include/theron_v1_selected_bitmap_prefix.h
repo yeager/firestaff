@@ -17,6 +17,9 @@ bool theron_v1_selected_bitmap_read(const uint8_t *,size_t,const char *,
  * The caller owns clock advancement and IRQ arbitration after each step. */
 bool theron_v1_selected_bitmap_step(const TheronV1SelectedBitmapSource *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
+/* Ground calls retain four additional stack bytes before the far frame. */
+unsigned theron_v1_selected_bitmap_stack_offset(TheronV1SceneColdMappedBus *,bool jp);
+uint16_t theron_v1_selected_bitmap_caller(TheronV1SceneColdMappedBus *,bool jp);
 /* Internal shared guard for the selected nested far frame. */
 bool theron_v1_selected_bitmap_frame(TheronV1SceneColdMappedBus *,bool jp);
 /* Execute the inline rectangle setup and its $B8C3/$B946 surface

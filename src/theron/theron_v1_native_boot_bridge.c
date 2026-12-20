@@ -1096,7 +1096,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             &b->startup_c7_source,&io,&c,h->bus.mpr,&cycles);
         if (r==THERON_START_C7_INVALID) goto invalid;
         if (r==THERON_START_C7_BITMAP || r==THERON_START_C7_SPRITE ||
-            r==THERON_START_C7_POST_BITMAP || r==THERON_START_C7_GROUND_RECT_CALL) {
+            r==THERON_START_C7_POST_BITMAP || r==THERON_START_C7_GROUND_BITMAP_CALL) {
             b->startup_c7_prefix_active=false; b->startup_phase=START_IDLE;
             if (r==THERON_START_C7_SPRITE) b->startup_c7_sprite_active=true;
         } else if (r==THERON_START_C7_INLINE) {

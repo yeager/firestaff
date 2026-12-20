@@ -21,11 +21,13 @@ static bool indirect(TheronV1SceneColdMappedBus *b,uint8_t y,uint8_t *v)
 bool theron_v1_selected_bitmap_body_step(const TheronV1SelectedBitmapSource *s,
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    unsigned shift=b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0;
+    uint16_t caller=b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0;
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
         b->mpr[5]!=0x70 || b->mpr[6]!=0x6b ||
         !theron_v1_selected_bitmap_frame(b,s->jp) ||
-        !eq(b,0x2001,s->jp?0x00:0x0e) || !eq(b,0x2002,0xc8)) return false;
+        !eq(b,0x2001,(uint8_t)caller) || !eq(b,0x2002,(uint8_t)(caller>>8))) return false;
     uint16_t base=s->jp?0xb92a:0xb9ad, rect=s->jp?0xb8c3:0xb946;
     for (unsigned i=0;i<sizeof s->body;i++)
         if (!eq(b,(uint16_t)(base+i),s->body[i])) return false;
@@ -35,8 +37,8 @@ bool theron_v1_selected_bitmap_body_step(const TheronV1SelectedBitmapSource *s,
     bool in_rect=c.pc>=rect && c.pc<rect+sizeof s->rectangle_surface;
     if (in_rect) {
         uint16_t ret=(uint16_t)(base+27u);
-        if (c.sp!=0xdd || !eq(b,0x21de,(uint8_t)ret) ||
-            !eq(b,0x21df,(uint8_t)(ret>>8))) return false;
+        if (c.sp!=0xddu+shift || !eq(b,(uint16_t)(0x21deu+shift),(uint8_t)ret) ||
+            !eq(b,(uint16_t)(0x21dfu+shift),(uint8_t)(ret>>8))) return false;
         switch ((unsigned)(c.pc-rect)) {
         case 0:
             if (!rd(b,0x2007,&c.a)) return false;
@@ -68,7 +70,7 @@ bool theron_v1_selected_bitmap_body_step(const TheronV1SelectedBitmapSource *s,
         default: return false;
         }
     } else {
-        if (c.sp!=0xdf) return false;
+        if (c.sp!=0xdfu+shift) return false;
         switch ((unsigned)(uint16_t)(c.pc-base)) {
         case 0: if (!wr(b,0x20b7,c.x)) return false; c.pc+=2; n=4; break;
         case 2: if (!wr(b,0x20bb,c.y)) return false; c.pc+=2; n=4; break;

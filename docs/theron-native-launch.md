@@ -2012,3 +2012,16 @@ decoration fields remain subject to source verification.
 The selected ground band reaches $48A8/$48AE with the original inline
 descriptor and caller frame. The bridge retains ownership of the inline
 helper across its instruction steps and rejects altered source bytes.
+
+The ground rectangle maps its bitmap bank through $44FB/$4501 and reaches
+$B920/$B9A3. Its caller frame remains distinct from the sprite bitmap frame.
+The command's bounded copy operations use the shared transfer clock.
+
+The JP file manager's source-proven blank creation record can persist and
+reopen as a zero-filled BRAM placeholder. It has no selected save slot and
+cannot establish a playable save. Populated short records still require
+source-backed validation.
+
+The selected ground bitmap retains four additional stack bytes through its
+body, clipping and inline return. A separate original-media test checks the
+$4997/$499D caller and the return to $C746/$C754.

@@ -4054,6 +4054,9 @@ setup reaches the mapped $B920/$B9A3 callee. Both paths still need a native
 runtime handoff and a playable dungeon verification.
 
 Continue the bitmap body after $B927/$B9AA for the row and selected C7
-frames. Continue the selected ground mapper at $48A8/$48AE and the command
-after $C29B/$C44F/$C45F/$C14E.
+frames. Continue the selected ground return at $C746/$C754 and the command
+after $45DD/$45E3, $44E7/$44ED, $4FA6/$4FAB and $C4A3.
 Strict native replays still stop before live dungeon movement.
+
+Verify populated JP save records and a game-driven save and reload after
+the native frontend reaches a playable dungeon.

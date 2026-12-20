@@ -85,6 +85,7 @@ bool theron_v1_selected_rect_address_step(const TheronV1SelectedRectAddressSourc
     if (!s || s->tag!=TAG || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[2]!=0x68u || b->mpr[5]!=0x70u ||
         b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp)) return false;
+    unsigned shift=theron_v1_selected_bitmap_stack_offset(b,s->jp);
     unsigned delta=s->jp?0u:0x83u;
     uint16_t pc=cpu->pc, q=(uint16_t)(pc-delta);
     bool ar=q>=0xb8a9u && q<=0xb8c2u;
@@ -93,16 +94,16 @@ bool theron_v1_selected_rect_address_step(const TheronV1SelectedRectAddressSourc
     if (!ar && !hp && !ca) return false;
     if (ar) {
         uint16_t ret=q<0xb8b7u?0xb8f4u:0xb908u;
-        bool direct=cpu->sp==0xddu &&
+        bool direct=cpu->sp==0xddu+shift &&
             ((q>=0xb8a9u && q<=0xb8b6u &&
               rawret(b,cpu->sp,1,(uint16_t)(0xb982u+delta))) ||
              (q>=0xb8b7u && q<=0xb8c2u &&
               rawret(b,cpu->sp,1,(uint16_t)(0xb96du+delta))));
-        if (!direct && (cpu->sp!=0xdbu || !rawret(b,cpu->sp,1,(uint16_t)(ret+delta)) ||
+        if (!direct && (cpu->sp!=0xdbu+shift || !rawret(b,cpu->sp,1,(uint16_t)(ret+delta)) ||
             !rawret(b,cpu->sp,3,(uint16_t)(0xb947u+delta)))) return false;
     } else if (hp) {
-        if (cpu->sp!=0xddu || !rawret(b,cpu->sp,1,(uint16_t)(0xb947u+delta))) return false;
-    } else if (cpu->sp!=0xdfu) return false;
+        if (cpu->sp!=0xddu+shift || !rawret(b,cpu->sp,1,(uint16_t)(0xb947u+delta))) return false;
+    } else if (cpu->sp!=0xdfu+shift) return false;
     const uint8_t *code=ar?s->arithmetic+(q-0xb8a9u):
         hp?s->helper+(q-0xb8dfu):s->caller+(q-0xb946u);
     /* Instruction lengths and opcodes are checked at each executed boundary.

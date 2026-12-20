@@ -15954,3 +15954,16 @@ focused original-media tests for the return and corrupted stack bytes.
 The selected ground band now reaches $48A8/$48AE for the bounded source
 branches. The startup bridge reports each inline-helper instruction as
 handled and rejects corrupted source instructions.
+
+The ground rectangle mapper now reaches $B920/$B9A3 with its selected caller
+frame preserved. The command continuation covers the subsequent indexed
+reader and clocked transfers through their next source calls.
+
+The host BRAM persistence path now preserves the exact checksum-valid,
+zero-filled JP creation record produced by the System Card. A lifecycle
+test exercises the guest write, host persistence and reopen. Populated short
+records remain unsupported.
+
+The ground bitmap now accepts its separately validated four-byte-deeper
+caller frame. Original JP/US tests cover the bitmap body, clipping and return
+to $C746/$C754. The existing sprite caller remains independently covered.

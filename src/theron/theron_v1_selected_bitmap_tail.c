@@ -50,11 +50,13 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
     uint16_t d=delta(s->jp),q=(uint16_t)(c->pc-d), hp=s->jp?0x59a3:0x59a5;
     /* The inline zero-size exit lands on the child RTS, with the
      * selected far trampoline still at the top of the stack. */
-    if (c->pc==(s->jp?0xc806u:0xc814u))
-        return c->sp==0xe1u && raw(b,c->sp,s->jp?0x4621u:0x4627u);
-    if (q>=0xb95bu && q<=0xb98eu) return c->sp==0xdf;
+    unsigned shift=theron_v1_selected_bitmap_stack_offset(b,s->jp);
+    if (c->pc==(uint16_t)(theron_v1_selected_bitmap_caller(b,s->jp)+6u))
+        return c->sp==0xe1u+shift && raw(b,c->sp,shift?
+            (s->jp?0xc745u:0xc753u):(s->jp?0x4621u:0x4627u));
+    if (q>=0xb95bu && q<=0xb98eu) return c->sp==0xdfu+shift;
     if (c->pc>=hp && c->pc<=hp+19u) return true;
-    if (q>=0xb8a9u && q<=0xb8c2u && c->sp==0xdd)
+    if (q>=0xb8a9u && q<=0xb8c2u && c->sp==0xddu+shift)
         return raw(b,c->sp,(uint16_t)(0xb96du+d)) ||
             raw(b,c->sp,(uint16_t)(0xb982u+d));
     return false;
@@ -69,19 +71,21 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
     uint16_t hp=s->jp?0x59a3:0x59a5;
     if (q>=0xb8a9u && q<=0xb8c2u)
         return theron_v1_selected_rect_address_step(r,b,cpu,cycles);
+    unsigned shift=theron_v1_selected_bitmap_stack_offset(b,s->jp);
+    uint16_t caller=theron_v1_selected_bitmap_caller(b,s->jp);
     unsigned n=0; uint8_t v,lo,hi;
-    if (c.pc==(s->jp?0xc806u:0xc814u)) {
+    if (c.pc==(uint16_t)(caller+6u)) {
         uint16_t pc=c.pc;
-        if (c.sp!=0xe1u || !eq(b,(uint16_t)(pc-1u),0x28u) || !eq(b,pc,0x60u) ||
-            !raw(b,c.sp,s->jp?0x4621u:0x4627u) ||
+        if (c.sp!=0xe1u+shift || (!shift && !eq(b,(uint16_t)(pc-1u),0x28u)) || !eq(b,pc,0x60u) ||
+            !raw(b,c.sp,shift?(s->jp?0xc745u:0xc753u):(s->jp?0x4621u:0x4627u)) ||
             !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
         *cpu=c; *cycles=7; return true;
     }
     if (c.pc>=hp && c.pc<=hp+19u) {
         unsigned off=c.pc-hp;
-        uint8_t sp=off==14u || off==16u ? 0xe0u :
-            off==17u || off==19u ? 0xe1u : 0xdfu;
+        uint8_t sp=off==14u || off==16u ? 0xe0u+shift :
+            off==17u || off==19u ? 0xe1u+shift : 0xdfu+shift;
         if (c.sp!=sp) return false;
         switch (off) {
         case 0: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
@@ -99,12 +103,12 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
             c.pc+=2; n=4; break;
         case 19:
             if (!rd(b,0x2003,&lo) || !rd(b,0x2004,&hi) ||
-                (uint16_t)(lo|((unsigned)hi<<8))!=(s->jp?0xc806u:0xc814u)) return false;
+                (uint16_t)(lo|((unsigned)hi<<8))!=(uint16_t)(caller+6u)) return false;
             c.pc=(uint16_t)(lo|((unsigned)hi<<8)); n=7; break;
         default: return false;
         }
     } else {
-        if (!eq(b,0x2001,s->jp?0:0x0e) || !eq(b,0x2002,0xc8)) return false;
+        if (!eq(b,0x2001,(uint8_t)caller) || !eq(b,0x2002,(uint8_t)(caller>>8))) return false;
         unsigned off=(uint16_t)(q-0xb95bu);
         switch (off) {
         case 0: case 21:
@@ -148,9 +152,11 @@ bool theron_v1_selected_bitmap_zero_begin(const TheronV1SelectedBitmapSource *s,
     TheronV1NativeLoadedTia *t,TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c,unsigned ratio)
 {
+    uint16_t caller=b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0;
+    unsigned shift=b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0;
     if (!t || t->active || (ratio!=3 && ratio!=12) || !valid(s,b,c) ||
-        c->sp!=0xdf || c->pc!=(s->jp?0xb985u:0xba08u) ||
-        !eq(b,0x2001,s->jp?0:0x0e) || !eq(b,0x2002,0xc8)) return false;
+        c->sp!=0xdfu+shift || c->pc!=(s->jp?0xb985u:0xba08u) ||
+        !eq(b,0x2001,(uint8_t)caller) || !eq(b,0x2002,(uint8_t)(caller>>8))) return false;
     uint16_t src=s->jp?0x2f2c:0x2f09; uint8_t v;
     for (unsigned i=0;i<21;i++)
         if (!rd(b,(uint16_t)(src+i),&v)) return false;

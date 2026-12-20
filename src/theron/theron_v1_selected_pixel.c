@@ -58,13 +58,14 @@ bool theron_v1_selected_pixel_step(const TheronV1SelectedPixelSource *s,
         (cpu->p&0x28u) || b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u ||
         b->mpr[2]!=0x68u || b->mpr[5]!=0x70u || b->mpr[6]!=0x6bu ||
         !theron_v1_selected_bitmap_frame(b,s->jp)) return false;
+    unsigned shift=theron_v1_selected_bitmap_stack_offset(b,s->jp);
     unsigned delta=s->jp?0u:0x83u;
     uint16_t q=(uint16_t)(cpu->pc-delta);
     bool prefix=q>=0xb9a1u && q<=0xb9ccu;
     bool mask=q>=0xba05u && q<=0xba49u;
     if ((!prefix && !mask) ||
-        (prefix && (cpu->sp!=0xddu || !stack_pair(b,cpu->sp,1,(uint16_t)(0xb95au+delta)))) ||
-        (mask && (cpu->sp!=0xdbu || !stack_pair(b,cpu->sp,1,(uint16_t)(0xb9efu+delta)) ||
+        (prefix && (cpu->sp!=0xddu+shift || !stack_pair(b,cpu->sp,1,(uint16_t)(0xb95au+delta)))) ||
+        (mask && (cpu->sp!=0xdbu+shift || !stack_pair(b,cpu->sp,1,(uint16_t)(0xb9efu+delta)) ||
                     !stack_pair(b,cpu->sp,3,(uint16_t)(0xb95au+delta))))) return false;
     const uint8_t *code=prefix?s->prefix+(q-0xb9a1u):s->mask+(q-0xba05u);
     unsigned len=1,n=0;
@@ -158,7 +159,8 @@ bool theron_v1_selected_pixel_transfer_begin(TheronV1NativeLoadedTia *t,
         (ratio!=3u && ratio!=12u) || (cpu->p&0x28u) ||
         b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
         b->mpr[5]!=0x70u || b->mpr[6]!=0x6bu ||
-        !theron_v1_selected_bitmap_frame(b,s->jp) || cpu->sp!=0xddu ||
+        !theron_v1_selected_bitmap_frame(b,s->jp) ||
+        cpu->sp!=0xddu+theron_v1_selected_bitmap_stack_offset(b,s->jp) ||
         !stack_pair(b,cpu->sp,1,(uint16_t)(s->jp?0xb95au:0xb9ddu))) return false;
     unsigned delta=s->jp?0u:0x83u;
     unsigned mode=cpu->pc==0xb9bcu+delta ? 2u : cpu->pc==0xb9c5u+delta ? 1u : 0u;

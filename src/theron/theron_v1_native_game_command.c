@@ -1088,6 +1088,149 @@ static bool post_attribute_step(TheronV1SceneColdMappedBus *b,
     *cycles=n; return true;
 }
 
+/* The selected command exits share a RAM-copy helper. Its TII is
+ * clocked by the caller; this owner handles the surrounding instructions. */
+static bool command_exit_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
+    bool jp,unsigned *cycles)
+{
+    const uint8_t call[]={0x20,0x2f,0xc7,0x20,jp?0x9d:0x9f,0x53};
+    const uint8_t palette[]={0xa6,0xb0,0x4c,jp?0x6e:0x73,0x4f};
+    const uint8_t copy[]={0x08,0x73,0xba,0x20,0x36,0x20,0x02,0x00,0x28,0x60};
+    const uint8_t clear[]={0x73,0xba,0x20,0xcd,0x27,0x02,0x00,0xa5,0xb0};
+    const uint8_t draw[]={0x20,0x4e,0xc1,0xa6,0xb4,0xa4,0xb5,0x20,jp?0xdd:0xe3,0x45};
+    const uint8_t empty[]={0xa5,0xb4,0x8d,0xee,0x27,0xa5,0xb5,0x8d,0xef,0x27,
+        0xa5,0xb0,0x8d,0xf0,0x27,0x20,jp?0x04:0x09,0x51};
+    uint8_t lo,hi,v; unsigned n;
+    if (c->pc==0xc29bu) {
+        if (!bytes(b,0xc29b,call,sizeof call) || !bytes(b,0xc72f,palette,sizeof palette) ||
+            !push(b,c,0xc2) || !push(b,c,0x9d)) return false;
+        c->pc=0xc72f; n=7;
+    } else if (c->pc==0xc72fu || c->pc==0xc731u) {
+        if (!bytes(b,0xc72f,palette,sizeof palette) ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+1u)),&lo) ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+2u)),&hi) || lo!=0x9d || hi!=0xc2)
+            return false;
+        if (c->pc==0xc72fu) {
+            if (!rd(b,0x20b0,&c->x)) return false;
+            nz(c,c->x); c->pc+=2; n=4;
+        } else { c->pc=jp?0x4f6e:0x4f73; n=4; }
+    } else if (c->pc==0xc44fu || c->pc==0xc14fu) {
+        /* The timed transfer owner must handle these instructions. */
+        return false;
+    } else if (c->pc==0xc456u) {
+        if (!bytes(b,0xc44f,clear,sizeof clear) || !rd(b,0x20b0,&c->a)) return false;
+        nz(c,c->a); c->pc+=2; n=4;
+    } else if (c->pc==0xc45fu || c->pc==0xc462u || c->pc==0xc464u) {
+        if (!bytes(b,0xc45f,draw,sizeof draw)) return false;
+        if (c->pc==0xc45fu) {
+            if (!push(b,c,0xc4) || !push(b,c,0x61)) return false;
+            c->pc=0xc14e; n=7;
+        } else if (c->pc==0xc462u) {
+            if (!rd(b,0x20b4,&c->x)) return false;
+            nz(c,c->x); c->pc+=2; n=4;
+        } else {
+            if (!rd(b,0x20b5,&c->y)) return false;
+            nz(c,c->y); c->pc+=2; n=4;
+        }
+    } else if (c->pc==0xc14eu || c->pc==0xc156u || c->pc==0xc157u) {
+        if (!bytes(b,0xc14e,copy,sizeof copy)) return false;
+        unsigned off=c->pc==0xc14eu?1u:c->pc==0xc156u?2u:1u;
+        uint8_t a=(uint8_t)(c->sp+off);
+        if (!rd(b,(uint16_t)(0x2100u|a),&lo) ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(a+1u)),&hi) ||
+            !((lo==0x61u || lo==0x8du) && hi==0xc4u)) return false;
+        if (c->pc==0xc14eu) {
+            if (!push(b,c,(uint8_t)(c->p|0x10u))) return false;
+            ++c->pc; n=3;
+        } else if (c->pc==0xc156u) {
+            if (!pop(b,c,&v)) return false;
+            c->p=(uint8_t)(v&~0x10u); ++c->pc; n=4;
+        } else {
+            if (!pop(b,c,&lo) || !pop(b,c,&hi)) return false;
+            c->pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
+        }
+    } else if (c->pc>=0xc48eu && c->pc<0xc49du) {
+        if (!bytes(b,0xc48e,empty,sizeof empty)) return false;
+        switch(c->pc) {
+        case 0xc48e: case 0xc493: case 0xc498:
+            if (!rd(b,c->pc==0xc48eu?0x20b4:c->pc==0xc493u?0x20b5:0x20b0,&c->a))
+                return false;
+            nz(c,c->a); c->pc+=2; n=4; break;
+        case 0xc490: case 0xc495: case 0xc49a:
+            if (!wr(b,c->pc==0xc490u?0x27ee:c->pc==0xc495u?0x27ef:0x27f0,c->a))
+                return false;
+            c->pc+=3; n=5; break;
+        default: return false;
+        }
+    } else return false;
+    *cycles=n; return true;
+}
+
+/* Continue the command exit to the next source-owned call. The far
+ * descriptors are inline data and are left for the far gateway. */
+static bool command_handoff_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
+    bool jp,unsigned *cycles)
+{
+    uint16_t palette=jp?0x4f6eu:0x4f73u, facing=jp?0x5104u:0x5109u;
+    const uint8_t pal[]={0xe4,0x29,0xf0,0x34,0xa9,0x0c,0x20,jp?0xe7:0xed,0x44};
+    const uint8_t face[]={0xa5,0x37,0x2a,0x2a,0x2a,0x29,0x03,0x60};
+    const uint8_t call_face[]={0x20,(uint8_t)facing,0x51,0x8d,0xf1,0x27};
+    uint8_t far[]={0x20,jp?0xdd:0xe3,0x45,0xc3,0xfa};
+    uint8_t v,lo,hi; unsigned n;
+    if (c->pc==0xc458u || c->pc==0xc466u) {
+        if (c->pc==0xc466u) { far[3]=0x7f; far[4]=0xf0; }
+        if (!bytes(b,c->pc,far,sizeof far)) return false;
+        uint16_t ret=(uint16_t)(c->pc+2u);
+        if (!push(b,c,(uint8_t)(ret>>8)) || !push(b,c,(uint8_t)ret)) return false;
+        c->pc=0x45ddu; if (!jp) c->pc=0x45e3u; n=7;
+    } else if (c->pc>=palette && c->pc<palette+9u) {
+        if (!bytes(b,palette,pal,sizeof pal)) return false;
+        unsigned off=c->pc-palette;
+        if (off==0u) {
+            if (!rd(b,0x2029,&v)) return false;
+            cmp(c,c->x,v); c->pc+=2; n=4;
+        } else if (off==2u) {
+            bool take=!!(c->p&2u);
+            c->pc=(uint16_t)(c->pc+2u+(take?0x34u:0u)); n=take?4u:2u;
+        } else if (off==4u) {
+            c->a=0x0c; nz(c,c->a); c->pc+=2; n=2;
+        } else if (off==6u) {
+            uint16_t ret=(uint16_t)(c->pc+2u);
+            if (!push(b,c,(uint8_t)(ret>>8)) || !push(b,c,(uint8_t)ret)) return false;
+            c->pc=jp?0x44e7u:0x44edu; n=7;
+        } else return false;
+    } else if (c->pc==0xc49du || c->pc==0xc4a0u) {
+        if (!bytes(b,0xc49d,call_face,sizeof call_face)) return false;
+        if (c->pc==0xc49du) {
+            if (!push(b,c,0xc4) || !push(b,c,0x9f)) return false;
+            c->pc=facing; n=7;
+        } else {
+            if (!wr(b,0x27f1,c->a)) return false;
+            c->pc+=3; n=5;
+        }
+    } else if (c->pc>=facing && c->pc<facing+sizeof face) {
+        if (!bytes(b,facing,face,sizeof face) ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+1u)),&lo) ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+2u)),&hi) ||
+            lo!=0x9fu || hi!=0xc4u) return false;
+        unsigned off=c->pc-facing;
+        if (off==0u) {
+            if (!rd(b,0x2037,&c->a)) return false;
+            nz(c,c->a); c->pc+=2; n=4;
+        } else if (off>=2u && off<=4u) {
+            unsigned carry=c->p&1u;
+            c->p=(uint8_t)((c->p&~1u)|(c->a>>7));
+            c->a=(uint8_t)((c->a<<1)|carry); nz(c,c->a); ++c->pc; n=2;
+        } else if (off==5u) {
+            c->a&=3u; nz(c,c->a); c->pc+=2; n=2;
+        } else if (off==7u) {
+            if (!pop(b,c,&lo) || !pop(b,c,&hi)) return false;
+            c->pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
+        } else return false;
+    } else return false;
+    *cycles=n; return true;
+}
+
 bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
 {
@@ -1103,6 +1246,20 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
          cpu->pc==0xc44au ||
          (cpu->pc>=(jp?0x53a4u:0x53a6u) && cpu->pc<=(jp?0x53a8u:0x53aau)) ||
          (cpu->pc>=type_pc && cpu->pc<type_pc+sizeof command_type));
+    if (b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
+        b->mpr[6]==0x6eu && cpu && cycles && !(cpu->p&0x28u) &&
+        (cpu->pc==0xc458u || cpu->pc==0xc466u || cpu->pc==0xc49du ||
+         cpu->pc==0xc4a0u || (cpu->pc>=(jp?0x4f6eu:0x4f73u) &&
+         cpu->pc<(jp?0x4f77u:0x4f7cu)) ||
+         (cpu->pc>=(jp?0x5104u:0x5109u) && cpu->pc<(jp?0x510cu:0x5111u))))
+        return command_handoff_step(b,cpu,jp,cycles);
+    if (b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
+        b->mpr[6]==0x6eu && cpu && cycles && !(cpu->p&0x28u) &&
+        (cpu->pc==0xc29bu || cpu->pc==0xc72fu || cpu->pc==0xc731u ||
+         cpu->pc==0xc456u || cpu->pc==0xc45fu || cpu->pc==0xc462u ||
+         cpu->pc==0xc464u || cpu->pc==0xc14eu || cpu->pc==0xc156u ||
+         cpu->pc==0xc157u || (cpu->pc>=0xc48eu && cpu->pc<0xc49du)))
+        return command_exit_step(b,cpu,jp,cycles);
     if (b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
         b->mpr[6]==0x6eu && cpu && cycles && !(cpu->p&0x28u) &&
         ((cpu->pc>=0xc27du && cpu->pc<=0xc299u) || cpu->pc==0xc44cu ||

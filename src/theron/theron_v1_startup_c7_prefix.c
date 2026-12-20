@@ -74,6 +74,15 @@ bool theron_v1_startup_c7_prefix_read(const uint8_t *raw,size_t n,const char *md
             s.ground_band,sizeof s.ground_band) ||
         memcmp(s.ground_band,jp?jp_band:us_band,sizeof s.ground_band))
         return false;
+    const uint8_t rect[]={0xa9,8,0x20,jp?0xfb:0x01,jp?0x44:0x45,
+        0x4c,jp?0x20:0xa3,0xb9};
+    const uint8_t rect_map[]={0x08,0x48,0x18,0x65,0,0x53,0x20,0x68,0x28,0x60};
+    if (!scene_media_copy_user(raw,n,md5,base+((jp?0x48a8u:0x48aeu)&8191u),
+            s.ground_rect,sizeof s.ground_rect) ||
+        !scene_media_copy_user(raw,n,md5,base+((jp?0x44fbu:0x4501u)&8191u),
+            s.ground_rect_map,sizeof s.ground_rect_map) ||
+        memcmp(s.ground_rect,rect,sizeof rect) ||
+        memcmp(s.ground_rect_map,rect_map,sizeof rect_map)) return false;
     *out=s; return true;
 }
 static uint16_t st(uint8_t sp,unsigned n)
@@ -441,8 +450,71 @@ TheronV1StartupC7PrefixResult theron_v1_startup_c7_prefix_step(
             case 59: b->write(b->context,0x2007u,c->y); c->core.pc+=2; n=4; break;
             case 61:
                 jsr(c,b,s->jp?0x48a8u:0x48aeu); *cycles=7;
-                return THERON_START_C7_GROUND_RECT_CALL;
+                return THERON_START_C7_STEP;
             default: return THERON_START_C7_INVALID;
+            }
+            *cycles=n; return THERON_START_C7_STEP;
+        }
+    }
+    /* The rectangle maps the bitmap source into MPR5, preserving A/P
+     * across the mapper. The JSR frame belongs to the selected ground
+     * band; it is distinct from the direct sprite bitmap caller. */
+    if (s && s->tag==TAG && b && b->peek && b->read && b->write &&
+        c && mpr && cycles && !(c->core.p&0x28u) &&
+        mpr[1]==0xf8u && mpr[2]==0x68u && mpr[3]==0x6bu && mpr[6]==0x6bu) {
+        uint16_t rect=s->jp?0x48a8u:0x48aeu, map=s->jp?0x44fbu:0x4501u;
+        uint16_t pc=c->core.pc;
+        bool in_map=pc>=map && pc<map+sizeof s->ground_rect_map;
+        if (in_map || (pc>=rect && pc<rect+sizeof s->ground_rect)) {
+            unsigned d=pc-(in_map?map:rect), n=0;
+            unsigned extra=in_map?(d==0 || d==9?0u:d==1 || d==8?1u:2u):0u;
+            uint8_t anchor=(uint8_t)(c->core.sp+extra+(in_map?2u:0u));
+            uint16_t tail=s->jp?0xc72bu:0xc739u;
+            if (anchor!=0xe3u ||
+                !pair(b,anchor,1u,s->jp?0x4997u:0x499du) ||
+                !pair(b,anchor,3u,(uint16_t)(tail+26u)) ||
+                !pair(b,anchor,5u,s->jp?0x4577u:0x457du) ||
+                !pair(b,anchor,7u,s->jp?0xc810u:0xc81eu) ||
+                !theron_v1_startup_selected_c7_frame(b,anchor,8u,s->jp) ||
+                !matches(b,rect,s->ground_rect,sizeof s->ground_rect) ||
+                !matches(b,map,s->ground_rect_map,sizeof s->ground_rect_map) ||
+                (in_map && !pair(b,c->core.sp,extra+1u,(uint16_t)(rect+4u))) ||
+                (in_map && d>=7u && mpr[5]!=0x70u))
+                return THERON_START_C7_INVALID;
+            if (!in_map) {
+                switch(d) {
+                case 0: c->a=8; nz(c,c->a); c->core.pc+=2; n=2; break;
+                case 2: jsr(c,b,map); n=7; break;
+                case 5:
+                    if (mpr[5]!=0x70u) return THERON_START_C7_INVALID;
+                    c->core.pc=s->jp?0xb920u:0xb9a3u; *cycles=4;
+                    return THERON_START_C7_GROUND_BITMAP_CALL;
+                default: return THERON_START_C7_INVALID;
+                }
+            } else {
+                switch(d) {
+                case 0: push(c,b,(uint8_t)(c->core.p|0x10u)); ++c->core.pc; n=3; break;
+                case 1: push(c,b,c->a); ++c->core.pc; n=3; break;
+                case 2: c->core.p&=(uint8_t)~1u; ++c->core.pc; n=2; break;
+                case 3: {
+                    uint8_t v=b->read(b->context,0x2000u), a=c->a;
+                    unsigned sum=(unsigned)a+v+(c->core.p&1u);
+                    c->a=(uint8_t)sum;
+                    c->core.p=(uint8_t)((c->core.p&~0x41u)|(sum>255u?1u:0u)|
+                        ((~(a^v)&(a^c->a)&0x80u)?0x40u:0u));
+                    nz(c,c->a); c->core.pc+=2; n=4; break;
+                }
+                case 5:
+                    if (c->a!=0x70u) return THERON_START_C7_INVALID;
+                    mpr[5]=c->a; c->core.pc+=2; n=5; break;
+                case 7: c->a=pop(c,b); nz(c,c->a); ++c->core.pc; n=4; break;
+                case 8: c->core.p=pop(c,b); ++c->core.pc; n=4; break;
+                case 9: {
+                    uint8_t lo=pop(c,b), hi=pop(c,b);
+                    c->core.pc=(uint16_t)((lo|((unsigned)hi<<8u))+1u); n=7; break;
+                }
+                default: return THERON_START_C7_INVALID;
+                }
             }
             *cycles=n; return THERON_START_C7_STEP;
         }

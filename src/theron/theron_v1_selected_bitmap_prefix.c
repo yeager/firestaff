@@ -52,15 +52,33 @@ static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
 /* The outer frames remain at fixed stack addresses through the inline
  * trampoline. $E0/$E1 are reused for the saved $01/$02 pointer. */
+unsigned theron_v1_selected_bitmap_stack_offset(TheronV1SceneColdMappedBus *b,bool jp)
+{
+    const uint8_t ground[]={
+        jp?0x45:0x53,0xc7,jp?0x77:0x7d,0x45,
+        jp?0x10:0x1e,0xc8,jp?0x77:0x7d,0x45,
+        jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
+        jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
+        jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+    return b && selected_source_matches(b,0x21e6u,ground,sizeof ground) ? 4u : 0u;
+}
+uint16_t theron_v1_selected_bitmap_caller(TheronV1SceneColdMappedBus *b,bool jp)
+{
+    return theron_v1_selected_bitmap_stack_offset(b,jp) ?
+        (jp?0x4997u:0x499du) : (jp?0xc800u:0xc80eu);
+}
 bool theron_v1_selected_bitmap_frame(TheronV1SceneColdMappedBus *b,bool jp)
 {
+    if (!b) return false;
     const uint8_t expected[]={jp?0x21:0x27,0x46,0x6b,jp?0x2b:0x31,0x49,
       jp?0x21:0x27,0x46,0x6b,jp?0xe9:0xf7,0xc7,
       jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
       jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
       jp?0x21:0x27,0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
-    if (!selected_source_matches(b,0x21e2u,expected,sizeof expected)) return false;
-    return eq(b,0x4036u,jp?0x4a:0x50);
+    if (theron_v1_selected_bitmap_stack_offset(b,jp))
+        return eq(b,0x4036u,jp?0x4a:0x50);
+    return selected_source_matches(b,0x21e2u,expected,sizeof expected) &&
+        eq(b,0x4036u,jp?0x4a:0x50);
 }
 bool theron_v1_selected_bitmap_step(const TheronV1SelectedBitmapSource *s,
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
@@ -74,11 +92,13 @@ bool theron_v1_selected_bitmap_step(const TheronV1SelectedBitmapSource *s,
     for (unsigned i=0;i<sizeof s->helper;i++)
         if (!eq(b,(uint16_t)(helper_pc+i),s->helper[i])) return false;
     TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi;
+    unsigned shift=theron_v1_selected_bitmap_stack_offset(b,s->jp);
+    uint16_t caller=theron_v1_selected_bitmap_caller(b,s->jp);
     /* At the selected call, the bitmap JSR consumes two bytes. The
      * argument helper replaces that return with the saved $01/$02. */
     if (c.pc==surface) {
-        if (c.sp!=0xdf || !eq(b,0x21e0,s->jp?0x00:0x0e) ||
-            !eq(b,0x21e1,s->jp?0xc8:0xc8)) return false;
+        if (c.sp!=0xdfu+shift || !eq(b,(uint16_t)(0x21e0u+shift),(uint8_t)caller) ||
+            !eq(b,(uint16_t)(0x21e1u+shift),(uint8_t)(caller>>8))) return false;
         uint8_t copy[21];
         for (unsigned i=0;i<21;i++) if (!rd(b,(uint16_t)(0x20a7u+i),&copy[i])) return false;
         if (!push(b,&c,c.y) || !push(b,&c,c.a) || !push(b,&c,c.x)) return false;
@@ -86,13 +106,13 @@ bool theron_v1_selected_bitmap_step(const TheronV1SelectedBitmapSource *s,
         if (!pop(b,&c,&c.x) || !pop(b,&c,&c.a) || !pop(b,&c,&c.y)) return false;
         c.pc+=7; n=143;
     } else if (c.pc==surface+7u) {
-        if (c.sp!=0xdf || !push(b,&c,(uint8_t)((surface+9u)>>8)) ||
+        if (c.sp!=0xdfu+shift || !push(b,&c,(uint8_t)((surface+9u)>>8)) ||
             !push(b,&c,(uint8_t)(surface+9u))) return false;
         c.pc=helper_pc; n=7;
     } else if (c.pc>=helper_pc && c.pc<helper_pc+sizeof helper) {
         unsigned off=c.pc-helper_pc;
         switch (off) {
-        case 0: if (c.sp!=0xdd || !pop(b,&c,&c.x) || c.x!=(uint8_t)(surface+9u)) return false;
+        case 0: if (c.sp!=0xddu+shift || !pop(b,&c,&c.x) || c.x!=(uint8_t)(surface+9u)) return false;
             nz(&c,c.x); ++c.pc; n=4; break;
         case 1: if (!pop(b,&c,&c.y) || c.y!=(uint8_t)(surface>>8)) return false;
             nz(&c,c.y); ++c.pc; n=4; break;

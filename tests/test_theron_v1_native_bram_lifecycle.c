@@ -3,6 +3,7 @@
  * transaction through the same guest bus used by the native session. */
 #include "../src/theron/theron_v1_native_frontend.c"
 #include "theron_v1_native_bram_file.h"
+#include "theron_v1_srm_classifier.h"
 #include "theron_v1_syscard_bm_write.h"
 #include "theron_v1_jp_original_disc.h"
 #include "theron_v1_cd_toc.h"
@@ -177,6 +178,52 @@ int main(int argc,char **argv) {
   s=theron_v1_native_frontend_open(&c); assert(s);
   assert(theron_v1_native_frontend_committed_bram(s,snap,2048) &&
       !memcmp(snap,short_expected,2048));
+  theron_v1_native_frontend_close(s);
+  /* The source-proven JP creation path clears $0193 bytes, producing
+   * a $01A3 record. Exercise the real BM_WRITE owner on a private empty
+   * directory derived from the authentic header, then persist/reopen it. */
+  unsigned char blank[2048],empty_bram[2048],invalid[2048];
+  memcpy(empty_bram,orig,16); memset(empty_bram+16,0,2048-16);
+  empty_bram[6]=0x10; empty_bram[7]=0x80;
+  assert(theron_v1_native_bram_store(argv[5],empty_bram));
+  assert(theron_v1_native_bram_load(argv[5],bram,&exists) && exists);
+  s=theron_v1_native_frontend_open(&c); assert(s);
+  bus=&s->power.bus; owner.session=s;
+  memcpy(owner.saved_backup,empty_bram,2048);
+  memcpy(owner.observed_backup,empty_bram,2048);
+  owner.backup_changed_ns=0; owner.backup_attempt_ns=0;
+  assert(theron_v1_scene_cold_bus_set_mpr(bus,0,0xff));
+  assert(theron_v1_scene_cold_bus_set_mpr(bus,1,0xf8));
+  for (unsigned i=0;i<12;i++)
+   assert(theron_v1_scene_cold_bus_write(bus,0x2400+i,orig[20+i]));
+  for (unsigned i=0;i<0x193u;i++)
+   assert(theron_v1_scene_cold_bus_write(bus,0x2500+i,0));
+  const uint8_t create_request[8]={0,0x24,0,0x25,0x93,1,0,0};
+  for (unsigned i=0;i<8;i++)
+   assert(theron_v1_scene_cold_bus_write(bus,0x20f8+i,create_request[i]));
+  h=(TheronV1BmWriteHandoff){0};
+  assert(theron_v1_syscard_bm_write_begin(0xe051,bus,&h)==THERON_V1_BM_WRITE_WAIT);
+  assert(!h.return_a && !h.unwind_signature_failure && !bus->backup_enabled);
+  assert(theron_v1_native_frontend_committed_bram(s,blank,2048));
+  assert((blank[16]|(blank[17]<<8))==0x1a3u);
+  assert(theron_v1_native_bram_game_valid(blank));
+  Theron_V1PceBramReceipt blank_receipt;
+  assert(theron_v1_pce_bram_classify(blank,sizeof blank,&blank_receipt)==
+      THERON_V1_PCE_BRAM_READY);
+  assert(!blank_receipt.save_record_layout_proven &&
+      !blank_receipt.selected_slot_layout_proven &&
+      !blank_receipt.save_body_layout_proven);
+  memcpy(invalid,blank,2048); invalid[32]=1;
+  sum=0; for(unsigned i=20;i<16+0x1a3u;i++) sum+=invalid[i];
+  sum=(-sum)&65535u; invalid[18]=sum; invalid[19]=sum>>8;
+  assert(!theron_v1_native_bram_game_valid(invalid));
+  test_now++; m11_theron_native_save(&owner,true);
+  theron_v1_native_frontend_close(s);
+  assert(theron_v1_native_bram_load(argv[5],bram,&exists) && exists &&
+      !memcmp(bram,blank,2048));
+  s=theron_v1_native_frontend_open(&c); assert(s);
+  assert(theron_v1_native_frontend_committed_bram(s,snap,2048) &&
+      !memcmp(snap,blank,2048));
   theron_v1_native_frontend_close(s);
  }
  puts("PASS native open, guest write, commit, persist, interrupted write, reopen");
