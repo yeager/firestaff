@@ -429,3 +429,19 @@ using the packed lookup's practice inclusion and equipment-bonus suppression.
 The captured awards verify the unchanged-level case and the initial row
 writes. A level increase still requires the remaining retail handler and
 its callbacks.
+
+### Captured parent level increase
+
+A dedicated Ymir `--debug` run used an isolated copy of the gameplay
+checkpoint with the parent skill 2 XP changed from 0 to 499. This
+instrumented state was prepared solely to trigger the original level-up
+path. The failed cast awarded 16 before the retail multiplier, producing
+32 XP and a parent level change from 1 to 2. The trace also records the
+subsequent level-up writes, whose full implementation remains open.
+
+The private `spell-levelup` bundle includes the initial row, complete
+bounded SH-2 write trace, input trace and final high work RAM. The trace
+SHA-256 is `434496c54bd03c7ffd519a064a7d9c970aaa2b53a002a214eb781144229d3fe0`.
+Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the parent evidence directory
+and run `nexus_magic_levelup_capture` to verify the initial writes and
+level comparison against the captured execution.
