@@ -2154,6 +2154,14 @@ persistence and other editions remain unverified.
 
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
+Viewport floor pickup now places the detached object in the cursor for all
+editions, using the same source `TAKE_OBJECT` ownership as DOS. Its snapshot
+cursor field follows that object. The Mac original-media floor and linked
+fixtures verify pickup, placement, repick and cursor ownership. Their New
+Game session has no active champion (`active_champion_index=-1`), so they do
+not prove preservation of an occupied equipped hand. That needs a separate
+authentic Mac save fixture.
+
 DOS floor placement now clears only the cursor after appending the held
 record to the floor chain. The original-media New Game pickup and placement
 test checks the resulting floor record, empty cursor, and an occupied,
@@ -2164,8 +2172,11 @@ unverified.
 DOS alcove and keyhole item transfers likewise change only the cursor. The
 original-media wall test places and retrieves an alcove item through M11 and
 checks a distinct occupied action-hand slot in the runtime and snapshot after
-each click. Keyhole transfer ownership and failed wall-transaction rollback
-remain unverified by this assertion.
+each click. The same test seeds an original key into the cursor in memory,
+then places and retrieves it through its matching keyhole, checking the same
+occupied-slot invariant after both clicks. Natural key acquisition is not
+proved.
+Failed wall-transaction rollback remains unverified by this assertion.
 
 SKWINDOS `CLICK_ITEM_SLOT` uses the cursor object in `savegamewpc.w0` and
 the hero inventory in `warrc3` as separate owners. The live click callbacks
