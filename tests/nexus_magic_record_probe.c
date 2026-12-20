@@ -28,6 +28,34 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 8 && strcmp(argv[3], "--award-base") == 0) {
+        uint8_t row[0x116];
+        char *end;
+        long offset = strtol(argv[5], &end, 0);
+        unsigned long value, multiplier;
+        FILE *ram;
+        if (*end || offset < 0) return 13;
+        value = strtoul(argv[6], &end, 0);
+        if (*end || value > 65535) return 13;
+        multiplier = strtoul(argv[7], &end, 0);
+        if (*end || multiplier > 255) return 13;
+        ram = fopen(argv[4], "rb");
+        if (!result || !ram || fseek(ram, offset, SEEK_SET) ||
+            fread(row, 1, sizeof(row), ram) != sizeof(row)) {
+            if (ram) fclose(ram);
+            return 13;
+        }
+        fclose(ram);
+        result = nexus_v1_magic_skill_award_base(&record, row, sizeof(row),
+                                                 (uint8_t)multiplier, (uint16_t)value);
+        unsigned index = record.header[5], parent = index >= 4 ? (index - 4) / 4 : index;
+        printf("%d ", result);
+        for (unsigned i = 0; i < 8; ++i) printf("%02x", row[0x70 + index * 8 + i]);
+        putchar(' ');
+        for (unsigned i = 0; i < 8; ++i) printf("%02x", row[0x70 + parent * 8 + i]);
+        putchar('\n');
+        return 0;
+    }
     if (argc == 5 && strcmp(argv[3], "--effect2") == 0) {
         char *end;
         long skill = strtol(argv[4], &end, 10);

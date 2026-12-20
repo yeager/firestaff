@@ -56,6 +56,54 @@ int nexus_v1_magic_skill_level_from_row(const Nexus_V1_MagicSpellRecord *record,
     return level + (int)bonus;
 }
 
+static uint32_t skill_be32(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+           ((uint32_t)p[2] << 8) | p[3];
+}
+
+static void skill_put16(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+static void skill_put32(uint8_t *p, uint32_t value)
+{
+    p[0] = (uint8_t)(value >> 24);
+    p[1] = (uint8_t)(value >> 16);
+    p[2] = (uint8_t)(value >> 8);
+    p[3] = (uint8_t)value;
+}
+
+int nexus_v1_magic_skill_award_base(const Nexus_V1_MagicSpellRecord *record,
+    uint8_t *row, size_t row_size, uint8_t multiplier, uint16_t skill_value)
+{
+    unsigned index, parent, practice, increment;
+    uint32_t amount;
+    uint8_t *entry;
+    if (!record || record->index >= 25 || record->header[0] != 0x80 ||
+        !row || row_size < 0x116u || (index = record->header[5]) >= 20u)
+        return 0;
+    if (!skill_value) return 1;
+    amount = (uint32_t)skill_value * ((unsigned)multiplier + 1u);
+    entry = row + 0x70u + index * 8u;
+    skill_put32(entry + 4, skill_be32(entry + 4) + amount);
+    practice = skill_be16(entry);
+    if (practice < 32000u) {
+        increment = amount >> 3;
+        if (increment < 1u) increment = 1u;
+        if (increment > 100u) increment = 100u;
+        skill_put16(entry, (uint16_t)(practice + increment));
+    }
+    if (index >= 4u) {
+        parent = (index - 4u) >> 2;
+        entry = row + 0x70u + parent * 8u;
+        skill_put32(entry + 4, skill_be32(entry + 4) + amount);
+    }
+    return 1;
+}
+
 int nexus_v1_magic_spell_skill_value(const Nexus_V1_MagicComposer *composer,
     const Nexus_V1_MagicSpellRecord *record, uint32_t random_value, uint16_t *value)
 {

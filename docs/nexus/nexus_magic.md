@@ -373,3 +373,17 @@ composer unchanged.
 
 The preparation capture test exercises ready, blocked, failed, unknown,
 incomplete and unrelated-event paths using the captured champion rows.
+
+## Initial retail skill award writes
+
+The skill callback at 0603a094 first adds the scaled skill value to the
+selected XP entry and, for a subskill, its parent XP entry. When practice is
+below 32000, it adds the bounded value of the scaled award divided by eight.
+The byte at 06064570 controls the scale by adding one to the unsigned byte.
+
+`nexus_v1_magic_skill_award_base` applies these initial writes to the
+supplied champion row. Level-up processing, other row changes and callbacks
+remain separate. The private `spell-award-base` trace and
+`nexus_magic_award_base_capture` compare the selected practice and XP
+and the parent XP against a retail cast. A second capture checks the
+award value and initial writes for a failed skill check.

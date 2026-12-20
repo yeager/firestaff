@@ -15,6 +15,12 @@ int nexus_v1_magic_skill_level_from_row(const Nexus_V1_MagicSpellRecord *record,
 int nexus_v1_magic_spell_skill_value(const Nexus_V1_MagicComposer *composer,
     const Nexus_V1_MagicSpellRecord *record, uint32_t random_value, uint16_t *value);
 
+/* Apply the initial XP and practice writes of 0603a094 for a spell.
+ * The caller supplies the byte at 06064570. Level-up effects and callbacks
+ * remain separate. Return 0 for invalid input without changing the row. */
+int nexus_v1_magic_skill_award_base(const Nexus_V1_MagicSpellRecord *record,
+    uint8_t *row, size_t row_size, uint8_t multiplier, uint16_t skill_value);
+
 typedef enum {
     NEXUS_MAGIC_PREPARE_INVALID = -1,
     NEXUS_MAGIC_PREPARE_UNKNOWN = 0,
