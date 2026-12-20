@@ -2,7 +2,7 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $C3F8 at frame 3378 and US $C515 at
+Strict native replay reaches JP $59A3 at frame 3378 and US $DA8E at
 frame 3141. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
@@ -2322,7 +2322,7 @@ remains unverified.
 ## Disassembling an original stage-two bank
 
 The optional cc65 `da65` tool can disassemble a bounded HuC6280 window
-from either authenticated raw Track 02. Supply an existing private
+from an authenticated raw or 2048-byte ISO Track 02. Supply an existing private
 scratch directory for the temporary window.
 
 ```sh

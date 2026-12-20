@@ -80,6 +80,15 @@ static void check(const char *path,const char *md5)
         assert(off+2048u<=(size_t)len);
         memcpy(pose_bank+sector*2048u,track+off,2048u);
     }
+    /* The bitmap builder maps bank $74 before its second table read.
+     * Retain its original user sectors rather than zero-filled CD RAM. */
+    uint8_t product_bank[8192];
+    for(unsigned sector=0;sector<4;sector++) {
+        size_t user=0x29800u+sector*2048u;
+        size_t off=raw?((source.jp?224u:225u)+user/2048u)*2352u+16u:user;
+        assert(off+2048u<=(size_t)len);
+        memcpy(product_bank+sector*2048u,track+off,2048u);
+    }
     free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
@@ -87,6 +96,7 @@ static void check(const char *path,const char *md5)
     memcpy(cd,banks->bytes,sizeof banks->bytes); free(banks);
     memcpy(cd+4u*8192u,more->bytes,sizeof more->bytes); free(more);
     memcpy(cd+8u*8192u,pose_bank,sizeof pose_bank);
+    memcpy(cd+12u*8192u,product_bank,sizeof product_bank);
     TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,NULL,NULL,NULL};
     uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x82,0x83,0x6b,0};
     TheronV1SceneColdHost host={0};
@@ -1732,6 +1742,60 @@ static void check(const char *path,const char *md5)
                                         assert(branch.sp==0xdau && ram[0xdd]==saved_x &&
                                             ram[0x16]==table && ram[0x17]==0 &&
                                             ram[0x14]==ram[0x36] && ram[0x15]==(ram[0x37]&3u));
+                                        unsigned lhs=ram[0x16]|((unsigned)ram[0x17]<<8);
+                                        unsigned rhs=ram[0x14]|((unsigned)ram[0x15]<<8);
+                                        unsigned product=lhs*rhs;
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x5160u:0x5165u);i++) {
+                                            assert(i<2000); n=0;
+                                            bool ok=theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n);
+                                            if(!ok) fprintf(stderr,"product pc=%04x sp=%02x p=%02x\n",
+                                                branch.pc,branch.sp,branch.p);
+                                            if(!ok) fprintf(stderr,"ptr=%02x%02x bank=%02x mpr3=%02x y=%02x stack=%02x%02x %02x%02x %02x%02x\n",
+                                                ram[0x3b],ram[0x3a],ram[0x3c],host.bus.mpr[3],branch.y,
+                                                ram[0x1e3],ram[0x1e2],ram[0x1e5],ram[0x1e4],ram[0x1e7],ram[0x1e6]);
+                                            assert(ok && n>0);
+                                        }
+                                        assert(branch.sp==0xdcu &&
+                                            ((ram[0x1a]|((unsigned)ram[0x1b]<<8)|
+                                             ((unsigned)ram[0x1c]<<16)|((unsigned)ram[0x1d]<<24)))==product);
+                                        uint8_t x=ram[0xdd], l,h,k;
+                                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                                            (uint16_t)((source.jp?0x69f3u:0x69c7u)+x),&l));
+                                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                                            (uint16_t)((source.jp?0x6a03u:0x69d7u)+x),&h));
+                                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                                            (uint16_t)((source.jp?0x6a13u:0x69e7u)+x),&k));
+                                        unsigned ptr=(l|((unsigned)h<<8))+
+                                            (ram[0x1a]|((unsigned)ram[0x1b]<<8));
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x5c80u:0x5c82u);i++) {
+                                            assert(i<80); n=0;
+                                            bool ok=theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n);
+                                            if(!ok) fprintf(stderr,"tail pc=%04x sp=%02x p=%02x\n",
+                                                branch.pc,branch.sp,branch.p);
+                                            if(!ok) fprintf(stderr,"ptr=%02x%02x bank=%02x mpr3=%02x y=%02x stack=%02x%02x %02x%02x %02x%02x\n",
+                                                ram[0x3b],ram[0x3a],ram[0x3c],host.bus.mpr[3],branch.y,
+                                                ram[0x1e3],ram[0x1e2],ram[0x1e5],ram[0x1e4],ram[0x1e7],ram[0x1e6]);
+                                            assert(ok && n>0);
+                                        }
+                                        assert(branch.sp==0xe5u && ram[0x3a]==(uint8_t)ptr &&
+                                            ram[0x3b]==(uint8_t)(ptr>>8) && ram[0x3c]==k &&
+                                            host.bus.mpr[3]==(uint8_t)(ram[0]+k));
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==7 &&
+                                            branch.pc==(source.jp?0x5d97u:0x5d99u) &&
+                                            branch.sp==0xe3u);
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==7 &&
+                                            branch.pc==(source.jp?0x45ddu:0x45e3u) &&
+                                            branch.sp==0xe1u);
+                                        assert(ram[0x1e2]==(source.jp?0x99u:0x9bu) &&
+                                            ram[0x1e3]==0x5d &&
+                                            ram[0x1e4]==(source.jp?0x82u:0x84u) &&
+                                            ram[0x1e5]==0x5c);
+
+
 
 
 

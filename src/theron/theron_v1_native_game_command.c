@@ -2242,6 +2242,108 @@ static bool pose_bitmap_type_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu 
     *cpu=c; *cycles=n; return true;
 }
 
+/* Resume the bitmap's builder after the product. The mapper changes
+ * MPR3 before the helper reads its indirect result, then the type wrapper
+ * restores the bitmap caller. Each JSR and register pull remains live. */
+static bool pose_bitmap_product_tail_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
+    bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
+{
+    uint16_t builder=jp?0x5142u:0x5147u, helper=jp?0x51c5u:0x51cau,
+        type=jp?0x52fcu:0x5301u, mapper=jp?0x44e7u:0x44edu,
+        sub=jp?0x5c73u:0x5c75u, draw=jp?0xdbfau:0xdc0du,
+        target=jp?0xd8ecu:0xd8ffu, lo_table=jp?0x69f3u:0x69c7u,
+        hi_table=jp?0x6a03u:0x69d7u, bank_table=jp?0x6a13u:0x69e7u;
+    unsigned o=(uint16_t)(cpu->pc-builder), m=(uint16_t)(cpu->pc-mapper),
+        h=(uint16_t)(cpu->pc-helper), t=(uint16_t)(cpu->pc-type);
+    bool build=o==30u || o==31u || o==34u || o==35u || o==37u ||
+        o==39u || o==42u || o==44u || o==46u || o==49u || o==51u || o==54u;
+    bool map=m==0u || m==1u || m==2u || m==3u || m==5u || m==7u || m==8u || m==9u;
+    bool help=h==5u || h==6u || h==7u || h==9u;
+    bool typed=t==5u || t==7u || t==8u || t==9u || t==10u;
+    if(!build && !map && !help && !typed) return false;
+    unsigned depth=build?(o==30u?9u:8u):
+        map?(m==0u || m==9u?10u:m==1u || m==8u?11u:12u):
+        help?(h==5u?6u:h==6u?5u:4u):2u;
+    uint8_t d=(uint8_t)(far->entry_sp-9u), bank;
+    if(cpu->sp!=(uint8_t)(d-depth) || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+       b->mpr[6]!=0x6a || !rd(b,0x2000,&bank) || b->mpr[5]!=(uint8_t)(bank+8u) ||
+       !word(b,pose_stack(d,1),draw+48u) ||
+       !word(b,pose_stack(d,3),jp?0x4577u:0x457du) ||
+       !word(b,pose_stack(d,5),target+49u) ||
+       !word(b,pose_stack(d,7),jp?0x4621u:0x4627u) ||
+       !pose_saved_bank(b,d,9) || !word(b,pose_stack(d,10),0xc2d9u) ||
+       !word(b,pose_stack(d-2u,1),sub+12u) ||
+       (!typed && !word(b,pose_stack(d-4u,1),type+4u)) ||
+       ((build || map) && !word(b,pose_stack(d-8u,1),helper+4u)) ||
+       (map && !word(b,pose_stack(d-10u,1),builder+53u)) ||
+       !bytes(b,builder+30u,(const uint8_t[]){0xfa,0xbd,(uint8_t)lo_table,
+          (uint8_t)(lo_table>>8),0x18,0x65,0x1a,0x85,0x3a,0xbd,
+          (uint8_t)hi_table,(uint8_t)(hi_table>>8),0x65,0x1b,0x85,0x3b,
+          0xbd,(uint8_t)bank_table,(uint8_t)(bank_table>>8),0x85,0x3c,
+          0x20,(uint8_t)mapper,(uint8_t)(mapper>>8),0x60},25) ||
+       !bytes(b,helper+5u,(const uint8_t[]){0xfa,0x7a,0xb1,0x3a,0x60},5) ||
+       !bytes(b,type+5u,(const uint8_t[]){0x29,0xc0,0x0a,0x2a,0x2a,0x60},6) ||
+       !bytes(b,mapper,(const uint8_t[]){0x08,0x48,0x18,0x65,0,0x53,0x08,0x68,0x28,0x60},10))
+        return false;
+    TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
+    if(build) switch(o) {
+    case 30: if(!pop(b,&c,&c.x)) return false; nz(&c,c.x); ++c.pc; n=4; break;
+    case 31: case 39: case 46:
+        if(!rd(b,(uint16_t)((o==31u?lo_table:o==39u?hi_table:bank_table)+c.x),&c.a))
+            return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 34: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 35: case 42:
+        if(!rd(b,o==35u?0x201a:0x201b,&v)) return false;
+        adc(&c,v); c.pc+=2; n=4; break;
+    case 37: case 44: case 49:
+        if(!wr(b,o==37u?0x203a:o==44u?0x203b:0x203c,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 51: { uint16_t raw=c.pc+2u;
+        if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+        c.pc=mapper; n=7; break; }
+    case 54: if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+        (uint16_t)(lo|((unsigned)hi<<8))!=helper+4u) return false;
+        c.pc=helper+5u; n=7; break;
+    default: return false;
+    } else if(map) switch(m) {
+    case 0: if(!push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
+    case 1: if(!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+    case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 3: if(!rd(b,0x2000,&v)) return false; adc(&c,v); c.pc+=2; n=4; break;
+    case 5: if(!theron_v1_scene_cold_bus_set_mpr(b,3,c.a)) return false;
+        c.pc+=2; n=5; break;
+    case 7: if(!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+    case 8: if(!pop(b,&c,&c.p)) return false; c.p&=(uint8_t)~0x10u; ++c.pc; n=4; break;
+    case 9: if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+        (uint16_t)(lo|((unsigned)hi<<8))!=builder+53u) return false;
+        c.pc=builder+54u; n=7; break;
+    default: return false;
+    } else if(help) switch(h) {
+    case 5: case 6: if(!pop(b,&c,h==5u?&c.x:&c.y)) return false;
+        nz(&c,h==5u?c.x:c.y); ++c.pc; n=4; break;
+    case 7: if(!rd(b,0x203a,&lo) || !rd(b,0x203b,&hi) ||
+        !rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 9: if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+        (uint16_t)(lo|((unsigned)hi<<8))!=type+4u) return false;
+        c.pc=type+5u; n=7; break;
+    default: return false;
+    } else switch(t) {
+    case 5: c.a&=0xc0u; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 7: c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+        nz(&c,c.a); ++c.pc; n=2; break;
+    case 8: case 9: {
+        uint8_t carry=c.p&1u; c.p=(uint8_t)((c.p&~1u)|(c.a>>7));
+        c.a=(uint8_t)((c.a<<1)|carry); nz(&c,c.a); ++c.pc; n=2; break; }
+    case 10: if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+        (uint16_t)(lo|((unsigned)hi<<8))!=sub+12u) return false;
+        c.pc=sub+13u; n=7; break;
+    default: return false;
+    }
+    *cpu=c; *cycles=n; return true;
+}
+
 /* The tile builder reached from the bitmap type-four helper has
  * its own JSR frame. Execute its type lookup and mapper before handing
  * off to the builder's indexed table reads. */
@@ -2373,6 +2475,29 @@ static bool pose_draw_sub_step(TheronV1SceneColdMappedBus *b,
         if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
         c.pc=at_wrap?(jp?0x5bc6u:0x5bc8u):wrap;
         *cpu=c; *cycles=7; return true;
+    }
+    /* The matching bitmap type calls the inline far gateway. Execute
+     * both real JSRs and leave the gateway its unmodified source frame. */
+    uint16_t ground=jp?0x5d97u:0x5d99u, gateway=jp?0x45ddu:0x45e3u;
+    if(cpu->pc==sub+13u || cpu->pc==ground) {
+        bool nested=cpu->pc==ground;
+        uint8_t d=(uint8_t)(far->entry_sp-9u), bank;
+        if(cpu->sp!=(uint8_t)(d-(nested?2u:0u)) ||
+           b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x6a ||
+           !rd(b,0x2000,&bank) || b->mpr[5]!=(uint8_t)(bank+8u) ||
+           (nested && !word(b,pose_stack(cpu->sp,1),sub+15u)) ||
+           !word(b,pose_stack(d,1),draw+48u) ||
+           !word(b,pose_stack(d,3),jp?0x4577u:0x457du) ||
+           !word(b,pose_stack(d,5),target+49u) ||
+           !word(b,pose_stack(d,7),jp?0x4621u:0x4627u) ||
+           !pose_saved_bank(b,d,9) || !word(b,pose_stack(d,10),0xc2d9u) ||
+           !bytes(b,sub+13u,(const uint8_t[]){0x20,(uint8_t)ground,0x5d,
+               0x73,0x8a,0x20,jp?0xb7:0xb9,0x5c,0x02,0x00},10) ||
+           !bytes(b,ground,(const uint8_t[]){0x20,(uint8_t)gateway,0x45,0xb3,0xdd,0x60},6))
+            return false;
+        TheronV1ColdCpu c=*cpu; uint16_t raw=c.pc+2u;
+        if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+        c.pc=nested?gateway:ground; *cpu=c; *cycles=7; return true;
     }
     /* The lookup returns to the bitmap's caller, which compares its
      * result before selecting the next source call. */
@@ -2554,6 +2679,9 @@ bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *b,
         }
         *cpu=c; return true;
     }
+    if(cpu->pc>=0x59b9u && cpu->pc<=0x5a44u)
+        return theron_v1_native_loaded_entry_step(b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
+    if(pose_bitmap_product_tail_step(b,cpu,jp,far,cycles)) return true;
     if(pose_bitmap_builder_step(b,cpu,jp,far,cycles)) return true;
     if(pose_bitmap_type_step(b,cpu,jp,far,cycles)) return true;
     if(pose_bitmap_inline_step(b,cpu,jp,far,cycles)) return true;

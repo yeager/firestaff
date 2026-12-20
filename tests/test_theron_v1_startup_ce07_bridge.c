@@ -108,17 +108,67 @@ static void check_region(const char *path,const char *md5,bool jp)
             &probe->game.scene_clip_finish));
         assert(theron_v1_native_scene_far_call_read(raw,(size_t)len,md5,
             &probe->game.scene_far));
+        assert(theron_v1_native_scene_bitmap_setup_read(raw,(size_t)len,md5,
+            &probe->game.scene_bitmap_setup));
+        assert(theron_v1_native_scene_tile_entry_read(raw,(size_t)len,md5,
+            &probe->game.scene_tile_entry));
+        assert(theron_v1_native_scene_tile_planes_read(raw,(size_t)len,md5,
+            &probe->game.scene_tile_planes));
+        assert(theron_v1_native_scene_tile_address_read(raw,(size_t)len,md5,
+            &probe->game.scene_tile_address));
+        assert(theron_v1_native_scene_vdc_kernel_read(raw,(size_t)len,md5,
+            &probe->game.scene_vdc_kernel));
+        assert(theron_v1_native_scene_tile_cursor_read(raw,(size_t)len,md5,
+            &probe->game.scene_tile_cursor));
+        assert(theron_v1_native_scene_row_call_read(raw,(size_t)len,md5,
+            &probe->game.scene_row_call));
+        assert(theron_v1_native_scene_row_resume_read(raw,(size_t)len,md5,
+            &probe->game.scene_row_resume));
+
         assert(probe->startup_sprite_clip_phase==19u ||
             probe->startup_sprite_clip_phase==21u);
         steps=0; bool branch_checked=false, transfer_checked=false;
-        while(probe->startup_sprite_clip_phase && steps++<2000u) {
+        while(probe->startup_sprite_clip_phase>=19u && steps++<2000u) {
             if(ph->cpu.pc==0xc1e5u) {
                 /* Exercise both outcomes at the source branch. */
                 TheronV1ColdCpu before=ph->cpu;
+                uint8_t before_ram[8192],before_mpr[8];
+                memcpy(before_ram,ram,sizeof before_ram);
+                memcpy(before_mpr,ph->bus.mpr,sizeof before_mpr);
                 ph->cpu.p|=2u; probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==
                     THERON_BOOT_BRIDGE_STEP && ph->cpu.pc==0xc1f7u);
-                ph->cpu=before; ph->cpu.p&=(uint8_t)~2u;
+                unsigned z=0;
+                while(probe->startup_sprite_clip_phase!=22u && z++<200u) {
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "US sprite return rr=%d pc=%04x sp=%02x phase=%u\n",
+                        rr,ph->cpu.pc,ph->cpu.sp,probe->startup_sprite_clip_phase);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(z<200u && ph->cpu.pc==0xc146 && ph->cpu.sp==0xe6);
+                ram[0x1e7]^=1; unsigned cycles=0;
+                assert(!theron_v1_startup_us_sprite_epilogue_step(&ph->bus,&ph->cpu,&cycles));
+                ram[0x1e7]^=1;
+                for(unsigned j=0;j<3;j++) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                        THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(!probe->startup_sprite_clip_phase && ph->cpu.pc==0x4e83 &&
+                    ph->cpu.sp==0xe9 && ph->bus.mpr[5]==0x70);
+                for(unsigned j=0;j<3;j++) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                        THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(ph->cpu.pc==0x4628 && ph->cpu.sp==0xeb);
+                ph->cpu=before; memcpy(ram,before_ram,sizeof before_ram);
+                memcpy(ph->bus.mpr,before_mpr,sizeof before_mpr);
+                probe->startup_us_sprite_active=false;
+                probe->startup_sprite_clip_phase=21u;
+                ph->cpu.p&=(uint8_t)~2u;
                 branch_checked=true;
             }
             if(ph->cpu.pc==0xc1e7u) {
@@ -143,9 +193,64 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(theron_v1_native_boot_bridge_step(probe,1000)==
                 THERON_BOOT_BRIDGE_STEP);
         }
-        assert(branch_checked && transfer_checked &&
-            steps<2000 && !probe->startup_sprite_clip_phase &&
-            (ph->cpu.pc==0xc515u || (ph->cpu.pc>=0xc140u && ph->cpu.pc<=0xc1ffu)));
+        assert(branch_checked && transfer_checked && steps<2000 &&
+            (probe->startup_sprite_clip_phase==5u ||
+             (!probe->startup_sprite_clip_phase && ph->cpu.pc>=0xc140u &&
+              ph->cpu.pc<=0xc1ffu)));
+        if(probe->startup_sprite_clip_phase==5u) {
+            assert(probe->startup_us_sprite_active && ph->cpu.pc==0xc515u &&
+                ph->cpu.sp==0xe1u && theron_v1_startup_c100_sprite_tile_frame(
+                &ph->bus,&ph->cpu,false,0x70u));
+            ram[0x1e2]^=1;
+            assert(!theron_v1_startup_c100_sprite_tile_frame(&ph->bus,&ph->cpu,false,0x70u));
+            ram[0x1e2]^=1;
+            steps=0;
+            unsigned visited=0;
+            while(probe->startup_sprite_clip_phase>=5u &&
+                  probe->startup_sprite_clip_phase<=10u && steps++<100000u) {
+                visited |= 1u << probe->startup_sprite_clip_phase;
+                probe->remaining=0;
+                TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                    "US tile rr=%d pc=%04x sp=%02x phase=%u mpr5=%02x mpr6=%02x\n",
+                    rr,ph->cpu.pc,ph->cpu.sp,probe->startup_sprite_clip_phase,
+                    ph->bus.mpr[5],ph->bus.mpr[6]);
+                assert(rr==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(steps<100000u && (visited & (1u<<5)) &&
+                (visited & (1u<<6)) && (visited & (1u<<10)) &&
+                probe->startup_sprite_clip_phase==11u);
+            ram[0xc4]=1; /* Last tile in the row reaches the inline callback. */
+            steps=0;
+            while(probe->startup_sprite_clip_phase==11u && steps++<50000u) {
+                probe->remaining=0;
+                TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                    "US row rr=%d pc=%04x sp=%02x mpr6=%02x\n",
+                    rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6]);
+                assert(rr==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(steps<50000u && (probe->startup_sprite_clip_phase==6u ||
+                probe->startup_sprite_clip_phase==12u ||
+                probe->startup_sprite_clip_phase==14u));
+            if(probe->startup_sprite_clip_phase==12u) {
+                steps=0;
+                while(probe->startup_sprite_clip_phase==12u && steps++<100u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                        THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(steps<100u && probe->startup_sprite_clip_phase==13u);
+                steps=0;
+                while(probe->startup_sprite_clip_phase==13u && steps++<100u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                        THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(steps<100u && probe->startup_sprite_clip_phase==12u &&
+                    ph->cpu.pc==0xc540u);
+            }
+        }
 
         memcpy(ram,saved_ram,sizeof saved_ram); cd[0x36]=0x50;
         free(vdc); free(probe);
@@ -480,6 +585,118 @@ static void check_region(const char *path,const char *md5,bool jp)
                         assert(!theron_v1_startup_jp_sprite_bounds_frame(&ph->bus,&ph->cpu));
                         ram[0x1e7]^=1;
                     } else assert(ph->cpu.sp==0xe4);
+                    assert(theron_v1_native_scene_draw_prefix_read(raw,(size_t)len,md5,
+                        &probe->game.scene_draw_prefix));
+                    assert(theron_v1_native_scene_clip_finish_read(raw,(size_t)len,md5,
+                        &probe->game.scene_clip_finish));
+                    assert(theron_v1_native_scene_far_call_read(raw,(size_t)len,md5,
+                        &probe->game.scene_far));
+                    k=0;
+                    while(probe->startup_sprite_clip_phase && k++<1000u) {
+                        if (ph->cpu.pc==0xc1e5u) {
+                            /* Exercise the alternate draw branch with the
+                             * genuine JP caller and mapped source. Restore
+                             * the fixture afterwards for the natural branch. */
+                            TheronV1NativeBootBridge *saved=malloc(sizeof *saved);
+                            Theron_V1_VdcDevice *sv=malloc(sizeof *sv);
+                            assert(saved && sv);
+                            *saved=*probe; *sv=*vdc;
+                            TheronV1HostLineClock sl=lc;
+                            TheronV1HostAudioClockBridge sa=ac;
+                            TheronV1AdpcmSchedule su=au;
+                            TheronV1VdcDisplayClock sd=dc;
+                            uint8_t sr[8192],sm[8];
+                            memcpy(sr,ram,sizeof sr); memcpy(sm,ph->bus.mpr,8);
+                            ph->cpu.p&=(uint8_t)~2u;
+                            unsigned z=0;
+                            while(probe->startup_sprite_clip_phase!=5u && z++<100u) {
+                                probe->remaining=0;
+                                assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                                    THERON_BOOT_BRIDGE_STEP);
+                            }
+                            assert(z<100u && probe->startup_us_sprite_active &&
+                                ph->cpu.pc==0xc515u && ph->cpu.sp==0xe1u &&
+                                theron_v1_startup_c100_sprite_tile_frame(
+                                    &ph->bus,&ph->cpu,true,0x70u) &&
+                                !theron_v1_startup_c100_sprite_tile_frame(
+                                    &ph->bus,&ph->cpu,false,0x70u));
+                            ram[0x1e8]^=1;
+                            assert(!theron_v1_startup_c100_sprite_tile_frame(
+                                &ph->bus,&ph->cpu,true,0x70u));
+                            ram[0x1e8]^=1;
+                            assert(theron_v1_native_scene_bitmap_setup_read(raw,(size_t)len,md5,
+                                &probe->game.scene_bitmap_setup));
+                            assert(theron_v1_native_scene_tile_entry_read(raw,(size_t)len,md5,
+                                &probe->game.scene_tile_entry));
+                            assert(theron_v1_native_scene_tile_planes_read(raw,(size_t)len,md5,
+                                &probe->game.scene_tile_planes));
+                            assert(theron_v1_native_scene_tile_address_read(raw,(size_t)len,md5,
+                                &probe->game.scene_tile_address));
+                            assert(theron_v1_native_scene_vdc_kernel_read(raw,(size_t)len,md5,
+                                &probe->game.scene_vdc_kernel));
+                            assert(theron_v1_native_scene_tile_cursor_read(raw,(size_t)len,md5,
+                                &probe->game.scene_tile_cursor));
+                            assert(theron_v1_native_scene_row_call_read(raw,(size_t)len,md5,
+                                &probe->game.scene_row_call));
+                            assert(theron_v1_native_scene_row_resume_read(raw,(size_t)len,md5,
+                                &probe->game.scene_row_resume));
+                            z=0;
+                            while(probe->startup_sprite_clip_phase==5u && z++<100u) {
+                                probe->remaining=0;
+                                assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                                    THERON_BOOT_BRIDGE_STEP);
+                            }
+                            assert(z<100u && probe->startup_sprite_clip_phase==6u);
+                            z=0;
+                            while(probe->startup_sprite_clip_phase==6u && z++<100u) {
+                                probe->remaining=0;
+                                assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                                    THERON_BOOT_BRIDGE_STEP);
+                            }
+                            assert(z<100u && probe->startup_sprite_clip_phase==7u);
+                            z=0;
+                            while(probe->startup_sprite_clip_phase>=7u &&
+                                  probe->startup_sprite_clip_phase<=10u && z++<1000u) {
+                                probe->remaining=0;
+                                assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                                    THERON_BOOT_BRIDGE_STEP);
+                            }
+                            assert(z<1000u && probe->startup_sprite_clip_phase==11u);
+                            ram[0xc4]=1;
+                            z=0;
+                            while(probe->startup_sprite_clip_phase==11u && z++<50000u) {
+                                probe->remaining=0;
+                                assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                                    THERON_BOOT_BRIDGE_STEP);
+                            }
+                            assert(z<50000u && (probe->startup_sprite_clip_phase==6u ||
+                                probe->startup_sprite_clip_phase==12u ||
+                                probe->startup_sprite_clip_phase==14u));
+                            *probe=*saved; *vdc=*sv; lc=sl; ac=sa; au=su; dc=sd;
+                            memcpy(ram,sr,sizeof sr); memcpy(ph->bus.mpr,sm,8);
+                            free(sv); free(saved);
+                        }
+                        if (ph->cpu.pc==0xc146u) {
+                            unsigned cycles=0;
+                            ram[0x1e7]^=1;
+                            assert(!theron_v1_startup_jp_c100_return_step(
+                                &ph->bus,&ph->cpu,&cycles));
+                            ram[0x1e7]^=1;
+                        }
+                        probe->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                            THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(k<1000 && ph->cpu.pc==0x4f0eu && ph->cpu.sp==0xe9u &&
+                        ph->bus.mpr[5]==0x70u);
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                        THERON_BOOT_BRIDGE_STEP);
+                    assert(ph->cpu.pc==0x4f10u && ph->cpu.sp==0xe9u);
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==
+                        THERON_BOOT_BRIDGE_STEP);
+                    assert(ph->cpu.pc==0x4622u && ph->cpu.sp==0xebu);
 
                     probe->stage.stage2.audio=&audio_clock;
                     free(vdc);

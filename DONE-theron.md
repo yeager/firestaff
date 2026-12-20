@@ -1,3 +1,10 @@
+## 2026-12-20 — extend low-bank sprite and pose paths
+
+Strict native replay reaches JP $59A3 and US $DA8E with zero position
+changes. Original-media tests cover the regional sprite draw and return
+frames, pose arithmetic and nested calls, and ISO/BIN disassembly parity.
+Native movement and game-driven stage saves remain unverified.
+
 ## 2026-12-20 — extend regional native replay
 
 Original-media tests cover the regional bitmap and inline paths and the

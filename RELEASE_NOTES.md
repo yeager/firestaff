@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend native Theron regional sprite and pose continuations and support
+  authenticated ISO input in the disassembler. Strict gameplay remains partial.
+
 - Extend native Theron regional startup and pose transfers. Strict replay
   remains partial with no verified native movement.
 

@@ -138,4 +138,8 @@ bool theron_v1_startup_us_c100_owns(TheronV1SceneColdMappedBus *, const TheronV1
 bool theron_v1_startup_us_c100_step(TheronV1SceneColdMappedBus *, TheronV1ColdCpu *,unsigned *);
 uint16_t theron_v1_startup_us_c100_bitmap_caller(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_us_c100_outer(TheronV1SceneColdMappedBus *);
+/* Restore the low-bank sprite's saved MPR5 and return to the JP
+ * outline dispatcher after the inline descriptor. */
+bool theron_v1_startup_jp_c100_return_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
 #endif

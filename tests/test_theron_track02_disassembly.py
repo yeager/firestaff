@@ -48,6 +48,42 @@ class OriginalTrackTests(unittest.TestCase):
         self.check_region("us", "FIRESTAFF_THERON_TRACK02_RAW", 0xce1f)
 
 
+    def check_iso(self, region, variable, raw_variable, address):
+        path = os.environ.get(variable)
+        if not path:
+            self.skipTest(f"{variable} is not set")
+        track = Path(path)
+        found, base, identity = disassembly.identify(track)
+        self.assertEqual(found, region)
+        self.assertIn(identity, disassembly.ISO_PREGAP)
+        self.assertEqual(disassembly.read_window(track, base, 0x6a, address, 2, identity),
+                         bytes((0x80, 0x08)))
+        with self.assertRaises(ValueError):
+            disassembly.read_window(track, base, 0x6a, 0xdfff, 2, identity)
+        raw = os.environ.get(raw_variable)
+        if raw:
+            self.assertEqual(disassembly.read_window(track, base, 0x6a, 0xc7fe, 4, identity),
+                             disassembly.read_window(Path(raw), base, 0x6a, 0xc7fe, 4))
+        scratch = os.environ.get("FIRESTAFF_TEST_SCRATCH_ROOT")
+        if scratch and shutil.which("da65"):
+            result = subprocess.run(
+                ["python3", str(ROOT / "scripts/disassemble_theron_track02.py"),
+                 str(track), "--bank", "0x6a", "--address", hex(address),
+                 "--length", "2", "--scratch-dir", scratch],
+                capture_output=True, text=True, check=True,
+            )
+            self.assertIn('.setcpu "huc6280"', result.stdout)
+            self.assertIn("bra", result.stdout)
+
+    def test_jp_iso(self):
+        self.check_iso("jp", "FIRESTAFF_THERON_TRACK02_JP_ISO",
+                       "FIRESTAFF_THERON_TRACK02_JP_RAW", 0xce0c)
+
+    def test_us_iso(self):
+        self.check_iso("us", "FIRESTAFF_THERON_TRACK02_US_ISO",
+                       "FIRESTAFF_THERON_TRACK02_RAW", 0xce1f)
+
+
 if __name__ == "__main__":
     result = unittest.main(exit=False).result
     if result.testsRun == len(result.skipped):

@@ -1830,7 +1830,9 @@ bool theron_v1_startup_4e44_post_owns(TheronV1SceneColdMappedBus *b,
  /* $59B3/$59B6 restored the previous pointer, which can be
   * arbitrary. The selected destination survives in $03/$04. */
  if(bra) return c->sp==0xe9 && (word(b,0x2003,0x4e4c) ||
-    word(b,0x2003,0x4e78));
+    word(b,0x2003,0x4e78) ||
+    ((c->pc==0x4e83 || c->pc==0x4f13 || c->pc==0x4f15) &&
+     word(b,0x2003,0xc146)));
  bool next=word(b,0x2003,0x4e64);
  if(selected && !next) return false;
  if(!next && !word(b,0x2003,0x4e5a)) return false;
@@ -2978,6 +2980,37 @@ bool theron_v1_startup_us_c100_step(TheronV1SceneColdMappedBus *b,
  case 0xc11e: case 0xc124: case 0xc12a:
   if(!wr(b,(uint16_t)(c.pc==0xc11e?0xc140:c.pc==0xc124?0xc141:0xc142),c.a)) return false;
   c.pc+=3; n=5; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
+bool theron_v1_startup_jp_c100_return_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t tail[]={0x68,0x53,0x20,0x60};
+ static const uint8_t jump[]={0x4c,0x0e,0x4f};
+ if(!cpu || !cycles || (cpu->p&0x28u) || !low_4e2c_frame(b) ||
+    b->mpr[5]!=0x70 ||
+    (cpu->pc!=0x4e7e && !word(b,0x21e8,0x4e7d))) return false;
+ for(unsigned i=0;i<sizeof tail;i++) if(!eq(b,(uint16_t)(0xc146u+i),tail[i])) return false;
+ for(unsigned i=0;i<sizeof jump;i++) if(!eq(b,(uint16_t)(0x4e7eu+i),jump[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi;
+ switch(c.pc) {
+ case 0xc146:
+  if(c.sp!=0xe6 || !eq(b,0x21e7,0x70) || !pop(b,&c,&c.a)) return false;
+  nz(&c,c.a); ++c.pc; n=4; break;
+ case 0xc147:
+  if(c.sp!=0xe7 || c.a!=0x70 || !theron_v1_scene_cold_bus_set_mpr(b,5,c.a))
+   return false;
+  c.pc+=2; n=5; break;
+ case 0xc149:
+  if(c.sp!=0xe7 || !pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+     (lo|((unsigned)hi<<8))!=0x4e7d) return false;
+  c.pc=0x4e7e; n=7; break;
+ case 0x4e7e:
+  if(c.sp!=0xe9) return false;
+  c.pc=0x4f0e; n=4; break;
  default: return false;
  }
  *cpu=c; *cycles=n; return true;
