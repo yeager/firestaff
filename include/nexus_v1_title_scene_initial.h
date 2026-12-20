@@ -145,6 +145,10 @@ int nexus_v1_title_state3_nbg1_map(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified,
     uint8_t *map, size_t map_size);
 
+/* Apply the state-three VDP2 color-control call 06085E94(0x104, 0). */
+int nexus_v1_title_state3_color_control(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Execute the bounded title zoom tick at 0604087A..060408D4.
  * The caller establishes the active title state and owns the scale and
  * register image. Register writes use the incoming scale. Failure leaves

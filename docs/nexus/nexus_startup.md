@@ -4393,3 +4393,8 @@ big-endian pattern names and clears 64 bytes at 0x20000. The owned
 session publishes the map with its bitmap after render validation.
 The SH verifier checks both written regions and the untouched gap and
 boundaries. Three external calls remain, plus the optional sound diagnostic.
+
+The state-three VDP2 color-control call now updates the control word,
+ratio byte and transfer flags in the owned session. The SH verifier checks
+all work-RAM stores for three initial register patterns. Two external
+calls remain, with the optional sound diagnostic.

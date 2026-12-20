@@ -545,6 +545,22 @@ int nexus_v1_title_state3_nbg1_map(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state3_color_control(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    uint16_t control;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06085E94 selects the first color-calculation mode and ratio. */
+    control = (uint16_t)(((unsigned)ram[0x96170] << 8) | ram[0x96171]);
+    control = (uint16_t)((control & (uint16_t)~0x0340U) | 0x0041U);
+    initial_store_word(ram + 0x96170, control);
+    ram[0x96183] = 0;
+    ram[0x961a4] |= 0x98U;
+    return 1;
+}
+
 int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     uint32_t scale, uint32_t ticks, uint8_t *registers, size_t registers_size,
     uint32_t *next_scale)

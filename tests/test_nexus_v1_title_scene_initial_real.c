@@ -376,6 +376,27 @@ int main(int argc, char **argv)
             if (longword(map + j) != 0x1000U) return 129;
         free(owned); free(map);
     }
+    {
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        if (!owned || !expected) return 130;
+        for (unsigned seed = 0; seed < 3; ++seed) {
+            unsigned value = seed == 0 ? 0 : seed == 1 ? 0xffff : 0x5aa5;
+            memcpy(owned, ram, 0x100000);
+            owned[0x96170] = owned[0x96182] = (uint8_t)(value >> 8);
+            owned[0x96171] = owned[0x96183] = (uint8_t)value;
+            memcpy(expected, owned, 0x100000);
+            if (nexus_v1_title_state3_color_control(dm,555143,owned,0x100000,1) ||
+                memcmp(owned, expected, 0x100000)) return 131;
+            value = (value & ~0x0340U) | 0x0041U;
+            expected[0x96170] = (uint8_t)(value >> 8);
+            expected[0x96171] = (uint8_t)value;
+            expected[0x96183] = 0;
+            expected[0x961a4] |= 0x98;
+            if (!nexus_v1_title_state3_color_control(dm,555144,owned,0x100000,1) ||
+                memcmp(owned, expected, 0x100000)) return 132;
+        }
+        free(owned); free(expected);
+    }
     if (!verify_state2_apply(dm, ram)) return 105;
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
