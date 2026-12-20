@@ -2217,7 +2217,15 @@ Failed wall-transaction rollback remains unverified by this assertion.
 
 SKWINDOS `CLICK_ITEM_SLOT` uses the cursor object in `savegamewpc.w0` and
 the hero inventory in `warrc3` as separate owners. The live click callbacks
-now preserve the active hero's equipped hand when moving an unrelated item
+also apply the source equipment-fit gate before transferring either owner.
+A DOS SKSAVE2 private-candidate test moves the original empty DB8 flask
+`0x2000` into the cursor, selects living hero 0 through the source portrait
+event, and invokes runtime slot 10 (hero body slot 2). Original GDAT flags
+`0x0020` reject that slot while admitting backpack slot 13. The rejected
+runtime click leaves the cursor, hero, slot, session snapshot, DB8 pool and
+raw record unchanged. M11 pointer admission for this body-slot case remains
+unverified.
+The callbacks also preserve the active hero's equipped hand when moving an unrelated item
 into the cursor. The original-media test verifies an occupied inventory
 pickup while the active hand item stays unchanged. The public hand setter
 retains its fixture synchronization behavior. A source audit corrected the

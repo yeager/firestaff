@@ -4324,6 +4324,10 @@ remain unbound. Keep gameplay/visual parity PARTIAL.
 `savegamewpc.w0` separately from hero inventory. Firestaff's ordinary
 inventory click callbacks now change the cursor without rewriting the active
 hero hand slot; the original DOS backup tests one occupied pickup. A further
+DOS SKSAVE2 private-candidate runtime test verifies that original empty
+flask `0x2000` fails the source fit gate for body slot 2 with no cursor,
+slot, hero, snapshot or DB8 mutation; original GDAT admits backpack slot 13.
+The corresponding M11 body-slot pointer route remains unverified. A further
 source audit established that `v1e0b74` is the selected hero index plus one,
 and `v1e0b76` is that hero's action hand. The interactive chest panel opens
 from that equipped DB9 item and detaches its children to `v1e095c[8]`;
