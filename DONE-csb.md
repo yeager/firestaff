@@ -5302,9 +5302,19 @@ row. The Atari message area now accounts for those source VBlanks. The
 focused regression checks that subsequent VBlanks do not restore the row.
 Matched original presentation remains unverified.
 
-## CSB FM Towns zoom frame (2026-12-20)
+## CSB FM Towns utility box raster (2026-12-20)
 
-CEDT006 F7042 calls F7030 with a three-pixel exterior border around
-G2277. Both language renderers now use the source-box helper. A focused
-synthetic probe verifies all four edges and the portrait interior; the
-Japanese original-media handoff test also checks the exterior.
+CEDT006 F7029/F7030 shrink the line box for negative widths and then
+expand the fill strips outside it for either sign. Both language paths
+now use the same source geometry, including the negative-width dialog
+and selected swatch. A synthetic CTest checks every F31J initial-panel
+pixel against the source-coordinate oracle. Focused Japanese dialog
+probes and the Linux build pass. Full interactive comparison remains open.
+
+## CSB Amiga door-button layer (2026-12-20)
+
+DUNVIEW.C F0110 uses the shared C1950–53 anchors and C453 button on
+MEDIA720. The Amiga variants now enter the button transaction without
+using the incomplete F0111 panel compositor. The focused test covers the
+four button views and verifies Atari remains unchanged. Amiga door-panel
+composition and matching original captures remain open.
