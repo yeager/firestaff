@@ -92,6 +92,27 @@ int nexus_v1_bkr_load_presenter_render(const Nexus_V1_BkrLoadPresenter *presente
  * Step once per active invocation. Invalid state is rejected unchanged. */
 int nexus_v1_bkr_load_control_palette_step(Nexus_V1_LoadControlPalettePulse *pulse);
 
+/* Device and slot presentation for the observed Japanese Load screen.
+ * The caller owns the card entries and supplies the same bindings to render.
+ * A step advances both palette clocks once, with input -1 meaning no action. */
+typedef struct {
+    int valid;
+    Nexus_V1_BkrLoadNavigation navigation;
+    Nexus_V1_LoadPaletteClock palette;
+    Nexus_V1_LoadControlPalettePulse control_pulse;
+} Nexus_V1_BkrDevicePresenter;
+
+int nexus_v1_bkr_device_presenter_init(Nexus_V1_BkrDevicePresenter *presenter,
+    const Nexus_V1_SaturnBkrEntry *internal, const Nexus_V1_SaturnBkrEntry *const cartridge[4],
+    unsigned device, unsigned cartridge_row, const Nexus_V1_LoadPaletteClock *palette,
+    const Nexus_V1_LoadControlPalettePulse *control_pulse);
+int nexus_v1_bkr_device_presenter_step(Nexus_V1_BkrDevicePresenter *presenter, int input);
+int nexus_v1_bkr_device_presenter_render(const Nexus_V1_BkrDevicePresenter *presenter,
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4],
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
 /* Rebuild the VDP1 controls for the observed first-slot Load layout.
  * The layout and flat border follow the paired Japanese retail frame 559.
  * The caller must establish that this layout is active. Failure leaves the

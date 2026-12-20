@@ -505,7 +505,7 @@ int nexus_v1_bkr_render_internal_load_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
-    if (!cartridge || !internal) {
+    if (!cartridge) {
         if (receipt) memset(receipt, 0, sizeof(*receipt));
         return 0;
     }
@@ -528,6 +528,97 @@ int nexus_v1_bkr_render_device_selection_scene(
     return render_load_scene(output, NULL, internal, 0, cartridge,
         BKR_SCENE_INTERNAL_DEVICE + device, menu, menu_size, rlowfix, rlowfix_size,
         rhifix, rhifix_size, animation_index, control_color, receipt);
+}
+
+static int device_entry_masks(const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned *im, unsigned *cm)
+{
+    if (!cartridge || !im || !cm) return 0;
+    *im = *cm = 0;
+    if (internal) {
+        if (memcmp(internal->name, "DMNEXUS__01", 12U)) return 0;
+        *im = 1U;
+    }
+    for (unsigned i = 0; i < 4U; ++i) {
+        if (cartridge[i]) {
+            char name[12] = "DMNEXUS__01";
+            name[10] = (char)('1' + i);
+            if (memcmp(cartridge[i]->name, name, sizeof(name))) return 0;
+            *cm |= 1U << i;
+        }
+    }
+    return 1;
+}
+
+static int device_presenter_valid(const Nexus_V1_BkrDevicePresenter *p)
+{
+    Nexus_V1_BkrLoadNavigation nav;
+    Nexus_V1_LoadPaletteClock palette;
+    Nexus_V1_LoadControlPalettePulse pulse;
+    if (!p || !p->valid) return 0;
+    nav = p->navigation; palette = p->palette; pulse = p->control_pulse;
+    return nexus_v1_bkr_load_navigation_step(&nav, NEXUS_BKR_CURSOR_UP) != NEXUS_BKR_LOAD_INVALID &&
+        nexus_v1_saturn_bkr_load_palette_clock_step(&palette) >= 0 &&
+        nexus_v1_bkr_load_control_palette_step(&pulse);
+}
+
+int nexus_v1_bkr_device_presenter_init(Nexus_V1_BkrDevicePresenter *presenter,
+    const Nexus_V1_SaturnBkrEntry *internal, const Nexus_V1_SaturnBkrEntry *const cartridge[4],
+    unsigned device, unsigned cartridge_row, const Nexus_V1_LoadPaletteClock *palette,
+    const Nexus_V1_LoadControlPalettePulse *control_pulse)
+{
+    Nexus_V1_BkrDevicePresenter p = {0};
+    unsigned im, cm;
+    if (!presenter || !palette || !control_pulse ||
+        !device_entry_masks(internal, cartridge, &im, &cm) ||
+        !nexus_v1_bkr_load_navigation_init(&p.navigation, device, cartridge_row, im, cm))
+        return 0;
+    p.valid = 1; p.palette = *palette; p.control_pulse = *control_pulse;
+    if (!device_presenter_valid(&p)) return 0;
+    *presenter = p;
+    return 1;
+}
+
+int nexus_v1_bkr_device_presenter_step(Nexus_V1_BkrDevicePresenter *presenter, int input)
+{
+    Nexus_V1_BkrDevicePresenter p;
+    int result = NEXUS_BKR_LOAD_UNCHANGED;
+    if (!device_presenter_valid(presenter) || input < -1 || input > NEXUS_BKR_LOAD_BACK)
+        return NEXUS_BKR_LOAD_INVALID;
+    p = *presenter;
+    if (input >= 0) result = nexus_v1_bkr_load_navigation_step(&p.navigation, (unsigned)input);
+    if (result == NEXUS_BKR_LOAD_INVALID ||
+        nexus_v1_saturn_bkr_load_palette_clock_step(&p.palette) < 0 ||
+        !nexus_v1_bkr_load_control_palette_step(&p.control_pulse) || !device_presenter_valid(&p))
+        return NEXUS_BKR_LOAD_INVALID;
+    *presenter = p;
+    return result;
+}
+
+int nexus_v1_bkr_device_presenter_render(const Nexus_V1_BkrDevicePresenter *p,
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4],
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    unsigned im, cm;
+    if (receipt) memset(receipt, 0, sizeof(*receipt));
+    if (!device_presenter_valid(p) || !device_entry_masks(internal, cartridge, &im, &cm) ||
+        im != p->navigation.internal_mask || cm != p->navigation.cartridge_mask ||
+        p->navigation.phase == NEXUS_BKR_LOAD_EXIT) return 0;
+    if (p->navigation.phase == NEXUS_BKR_LOAD_DEVICE)
+        return nexus_v1_bkr_render_device_selection_scene(output, internal, cartridge,
+            p->navigation.device, menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
+            p->palette.displayed_index, p->control_pulse.color, receipt);
+    if (p->navigation.device == NEXUS_BKR_DEVICE_INTERNAL) {
+        /* An empty internal slot still has a visible label and outline. */
+        return nexus_v1_bkr_render_internal_load_scene(output, internal, cartridge,
+            menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
+            p->palette.displayed_index, p->control_pulse.color, receipt);
+    }
+    return nexus_v1_bkr_render_cartridge_load_scene(output, internal, cartridge,
+        p->navigation.cartridge_row, menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
+        p->palette.displayed_index, p->control_pulse.color, receipt);
 }
 
 static int load_presenter_valid(const Nexus_V1_BkrLoadPresenter *p)

@@ -693,6 +693,9 @@ static int verify_cartridge_scene_at(const char *root, unsigned selected,
     uint8_t *data[4] = {NULL}, *rhifix = NULL, payload[20480];
     size_t lengths[4] = {0}, rhifix_size = 0;
     Nexus_V1_SaturnBkrNexusFileReceipt file_receipt;
+    Nexus_V1_BkrDevicePresenter presenter;
+    Nexus_V1_LoadPaletteClock clock;
+    Nexus_V1_LoadControlPalettePulse pulse;
     Nexus_V1_SaturnBkrEntry entries[4];
     const Nexus_V1_SaturnBkrEntry *slots[4] = {NULL, NULL, NULL, NULL};
     Nexus_V1_SceneVdp1WordSurface *surface = NULL;
@@ -738,17 +741,29 @@ static int verify_cartridge_scene_at(const char *root, unsigned selected,
     display.cram = data[2]; display.cram_size = lengths[2];
     display.registers = data[3]; display.registers_size = lengths[3];
     if (!nexus_v1_vdp2_scene_compose_gameplay(expected, &display, &receipt)) goto done;
-    if (selected >= 5U) {
-        if (!nexus_v1_bkr_render_device_selection_scene(actual, internal, slots, selected - 5U,
-                menu, menu_size, font, font_size, rhifix, rhifix_size, phase, color, &receipt))
-            goto done;
-    } else if (selected == 4U) {
-        if (!nexus_v1_bkr_render_internal_load_scene(actual, internal, slots,
-                menu, menu_size, font, font_size, rhifix, rhifix_size, phase, color, &receipt))
-            goto done;
-    } else if (!nexus_v1_bkr_render_cartridge_load_scene(actual, internal, slots, selected,
-            menu, menu_size, font, font_size, rhifix, rhifix_size, phase, color, &receipt))
-        goto done;
+    pulse.color = color;
+    pulse.ascending = (color & 31U) != 31U;
+    if (!nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, phase) ||
+        !nexus_v1_bkr_device_presenter_init(&presenter, internal, slots,
+            selected >= 5U ? selected - 5U :
+            selected == 4U ? NEXUS_BKR_DEVICE_INTERNAL : NEXUS_BKR_DEVICE_CARTRIDGE,
+            selected < 4U ? selected : 2U, &clock, &pulse)) goto done;
+    {
+        Nexus_V1_BkrDevicePresenter stepped = presenter, before = presenter;
+        if (nexus_v1_bkr_device_presenter_step(&stepped, 99) != NEXUS_BKR_LOAD_INVALID ||
+            memcmp(&stepped, &before, sizeof(stepped)) ||
+            nexus_v1_bkr_device_presenter_step(&stepped, -1) != NEXUS_BKR_LOAD_UNCHANGED ||
+            stepped.control_pulse.color == before.control_pulse.color ||
+            stepped.navigation.device != before.navigation.device) goto done;
+    }
+    if (selected < 5U) presenter.navigation.phase = NEXUS_BKR_LOAD_SLOT;
+    {
+        const Nexus_V1_SaturnBkrEntry *missing[4] = {NULL, NULL, NULL, NULL};
+        if (nexus_v1_bkr_device_presenter_render(&presenter, actual, internal, missing,
+                menu, menu_size, font, font_size, rhifix, rhifix_size, &receipt)) goto done;
+    }
+    if (!nexus_v1_bkr_device_presenter_render(&presenter, actual, internal, slots,
+            menu, menu_size, font, font_size, rhifix, rhifix_size, &receipt)) goto done;
     if (memcmp(actual, expected, sizeof(*actual))) {
         size_t differences = 0;
         for (unsigned y = 0; y < NEXUS_FB_H; ++y)
