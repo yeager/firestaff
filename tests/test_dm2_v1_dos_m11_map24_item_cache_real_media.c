@@ -112,6 +112,14 @@ int main(void)
     teleporter_viewport.asset_profile = view.dm2BootProfile;
     teleporter_viewport.asset_loader = dm2_v1_boot_asset_loader(
         (DM2_V1_BootProfile *)view.dm2BootProfile);
+    for (int cell = 0; cell < 16; ++cell) {
+        DM2_V1_ViewportTeleporterTilePlan other;
+        if (cell != 0 && cell != 6 && cell != 11) continue;
+        if (!dm2_v1_viewport_plan_teleporter_tile(
+                &teleporter_viewport, cell, 24u, 0u, &other) ||
+            !other.valid || other.mask_present ||
+            other.effect_material_hash == 0u) goto fail;
+    }
     if (!dm2_v1_viewport_plan_teleporter_tile(
             &teleporter_viewport, 3, 24u, 0u, &teleporter_plan) ||
         !teleporter_plan.valid || teleporter_plan.rect_id != 0x02c1u ||
@@ -149,6 +157,27 @@ int main(void)
         expected_rng.random = source_rng_before;
         (void)dm2_v1_drops_rand24(&expected_rng);
         (void)dm2_v1_drops_randbit(&expected_rng);
+        if (source_rng_after != expected_rng.random) goto fail;
+    }
+
+    /* Map 2 shows two maskless source cells (11 and 3) alongside masked
+     * cells. Both exact effects must consume the shared source RNG. */
+    dm2_v1_runtime_set_position(2, 2, 7, 2);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_before)) goto fail;
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_after)) goto fail;
+    memset(&ownership, 0, sizeof(ownership));
+    (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+    if (!view.dm2LastRuntimeFrameAccepted || !ownership.valid ||
+        ownership.source_teleporter_effect_gdat_blits != 2 ||
+        ownership.blocked_material_draws != 0) goto fail;
+    {
+        DM2_V1_DropRng expected_rng = {0};
+        expected_rng.random = source_rng_before;
+        for (int i = 0; i < 2; ++i) {
+            (void)dm2_v1_drops_rand24(&expected_rng);
+            (void)dm2_v1_drops_randbit(&expected_rng);
+        }
         if (source_rng_after != expected_rng.random) goto fail;
     }
 

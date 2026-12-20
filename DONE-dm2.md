@@ -2671,3 +2671,13 @@ two-draw source RNG postcondition. Unit checks
 cover the source table, tile-class mapping and odd source pixel offset. This
 does not establish pixel parity with an original executable capture, palette
 transform parity, painter order, or support for other source cells and masks.
+
+## DOS maskless teleporter cells, 2026-12-20
+
+The packed source effect now handles maskless cells 0, 3, 6 and 11 in the
+original 224x136 backbuffer. The authentic DOS RAW4/GDAT profile resolves all
+four plans with the same field-20 material. The map-2 `(2,7,south)` fixture
+renders two maskless cells, verifies an accepted frame with two source effect
+receipts, and checks four shared source RNG draws. Cells 0 and 6 have plan
+evidence but no original-media frame assertion. Masked cells, the source
+palette transform and original-executable pixel parity remain open.

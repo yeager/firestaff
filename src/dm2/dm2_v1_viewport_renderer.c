@@ -5168,11 +5168,13 @@ static void dm2_v1_render_source_teleporter_square(
         dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_TELEPORTER);
         return;
     }
-    if (s->dungeon_level == 3 && s->party_x == 7 && s->party_y == 7 &&
-        s->party_dir == 0 &&
-        dm2_v1_viewport_skproject_cell_for_square(square) == 3) {
+    /* A maskless source cell can use the packed source blitter directly;
+     * masked cells still need the source PICST mask transform. */
+    if (source.mask_field < 0 && s->source_rand24 && s->source_randbit &&
+        s->render_dungeon_backbuffer_only) {
         DM2_V1_ViewportTeleporterTilePlan plan;
-        if (dm2_v1_viewport_plan_teleporter_tile(s, 3,
+        int source_cell = dm2_v1_viewport_skproject_cell_for_square(square);
+        if (dm2_v1_viewport_plan_teleporter_tile(s, source_cell,
                 DM2_GDAT_CATEGORY_TELEPORTERS, 0u, &plan) &&
             dm2_v1_draw_source_teleporter_effect(s, &plan)) {
             s->last_source_teleporter_tile_plan = plan;
@@ -5335,8 +5337,8 @@ static int dm2_v1_draw_source_teleporter_effect(
 
     if (!s || !plan || !plan->valid || !s->framebuffer ||
         !s->source_rand24 || !s->source_randbit ||
-        plan->source_cell != 3u || plan->category !=
-            DM2_GDAT_CATEGORY_TELEPORTERS || plan->index != 0u ||
+        plan->category != DM2_GDAT_CATEGORY_TELEPORTERS ||
+        plan->index != 0u ||
         plan->mask_present || plan->source_x != 0 || plan->source_y != 0 ||
         s->fb_stride != DM2_GFX_BACKBUFFER_W ||
         !s->render_dungeon_backbuffer_only ||

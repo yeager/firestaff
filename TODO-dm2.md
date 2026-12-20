@@ -4794,10 +4794,11 @@ support.
   cover only the tested paths.
 - Verify native teleporter field pixels and interactive visibility against an
   instrumented original. The source-owned renderer resolves per-cell RAW4
-  geometry, mask and flip. Its source-cell-3 path at original DOS map 3
-  `(7,7,north)` uses the packed special-effects blitter and shared source RNG;
-  the original-media fixture verifies an accepted frame and material receipt.
-  Other cells still use the approximate decoded-image haze path. Full
+  geometry, mask and flip. Maskless source cells 0, 3, 6 and 11 now use the
+  packed special-effects blitter and shared source RNG when the original
+  backbuffer is active. Original DOS map 3 `(7,7,north)` verifies cell 3;
+  map 2 `(2,7,south)` verifies two exact draws and four source RNG draws.
+  Masked cells still use the approximate decoded-image haze path. Full
   framebuffer parity, light/palette behavior, RNG cadence and moving/hidden
   teleporter cases remain open. The DOS map-41 DB1 teleporter has a movement
   fixture but is not a visible tile-class-5 effect fixture.

@@ -6,6 +6,8 @@
 
 - Restore DM2 source-owned teleporter haze, native masks and per-cell placement. Full original-frame parity remains unverified.
 
+- Use SKProject's packed special-effects blitter and shared RNG for maskless DM2 DOS teleporter fields. Original-frame pixel parity remains unverified.
+
 - Restore CSB monster reactions to physical hits and misses, including Freeze Life handling.
 
 - Restore the native CSB Atari foreground stair halves.
