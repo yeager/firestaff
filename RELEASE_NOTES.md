@@ -13,8 +13,8 @@
 - Align CSB Amiga ending audio with the PAL source clock.
 
 - Render dense DM2 item piles and pick up original pile items through M11 on
-  DOS, Macintosh, Amiga and FM Towns. Consume the original Macintosh healing
-  potion through the inventory mouth. Other potions and Amiga/FM Towns
+  DOS, Macintosh, Amiga and FM Towns. Consume original Macintosh and FM Towns
+  healing potions through the inventory mouth. Other potions and Amiga
   consumption remain unverified.
 
 - Run the CSB Amiga ending on the source PAL VBlank cadence.

@@ -57636,6 +57636,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (route_bound) {
             int source_slot = -1;
+            if (route.candidate.event_index == 70u &&
+                route.source_context.groupName &&
+                strcmp(route.source_context.groupName,
+                       "inventory.mouth") == 0) {
+                if (!dm2_v1_runtime_consume_potion_from_leader_hand())
+                    return M11_GAME_INPUT_IGNORED;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
             if (route.candidate.event_index == 11u) {
                 state->inventoryPanelActive = 0;
                 return M11_GAME_INPUT_REDRAW;
