@@ -1,6 +1,7 @@
 /* Real-media verification for the Amiga TITL.DAT title timeline.
  * FIRESTAFF_CSB_AMIGA_TITL may be the original nested ZIP→ADF member. */
 
+#include "csb_test_media_fixture.h"
 #include "asset_find_by_hash.h"
 #include "csb_v1_amiga_titl_dat.h"
 
@@ -85,8 +86,8 @@ int main(void)
         fputs("FAIL: F0466 clipped literal order or destination boundary\n", stderr);
         return 1;
     }
-    if (!path || !*path) {
-        puts("skip: FIRESTAFF_CSB_AMIGA_TITL is not set");
+    if (!csb_test_media_container_present(path)) {
+        puts("skip: FIRESTAFF_CSB_AMIGA_TITL original media is unavailable");
         return 77;
     }
     /* Greatstone's CSB Amiga 3.1 catalogue identifies this exact TITL.DAT
