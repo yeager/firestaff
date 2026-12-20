@@ -5449,3 +5449,10 @@ CMP selection retains the snapshot and resets the name cursor, so F6 can
 exchange the loaded and previous portraits. A media-free M11 input test
 covers the snapshot and both undo exchanges using a simulated CMP transfer.
 Actual CMP I/O and rendered output remain separate verification paths.
+
+## CSB Amiga front-door anchors (2026-12-20)
+
+The original ZIP/ADF graphics test now checks the eight D3C/D2C/D1C
+C696 origins used by F0635. The local original passes. This verifies
+source-table placement and bitmap dimensions, while interactive raster
+composition still needs a matched capture.

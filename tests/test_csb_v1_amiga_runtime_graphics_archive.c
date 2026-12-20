@@ -154,6 +154,47 @@ static int verify_original_door_frame_dimensions(
     return 1;
 }
 
+static int verify_original_front_door_anchors(
+    const unsigned char *graphics, size_t size)
+{
+    /* DUNVIEW.C F0118/F0119/F0124 select these MEDIA720 C696
+     * zones for M657/M660/M655/M659. The expected origins are the
+     * native runtime frame origins, before viewport clipping. */
+    static const struct {
+        unsigned int graphic;
+        int zone, x, y;
+    } frames[] = {
+        {89u, 722, 82, 27}, {89u, 723, 132, 27},
+        {92u, 730, 77, 21}, {88u, 724, 65, 21},
+        {88u, 725, 141, 21}, {91u, 733, 61, 12},
+        {87u, 726, 44, 13}, {87u, 727, 155, 13}
+    };
+    CSB_V1_AmigaGraphicsItem layout;
+    unsigned char pixels[640u * 400u];
+    if (!csb_v1_amiga_graphics_item(graphics, size, 696u, &layout) ||
+        layout.compressedByteCount != layout.decompressedByteCount ||
+        (size_t)layout.dataOffset > size ||
+        (size_t)layout.decompressedByteCount > size - (size_t)layout.dataOffset)
+        return 0;
+    for (size_t i = 0u; i < sizeof(frames) / sizeof(frames[0]); ++i) {
+        uint16_t width = 0u, height = 0u;
+        int x = 0, y = 0;
+        if (!csb_v1_amiga_graphics_decode_item(graphics, size,
+                (uint16_t)frames[i].graphic, pixels, sizeof(pixels),
+                &width, &height) ||
+            !csb_v1_media720_f0635_amiga_object_origin(
+                graphics + layout.dataOffset, layout.decompressedByteCount,
+                frames[i].zone, width, height, 0, 0, &x, &y) ||
+            x != frames[i].x || y != frames[i].y) {
+            fprintf(stderr, "FAIL: Amiga C696 zone %d origin (%d,%d)\n",
+                    frames[i].zone, x, y);
+            return 0;
+        }
+    }
+    puts("PASS: original Amiga C696 D3C/D2C/D1C door-frame anchors");
+    return 1;
+}
+
 static int verify_original_stair_zones(const unsigned char *graphics, size_t size)
 {
     static const int zones[] = {811, 812, 824, 825};
@@ -389,6 +430,7 @@ int main(void)
         !verify_original_unreadable_inscription_clip(graphics.bytes,
                                                       graphics.size) ||
         !verify_original_door_frame_dimensions(graphics.bytes, graphics.size) ||
+        !verify_original_front_door_anchors(graphics.bytes, graphics.size) ||
         !verify_original_stair_zones(graphics.bytes, graphics.size) ||
         !verify_original_floor_ornament_zones(graphics.bytes,
                                                graphics.size) ||

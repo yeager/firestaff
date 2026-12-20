@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify CSB Amiga native front-door frame anchors against original C696 data.
+
 - Preserve CSB FM Towns portrait undo across a load and restore the name cursor.
 
 - Cancel CSB FM Towns picker holds when focus or pointer ownership is lost.
