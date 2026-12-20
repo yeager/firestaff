@@ -81,6 +81,13 @@ def verify(dm_path, root, timers=None, accum=None):
         0x60366be: "6d43", 0x60366d0: "d43e634233dc2432",
         0x60367cc: "06080958",
         0x6035166: "2fe62fd6ed00",
+        # Conditional reset and BKR champion import call the same initializer.
+        0x602e5aa: "d240420be400",
+        0x602e5d0: "d236420be400",
+        0x602e6ac: "06035166",
+        0x602eb58: "d35a",
+        0x602eb72: "430be400",
+        0x602ecc4: "06035166",
         0x603517c: "d22d7ffcd12d2f4223d122d221d2d32cd22c23d222d2",
         0x60351d6: "d122410b0009d321430b0009d121d32121d2d221420b23d2",
         0x6035230: "0608098e060809580608095c0608099406080998",

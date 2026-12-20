@@ -424,8 +424,11 @@ elapsed-time input and per-champion cost inputs before it can use the clock.
 
 The initializer at `06035166` writes zero to the accumulator, countdown and
 phase cells. The bounded clock accepts that state. Its first wrap expires the
-zero countdown and reloads it to seven for a delta of one. The initializer's
-use on the New Game route and any later writes still require a paired trace.
+zero countdown and reloads it to seven for a delta of one. The verifier also
+checks direct calls from the conditional reset at `0602e5ac` and `0602e5d2`
+and the BKR champion import routine at `0602eb72`. These references establish
+use in those paths. New Game timing and subsequent writes still require a
+paired trace.
 
 Run the clock verifier with `--timers <directory> --accum <directory>` to
 check the two additional complete write traces. They are retained on TRV2
