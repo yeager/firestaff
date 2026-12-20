@@ -3523,6 +3523,8 @@ at 060116ba calls this setter with mode two in the delay slot before
 supplying the title root to 060896a0. The native title initializer obtains
 the mode from that instruction. The bounded SH-2 regression checks the
 setter for modes zero, one, two and 65535.
+It also executes the title caller from 060116ba through the projection
+update with an explicit root and checks the resulting mode and depth limits.
 `nexus_v1_gameplay_projection_initial` also reproduces the gameplay setup at
 06025226 through 06025254. It reads the center and dimensions from the
 authenticated instructions and literals, derives the root from the width and

@@ -23,10 +23,10 @@ class ProjectionMachine(Machine):
         else:
             super().plain(pc)
 
-    def execute(self, start):
+    def execute(self, start, stops=(RETURN,)):
         pc = start
         for _ in range(512):
-            if pc == RETURN:
+            if pc in stops:
                 return
             if pc == 0x060873c4:
                 # The retail helper writes the SH-2 division unit registers.
@@ -114,8 +114,19 @@ def main():
                        (0x060970e0, 0x060970fc, 0x06097100, 0x060970f4, 0x060970f8))
         if actual != expected or (m.read(0x060970ec, 4), m.read(0x060970f0, 4)) != (0x8000, 0xffff):
             raise ValueError("Projection mode setup mismatch")
+    title = ProjectionMachine(ram)
+    title.write(0x06049b04, 2, 256)
+    title.write(0x060970ec, 4, 0x8000)
+    title.write(0x060970f0, 4, 0xffff)
+    title.r[15], title.pr = 0x060ff000, RETURN
+    title.execute(0x060116ba, (0x060116ce,))
+    actual = tuple(signed(title.read(a, 4), 32) for a in
+                   (0x060970e0, 0x060970fc, 0x06097100, 0x060970ec, 0x060970f0,
+                    0x060970f4, 0x060970f8))
+    if actual != (2, -0x140000, -0x1999, 256, 256, -0x3e800, -0x3e800):
+        raise ValueError("Title projection caller mismatch")
     print("PASS: captured gameplay viewport, projection setup, mode transitions and signed divisor boundaries")
-    print("The division unit is modeled at its register boundary. Caller mode is an explicit input.")
+    print("The division unit is modeled at its register boundary. Gameplay mode remains an explicit input.")
     return 0
 
 
