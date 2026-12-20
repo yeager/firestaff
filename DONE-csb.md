@@ -5942,3 +5942,12 @@ release. The Amiga inventory now preserves those states. F0349/F0350
 also owns the empty-hand mouth hold and restores the normal panel on
 release. Public input tests cover four Amiga variants. Original-frame
 comparison remains open.
+
+## CSB F31J name validation and acknowledgement (2026-12-20)
+
+CEDTINC7.C F7076 checks every loaded first name for emptiness and exact
+byte duplicates before F7052 opens M746. The Japanese editor now presents
+G7081 on failure. F7074 keeps the inverted OK button for five VBlanks
+before restoring the editor. The F7001 selected-name check also calls
+F7074 on F31J. Source-independent name checks pass, while the
+original-media editor integration still needs a matching Japanese ROM.

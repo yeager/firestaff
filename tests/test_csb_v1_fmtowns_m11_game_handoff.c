@@ -4096,6 +4096,33 @@ static void check_csb_f0337_hand_order(void)
 
 int main(int argc, char **argv)
 {
+    /* F7076 compares complete first names as case-sensitive byte strings.
+     * This check runs before the original-media gate. */
+    {
+        CSB_V1_PartyState party = {0};
+        party.ChampionCount = 2;
+        strcpy(party.Champions[0].Name, "ALEX");
+        strcpy(party.Champions[1].Name, "ALEX");
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 rejects duplicate first names");
+        strcpy(party.Champions[1].Name, "Alex");
+        CHECK(csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 compares case-sensitive names");
+        party.Champions[1].Name[0] = '\0';
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 rejects an empty nonselected name");
+        memset(party.Champions[1].Name, 'X', sizeof(party.Champions[1].Name));
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 rejects an unterminated host name");
+        memset(party.Champions[1].Name, 0, sizeof(party.Champions[1].Name));
+        memcpy(party.Champions[0].Name, "\x82\xa0", 3u);
+        memcpy(party.Champions[1].Name, "\x82\xa0", 3u);
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 compares Japanese source bytes");
+        party.ChampionCount = CSB_V1_MAX_CHAMPIONS + 1;
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 rejects an out-of-range host party");
+    }
     /* F7034 centers in logical coordinates before the 2x presentation.
      * A synthetic ANK device makes the pixel phase test independent of ROMs. */
     {
@@ -7181,8 +7208,19 @@ int main(int argc, char **argv)
                         result = M11_GameView_HandlePointerButton(
                             &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
                         CHECK(result == M11_GAME_INPUT_REDRAW &&
-                                  !view.csbFmtownsUtilitySaveDialogActive,
-                              "F31J G7081 OK returns to the editor");
+                                  view.csbFmtownsUtilitySaveDialogActive == 4 &&
+                                  view.csbFmtownsUtilityAckVblanksRemaining == 5,
+                              "F31J G7081 OK is inverted during acknowledgement");
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+                        CHECK(view.csbFmtownsUtilitySaveDialogActive == 4 &&
+                                  view.csbFmtownsUtilityAckVblanksRemaining == 1,
+                              "F31J G7081 retains OK through four VBlanks");
+                        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+                        CHECK(!view.csbFmtownsUtilitySaveDialogActive &&
+                                  !view.csbFmtownsUtilityAckVblanksRemaining,
+                              "F31J G7081 restores the editor after five VBlanks");
                         memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, name,
                                sizeof(name));
                     }
@@ -7212,6 +7250,22 @@ int main(int argc, char **argv)
                             memset(&save, 0, sizeof(save));
                             memset(&loaded, 0, sizeof(loaded));
                             if (selected) {
+                                /* F7052 checks the whole party before opening M746.
+                                 * This remains independent of F7074's OK timing. */
+                                CSB_V1_PartyState saved_party = view.csbFmtownsUtilityParty;
+                                view.csbFmtownsUtilityParty.ChampionCount = 2;
+                                strcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "DUP");
+                                strcpy(view.csbFmtownsUtilityParty.Champions[1].Name, "DUP");
+                                (void)M11_GameView_HandlePointerButton(
+                                    &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                          view.csbFmtownsUtilitySaveDialogActive == 3 &&
+                                          !FSP_FileExists(path),
+                                      "F31J F7076 rejects duplicate names before opening M746");
+                                view.csbFmtownsUtilityParty = saved_party;
+                                view.csbFmtownsUtilitySaveDialogActive = 0;
                                 result = M11_GameView_HandlePointerButton(
                                     &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
                                 CHECK(result == M11_GAME_INPUT_REDRAW &&

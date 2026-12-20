@@ -1694,6 +1694,23 @@ done:
     return ok;
 }
 
+int csb_v1_fmtowns_utility_champion_names_unique(const CSB_V1_PartyState *party)
+{
+    int i, j;
+    if (!party || party->ChampionCount <= 0 ||
+        party->ChampionCount > CSB_V1_MAX_CHAMPIONS) return 0;
+    for (i = 0; i < party->ChampionCount; ++i) {
+        const char *name = party->Champions[i].Name;
+        if (!name[0] || !memchr(name, '\0', sizeof(party->Champions[i].Name)))
+            return 0;
+    }
+    for (i = 0; i < party->ChampionCount; ++i)
+        for (j = i + 1; j < party->ChampionCount; ++j)
+            if (strcmp(party->Champions[i].Name, party->Champions[j].Name) == 0)
+                return 0;
+    return 1;
+}
+
 int csb_v1_fmtowns_game_write_user_save(
     CSB_V1_BootProfile *profile,
     const CSB_V1_FmtownsGameHandoffReceipt *game_receipt,

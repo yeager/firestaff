@@ -21292,12 +21292,13 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
                     state->csbFmtownsUtilityTextCursorVisible,
                     state->csbFmtownsUtilityJapanesePixels,
                     CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
-            if (drawn && state->csbFmtownsUtilitySaveDialogActive == 2) {
+            if (drawn && state->csbFmtownsUtilitySaveDialogActive >= 2) {
                 CSB_V1_FmtownsUtilityLoadStatusReceipt status;
                 return csb_v1_fmtowns_utility_japanese_empty_name_status_open(
                         &state->csbFmtownsUtilityHandoffReceipt, &status) &&
                     csb_v1_fmtowns_utility_render_japanese_load_status(
-                        &state->csbFmtownsUtilityHandoffReceipt, &status, 1,
+                        &state->csbFmtownsUtilityHandoffReceipt, &status,
+                        state->csbFmtownsUtilitySaveDialogActive == 4 ? 2 : 1,
                         state->csbFmtownsUtilityJapanesePixels,
                         CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
             }
@@ -22186,6 +22187,15 @@ static void m11_csb_fmtowns_utility_save_game(M11_GameViewState *state)
      * must never serialize whichever C03 session happens to be open.
      * F7052 then receives C06's edited champion array and its raw
      * encoded portraits on the native M746 medium. */
+    /* F7052 calls F7076 before opening M746. A duplicate or empty
+     * name anywhere in the party displays G7081, even when the selected
+     * champion has a valid name. F7074 owns this error (stage 3). */
+    if (state->csbFmtownsUtilityJapaneseEditorActive &&
+        !csb_v1_fmtowns_utility_champion_names_unique(
+            &state->csbFmtownsUtilityParty)) {
+        state->csbFmtownsUtilitySaveDialogActive = 3;
+        return;
+    }
     memset(&game, 0, sizeof(game));
     memset(&startup, 0, sizeof(startup));
     save_profile = *profile;
@@ -22389,11 +22399,15 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         y /= 2;
     }
     if (state->csbFmtownsUtilityJapaneseEditorActive &&
-        state->csbFmtownsUtilitySaveDialogActive == 2) {
-        if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+        state->csbFmtownsUtilitySaveDialogActive >= 2) {
+        if ((state->csbFmtownsUtilitySaveDialogActive == 2 ||
+             state->csbFmtownsUtilitySaveDialogActive == 3) &&
+            (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
             x >= 80 && x <= 237 && y >= 126 && y <= 143) {
-            /* F7072 restores the editor immediately after the G7060 choice. */
-            state->csbFmtownsUtilitySaveDialogActive = 0;
+            /* F7072 inverts OK; F7074 waits five VBlanks before F7071. */
+            state->csbFmtownsUtilitySaveDialogActive = 4;
+            state->csbFmtownsUtilityAckVblanksRemaining = 5u;
+            state->csbFmtownsUtilityAckVblankPhase = 0u;
             return m11_csb_redraw_fmtowns_utility(state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
@@ -46107,6 +46121,16 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
                 if (released) (void)m11_finish_v1_eye_press(state);
             }
         }
+    }
+    if (state->csbFmtownsUtilityBound &&
+        state->csbFmtownsUtilityJapaneseEditorActive &&
+        state->csbFmtownsUtilitySaveDialogActive == 4 &&
+        csb_v1_fmtowns_switch_advance_vblanks(
+            &state->csbFmtownsUtilityAckVblankPhase,
+            &state->csbFmtownsUtilityAckVblanksRemaining,
+            elapsedMs > 1000u ? 1000000u : elapsedMs * 1000u)) {
+        state->csbFmtownsUtilitySaveDialogActive = 0;
+        (void)m11_csb_redraw_fmtowns_utility(state);
     }
     if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityFilePickerActive &&
         csb_v1_fmtowns_utility_file_picker_hold_advance(

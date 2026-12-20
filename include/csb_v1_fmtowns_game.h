@@ -532,6 +532,9 @@ int csb_v1_fmtowns_game_load_startup_dungeon(
     const CSB_V1_FmtownsGameHandoffReceipt *receipt,
     CSB_V1_DungeonData *out_dungeon);
 
+/* F7076 checks all loaded champion first names before F7052 writes M746. */
+int csb_v1_fmtowns_utility_champion_names_unique(const CSB_V1_PartyState *party);
+
 /* Decode all five F0435 save parts plus the F7063 dungeon tail as one
  * receipt-bound candidate. It does not modify a runtime profile; callers
  * must resolve every raw ACTIVE_GROUP owner before committing it. */
