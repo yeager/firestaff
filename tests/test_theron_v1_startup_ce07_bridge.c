@@ -105,15 +105,16 @@ static void check_region(const char *path,const char *md5,bool jp)
             ram[9]=0x40; ram[0x7a1]=0x37;
             ram[0x8a]=0x34; ram[0x8b]=0x12; ram[0x8c]=0x78; ram[0x8d]=0x56;
             unsigned steps=0;
-            while((ph->cpu.pc!=(zero?0xdac9u:0xdab3u) || probe->tia.active) && steps++<1000u) {
+            while((ph->cpu.pc!=(zero?0xdac9u:0x5e63u) || probe->tia.active) && steps++<1000u) {
                 probe->startup_low_us_resume=true; probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(steps<1000u && !probe->startup_low_us_resume && !probe->tia.active &&
-                   ph->cpu.sp==0xee && ram[9]==(zero?0x42:0x41));
+                   ph->cpu.sp==(zero?0xee:0xec) && ram[9]==(zero?0x42:0x41));
             if(!zero) {
                 uint8_t lo,hi;
-                assert(ram[7]==0x37);
+                assert(ram[7]==0x37 && ph->cpu.x==3 && ph->cpu.y==4 &&
+                    ram[1]==0xb5 && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xec);
                 assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdab8,&lo) && lo==0x34);
                 assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdab9,&hi) && hi==0x12);
                 assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdabf,&lo) && lo==0x78);

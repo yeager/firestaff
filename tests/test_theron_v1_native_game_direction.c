@@ -1818,6 +1818,23 @@ static void check(const char *path,const char *md5)
                                             THERON_NATIVE_GAME_TIMED_STEP);
                                         assert(host.cpu.pc==(source.jp?0x5c83u:0x5c85u) &&
                                             host.cpu.sp==0xe5);
+                                        uint16_t data=source.jp?0x5cb7u:0x5cb9u;
+                                        uint8_t inline_expected[2]={ram[0x8a],ram[0x8b]},v;
+                                        uint16_t render=source.jp?0x5e93u:0x5e60u;
+                                        for(unsigned k=0;host.cpu.pc!=render;k++) {
+                                            assert(k<15);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        for(unsigned k=0;k<2;k++) {
+                                            assert(theron_v1_scene_cold_bus_read(&host.bus,data+k,&v));
+                                            assert(v==inline_expected[k]);
+                                        }
+                                        assert(host.cpu.sp==0xe3 && host.cpu.a==12 &&
+                                            host.cpu.x==0x80 && ram[7]==12 && ram[9]==0x80);
+
 
 
 

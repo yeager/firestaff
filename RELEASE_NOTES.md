@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron US glyph entry and timed pose rendering. Strict gameplay remains partial.
+
 - Extend native Theron pose gateways and regional startup continuations. Strict gameplay remains partial.
 
 - Extend the native US Theron startup handoff through $DA9E. Strict gameplay remains partial.

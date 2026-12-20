@@ -63,6 +63,7 @@
 #include "theron_v1_native_startup_5d97.h"
 #include "theron_v1_startup_cde0.h"
 #include "theron_v1_startup_cf3a.h"
+#include "theron_v1_startup_low_us_glyph.h"
 #include "theron_v1_startup_slot.h"
 #include "theron_v1_startup_46f9.h"
 #include "theron_v1_startup_46f9_caller.h"
@@ -3208,13 +3209,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
                 return step_loaded_tia(b,budget);
             }
+            bool glyph=h->cpu.pc==0xdab3u || h->cpu.pc==0x5e60u ||
+                (h->cpu.pc>=0x5983u && h->cpu.pc<=0x59a2u);
             bool post=h->cpu.pc==0xdaacu || h->cpu.pc==0xdaaeu || h->cpu.pc==0xdab0u;
             bool resumed=h->cpu.pc==0xda91u || h->cpu.pc==0xda93u;
             bool draw=h->cpu.pc==0xda95u || h->cpu.pc==0xda98u ||
                 h->cpu.pc==0xda9au || h->cpu.pc==0xda9cu ||
                 h->cpu.pc==0x43c2u || h->cpu.pc==0x43c5u || h->cpu.pc==0x43c7u ||
                 h->cpu.pc==0xdac3u || h->cpu.pc==0xdac5u || h->cpu.pc==0xdac7u;
-            if (!(post ? theron_v1_startup_daac_step(&h->bus,&h->cpu,&cycles) :
+            if (!(glyph ? theron_v1_startup_low_us_glyph_step(&h->bus,&h->cpu,&cycles) :
+                  post ? theron_v1_startup_daac_step(&h->bus,&h->cpu,&cycles) :
                   draw ? theron_v1_startup_da95_step(&h->bus,&h->cpu,&cycles) :
                   resumed ? theron_v1_startup_da91_step(&h->bus,&h->cpu,&cycles) :
                   dispatch ? theron_v1_startup_da6e_step(&h->bus,&h->cpu,&cycles) :
@@ -3227,7 +3231,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             } else if (h->cpu.pc==0x5d99u) {
                 b->startup_low_us_resume=false; b->startup_low_jp_deep=true;
                 b->startup_phase=START_FAR;
-            } else if (h->cpu.pc==0xdab3u || h->cpu.pc==0xdac9u ||
+            } else if (h->cpu.pc==0x5e63u || h->cpu.pc==0xdac9u ||
                        h->cpu.pc==0xdbe2u || h->cpu.pc==0xdaf1u)
                 b->startup_low_us_resume=false;
             b->previous=prior;

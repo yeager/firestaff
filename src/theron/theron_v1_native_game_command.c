@@ -1999,6 +1999,22 @@ static bool pose_bitmap_finish_frame(TheronV1SceneColdMappedBus *b,
         pose_saved_bank(b,c->sp,13) && word(b,pose_stack(c->sp,14),0xc2d9u) &&
         word(b,0x2001u,inner+11u) && word(b,0x2003u,bitmap);
 }
+static bool pose_postnested_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c,bool jp,const TheronV1NativePoseFar *far,unsigned depth)
+{
+    if (!b || !b->bound || !c || !far || far->phase!=2 || far->caller!=0xc2d5u ||
+        (c->p&0x28u) || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x6a)
+        return false;
+    uint8_t d=(uint8_t)(far->entry_sp-9u), bank;
+    return c->sp==(uint8_t)(d-depth) && rd(b,0x2000,&bank) &&
+        b->mpr[5]==(uint8_t)(bank+8u) &&
+        (!depth || word(b,pose_stack(c->sp,1),(jp?0x5c73u:0x5c75u)+62u)) &&
+        word(b,pose_stack(d,1),(jp?0xdbfau:0xdc0du)+48u) &&
+        word(b,pose_stack(d,3),jp?0x4577u:0x457du) &&
+        word(b,pose_stack(d,5),(jp?0xd8ecu:0xd8ffu)+49u) &&
+        word(b,pose_stack(d,7),jp?0x4621u:0x4627u) &&
+        pose_saved_bank(b,d,9) && word(b,pose_stack(d,10),0xc2d9u);
+}
 bool theron_v1_native_pose_draw_tii_begin(TheronV1NativeLoadedTia *t,
     TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,
     const TheronV1NativePoseFar *far,unsigned ratio)
@@ -2006,6 +2022,19 @@ bool theron_v1_native_pose_draw_tii_begin(TheronV1NativeLoadedTia *t,
     uint16_t draw=jp?0xdbfau:0xdc0du, target=jp?0xd8ecu:0xd8ffu;
     uint16_t banked=jp?0xb920u:0xb9a3u, src=0x20a7u, dst=jp?0x2f2cu:0x2f09u;
     uint16_t empty=jp?0xb985u:0xba08u;
+    uint16_t sub=jp?0x5c73u:0x5c75u, data=(uint16_t)(sub+68u);
+    if(c && c->pc==sub+16u) {
+        if(!t || t->active || (ratio!=3u && ratio!=12u) ||
+           !pose_postnested_frame(b,c,jp,far,0) ||
+           !bytes(b,sub+16u,(const uint8_t[]){0x73,0x8a,0x20,(uint8_t)data,
+                 (uint8_t)(data>>8),0x02,0x00,0x80,0x1f},9)) return false;
+        uint8_t v;
+        for(unsigned j=0;j<2;j++)
+            if(!rd(b,0x208au+j,&v) || !rd(b,data+j,&v)) return false;
+        *t=(TheronV1NativeLoadedTia){.src=0x208a,.dst=data,.mode=2,.len=2,
+            .ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+        memcpy(t->mpr,b->mpr,sizeof t->mpr); return true;
+    }
     if(c && c->pc==empty) {
         uint16_t dest=jp?0x2f2cu:0x2f09u, jump=jp?0x59a3u:0x59a5u;
         if(!t || t->active || (ratio!=3u && ratio!=12u) || !pose_bitmap_finish_frame(b,c,jp,far) ||
@@ -2697,6 +2726,39 @@ bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *b,
     }
     if(cpu->pc>=0x59b9u && cpu->pc<=0x5a44u)
         return theron_v1_native_loaded_entry_step(b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
+    /* $5D9C/$5D9E resumes the bitmap's inline TII. Its branch
+     * skips the alternate table path and calls the drawing setup. */
+    {
+        uint16_t sub=jp?0x5c73u:0x5c75u, setup=jp?0x5de1u:0x5de3u;
+        uint16_t render=jp?0x5e93u:0x5e60u;
+        unsigned off=(uint16_t)(cpu->pc-sub), leaf=(uint16_t)(cpu->pc-setup);
+        if(off==23u || off==56u || off==58u || off==60u || off==63u ||
+            leaf==0u || leaf==2u || leaf==4u) {
+            if(!pose_postnested_frame(b,cpu,jp,far,leaf<=4u?2u:0u) ||
+               !bytes(b,sub+23u,(const uint8_t[]){0x80,0x1f},2) ||
+               !bytes(b,sub+56u,(const uint8_t[]){0xa9,0x0c,0xa2,0x80,0x20,
+                   (uint8_t)setup,(uint8_t)(setup>>8),0x20,
+                   (uint8_t)render,(uint8_t)(render>>8)},10) ||
+               !bytes(b,setup,(const uint8_t[]){0x85,0x07,0x86,0x09,0x60},5)) return false;
+            TheronV1ColdCpu c=*cpu; unsigned n;
+            if(off==23u) { c.pc=sub+56u; n=4; }
+            else if(off==56u) { c.a=12; nz(&c,c.a); c.pc+=2; n=2; }
+            else if(off==58u) { c.x=0x80; nz(&c,c.x); c.pc+=2; n=2; }
+            else if(off==60u || off==63u) {
+                uint16_t raw=c.pc+2u;
+                if(!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+                c.pc=off==60u?setup:render; n=7;
+            } else if(leaf==0u || leaf==2u) {
+                if(!wr(b,leaf==0u?0x2007u:0x2009u,leaf==0u?c.a:c.x)) return false;
+                c.pc+=2; n=4;
+            } else {
+                uint8_t lo,hi;
+                if(!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+                c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
+            }
+            *cpu=c; *cycles=n; return true;
+        }
+    }
     if(pose_bitmap_product_tail_step(b,cpu,jp,far,cycles)) return true;
     if(pose_bitmap_builder_step(b,cpu,jp,far,cycles)) return true;
     if(pose_bitmap_type_step(b,cpu,jp,far,cycles)) return true;
