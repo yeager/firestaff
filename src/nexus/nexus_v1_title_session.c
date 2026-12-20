@@ -469,6 +469,12 @@ static int title_session_state0_call(void *context,
 {
     TitleState0SessionCalls *calls = context;
     switch (event->call) {
+    case 0x0603f690: {
+        const Nexus_V1_TitleState0Event dispatch = {0x0602075c,21,0x06082d3c,0,3};
+        return calls->call && nexus_v1_title_initial_sound_record(calls->dm,
+            calls->dm_size, ram, size, 1, event->r4, event->r5) &&
+            calls->call(calls->context, &dispatch, ram, size);
+    }
     case 0x06038d60:
         return nexus_v1_title_state2_fade(calls->dm, calls->dm_size, ram, size,
             1, event->r4, event->r5);

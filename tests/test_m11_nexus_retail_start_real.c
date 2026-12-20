@@ -27,13 +27,16 @@ static int title_state0_test_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
     static const uint32_t expected[] = {
-        0x06024248, 0x06023080, 0x0603f644, 0x0603f690
+        0x06024248, 0x06023080, 0x0603f644, 0x0602075c
     };
     TitleState0TestCalls *calls = context;
     if (calls->count >= sizeof(expected) / sizeof(expected[0]) ||
         event->call != expected[calls->count++]) return 0;
     if (event->call == 0x06024248)
         return nexus_v1_title_event_queue_reset(calls->dm, calls->dm_size, ram, size, 1);
+    if (event->call == 0x0602075c &&
+        (event->r4 != 21 || event->r5 != 0x06082d3c || ram[0x82d3f] != 32 ||
+         ram[0x82d43] != 39)) return 0;
     return 1;
 }
 

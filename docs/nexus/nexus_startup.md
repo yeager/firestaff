@@ -4532,6 +4532,11 @@ retained resources and records those calls as diagnostic inputs.
 The SH comparison for 06085E94 checks the selected ratio and dirty-flag
 stores against three initial shadow values.
 
+The session also prepares the six-word title sound record at 06082D3C
+before requesting dispatch 21 through 0602075C. The SH comparison verifies
+the record stores with the dispatch stubbed. Sound dispatch and transport
+remain caller-owned.
+
 The title compositor now admits the initial simultaneous NBG0 bitmap and NBG1
 tilemap, with source sprite priorities. It accepts sign-extended color-offset
 words and ignores the low eight bits of the NBG0 fractional scroll registers

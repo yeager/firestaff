@@ -227,6 +227,11 @@ int nexus_v1_title_event_queue_reset(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_initial_color_ratio(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
 
+/* Apply the direct stores preceding the title sound dispatch at 0603F690.
+ * The caller then dispatches 21 with the record address 06082D3C. */
+int nexus_v1_title_initial_sound_record(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t command, uint32_t argument);
+
 /* Execute the state-zero branch in source order. The callback applies each
  * external call to staged RAM and returns nonzero on success. It must not
  * publish effects outside that RAM. Failure leaves the supplied RAM unchanged.
