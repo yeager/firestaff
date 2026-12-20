@@ -2456,6 +2456,13 @@ cursor snapshot and pooled/raw chest agreement. Mac and DOS floor pickup
 tests, plus the Amiga floor-cell test, pass after the shared dispatch change.
 The same original-media test withdraws the last child, then clicks the open
 chest while holding that child. It verifies the original chain and empty
-cursor/snapshot after insertion. Empty chests, a closed-chest held click,
-full-chest rejection, rollback failures, other Amiga chests and save/reload
+cursor/snapshot after insertion. Empty chests, full-chest rejection, rollback
+failures, other Amiga chests and save/reload
 behavior remain unverified.
+
+A separate original-media session picks up potion `0x601e` on map 24, then
+clicks the closed map-14 chest while holding it. Following SPX v4
+`skcore.cpp:3475-3490,3624-3653`, the click places the potion on the chest
+tile `(6,13)` instead of inserting it. The fixture checks the chest open bit
+and child head remain unchanged, the cursor/snapshot clear, the party tile
+remains empty of that item, and the pooled/raw item and chest records agree.

@@ -64290,6 +64290,10 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
             m11_sync_dm2_state_from_runtime(state);
             return M11_GAME_INPUT_REDRAW;
         }
+        if (chest == -2 && dm2_v1_runtime_place_hand_on_floor(x, y)) {
+            m11_sync_dm2_state_from_runtime(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
         if (chest < 0) return M11_GAME_INPUT_IGNORED;
         memset(&pickup, 0, sizeof(pickup));
         if (dm2_v1_runtime_pickup_floor_target(

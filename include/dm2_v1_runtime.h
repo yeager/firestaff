@@ -697,7 +697,7 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y);
  * hit; SKWINSPX v4 skcore.cpp::_32cb_03a6 owns that interaction. */
 int dm2_v1_runtime_floor_object_is_chest(uint16_t object);
 /* SPX v4 _32cb_03a6 floor chest: 1 handled, 0 not a chest owner,
- * -1 recognized but rejected without mutation. */
+ * -1 rejected, -2 held item falls through to a floor cell. */
 int dm2_v1_runtime_click_floor_chest(int target_index);
 
 typedef struct DM2_V1_RuntimeMacWallButtonReceipt {

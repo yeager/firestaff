@@ -28223,10 +28223,12 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
         uint8_t *pool_held, *raw_held;
         uint8_t held_link_before[2], tail_link_before_insert[2];
         int count = 0;
-        if (!(pool_chest[4] & 1u) ||
-            ((uint16_t)dm2_runtime_projectile_query_word(
-                (uint16_t)held, 4, rt) & 0x8000u) != 0u ||
-            !dm2_runtime_record_chain_mirrors_complete(
+        /* SPX v4 skcore.cpp:3475-3490 returns END for a held hit on a
+         * closed chest; _121e_03ae then tries floor-cell placement. */
+        if (!(pool_chest[4] & 1u)) return -2;
+        if (((uint16_t)dm2_runtime_projectile_query_word(
+                 (uint16_t)held, 4, rt) & 0x8000u) != 0u) return -2;
+        if (!dm2_runtime_record_chain_mirrors_complete(
                 rt, dungeon, rt->dungeon_level, target->map_x,
                 target->map_y, held, &contains, NULL) || contains ||
             !(pool_held = dm2_v1_record_pool_address_mut(
@@ -28256,7 +28258,8 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
             if (next == DM2_V1_RECORD_HANDLE_END) break;
             tail = next;
         }
-        if (budget < 0 || count >= 8) return -1;
+        if (budget < 0) return -1;
+        if (count >= 8) return -2;
         if (tail != DM2_V1_RECORD_HANDLE_END) {
             pool_tail = dm2_v1_record_pool_address_mut(
                 &rt->record_pools, tail);

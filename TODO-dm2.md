@@ -4992,6 +4992,10 @@ itself reads outside its declared eight-row table. Exact binary behavior for
 that undefined read and other Mac item/creature combinations remains open.
 
 DM2 Amiga floor chests: original-media opening, last-child withdrawal and
-reinsertion are verified for map-14 DB9 `0x240e`. Verify held clicks on closed
-chests, full and empty chests, rejection rollback, other chest subtypes and
-save/reload behavior.
+reinsertion are verified for map-14 DB9 `0x240e`. A held click on that closed
+chest places an original potion on its tile. Verify full and empty chests,
+rejection rollback, other chest subtypes and save/reload behavior. SPX v4
+requires GDAT image field `0x48` to be loadable for this path, yet the Amiga
+loader's direct query rejects that field while the painted chest click target
+exists; reconcile the loader/source discrepancy before claiming the exact
+image eligibility gate.
