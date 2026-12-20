@@ -807,6 +807,10 @@ target_include_directories(test_nexus_v1_frame_clock PRIVATE ${CMAKE_CURRENT_SOU
 add_test(NAME nexus_v1_frame_clock COMMAND test_nexus_v1_frame_clock)
 set_tests_properties(nexus_v1_frame_clock PROPERTIES LABELS "nexus;timing")
 
+add_executable(test_m11_nexus_rgba_overlay
+    tests/test_m11_nexus_rgba_overlay.c src/engine/m11_rgba_overlay.c)
+add_test(NAME m11_nexus_rgba_overlay COMMAND test_m11_nexus_rgba_overlay)
+
 add_executable(test_nexus_v1_title_cg_upload
     tests/test_nexus_v1_title_cg_upload.c
     src/nexus/nexus_v1_title_cg.c)
@@ -8685,6 +8689,7 @@ set(M11_SOURCES
     src/csb/csb_v1_startup_sequence_pc34_compat.c
     src/csb/csb_v1_keyboard_commands_pc34_compat.c
     src/engine/render_sdl_m11.c
+    src/engine/m11_rgba_overlay.c
     src/engine/color_presets_m11.c
     src/engine/colorblind_m11.c
     src/engine/input_remap_m11.c
