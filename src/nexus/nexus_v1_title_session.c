@@ -337,6 +337,30 @@ done:
     return ok;
 }
 
+int nexus_v1_title_session_step_state4(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, int *processed)
+{
+    struct Nexus_V1_TitleSession *session;
+    uint8_t *staged;
+    int active, ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !state || !processed ||
+        !session->host.dm || !session->ram) return 0;
+    staged = malloc(0x100000u);
+    if (!staged) return 0;
+    memcpy(staged, session->ram, 0x100000u);
+    if (!nexus_v1_title_state4_step(session->host.dm, session->host.dm_size,
+            staged, 0x100000u, 1, ticks, &active)) goto done;
+    if (active &&
+        !nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state))
+        goto done;
+    *processed = active;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
+}
+
 int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint16_t buttons,
     int probe_result, Nexus_V1_TitleState12Plan *plan)

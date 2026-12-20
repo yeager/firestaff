@@ -108,6 +108,11 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Result *result);
 
+/* Advance the source title wait state in the owned session. A timeout
+ * updates the outer state in work RAM. Failed validation is atomic. */
+int nexus_v1_title_session_step_state4(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, int *processed);
+
 /* Advance the source title confirmation state in an owned session.
  * The caller supplies the input-service probe result and must deliver the
  * returned external effects in order. Failed validation leaves the session

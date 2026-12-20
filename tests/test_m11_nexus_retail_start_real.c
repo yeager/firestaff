@@ -63,6 +63,15 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             plan.events[3].call != 0x06024226U ||
             title->scene_binding->scene->work_ram_high[0x82d0f] != 4) goto done;
     }
+    {
+        int processed = 0;
+        const uint8_t *ram;
+        if (!nexus_v1_title_session_step_state4(title, menu, 1800, &processed) ||
+            !processed) goto done;
+        ram = title->scene_binding->scene->work_ram_high;
+        if (ram[0x82d26] != 7 || ram[0x82d27] != 9 || ram[0x64637] != 8 ||
+            ram[0x82d0f] != 4) goto done;
+    }
     ok = 1;
 done:
     if (installed && !nexus_v1_title_session_update_from_work_ram(
