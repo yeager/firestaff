@@ -3,6 +3,11 @@
 - Add an optional physical PCE mouse for native Theron sessions with `--theron-native-mouse`. The standard pointer remains the default.
 
 - Preserve verified archive receipts when canonical DM2 members are missing or mismatched.
+- Correct CSB Amiga formation icon click bounds for the verified graphics layouts.
+
+- Use the PAL Paula clock for the CSB Amiga Swoosh prelude.
+
+- Route the CSB FM Towns Swoosh through SFX volume and preserve its source timing when muted.
 
 - Hide the host pointer during the CSB Atari entrance-door animation and restore it at handoff.
 

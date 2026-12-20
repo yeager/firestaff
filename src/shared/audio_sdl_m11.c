@@ -1,3 +1,4 @@
+#include "firestaff_amg_decode.h"
 #include "csb_v1_fmtowns_anm.h"
 #include "audio_sdl_m11.h"
 #include "dm1_v1_iigs_audio.h"
@@ -2493,9 +2494,9 @@ int M11_Audio_PlayCsbPc34RuntimePcm(M11_AudioState* state,
 static int m11_play_amiga_runtime_pcm(
     M11_AudioState* state, const unsigned char* source, int sourceBytes,
     int sourcePeriod, unsigned int sourceHash, int sourceVolume,
-    int volumeMinimum, int volumeMaximum, int directDevicePeriod)
+    int volumeMinimum, int volumeMaximum, int directDevicePeriod,
+    unsigned int amigaClockHz)
 {
-    const unsigned int amigaClockHz = 3579545u;
     const unsigned int sourcePeriodNumerator = 72800u;
     unsigned int devicePeriod;
     unsigned int sourceRate;
@@ -2526,7 +2527,7 @@ static int m11_play_amiga_runtime_pcm(
         return 0;
     }
     /* Commodore Hardware Reference Manual, Audio Hardware, table 5-4:
-     * 3579545 is already the NTSC audio clock, not the CPU clock. Each
+     * The supplied clock is the audio clock, not the CPU clock. Each
      * period consumes one byte sample; a DMA word contains two samples. */
     sourceRate = amigaClockHz / devicePeriod;
     if (sourceRate == 0u) {
@@ -2701,7 +2702,7 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtSourceVolume(
     int sourcePeriod, unsigned int sourceHash, int sourceVolume)
 {
     return m11_play_amiga_runtime_pcm(state, source, sourceBytes,
-        sourcePeriod, sourceHash, sourceVolume, 1, 3, 0);
+        sourcePeriod, sourceHash, sourceVolume, 1, 3, 0, 3579545u);
 }
 
 int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaVolume(
@@ -2712,7 +2713,7 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaVolume(
      * channel volumes. Equal left/right values must retain all 65 steps,
      * including silence; asymmetric stereo remains a separate path. */
     return m11_play_amiga_runtime_pcm(state, source, sourceBytes,
-        sourcePeriod, sourceHash, paulaVolume, 0, 64, 0);
+        sourcePeriod, sourceHash, paulaVolume, 0, 64, 0, 3579545u);
 }
 
 int M11_Audio_RenderCsbAmigaRuntimePcmAtPaulaStereoVolume(
@@ -2884,7 +2885,18 @@ int M11_Audio_PlayAmigaDmaPcmAtPaulaVolume(
     int devicePeriod, unsigned int sourceHash, int paulaVolume)
 {
     return m11_play_amiga_runtime_pcm(state, source, sourceBytes,
-        devicePeriod, sourceHash, paulaVolume, 0, 64, 1);
+        devicePeriod, sourceHash, paulaVolume, 0, 64, 1, 3579545u);
+}
+
+int M11_Audio_PlayAmigaDmaPalPcmAtPaulaVolume(
+    M11_AudioState* state, const unsigned char* source, int sourceBytes,
+    int devicePeriod, unsigned int sourceHash, int paulaVolume)
+{
+    /* The CSB SWSH startup presenter uses PAL WaitTOF cadence. Match
+     * its Paula clock to that video mode rather than the NTSC clock. */
+    return m11_play_amiga_runtime_pcm(state, source, sourceBytes,
+        devicePeriod, sourceHash, paulaVolume, 0, 64, 1,
+        FIRESTAFF_AMG_AMIGA_PAL_CLOCK_HZ / 2u);
 }
 
 int M11_Audio_PlayCsbFmtownsRuntimePcm(
@@ -2955,7 +2967,8 @@ int M11_Audio_PlayCsbFmtownsAnmPcm(
      * TOWNSIO.C F0060 converts the source to RF5C68 sign-magnitude
      * before playback. The host needs linear PCM.  Resampling is host transport only. */
     if (!state || !state->initialized || !source || sourceBytes <= 0 ||
-        sourceRateHz != 5500 || sourceVolume != 100 || sourceHash == 0u ||
+        sourceRateHz != 5500 || (sourceVolume != 100 && sourceVolume != 64) ||
+        sourceHash == 0u ||
         m11_fnv1a_bytes((const unsigned char*)source, sourceBytes) != sourceHash) {
         if (state) {
             m11_sound_clear(&state->csbFmtownsAnmPcm);
@@ -2978,7 +2991,10 @@ int M11_Audio_PlayCsbFmtownsAnmPcm(
         if (sourceIndex >= (unsigned int)sourceBytes)
             sourceIndex = (unsigned int)sourceBytes - 1u;
         state->csbFmtownsAnmPcm.samples[outputIndex] =
-            (float)csb_v1_fmtowns_anm_pcm_sample((uint8_t)source[sourceIndex]) / 128.0f;
+            (float)csb_v1_fmtowns_anm_pcm_sample((uint8_t)source[sourceIndex]) / 128.0f *
+            /* F31 SWSH calls F0060 with volume 64. Keep the existing ANM
+             * transport normalization for its separate volume-100 path. */
+            (sourceVolume == 64 ? 64.0f / 127.0f : 1.0f);
     }
     state->csbFmtownsAnmPcm.sampleCount = (int)outputCount;
     state->csbFmtownsAnmSoundAccepted = 1;

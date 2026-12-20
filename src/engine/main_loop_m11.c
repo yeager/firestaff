@@ -13,6 +13,7 @@
 #include "menu_startup_render_modern_m12.h"
 #include "startup_intro_m12.h"
 #include "firestaff_version.h"
+#include "firestaff_amg_decode.h"
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
@@ -7340,10 +7341,11 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                     amigaAssets.logo_graphic,
                     sizeof(amigaAssets.logo_graphic), indexed,
                     sizeof(indexed), NULL, NULL)) {
+                const Uint64 palAudioClockHz = FIRESTAFF_AMG_AMIGA_PAL_CLOCK_HZ / 2u;
                 soundDurationMs =
                     ((Uint64)sizeof(amigaAssets.sample) *
-                     amigaAssets.sample_period * 1000u + 3579544u) /
-                    3579545u;
+                     amigaAssets.sample_period * 1000u + palAudioClockHz - 1u) /
+                    palAudioClockHz;
                 g_m11_intro_local_audio = &amigaAudio;
                 m11_swsh_indexed_to_rgba(indexed, rgba, palette);
                 if (M11_Render_PresentRGBA(rgba,
@@ -7357,7 +7359,7 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                         amigaAudioInitialized = 1;
                         (void)M11_ApplyIntroAudioPreferences(&amigaAudio,
                                                               menuState);
-                        if (!M11_Audio_PlayAmigaDmaPcmAtPaulaVolume(
+                        if (!M11_Audio_PlayAmigaDmaPalPcmAtPaulaVolume(
                                 &amigaAudio, amigaAssets.sample,
                                 (int)sizeof(amigaAssets.sample),
                                 (int)amigaAssets.sample_period,

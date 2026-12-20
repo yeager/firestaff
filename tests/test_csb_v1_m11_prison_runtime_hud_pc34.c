@@ -1312,6 +1312,68 @@ done:
     free(view);
 }
 
+/* Original A31M/A33M/A35E/A35M C696 has C110 width 39 at the
+ * screen's right edge. C111 anchors it at x=281, and C112 gives
+ * C113..C116 19x14 cells. G0447 must not treat x=274..280 as C125/C128. */
+static void check_csb_amiga_champion_icon_bounds(void)
+{
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+    };
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    size_t i;
+    CHECK(view && profile, "allocate native Amiga icon bounds fixture");
+    if (!view || !profile) goto done;
+    M11_GameView_Init(view);
+    csb_v1_runtime_init(&profile->runtime, NULL);
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.champion_count = 1;
+    profile->runtime.leader_index = 0;
+    profile->runtime.party_state.LeaderHandThing = THING_NONE;
+    profile->runtime.party_state.PartyDirection = 0;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    strcpy(view->sourceId, "csb");
+    view->world.party.championCount = 1;
+    view->world.party.activeChampionIndex = 0;
+    view->world.party.champions[0].present = 1;
+    view->world.party.champions[0].hp.current = 100;
+    view->championDeathHandledMask = 1;
+    for (i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        int row, x;
+        profile->variant_id = variants[i];
+        profile->runtime.variant_id = variants[i];
+        for (row = 0; row < 2; ++row) {
+            profile->runtime.party_state.Champions[0].Cell = row ? 3 : 0;
+            view->csbAmigaHeldChampionIconOrdinal = 0;
+            for (x = 274; x <= 280; ++x) {
+                CHECK(M11_GameView_HandlePointerButton(
+                          view, x, row ? 21 : 7, M11_DM1_MOUSE_MASK_LEFT) ==
+                          M11_GAME_INPUT_IGNORED &&
+                          view->csbAmigaHeldChampionIconOrdinal == 0,
+                      "Amiga C113/C116 left seam is inert");
+            }
+            CHECK(M11_GameView_HandlePointerButton(
+                      view, 281, row ? 21 : 7, M11_DM1_MOUSE_MASK_LEFT) ==
+                      M11_GAME_INPUT_REDRAW &&
+                      view->csbAmigaHeldChampionIconOrdinal ==
+                          (unsigned int)(row ? 4 : 1),
+                  "Amiga C113/C116 first pixel picks up its champion");
+        }
+    }
+    view->csbBootProfile = NULL;
+    M11_GameView_Shutdown(view);
+    csb_v1_runtime_cleanup(&profile->runtime);
+done:
+    free(profile);
+    free(view);
+}
+
 /* Exercise the real pointer dispatcher with independent G0411 and G0423.
  * PANEL.C F0355 opens another champion's inventory without changing the
  * leader. CLIKCHAM.C F0367 selects that inventory owner before G0455
@@ -1467,6 +1529,7 @@ int main(void)
      * ReDMCSB COMMAND.C:374-396 (MEDIA730/731), layout-696 C151/C187. */
     check_csb_input_does_not_advance_clock();
     check_amiga_imaginary_wall_click();
+    check_csb_amiga_champion_icon_bounds();
     if (getenv("FIRESTAFF_CSB_FMTOWNS_UI_DEATH_TEST") &&
         fmtowns_data_dir && fmtowns_user_save) {
         CSB_V1_BootStartupLaunch_PC34 launch = {0};
