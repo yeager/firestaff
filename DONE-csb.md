@@ -5352,3 +5352,50 @@ DUNVIEW.C F0107 does not apply the F31E unreadable-text height clip to
 F31J side plaques. The CSB callback now preserves the full side plaque
 while retaining front-text dispatch. Focused tests cover direct and
 sensor-selected inscriptions.
+
+## CSB FM Towns English editor load selection (2026-12-20)
+
+F7004 delegates GAME to F7051, which asks which saved game to load.
+The English editor now opens the shared native source chooser and returns
+to the editor on cancellation. The handoff test includes the nested
+cancel route when matching original media and a save are available.
+
+## CSB Amiga D2R doors and Atari messages (2026-12-20)
+
+D2R uses the right-anchored native top frame and clips the panel at the
+viewport edge. Focused tests cover three opening states. Atari F0045
+starts scrolling without setting the separate F0046 direct-output flag.
+The message regression checks the seven source shifts and no extra copy.
+
+## CSB F31J inscription background (2026-12-20)
+
+F0107 restores the M712 wall crop in F31E only. F31J draws its text over
+the existing viewport. The synthetic raster test checks both editions.
+Matched original captures remain necessary for full presentation parity.
+
+## CSB Amiga D1L door (2026-12-20)
+
+F0122 uses C732/M659 and C137 for the left-side frame and panel.
+The focused test covers dispatch, clipping and opening states. The eye
+mask remains restricted to the center view. D1R and D3 side boundaries
+still require separate verification.
+
+## CSB Amiga message glyph spacing (2026-12-20)
+
+F0644 replaces five ink pixels and preserves the sixth spacing column.
+The focused test covers direct and staged output across a word boundary.
+
+## CSB Amiga D1R and ENDA audio (2026-12-20)
+
+F0123 uses C734/M659 and C139 for the right-side door frame and panel.
+The focused test covers clipping and opening states. ENDA playback now
+replaces the preceding queued cue on the same Paula pair. The SDL dummy
+transport test checks that unplayed samples are removed. Physical audio
+and matched original frame comparisons remain open.
+
+## CSB Amiga D3 door frames (2026-12-20)
+
+F0116–F0118 now use the native D3 side and center frame geometry and
+allow the corresponding side-panel transactions. The focused test covers
+dispatch, clipping, mirroring and the unchanged PC frame path. Original
+interactive capture comparisons remain open.

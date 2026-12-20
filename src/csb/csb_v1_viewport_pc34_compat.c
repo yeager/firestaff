@@ -124,7 +124,7 @@ static int csb_v1_viewport_f31_ornament_layer_pc34(
 static int csb_v1_viewport_f31_door_ornaments_pc34(
     CSB_V1_ViewportConfig *cfg, uint16_t door_word, int door_state, int depth,
     const uint8_t *source_panel, int pw, int ph, uint8_t *out_panel,
-    int layers)
+    int layers, int allow_eye)
 {
     static const uint8_t coord_sets[12] = {0,1,1,1,0,1,2,1,1,1,1,1};
     const CSB_V1_RuntimeProfile *runtime;
@@ -177,7 +177,7 @@ static int csb_v1_viewport_f31_door_ornaments_pc34(
             graphic = 441 + (int)global;
             coord = coord_sets[global];
         } else if (layer == 1) {
-            if (depth != 0 || !runtime->party_state.Event73CountThievesEye) continue;
+            if (!allow_eye || depth != 0 || !runtime->party_state.Event73CountThievesEye) continue;
             graphic = 440;
             coord = 1;
         } else {
@@ -291,9 +291,12 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         !cfg->graphic_provider_callback || !(runtime = cfg->runtime_profile) ||
         !(dungeon = runtime->dungeon_handle) || runtime->current_level < 0 ||
         runtime->current_level >= dungeon->level_count) return 0;
-    plan_depth = (view_index == DM1_VIEW_DOOR_BUTTON_D1C) ? 0 :
+    plan_depth = (view_index == DM1_VIEW_DOOR_BUTTON_D1C ||
+        view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ||
+        view_index == DM1_VIEW_DOOR_TRANSACTION_D1R) ? 0 :
         (view_index == DM1_VIEW_DOOR_BUTTON_D2C ||
-         view_index == DM1_VIEW_DOOR_TRANSACTION_D2L ? 1 : 2);
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D2L ||
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D2R ? 1 : 2);
     graphic_depth = 2 - plan_depth; /* G0693=D3, G0694=D2, G0695=D1. */
     door_word = (uint16_t)door_record[2] | ((uint16_t)door_record[3] << 8);
     door_set = (door_word & 1u)
@@ -313,6 +316,40 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         plan_depth, door_state, (door_word & 0x0020u) != 0u,
         panel_width, panel_height, blits);
     if (count <= 0) return 0;
+    if (view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ||
+        view_index == DM1_VIEW_DOOR_TRANSACTION_D1R) {
+        /* C3780..89 / C3800..09 share C3790..99 child offsets
+         * under C137 (-64,17) / C139 (192,17). Clip to C4. */
+        int visible_count = 0;
+        for (i = 0; i < count; ++i) {
+            DM1_CenterDoorBlitPc34 b = blits[i];
+            int clipped;
+            b.dstX += view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ? -128 : 128;
+            b.dstY += 2;
+            if (b.dstX >= DM1_VIEWPORT_WIDTH) continue;
+            clipped = b.dstX < 0 ? -b.dstX : 0;
+            if (clipped >= b.width) continue;
+            b.dstX += clipped;
+            b.srcX += clipped;
+            b.width -= clipped;
+            if (b.width > DM1_VIEWPORT_WIDTH - b.dstX)
+                b.width = DM1_VIEWPORT_WIDTH - b.dstX;
+            blits[visible_count++] = b;
+        }
+        count = visible_count;
+        if (!count) return 0;
+    }
+    if (view_index == DM1_VIEW_DOOR_TRANSACTION_D2R) {
+        /* C3770..79 share C3760..69's child offsets. C136 is
+         * (164,23), C135 is (80,24). Clip against C4 on the right. */
+        for (i = 0; i < count; ++i) {
+            blits[i].dstX += 84;
+            blits[i].dstY -= 1;
+            if (blits[i].dstX >= DM1_VIEWPORT_WIDTH) return 0;
+            if (blits[i].width > DM1_VIEWPORT_WIDTH - blits[i].dstX)
+                blits[i].width = DM1_VIEWPORT_WIDTH - blits[i].dstX;
+        }
+    }
     if (view_index == DM1_VIEW_DOOR_TRANSACTION_D2L) {
         /* C3750..59 and C3760..69 share every alignment and offset.
          * C134 is (-4,24) versus C135 (80,24). Clip the shifted
@@ -330,7 +367,7 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
     {
         if (!csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
                 door_state, plan_depth, panel_pixels, panel_width, panel_height,
-                composed_panel, 1)) return 0;
+                composed_panel, 1, view_index == DM1_VIEW_DOOR_BUTTON_D1C)) return 0;
         panel_pixels = composed_panel;
     }
     /* F0111 consumes M004_RANDOM(4) for animated DoorSet 3 after
@@ -350,7 +387,7 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
                 composed_panel, panel_width, panel_height, flip_mask)) return 0;
         if (!csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
                 door_state, plan_depth, composed_panel, panel_width, panel_height,
-                composed_panel, 6)) return 0;
+                composed_panel, 6, view_index == DM1_VIEW_DOOR_BUTTON_D1C)) return 0;
     }
     for (i = 0; i < count; ++i) {
         const DM1_CenterDoorBlitPc34 *blit = &blits[i];
@@ -515,12 +552,20 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
      * and C3790 zones, C2000 ornament family and G0200/G0201 maps
      * on Amiga and FM Towns. The lateral Amiga views still need their
      * own zone dispatch. Do not draw a center panel for those views. */
-    if (view_index == DM1_VIEW_DOOR_TRANSACTION_D2L && !amiga_profile)
+    if ((view_index == DM1_VIEW_DOOR_TRANSACTION_D2L ||
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D2R ||
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ||
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D1R) && !amiga_profile)
         return;
-    if (amiga_profile && view_index != DM1_VIEW_DOOR_BUTTON_D3C &&
+    if (amiga_profile && view_index != DM1_VIEW_DOOR_TRANSACTION_D3L &&
+        view_index != DM1_VIEW_DOOR_BUTTON_D3R &&
+        view_index != DM1_VIEW_DOOR_BUTTON_D3C &&
         view_index != DM1_VIEW_DOOR_BUTTON_D2C &&
         view_index != DM1_VIEW_DOOR_BUTTON_D1C &&
-        view_index != DM1_VIEW_DOOR_TRANSACTION_D2L) return;
+        view_index != DM1_VIEW_DOOR_TRANSACTION_D2L &&
+        view_index != DM1_VIEW_DOOR_TRANSACTION_D2R &&
+        view_index != DM1_VIEW_DOOR_TRANSACTION_D1L &&
+        view_index != DM1_VIEW_DOOR_TRANSACTION_D1R) return;
     if (view_index == DM1_VIEW_DOOR_BUTTON_D3R ||
         view_index == DM1_VIEW_DOOR_TRANSACTION_D3L) {
         DM1_SideDoorBlitPc34 blits[2];
@@ -548,7 +593,7 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
         if (count <= 0 ||
             !csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
                 door_state, 2, panel_pixels, panel_width, panel_height,
-                composed_panel, 1)) return;
+                composed_panel, 1, 0)) return;
         if (door_set == 3 &&
             (!cfg->field_random_state ||
              !csb_v1_f0247_launcher_next_random_masked_pc34_compat(
@@ -560,7 +605,7 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
                 composed_panel, panel_width, panel_height, flip_mask) ||
             !csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
                 door_state, 2, composed_panel, panel_width, panel_height,
-                composed_panel, 6)) return;
+                composed_panel, 6, 0)) return;
         panel_pixels = composed_panel;
         for (i = 0; i < count; ++i) {
             const DM1_SideDoorBlitPc34 *blit = &blits[i];

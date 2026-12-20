@@ -52,7 +52,9 @@ void csb_amiga_message_fragment(CSB_AmigaMessageArea *a,
         int scrolling = a->scrolling_lines >= 0;
         int dy = scrolling ? y + 1 : a->row * 7 + y;
         uint8_t *dst = scrolling ? a->new_row[dy] : a->screen[dy];
-        for (int x = 0; x < 6; ++x) {
+        /* TEXT2.C F0644 clears and draws five pixels. The sixth
+         * column is spacing and remains owned by the destination. */
+        for (int x = 0; x < 5; ++x) {
             int dx = a->column + (int)i * 6 + x;
             if (dx >= 0 && dx < CSB_AMIGA_MESSAGE_WIDTH)
                 dst[dx] = glyphs[i][y] & (0x80u >> x) ? color & 15u : 0u;
@@ -142,7 +144,7 @@ static void csb_amiga_message_font_fragment(CSB_AmigaMessageArea *a,
         unsigned ch = (unsigned char)text[i];
         for (unsigned y = 0; y < 6; ++y) {
             uint8_t bits = 0;
-            for (unsigned x = 0; x < 6; ++x) {
+            for (unsigned x = 0; x < 5; ++x) {
                 unsigned sx = ch * 8u + 3u + x;
                 if (sx < 1024u && (font[y * 128u + sx / 8u] & (0x80u >> (sx % 8u))))
                     bits |= (uint8_t)(0x80u >> x);

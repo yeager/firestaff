@@ -27,8 +27,8 @@ void csb_amiga_message_move(CSB_AmigaMessageArea *area, int column, int row);
 /* F0045. Returns zero while the source would wait for vertical blanks.
  * The caller must retain and retry the operation in source order. */
 int csb_amiga_message_new_row(CSB_AmigaMessageArea *area);
-/* F0046 raster input: each glyph has six MSB-first rows, six pixels
- * per row. Call once per source fragment. The cursor is unchanged. */
+/* F0046 raster input: each glyph has six MSB-first rows, five ink pixels
+ * per row and a preserved spacing column. Call once per source fragment. The cursor is unchanged. */
 void csb_amiga_message_fragment(CSB_AmigaMessageArea *area,
     const uint8_t (*glyphs)[6], size_t count, uint8_t color, uint32_t game_time);
 /* F0047 advances the cursor after printing a fragment. */

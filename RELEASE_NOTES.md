@@ -6,10 +6,7 @@
 
 - Extend native Theron startup through regional glyph transfers and compact addressing. Full dungeon play remains unverified.
 
-- Add an optional physical PCE mouse for native Theron sessions with `--theron-native-mouse`. The standard pointer remains the default.
-
-- Preserve verified archive receipts when canonical DM2 members are missing or mismatched.
-- Correct the exterior frame of the CSB FM Towns utility zoom portrait.
+- Restore native CSB Amiga D3 door frame placement and side-panel composition.
 
 - Restore the CSB FM Towns English game-save disk prompt, retry/status dialogs and selection delays.
 
@@ -9308,3 +9305,7 @@ does not switch to a neighboring copy.
 - CSB: route the FM Towns Entrance Resume button to the native save loader.
 - CSB: stream selected FM Towns CDDA tracks from deflated ZIPs without allocating the full disc image.
 - Correct CSB Amiga D2L door placement and message-wrap timing, and preserve the full F31J side inscription plaque.
+- Correct CSB Amiga D2R door placement, Atari message scrolling, F31J inscription backgrounds and the F31E utility editor's game selection route.
+- Restore CSB Amiga D1L door placement and clipping.
+- Preserve the spacing column in CSB Amiga message glyphs.
+- Restore CSB Amiga D1R door placement and replace overlapping ENDA audio cues on the same playback pair.
