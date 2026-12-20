@@ -35,6 +35,21 @@ int main(void) {
     M12_MenuInput input = M12_MENU_INPUT_NONE;
     int failures = 0;
     failures += check_amiga_credit_palette_steps();
+    /* F0439 starts at black and reaches G0020 over 15 PAL VBlanks.
+     * This transition must not toggle the credits page or start its wait. */
+    {
+        int phase = M11_CSB_ST_FADE_NONE, credits = 0, remaining = 0;
+        unsigned step = 9u;
+        m11_csb_amiga_entrance_begin_fade(&phase, &step);
+        if (phase != M11_CSB_ST_FADE_IN || step != 0u ||
+            m11_csb_amiga_credits_fade_rgb4(0xca8, phase, step) != 0u)
+            ++failures;
+        for (int i = 0; i < 15; ++i)
+            m11_csb_amiga_credits_fade_tick(&phase, &step, &credits, &remaining);
+        if (phase != M11_CSB_ST_FADE_NONE || step != 0u || credits ||
+            remaining || m11_csb_amiga_credits_fade_rgb4(0xca8, phase, step) != 0xca8)
+            ++failures;
+    }
 #define CHECK(e) do { if (!(e)) { fprintf(stderr,"FAIL line %d\n",__LINE__); ++failures; } } while (0)
     /* ENTRANCE.C F0438 resets the rattle deadline to current VBL + 40.
      * Each of the 64 A31/A35 composites occupies two source VBlanks. */

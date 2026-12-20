@@ -253,6 +253,34 @@ static void check_floor_decoration_source_stride(void)
     }
 }
 
+static void check_atari_door_ornament_coordinate_sets(void)
+{
+    /* ReDMCSB DUNVIEW.C:917-929, MEDIA009 G0196. */
+    static const uint8_t expected[12] = {0, 1, 1, 1, 0, 2, 3, 1, 2, 2, 1, 1};
+    uint8_t raw[84] = {0};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_AtariDoorOrnamentPlan plan;
+    memset(&dungeon, 0, sizeof(dungeon));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_bytes = 1;
+    dungeon.level_count = 1;
+    dungeon.level_offsets[0] = 60;
+    dungeon.level_widths[0] = 12;
+    dungeon.level_heights[0] = 1;
+    raw[56] = 12;
+    for (unsigned i = 0; i < 12; ++i) raw[72 + i] = (uint8_t)i;
+    for (unsigned i = 0; i < 12; ++i) {
+        for (unsigned depth = 0; depth < 3; ++depth) {
+            CHECK(csb_v1_csbwin_atari_door_ornament_plan(
+                &dungeon, 0, (uint16_t)((i + 1u) << 1), 4u,
+                (uint8_t)depth, 0u, &plan));
+            CHECK(plan.graphic_index == 303u + i &&
+                  plan.coordinate_set == expected[i] && plan.depth == depth);
+        }
+    }
+}
+
 static void check_atari_door_window_plan(void)
 {
     CSB_V1_AtariDoorOrnamentPlan plan;
@@ -2188,6 +2216,7 @@ int main(void)
     check_real_teleporter_composition(real_graphics_dat);
     check_floor_decoration_source_stride();
     check_real_floor_decorations(real_graphics_dat, real_dungeon_dat);
+    check_atari_door_ornament_coordinate_sets();
     check_atari_door_window_plan();
     check_atari_door_ornaments(real_graphics_dat, real_dungeon_dat);
     check_real_false_wall_material(real_dungeon_dat);

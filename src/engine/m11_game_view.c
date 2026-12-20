@@ -15095,6 +15095,11 @@ static int m11_csb_complete_amiga_a35e_direct_handoff(M11_GameViewState *state)
     state->csbState.startup_entrance_opening_active = 0;
     state->csbState.startup_entrance_opening_step = 0;
     m11_sync_csb_state_from_boot_profile(state, profile);
+    /* ENTRANCE.C F0439 fades the blank palette to G0020 after
+     * drawing C004. Do not expose the entrance at full brightness
+     * on the first frame after the native C03 handoff. */
+    m11_csb_amiga_entrance_begin_fade(
+        &state->csbEntranceCreditsFadePhase, &state->csbEntranceCreditsFadeStep);
     return 1;
 }
 
@@ -15122,6 +15127,11 @@ static int m11_csb_complete_amiga_a31e_direct_handoff(M11_GameViewState *state)
     state->csbState.startup_entrance_opening_active = 0;
     state->csbState.startup_entrance_opening_step = 0;
     m11_sync_csb_state_from_boot_profile(state, profile);
+    /* ENTRANCE.C F0439 fades the blank palette to G0020 after
+     * drawing C004. Do not expose the entrance at full brightness
+     * on the first frame after the native C03 handoff. */
+    m11_csb_amiga_entrance_begin_fade(
+        &state->csbEntranceCreditsFadePhase, &state->csbEntranceCreditsFadeStep);
     return 1;
 }
 
@@ -17356,6 +17366,11 @@ static int m11_csb_complete_amiga_appb_language_handoff(M11_GameViewState *state
     state->csbState.startup_entrance_opening_step = 0;
     state->csbAmigaAppbSelectionActive = 0;
     m11_sync_csb_state_from_boot_profile(state, profile);
+    /* ENTRANCE.C F0439 fades the blank palette to G0020 after
+     * drawing C004. Do not expose the entrance at full brightness
+     * on the first frame after the native C03 handoff. */
+    m11_csb_amiga_entrance_begin_fade(
+        &state->csbEntranceCreditsFadePhase, &state->csbEntranceCreditsFadeStep);
     return 1;
 }
 

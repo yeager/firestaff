@@ -1053,7 +1053,8 @@ int csb_v1_csbwin_atari_door_ornament_plan(
     CSB_V1_AtariDoorOrnamentPlan *out_plan)
 {
     static const uint8_t coordinate_sets[12] = {
-        0, 1, 1, 1, 0, 1, 2, 1, 1, 1, 1, 1
+        /* ReDMCSB DUNVIEW.C:917-929, MEDIA009 G0196 (Atari ST). */
+        0, 1, 1, 1, 0, 2, 3, 1, 2, 2, 1, 1
     };
     unsigned ordinal = (door_word >> 1u) & 15u;
     size_t descriptor, offset, count;

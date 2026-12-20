@@ -38,6 +38,13 @@ static inline uint16_t m11_csb_amiga_credits_fade_rgb4(
     return result;
 }
 
+/* F0439 draws C004 behind the blank palette, then fades to G0020. */
+static inline void m11_csb_amiga_entrance_begin_fade(int *phase, unsigned *step)
+{
+    *phase = M11_CSB_ST_FADE_IN;
+    *step = 0u;
+}
+
 /* F0442 fades out then in before its 1800-VBL wait. On return F0439
  * fades to black before revealing the entrance. */
 static inline void m11_csb_amiga_credits_fade_tick(

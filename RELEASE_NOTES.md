@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the CSB Amiga entrance fade-in and Atari door ornament coordinates.
+
 - Keep gameplay keys from changing movement indicators during CSB Amiga multilingual title and language selection.
 
 - Preserve CSB torch-light hand order and reject stale FM Towns door-button input.

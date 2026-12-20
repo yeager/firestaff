@@ -5597,3 +5597,14 @@ keyboard input. SWITCH.C F1288 accepts language selection through mouse
 zones. The public input regression covers both variants and screens on
 trv2. F31E/J stale/current door-button receipts also pass a media-free
 public pointer test on trv2. Visual capture remains open.
+
+## CSB Amiga entrance fade and Atari door ornaments (2026-12-20)
+
+ENTRANCE.C F0439 fades the blank palette to G0020 after drawing C004.
+The Amiga direct and language-selected handoffs now start the 15-VBL
+fade using the existing source palette progression. The focused fade
+and launcher tests pass on trv2. Original video comparison remains open.
+
+The native Atari door ornament plan now uses the G0196 coordinate-set
+indices from DUNVIEW.C:917-929. A focused test covers all 12 ornaments
+at three depths. Native frame comparison remains open.
