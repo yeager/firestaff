@@ -61,4 +61,7 @@ bool theron_v1_native_game_command_third_transfer(TheronV1NativeLoadedTia *,
     TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,bool,unsigned);
 bool theron_v1_native_game_command_third_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool,unsigned *);
+/* Third-command address mapper and empty-record continuation. */
+bool theron_v1_native_game_command_third_address_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool,unsigned *);
 #endif

@@ -456,6 +456,36 @@ static bool run(const char *path,const char *md5,bool jp)
   for(unsigned i=0;cpu.pc!=0xd0d7u && i<5;i++)
    CHECK(theron_v1_native_game_command_third_step(&bus,&cpu,jp,&cycles));
   CHECK(cpu.pc==0xd0d7 && !theron_v1_native_game_command_third_step(&bus,&cpu,jp,&cycles));
+  /* Execute the real address mapper, then take the empty-attribute
+   * branch with a controlled live RAM descriptor. */
+  for(unsigned i=0;i<8192u;i++) {
+   size_t off=base+11u*8192u+i, physical=(off/2048u)*2352u+16u+off%2048u;
+   CHECK(physical<(size_t)len); cd[11u*8192u+i]=raw[physical];
+  }
+  ram[0]=0x68;
+  cd[0x1476]^=1;
+  CHECK(!theron_v1_native_game_command_third_address_step(&bus,&cpu,jp,&cycles));
+  cd[0x1476]^=1;
+  for(unsigned i=0;cpu.pc!=0xd0da && i<32;i++)
+   CHECK(theron_v1_native_game_command_third_address_step(&bus,&cpu,jp,&cycles));
+  CHECK(cpu.pc==0xd0da && cpu.sp==0xdf && bus.mpr[4]==0x73);
+  ram[0x14]=0x40; ram[0x15]=0x20; ram[0x43]=0;
+  ram[0xb5]=0x48; ram[0xb6]=0x20; ram[0x4a]=0xfe; ram[0x4b]=0xff;
+  ram[0xb0]=0; ram[0xb8]=0;
+  for(unsigned i=0;cpu.pc!=0x457e && i<40;i++)
+   CHECK(theron_v1_native_game_command_third_address_step(&bus,&cpu,jp,&cycles));
+  CHECK(cpu.pc==0x457e && cpu.sp==0xe1 && bus.mpr[3]==0x68 &&
+        ram[0xb3]==0xfe && ram[0xb4]==0xff && ram[0xb7]==4);
+  for(unsigned i=0;cpu.pc!=0x4628 && i<30;i++)
+   CHECK(theron_v1_native_game_command_reference_restore_step(&bus,&cpu,jp,&cycles));
+  CHECK(cpu.pc==0x4628 && cpu.sp==0xe3 && ram[0xd6]==0x68);
+  mapped=(TheronV1SystemIrq1Cpu){.core={.pc=cpu.pc,.sp=cpu.sp,.p=cpu.p},
+                               .a=cpu.a,.x=cpu.x,.y=cpu.y};
+  r=THERON_START_FRET_STEP;
+  for(unsigned i=0;i<5 && r==THERON_START_FRET_STEP;i++)
+   r=theron_v1_startup_far_return_step(&far,0x6e,&mapped,bus.mpr,&io);
+  CHECK(r==THERON_START_FRET_CALLER && mapped.core.pc==0xc479 &&
+        mapped.core.sp==0xe6 && bus.mpr[6]==0x6e);
  }
  ok=true;
 done:

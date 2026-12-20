@@ -2100,3 +2100,22 @@ caller and the following two-byte transfer. The timed scene resumes
 after the first command and the Japanese second command. The US
 $C474 target and further drawing work remain open. Native movement and
 a game-driven save and reload remain unverified.
+
+## Command drawing and selected ground continuation
+
+The ground caller executes the inline gateway at JP $C81E / US $C82C
+and returns to $C822 / $C830. The strict cold replays currently stop
+there with zero observed position changes.
+
+The command drawing path executes the $CE24 prefix, clocks the $CE51
+transfer and runs the interior tile builder through $CE68. The marker
+loop executes through the exhausted return or its graphics and service
+handoffs. An independent instruction oracle compares its registers,
+cycles and memory on controlled original-media cases. The US $D0B0
+command also has a bounded
+address and empty-record path through the reverse gateway to $C479.
+Its positive and drawing branches remain open.
+
+The original-media tests exercise these bounded paths and reject damaged
+caller frames. The native debug launch test covers both regions. These
+checks do not establish live movement or a game-driven save and reload.

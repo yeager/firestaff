@@ -16035,3 +16035,9 @@ The US third command has source-backed coverage through its two timed
 transfers and tile-builder handoff. The remaining draw loop and US
 callee returns are open. JP/US original-media tests exercise the
 bounded paths and reject mismatched frames.
+
+The $CE68 marker loop executes the original instructions through its
+bounded handoffs and exhausted RTS. JP/US tests compare each instruction
+against an independent opcode oracle, including cycles, registers and
+memory. The US third command also executes its address mapper and
+empty-record return to $C479.

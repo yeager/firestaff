@@ -4091,3 +4091,7 @@ source-backed drawing loop from there. The US $D0B0 command reaches the
 next external call at $D0D7 or $D10C. Continue those callees and the
 ground caller after $C822/$C830. The strict replay still stops before
 live dungeon movement.
+
+The $CE68 marker loop now reaches its exhausted return or the $CEBF,
+$CC87 and next-builder handoffs. Continue those source-owned paths and
+verify the complete native route into live dungeon movement.

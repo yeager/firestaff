@@ -1,4 +1,4 @@
-#include "theron_v1_startup_draw_ce24.h"
+#include "theron_v1_startup_draw_ce68.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
@@ -9,6 +9,118 @@ static void w(uint8_t *r,unsigned a,unsigned v)
 {r[a&8191]=v; r[(a+1)&8191]=v>>8;}
 static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
+/* Independent opcode oracle for the original $CE68 drawing loop.
+ * Calls leave the loop and are compared at their actual entry points. */
+static uint8_t oracle_read(TheronV1SceneColdMappedBus *b,uint16_t a)
+{
+ uint8_t v=0;
+ if(!theron_v1_scene_cold_bus_read(b,a,&v)) abort();
+ return v;
+}
+static void oracle_write(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
+{ if(!theron_v1_scene_cold_bus_write(b,a,v)) abort(); }
+static uint8_t oracle_fetch(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
+{ return oracle_read(b,c->pc++); }
+static void oracle_nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&0x7du)|(v&0x80u)|(v?0u:2u)); }
+static void oracle_push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
+{ oracle_write(b,(uint16_t)(0x2100u|c->sp),v); --c->sp; }
+static uint8_t oracle_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
+{ return oracle_read(b,(uint16_t)(0x2100u|++c->sp)); }
+static unsigned oracle_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
+{
+ uint8_t op=oracle_fetch(b,c),z,v,old; unsigned sum; uint16_t a,ret;
+ switch(op) {
+ case 0xc2: c->y=0; return 2; /* CLY */
+ case 0xb1:
+  z=oracle_fetch(b,c);
+  a=(uint16_t)(oracle_read(b,0x2000u|z)|
+      ((unsigned)oracle_read(b,0x2000u|(uint8_t)(z+1u))<<8));
+  c->a=oracle_read(b,(uint16_t)(a+c->y)); oracle_nz(c,c->a); return 7;
+ case 0xc9:
+  v=oracle_fetch(b,c); c->p=(uint8_t)((c->p&0xfeu)|(c->a>=v));
+  oracle_nz(c,(uint8_t)(c->a-v)); return 2;
+ case 0xd0: case 0xf0: case 0x90: case 0x80: {
+  int8_t delta=(int8_t)oracle_fetch(b,c);
+  bool take=op==0x80 || (op==0xd0 && !(c->p&2u)) ||
+      (op==0xf0 && (c->p&2u)) || (op==0x90 && !(c->p&1u));
+  if(take) { c->pc=(uint16_t)(c->pc+delta); return 4; }
+  return 2;
+ }
+ case 0xc8: ++c->y; oracle_nz(c,c->y); return 2;
+ case 0xa5:
+  z=oracle_fetch(b,c); c->a=oracle_read(b,0x2000u|z); oracle_nz(c,c->a); return 4;
+ case 0x85:
+  z=oracle_fetch(b,c); oracle_write(b,0x2000u|z,c->a); return 4;
+ case 0x38: c->p|=1u; return 2;
+ case 0x18: c->p&=0xfeu; return 2;
+ case 0x65: case 0xe5:
+  z=oracle_fetch(b,c); v=oracle_read(b,0x2000u|z); old=c->a;
+  if(op==0xe5) v=(uint8_t)~v;
+  sum=old+v+(c->p&1u); c->a=(uint8_t)sum;
+  c->p=(uint8_t)((c->p&0xbeu)|(sum>255u?1u:0u)|
+      ((~(old^v)&(old^c->a)&0x80u)?0x40u:0u));
+  oracle_nz(c,c->a); return 4;
+ case 0x0a:
+  c->p=(uint8_t)((c->p&0xfeu)|(c->a>>7)); c->a<<=1;
+  oracle_nz(c,c->a); return 2;
+ case 0x05:
+  z=oracle_fetch(b,c); c->a|=oracle_read(b,0x2000u|z); oracle_nz(c,c->a); return 4;
+ case 0xc6: case 0xe6:
+  z=oracle_fetch(b,c); a=(uint16_t)(0x2000u|z);
+  v=(uint8_t)(oracle_read(b,a)+(op==0xe6?1:-1));
+  oracle_write(b,a,v); oracle_nz(c,v); return 6;
+ case 0xa9: c->a=oracle_fetch(b,c); oracle_nz(c,c->a); return 2;
+ case 0x20:
+  v=oracle_fetch(b,c); z=oracle_fetch(b,c); ret=(uint16_t)(c->pc-1u);
+  oracle_push(b,c,(uint8_t)(ret>>8)); oracle_push(b,c,(uint8_t)ret);
+  c->pc=(uint16_t)(v|((unsigned)z<<8)); return 7;
+ case 0x60:
+  v=oracle_pop(b,c); z=oracle_pop(b,c);
+  c->pc=(uint16_t)((v|((unsigned)z<<8))+1u); return 7;
+ default: fprintf(stderr,"unexpected oracle opcode %02x\n",op); abort();
+ }
+}
+static bool compare_ce68(const uint8_t *ram,const uint8_t *cd,
+    const uint8_t *backup,const uint8_t *mpr,bool jp)
+{
+ uint8_t *ar=malloc(8192),*br=malloc(8192),*ac=malloc(262144),*bc=malloc(262144);
+ uint8_t ab[2048],bb[2048]; bool ok=false;
+ if(!ar||!br||!ac||!bc) goto done;
+ for(unsigned scenario=0;scenario<5;scenario++) {
+  memcpy(ar,ram,8192); memcpy(ac,cd,262144); memcpy(ab,backup,2048);
+  ar[0x3a]=0; ar[0x3b]=0x28;
+  ar[0x800]=scenario==0?0xff:0; ar[0x801]=scenario==0?0xff:0;
+  ar[0x802]=scenario==1?0:0xff; ar[0x803]=scenario==1?0:0xff;
+  ar[0x804]=ar[0x805]=0xff;
+  ar[0xb6]=(uint8_t)(scenario==2?0:3); ar[0xb7]=(uint8_t)(scenario==3?0xff:1);
+  ar[0xb8]=3; ar[0xb9]=1; ar[0xba]=1; ar[0xbb]=(uint8_t)scenario;
+  memcpy(br,ar,8192); memcpy(bc,ac,262144); memcpy(bb,ab,2048);
+  TheronV1SceneColdBusStorage as={ar,8192,ac,262144,ab,2048,NULL,0,NULL,NULL,NULL};
+  TheronV1SceneColdBusStorage bs={br,8192,bc,262144,bb,2048,NULL,0,NULL,NULL,NULL};
+  TheronV1SceneColdMappedBus a={0},b={0};
+  if(!theron_v1_scene_cold_bus_bind(&a,&as,mpr,false) ||
+     !theron_v1_scene_cold_bus_bind(&b,&bs,mpr,false)) goto done;
+  TheronV1ColdCpu x={.pc=0xce68,.sp=0xd4,.p=0},y=x;
+  unsigned i;
+  for(i=0;i<200 && x.pc>=0xce68u && x.pc<=0xcebcu;i++) {
+   unsigned actual=0;
+   if(!theron_v1_startup_draw_ce68_step(&a,&x,jp,&actual)) goto done;
+   unsigned expected=oracle_step(&b,&y);
+   if(actual!=expected || x.pc!=y.pc || x.sp!=y.sp || x.p!=y.p ||
+      x.a!=y.a || x.x!=y.x || x.y!=y.y ||
+      memcmp(ar,br,8192) || memcmp(ac,bc,262144) || memcmp(ab,bb,2048)) {
+    fprintf(stderr,"CE68 differential mismatch scenario=%u step=%u pc=%04x/%04x cycles=%u/%u\n",
+       scenario,i,x.pc,y.pc,actual,expected); goto done;
+   }
+  }
+  if(i==200) goto done;
+ }
+ ok=true;
+done:
+ free(ar); free(br); free(ac); free(bc); return ok;
+}
+
 static bool run(const char *path,const char *md5,bool jp)
 {
  bool ok=false; TheronV1ColdCpu c={.pc=0xce24,.sp=0xd6,.a=0x44,.p=0};
@@ -74,9 +186,32 @@ static bool run(const char *path,const char *md5,bool jp)
  while(!finished && steps++<20000u)
   C(theron_v1_startup_draw_ce24_builder_step(&tile,&b,&c,jp,&cyc,&finished));
  C(finished && c.pc==0xce68u && c.sp==0xd4u);
- /* The remaining drawing loop is outside the builder's scope.
-  * Independently exercise its saved gateway return. */
- c.pc=jp?0x4578u:0x457eu; c.sp=0xd6u;
+ C(compare_ce68(ram,cd,backup,b.mpr,jp));
+ /* An empty marker takes the graphics handoff, not an RTS. */
+ ram[0x3a]=0; ram[0x3b]=0x28; ram[0x800]=0xff; ram[0x801]=0xff;
+ ram[0xb8]=ram[0xb6]=3; ram[0xb9]=ram[0xb7]=1; ram[0xbb]=0;
+ ram[0x1d5]^=1; C(!theron_v1_startup_draw_ce68_step(&b,&c,jp,&cyc)); ram[0x1d5]^=1;
+ uint8_t *code=cd+6*8192+(0xce68&8191);
+ *code^=1; C(!theron_v1_startup_draw_ce68_step(&b,&c,jp,&cyc)); *code^=1;
+ steps=0;
+ while(c.pc!=0xcebfu && steps++<50u)
+  C(theron_v1_startup_draw_ce68_step(&b,&c,jp,&cyc));
+ C(c.pc==0xcebfu && c.sp==0xd4u && ram[0x36]==0 && ram[0x37]==0);
+ /* A nonempty slot advances the pointer and count, then calls the
+  * next slot service. Re-enter at its actual return to exercise RTS. */
+ c.pc=0xce68; ram[0x3a]=0; ram[0x3b]=0x28;
+ ram[0x800]=0; ram[0x801]=0; ram[0xb6]=2; ram[0xb7]=0; ram[0xba]=1;
+ steps=0;
+ while(c.pc!=0xcc87u && steps++<80u)
+  C(theron_v1_startup_draw_ce68_step(&b,&c,jp,&cyc));
+ C(c.pc==0xcc87u && c.sp==0xd2u && dc_word(&b,0x21d3,0xceacu));
+ C(ram[0x3a]==1 && ram[0xb6]==0);
+ c.sp=0xd4; c.pc=0xcead; ram[0x36]=0xff; ram[0x37]=0xff;
+ steps=0;
+ while(c.pc!=(jp?0x4578u:0x457eu) && steps++<20u)
+  C(theron_v1_startup_draw_ce68_step(&b,&c,jp,&cyc));
+ C(c.pc==(jp?0x4578u:0x457eu) && c.sp==0xd6u);
+ /* Resume the selected routine's RTS to its synthetic return. */
  ram[0]=0x68; ram[0xd6]=0x80; ram[0x37f]=6;
  steps=0;
  while(c.pc!=(jp?0x4622u:0x4628u) && steps++<50u)

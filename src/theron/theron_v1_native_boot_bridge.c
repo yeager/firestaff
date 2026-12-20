@@ -2,6 +2,7 @@
 #include "theron_v1_startup_ground_return.h"
 #include "theron_v1_startup_ground_caller.h"
 #include "theron_v1_startup_draw_ce24.h"
+#include "theron_v1_startup_draw_ce68.h"
 #include "theron_v1_native_command_scan.h"
 #include "theron_v1_native_command_draw.h"
 #include "theron_v1_startup_ground_tail.h"
@@ -1278,6 +1279,13 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 c.core.sp==0xdbu && h->bus.mpr[6]==0x6fu) {
                 b->startup_command_draw_far=false;
                 b->startup_command_draw_active=true; b->startup_phase=START_IDLE;
+            } else if (b->startup_command_far && b->startup_command_followup_far &&
+                !b->startup_far_source.jp && c.core.pc==0xc479u &&
+                c.core.sp==0xe6u && h->bus.mpr[6]==0x6eu) {
+                /* The third US command has returned. $C479 is a separate
+                 * caller, and remains an explicit boundary. */
+                b->startup_command_far=false; b->startup_command_followup_far=false;
+                b->startup_phase=START_IDLE;
             } else if (b->startup_command_far && b->startup_command_followup_far &&
                 c.core.pc==0xc46bu && c.core.sp==0xe6u && h->bus.mpr[6]==0x6eu) {
                 b->startup_command_far=false; b->startup_command_followup_far=false;
@@ -2914,6 +2922,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (!theron_v1_startup_draw_ce24_builder_step(&b->game.scene_tile_helper,
                         &h->bus,&h->cpu,jp,&cycles,&done)) return boundary(b,0);
                 if (done) b->startup_draw_ce24_builder_active=false;
+            } else if (pc>=0xce68u && pc<=0xcebcu) {
+                if (!theron_v1_startup_draw_ce68_step(&h->bus,&h->cpu,jp,&cycles))
+                    return boundary(b,0);
             } else if (pc>=helper && pc<=helper+61u) {
                 if (!theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,jp,&cycles))
                     return boundary(b,0);
@@ -4237,6 +4248,20 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     return boundary(b,0);
                 if (h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xe1u)
                     b->startup_command_scan_active=false;
+                b->previous=p;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (third && ((pc>=0x5476u && pc<=0x5489u) ||
+                (pc>=0x44edu && pc<=0x4500u) || pc==0xd0d7u ||
+                pc==0xd0dau || pc==0xd0dcu || pc==0xd0deu || pc==0xd0e0u ||
+                (pc>=0xd10cu && pc<=0xd120u) || (pc>=0xd15cu && pc<=0xd179u))) {
+                /* Leave the positive attribute and drawing branches to their
+                 * separately guarded owners. */
+                if (pc==0xd122u || pc==0xd176u) return boundary(b,0);
+                unsigned cycles=0;
+                if (!theron_v1_native_game_command_third_address_step(
+                        &h->bus,&h->cpu,jp,&cycles) || !cycles) return boundary(b,0);
                 b->previous=p;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
