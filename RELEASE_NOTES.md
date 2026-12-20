@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Repeat held arrows at the CSB FM Towns utility file picker’s native video-blank cadence.
+
 - Correct CSB Amiga D0C door-frame presentation order.
 
 - Correct native CSB Amiga D2C and D1C door frame geometry.

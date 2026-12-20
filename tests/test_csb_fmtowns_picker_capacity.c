@@ -29,6 +29,25 @@ int main(void)
          picker.first_index == 191u &&
          csb_v1_fmtowns_utility_file_picker_input(&picker, 80, 130, &command, &index) &&
          command == CSB_V1_FMTOWNS_FILE_PICKER_FILE_LIST && index == 199;
+    /* F7084 waits for a VBlank while an arrow remains pressed. */
+    ok = ok && csb_v1_fmtowns_utility_file_picker_open(catalog, 0u, &picker) &&
+         csb_v1_fmtowns_utility_file_picker_input(
+             &picker, 140, 115, &command, &index) &&
+         command == CSB_V1_FMTOWNS_FILE_PICKER_DOWN && picker.first_index == 1u;
+    if (ok) {
+        picker.hold_command = command;
+        ok = !csb_v1_fmtowns_utility_file_picker_hold_advance(&picker, 16u) &&
+             csb_v1_fmtowns_utility_file_picker_hold_advance(&picker, 1u) &&
+             picker.first_index == 2u &&
+             csb_v1_fmtowns_utility_file_picker_hold_advance(&picker, 5000u) &&
+             picker.first_index == 191u &&
+             !csb_v1_fmtowns_utility_file_picker_hold_advance(&picker, 1000u);
+        picker.hold_command = CSB_V1_FMTOWNS_FILE_PICKER_UP;
+        ok = ok && csb_v1_fmtowns_utility_file_picker_hold_advance(&picker, 17u) &&
+             picker.first_index == 190u;
+        picker.hold_command = 0;
+        ok = ok && !csb_v1_fmtowns_utility_file_picker_hold_advance(&picker, 1000u);
+    }
     free(catalog);
     if (!ok) fputs("F31 picker cannot select the last source-supported entry\n", stderr);
     return ok ? 0 : 1;

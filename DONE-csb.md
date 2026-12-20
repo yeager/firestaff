@@ -5411,3 +5411,11 @@ original interactive captures remain unverified.
 F0128 presents the D0C door-side frame after the D0L and D0R side squares.
 The native Amiga path now uses that order. A focused dispatch test records
 graphic requests and checks the frame is requested after both sides.
+
+## CSB FM Towns file-picker held arrows (2026-12-20)
+
+F7084 repeats the held up/down command after F7323 waits for a video blank.
+The utility picker now repeats while the pointer remains in its arrow zone
+and stops on release or at the list boundary. The standalone picker test
+covers timing, both directions, release and the last page. Live SDL hold
+behavior with matching original media remains to be verified.

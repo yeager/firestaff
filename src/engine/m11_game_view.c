@@ -22266,6 +22266,10 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                 &state->csbFmtownsUtilityFilePicker, (int16_t)x, (int16_t)y,
                 &picker_command, &picker_index))
             return M11_GAME_INPUT_REDRAW;
+        state->csbFmtownsUtilityFilePicker.hold_command =
+            picker_command == CSB_V1_FMTOWNS_FILE_PICKER_UP ||
+            picker_command == CSB_V1_FMTOWNS_FILE_PICKER_DOWN ? picker_command : 0;
+        state->csbFmtownsUtilityFilePicker.hold_vblank_phase = 0u;
         if (picker_command == CSB_V1_FMTOWNS_FILE_PICKER_FILE_LIST) {
             if (picker_index < 0 ||
                 !csb_v1_fmtowns_utility_load_portrait(
@@ -45450,6 +45454,10 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
             }
         }
     }
+    if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityFilePickerActive &&
+        csb_v1_fmtowns_utility_file_picker_hold_advance(
+            &state->csbFmtownsUtilityFilePicker, elapsedMs))
+        (void)m11_csb_redraw_fmtowns_utility(state);
     m11_csb_advance_fmtowns_cdda_fade_ms(state, elapsedMs);
     m11_csb_advance_fmtowns_cdda_clock_ms(state, elapsedMs);
     if (state->csbFmtownsUtilityBound &&
@@ -55174,6 +55182,19 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     if (!state || !state->active) {
         return M11_GAME_INPUT_IGNORED;
     }
+    if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityFilePickerActive &&
+        state->csbFmtownsUtilityFilePicker.hold_command) {
+        int scale = state->csbFmtownsUtilityJapaneseEditorActive ? 2 : 1;
+        int direction = state->csbFmtownsUtilityFilePicker.hold_command;
+        int lx = x < 0 ? -1 : x / scale;
+        int ly = y < 0 ? -1 : y / scale;
+        if (lx < 135 || lx > 151 ||
+            (direction == CSB_V1_FMTOWNS_FILE_PICKER_UP
+                ? (ly < 63 || ly > 98) : (ly < 100 || ly > 135))) {
+            state->csbFmtownsUtilityFilePicker.hold_command = 0;
+            state->csbFmtownsUtilityFilePicker.hold_vblank_phase = 0u;
+        }
+    }
     if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityPaletteDragActive) {
         int scale = state->csbFmtownsUtilityJapaneseEditorActive ? 2 : 1;
         uint8_t index;
@@ -55308,6 +55329,10 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
         /* F0352 already sampled LEFT. Queue its release behind F0022. */
         state->dm1EyeLookingIcon = -1;
         return M11_GAME_INPUT_REDRAW;
+    }
+    if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityFilePickerActive) {
+        state->csbFmtownsUtilityFilePicker.hold_command = 0;
+        state->csbFmtownsUtilityFilePicker.hold_vblank_phase = 0u;
     }
     if (state->csbFmtownsUtilityBound &&
         (state->csbFmtownsUtilityStrokeActive || state->csbFmtownsUtilityPaletteDragActive)) {
