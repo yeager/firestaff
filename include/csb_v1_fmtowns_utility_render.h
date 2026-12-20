@@ -223,6 +223,16 @@ int csb_v1_fmtowns_utility_render_japanese_file_dialog(
     const CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt *dialog,
     int save, uint8_t *pixels, size_t pixel_capacity);
 
+/* F31E F7243/F7247 and F7051 status dialogs. Stage 1 is missing,
+ * 2 loading, 3 damaged and 4 inverted OK. */
+int csb_v1_fmtowns_utility_render_english_csb_status(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_FmtownsUtilityMissingCsbReceipt *missing,
+    const CSB_V1_FmtownsUtilityLoadStatusReceipt *status, int stage,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
+
 /* F7243 file-not-found retry/cancel dialog, rendered with F31J TBIOS glyphs. */
 int csb_v1_fmtowns_utility_render_japanese_missing_csb(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,

@@ -13,6 +13,7 @@ enum {
     C01_DARK_GRAY = 1,
     C02_LIGHT_GRAY = 2,
     C03_DARK_BROWN = 3,
+    C08_RED = 8,
     C09_GOLD = 9,
     C12_DARKEST_GRAY = 12,
     C15_WHITE = 15,
@@ -162,9 +163,9 @@ static void c06_dialog_frame(uint8_t *pixels)
     source_filled_box((C06_Box){62, 255, 48, 149}, -2, C15_WHITE, 12, pixels);
 }
 
-static void c06_dialog_title(const CSB_V1_FmtownsUtilityFontReceipt *font,
-                             const uint8_t *title, size_t capacity,
-                             uint8_t *pixels)
+static void c06_dialog_title_ink(const CSB_V1_FmtownsUtilityFontReceipt *font,
+                                 const uint8_t *title, size_t capacity,
+                                 uint8_t color, uint8_t *pixels)
 {
     size_t start = 0u;
     int baseline = 69;
@@ -173,11 +174,18 @@ static void c06_dialog_title(const CSB_V1_FmtownsUtilityFontReceipt *font,
         while (end < capacity && title[end] && title[end] != '\n') ++end;
         if (end > start)
             text(font, 159 - (int)((end - start) * 6u) / 2, baseline,
-                 C15_WHITE, 12, title + start, end - start, pixels);
+                 color, 12, title + start, end - start, pixels);
         if (end == capacity || !title[end]) break;
         start = end + 1u;
         baseline += 13;
     }
+}
+
+static void c06_dialog_title(const CSB_V1_FmtownsUtilityFontReceipt *font,
+                             const uint8_t *title, size_t capacity,
+                             uint8_t *pixels)
+{
+    c06_dialog_title_ink(font, title, capacity, C15_WHITE, pixels);
 }
 
 static int c06_dialog_base(const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
@@ -932,6 +940,45 @@ int csb_v1_fmtowns_utility_render_japanese_load_status(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_render_english_csb_status(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityFontReceipt *font,
+    const CSB_V1_FmtownsUtilityMissingCsbReceipt *missing,
+    const CSB_V1_FmtownsUtilityLoadStatusReceipt *status, int stage,
+    uint8_t *pixels, size_t pixel_capacity,
+    CSB_V1_FmtownsUtilityRenderReceipt *out_receipt)
+{
+    CSB_V1_FmtownsUtilityRenderReceipt receipt;
+    if (stage < 1 || stage > 4 || (stage == 1 && (!missing || !missing->valid)) ||
+        (stage != 1 && (!status || !status->valid)) ||
+        !c06_dialog_base(handoff, font, pixels, pixel_capacity, &receipt)) return 0;
+    if (stage == 1) {
+        c06_dialog_title_ink(font, missing->message, sizeof(missing->message), C09_GOLD, pixels);
+        button((C06_Box){80,148,128,136}, missing->choices, 5u, font, pixels);
+        button((C06_Box){165,237,128,136}, missing->choices + 6u, 6u, font, pixels);
+    } else {
+        c06_dialog_title_ink(font, stage == 2 ? status->loading : status->damaged,
+                         stage == 2 ? sizeof(status->loading) : sizeof(status->damaged),
+                         stage == 2 ? C15_WHITE : C08_RED, pixels);
+        if (stage >= 3)
+            button((C06_Box){80,237,128,136}, status->ok, sizeof(status->ok), font, pixels);
+        if (stage == 4) {
+            int x, y;
+            for (y = 128; y <= 136; ++y)
+                for (x = 80; x <= 237; ++x)
+                    pixels[y * 320 + x] ^= 15u;
+        }
+    }
+    receipt.valid = 1;
+    receipt.language = CSB_FMTOWNS_SWITCH_ENGLISH;
+    receipt.source_fnv1a = handoff->executable_fnv1a ^ font->source_fnv1a ^
+        (stage == 1 ? missing->source_fnv1a : status->source_fnv1a);
+    receipt.pixel_fnv1a = fnv1a(pixels, CSB_V1_FMTOWNS_UTILITY_SCREEN_PIXELS);
+    receipt.source_evidence = "ReDMCSB CEDTINCD.C F7051; CEDT016.C F7243/F7246/F7247; UTILE.EXP";
+    if (out_receipt) *out_receipt = receipt;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_render_japanese_missing_csb(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsUtilityMissingCsbReceipt *missing,
@@ -1023,22 +1070,19 @@ int csb_v1_fmtowns_utility_render_game_save_medium_dialog(
         game_source->language != CSB_FMTOWNS_SWITCH_ENGLISH ||
         game_source->variant_id != handoff->variant_id)
         return 0;
-    /* %DEVICE% is filled by C06's selected F31 drive name. This route is
-     * fixed to its source A: medium, not a host path or generated label. */
+    /* F7244 case 2 has no choices. F7288 and F0451 select the
+     * shared A: drive; F7136/F7122 substitute G2282_[1] ("A:\"). */
     {
-        uint8_t prompt[36u];
+        uint8_t prompt[37u];
         if (memcmp(game_source->save_prompt + 33u, "%DEVICE%", 8u) != 0)
             return 0;
         memcpy(prompt, game_source->save_prompt, 33u);
         prompt[33] = 'A';
         prompt[34] = ':';
-        prompt[35] = 0u;
+        prompt[35] = '\\';
+        prompt[36] = 0u;
         c06_dialog_title(font, prompt, sizeof(prompt), pixels);
     }
-    button((C06_Box){80, 148, 128, 136}, game_source->ok,
-           sizeof(game_source->ok), font, pixels);
-    button((C06_Box){165, 237, 128, 136}, game_source->choices + 34u, 6u,
-           font, pixels);
     receipt.valid = 1;
     receipt.language = CSB_FMTOWNS_SWITCH_ENGLISH;
     receipt.source_fnv1a = handoff->executable_fnv1a ^ font->source_fnv1a ^

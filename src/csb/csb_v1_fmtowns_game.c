@@ -3083,6 +3083,24 @@ int csb_v1_fmtowns_utility_load_status_open(
 {
     if (!out_receipt) return 0;
     memset(out_receipt, 0, sizeof(*out_receipt));
+    if (handoff && handoff->valid &&
+        handoff->language == CSB_FMTOWNS_SWITCH_ENGLISH) {
+        if (!csb_v1_fmtowns_utility_read_span(handoff,
+                handoff->p3_load_image_offset + 0x11661u, out_receipt->loading, 38u) ||
+            !csb_v1_fmtowns_utility_read_span(handoff,
+                handoff->p3_load_image_offset + 0x11808u, out_receipt->damaged, 33u) ||
+            !csb_v1_fmtowns_utility_read_span(handoff,
+                handoff->p3_load_image_offset + 0x118feu, out_receipt->ok, 3u) ||
+            csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->loading, 38u) != 0x5146e6e9u ||
+            csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->damaged, 33u) != 0x4881b35du ||
+            csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->ok, 3u) != 0xf60df1fdu) {
+            memset(out_receipt, 0, sizeof(*out_receipt));
+            return 0;
+        }
+        out_receipt->source_fnv1a = 0x5146e6e9u ^ 0x4881b35du ^ 0xf60df1fdu;
+        out_receipt->valid = 1;
+        return 1;
+    }
     if (!handoff || !handoff->valid ||
         handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
         !csb_v1_fmtowns_utility_read_span(handoff,
@@ -3090,14 +3108,14 @@ int csb_v1_fmtowns_utility_load_status_open(
             out_receipt->loading, sizeof(out_receipt->loading)) ||
         !csb_v1_fmtowns_utility_read_span(handoff,
             handoff->p3_load_image_offset + 0x11904u,
-            out_receipt->damaged, sizeof(out_receipt->damaged)) ||
+            out_receipt->damaged, 25u) ||
         !csb_v1_fmtowns_utility_read_span(handoff,
             handoff->p3_load_image_offset + 0x11668u,
             out_receipt->ok, sizeof(out_receipt->ok)) ||
         csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->loading,
             sizeof(out_receipt->loading)) != 0xacf284c3u ||
         csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->damaged,
-            sizeof(out_receipt->damaged)) != 0xdd681d54u ||
+            25u) != 0xdd681d54u ||
         csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->ok,
             sizeof(out_receipt->ok)) != 0x7405f6dbu) {
         memset(out_receipt, 0, sizeof(*out_receipt));
@@ -3114,16 +3132,34 @@ int csb_v1_fmtowns_utility_missing_csb_open(
 {
     if (!out_receipt) return 0;
     memset(out_receipt, 0, sizeof(*out_receipt));
+    if (handoff && handoff->valid &&
+        handoff->language == CSB_FMTOWNS_SWITCH_ENGLISH) {
+        if (!csb_v1_fmtowns_utility_read_span(handoff,
+                handoff->p3_load_image_offset + 0x11d14u,
+                out_receipt->message, 46u) ||
+            !csb_v1_fmtowns_utility_read_span(handoff,
+                handoff->p3_load_image_offset + 0x11910u,
+                out_receipt->choices, sizeof(out_receipt->choices)) ||
+            csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->message, 46u) != 0xd0e4f56du ||
+            csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->choices,
+                sizeof(out_receipt->choices)) != 0xda469d25u) {
+            memset(out_receipt, 0, sizeof(*out_receipt));
+            return 0;
+        }
+        out_receipt->source_fnv1a = 0xd0e4f56du ^ 0xda469d25u;
+        out_receipt->valid = 1;
+        return 1;
+    }
     if (!handoff || !handoff->valid ||
         handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
         !csb_v1_fmtowns_utility_read_span(handoff,
             handoff->p3_load_image_offset + 0x11d7cu,
-            out_receipt->message, sizeof(out_receipt->message)) ||
+            out_receipt->message, 41u) ||
         !csb_v1_fmtowns_utility_read_span(handoff,
             handoff->p3_load_image_offset + 0x1167cu,
             out_receipt->choices, sizeof(out_receipt->choices)) ||
         csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->message,
-            sizeof(out_receipt->message)) != 0x44f6fe45u ||
+            41u) != 0x44f6fe45u ||
         csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->choices,
             sizeof(out_receipt->choices)) != 0xea72c7bdu) {
         memset(out_receipt, 0, sizeof(*out_receipt));

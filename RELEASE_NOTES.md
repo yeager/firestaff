@@ -5,6 +5,10 @@
 - Preserve verified archive receipts when canonical DM2 members are missing or mismatched.
 - Correct the exterior frame of the CSB FM Towns utility zoom portrait.
 
+- Restore the CSB FM Towns English game-save disk prompt, retry/status dialogs and selection delays.
+
+- Restore CSB Amiga center-view door-panel composition.
+
 - Restore the CSB Amiga native door-button layer.
 
 - Correct CSB FM Towns utility box geometry, including dialog borders and selected color swatches.

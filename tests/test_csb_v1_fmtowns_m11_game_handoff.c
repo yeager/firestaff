@@ -6367,25 +6367,47 @@ int main(void)
                 result = M11_GameView_HandlePointerButton(
                     &view, 160, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 CHECK(result == M11_GAME_INPUT_REDRAW &&
-                          view.csbFmtownsUtilityGameSaveMediumDialogActive &&
-                          !M11_GameView_CsbFmtownsUtilityTextInputActive(&view),
-                      "F31E C06 CSB choice waits for the separate A: save medium");
+                          view.csbFmtownsUtilityCsbDialogStage == 7,
+                      "F31E C06 holds the inverted source choice");
+                (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+                CHECK(view.csbFmtownsUtilityCsbDialogStage == 7,
+                      "F31E source choice waits five VBlanks");
+                (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+                (void)M11_GameView_AdvanceIdleTick(&view);
+                CHECK(view.csbFmtownsUtilityCsbDialogStage == 6,
+                      "F31E M742 requests its game-save disk without buttons");
+                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                (void)M11_GameView_AdvanceIdleTick(&view);
+                CHECK(view.csbFmtownsUtilityCsbDialogStage == 1,
+                      "F31E missing M742 opens file-not-found after the disk prompt");
                 result = M11_GameView_HandlePointerButton(
                     &view, 112, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 CHECK(result == M11_GAME_INPUT_REDRAW &&
-                          view.csbFmtownsUtilityGameSaveMediumDialogActive &&
-                          strcmp(view.lastOutcome, "GAME SAVE DISK REQUIRED") == 0,
-                      "F31E C06 rejects the CD MINI.DAT when no A: game-save medium exists");
+                          view.csbFmtownsUtilityCsbDialogStage == 9,
+                      "F31E retry holds the inverted button");
+                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                (void)M11_GameView_AdvanceIdleTick(&view);
+                CHECK(view.csbFmtownsUtilityCsbDialogStage == 1,
+                      "F31E retry rechecks the missing file");
                 result = M11_GameView_HandlePointerButton(
                     &view, 200, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 CHECK(result == M11_GAME_INPUT_REDRAW &&
-                          view.csbFmtownsUtilityGameSourceDialogActive,
-                      "F31E C06 save-medium cancel returns to the source chooser");
+                          view.csbFmtownsUtilityCsbDialogStage == 10,
+                      "F31E cancel holds the inverted button");
+                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                (void)M11_GameView_AdvanceIdleTick(&view);
+                CHECK(view.csbFmtownsUtilityGameSourceDialogActive &&
+                          view.csbFmtownsUtilityCsbDialogStage == 0,
+                      "F31E cancel returns to the source chooser");
                 result = M11_GameView_HandlePointerButton(
                     &view, 160, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
-                CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsSwitchBound &&
-                          !view.csbFmtownsUtilityBound,
-                      "F31E C06 source-dialog cancel returns through AUTOEXEC to SWITCHTW");
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          view.csbFmtownsUtilityCsbDialogStage == 8,
+                      "F31E source cancel holds the inverted choice");
+                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                (void)M11_GameView_AdvanceIdleTick(&view);
+                CHECK(view.csbFmtownsSwitchBound && !view.csbFmtownsUtilityBound,
+                      "F31E source cancel returns through AUTOEXEC to SWITCHTW");
             }
             if (path_ready)
                 (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", saved_path);
@@ -6411,10 +6433,16 @@ int main(void)
                 &view, 57, 59, DM1_V1_MOUSE_MASK_LEFT_PC34);
             result = M11_GameView_HandlePointerButton(
                 &view, 160, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+            (void)M11_GameView_AdvanceIdleTick(&view);
+            (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+            (void)M11_GameView_AdvanceIdleTick(&view);
+            (void)M11_GameView_AdvanceIdleTick(&view);
             result = M11_GameView_HandlePointerButton(
                 &view, 112, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
             CHECK(result == M11_GAME_INPUT_REDRAW &&
-                      !view.csbFmtownsUtilityGameSaveMediumDialogActive,
+                      !view.csbFmtownsUtilityGameSaveMediumDialogActive &&
+                      view.csbFmtownsUtilityCsbDialogStage == 0,
                   "F31E C06 opens its editor from the supplied native A: medium");
         /* CEDTDATA.C entries 13/14 and CEDT006.C F7027/F7041: the editor
          * owns native name/title text, including F31's 7/19 byte limits and
