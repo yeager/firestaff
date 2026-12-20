@@ -1,3 +1,11 @@
+## CSB Amiga APPB selection bitmap (2026-12-20)
+
+The selected language rectangle is expanded from authenticated APPB.FTL
+and presented once before the entrance. Local A31M media and the isolated
+A35M bitmap comparison verified all six choices. The host build and
+focused handoff test passed. A full interactive original-screen comparison
+remains open.
+
 ## CSB native startup and resume boundaries (2026-12-20)
 
 Amiga ENDA now restarts the selected session at APPB for the editions

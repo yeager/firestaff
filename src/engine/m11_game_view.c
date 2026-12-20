@@ -17217,6 +17217,41 @@ static int m11_csb_complete_amiga_appb_language_handoff(M11_GameViewState *state
     return 1;
 }
 
+/* SWITCH.C F1288:573 blits the chosen native option before returning to
+ * APPA.C. Preserve that one source presentation without adding a timer. */
+static int m11_csb_choose_amiga_appb_language(M11_GameViewState *state,
+                                               uint8_t language_index)
+{
+    const CSB_V1_BootProfile *profile;
+    uint8_t page[320u * 200u];
+    uint8_t *bytes = NULL;
+    size_t size = 0u;
+    char path[FSP_PATH_MAX];
+    int ok;
+    if (!state || !state->csbBootProfile) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_amiga_program_locator(profile, "APPB.FTL", path, sizeof(path)) ||
+        !(strstr(path, "::") ? asset_read_virtual_path_alloc(path, &bytes, &size)
+                             : asset_read_path_alloc(path, &bytes, &size)) || !bytes)
+        return 0;
+    if (!asset_memory_matches_md5(bytes, size,
+            m11_csb_is_amiga_a35m_profile(profile)
+                ? "1533410beaeea4fa614ae0f0142e0861"
+                : "35987d3f0278c6036fcc24786d4a75d7")) {
+        free(bytes);
+        return 0;
+    }
+    memcpy(page, state->csbAmigaTitlPixels, sizeof(page));
+    ok = csb_v1_amiga_appb_blit_language_choice(bytes, size,
+        m11_csb_is_amiga_a35m_profile(profile), language_index, page, sizeof(page));
+    free(bytes);
+    if (!ok || !m11_csb_complete_amiga_appb_language_handoff(state, language_index))
+        return 0;
+    memcpy(state->csbAmigaTitlPixels, page, sizeof(page));
+    state->csbAmigaAppbChoicePending = 1;
+    return 1;
+}
+
 /* Called only after the host has fully torn down and relaunched the
  * selected CSB session. Skip TITL and enter the APPB program selected by
  * COMPILE.H for this edition. Never reuse the won world's runtime. */
@@ -17261,30 +17296,30 @@ static int m11_csb_handle_amiga_appb_pointer_press(
     if (state->csbBootProfile && m11_csb_is_amiga_a35m_profile(
             (const CSB_V1_BootProfile *)state->csbBootProfile)) {
         if (x >= 122 && x <= 153 && y >= 62 && y <= 84) {
-            return m11_csb_complete_amiga_appb_language_handoff(state, 0u) ?
+            return m11_csb_choose_amiga_appb_language(state, 0u) ?
                 1 : -1;
         }
         if (x >= 138 && x <= 169 && y >= 136 && y <= 158) {
-            return m11_csb_complete_amiga_appb_language_handoff(state, 1u) ?
+            return m11_csb_choose_amiga_appb_language(state, 1u) ?
                 1 : -1;
         }
         if (x >= 194 && x <= 225 && y >= 91 && y <= 113) {
-            return m11_csb_complete_amiga_appb_language_handoff(state, 2u) ?
+            return m11_csb_choose_amiga_appb_language(state, 2u) ?
                 1 : -1;
         }
         return 0;
     }
     if (x < 68 || x > 129) return 0;
     if (y >= 79 && y <= 122) {
-        return m11_csb_complete_amiga_appb_language_handoff(state, 0u) ?
+        return m11_csb_choose_amiga_appb_language(state, 0u) ?
             1 : -1;
     }
     if (y >= 28 && y <= 71) {
-        return m11_csb_complete_amiga_appb_language_handoff(state, 1u) ?
+        return m11_csb_choose_amiga_appb_language(state, 1u) ?
             1 : -1;
     }
     if (y >= 130 && y <= 173) {
-        return m11_csb_complete_amiga_appb_language_handoff(state, 2u) ?
+        return m11_csb_choose_amiga_appb_language(state, 2u) ?
             1 : -1;
     }
     return 0;
@@ -17300,7 +17335,8 @@ static int m11_csb_present_amiga_titl_startup(M11_GameViewState *state,
 
     if (!state || !framebuffer || framebuffer_width <= 0 ||
         framebuffer_height <= 0 || (!state->csbAmigaTitlBytes &&
-                                    !state->csbAmigaAppbSelectionActive)) return 0;
+                                    !state->csbAmigaAppbSelectionActive &&
+                                    !state->csbAmigaAppbChoicePending)) return 0;
     for (color = 0; color < 256; ++color) {
         const uint8_t *rgb = state->csbAmigaTitlPalette[color & 15];
         rgb4[color][0] = rgb[0];
@@ -100571,6 +100607,18 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         if (m11_csb_present_amiga_enda(csb_state, framebuffer,
                                        framebufferWidth,
                                        framebufferHeight)) {
+            m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
+                                framebufferHeight);
+            g_drawState = NULL;
+            g_activeOriginalFont = NULL;
+            g_m11_font_scale_override = 0;
+            return;
+        }
+        if (state->csbAmigaAppbChoicePending &&
+            m11_csb_present_amiga_titl_startup(csb_state, framebuffer,
+                                               framebufferWidth,
+                                               framebufferHeight)) {
+            csb_state->csbAmigaAppbChoicePending = 0;
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
             g_drawState = NULL;

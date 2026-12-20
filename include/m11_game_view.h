@@ -2056,6 +2056,8 @@ typedef struct M11_GameViewState {
      * separate owner because SWITCH.C F1288 waits for mouse-button release
      * before APPA.C chooses the KAOS program. */
     int csbAmigaAppbSelectionActive;
+    /* Present the source-selected APPB rectangle once before the entrance. */
+    int csbAmigaAppbChoicePending;
     uint8_t csbAmigaTitlPixels[320 * 200];
     uint8_t csbAmigaTitlPalette[16][3];
     /* ReDMCSB ENDGAME.C F0446 hands an Amiga victory to FTL_ENDA, then
