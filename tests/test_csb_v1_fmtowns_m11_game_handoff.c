@@ -4096,6 +4096,46 @@ static void check_csb_f0337_hand_order(void)
 
 int main(int argc, char **argv)
 {
+    /* F7034 centers in logical coordinates before the 2x presentation.
+     * A synthetic ANK device makes the pixel phase test independent of ROMs. */
+    {
+        CSB_V1_FmtownsUtilityHandoffReceipt handoff = {0};
+        CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt dialog = {0};
+        uint8_t *rom = calloc(8192u, 32u);
+        uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+        const fmtowns_bios_host_t *previous = fmtowns_bios_host_current_pc34();
+        CHECK(rom && pixels, "F31J button raster fixture allocation");
+        if (rom && pixels) {
+            for (int ch = 'A'; ch <= 'C'; ++ch)
+                for (int row = 0; row < 16; ++row)
+                    rom[0x3d800u + (unsigned)ch * 16u + (unsigned)row] = 0x80;
+            CHECK(fmtowns_tbios_shim_load_rom_pc34(rom, 8192u * 32u),
+                  "F31J synthetic ANK device");
+            fmtowns_bios_host_bind_pc34(fmtowns_tbios_shim_host_pc34());
+            handoff.valid = handoff.static_art_verified = 1;
+            handoff.language = CSB_FMTOWNS_SWITCH_JAPANESE;
+            dialog.valid = 1;
+            memcpy(dialog.choices, "A\nB\nC", 6);
+            int drawn = csb_v1_fmtowns_utility_render_japanese_file_dialog(
+                &handoff, &dialog, 0, pixels,
+                CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(drawn, "F31J synthetic file dialog renders");
+            if (drawn) {
+                static const int x[] = {220, 394, 310};
+                static const int y[] = {204, 204, 254};
+                for (int i = 0; i < 3; ++i)
+                    CHECK(pixels[y[i] * 640 + x[i] - 1] == 0 &&
+                          pixels[y[i] * 640 + x[i]] == 15 &&
+                          pixels[y[i] * 640 + x[i] + 1] == 15 &&
+                          pixels[y[i] * 640 + x[i] + 2] == 0,
+                          "F31J buttons retain the logical pixel phase");
+            }
+            fmtowns_bios_host_bind_pc34(previous);
+            fmtowns_tbios_shim_load_rom_pc34(NULL, 0);
+        }
+        free(pixels);
+        free(rom);
+    }
     /* COMMAND.C:573-576 G2195 maps Return to C200 and Ctrl+Q to
      * C216. F0442 credits samples any key. Exercise M11 dispatch before
      * the media gate so this also runs in data-free CI. */

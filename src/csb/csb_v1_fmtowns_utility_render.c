@@ -286,7 +286,7 @@ static int c06_japanese_button(C06_Box box, const uint8_t *sjis,
     c06_japanese_source_box(box, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
     /* F7034 prints at bottom-2. F7339 places Japanese glyphs
      * 14 logical pixels above that baseline. */
-    return c06_japanese_text((box.left + box.right + 1 - width) / 2 - 2,
+    return c06_japanese_text(((box.left / 2 + box.right / 2) / 2) * 2 - width / 2,
                              box.bottom - 33, C15_WHITE, C00_BLACK,
                              sjis, byte_count, pixels);
 }

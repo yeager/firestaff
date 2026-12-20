@@ -11605,6 +11605,43 @@ static void test_csb_amiga_title_keyboard_without_media(void)
     free(view);
 }
 
+/* COMMAND.C G0458/C140: Atari Ctrl-S opens F0433 only with a party
+ * and no candidate. Exercise the public SDL SAVE_GAME command. */
+static void test_csb_atari_ctrl_s_without_media(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate Atari Ctrl-S fixture");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        profile->runtime.party_state_valid = 1;
+        profile->runtime.party_state.ChampionCount = 0;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_SAVE_GAME);
+        expect_true(!view->csbDiskMenuActive, "Atari C140 rejects an empty party");
+        profile->runtime.party_state.ChampionCount = 1;
+        profile->runtime.candidate_champion_ordinal = 1;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_SAVE_GAME);
+        expect_true(!view->csbDiskMenuActive, "Atari C140 rejects a candidate");
+        profile->runtime.candidate_champion_ordinal = 0;
+        view->resting = 1;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_SAVE_GAME);
+        expect_true(!view->csbDiskMenuActive, "Atari C140 rejects resting input");
+        view->resting = 0;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_SAVE_GAME);
+        expect_true(view->csbDiskMenuActive, "Atari C140 opens the existing disk dialog");
+        (void)M11_GameView_DismissDialogOverlay(view);
+        view->csbDiskMenuActive = 0;
+    }
+    free(profile); free(view);
+}
+
 static void test_csb_inventory_source_guards_without_media(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST21_EN,
@@ -12084,6 +12121,7 @@ int main(void) {
     check_atari_presented_page_during_input_wait();
     test_csb_amiga_title_keyboard_without_media();
     test_csb_inventory_source_guards_without_media();
+    test_csb_atari_ctrl_s_without_media();
     expect_csb_dead_caster_clears_symbols();
     test_fmtowns_native_acting_owner_without_media();
     run_real_fmtowns_dead_status_if_available();

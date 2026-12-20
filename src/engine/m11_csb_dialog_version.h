@@ -87,4 +87,34 @@ static inline int m11_csb_draw_dialog_amiga_message(
     return 1;
 }
 
+/* F0649 uses C463/C462/C464..C467, centered within the
+ * C457/C456/C458..C461 button zones. The supplied center and top
+ * are the resolved viewport coordinates of that native text zone.
+ * Keyboard focus is a host affordance; retain its existing yellow. */
+static inline int m11_csb_draw_dialog_amiga_choice(
+    const M11_FontState *font, unsigned char *pixels, int width, int height,
+    int center_x, int top_y, int button_width, CSB_V1_VariantId variant,
+    const char *text, int focused)
+{
+    size_t n = 0;
+    if (variant != CSB_V1_VARIANT_AMIGA31_EN &&
+        variant != CSB_V1_VARIANT_AMIGA31_MULTI &&
+        variant != CSB_V1_VARIANT_AMIGA35_EN &&
+        variant != CSB_V1_VARIANT_AMIGA35_MULTI) return 0;
+    if (!M11_Font_IsLoaded(font) || !pixels || !text || button_width < 1)
+        return 0;
+    while (text[n]) {
+        unsigned char ch = (unsigned char)text[n];
+        if (ch < 32 || ch >= 128 || n >= (size_t)button_width / 6u)
+            return 0;
+        ++n;
+    }
+    if (!n) return 0;
+    for (size_t i = 0; i < n; ++i)
+        m11_csb_amiga_draw_text_char(font, pixels, width, height,
+            center_x - (int)n * 3 + (int)i * 6, top_y,
+            (unsigned char)text[i], focused ? 11u : 9u, 5, 1);
+    return 1;
+}
+
 #endif

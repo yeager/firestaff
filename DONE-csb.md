@@ -5888,3 +5888,9 @@ DIALOG.C F0427 and TEXT2.C F0644 draw five pixels and advance six on Amiga. The 
 Amiga F0427 uses the C469/C471 centered text zone and F0644 five-pixel glyphs with a six-pixel advance. The live dialog now uses this path for bounded single-line ASCII messages. Longer and non-ASCII messages retain the existing renderer. Synthetic raster checks cover both zone heights.
 
 F31J F7034 measures G7066 as 88 logical pixels, placing NEW DISK at x=158 before doubling. The picker now uses that origin. The original-media test checks the label against the bound font ROM when available. Full dialog and original-frame parity remain open.
+
+## CSB native dialog choices and Atari save shortcut (2026-12-20)
+
+Amiga dialog choices now use the five-pixel F0649 glyph path within the source choice zones. The existing keyboard focus color remains a host affordance. F31J button centers are rounded in logical coordinates before doubling, preserving the native pixel phase. A synthetic ANK device tests the public file-dialog raster.
+
+Atari Ctrl+S now reaches the existing disk menu only when COMMAND.C C140 admits a party without a candidate. Focused public input tests cover ST20/ST21 and rejected states. The disk menu remains host-rendered and full save-game parity remains open.

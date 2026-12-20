@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the CSB Atari Ctrl+S disk-menu route and align native Amiga and F31J dialog choices.
+
 - Align short CSB Amiga dialog messages and the F31J NEW DISK label with native layout.
 
 - Preserve the spacing column in CSB Amiga dialog version labels.

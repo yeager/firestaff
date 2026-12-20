@@ -110,5 +110,39 @@ int main(void)
             m11_csb_draw_dialog_amiga_message(&font, frame, 320, 200, 0, 33,
                 CSB_V1_VARIANT_ST21_EN, 3, "ABC")) return 1;
     }
+    {
+        M11_FontState font = {0};
+        unsigned char frame[320 * 200];
+        font.loaded = 1;
+        font.bitmap['A'] = font.bitmap['B'] = 0x10;
+        /* C463/C462 and the four-choice C464..C467 centers. */
+        static const int centers[] = {112, 59, 166};
+        for (size_t i = 0; i < sizeof(centers) / sizeof(centers[0]); ++i) {
+            for (int focus = 0; focus <= 1; ++focus) {
+                int left = centers[i] - 6, top = 33 + 73;
+                memset(frame, 0xee, sizeof(frame));
+                if (!m11_csb_draw_dialog_amiga_choice(&font, frame, 320, 200,
+                    centers[i], top, i ? 86 : 192, CSB_V1_VARIANT_AMIGA35_EN,
+                    "AB", focus)) return 1;
+                for (int y = 0; y < 200; ++y)
+                    for (int x = 0; x < 320; ++x) {
+                        unsigned char expected = 0xee;
+                        if (y >= top && y < top + 6 && x >= left && x < left + 11) {
+                            int col = (x - left) % 6;
+                            if (col < 5) expected = y == top && col == 0
+                                ? (focus ? 11 : 9) : 5;
+                        }
+                        if (frame[y * 320 + x] != expected) {
+                            fprintf(stderr, "Amiga choice mismatch at %d,%d\n", x, y);
+                            return 1;
+                        }
+                    }
+            }
+        }
+        if (m11_csb_draw_dialog_amiga_choice(&font, frame, 320, 200, 112, 106,
+                192, CSB_V1_VARIANT_ST21_EN, "AB", 0) ||
+            m11_csb_draw_dialog_amiga_choice(&font, frame, 320, 200, 59, 106,
+                86, CSB_V1_VARIANT_AMIGA31_EN, "123456789012345", 0)) return 1;
+    }
     return 0;
 }

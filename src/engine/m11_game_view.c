@@ -26338,6 +26338,15 @@ static void m11_draw_dialog_choices_source(const M11_GameViewState* state,
                                                  i, &r)) {
             continue;
         }
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            state->csbBootProfile && state->originalFontAvailable &&
+            m11_csb_draw_dialog_amiga_choice(&state->originalFont, framebuffer,
+                framebufferWidth, framebufferHeight,
+                M11_VIEWPORT_X + r.x + r.w / 2, M11_VIEWPORT_Y + r.y, r.w,
+                ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id,
+                state->dialogChoices[i],
+                state->csbDiskMenuActive && state->csbDiskMenuSelectedChoice == i + 1))
+            continue;
         if (state->csbDiskMenuActive &&
             state->csbDiskMenuSelectedChoice == i + 1) {
             M11_TextStyle selectedStyle = g_text_shadow;
@@ -92854,6 +92863,24 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
 
     if (!m11_source_is_csb(state)) {
         return M11_GAME_INPUT_IGNORED;
+    }
+
+    /* COMMAND.C G0458 (MEDIA413), C140 at 2363-2369: Ctrl-S enters
+     * F0433 only with a party and no candidate. SDL names this SAVE_GAME,
+     * while the existing CSB dialog is reached through DISK_MENU. */
+    if (!dequeued && input == M12_MENU_INPUT_SAVE_GAME) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile &&
+            (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             profile->variant_id == CSB_V1_VARIANT_ST21_EN)) {
+            if (state->resting || state->csbGameFrozen ||
+                state->csbDiskMenuActive || !profile->runtime.party_state_valid ||
+                !profile->runtime.party_state.ChampionCount ||
+                profile->runtime.candidate_champion_ordinal)
+                return M11_GAME_INPUT_IGNORED;
+            input = M12_MENU_INPUT_DISK_MENU;
+        }
     }
 
     if(!dequeued && m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
