@@ -106,12 +106,38 @@ int main(void)
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         !view.dm2State.level_loaded) goto fail;
 
-    /* Original DOS map 3 has one visible tile-class-5 teleporter at
-     * (7,6), viewed from the passable (7,7) square facing north. */
-    dm2_v1_runtime_set_position(3, 7, 7, 0);
+    /* Original DOS map 26 has one active, visible tile-class-5
+     * teleporter at (2,3), viewed from (2,4) facing north. */
+    stage = 12;
+    dm2_v1_runtime_set_position(26, 2, 4, 0);
     teleporter_viewport.asset_profile = view.dm2BootProfile;
     teleporter_viewport.asset_loader = dm2_v1_boot_asset_loader(
         (DM2_V1_BootProfile *)view.dm2BootProfile);
+    for (int cell = 0; cell < 16; ++cell) {
+        DM2_V1_ViewportTeleporterTilePlan probe;
+        int w = 0, h = 0;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *image;
+        if (!dm2_v1_viewport_plan_teleporter_tile(
+                &teleporter_viewport, cell, 24u, 0u, &probe)) continue;
+        if (!probe.mask_present) continue;
+        image = dm2_v1_asset_load_image_field(
+            teleporter_viewport.asset_loader, 24u, 0u,
+            probe.mask_field, &w, &h, &format);
+        if (!image || w != probe.destination.w ||
+            h != probe.destination.h || probe.source_x != 0 ||
+            probe.source_y != 0) {
+            dm2_v1_asset_free_pixels(image);
+            goto fail;
+        }
+        for (int i = 0; i < w * h; ++i) {
+            if (image[i] > 15u) {
+                dm2_v1_asset_free_pixels(image);
+                goto fail;
+            }
+        }
+        dm2_v1_asset_free_pixels(image);
+    }
     for (int cell = 0; cell < 16; ++cell) {
         DM2_V1_ViewportTeleporterTilePlan other;
         if (cell != 0 && cell != 6 && cell != 11) continue;
@@ -160,8 +186,33 @@ int main(void)
         if (source_rng_after != expected_rng.random) goto fail;
     }
 
-    /* Map 2 shows two maskless source cells (11 and 3) alongside masked
-     * cells. Both exact effects must consume the shared source RNG. */
+    /* The active map-26 tile occupies mirrored cell 5, unmirrored cell 4,
+     * and odd-width mirrored cell 2 from these adjacent source poses. */
+    for (int candidate = 0; candidate < 3; ++candidate) {
+        static const int poses[3][3] = {{1,4,0},{3,4,0},{1,3,0}};
+        DM2_V1_DropRng expected_rng = {0};
+        stage = 15 + candidate;
+        dm2_v1_runtime_set_position(26, poses[candidate][0],
+            poses[candidate][1], poses[candidate][2]);
+        if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_before)) goto fail;
+        M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_after)) goto fail;
+        memset(&ownership, 0, sizeof(ownership));
+        (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+        if (!view.dm2LastRuntimeFrameAccepted || !ownership.valid ||
+            ownership.source_teleporter_effect_gdat_blits != 1 ||
+            ownership.source_teleporter_effect_material_hash !=
+                teleporter_plan.effect_material_hash ||
+            ownership.blocked_material_draws != 0) goto fail;
+        expected_rng.random = source_rng_before;
+        (void)dm2_v1_drops_rand24(&expected_rng);
+        (void)dm2_v1_drops_randbit(&expected_rng);
+        if (source_rng_after != expected_rng.random) goto fail;
+    }
+
+    /* Map 2 has tile-class-5 records in view, but their source visibility
+     * and active bits do not admit effects or consume source RNG. */
+    stage = 13;
     dm2_v1_runtime_set_position(2, 2, 7, 2);
     if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_before)) goto fail;
     M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
@@ -169,17 +220,22 @@ int main(void)
     memset(&ownership, 0, sizeof(ownership));
     (void)dm2_v1_runtime_last_frame_ownership(&ownership);
     if (!view.dm2LastRuntimeFrameAccepted || !ownership.valid ||
-        ownership.source_teleporter_effect_gdat_blits != 2 ||
+        ownership.source_teleporter_effect_gdat_blits != 0 ||
         ownership.blocked_material_draws != 0) goto fail;
-    {
-        DM2_V1_DropRng expected_rng = {0};
-        expected_rng.random = source_rng_before;
-        for (int i = 0; i < 2; ++i) {
-            (void)dm2_v1_drops_rand24(&expected_rng);
-            (void)dm2_v1_drops_randbit(&expected_rng);
-        }
-        if (source_rng_after != expected_rng.random) goto fail;
-    }
+    if (source_rng_after != source_rng_before) goto fail;
+
+    /* The east-side pose is likewise inactive. */
+    stage = 14;
+    dm2_v1_runtime_set_position(2, 3, 10, 3);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_before)) goto fail;
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_after)) goto fail;
+    memset(&ownership, 0, sizeof(ownership));
+    (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+    if (!view.dm2LastRuntimeFrameAccepted || !ownership.valid ||
+        ownership.source_teleporter_effect_gdat_blits != 0 ||
+        ownership.blocked_material_draws != 0) goto fail;
+    if (source_rng_after != source_rng_before) goto fail;
 
     /* The same source cell is reachable on another map. The original tile
      * at (26,2,3) is BC, while (41,6,22) is B8 and invisible. */

@@ -10,6 +10,8 @@
 
 - Use SKProject's packed special-effects blitter and shared RNG for maskless DM2 DOS teleporter fields. Original-frame pixel parity remains unverified.
 
+- Extend the packed DM2 teleporter effect to original PICST masks and mirrors, including odd-width mask crops.
+
 - Restore CSB monster reactions to physical hits and misses, including Freeze Life handling.
 
 - Restore the native CSB Atari foreground stair halves.

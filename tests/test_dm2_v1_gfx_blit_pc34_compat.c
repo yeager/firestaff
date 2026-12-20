@@ -177,6 +177,39 @@ static void test_specialeffects_odd_source_offset(void)
     assert(destination[3] == 0x11u);
 }
 
+static void test_specialeffects_mask_row_pitch(void)
+{
+    DM2_V1_BlitterState st;
+    DM2_V1_BlitRect rect = {0, 0, 4, 2};
+    uint8_t source[4] = {0x12u, 0x34u, 0x56u, 0x78u};
+    uint8_t mask[6] = {0xffu, 0xffu, 0u, 0u, 0xffu, 0u};
+    uint8_t destination[8] = {0};
+    dm2_v1_blit_init(&st, NULL, make_test_callbacks());
+    /* The source masks each 4-pixel row at a 6-pixel packed pitch. */
+    dm2_v1_blit_specialeffects(&st, source, destination, mask,
+        &rect, 8, 0, 4, 0, test_pal16to256);
+    assert(destination[0] == 0x11u && destination[1] == 0x22u);
+    assert(destination[2] == 0x33u && destination[3] == 0x44u);
+    assert(destination[4] == 0u && destination[5] == 0u);
+    assert(destination[6] == 0x77u && destination[7] == 0x88u);
+}
+
+static void test_specialeffects_odd_mask_row_pitch(void)
+{
+    DM2_V1_BlitterState st;
+    DM2_V1_BlitRect rect = {0, 0, 3, 2};
+    uint8_t source[4] = {0x12u, 0x34u, 0x56u, 0x78u};
+    uint8_t mask[4] = {0xffu, 0xf0u, 0xffu, 0xf0u};
+    uint8_t destination[6] = {0};
+    dm2_v1_blit_init(&st, NULL, make_test_callbacks());
+    dm2_v1_blit_specialeffects(&st, source, destination, mask,
+        &rect, 8, 0, 3, 0, test_pal16to256);
+    assert(destination[0] == 0x11u && destination[1] == 0x22u);
+    assert(destination[2] == 0x33u);
+    assert(destination[3] == 0x55u && destination[4] == 0x66u);
+    assert(destination[5] == 0x77u);
+}
+
 static void test_blit_88_masked(void)
 {
     DM2_V1_BlitterState st;
@@ -364,6 +397,8 @@ int main(void)
     TEST(fill_zero_rect);
     TEST(blit_88_plain);
     TEST(specialeffects_odd_source_offset);
+    TEST(specialeffects_mask_row_pitch);
+    TEST(specialeffects_odd_mask_row_pitch);
     TEST(blit_88_masked);
     TEST(blit_88_mirror);
     TEST(blit_88_vmirror);

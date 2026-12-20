@@ -2671,8 +2671,8 @@ blitter. Firestaff now follows that path for the one visible source-cell-3
 field, with the original field material and local palette. The blitter's odd
 source pixel offset also follows `SKULLWIN/c_gfx_blit.cpp`.
 
-The original DOS map-3 pose `(7,7,north)` viewing `(7,6)` exercises an
-isolated tile-class-5 teleporter. Its fixture verifies the source table row,
+The original DOS map-26 pose `(2,4,north)` viewing `(2,3)` exercises an
+active, visible tile-class-5 teleporter. Its fixture verifies the source table row,
 RAW4 rectangle `0x2c1`, field material identity, a 32x32 indexed source image,
 an accepted frame, one reported source-material effect blit and the exact
 two-draw source RNG postcondition. Unit checks
@@ -2684,8 +2684,24 @@ transform parity, painter order, or support for other source cells and masks.
 
 The packed source effect now handles maskless cells 0, 3, 6 and 11 in the
 original 224x136 backbuffer. The authentic DOS RAW4/GDAT profile resolves all
-four plans with the same field-20 material. The map-2 `(2,7,south)` fixture
-renders two maskless cells, verifies an accepted frame with two source effect
-receipts, and checks four shared source RNG draws. Cells 0 and 6 have plan
-evidence but no original-media frame assertion. Masked cells, the source
+four plans with the same field-20 material. The active map-26 `(2,4,north)`
+fixture renders cell 3, verifies an accepted frame with one source effect
+receipt, and checks two shared source RNG draws. Cells 0, 6 and 11 have plan
+evidence but no original-media frame assertion. At map 2 `(2,7,south)`, the
+class-5 records are inactive and the fixture verifies zero effect draws and
+no source RNG consumption. Masked-cell work is summarized below; the source
 palette transform and original-executable pixel parity remain open.
+
+## DOS packed teleporter masks, 2026-12-20
+
+The source special-effects blitter now accepts packed PICST masks at its
+`MK_EVEN(width+1)` row pitch, including `BLITMODE1` horizontal mirrors and
+the source's one-column crop for odd mirrored widths. The original DOS GDAT
+profile verifies all twelve mask fields have the destination dimensions,
+zero crop offsets and 4-bit pixels. The active map-26 poses `(1,4,north)`,
+`(3,4,north)` and `(1,3,north)` verify cells 5, 4 and 2, respectively: each
+frame has one source effect draw, two shared RNG draws and no blocked
+material. Cell 2 exercises the odd-width mirrored crop. Map-2 class-5 poses
+are inactive and produce zero effects. A focused blitter test covers
+padded even and odd mask rows. Original executable pixel parity, the source
+light palette transform and other editions remain unverified.

@@ -4796,12 +4796,18 @@ support.
   instrumented original. The source-owned renderer resolves per-cell RAW4
   geometry, mask and flip. Maskless source cells 0, 3, 6 and 11 now use the
   packed special-effects blitter and shared source RNG when the original
-  backbuffer is active. Original DOS map 3 `(7,7,north)` verifies cell 3;
-  map 2 `(2,7,south)` verifies two exact draws and four source RNG draws.
-  Masked cells still use the approximate decoded-image haze path. Full
-  framebuffer parity, light/palette behavior, RNG cadence and moving/hidden
-  teleporter cases remain open. The DOS map-41 DB1 teleporter has a movement
-  fixture but is not a visible tile-class-5 effect fixture.
+  backbuffer is active. Original DOS map 26 `(2,4,north)` verifies active
+  cell 3 and two source RNG draws. The earlier map-3 and map-2 tile-class-5
+  poses are inactive under the source visibility and active-bit gate; they
+  correctly draw no effect and consume no source RNG.
+  All 16 source cells now use the packed blitter when the source RNG and
+  original backbuffer are available. Active map-26 poses verify even-width
+  mirrored and unmirrored masks (cells 5 and 4) and an odd-width mirrored
+  mask (cell 2), each with an accepted frame and two source RNG draws. The
+  decoded-image path remains for synthetic scenes without source RNG. Full
+  framebuffer parity, light/palette behavior, other edition crops and
+  moving/hidden teleporter cases remain open. The DOS map-41 DB1 teleporter
+  has a movement fixture but is not a visible tile-class-5 effect fixture.
 - Amiga inventory graphics are decoded, but pointer-to-slot input remains
   unresolved. SKProject v5 `uiinput.cpp` maps already-decoded events 20..65
   to inventory slots; it does not define Amiga pointer coordinates or their
