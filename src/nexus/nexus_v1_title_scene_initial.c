@@ -566,6 +566,61 @@ int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+static void title_state2_event(Nexus_V1_TitleState2Plan *plan,
+    Nexus_V1_TitleState2Call call, uint32_t r4, uint32_t r5)
+{
+    plan->events[plan->count++] = (Nexus_V1_TitleState2Event){call, r4, r5};
+}
+
+int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Plan *plan)
+{
+    Nexus_V1_TitleState2Plan result = {0};
+    uint32_t remaining, counter;
+    uint16_t word;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if ((uint32_t)initial_long(ram + 0x82d0c) == 2U) {
+        result.processed = 1;
+        remaining = (uint32_t)initial_long(ram + 0x82d64) - ticks;
+        initial_store_long(ram + 0x82d64, remaining);
+        /* CMP/PL tests the signed result of the wrapping subtraction. */
+        if (!remaining || remaining > INT32_MAX) {
+            counter = (uint32_t)initial_long(ram + 0x82d28);
+            word = (uint16_t)(((unsigned)ram[0x82d2e] << 8) | ram[0x82d2f]);
+            if (mask & counter) {
+                initial_store_long(ram + 0x82d64, 30);
+                if (word == 4U) {
+                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_FADE, 4, 8);
+                    initial_store_long(ram + 0x82d0c, 3);
+                } else {
+                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_RESET_NORMAL, 0, 0);
+                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 0, 0);
+                    title_state2_event(&result, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL, 1, 0);
+                    initial_store_long(ram + 0x82d28, counter ^ mask);
+                }
+            } else {
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_FADE, 3, 32);
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_BACK_SCREEN, 0, 0);
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL, 0, 0);
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 1, 0);
+                word = (uint16_t)(word + 1U);
+                initial_store_word(ram + 0x82d2e, word);
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_SOUND,
+                    word < 0x8000U ? word : (uint32_t)word | 0xffff0000U, 0);
+                initial_store_long(ram + 0x82d64, 10);
+                initial_store_long(ram + 0x82d28, counter ^ mask);
+            }
+        }
+    }
+    *plan = result;
+    return 1;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {

@@ -26,6 +26,85 @@ static uint32_t literal(const uint8_t *dm, size_t offset)
     return addr + 4 <= 555144 ? longword(dm + addr) : 0;
 }
 
+static int verify_state2(const uint8_t *dm, const uint8_t *ram)
+{
+    static const struct {
+        uint32_t state, timer, ticks, counter, mask;
+        uint16_t word;
+        size_t count;
+        Nexus_V1_TitleState2Call calls[5];
+    } cases[] = {
+        {1, 9, 2, 1, 1, 4, 0, {0}},
+        {2, 9, 2, 1, 1, 4, 0, {0}},
+        {2, 0, 1, 1, 1, 4, 1, {NEXUS_V1_TITLE_STATE2_FADE}},
+        {2, 0, 1, 1, 1, 2, 3, {NEXUS_V1_TITLE_STATE2_RESET_NORMAL,
+            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL}},
+        {2, 0, 1, 2, 1, 2, 5, {NEXUS_V1_TITLE_STATE2_FADE,
+            NEXUS_V1_TITLE_STATE2_BACK_SCREEN, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL,
+            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_SOUND}},
+        {2, 0, 1, 0, 0, 0x7fff, 5, {NEXUS_V1_TITLE_STATE2_FADE,
+            NEXUS_V1_TITLE_STATE2_BACK_SCREEN, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL,
+            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_SOUND}},
+        {2, 0, 1, 0, 0, 0xffff, 5, {NEXUS_V1_TITLE_STATE2_FADE,
+            NEXUS_V1_TITLE_STATE2_BACK_SCREEN, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL,
+            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_SOUND}},
+        {2, 0x80000000U, 1, 0, 0, 0xffff, 0, {0}}
+    };
+    uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+    Nexus_V1_TitleState2Plan plan, saved;
+    int ok = 0;
+    if (!owned || !expected) goto done;
+    for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+        memcpy(owned, ram, 0x100000);
+        store_longword(owned + 0x82d0c, cases[i].state);
+        store_longword(owned + 0x82d64, cases[i].timer);
+        store_longword(owned + 0x82d28, cases[i].counter);
+        owned[0x82d2e] = (uint8_t)(cases[i].word >> 8);
+        owned[0x82d2f] = (uint8_t)cases[i].word;
+        memcpy(expected, owned, 0x100000);
+        memset(&plan, 0x5a, sizeof(plan));
+        memcpy(&saved, &plan, sizeof(plan));
+        if (nexus_v1_title_state2_step(dm,555143,owned,0x100000,1,
+                cases[i].ticks,cases[i].mask,&plan) ||
+            memcmp(&plan,&saved,sizeof(plan)) || memcmp(owned,expected,0x100000))
+            goto done;
+        if (cases[i].state == 2) {
+            uint32_t remaining = cases[i].timer - cases[i].ticks;
+            store_longword(expected + 0x82d64, remaining);
+            if (!remaining || remaining > INT32_MAX) {
+                if (cases[i].counter & cases[i].mask) {
+                    store_longword(expected + 0x82d64, 30);
+                    if (cases[i].word == 4) store_longword(expected + 0x82d0c, 3);
+                    else store_longword(expected + 0x82d28, cases[i].counter ^ cases[i].mask);
+                } else {
+                    uint16_t word = (uint16_t)(cases[i].word + 1U);
+                    expected[0x82d2e] = (uint8_t)(word >> 8);
+                    expected[0x82d2f] = (uint8_t)word;
+                    store_longword(expected + 0x82d64, 10);
+                    store_longword(expected + 0x82d28, cases[i].counter ^ cases[i].mask);
+                }
+            }
+        }
+        if (!nexus_v1_title_state2_step(dm,555144,owned,0x100000,1,
+                cases[i].ticks,cases[i].mask,&plan) ||
+            memcmp(owned,expected,0x100000) || plan.count != cases[i].count ||
+            plan.processed != (cases[i].state == 2)) goto done;
+        for (size_t j = 0; j < plan.count; ++j)
+            if (plan.events[j].call != cases[i].calls[j]) goto done;
+        if (plan.count == 1 && (plan.events[0].r4 != 4 || plan.events[0].r5 != 8))
+            goto done;
+        if (plan.count == 5 && (plan.events[0].r4 != 3 || plan.events[0].r5 != 32 ||
+            plan.events[2].r4 != 0 || plan.events[3].r4 != 1 ||
+            plan.events[4].r4 != ((uint16_t)(cases[i].word + 1U) < 0x8000U ?
+                (uint16_t)(cases[i].word + 1U) :
+                ((uint32_t)(uint16_t)(cases[i].word + 1U) | 0xffff0000U)))) goto done;
+    }
+    ok = 1;
+done:
+    free(owned); free(expected);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     FILE *f;
@@ -58,6 +137,7 @@ int main(int argc, char **argv)
         hash ^= ram[i]; hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x351444e068527d47)) return 10;
+    if (!verify_state2(dm, ram)) return 90;
     {
         uint8_t registers[0x120], expected[0x120];
         memset(registers, 0x5a, sizeof(registers));

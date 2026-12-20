@@ -154,6 +154,37 @@ int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
 
+/* External calls made by the bounded state-two path. Their hardware and
+ * audio effects must be executed in order by the caller. */
+typedef enum {
+    NEXUS_V1_TITLE_STATE2_FADE = 0x06038d60,
+    NEXUS_V1_TITLE_STATE2_RESET_NORMAL = 0x060388cc,
+    NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL = 0x06038794,
+    NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL = 0x060387f4,
+    NEXUS_V1_TITLE_STATE2_BACK_SCREEN = 0x06038908,
+    NEXUS_V1_TITLE_STATE2_SOUND = 0x0603f5ee
+} Nexus_V1_TitleState2Call;
+
+typedef struct {
+    Nexus_V1_TitleState2Call call;
+    uint32_t r4, r5;
+} Nexus_V1_TitleState2Event;
+
+typedef struct {
+    Nexus_V1_TitleState2Event events[5];
+    size_t count;
+    int processed;
+} Nexus_V1_TitleState2Plan;
+
+/* Apply the source's state-two RAM stores and return its ordered external
+ * calls. The caller establishes the active path and the R9 mask. Arguments
+ * are meaningful for FADE (R4/R5), ENABLE/DISABLE_NORMAL (R4) and SOUND (R4).
+ * External effects remain the caller's responsibility. Failure leaves RAM
+ * and the plan unchanged. */
+int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Plan *plan);
+
 /* Derive the title's centered raster geometry for the verified full-screen
  * viewport. Register words establish the supported display mode. User clip,
  * texture ownership and command ordering remain independently owned. */

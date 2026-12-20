@@ -4267,3 +4267,12 @@ write. The original instructions are checked by
 `scripts/verify_nexus_title_zoom_transition_sh2.py` at both input and
 gate boundaries. The subsequent state processing remains unimplemented
 by this helper.
+
+The bounded state-two step at 060408FA..060409B8 reproduces the source
+countdown, counter, state and word stores. It returns an ordered plan of
+external display and sound calls. The caller must execute these effects and
+ensure their state dependencies are satisfied. The plan does not emulate
+those routines. `scripts/verify_nexus_title_state2_sh2.py` runs the original
+branch code with call-recording stubs and checks both RAM stores and call
+arguments. Cases cover pending and expired timers, state changes, word wrap
+and signed sound arguments.
