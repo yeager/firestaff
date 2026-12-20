@@ -5253,3 +5253,11 @@ The F31 renderer no longer adds a second pixel to both axes. A synthetic
 public-presentation test covers Amiga and both F31 languages, and the
 original-media test expectations use the corrected coordinates. Full F31
 original-frame comparison remains open.
+
+## CSB FM Towns utility file-picker capacity (2026-12-20)
+
+F31 CEDT013.C F7152 requests up to 200 names from F7316. The utility
+portrait catalog now admits 200 entries, and a synthetic picker test scrolls
+to the final entry. The Windows and macOS handoff test targets reserve
+16 MiB of stack for their nested M11 states. A real user portrait disk with
+200 entries has not been compared against the original utility.
