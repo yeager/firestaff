@@ -755,7 +755,7 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
         handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE || !pixels ||
         pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS)
         return 0;
-    c06_japanese_box(c06_japanese_scaled_box((C06_Box){157,252,60,146}),
+    c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){157,252,60,146}),
                      6, C03_DARK_BROWN, C00_BLACK, pixels);
     c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){284,305,41,171}),
                      4, C02_LIGHT_GRAY, C00_BLACK, pixels);
@@ -1454,7 +1454,7 @@ int csb_v1_fmtowns_utility_render_editor(
         if (!label) return 0;
         button(boxes[index], label, max_bytes, font, pixels);
     }
-    filled_box((C06_Box){157, 252, 60, 146}, 3, C03_DARK_BROWN, C00_BLACK, pixels);
+    source_filled_box((C06_Box){157, 252, 60, 146}, 3, C03_DARK_BROWN, C00_BLACK, pixels);
     for (index = 0u; index < champion_count; ++index) {
         if (!csb_v1_fmtowns_portrait_decode_planar(portraits->source_bytes[index],
                                                    CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,

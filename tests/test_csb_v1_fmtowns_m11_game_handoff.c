@@ -5297,7 +5297,10 @@ int main(void)
                       pixels[84u * 640u + 570u] == 15u &&
                       pixels[88u * 640u + 574u] == 0u &&
                       pixels[102u * 640u + 572u] == 12u &&
-                      pixels[130u * 640u + 320u] == 3u &&
+                      pixels[130u * 640u + 320u] == 0u &&
+                      pixels[120u * 640u + 311u] == 3u &&
+                      pixels[200u * 640u + 511u] == 3u &&
+                      pixels[295u * 640u + 400u] == 3u &&
                       pixels[300u * 640u + 10u] == 0xaau,
                   "F31J F7042 initial panels use native swatches and preserve other pixels");
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);

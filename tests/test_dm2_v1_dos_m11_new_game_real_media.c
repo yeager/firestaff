@@ -711,6 +711,7 @@ static int dos_new_game_pickup_and_eat(
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
     DM2_V1_GdatWordQueryReceipt food;
     DM2_V1_RuntimeSourceHeroStateReceipt before, after;
+    DM2_V1_SessionState snapshot;
     DM2_V1_DungeonInputOwner owner;
     DM2_DosSquareOwnerCheck square_owner;
     const uint16_t item = 0x2878u;
@@ -718,7 +719,7 @@ static int dos_new_game_pickup_and_eat(
     int saved_x, saved_y, saved_dir, hero, hand;
     int click_x = -1, click_y = -1, mouth_x = -1, mouth_y = -1;
     int expected_food, ok = 0;
-    uint32_t sound_requests_before;
+    uint32_t sound_requests_before, equipped_before;
 
     if (!view || !profile || !framebuffer ||
         !dm2_v1_runtime_live_missile_selector_context(
@@ -742,6 +743,9 @@ static int dos_new_game_pickup_and_eat(
         before.cur_hp <= 0 ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu) return 0;
     saved_x = dm2_v1_runtime_get_party_x();
+    equipped_before = dm2_v1_runtime_get_champion_inventory_object(
+        (uint8_t)hero, (uint8_t)hand);
+    if (equipped_before == item) return 0;
     saved_y = dm2_v1_runtime_get_party_y();
     saved_dir = dm2_v1_runtime_get_party_dir();
     /* The previous passable adjacent pose at (4,4) sees direction-0 DB10
@@ -762,7 +766,13 @@ static int dos_new_game_pickup_and_eat(
     if (click_x < 0 || M11_GameView_HandlePointerButton(
             view, click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW ||
-        dm2_v1_runtime_get_leader_hand_object() != item) goto done;
+        dm2_v1_runtime_get_leader_hand_object() != item ||
+        dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)hero, (uint8_t)hand) != equipped_before ||
+        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+        snapshot.original_leader_hand_object != item ||
+        ((const DM2_ChampionRecord *)snapshot.champion_data[hero])
+            ->inventory[hand] != equipped_before) goto done;
     memset(&square_owner, 0, sizeof(square_owner));
     square_owner.object = item;
     if (dm2_v1_dungeon_walk_square_things(
@@ -783,6 +793,12 @@ static int dos_new_game_pickup_and_eat(
             view, mouth_x, mouth_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+        dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)hero, (uint8_t)hand) != equipped_before ||
+        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+        snapshot.original_leader_hand_object != 0xffffu ||
+        ((const DM2_ChampionRecord *)snapshot.champion_data[hero])
+            ->inventory[hand] != equipped_before ||
         !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) ||
         after.food != expected_food || after.water != before.water ||
         (after.heroflag & 0x3800u) != 0x3800u ||
@@ -1145,18 +1161,17 @@ static int dos_resume_food_consume_input(
         return 0;
     }
 
-    /* Test fixture swaps ownership of an authentic edible inventory record
-     * with the leader's active hand. Both inventory slots retain exactly one
-     * owner, and runtime state dies with this in-memory media session. */
+    /* Pick up the authentic inventory food through CLICK_ITEM_SLOT so the
+     * cursor owns it and the source slot is empty before the mouth event. */
     if (original_hand != candidate.object) {
-        if (dm2_v1_runtime_set_champion_inventory_object(
-                candidate.champion, candidate.slot, original_hand) != 0)
-            return 0;
-        if (dm2_v1_runtime_set_leader_hand_object(candidate.object) != 0) {
-            (void)dm2_v1_runtime_set_champion_inventory_object(
-                candidate.champion, candidate.slot, candidate.object);
-            return 0;
-        }
+        DM2_V1_ClickItemSlotReceipt click;
+        if ((original_hand != 0u && original_hand != 0xffffu) ||
+            hero != candidate.champion ||
+            !dm2_v1_runtime_click_item_slot(
+                (int16_t)(8 + candidate.slot), &click) ||
+            dm2_v1_runtime_get_leader_hand_object() != candidate.object ||
+            dm2_v1_runtime_get_champion_inventory_object(
+                candidate.champion, candidate.slot) != 0u) return 0;
         candidate_was_swapped = 1;
     }
 
@@ -1180,8 +1195,7 @@ static int dos_resume_food_consume_input(
             (!candidate_was_swapped ||
              dm2_v1_runtime_get_champion_inventory_object(
                  candidate.champion, candidate.slot) ==
-                    (original_hand == 0u || original_hand == 0xffffu
-                         ? 0u : original_hand)) &&
+                    0u) &&
             have_after && after.food > before.food &&
             after.food == expected_food) {
             puts("PASS: authentic DM2 DOS mouth event consumes the leader's GDAT food item");

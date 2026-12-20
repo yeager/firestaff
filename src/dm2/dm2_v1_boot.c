@@ -12920,12 +12920,12 @@ int dm2_v1_boot_runtime_swap_inventory_slot(
     if (dm2_v1_runtime_set_champion_inventory_object(
             (uint8_t)champion_index, (uint8_t)champion_slot,
             leader_object) != 0 ||
-        dm2_v1_runtime_set_leader_hand_object(slot_object) != 0) {
+        dm2_v1_runtime_set_cursor_hand_object(slot_object) != 0) {
         /* The first write is source-validated, but keep the transaction
          * recoverable if a future owner tightens the second validation. */
         (void)dm2_v1_runtime_set_champion_inventory_object(
             (uint8_t)champion_index, (uint8_t)champion_slot, slot_object);
-        (void)dm2_v1_runtime_set_leader_hand_object(leader_object);
+        (void)dm2_v1_runtime_set_cursor_hand_object(leader_object);
         (void)dm2_v1_boot_runtime_capture(profile, &out_receipt->runtime);
         return 0;
     }
@@ -12936,7 +12936,7 @@ int dm2_v1_boot_runtime_swap_inventory_slot(
     if (slot_after != expected_slot_after || leader_after != slot_object) {
         (void)dm2_v1_runtime_set_champion_inventory_object(
             (uint8_t)champion_index, (uint8_t)champion_slot, slot_object);
-        (void)dm2_v1_runtime_set_leader_hand_object(leader_object);
+        (void)dm2_v1_runtime_set_cursor_hand_object(leader_object);
         (void)dm2_v1_boot_runtime_capture(profile, &out_receipt->runtime);
         return 0;
     }
