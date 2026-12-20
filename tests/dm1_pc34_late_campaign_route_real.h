@@ -1361,12 +1361,19 @@ static int dm1_pc34_late_keyb_to_level13_real(
             fprintf(stderr, "CLOCKWISE_FOURTH pose%d:%d,%d,d%d\n",
                 s->world.party.mapIndex, s->world.party.mapX,
                 s->world.party.mapY, s->world.party.direction);
+            int northBlocker = dm1m4_group(s, 10, 0, 1);
+            if (northBlocker >= 0)
+                DM1_LATE_REQUIRE(s,
+                    dm1fd_kill_group_with_practiced_fireball(
+                        s, fb, 10, northBlocker) &&
+                    dm1fd_face_with_test_refill(s, 0),
+                    "native combat clears a creature on the first Clockwise pad");
+            int northResult = getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")
+                ? (dm1fd_walk_with_native_route_combat(s, fb, 10, 0, 1) &&
+                   dm1fd_face_with_test_refill(s, 0))
+                : dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5);
             DM1_LATE_REQUIRE(s,
-                    (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")
-                        ? (dm1fd_walk_with_native_route_combat(s, fb, 10, 0, 1) &&
-                           dm1fd_face_with_test_refill(s, 0))
-                        : dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5)) &&
-                    pose(s, 10, 0, 1, 0),
+                    northResult && pose(s, 10, 0, 1, 0),
                 "native campaign movement reaches the first Clockwise pad from the south");
             clockwiseBlocker = dm1m4_group(s, 10, 0, 0);
             fprintf(stderr, "CLOCKWISE_NORTH_RETURN blocker%d\n", clockwiseBlocker);
