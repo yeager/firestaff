@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Preserve signed DM1 PC 3.4 sound volumes during pending-sound arbitration.
+
+- Preserve DM2 HUD pane pixels outside the source-scaled stat fill and its shadow.
+
+- Correct native bitmap clipping for right-side DM1 PC 3.4 floor ornaments.
+
 - Stop drawing floor items stored on DM2 DOS wall tiles in the opening corridor. Original-media tests cover the item receipts and both presented viewport poses; wall ornaments and full original-frame parity remain open.
 
 - Preserve the FM Towns dead champion pane without live status strips.

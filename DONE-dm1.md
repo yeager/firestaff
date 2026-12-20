@@ -9465,3 +9465,17 @@ The live stair pass now mirrors the full native bitmap for right-side views,
 before clipping, as specified by ReDMCSB DUNVIEW.C F0105 and its callers.
 Focused tests cover right, left and center selection. Matched original-frame
 pixel parity remains open.
+
+
+## PC 3.4 right-side floor ornaments (2026-12-21)
+
+The authenticated PC 3.4 floor ornament pass now flips the complete native
+bitmap before clipping it to the destination zone, as in ReDMCSB
+DUNVIEW.C F0108/F0791. Focused source-coordinate tests cover clipped flipped
+and unflipped edges. Matched original-frame pixel parity remains unverified.
+
+## PC 3.4 signed sound priority (2026-12-21)
+
+The compatibility sound request now preserves F0064's signed volume at the
+soft-distance boundary. A focused regression checks that a negative-volume
+request cannot replace a zero-volume pending sound solely through priority.

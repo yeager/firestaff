@@ -23,6 +23,10 @@ typedef struct DM1_FloorOrnamentRenderPlanPc34 {
     DM1_FloorOrnamentBlitPc34 blit;
 } DM1_FloorOrnamentRenderPlanPc34;
 
+/* F0791 clips a horizontally flipped native bitmap from its right edge. */
+int dm1_v1_floor_ornament_source_x_pc34(int nativeWidth, int offset,
+                                        int flipHorizontal);
+
 int dm1_v1_floor_ornament_source_zone_pc34(
     int relForward,
     int relSide,

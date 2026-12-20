@@ -68762,7 +68762,8 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
         if (dy < 0 || dy >= fbH) continue;
         for (x = 0; x < width; ++x) {
             int dx = M11_VIEWPORT_X + blit->dstX + x;
-            int sx = flipHorizontal ? (int)slot->width - 1 - x : x;
+            int sx = dm1_v1_floor_ornament_source_x_pc34(
+                (int)slot->width, x, flipHorizontal);
             unsigned char pixel;
             if (dx < 0 || dx >= fbW) continue;
             pixel = slot->pixels[(size_t)y * slot->width + (size_t)sx];
@@ -68838,6 +68839,20 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
         blit.dstY = plan.blit.dstY;
         blit.width = plan.blit.width;
         blit.height = plan.blit.height;
+        if (m11_is_dm1_source_kind(state->sourceKind) &&
+            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            /* F0108:3984-3998 flips the native bitmap before F0791
+             * clips it to the zone. Flipping only the zone width selects
+             * the wrong end of a wider source on right-side floor tiles. */
+            unsigned int graphicIndex = m11_wallset_graphic_index_for_state(
+                state, (unsigned int)blit.graphicIndex);
+            const M11_AssetSlot* slot = graphicIndex == M11_GFX_UNAVAILABLE
+                ? NULL : M11_AssetLoader_Load(
+                    (M11_AssetLoader*)&state->assetLoader, graphicIndex);
+            m11_draw_dm1_floor_ornament_native_clipped(
+                slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
+            continue;
+        }
         if (!m11_draw_dm1_zone_blit_maybe_flip(state, framebuffer, fbW, fbH,
                                                &blit, 10,
                                                plan.flipHorizontal)) {

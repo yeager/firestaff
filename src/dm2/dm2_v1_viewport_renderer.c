@@ -10392,6 +10392,23 @@ static uint8_t dm2_v1_hud_palette_color(DM2_V1_ViewportState *s,
     return s->gdat_interface_palette16[logical_color];
 }
 
+/* SKWINSPX skguidrw.cpp:218-228 offsets only the scaled rectangle for
+ * its black shadow. dm2data.cpp:1437-1438 initializes both offsets to 1.
+ * The unfilled part of the source pane must remain visible. */
+static void dm2_v1_draw_hud_stat_fill(DM2_V1_ViewportState *s,
+                                      const DM2_V1_ViewportRect *fill,
+                                      uint8_t color)
+{
+    DM2_V1_ViewportRect shadow;
+    if (!s || !fill || fill->w <= 0 || fill->h <= 0) return;
+    shadow = *fill;
+    ++shadow.x;
+    ++shadow.y;
+    dm2_v1_fill_rect(s, &shadow, dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
+    dm2_v1_fill_rect(s, fill, dm2_v1_hud_palette_color(s, color));
+}
+
+
 static uint8_t dm2_v1_hud_text_palette_color(DM2_V1_ViewportState *s,
                                              uint8_t logical_color)
 {
@@ -11210,14 +11227,8 @@ int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
             if (bar.w <= 0 || bar.h <= 0) continue;
             if (!dm2_v1_hud_stat_fill(s, slot, stat, &bar,
                                       percentages[stat], &fill)) return 0;
-            dm2_v1_fill_rect(s, &bar,
-                dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
-            if (fill.w > 0 && fill.h > 0) {
-                dm2_v1_fill_rect(s, &fill,
-                    dm2_v1_hud_palette_color(s,
-                        hero->stat_bar_color));
-            }
-            s->last_hud_core_pixel_count += (uint32_t)(bar.w * bar.h);
+            dm2_v1_draw_hud_stat_fill(s, &fill, hero->stat_bar_color);
+            s->last_hud_core_pixel_count += (uint32_t)(2 * fill.w * fill.h);
         }
     }
     return 1;
@@ -12664,19 +12675,14 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                         &plan.champion_slots[slot];
                     const DM2_V1_HudChampionState *hero =
                         &s->hud_party.champions[slot];
-                    const DM2_V1_ViewportRect *bars[3] = {
-                        &slot_plan->hp_bar_rect, &slot_plan->stamina_bar_rect,
-                        &slot_plan->mana_bar_rect };
                     const DM2_V1_ViewportRect *fills[3] = {
                         &slot_plan->hp_fill_rect, &slot_plan->stamina_fill_rect,
                         &slot_plan->mana_fill_rect };
                     for (int stat = 0; stat < 3; ++stat) {
                         if (hero->stat_scale_source_bound &&
                             hero->stat_scale[stat] == 0) continue;
-                        dm2_v1_fill_rect(s, bars[stat],
-                            dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
-                        dm2_v1_fill_rect(s, fills[stat],
-                            dm2_v1_hud_palette_color(s, slot_plan->stat_bar_color));
+                        dm2_v1_draw_hud_stat_fill(s, fills[stat],
+                            slot_plan->stat_bar_color);
                     }
                 }
                 if (plan.champion_slots[slot].leader && !s->asset_profile) {
