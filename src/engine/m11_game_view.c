@@ -14812,9 +14812,10 @@ static void m11_csb_fmtowns_alcove_objects(
                     const int height = ((int)slot->height * scale + (scale >> 1)) >> 5;
                     const int shift_set = plan.scale_index >> 1;
                     int sx, sy, x, y;
-                    /* F0115 starts each alcove list at index 2, regardless of facing. */
+                    /* F0115 adds the absolute alcove cell's direction
+                     * parity to the initial shift and wraps at 14. */
                     dm1_viewport_3d_object_pile_shift_indices(
-                        2 + pile % 12, &sx, &sy);
+                        plan.shift_index, &sx, &sy);
                     ++pile;
                     if (csb_v1_media720_f0635_object_origin(
                             profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
