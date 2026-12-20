@@ -2093,9 +2093,12 @@ baseline still tests the unmodified full-HP pose. The fixture does not prove
 a naturally injured Mac pose or isolate the full-HP clamp.
 Original Amiga and FM Towns NEW GAME tests also take the map-41 party
 teleporter and reach map-24 `(5,1)`. Each accepts an M11 frame with 86
-item material commands and traces and no blocked draws. These tests cover
-the rendering gate only; pickup and potion consumption remain unverified
-in those two editions.
+item material commands and traces and no blocked draws. The Amiga test then
+walks to `(3,1)`, confirms the original DB8 `0x601e` viewport target at
+`(115,125)` and picks it up through M11. The cursor and session snapshot own
+that handle and the original floor chain no longer contains it. This proves
+the Amiga pickup path at this test-selected pose; Amiga potion consumption,
+other floor cells and FM Towns pickup/consumption remain unverified.
 
 ## DM2 DOS current-square floor pickup (2026-12-19)
 

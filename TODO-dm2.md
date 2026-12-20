@@ -319,7 +319,10 @@ numerical gain and Mac clamp remain unseparated by this test. Injured heroes,
 other Mac potion kinds, food/water mouth use and hand-pointer selection remain
 open. Original Amiga and FM Towns tests also reach map-24 `(5,1)`
 through the party teleporter and present 86 item materials without blocked
-draws. Amiga and FM Towns pickup/consumption remain open.
+draws. The Amiga test now continues to `(3,1)` and picks up original DB8
+`0x601e` through an M11 viewport click, checking cursor, floor-chain detach
+and session snapshot. Amiga potion consumption and FM Towns pickup/consumption
+remain open.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
 830 to 730 before NEW GAME commit, then reused the original DB8 and M11
 pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves
