@@ -927,6 +927,11 @@ add_test(NAME nexus_v1_title_scene_initial_real COMMAND test_nexus_v1_title_scen
 set_tests_properties(nexus_v1_title_scene_initial_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
+add_test(NAME nexus_gameplay_projection_sh2 COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_gameplay_projection_sh2.py)
+set_tests_properties(nexus_gameplay_projection_sh2 PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;gameplay;real-data;disassembly")
+
 add_executable(test_nexus_v1_title_camera_seed_real tests/test_nexus_v1_title_camera_seed_real.c)
 target_link_libraries(test_nexus_v1_title_camera_seed_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_title_camera_seed_real COMMAND test_nexus_v1_title_camera_seed_real)

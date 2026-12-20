@@ -3521,6 +3521,14 @@ authenticated instructions and literals, derives the root from the width and
 initializes both projection axes. The retail scene regression compares every
 stored viewport word and both scales with the captured Work RAM. The caller
 still establishes the active mode and execution of this setup.
+`scripts/verify_nexus_gameplay_projection_sh2.py DM.BIN wram-hi.bin` executes
+the bounded viewport and projection instructions from authenticated inputs.
+It compares the stored words with the capture and exercises retained scales
+and signed divisor boundaries. The SH-2 division unit is modeled at its
+register boundary. Earlier caller execution remains unverified.
+The `nexus_gameplay_projection_sh2` CTest uses
+`FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and
+`FIRESTAFF_NEXUS_GAMEPLAY_PROJECTION_RAM` for the pinned inputs.
 
 The scene texture resource owner can copy an initialized VDP1 allocator state,
 load a verified DGN bank and replace it on a level transition. It stages the
