@@ -37,6 +37,12 @@
   original Macintosh healing potion through the inventory mouth. Other
   potions and Amiga/FM Towns consumption remain unverified.
 
+- Preserve the native CSB Amiga dead-champion HUD graphic.
+
+- Restore FM Towns DM2 shop navigation when the retail wall panel has no
+  ordinary base image; original-media clicks now cycle its live stock in
+  both directions.
+
 - Ignore Control+Return at the CSB Amiga entrance, matching the native key qualifier.
 
 - Fix overlapping memory during CSB modern asset manifest parsing.
@@ -79,7 +85,7 @@
 
 - Correct CSB Amiga inscription layering and Atari animated-door mask ordering.
 
-- Preserve the native CSB Amiga dead-champion HUD graphic.
+- Restore dead-champion names over the native CSB Amiga HUD graphic.
 
 - Preserve the CSB Amiga 3.5 entrance sound wait before dungeon handoff.
 

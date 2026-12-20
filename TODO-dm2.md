@@ -240,8 +240,10 @@ targets follow the actual rendered source image, crop, mirror, scale, and
 transparency. The Macintosh retail data has no type-2 `SHOP_GLASS` surface,
 so this specific stock-navigation path cannot be exercised there. The FM
 Towns real-media census now also resolves masks for all eight type-2 panels;
-its shop click path still needs its own runtime exercise. Purchase and sale
-transactions remain unimplemented. DOS retail door, wall-control, key-hole,
+all eight panels' live click paths are verified in DONE-dm2.md with
+in-memory adjacent retail floor poses. Natural campaign arrival at those
+panels, purchase and sale transactions, and merchant handoff remain
+unverified. DOS retail door, wall-control, key-hole,
 and alcove checks pass. A full Mac census run still fails its existing DB1
 stair-transition assertion.
 
@@ -352,6 +354,16 @@ After pickup and two redraws, `(115,125)` no longer hits any item; `(114,126)`
 reliably selects another item (`0x603e`) in the same front square. That
 selection does not establish that the source would accept placement there.
 Verify pickup-to-place ownership only after the placement admission is known.
+The same authentic map-24 pickup fixture has one champion, but its active
+action hero remains `-1`. The source hero occupies formation position 1:
+direct `activate_action_hand_at_position(1, 0/1)` succeeds, whereas the M11
+hand pointer route cannot select that position. Amiga expanded RAW4 hand
+rect `0x71` reports `(9,79,12,9)`, while the `0x75` expanded query rejects;
+neither yields an admitted M11 hand click in the fixture. The original
+INTERFACE_GENERAL/4 hand images are 21x21, but their presented input zones
+have not been recovered. With no active hero, F1 leaves CHARSHEET closed, so
+the kind-8 potion's Amiga mouth event and HP/flask postconditions remain
+unverified. Recover the source input rectangles before binding this route.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
 830 to 730 before NEW GAME commit, then reused the original DB8 and M11
 pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves

@@ -200,26 +200,29 @@ int main(void)
         CHECK(frame[15 * 320 + 253] == 14 && frame[1 * 320 + 46] == 0xEE);
     }
     {
-        unsigned char font[M11_FONT_BITMAP_BYTES];
-        memset(font, 0xFF, sizeof(font)); /* Make every glyph visible. */
+        unsigned char font[M11_FONT_BITMAP_BYTES] = {0};
+        unsigned char dead_pixels[67 * 29];
+        M11_AssetSlot dead = {0};
+        font[0 * 128 + 'A'] = 0x10;
+        font[0 * 128 + 'B'] = 0x08;
         CHECK(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)));
         view->originalFontAvailable = 1;
+        view->csbBootProfile = profile;
         view->inventoryPanelActive = 0;
         profile->runtime.party_state.ChampionCount = 2;
         profile->runtime.party_state.Champions[0].CurrentHealth = 100;
         profile->runtime.party_state.Champions[1].CurrentHealth = 0;
         strcpy(profile->runtime.party_state.Champions[0].Name, "A");
         strcpy(profile->runtime.party_state.Champions[1].Name, "B");
+        memset(dead_pixels, 12, sizeof(dead_pixels));
+        dead.loaded = 1; dead.width = 67; dead.height = 29; dead.pixels = dead_pixels;
         memset(frame, 12, sizeof(frame));
+        CHECK(m11_csb_paint_amiga_status_box(&dead, frame, 320, 200, 1, 0));
         m11_csb_draw_amiga_status_names(view, profile, frame, 320, 200);
-        CHECK(frame[0] == 1 && frame[6 * 320 + 42] == 1);
-        CHECK(frame[7 * 320 + 42] == 12 && frame[43] == 12);
-        /* F0292 blits C008 for a dead champion and skips F0650.
-         * Even a visible glyph must leave every C008 pixel untouched. */
-        for (int y = 0; y < 29; ++y)
-            for (int x = 69; x < 136; ++x)
-                CHECK(frame[y * 320 + x] == 12);
-        CHECK(frame[320 + 1] != 1); /* Living name was drawn. */
+        CHECK(frame[1 * 320 + 1] == (profile->runtime.leader_index == 0 ? 9 : 13));
+        CHECK(frame[1 * 320 + 70] == 1 && frame[1 * 320 + 71] == 13);
+        CHECK(frame[1 * 320 + 75] == 12 && frame[7 * 320 + 70] == 12);
+        CHECK(frame[1 * 320 + 76] == 12 && frame[0 * 320 + 69] == 12);
     }
     free(profile);
     free(view);

@@ -39,10 +39,11 @@ was checked locally. Full matching interactive frames remain unverified.
 
 ## CSB Amiga dead-champion HUD (2026-12-20)
 
-F0292 leaves C008 intact for a dead champion. The status-name renderer
-now skips that name. A visible-glyph regression failed before the change
-and passed on the build host afterward. A matching original screen
-capture remains open.
+F0292 draws C008 and then calls F0650 with C13/C01 for a dead champion's
+name. The renderer preserves C008 outside the glyphs and prints the name
+without filling the entire name zone. The focused regression reproduced
+the missing name before the correction and passes afterward. A matching
+original screen capture remains open.
 
 ## CSB Amiga 3.5 entrance sound wait (2026-12-20)
 

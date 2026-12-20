@@ -5,11 +5,64 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_startup_menu.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_shop_stock_census_real_media.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int shop_stock_item(DM2_V1_BootProfile *profile, int map,
+                           uint16_t panel_handle)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    const uint8_t *panel;
+    uint16_t w6;
+    int link;
+    if (!profile || !dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &loader) || !dungeon || !pools || !loader ||
+        dungeon != profile->dungeon_data ||
+        !(panel = dm2_v1_record_pool_address(pools, (int16_t)panel_handle)))
+        return -1;
+    w6 = dm2_v1_dungeon_read_record_u16(dungeon, panel + 6);
+    link = dm2_v1_dungeon_get_first_thing(
+        dungeon, map, (w6 >> 6) & 0x1f, (w6 >> 11) & 0x1f);
+    for (int n = 0; link >= 0 && n < 64; ++n) {
+        int db = dm2_v1_record_handle_pool((int16_t)link);
+        const uint8_t *record = dm2_v1_record_pool_address(
+            pools, (int16_t)link);
+        if (!record) return -1;
+        if (db == 3 &&
+            (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) & 0x7fu) ==
+                DM2_ACTUATOR_FLOOR_TYPE_SHOP)
+            return (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) >> 7) &
+                0x01ffu;
+        link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link);
+    }
+    return -1;
+}
+
+static int shop_target_xy(uint16_t panel_handle, int direction,
+                          int *out_x, int *out_y)
+{
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x) {
+            DM2_V1_RuntimeViewportClickReceipt hit;
+            memset(&hit, 0, sizeof(hit));
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 4u &&
+                (uint16_t)hit.object_id == panel_handle &&
+                dm2_v1_runtime_mac_shop_click_direction(
+                    hit.target_index, y) == direction) {
+                *out_x = x;
+                *out_y = y;
+                return 1;
+            }
+        }
+    return 0;
+}
 
 int main(void)
 {
@@ -146,7 +199,148 @@ int main(void)
     }
     dm2_v1_test_report_shop_stock_census(
         (const DM2_V1_BootProfile *)view.dm2BootProfile, "FM Towns");
+    {
+        int upper_x = -1, upper_y = -1;
+        int lower_x = -1, lower_y = -1;
+        int stock_before, stock_after, stock_final;
+        M11_GameInputResult click_result;
+        DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+        /* The original map-41 teleporter loads map-24 graphics; the party
+         * then stands on the authenticated floor east of SHOP_GLASS 0x4c6e.
+         * The save/archive remains unchanged. */
+        dm2_v1_runtime_set_position(41, 6, 21, 2);
+        if (dm2_v1_runtime_move(2) != 0) goto fail;
+        dm2_v1_runtime_set_position(24, 4, 2, 3);
+        view.dm2State.party_x = 4;
+        view.dm2State.party_y = 2;
+        view.dm2State.party_dir = 3;
+        dm2_v1_runtime_tick();
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!view.dm2LastRuntimeFrameAccepted ||
+            ((DM2_V1_GameState *)profile->dm2_state)->current_level != 24 ||
+            dm2_v1_dungeon_get_square_type(
+                (const DM2_V1_DungeonData *)profile->dungeon_data,
+                24, 4, 2) != 1) goto fail;
+        for (int y = 0; y < 200 && upper_x < 0; ++y)
+            for (int x = 0; x < 320; ++x) {
+                DM2_V1_RuntimeViewportClickReceipt hit;
+                memset(&hit, 0, sizeof(hit));
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 4u &&
+                    (uint16_t)hit.object_id == 0x4c6eu &&
+                    dm2_v1_runtime_mac_shop_click_direction(
+                        hit.target_index, y) > 0) {
+                    upper_x = x;
+                    upper_y = y;
+                    break;
+                }
+            }
+        stock_before = shop_stock_item(profile, 24, 0x4c6eu);
+        if (upper_x < 0 || stock_before < 0 ||
+            dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) goto fail;
+        click_result = M11_GameView_HandlePointerButton(&view, upper_x,
+            upper_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (click_result == M11_GAME_INPUT_REDRAW) {
+            dm2_v1_runtime_tick();
+            M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        }
+        stock_after = shop_stock_item(profile, 24, 0x4c6eu);
+        if (click_result != M11_GAME_INPUT_REDRAW ||
+            stock_after < 0 || stock_after == stock_before) goto fail;
+        (void)M11_GameView_HandlePointerButtonRelease(&view, upper_x, upper_y,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        for (int y = 0; y < 200 && lower_x < 0; ++y)
+            for (int x = 0; x < 320; ++x) {
+                DM2_V1_RuntimeViewportClickReceipt hit;
+                memset(&hit, 0, sizeof(hit));
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 4u &&
+                    (uint16_t)hit.object_id == 0x4c6eu &&
+                    dm2_v1_runtime_mac_shop_click_direction(
+                        hit.target_index, y) < 0) {
+                    lower_x = x;
+                    lower_y = y;
+                    break;
+                }
+            }
+        if (lower_x < 0 ||
+            M11_GameView_HandlePointerButton(&view, lower_x, lower_y,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+            goto fail;
+        dm2_v1_runtime_tick();
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        stock_final = shop_stock_item(profile, 24, 0x4c6eu);
+        if (stock_final != stock_before ||
+            dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto fail;
+        printf("FM Towns SHOP_GLASS navigation: %d -> %d -> %d\n",
+            stock_before, stock_after, stock_final);
+    }
+    {
+        static const struct {
+            int map, x, y;
+            uint16_t panel;
+        } panels[] = {
+            { 18, 4, 4, 0x0d81u }, { 19, 3, 5, 0x4d88u },
+            { 28, 9, 7, 0x0ce9u }, { 28, 3, 9, 0x0ceau },
+            { 31, 4, 4, 0x0d71u }, { 32, 3, 7, 0x0d91u },
+            { 34, 5, 9, 0x0ceeu }
+        };
+        DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+        const DM2_V1_DungeonData *dungeon =
+            (const DM2_V1_DungeonData *)profile->dungeon_data;
+        for (size_t i = 0; i < sizeof(panels) / sizeof(panels[0]); ++i) {
+            int facing = (panels[i].panel >> 14) & 3;
+            int party_x = panels[i].x + (facing == 1) - (facing == 3);
+            int party_y = panels[i].y + (facing == 2) - (facing == 0);
+            int dir = (facing + 2) & 3;
+            int upper_x = -1, upper_y = -1, lower_x = -1, lower_y = -1;
+            int before, after, final;
+            if (dm2_v1_dungeon_get_square_type(dungeon, panels[i].map,
+                    party_x, party_y) != 1) goto fail;
+            /* In-memory placement preserves retail records and exercises
+             * each source-facing SHOP_GLASS with the Towns M11 owner. */
+            dm2_v1_runtime_set_position(panels[i].map, party_x, party_y, dir);
+            view.dm2State.party_x = party_x;
+            view.dm2State.party_y = party_y;
+            view.dm2State.party_dir = dir;
+            dm2_v1_runtime_tick();
+            M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+            before = shop_stock_item(profile, panels[i].map, panels[i].panel);
+            if (!view.dm2LastRuntimeFrameAccepted ||
+                !view.dm2LastRuntimeRealAssetsReady || before < 0 ||
+                !shop_target_xy(panels[i].panel, 1, &upper_x, &upper_y) ||
+                dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0)
+                goto fail;
+            if (M11_GameView_HandlePointerButton(&view, upper_x, upper_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+                goto fail;
+            dm2_v1_runtime_tick();
+            M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+            after = shop_stock_item(profile, panels[i].map, panels[i].panel);
+            if (after < 0 || after == before) goto fail;
+            (void)M11_GameView_HandlePointerButtonRelease(&view, upper_x,
+                upper_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            if (!shop_target_xy(panels[i].panel, -1, &lower_x, &lower_y) ||
+                M11_GameView_HandlePointerButton(&view, lower_x, lower_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+                goto fail;
+            dm2_v1_runtime_tick();
+            M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+            final = shop_stock_item(profile, panels[i].map, panels[i].panel);
+            if (final != before ||
+                dm2_v1_runtime_get_leader_hand_object() != 0xffffu)
+                goto fail;
+            (void)M11_GameView_HandlePointerButtonRelease(&view, lower_x,
+                lower_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            printf("FM Towns SHOP_GLASS panel=%04x map=%d stock=%d -> %d -> %d\n",
+                panels[i].panel, panels[i].map, before, after, final);
+        }
+    }
     M11_GameView_Shutdown(&view);
-    puts("PASS: DM2 FM Towns TWANIM -> SKULL -> New Game -> mirror -> map-0 runtime");
+    puts("PASS: DM2 FM Towns New Game, map-0 runtime and live SHOP_GLASS navigation");
     return 0;
+fail:
+    M11_GameView_Shutdown(&view);
+    fputs("FAIL: FM Towns original SHOP_GLASS click\n", stderr);
+    return 1;
 }

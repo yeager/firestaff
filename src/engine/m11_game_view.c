@@ -15644,16 +15644,23 @@ void m11_csb_draw_amiga_status_names(
                 i < CSB_V1_MAX_CHAMPIONS; ++i) {
         const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[i];
         unsigned char color;
-        if (!champ->CurrentHealth ||
-            (state->inventoryPanelActive && i == m11_inventory_champion_index(state)))
-            continue;
-        /* CHAMDRAW.C F0292: F0733 fills C159+n before F0650
-         * prints a living, non-inventory champion's name. */
-        m11_fill_rect(fb, width, height, 69 * i, 0, 43, 7, 1u);
-        color = i == m11_csb_hud_leader_index(state) ? 9u : 13u;
-        for (c = 0; c < (int)sizeof(champ->Name) && champ->Name[c] && c < 7; ++c)
-            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
-                69 * i + 1 + c * 6, 1, (unsigned char)champ->Name[c], color, 1, 1);
+        /* F0292 also prints a dead champion's name after C008. Only the
+         * living status path fills C159; retain C008 outside the glyphs. */
+        if (champ->CurrentHealth) {
+            if (state->inventoryPanelActive && i == m11_inventory_champion_index(state))
+                continue;
+            m11_fill_rect(fb, width, height, 69 * i, 0, 43, 7, 1u);
+        }
+        color = champ->CurrentHealth && i == m11_csb_hud_leader_index(state) ? 9u : 13u;
+        for (c = 0; c < (int)sizeof(champ->Name) && champ->Name[c] && c < 7; ++c) {
+            /* TEXT2.C F0644 writes five pixels per glyph with a six-pixel
+             * advance. The sixth column belongs to the underlying graphic. */
+            for (int row = 0; row < 6; ++row)
+                for (int col = 0; col < 5; ++col)
+                    fb[(size_t)(1 + row) * (size_t)width + 69 * i + 1 + c * 6 + col] =
+                        M11_Font_GetPixel(&state->originalFont,
+                            (unsigned char)champ->Name[c] * 8 + 3 + col, row) ? color : 1u;
+        }
     }
 }
 
@@ -64199,12 +64206,18 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         m11_sync_dm2_state_from_runtime(state);
         return M11_GAME_INPUT_REDRAW;
     }
-    /* PC and Mac wall targets retain the source view-cell identity. */
+    /* PC and Mac wall targets retain the rendered source view-cell identity.
+     * Towns reaches the proven SHOP_GLASS subset through its authenticated
+     * SKULL.EXP event-80 viewport rectangle. */
     if ((m11_dm2_is_mac_profile(
              (const DM2_V1_BootProfile *)state->dm2BootProfile) ||
          (state->dm2BootProfile &&
           (((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform == DM2_PLATFORM_PC_EN ||
-           ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform == DM2_PLATFORM_PC_FR))) &&
+           ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform == DM2_PLATFORM_PC_FR ||
+           (m11_dm2_is_fmtowns_profile(
+                (const DM2_V1_BootProfile *)state->dm2BootProfile) &&
+            dm2_v1_runtime_mac_shop_click_direction(
+                receipt.target_index, y) != 0)))) &&
         receipt.target_kind == 4 && receipt.rect.w > 0) {
         DM2_V1_RuntimeMacWallButtonReceipt wall_receipt;
         if (dm2_v1_runtime_activate_mac_wall_target(
