@@ -214,7 +214,7 @@ struct TheronV1NativeBootBridge {
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase,pause_phase;
-    bool ram_graphics,ram_done,bm_loaded,bm_game,cd_save_game,irq2_active,irq2_nested,irq1_over_irq2;
+    bool ram_graphics,ram_done,bm_loaded,bm_game,loaded_startup_bm,cd_save_game,irq2_active,irq2_nested,irq1_over_irq2;
     bool borrowed_game_irq,gameplay_ready;
     bool startup_scene_active,startup_scene_irq;
     uint8_t startup_scene_sp;
@@ -2444,8 +2444,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
     if (b->phase==BOOT_STARTUP) {
         TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_startup_wait_step(
             t,b->speed,budget,&b->previous);
-        if (r==THERON_STAGE2_TIMED_READY)
+        if (r==THERON_STAGE2_TIMED_READY) {
+            if (b->loaded_startup_bm) {
+                b->loaded_startup_bm=false; b->phase=BOOT_LOADED;
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+        }
         return advance_result(b,r);
     }
     if (b->phase==BOOT_BM_WAIT) {
@@ -6199,6 +6204,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (r==THERON_STAGE2_TIMED_READY)
                 return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
             return advance_result(b,r);
+        }
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0xe04bu) {
+            if (t->service_wait || t->pending_master) return fail(b);
+            t->service_wait=true;
+            if (!theron_v1_native_loaded_bm_free_begin(&b->bm,t,b->speed)) {
+                t->service_wait=false; return boundary(b,0);
+            }
+            b->loaded_startup_bm=true; b->previous=p; b->phase=BOOT_BM;
+            return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && (h->cpu.pc==0xe04eu || h->cpu.pc==0xe054u || h->cpu.pc==0xe051u)) {
             /* The loaded game retains its own caller frame across the

@@ -318,7 +318,12 @@ static bool execute(TheronV1BmEmptyBody *s,TheronColdServiceSpeed speed,
         if (!rd(b,pc==0xf8cc ? 0x20fc : 0x20fd,&c.a)) return false;
         nz(&c,c.a); c.pc+=2; n=4; break;
     case 0xf8cf: case 0xf8d5: sbc(&c,pc==0xf8cf ? 0x12 : 0); c.pc+=2; n=2; break;
-    case 0xf8d9: if (c.p&0x80u) return false; c.pc=0xf8df; n=4; break;
+    case 0xf8d9:
+        c.pc=(c.p&0x80u) ? 0xf8db : 0xf8df;
+        n=(c.p&0x80u) ? 2 : 4; break;
+    case 0xf8db: case 0xf8dd:
+        if (!wr(b,pc==0xf8db ? 0x20fc : 0x20fd,0)) return false;
+        c.pc+=2; n=4; break;
     case 0xf8df: c.a=0; ++c.pc; n=2; break; /* CLA */
     case 0xf8e0: c.pc=0xfc7f; n=4; break;
     case 0xfc7f:

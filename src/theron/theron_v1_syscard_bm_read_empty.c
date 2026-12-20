@@ -428,7 +428,10 @@ bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
     /* BM_WRITE already validated the complete directory and request above.
      * Other startup services remain restricted to the empty layout. */
     if (!memcmp(ram,"HUBM",4)) {
-        if (h->cpu.pc!=0xe051u && (ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17])) {
+        if (h->cpu.pc==0xe04bu && !startup_directory_scan(ram,h->bus.storage.backup_size))
+            return false;
+        if (h->cpu.pc!=0xe051u && h->cpu.pc!=0xe04bu &&
+            (ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17])) {
             uint8_t index;
             if (h->cpu.pc!=0xe057u || !rd(&h->bus,0x20f8,&index) ||
                 !startup_directory_scan(ram,h->bus.storage.backup_size)) return false;

@@ -7555,7 +7555,12 @@ static TheronV1LoadedEntryResult loaded_item_callback_body(TheronV1SceneColdMapp
             return THERON_LOADED_ENTRY_INVALID;
     } else if (!dir_frame(b,cpu->sp,depth+10u,jp ? 0x5950 : 0x58d6))
         return THERON_LOADED_ENTRY_INVALID;
-    for (unsigned j=0;j<sizeof code;j++)
+    /* Bank $80 is contiguous in the validated CD storage. Keep the bus
+     * checks when individual byte provenance is tracked. */
+    if (!b->validity) {
+        const uint8_t *source=b->storage.cd_ram+(0x80u-0x68u)*8192u+(0x4f7au&0x1fffu);
+        if (memcmp(source,code,sizeof code)) return THERON_LOADED_ENTRY_INVALID;
+    } else for (unsigned j=0;j<sizeof code;j++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4f7au+j),&v) || v!=code[j])
             return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
@@ -22299,6 +22304,15 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* The delay loop executes at $4F80/$4F81 many times per frame.
+     * The callback validates the complete frame after this dispatch. */
+    if (b && cpu && b->mpr[2]==0x80 && b->mpr[3]==0x68 &&
+        (cpu->pc==0x4f80u || cpu->pc==0x4f81u)) {
+        static const uint16_t returns[]={0x55cf,0x5555,0x5d2c,0x5caa};
+        for (unsigned d=0;d<=2;d++) for (unsigned i=0;i<sizeof returns/sizeof returns[0];i++)
+            if (dir_frame(b,cpu->sp,d,returns[i]))
+                return loaded_item_callback_body(b,cpu,cycles);
+    }
     /* The low scene's $5ABD/$5ABF divide is called from bank $6A.
      * Its logical address also occurs in other mapped banks. */
     if (b && b->bound && cpu && b->mpr[2]==0x68u && b->mpr[3]==0x6fu &&

@@ -30,6 +30,9 @@ typedef enum {
 /* Begin at the pending $E04E/$E054 stage-two service. */
 bool theron_v1_native_bm_begin(TheronV1NativeBmCoordinator *,
     TheronV1ColdStage2Timed *,bool deleting,TheronV1CpuClockSpeed);
+/* Begin the loaded directory screen's source-qualified BM_FREE call. */
+bool theron_v1_native_loaded_bm_free_begin(TheronV1NativeBmCoordinator *,
+    TheronV1ColdStage2Timed *,TheronV1CpuClockSpeed);
 /* Begin the startup $E057/$E04B prefix. At WAIT, startup_wait_step owns
  * the masked wait and return. The caller retains delayed IRQ arbitration. */
 bool theron_v1_native_startup_bm_begin(TheronV1NativeBmCoordinator *,

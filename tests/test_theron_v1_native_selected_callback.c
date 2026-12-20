@@ -60,6 +60,12 @@ static void run(const char *path,const char *md5,bool jp)
     }
     assert(cpu.pc==(jp ? 0x5d2d : 0x5cab) && cpu.sp==(uint8_t)(initial.sp+2u));
     assert(cpu.x==initial.x && cpu.y==initial.y && cpu.a==initial.a);
+    /* Exercise the hot delay dispatch with an intact saved caller. */
+    cpu=initial; cpu.pc=0x4f80; cpu.sp-=2; cpu.y=2;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x4f81 && cpu.y==1 && n==2);
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x4f80 && cpu.y==1 && n==4);
     /* Unknown stack bytes must remain unreadable through the fast path. */
     TheronV1ColdMemoryValidity validity;
     memset(&validity,0xff,sizeof validity);
@@ -69,6 +75,12 @@ static void run(const char *path,const char *md5,bool jp)
     cpu=initial;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
     validity.main_known[stack_byte>>3]|=(uint8_t)(1u<<(stack_byte&7u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
+    cpu=initial; cpu.pc=0x4f80; cpu.sp-=2;
+    unsigned code_byte=(0x80u-0x68u)*8192u+(0x4f7au&0x1fffu);
+    validity.cd_known[code_byte>>3]&=(uint8_t)~(1u<<(code_byte&7u));
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_INVALID);
+    validity.cd_known[code_byte>>3]|=(uint8_t)(1u<<(code_byte&7u));
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&n)==THERON_LOADED_ENTRY_STEP);
     bus.validity=NULL;
     cpu=initial;

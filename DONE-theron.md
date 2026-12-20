@@ -16767,3 +16767,10 @@ and US $4F30 with zero position changes.
 Original-media public bridge tests cover the JP nested drawing return and US
 outline continuation. Strict replay reached JP $4EC3 and US $B9AD with zero
 position changes.
+
+## 2026-12-21 — populated BRAM service and delay dispatch
+
+Original-media tests cover the populated BRAM service handoff and selected
+callback delay. The delay dispatch was compared with the previous implementation
+over 8,192 controlled cases across both regional tracks. Strict replay reached
+JP $4EC3 and US $BA08 with zero position changes.

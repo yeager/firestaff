@@ -4217,3 +4217,6 @@ dungeon movement and a game-driven persistent save and reload.
 
 Continue strict replay at JP $4EC3 and US $B9AD. Verify interactive native
 movement and game-driven persistent save and reload.
+
+Continue strict replay at JP $4EC3 and US $BA08. Verify interactive native
+movement and game-driven persistent save and reload from a cold launch.

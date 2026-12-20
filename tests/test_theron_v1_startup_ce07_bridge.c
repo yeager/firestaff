@@ -1055,6 +1055,29 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<200u && !probe->tia.active && !memcmp(ram+0xf09,expected_row,21));
             assert(ram[1]==0x32 && ram[2]==0x4f);
+            assert(theron_v1_startup_4e44_body_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1; assert(!theron_v1_startup_4e44_body_owns(&ph->bus,&ph->cpu)); ram[0x1e4]^=1;
+            n=0;
+            while(ph->cpu.pc!=0xb946u && n++<30u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<30u && ph->cpu.sp==0xdf && ram[0x1e0]==0xc8 && ram[0x1e1]==0xb9);
+            assert(theron_v1_startup_4e44_rect_owns(&ph->bus,&ph->cpu));
+            n=0;
+            while(ph->cpu.pc!=0xb9c9u && n++<40u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<40u && ph->cpu.sp==0xe1);
+            assert(theron_v1_startup_4e44_row_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1; assert(!theron_v1_startup_4e44_row_owns(&ph->bus,&ph->cpu)); ram[0x1e4]^=1;
+            n=0;
+            while(ph->cpu.pc!=0xb9dcu && n++<6000u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<6000u && ph->cpu.sp==0xe1 && !probe->tia.active);
             for(unsigned k=0;k<14;k++)
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,(uint16_t)(0x4f33+k),old_desc[k]));
             assert(theron_v1_scene_cold_bus_write(&ph->bus,0x4f3b,prior_4f3b));

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron populated BRAM service and regional drawing paths. Strict gameplay remains partial.
+
 - Extend native Theron live outline dispatch and BRAM menu initialization. Strict gameplay remains partial.
 
 - Extend native Theron regional startup list returns and US outline frame handling. Strict gameplay remains partial.

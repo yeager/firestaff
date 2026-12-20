@@ -1178,8 +1178,12 @@ bool theron_v1_startup_4e44_body_owns(TheronV1SceneColdMappedBus *b,
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
-    !low_4e31_frame(b,0xe9,0) ||
     c->pc<0xb9ad || c->pc>0xb9c6) return false;
+ if(c->sp==0xe1 && word(b,0x21e4,0x4ec7) &&
+    us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4f32) &&
+    word(b,0x2003,0xb9ad) && eq(b,0x4f30,0x20) &&
+    word(b,0x4f31,0x48ae)) return true;
+ if(!low_4e31_frame(b,0xe9,0)) return false;
  return word(b,0x2003,0xb9ad) &&
    ((c->sp==0xe7 && (word(b,0x2001,0x4e46) || word(b,0x2001,0x4e54))) ||
     (c->sp==0xe4 && us_c100_frame(b) &&
@@ -1324,6 +1328,10 @@ bool theron_v1_startup_4e44_rect_owns(TheronV1SceneColdMappedBus *b,
  if(c->sp==0xe0 && word(b,0x21e1,0xbaf6) && eq(b,0x21e3,c->y) &&
     us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
     word(b,0x2003,0xbad9) && eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31)) return true;
+ if(c->sp==0xdf && word(b,0x21e0,0xb9c8) &&
+    word(b,0x21e4,0x4ec7) && us_outline_far_frame(b,0x21e6) &&
+    word(b,0x2001,0x4f32) && word(b,0x2003,0xb9ad) &&
+    eq(b,0x4f30,0x20) && word(b,0x4f31,0x48ae)) return true;
  if(!low_4e31_frame(b,0xe9,0) ||
     (c->sp!=0xe2 && c->sp!=0xe4 && c->sp!=0xe5)) return false;
  bool original=c->sp==0xe5 && word(b,0x21e6,0xb9c8) && word(b,0x2003,0xb9ad) &&
@@ -1385,6 +1393,21 @@ bool theron_v1_startup_4e44_row_owns(TheronV1SceneColdMappedBus *b,
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50)) return false;
+ /* The first descriptor of the second outline keeps $4EC7
+  * above the saved $01/$02 while the row helpers execute. */
+ if(word(b,0x21e4,0x4ec7) && us_outline_far_frame(b,0x21e6) &&
+    word(b,0x2001,0x4f32) && word(b,0x2003,0xb9ad)) {
+  if(c->pc==0xb9c9 || c->pc==0xb9cb || c->pc==0xb9cd ||
+     c->pc==0xb9cf || c->pc==0xb9d1 || c->pc==0xb9d3 || c->pc==0xb9d5)
+   return c->sp==0xe1;
+  if(c->pc>=0xb962 && c->pc<=0xb9a2)
+   return c->sp==0xdf && word(b,0x21e0,0xb9ca);
+  if(c->pc>=0xb92c && c->pc<=0xb939)
+   return c->sp==0xdd && word(b,0x21de,0xb977) && word(b,0x21e0,0xb9ca);
+  if(c->pc>=0xb93a && c->pc<=0xb945)
+   return c->sp==0xdd && word(b,0x21de,0xb98b) && word(b,0x21e0,0xb9ca);
+  return false;
+ }
  /* The inline second outline has an extra $DAB5 return and saved Y.
   * Row and pointer helpers retain the $BB4A return above that frame. */
  bool outline=(word(b,0x21e1,0xbb08) || word(b,0x21e1,0xbb16) ||
