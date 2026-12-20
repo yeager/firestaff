@@ -96,6 +96,21 @@ int nexus_v1_saturn_bkr_format_slot_label(
 size_t nexus_v1_saturn_bkr_encode_slot_label(
     const Nexus_V1_SaturnBkrEntry *entry, uint8_t *out, size_t capacity);
 
+/* Draw the source-bound glyphs at a caller-owned origin. The caller must
+ * establish the active layout and slot origin. Zero glyph pixels remain
+ * transparent. Invalid bounds or sources leave the plane unchanged. */
+int nexus_v1_saturn_bkr_render_slot_label_at_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry, unsigned origin_x, unsigned origin_y,
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
+/* Draw the observed 108x14 outline at a caller-owned origin. The caller
+ * establishes the selected slot and color. Invalid bounds leave the plane
+ * unchanged. */
+int nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+    unsigned origin_x, unsigned origin_y, uint8_t color_index,
+    uint8_t *nbg0, size_t nbg0_size);
+
 /* Draw the source-bound Load label into a 320x224 NBG0 index plane.
  * Requires the authenticated Japanese RLOWFIX.BIN. The retail trace places
  * the first 6x12 glyph at (26,56), with a six-pixel advance. Index zero is

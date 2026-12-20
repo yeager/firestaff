@@ -207,8 +207,8 @@ size_t nexus_v1_saturn_bkr_encode_slot_label(
     return n;
 }
 
-int nexus_v1_saturn_bkr_render_slot_label_nbg0(
-    const Nexus_V1_SaturnBkrEntry *entry,
+int nexus_v1_saturn_bkr_render_slot_label_at_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry, unsigned origin_x, unsigned origin_y,
     const uint8_t *rlowfix, size_t rlowfix_size,
     uint8_t *nbg0, size_t nbg0_size)
 {
@@ -228,7 +228,8 @@ int nexus_v1_saturn_bkr_render_slot_label_nbg0(
      * f2686bf3d6b971c5eaa613b2619b7e1bb7958a8045876296a83509f137be18b0 */
     if (hash != UINT64_C(0x502ca7bf4563457b)) return 0;
     count = strlen(label);
-    if (count > 32U || 26U + count * 6U > 320U) return 0;
+    if (count > 32U || origin_x > 320U || origin_y > 224U ||
+        count * 6U > 320U - origin_x || 12U > 224U - origin_y) return 0;
     for (i = 0; i < count; ++i) {
         unsigned char ch = (unsigned char)label[i];
         if (!((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
@@ -242,11 +243,20 @@ int nexus_v1_saturn_bkr_render_slot_label_nbg0(
             for (x = 0; x < 6U; ++x) {
                 /* The retail NBG0 writer emits the packed 2bpp value. */
                 uint8_t value = (uint8_t)(3U - glyphs[i][y * 6U + x]);
-                if (value) nbg0[(56U + y) * 320U + 26U + i * 6U + x] = value;
+                if (value) nbg0[(origin_y + y) * 320U + origin_x + i * 6U + x] = value;
             }
         }
     }
     return 1;
+}
+
+int nexus_v1_saturn_bkr_render_slot_label_nbg0(
+    const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *rlowfix, size_t rlowfix_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    return nexus_v1_saturn_bkr_render_slot_label_at_nbg0(entry, 26U, 56U,
+        rlowfix, rlowfix_size, nbg0, nbg0_size);
 }
 
 int nexus_v1_saturn_bkr_render_load_heading_nbg0(
@@ -276,20 +286,29 @@ int nexus_v1_saturn_bkr_render_load_heading_nbg0(
     return 1;
 }
 
+int nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+    unsigned origin_x, unsigned origin_y, uint8_t color_index,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    size_t x, y;
+    if (!nbg0 || nbg0_size < 320U * 224U ||
+        origin_x > 320U - 108U || origin_y > 224U - 14U) return 0;
+    for (x = origin_x; x < origin_x + 108U; ++x) {
+        nbg0[origin_y * 320U + x] = color_index;
+        nbg0[(origin_y + 13U) * 320U + x] = color_index;
+    }
+    for (y = origin_y; y < origin_y + 14U; ++y) {
+        nbg0[y * 320U + origin_x] = color_index;
+        nbg0[y * 320U + origin_x + 107U] = color_index;
+    }
+    return 1;
+}
+
 int nexus_v1_saturn_bkr_render_first_slot_border_nbg0(
     uint8_t color_index, uint8_t *nbg0, size_t nbg0_size)
 {
-    size_t x, y;
-    if (!nbg0 || nbg0_size < 320U * 224U) return 0;
-    for (x = 26U; x <= 133U; ++x) {
-        nbg0[56U * 320U + x] = color_index;
-        nbg0[69U * 320U + x] = color_index;
-    }
-    for (y = 56U; y <= 69U; ++y) {
-        nbg0[y * 320U + 26U] = color_index;
-        nbg0[y * 320U + 133U] = color_index;
-    }
-    return 1;
+    return nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+        26U, 56U, color_index, nbg0, nbg0_size);
 }
 
 int nexus_v1_saturn_bkr_load_palette_clock_after_write(

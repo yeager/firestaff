@@ -392,6 +392,41 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
     memset(plane, 0, sizeof(plane));
     ok = nexus_v1_saturn_bkr_render_slot_label_nbg0(
         entry, font, size, plane, sizeof(plane));
+    {
+        static uint8_t moved[320 * 224];
+        /* The first-slot trace is the reference for the glyph raster.
+         * Translation checks the placement API without assuming other
+         * retail slot origins. */
+        memset(moved, 0, sizeof(moved));
+        if (!nexus_v1_saturn_bkr_render_slot_label_at_nbg0(
+                entry, 40U, 80U, font, size, moved, sizeof(moved))) ok = 0;
+        for (size_t y = 0; y < 224U; ++y)
+            for (size_t x = 0; x < 320U; ++x) {
+                uint8_t expected = 0;
+                if (y >= 80U && y < 92U && x >= 40U && x < 232U)
+                    expected = plane[(y - 80U + 56U) * 320U + x - 40U + 26U];
+                if (moved[y * 320U + x] != expected) ok = 0;
+            }
+        memset(moved, 0x7f, sizeof(moved));
+        if (nexus_v1_saturn_bkr_render_slot_label_at_nbg0(
+                entry, 0xffffffffU, 0U, font, size, moved, sizeof(moved)) ||
+            nexus_v1_saturn_bkr_render_slot_label_at_nbg0(
+                entry, 0U, 213U, font, size, moved, sizeof(moved)) ||
+            nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+                213U, 0U, 0x83U, moved, sizeof(moved)) ||
+            nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+                0U, 211U, 0x83U, moved, sizeof(moved))) ok = 0;
+        for (size_t j = 0; j < sizeof(moved); ++j) if (moved[j] != 0x7fU) ok = 0;
+        memset(moved, 0, sizeof(moved));
+        if (!nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+                40U, 80U, 0x83U, moved, sizeof(moved))) ok = 0;
+        for (size_t y = 0; y < 224U; ++y)
+            for (size_t x = 0; x < 320U; ++x) {
+                int edge = x >= 40U && x < 148U && y >= 80U && y < 94U &&
+                    (x == 40U || x == 147U || y == 80U || y == 93U);
+                if (moved[y * 320U + x] != (edge ? 0x83U : 0U)) ok = 0;
+            }
+    }
     for (i = 0; i < sizeof(plane); ++i) {
         hash ^= plane[i];
         hash *= UINT64_C(1099511628211);

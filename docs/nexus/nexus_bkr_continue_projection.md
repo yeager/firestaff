@@ -227,3 +227,12 @@ Run `scripts/verify_nexus_load_control_palette_pulse.py` with the
 `sh2-memory-write-trace.csv` and matching bundle from the external
 `nexus_load_control_palette_pulse_20261220` evidence directory to
 verify the bounded trace.
+
+## Load label placement
+
+The source-bound label raster and 108x14 outline also accept a caller-owned
+origin through the `_at_nbg0` helpers. The first-slot wrappers retain the
+observed (26,56) origin. Bounds are checked before any writes. The real-media
+test compares translated glyphs with the traced first-slot raster and checks
+the outline and rejected coordinates. Other slot origins and selection
+ownership still require retail evidence.
