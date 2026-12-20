@@ -12,4 +12,12 @@ static inline int csb_native_rest_pointer_wakes(
            ((buttons & DM1_V1_MOUSE_MASK_RIGHT_PC34) &&
             (right_full_screen ? screen : viewport));
 }
+/* Atari G0460/G0461 have no keyboard entries. This applies only to
+ * host keyboard translation, leaving pointer and programmatic commands
+ * and host-owned overlays to their respective input owners. */
+static inline int csb_native_rest_atari_ignores_host_keys(
+    int atari, int active, int resting, int overlay, int disk_menu, int frozen)
+{
+    return atari && active && resting && !overlay && !disk_menu && !frozen;
+}
 #endif

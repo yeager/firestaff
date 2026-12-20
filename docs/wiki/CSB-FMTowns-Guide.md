@@ -214,6 +214,16 @@ in its captured 640×400 geometry when the user supplies an authorised
 dialogs remain closed until their own source execution is recovered. Keep
 those routes modal until their specific owners are evidenced.
 
+The same ROM supplies native glyphs for Japanese inscriptions, scrolls and
+some messages. Without it, those glyphs are not rendered. Set the variable
+before starting the process and keep the ROM outside the repository and
+game-data archives.
+
+For format cross-checks, the [DM Encyclopaedia dungeon-file notes](http://dmweb.free.fr/community/documentation/file-formats/dungeon-files/)
+and [Swoosh Construction Kit map format](http://greatstone.free.fr/dm/d_mapfile.html)
+describe the data structures. ReDMCSB remains the reference for source
+execution and edition-specific behavior.
+
 When the active M11 canvas is 320×200, Firestaff presents that owned 640×400
 F31J source page by nearest-neighbour scaling. The native 640×400 indexed
 frame remains available to the presentation boundary; the scaling neither

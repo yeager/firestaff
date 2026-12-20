@@ -78446,6 +78446,14 @@ if(BUILD_TESTING)
     add_test(NAME csb_f31_entrance_sound COMMAND test_csb_f31_entrance_sound)
 endif()
 
+if(BUILD_TESTING)
+    add_executable(test_csb_amiga_rest_inventory tests/test_csb_amiga_rest_inventory.c)
+    target_include_directories(test_csb_amiga_rest_inventory PRIVATE include)
+    target_link_libraries(test_csb_amiga_rest_inventory PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_amiga_rest_inventory COMMAND test_csb_amiga_rest_inventory)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_wall_knock_m11.c")
     add_executable(test_csb_v1_fmtowns_wall_knock_m11
         tests/test_csb_v1_fmtowns_wall_knock_m11.c)

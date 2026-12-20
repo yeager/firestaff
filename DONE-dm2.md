@@ -2371,3 +2371,47 @@ changes its live DB3 floor-actuator stock after the upper click and returns
 to the original item after the lower click. The test checks that the hand
 remains empty. All eight panels pass without modifying the retail archive.
 Natural campaign travel, merchant handoff, purchase, and sale remain open.
+
+## Amiga action-hand pointer (2026-12-19)
+
+SKProject `SKWINSPX/src/v4/skguidrw.cpp::DRAW_HAND_ACTION_ICONS`
+(lines 335-365) names decimal `RECTZONE_070..077`; these are RAW4 indices
+`0x46..0x4d`, not hexadecimal `0x70..0x77`. The source uses a champion's
+formation position relative to party direction. Firestaff's renderer already
+places the original 21x21 Amiga hand image via `QUERY_BLIT_RECT`; M11 now
+uses the same placement for pointer admission. The Amiga map-24 original-media
+test preserves its pickup assertions, then clicks RAW4 `0x4b` (screen rect
+`277,106,21,21`) and verifies the sole hero becomes the active action hero.
+It also retains the original DB8 pickup and floor-chain postconditions.
+The Amiga title original-media test now resolves the edition-specific RAW4
+blit rectangles for every actionable hand in its source party, verifies
+both hands have candidates, and selects each through M11 after establishing
+an alternate live hand selection. Mac's separate RAW4 input zones retain
+their passing original-media regression. SPX v4 `skuievnt.cpp:810-821`
+dispatches inventory events `0x07..0x0a` through `INTERFACE_CHAMPION`,
+whose `skchamp.cpp:754-810` implementation stores the one-based owner and
+toggles the same hero closed. M11 now routes Amiga F1 to the corresponding
+runtime status-owner transaction. The original-media map-24 fixture opens
+and closes the CHARSHEET with F1 and Back and checks the owner after each
+command; Mac's
+separate F1 route still passes its original-media tests. SPX v4
+`kskval1.h::_4976_0d9e[58]` maps mouth event `0x46` to input rectangle
+`0x8221` with left-button flag 2; `skuievnt.cpp:854-855` dispatches it
+to `CHAMPION_CONSUME_OBJECT`. Authentic Amiga GRAPHICS.DAT resolves RAW4
+`0x221` to `(112,32,16,16)`. The map-24 original-media fixture clicks
+that rectangle after F1, verifies HP remains at its original maximum and
+an empty flask appears in the cursor, and compares its record-pool and
+raw-dungeon bytes. Adjacent and right-button clicks leave the potion
+untouched. The test does not measure positive healing because the original
+hero begins at full HP.
+SPX v4 `kskval1.h::_4976_0d9e` maps events `0x1c..0x39` to RAW4
+`0x1fb..0x218`; `skuievnt.cpp:765-769` sends event minus `0x14` to
+`CLICK_ITEM_SLOT`. M11 now resolves those Amiga inventory rectangles and
+uses the source slot transaction. Authentic RAW4 slot 0 is
+`(12,112,16,16)` and starts empty in the map-24 fixture. Clicking it
+places the original potion from the cursor, and a second click retrieves
+the same object. Backpack slot 13 is also empty at `(132,72,16,16)` in
+the retail frame and passes the same round trip before the mouth
+transaction. The other slots are not covered by this fixture.
+The generic host inventory toggles are rejected for Amiga so they cannot
+leave the panel and native owner out of sync.

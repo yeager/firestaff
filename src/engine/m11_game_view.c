@@ -3270,10 +3270,12 @@ static int m11_dm2_is_mac_profile(const DM2_V1_BootProfile *profile)
     return profile && profile->platform == DM2_PLATFORM_MAC_EN;
 }
 
-/* SKWINSPX/src/v4/skguidrw.cpp::DRAW_HAND_ACTION_ICONS selects hand zones
- * 0x70..0x73 (left) and 0x74..0x77 (right), indexed by formation position
- * relative to party direction. Resolve those RAW4 zones for Mac and Amiga,
- * whose pointer input does not pass through the PC MOUSE_INPUT table. Return
+/* SKWINSPX/src/v4/skguidrw.cpp::DRAW_HAND_ACTION_ICONS selects RECTZONE_070..
+ * RECTZONE_073 (left) and RECTZONE_074..RECTZONE_077 (right). These named
+ * zone numbers are decimal: RAW4 indices 0x46..0x49 and 0x4a..0x4d.
+ * They are indexed by formation position relative to party direction.
+ * Amiga uses their QUERY_BLIT_RECT screen placement; Mac retains its
+ * separately authenticated RAW4 0x70..0x77 expanded input zones. Return
  * -1 for a miss, 0 for a hit rejected by the source action gate, and 1 when
  * ACTIVATE_ACTION_HAND accepted the click. */
 static int m11_dm2_activate_action_hand_at_pointer(
@@ -3289,15 +3291,22 @@ static int m11_dm2_activate_action_hand_at_pointer(
     if (party_dir < 0 || party_dir > 3) return -1;
 
     for (hand = 0; hand < 2; ++hand) {
-        uint16_t rect_base = hand == 1 ? 0x70u : 0x74u;
+        int amiga = m11_dm2_is_amiga_profile(profile);
+        uint16_t rect_base = amiga
+            ? (hand == 1 ? 0x46u : 0x4au)
+            : (hand == 1 ? 0x70u : 0x74u);
         for (position = 0; position < 4; ++position) {
             DM2_V1_BootExpandedRectReceipt rect;
+            DM2_V1_InterfaceRect blit;
             if (!dm2_v1_boot_query_expanded_rect_receipt(
                     profile, (uint16_t)(rect_base + position), &rect) ||
-                !rect.valid || rect.rect.w <= 0 || rect.rect.h <= 0 ||
-                x < rect.rect.x || y < rect.rect.y ||
-                x >= rect.rect.x + rect.rect.w ||
-                y >= rect.rect.y + rect.rect.h) {
+                !rect.valid || rect.rect.w <= 0 || rect.rect.h <= 0) continue;
+            blit = rect.rect;
+            if (amiga && !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                    (uint16_t)(rect_base + position), rect.rect.w,
+                    rect.rect.h, &blit)) continue;
+            if (x < blit.x || y < blit.y ||
+                x >= blit.x + blit.w || y >= blit.y + blit.h) {
                 continue;
             }
             return dm2_v1_runtime_activate_action_hand_at_position(
@@ -53475,23 +53484,29 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 (int)(input - M12_MENU_INPUT_CHAMPION_1_INVENTORY);
             const int same_open = state->inventoryPanelActive &&
                 state->world.party.activeChampionIndex == champion_index;
-            /* The Mac source F1-F4 commands select CHARSHEET owners; they
-             * must not fall through to the DM1 HUD geometry. */
-            if (!m11_dm2_is_mac_profile(profile) || champion_index < 0 ||
+            const int amiga = m11_dm2_is_amiga_profile(profile);
+            /* SPX v4 skuievnt.cpp event 0x07..0x0a calls
+             * INTERFACE_CHAMPION; retail Mac uses its own CHARSHEET owner.
+             * Both must be resolved before the shared DM1 HUD geometry. */
+            if ((!m11_dm2_is_mac_profile(profile) && !amiga) ||
+                champion_index < 0 ||
                 champion_index >= state->world.party.championCount ||
                 !state->world.party.champions[champion_index].present) {
                 return M11_GAME_INPUT_IGNORED;
             }
-            if (!dm2_v1_runtime_select_mac_charsheet_champion(
-                    same_open ? -1 : champion_index))
+            if (!(amiga
+                      ? dm2_v1_runtime_select_status_champion(champion_index)
+                      : dm2_v1_runtime_select_mac_charsheet_champion(
+                            same_open ? -1 : champion_index)))
                 return M11_GAME_INPUT_IGNORED;
             state->mapOverlayActive = 0;
             state->world.party.activeChampionIndex = champion_index;
-            if (same_open) {
-                state->inventoryPanelActive = 0;
+            state->inventoryPanelActive = amiga
+                ? dm2_v1_runtime_get_inventory_eye_champion_index() >= 0
+                : !same_open;
+            if (!state->inventoryPanelActive) {
                 state->inventorySelectedSlot = -1;
             } else {
-                state->inventoryPanelActive = 1;
                 state->inventorySelectedSlot = 0;
             }
             return M11_GAME_INPUT_REDRAW;
@@ -53531,10 +53546,19 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         }
         if (input == M12_MENU_INPUT_BACK) {
             if (state->inventoryPanelActive) {
-                if (m11_dm2_is_mac_profile(
-                        (const DM2_V1_BootProfile *)state->dm2BootProfile))
+                const DM2_V1_BootProfile *profile =
+                    (const DM2_V1_BootProfile *)state->dm2BootProfile;
+                if (m11_dm2_is_mac_profile(profile))
                     (void)dm2_v1_runtime_select_mac_charsheet_champion(-1);
+                else if (m11_dm2_is_amiga_profile(profile)) {
+                    int owner =
+                        dm2_v1_runtime_get_inventory_eye_champion_index();
+                    if (owner >= 0 &&
+                        !dm2_v1_runtime_select_status_champion(owner))
+                        return M11_GAME_INPUT_IGNORED;
+                }
                 state->inventoryPanelActive = 0;
+                state->inventorySelectedSlot = -1;
                 return M11_GAME_INPUT_REDRAW;
             }
             m11_set_status(state, "RETURN", "BACK TO LAUNCHER");
@@ -53544,6 +53568,10 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
                 const DM2_V1_BootProfile *profile =
                     (const DM2_V1_BootProfile *)state->dm2BootProfile;
+                /* Amiga CHARSHEET ownership is event 0x07..0x0b, not this
+                 * host toggle. F1 and Back own its open/close transaction. */
+                if (m11_dm2_is_amiga_profile(profile))
+                    return M11_GAME_INPUT_IGNORED;
                 DM2_V1_QueryGdatSummaryImageReceipt summary;
                 DM2_V1_GdatGfxRawMaterialReceipt material;
                 uint8_t *frame_pixels = NULL;
@@ -53617,6 +53645,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             return M11_GAME_INPUT_REDRAW;
         }
         if (input == M12_MENU_INPUT_LEADER_INVENTORY) {
+            if (m11_dm2_is_amiga_profile(
+                    (const DM2_V1_BootProfile *)state->dm2BootProfile))
+                return M11_GAME_INPUT_IGNORED;
             state->mapOverlayActive = 0;
             M11_GameView_ToggleInventoryPanel(state);
             if (m11_dm2_is_mac_profile(
@@ -57427,11 +57458,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_REDRAW;
             }
             if (control_command == 140 || control_command == 145) {
-                /* F31 C145 closes C017 through F0355 before entering rest.
-                 * Preserve its owner until that close has run. */
+                /* C145 closes C017 through F0355 before entering rest.
+                 * Preserve the F31/Amiga owner until that close has run. */
                 if (control_command != 145 ||
-                    !m11_csb_is_fmtowns_profile(
-                        (const CSB_V1_BootProfile *)state->csbBootProfile))
+                    (!m11_csb_is_fmtowns_profile(
+                        (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+                     !m11_csb_is_amiga_profile(
+                        (const CSB_V1_BootProfile *)state->csbBootProfile)))
                     state->inventoryPanelActive = 0;
                 return M11_GameView_HandleInput(state, control_command == 140
                     ? M12_MENU_INPUT_SAVE_GAME : M12_MENU_INPUT_REST_TOGGLE);
@@ -57733,6 +57766,62 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 }
                 return M11_GAME_INPUT_REDRAW;
             }
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
+
+    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->inventoryPanelActive &&
+        m11_dm2_is_amiga_profile(
+            (const DM2_V1_BootProfile *)state->dm2BootProfile)) {
+        const DM2_V1_BootProfile *profile =
+            (const DM2_V1_BootProfile *)state->dm2BootProfile;
+        DM2_V1_BootExpandedRectReceipt mouth_rect;
+        memset(&mouth_rect, 0, sizeof(mouth_rect));
+        /* SPX v4 kskval1.h::_4976_0d9e maps events 0x1c..0x39 to
+         * RAW4 0x1fb..0x218 with left-button flag 2. skuievnt.cpp sends
+         * event-0x14, hence source inventory slots 8..37. */
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            dm2_v1_runtime_get_inventory_eye_champion_index() >= 0) {
+            for (int slot = 0; slot < 30; ++slot) {
+                DM2_V1_BootExpandedRectReceipt rect;
+                DM2_V1_ClickItemSlotReceipt receipt;
+                memset(&rect, 0, sizeof(rect));
+                if (!dm2_v1_boot_query_expanded_rect_receipt(profile,
+                        (uint16_t)(0x1fbu + slot), &rect) || !rect.valid ||
+                    rect.rect.w <= 0 || rect.rect.h <= 0 ||
+                    !m11_point_in_rect(x, y, rect.rect.x, rect.rect.y,
+                        rect.rect.w, rect.rect.h))
+                    continue;
+                memset(&receipt, 0, sizeof(receipt));
+                if (!dm2_v1_runtime_click_item_slot(
+                        (int16_t)(8 + slot), &receipt) || !receipt.handled ||
+                    !receipt.item_swapped)
+                    return M11_GAME_INPUT_IGNORED;
+                state->inventorySelectedSlot = slot;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
+        /* SPX v4 kskval1.h::_4976_0d9e[58] maps event 0x46 to
+         * 0x8221 with left-button flag 2. skuievnt.cpp dispatches it to
+         * CHAMPION_CONSUME_OBJECT. RAW4 0x221, not action-hand 0x46,
+         * is the mouth input rectangle in this source table. */
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            dm2_v1_runtime_get_inventory_eye_champion_index() >= 0 &&
+            dm2_v1_boot_query_expanded_rect_receipt(
+                profile, 0x0221u, &mouth_rect) && mouth_rect.valid &&
+            mouth_rect.rect.x == 112 && mouth_rect.rect.y == 32 &&
+            mouth_rect.rect.w == 16 && mouth_rect.rect.h == 16 &&
+            m11_point_in_rect(x, y, mouth_rect.rect.x,
+                mouth_rect.rect.y, mouth_rect.rect.w,
+                mouth_rect.rect.h)) {
+            if (!dm2_v1_runtime_consume_food_from_leader_hand() &&
+                !dm2_v1_runtime_drink_water_from_leader_hand() &&
+                !dm2_v1_runtime_consume_potion_from_leader_hand())
+                return M11_GAME_INPUT_IGNORED;
+            m11_sync_dm2_state_from_runtime(state);
             return M11_GAME_INPUT_REDRAW;
         }
         return M11_GAME_INPUT_IGNORED;
@@ -92374,10 +92463,10 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
     if (input == M12_MENU_INPUT_REST_TOGGLE) {
         /* ReDMCSB COMMAND.C:2338-2345 calls F0355(C04) before
          * F0456/F0379. F0355 clears G0423 and closes the chest in
-         * PANEL.C:2315-2320. Keep the F31 inventory mirrors in sync
-         * before switching to the resting input list. */
-        if (state->inventoryPanelActive && m11_csb_is_fmtowns_profile(
-                (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+         * PANEL.C:2315-2320 on Amiga and F31. */
+        if (state->inventoryPanelActive &&
+            (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+             m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile))) {
             (void)m11_toggle_champion_inventory(
                 state, m11_inventory_champion_index(state));
             if (state->inventoryPanelActive) return M11_GAME_INPUT_IGNORED;

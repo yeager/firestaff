@@ -26815,7 +26815,7 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     uint32_t inventory_before[DM2_MAX_HEROES][30];
     uint16_t item, field = 0u, food = 0u, word, flask;
     int hero_index, hand, kind, power, amount, committed = 0;
-    int mac_kind8, towns_kind8;
+    int mac_kind8, towns_kind8, amiga_kind8;
 
     memset(&pools_before, 0, sizeof(pools_before));
     if (!rt->boot ||
@@ -26823,7 +26823,8 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
          rt->boot->platform != DM2_PLATFORM_PC_FR &&
          rt->boot->platform != DM2_PLATFORM_MAC_EN &&
          rt->boot->platform != DM2_PLATFORM_MAC_FR &&
-         rt->boot->platform != DM2_PLATFORM_FMTOWNS_JA) ||
+         rt->boot->platform != DM2_PLATFORM_FMTOWNS_JA &&
+         rt->boot->platform != DM2_PLATFORM_AMIGA_EN) ||
         !rt->boot->source_game_load_session_ready ||
         !rt->source_party_valid || !rt->session_snapshot_valid ||
         !rt->record_pools_valid || !rt->record_pools.valid ||
@@ -26833,6 +26834,7 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     mac_kind8 = rt->boot->platform == DM2_PLATFORM_MAC_EN ||
                 rt->boot->platform == DM2_PLATFORM_MAC_FR;
     towns_kind8 = rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA;
+    amiga_kind8 = rt->boot->platform == DM2_PLATFORM_AMIGA_EN;
     hero_index = dm2_v1_runtime_get_active_champion_index();
     hand = rt->source_party.curactmode;
     if (hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
@@ -26869,12 +26871,12 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
      * not yet bound for Macintosh; admit the no-injury source path only. */
     /* SKWINSPX v5 skhero.cpp:3250-3275 keeps the HP gain but enters an
      * unverified RNG injury loop for Towns.  Admit its no-injury kind 8. */
-    if ((mac_kind8 || towns_kind8) &&
+    if ((mac_kind8 || towns_kind8 || amiga_kind8) &&
         (kind != 8 || rt->source_party.hero[hero_index].bodyflag != 0))
         return 0;
     /* SKWINDOS/dm2byf.cpp:7095-7099 divides before the kind switch.
-     * For power 35 the signed denominator is zero. Reject before mutation. */
-    if (power == 35) return 0;
+     * Power 35 has a zero DOS denominator; SPX v4 uses another divisor. */
+    if (power == 35 && !amiga_kind8) return 0;
     amount = power / 25 + 8 + power + (power / 7) * (power / 7);
     if (kind == 4 && amount > INT16_MAX) return 0;
 
@@ -26960,12 +26962,22 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         hero->curMP = (int16_t)mana;
     } else if (kind == 8) {
         /* SKWINDOS/dm2byf.cpp:7095-7099,7160-7165. With no body injuries
-         * the source skips its RNG loop; HP has no maximum-HP clamp. */
+         * the source skips its RNG loop. DOS has no maximum-HP clamp;
+         * SPX v4 skchamp.cpp:1503-1506 clamps after consumption. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
         int32_t denominator = 32 - (7 * (power + 1) + 7) / 8;
-        int32_t quotient = (511 - power) / denominator;
-        int32_t wordrg6 = quotient >= 0 ? quotient / 2 :
-                           -((-quotient + 1) / 2);
+        int32_t quotient = 0;
+        int32_t wordrg6;
+        if (amiga_kind8) {
+            /* SPX v4 skchamp.cpp:1400-1405 divides by the positive
+             * power-derived term, then shifts right before kind 14 heals. */
+            wordrg6 = ((511 - power) /
+                (((power + 1) >> 3) + 32)) >> 1;
+        } else {
+            quotient = (511 - power) / denominator;
+            wordrg6 = quotient >= 0 ? quotient / 2 :
+                -((-quotient + 1) / 2);
+        }
         if (wordrg6 == 0) goto rollback;
         hero->curHP = (int16_t)(hero->curHP + hero->maxHP / wordrg6);
         if (hero->bodyflag != 0) {
@@ -26991,7 +27003,8 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         int32_t water = (int32_t)hero->water + 0x640;
         hero->water = (int16_t)(water < 0x800 ? water : 0x800);
     }
-    if (mac_kind8 && rt->source_party.hero[hero_index].curHP >
+    if ((mac_kind8 || amiga_kind8) &&
+        rt->source_party.hero[hero_index].curHP >
                          rt->source_party.hero[hero_index].maxHP)
         rt->source_party.hero[hero_index].curHP =
             rt->source_party.hero[hero_index].maxHP;

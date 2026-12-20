@@ -55,11 +55,30 @@
 
 - Preserve the native CSB Amiga dead-champion HUD graphic.
 
+- Route DM2 Amiga inventory slots through the original input rectangles;
+  verify potion round trips through hand slot 0 and backpack slot 13 on
+  original media.
+
+- Consume the original DM2 Amiga kind-8 potion through its source mouth
+  rectangle and verify maximum HP and an empty flask on original media.
+
+- Route DM2 Amiga F1 through its native CHARSHEET owner; verify opening and
+  closing against original media while preserving the separate Mac route.
+
+- Verify every classified CSB FM Towns image in both retail editions.
+
+- Preserve CSB Atari resting keyboard ownership without blocking pointer wake.
+
+- Close the CSB Amiga inventory container before entering rest.
+
 - Match CSB Atari source selection of non-alcove ornaments on marked fake walls.
 
 - Restore native Amiga CSB status hand frames and their ownership rules.
 
 - Suppress the matching candidate status frames in CSB Atari and FM Towns.
+
+- Route DM2 Amiga action-hand clicks through the original hand-image
+  rectangles; the map-24 original-media test now selects its champion.
 
 - Restore FM Towns DM2 shop navigation when the retail wall panel has no
   ordinary base image; original-media clicks now cycle its live stock in
