@@ -297,14 +297,16 @@ int main(int argc, char **argv)
         free(owned); free(expected);
     }
     {
-        static const unsigned cases[6][5] = {
+        static const unsigned cases[10][5] = {
             {3,224,0,0xffe0,192}, {3,32,0,0xffe0,0},
             {4,7,255,8,15}, {4,247,255,8,255},
-            {1,0xff02,0,2,0xff04}, {1,0xfffe,0,2,0}
+            {1,0xff02,0,2,0xff04}, {1,0xfffe,0,2,0},
+            {1,0xff04,0,4,0xff08}, {1,0xfffc,0,4,0},
+            {2,0xfff9,0xff01,0xfff8,0xfff1}, {2,0xff09,0xff01,0xfff8,0xff01}
         };
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
         if (!owned || !expected) return 101;
-        for (unsigned i = 0; i < 6; ++i) {
+        for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
             unsigned mode = cases[i][0], next = cases[i][4];
             memcpy(owned,ram,0x100000);
             store_longword(owned + 0x80c6c,0);

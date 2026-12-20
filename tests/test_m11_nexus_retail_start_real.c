@@ -280,6 +280,43 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                                     title->scene_binding->scene->work_ram_high[0x7983f] == 1;
                             }
                             if (good) {
+                                /* State 6 must retain intermediate fade frames. */
+                                updated = title->scene_binding->scene->work_ram_high;
+                                good = updated[0x80af0] == 0xff && updated[0x80af1] == 4 &&
+                                    nexus_v1_title_session_step_frame_with_input(title,
+                                        &scene_state, 1, 0, 0, 0, 0, NULL, NULL, &frame_result);
+                                if (good) {
+                                    updated = title->scene_binding->scene->work_ram_high;
+                                    good = updated[0x82d1b] == 6 && updated[0x80af1] == 8 &&
+                                        updated[0x80af7] == 1;
+                                    memcpy(config, updated, 0x100000u);
+                                    config[0x80af0] = 0xff; config[0x80af1] = 0xfc;
+                                    memset(config + 0x7987c, 0, 4); config[0x7987f] = 2;
+                                    good = good && nexus_v1_title_session_update_from_work_ram(title,
+                                        config, 0x100000u, 1, &scene_state) &&
+                                        nexus_v1_title_session_step_frame_with_input(title,
+                                            &scene_state, 1, 0, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                        title->scene_binding->scene->work_ram_high[0x82d1b] == 7 &&
+                                        title->scene_binding->scene->work_ram_high[0x80af7] == 2;
+                                }
+                            }
+                            if (good) {
+                                /* The last mode-two step reaches its signed goal. */
+                                memcpy(config, title->scene_binding->scene->work_ram_high, 0x100000u);
+                                config[0x80af0] = 0xff; config[0x80af1] = 9;
+                                for (size_t i = 0; i < 64; ++i) {
+                                    config[0x792ec + i * 8] = 0xff;
+                                    config[0x792ed + i * 8] = 0xff;
+                                }
+                                good = nexus_v1_title_session_update_from_work_ram(title,
+                                    config, 0x100000u, 1, &scene_state) &&
+                                    nexus_v1_title_session_step_frame_with_input(title,
+                                        &scene_state, 1, 0, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                    title->scene_binding->scene->work_ram_high[0x82d1b] == 0 &&
+                                    title->scene_binding->scene->work_ram_high[0x80af1] == 1 &&
+                                    title->scene_binding->scene->work_ram_high[0x80af7] == 0;
+                            }
+                            if (good) {
                                 memset(config + 0x82d18, 0, 4); config[0x82d1b] = 6;
                                 memset(config + 0x7987c, 0, 4); config[0x7987f] = 2;
                                 memset(config + 0x80af6, 0, 2);

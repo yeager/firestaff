@@ -1286,6 +1286,12 @@ int nexus_v1_title_fade_advance(const uint8_t *dm, size_t dm_size,
     if (mode == 1U && goal == 0U && step == 2U &&
         current >= 0xff02U && current <= 0xfffeU && current % 2U == 0U)
         next = (current + 2U) & 0xffffU;
+    else if (mode == 1U && goal == 0U && step == 4U &&
+             current >= 0xff04U && current <= 0xfffcU && current % 4U == 0U)
+        next = (current + 4U) & 0xffffU;
+    else if (mode == 2U && goal == 0xff01U && step == 0xfff8U &&
+             current >= 0xff09U && current <= 0xfff9U && current % 8U == 1U)
+        next = current - 8U;
     else if (mode == 3U && goal == 0U && step == 0xfffcU &&
         current >= 4U && current <= 252U && current % 4U == 0U)
         next = current - 4U;

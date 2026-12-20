@@ -911,6 +911,13 @@ int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
         buttons, probe_result, NULL, NULL, result);
 }
 
+static int title_session_tick_active_fade(const uint8_t *dm, size_t dm_size, uint8_t *ram)
+{
+    if (!ram[0x80af6] && !ram[0x80af7]) return 1;
+    return nexus_v1_title_fade_advance(dm, dm_size, ram, 0x100000u, 1) &&
+        nexus_v1_title_sprite_tick(dm, dm_size, ram, 0x100000u, 1);
+}
+
 int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
@@ -946,9 +953,10 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
         uint8_t *staged = malloc(0x100000u);
         if (!staged) return 0;
         memcpy(staged, session->ram, 0x100000u);
-        ok = nexus_v1_title_state5_step(session->host.dm, session->host.dm_size,
-            staged, 0x100000u, 1, &output.processed, call, context);
-        if (ok && output.processed && staged[0x82d1b] == 6)
+        ok = title_session_tick_active_fade(session->host.dm, session->host.dm_size, staged) &&
+            nexus_v1_title_state5_step(session->host.dm, session->host.dm_size,
+                staged, 0x100000u, 1, &output.processed, call, context);
+        if (ok && output.processed)
             ok = nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state);
         free(staged);
         break;
@@ -957,9 +965,10 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
         uint8_t *staged = malloc(0x100000u);
         if (!staged) return 0;
         memcpy(staged, session->ram, 0x100000u);
-        ok = nexus_v1_title_state6_step(session->host.dm, session->host.dm_size,
-            staged, 0x100000u, 1, &output.processed);
-        if (ok && output.processed && staged[0x82d1b] == 7)
+        ok = title_session_tick_active_fade(session->host.dm, session->host.dm_size, staged) &&
+            nexus_v1_title_state6_step(session->host.dm, session->host.dm_size,
+                staged, 0x100000u, 1, &output.processed);
+        if (ok && output.processed)
             ok = nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state);
         free(staged);
         break;
@@ -968,9 +977,10 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
         uint8_t *staged = malloc(0x100000u);
         if (!staged) return 0;
         memcpy(staged, session->ram, 0x100000u);
-        ok = nexus_v1_title_state7_step(session->host.dm, session->host.dm_size,
-            staged, 0x100000u, 1, &output.processed);
-        if (ok && output.processed && !staged[0x82d1b])
+        ok = title_session_tick_active_fade(session->host.dm, session->host.dm_size, staged) &&
+            nexus_v1_title_state7_step(session->host.dm, session->host.dm_size,
+                staged, 0x100000u, 1, &output.processed);
+        if (ok && output.processed)
             ok = nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state);
         free(staged);
         break;

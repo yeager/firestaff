@@ -4695,3 +4695,10 @@ comparison checks the complete VRAM result with three initial byte patterns.
 Source-only scene, menu and configuration rendering now start from that
 complete initialized VRAM state before applying the retained title data.
 The retail M11 startup and menu regression passes with this reconstruction.
+
+The session advances an active fade while states 5, 6 and 7 wait. It retains
+each intermediate frame before dispatching the state handler. The fade tick
+also supports the mode-1 duration-4 and mode-2 duration-8 descriptors used by
+these transitions. The SH-2 tick verifier covers initial and completion steps
+for both profiles. M11 checks the waiting frame and the state 6 and 7 exits.
+Sound queue consumption remains dependent on the audio service.
